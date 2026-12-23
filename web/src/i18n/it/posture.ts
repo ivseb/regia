@@ -369,4 +369,6 @@ export default {
   "posture.notif.closure": "{actor} dice che un problema di {key} non conta: <f>serve la tua conferma</f>",
   "posture.notif.closureYes": "{actor} è d'accordo: il problema di {key} non conta",
   "posture.notif.closureNo": "{actor} non è d'accordo: il problema di {key} va corretto",
+  "posture.i.lost": "«{name}» fermava questo problema e oggi non ci si può più contare: va deciso di nuovo.",
+  "posture.m.q.reach": "{by} chiede di correggerla: da Internet ci si può arrivare.",
 } satisfies Source;

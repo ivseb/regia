@@ -163,6 +163,7 @@ In **Funzioni** puoi spostare una funzione sull'altro livello o su **un modello 
 | Questionari precompilati | approfondito | valutazione: «Proponi le risposte» in testa a ogni sezione (sezione 11) |
 | Casi di test dalla story | approfondito | story, scheda «Test»: «Proponi casi di test» (sezione 12) |
 | Regressione per rischio | rapido | ciclo di test: «Proponi la regressione» (sezione 13) |
+| Riassunti: consiglio di sicurezza | rapido | Che cosa si raggiunge da Internet: «Fatti consigliare». Una chiamata breve, solo a richiesta: al più 1200 token di risposta (3200 con il ragionamento), senza indirizzi. La priorità la calcola Regia, il modello la spiega |
 | Impatti dalla richiesta | approfondito | richiesta, scheda «Analisi»: «Proponi gli impatti» (sezione 14) |
 | Pianificazione di progetto | approfondito | progetto → Piano → Proponi piano o Simula ritardo |
 | Discovery: lettura del materiale | approfondito | Discovery, una nota, un incontro o un documento: «Leggi e dimmi che cosa ne esce» |

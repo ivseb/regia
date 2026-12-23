@@ -53,6 +53,25 @@
         ],
         "type": "object"
       },
+      "Address": {
+        "properties": {
+          "exposure": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "exposure",
+          "note",
+          "url"
+        ],
+        "type": "object"
+      },
       "AdherenceOverview": {
         "properties": {
           "applications": {
@@ -485,6 +504,21 @@
           "profile_id",
           "templates",
           "workflow_path"
+        ],
+        "type": "object"
+      },
+      "Advice": {
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "text"
         ],
         "type": "object"
       },
@@ -1601,6 +1635,49 @@
           "from",
           "label",
           "to"
+        ],
+        "type": "object"
+      },
+      "Block": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "by": {
+            "type": "string"
+          },
+          "cve": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "by",
+          "cve",
+          "note"
+        ],
+        "type": "object"
+      },
+      "BlockInput": {
+        "properties": {
+          "cve": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "stops": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "cve",
+          "note",
+          "stops"
         ],
         "type": "object"
       },
@@ -5496,6 +5573,9 @@
               "null"
             ]
           },
+          "exposure": {
+            "type": "string"
+          },
           "external_ref": {
             "type": "string"
           },
@@ -5503,6 +5583,9 @@
             "type": "string"
           },
           "note": {
+            "type": "string"
+          },
+          "platform": {
             "type": "string"
           },
           "requested_by": {
@@ -5536,6 +5619,28 @@
           "service",
           "status",
           "version"
+        ],
+        "type": "object"
+      },
+      "DescribeInput": {
+        "properties": {
+          "exposure": {
+            "type": "string"
+          },
+          "installations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "platform_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "exposure",
+          "installations",
+          "platform_id"
         ],
         "type": "object"
       },
@@ -8153,6 +8258,60 @@
         ],
         "type": "object"
       },
+      "Group": {
+        "properties": {
+          "exposure": {
+            "type": "string"
+          },
+          "exposure_from": {
+            "type": "string"
+          },
+          "hosting": {
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Undescribed"
+            },
+            "type": "array"
+          },
+          "network": {
+            "type": "string"
+          },
+          "no_exposure": {
+            "type": "boolean"
+          },
+          "no_platform": {
+            "type": "boolean"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "platform_from": {
+            "type": "string"
+          },
+          "platform_id": {
+            "type": "string"
+          },
+          "sure": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "exposure",
+          "exposure_from",
+          "hosting",
+          "items",
+          "network",
+          "no_exposure",
+          "no_platform",
+          "platform",
+          "platform_from",
+          "platform_id",
+          "sure"
+        ],
+        "type": "object"
+      },
       "GroupRow": {
         "properties": {
           "critical": {
@@ -9090,6 +9249,12 @@
       },
       "Installation": {
         "properties": {
+          "addresses": {
+            "items": {
+              "$ref": "#/components/schemas/Address"
+            },
+            "type": "array"
+          },
           "application": {
             "type": [
               "string",
@@ -9138,6 +9303,18 @@
           },
           "note": {
             "type": "string"
+          },
+          "platform": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "platform_id": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "production": {
             "type": "boolean"
@@ -9200,6 +9377,7 @@
           }
         },
         "required": [
+          "addresses",
           "application",
           "application_origin",
           "application_ref",
@@ -9211,6 +9389,8 @@
           "id",
           "ignored",
           "note",
+          "platform",
+          "platform_id",
           "production",
           "release_id",
           "requested_by",
@@ -9229,6 +9409,15 @@
       },
       "InstallationInput": {
         "properties": {
+          "addresses": {
+            "items": {
+              "$ref": "#/components/schemas/Address"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "exposure": {
             "type": [
               "string",
@@ -9236,6 +9425,12 @@
             ]
           },
           "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "platform_id": {
             "type": [
               "string",
               "null"
@@ -9258,8 +9453,10 @@
           }
         },
         "required": [
+          "addresses",
           "exposure",
           "note",
+          "platform_id",
           "reason",
           "retired",
           "url"
@@ -10154,6 +10351,46 @@
         ],
         "type": "object"
       },
+      "Missing": {
+        "properties": {
+          "can_manage": {
+            "type": "boolean"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/Group"
+            },
+            "type": "array"
+          },
+          "no_exposure": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "no_platform": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "odd": {
+            "items": {
+              "$ref": "#/components/schemas/Undescribed"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "can_manage",
+          "groups",
+          "no_exposure",
+          "no_platform",
+          "odd",
+          "total"
+        ],
+        "type": "object"
+      },
       "Month": {
         "properties": {
           "due": {
@@ -10220,6 +10457,15 @@
       },
       "NewInstallation": {
         "properties": {
+          "addresses": {
+            "items": {
+              "$ref": "#/components/schemas/Address"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "at": {
             "format": "date-time",
             "type": [
@@ -10237,6 +10483,12 @@
             ]
           },
           "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "platform_id": {
             "type": [
               "string",
               "null"
@@ -10265,10 +10517,12 @@
           }
         },
         "required": [
+          "addresses",
           "at",
           "environment",
           "exposure",
           "note",
+          "platform_id",
           "reason",
           "retired",
           "service",
@@ -12117,6 +12371,125 @@
         ],
         "type": "object"
       },
+      "Platform": {
+        "properties": {
+          "applications": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "end_of_support": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "installations": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "open": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "patched_by": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "team": {
+            "type": "string"
+          },
+          "team_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "applications",
+          "end_of_support",
+          "id",
+          "installations",
+          "kind",
+          "location",
+          "name",
+          "note",
+          "open",
+          "patched_by",
+          "provider",
+          "team",
+          "team_id"
+        ],
+        "type": "object"
+      },
+      "PlatformInput": {
+        "properties": {
+          "end_of_support": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "patched_by": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "team_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "end_of_support",
+          "kind",
+          "location",
+          "name",
+          "note",
+          "patched_by",
+          "provider",
+          "team_id"
+        ],
+        "type": "object"
+      },
+      "PlatformList": {
+        "properties": {
+          "can_manage": {
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Platform"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "can_manage",
+          "items"
+        ],
+        "type": "object"
+      },
       "PolicyControl": {
         "properties": {
           "key": {
@@ -13086,6 +13459,160 @@
         ],
         "type": "object"
       },
+      "Protection": {
+        "properties": {
+          "applications": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/Block"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "installations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "platforms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "state": {
+            "type": "string"
+          },
+          "team": {
+            "type": "string"
+          },
+          "team_id": {
+            "type": "string"
+          },
+          "valid_until": {
+            "type": "string"
+          },
+          "verified_at": {
+            "type": "string"
+          },
+          "verified_by": {
+            "type": "string"
+          },
+          "verified_note": {
+            "type": "string"
+          },
+          "verify_days": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "works": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "applications",
+          "blocks",
+          "id",
+          "installations",
+          "kind",
+          "mode",
+          "name",
+          "note",
+          "platforms",
+          "state",
+          "team",
+          "team_id",
+          "valid_until",
+          "verified_at",
+          "verified_by",
+          "verified_note",
+          "verify_days",
+          "works"
+        ],
+        "type": "object"
+      },
+      "ProtectionInput": {
+        "properties": {
+          "installations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "platforms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "team_id": {
+            "type": "string"
+          },
+          "verify_days": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "installations",
+          "kind",
+          "mode",
+          "name",
+          "note",
+          "platforms",
+          "team_id",
+          "verify_days"
+        ],
+        "type": "object"
+      },
+      "ProtectionList": {
+        "properties": {
+          "can_manage": {
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Protection"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "can_manage",
+          "items"
+        ],
+        "type": "object"
+      },
       "RateLimit": {
         "properties": {
           "limit": {
@@ -13121,6 +13648,479 @@
           "remaining",
           "reset",
           "used"
+        ],
+        "type": "object"
+      },
+      "ReachApp": {
+        "properties": {
+          "application": {
+            "$ref": "#/components/schemas/Application"
+          },
+          "ask": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Ask"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "data": {
+            "type": "boolean"
+          },
+          "due_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "environments": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "grave": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "idle": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "platforms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "priority": {
+            "type": "string"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/ReachProblem"
+            },
+            "type": "array"
+          },
+          "protections": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "reach": {
+            "type": "string"
+          },
+          "unknown": {
+            "type": "boolean"
+          },
+          "via": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "why": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "application",
+          "ask",
+          "data",
+          "due_at",
+          "environments",
+          "grave",
+          "idle",
+          "platforms",
+          "priority",
+          "problems",
+          "protections",
+          "reach",
+          "unknown",
+          "via",
+          "why"
+        ],
+        "type": "object"
+      },
+      "ReachBranch": {
+        "properties": {
+          "application": {
+            "$ref": "#/components/schemas/Application"
+          },
+          "ask": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Ask"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "data": {
+            "type": "boolean"
+          },
+          "due_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "environments": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "frees": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "grave": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "idle": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "platforms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "priority": {
+            "type": "string"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/ReachProblem"
+            },
+            "type": "array"
+          },
+          "protections": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "reach": {
+            "type": "string"
+          },
+          "reached": {
+            "items": {
+              "$ref": "#/components/schemas/ReachNode"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "unknown": {
+            "type": "boolean"
+          },
+          "via": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "why": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "application",
+          "ask",
+          "data",
+          "due_at",
+          "environments",
+          "frees",
+          "grave",
+          "idle",
+          "platforms",
+          "priority",
+          "problems",
+          "protections",
+          "reach",
+          "reached",
+          "total",
+          "unknown",
+          "via",
+          "why"
+        ],
+        "type": "object"
+      },
+      "ReachCounts": {
+        "properties": {
+          "now": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "open": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "planned": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reached": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "soon": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "unknown": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "now",
+          "open",
+          "planned",
+          "reached",
+          "soon",
+          "unknown"
+        ],
+        "type": "object"
+      },
+      "ReachMap": {
+        "properties": {
+          "area_options": {
+            "items": {
+              "$ref": "#/components/schemas/Option"
+            },
+            "type": "array"
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "branches": {
+            "items": {
+              "$ref": "#/components/schemas/ReachBranch"
+            },
+            "type": "array"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/ReachCounts"
+          },
+          "crossed": {
+            "items": {
+              "$ref": "#/components/schemas/ReachApp"
+            },
+            "type": "array"
+          },
+          "healthy": {
+            "items": {
+              "$ref": "#/components/schemas/ReachApp"
+            },
+            "type": "array"
+          },
+          "others": {
+            "items": {
+              "$ref": "#/components/schemas/ReachApp"
+            },
+            "type": "array"
+          },
+          "platforms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "secures": {
+            "type": "boolean"
+          },
+          "supplier_options": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "area_options",
+          "at",
+          "branches",
+          "counts",
+          "crossed",
+          "healthy",
+          "others",
+          "platforms",
+          "secures",
+          "supplier_options"
+        ],
+        "type": "object"
+      },
+      "ReachNode": {
+        "properties": {
+          "application": {
+            "$ref": "#/components/schemas/Application"
+          },
+          "ask": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Ask"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "data": {
+            "type": "boolean"
+          },
+          "due_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "environments": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "grave": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "idle": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "platforms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "priority": {
+            "type": "string"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/ReachProblem"
+            },
+            "type": "array"
+          },
+          "protections": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "reach": {
+            "type": "string"
+          },
+          "reached": {
+            "items": {
+              "$ref": "#/components/schemas/ReachNode"
+            },
+            "type": "array"
+          },
+          "unknown": {
+            "type": "boolean"
+          },
+          "via": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "why": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "application",
+          "ask",
+          "data",
+          "due_at",
+          "environments",
+          "grave",
+          "idle",
+          "platforms",
+          "priority",
+          "problems",
+          "protections",
+          "reach",
+          "reached",
+          "unknown",
+          "via",
+          "why"
+        ],
+        "type": "object"
+      },
+      "ReachProblem": {
+        "properties": {
+          "cve": {
+            "type": "string"
+          },
+          "due_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fixed_in": {
+            "type": "string"
+          },
+          "kev": {
+            "type": "boolean"
+          },
+          "open": {
+            "type": "boolean"
+          },
+          "package": {
+            "type": "string"
+          },
+          "shielded": {
+            "type": "boolean"
+          },
+          "summary": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cve",
+          "due_at",
+          "fixed_in",
+          "kev",
+          "open",
+          "package",
+          "shielded",
+          "summary"
         ],
         "type": "object"
       },
@@ -17411,6 +18411,48 @@
         ],
         "type": "object"
       },
+      "Undescribed": {
+        "properties": {
+          "application": {
+            "type": "string"
+          },
+          "application_key": {
+            "type": "string"
+          },
+          "environment": {
+            "type": "string"
+          },
+          "exposure": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "odd": {
+            "type": "string"
+          },
+          "production": {
+            "type": "boolean"
+          },
+          "service": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "application",
+          "application_key",
+          "environment",
+          "exposure",
+          "id",
+          "production",
+          "service",
+          "url"
+        ],
+        "type": "object"
+      },
       "Unit": {
         "properties": {
           "application": {
@@ -17627,6 +18669,21 @@
           "mttr_hours",
           "mttr_n",
           "partial"
+        ],
+        "type": "object"
+      },
+      "VerifyInput": {
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "note"
         ],
         "type": "object"
       },
@@ -19061,6 +20118,9 @@
           "key": {
             "type": "string"
           },
+          "lost_protection": {
+            "type": "string"
+          },
           "max_days": {
             "format": "int64",
             "type": "integer"
@@ -19763,6 +20823,18 @@
           "title",
           "type",
           "type_name"
+        ],
+        "type": "object"
+      },
+      "countOut": {
+        "properties": {
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count"
         ],
         "type": "object"
       },
@@ -21300,6 +22372,9 @@
             },
             "type": "array"
           },
+          "reach": {
+            "$ref": "#/components/schemas/ReachCounts"
+          },
           "second_person": {
             "type": "string"
           },
@@ -21365,6 +22440,7 @@
           "important",
           "leads",
           "mine",
+          "reach",
           "second_person",
           "secures",
           "silent",
@@ -21490,6 +22566,17 @@
         ],
         "type": "object"
       },
+      "reachAdviceIn": {
+        "properties": {
+          "application": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "application"
+        ],
+        "type": "object"
+      },
       "reasonInput": {
         "properties": {
           "reason": {
@@ -21543,6 +22630,17 @@
         },
         "required": [
           "run_id"
+        ],
+        "type": "object"
+      },
+      "savedOut": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
         ],
         "type": "object"
       },
@@ -22662,6 +23760,88 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/ai/reach-advice": {
+      "post": {
+        "description": "I fatti li raccoglie il server con la visibilità di chi chiede; non escono indirizzi né nomi di persone.",
+        "operationId": "devsecops_aiReachAdvice",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/reachAdviceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Advice"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Fa spiegare all'AI, in parole semplici, che cosa rischia un'applicazione e da dove partire",
+        "tags": [
+          "devsecops"
+        ]
+      }
+    },
     "/api/v1/ai/release-notes": {
       "post": {
         "description": "Gli elementi si leggono qui, con la visibilità di chi chiede; il client manda solo il rilascio e le indicazioni.",
@@ -33999,6 +35179,14 @@
           },
           {
             "in": "query",
+            "name": "platform",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "q",
             "required": false,
             "schema": {
@@ -36523,6 +37711,306 @@
         ]
       }
     },
+    "/api/v1/devsecops/platforms": {
+      "get": {
+        "operationId": "devsecops_platformList",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Elenca le piattaforme su cui girano le applicazioni, con quante ne ospita ognuna",
+        "tags": [
+          "devsecops"
+        ]
+      },
+      "post": {
+        "operationId": "devsecops_platformSave_post_api_v1_devsecops_platforms",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlatformInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/savedOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Crea una piattaforma o, con l'identificativo nel percorso, la cambia",
+        "tags": [
+          "devsecops"
+        ]
+      }
+    },
+    "/api/v1/devsecops/platforms/{id}": {
+      "delete": {
+        "operationId": "devsecops_platformArchive",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/okOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Toglie una piattaforma dagli elenchi, se non ci gira più niente",
+        "tags": [
+          "devsecops"
+        ]
+      },
+      "put": {
+        "operationId": "devsecops_platformSave_put_api_v1_devsecops_platforms_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlatformInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/savedOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Crea una piattaforma o, con l'identificativo nel percorso, la cambia",
+        "tags": [
+          "devsecops"
+        ]
+      }
+    },
     "/api/v1/devsecops/policy": {
       "get": {
         "operationId": "devsecops_polGet",
@@ -37690,6 +39178,763 @@
           }
         },
         "summary": "Calcola i passaggi tra ambienti dei servizi di un'applicazione, indicata con il parametro application (identificativo o chiave)",
+        "tags": [
+          "devsecops"
+        ]
+      }
+    },
+    "/api/v1/devsecops/protections": {
+      "get": {
+        "operationId": "devsecops_protectionList",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProtectionList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Elenca ciò che sta davanti alle applicazioni, dice se oggi vale e quali problemi ferma",
+        "tags": [
+          "devsecops"
+        ]
+      },
+      "post": {
+        "operationId": "devsecops_protectionSave_post_api_v1_devsecops_protections",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProtectionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/savedOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Crea una protezione o, con l'identificativo nel percorso, la cambia, e ricalcola le scadenze che ne dipendono",
+        "tags": [
+          "devsecops"
+        ]
+      }
+    },
+    "/api/v1/devsecops/protections/{id}": {
+      "delete": {
+        "operationId": "devsecops_protectionArchive",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/okOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Toglie una protezione: i rischi accettati che contavano su di lei tornano da decidere",
+        "tags": [
+          "devsecops"
+        ]
+      },
+      "put": {
+        "operationId": "devsecops_protectionSave_put_api_v1_devsecops_protections_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProtectionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/savedOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Crea una protezione o, con l'identificativo nel percorso, la cambia, e ricalcola le scadenze che ne dipendono",
+        "tags": [
+          "devsecops"
+        ]
+      }
+    },
+    "/api/v1/devsecops/protections/{id}/blocks": {
+      "post": {
+        "operationId": "devsecops_protectionBlock",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlockInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/okOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Dice che la protezione ferma un problema (`stops`), o che non lo ferma più",
+        "tags": [
+          "devsecops"
+        ]
+      }
+    },
+    "/api/v1/devsecops/protections/{id}/verify": {
+      "post": {
+        "operationId": "devsecops_protectionVerify",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/okOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Registra che la protezione è stata provata, e come",
+        "tags": [
+          "devsecops"
+        ]
+      }
+    },
+    "/api/v1/devsecops/reach": {
+      "get": {
+        "description": "Accetta i filtri della sintesi (`area`, `supplier`, `scope=all`, `mine=1`) e `platform`, il nome di una piattaforma.",
+        "operationId": "devsecops_reachMap",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "area",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "platform",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "supplier",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReachMap"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Restituisce ciò che si raggiunge da Internet: le applicazioni da cui si può entrare con quelle a cui portano, le altre con un problema grave, e quanto è urgente ognuna con il perché",
+        "tags": [
+          "devsecops"
+        ]
+      }
+    },
+    "/api/v1/devsecops/reach/missing": {
+      "get": {
+        "description": "Guarda la produzione; `scope=all` tutti gli ambienti.",
+        "operationId": "devsecops_reachMissing",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Missing"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Elenca le installazioni di cui non si sa da dove si raggiungono o dove girano, raggruppate con una proposta da confermare",
+        "tags": [
+          "devsecops"
+        ]
+      },
+      "post": {
+        "operationId": "devsecops_reachDescribe",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DescribeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/countOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Descrive più installazioni insieme: da dove si raggiungono (solo dove manca) e su quale piattaforma girano",
         "tags": [
           "devsecops"
         ]

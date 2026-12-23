@@ -303,7 +303,7 @@
     "internal/modules/deadlines": 2,
     "internal/modules/devsecops/core": 1,
     "internal/modules/devsecops/deploy": 5,
-    "internal/modules/devsecops/devboard": 12,
+    "internal/modules/devsecops/devboard": 11,
     "internal/modules/devsecops/gate": 6,
     "internal/modules/devsecops/metrics": 2,
     "internal/modules/devsecops/pipeline": 2,

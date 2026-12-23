@@ -297,21 +297,6 @@ func (q *Queries) SetInstallationHealth(ctx context.Context, arg SetInstallation
 	return err
 }
 
-const setInstallationURL = `-- name: SetInstallationURL :exec
-update installations set url = $1, updated_at = now() where service_id = $2 and environment_id = $3 and url is null
-`
-
-type SetInstallationURLParams struct {
-	Url           *string
-	ServiceID     string
-	EnvironmentID string
-}
-
-func (q *Queries) SetInstallationURL(ctx context.Context, arg SetInstallationURLParams) error {
-	_, err := q.db.Exec(ctx, setInstallationURL, arg.Url, arg.ServiceID, arg.EnvironmentID)
-	return err
-}
-
 const setReleaseIncludedKeys = `-- name: SetReleaseIncludedKeys :exec
 update releases set included_keys = $1 where id = $2
 `

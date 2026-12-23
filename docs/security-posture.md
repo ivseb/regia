@@ -5,6 +5,7 @@ La pagina per chi risponde della sicurezza delle applicazioni e non vuole legger
 | Riga | Che cosa vuol dire | Che cosa si può fare |
 |---|---|---|
 | Problemi già usati in attacchi | la vulnerabilità è nel catalogo KEV della CISA ed è ancora aperta | sollecitare chi ne risponde, o decidere sulla deroga chiesta |
+| Applicazioni da correggere subito | hanno un problema grave e da Internet ci si può arrivare | vedere da dove partire: [Che cosa si raggiunge da Internet](#che-cosa-si-raggiunge-da-internet) |
 | Richieste di accettare un rischio | una deroga aspetta una risposta | accettare (anche con una data più vicina), rifiutare, chiedere chiarimenti |
 | Problemi dichiarati senza effetti | qualcuno ha detto «non ci riguarda» o «falso positivo» e serve una seconda persona | confermare o dire perché va corretto |
 | Versioni senza il via libera | una versione è andata in produzione senza chiedere al gate, o nonostante il no | chiedere spiegazioni, segnare come vista |
@@ -27,6 +28,36 @@ Una decisione si vede subito e parte dopo sei secondi: fino ad allora si annulla
 
 Quando esce una notizia su un componente, **Dove usiamo…** dice in quali applicazioni c'è. Dice anche di quali applicazioni non si può escludere, perché manca l'elenco dei componenti di qualche parte: «non risulta» non vuol dire «non c'è».
 
+## Che cosa si raggiunge da Internet
+
+Lo stesso problema pesa in modo diverso secondo dove si trova. Un'applicazione aperta a tutti viene prima di una che si usa solo in ufficio. Si apre da **Sicurezza in sintesi → Da Internet**.
+
+**Che cosa è a rischio** disegna i percorsi: parte da Internet, mostra le applicazioni aperte che hanno un problema grave e, sotto, quelle a cui si arriva passando da lì. In cima c'è quella che conviene correggere per prima. Regia segue i collegamenti fra applicazioni già presenti in Architettura, al più tre passaggi, e prosegue solo da un'applicazione con un problema grave.
+
+| Priorità | Quando |
+|---|---|
+| **Subito** | il problema grave sta proprio in ciò che è aperto a Internet e niente lo ferma; oppure ci si arriva da un'applicazione così, e questa tiene dati delicati, è importante o ha un problema già usato in attacchi |
+| **Presto** | qualcosa lo rallenta: una protezione che lo ferma, un accesso riservato, un'applicazione meno importante lungo il percorso. Anche quando non si sa da dove si raggiunge, o quando il problema è già usato in attacchi ma l'applicazione è solo interna |
+| **Pianificato** | da Internet non ci si arriva |
+
+Accanto c'è sempre il perché, in parole. Se non si sa da dove si raggiunge un'applicazione, Regia lo dice e non la considera al sicuro. **Vedi che cosa fare** riunisce i fatti, chiede la correzione a chi ne risponde e, se l'intelligenza artificiale è accesa, spiega il caso con **Fatti consigliare** (vedi [Intelligenza artificiale](ai.md#2-livelli-e-funzioni)).
+
+### Completare ciò che manca
+
+**Da completare** riunisce le installazioni simili, per esempio tutte quelle con lo stesso dominio, e propone la risposta quando l'indirizzo o la piattaforma la suggeriscono. Una conferma vale per tutto il gruppo; niente cambia senza conferma. In fondo segnala ciò che non torna, per esempio un'applicazione segnata come isolata che altre usano.
+
+### Dove girano
+
+Una **piattaforma** è il posto dove girano le applicazioni: OpenShift, macchine virtuali, un servizio cloud. Si descrive una volta sola, con chi la fornisce (AWS, Google Cloud, Proxmox, il proprio data center), la zona, chi la aggiorna e quando finisce il supporto; poi si sceglie dall'elenco. Regia non si collega ai fornitori: le informazioni le scrivono le persone o la pipeline.
+
+### Protezioni
+
+Un firewall o un filtro delle richieste web può dare tempo. Conta solo se **blocca** (non se avvisa soltanto) e se qualcuno l'ha **provato** negli ultimi 180 giorni, o nel tempo indicato.
+
+- Da un problema grave si sceglie **Una protezione lo ferma** e si dice come lo si sa. La priorità scende da «Subito» a «Presto» e i giorni per correggere non si accorciano più per l'esposizione. Il problema resta da correggere.
+- Un problema già usato in attacchi non si considera mai fermato: chi attacca prova anche ad aggirare la protezione.
+- Quando la prova invecchia, la protezione smette di contare: tornano la priorità e la scadenza di prima. Se nel frattempo si era accettato un rischio per via di quella protezione, la sintesi chiede di decidere di nuovo.
+
 ## Le mie applicazioni
 
 La pagina di chi risponde di un'applicazione, in **DevSecOps → Le mie applicazioni**: che cosa ha chiesto la sicurezza (con la risposta lì accanto), che cosa scade e che cosa manca, applicazione per applicazione. La vede chi guida un team proprietario, anche senza il permesso di leggere le vulnerabilità di tutti; serve comunque quello di leggere gli elementi.
@@ -48,6 +79,8 @@ Nel gate di rilascio la regola **Rilievi del codice** ferma una versione con pas
 |---|---|
 | Chi legge le vulnerabilità (`vuln.read`) | la sintesi, la ricerca di un componente e il report |
 | Sicurezza (`devsecops.vuln`) | anche solleciti, domande, «Ho visto» e la conferma da seconda persona, mai su ciò che ha dichiarato |
+| Sicurezza (`devsecops.vuln`) | le protezioni: aggiungerle, provarle, dire quali problemi fermano |
+| Chi governa i rilasci (`release.manage`) e la sicurezza | le piattaforme e ciò che manca in «Da completare» |
 | Chi è indicato per approvare le deroghe | la decisione, dalla sintesi se la vede o da «Da fare» |
 | Chi guida il team proprietario | «Le mie applicazioni» e le risposte |
 | Amministratore dell'organizzazione | tutto, «d'ufficio» con la motivazione: vedi [L'amministratore agisce d'ufficio](admin-ex-officio.md) |

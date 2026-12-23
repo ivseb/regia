@@ -505,6 +505,10 @@ export default {
     "Vulnerabilities of a service with no application cannot be given an exception: link the service to an application first.",
   "errors.validation.devsecops.exception_too_long": "An exception can last {max} at most.",
   "errors.validation.devsecops.exception_until_past": "The exception's expiry must be in the future.",
+  "errors.validation.devsecops.platform_in_use": {
+    one: "{count} installation still runs here: first say where it went.",
+    other: "{count} installations still run here: first say where they went.",
+  },
   "errors.validation.devsecops.ask_nobody":
     "Nobody is responsible for this application: assign it a team with a lead, then ask.",
   "errors.validation.devsecops.ask_recent": "You already asked today: you can send one reminder a day.",

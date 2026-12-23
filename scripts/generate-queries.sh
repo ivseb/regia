@@ -68,7 +68,7 @@ if [ "$#" -eq 0 ]; then
         plansql opssql \
         deploysql coresql \
         vulnsql \
-        remedysql posturesql \
+        remedysql posturesql hostingsql \
         releasesql \
         pipelinesql devboardsql metricssql
 fi
@@ -148,7 +148,7 @@ run_one() {
         plansql|opssql) dir="internal/modules/devsecops/internal/$name" ;;
         deploysql|coresql) dir="internal/modules/devsecops/internal/$name" ;;
         vulnsql) dir="internal/modules/devsecops/internal/$name" ;;
-        remedysql|posturesql) dir="internal/modules/devsecops/internal/$name" ;;
+        remedysql|posturesql|hostingsql) dir="internal/modules/devsecops/internal/$name" ;;
         releasesql) dir="internal/modules/devsecops/internal/$name" ;;
         pipelinesql|devboardsql|metricssql) dir="internal/modules/devsecops/internal/$name" ;;
         approvalsql|policysql) dir="internal/engine/approval/internal/$name" ;;

@@ -10,6 +10,7 @@ import { SCHEDE_VULN, type VulnCard } from "./pages/vulnerabilities/vulnConfigTa
 import { lazy, Suspense } from "react";
 import { searchFlag, searchText, validateListSearch, type ListSearch, TAB_KEYS, type TabKey } from "./routeSearch";
 import { validatePosture } from "./lib/posture";
+import { validateReach } from "./lib/reach";
 import { NotFound } from "./components/NotFound";
 import { PERIODI, SOLO, type DashboardSearch } from "./lib/dashboard";
 import { isAction } from "./pages/guided/readyActionsModel";
@@ -402,6 +403,17 @@ const postureRoute = createRoute({
     return <SecurityPosturePage search={search} onSearch={(next) => navigate({ search: next, replace: true })} />;
   },
 });
+const ReachPage = lazyRouteComponent(() => import("./pages/reach/ReachPage"), "ReachPage");
+const reachRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/devsecops/reach",
+  validateSearch: validateReach,
+  component: function ReachRoute() {
+    const search = reachRoute.useSearch();
+    const navigate = reachRoute.useNavigate();
+    return <ReachPage search={search} onSearch={(next) => navigate({ search: next, replace: true })} />;
+  },
+});
 const developmentRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/devsecops/development",
@@ -664,6 +676,7 @@ const devsecopsRoutes = [
   createRoute({ getParentRoute: () => rootRoute, path: "/devsecops", component: DeciderePage }),
   cruscottoRoute,
   postureRoute,
+  reachRoute,
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/my-applications",

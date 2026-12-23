@@ -53,6 +53,8 @@ function detail(o: Posture, key: LineKey): string {
       }`;
     case "coverage":
       return tr("posture.s.coverage", { total: o.coverage.length });
+    case "reach":
+      return o.reach.soon ? tr("reach.lineSoon", { count: o.reach.soon }) : tr("reach.lineCalm");
     case "requests":
     case "closures":
     case "expiring":
@@ -80,10 +82,13 @@ export function sentences(o: Posture, s: PostureSearch): Sentence[] {
     return {
       key,
       n: key === "trend" ? trendDetail(o).n : String(n),
-      text: tr(`posture.l.${key}${important(key) ? "Important" : ""}` as Key, { count: n }),
+      text:
+        key === "reach"
+          ? tr("reach.line", { count: n })
+          : tr(`posture.l.${key}${important(key) ? "Important" : ""}` as Key, { count: n }),
       detail: detail(o, key),
       waiting: waiting(o, key),
-      urgent: key === "exploited",
+      urgent: key === "exploited" || key === "reach",
     };
   });
 }

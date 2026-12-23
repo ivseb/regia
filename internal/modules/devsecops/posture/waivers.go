@@ -24,7 +24,11 @@ var severities = []string{"", "low", "medium", "high", "critical"}
 // waivers raccoglie i rischi da accettare o rifiutare e quelli accettati che stanno per scadere.
 func (b *builder) waivers(ctx context.Context) error {
 	today := b.s.Today()
-	rows, err := b.q.Waivers(ctx, posturesql.WaiversParams{Ids: b.sc.ids, Until: today.AddDate(0, 0, waiverHorizonDays)})
+	lost, unprotected, err := b.lostShields(ctx)
+	if err != nil {
+		return err
+	}
+	rows, err := b.q.Waivers(ctx, posturesql.WaiversParams{Ids: b.sc.ids, Until: today.AddDate(0, 0, waiverHorizonDays), Also: unprotected})
 	if err != nil {
 		return err
 	}
@@ -43,6 +47,9 @@ func (b *builder) waivers(ctx context.Context) error {
 			Pending: r.Status == "pending", Plan: r.Kind == vulns.KindPlan, Worst: severities[r.Worst], Exploited: r.Kev, CVEs: r.Cves, Packages: r.Packages,
 			RequestedBy: r.RequestedBy, RequestedAt: r.RequestedAt, Renewals: int(r.RenewalCount), Renewing: r.Renewing, Waiting: []string{},
 			Then: append([]string{}, r.NextSteps...), Ask: b.byKey[askKey{AskWaiver, r.ID}]}
+		if !w.Pending {
+			w.LostProtection = lost[r.ID]
+		}
 		if r.MaxDays != nil {
 			w.MaxDays = int(*r.MaxDays)
 		}
@@ -66,14 +73,31 @@ func (b *builder) waivers(ctx context.Context) error {
 	return nil
 }
 
+// lostShields dice quali rischi accettati contavano su una protezione che non vale più, e quale: sono da ridecidere
+// subito, non alla scadenza.
+func (b *builder) lostShields(ctx context.Context) (map[string]string, []string, error) {
+	rows, err := b.q.LostShields(ctx, b.sc.ids)
+	if err != nil {
+		return nil, nil, err
+	}
+	names, ids := make(map[string]string, len(rows)), make([]string, 0, len(rows))
+	for _, r := range rows {
+		names[r.ID] = r.Protection
+		ids = append(ids, r.ID)
+	}
+	return names, ids, nil
+}
+
 func waiverRank(w Waiver) int {
 	switch {
 	case w.Pending && w.CanDecide:
 		return 0
 	case w.Pending:
 		return 1
+	case w.LostProtection != "":
+		return 2
 	}
-	return 2
+	return 3
 }
 
 // renewal dice se la deroga si può rinnovare adesso, o da quando.

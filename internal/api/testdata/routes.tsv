@@ -42,6 +42,8 @@ DELETE /api/v1/devsecops/github/integrations/{id}	devsecops	adminSession	tenant-
 DELETE /api/v1/devsecops/github/integrations/{id}/actions-app	devsecops	adminSession	tenant-admin
 DELETE /api/v1/devsecops/gitlab/integrations/{id}	devsecops	adminSession	tenant-admin
 DELETE /api/v1/devsecops/pipeline-profiles/{id}	devsecops	adminSession	tenant-admin
+DELETE /api/v1/devsecops/platforms/{id}	devsecops	inTenant	tenant-actor
+DELETE /api/v1/devsecops/protections/{id}	devsecops	inTenant	tenant-actor
 DELETE /api/v1/devsecops/servicenow/integrations/{id}	devsecops	adminSession	tenant-admin
 DELETE /api/v1/devsecops/sonar/integrations/{id}	devsecops	adminSession	tenant-admin
 DELETE /api/v1/devsecops/vuln/recipes/{id}	devsecops	inTenant	tenant-actor
@@ -341,6 +343,7 @@ GET /api/v1/devsecops/pipeline-profiles/{id}	devsecops	adminOnly	tenant-admin
 GET /api/v1/devsecops/pipeline-profiles/{id}/export	devsecops	adminOnly	tenant-admin
 GET /api/v1/devsecops/pipeline-profiles/{id}/versions/{n}	devsecops	adminOnly	tenant-admin
 GET /api/v1/devsecops/pipelines	devsecops	read	tenant-actor
+GET /api/v1/devsecops/platforms	devsecops	inTenant	tenant-actor
 GET /api/v1/devsecops/policy	devsecops	inTenant	tenant-actor
 GET /api/v1/devsecops/policy/diff	devsecops	inTenant	tenant-actor
 GET /api/v1/devsecops/policy/versions	devsecops	inTenant	tenant-actor
@@ -349,6 +352,9 @@ GET /api/v1/devsecops/posture	devsecops	inTenant	tenant-actor
 GET /api/v1/devsecops/posture/library	devsecops	inTenant	tenant-actor
 GET /api/v1/devsecops/posture/monthly	devsecops	inTenant	tenant-actor
 GET /api/v1/devsecops/promotion	devsecops	inTenant	tenant-actor
+GET /api/v1/devsecops/protections	devsecops	inTenant	tenant-actor
+GET /api/v1/devsecops/reach	devsecops	inTenant	tenant-actor
+GET /api/v1/devsecops/reach/missing	devsecops	inTenant	tenant-actor
 GET /api/v1/devsecops/release-board	devsecops	read	tenant-actor
 GET /api/v1/devsecops/release-settings	devsecops	inTenant	tenant-actor
 GET /api/v1/devsecops/releases	devsecops	inTenant	tenant-actor
@@ -926,6 +932,7 @@ POST /api/v1/ai/proposals/{id}/confirm	core	inTenant	tenant-actor
 POST /api/v1/ai/proposals/{id}/reject	core	inTenant	tenant-actor
 POST /api/v1/ai/providers	core	adminSession	tenant-admin
 POST /api/v1/ai/providers/{id}/test	core	adminSession	tenant-admin
+POST /api/v1/ai/reach-advice	core	inTenant	tenant-actor
 POST /api/v1/ai/release-notes	devsecops	inTenant	tenant-actor
 POST /api/v1/approval-conditions/{id}/met	core	inTenant	tenant-actor
 POST /api/v1/approval-conditions/{id}/reopen	core	inTenant	tenant-actor
@@ -1095,10 +1102,15 @@ POST /api/v1/devsecops/pipeline-checks	devsecops	can(rbac.DevsecopsWrite)	tenant
 POST /api/v1/devsecops/pipeline-profiles	devsecops	adminSession	tenant-admin
 POST /api/v1/devsecops/pipeline-profiles/import	devsecops	adminSession	tenant-admin
 POST /api/v1/devsecops/pipeline-profiles/validate	devsecops	adminOnly	tenant-admin
+POST /api/v1/devsecops/platforms	devsecops	inTenant	tenant-actor
 POST /api/v1/devsecops/policy/impact	devsecops	inTenant	tenant-actor
 POST /api/v1/devsecops/posture/asks	devsecops	inTenant	tenant-actor
 POST /api/v1/devsecops/posture/asks/{id}/answer	devsecops	inTenant	tenant-actor
 POST /api/v1/devsecops/posture/installs/{id}/seen	devsecops	inTenant	tenant-actor
+POST /api/v1/devsecops/protections	devsecops	inTenant	tenant-actor
+POST /api/v1/devsecops/protections/{id}/blocks	devsecops	inTenant	tenant-actor
+POST /api/v1/devsecops/protections/{id}/verify	devsecops	inTenant	tenant-actor
+POST /api/v1/devsecops/reach/missing	devsecops	inTenant	tenant-actor
 POST /api/v1/devsecops/release-items/{id}/remove	devsecops	inTenant	tenant-actor
 POST /api/v1/devsecops/release-plans	devsecops	inTenant	tenant-actor
 POST /api/v1/devsecops/release-plans/{id}/cancel	devsecops	inTenant	tenant-actor
@@ -1567,8 +1579,10 @@ PUT /api/v1/devsecops/github/integrations/{id}/repositories/{repo}/tag-filter	de
 PUT /api/v1/devsecops/gitlab/integrations/{id}/projects/{project}	devsecops	adminSession	tenant-admin
 PUT /api/v1/devsecops/ops/settings	devsecops	h	tenant-actor
 PUT /api/v1/devsecops/pipeline-profiles/{id}	devsecops	adminSession	tenant-admin
+PUT /api/v1/devsecops/platforms/{id}	devsecops	inTenant	tenant-actor
 PUT /api/v1/devsecops/policy	devsecops	inTenant	tenant-actor
 PUT /api/v1/devsecops/posture/monthly	devsecops	inTenant	tenant-actor
+PUT /api/v1/devsecops/protections/{id}	devsecops	inTenant	tenant-actor
 PUT /api/v1/devsecops/release-plans/{id}	devsecops	inTenant	tenant-actor
 PUT /api/v1/devsecops/release-settings	devsecops	inTenant	tenant-actor
 PUT /api/v1/devsecops/releases/{id}/change	devsecops	inTenant	tenant-actor

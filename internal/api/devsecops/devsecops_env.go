@@ -62,7 +62,7 @@ func (s *Server) envMatrix(w http.ResponseWriter, r *http.Request, p *auth.Princ
 // origine, ambiente, esposizione, testo e dismesse (retired=1).
 func (s *Server) envInstallations(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
-	fl := devsecops.InstallationFilter{Team: q.Get("team"), Origin: q.Get("origin"), Env: q.Get("environment"), Q: q.Get("q"), Exposure: q.Get("exposure"), Retired: q.Get("retired") == "1"}
+	fl := devsecops.InstallationFilter{Team: q.Get("team"), Origin: q.Get("origin"), Env: q.Get("environment"), Q: q.Get("q"), Exposure: q.Get("exposure"), Platform: q.Get("platform"), Retired: q.Get("retired") == "1"}
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		return s.DevSecOps.AllInstallations(r.Context(), tx, shared.ActorOf(r, p), fl)
 	})

@@ -34,7 +34,7 @@ export default {
   "environments.installazioni.indirizzo": "Address",
   "environments.installazioni.esposizione": "Exposure",
   "environments.installazioni.exposure_help":
-    "If it is on the Internet, the service's vulnerabilities have shorter deadlines.",
+    "If it is on the Internet, the service's vulnerabilities have shorter deadlines, except those stopped by a protection.",
   "environments.installazioni.esposizione.ignota": "Not given",
   "environments.installazioni.esposizione.internal": "Internal network only",
   "environments.installazioni.esposizione.internet": "On the Internet",
@@ -49,4 +49,13 @@ export default {
   "environments.versioni.runs_in": "runs in {ambienti}",
   "environments.versioni.does_not_run": "runs nowhere",
   "environments.versioni.tutte": "All releases of the application",
+  "environments.installazioni.esposizione.restricted": "On the Internet, only with a VPN or a login",
+  "environments.installazioni.esposizione.isolated": "Nobody from outside",
+  "environments.installazioni.add_address": "Add another address",
+  "environments.installazioni.address_n": "Address {n}",
+  "environments.installazioni.who_reaches_n": "Who reaches address {n}",
+  "environments.installazioni.remove_address": "Remove",
+  "environments.installazioni.remove_address_n": "Remove address {n}",
+  "environments.installazioni.piattaforma": "Where it runs",
+  "environments.installazioni.on_platform": "on {name}",
 } satisfies Source;

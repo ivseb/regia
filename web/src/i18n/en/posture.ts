@@ -371,4 +371,6 @@ export default {
   "posture.notif.closure": "{actor} says a problem in {key} does not count: <f>your confirmation is needed</f>",
   "posture.notif.closureYes": "{actor} agrees: the problem in {key} does not count",
   "posture.notif.closureNo": "{actor} does not agree: the problem in {key} has to be fixed",
+  "posture.i.lost": "“{name}” used to stop this problem and can no longer be relied on: decide again.",
+  "posture.m.q.reach": "{by} asks you to fix it: it can be reached from the Internet.",
 } satisfies Source;

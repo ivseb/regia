@@ -96,9 +96,6 @@ returning id::text as id, (xmax = 0)::boolean as inserted;
 -- name: SetInstallationHealth :exec
 update installations set health = sqlc.arg(health) where service_id = sqlc.arg(service_id) and environment_id = sqlc.arg(environment_id) and signal_at <= sqlc.arg(at);
 
--- name: SetInstallationURL :exec
-update installations set url = sqlc.arg(url), updated_at = now() where service_id = sqlc.arg(service_id) and environment_id = sqlc.arg(environment_id) and url is null;
-
 -- name: ChangeNumberAndEnvironment :one
 select c.number, e.name from changes c, environments e where c.id = sqlc.arg(change_id) and e.id = sqlc.arg(environment_id);
 

@@ -41,7 +41,13 @@ func (s *Service) SecurityPosture(ctx context.Context, tx pgx.Tx, actor engine.A
 		}
 	}
 	out.Applications = len(kept)
-	b := &builder{s: s, q: posturesql.New(tx), tx: tx, actor: actor, f: f, sc: newScope(kept), out: out, now: out.At}
+	g, err := s.wholeGraph(ctx, tx, actor, f, all)
+	if err != nil {
+		return nil, err
+	}
+	inScope := newScope(kept)
+	out.Reach = g.solve(func(a *ReachApp) bool { return inScope.byID[a.Application.ID] != nil }).Counts
+	b := &builder{s: s, q: posturesql.New(tx), tx: tx, actor: actor, f: f, sc: inScope, out: out, now: out.At}
 	for _, step := range []func(context.Context) error{b.asks, b.exploited, b.installs, b.waivers, b.closures, b.coverage, b.trend, b.decided, b.silent, b.deadlines} {
 		if err := step(ctx); err != nil {
 			return nil, err

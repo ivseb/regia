@@ -277,6 +277,8 @@ func isReadOnlyPost(path string) bool {
 		path == "/api/v1/ai/card" || path == "/api/v1/ai/card/triage" ||
 		// Note di rilascio per il business: una proposta da leggere, non salvata.
 		path == "/api/v1/ai/release-notes" ||
+		// Consiglio su un'applicazione a rischio: si legge e basta.
+		path == "/api/v1/ai/reach-advice" ||
 		// GRC assistito: proposte e bozze sono letture (le decisioni e i salvataggi pubblicano).
 		path == "/api/v1/ai/grc/map" || path == "/api/v1/ai/grc/draft" || path == "/api/v1/ai/grc/notice"
 }

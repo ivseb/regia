@@ -41,9 +41,14 @@ func (q *Queries) AddSupplierUnit(ctx context.Context, name string) error {
 }
 
 const addressInstallations = `-- name: AddressInstallations :exec
-update installations i set exposure = case when sv.name in ('web-spedizioni', 'portale-partner') and e.is_production then 'internet' else 'internal' end,
-  url = 'https://' || sv.name || case when e.name = 'produzione' then '' else '-' || e.name end || '.esempio.test'
-from services sv, environments e where sv.id = i.service_id and e.id = i.environment_id and i.tenant_id = app_tenant() and sv.name <> 'app-corrieri'
+with described as (
+  select i.id, case when sv.name in ('web-spedizioni', 'portale-partner') and e.is_production then 'internet' else 'internal' end as exposure,
+    'https://' || sv.name || case when e.name = 'produzione' then '' else '-' || e.name end || '.esempio.test' as url
+  from installations i join services sv on sv.tenant_id = i.tenant_id and sv.id = i.service_id
+  join environments e on e.tenant_id = i.tenant_id and e.id = i.environment_id
+  where i.tenant_id = app_tenant() and sv.name <> 'app-corrieri')
+update installations i set exposure = d.exposure, url = d.url, addresses = jsonb_build_array(jsonb_build_object('url', d.url, 'exposure', d.exposure, 'note', ''))
+from described d where i.id = d.id and i.tenant_id = app_tenant()
 `
 
 func (q *Queries) AddressInstallations(ctx context.Context) error {

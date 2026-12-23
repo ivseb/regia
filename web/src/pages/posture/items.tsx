@@ -243,6 +243,9 @@ export function WaiverRow({ w, d, onWaiver }: { w: Waiver; d: Decisions; onWaive
           : t(w.days_left < 0 ? "posture.i.expired" : "posture.i.expires", { date: giorno(w.until) })}
         {!w.pending && <> {expiryNote(w)}</>}
       </span>
+      {w.lost_protection && (
+        <strong className="font-semibold text-flag">{t("posture.i.lost", { name: w.lost_protection })}</strong>
+      )}
       {w.pending && !w.can_decide && w.waiting.length > 0 && (
         <span className="text-muted">{t("posture.i.waits", { names: w.waiting.join(", ") })}</span>
       )}

@@ -159,4 +159,13 @@ export default {
   "settings.audit.action.devsecops.ops_settings": "Operation limits changed",
   "settings.audit.action.devsecops.ops_request": "Operation requested",
   "settings.audit.action.devsecops.ops_status": "Operation status updated by CI",
+  "settings.audit.action.devsecops.platform.create": "Platform added",
+  "settings.audit.action.devsecops.platform.update": "Platform changed",
+  "settings.audit.action.devsecops.platform.archive": "Platform removed from the list",
+  "settings.audit.action.devsecops.protection.create": "Protection added",
+  "settings.audit.action.devsecops.protection.update": "Protection changed",
+  "settings.audit.action.devsecops.protection.archive": "Protection removed",
+  "settings.audit.action.devsecops.protection.verify": "Protection tested",
+  "settings.audit.action.devsecops.protection.block": "Problem declared stopped by a protection",
+  "settings.audit.action.devsecops.protection.unblock": "Problem no longer stopped by a protection",
 } satisfies Translation<typeof it>;

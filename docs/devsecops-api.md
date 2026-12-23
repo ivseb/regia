@@ -232,6 +232,7 @@ Una versione in esecuzione (o tentata) in un ambiente. Con `external_ref` (es. l
 
 Un deploy riuscito crea l'**installazione** del servizio in quell'ambiente, o ne cambia la versione. Campi facoltativi:
 - `url`: l'indirizzo a cui risponde. Vale solo se nessuno l'ha già scritto in Regia.
+- `exposure`: chi lo raggiunge, `internet`, `restricted` (VPN o accesso), `internal` o `isolated`. `platform`: il nome di una piattaforma già descritta in Regia. Valgono solo se in Regia mancano; un nome di piattaforma sconosciuto si ignora.
 - `change_number`, `change_title`, `change_aliases`: il change che ha autorizzato l'arrivo in questo ambiente. Se la versione non era mai stata pubblicata, Regia la registra, così la certificazione del change la contiene.
 - `requested_by`, `approved_by`, `approved_at`: chi l'ha chiesto e chi l'ha approvato.
 - `health`: `healthy`, `degraded` o `unknown`, se chi installa lo sa.

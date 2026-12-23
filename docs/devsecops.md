@@ -67,7 +67,7 @@ Una riga per prodotto e una colonna per ambiente. In ogni casella le vulnerabili
 
 - **I prodotti senza problemi** stanno dietro un pulsante.
 - **Gli ambienti temporanei** hanno una tabella loro, con il ramo da cui vengono e la scadenza.
-- **Indirizzi e installazioni** è l'elenco di ogni installazione, con indirizzo ed esposizione.
+- **Indirizzi e installazioni** è l'elenco di ogni installazione, con indirizzo, esposizione e piattaforma. Che cosa cambia per la sicurezza: [Che cosa si raggiunge da Internet](security-posture.md#che-cosa-si-raggiunge-da-internet).
 
 ## Vulnerabilità
 

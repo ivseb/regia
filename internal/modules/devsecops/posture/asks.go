@@ -22,6 +22,7 @@ const (
 	AskRelease   = "release"   // spiegare una versione uscita senza il via libera
 	AskWaiver    = "waiver"    // chiarire una deroga
 	AskControl   = "control"   // collegare un controllo mancante
+	AskReach     = "reach"     // correggere un'applicazione a cui si può arrivare da Internet
 )
 
 // askEvery: la stessa cosa non si sollecita più di una volta al giorno.
@@ -50,22 +51,27 @@ type Ask struct {
 type askKey struct{ kind, id string }
 
 // asks legge le domande delle applicazioni guardate, la più recente per ogni cosa.
-func (b *builder) asks(ctx context.Context) error {
-	rows, err := b.q.Asks(ctx, posturesql.AsksParams{Ids: b.sc.ids, Since: stamp(b.now.AddDate(0, 0, -2*maxDays))})
+func (b *builder) asks(ctx context.Context) (err error) {
+	b.byKey, err = loadAsks(ctx, b.q, b.sc.ids, b.now)
+	return err
+}
+
+func loadAsks(ctx context.Context, q *posturesql.Queries, ids []string, now time.Time) (map[askKey]*Ask, error) {
+	rows, err := q.Asks(ctx, posturesql.AsksParams{Ids: ids, Since: stamp(now.AddDate(0, 0, -2*maxDays))})
 	if err != nil {
-		return err
+		return nil, err
 	}
-	b.byKey = map[askKey]*Ask{}
+	byKey := map[askKey]*Ask{}
 	for _, r := range rows {
 		a := &Ask{ID: r.ID, Kind: r.Kind, Application: r.ApplicationID, Deployment: r.DeploymentID, Exception: r.ExceptionID, Message: r.Message,
 			AskedBy: r.AskedBy, AskedAt: moment(r.AskedAt), RemindedAt: moment(r.RemindedAt), Answer: r.Answer, AnsweredBy: r.AnsweredBy, AnsweredAt: moment(r.AnsweredAt),
 			ClosedBy: r.ClosedBy, ClosedAt: moment(r.ClosedAt), CloseNote: r.CloseNote}
 		k := askKey{a.Kind, a.target()}
-		if b.byKey[k] == nil {
-			b.byKey[k] = a
+		if byKey[k] == nil {
+			byKey[k] = a
 		}
 	}
-	return nil
+	return byKey, nil
 }
 
 func (a *Ask) target() string {
@@ -143,7 +149,7 @@ func (s *Service) askSubject(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	q, sub := posturesql.New(tx), &askSubject{app: in.Target}
 	switch in.Kind {
-	case AskExploited, AskControl:
+	case AskExploited, AskControl, AskReach:
 	case AskRelease:
 		app, err := q.DeploymentApplication(ctx, in.Target)
 		if err != nil {

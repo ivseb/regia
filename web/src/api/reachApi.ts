@@ -1,0 +1,174 @@
+// Che cosa si raggiunge da Internet (internal/api/devsecops/devsecops_reach.go): la mappa, ciò che manca per
+// disegnarla, le piattaforme su cui girano le applicazioni e le protezioni che stanno davanti.
+import { call, q } from "./";
+import { queryString } from "../http";
+import type { AIStatus } from "./aiApi";
+import type { App, Ask } from "./postureApi";
+import type { ExposureBlock } from "../components/environments";
+
+export type Priority = "" | "now" | "soon" | "planned";
+export type Why =
+  | "open"
+  | "inside"
+  | "reached"
+  | "data"
+  | "important"
+  | "kev"
+  | "shielded"
+  | "restricted"
+  | "unknown"
+  | "internal"
+  | "isolated";
+export type ReachProblem = {
+  cve: string;
+  package: string;
+  summary: string;
+  fixed_in: string;
+  kev: boolean;
+  open: boolean;
+  shielded: boolean;
+  due_at: string | null;
+};
+export type ReachApp = {
+  application: App;
+  reach: ExposureBlock;
+  unknown: boolean;
+  environments: string[];
+  platforms: string[];
+  protections: string[];
+  idle: string[];
+  data: boolean;
+  priority: Priority;
+  why: Why[];
+  problems: ReachProblem[];
+  grave: number;
+  due_at: string | null;
+  via: string[];
+  ask: Ask | null;
+};
+export type ReachNode = ReachApp & { reached: ReachNode[] };
+export type ReachBranch = ReachNode & { frees: number; total: number };
+export type ReachCounts = {
+  now: number;
+  soon: number;
+  planned: number;
+  open: number;
+  unknown: number;
+  reached: number;
+};
+export type ReachMap = {
+  at: string;
+  counts: ReachCounts;
+  branches: ReachBranch[];
+  others: ReachApp[];
+  crossed: ReachApp[];
+  healthy: ReachApp[];
+  area_options: { id: string; name: string }[];
+  supplier_options: string[];
+  platforms: string[];
+  secures: boolean;
+};
+export type ReachFilter = { area?: string; supplier?: string; scope?: "all"; platform?: string; mine?: boolean };
+
+export type Undescribed = {
+  id: string;
+  service: string;
+  environment: string;
+  production: boolean;
+  url: string;
+  application_key: string;
+  application: string;
+  exposure: ExposureBlock;
+  odd?: "private_address" | "public_address" | "isolated_called";
+};
+export type Source = "" | "private" | "network" | "public" | "same" | "card";
+export type Group = {
+  network: string;
+  hosting: string;
+  exposure: ExposureBlock;
+  exposure_from: Source;
+  platform_id: string;
+  platform: string;
+  platform_from: Source;
+  no_exposure: boolean;
+  no_platform: boolean;
+  sure: boolean;
+  items: Undescribed[];
+};
+export type Missing = {
+  groups: Group[];
+  odd: Undescribed[];
+  no_exposure: number;
+  no_platform: number;
+  total: number;
+  can_manage: boolean;
+};
+
+export const PLATFORM_KINDS = ["openshift", "kubernetes", "vm", "physical", "cloud_service", "saas", "other"] as const;
+export const PROVIDERS = ["on_premises", "aws", "azure", "google", "proxmox", "vmware", "supplier", "other"] as const;
+export type PlatformInput = {
+  name: string;
+  kind: (typeof PLATFORM_KINDS)[number];
+  provider: "" | (typeof PROVIDERS)[number];
+  location: string;
+  patched_by: "" | "us" | "provider";
+  team_id: string;
+  end_of_support: string;
+  note: string;
+};
+export type Platform = PlatformInput & {
+  id: string;
+  team: string;
+  installations: number;
+  applications: number;
+  open: number;
+};
+
+export const PROTECTION_KINDS = ["waf", "firewall", "access"] as const;
+export type ProtectionInput = {
+  name: string;
+  kind: (typeof PROTECTION_KINDS)[number];
+  mode: "block" | "watch";
+  team_id: string;
+  note: string;
+  verify_days: number;
+  platforms: string[];
+  installations: string[];
+};
+export type Protection = ProtectionInput & {
+  id: string;
+  team: string;
+  works: boolean;
+  state: "" | "watching" | "never" | "expired";
+  verified_at: string;
+  verified_by: string;
+  verified_note: string;
+  valid_until: string;
+  applications: number;
+  blocks: { cve: string; note: string; by: string; at: string }[];
+};
+type List<T> = { items: T[]; can_manage: boolean };
+
+const B = "/devsecops/reach";
+type Saved = { id: string };
+
+export const reachApi = {
+  map: (f: ReachFilter) => call<ReachMap>("GET", B + queryString(f, "1")),
+  missing: (all: boolean) => call<Missing>("GET", `${B}/missing${queryString({ scope: all ? "all" : undefined })}`),
+  describe: (installations: string[], exposure: ExposureBlock, platform_id: string) =>
+    call<{ count: number }>("POST", `${B}/missing`, { installations, exposure, platform_id }),
+  platforms: () => call<List<Platform>>("GET", "/devsecops/platforms"),
+  savePlatform: (id: string, p: PlatformInput) =>
+    id ? call<Saved>("PUT", `/devsecops/platforms/${q(id)}`, p) : call<Saved>("POST", "/devsecops/platforms", p),
+  archivePlatform: (id: string) => call<void>("DELETE", `/devsecops/platforms/${q(id)}`),
+  protections: () => call<List<Protection>>("GET", "/devsecops/protections"),
+  saveProtection: (id: string, p: ProtectionInput) =>
+    id ? call<Saved>("PUT", `/devsecops/protections/${q(id)}`, p) : call<Saved>("POST", "/devsecops/protections", p),
+  archiveProtection: (id: string) => call<void>("DELETE", `/devsecops/protections/${q(id)}`),
+  verify: (id: string, note: string, at?: string) =>
+    call<void>("POST", `/devsecops/protections/${q(id)}/verify`, { note, at: at ?? "" }),
+  block: (id: string, cve: string, stops: boolean, note: string) =>
+    call<void>("POST", `/devsecops/protections/${q(id)}/blocks`, { cve, stops, note }),
+  advice: (application: string) =>
+    call<{ text: string; status: AIStatus }>("POST", "/ai/reach-advice", { application }),
+};

@@ -46,6 +46,7 @@ export function useDecisions(): Decisions {
           if (text) setToast({ text });
           await Promise.all([
             qc.invalidateQueries({ queryKey: ["posture"] }),
+            qc.invalidateQueries({ queryKey: ["reach"] }),
             qc.invalidateQueries({ queryKey: ["vuln"] }),
             qc.invalidateQueries({ queryKey: ["todo"] }),
           ]);

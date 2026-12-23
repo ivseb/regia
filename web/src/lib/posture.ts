@@ -5,6 +5,7 @@ import { searchFlag, searchText } from "../routeSearch.ts";
 
 export const LINES = [
   "exploited",
+  "reach",
   "requests",
   "closures",
   "unapproved",
@@ -101,6 +102,8 @@ export function count(o: Posture, line: LineKey): number {
   switch (line) {
     case "exploited":
       return o.exploited.length;
+    case "reach":
+      return o.reach.now;
     case "requests":
       return requests(o).length;
     case "closures":

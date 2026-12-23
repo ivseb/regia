@@ -166,4 +166,13 @@ export default {
   "settings.audit.action.devsecops.ops_settings": "Limiti delle operazioni modificati",
   "settings.audit.action.devsecops.ops_request": "Operazione richiesta",
   "settings.audit.action.devsecops.ops_status": "Stato di un'operazione aggiornato dal CI",
+  "settings.audit.action.devsecops.platform.create": "Piattaforma aggiunta",
+  "settings.audit.action.devsecops.platform.update": "Piattaforma modificata",
+  "settings.audit.action.devsecops.platform.archive": "Piattaforma tolta dall'elenco",
+  "settings.audit.action.devsecops.protection.create": "Protezione aggiunta",
+  "settings.audit.action.devsecops.protection.update": "Protezione modificata",
+  "settings.audit.action.devsecops.protection.archive": "Protezione tolta",
+  "settings.audit.action.devsecops.protection.verify": "Protezione provata",
+  "settings.audit.action.devsecops.protection.block": "Problema dichiarato fermato da una protezione",
+  "settings.audit.action.devsecops.protection.unblock": "Problema non più fermato da una protezione",
 } satisfies Source;

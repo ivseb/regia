@@ -532,6 +532,10 @@ export default {
     "Le vulnerabilità di un servizio senza applicazione non si possono mettere in eccezione: associa prima il servizio a un'applicazione.",
   "errors.validation.devsecops.exception_too_long": "Un'eccezione dura al massimo {max}.",
   "errors.validation.devsecops.exception_until_past": "La scadenza dell'eccezione deve essere nel futuro.",
+  "errors.validation.devsecops.platform_in_use": {
+    one: "Ci gira ancora {count} installazione: prima indica dove è andata.",
+    other: "Ci girano ancora {count} installazioni: prima indica dove sono andate.",
+  },
   "errors.validation.devsecops.ask_nobody":
     "Nessuno risponde di questa applicazione: assegnale un team con un referente, poi chiedi.",
   "errors.validation.devsecops.ask_recent": "L'hai già chiesto oggi: si può sollecitare una volta al giorno.",

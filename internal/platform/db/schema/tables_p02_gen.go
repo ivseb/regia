@@ -2,6 +2,42 @@
 
 package schema
 
+// PortfolioSettings descrive public.portfolio_settings.
+var PortfolioSettings = struct {
+	TableName      string
+	TenantID       Column
+	MandatoryFirst Column
+	BudgetCents    Column
+	EstimateBasis  Column
+	ExcludedPhases Column
+	RankRoles      Column
+	UpdatedBy      Column
+	UpdatedAt      Column
+}{
+	TableName:      "portfolio_settings",
+	TenantID:       Column{"tenant_id", "uuid", false},
+	MandatoryFirst: Column{"mandatory_first", "boolean", false},
+	BudgetCents:    Column{"budget_cents", "bigint", true},
+	EstimateBasis:  Column{"estimate_basis", "text", false},
+	ExcludedPhases: Column{"excluded_phases", "text[]", false},
+	RankRoles:      Column{"rank_roles", "text[]", false},
+	UpdatedBy:      Column{"updated_by", "uuid", true},
+	UpdatedAt:      Column{"updated_at", "timestamp with time zone", false},
+}
+
+// PrivacyDpiaControls descrive public.privacy_dpia_controls.
+var PrivacyDpiaControls = struct {
+	TableName string
+	TenantID  Column
+	DpiaID    Column
+	ControlID Column
+}{
+	TableName: "privacy_dpia_controls",
+	TenantID:  Column{"tenant_id", "uuid", false},
+	DpiaID:    Column{"dpia_id", "uuid", false},
+	ControlID: Column{"control_id", "uuid", false},
+}
+
 // PrivacyDpiaRisks descrive public.privacy_dpia_risks.
 var PrivacyDpiaRisks = struct {
 	TableName string
@@ -522,4 +558,40 @@ var ProjectSettings = struct {
 	ToleranceBudgetPct: Column{"tolerance_budget_pct", "numeric(5,2)", false},
 	QualityBlockersMax: Column{"quality_blockers_max", "integer", false},
 	BudgetTranches:     Column{"budget_tranches", "boolean", true},
+}
+
+// ProtectionBlocks descrive public.protection_blocks.
+var ProtectionBlocks = struct {
+	TableName    string
+	TenantID     Column
+	ProtectionID Column
+	Cve          Column
+	Note         Column
+	DeclaredBy   Column
+	DeclaredAt   Column
+}{
+	TableName:    "protection_blocks",
+	TenantID:     Column{"tenant_id", "uuid", false},
+	ProtectionID: Column{"protection_id", "uuid", false},
+	Cve:          Column{"cve", "text", false},
+	Note:         Column{"note", "text", false},
+	DeclaredBy:   Column{"declared_by", "uuid", true},
+	DeclaredAt:   Column{"declared_at", "timestamp with time zone", false},
+}
+
+// ProtectionTargets descrive public.protection_targets.
+var ProtectionTargets = struct {
+	TableName      string
+	TenantID       Column
+	ID             Column
+	ProtectionID   Column
+	PlatformID     Column
+	InstallationID Column
+}{
+	TableName:      "protection_targets",
+	TenantID:       Column{"tenant_id", "uuid", false},
+	ID:             Column{"id", "uuid", false},
+	ProtectionID:   Column{"protection_id", "uuid", false},
+	PlatformID:     Column{"platform_id", "uuid", true},
+	InstallationID: Column{"installation_id", "uuid", true},
 }

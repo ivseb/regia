@@ -116,6 +116,10 @@ type Deployment struct {
 	ExternalRef string    `json:"external_ref,omitempty"`
 	// URL è l'indirizzo a cui risponde l'installazione. Vale solo se nessuno l'ha già scritto.
 	URL string `json:"url,omitempty"`
+	// Exposure (internet, restricted, internal, isolated) e Platform (il nome di una piattaforma già descritta) dicono da
+	// dove si raggiunge e su che cosa gira. Anche questi valgono solo se nessuno li ha già scritti.
+	Exposure string `json:"exposure,omitempty"`
+	Platform string `json:"platform,omitempty"`
 	// Il change e l'approvazione che hanno autorizzato l'arrivo in questo ambiente. Se mancano valgono
 	// quelli del rilascio della stessa versione.
 	ChangeNumber  string     `json:"change_number,omitempty"`

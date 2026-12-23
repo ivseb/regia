@@ -54,11 +54,18 @@ func (s *Service) load(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Fil
 			return nil, engine.ErrForbidden
 		}
 	}
+	return s.fetch(ctx, tx, posturesql.ApplicationsParams{Application: f.Application, OnlyMine: f.Mine, LedOnly: !all, MemberID: sqlval.OptionalString(actor.MemberID)}, actor)
+}
+
+// fetch legge le applicazioni senza controllare i permessi di chi guarda: lo fa chi la chiama. Le riservate che non può
+// vedere restano comunque fuori.
+func (s *Service) fetch(ctx context.Context, tx pgx.Tx, p posturesql.ApplicationsParams, actor engine.Actor) ([]Application, error) {
+	q := posturesql.New(tx)
 	units, err := loadUnits(ctx, q)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := q.Applications(ctx, posturesql.ApplicationsParams{Application: f.Application, OnlyMine: f.Mine, LedOnly: !all, MemberID: sqlval.OptionalString(actor.MemberID)})
+	rows, err := q.Applications(ctx, p)
 	if err != nil {
 		return nil, err
 	}
@@ -67,7 +74,7 @@ func (s *Service) load(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Fil
 		a := Application{ID: r.ID, Key: sqlval.Deref(r.Ref), Title: r.Title, Team: r.Team, Lead: r.Lead, Supplier: r.Supplier, Exposed: r.Exposed,
 			Important: r.Criticality == "critical" || r.Criticality == "high" || r.SupportsCriticalFunction,
 			Yours:     r.LeadID != "" && r.LeadID == actor.MemberID, leadID: r.LeadID, thirdParty: r.Origin == "third_party",
-			inUse: r.Lifecycle != "plan" && r.Lifecycle != "build", rated: r.Criticality != ""}
+			inUse: r.Lifecycle != "plan" && r.Lifecycle != "build", rated: r.Criticality != "", valuable: r.Valuable}
 		a.AreaID, a.Area, a.ancestors = units.area(r.TeamID)
 		out = append(out, a)
 	}

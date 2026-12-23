@@ -55,6 +55,7 @@ type Application struct {
 	thirdParty bool
 	inUse      bool
 	rated      bool
+	valuable   bool
 	ancestors  []string
 }
 
@@ -130,6 +131,8 @@ type Waiver struct {
 	// RenewFrom: da quando si può chiedere il rinnovo, se non è ancora il momento.
 	RenewFrom string `json:"renew_from,omitempty"`
 	CanRevoke bool   `json:"can_revoke"`
+	// LostProtection: la protezione che fermava il problema quando il rischio è stato accettato, se non vale più.
+	LostProtection string `json:"lost_protection,omitempty"`
 	// Renewing: il rinnovo è già stato chiesto.
 	Renewing bool `json:"renewing"`
 	Ask      *Ask `json:"ask"`
@@ -227,6 +230,9 @@ type Overview struct {
 	Important    int `json:"important"`
 	// Unrated: applicazioni senza criticità, che «solo importanti» non può contare.
 	Unrated int `json:"unrated"`
+
+	// Reach: quanto è urgente ciò che si raggiunge da Internet.
+	Reach ReachCounts `json:"reach"`
 
 	Exploited        []Exploited `json:"exploited"`
 	ExploitedBefore  int         `json:"exploited_before"`

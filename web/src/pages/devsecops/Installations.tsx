@@ -7,7 +7,6 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   envApi,
-  type ExposureBlock,
   type Installation,
   type InstallationInput,
   environmentName,
@@ -18,20 +17,20 @@ import { grantorNames, releasesApi, type ReleaseRow } from "../../api/releasesAp
 import { Select } from "../../components/select";
 import { ErrorNote, Loading, SectionTitle } from "../../components/ui";
 import { day } from "../vulnerabilities/parts";
-
-export const ESPOSIZIONI: ExposureBlock[] = ["", "internal", "internet"];
-export const exposureText = (e: ExposureBlock) =>
-  e === "internet"
-    ? tr("environments.installazioni.esposizione.internet")
-    : e === "internal"
-      ? tr("environments.installazioni.esposizione.internal")
-      : tr("environments.installazioni.esposizione.ignota");
+import {
+  Addresses,
+  describedInput,
+  describedOf,
+  Dettagli,
+  exposureText,
+  InstallationFields,
+} from "./InstallationFields";
 
 /** Dopo una modifica cambia ciò che gira: si ricarica tutto il DevSecOps. */
 export function useRicarica() {
   const qc = useQueryClient();
   return () => {
-    for (const k of ["devsecops", "dso-panel", "dso-overview", "releases", "vuln"])
+    for (const k of ["reach", "posture", "devsecops", "dso-panel", "dso-overview", "releases", "vuln"])
       qc.invalidateQueries({ queryKey: [k] });
   };
 }
@@ -131,18 +130,13 @@ function Riga({ i, manyServices, canManage }: { i: Installation; manyServices: b
             </span>
           ) : (
             <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-[12.5px]">
-              {i.url ? (
-                <a href={i.url} target="_blank" rel="noreferrer" className="break-all">
-                  {i.url}
-                </a>
-              ) : (
-                <span className="text-muted">{tr("environments.installazioni.no_address")}</span>
-              )}
+              <Addresses i={i} />
               {i.exposure && (
                 <span className={i.exposure === "internet" ? "font-semibold" : "text-muted"}>
                   {exposureText(i.exposure)}
                 </span>
               )}
+              {i.platform && <span>{tr("environments.installazioni.on_platform", { name: i.platform })}</span>}
               {i.change && (
                 <Link to="/change/$number/certification" params={{ number: i.change }}>
                   {tr("environments.installazioni.change", { number: i.change })}
@@ -196,86 +190,6 @@ function Riga({ i, manyServices, canManage }: { i: Installation; manyServices: b
   );
 }
 
-function Fields({
-  url,
-  setUrl,
-  exposure,
-  setExposure,
-  note,
-  setNote,
-}: {
-  url: string;
-  setUrl: (s: string) => void;
-  exposure: ExposureBlock;
-  setExposure: (e: ExposureBlock) => void;
-  note: string;
-  setNote: (s: string) => void;
-}) {
-  return (
-    <>
-      <label className="flex min-w-0 flex-[1_1_240px] flex-col gap-1">
-        <span className="label">{tr("environments.installazioni.indirizzo")}</span>
-        <input
-          className="field"
-          type="url"
-          maxLength={2000}
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          placeholder="https://"
-        />
-      </label>
-      <label className="flex min-w-0 flex-[0_1_220px] flex-col gap-1">
-        <span className="label">{tr("environments.installazioni.esposizione")}</span>
-        <Select className="field" value={exposure} onChange={(e) => setExposure(e.target.value as ExposureBlock)}>
-          {ESPOSIZIONI.map((e) => (
-            <option key={e} value={e}>
-              {exposureText(e)}
-            </option>
-          ))}
-        </Select>
-      </label>
-      <label className="flex min-w-0 flex-[1_1_240px] flex-col gap-1">
-        <span className="label">{tr("environments.installazioni.nota")}</span>
-        <input className="field" maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
-      </label>
-      <p className="m-0 basis-full text-[12px] text-muted">{tr("environments.installazioni.exposure_help")}</p>
-    </>
-  );
-}
-
-export function Dettagli({
-  i,
-  pending,
-  onSave,
-  onClose,
-}: {
-  i: Installation;
-  pending: boolean;
-  onSave: (x: InstallationInput) => void;
-  onClose: () => void;
-}) {
-  const [url, setUrl] = useState(i.url ?? "");
-  const [exposure, setExposure] = useState<ExposureBlock>(i.exposure);
-  const [note, setNote] = useState(i.note);
-  return (
-    <form
-      className="flex flex-wrap items-end gap-3"
-      onSubmit={(e: FormEvent) => {
-        e.preventDefault();
-        onSave({ url: url.trim(), exposure, note: note.trim() });
-      }}
-    >
-      <Fields {...{ url, setUrl, exposure, setExposure, note, setNote }} />
-      <button className="btn btn-primary" disabled={pending}>
-        {tr("environments.installazioni.salva")}
-      </button>
-      <button type="button" className="btn" onClick={onClose}>
-        {tr("environments.installazioni.annulla")}
-      </button>
-    </form>
-  );
-}
-
 function Decommission({
   pending,
   onSave,
@@ -322,9 +236,7 @@ function Nuova({ services, onClose }: { services: { id: string; name: string }[]
   const [service, setService] = useState(services[0].id);
   const [environment, setEnvironment] = useState("");
   const [version, setVersion] = useState("");
-  const [url, setUrl] = useState("");
-  const [exposure, setExposure] = useState<ExposureBlock>("");
-  const [note, setNote] = useState("");
+  const [described, setDescribed] = useState(() => describedOf());
   const ricarica = useRicarica();
   const create = useMutation({
     mutationFn: () =>
@@ -332,9 +244,7 @@ function Nuova({ services, onClose }: { services: { id: string; name: string }[]
         service,
         environment: environment.trim(),
         version: version.trim(),
-        ...(url.trim() && { url: url.trim() }),
-        ...(exposure && { exposure }),
-        ...(note.trim() && { note: note.trim() }),
+        ...describedInput(described),
       }),
     onSuccess: () => {
       ricarica();
@@ -389,7 +299,7 @@ function Nuova({ services, onClose }: { services: { id: string; name: string }[]
           onChange={(e) => setVersion(e.target.value)}
         />
       </label>
-      <Fields {...{ url, setUrl, exposure, setExposure, note, setNote }} />
+      <InstallationFields v={described} onChange={setDescribed} />
       <button className="btn btn-primary" disabled={create.isPending}>
         {tr("environments.installazioni.salva")}
       </button>

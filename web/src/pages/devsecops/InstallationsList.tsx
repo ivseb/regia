@@ -17,8 +17,10 @@ import { api } from "../../api";
 import { tr } from "../../i18n/core";
 import { Select } from "../../components/select";
 import { ErrorNote, Loading } from "../../components/ui";
+import { reachApi } from "../../api/reachApi";
 import { day } from "../vulnerabilities/parts";
-import { Dettagli, ESPOSIZIONI, exposureText, useRicarica } from "./Installations";
+import { Addresses, Dettagli, ESPOSIZIONI, exposureText } from "./InstallationFields";
+import { useRicarica } from "./Installations";
 import { useDebounced } from "../../lib/useDebounced";
 
 export function InstallationsList() {
@@ -27,17 +29,19 @@ export function InstallationsList() {
   const [team, setTeam] = useState("");
   const [environment, setEnvironment] = useState("");
   const [exposure, setExposure] = useState("");
+  const [platform, setPlatform] = useState("");
   const [retired, setRetired] = useState(false);
   const { origine, setSource } = useSource();
   const teams = useQuery({ queryKey: ["teams"], queryFn: api.teams, staleTime: 60_000 });
-  const filters = { q, team, environment, exposure, retired, origin: origine || undefined };
+  const filters = { q, team, environment, exposure, platform, retired, origin: origine || undefined };
+  const platforms = useQuery({ queryKey: ["reach", "platforms"], queryFn: reachApi.platforms }).data?.items ?? [];
   const list = useQuery({
     queryKey: ["devsecops", "installazioni-tutte", filters],
     queryFn: () => envApi.allInstallations(filters),
     placeholderData: keepPreviousData,
   });
   const d = list.data;
-  const filtered = !!(q || team || environment || exposure || origine);
+  const filtered = !!(q || team || environment || exposure || platform || origine);
   return (
     <div className="flex min-w-0 flex-col gap-6 text-[13.5px]" data-testid="elenco-installazioni">
       <section
@@ -76,6 +80,20 @@ export function InstallationsList() {
             ))}
           </Select>
         </label>
+        {platforms.length > 0 && (
+          <label className="flex min-w-0 flex-[1_1_150px] flex-col gap-1">
+            <span className="label text-muted">{tr("environments.installazioni.piattaforma")}</span>
+            <Select className="field py-1.5" value={platform} onChange={(e) => setPlatform(e.target.value)}>
+              <option value="">{tr("environments.elenco.all_exposures")}</option>
+              <option value="none">{tr("environments.installazioni.esposizione.ignota")}</option>
+              {platforms.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </Select>
+          </label>
+        )}
         <label className="flex min-w-0 flex-[1_1_170px] flex-col gap-1">
           <span className="label text-muted">{tr("governance.requirements.team")}</span>
           <Select className="field py-1.5" value={team} onChange={(e) => setTeam(e.target.value)}>
@@ -209,12 +227,11 @@ function Riga({ i, canManage }: { i: Installation; canManage: boolean }) {
           </span>
         </td>
         <td className={CELLA}>
-          {i.url ? (
-            <a href={i.url} target="_blank" rel="noreferrer" className="break-all">
-              {i.url}
-            </a>
-          ) : (
-            <span className="text-muted">{tr("environments.installazioni.no_address")}</span>
+          <Addresses i={i} />
+          {i.platform && (
+            <span className="block text-[12px] text-muted">
+              {tr("environments.installazioni.on_platform", { name: i.platform })}
+            </span>
           )}
         </td>
         <td className={`${CELLA} ${i.exposure === "internet" && !retired ? "font-semibold" : "text-muted"}`}>

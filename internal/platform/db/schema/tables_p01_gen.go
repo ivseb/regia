@@ -352,6 +352,39 @@ var PlanTemplates = struct {
 	CreatedAt:   Column{"created_at", "timestamp with time zone", false},
 }
 
+// Platforms descrive public.platforms.
+var Platforms = struct {
+	TableName    string
+	TenantID     Column
+	ID           Column
+	Name         Column
+	Kind         Column
+	Provider     Column
+	Location     Column
+	PatchedBy    Column
+	TeamID       Column
+	EndOfSupport Column
+	Note         Column
+	ArchivedAt   Column
+	CreatedAt    Column
+	UpdatedAt    Column
+}{
+	TableName:    "platforms",
+	TenantID:     Column{"tenant_id", "uuid", false},
+	ID:           Column{"id", "uuid", false},
+	Name:         Column{"name", "text", false},
+	Kind:         Column{"kind", "text", false},
+	Provider:     Column{"provider", "text", false},
+	Location:     Column{"location", "text", false},
+	PatchedBy:    Column{"patched_by", "text", false},
+	TeamID:       Column{"team_id", "uuid", true},
+	EndOfSupport: Column{"end_of_support", "date", true},
+	Note:         Column{"note", "text", false},
+	ArchivedAt:   Column{"archived_at", "timestamp with time zone", true},
+	CreatedAt:    Column{"created_at", "timestamp with time zone", false},
+	UpdatedAt:    Column{"updated_at", "timestamp with time zone", false},
+}
+
 // PortalDraftFiles descrive public.portal_draft_files.
 var PortalDraftFiles = struct {
 	TableName string
@@ -553,40 +586,4 @@ var PortfolioScenarios = struct {
 	CreatedBy:   Column{"created_by", "uuid", true},
 	CreatedAt:   Column{"created_at", "timestamp with time zone", false},
 	Simulation:  Column{"simulation", "jsonb", true},
-}
-
-// PortfolioSettings descrive public.portfolio_settings.
-var PortfolioSettings = struct {
-	TableName      string
-	TenantID       Column
-	MandatoryFirst Column
-	BudgetCents    Column
-	EstimateBasis  Column
-	ExcludedPhases Column
-	RankRoles      Column
-	UpdatedBy      Column
-	UpdatedAt      Column
-}{
-	TableName:      "portfolio_settings",
-	TenantID:       Column{"tenant_id", "uuid", false},
-	MandatoryFirst: Column{"mandatory_first", "boolean", false},
-	BudgetCents:    Column{"budget_cents", "bigint", true},
-	EstimateBasis:  Column{"estimate_basis", "text", false},
-	ExcludedPhases: Column{"excluded_phases", "text[]", false},
-	RankRoles:      Column{"rank_roles", "text[]", false},
-	UpdatedBy:      Column{"updated_by", "uuid", true},
-	UpdatedAt:      Column{"updated_at", "timestamp with time zone", false},
-}
-
-// PrivacyDpiaControls descrive public.privacy_dpia_controls.
-var PrivacyDpiaControls = struct {
-	TableName string
-	TenantID  Column
-	DpiaID    Column
-	ControlID Column
-}{
-	TableName: "privacy_dpia_controls",
-	TenantID:  Column{"tenant_id", "uuid", false},
-	DpiaID:    Column{"dpia_id", "uuid", false},
-	ControlID: Column{"control_id", "uuid", false},
 }

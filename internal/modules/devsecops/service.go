@@ -5,6 +5,7 @@ import (
 	"regia/internal/modules/devsecops/deploy"
 	"regia/internal/modules/devsecops/devboard"
 	"regia/internal/modules/devsecops/gate"
+	"regia/internal/modules/devsecops/hosting"
 	"regia/internal/modules/devsecops/metrics"
 	"regia/internal/modules/devsecops/ops"
 	"regia/internal/modules/devsecops/pipeline"
@@ -30,6 +31,7 @@ type (
 	releaseService  = release.Service
 	remedyService   = remedy.Service
 	postureService  = posture.Service
+	hostingService  = hosting.Service
 )
 
 // Service è il servizio del modulo: riunisce quelli dei sottopacchetti, così chi lo usa da fuori
@@ -47,6 +49,7 @@ type Service struct {
 	*releaseService
 	*remedyService
 	*postureService
+	*hostingService
 }
 
 // newService crea i servizi dei sottopacchetti dal basso verso l'alto e li riunisce.
@@ -64,6 +67,7 @@ func newService() *Service {
 	s.releaseService = release.New(s.coreService, s.planService, s.deployService, s.devboardService, s.metricsService, s.gateService)
 	s.remedyService = remedy.New(s.coreService, s.vulnsService, s.deployService, s.devboardService, s.releaseService)
 	s.postureService = posture.New(s.coreService, s.vulnsService)
+	s.hostingService = hosting.New(s.coreService, s.vulnsService, s.devboardService)
 	s.vulnsService.Upstream = s
 	s.planService.Upstream = s
 	s.deployService.Upstream = s

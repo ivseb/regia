@@ -2,6 +2,9 @@
 -- Le applicazioni in uso che chi legge può vedere, con chi ne risponde. only_mine le restringe a quelle dei team di
 -- cui la persona è referente o componente; led_only alle sole di cui è referente.
 select e.id::text as id, e.ref, e.title, coalesce(a.criticality, '')::text as criticality, a.supports_critical_function, a.origin,
+  -- Dati che farebbero gola a chi attacca. I valori scritti a mano prima della scelta guidata si leggono per parole.
+  (lower(coalesce(a.data_classification, '')) ~ 'personal|anagraf|special|particolar|sanitar|salute|health|biometric|genetic|judicial|giudiziar|penal|criminal|financial|finanziar|pagament|payment|bancar|iban|credential|credenzial|password|segret|secret'
+    and lower(coalesce(a.data_classification, '')) !~ '^(nessun|senza|non|no|none|not)[a-z]* ')::boolean as valuable,
   coalesce(a.lifecycle, '')::text as lifecycle, coalesce(t.id::text, '')::text as team_id, coalesce(t.name, '')::text as team,
   coalesce(m.id::text, '')::text as lead_id, coalesce(m.display_name, '')::text as lead,
   coalesce((select sp.name from app_suppliers(e.id) sp order by sp.valid_from desc limit 1), '')::text as supplier,
@@ -72,7 +75,7 @@ where g.id is null or g.outcome = 'fail'
 order by a.started_at desc, a.id;
 
 -- name: Waivers :many
--- Le deroghe in attesa di una decisione e quelle in vigore che scadono entro la data.
+-- Le deroghe in attesa di una decisione, quelle in vigore che scadono entro la data e quelle in also.
 select x.id::text as id, x.number, x.application_id::text as application_id, x.reason, x.compensating, x.until, x.status, x.kind,
   x.requested_at, coalesce(x.requested_by::text, '')::text as requested_by_id, coalesce(m.display_name, '')::text as requested_by,
   x.renewal_count, wc.max_renewals, wc.max_days, wc.notice_days, coalesce(x.approval_request_id::text, '')::text as approval_request_id,
@@ -96,7 +99,7 @@ select x.id::text as id, x.number, x.application_id::text as application_id, x.r
 from vuln_exceptions x
 left join members m on m.tenant_id = x.tenant_id and m.id = x.requested_by
 left join waiver_classes wc on wc.tenant_id = x.tenant_id and wc.id = x.waiver_class_id
-where x.application_id = any(sqlc.arg(ids)::uuid[]) and (x.status = 'pending' or (x.status = 'approved' and x.until <= sqlc.arg(until)::date))
+where x.application_id = any(sqlc.arg(ids)::uuid[]) and (x.status = 'pending' or (x.status = 'approved' and (x.until <= sqlc.arg(until)::date or x.id = any(sqlc.arg(also)::uuid[]))))
 order by x.until, x.number;
 
 -- name: DecidedWaivers :many

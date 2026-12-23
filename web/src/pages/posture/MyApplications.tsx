@@ -13,6 +13,11 @@ import { controlText, expiryNote, InstallRow } from "./items";
 import { LongList } from "./LongList";
 import { DecisionToast, useDecisions, type Decisions } from "./useDecisions";
 import { WaiverDialog } from "./WaiverDialog";
+import { DueText } from "../reach/ReachMap";
+import { ReachDetail } from "../reach/ReachDetail";
+import { PriorityTag, whyText } from "../reach/parts";
+import { everyApp, priorityRank } from "../../lib/reach";
+import { reachApi, type ReachApp } from "../../api/reachApi";
 import {
   expiryAction,
   hasWork,
@@ -75,15 +80,28 @@ export function MyApplicationsPage() {
     queryKey: ["posture", "mine"],
     queryFn: () => postureApi.get({ mine: true, scope: "all", days: 30 }),
   });
+  const r = useQuery({
+    queryKey: ["reach", "mine"],
+    queryFn: () => reachApi.map({ mine: true, scope: "all" }),
+  });
+  const [detail, setDetail] = useState("");
+  const closeDetail = useCallback(() => setDetail(""), []);
   const o = q.data;
-  const asked = o ? questions(o) : [];
-  const busy = o ? o.mine.filter((a) => hasWork(o, a)) : [];
+  const reach = new Map((r.data ? everyApp(r.data) : []).map((a) => [a.application.id, a]));
+  const reachAsks: Question[] = [...reach.values()].flatMap((a) =>
+    a.ask?.asked_at && !a.ask.answered_at && !a.ask.closed_at ? [{ ask: a.ask, app: a.application, about: "" }] : [],
+  );
+  const asked = o ? [...questions(o), ...reachAsks] : [];
+  const urgency = (a: App) => priorityRank(reach.get(a.id)?.priority ?? "");
+  const busy = o
+    ? o.mine.filter((a) => hasWork(o, a) || !!reach.get(a.id)?.priority).sort((a, b) => urgency(a) - urgency(b))
+    : [];
   const calm = o ? o.mine.filter((a) => !busy.includes(a)) : [];
   return (
     <>
       <PageHeader path={crumbs("devsecops")} title={t("posture.m.title")} aiuto={t("posture.m.help")} />
       <div className="flex max-w-5xl min-w-0 flex-col gap-7 px-4 pt-2 pb-24 md:px-7" data-testid="my-applications">
-        <ErrorNote error={q.error ?? d.error} />
+        <ErrorNote error={q.error ?? r.error ?? d.error} />
         {q.isPending && <Loading rows={4} />}
         {o && o.mine.length === 0 && <p className="m-0 text-[16px]">{t("posture.m.none")}</p>}
         {asked.length > 0 && (
@@ -107,8 +125,8 @@ export function MyApplicationsPage() {
               name={(a) => a.title}
               render={(a) => (
                 <li key={a.id} className="border-b border-hair">
-                  {hasWork(o, a) ? (
-                    <AppBlock a={a} o={o} d={d} onWaiver={setWaiver} />
+                  {busy.includes(a) ? (
+                    <AppBlock a={a} o={o} d={d} reach={reach.get(a.id)} onWaiver={setWaiver} onDetail={setDetail} />
                   ) : (
                     <p className="m-0 py-3">
                       <AppLink a={a} /> <span className="text-muted">{t("posture.m.ok")}</span>
@@ -126,6 +144,9 @@ export function MyApplicationsPage() {
         ) : (
           <ExpiryDialog w={waiver} d={d} onClose={close} />
         ))}
+      {detail && reach.get(detail) && (
+        <ReachDetail a={reach.get(detail)!} d={d} secures={!!r.data?.secures} onClose={closeDetail} />
+      )}
       <DecisionToast d={d} />
     </>
   );
@@ -139,7 +160,21 @@ function AppLink({ a }: { a: App }) {
   );
 }
 
-function AppBlock({ a, o, d, onWaiver }: { a: App; o: Posture; d: Decisions; onWaiver: (w: Waiver) => void }) {
+function AppBlock({
+  a,
+  o,
+  d,
+  reach,
+  onWaiver,
+  onDetail,
+}: {
+  a: App;
+  o: Posture;
+  d: Decisions;
+  reach?: ReachApp;
+  onWaiver: (w: Waiver) => void;
+  onDetail: (id: string) => void;
+}) {
   const t = useT();
   const used = ofApp(o.exploited, a).reduce((n, x) => n + x.problems.length, 0);
   const due = ofApp(o.deadlines, a)[0];
@@ -149,12 +184,24 @@ function AppBlock({ a, o, d, onWaiver }: { a: App; o: Posture; d: Decisions; onW
         <h3 className="m-0 text-[16px]">
           <AppLink a={a} />
         </h3>
-        {(used > 0 || due) && (
-          <Link to="/devsecops/vulnerabilities" search={{ q: a.key }} className="btn no-underline md:ml-auto">
+        {reach?.priority && <PriorityTag p={reach.priority} />}
+        {reach?.priority ? (
+          <button type="button" className="btn md:ml-auto" onClick={() => onDetail(a.id)}>
             {t("posture.m.fix")}
-          </Link>
+          </button>
+        ) : (
+          (used > 0 || due) && (
+            <Link to="/devsecops/vulnerabilities" search={{ q: a.key }} className="btn no-underline md:ml-auto">
+              {t("posture.m.fix")}
+            </Link>
+          )
         )}
       </div>
+      {reach?.priority && (
+        <span>
+          {whyText(reach)} {!due && <DueText a={reach} />}
+        </span>
+      )}
       {used > 0 && <span className="font-semibold text-danger">{t("posture.m.exploited", { count: used })}</span>}
       {due && (
         <span>

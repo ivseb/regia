@@ -14,6 +14,9 @@ import (
 
 const applications = `-- name: Applications :many
 select e.id::text as id, e.ref, e.title, coalesce(a.criticality, '')::text as criticality, a.supports_critical_function, a.origin,
+  -- Dati che farebbero gola a chi attacca. I valori scritti a mano prima della scelta guidata si leggono per parole.
+  (lower(coalesce(a.data_classification, '')) ~ 'personal|anagraf|special|particolar|sanitar|salute|health|biometric|genetic|judicial|giudiziar|penal|criminal|financial|finanziar|pagament|payment|bancar|iban|credential|credenzial|password|segret|secret'
+    and lower(coalesce(a.data_classification, '')) !~ '^(nessun|senza|non|no|none|not)[a-z]* ')::boolean as valuable,
   coalesce(a.lifecycle, '')::text as lifecycle, coalesce(t.id::text, '')::text as team_id, coalesce(t.name, '')::text as team,
   coalesce(m.id::text, '')::text as lead_id, coalesce(m.display_name, '')::text as lead,
   coalesce((select sp.name from app_suppliers(e.id) sp order by sp.valid_from desc limit 1), '')::text as supplier,
@@ -46,6 +49,7 @@ type ApplicationsRow struct {
 	Criticality              string
 	SupportsCriticalFunction bool
 	Origin                   string
+	Valuable                 bool
 	Lifecycle                string
 	TeamID                   string
 	Team                     string
@@ -78,6 +82,7 @@ func (q *Queries) Applications(ctx context.Context, arg ApplicationsParams) ([]A
 			&i.Criticality,
 			&i.SupportsCriticalFunction,
 			&i.Origin,
+			&i.Valuable,
 			&i.Lifecycle,
 			&i.TeamID,
 			&i.Team,
@@ -479,13 +484,14 @@ select x.id::text as id, x.number, x.application_id::text as application_id, x.r
 from vuln_exceptions x
 left join members m on m.tenant_id = x.tenant_id and m.id = x.requested_by
 left join waiver_classes wc on wc.tenant_id = x.tenant_id and wc.id = x.waiver_class_id
-where x.application_id = any($1::uuid[]) and (x.status = 'pending' or (x.status = 'approved' and x.until <= $2::date))
+where x.application_id = any($1::uuid[]) and (x.status = 'pending' or (x.status = 'approved' and (x.until <= $2::date or x.id = any($3::uuid[]))))
 order by x.until, x.number
 `
 
 type WaiversParams struct {
 	Ids   []string
 	Until time.Time
+	Also  []string
 }
 
 type WaiversRow struct {
@@ -514,9 +520,9 @@ type WaiversRow struct {
 	Kev               bool
 }
 
-// Le deroghe in attesa di una decisione e quelle in vigore che scadono entro la data.
+// Le deroghe in attesa di una decisione, quelle in vigore che scadono entro la data e quelle in also.
 func (q *Queries) Waivers(ctx context.Context, arg WaiversParams) ([]WaiversRow, error) {
-	rows, err := q.db.Query(ctx, waivers, arg.Ids, arg.Until)
+	rows, err := q.db.Query(ctx, waivers, arg.Ids, arg.Until, arg.Also)
 	if err != nil {
 		return nil, err
 	}

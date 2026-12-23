@@ -5,6 +5,7 @@ import (
 	"regia/internal/modules/devsecops/deploy"
 	"regia/internal/modules/devsecops/devboard"
 	"regia/internal/modules/devsecops/gate"
+	"regia/internal/modules/devsecops/hosting"
 	"regia/internal/modules/devsecops/metrics"
 	"regia/internal/modules/devsecops/ops"
 	"regia/internal/modules/devsecops/pipeline"
@@ -319,8 +320,18 @@ var (
 type (
 	PostureFilter      = posture.Filter
 	SecurityAskInput   = posture.AskInput
+	ReachApp           = posture.ReachApp
 	WaiverAnswerInput  = posture.DecideInput
 	WaiverAnswerResult = posture.DecideResult
 	// MonthlySubscription dice se il report della sicurezza arriva ogni mese, e con quali filtri.
 	MonthlySubscription = posture.Subscription
+)
+
+// Tipi del pacchetto hosting che il resto di Regia usa attraverso il modulo.
+type (
+	PlatformInput   = hosting.PlatformInput
+	ProtectionInput = hosting.ProtectionInput
+	VerifyInput     = hosting.VerifyInput
+	BlockInput      = hosting.BlockInput
+	DescribeInput   = hosting.DescribeInput
 )

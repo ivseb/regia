@@ -2,6 +2,7 @@
 // domande a chi segue le applicazioni e le risposte a chi chiede di accettare un rischio.
 import { call, q } from "./";
 import { queryString } from "../http";
+import type { ReachCounts } from "./reachApi";
 
 export type App = {
   id: string;
@@ -16,7 +17,7 @@ export type App = {
   exposed: boolean;
   yours: boolean;
 };
-export type AskKind = "exploited" | "release" | "waiver" | "control";
+export type AskKind = "exploited" | "release" | "waiver" | "control" | "reach";
 export type Ask = {
   id: string;
   kind: AskKind;
@@ -75,6 +76,8 @@ export type Waiver = {
   max_days: number;
   pending: boolean;
   plan: boolean;
+  /** La protezione che fermava il problema quando il rischio è stato accettato, se non vale più. */
+  lost_protection?: string;
   worst: Severity;
   exploited: boolean;
   cves: string[];
@@ -165,6 +168,7 @@ export type Posture = {
   decided: Decided[];
   silent: Silent[];
   deadlines: Deadline[];
+  reach: ReachCounts;
   mine: App[];
   area_options: { id: string; name: string }[];
   supplier_options: string[];

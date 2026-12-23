@@ -8,25 +8,37 @@ package devboardsql
 import (
 	"context"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const installationDetailsUpdate = `-- name: InstallationDetailsUpdate :exec
-update installations set url = case when $1::text is null then url else nullif($1::text, '') end,
-	exposure = coalesce($2::text, exposure), note = coalesce($3::text, note), updated_at = now() where id::text = $4::text
+update installations set addresses = coalesce($1::jsonb, addresses),
+	url = case when $1::jsonb is null then url else nullif($2::text, '') end,
+	exposure = case when $1::jsonb is null then exposure else $3::text end,
+	platform_id = case when $4::boolean then $5::uuid else platform_id end,
+	note = coalesce($6::text, note), updated_at = now() where id::text = $7::text
 `
 
 type InstallationDetailsUpdateParams struct {
-	Url      *string
-	Exposure *string
-	Note     *string
-	ID       string
+	Addresses   []byte
+	Url         string
+	Exposure    string
+	SetPlatform bool
+	PlatformID  *string
+	Note        *string
+	ID          string
 }
 
-// Gli argomenti assenti non cambiano la riga: l'indirizzo vuoto lo svuota, quello nullo lo lascia com'è.
+// Gli argomenti assenti non cambiano la riga; gli indirizzi si sostituiscono tutti insieme, con il primo e il più
+// aperto già calcolati. set_platform distingue «toglila» da «non cambiarla».
 func (q *Queries) InstallationDetailsUpdate(ctx context.Context, arg InstallationDetailsUpdateParams) error {
 	_, err := q.db.Exec(ctx, installationDetailsUpdate,
+		arg.Addresses,
 		arg.Url,
 		arg.Exposure,
+		arg.SetPlatform,
+		arg.PlatformID,
 		arg.Note,
 		arg.ID,
 	)
@@ -59,18 +71,19 @@ func (q *Queries) InstallationEnvironments(ctx context.Context) ([]string, error
 }
 
 const installationLock = `-- name: InstallationLock :one
-select service_id, (retired_at is not null)::boolean as retired from installations where id::text = $1::text for update
+select service_id, (retired_at is not null)::boolean as retired, addresses from installations where id::text = $1::text for update
 `
 
 type InstallationLockRow struct {
 	ServiceID string
 	Retired   bool
+	Addresses []byte
 }
 
 func (q *Queries) InstallationLock(ctx context.Context, id string) (InstallationLockRow, error) {
 	row := q.db.QueryRow(ctx, installationLock, id)
 	var i InstallationLockRow
-	err := row.Scan(&i.ServiceID, &i.Retired)
+	err := row.Scan(&i.ServiceID, &i.Retired, &i.Addresses)
 	return i, err
 }
 
@@ -93,6 +106,17 @@ type InstallationMarkParams struct {
 func (q *Queries) InstallationMark(ctx context.Context, arg InstallationMarkParams) error {
 	_, err := q.db.Exec(ctx, installationMark, arg.ServiceID, arg.EnvironmentID, arg.At)
 	return err
+}
+
+const installationPlatformKnown = `-- name: InstallationPlatformKnown :one
+select exists (select 1 from platforms where id::text = $1::text and archived_at is null)
+`
+
+func (q *Queries) InstallationPlatformKnown(ctx context.Context, id string) (bool, error) {
+	row := q.db.QueryRow(ctx, installationPlatformKnown, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const installationRestore = `-- name: InstallationRestore :exec
@@ -135,4 +159,150 @@ func (q *Queries) InstallationServiceName(ctx context.Context, service string) (
 	var name string
 	err := row.Scan(&name)
 	return name, err
+}
+
+const installationsRead = `-- name: InstallationsRead :many
+select i.id::text as id, sv.id::text as service_id, sv.name as service, ae.ref as app_ref, ae.title as app,
+	coalesce(a.origin, 'internal')::text as app_origin, t.name as team, e.name as environment, e.is_production, e.ignored,
+	i.url, i.exposure, i.note, d.version, d.started_at, coalesce(d.source, 'pipeline')::text as source, coalesce(rel.id::text, '')::text as release_id, c.number as change,
+	coalesce(d.requested_by, rel.requested_by, '')::text as requested_by, coalesce(d.approved_by, rel.approved_by, '')::text as approved_by,
+	coalesce(d.approved_at, rel.approved_at)::timestamptz as approved_at,
+	i.retired_at, m.display_name as retired_by, i.retired_note, i.addresses, coalesce(pf.id::text, '')::text as platform_id, pf.name as platform
+from installations i
+join services sv on sv.tenant_id = i.tenant_id and sv.id = i.service_id
+left join elements ae on ae.tenant_id = sv.tenant_id and ae.id = sv.application_element_id and ae.deleted_at is null
+left join ext_application a on a.tenant_id = ae.tenant_id and a.element_id = ae.id
+left join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
+join environments e on e.tenant_id = i.tenant_id and e.id = i.environment_id
+join lateral (select tenant_id, id, application_element_id, environment_id, version, status, started_at, finished_at, caused_incident_element_id, change_element_ids, external_ref, service_id, digest, source, release_id, received_at, change_id, requested_by, approved_by, approved_at, rework_for from deployments d where d.service_id = i.service_id and d.environment_id = i.environment_id
+	and d.status in ('succeeded', 'running') order by d.started_at desc limit 1) d on true
+left join lateral (select r.tenant_id, r.id, r.service_id, r.environment_id, r.version, r.commit, r.image, r.digest, r.change_id, r.change_number, r.requested_by, r.approved_by, r.approved_at, r.pull_request, r.release_url, r.released_at, r.cves_at_release, r.checks, r.checks_source, r.payload_sha256, r.received_at, r.updated_at, r.received_by, r.planned_for, r.withdrawn_at, r.manual_by, r.manual_at, r.manual_reason, r.withdrawn_by, r.withdrawn_reason, r.included_keys from releases r where r.service_id = d.service_id and lower(r.version) = lower(d.version)
+	and (r.environment_id is null or r.environment_id = d.environment_id)
+	order by (r.id = d.release_id) desc nulls last, (r.environment_id is not null) desc, r.released_at desc limit 1) rel on true
+left join changes c on c.tenant_id = i.tenant_id and c.id = coalesce(d.change_id, rel.change_id)
+left join members m on m.tenant_id = i.tenant_id and m.id = i.retired_by
+left join platforms pf on pf.tenant_id = i.tenant_id and pf.id = i.platform_id
+where ($1::text = '' or i.id::text = $1::text)
+	and ($2::text = '' or i.service_id::text = $2::text)
+	and ($3::text = '' or sv.application_element_id::text = $3::text)
+	and ($4::text = '' or lower(e.name) = lower($4::text))
+	and (not $5::boolean or sv.archived_at is null)
+	and (not $6::boolean or ae.confidential_root_id is null or conf_viewer_ok(ae.confidential_root_id))
+	and ($7::text = '' or coalesce(a.owner_team_id::text, 'none') = $7::text)
+	and ($8::text = '' or coalesce(a.origin, 'internal') = $8::text)
+	and ($9::text = '' or coalesce(nullif(i.exposure, ''), 'none') = $9::text)
+	and ($10::text = '' or coalesce(i.platform_id::text, 'none') = $10::text)
+	and ($11::boolean or i.retired_at is null)
+	and ($12::text = '' or position($12::text in lower(concat_ws(' ', sv.name, ae.title, ae.ref, i.addresses::text, pf.name, d.version))) > 0)
+order by (i.retired_at is not null), lower(ae.title) nulls last, e.ordinal desc, e.name, lower(sv.name)
+limit $13::int
+`
+
+type InstallationsReadParams struct {
+	ID          string
+	Service     string
+	Application string
+	Environment string
+	Active      bool
+	Readable    bool
+	Team        string
+	Origin      string
+	Exposure    string
+	Platform    string
+	Retired     bool
+	Q           string
+	Max         int32
+}
+
+type InstallationsReadRow struct {
+	ID           string
+	ServiceID    string
+	Service      string
+	AppRef       *string
+	App          *string
+	AppOrigin    string
+	Team         *string
+	Environment  string
+	IsProduction bool
+	Ignored      bool
+	Url          *string
+	Exposure     string
+	Note         string
+	Version      string
+	StartedAt    time.Time
+	Source       string
+	ReleaseID    string
+	Change       *string
+	RequestedBy  string
+	ApprovedBy   string
+	ApprovedAt   pgtype.Timestamptz
+	RetiredAt    *time.Time
+	RetiredBy    *string
+	RetiredNote  string
+	Addresses    []byte
+	PlatformID   string
+	Platform     *string
+}
+
+// Un filtro vuoto non restringe. active tiene fuori i servizi archiviati, readable le applicazioni riservate a chi non le vede.
+func (q *Queries) InstallationsRead(ctx context.Context, arg InstallationsReadParams) ([]InstallationsReadRow, error) {
+	rows, err := q.db.Query(ctx, installationsRead,
+		arg.ID,
+		arg.Service,
+		arg.Application,
+		arg.Environment,
+		arg.Active,
+		arg.Readable,
+		arg.Team,
+		arg.Origin,
+		arg.Exposure,
+		arg.Platform,
+		arg.Retired,
+		arg.Q,
+		arg.Max,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []InstallationsReadRow{}
+	for rows.Next() {
+		var i InstallationsReadRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ServiceID,
+			&i.Service,
+			&i.AppRef,
+			&i.App,
+			&i.AppOrigin,
+			&i.Team,
+			&i.Environment,
+			&i.IsProduction,
+			&i.Ignored,
+			&i.Url,
+			&i.Exposure,
+			&i.Note,
+			&i.Version,
+			&i.StartedAt,
+			&i.Source,
+			&i.ReleaseID,
+			&i.Change,
+			&i.RequestedBy,
+			&i.ApprovedBy,
+			&i.ApprovedAt,
+			&i.RetiredAt,
+			&i.RetiredBy,
+			&i.RetiredNote,
+			&i.Addresses,
+			&i.PlatformID,
+			&i.Platform,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

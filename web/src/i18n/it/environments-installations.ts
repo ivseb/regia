@@ -35,7 +35,7 @@ export default {
   "environments.installazioni.indirizzo": "Indirizzo",
   "environments.installazioni.esposizione": "Esposizione",
   "environments.installazioni.exposure_help":
-    "Se è su Internet, le vulnerabilità del servizio hanno scadenze più corte.",
+    "Se è su Internet, le vulnerabilità del servizio hanno scadenze più corte, salvo quelle fermate da una protezione.",
   "environments.installazioni.esposizione.ignota": "Non indicata",
   "environments.installazioni.esposizione.internal": "Solo rete interna",
   "environments.installazioni.esposizione.internet": "Su Internet",
@@ -50,4 +50,13 @@ export default {
   "environments.versioni.runs_in": "gira in {ambienti}",
   "environments.versioni.does_not_run": "non gira da nessuna parte",
   "environments.versioni.tutte": "Tutti i rilasci dell'applicazione",
+  "environments.installazioni.esposizione.restricted": "Su Internet, solo con VPN o accesso",
+  "environments.installazioni.esposizione.isolated": "Nessuno da fuori",
+  "environments.installazioni.add_address": "Aggiungi un altro indirizzo",
+  "environments.installazioni.address_n": "Indirizzo {n}",
+  "environments.installazioni.who_reaches_n": "Chi raggiunge l'indirizzo {n}",
+  "environments.installazioni.remove_address": "Togli",
+  "environments.installazioni.remove_address_n": "Togli l'indirizzo {n}",
+  "environments.installazioni.piattaforma": "Dove gira",
+  "environments.installazioni.on_platform": "su {name}",
 } satisfies Source;

@@ -48,7 +48,8 @@ export function RiskFacts({ w }: { w: Waiver }) {
   return (
     <p className="m-0">
       {t(`posture.w.severity.${w.worst}` as Key)} {w.exploited && <strong>{t("posture.w.exploited")}</strong>}{" "}
-      {t(w.application.exposed ? "posture.w.exposed" : "posture.w.notExposed")}
+      {t(w.application.exposed ? "posture.w.exposed" : "posture.w.notExposed")}{" "}
+      {w.lost_protection && <strong>{t("posture.i.lost", { name: w.lost_protection })}</strong>}
     </p>
   );
 }

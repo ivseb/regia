@@ -137,10 +137,12 @@ Una versione può esistere senza girare da nessuna parte: è il caso di una Rele
 ## Le installazioni
 Un'**installazione** è un servizio in un ambiente: Regia in prod, Regia in demo. Stanno nella scheda **Servizi e rilasci** dell'applicazione, accanto alle **Versioni** (che cosa è stato pubblicato, e dove gira).
 
-Tutte insieme sono in **DevSecOps → Ambienti → Indirizzi e installazioni**: applicazione, ambiente, versione, indirizzo ed esposizione. Si cercano per nome, indirizzo o versione e si filtrano per ambiente, esposizione, team e origine. Indirizzo ed esposizione si completano da lì; per aggiungerne una o dismetterla si apre l'applicazione.
+Tutte insieme sono in **DevSecOps → Ambienti → Indirizzi e installazioni**: applicazione, ambiente, versione, indirizzo ed esposizione. Si cercano per nome, indirizzo o versione e si filtrano per ambiente, esposizione, piattaforma, team e origine. Indirizzo, esposizione e piattaforma si completano da lì; per aggiungerne una o dismetterla si apre l'applicazione.
 
 - **Nascono dai deploy.** Se nessuna pipeline li dichiara, il release manager le scrive con **Aggiungi un'installazione**: servizio, ambiente e versione.
-- **Indirizzo, esposizione e nota** si cambiano con **Modifica**. Un servizio con un'installazione su Internet ha scadenze più corte per le sue vulnerabilità, come un'applicazione segnata esposta.
+- **Indirizzo, esposizione e nota** si cambiano con **Modifica**. Un servizio con un'installazione su Internet ha scadenze più corte per le sue vulnerabilità, come un'applicazione segnata esposta; fanno eccezione i problemi che una protezione ferma.
+- **Più indirizzi:** ognuno dice chi lo raggiunge. Per l'installazione conta il più aperto.
+- **Dove gira** è la piattaforma, scelta da un elenco. Come si usa per dare la precedenza ai problemi: [Che cosa si raggiunge da Internet](security-posture.md#che-cosa-si-raggiunge-da-internet).
 - **Change e approvazione** sono quelli del deploy che ha portato la versione. Se il deploy non li dichiara, valgono quelli del rilascio.
 - **Qui non gira più** dismette l'installazione, con un motivo. La versione esce dai numeri di quell'ambiente e la storia resta. Se arriva un deploy nuovo, l'installazione torna attiva da sola. Per smettere di seguire del tutto un servizio, archivialo in Configurazione → DevSecOps.
 - **Ambiente ignorato:** l'installazione si vede nella scheda e nell'elenco, ma non entra nella matrice né nei numeri.

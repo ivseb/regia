@@ -145,6 +145,11 @@ func (r *deployReceipt) resolveTarget(ctx context.Context) error {
 	if r.health != "" && r.health != "healthy" && r.health != "degraded" && r.health != "unknown" {
 		return engine.InvalidValue("health", "salute non ammessa (healthy, degraded, unknown)")
 	}
+	switch r.d.Exposure {
+	case "", "internet", "restricted", "internal", "isolated":
+	default:
+		return engine.InvalidValue("exposure", "esposizione non ammessa (internet, restricted, internal, isolated)")
+	}
 	return nil
 }
 
@@ -196,6 +201,12 @@ func (r *deployReceipt) afterSave(ctx context.Context) error {
 		}
 		if u := vulns.CleanURL(r.d.URL); u != "" {
 			if err := q.SetInstallationURL(ctx, deploysql.SetInstallationURLParams{ServiceID: r.ref.ID, EnvironmentID: r.envID, Url: &u}); err != nil {
+				return err
+			}
+		}
+		if r.d.Exposure != "" || r.d.Platform != "" {
+			if err := q.SetInstallationReach(ctx, deploysql.SetInstallationReachParams{ServiceID: r.ref.ID, EnvironmentID: r.envID,
+				Exposure: r.d.Exposure, Platform: strings.TrimSpace(r.d.Platform)}); err != nil {
 				return err
 			}
 		}

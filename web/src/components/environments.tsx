@@ -108,7 +108,9 @@ export type MatrixFilters = { team?: string; application?: string; mine?: boolea
 export type Origine = "internal" | "third_party";
 
 /** Esposizione di un'installazione; vuota: non indicata. */
-export type ExposureBlock = "" | "internal" | "internet";
+/** Da dove si raggiunge; vuoto: non lo sappiamo. restricted: da Internet, ma solo con una VPN o un accesso. */
+export type ExposureBlock = "" | "internet" | "restricted" | "internal" | "isolated";
+export type InstallationAddress = { url: string; exposure: ExposureBlock; note: string };
 
 /** Un servizio in un ambiente, con la versione che ci gira (se dismessa, l'ultima che ci girava). */
 export type Installation = {
@@ -124,7 +126,11 @@ export type Installation = {
   production: boolean;
   ignored: boolean;
   url: string | null;
+  /** La più aperta fra gli indirizzi; url è il primo. */
   exposure: ExposureBlock;
+  addresses: InstallationAddress[];
+  platform_id: string | null;
+  platform: string | null;
   note: string;
   version: string;
   since: string;
@@ -145,11 +151,15 @@ export type InstallationsFilters = {
   environment?: string;
   q?: string;
   exposure?: string;
+  platform?: string;
   retired?: boolean;
 };
 export type InstallationInput = {
   url?: string;
   exposure?: ExposureBlock;
+  addresses?: InstallationAddress[];
+  /** Vuoto: toglie la piattaforma. */
+  platform_id?: string;
   note?: string;
   retired?: boolean;
   reason?: string;
