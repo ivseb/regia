@@ -17,12 +17,14 @@ func (s *Server) reachRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/devsecops/reach", shared.InTenant(s.reachMap))
 	mux.HandleFunc("GET /api/v1/devsecops/reach/missing", shared.InTenant(s.reachMissing))
 	mux.HandleFunc("POST /api/v1/devsecops/reach/missing", shared.InTenant(s.reachDescribe))
+	mux.HandleFunc("POST /api/v1/devsecops/reach/differences", shared.InTenant(s.reachSettle))
 	mux.HandleFunc("GET /api/v1/devsecops/reach/sheet", shared.InTenant(s.reachSheet))
 	mux.HandleFunc("POST /api/v1/devsecops/reach/sheet", shared.InTenant(s.reachFillSheet))
 	mux.HandleFunc("GET /api/v1/devsecops/platforms", shared.InTenant(s.platformList))
 	mux.HandleFunc("POST /api/v1/devsecops/platforms", shared.InTenant(s.platformSave))
 	mux.HandleFunc("PUT /api/v1/devsecops/platforms/{id}", shared.InTenant(s.platformSave))
 	mux.HandleFunc("DELETE /api/v1/devsecops/platforms/{id}", shared.InTenant(s.platformArchive))
+	mux.HandleFunc("POST /api/v1/devsecops/platforms/{id}/merge", shared.InTenant(s.platformMerge))
 	mux.HandleFunc("GET /api/v1/devsecops/protections", shared.InTenant(s.protectionList))
 	mux.HandleFunc("POST /api/v1/devsecops/protections", shared.InTenant(s.protectionSave))
 	mux.HandleFunc("PUT /api/v1/devsecops/protections/{id}", shared.InTenant(s.protectionSave))
@@ -68,6 +70,29 @@ func (s *Server) reachDescribe(w http.ResponseWriter, r *http.Request, p *auth.P
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		n, err := s.DevSecOps.Describe(r.Context(), tx, shared.ActorOf(r, p), in)
 		return countOut{Count: n}, err
+	})
+}
+
+// reachSettle risponde a ciò che la pipeline dice di diverso su dove gira un'applicazione o da dove si raggiunge: con `accept` vale quello che dice la pipeline, altrimenti resta com'è finché la pipeline non dice altro. `key` è quella della differenza mostrata: le installazioni per cui nel frattempo è cambiata si saltano.
+func (s *Server) reachSettle(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in devsecops.SettleInput
+	if !shared.DecodeJSON(w, r, &in) {
+		return
+	}
+	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		n, err := s.DevSecOps.Settle(r.Context(), tx, shared.ActorOf(r, p), in)
+		return countOut{Count: n}, err
+	})
+}
+
+// platformMerge unisce una piattaforma a un'altra (`into`): sono la stessa con due nomi. Ciò che ci gira e le protezioni passano all'altra, e il nome tolto resta valido per le pipeline.
+func (s *Server) platformMerge(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in devsecops.MergeInput
+	if !shared.DecodeJSON(w, r, &in) {
+		return
+	}
+	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		return okOut{OK: true}, s.DevSecOps.MergePlatform(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), in)
 	})
 }
 

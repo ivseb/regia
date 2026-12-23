@@ -12,7 +12,7 @@ set signal_at = greatest(installations.signal_at, sqlc.arg(at)),
 	updated_at = case when installations.retired_at < sqlc.arg(at) then now() else installations.updated_at end;
 
 -- name: InstallationLock :one
-select service_id, (retired_at is not null)::boolean as retired, addresses from installations where id::text = sqlc.arg(id)::text for update;
+select service_id, (retired_at is not null)::boolean as retired, addresses, coalesce(platform_id::text, '')::text as platform_id from installations where id::text = sqlc.arg(id)::text for update;
 
 -- Gli argomenti assenti non cambiano la riga; gli indirizzi si sostituiscono tutti insieme, con il primo e il più
 -- aperto già calcolati. set_platform distingue «toglila» da «non cambiarla».
@@ -21,6 +21,7 @@ update installations set addresses = coalesce(sqlc.narg(addresses)::jsonb, addre
 	url = case when sqlc.narg(addresses)::jsonb is null then url else nullif(sqlc.arg(url)::text, '') end,
 	exposure = case when sqlc.narg(addresses)::jsonb is null then exposure else sqlc.arg(exposure)::text end,
 	platform_id = case when sqlc.arg(set_platform)::boolean then sqlc.narg(platform_id)::uuid else platform_id end,
+	platform_said = case when sqlc.arg(set_platform)::boolean then '' else platform_said end, declared_kept = declared_kept or sqlc.arg(kept)::boolean,
 	note = coalesce(sqlc.narg(note)::text, note), updated_at = now() where id::text = sqlc.arg(id)::text;
 
 -- name: InstallationPlatformKnown :one
@@ -43,7 +44,7 @@ select i.id::text as id, sv.id::text as service_id, sv.name as service, ae.ref a
 	i.url, i.exposure, i.note, d.version, d.started_at, coalesce(d.source, 'pipeline')::text as source, coalesce(rel.id::text, '')::text as release_id, c.number as change,
 	coalesce(d.requested_by, rel.requested_by, '')::text as requested_by, coalesce(d.approved_by, rel.approved_by, '')::text as approved_by,
 	coalesce(d.approved_at, rel.approved_at)::timestamptz as approved_at,
-	i.retired_at, m.display_name as retired_by, i.retired_note, i.addresses, coalesce(pf.id::text, '')::text as platform_id, pf.name as platform
+	i.retired_at, m.display_name as retired_by, i.retired_note, i.addresses, coalesce(pf.id::text, '')::text as platform_id, pf.name as platform, i.platform_said, i.declared_at
 from installations i
 join services sv on sv.tenant_id = i.tenant_id and sv.id = i.service_id
 left join elements ae on ae.tenant_id = sv.tenant_id and ae.id = sv.application_element_id and ae.deleted_at is null

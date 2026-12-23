@@ -28,6 +28,7 @@ steps:
         -e SYSTEM_TEAMFOUNDATIONCOLLECTIONURI -e SYSTEM_TEAMPROJECT \
         -e REGIA_URL -e REGIA_TOKEN -e REGIA_SERVICE -e REGIA_APPLICATION \
         -e REGIA_VERSION -e REGIA_ENVIRONMENT -e REGIA_OPERATION \
+        -e REGIA_PLATFORM -e REGIA_EXPOSURE -e REGIA_ADDRESS \
         ghcr.io/ivseb/regia-ci:latest $REGIA_COMANDO
     displayName: ${{ parameters.nome }}
     env:

@@ -110,7 +110,14 @@ export type Origine = "internal" | "third_party";
 /** Esposizione di un'installazione; vuota: non indicata. */
 /** Da dove si raggiunge; vuoto: non lo sappiamo. restricted: da Internet, ma solo con una VPN o un accesso. */
 export type ExposureBlock = "" | "internet" | "restricted" | "internal" | "isolated";
-export type InstallationAddress = { url: string; exposure: ExposureBlock; note: string };
+export type InstallationAddress = {
+  url: string;
+  exposure: ExposureBlock;
+  note: string;
+  /** Chi ha dato l'indirizzo e chi ha detto da dove si raggiunge; assente: una persona. */
+  from?: "pipeline";
+  said?: "pipeline";
+};
 
 /** Un servizio in un ambiente, con la versione che ci gira (se dismessa, l'ultima che ci girava). */
 export type Installation = {
@@ -131,6 +138,9 @@ export type Installation = {
   addresses: InstallationAddress[];
   platform_id: string | null;
   platform: string | null;
+  platform_said: "" | "pipeline";
+  /** Quando la pipeline ha detto l'ultima volta dove gira. */
+  declared_at: string | null;
   note: string;
   version: string;
   since: string;

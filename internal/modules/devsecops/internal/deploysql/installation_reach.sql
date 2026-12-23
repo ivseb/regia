@@ -1,11 +1,24 @@
--- name: SetInstallationURL :exec
--- Il primo elemento tiene l'esposizione già dichiarata: l'indirizzo arrivato dalla pipeline la completa, non la cambia.
-update installations set url = sqlc.arg(url), addresses = jsonb_build_array(jsonb_build_object('url', sqlc.arg(url)::text, 'exposure', exposure, 'note', ''))
-  || case when jsonb_array_length(addresses) > 1 then addresses - 0 else '[]'::jsonb end, updated_at = now() where service_id = sqlc.arg(service_id) and environment_id = sqlc.arg(environment_id) and url is null;
+-- name: InstallationDeclared :one
+-- Ciò che vale e ciò che la pipeline aveva detto l'ultima volta.
+select i.id::text as id, i.addresses, coalesce(i.platform_id::text, '')::text as platform_id, i.platform_said, i.declared, i.declared_at, i.declared_kept, i.exposure
+from installations i where i.service_id = sqlc.arg(service_id) and i.environment_id = sqlc.arg(environment_id) for update;
 
--- name: SetInstallationReach :exec
--- Ciò che dichiara la pipeline vale solo dove nessuno ha già scritto; una piattaforma sconosciuta si ignora.
-update installations i set exposure = case when i.exposure = '' then sqlc.arg(exposure)::text else i.exposure end,
-  addresses = case when i.exposure = '' and sqlc.arg(exposure)::text <> '' then jsonb_build_array(jsonb_build_object('url', coalesce(i.url, ''), 'exposure', sqlc.arg(exposure)::text, 'note', '')) else i.addresses end,
-  platform_id = coalesce(i.platform_id, (select p.id from platforms p where lower(p.name) = lower(sqlc.arg(platform)::text) and p.archived_at is null)), updated_at = now()
-where i.service_id = sqlc.arg(service_id) and i.environment_id = sqlc.arg(environment_id);
+-- name: InstallationDeclare :exec
+update installations set addresses = sqlc.arg(addresses), url = nullif(sqlc.arg(url)::text, ''), exposure = sqlc.arg(exposure), platform_id = sqlc.narg(platform_id)::uuid,
+  platform_said = sqlc.arg(platform_said), declared = sqlc.arg(declared), declared_at = sqlc.arg(at), declared_kept = sqlc.arg(kept), updated_at = now()
+where id::text = sqlc.arg(id)::text;
+
+-- name: PlatformByName :one
+-- La piattaforma che le persone o le pipeline chiamano così. Il nome scritto da una persona vince su un nome tecnico.
+select p.id::text as id, p.name from platforms p
+where p.archived_at is null and (lower(p.name) = sqlc.arg(folded)::text or sqlc.arg(folded)::text = any(p.aliases))
+order by (lower(p.name) = sqlc.arg(folded)::text) desc, p.created_at limit 1;
+
+-- name: PlatformFromPipeline :one
+insert into platforms (name, kind, provider, from_pipeline) values (sqlc.arg(name), sqlc.arg(kind), sqlc.arg(provider), true) returning id::text;
+
+-- name: PlatformGuards :many
+-- Le protezioni che bloccano, per piattaforma.
+select t.platform_id::text as platform_id, t.protection_id::text as protection_id from protection_targets t
+join protections p on p.tenant_id = t.tenant_id and p.id = t.protection_id and p.mode = 'block' and p.archived_at is null
+where t.platform_id is not null;

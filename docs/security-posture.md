@@ -42,6 +42,18 @@ Lo stesso problema pesa in modo diverso secondo dove si trova. Un'applicazione a
 
 Accanto c'è sempre il perché, in parole. Se non si sa da dove si raggiunge un'applicazione, Regia lo dice e non la considera al sicuro. **Vedi che cosa fare** riunisce i fatti, chiede la correzione a chi ne risponde e, se l'intelligenza artificiale è accesa, spiega il caso con **Fatti consigliare** (vedi [Intelligenza artificiale](ai.md#2-livelli-e-funzioni)).
 
+### Che cosa arriva da solo
+
+Chi mette in linea un'applicazione può far dire alla pipeline dove gira, con quale indirizzo e chi la raggiunge ([come si fa](pipeline-integration.md)). Regia si aggiorna a ogni rilascio riuscito e accanto al dato scrive **dalla pipeline**, con il giorno. Una piattaforma mai vista compare da sola in **Dove girano**.
+
+In tre casi decide una persona, in **Da completare**, sotto **L'ultimo rilascio dice altro**:
+
+- qualcuno aveva scritto a mano una cosa diversa;
+- l'applicazione risulterebbe meno esposta di prima: una riga in una pipeline non basta a far sparire un rischio;
+- passerebbe a una piattaforma protetta, e finora non lo era.
+
+Si risponde **È cambiato** o **Lascia com'è**, per tutto il gruppo; la domanda torna solo se la pipeline dice una cosa nuova. Se il nome della piattaforma è solo un altro modo di chiamarla, **È la stessa piattaforma** lo ricorda per sempre. Le protezioni non arrivano mai dalla pipeline: le dice la sicurezza.
+
 ### Completare ciò che manca
 
 **Da completare** riunisce le installazioni simili, per esempio tutte quelle con lo stesso dominio, e propone la risposta quando l'indirizzo o la piattaforma la suggeriscono. Una conferma vale per tutto il gruppo; niente cambia senza conferma. In fondo segnala ciò che non torna, per esempio un'applicazione segnata come isolata che altre usano.
@@ -50,7 +62,7 @@ Con molte applicazioni si fa prima da un foglio di calcolo: **Compila da un fogl
 
 ### Dove girano
 
-Una **piattaforma** è il posto dove girano le applicazioni: OpenShift, macchine virtuali, un servizio cloud. Si descrive una volta sola, con chi la fornisce (AWS, Google Cloud, Proxmox, il proprio data center), la zona, chi la aggiorna e quando finisce il supporto; poi si sceglie dall'elenco. Regia non si collega ai fornitori: le informazioni le scrivono le persone o la pipeline.
+Una **piattaforma** è il posto dove girano le applicazioni: OpenShift, macchine virtuali, un servizio cloud. Si descrive una volta sola, con chi la fornisce (AWS, Google Cloud, Proxmox, il proprio data center), la zona, chi la aggiorna e quando finisce il supporto; poi si sceglie dall'elenco. Regia non si collega ai fornitori: le informazioni le scrivono le persone o la pipeline. **Vedi che cosa ci gira** elenca le applicazioni con i loro ambienti. Se due nomi indicano la stessa piattaforma, si uniscono da **Modifica**: le pipeline possono continuare a usare il nome di prima.
 
 ### Protezioni
 

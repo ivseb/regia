@@ -7,7 +7,7 @@ import { ErrorNote } from "../../components/ui";
 import { Dialog } from "../../components/work-ui";
 import { useT } from "../../i18n/react";
 import { PLATFORM_KINDS, PROVIDERS, reachApi, type Platform, type PlatformInput } from "../../api/reachApi";
-import { useReload } from "./data";
+import { usePlatforms, useReload } from "./data";
 import { FormActions, Labelled } from "./parts";
 
 const EMPTY: PlatformInput = {
@@ -106,6 +106,7 @@ export function PlatformDialog({
           </Labelled>
         </div>
         <MoreFields v={v} set={set} />
+        {p && <SameAs p={p} onDone={onClose} />}
         <ErrorNote error={save.error ?? archive.error} />
         <FormActions busy={save.isPending} ready={!!v.name.trim()} onClose={onClose} />
         {p && p.installations === 0 && (
@@ -120,6 +121,53 @@ export function PlatformDialog({
         )}
       </form>
     </Dialog>
+  );
+}
+
+/** Due nomi per la stessa piattaforma: succede quando la pipeline usa quello tecnico. */
+function SameAs({ p, onDone }: { p: Platform; onDone: () => void }) {
+  const t = useT();
+  const reload = useReload();
+  const others = (usePlatforms().data?.items ?? []).filter((x) => x.id !== p.id);
+  const [into, setInto] = useState("");
+  const merge = useMutation({
+    mutationFn: () => reachApi.mergePlatform(p.id, into),
+    onSuccess: () => {
+      reload();
+      onDone();
+    },
+  });
+  const chosen = others.find((x) => x.id === into);
+  if (others.length === 0 && p.aliases.length === 0) return null;
+  return (
+    <details open={p.from_pipeline && others.length > 0}>
+      <summary className="cursor-pointer text-muted">{t("reach.pf.same")}</summary>
+      <div className="flex flex-col gap-3 pt-3">
+        {p.aliases.length > 0 && (
+          <span className="text-[13px] [overflow-wrap:anywhere]">
+            {t("reach.pf.aliases", { names: p.aliases.join(", ") })}
+          </span>
+        )}
+        {others.length > 0 && (
+          <Labelled label={t("reach.pf.sameAs")} hint={t("reach.pf.sameHint")}>
+            <Select className="field" value={into} onChange={(e) => setInto(e.target.value)}>
+              <option value="">{t("reach.pf.sameNone")}</option>
+              {others.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
+              ))}
+            </Select>
+          </Labelled>
+        )}
+        {chosen && (
+          <button type="button" className="btn self-start" disabled={merge.isPending} onClick={() => merge.mutate()}>
+            {t("reach.pf.merge", { name: chosen.name })}
+          </button>
+        )}
+        <ErrorNote error={merge.error} />
+      </div>
+    </details>
   );
 }
 

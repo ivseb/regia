@@ -545,6 +545,10 @@ var Installations = struct {
 	SignalAt      Column
 	PlatformID    Column
 	Addresses     Column
+	Declared      Column
+	DeclaredAt    Column
+	DeclaredKept  Column
+	PlatformSaid  Column
 }{
 	TableName:     "installations",
 	TenantID:      Column{"tenant_id", "uuid", false},
@@ -563,6 +567,10 @@ var Installations = struct {
 	SignalAt:      Column{"signal_at", "timestamp with time zone", true},
 	PlatformID:    Column{"platform_id", "uuid", true},
 	Addresses:     Column{"addresses", "jsonb", false},
+	Declared:      Column{"declared", "jsonb", true},
+	DeclaredAt:    Column{"declared_at", "timestamp with time zone", true},
+	DeclaredKept:  Column{"declared_kept", "boolean", false},
+	PlatformSaid:  Column{"platform_said", "text", false},
 }
 
 // Integrations descrive public.integrations.

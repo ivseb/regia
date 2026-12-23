@@ -7,46 +7,146 @@ package deploysql
 
 import (
 	"context"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const setInstallationReach = `-- name: SetInstallationReach :exec
-update installations i set exposure = case when i.exposure = '' then $1::text else i.exposure end,
-  addresses = case when i.exposure = '' and $1::text <> '' then jsonb_build_array(jsonb_build_object('url', coalesce(i.url, ''), 'exposure', $1::text, 'note', '')) else i.addresses end,
-  platform_id = coalesce(i.platform_id, (select p.id from platforms p where lower(p.name) = lower($2::text) and p.archived_at is null)), updated_at = now()
-where i.service_id = $3 and i.environment_id = $4
+const installationDeclare = `-- name: InstallationDeclare :exec
+update installations set addresses = $1, url = nullif($2::text, ''), exposure = $3, platform_id = $4::uuid,
+  platform_said = $5, declared = $6, declared_at = $7, declared_kept = $8, updated_at = now()
+where id::text = $9::text
 `
 
-type SetInstallationReachParams struct {
-	Exposure      string
-	Platform      string
-	ServiceID     string
-	EnvironmentID string
+type InstallationDeclareParams struct {
+	Addresses    []byte
+	Url          string
+	Exposure     string
+	PlatformID   *string
+	PlatformSaid string
+	Declared     []byte
+	At           *time.Time
+	Kept         bool
+	ID           string
 }
 
-// Ciò che dichiara la pipeline vale solo dove nessuno ha già scritto; una piattaforma sconosciuta si ignora.
-func (q *Queries) SetInstallationReach(ctx context.Context, arg SetInstallationReachParams) error {
-	_, err := q.db.Exec(ctx, setInstallationReach,
+func (q *Queries) InstallationDeclare(ctx context.Context, arg InstallationDeclareParams) error {
+	_, err := q.db.Exec(ctx, installationDeclare,
+		arg.Addresses,
+		arg.Url,
 		arg.Exposure,
-		arg.Platform,
-		arg.ServiceID,
-		arg.EnvironmentID,
+		arg.PlatformID,
+		arg.PlatformSaid,
+		arg.Declared,
+		arg.At,
+		arg.Kept,
+		arg.ID,
 	)
 	return err
 }
 
-const setInstallationURL = `-- name: SetInstallationURL :exec
-update installations set url = $1, addresses = jsonb_build_array(jsonb_build_object('url', $1::text, 'exposure', exposure, 'note', ''))
-  || case when jsonb_array_length(addresses) > 1 then addresses - 0 else '[]'::jsonb end, updated_at = now() where service_id = $2 and environment_id = $3 and url is null
+const installationDeclared = `-- name: InstallationDeclared :one
+select i.id::text as id, i.addresses, coalesce(i.platform_id::text, '')::text as platform_id, i.platform_said, i.declared, i.declared_at, i.declared_kept, i.exposure
+from installations i where i.service_id = $1 and i.environment_id = $2 for update
 `
 
-type SetInstallationURLParams struct {
-	Url           *string
+type InstallationDeclaredParams struct {
 	ServiceID     string
 	EnvironmentID string
 }
 
-// Il primo elemento tiene l'esposizione già dichiarata: l'indirizzo arrivato dalla pipeline la completa, non la cambia.
-func (q *Queries) SetInstallationURL(ctx context.Context, arg SetInstallationURLParams) error {
-	_, err := q.db.Exec(ctx, setInstallationURL, arg.Url, arg.ServiceID, arg.EnvironmentID)
-	return err
+type InstallationDeclaredRow struct {
+	ID           string
+	Addresses    []byte
+	PlatformID   string
+	PlatformSaid string
+	Declared     []byte
+	DeclaredAt   pgtype.Timestamptz
+	DeclaredKept bool
+	Exposure     string
+}
+
+// Ciò che vale e ciò che la pipeline aveva detto l'ultima volta.
+func (q *Queries) InstallationDeclared(ctx context.Context, arg InstallationDeclaredParams) (InstallationDeclaredRow, error) {
+	row := q.db.QueryRow(ctx, installationDeclared, arg.ServiceID, arg.EnvironmentID)
+	var i InstallationDeclaredRow
+	err := row.Scan(
+		&i.ID,
+		&i.Addresses,
+		&i.PlatformID,
+		&i.PlatformSaid,
+		&i.Declared,
+		&i.DeclaredAt,
+		&i.DeclaredKept,
+		&i.Exposure,
+	)
+	return i, err
+}
+
+const platformByName = `-- name: PlatformByName :one
+select p.id::text as id, p.name from platforms p
+where p.archived_at is null and (lower(p.name) = $1::text or $1::text = any(p.aliases))
+order by (lower(p.name) = $1::text) desc, p.created_at limit 1
+`
+
+type PlatformByNameRow struct {
+	ID   string
+	Name string
+}
+
+// La piattaforma che le persone o le pipeline chiamano così. Il nome scritto da una persona vince su un nome tecnico.
+func (q *Queries) PlatformByName(ctx context.Context, folded string) (PlatformByNameRow, error) {
+	row := q.db.QueryRow(ctx, platformByName, folded)
+	var i PlatformByNameRow
+	err := row.Scan(&i.ID, &i.Name)
+	return i, err
+}
+
+const platformFromPipeline = `-- name: PlatformFromPipeline :one
+insert into platforms (name, kind, provider, from_pipeline) values ($1, $2, $3, true) returning id::text
+`
+
+type PlatformFromPipelineParams struct {
+	Name     string
+	Kind     string
+	Provider string
+}
+
+func (q *Queries) PlatformFromPipeline(ctx context.Context, arg PlatformFromPipelineParams) (string, error) {
+	row := q.db.QueryRow(ctx, platformFromPipeline, arg.Name, arg.Kind, arg.Provider)
+	var id string
+	err := row.Scan(&id)
+	return id, err
+}
+
+const platformGuards = `-- name: PlatformGuards :many
+select t.platform_id::text as platform_id, t.protection_id::text as protection_id from protection_targets t
+join protections p on p.tenant_id = t.tenant_id and p.id = t.protection_id and p.mode = 'block' and p.archived_at is null
+where t.platform_id is not null
+`
+
+type PlatformGuardsRow struct {
+	PlatformID   string
+	ProtectionID string
+}
+
+// Le protezioni che bloccano, per piattaforma.
+func (q *Queries) PlatformGuards(ctx context.Context) ([]PlatformGuardsRow, error) {
+	rows, err := q.db.Query(ctx, platformGuards)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PlatformGuardsRow{}
+	for rows.Next() {
+		var i PlatformGuardsRow
+		if err := rows.Scan(&i.PlatformID, &i.ProtectionID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

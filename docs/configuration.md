@@ -177,4 +177,7 @@ Queste variabili riguardano il comando `regia-ci`. Il client legge il proprio am
 | `REGIA_VERSION` | `—` | no | no | Versione. Se omessa, usa il tag o il commit. |
 | `REGIA_ENVIRONMENT` | `—` | no | no | Ambiente destinatario del deploy o del gate. |
 | `REGIA_OPERATION` | `—` | no | no | Identificativo della richiesta di operazione da aggiornare. |
+| `REGIA_PLATFORM` | `—` | no | no | Piattaforma su cui gira ciò che si installa, per esempio openshift-prod. |
+| `REGIA_EXPOSURE` | `—` | no | no | Chi raggiunge ciò che si installa: internet, restricted, internal o isolated. |
+| `REGIA_ADDRESS` | `—` | no | no | Indirizzo a cui risponde ciò che si installa; più d’uno separati da una virgola. |
 | `REGIA_DIGEST` | `—` | no | no | Impronta SHA-256 del pacchetto da dichiarare. |

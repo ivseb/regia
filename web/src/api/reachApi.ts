@@ -95,8 +95,21 @@ export type Group = {
   sure: boolean;
   items: Undescribed[];
 };
+/** Ciò che l'ultimo rilascio dice di diverso, uguale per tutte le installazioni elencate. */
+export type Difference = {
+  key: string;
+  changes: { from: ExposureBlock; to: ExposureBlock; gone: boolean }[];
+  platform_from: string;
+  platform_to: string;
+  /** Regia non conosce ancora quel nome: può essere un altro nome della stessa piattaforma. */
+  platform_new: boolean;
+  /** Il rilascio la dice aperta a Internet, e finora non risultava. */
+  opens: boolean;
+  items: Undescribed[];
+};
 export type Missing = {
   groups: Group[];
+  differences: Difference[];
   odd: Undescribed[];
   no_exposure: number;
   no_platform: number;
@@ -122,6 +135,10 @@ export type Platform = PlatformInput & {
   installations: number;
   applications: number;
   open: number;
+  /** Gli altri nomi con cui la chiamano le pipeline. */
+  aliases: string[];
+  /** Nata da un rilascio: nessuno l'ha ancora descritta. */
+  from_pipeline: boolean;
 };
 
 export const PROTECTION_KINDS = ["waf", "firewall", "access"] as const;
@@ -198,11 +215,19 @@ export const reachApi = {
   missing: (all: boolean) => call<Missing>("GET", `${B}/missing${queryString({ scope: all ? "all" : undefined })}`),
   describe: (installations: string[], exposure: ExposureBlock, platform_id: string) =>
     call<{ count: number }>("POST", `${B}/missing`, { installations, exposure, platform_id }),
+  settle: (key: string, installations: string[], answer: "accept" | "same" | "keep") =>
+    call<{ count: number }>("POST", `${B}/differences`, {
+      key,
+      installations,
+      accept: answer === "accept",
+      same: answer === "same",
+    }),
   sheet: () => call<{ items: SheetRow[] }>("GET", `${B}/sheet`),
   fillSheet: (rows: SheetRow[], confirm: boolean) => call<SheetPlan>("POST", `${B}/sheet`, { rows, confirm }),
   platforms: () => call<List<Platform>>("GET", "/devsecops/platforms"),
   savePlatform: (id: string, p: PlatformInput) =>
     id ? call<Saved>("PUT", `/devsecops/platforms/${q(id)}`, p) : call<Saved>("POST", "/devsecops/platforms", p),
+  mergePlatform: (id: string, into: string) => call<void>("POST", `/devsecops/platforms/${q(id)}/merge`, { into }),
   archivePlatform: (id: string) => call<void>("DELETE", `/devsecops/platforms/${q(id)}`),
   protections: () => call<List<Protection>>("GET", "/devsecops/protections"),
   saveProtection: (id: string, p: ProtectionInput) =>

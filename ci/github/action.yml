@@ -36,6 +36,18 @@ inputs:
     description: L'ambiente (prod, staging...)
     required: false
     default: ""
+  platform:
+    description: "Per deploy: su che cosa gira, per esempio openshift-prod. Si può scrivere una volta sola come variabile dell'organizzazione."
+    required: false
+    default: ""
+  exposure:
+    description: "Per deploy: chi la raggiunge (internet, restricted, internal, isolated)"
+    required: false
+    default: ""
+  address:
+    description: "Per deploy: l'indirizzo a cui risponde; più d'uno separati da una virgola"
+    required: false
+    default: ""
   immagine:
     description: L'immagine di regia-ci da usare
     required: false
@@ -59,6 +71,9 @@ runs:
         IN_APPLICATION: ${{ inputs.application }}
         IN_VERSION: ${{ inputs.version }}
         IN_ENVIRONMENT: ${{ inputs.environment }}
+        IN_PLATFORM: ${{ inputs.platform }}
+        IN_EXPOSURE: ${{ inputs.exposure }}
+        IN_ADDRESS: ${{ inputs.address }}
         IN_IMMAGINE: ${{ inputs.immagine }}
       run: |
         set -euo pipefail
@@ -77,6 +92,9 @@ runs:
         if [ -n "$IN_APPLICATION" ]; then export REGIA_APPLICATION="$IN_APPLICATION"; fi
         if [ -n "$IN_VERSION" ]; then export REGIA_VERSION="$IN_VERSION"; fi
         if [ -n "$IN_ENVIRONMENT" ]; then export REGIA_ENVIRONMENT="$IN_ENVIRONMENT"; fi
+        if [ -n "$IN_PLATFORM" ]; then export REGIA_PLATFORM="$IN_PLATFORM"; fi
+        if [ -n "$IN_EXPOSURE" ]; then export REGIA_EXPOSURE="$IN_EXPOSURE"; fi
+        if [ -n "$IN_ADDRESS" ]; then export REGIA_ADDRESS="$IN_ADDRESS"; fi
         # $IN_COMANDO senza virgolette: le parole si separano sugli spazi
         # (niente virgolette dentro la riga di argomenti).
         # shellcheck disable=SC2086

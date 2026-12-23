@@ -145,6 +145,20 @@ export default {
   "reach.c.confirm": { one: "Confirm", other: "Confirm for all {count}" },
   "reach.c.confirmSome": { one: "Confirm for {count} selected", other: "Confirm for {count} selected" },
   "reach.c.saved": { one: "{count} installation updated.", other: "{count} installations updated." },
+  "reach.x.title": "The latest release says otherwise",
+  "reach.x.intro":
+    "Regia keeps where applications run and who can reach them up to date on its own. It only asks when someone had written something else, or when a risk would look lower.",
+  "reach.x.now": "On record today",
+  "reach.x.said": "The latest release says",
+  "reach.x.gone": "That address is gone",
+  "reach.x.on": "Runs on {name}",
+  "reach.x.opens": "If true, it can be entered from the Internet.",
+  "reach.x.closes": "Check before updating: the application could look less at risk than it is.",
+  "reach.x.newName":
+    "Regia does not know this name. If it is just another way to call the same platform, say so: it will not ask again.",
+  "reach.x.same": "It is the same platform",
+  "reach.x.accept": { one: "It changed: update", other: "It changed: update all {count}" },
+  "reach.x.keep": "Leave as is",
   "reach.c.odd": {
     one: "Something does not add up for one application",
     other: "Something does not add up for {count} applications",
@@ -245,6 +259,15 @@ export default {
   "reach.pf.save": "Save",
   "reach.pf.cancel": "Cancel",
   "reach.pf.change": "Edit",
+  "reach.pf.fromPipeline": "Added by a release: complete its description, or merge it with the one already there.",
+  "reach.pf.which": "See what runs there",
+  "reach.pf.whichMore": "There are many: these are the first 500 installations.",
+  "reach.pf.same": "Is it the same as another one?",
+  "reach.pf.sameAs": "It is the same platform as",
+  "reach.pf.sameNone": "No other",
+  "reach.pf.sameHint": "Applications and protections move to the other one. Pipelines can keep using this name.",
+  "reach.pf.aliases": "Pipelines also call it: {names}.",
+  "reach.pf.merge": "Merge into {name}",
   "reach.pf.more": "More details",
 
   "reach.pr.intro":

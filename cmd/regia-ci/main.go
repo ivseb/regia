@@ -35,6 +35,7 @@ type globali struct {
 }
 
 type app struct {
+	where    where
 	out, err io.Writer
 	lookup   func(string) (string, bool)
 	git      gitFn
@@ -93,6 +94,7 @@ func (a *app) run(args []string) int {
 	a.token, a.digest = settings.Token, settings.Digest
 	a.g = globali{url: settings.URL, servizio: settings.Service, applicazion: settings.Application,
 		versione: settings.Version, ambiente: settings.Environment, operazione: settings.Operation}
+	a.where = where{platform: settings.Platform, exposure: settings.Exposure, fromEnv: settings.Address}
 	a.amb = riconosci(a.env, a.git)
 
 	fs := a.newFlagSet("regia-ci", true)
@@ -186,7 +188,9 @@ Comandi
   findings    invia segreti, errori nel codice, configurazioni o licenze:  --category secret|code|config|license --file risultati.sarif [--branch b] [--scanner S]
   release     registra un rilascio:  --environment prod [--change CHG] [--notes-file F]
               o una versione non ancora uscita:  --state candidate|approved|published|withdrawn [--change CHG --provisional] [--change-title T] [--change-alias VECCHIO] [--planned-for DATA]
-  deploy      dichiara un deploy:  --environment prod [--status succeeded|failed|waiting|removed] [--rework-for INC-1] [--health healthy|degraded] [--note TESTO] [--temporary [--branch R] [--expires-at DATA]] [--ref TESTO] [--address URL] [--change CHG] [--requested-by N] [--approved-by N] [--approved-at DATA]
+  deploy      dichiara un deploy:  --environment prod [--status succeeded|failed|waiting|removed] [--rework-for INC-1] [--health healthy|degraded] [--note TESTO] [--temporary [--branch R] [--expires-at DATA]] [--ref TESTO] [--change CHG] [--requested-by N] [--approved-by N] [--approved-at DATA]
+              dove gira e chi la raggiunge:  [--platform NOME] [--exposure internet|restricted|internal|isolated] [--address URL]...
+              con più indirizzi, ognuno con chi lo raggiunge:  --address "https://sito.it internet" --address "https://console.sito.it internal"
   gate        chiede il via libera al rilascio:  --environment prod [--change X] [--require-block]  (uscita 1 se bloccato)
   junit       invia i risultati dei test:  --file junit.xml [--environment ci] [--change X]
   commits     invia i commit letti da git:  [--since RIF]
@@ -203,6 +207,9 @@ Configurazione (la variabile d'ambiente; il flag, se c'è, vince)
   REGIA_APPLICATION  --application      codice o chiave dell'applicazione (facoltativo)
   REGIA_VERSION      --version-id       versione; predefinita il tag senza la v, o git-<7 dello sha>
   REGIA_ENVIRONMENT  --environment      ambiente (prod, staging...)
+  REGIA_PLATFORM     --platform         su che cosa gira, per deploy (openshift-prod)
+  REGIA_EXPOSURE     --exposure         chi la raggiunge, per deploy: internet, restricted, internal o isolated
+  REGIA_ADDRESS      --address          a quale indirizzo risponde, per deploy; più d'uno separati da una virgola
   REGIA_OPERATION    (solo ambiente)    numero di una richiesta avviata da Regia (OP-12)
 
 Opzione globale

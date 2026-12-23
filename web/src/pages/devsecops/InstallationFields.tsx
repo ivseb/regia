@@ -11,6 +11,7 @@ import type {
 import { Select } from "../../components/select";
 import { reachApi } from "../../api/reachApi";
 import { tr } from "../../i18n/core";
+import { day } from "../vulnerabilities/parts";
 
 export const ESPOSIZIONI: ExposureBlock[] = ["", "internal", "restricted", "internet", "isolated"];
 export const exposureText = (e: ExposureBlock) => tr(`environments.installazioni.esposizione.${e || "ignota"}`);
@@ -192,6 +193,25 @@ export function Addresses({ i }: { i: Installation }) {
           {list.length > 1 && <span className="text-muted"> · {exposureText(a.exposure)}</span>}
         </span>
       ))}
+    </span>
+  );
+}
+
+/** Chi ha detto dove gira e chi la raggiunge, quando non è stata una persona. */
+export function SaidByPipeline({ i }: { i: Installation }) {
+  const said = [
+    ...i.addresses.flatMap((a) => [a.url && (a.from ?? "person"), a.exposure && (a.said ?? "person")]),
+    i.platform && (i.platform_said || "person"),
+  ].filter(Boolean);
+  if (!i.declared_at || !said.includes("pipeline")) return null;
+  return (
+    <span className="text-[12px] text-muted">
+      {tr(
+        said.includes("person")
+          ? "environments.installazioni.partly_pipeline"
+          : "environments.installazioni.from_pipeline",
+        { day: day(i.declared_at) },
+      )}
     </span>
   );
 }

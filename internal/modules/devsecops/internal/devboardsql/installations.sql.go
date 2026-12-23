@@ -17,7 +17,8 @@ update installations set addresses = coalesce($1::jsonb, addresses),
 	url = case when $1::jsonb is null then url else nullif($2::text, '') end,
 	exposure = case when $1::jsonb is null then exposure else $3::text end,
 	platform_id = case when $4::boolean then $5::uuid else platform_id end,
-	note = coalesce($6::text, note), updated_at = now() where id::text = $7::text
+	platform_said = case when $4::boolean then '' else platform_said end, declared_kept = declared_kept or $6::boolean,
+	note = coalesce($7::text, note), updated_at = now() where id::text = $8::text
 `
 
 type InstallationDetailsUpdateParams struct {
@@ -26,6 +27,7 @@ type InstallationDetailsUpdateParams struct {
 	Exposure    string
 	SetPlatform bool
 	PlatformID  *string
+	Kept        bool
 	Note        *string
 	ID          string
 }
@@ -39,6 +41,7 @@ func (q *Queries) InstallationDetailsUpdate(ctx context.Context, arg Installatio
 		arg.Exposure,
 		arg.SetPlatform,
 		arg.PlatformID,
+		arg.Kept,
 		arg.Note,
 		arg.ID,
 	)
@@ -71,19 +74,25 @@ func (q *Queries) InstallationEnvironments(ctx context.Context) ([]string, error
 }
 
 const installationLock = `-- name: InstallationLock :one
-select service_id, (retired_at is not null)::boolean as retired, addresses from installations where id::text = $1::text for update
+select service_id, (retired_at is not null)::boolean as retired, addresses, coalesce(platform_id::text, '')::text as platform_id from installations where id::text = $1::text for update
 `
 
 type InstallationLockRow struct {
-	ServiceID string
-	Retired   bool
-	Addresses []byte
+	ServiceID  string
+	Retired    bool
+	Addresses  []byte
+	PlatformID string
 }
 
 func (q *Queries) InstallationLock(ctx context.Context, id string) (InstallationLockRow, error) {
 	row := q.db.QueryRow(ctx, installationLock, id)
 	var i InstallationLockRow
-	err := row.Scan(&i.ServiceID, &i.Retired, &i.Addresses)
+	err := row.Scan(
+		&i.ServiceID,
+		&i.Retired,
+		&i.Addresses,
+		&i.PlatformID,
+	)
 	return i, err
 }
 
@@ -167,7 +176,7 @@ select i.id::text as id, sv.id::text as service_id, sv.name as service, ae.ref a
 	i.url, i.exposure, i.note, d.version, d.started_at, coalesce(d.source, 'pipeline')::text as source, coalesce(rel.id::text, '')::text as release_id, c.number as change,
 	coalesce(d.requested_by, rel.requested_by, '')::text as requested_by, coalesce(d.approved_by, rel.approved_by, '')::text as approved_by,
 	coalesce(d.approved_at, rel.approved_at)::timestamptz as approved_at,
-	i.retired_at, m.display_name as retired_by, i.retired_note, i.addresses, coalesce(pf.id::text, '')::text as platform_id, pf.name as platform
+	i.retired_at, m.display_name as retired_by, i.retired_note, i.addresses, coalesce(pf.id::text, '')::text as platform_id, pf.name as platform, i.platform_said, i.declared_at
 from installations i
 join services sv on sv.tenant_id = i.tenant_id and sv.id = i.service_id
 left join elements ae on ae.tenant_id = sv.tenant_id and ae.id = sv.application_element_id and ae.deleted_at is null
@@ -242,6 +251,8 @@ type InstallationsReadRow struct {
 	Addresses    []byte
 	PlatformID   string
 	Platform     *string
+	PlatformSaid string
+	DeclaredAt   pgtype.Timestamptz
 }
 
 // Un filtro vuoto non restringe. active tiene fuori i servizi archiviati, readable le applicazioni riservate a chi non le vede.
@@ -296,6 +307,8 @@ func (q *Queries) InstallationsRead(ctx context.Context, arg InstallationsReadPa
 			&i.Addresses,
 			&i.PlatformID,
 			&i.Platform,
+			&i.PlatformSaid,
+			&i.DeclaredAt,
 		); err != nil {
 			return nil, err
 		}

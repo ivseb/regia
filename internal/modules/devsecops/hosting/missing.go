@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/deploy"
 	"regia/internal/modules/devsecops/devboard"
 	"regia/internal/modules/devsecops/internal/hostingsql"
 )
@@ -46,8 +47,10 @@ type Group struct {
 
 // Missing è ciò che resta da scrivere, già raggruppato.
 type Missing struct {
-	Groups []Group       `json:"groups"`
-	Odd    []Undescribed `json:"odd"`
+	Groups []Group `json:"groups"`
+	// Differences è ciò che la pipeline dice e che aspetta una persona.
+	Differences []Difference  `json:"differences"`
+	Odd         []Undescribed `json:"odd"`
 	// NoExposure e NoPlatform contano le installazioni; Total sono tutte quelle guardate.
 	NoExposure int  `json:"no_exposure"`
 	NoPlatform int  `json:"no_platform"`
@@ -70,7 +73,14 @@ func (s *Service) ToDescribe(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
+	guards, err := deploy.LoadGuards(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
 	out := group(all, platforms, everywhere)
+	if out.Differences, err = differences(all, platforms, guards, everywhere); err != nil {
+		return nil, err
+	}
 	out.CanManage = true
 	return out, nil
 }
@@ -84,8 +94,7 @@ func group(all []install, platforms []hostingsql.PlatformsRow, everywhere bool) 
 	out := &Missing{Groups: []Group{}, Odd: []Undescribed{}}
 	byKey := map[string]int{}
 	for _, i := range all {
-		x := Undescribed{ID: i.ID, Service: i.Service, Environment: i.Environment, Production: i.IsProduction, URL: i.Url, ApplicationKey: i.ApplicationKey,
-			Application: i.Application, Exposure: i.Exposure, Odd: odd(i)}
+		x := undescribed(i)
 		if x.Odd != "" {
 			out.Odd = append(out.Odd, x)
 		}
@@ -123,6 +132,11 @@ func group(all []install, platforms []hostingsql.PlatformsRow, everywhere bool) 
 		return cmp.Or(cmp.Compare(y.rank(), x.rank()), cmp.Compare(len(y.Items), len(x.Items)), strings.Compare(x.Network, y.Network))
 	})
 	return out
+}
+
+func undescribed(i install) Undescribed {
+	return Undescribed{ID: i.ID, Service: i.Service, Environment: i.Environment, Production: i.IsProduction, URL: i.Url, ApplicationKey: i.ApplicationKey,
+		Application: i.Application, Exposure: i.Exposure, Odd: odd(i)}
 }
 
 func (g Group) key() string {

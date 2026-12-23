@@ -58,5 +58,7 @@ export default {
   "environments.installazioni.remove_address": "Togli",
   "environments.installazioni.remove_address_n": "Togli l'indirizzo {n}",
   "environments.installazioni.piattaforma": "Dove gira",
+  "environments.installazioni.from_pipeline": "dalla pipeline, {day}",
+  "environments.installazioni.partly_pipeline": "in parte dalla pipeline, {day}",
   "environments.installazioni.on_platform": "su {name}",
 } satisfies Source;

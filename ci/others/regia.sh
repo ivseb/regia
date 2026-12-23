@@ -12,7 +12,8 @@
 #   Poi controlla con «regia-ci info» che cosa ha riconosciuto: se repository,
 #   commit o ramo risultano vuoti, regia-ci non li ha trovati nell'ambiente
 #   (questo script passa all'immagine solo le variabili REGIA_*).
-#   Facoltative: REGIA_APPLICATION, REGIA_ENVIRONMENT, REGIA_OPERATION.
+#   Facoltative: REGIA_APPLICATION, REGIA_ENVIRONMENT, REGIA_OPERATION e, per deploy, REGIA_PLATFORM,
+#   REGIA_EXPOSURE e REGIA_ADDRESS.
 # Stato: scritto seguendo la documentazione di Docker, non ancora provato su un'istanza vera.
 
 set -eu

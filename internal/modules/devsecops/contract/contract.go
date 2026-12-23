@@ -114,10 +114,12 @@ type Deployment struct {
 	At          time.Time `json:"at"`
 	Source      string    `json:"source,omitempty"` // gitops | pipeline | manual
 	ExternalRef string    `json:"external_ref,omitempty"`
-	// URL è l'indirizzo a cui risponde l'installazione. Vale solo se nessuno l'ha già scritto.
-	URL string `json:"url,omitempty"`
-	// Exposure (internet, restricted, internal, isolated) e Platform (il nome di una piattaforma già descritta) dicono da
-	// dove si raggiunge e su che cosa gira. Anche questi valgono solo se nessuno li ha già scritti.
+	// URL è l'indirizzo a cui risponde l'installazione; Addresses se sono più d'uno, ognuno con chi lo raggiunge.
+	URL       string    `json:"url,omitempty"`
+	Addresses []Address `json:"addresses,omitempty"`
+	// Exposure (internet, restricted, internal, isolated) e Platform (il nome della piattaforma, che nasce se non c'è)
+	// dicono da dove si raggiunge e su che cosa gira. A ogni rilascio riuscito Regia si aggiorna; chiede a una persona
+	// se contraddicono ciò che qualcuno ha scritto o se il rischio risulterebbe più basso di prima.
 	Exposure string `json:"exposure,omitempty"`
 	Platform string `json:"platform,omitempty"`
 	// Il change e l'approvazione che hanno autorizzato l'arrivo in questo ambiente. Se mancano valgono
@@ -137,6 +139,12 @@ type Deployment struct {
 	Branch    string     `json:"branch,omitempty"`
 	// Note: che cosa si aspetta, per un'installazione in attesa (per esempio «approvazione dello store»).
 	Note string `json:"note,omitempty"`
+}
+
+// Address è uno degli indirizzi a cui risponde un'installazione.
+type Address struct {
+	URL      string `json:"url"`
+	Exposure string `json:"exposure,omitempty"`
 }
 
 // SBOM è la distinta dei componenti di un artefatto.

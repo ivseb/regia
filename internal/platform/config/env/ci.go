@@ -11,6 +11,9 @@ type CI struct {
 	Version     string `env:"REGIA_VERSION" area:"CI" desc:"Versione. Se omessa, usa il tag o il commit."`
 	Environment string `env:"REGIA_ENVIRONMENT" area:"CI" desc:"Ambiente destinatario del deploy o del gate."`
 	Operation   string `env:"REGIA_OPERATION" area:"CI" desc:"Identificativo della richiesta di operazione da aggiornare."`
+	Platform    string `env:"REGIA_PLATFORM" area:"CI" desc:"Piattaforma su cui gira ciò che si installa, per esempio openshift-prod."`
+	Exposure    string `env:"REGIA_EXPOSURE" area:"CI" desc:"Chi raggiunge ciò che si installa: internet, restricted, internal o isolated."`
+	Address     string `env:"REGIA_ADDRESS" area:"CI" desc:"Indirizzo a cui risponde ciò che si installa; più d’uno separati da una virgola."`
 	Digest      string `env:"REGIA_DIGEST" area:"CI" desc:"Impronta SHA-256 del pacchetto da dichiarare."`
 }
 

@@ -94,9 +94,10 @@ func (a *app) cmdDeploy(args []string) int {
 	digest := fs.String("digest", a.digest, "")
 	rif := fs.String("ref", "", "")
 	// Dove risponde l'installazione (--url è già l'indirizzo di Regia) e chi ha autorizzato l'arrivo.
-	altri := map[string]*string{"rework_for": fs.String("rework-for", "", ""), "url": fs.String("address", "", ""), "change_number": fs.String("change", "", ""),
+	altri := map[string]*string{"rework_for": fs.String("rework-for", "", ""), "change_number": fs.String("change", "", ""),
 		"requested_by": fs.String("requested-by", "", ""), "approved_by": fs.String("approved-by", "", ""), "approved_at": fs.String("approved-at", "", ""),
 		"health": fs.String("health", "", ""), "note": fs.String("note", "", ""), "branch": fs.String("branch", "", "")}
+	where := a.whereFlags(fs)
 	temporary := fs.Bool("temporary", false, "")
 	expires := fs.String("expires-at", "", "")
 	if ok, u := a.parse(fs, args); !ok {
@@ -157,6 +158,10 @@ func (a *app) cmdDeploy(args []string) int {
 	}
 	if *digest != "" {
 		corpo["digest"] = *digest
+	}
+	if err := where.addTo(corpo); err != nil {
+		a.errore("%v", err)
+		return 2
 	}
 	for k, v := range altri {
 		if *v != "" {

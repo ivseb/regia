@@ -24,6 +24,7 @@ def call(String comando, Map opzioni = [:]) {
                   -e GIT_URL -e GIT_COMMIT -e GIT_BRANCH -e BRANCH_NAME -e TAG_NAME -e CHANGE_ID \
                   -e REGIA_URL -e REGIA_TOKEN -e REGIA_SERVICE -e REGIA_APPLICATION \
                   -e REGIA_VERSION -e REGIA_ENVIRONMENT -e REGIA_OPERATION \
+                  -e REGIA_PLATFORM -e REGIA_EXPOSURE -e REGIA_ADDRESS \
                   "$REGIA_IMMAGINE" $REGIA_COMANDO
             '''
         }

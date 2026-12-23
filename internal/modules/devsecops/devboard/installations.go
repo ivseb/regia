@@ -43,10 +43,13 @@ type Installation struct {
 	Addresses  []Address `json:"addresses"`
 	PlatformID *string   `json:"platform_id"`
 	Platform   *string   `json:"platform"`
-	Note       string    `json:"note"`
-	Version    string    `json:"version"`
-	Since      time.Time `json:"since"`
-	Source     string    `json:"source"` // gitops | pipeline | manual | release
+	// PlatformSaid è "pipeline" se l'ha detta un rilascio; DeclaredAt è quando la pipeline ha parlato l'ultima volta.
+	PlatformSaid string     `json:"platform_said"`
+	DeclaredAt   *time.Time `json:"declared_at"`
+	Note         string     `json:"note"`
+	Version      string     `json:"version"`
+	Since        time.Time  `json:"since"`
+	Source       string     `json:"source"` // gitops | pipeline | manual | release
 	// Il change e l'approvazione dell'arrivo: del deploy, altrimenti del rilascio della versione.
 	ReleaseID   *string    `json:"release_id"`
 	Change      *string    `json:"change"`
@@ -80,9 +83,12 @@ func loadInstallations(ctx context.Context, tx pgx.Tx, p devboardsql.Installatio
 	for i, r := range rows {
 		out[i] = Installation{ID: r.ID, ServiceID: r.ServiceID, Service: r.Service, AppRef: r.AppRef, App: r.App, AppOrigin: r.AppOrigin, Team: r.Team,
 			Environment: r.Environment, Production: r.IsProduction, Ignored: r.Ignored, URL: r.Url, Exposure: r.Exposure, Note: r.Note,
-			PlatformID: sqlval.OptionalString(r.PlatformID), Platform: r.Platform, Version: r.Version, Since: r.StartedAt.UTC(), Source: r.Source,
+			PlatformID: sqlval.OptionalString(r.PlatformID), Platform: r.Platform, PlatformSaid: r.PlatformSaid, Version: r.Version, Since: r.StartedAt.UTC(), Source: r.Source,
 			ReleaseID: sqlval.OptionalString(r.ReleaseID), Change: r.Change, RequestedBy: sqlval.OptionalString(r.RequestedBy),
 			ApprovedBy: sqlval.OptionalString(r.ApprovedBy), RetiredAt: r.RetiredAt, RetiredBy: r.RetiredBy, RetiredNote: r.RetiredNote}
+		if r.DeclaredAt.Valid {
+			out[i].DeclaredAt = &r.DeclaredAt.Time
+		}
 		if r.ApprovedAt.Valid {
 			out[i].ApprovedAt = &r.ApprovedAt.Time
 		}
@@ -194,7 +200,7 @@ func (s *Service) UpdateInstallation(ctx context.Context, tx pgx.Tx, actor engin
 	if err := core.ServiceReadable(ctx, tx, serviceID); err != nil {
 		return nil, err
 	}
-	if err := describe(ctx, tx, actor, id, lock.Addresses, in); err != nil {
+	if err := describe(ctx, tx, actor, id, lock, in); err != nil {
 		return nil, err
 	}
 	if in.Retired != nil && *in.Retired != retired {

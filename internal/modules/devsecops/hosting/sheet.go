@@ -2,7 +2,6 @@ package hosting
 
 import (
 	"context"
-	"net/url"
 	"slices"
 	"strings"
 
@@ -10,6 +9,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/core"
+	"regia/internal/modules/devsecops/declared"
 	"regia/internal/modules/devsecops/devboard"
 	"regia/internal/modules/devsecops/internal/hostingsql"
 )
@@ -111,10 +111,10 @@ func (s *Service) FillFromSheet(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	ids := map[string]string{}
 	for _, p := range platforms {
-		ids[fold(p.Name)] = p.ID
+		ids[declared.Fold(p.Name)] = p.ID
 	}
 	for _, name := range out.NewPlatforms {
-		if ids[fold(name)], err = s.SavePlatform(ctx, tx, actor, "", PlatformInput{Name: name}); err != nil {
+		if ids[declared.Fold(name)], err = s.SavePlatform(ctx, tx, actor, "", PlatformInput{Name: name}); err != nil {
 			return nil, err
 		}
 	}
@@ -141,7 +141,7 @@ func (c SheetChange) input(platforms map[string]string) devboard.InstallationInp
 		in.Exposure = &c.ExposureTo
 	}
 	if c.PlatformTo != "" {
-		id := platforms[fold(c.PlatformTo)]
+		id := platforms[declared.Fold(c.PlatformTo)]
 		in.PlatformID = &id
 	}
 	return in
@@ -165,17 +165,6 @@ func platformNames(platforms []hostingsql.PlatformsRow) map[string]string {
 	return names
 }
 
-func fold(s string) string { return strings.ToLower(strings.Join(strings.Fields(s), " ")) }
-
-// addressKey confronta gli indirizzi come li scrivono le persone: senza schema, maiuscole e barra finale.
-func addressKey(s string) string {
-	s = strings.TrimSpace(s)
-	if u, err := url.Parse(s); err == nil && u.Host != "" {
-		s = u.Host + u.Path
-	}
-	return strings.TrimRight(strings.ToLower(s), "/")
-}
-
 // known è un'installazione con i nomi già pronti per il confronto: un foglio ha migliaia di righe.
 type known struct {
 	install
@@ -196,15 +185,20 @@ func newSheetReader(all []install, platforms []hostingsql.PlatformsRow) *sheetRe
 		platforms: map[string]string{}, names: platformNames(platforms), seen: map[string]bool{},
 		out: &SheetPlan{Changes: []SheetChange{}, Problems: []SheetProblem{}, NewPlatforms: []string{}}}
 	for _, p := range platforms {
-		r.platforms[fold(p.Name)] = p.Name
+		for _, a := range p.Aliases {
+			r.platforms[declared.Fold(a)] = p.Name
+		}
+	}
+	for _, p := range platforms {
+		r.platforms[declared.Fold(p.Name)] = p.Name
 	}
 	for _, x := range all {
-		k := known{install: x, service: fold(x.Service), environment: fold(x.Environment), address: addressKey(x.Url)}
+		k := known{install: x, service: declared.Fold(x.Service), environment: declared.Fold(x.Environment), address: declared.AddressKey(x.Url)}
 		r.byID[x.ID] = append(r.byID[x.ID], k)
 		if k.address != "" {
 			r.byAddress[k.address] = append(r.byAddress[k.address], k)
 		}
-		title, key := fold(x.Application), fold(x.ApplicationKey)
+		title, key := declared.Fold(x.Application), declared.Fold(x.ApplicationKey)
 		r.byApplication[title] = append(r.byApplication[title], k)
 		if key != title {
 			r.byApplication[key] = append(r.byApplication[key], k)
@@ -230,7 +224,7 @@ func planSheet(rows []SheetRow, all []install, platforms []hostingsql.PlatformsR
 // read aggiunge ciò che la riga cambia; se la riga non si può usare restituisce il motivo e il valore che non va.
 func (r *sheetReader) read(row SheetRow) (code, detail string) {
 	exposure := strings.TrimSpace(row.Exposure)
-	if exposure != "" && !slices.Contains(devboard.Exposures, exposure) {
+	if exposure != "" && !slices.Contains(declared.Exposures, exposure) {
 		return "exposure", exposure
 	}
 	found := r.find(row)
@@ -282,7 +276,7 @@ func (r *sheetReader) change(row SheetRow, x install, whole bool) (c SheetChange
 		}
 		c.AddressTo = clean
 	}
-	if platform != "" && fold(platform) != fold(c.PlatformFrom) && (!whole || c.PlatformFrom == "") {
+	if platform != "" && declared.Fold(platform) != declared.Fold(c.PlatformFrom) && (!whole || c.PlatformFrom == "") {
 		c.PlatformTo = r.platform(platform)
 	}
 	return c, "", ""
@@ -290,10 +284,10 @@ func (r *sheetReader) change(row SheetRow, x install, whole bool) (c SheetChange
 
 // platform dà il nome della piattaforma come è già scritto, o la segna fra quelle da creare.
 func (r *sheetReader) platform(name string) string {
-	if written, ok := r.platforms[fold(name)]; ok {
+	if written, ok := r.platforms[declared.Fold(name)]; ok {
 		return written
 	}
-	r.platforms[fold(name)] = name
+	r.platforms[declared.Fold(name)] = name
 	r.out.NewPlatforms = append(r.out.NewPlatforms, name)
 	return name
 }
@@ -304,13 +298,13 @@ func (r *sheetReader) find(row SheetRow) []known {
 	if id := strings.TrimSpace(row.ID); id != "" {
 		return slices.Clone(r.byID[id])
 	}
-	application, environment, service, address := fold(row.Application), fold(row.Environment), fold(row.Service), addressKey(row.Address)
+	application, environment, service, address := declared.Fold(row.Application), declared.Fold(row.Environment), declared.Fold(row.Service), declared.AddressKey(row.Address)
 	named := func(x known) bool {
 		return (environment == "" || environment == x.environment) && (service == "" || service == x.service)
 	}
 	if address != "" {
 		found := where(r.byAddress[address], func(x known) bool {
-			return named(x) && (application == "" || application == fold(x.Application) || application == fold(x.ApplicationKey))
+			return named(x) && (application == "" || application == declared.Fold(x.Application) || application == declared.Fold(x.ApplicationKey))
 		})
 		if len(found) > 0 {
 			return found

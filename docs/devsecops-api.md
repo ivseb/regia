@@ -231,12 +231,19 @@ Una versione in esecuzione (o tentata) in un ambiente. Con `external_ref` (es. l
 - `removed`: in quell'ambiente la versione non gira più.
 
 Un deploy riuscito crea l'**installazione** del servizio in quell'ambiente, o ne cambia la versione. Campi facoltativi:
-- `url`: l'indirizzo a cui risponde. Vale solo se nessuno l'ha già scritto in Regia.
-- `exposure`: chi lo raggiunge, `internet`, `restricted` (VPN o accesso), `internal` o `isolated`. `platform`: il nome di una piattaforma già descritta in Regia. Valgono solo se in Regia mancano; un nome di piattaforma sconosciuto si ignora.
+- `url`: l'indirizzo a cui risponde. Se sono più d'uno, `addresses`: un elenco di `{"url": "…", "exposure": "…"}`.
+- `exposure`: chi lo raggiunge, `internet`, `restricted` (VPN o accesso), `internal` o `isolated`. `platform`: il nome della piattaforma su cui gira; se Regia non la conosce, nasce con quel nome.
 - `change_number`, `change_title`, `change_aliases`: il change che ha autorizzato l'arrivo in questo ambiente. Se la versione non era mai stata pubblicata, Regia la registra, così la certificazione del change la contiene.
 - `requested_by`, `approved_by`, `approved_at`: chi l'ha chiesto e chi l'ha approvato.
 - `health`: `healthy`, `degraded` o `unknown`, se chi installa lo sa.
 - `temporary`, `branch`, `expires_at`: l'ambiente nasce da un ramo e si spegne. Ha una tabella sua e resta fuori dai numeri degli altri. Se il ramo si chiude o la scadenza passa e nessuno lo spegne, Regia lo segnala.
+
+Indirizzi, esposizione e piattaforma si aggiornano a ogni deploy riuscito (`succeeded`). Regia li prende da sola, tranne quando deve decidere una persona, che lo trova in **Che cosa si raggiunge da Internet → Da completare**:
+- contraddicono ciò che qualcuno ha scritto a mano;
+- l'applicazione risulterebbe meno esposta di prima;
+- passerebbe a una piattaforma con davanti una protezione che oggi non ha.
+
+Un campo che manca non cancella niente. Un deploy più vecchio dell'ultimo arrivato non cambia questi dati. Se in Regia la piattaforma viene rinominata o unita a un'altra, il nome usato dalla pipeline continua a valere.
 
 Se mancano, valgono il change e l'approvazione del rilascio della stessa versione: le pipeline che li inviano con il rilascio non devono cambiare nulla. Un aggiornamento di stato che non li ripete non li cancella.
 

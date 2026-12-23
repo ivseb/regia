@@ -11,26 +11,17 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/core"
+	"regia/internal/modules/devsecops/declared"
 	"regia/internal/modules/devsecops/internal/devboardsql"
 	"regia/internal/modules/devsecops/vulns"
 	"regia/internal/platform/sqlval"
 )
 
-// Address è un indirizzo a cui risponde un'installazione, e da dove lo si raggiunge. L'indirizzo può mancare: si può
-// sapere che è solo interna senza sapere come si chiama.
-type Address struct {
-	URL      string `json:"url"`
-	Exposure string `json:"exposure"`
-	Note     string `json:"note"`
-}
-
-// Exposures sono i gradini, dal più aperto al più chiuso; vuoto è «non lo sappiamo».
-var Exposures = []string{"internet", "restricted", "internal", "isolated"}
-
-const maxAddresses = 20
+// Address è un indirizzo a cui risponde un'installazione, con chi lo raggiunge e chi l'ha detto.
+type Address = declared.Address
 
 func checkExposure(e string) error {
-	if e != "" && !slices.Contains(Exposures, e) {
+	if e != "" && !slices.Contains(declared.Exposures, e) {
 		return engine.InvalidValue("exposure", "esposizione non ammessa (internet, restricted, internal, isolated o vuota)")
 	}
 	return nil
@@ -68,8 +59,8 @@ func (in *InstallationInput) check() error {
 	if in.Addresses == nil {
 		return checkExposure(in.FillExposure)
 	}
-	if len(*in.Addresses) > maxAddresses {
-		return engine.InvalidValue("addresses", "al massimo %d indirizzi per installazione", maxAddresses)
+	if len(*in.Addresses) > declared.MaxAddresses {
+		return engine.InvalidValue("addresses", "al massimo %d indirizzi per installazione", declared.MaxAddresses)
 	}
 	list := make([]Address, 0, len(*in.Addresses))
 	for _, a := range *in.Addresses {
@@ -80,6 +71,7 @@ func (in *InstallationInput) check() error {
 		if err := checkExposure(a.Exposure); err != nil {
 			return err
 		}
+		// Chi ha detto ogni dato non lo decide chi scrive: si ricava dal confronto con quello che c'era.
 		if a = (Address{URL: u, Exposure: a.Exposure, Note: core.Clip(a.Note, 200)}); a != (Address{}) {
 			list = append(list, a)
 		}
@@ -116,28 +108,36 @@ func (in *InstallationInput) merge(cur []Address) (list []Address, changed bool)
 	return list, true
 }
 
-// openest è il gradino dell'installazione: quello dell'indirizzo più aperto. Se di uno non si sa, e nessuno è su
-// Internet, non si sa nemmeno dell'installazione.
-func openest(list []Address) string {
-	best := ""
-	for _, e := range slices.Backward(Exposures) {
-		if slices.ContainsFunc(list, func(a Address) bool { return a.Exposure == e }) {
-			best = e
+// keepSaid rimette accanto a ciò che la persona non ha toccato chi l'aveva detto: quello che resta uguale continua ad
+// aggiornarsi dalla pipeline, quello che è cambiato è suo.
+func keepSaid(before, after []Address) {
+	for i := range after {
+		after[i].From, after[i].Said = "", ""
+		for _, b := range before {
+			if b.URL != after[i].URL {
+				continue
+			}
+			after[i].From = b.From
+			if b.Exposure == after[i].Exposure {
+				after[i].Said = b.Said
+			}
+			break
 		}
 	}
-	if best != Exposures[0] && slices.ContainsFunc(list, func(a Address) bool { return a.Exposure == "" }) {
-		return ""
-	}
-	return best
+}
+
+// moved: è cambiato un indirizzo o chi lo raggiunge. Una nota non è una scelta.
+func moved(before, after []Address) bool {
+	return !slices.EqualFunc(before, after, func(a, b Address) bool { return a.URL == b.URL && a.Exposure == b.Exposure })
 }
 
 // describe scrive indirizzi, piattaforma e nota di un'installazione, e lo registra.
-func describe(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, before []byte, in InstallationInput) error {
+func describe(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, before devboardsql.InstallationLockRow, in InstallationInput) error {
 	if !in.describes() {
 		return nil
 	}
 	q := devboardsql.New(tx)
-	p := devboardsql.InstallationDetailsUpdateParams{ID: id, Note: in.Note, SetPlatform: in.PlatformID != nil}
+	p := devboardsql.InstallationDetailsUpdateParams{ID: id, Note: in.Note}
 	if in.PlatformID != nil && *in.PlatformID != "" {
 		known, err := q.InstallationPlatformKnown(ctx, *in.PlatformID)
 		if err != nil {
@@ -148,21 +148,26 @@ func describe(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, bef
 		}
 		p.PlatformID = sqlval.OptionalString(*in.PlatformID)
 	}
+	p.SetPlatform = in.PlatformID != nil && *in.PlatformID != before.PlatformID
 	var cur []Address
-	if err := json.Unmarshal(before, &cur); err != nil {
+	if err := json.Unmarshal(before.Addresses, &cur); err != nil {
 		return err
 	}
 	list, changed := in.merge(cur)
 	if changed {
+		keepSaid(cur, list)
 		raw, err := json.Marshal(list)
 		if err != nil {
 			return err
 		}
-		p.Addresses, p.Exposure = raw, openest(list)
+		p.Addresses, p.Exposure = raw, declared.Openest(list)
 		if len(list) > 0 {
 			p.Url = list[0].URL
 		}
 	}
+	// Chi cambia qualcosa a mano ha davanti ciò che dice la pipeline: finché quella non dice altro, non glielo si richiede.
+	// Riempire un vuoto non è una scelta su ciò che non torna.
+	p.Kept = p.SetPlatform || (changed && in.FillExposure == "" && moved(cur, list))
 	if err := q.InstallationDetailsUpdate(ctx, p); err != nil {
 		return err
 	}
@@ -189,5 +194,5 @@ func (s *Service) DescribeInstallation(ctx context.Context, tx pgx.Tx, actor eng
 	if err := core.ServiceReadable(ctx, tx, lock.ServiceID); err != nil {
 		return err
 	}
-	return describe(ctx, tx, actor, id, lock.Addresses, in)
+	return describe(ctx, tx, actor, id, lock, in)
 }

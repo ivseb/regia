@@ -5,19 +5,6 @@ import (
 	"testing"
 )
 
-func TestOpenestAddressDecides(t *testing.T) {
-	for want, list := range map[string][]Address{
-		"internet": {{URL: "https://console", Exposure: "internal"}, {URL: "https://sito", Exposure: "internet"}, {URL: "https://boh"}},
-		"internal": {{Exposure: "isolated"}, {Exposure: "internal"}},
-		// Un indirizzo di cui non si sa può essere il più aperto: dire «interna» sarebbe una rassicurazione falsa.
-		"": {{Exposure: "internal"}, {URL: "https://boh"}},
-	} {
-		if got := openest(list); got != want {
-			t.Errorf("%v: %q, atteso %q", list, got, want)
-		}
-	}
-}
-
 func TestMergeKeepsWhatWasNotAsked(t *testing.T) {
 	cur := []Address{{URL: "https://a", Exposure: "internet"}, {URL: "https://b"}}
 	url := "https://c"
@@ -34,5 +21,15 @@ func TestMergeKeepsWhatWasNotAsked(t *testing.T) {
 	}
 	if _, changed := (&InstallationInput{}).merge(cur); changed {
 		t.Error("senza modifiche non deve cambiare niente")
+	}
+}
+
+func TestWhoSaidItSurvivesOnlyWhereNothingChanged(t *testing.T) {
+	before := []Address{{URL: "https://a", Exposure: "internet", From: "pipeline", Said: "pipeline"}, {URL: "https://b", Exposure: "internal", From: "pipeline", Said: "pipeline"}}
+	after := []Address{{URL: "https://a", Exposure: "internet", Note: "sito"}, {URL: "https://b", Exposure: "isolated"}, {URL: "https://c", From: "pipeline"}}
+	keepSaid(before, after)
+	want := []Address{{URL: "https://a", Exposure: "internet", Note: "sito", From: "pipeline", Said: "pipeline"}, {URL: "https://b", Exposure: "isolated", From: "pipeline"}, {URL: "https://c"}}
+	if !slices.Equal(after, want) {
+		t.Errorf("%+v, atteso %+v", after, want)
 	}
 }

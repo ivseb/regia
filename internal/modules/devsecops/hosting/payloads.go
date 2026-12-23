@@ -1,5 +1,7 @@
 package hosting
 
+import "regia/internal/modules/devsecops/declared"
+
 // platformAudit è la traccia di una piattaforma descritta o cambiata.
 type platformAudit struct {
 	Name         string `json:"name"`
@@ -21,4 +23,18 @@ type protectionAudit struct {
 	At            string   `json:"at,omitempty"`
 	CVE           string   `json:"cve,omitempty"`
 	Note          string   `json:"note,omitempty"`
+}
+
+// mergeAudit è la traccia di due piattaforme unite.
+type mergeAudit struct {
+	Into          string `json:"into"`
+	Installations int    `json:"installations"`
+}
+
+// settleAudit è la traccia di una differenza con la pipeline decisa da una persona.
+type settleAudit struct {
+	Accepted bool            `json:"accepted"`
+	Same     bool            `json:"same,omitempty"`
+	Steps    []declared.Step `json:"steps"`
+	Platform string          `json:"platform,omitempty"`
 }

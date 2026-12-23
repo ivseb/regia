@@ -189,3 +189,56 @@ test("da Internet: si completa da un foglio, e una protezione sta davanti a una 
   await shield.getByRole("button", { name: `Modifica Accesso ${tag}` }).click();
   await expect(dialog.getByRole("checkbox", { name: new RegExp(name) })).toBeChecked();
 });
+
+test("l'ultimo rilascio dice altro: aperta subito, chiusa solo se qualcuno conferma", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const tag = uniq("rx")
+    .replace(/[^a-z0-9]/gi, "")
+    .toLowerCase();
+  const { req } = await apiAs(playwright, baseURL!, "admin");
+  const app = await call<{ key: string }>(req, "POST", "/api/v1/architecture/applications", {
+    name: `Sportello ${tag}`,
+    code: tag.toUpperCase(),
+    criticality: "critical",
+  });
+  const { token } = await call<{ token: string }>(req, "POST", "/api/v1/me/tokens", {
+    name: `CI ${tag}`,
+    scopes: ["devsecops.write"],
+  });
+  const ci = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { Authorization: `Bearer ${token}` } });
+  const release = (minutesAgo: number, where: object) =>
+    call(ci, "POST", "/api/v1/devsecops/deployments", {
+      format: "regia.devsecops/v1",
+      service: { name: `sportello-${tag}`, repository: `shop/${tag}`, application: tag.toUpperCase() },
+      version: "1.0.0",
+      environment: "prod",
+      status: "succeeded",
+      at: new Date(Date.now() - minutesAgo * 60_000).toISOString(),
+      ...where,
+    });
+  const url = `https://${tag}.test`;
+  await release(30, { platform: `ocp-${tag}`, url, exposure: "internet" });
+  await release(20, { exposure: "internal", url });
+  await ci.dispose();
+
+  await login(page, "admin");
+  await page.goto("/devsecops/reach?view=missing");
+  const card = page.getByTestId("reach-difference").filter({ hasText: `Sportello ${tag}` });
+  await expect(card).toContainText("Solo dalla rete interna");
+  await card.getByRole("button", { name: "È cambiato: aggiorna" }).click();
+  await expect(card).toHaveCount(0);
+
+  // --- La piattaforma è nata da sola, con sotto ciò che ci gira.
+  await page.getByRole("tab", { name: "Dove girano" }).click();
+  const platform = page.getByTestId("reach-platform").filter({ hasText: `ocp-${tag}` });
+  await expect(platform).toContainText("Aggiunta da un rilascio");
+  await platform.getByText("Vedi che cosa ci gira").click();
+  await expect(platform.getByRole("link", { name: `Sportello ${tag}` })).toHaveAttribute(
+    "href",
+    new RegExp(`/e/${app.key}`),
+  );
+  await expect(platform).toContainText("dalla pipeline");
+});

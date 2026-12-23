@@ -20,7 +20,8 @@ Il pacchetto radice è la facciata: `Register` (`devsecops.go`) crea il servizio
 | `release` | catalogo dei rilasci, lavagna, certificazione, fascicolo per il CAB, calendario dei cambi |
 | `remedy` | bonifica: campagne, interventi, aggiornamenti delle dipendenze, terze parti |
 | `posture` | sintesi della sicurezza per chi decide, che cosa si raggiunge da Internet, risposta alle deroghe, domande a chi risponde delle applicazioni |
-| `hosting` | piattaforme, protezioni e problemi che fermano, proposte per le installazioni da completare |
+| `hosting` | piattaforme, protezioni e problemi che fermano, proposte per le installazioni da completare, differenze con le pipeline da confermare |
+| `declared` | confronto fra ciò che dice una pipeline di dove gira un'applicazione e ciò che Regia sa: che cosa vale subito e che cosa conferma una persona |
 
 Ogni sottopacchetto ha il suo `Service`, che incorpora quelli su cui si appoggia. Ciò che un sottopacchetto chiama in uno che lo segue passa dall'interfaccia `Upstream` del suo `service.go`, che il servizio della radice soddisfa: ogni voce è una dipendenza all'indietro, da togliere quando si può. Un simbolo nuovo usato da fuori va aggiunto a `exports.go`.
 

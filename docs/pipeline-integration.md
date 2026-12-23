@@ -49,11 +49,12 @@ I comandi:
 | `regia-ci deploy --environment prod --status waiting [--note TESTO]` | approvata e non ancora installata. `--status removed`: lì non gira più |
 | `regia-ci deploy --environment anteprima-214 --temporary [--expires-at DATA]` | un ambiente temporaneo, legato al ramo in cui gira la pipeline |
 | `regia-ci deploy --environment prod [--status succeeded\|failed] [--health healthy\|degraded] [--address URL] [--change CHG] [--approved-by N]` | dichiara il deploy: dove risponde l'installazione e chi ha autorizzato l'arrivo sono facoltativi |
+| `regia-ci deploy --environment prod --platform openshift-prod --exposure internal --address https://ordini.azienda.it` | dice anche dove gira e chi la raggiunge. `--address` si ripete; se gli indirizzi non sono tutti uguali, ognuno dice il suo: `--address "https://sito.it internet"` |
 | `regia-ci gate --environment prod [--change X]` | chiede il gate: esce con 0 se passa o avvisa, 1 se è bloccato, 2 per un errore |
 | `regia-ci junit --file junit.xml [--environment ci]` | manda i test (serve `REGIA_APPLICATION`) |
 | `regia-ci op-status --status running\|succeeded\|failed` | dice a Regia come va l'azione che ha avviato; non fa nulla se `REGIA_OPERATION` è vuoto |
 
-Le variabili: `REGIA_URL` e `REGIA_TOKEN` (segreto) servono sempre. Facoltative: `REGIA_SERVICE` (predefinito il nome del repository), `REGIA_APPLICATION`, `REGIA_VERSION` (predefinita il tag senza `v`, altrimenti `git-` e i primi sette caratteri dello sha), `REGIA_ENVIRONMENT`, `REGIA_OPERATION` (la richiesta avviata da Regia). `--dry-run` davanti a qualunque comando non invia nulla.
+Le variabili: `REGIA_URL` e `REGIA_TOKEN` (segreto) servono sempre. Facoltative: `REGIA_SERVICE` (predefinito il nome del repository), `REGIA_APPLICATION`, `REGIA_VERSION` (predefinita il tag senza `v`, altrimenti `git-` e i primi sette caratteri dello sha), `REGIA_ENVIRONMENT`, `REGIA_OPERATION` (la richiesta avviata da Regia). Per `deploy`: `REGIA_PLATFORM`, `REGIA_EXPOSURE` e `REGIA_ADDRESS`. Piattaforma ed esposizione di solito sono le stesse per tutto ciò che si installa in un ambiente: conviene scriverle **una volta sola**, come variabili del gruppo, dell'organizzazione o del modello condiviso, e non in ogni progetto. `--dry-run` davanti a qualunque comando non invia nulla.
 
 Ogni sottosezione qui sotto mostra il pezzo minimo; l'esempio completo (analisi, cancello, deploy, azioni di Regia) è nel file indicato. Lo stato di verifica di ogni file è nella tabella di [`ci/README.md`](../ci/README.md): GitHub e Gitea sono da provare nel Home lab, gli altri sono scritti seguendo la documentazione del sistema e non ancora provati su un'istanza vera.
 

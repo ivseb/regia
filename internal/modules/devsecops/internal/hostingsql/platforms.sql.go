@@ -10,6 +10,44 @@ import (
 	"time"
 )
 
+const platformAbsorb = `-- name: PlatformAbsorb :execrows
+update platforms t set aliases = (select array_agg(distinct x) from unnest(t.aliases || f.aliases || lower(f.name)) x), updated_at = now()
+from platforms f where f.id::text = $1::text and f.archived_at is null and t.id::text = $2::text and t.archived_at is null and t.id <> f.id
+`
+
+type PlatformAbsorbParams struct {
+	ID     string
+	IntoID string
+}
+
+// Due nomi per la stessa piattaforma: l'altra prende il nome di questa fra i suoi.
+func (q *Queries) PlatformAbsorb(ctx context.Context, arg PlatformAbsorbParams) (int64, error) {
+	result, err := q.db.Exec(ctx, platformAbsorb, arg.ID, arg.IntoID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const platformAlsoCalled = `-- name: PlatformAlsoCalled :execrows
+update platforms set aliases = array_append(aliases, lower($1::text)), updated_at = now()
+where id::text = $2::text and archived_at is null and not lower($1::text) = any(aliases)
+`
+
+type PlatformAlsoCalledParams struct {
+	Name string
+	ID   string
+}
+
+// La pipeline chiama così una piattaforma che Regia conosce già con un altro nome.
+func (q *Queries) PlatformAlsoCalled(ctx context.Context, arg PlatformAlsoCalledParams) (int64, error) {
+	result, err := q.db.Exec(ctx, platformAlsoCalled, arg.Name, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const platformArchive = `-- name: PlatformArchive :execrows
 update platforms set archived_at = now(), updated_at = now() where id::text = $1::text and archived_at is null
 `
@@ -66,8 +104,42 @@ func (q *Queries) PlatformInsert(ctx context.Context, arg PlatformInsertParams) 
 	return id, err
 }
 
+const platformMoveInstallations = `-- name: PlatformMoveInstallations :execrows
+update installations set platform_id = $1::uuid, updated_at = now() where platform_id = $2::uuid
+`
+
+type PlatformMoveInstallationsParams struct {
+	IntoID string
+	ID     string
+}
+
+func (q *Queries) PlatformMoveInstallations(ctx context.Context, arg PlatformMoveInstallationsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, platformMoveInstallations, arg.IntoID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const platformMoveProtections = `-- name: PlatformMoveProtections :exec
+with moved as (delete from protection_targets where platform_id = $2::uuid returning protection_id)
+insert into protection_targets (protection_id, platform_id) select distinct protection_id, $1::uuid from moved m
+where not exists (select 1 from protection_targets t where t.protection_id = m.protection_id and t.platform_id = $1::uuid)
+`
+
+type PlatformMoveProtectionsParams struct {
+	IntoID string
+	ID     string
+}
+
+func (q *Queries) PlatformMoveProtections(ctx context.Context, arg PlatformMoveProtectionsParams) error {
+	_, err := q.db.Exec(ctx, platformMoveProtections, arg.IntoID, arg.ID)
+	return err
+}
+
 const platformUpdate = `-- name: PlatformUpdate :execrows
-update platforms set name = $1, kind = $2, provider = $3, location = $4, patched_by = $5,
+update platforms set aliases = case when lower(name) <> lower($1::text) and not lower(name) = any(aliases) then aliases || lower(name) else aliases end,
+  from_pipeline = false, name = $1::text, kind = $2, provider = $3, location = $4, patched_by = $5,
   team_id = $6::uuid, end_of_support = $7::date, note = $8, updated_at = now()
 where id::text = $9::text and archived_at is null
 `
@@ -84,6 +156,7 @@ type PlatformUpdateParams struct {
 	ID           string
 }
 
+// Le pipeline continuano a usare il nome di prima: resta fra gli altri nomi, così non ne nasce una seconda.
 func (q *Queries) PlatformUpdate(ctx context.Context, arg PlatformUpdateParams) (int64, error) {
 	result, err := q.db.Exec(ctx, platformUpdate,
 		arg.Name,
@@ -104,7 +177,7 @@ func (q *Queries) PlatformUpdate(ctx context.Context, arg PlatformUpdateParams) 
 
 const platforms = `-- name: Platforms :many
 select p.id::text as id, p.name, p.kind, p.provider, p.location, p.patched_by, coalesce(p.team_id::text, '')::text as team_id, coalesce(t.name, '')::text as team,
-  p.end_of_support, p.note, count(distinct i.id)::int as installations, count(distinct ae.id)::int as applications,
+  p.end_of_support, p.note, p.aliases, p.from_pipeline, count(distinct i.id)::int as installations, count(distinct ae.id)::int as applications,
   (count(distinct ae.id) filter (where i.exposure = 'internet'))::int as open_applications
 from platforms p
 left join org_units t on t.tenant_id = p.tenant_id and t.id = p.team_id
@@ -128,6 +201,8 @@ type PlatformsRow struct {
 	Team             string
 	EndOfSupport     *time.Time
 	Note             string
+	Aliases          []string
+	FromPipeline     bool
 	Installations    int32
 	Applications     int32
 	OpenApplications int32
@@ -154,6 +229,8 @@ func (q *Queries) Platforms(ctx context.Context) ([]PlatformsRow, error) {
 			&i.Team,
 			&i.EndOfSupport,
 			&i.Note,
+			&i.Aliases,
+			&i.FromPipeline,
 			&i.Installations,
 			&i.Applications,
 			&i.OpenApplications,

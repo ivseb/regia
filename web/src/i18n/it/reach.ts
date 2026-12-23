@@ -139,6 +139,20 @@ export default {
   "reach.c.confirm": { one: "Conferma", other: "Conferma per tutte e {count}" },
   "reach.c.confirmSome": { one: "Conferma per {count} scelta", other: "Conferma per {count} scelte" },
   "reach.c.saved": { one: "Aggiornata {count} installazione.", other: "Aggiornate {count} installazioni." },
+  "reach.x.title": "L'ultimo rilascio dice altro",
+  "reach.x.intro":
+    "Regia aggiorna da sola dove girano le applicazioni e chi le raggiunge. Chiede solo quando qualcuno aveva scritto altro, o quando un rischio risulterebbe più basso.",
+  "reach.x.now": "Oggi risulta",
+  "reach.x.said": "L'ultimo rilascio dice",
+  "reach.x.gone": "Quell'indirizzo non c'è più",
+  "reach.x.on": "Gira su {name}",
+  "reach.x.opens": "Se è vero, ci si può entrare da Internet.",
+  "reach.x.closes": "Controlla prima di aggiornare: l'applicazione potrebbe risultare meno a rischio di quanto è.",
+  "reach.x.newName":
+    "Regia non conosce questo nome. Se è solo un altro modo di chiamare la stessa piattaforma, dillo: non lo chiederà più.",
+  "reach.x.same": "È la stessa piattaforma",
+  "reach.x.accept": { one: "È cambiato: aggiorna", other: "È cambiato: aggiorna tutte e {count}" },
+  "reach.x.keep": "Lascia com'è",
   "reach.c.odd": {
     one: "Qualcosa non torna su un'applicazione",
     other: "Qualcosa non torna su {count} applicazioni",
@@ -237,6 +251,16 @@ export default {
   "reach.pf.save": "Salva",
   "reach.pf.cancel": "Annulla",
   "reach.pf.change": "Modifica",
+  "reach.pf.fromPipeline": "Aggiunta da un rilascio: completa la descrizione, o uniscila a quella che c'è già.",
+  "reach.pf.which": "Vedi che cosa ci gira",
+  "reach.pf.whichMore": "Sono tante: qui ci sono le prime 500 installazioni.",
+  "reach.pf.same": "È la stessa di un'altra?",
+  "reach.pf.sameAs": "È la stessa piattaforma di",
+  "reach.pf.sameNone": "Nessun'altra",
+  "reach.pf.sameHint":
+    "Le applicazioni e le protezioni passano all'altra. Le pipeline possono continuare a usare questo nome.",
+  "reach.pf.aliases": "Le pipeline la chiamano anche: {names}.",
+  "reach.pf.merge": "Unisci a {name}",
   "reach.pf.more": "Altri dettagli",
 
   "reach.pr.intro":

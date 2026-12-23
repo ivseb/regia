@@ -38,6 +38,10 @@ type Platform struct {
 	Installations int    `json:"installations"`
 	Applications  int    `json:"applications"`
 	Open          int    `json:"open"` // applicazioni con qualcosa di aperto a Internet
+	// Aliases sono gli altri nomi con cui la chiamano le pipeline; FromPipeline: è nata da un rilascio e nessuno l'ha
+	// ancora descritta.
+	Aliases      []string `json:"aliases"`
+	FromPipeline bool     `json:"from_pipeline"`
 }
 
 // PlatformList è l'elenco delle piattaforme.
@@ -58,6 +62,7 @@ func (s *Service) Platforms(ctx context.Context, tx pgx.Tx, actor engine.Actor) 
 	out := &PlatformList{Items: make([]Platform, len(rows)), CanManage: describes(actor)}
 	for i, r := range rows {
 		out.Items[i] = Platform{ID: r.ID, Team: r.Team, Installations: int(r.Installations), Applications: int(r.Applications), Open: int(r.OpenApplications),
+			Aliases: r.Aliases, FromPipeline: r.FromPipeline,
 			PlatformInput: PlatformInput{Name: r.Name, Kind: r.Kind, Provider: r.Provider, Location: r.Location, PatchedBy: r.PatchedBy, TeamID: r.TeamID,
 				EndOfSupport: dayText(r.EndOfSupport), Note: r.Note}}
 	}
@@ -121,6 +126,37 @@ func (s *Service) ArchivePlatform(ctx context.Context, tx pgx.Tx, actor engine.A
 		return err
 	}
 	return core.AuditEvent(ctx, tx, actor, "devsecops.platform.archive", "platform", id, nil)
+}
+
+// MergeInput dice qual è la piattaforma vera.
+type MergeInput struct {
+	Into string `json:"into"`
+}
+
+// MergePlatform unisce due nomi della stessa piattaforma: ciò che gira su quella tolta, e le protezioni che ha davanti,
+// passano all'altra. Le pipeline possono continuare a usare il nome di prima.
+func (s *Service) MergePlatform(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in MergeInput) error {
+	if !describes(actor) {
+		return engine.ErrForbidden
+	}
+	q := hostingsql.New(tx)
+	if err := one(q.PlatformAbsorb(ctx, hostingsql.PlatformAbsorbParams{ID: id, IntoID: in.Into})); err != nil {
+		return err
+	}
+	moved, err := q.PlatformMoveInstallations(ctx, hostingsql.PlatformMoveInstallationsParams{ID: id, IntoID: in.Into})
+	if err != nil {
+		return err
+	}
+	if err := q.PlatformMoveProtections(ctx, hostingsql.PlatformMoveProtectionsParams{ID: id, IntoID: in.Into}); err != nil {
+		return err
+	}
+	if err := one(q.PlatformArchive(ctx, id)); err != nil {
+		return err
+	}
+	if err := core.AuditDeployPayload(ctx, tx, actor, "devsecops.platform.merge", "platform", id, mergeAudit{Into: in.Into, Installations: int(moved)}); err != nil {
+		return err
+	}
+	return s.recompute(ctx, tx)
 }
 
 // one: la modifica doveva toccare una riga; se non l'ha trovata, non esiste.

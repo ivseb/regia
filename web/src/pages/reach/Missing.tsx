@@ -3,13 +3,15 @@
 import { useCallback, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { environmentName, type ExposureBlock } from "../../components/environments";
+import type { ExposureBlock } from "../../components/environments";
 import { Select } from "../../components/select";
 import { ErrorNote, Loading } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { LongList } from "../posture/LongList";
 import { reachApi, type Group, type Platform, type Source, type Undescribed } from "../../api/reachApi";
 import { usePlatforms, useReload } from "./data";
+import { Differences } from "./Differences";
+import { Installs } from "./Installs";
 import { PlatformDialog } from "./PlatformDialog";
 import { SheetDialog } from "./SheetDialog";
 import { EXPOSURES, Intro, Labelled, reachText } from "./parts";
@@ -59,6 +61,9 @@ export function Missing() {
         {saved > 0 && t("reach.c.saved", { count: saved })}
       </p>
       {m && !m.can_manage && left > 0 && <p className="m-0 text-muted">{t("reach.c.noRole")}</p>}
+      {m && m.differences.length > 0 && (
+        <Differences items={m.differences} canManage={m.can_manage} onSaved={setSaved} />
+      )}
       <ul className="m-0 flex list-none flex-col gap-4 p-0">
         {m?.groups.map((g, n) => (
           <GroupCard
@@ -169,7 +174,7 @@ function GroupCard({
         <h2 className="m-0 text-[16px] font-semibold [overflow-wrap:anywhere]">{groupTitle(g, t)}</h2>
         <span className="text-muted">{t("reach.c.count", { count: g.items.length })}</span>
       </div>
-      <Items items={g.items} left={left} onToggle={canManage && g.items.length > 1 ? toggle : undefined} />
+      <Installs items={g.items} left={left} onToggle={canManage && g.items.length > 1 ? toggle : undefined} />
       {canManage && (
         <div className="flex flex-wrap items-start gap-4">
           {g.no_exposure && (
@@ -224,45 +229,5 @@ function GroupCard({
       <ErrorNote error={save.error} />
       {adding && <PlatformDialog onSaved={setPlatform} onClose={() => setAdding(false)} />}
     </li>
-  );
-}
-
-function Items({
-  items,
-  left,
-  onToggle,
-}: {
-  items: Undescribed[];
-  left: Set<string>;
-  onToggle?: (id: string) => void;
-}) {
-  const t = useT();
-  const line = (i: Undescribed) => (
-    <span className="min-w-0 [overflow-wrap:anywhere]">
-      {i.application || i.service}
-      {i.application && i.service !== i.application && <span className="text-muted"> · {i.service}</span>}
-      <span className="text-muted"> · {environmentName(i.environment)}</span>
-      {i.url && <span className="text-muted"> · {i.url}</span>}
-    </span>
-  );
-  if (items.length === 1) return line(items[0]);
-  return (
-    <details>
-      <summary className="cursor-pointer text-accent">{t("reach.c.see")}</summary>
-      <ul className="m-0 flex max-h-72 list-none flex-col gap-1 overflow-y-auto p-0 pt-2">
-        {items.map((i) => (
-          <li key={i.id}>
-            {onToggle ? (
-              <label className="flex items-baseline gap-2">
-                <input type="checkbox" checked={!left.has(i.id)} onChange={() => onToggle(i.id)} />
-                {line(i)}
-              </label>
-            ) : (
-              line(i)
-            )}
-          </li>
-        ))}
-      </ul>
-    </details>
   );
 }

@@ -36,6 +36,9 @@
     - regia-ci gate --environment "$REGIA_ENVIRONMENT"
 
 # Dichiara il deploy. Da usare nello stesso job del deploy o in un job dopo.
+# Dove gira e chi la raggiunge si scrivono una volta sola, come variabili CI/CD del gruppo, anche diverse per
+# ambiente: REGIA_PLATFORM (openshift-prod), REGIA_EXPOSURE (internet, restricted, internal, isolated) e, se la
+# pipeline lo conosce, REGIA_ADDRESS.
 .regia-deploy:
   extends: .regia-immagine
   variables:

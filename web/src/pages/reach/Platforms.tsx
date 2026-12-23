@@ -6,6 +6,7 @@ import { daysUntil } from "../../lib/posture";
 import { giorno } from "../devsecops/parts";
 import type { Platform } from "../../api/reachApi";
 import { usePlatforms } from "./data";
+import { PlatformApps } from "./PlatformApps";
 import { PlatformDialog } from "./PlatformDialog";
 import { Intro } from "./parts";
 
@@ -89,7 +90,9 @@ function PlatformText({ p }: { p: Platform }) {
         </span>
       )}
       <span className="text-[12.5px] text-muted">{about.join(" · ")}</span>
+      {p.from_pipeline && <span className="text-[13px] text-flag">{t("reach.pf.fromPipeline")}</span>}
       {p.note && <span className="text-[13px] [overflow-wrap:anywhere]">{p.note}</span>}
+      {p.applications > 0 && <PlatformApps p={p} />}
     </div>
   );
 }

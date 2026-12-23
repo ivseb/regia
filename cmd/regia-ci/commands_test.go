@@ -182,6 +182,30 @@ func TestDeployAuthorized(t *testing.T) {
 	}
 }
 
+// deploy dice dove gira e chi la raggiunge: dai flag, o dalle variabili messe nel modello condiviso.
+func TestDeployWhere(t *testing.T) {
+	env := map[string]string{"REGIA_ENVIRONMENT": "prod", "REGIA_PLATFORM": "openshift-prod", "REGIA_EXPOSURE": "internal", "REGIA_ADDRESS": "https://a.example, https://b.example internet"}
+	p := nuova(t, env, nil)
+	if c := p.a.run([]string{"deploy"}); c != 0 {
+		t.Fatalf("uscita %d: %s", c, p.tutto())
+	}
+	if raw := string(p.uno(t).Grezzo); !strings.Contains(raw, `"addresses":[{"url":"https://a.example","exposure":"internal"},{"url":"https://b.example","exposure":"internet"}]`) ||
+		!strings.Contains(raw, `"platform":"openshift-prod"`) || strings.Contains(raw, `"url":"https://a.example","version"`) {
+		t.Errorf("corpo: %s", raw)
+	}
+	p = nuova(t, env, nil)
+	p.a.run([]string{"deploy", "--address", "https://c.example", "--exposure", "restricted", "--platform", "aws"})
+	if b := p.uno(t); campo(t, b.Corpo, "url") != "https://c.example" || campo(t, b.Corpo, "exposure") != "restricted" || campo(t, b.Corpo, "platform") != "aws" || strings.Contains(string(b.Grezzo), "addresses") {
+		t.Errorf("il flag vince sulla variabile: %s", b.Grezzo)
+	}
+	for _, bad := range [][]string{{"--exposure", "pubblica"}, {"--address", "sito.example"}, {"--address", "https://a.example tutti"}, {"--address", "https://a.example internet ora"}} {
+		p := nuova(t, env, nil)
+		if c := p.a.run(append([]string{"deploy"}, bad...)); c != 2 || len(p.chiam) != 0 {
+			t.Errorf("%v: uscita %d, chiamate %d", bad, c, len(p.chiam))
+		}
+	}
+}
+
 // deploy --ref: il riferimento lo sceglie chi chiama, con l'ambiente in fondo.
 func TestDeployConRef(t *testing.T) {
 	p := nuova(t, map[string]string{"REGIA_ENVIRONMENT": "prod"}, nil)

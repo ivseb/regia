@@ -24,6 +24,7 @@ import {
   Dettagli,
   exposureText,
   InstallationFields,
+  SaidByPipeline,
 } from "./InstallationFields";
 
 /** Dopo una modifica cambia ciò che gira: si ricarica tutto il DevSecOps. */
@@ -137,6 +138,7 @@ function Riga({ i, manyServices, canManage }: { i: Installation; manyServices: b
                 </span>
               )}
               {i.platform && <span>{tr("environments.installazioni.on_platform", { name: i.platform })}</span>}
+              <SaidByPipeline i={i} />
               {i.change && (
                 <Link to="/change/$number/certification" params={{ number: i.change }}>
                   {tr("environments.installazioni.change", { number: i.change })}

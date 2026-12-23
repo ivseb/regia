@@ -355,24 +355,146 @@ func (p *postureEnv) reachPermissions(t *testing.T) {
 	p.exec(t, "update ext_application set owner_team_id = (select id from org_units where tenant_id = $1 and name = 'Squadra zeta') where tenant_id = $1 and element_id = '"+p.webApp+"'")
 }
 
+// declared: dove gira e chi la raggiunge arrivano a ogni rilascio riuscito. Ciò che ha scritto una persona, e ciò che
+// farebbe sparire un rischio, aspetta conferma.
 func (p *postureEnv) declared(t *testing.T) {
-	send := func(env, exposure string, want int) {
+	// L'orologio del server di prova è fermo: i rilasci partono da prima.
+	dso, at := p.e.a.dso, time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC)
+	send := func(want int, fields map[string]any) {
 		t.Helper()
-		p.e.a.writeCli.doRaw("POST", "/api/v1/devsecops/deployments", map[string]any{"format": "regia.devsecops/v1",
-			"service": map[string]any{"name": p.webSvc, "repository": "shop/web-zeta-api", "application": p.e.a.appCode}, "version": "3.0.0", "environment": env,
-			"status": "succeeded", "at": time.Now().UTC().Format(time.RFC3339), "external_ref": "r" + env + exposure, "exposure": exposure, "platform": "SITI PUBBLICI"}).expect(t, want)
+		at = at.Add(time.Minute)
+		body := map[string]any{"format": "regia.devsecops/v1", "service": map[string]any{"name": p.webSvc, "repository": "shop/web-zeta-api", "application": p.e.a.appCode},
+			"version": "3.0.0", "environment": "collaudo-x", "status": "succeeded", "at": at.Format(time.RFC3339), "external_ref": "r" + at.Format(time.RFC3339)}
+		for k, v := range fields {
+			body[k] = v
+		}
+		p.e.a.writeCli.doRaw("POST", "/api/v1/devsecops/deployments", body).expect(t, want)
 	}
-	send("collaudo-x", "aperta", http.StatusUnprocessableEntity)
-	send("collaudo-x", "restricted", http.StatusAccepted)
-	got := func() string {
-		return p.one("select i.exposure || ' ' || coalesce(pf.name, '-') || ' ' || i.addresses::text from installations i join environments e on e.tenant_id = i.tenant_id and e.id = i.environment_id left join platforms pf on pf.id = i.platform_id where i.tenant_id = $1 and e.name = 'collaudo-x'")
+	const from = " from installations i join environments e on e.tenant_id = i.tenant_id and e.id = i.environment_id left join platforms pf on pf.id = i.platform_id where i.tenant_id = $1 and e.name = 'collaudo-x'"
+	is := func(when, want string) {
+		t.Helper()
+		if got := p.one("select concat_ws(' ', i.exposure, coalesce(pf.name, '-'), i.url)" + from); got != want {
+			t.Errorf("%s: %q, atteso %q", when, got, want)
+		}
 	}
-	if g := got(); !strings.HasPrefix(g, "restricted Siti pubblici [{") {
-		t.Errorf("la pipeline deve completare ciò che manca: %s", g)
+	waiting := func() []map[string]any {
+		t.Helper()
+		return postureList(dso.do("GET", reachPath+"/missing?scope=all", nil, http.StatusOK), "differences")
 	}
-	send("collaudo-x", "internet", http.StatusAccepted)
-	if g := got(); !strings.HasPrefix(g, "restricted ") {
-		t.Errorf("la pipeline non cambia ciò che è già scritto: %s", g)
+	send(http.StatusUnprocessableEntity, map[string]any{"exposure": "aperta"})
+	send(http.StatusUnprocessableEntity, map[string]any{"addresses": []any{map[string]any{"url": "https://x.test", "exposure": "aperta"}}})
+	send(http.StatusAccepted, map[string]any{"exposure": "restricted", "platform": "ocp-collaudo", "url": "https://x.collaudo.test"})
+	is("il primo rilascio completa, e la piattaforma nasce", "restricted ocp-collaudo https://x.collaudo.test")
+	if got := p.one("select kind || from_pipeline::text from platforms where tenant_id = $1 and name = 'ocp-collaudo'"); got != "openshifttrue" {
+		t.Errorf("piattaforma nata da un rilascio: %s", got)
+	}
+	send(http.StatusAccepted, map[string]any{"exposure": "internet"})
+	is("più aperta: vale subito", "internet ocp-collaudo https://x.collaudo.test")
+	send(http.StatusAccepted, map[string]any{"exposure": "isolated", "at": "2026-11-18T09:00:00Z", "external_ref": "vecchio"})
+	send(http.StatusAccepted, map[string]any{"exposure": "isolated", "status": "failed"})
+	if w := waiting(); len(w) != 0 {
+		t.Errorf("un rilascio vecchio o fallito non dice dove si è: %v", w)
+	}
+	p.settle(t, send, is, waiting)
+	p.sameWithTwoNames(t, send, is)
+}
+
+type (
+	sendDeploy func(want int, fields map[string]any)
+	expectIs   func(when, want string)
+)
+
+func (p *postureEnv) settle(t *testing.T, send sendDeploy, is expectIs, waiting func() []map[string]any) {
+	const path = reachPath + "/differences"
+	dso := p.e.a.dso
+	send(http.StatusAccepted, map[string]any{"exposure": "internal"})
+	is("meno aperta: aspetta", "internet ocp-collaudo https://x.collaudo.test")
+	w := waiting()
+	if len(w) != 1 || w[0]["opens"] != false || fmt.Sprint(w[0]["changes"]) != "[map[from:internet gone:false to:internal]]" {
+		t.Fatalf("differenza: %v", w)
+	}
+	item := w[0]["items"].([]any)[0].(map[string]any)["id"]
+	body := map[string]any{"key": w[0]["key"], "installations": []any{item}, "accept": false}
+	p.e.a.viewer.doRaw("POST", path, body).expect(t, http.StatusForbidden)
+	if n := p.e.b.dso.do("POST", path, body, http.StatusOK)["count"]; n != 0.0 {
+		t.Errorf("un'altra organizzazione non decide: %v", n)
+	}
+	if n := dso.do("POST", path, body, http.StatusOK)["count"]; n != 1.0 || len(waiting()) != 0 {
+		t.Errorf("tenuta com'è, non si richiede: %v", n)
+	}
+	send(http.StatusAccepted, map[string]any{"exposure": "internal"})
+	if len(waiting()) != 0 {
+		t.Error("la stessa cosa ripetuta non riapre la domanda")
+	}
+	send(http.StatusAccepted, map[string]any{"exposure": "isolated"})
+	if n := dso.do("POST", path, body, http.StatusOK)["count"]; n != 0.0 {
+		t.Errorf("la pipeline ha detto altro: la risposta di prima non vale: %v", n)
+	}
+	w = waiting()
+	if len(w) != 1 {
+		t.Fatalf("una cosa nuova riapre la domanda: %v", w)
+	}
+	body["key"], body["accept"] = w[0]["key"], true
+	dso.do("POST", path, body, http.StatusOK)
+	is("accettata", "isolated ocp-collaudo https://x.collaudo.test")
+	// Quello che scrive una persona resta, anche se la pipeline la dice più aperta.
+	p.e.a.admin.do("PATCH", fmt.Sprintf("/api/v1/devsecops/installations/%v", item), map[string]any{"exposure": "restricted"}, http.StatusOK)
+	if len(waiting()) != 0 {
+		t.Error("chi scrive a mano ha appena deciso: non gli si richiede")
+	}
+	send(http.StatusAccepted, map[string]any{"exposure": "internet"})
+	is("scritta da una persona", "restricted ocp-collaudo https://x.collaudo.test")
+	if w = waiting(); len(w) != 1 || w[0]["opens"] != true {
+		t.Fatalf("la pipeline la dice aperta a Internet: %v", w)
+	}
+	body["key"] = w[0]["key"]
+	dso.do("POST", path, body, http.StatusOK)
+	is("accettata", "internet ocp-collaudo https://x.collaudo.test")
+}
+
+// sameWithTwoNames: la pipeline usa il nome tecnico, le persone il loro. Non deve nascerne una seconda.
+func (p *postureEnv) sameWithTwoNames(t *testing.T, send sendDeploy, is expectIs) {
+	dso := p.e.a.dso
+	id := func(name string) string {
+		return p.one("select id::text from platforms where tenant_id = $1 and archived_at is null and name = '" + name + "'")
+	}
+	dso.do("PUT", platformsPath+"/"+id("ocp-collaudo"), map[string]any{"name": "OpenShift di collaudo", "kind": "openshift"}, http.StatusOK)
+	send(http.StatusAccepted, map[string]any{"platform": "OCP-Collaudo"})
+	is("rinominata", "internet OpenShift di collaudo https://x.collaudo.test")
+	// Una persona dice dove gira e la pipeline usa un nome mai visto: è la stessa, non un'altra.
+	item := p.one("select i.id::text from installations i join environments e on e.tenant_id = i.tenant_id and e.id = i.environment_id where i.tenant_id = $1 and e.name = 'collaudo-x'")
+	for _, x := range []string{"", id("OpenShift di collaudo")} {
+		p.e.a.admin.do("PATCH", "/api/v1/devsecops/installations/"+item, map[string]any{"platform_id": x}, http.StatusOK)
+	}
+	send(http.StatusAccepted, map[string]any{"platform": "ocp-mi-7"})
+	is("scritta da una persona", "internet OpenShift di collaudo https://x.collaudo.test")
+	w := postureList(dso.do("GET", reachPath+"/missing?scope=all", nil, http.StatusOK), "differences")
+	if len(w) != 1 || w[0]["platform_new"] != true {
+		t.Fatalf("nome mai visto: %v", w)
+	}
+	same := map[string]any{"key": w[0]["key"], "installations": []any{item}, "same": true}
+	if n := dso.do("POST", reachPath+"/differences", same, http.StatusOK)["count"]; n != 1.0 {
+		t.Errorf("è la stessa: %v", n)
+	}
+	send(http.StatusAccepted, map[string]any{"platform": "OCP-MI-7"})
+	is("chiamata in due modi", "internet OpenShift di collaudo https://x.collaudo.test")
+	if n := p.one("select count(*)::text from platforms where tenant_id = $1 and name ilike 'ocp-mi-7'"); n != "0" {
+		t.Errorf("è nata una seconda piattaforma: %s", n)
+	}
+	// Se non l'ha scritta una persona, il passaggio a un'altra vale subito.
+	p.one("with u as (update installations set platform_said = 'pipeline' where tenant_id = $1 and id = '" + item + "' returning 1) select count(*)::text from u")
+	send(http.StatusAccepted, map[string]any{"platform": "cluster-9"})
+	is("passata a un'altra", "internet cluster-9 https://x.collaudo.test")
+	merge := platformsPath + "/" + id("cluster-9") + "/merge"
+	into := map[string]any{"into": id("OpenShift di collaudo")}
+	p.e.a.viewer.doRaw("POST", merge, into).expect(t, http.StatusForbidden)
+	p.e.b.dso.doRaw("POST", merge, into).expect(t, http.StatusNotFound)
+	dso.doRaw("POST", merge, map[string]any{"into": id("cluster-9")}).expect(t, http.StatusNotFound)
+	dso.do("POST", merge, into, http.StatusOK)
+	send(http.StatusAccepted, map[string]any{"platform": "cluster-9"})
+	is("unite", "internet OpenShift di collaudo https://x.collaudo.test")
+	if n := p.one("select count(*)::text from platforms where tenant_id = $1 and archived_at is null and name ilike '%cluster%'"); n != "0" {
+		t.Errorf("la piattaforma unita è rinata: %s", n)
 	}
 }
 

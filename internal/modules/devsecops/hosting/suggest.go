@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"regia/internal/modules/devsecops/declared"
 	"regia/internal/modules/devsecops/internal/hostingsql"
 )
 
@@ -140,10 +141,6 @@ func (a *advisor) hint(i install) hint {
 	return h
 }
 
-// providerWords sono le parole con cui la scheda di un'applicazione di solito nomina un fornitore o un tipo.
-var providerWords = map[string]string{"aws": "aws", "amazon": "aws", "ec2": "aws", "azure": "azure", "gcp": "google", "gcloud": "google", "google": "google",
-	"proxmox": "proxmox", "vmware": "vmware", "vsphere": "vmware", "openshift": "openshift", "kubernetes": "kubernetes", "k8s": "kubernetes"}
-
 // byCard cerca la piattaforma di cui parla la scheda: per nome, altrimenti per fornitore o tipo se ce n'è una sola.
 func (a *advisor) byCard(hosting string) string {
 	text := strings.ToLower(strings.TrimSpace(hosting))
@@ -156,9 +153,9 @@ func (a *advisor) byCard(hosting string) string {
 		}
 	}
 	found := map[string]bool{}
-	for _, w := range strings.FieldsFunc(text, func(r rune) bool { return r != '8' && r != '2' && (r < 'a' || r > 'z') }) {
+	for _, v := range declared.Named(text) {
 		for _, p := range a.platforms {
-			if v := providerWords[w]; v != "" && (p.Provider == v || p.Kind == v) {
+			if p.Provider == v || p.Kind == v {
 				found[p.ID] = true
 			}
 		}

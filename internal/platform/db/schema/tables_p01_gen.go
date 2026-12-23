@@ -368,6 +368,8 @@ var Platforms = struct {
 	ArchivedAt   Column
 	CreatedAt    Column
 	UpdatedAt    Column
+	Aliases      Column
+	FromPipeline Column
 }{
 	TableName:    "platforms",
 	TenantID:     Column{"tenant_id", "uuid", false},
@@ -383,6 +385,8 @@ var Platforms = struct {
 	ArchivedAt:   Column{"archived_at", "timestamp with time zone", true},
 	CreatedAt:    Column{"created_at", "timestamp with time zone", false},
 	UpdatedAt:    Column{"updated_at", "timestamp with time zone", false},
+	Aliases:      Column{"aliases", "text[]", false},
+	FromPipeline: Column{"from_pipeline", "boolean", false},
 }
 
 // PortalDraftFiles descrive public.portal_draft_files.

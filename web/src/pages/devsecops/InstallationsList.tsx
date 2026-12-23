@@ -19,7 +19,7 @@ import { Select } from "../../components/select";
 import { ErrorNote, Loading } from "../../components/ui";
 import { reachApi } from "../../api/reachApi";
 import { day } from "../vulnerabilities/parts";
-import { Addresses, Dettagli, ESPOSIZIONI, exposureText } from "./InstallationFields";
+import { Addresses, Dettagli, ESPOSIZIONI, exposureText, SaidByPipeline } from "./InstallationFields";
 import { useRicarica } from "./Installations";
 import { useDebounced } from "../../lib/useDebounced";
 
@@ -233,6 +233,7 @@ function Riga({ i, canManage }: { i: Installation; canManage: boolean }) {
               {tr("environments.installazioni.on_platform", { name: i.platform })}
             </span>
           )}
+          <SaidByPipeline i={i} />
         </td>
         <td className={`${CELLA} ${i.exposure === "internet" && !retired ? "font-semibold" : "text-muted"}`}>
           <span className="md:hidden">{tr("environments.installazioni.esposizione")}: </span>

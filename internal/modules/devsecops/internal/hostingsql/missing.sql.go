@@ -9,12 +9,48 @@ import (
 	"context"
 )
 
+const installationKeep = `-- name: InstallationKeep :exec
+update installations set declared_kept = true, updated_at = now() where id::text = $1::text
+`
+
+func (q *Queries) InstallationKeep(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, installationKeep, id)
+	return err
+}
+
+const installationSettle = `-- name: InstallationSettle :exec
+update installations set addresses = $1, url = nullif($2::text, ''), exposure = $3, platform_id = $4::uuid,
+  platform_said = $5, updated_at = now() where id::text = $6::text
+`
+
+type InstallationSettleParams struct {
+	Addresses    []byte
+	Url          string
+	Exposure     string
+	PlatformID   *string
+	PlatformSaid string
+	ID           string
+}
+
+func (q *Queries) InstallationSettle(ctx context.Context, arg InstallationSettleParams) error {
+	_, err := q.db.Exec(ctx, installationSettle,
+		arg.Addresses,
+		arg.Url,
+		arg.Exposure,
+		arg.PlatformID,
+		arg.PlatformSaid,
+		arg.ID,
+	)
+	return err
+}
+
 const installationsToDescribe = `-- name: InstallationsToDescribe :many
 select i.id::text as id, i.service_id::text as service_id, s.name as service, e.name as environment, e.is_production, coalesce(i.url, '')::text as url,
   i.exposure, jsonb_array_length(i.addresses)::int as addresses, coalesce(i.platform_id::text, '')::text as platform_id, ae.id::text as application_id, coalesce(ae.ref, '')::text as application_key, ae.title as application,
   coalesce(a.hosting, '')::text as hosting,
   exists (select 1 from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.ea_category = 'dependency'
-    where r.tenant_id = ae.tenant_id and r.target_id = ae.id) as called
+    where r.tenant_id = ae.tenant_id and r.target_id = ae.id) as called,
+  i.addresses as address_list, i.platform_said, i.declared, i.declared_kept
 from installations i
 join services s on s.tenant_id = i.tenant_id and s.id = i.service_id and s.archived_at is null
 join environments e on e.tenant_id = i.tenant_id and e.id = i.environment_id and not e.ignored and not e.temporary
@@ -40,6 +76,10 @@ type InstallationsToDescribeRow struct {
 	Application    string
 	Hosting        string
 	Called         bool
+	AddressList    []byte
+	PlatformSaid   string
+	Declared       []byte
+	DeclaredKept   bool
 }
 
 // Le installazioni in uso di cui non si sa dove girano o da dove si raggiungono, e quelle già descritte che servono a
@@ -68,6 +108,55 @@ func (q *Queries) InstallationsToDescribe(ctx context.Context) ([]InstallationsT
 			&i.Application,
 			&i.Hosting,
 			&i.Called,
+			&i.AddressList,
+			&i.PlatformSaid,
+			&i.Declared,
+			&i.DeclaredKept,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const installationsToSettle = `-- name: InstallationsToSettle :many
+select i.id::text as id, i.addresses, coalesce(i.platform_id::text, '')::text as platform_id, i.platform_said, i.declared
+from installations i
+join services s on s.tenant_id = i.tenant_id and s.id = i.service_id and s.archived_at is null
+join elements ae on ae.tenant_id = s.tenant_id and ae.id = s.application_element_id and ae.deleted_at is null
+  and (ae.confidential_root_id is null or conf_viewer_ok(ae.confidential_root_id))
+where i.id::text = any($1::text[]) and i.declared is not null and not i.declared_kept
+order by i.id for update of i
+`
+
+type InstallationsToSettleRow struct {
+	ID           string
+	Addresses    []byte
+	PlatformID   string
+	PlatformSaid string
+	Declared     []byte
+}
+
+// Le installazioni scelte su cui la pipeline dice altro. Chi guarda deve poter vedere l'applicazione.
+func (q *Queries) InstallationsToSettle(ctx context.Context, ids []string) ([]InstallationsToSettleRow, error) {
+	rows, err := q.db.Query(ctx, installationsToSettle, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []InstallationsToSettleRow{}
+	for rows.Next() {
+		var i InstallationsToSettleRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Addresses,
+			&i.PlatformID,
+			&i.PlatformSaid,
+			&i.Declared,
 		); err != nil {
 			return nil, err
 		}
