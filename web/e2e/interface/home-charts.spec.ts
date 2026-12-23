@@ -201,6 +201,13 @@ test("ore: ognuno vede le proprie, il costo solo chi ha accesso alle tariffe", a
   await page.goto("/charts/new?source=hours&measure=cost&by=team");
   await expect(page.getByText("Il costo delle ore lo vede solo chi ha accesso alle tariffe.")).toBeVisible();
 
+  // Senza ore da contare non si parla della riga della stima, che non c'è.
+  await page.context().clearCookies();
+  await login(page, "pmo");
+  await page.goto("/charts/new?source=hours&measure=estimate");
+  await expect(page.getByText("Nessuna ora da contare nel periodo tra quelle che puoi vedere.")).toBeVisible();
+  await expect(page.getByText("La riga verticale è la stima.")).toHaveCount(0);
+
   await page.context().clearCookies();
   await login(page, "finanza");
   await page.goto("/charts/new?source=hours");

@@ -143,14 +143,16 @@ export function totalText(s: ChartSpec, d: ChartData): string {
 /** Che cosa bisogna sapere per non leggere male il grafico. */
 export function notesOf(s: ChartSpec, d: ChartData): string[] {
   const now = d.groups.filter((g) => isMonth(g.key)).at(-1)?.key;
+  // A grafico vuoto restano solo le note che dicono perché: niente rimandi a righe e barre che non ci sono.
+  const some = d.count > 0;
   return [
     !!d.partial && tr("charts.note.partial"),
     s.measure === "late" && tr("charts.note.late"),
-    s.form === "bars" && s.measure === "spent" && tr("charts.note.bar.spent"),
-    s.form === "bars" && s.measure === "estimate" && tr("charts.note.bar.estimate"),
+    some && s.form === "bars" && s.measure === "spent" && tr("charts.note.bar.spent"),
+    some && s.form === "bars" && s.measure === "estimate" && tr("charts.note.bar.estimate"),
     s.measure === "spent" && tr("charts.note.spent"),
     s.measure === "failed" && tr("charts.note.failed"),
-    s.source === "releases" && s.measure === "count" && s.by !== "outcome" && tr("charts.note.releases"),
+    some && s.source === "releases" && s.measure === "count" && s.by !== "outcome" && tr("charts.note.releases"),
     s.measure === "estimate" && tr("charts.note.estimate"),
     s.measure === "cost" && !!d.unpriced && tr("charts.note.unpriced", { value: hours(d.unpriced) }),
     s.months && s.by === "month" && s.form !== "number" && now && tr("charts.note.now", { month: monthName(now) }),
