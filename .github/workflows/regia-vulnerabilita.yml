@@ -35,7 +35,7 @@ jobs:
     uses: ivseb/regia-pipeline/.github/workflows/vulnerabilita.yml@main
     with:
       service: regia
-      regia-url: https://mytrack.sbhouse.it
+      regia-url: https://mytrack-dev.sbhouse.it
       image: ghcr.io/ivseb/regia
       version: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_branch || '' }}
       regia-operation: ${{ inputs.regia_operation }}

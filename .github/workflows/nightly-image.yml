@@ -220,7 +220,7 @@ jobs:
     uses: ivseb/regia-pipeline/.github/workflows/vulnerabilita.yml@main
     with:
       service: regia
-      regia-url: https://mytrack.sbhouse.it
+      regia-url: https://mytrack-dev.sbhouse.it
       image: ghcr.io/ivseb/regia
       version: ${{ needs.ricostruisci.outputs.versione }}
     secrets:

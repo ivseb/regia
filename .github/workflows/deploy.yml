@@ -29,7 +29,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  REGIA_URL: https://mytrack.sbhouse.it
+  REGIA_URL: https://mytrack-dev.sbhouse.it
 
 jobs:
   cancello:
