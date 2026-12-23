@@ -55,6 +55,7 @@ DELETE /api/v1/elements/{id}/watchers/{member}	core	inTenant	tenant-actor
 DELETE /api/v1/elements/{ref}	core	inTenant	tenant-actor
 DELETE /api/v1/elements/{ref}/links/{relation_id}	core	inTenant	tenant-actor
 DELETE /api/v1/elements/{ref}/stakeholders/{role}	core	inTenant	tenant-actor
+DELETE /api/v1/external-services/{id}/uses/{ref}	architecture	inTenant	tenant-actor
 DELETE /api/v1/fields/{ref}	core	inTenant	tenant-actor
 DELETE /api/v1/fields/{ref}/types/{type}	core	inTenant	tenant-actor
 DELETE /api/v1/finance/budgets/{id}	demand	fr	tenant-actor
@@ -445,6 +446,7 @@ GET /api/v1/elements/{ref}/summary	core	inTenant	tenant-actor
 GET /api/v1/emergency-access/reviews	core	inTenant	tenant-actor
 GET /api/v1/events	core	inTenant	tenant-actor
 GET /api/v1/exceptions/{ref}	core	inTenant	tenant-actor
+GET /api/v1/external-services	architecture	inTenant	tenant-actor
 GET /api/v1/fields	core	inTenant	tenant-actor
 GET /api/v1/fields/catalog	core	inTenant	tenant-actor
 GET /api/v1/fields/export	core	inTenant	tenant-actor
@@ -846,6 +848,7 @@ PATCH /api/v1/devsecops/vuln/exceptions/{id}	devsecops	inTenant	tenant-actor
 PATCH /api/v1/devsecops/vuln/manual/{id}	devsecops	inTenant	tenant-actor
 PATCH /api/v1/elements/{id}	core	inTenant	tenant-actor
 PATCH /api/v1/exceptions/{ref}	core	inTenant	tenant-actor
+PATCH /api/v1/external-services/{id}	architecture	inTenant	tenant-actor
 PATCH /api/v1/fields/{ref}	core	inTenant	tenant-actor
 PATCH /api/v1/finance/categories/{id}	demand	fr	tenant-actor
 PATCH /api/v1/finance/fiscal-years/{id}	demand	fr	tenant-actor
@@ -1073,6 +1076,7 @@ POST /api/v1/devsecops/deployments	devsecops	push	tenant-actor
 POST /api/v1/devsecops/dora/preview	devsecops	inTenant	tenant-actor
 POST /api/v1/devsecops/dora/recompute	devsecops	inTenant	tenant-actor
 POST /api/v1/devsecops/elements/{ref}/join	devsecops	inTenant	tenant-actor
+POST /api/v1/devsecops/external-services	devsecops	push	tenant-actor
 POST /api/v1/devsecops/findings	devsecops	push	tenant-actor
 POST /api/v1/devsecops/fix-attempts	devsecops	can(rbac.DevsecopsWrite)	tenant-actor
 POST /api/v1/devsecops/gate	devsecops	can(rbac.DevsecopsGate)	tenant-actor
@@ -1197,6 +1201,8 @@ POST /api/v1/elements/{ref}/requirements/bulk	core	inTenant	tenant-actor
 POST /api/v1/elements/{ref}/resume/enable	core	inTenant	tenant-actor
 POST /api/v1/elements/{ref}/reviews	core	inTenant	tenant-actor
 POST /api/v1/emergency-access/{id}/review	core	sessionTenant	tenant-actor
+POST /api/v1/external-services	architecture	inTenant	tenant-actor
+POST /api/v1/external-services/{id}/steps	architecture	inTenant	tenant-actor
 POST /api/v1/fields	core	inTenant	tenant-actor
 POST /api/v1/fields/import	core	inTenant	tenant-actor
 POST /api/v1/finance/budgets	demand	fr	tenant-actor
@@ -1619,6 +1625,7 @@ PUT /api/v1/elements/{id}/shares/{unit}	core	inTenant	tenant-actor
 PUT /api/v1/elements/{id}/unit	core	inTenant	tenant-actor
 PUT /api/v1/elements/{id}/watch	core	inTenant	tenant-actor
 PUT /api/v1/elements/{ref}/stakeholders/{role}	core	inTenant	tenant-actor
+PUT /api/v1/external-services/{id}/uses/{ref}	architecture	inTenant	tenant-actor
 PUT /api/v1/fields/{ref}/options	core	inTenant	tenant-actor
 PUT /api/v1/fields/{ref}/types/{type}	core	inTenant	tenant-actor
 PUT /api/v1/finance/budgets/{id}/allocation	demand	can(rbac.FinanceRead)	tenant-actor

@@ -4,7 +4,7 @@ import type { Me } from "./api";
 import { createsRequests, readsWholeOrg, writesWholeOrg } from "./lib/orgReach";
 import { managesAny } from "./pages/configuration/ownersModel";
 import { tr } from "./i18n/core";
-import { pathVisible } from "./modules";
+import { moduleOn, pathVisible } from "./modules";
 import { reads, seesRiskArea } from "./lib/reads";
 import { LISTS } from "./views/lists";
 import { newLabel } from "./api/typesApi";
@@ -234,6 +234,8 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
           : []),
         { to: "/devsecops/pipeline", label: tr("oversight.pipeline") },
         ...(mine ? [{ to: "/devsecops/actions", label: tr("actions.title") }] : []),
+        // Il censimento dei servizi esterni sta in Architettura; se quel modulo è spento serve comunque alla sicurezza.
+        ...(moduleOn(me, "architecture") ? [] : [{ to: "/external-services", label: tr("externals.title") }]),
         { to: "/security/test", label: tr("security.nav.menu"), match: "/security/test" },
         { to: "/devsecops", label: tr("panels.toDecide") },
         { to: "/devsecops/dashboard", label: tr("panels.cruscotto") },
@@ -244,7 +246,10 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
       ]
     : [];
   const documents: NavItem[] = [{ to: "/documents", label: tr("shell.nav.documents") }];
-  const architecture: NavItem[] = [{ to: "/architecture", label: tr("shell.nav.architecture") }];
+  const architecture: NavItem[] = [
+    { to: "/architecture", label: tr("shell.nav.architecture") },
+    ...(moduleOn(me, "architecture") ? [{ to: "/external-services", label: tr("externals.title") }] : []),
+  ];
 
   // Elenchi con filtri visuali, viste salvate e raggruppamento (piano, passo 16).
   const lists: NavItem[] = readEl

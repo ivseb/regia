@@ -69,7 +69,7 @@ var ModuleDefs = []Module{
 		Key: "architecture", Name: "Architettura",
 		Description: "Mappa delle applicazioni, capability, dipendenze, razionalizzazione e diagrammi.",
 		Effect:      "Spariscono mappa, capability e diagrammi; le loro API rispondono 404. Il catalogo delle applicazioni e degli asset resta in lettura, perché lo usano le altre aree.",
-		prefixes:    []string{"architecture"},
+		prefixes:    []string{"architecture", "external-services"},
 	},
 	{
 		Key: "continuity", Name: "Continuità operativa",
@@ -95,7 +95,9 @@ var sharedPrefixes = map[string][]string{
 	"report":         {modules.Demand, modules.Projects},
 	"status-reports": {modules.Demand, modules.Projects},
 	// Anche DevSecOps: l'ordine del giorno del CAB si compone con le stesse sedute.
-	"governance":           {modules.Demand, modules.Projects, modules.Devsecops, modules.GRC},
+	"governance": {modules.Demand, modules.Projects, modules.Devsecops, modules.GRC},
+	// Il censimento dei servizi esterni serve al catalogo e alla sicurezza, che si accendono da soli.
+	"external-services":    {modules.Architecture, modules.Devsecops},
 	"suppliers":            {modules.Devsecops, modules.Projects},
 	"supplier-assignments": {modules.Devsecops, modules.Projects},
 	"supplier-portal":      {modules.Devsecops, modules.Projects},

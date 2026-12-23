@@ -194,6 +194,16 @@ La pagina **Sviluppo** vuole sapere quali rami esistono. Le strade sono due.
 
 Per mandare l'elenco intero in una volta, per esempio ogni notte: `regia-ci branch --file rami.json --complete`. I rami che mancano dall'elenco si considerano chiusi.
 
+### Servizi di altri
+
+Se le prove dal browser salvano la registrazione di rete (un file HAR), un passo basta a dire quali servizi esterni usa l'applicazione:
+
+```bash
+regia-ci external --har prova.har --own esempio.it,esempio.com --environment staging --complete
+```
+
+`--own` elenca i domini nostri, che non vengono mandati. Dal file parte solo il nome dei server, mai percorsi, parametri o contenuti. Senza prove dal browser si passa un elenco, un indirizzo per riga, con `--file`, oppure un indirizzo alla volta con `--address`. Con `--complete` gli indirizzi che mancano dall'elenco risultano tolti. Leggi [Servizi esterni](devsecops.md#servizi-esterni).
+
 ### Azioni avviate da Regia
 
 Regia sa avviare da sola solo GitHub Actions, Gitea Actions e GitLab CI (sezione 5). Negli esempi, il job «Rilancia l'analisi» riceve `REGIA_OPERATION`, chiama `op-status --status running`, poi `scan`, poi `op-status --status succeeded` o `failed`. Sugli altri sistemi lo stesso job serve se lo lanci tu a mano o da API.

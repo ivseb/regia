@@ -49,7 +49,15 @@ function GroupLabel({ children, first }: { children: ReactNode; first?: boolean 
  * il collegamento alle impostazioni. Lo stesso ordine in tutte le pagine; su schermi stretti scorre
  * soltanto la barra.
  */
-export function AreaTabs({ catalog, active }: { catalog?: CatalogTab; active?: EaTab | "settings" }) {
+export function AreaTabs({
+  catalog,
+  active,
+  external,
+}: {
+  catalog?: CatalogTab;
+  active?: EaTab | "settings";
+  external?: boolean;
+}) {
   const t = useT();
   const me = useMe().data;
   const canConfigure = canWriteEA(me?.active_tenant?.permissions ?? []);
@@ -74,6 +82,9 @@ export function AreaTabs({ catalog, active }: { catalog?: CatalogTab; active?: E
             {t(c.label)}
           </Link>
         ))}
+        <Link role="tab" aria-selected={!!external} to="/external-services" className={tabClass(!!external)}>
+          {t("externals.title")}
+        </Link>
         <GroupLabel>{t("ea.order.analysisGroup")}</GroupLabel>
         {EA_TABS.filter((tab) => moduleOn(me, tab.module ?? "architecture")).map((tab) => (
           <Link

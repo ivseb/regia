@@ -31587,6 +31587,88 @@
         ]
       }
     },
+    "/api/v1/devsecops/external-services": {
+      "post": {
+        "description": "Quelli che Regia non conosce entrano nel censimento, da descrivere.",
+        "operationId": "devsecops_dsoPushExternalServices",
+        "responses": {
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Gli indirizzi di servizi non nostri che la pipeline ha trovato in una parte di un'applicazione",
+        "tags": [
+          "devsecops"
+        ]
+      }
+    },
     "/api/v1/devsecops/findings": {
       "post": {
         "operationId": "devsecops_dsoPushFindings",

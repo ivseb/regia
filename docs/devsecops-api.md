@@ -152,6 +152,23 @@ curl -fsS -X POST "$REGIA_URL/api/v1/devsecops/branches" \
                  "state":"open","origin":"person","ahead":12,"at":"2026-12-07T15:40:00Z"}]}'
 ```
 
+### Servizi esterni — `POST /api/v1/devsecops/external-services`
+
+Gli indirizzi di servizi non nostri trovati in una parte di un'applicazione. Quelli che Regia non conosce entrano in **Servizi esterni**, da descrivere; quelli già noti si riconoscono dall'indirizzo, anche se è un sottodominio.
+
+- `items[].address`: il nome del server, per esempio `login.esempio.com`. Percorsi e parametri si scartano: possono contenere dati.
+- `items[].way`: `call` se l'applicazione lo chiama, `page` se il suo codice gira nelle pagine. Facoltativo.
+- `environment`: dove è stato trovato. Senza, vale la build.
+
+Con `"complete": true` l'elenco è intero per quella parte e quell'ambiente: gli indirizzi che mancano risultano tolti.
+
+```bash
+curl -fsS -X POST "$REGIA_URL/api/v1/devsecops/external-services" \
+  -H 'Content-Type: application/json' -H "Authorization: Bearer $REGIA_TOKEN" \
+  -d '{"format":"regia.devsecops/v1","service":{"name":"clienti-web"},"environment":"staging","complete":true,
+       "items":[{"address":"login.esempio.com","way":"call"},{"address":"cdn.esempio.net","way":"page"}]}'
+```
+
 ### Segreti e rilievi nel codice — `POST /api/v1/devsecops/findings`
 
 Ciò che un'analisi trova e che non riguarda una libreria. `category`: `secret`, `code`, `config`, `license`. Il risultato va in `report` (un file **SARIF** 2.1.0) oppure in `findings`, un elenco semplice con `rule`, `severity`, `file`, `line`, `summary` e `url`.

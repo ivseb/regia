@@ -10,6 +10,7 @@ export const ECCEZIONI: Record<string, string> = {
   "POST /devsecops/check-runs": PIPELINE,
   "POST /devsecops/commits": PIPELINE,
   "POST /devsecops/dependency-updates": PIPELINE,
+  "POST /devsecops/external-services": PIPELINE,
   "POST /devsecops/deployments": PIPELINE,
   "POST /devsecops/findings": PIPELINE,
   "POST /devsecops/fix-attempts": PIPELINE,

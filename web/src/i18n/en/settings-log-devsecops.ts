@@ -174,4 +174,9 @@ export default {
   "settings.audit.action.devsecops.protection.verify": "Protection tested",
   "settings.audit.action.devsecops.protection.block": "Problem declared stopped by a protection",
   "settings.audit.action.devsecops.protection.unblock": "Problem no longer stopped by a protection",
+  "settings.audit.action.external_service.create": "External service added",
+  "settings.audit.action.external_service.update": "External service described",
+  "settings.audit.action.external_service.use": "Applications using an external service",
+  "settings.audit.action.external_service.step": "Decision on an external service",
+  "settings.audit.action.external_service.found": "External service found by a pipeline",
 } satisfies Translation<typeof it>;

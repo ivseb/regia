@@ -61,6 +61,7 @@ export const KIND_LABELS: Record<NotificationKind, { label: Key; hint: Key }> = 
   by_admin: { label: "byAdmin.notif.label", hint: "byAdmin.notif.hint" },
   // Correzioni di dati bloccati (engine/fields/fields_corrections.go).
   correction: { label: "correction.notif.label", hint: "correction.notif.hint" },
+  external_service: { label: "externals.notif.label", hint: "externals.notif.hint" },
 };
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
@@ -437,6 +438,10 @@ export function Describe({ n }: { n: Notification }) {
       const params = { by: str(p.by), title: str(p.title), note: str(p.note) };
       const k = ["proposed", "approved", "rejected", "superseded", "withdrawn"].includes(ev) ? ev : "plain";
       return <Rich k={`settings.quattroOcchi.notif.${k}` as Key} params={params} />;
+    }
+    case "external_service": {
+      const k = ev === "asked" || ev === "settled" ? ev : "plain";
+      return <Rich k={`externals.notif.${k}`} params={{ by: str(p.by), name: str(p.name) }} />;
     }
     case "delegation": {
       const params = { member: str(p.member), actor: str(p.actor), from: dayText(str(p.from)), to: dayText(str(p.to)) };
@@ -840,6 +845,15 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
         <Link
           to="/settings/proposals/$id"
           params={{ id: str(n.payload.proposal_id) }}
+          className={cls}
+          onClick={() => onOpen(n)}
+        >
+          {body}
+        </Link>
+      ) : n.kind === "external_service" && str(n.payload.service_id) ? (
+        <Link
+          to="/external-services/$id"
+          params={{ id: str(n.payload.service_id) }}
           className={cls}
           onClick={() => onOpen(n)}
         >

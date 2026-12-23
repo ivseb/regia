@@ -19,6 +19,7 @@ import { ApplicationVersions } from "./Installations";
 import { useFleet } from "../fleet/data";
 import { Asked, Belongs, Facts, Todo } from "../fleet/Overview";
 import { About } from "../fleet/About";
+import { ExternalsOfApplication, useExternalsOf } from "../externals/OfApplication";
 import { DecisionToast, useDecisions } from "../posture/useDecisions";
 import { environmentName, needsProductionLabel } from "../../components/environments";
 
@@ -146,6 +147,7 @@ export function PercorsoApplicazionePage({ application }: { application: string 
   const items = q.data?.items ?? [];
   const titolo = a?.application.title ?? items.find((i) => i.application)?.application ?? application;
   const connected = items.length > 0;
+  const external = useExternalsOf(application);
   const sections: [string, string][] = [
     ...(a ? [["todo", tr("fleet.d.todo")] as [string, string]] : []),
     ...(connected
@@ -155,6 +157,7 @@ export function PercorsoApplicazionePage({ application }: { application: string 
           ["releases", tr("fleet.d.releases")],
         ] as [string, string][])
       : []),
+    ...(external.items.length > 0 || external.f?.adds ? [["external", tr("externals.title")] as [string, string]] : []),
     ["about", tr("fleet.d.about")],
   ];
   return (
@@ -205,6 +208,11 @@ export function PercorsoApplicazionePage({ application }: { application: string 
       {connected && (
         <div id="releases" className="scroll-mt-4">
           <ApplicationVersions application={application} manyServices={items.length > 1} />
+        </div>
+      )}
+      {q.data && (
+        <div id="external" className="scroll-mt-4">
+          <ExternalsOfApplication application={application} id={a?.application.id ?? application} />
         </div>
       )}
       <div id="about" className="scroll-mt-4">

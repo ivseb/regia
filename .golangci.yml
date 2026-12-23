@@ -69,6 +69,7 @@ linters:
             - "!${base-path}/internal/modules/discovery/*.go"
             - "!${base-path}/internal/modules/docplan/*.go"
             - "!${base-path}/internal/modules/emergency/*.go"
+            - "!${base-path}/internal/modules/externals/*.go"
             - "!${base-path}/internal/modules/finance/*.go"
             - "!${base-path}/internal/modules/governance/*.go"
             - "!${base-path}/internal/modules/grc/**"
@@ -285,6 +286,12 @@ linters:
             - regia/internal/modules/knowledge$ # Il piano crea e sincronizza le pagine e ne rispetta versioni e blocchi di modifica.
             - regia/internal/modules/projects$ # Il piano collega i documenti ai prodotti attesi dal progetto e segnala le mancanze.
             - regia/internal/modules/docplan/internal/docplansql$ # Righe, versioni e documenti richiesti del piano documentale.
+        externals:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/externals/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/externals/internal/externalsql$ # Servizi esterni, applicazioni che li usano e avvistamenti delle pipeline.
         finance:
           list-mode: lax
           files: ["${base-path}/internal/modules/finance/*.go"]

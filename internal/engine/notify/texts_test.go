@@ -54,6 +54,10 @@ func TestDescribeInBothLanguages(t *testing.T) {
 			"REQ-7 ha 2 problemi già usati in attacchi reali", "REQ-7 has 2 problems already used in real attacks"},
 		{item(KindVulnerability, map[string]any{"event": "app_exploited", "count": float64(1), "accepted": true}),
 			"Un rischio accettato su REQ-7 è ora usato in attacchi reali: la decisione va rivista", "An accepted risk on REQ-7 is now used in real attacks: the decision needs another look"},
+		{Item{Kind: KindExternalService, Payload: map[string]any{"event": "asked", "name": "Login SpA", "by": "Ada"}},
+			"Ada ti chiede di occuparti del servizio esterno «Login SpA»", "Ada asks you to take care of the external service “Login SpA”"},
+		{Item{Kind: KindExternalService, Payload: map[string]any{"event": "settled", "name": "Login SpA"}},
+			"Al servizio esterno «Login SpA» non manca più niente", "Nothing is missing any more for the external service “Login SpA”"},
 		{Item{Kind: KindMention, Payload: map[string]any{}}, "Sistema ti ha menzionato in un elemento", "System mentioned you in an item"},
 	}
 	for _, c := range cases {

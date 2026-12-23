@@ -52,6 +52,7 @@ func (s *Server) devsecopsRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/devsecops/commits", push(s.dsoPushCommits))
 	mux.HandleFunc("POST /api/v1/devsecops/branches", push(s.dsoPushBranches))
 	mux.HandleFunc("POST /api/v1/devsecops/findings", push(s.dsoPushFindings))
+	mux.HandleFunc("POST /api/v1/devsecops/external-services", push(s.dsoPushExternalServices))
 	mux.HandleFunc("POST /api/v1/devsecops/lifecycles", push(s.dsoPushLifecycle))
 	// Letture e configurazione (interfaccia).
 	mux.HandleFunc("GET /api/v1/devsecops/overview", shared.InTenant(s.dsoOverview))

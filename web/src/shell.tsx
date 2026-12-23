@@ -1588,15 +1588,19 @@ export function PageHeader({
   actions,
   nota,
   aiuto,
+  under,
 }: {
   path: string;
   title: string;
   actions?: ReactNode;
   nota?: ReactNode;
   aiuto?: ReactNode;
+  /** Il percorso dell'area che ospita la pagina, quando dipende dai moduli accesi. */
+  under?: string;
 }) {
   // Il modulo viene dal percorso della pagina: dà l'icona accanto al titolo.
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const here = useRouterState({ select: (s) => s.location.pathname });
+  const pathname = under ?? here;
   const module = uiModuleOfPath(pathname);
   const explain = useExplain(`pagina.${path}.${title}`, aiuto, title);
   return (

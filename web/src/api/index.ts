@@ -830,7 +830,9 @@ export type NotificationKind =
   // Azioni d'ufficio di chi amministra, a chi avrebbe dovuto agire (engine/by_admin.go).
   | "by_admin"
   // Un dato già bloccato corretto con motivazione: a chi aveva approvato e a chi ne subisce gli effetti.
-  | "correction";
+  | "correction"
+  // Un servizio esterno da completare, o a posto dopo che lo si era chiesto.
+  | "external_service";
 export type Notification = {
   id: string;
   kind: NotificationKind;

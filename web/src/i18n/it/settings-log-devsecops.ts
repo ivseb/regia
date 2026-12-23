@@ -181,4 +181,9 @@ export default {
   "settings.audit.action.devsecops.protection.verify": "Protezione provata",
   "settings.audit.action.devsecops.protection.block": "Problema dichiarato fermato da una protezione",
   "settings.audit.action.devsecops.protection.unblock": "Problema non più fermato da una protezione",
+  "settings.audit.action.external_service.create": "Servizio esterno aggiunto",
+  "settings.audit.action.external_service.update": "Servizio esterno descritto",
+  "settings.audit.action.external_service.use": "Applicazioni che usano un servizio esterno",
+  "settings.audit.action.external_service.step": "Decisione su un servizio esterno",
+  "settings.audit.action.external_service.found": "Servizio esterno trovato da una pipeline",
 } satisfies Source;

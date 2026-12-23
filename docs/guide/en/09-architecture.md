@@ -71,6 +71,10 @@ Under **Capability** open **Ownership and direct coverage matrix**. Find the bus
 - Why: The catalogue is the single source: from now on the application can be linked.
 - After: The application gets a key assigned by the system and the stage "Attiva"; it has no team and no links yet.
 
+#### The services you do not own
+
+The catalogue holds what runs on your side. What runs elsewhere is in the **External services** tab: subscriptions, services your applications call, other people's code in the pages of your sites. Each row says what data it sees, who is responsible for it, who uses it and what is missing. The guide is in [External services](../../devsecops.md#servizi-esterni) (in Italian). This tab is not in the video.
+
 ### 2. The dependencies
 
 **6. She opens "Dependencies" and presses "New dependency".**

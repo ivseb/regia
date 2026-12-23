@@ -106,6 +106,7 @@ Le aree del codice e i moduli attivabili in un’organizzazione hanno scopi dive
 | Area | Responsabilità | Altre aree importate |
 | --- | --- | --- |
 | [`architecture`](../internal/modules/architecture) | Catalogo di applicazioni, dipendenze e analisi d’impatto | — |
+| [`externals`](../internal/modules/externals) | Servizi usati e non nostri: dati visti, responsabile, accordo e applicazioni che li usano | — |
 | [`change`](../internal/modules/change) | Change di esercizio, piano, autorizzazione e riesame | `changemodel`, `devsecops`, `governance` |
 | [`changemodel`](../internal/modules/changemodel) | Catalogo e approvazione dei modelli di change standard | `governance` |
 | [`devsecops`](../internal/modules/devsecops) | Connettori, pipeline, vulnerabilità, gate di rilascio e rilasci | `architecture`, `deadlines`, `grc`, `requirements` |

@@ -34,6 +34,7 @@ import (
 	sonarconn "regia/internal/modules/devsecops/connectors/sonar"
 	"regia/internal/modules/devsecops/contract"
 	"regia/internal/modules/docplan"
+	"regia/internal/modules/externals"
 	"regia/internal/modules/finance"
 	"regia/internal/modules/governance"
 	"regia/internal/modules/grc"
@@ -136,6 +137,8 @@ type State struct {
 	Modules moduleCache
 	// Dal problema all'azione (problems.go).
 	Problems *problems.Service
+	// I servizi che non sono nostri e che usiamo (external-services).
+	Externals *externals.Service
 	// Continuità operativa (continuity.go).
 	Continuity *continuity.Service
 	// Gestione dei test (testing.go).

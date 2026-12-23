@@ -314,3 +314,114 @@ var ExtWorkPackage = struct {
 	BudgetCents:         Column{"budget_cents", "bigint", true},
 	RestartImpactID:     Column{"restart_impact_id", "uuid", true},
 }
+
+// ExternalServiceSightings descrive public.external_service_sightings.
+var ExternalServiceSightings = struct {
+	TableName         string
+	TenantID          Column
+	ExternalServiceID Column
+	ServiceID         Column
+	Environment       Column
+	FirstSeenAt       Column
+	LastSeenAt        Column
+	GoneAt            Column
+}{
+	TableName:         "external_service_sightings",
+	TenantID:          Column{"tenant_id", "uuid", false},
+	ExternalServiceID: Column{"external_service_id", "uuid", false},
+	ServiceID:         Column{"service_id", "uuid", false},
+	Environment:       Column{"environment", "text", false},
+	FirstSeenAt:       Column{"first_seen_at", "timestamp with time zone", false},
+	LastSeenAt:        Column{"last_seen_at", "timestamp with time zone", false},
+	GoneAt:            Column{"gone_at", "timestamp with time zone", true},
+}
+
+// ExternalServiceUses descrive public.external_service_uses.
+var ExternalServiceUses = struct {
+	TableName         string
+	TenantID          Column
+	ExternalServiceID Column
+	ApplicationID     Column
+	DeclaredBy        Column
+	DeclaredAt        Column
+}{
+	TableName:         "external_service_uses",
+	TenantID:          Column{"tenant_id", "uuid", false},
+	ExternalServiceID: Column{"external_service_id", "uuid", false},
+	ApplicationID:     Column{"application_id", "uuid", false},
+	DeclaredBy:        Column{"declared_by", "uuid", true},
+	DeclaredAt:        Column{"declared_at", "timestamp with time zone", false},
+}
+
+// ExternalServices descrive public.external_services.
+var ExternalServices = struct {
+	TableName         string
+	TenantID          Column
+	ID                Column
+	Name              Column
+	Provider          Column
+	Way               Column
+	Purpose           Column
+	People            Column
+	DataLevel         Column
+	Data              Column
+	Region            Column
+	OwnerID           Column
+	Agreement         Column
+	AgreementRef      Column
+	AgreementUntil    Column
+	ProviderElementID Column
+	Addresses         Column
+	Status            Column
+	StatusNote        Column
+	StatusBy          Column
+	StatusAt          Column
+	RecordedBy        Column
+	RecordedAt        Column
+	Accepted          Column
+	AcceptedNote      Column
+	AcceptedBy        Column
+	AcceptedAt        Column
+	AskedTo           Column
+	AskedBy           Column
+	AskedAt           Column
+	AskedMessage      Column
+	SettledAt         Column
+	CreatedAt         Column
+	UpdatedAt         Column
+}{
+	TableName:         "external_services",
+	TenantID:          Column{"tenant_id", "uuid", false},
+	ID:                Column{"id", "uuid", false},
+	Name:              Column{"name", "text", false},
+	Provider:          Column{"provider", "text", false},
+	Way:               Column{"way", "text", false},
+	Purpose:           Column{"purpose", "text", false},
+	People:            Column{"people", "text", false},
+	DataLevel:         Column{"data_level", "text", false},
+	Data:              Column{"data", "text", false},
+	Region:            Column{"region", "text", false},
+	OwnerID:           Column{"owner_id", "uuid", true},
+	Agreement:         Column{"agreement", "text", false},
+	AgreementRef:      Column{"agreement_ref", "text", false},
+	AgreementUntil:    Column{"agreement_until", "date", true},
+	ProviderElementID: Column{"provider_element_id", "uuid", true},
+	Addresses:         Column{"addresses", "text[]", false},
+	Status:            Column{"status", "text", false},
+	StatusNote:        Column{"status_note", "text", false},
+	StatusBy:          Column{"status_by", "uuid", true},
+	StatusAt:          Column{"status_at", "timestamp with time zone", true},
+	RecordedBy:        Column{"recorded_by", "uuid", true},
+	RecordedAt:        Column{"recorded_at", "timestamp with time zone", true},
+	Accepted:          Column{"accepted", "text[]", false},
+	AcceptedNote:      Column{"accepted_note", "text", false},
+	AcceptedBy:        Column{"accepted_by", "uuid", true},
+	AcceptedAt:        Column{"accepted_at", "timestamp with time zone", true},
+	AskedTo:           Column{"asked_to", "uuid", true},
+	AskedBy:           Column{"asked_by", "uuid", true},
+	AskedAt:           Column{"asked_at", "timestamp with time zone", true},
+	AskedMessage:      Column{"asked_message", "text", false},
+	SettledAt:         Column{"settled_at", "timestamp with time zone", true},
+	CreatedAt:         Column{"created_at", "timestamp with time zone", false},
+	UpdatedAt:         Column{"updated_at", "timestamp with time zone", false},
+}

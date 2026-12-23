@@ -14,6 +14,7 @@ import { validateLinks } from "./lib/connections";
 import { validateReach } from "./lib/reach";
 import { validateActions } from "./lib/actions";
 import { validatePipelines } from "./lib/pipelines";
+import { validateExternals } from "./lib/externals";
 import { validateFleet } from "./lib/fleet";
 import { NotFound } from "./components/NotFound";
 import { PERIODI, SOLO, type DashboardSearch } from "./lib/dashboard";
@@ -500,6 +501,29 @@ const pipelinesRoute = createRoute({
     return <PipelinesPage search={search} onSearch={(next) => navigate({ search: next, replace: true })} />;
   },
 });
+const ExternalServicesPage = lazyRouteComponent(
+  () => import("./pages/externals/ExternalServicesPage"),
+  "ExternalServicesPage",
+);
+const externalServicesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/external-services",
+  validateSearch: validateExternals,
+  component: function ExternalServicesRoute() {
+    const search = externalServicesRoute.useSearch();
+    const navigate = externalServicesRoute.useNavigate();
+    return <ExternalServicesPage search={search} onSearch={(next) => navigate({ search: next, replace: true })} />;
+  },
+});
+const ExternalPage = lazyRouteComponent(() => import("./pages/externals/ExternalPage"), "ExternalPage");
+const externalServiceRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/external-services/$id",
+  component: function ExternalServiceRoute() {
+    const { id } = externalServiceRoute.useParams();
+    return <ExternalPage key={id} id={id} />;
+  },
+});
 const developmentRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/devsecops/development",
@@ -772,6 +796,8 @@ const devsecopsRoutes = [
     component: lazyRouteComponent(() => import("./pages/posture/MyApplications"), "MyApplicationsPage"),
   }),
   pipelinesRoute,
+  externalServicesRoute,
+  externalServiceRoute,
   developmentRoute,
   environmentsRoute,
   pathRoute,

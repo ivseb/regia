@@ -418,6 +418,7 @@ var queryPackages = map[string]bool{
 	"internal/modules/todo/internal/todosql":                                  true,
 	"internal/modules/access/internal/accesssql":                              true,
 	"internal/modules/docplan/internal/docplansql":                            true,
+	"internal/modules/externals/internal/externalsql":                         true,
 	"internal/modules/continuity/internal/continuitysql":                      true,
 	"internal/modules/sectest/internal/sectestsql":                            true,
 	"internal/modules/suppliers/internal/vendorsql":                           true,

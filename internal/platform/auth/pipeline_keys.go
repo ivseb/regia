@@ -76,7 +76,7 @@ func recheckPipelineKey(ctx context.Context, tx pgx.Tx, p *Principal, hash []byt
 // pipelineKeyPaths sono gli unici invii che una chiave apre. Mancano di proposito quelli che riguardano più applicazioni
 // insieme, come l'inventario dei servizi.
 var pipelineKeyPaths = map[string]bool{
-	"branches": true, "check-runs": true, "commits": true, "dependency-updates": true, "deployments": true, "findings": true,
+	"branches": true, "check-runs": true, "commits": true, "dependency-updates": true, "deployments": true, "external-services": true, "findings": true,
 	"gate": true, "releases": true, "sboms": true, "vuln-reports": true,
 }
 

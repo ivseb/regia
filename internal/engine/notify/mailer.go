@@ -282,6 +282,8 @@ func (m *Mailer) itemLink(it Item) string {
 		return m.baseURL + DelegationLink()
 	case m.baseURL != "" && it.Kind == KindMeeting:
 		return m.baseURL + MeetingLink(it.Payload)
+	case m.baseURL != "" && it.Kind == KindExternalService:
+		return m.baseURL + ExternalServiceLink(it.Payload)
 	}
 	return ""
 }

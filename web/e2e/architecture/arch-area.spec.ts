@@ -10,6 +10,7 @@ const ORDINE = [
   "Applicazioni",
   "Asset logici",
   "Team",
+  "Servizi esterni",
   "Dipendenze",
   "Capability",
   "Mappa",

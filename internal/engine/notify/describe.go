@@ -171,6 +171,8 @@ func describeOther(lang string, it Item, p i18n.P, event string) (string, bool) 
 	case KindCorrection:
 		p["fields"], p["reason"] = payloadStr(it, "fields"), payloadStr(it, "reason")
 		return i18n.T(lang, "notify.correction", p), true
+	case KindExternalService:
+		return byEvent(lang, "notify.external_service", event, p), true
 	case KindProject:
 		return byEvent(lang, "notify.project", event, p), true
 	case KindConfigChange:

@@ -71,6 +71,10 @@ In **Capability** apri **Matrice delle responsabilità e della copertura diretta
 - Perché: Il catalogo è la fonte unica: da ora l'applicazione si può collegare.
 - Dopo: L'applicazione ha una chiave assegnata dal sistema e la fase «Attiva»; non ha team né legami.
 
+#### I servizi che non sono vostri
+
+Il catalogo contiene ciò che gira da voi. Ciò che gira da altri sta nella scheda **Servizi esterni**: servizi in abbonamento, servizi che le applicazioni chiamano, codice di altri nelle pagine dei siti. Ogni riga dice che dati vede, chi ne risponde, chi lo usa e che cosa manca. La guida è in [Servizi esterni](../devsecops.md#servizi-esterni). Questa scheda non è nel video.
+
 ### 2. Le dipendenze
 
 **6. Apre «Dipendenze» e preme «Nuova dipendenza».**

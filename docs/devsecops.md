@@ -66,6 +66,29 @@ Una correzione passa da quattro momenti: mandata, presa in carico, fatta, contro
 
 Le domande a parole (perché è uscita una versione, un chiarimento su un rischio) si chiudono quando chi le ha fatte legge la risposta.
 
+### Servizi esterni
+
+Ciò che usiamo e non è nostro. Vale una regola sola: **ciò che gira da noi, anche se l'ha fatto qualcun altro, sta fra le applicazioni; ciò che gira da altri sta qui.** La voce è in **Architettura**; se quel modulo è spento, è in **DevSecOps**. Gli stessi servizi si vedono nella pagina di ogni applicazione che li usa.
+
+Un servizio si usa in uno di tre modi: ci lavorano le persone in abbonamento, lo chiamano le applicazioni, oppure il suo codice gira nelle nostre pagine. Nome e fornitore sono liberi: Regia non ha un elenco di fornitori.
+
+L'elenco è diviso per che cosa serve adesso:
+
+- **Da censire**: una pipeline ha trovato l'indirizzo e nessuno ha ancora detto che cos'è. Si descrive, si unisce a un servizio che c'è già, o si dice che è un indirizzo nostro e non viene più segnalato.
+- **Da sistemare**: manca chi ne risponde, non si sa che dati vede o dove li tiene, vede dati di persone senza un accordo, li tiene fuori dall'Unione europea, l'accordo è scaduto o scade entro 60 giorni, nessuno risulta usarlo.
+- **A posto**, **Non più in uso** e **Indirizzi nostri**.
+
+Che cosa si può fare:
+
+- **Aggiorna la scheda**: lo fa chi amministra Architettura o DevSecOps, chi risponde del servizio, chi risponde di un'applicazione che lo usa.
+- **Chiedi a qualcuno**: la persona riceve un avviso. Quando non manca più niente la richiesta si chiude da sola e chi l'ha fatta riceve un avviso.
+- **Va bene così**: serve un motivo, che resta scritto. Vale per ciò che manca oggi: se domani manca altro, il servizio torna da sistemare.
+- **Non si usa più**: se una pipeline lo trova ancora torna fra quelli da sistemare; se non lo trova più, la pagina dice da quale giorno.
+
+Se il fornitore è nel [registro dei fornitori](security-posture.md), si collega: contratto e scadenza si leggono da lì e non si scrivono due volte. Un'applicazione riservata resta nascosta a chi non la può vedere: al suo posto c'è scritto «applicazioni riservate».
+
+Le pipeline li mandano con `regia-ci external`: leggi [Servizi di altri](pipeline-integration.md#servizi-di-altri).
+
 ## Dettagli tecnici
 
 Le pagine di dettaglio rispondono a sei domande, una per pagina. Vale per applicazioni molto diverse: un repository solo o tanti componenti, pipeline di qualunque sistema, installazioni GitOps, app negli store, software di terze parti.

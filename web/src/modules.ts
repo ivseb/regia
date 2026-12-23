@@ -81,7 +81,7 @@ const MODULE_PATHS: Record<ModuleKey, string[]> = {
     "/lists/controls",
     "/settings/actions/regulation",
   ],
-  architecture: ["/architecture", "/lists/applications", "/lists/assets"],
+  architecture: ["/architecture", "/external-services", "/lists/applications", "/lists/assets"],
   // Continuità operativa: sta dentro Architettura, quindi vince il percorso più specifico.
   continuity: ["/architecture/continuity", "/settings/continuity"],
   // Gestione dei test: piano, cicli, esecuzione e configurazione.
@@ -103,6 +103,7 @@ const SHARED_PATHS: [string, ModuleKey[]][] = [
   ["/settings/progress", ["demand", "projects"]],
   ["/governance", ["demand", "projects", "devsecops", "grc"]],
   ["/settings/suppliers", ["devsecops", "projects"]],
+  ["/external-services", ["architecture", "devsecops"]],
 ];
 
 const under = (path: string, base: string) => path === base || path.startsWith(base + "/");

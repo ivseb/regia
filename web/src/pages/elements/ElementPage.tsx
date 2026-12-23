@@ -131,6 +131,9 @@ const RequirementDetail = lazy(() => import("../grc/Requirements").then((m) => (
 const ExceptionDetail = lazy(() => import("../grc/Requirements").then((m) => ({ default: m.ExceptionDetail })));
 // Architettura enterprise (piano, passo 20): capability, dipendenze, TIME e tecnologie.
 const MergedInto = lazy(() => import("../devsecops/GatherProduct").then((m) => ({ default: m.MergedInto })));
+const ExternalsOfApplication = lazy(() =>
+  import("../externals/OfApplication").then((m) => ({ default: m.ExternalsOfApplication })),
+);
 const ThirdPartiesTab = lazy(() =>
   import("../devsecops/ThirdPartiesTab").then((m) => ({ default: m.ThirdPartiesTab })),
 );
@@ -1501,6 +1504,11 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
             </Suspense>
           )}
           {detail.application && <ApplicationFacts app={detail.application} />}
+          {detail.application && (
+            <Suspense fallback={null}>
+              <ExternalsOfApplication application={key} id={el.id} card />
+            </Suspense>
+          )}
           {el.type === "change" && (
             <Suspense fallback={<Loading className="text-muted" />}>
               <ChangeSection refKey={key} />

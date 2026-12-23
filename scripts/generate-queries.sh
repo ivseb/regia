@@ -58,6 +58,7 @@ if [ "$#" -eq 0 ]; then
         collabsql \
         planboardsql \
         deadlinessql \
+        externalsql \
         responsibilitiessql \
         processmapsql \
         regulatedsql \
@@ -136,6 +137,7 @@ run_one() {
         collabsql) dir="internal/modules/collab/internal/$name" ;;
         planboardsql) dir="internal/modules/planning/internal/$name" ;;
         deadlinessql) dir="internal/modules/deadlines/internal/$name" ;;
+        externalsql) dir="internal/modules/externals/internal/$name" ;;
         responsibilitiessql) dir="internal/modules/responsibilities/internal/$name" ;;
         processmapsql) dir="internal/modules/processmap/internal/$name" ;;
         regulatedsql) dir="internal/modules/regulated/internal/$name" ;;

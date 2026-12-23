@@ -24,6 +24,7 @@ import (
 	docplanhttp "regia/internal/api/docplan"
 	elementshttp "regia/internal/api/elements"
 	emergencyhttp "regia/internal/api/emergency"
+	externalshttp "regia/internal/api/externals"
 	financehttp "regia/internal/api/finance"
 	governancehttp "regia/internal/api/governance"
 	grchttp "regia/internal/api/grc"
@@ -64,6 +65,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/change"
 	"regia/internal/modules/devsecops"
+	"regia/internal/modules/externals"
 	"regia/internal/modules/finance"
 	"regia/internal/modules/governance"
 	"regia/internal/modules/knowledge"
@@ -166,6 +168,7 @@ func New(o shared.Options) *Server {
 	s.Importer = importerhttp.NewImporter(o, &importerhttp.Server{State: s.State})
 	// Dal problema all'azione (problems.go).
 	s.Problems = problems.New(o.Engine)
+	s.Externals = externals.New(nil)
 	// Continuità operativa (continuity.go): dopo la conformità, per le evidenze dei test.
 	(&continuityhttp.Server{State: s.State}).ContinuityInit(o)
 	// Gestione dei test (testing.go).
@@ -219,6 +222,7 @@ func (s *Server) registerAreaRoutes(mux *http.ServeMux) {
 	configurationhttp.Register(mux, s.State)
 	profilehttp.Register(mux, s.State)
 	problemshttp.Register(mux, s.State)
+	externalshttp.Register(mux, s.State)
 	continuityhttp.Register(mux, s.State)
 	testmgmthttp.Register(mux, s.State)
 	changehttp.Register(mux, s.State)

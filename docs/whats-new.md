@@ -2,6 +2,10 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 24 dicembre 2026 · I servizi che usiamo e non sono nostri
+
+**Architettura → Servizi esterni** elenca i servizi in abbonamento, quelli che le applicazioni chiamano e il codice di altri nelle pagine dei siti, di qualunque fornitore. Per ognuno dice che dati vede, chi ne risponde, che accordo c'è e che cosa manca. Li aggiunge una persona, o li trovano le pipeline con `regia-ci external`. Con Architettura spenta la voce sta in DevSecOps. Leggi [Servizi esterni](devsecops.md#servizi-esterni).
+
 ## 24 dicembre 2026 · Pipeline: chi deve muoversi, applicazione per applicazione
 
 **DevSecOps → Pipeline** ha una riga per applicazione, non più una per servizio, e le divide per chi deve fare qualcosa: ramo principale rotto, modifiche che aspettano solo una revisione, modifiche da sistemare. Ogni riga dice che cosa non passa e da quanti giorni. Aprendo un'applicazione i rami hanno la stessa divisione. La cronologia dei controlli resta nella scheda di ogni applicazione. Leggi [Pipeline](devsecops.md#pipeline).
