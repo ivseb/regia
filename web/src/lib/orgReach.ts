@@ -1,4 +1,5 @@
 import type { Me } from "../api";
+import type { ChartSource } from "./charts";
 
 /**
  * Chi legge tutta l'organizzazione, non solo alcune unità. Le pagine che contano o confrontano tutto il
@@ -30,4 +31,20 @@ export function writesWholeOrg(me: Me | undefined): boolean {
  * reparto (request_units), che sceglie l'unità responsabile. Il portale ha la sua strada. */
 export function createsRequests(me: Me | undefined): boolean {
   return writesWholeOrg(me) || (me?.active_tenant?.request_units?.length ?? 0) > 0;
+}
+
+/** Le fonti di «Crea grafico» che il server apre a chi guarda. I progetti si contano anche nella sola propria unità;
+ * rilasci e ore, come le loro pagine, li conta solo chi legge tutta l'organizzazione. */
+export function readsChartSource(me: Me | undefined, source: ChartSource): boolean {
+  if (source === "releases" || source === "hours") return readsWholeOrg(me);
+  if (source !== "projects") return true;
+  const perms = me?.active_tenant?.permissions ?? [];
+  return perms.includes("*") || perms.includes("element.read");
+}
+
+/** Chi vede tariffe e costi in tutta l'organizzazione. */
+export function readsCosts(me: Me | undefined): boolean {
+  const t = me?.active_tenant;
+  const perms = t?.org_permissions ?? t?.permissions ?? [];
+  return perms.includes("*") || perms.includes("finance.read");
 }

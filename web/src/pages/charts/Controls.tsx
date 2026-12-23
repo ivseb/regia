@@ -1,11 +1,11 @@
 // Le scelte di «Crea grafico»: sopra da che cosa si parte, a lato che cosa contare, come dividerlo e come mostrarlo.
 // Ciò che la persona non può leggere non si propone.
 import type { ReactNode } from "react";
-import type { Me } from "../../api";
 import type { ChartData } from "../../api/chartsApi";
 import { Select } from "../../components/select";
 import { useT } from "../../i18n/react";
 import { cannotSplit, FORMS, OPTIONS, PERIODS, SOURCES, type ChartSource, type ChartSpec } from "../../lib/charts";
+import { readsChartSource, readsCosts } from "../../lib/orgReach";
 import { moduleOn, type ModuleKey } from "../../modules";
 import { useMe } from "../../shell";
 import { Choices } from "./Choices";
@@ -26,19 +26,10 @@ const MODULE: Record<ChartSource, ModuleKey> = {
   vulnerabilities: "devsecops",
 };
 
-/** Le fonti che il server apre solo a chi legge tutta l'organizzazione; le altre contano ciò che la persona vede. */
-const NEEDS_READ: ChartSource[] = ["projects", "releases", "hours"];
-
-const holds = (me: Me | undefined, permission: string) =>
-  (me?.active_tenant?.permissions ?? []).some((p) => p === "*" || p === "tenant.admin" || p === permission);
-
 export function Sources({ spec, data, onChange }: Props) {
   const t = useT();
   const me = useMe().data;
-  const reads = holds(me, "element.read");
-  const sources = SOURCES.filter(
-    (s) => s === spec.source || (moduleOn(me, MODULE[s]) && (reads || !NEEDS_READ.includes(s))),
-  );
+  const sources = SOURCES.filter((s) => s === spec.source || (moduleOn(me, MODULE[s]) && readsChartSource(me, s)));
   // Chi vede solo le proprie ore non ha un team da scegliere.
   const filterable = data?.scope !== "own" || !!spec.filter;
   return (
@@ -105,7 +96,7 @@ function Labeled({ label, children }: { label: string; children: ReactNode }) {
 
 export function Controls({ spec, data, onChange }: Props) {
   const t = useT();
-  const costs = holds(useMe().data, "finance.read");
+  const costs = readsCosts(useMe().data);
   const { measures, by, without } = OPTIONS[spec.source];
   const readable = measures.filter(
     (m) => m === spec.measure || (!data?.locked?.includes(m) && (m !== "cost" || costs)),
