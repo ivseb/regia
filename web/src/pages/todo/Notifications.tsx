@@ -582,6 +582,22 @@ export function Describe({ n }: { n: Notification }) {
           );
         case "apps_opened":
           return <>{t("posture.notif.openedMany", { count })}</>;
+        case "app_exploited":
+          return (
+            <Rich
+              k={
+                p.accepted
+                  ? "posture.notif.exploitedAccepted"
+                  : p.due
+                    ? "posture.notif.exploited"
+                    : "posture.notif.exploitedUndated"
+              }
+              params={{ count, date: str(p.due) }}
+              slots={{ key }}
+            />
+          );
+        case "apps_exploited":
+          return <>{t("posture.notif.exploitedMany", { count })}</>;
         case "release_unapproved":
           return count > 1 ? (
             <Rich k="posture.notif.unapprovedOfApp" params={{ count }} slots={{ key }} />
@@ -635,9 +651,18 @@ export function Describe({ n }: { n: Notification }) {
 /** Un avviso che nomina un'applicazione ne apre la scheda; la sicurezza apre la sua pagina quando deve decidere lì. */
 const opensReach = ({ payload: p }: Notification) =>
   p.event === "apps_opened" || (p.event === "app_opened" && !!p.security && !!p.waiting);
-const opensUnapproved = ({ payload: p }: Notification) =>
-  p.event === "releases_unapproved" || (p.event === "release_unapproved" && !!p.security);
-const APP_TABS: Record<string, "production" | "gate"> = { app_opened: "production", release_unapproved: "gate" };
+/** La riga di «Sicurezza in sintesi» che un avviso apre. */
+function postureLine({ payload: p }: Notification): "unapproved" | "exploited" | "expiring" | undefined {
+  if (p.event === "releases_unapproved" || (p.event === "release_unapproved" && p.security)) return "unapproved";
+  // Un rischio accettato non è fra i problemi da correggere: si apre dove si può decidere di nuovo.
+  if (p.event === "app_exploited" && p.security && p.accepted) return "expiring";
+  if (p.event === "apps_exploited" || (p.event === "app_exploited" && p.security)) return "exploited";
+  return undefined;
+}
+const APP_TABS: Record<string, "production" | "gate"> = {
+  app_opened: "production",
+  release_unapproved: "gate",
+};
 
 /** Gli avvisi che si aprono nella pagina dei collegamenti. */
 const LINK_EVENTS = ["connection_stopped", "connections_stopped", "pipeline_key_soon", "pipeline_key_ended"];
@@ -827,7 +852,8 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
         >
           {body}
         </Link>
-      ) : n.kind === "vulnerability" && str(n.payload.event) === "security_ask" ? (
+      ) : n.kind === "vulnerability" &&
+        (n.payload.event === "security_ask" || (n.payload.event === "app_exploited" && !n.payload.security)) ? (
         <Link to="/my-applications" className={cls} onClick={() => onOpen(n)}>
           {body}
         </Link>
@@ -849,10 +875,10 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
         >
           {body}
         </Link>
-      ) : opensUnapproved(n) ? (
+      ) : postureLine(n) ? (
         <Link
           to="/devsecops/posture"
-          search={{ all: true, open: "unapproved" }}
+          search={{ all: true, open: postureLine(n) }}
           className={cls}
           onClick={() => onOpen(n)}
         >

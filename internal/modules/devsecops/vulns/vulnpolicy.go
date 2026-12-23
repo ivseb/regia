@@ -60,9 +60,11 @@ type VulnPolicy struct {
 	// della sicurezza (off, critical, high). I problemi già usati in attacchi rientrano sempre, se non è off.
 	SecondPerson string `json:"second_person"`
 	// ExploitedDays: giorni per correggere un problema già usato in attacchi; vuoto = vale la tabella.
-	ExploitedDays *int       `json:"exploited_days"`
-	UpdatedAt     *time.Time `json:"updated_at"`
-	Default       bool       `json:"default"`
+	ExploitedDays *int `json:"exploited_days"`
+	// PublicLists: Regia guarda da sola gli elenchi pubblici dei problemi usati in attacchi (MarkExploited).
+	PublicLists bool       `json:"public_lists"`
+	UpdatedAt   *time.Time `json:"updated_at"`
+	Default     bool       `json:"default"`
 }
 
 func ip(n int) *int { return &n }
@@ -124,7 +126,7 @@ func LoadVulnPolicy(ctx context.Context, tx pgx.Tx) (VulnPolicy, error) {
 	}
 	p.DoraPercent, p.ExposedPercent, p.ExposureValues, p.SoonDays, p.AutoAssign = int(row.DoraPercent), int(row.ExposedPercent), row.ExposureValues, int(row.SoonDays), row.AutoAssign
 	p.ExceptionNoticeDays, p.MaxExceptionDays, p.UpdatedAt = int(row.ExceptionNoticeDays), int(row.MaxExceptionDays), &row.UpdatedAt
-	p.SecondPerson, p.ExploitedDays = row.SecondPerson, intOf(row.ExploitedDays)
+	p.SecondPerson, p.ExploitedDays, p.PublicLists = row.SecondPerson, intOf(row.ExploitedDays), row.PublicLists
 	p.Default = false
 	p.ExposureField = sqlval.Deref(row.ExposureField)
 	p.Matrix = nil
@@ -292,11 +294,14 @@ func (s *Service) SaveVulnPolicy(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err := coresql.New(tx).SaveVulnPolicyRow(ctx, coresql.SaveVulnPolicyRowParams{Matrix: rawM, DoraPercent: int32(in.DoraPercent), ExposedPercent: int32(in.ExposedPercent),
 		ExposureField: core.IngestOptional(in.ExposureField), ExposureValues: in.ExposureValues, SoonDays: int32(in.SoonDays), AutoAssign: in.AutoAssign,
 		ExceptionNoticeDays: int32(in.ExceptionNoticeDays), MaxExceptionDays: int32(in.MaxExceptionDays), Escalation: rawE, UpdatedBy: core.IngestOptional(actor.MemberID),
-		SecondPerson: in.SecondPerson, Now: s.NowUTC(), ExploitedDays: int32Of(in.ExploitedDays)}); err != nil {
+		SecondPerson: in.SecondPerson, Now: s.NowUTC(), ExploitedDays: int32Of(in.ExploitedDays), PublicLists: in.PublicLists}); err != nil {
 		return VulnPolicy{}, 0, err
 	}
 	pol, err := LoadVulnPolicy(ctx, tx)
 	if err != nil {
+		return pol, 0, err
+	}
+	if _, err := s.MarkExploited(ctx, tx, pol, ""); err != nil {
 		return pol, 0, err
 	}
 	n, err := s.RecomputeDue(ctx, tx, pol, "")

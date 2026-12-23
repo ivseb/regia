@@ -43,6 +43,8 @@ export type Problem = {
   findings: string[];
   services: string[];
   waiver?: string;
+  /** Usato anche da chi blocca i dati e chiede un riscatto. */
+  ransomware: boolean;
 };
 export type Exploited = {
   application: App;
@@ -78,6 +80,8 @@ export type Waiver = {
   plan: boolean;
   /** La protezione che fermava il problema quando il rischio è stato accettato, se non vale più. */
   lost_protection?: string;
+  /** Dopo che il rischio è stato accettato si è saputo che il problema è usato in attacchi. */
+  newly_exploited: boolean;
   worst: Severity;
   exploited: boolean;
   cves: string[];
@@ -162,6 +166,7 @@ export type Posture = {
   waivers: Waiver[];
   closures: Closure[];
   second_person: "off" | "critical" | "high";
+  public_lists: boolean;
   coverage: Coverage[];
   trend: Month[];
   areas: AreaRow[];

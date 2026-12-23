@@ -20,6 +20,7 @@ import { PriorityTag, whyText } from "../reach/parts";
 import { everyApp, priorityRank } from "../../lib/reach";
 import { reachApi, type ReachApp } from "../../api/reachApi";
 import {
+  attacked,
   expiryAction,
   hasWork,
   missing,
@@ -93,7 +94,7 @@ export function MyApplicationsPage() {
     a.ask?.asked_at && !a.ask.answered_at && !a.ask.closed_at ? [{ ask: a.ask, app: a.application, about: "" }] : [],
   );
   const asked = o ? [...questions(o), ...reachAsks] : [];
-  const urgency = (a: App) => priorityRank(reach.get(a.id)?.priority ?? "");
+  const urgency = (a: App) => (o && attacked(o, a) ? -1 : priorityRank(reach.get(a.id)?.priority ?? ""));
   const busy = o
     ? o.mine.filter((a) => hasWork(o, a) || !!reach.get(a.id)?.priority).sort((a, b) => urgency(a) - urgency(b))
     : [];
@@ -219,6 +220,7 @@ function AppBlock({
               ? t("posture.m.waiverPending", { names: w.waiting.join(", ") })
               : t("posture.m.waiver", { date: giorno(w.until) })}
             {!w.pending && <> {expiryNote(w)}</>}
+            {w.newly_exploited && <strong className="text-danger"> {t("posture.i.newlyExploited")}</strong>}
           </span>
           {d.marks[w.id] ? (
             <span className="font-semibold text-ok">{d.marks[w.id]}</span>

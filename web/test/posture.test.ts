@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { Posture, Waiver } from "../src/api/postureApi.ts";
+import type { App, Posture, Waiver } from "../src/api/postureApi.ts";
 import {
   addDays,
+  attacked,
   count,
   csv,
   daysUntil,
@@ -12,6 +13,7 @@ import {
   fromQuery,
   matches,
   onTime,
+  outdated,
   requests,
   validatePosture,
 } from "../src/lib/posture.ts";
@@ -33,6 +35,17 @@ test("una richiesta già accanto a un problema usato in attacchi non si conta du
     ["c"],
   );
   assert.equal(count(o, "exploited"), 1);
+});
+
+test("un rischio accettato prima di sapere degli attacchi si rivede, e la sua applicazione viene prima", () => {
+  const app = (id: string) => ({ id }) as App;
+  const w = { ...waiver("a", false), application: app("x"), newly_exploited: true };
+  const o = { exploited: [], waivers: [w] } as unknown as Posture;
+  assert.equal(outdated(w), true);
+  assert.equal(outdated({ ...w, pending: true }), false);
+  assert.equal(outdated({ ...w, newly_exploited: false, lost_protection: "WAF" }), true);
+  assert.equal(attacked(o, app("x")), true);
+  assert.equal(attacked(o, app("y")), false);
 });
 
 test("la quota in tempo si confronta con un periodo lungo uguale, e senza scadenze non c'è", () => {

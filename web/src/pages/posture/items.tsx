@@ -153,6 +153,9 @@ export function ExploitedRow({
       <span>
         <span className={x.late ? "font-semibold text-danger" : ""}>{due}</span>{" "}
         {first.fixed_in ? t("posture.i.fix", { version: first.fixed_in }) : t("posture.i.noFix")}{" "}
+        {x.problems.some((p) => p.ransomware) && (
+          <strong className="font-semibold">{t("posture.i.ransomware")} </strong>
+        )}
         {w && t("posture.i.asksWaiver")}
       </span>
       <span className="text-[13px] [overflow-wrap:anywhere] text-muted">
@@ -246,6 +249,7 @@ export function WaiverRow({ w, d, onWaiver }: { w: Waiver; d: Decisions; onWaive
       {w.lost_protection && (
         <strong className="font-semibold text-flag">{t("posture.i.lost", { name: w.lost_protection })}</strong>
       )}
+      {w.newly_exploited && <strong className="font-semibold text-flag">{t("posture.i.newlyExploited")}</strong>}
       {w.pending && !w.can_decide && w.waiting.length > 0 && (
         <span className="text-muted">{t("posture.i.waits", { names: w.waiting.join(", ") })}</span>
       )}

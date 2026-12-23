@@ -43,6 +43,8 @@ export default {
   "posture.noGate":
     "We cannot say which versions go out without approval: in production there is no check before a release.",
   "posture.noGateSet": "Set up the check",
+  "posture.noLists": "We only know which problems are used in real attacks if the scans tell us.",
+  "posture.noListsSet": "Have Regia check",
   "posture.close": "Close",
   "posture.see": "See which",
   "posture.decideSee": "See and decide",
@@ -68,6 +70,10 @@ export default {
   "posture.l.expiring": {
     one: "accepted risk expires within a month",
     other: "accepted risks expire within a month",
+  },
+  "posture.l.outdated": {
+    one: "accepted risk needs another look",
+    other: "accepted risks need another look",
   },
   "posture.l.coverage": {
     one: "application is not fully checked",
@@ -99,6 +105,7 @@ export default {
   "posture.s.prevNone": "None in the period before.",
   "posture.s.requests": "Until someone answers, the problem must still be fixed by its deadline.",
   "posture.s.expiring": "After the deadline the problem has to be fixed again.",
+  "posture.s.outdated": "Something has changed since you decided, or they expire within a month.",
   "posture.s.coverage": "Out of {total} in total. A problem here could go unnoticed.",
   "posture.s.silent": "The figures on this page may be out of date.",
   "posture.s.trend": "{onTime} out of {due}, counting what was due in the period.",
@@ -118,6 +125,7 @@ export default {
   "posture.i.fix": "A fix is available: version {version}.",
   "posture.i.noFix": "There is no fix yet.",
   "posture.i.more": { one: "and one more problem", other: "and {count} more problems" },
+  "posture.i.ransomware": "It is also used to lock data and demand a ransom.",
   "posture.i.asksWaiver": "There is a request to accept the risk.",
   "posture.i.neverAsked": "{service} {version} went to {env} on {date} without asking for approval.",
   "posture.i.despite": "{service} {version} went to {env} on {date} despite the refusal.",
@@ -355,6 +363,19 @@ export default {
   "posture.notif.openedWaiting":
     "The latest release says {key} can be reached from the Internet ({environment}), Regia says otherwise: <f>security has to confirm it</f>",
   "posture.notif.openedMany": "The latest releases have opened {count} applications to the Internet",
+  "posture.notif.exploited": {
+    one: "{key} has a problem <f>already used in real attacks</f>, to be fixed by {date}",
+    other: "{key} has {count} problems <f>already used in real attacks</f>, the first to be fixed by {date}",
+  },
+  "posture.notif.exploitedUndated": {
+    one: "{key} has a problem <f>already used in real attacks</f>",
+    other: "{key} has {count} problems <f>already used in real attacks</f>",
+  },
+  "posture.notif.exploitedAccepted": {
+    one: "An accepted risk on {key} is now <f>used in real attacks</f>: the decision needs another look",
+    other: "{count} accepted risks on {key} are now <f>used in real attacks</f>: the decision needs another look",
+  },
+  "posture.notif.exploitedMany": "{count} applications have problems just found to be used in real attacks",
   "posture.notif.unapproved": "{key} {version} is in use ({environment}) and <f>nobody asked for the go-ahead</f>",
   "posture.notif.refused": "{key} {version} is in use ({environment}) <f>although the go-ahead had been refused</f>",
   "posture.notif.unapprovedOfApp": "{count} versions of {key} have gone into use <f>without the go-ahead</f>",
@@ -402,6 +423,7 @@ export default {
   "posture.notif.closure": "{actor} says a problem in {key} does not count: <f>your confirmation is needed</f>",
   "posture.notif.closureYes": "{actor} agrees: the problem in {key} does not count",
   "posture.notif.closureNo": "{actor} does not agree: the problem in {key} has to be fixed",
+  "posture.i.newlyExploited": "After the decision it turned out to be used in attacks: decide again.",
   "posture.i.lost": "“{name}” used to stop this problem and can no longer be relied on: decide again.",
   "posture.m.q.reach": "{by} asks you to fix it: it can be reached from the Internet.",
 } satisfies Source;

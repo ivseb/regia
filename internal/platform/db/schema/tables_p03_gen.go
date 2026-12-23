@@ -74,3 +74,20 @@ var Protections = struct {
 	UpdatedAt:    Column{"updated_at", "timestamp with time zone", false},
 	RetestNotice: Column{"retest_notice", "text", false},
 }
+
+// PublicLists descrive public.public_lists.
+var PublicLists = struct {
+	TableName string
+	Name      Column
+	TriedAt   Column
+	ReadAt    Column
+	Entries   Column
+	Problem   Column
+}{
+	TableName: "public_lists",
+	Name:      Column{"name", "text", false},
+	TriedAt:   Column{"tried_at", "timestamp with time zone", true},
+	ReadAt:    Column{"read_at", "timestamp with time zone", true},
+	Entries:   Column{"entries", "integer", false},
+	Problem:   Column{"problem", "text", false},
+}

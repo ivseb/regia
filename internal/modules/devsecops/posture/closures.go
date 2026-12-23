@@ -14,7 +14,7 @@ func (b *builder) closures(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	b.out.SecondPerson = pol.SecondPerson
+	b.out.SecondPerson, b.out.PublicLists = pol.SecondPerson, pol.PublicLists
 	statements, err := b.q.UnconfirmedStatements(ctx, posturesql.UnconfirmedStatementsParams{Today: b.s.Today(), Ids: b.sc.ids})
 	if err != nil {
 		return err

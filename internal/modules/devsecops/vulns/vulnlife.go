@@ -72,12 +72,16 @@ func (s *Service) SyncVulnLifecycle(ctx context.Context, tx pgx.Tx, serviceID st
 	if err := q.ReopenFindingsBackInReports(ctx, vulnsql.ReopenFindingsBackInReportsParams{ServiceID: serviceID, At: now}); err != nil {
 		return err
 	}
-	// I finding nuovi (o ricomparsi) seguono le dichiarazioni di triage già scritte.
-	if _, _, err := s.ApplyStatements(ctx, tx); err != nil {
-		return err
-	}
 	pol, err := LoadVulnPolicy(ctx, tx)
 	if err != nil {
+		return err
+	}
+	// Prima delle dichiarazioni: per un problema usato in attacchi può servire una seconda persona.
+	if _, err := s.MarkExploited(ctx, tx, pol, serviceID); err != nil {
+		return err
+	}
+	// I finding nuovi (o ricomparsi) seguono le dichiarazioni di triage già scritte.
+	if _, _, err := s.ApplyStatements(ctx, tx); err != nil {
 		return err
 	}
 	_, err = s.RecomputeDue(ctx, tx, pol, serviceID)

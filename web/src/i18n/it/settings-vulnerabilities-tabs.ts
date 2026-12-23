@@ -72,6 +72,15 @@ export default {
   "settings.vuln.exploited.label": "Problemi già usati in attacchi: correggere entro",
   "settings.vuln.exploited.hint":
     "Da quando si sa. Vuoto: valgono i giorni della tabella. Se la tabella dà una data più vicina, vale quella.",
+  "settings.vuln.lists.label": "Regia controlla da sola quali problemi sono usati in attacchi reali",
+  "settings.vuln.lists.hint":
+    "Legge più volte al giorno gli elenchi pubblici dei problemi usati in attacchi e di quelli che rischiano di diventarlo. Se uno riguarda le vostre applicazioni lo mette in cima e avvisa chi ne risponde. Scarica gli elenchi interi: fuori non esce niente su di voi.",
+  "settings.vuln.lists.first": "La prima lettura parte fra pochi minuti.",
+  "settings.vuln.lists.read": "Ultima lettura {date}: {entries} problemi nell'elenco.",
+  "settings.vuln.lists.problem.network": "L'elenco non si raggiunge: la rete di Regia non arriva al sito.",
+  "settings.vuln.lists.problem.answer": "Il sito dell'elenco non ha risposto come doveva.",
+  "settings.vuln.lists.problem.content": "L'elenco è arrivato incompleto o rovinato, quindi non l'abbiamo usato.",
+  "settings.vuln.lists.retry": "Regia riprova ogni ora.",
   "settings.vuln.second.label": "Dire che un problema non conta",
   "settings.vuln.second.off": "Basta una persona",
   "settings.vuln.second.critical": "Serve una seconda persona per i problemi critici",

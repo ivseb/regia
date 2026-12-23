@@ -9,6 +9,7 @@ export default {
   "vulnerabilities.filtro.only_exploited": "solo quelle usate in attacchi nel mondo",
   "vulnerabilities.stadio.not_affected": "non ci riguarda",
   "vulnerabilities.evento.vex": "dichiarata «non ci riguarda» dal triage",
+  "vulnerabilities.evento.exploited": "l'elenco pubblico dice che è usata in attacchi reali",
   "vulnerabilities.evento.vex_ended": "tornata da correggere: la dichiarazione «non ci riguarda» non vale più",
 
   // Segni accanto a una vulnerabilità.

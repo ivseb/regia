@@ -48,6 +48,12 @@ func TestDescribeInBothLanguages(t *testing.T) {
 			"REQ-7 2.0 è in uso (prod) anche se il via libera era stato negato", "REQ-7 2.0 is in use (prod) although the go-ahead had been refused"},
 		{item(KindVulnerability, map[string]any{"event": "release_unapproved", "version": "2.0", "count": float64(2)}),
 			"2 versioni di REQ-7 sono andate in uso senza il via libera", "2 versions of REQ-7 have gone into use without the go-ahead"},
+		{item(KindVulnerability, map[string]any{"event": "app_exploited", "count": float64(1), "due": "06/12/2026"}),
+			"REQ-7 ha un problema già usato in attacchi reali, da correggere entro il 06/12/2026", "REQ-7 has a problem already used in real attacks, to be fixed by 06/12/2026"},
+		{item(KindVulnerability, map[string]any{"event": "app_exploited", "count": float64(2)}),
+			"REQ-7 ha 2 problemi già usati in attacchi reali", "REQ-7 has 2 problems already used in real attacks"},
+		{item(KindVulnerability, map[string]any{"event": "app_exploited", "count": float64(1), "accepted": true}),
+			"Un rischio accettato su REQ-7 è ora usato in attacchi reali: la decisione va rivista", "An accepted risk on REQ-7 is now used in real attacks: the decision needs another look"},
 		{Item{Kind: KindMention, Payload: map[string]any{}}, "Sistema ti ha menzionato in un elemento", "System mentioned you in an item"},
 	}
 	for _, c := range cases {
@@ -96,6 +102,10 @@ func TestReleaseNoticeLinks(t *testing.T) {
 		{map[string]any{"event": "app_opened", "security": true}, "/e/APP-1?tab=production"},
 		{map[string]any{"event": "app_opened", "security": true, "waiting": true}, "/devsecops/reach?view=missing"},
 		{map[string]any{"event": "apps_opened"}, "/devsecops/reach?all=1"},
+		{map[string]any{"event": "app_exploited"}, "/my-applications"},
+		{map[string]any{"event": "app_exploited", "security": true}, "/devsecops/posture?all=1&open=exploited"},
+		{map[string]any{"event": "app_exploited", "security": true, "accepted": true}, "/devsecops/posture?all=1&open=expiring"},
+		{map[string]any{"event": "apps_exploited"}, "/devsecops/posture?all=1&open=exploited"},
 		{map[string]any{"event": "release_unapproved"}, "/e/APP-1?tab=gate"},
 		{map[string]any{"event": "release_unapproved", "security": true}, "/devsecops/posture?all=1&open=unapproved"},
 		{map[string]any{"event": "releases_unapproved"}, "/devsecops/posture?all=1&open=unapproved"},

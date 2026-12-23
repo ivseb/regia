@@ -63,7 +63,7 @@ if [ "$#" -eq 0 ]; then
         regulatedsql \
         auditsql calendarsql separationsql rbacsql i18nsql \
         almsql giteasql \
-        gitlabsql servicenowsql sonarsql \
+        gitlabsql servicenowsql sonarsql exploitedsql \
         scenariosql githubsql \
         gatesql \
         plansql opssql \
@@ -144,6 +144,7 @@ run_one() {
         gitlabsql) dir="internal/modules/devsecops/connectors/gitlab/internal/$name" ;;
         servicenowsql) dir="internal/modules/devsecops/connectors/servicenow/internal/$name" ;;
         sonarsql) dir="internal/modules/devsecops/connectors/sonar/internal/$name" ;;
+        exploitedsql) dir="internal/modules/devsecops/connectors/exploited/internal/$name" ;;
         scenariosql) dir="internal/modules/devsecops/scenarios/internal/$name" ;;
         githubsql) dir="internal/modules/devsecops/connectors/github/internal/$name" ;;
         gatesql) dir="internal/modules/devsecops/internal/$name" ;;

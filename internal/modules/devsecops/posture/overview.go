@@ -92,7 +92,7 @@ func (b *builder) exploited(ctx context.Context) error {
 		}
 		e := &b.out.Exploited[i]
 		p := Problem{CVE: r.Cve, Package: r.Package, Summary: r.Summary, FixedIn: r.FixedIn, FirstSeen: moment(r.FirstSeen), DueAt: moment(r.DueAt),
-			Findings: r.FindingIds, Services: r.Services, Waiver: r.PendingException}
+			Findings: r.FindingIds, Services: r.Services, Waiver: r.PendingException, Ransomware: r.Ransomware}
 		e.Problems = append(e.Problems, p)
 		if p.DueAt != nil && (e.DueAt == nil || p.DueAt.Before(*e.DueAt)) {
 			e.DueAt = p.DueAt

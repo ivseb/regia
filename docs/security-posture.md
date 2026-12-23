@@ -113,9 +113,26 @@ Gli avvisi e le domande della sicurezza arrivano al referente del team. Se il te
 In **Configurazione → Regole delle vulnerabilità**, scheda «Scadenze», tre livelli pronti riempiono le regole: **Prudente**, **Equilibrato**, **Essenziale**. Prima di salvare si vede quante vulnerabilità di oggi risulterebbero scadute. Poi si può cambiare ogni valore. Nelle organizzazioni che c'erano già non cambia niente finché qualcuno non salva.
 
 - **Problemi già usati in attacchi**: giorni per correggere, contati da quando si sa. Vale la data più vicina fra questa e quella della tabella.
+- **Elenchi pubblici**: con «Regia controlla da sola quali problemi sono usati in attacchi reali» non serve che lo dica l'analisi. Vedi [sotto](#i-problemi-usati-in-attacchi).
 - **Seconda persona**: da una gravità in su, «non ci riguarda» e «falso positivo» aspettano la conferma di un'altra persona della sicurezza. Fino alla conferma il problema resta aperto, la scadenza corre e il gate lo conta. Se la seconda persona non è d'accordo, scrive perché e chi l'ha dichiarato riceve un avviso. La regola vale per ciò che si dichiara da quando è accesa.
 
 Nel gate di rilascio la regola **Rilievi del codice** ferma una versione con password nel codice, difetti gravi, configurazioni insicure o licenze non ammesse. Guarda l'analisi di quella versione o dello stesso commit, mai quella di un altro. Con «Se questa versione non è stata analizzata» un'analisi mancante non passa inosservata.
+
+## I problemi usati in attacchi
+
+Un problema grave che nessuno usa può aspettare; uno meno grave già usato per attaccare no. Regia lo sa in due modi: glielo dice l'analisi, oppure lo controlla da sola.
+
+Per farglielo controllare: **Configurazione → Regole delle vulnerabilità**, scheda «Scadenze». È spento finché qualcuno non lo accende. Regia legge ogni sei ore due elenchi pubblici: il catalogo dei problemi usati in attacchi della CISA (KEV) e le probabilità che un problema lo diventi (EPSS).
+
+- Un problema che è nell'elenco va in cima e prende la scadenza più corta, contata da quel momento. Nella sua storia resta scritto perché. Se l'elenco dice che lo usa anche chi blocca i dati per chiedere un riscatto, la sintesi lo dice.
+- Chi risponde dell'applicazione e chi fa sicurezza ricevono un avviso, una volta per problema. Se riguarda più di tre applicazioni insieme, la sicurezza riceve un solo avviso con il numero.
+- Se il rischio era stato accettato, l'accettazione resta valida, ma l'avviso dice che la decisione va rivista e la sintesi lo mette fra i rischi da rivedere, anche se la scadenza è lontana.
+- La probabilità è un'informazione: non cambia le scadenze.
+- Un problema segnato resta segnato, anche se esce dall'elenco o se si spegne il controllo.
+
+Regia scarica gli elenchi interi e li confronta in casa: fuori non esce niente su quali problemi avete. Se un elenco non si raggiunge o arriva incompleto vale l'ultimo buono, Regia riprova ogni ora e la configurazione dice che cosa non va.
+
+Per chi gestisce il server: gli indirizzi sono `www.cisa.gov` e `epss.empiricalsecurity.com`, attraverso `REGIA_CONNECTOR_PROXY` se c'è. In una rete chiusa si può tenere una copia dei due file all'interno e indicarla con `REGIA_EXPLOITED_LIST_URL` e `REGIA_EXPLOIT_SCORES_URL` (con `REGIA_CONNECTOR_ALLOW_PRIVATE`). Vedi [Configurazione](configuration.md#connettori).
 
 ## Chi vede e chi decide
 

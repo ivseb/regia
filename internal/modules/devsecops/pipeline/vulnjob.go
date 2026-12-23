@@ -40,6 +40,9 @@ type VulnReport struct {
 	// OpenedNotices e UnapprovedNotices: applicazioni che un rilascio ha aperto a Internet, o messo in uso senza il via libera.
 	OpenedNotices     int `json:"opened_notices"`
 	UnapprovedNotices int `json:"unapproved_notices"`
+	// Exploited: problemi che gli elenchi pubblici dicono da adesso usati in attacchi. ExploitedNotices: le applicazioni avvisate.
+	Exploited        int `json:"exploited"`
+	ExploitedNotices int `json:"exploited_notices"`
 }
 
 func (r *VulnReport) add(o VulnReport) {
@@ -55,11 +58,13 @@ func (r *VulnReport) add(o VulnReport) {
 	r.ConnectionNotices += o.ConnectionNotices
 	r.OpenedNotices += o.OpenedNotices
 	r.UnapprovedNotices += o.UnapprovedNotices
+	r.Exploited += o.Exploited
+	r.ExploitedNotices += o.ExploitedNotices
 }
 
 func (r VulnReport) total() int {
 	return r.Recomputed + r.ExpiredExceptions + r.ExceptionNotices + r.Notifications + r.StatementsEnded + r.LateSteps + r.ProtectionNotices + r.ConnectionNotices +
-		r.OpenedNotices + r.UnapprovedNotices
+		r.OpenedNotices + r.UnapprovedNotices + r.Exploited + r.ExploitedNotices
 }
 
 // RunVulnerabilities esegue il job a intervalli finché ctx non è chiuso.
@@ -76,7 +81,7 @@ func (s *Service) RunVulnerabilities(ctx context.Context, d *db.DB, interval tim
 		} else if rep.total() > 0 {
 			log.Info("scadenze e escalation delle vulnerabilità", "recomputed", rep.Recomputed, "expired_exceptions", rep.ExpiredExceptions,
 				"exception_notices", rep.ExceptionNotices, "notifications", rep.Notifications, "findings", rep.Findings, "no_recipients", rep.NoRecipients, "statements_ended", rep.StatementsEnded, "late_steps", rep.LateSteps, "protection_notices", rep.ProtectionNotices, "connection_notices", rep.ConnectionNotices,
-				"opened_notices", rep.OpenedNotices, "unapproved_notices", rep.UnapprovedNotices)
+				"opened_notices", rep.OpenedNotices, "unapproved_notices", rep.UnapprovedNotices, "exploited", rep.Exploited, "exploited_notices", rep.ExploitedNotices)
 		}
 	}
 	if err := s.RealignUndeployed(ctx, d); err != nil {
@@ -153,6 +158,10 @@ func (s *Service) CheckVulnerabilitiesTenant(ctx context.Context, tx pgx.Tx) (Vu
 	if err != nil {
 		return rep, err
 	}
+	// Prima delle scadenze: un problema usato in attacchi può averne una più vicina.
+	if rep.Exploited, err = s.MarkExploited(ctx, tx, pol, ""); err != nil {
+		return rep, err
+	}
 	if rep.Recomputed, err = s.RecomputeDue(ctx, tx, pol, ""); err != nil {
 		return rep, err
 	}
@@ -193,7 +202,9 @@ func (s *Service) CheckVulnerabilitiesTenant(ctx context.Context, tx pgx.Tx) (Vu
 	if err := s.escalate(ctx, tx, pol, &rep); err != nil {
 		return rep, err
 	}
-	return rep, nil
+	// Per ultimo: ciò che si dice ha già lo stadio e la scadenza giusti.
+	rep.ExploitedNotices, err = s.NoticeExploited(ctx, tx)
+	return rep, err
 }
 
 type escGroup struct {

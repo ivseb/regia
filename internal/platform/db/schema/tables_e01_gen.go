@@ -455,6 +455,30 @@ var ExchangeRates = struct {
 	RateToBase: Column{"rate_to_base", "numeric(18,8)", false},
 }
 
+// ExploitScores descrive public.exploit_scores.
+var ExploitScores = struct {
+	TableName string
+	Cve       Column
+	Score     Column
+}{
+	TableName: "exploit_scores",
+	Cve:       Column{"cve", "text", false},
+	Score:     Column{"score", "real", false},
+}
+
+// ExploitedProblems descrive public.exploited_problems.
+var ExploitedProblems = struct {
+	TableName  string
+	Cve        Column
+	AddedOn    Column
+	Ransomware Column
+}{
+	TableName:  "exploited_problems",
+	Cve:        Column{"cve", "text", false},
+	AddedOn:    Column{"added_on", "date", false},
+	Ransomware: Column{"ransomware", "boolean", false},
+}
+
 // ExtApplication descrive public.ext_application.
 var ExtApplication = struct {
 	TableName                string

@@ -90,6 +90,8 @@ export type Policy = {
   second_person: "off" | "critical" | "high";
   /** Giorni per i problemi già usati in attacchi; null = vale la tabella. */
   exploited_days: number | null;
+  /** Regia guarda da sola gli elenchi pubblici dei problemi usati in attacchi. */
+  public_lists: boolean;
   updated_at: string | null;
   default: boolean;
 };
@@ -99,6 +101,14 @@ export type Rule = {
   steps: { approvers: { role?: string; body?: string; member?: string }[] }[];
 };
 export type IDName = { id: string; key?: string; name: string };
+/** A che punto è un elenco pubblico; problem è il motivo per cui l'ultima lettura non è riuscita. */
+export type PublicList = {
+  name: "exploited" | "scores";
+  tried_at: string | null;
+  read_at: string | null;
+  entries: number;
+  problem: "" | "network" | "answer" | "content";
+};
 export type Config = {
   policy: Policy;
   exception_policy: { id: string; rules: Rule[] };
@@ -108,6 +118,7 @@ export type Config = {
   roles: IDName[];
   bodies: IDName[];
   fields: IDName[];
+  public_lists: PublicList[];
   can_edit: boolean;
 };
 

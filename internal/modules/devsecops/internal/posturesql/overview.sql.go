@@ -163,6 +163,7 @@ func (q *Queries) DecidedWaivers(ctx context.Context, arg DecidedWaiversParams) 
 const exploitedBefore = `-- name: ExploitedBefore :one
 select count(distinct f.application_element_id)::int from findings f
 where f.kev and f.application_element_id = any($1::uuid[]) and f.first_seen <= $2::timestamptz
+  and coalesce(f.kev_since, f.first_seen) <= $2::timestamptz
   and (f.closed_at is null or f.closed_at > $2::timestamptz) and f.stage not in ('false_positive', 'not_affected')
 `
 
@@ -171,7 +172,7 @@ type ExploitedBeforeParams struct {
 	At  pgtype.Timestamptz
 }
 
-// Quante delle applicazioni avevano un problema così in un momento passato.
+// Quante delle applicazioni avevano un problema così in un momento passato, e si sapeva che era usato in attacchi.
 func (q *Queries) ExploitedBefore(ctx context.Context, arg ExploitedBeforeParams) (int32, error) {
 	row := q.db.QueryRow(ctx, exploitedBefore, arg.Ids, arg.At)
 	var column_1 int32
@@ -185,7 +186,8 @@ select f.application_element_id::text as application_id, coalesce(f.cve, f.rule_
   coalesce(max(f.fixed_in), '')::text as fixed_in, min(f.first_seen)::timestamptz as first_seen, min(f.due_at)::timestamptz as due_at,
   array_agg(f.id::text order by f.id)::text[] as finding_ids,
   coalesce(array_agg(distinct s.name) filter (where s.name is not null), '{}')::text[] as services,
-  coalesce(max(x.id::text), '')::text as pending_exception
+  coalesce(max(x.id::text), '')::text as pending_exception,
+  bool_or(exists (select 1 from exploited_problems k where k.ransomware and k.cve = f.cve))::boolean as ransomware
 from findings f
 left join services s on s.tenant_id = f.tenant_id and s.id = f.service_id
 left join vuln_exception_findings l on l.tenant_id = f.tenant_id and l.finding_id = f.id
@@ -207,6 +209,7 @@ type ExploitedProblemsRow struct {
 	FindingIds       []string
 	Services         []string
 	PendingException string
+	Ransomware       bool
 }
 
 // Un problema per CVE e applicazione, anche se sta in più servizi. stage dice se la deroga lo copre già.
@@ -230,6 +233,7 @@ func (q *Queries) ExploitedProblems(ctx context.Context, ids []string) ([]Exploi
 			&i.FindingIds,
 			&i.Services,
 			&i.PendingException,
+			&i.Ransomware,
 		); err != nil {
 			return nil, err
 		}
@@ -480,11 +484,15 @@ select x.id::text as id, x.number, x.application_id::text as application_id, x.r
   coalesce((select max(case f.severity when 'critical' then 4 when 'high' then 3 when 'medium' then 2 else 1 end) from vuln_exception_findings l
     join findings f on f.tenant_id = l.tenant_id and f.id = l.finding_id where l.tenant_id = x.tenant_id and l.exception_id = x.id), 1)::int as worst,
   coalesce((select bool_or(f.kev) from vuln_exception_findings l
-    join findings f on f.tenant_id = l.tenant_id and f.id = l.finding_id where l.tenant_id = x.tenant_id and l.exception_id = x.id), false)::boolean as kev
+    join findings f on f.tenant_id = l.tenant_id and f.id = l.finding_id where l.tenant_id = x.tenant_id and l.exception_id = x.id), false)::boolean as kev,
+  late.exploited::boolean as newly_exploited
 from vuln_exceptions x
+cross join lateral (select x.status = 'approved' and exists (select 1 from vuln_exception_findings l
+  join findings f on f.tenant_id = l.tenant_id and f.id = l.finding_id and f.kev and f.stage = 'exception' and f.kev_since > x.decided_at
+  where l.tenant_id = x.tenant_id and l.exception_id = x.id) as exploited) late
 left join members m on m.tenant_id = x.tenant_id and m.id = x.requested_by
 left join waiver_classes wc on wc.tenant_id = x.tenant_id and wc.id = x.waiver_class_id
-where x.application_id = any($1::uuid[]) and (x.status = 'pending' or (x.status = 'approved' and (x.until <= $2::date or x.id = any($3::uuid[]))))
+where x.application_id = any($1::uuid[]) and (x.status = 'pending' or (x.status = 'approved' and (x.until <= $2::date or x.id = any($3::uuid[]) or late.exploited)))
 order by x.until, x.number
 `
 
@@ -518,9 +526,11 @@ type WaiversRow struct {
 	Packages          []string
 	Worst             int32
 	Kev               bool
+	NewlyExploited    bool
 }
 
-// Le deroghe in attesa di una decisione, quelle in vigore che scadono entro la data e quelle in also.
+// Le deroghe in attesa di una decisione, quelle in vigore che scadono entro la data, quelle in also e quelle su un
+// problema che dopo la decisione è risultato usato in attacchi (newly_exploited).
 func (q *Queries) Waivers(ctx context.Context, arg WaiversParams) ([]WaiversRow, error) {
 	rows, err := q.db.Query(ctx, waivers, arg.Ids, arg.Until, arg.Also)
 	if err != nil {
@@ -554,6 +564,7 @@ func (q *Queries) Waivers(ctx context.Context, arg WaiversParams) ([]WaiversRow,
 			&i.Packages,
 			&i.Worst,
 			&i.Kev,
+			&i.NewlyExploited,
 		); err != nil {
 			return nil, err
 		}

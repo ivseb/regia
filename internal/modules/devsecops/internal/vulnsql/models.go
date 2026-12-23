@@ -3,3 +3,15 @@
 //   sqlc v1.30.0
 
 package vulnsql
+
+import (
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+type PublicList struct {
+	Name    string
+	TriedAt pgtype.Timestamptz
+	ReadAt  pgtype.Timestamptz
+	Entries int32
+	Problem string
+}

@@ -3,8 +3,10 @@ import { tr, type Key } from "../../i18n/core";
 import {
   count,
   decidable,
+  expiring,
   LINES,
   onTime,
+  outdated,
   requests,
   type LineKey,
   type Period,
@@ -55,9 +57,10 @@ function detail(o: Posture, key: LineKey): string {
       return tr("posture.s.coverage", { total: o.coverage.length });
     case "reach":
       return o.reach.soon ? tr("reach.lineSoon", { count: o.reach.soon }) : tr("reach.lineCalm");
+    case "expiring":
+      return tr(expiring(o).some(outdated) ? "posture.s.outdated" : "posture.s.expiring");
     case "requests":
     case "closures":
-    case "expiring":
     case "silent":
       return tr(`posture.s.${key}`);
     case "trend":
@@ -79,13 +82,14 @@ export function sentences(o: Posture, s: PostureSearch): Sentence[] {
   const important = (key: LineKey) => !s.all && (key === "exploited" || key === "coverage");
   return LINES.filter((key) => count(o, key) > 0).map((key) => {
     const n = count(o, key);
+    const name = key === "expiring" && expiring(o).some(outdated) ? "outdated" : key;
     return {
       key,
       n: key === "trend" ? trendDetail(o).n : String(n),
       text:
         key === "reach"
           ? tr("reach.line", { count: n })
-          : tr(`posture.l.${key}${important(key) ? "Important" : ""}` as Key, { count: n }),
+          : tr(`posture.l.${name}${important(key) ? "Important" : ""}` as Key, { count: n }),
       detail: detail(o, key),
       waiting: waiting(o, key),
       urgent: key === "exploited" || key === "reach",

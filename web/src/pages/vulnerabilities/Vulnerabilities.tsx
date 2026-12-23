@@ -103,6 +103,9 @@ const EVENT_TEXT: Record<string, string> = {
   get vex() {
     return tr("vulnerabilities.evento.vex");
   },
+  get exploited() {
+    return tr("vulnerabilities.evento.exploited");
+  },
   get vex_ended() {
     return tr("vulnerabilities.evento.vex_ended");
   },

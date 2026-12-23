@@ -399,6 +399,7 @@ var queryPackages = map[string]bool{
 	"internal/modules/devsecops/connectors/gitlab/internal/gitlabsql":         true,
 	"internal/modules/devsecops/connectors/servicenow/internal/servicenowsql": true,
 	"internal/modules/devsecops/connectors/sonar/internal/sonarsql":           true,
+	"internal/modules/devsecops/connectors/exploited/internal/exploitedsql":   true,
 	"internal/modules/devsecops/connectors/alm/internal/almsql":               true,
 	"internal/modules/devsecops/connectors/gitea/internal/giteasql":           true,
 	"internal/modules/regulated/internal/regulatedsql":                        true,

@@ -72,6 +72,8 @@ export const requests = (o: Posture): Waiver[] => {
   return o.waivers.filter((w) => w.pending && !beside.has(w.id));
 };
 export const expiring = (o: Posture): Waiver[] => o.waivers.filter((w) => !w.pending);
+/** Un rischio accettato da decidere di nuovo prima della scadenza: da allora è cambiato qualcosa. */
+export const outdated = (w: Waiver): boolean => !w.pending && (!!w.lost_protection || w.newly_exploited);
 const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 /** Vero se ogni parola cercata sta nel nome, senza badare ad accenti e maiuscole. */
 export const matches = (name: string, text: string): boolean =>
@@ -171,6 +173,11 @@ export function hasWork(o: Posture, a: App): boolean {
   return [o.exploited, o.deadlines, unseen(o), o.waivers, uncovered(o)].some((l) =>
     (l as { application: App }[]).some((x) => x.application.id === a.id),
   );
+}
+
+/** Un'applicazione con un problema usato in attacchi, da correggere o accettato prima di saperlo: viene prima delle altre. */
+export function attacked(o: Posture, a: App): boolean {
+  return ofApp(o.exploited, a).length > 0 || ofApp(o.waivers, a).some((w) => w.newly_exploited);
 }
 
 /** Una domanda senza risposta si sollecita al massimo una volta al giorno, come nel server. */

@@ -238,6 +238,12 @@ func (st *serveState) startConnectors() (connectorSet, error) {
 		return c, err
 	}
 	st.jobs.start(intervals.Sonar, c.sonar.Run)
+	// Elenchi pubblici dei problemi usati in attacchi: escono in rete solo se un'organizzazione li usa.
+	lists, err := devsecopsExploited(d, cfg, log)
+	if err != nil {
+		return c, err
+	}
+	st.jobs.start(intervals.PublicLists, lists.Run)
 	return c, nil
 }
 

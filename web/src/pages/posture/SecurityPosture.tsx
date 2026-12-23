@@ -250,7 +250,8 @@ function Gaps({ o, search, onSearch }: Props & { o: Posture }) {
   const describes = !!usePlatforms().data?.can_manage;
   const configures = ["*", "tenant.admin", "devsecops.admin"].some((p) => perms.includes(p));
   const hidden = !search.all && (o.unrated > 0 || (o.applications === 0 && o.total > 0));
-  if (o.gate_active && !hidden && o.reach.unknown === 0) return null;
+  const unlisted = !o.public_lists && configures;
+  if (o.gate_active && !hidden && o.reach.unknown === 0 && !unlisted) return null;
   return (
     <div className="flex flex-col gap-2 border-t border-hair pt-4 text-muted" data-testid="posture-gaps">
       {hidden && (
@@ -271,9 +272,22 @@ function Gaps({ o, search, onSearch }: Props & { o: Posture }) {
           )}
         </p>
       )}
+      {unlisted && (
+        <p className="m-0">
+          {t("posture.noLists")}{" "}
+          <Link to="/settings/vulnerabilities" className="text-accent underline">
+            {t("posture.noListsSet")}
+          </Link>
+        </p>
+      )}
       {!o.gate_active && (
         <p className="m-0">
-          {t("posture.noGate")} {configures && <Link to="/settings/gate">{t("posture.noGateSet")}</Link>}
+          {t("posture.noGate")}{" "}
+          {configures && (
+            <Link to="/settings/gate" className="text-accent underline">
+              {t("posture.noGateSet")}
+            </Link>
+          )}
         </p>
       )}
     </div>

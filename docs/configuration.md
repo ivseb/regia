@@ -118,6 +118,7 @@ Non impostare sia il valore sia la variante `_FILE` nella stessa fonte. La varia
 | `REGIA_BOOKING_INTERVAL` | `15m` | no | no | Solleciti degli esiti degli organi. Zero disattiva il lavoro. |
 | `REGIA_AUTOMATION_INTERVAL` | `15m` | no | no | Automazioni dei processi. Zero disattiva il lavoro. |
 | `REGIA_VULNERABILITY_INTERVAL` | `15m` | no | no | Scadenze delle vulnerabilità. Zero disattiva il lavoro. |
+| `REGIA_PUBLIC_LISTS_INTERVAL` | `5m` | no | no | Ogni quanto si guarda se gli elenchi pubblici dei problemi usati in attacchi vanno riletti (si rileggono ogni 6 ore, se un'organizzazione li usa). Zero disattiva il lavoro. |
 | `REGIA_EARNED_VALUE_INTERVAL` | `24h` | no | no | Fotografie dell’earned value. Zero disattiva il lavoro. |
 | `REGIA_SESSION_CLEANUP_INTERVAL` | `1h` | no | no | Pulizia delle sessioni scadute. Zero disattiva il lavoro. |
 
@@ -141,6 +142,8 @@ Non impostare sia il valore sia la variante `_FILE` nella stessa fonte. La varia
 | `REGIA_CONNECTOR_ALLOW_PRIVATE` | `false` | no | no | Consente di abilitare la rete interna sulle singole integrazioni DevSecOps. |
 | `REGIA_CONNECTOR_PROXY` | `—` | no | sì, `REGIA_CONNECTOR_PROXY_FILE` | Proxy HTTP o HTTPS in uscita, eventualmente con credenziali. |
 | `REGIA_WEBHOOK_ALLOW_PRIVATE` | `false` | no | no | Consente ai webhook di raggiungere reti interne e indirizzi HTTP. Implicito in sviluppo. |
+| `REGIA_EXPLOITED_LIST_URL` | `https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json` | no | no | Elenco pubblico dei problemi usati in attacchi (catalogo KEV della CISA), o una sua copia nella rete aziendale. |
+| `REGIA_EXPLOIT_SCORES_URL` | `https://epss.empiricalsecurity.com/epss_scores-current.csv.gz` | no | no | Elenco pubblico delle probabilità di attacco (EPSS, CSV compresso), o una sua copia nella rete aziendale. |
 | `REGIA_IMPORT_ALLOW_PRIVATE` | `false` | no | no | Consente le importazioni da Jira o YouTrack su reti interne. |
 
 ## AI

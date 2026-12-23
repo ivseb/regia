@@ -13896,6 +13896,42 @@
         ],
         "type": "object"
       },
+      "PublicList": {
+        "properties": {
+          "entries": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "problem": {
+            "type": "string"
+          },
+          "read_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tried_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "entries",
+          "name",
+          "problem",
+          "read_at",
+          "tried_at"
+        ],
+        "type": "object"
+      },
       "RateLimit": {
         "properties": {
           "limit": {
@@ -19363,6 +19399,12 @@
           "policy": {
             "$ref": "#/components/schemas/VulnPolicy"
           },
+          "public_lists": {
+            "items": {
+              "$ref": "#/components/schemas/PublicList"
+            },
+            "type": "array"
+          },
           "roles": {
             "items": {
               "$ref": "#/components/schemas/IDName"
@@ -19384,6 +19426,7 @@
           "groups",
           "members",
           "policy",
+          "public_lists",
           "roles",
           "teams"
         ],
@@ -20326,6 +20369,9 @@
             "format": "int64",
             "type": "integer"
           },
+          "public_lists": {
+            "type": "boolean"
+          },
           "second_person": {
             "type": "string"
           },
@@ -20353,6 +20399,7 @@
           "exposure_values",
           "matrix",
           "max_exception_days",
+          "public_lists",
           "second_person",
           "soon_days",
           "updated_at"
@@ -20687,6 +20734,9 @@
               "null"
             ]
           },
+          "newly_exploited": {
+            "type": "boolean"
+          },
           "packages": {
             "items": {
               "type": "string"
@@ -20754,6 +20804,7 @@
           "key",
           "max_days",
           "max_renewals",
+          "newly_exploited",
           "packages",
           "pending",
           "plan",
@@ -23034,6 +23085,9 @@
             },
             "type": "array"
           },
+          "public_lists": {
+            "type": "boolean"
+          },
           "reach": {
             "$ref": "#/components/schemas/ReachCounts"
           },
@@ -23106,6 +23160,7 @@
           "important",
           "leads",
           "mine",
+          "public_lists",
           "reach",
           "second_person",
           "secures",
@@ -23152,6 +23207,9 @@
           "package": {
             "type": "string"
           },
+          "ransomware": {
+            "type": "boolean"
+          },
           "services": {
             "items": {
               "type": "string"
@@ -23172,6 +23230,7 @@
           "first_seen",
           "fixed_in",
           "package",
+          "ransomware",
           "services",
           "summary"
         ],

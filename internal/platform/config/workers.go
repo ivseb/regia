@@ -34,6 +34,7 @@ type Workers struct {
 	Booking          time.Duration `env:"REGIA_BOOKING_INTERVAL" default:"15m" area:"Lavori periodici" desc:"Solleciti degli esiti degli organi. Zero disattiva il lavoro."`
 	Automation       time.Duration `env:"REGIA_AUTOMATION_INTERVAL" default:"15m" area:"Lavori periodici" desc:"Automazioni dei processi. Zero disattiva il lavoro."`
 	Vulnerability    time.Duration `env:"REGIA_VULNERABILITY_INTERVAL" default:"15m" area:"Lavori periodici" desc:"Scadenze delle vulnerabilità. Zero disattiva il lavoro."`
+	PublicLists      time.Duration `env:"REGIA_PUBLIC_LISTS_INTERVAL" default:"5m" area:"Lavori periodici" desc:"Ogni quanto si guarda se gli elenchi pubblici dei problemi usati in attacchi vanno riletti (si rileggono ogni 6 ore, se un'organizzazione li usa). Zero disattiva il lavoro."`
 	EarnedValue      time.Duration `env:"REGIA_EARNED_VALUE_INTERVAL" default:"24h" area:"Lavori periodici" desc:"Fotografie dell’earned value. Zero disattiva il lavoro."`
 	SessionCleanup   time.Duration `env:"REGIA_SESSION_CLEANUP_INTERVAL" default:"1h" area:"Lavori periodici" desc:"Pulizia delle sessioni scadute. Zero disattiva il lavoro."`
 }

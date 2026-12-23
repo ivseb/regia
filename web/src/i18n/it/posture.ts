@@ -43,6 +43,8 @@ export default {
   "posture.noGate":
     "Non sappiamo dire quali versioni escono senza il via libera: in produzione non c'è nessun controllo prima del rilascio.",
   "posture.noGateSet": "Imposta il controllo",
+  "posture.noLists": "Sappiamo quali problemi sono usati in attacchi reali solo se ce lo dicono le analisi.",
+  "posture.noListsSet": "Fallo controllare a Regia",
   "posture.close": "Chiudi",
   "posture.see": "Vedi quali",
   "posture.decideSee": "Vedi e decidi",
@@ -68,6 +70,10 @@ export default {
   "posture.l.expiring": {
     one: "rischio accettato scade entro un mese",
     other: "rischi accettati scadono entro un mese",
+  },
+  "posture.l.outdated": {
+    one: "rischio accettato da rivedere",
+    other: "rischi accettati da rivedere",
   },
   "posture.l.coverage": {
     one: "applicazione non è controllata del tutto",
@@ -99,6 +105,7 @@ export default {
   "posture.s.prevNone": "Nel periodo prima nessuna.",
   "posture.s.requests": "Finché nessuno risponde, il problema resta da correggere entro la sua scadenza.",
   "posture.s.expiring": "Dopo la scadenza il problema torna da correggere.",
+  "posture.s.outdated": "Da quando avete deciso è cambiato qualcosa, oppure scadono entro un mese.",
   "posture.s.coverage": "Su {total} in tutto. Qui potremmo non accorgerci di un problema.",
   "posture.s.silent": "I numeri di questa pagina potrebbero essere vecchi.",
   "posture.s.trend": "{onTime} su {due}, contando ciò che scadeva nel periodo.",
@@ -118,6 +125,7 @@ export default {
   "posture.i.fix": "La correzione c'è: versione {version}.",
   "posture.i.noFix": "Una correzione non c'è ancora.",
   "posture.i.more": { one: "e un altro problema", other: "e altri {count} problemi" },
+  "posture.i.ransomware": "È usato anche per bloccare i dati e chiedere un riscatto.",
   "posture.i.asksWaiver": "C'è una richiesta di accettare il rischio.",
   "posture.i.neverAsked": "{service} {version} è andata in {env} il {date} senza chiedere il via libera.",
   "posture.i.despite": "{service} {version} è andata in {env} il {date} nonostante il no.",
@@ -354,6 +362,19 @@ export default {
   "posture.notif.openedWaiting":
     "L'ultimo rilascio dice che {key} si raggiunge da Internet ({environment}), a Regia risulta di no: <f>la sicurezza deve confermarlo</f>",
   "posture.notif.openedMany": "Gli ultimi rilasci hanno aperto a Internet {count} applicazioni",
+  "posture.notif.exploited": {
+    one: "{key} ha un problema <f>già usato in attacchi reali</f>, da correggere entro il {date}",
+    other: "{key} ha {count} problemi <f>già usati in attacchi reali</f>, il primo da correggere entro il {date}",
+  },
+  "posture.notif.exploitedUndated": {
+    one: "{key} ha un problema <f>già usato in attacchi reali</f>",
+    other: "{key} ha {count} problemi <f>già usati in attacchi reali</f>",
+  },
+  "posture.notif.exploitedAccepted": {
+    one: "Un rischio accettato su {key} è ora <f>usato in attacchi reali</f>: la decisione va rivista",
+    other: "{count} rischi accettati su {key} sono ora <f>usati in attacchi reali</f>: la decisione va rivista",
+  },
+  "posture.notif.exploitedMany": "{count} applicazioni hanno problemi appena risultati usati in attacchi reali",
   "posture.notif.unapproved": "{key} {version} è in uso ({environment}) <f>senza aver chiesto il via libera</f>",
   "posture.notif.refused": "{key} {version} è in uso ({environment}) <f>anche se il via libera era stato negato</f>",
   "posture.notif.unapprovedOfApp": "{count} versioni di {key} sono andate in uso <f>senza il via libera</f>",
@@ -400,6 +421,7 @@ export default {
   "posture.notif.closure": "{actor} dice che un problema di {key} non conta: <f>serve la tua conferma</f>",
   "posture.notif.closureYes": "{actor} è d'accordo: il problema di {key} non conta",
   "posture.notif.closureNo": "{actor} non è d'accordo: il problema di {key} va corretto",
+  "posture.i.newlyExploited": "Dopo la decisione è risultato usato in attacchi: va deciso di nuovo.",
   "posture.i.lost": "«{name}» fermava questo problema e oggi non ci si può più contare: va deciso di nuovo.",
   "posture.m.q.reach": "{by} chiede di correggerla: da Internet ci si può arrivare.",
 } satisfies Source;

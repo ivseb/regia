@@ -6,6 +6,10 @@ Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida 
 
 Per richieste, progetti, work package, epic e tutti gli altri elementi c'è una pagina unica: le fasi disegnate, i dati da compilare e i legami con gli altri elementi. Si cambia tutto lì, si legge a parole che cosa cambia e si mette in vigore insieme. Una fase rinominata si aggiorna dappertutto. Con un modulo spento i suoi elementi e i suoi automatismi si fermano e non bloccano più gli altri. Leggi [Come funzionano gli elementi](elements.md).
 
+## 23 dicembre 2026 · I problemi usati negli attacchi, in cima da soli
+
+Regia può controllare da sola, su elenchi pubblici, quali problemi delle vostre applicazioni sono usati in attacchi reali. Li mette in cima, accorcia la loro scadenza e avvisa chi risponde dell'applicazione. Si accende in **Configurazione → Regole delle vulnerabilità**; fuori non esce niente su di voi. Leggi [i problemi usati in attacchi](security-posture.md#i-problemi-usati-in-attacchi).
+
 ## 23 dicembre 2026 · Un avviso quando un rilascio apre una porta
 
 Chi risponde di un'applicazione e chi fa sicurezza ricevono un avviso quando un rilascio la apre a Internet e quando una versione va in uso senza il via libera. Prima bisognava aprire la pagina per accorgersene. Leggi [Sicurezza in sintesi](security-posture.md).

@@ -144,6 +144,7 @@ var Findings = struct {
 	SecurityTestElementID  Column
 	RequirementIds         Column
 	KevSince               Column
+	ExploitedToldAt        Column
 }{
 	TableName:              "findings",
 	TenantID:               Column{"tenant_id", "uuid", false},
@@ -186,6 +187,7 @@ var Findings = struct {
 	SecurityTestElementID:  Column{"security_test_element_id", "uuid", true},
 	RequirementIds:         Column{"requirement_ids", "uuid[]", false},
 	KevSince:               Column{"kev_since", "timestamp with time zone", true},
+	ExploitedToldAt:        Column{"exploited_told_at", "timestamp with time zone", true},
 }
 
 // FiscalYears descrive public.fiscal_years.

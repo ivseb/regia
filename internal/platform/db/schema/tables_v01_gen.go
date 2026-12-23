@@ -303,6 +303,7 @@ var VulnPolicy = struct {
 	SecondPerson        Column
 	SecondPersonSince   Column
 	ExploitedDays       Column
+	PublicLists         Column
 }{
 	TableName:           "vuln_policy",
 	TenantID:            Column{"tenant_id", "uuid", false},
@@ -321,6 +322,7 @@ var VulnPolicy = struct {
 	SecondPerson:        Column{"second_person", "text", false},
 	SecondPersonSince:   Column{"second_person_since", "timestamp with time zone", true},
 	ExploitedDays:       Column{"exploited_days", "integer", true},
+	PublicLists:         Column{"public_lists", "boolean", false},
 }
 
 // VulnRecipes descrive public.vuln_recipes.

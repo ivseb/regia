@@ -7,6 +7,7 @@ export default {
   "vulnerabilities.filtro.only_exploited": "only those used in attacks worldwide",
   "vulnerabilities.stadio.not_affected": "not affected",
   "vulnerabilities.evento.vex": "declared «not affected» by triage",
+  "vulnerabilities.evento.exploited": "the public list says it is used in real attacks",
   "vulnerabilities.evento.vex_ended": "back to fix: the «not affected» statement no longer applies",
 
   "vulnerabilities.kev.label": "Used in attacks worldwide",

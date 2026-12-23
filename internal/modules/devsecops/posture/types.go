@@ -71,6 +71,8 @@ type Problem struct {
 	Services  []string   `json:"services"`
 	// Waiver: la richiesta di accettare il rischio che aspetta una decisione, se c'è.
 	Waiver string `json:"waiver,omitempty"`
+	// Ransomware: usato anche da chi blocca i dati e chiede un riscatto.
+	Ransomware bool `json:"ransomware"`
 }
 
 // Exploited è un'applicazione con i suoi problemi già usati in attacchi.
@@ -133,6 +135,8 @@ type Waiver struct {
 	CanRevoke bool   `json:"can_revoke"`
 	// LostProtection: la protezione che fermava il problema quando il rischio è stato accettato, se non vale più.
 	LostProtection string `json:"lost_protection,omitempty"`
+	// NewlyExploited: dopo che il rischio è stato accettato si è saputo che il problema è usato in attacchi.
+	NewlyExploited bool `json:"newly_exploited"`
 	// Renewing: il rinnovo è già stato chiesto.
 	Renewing bool `json:"renewing"`
 	Ask      *Ask `json:"ask"`
@@ -254,6 +258,8 @@ type Overview struct {
 	Closures []Closure `json:"closures"`
 	// SecondPerson: da quale gravità serve la seconda persona (off, critical, high).
 	SecondPerson string `json:"second_person"`
+	// PublicLists: Regia guarda da sola quali problemi sono usati in attacchi; se no vale solo ciò che dicono le analisi.
+	PublicLists bool `json:"public_lists"`
 	// Mine sono le applicazioni di cui chi guarda risponde, quando la sintesi è la sua.
 	Mine []Application `json:"mine"`
 

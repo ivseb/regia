@@ -16,9 +16,7 @@ import (
 // versione in uso senza il via libera. Ognuno parte una volta, a chi risponde dell'applicazione e a chi fa sicurezza.
 func TestReleaseNotices(t *testing.T) {
 	p := newPostureEnv(t)
-	lead := p.e.a.outsider.member
-	p.exec(t, "update members set member_type = 'standard' where tenant_id = $1 and id = '"+lead+"'")
-	p.exec(t, "with r as (insert into roles (tenant_id, key, name, permissions) values ($1, 'squad_reader', 'Legge gli elementi', '{element.read}') returning id) insert into role_assignments (tenant_id, role_id, member_id) select $1, r.id, '"+lead+"' from r")
+	p.squadLead(t)
 	for _, s := range []struct {
 		name string
 		run  func(*testing.T)
@@ -29,6 +27,15 @@ func TestReleaseNotices(t *testing.T) {
 	}
 	p.hide(t)
 	t.Run("applicazione riservata", func(t *testing.T) { p.e.retarget(t); p.noticeConfidential(t) })
+}
+
+// squadLead fa di chi guida la squadra dell'applicazione web una persona che può leggerla: senza, gli avvisi non gli arrivano.
+func (p *postureEnv) squadLead(t *testing.T) string {
+	t.Helper()
+	lead := p.e.a.outsider.member
+	p.exec(t, "update members set member_type = 'standard' where tenant_id = $1 and id = '"+lead+"'")
+	p.exec(t, "with r as (insert into roles (tenant_id, key, name, permissions) values ($1, 'squad_reader', 'Legge gli elementi', '{element.read}') returning id) insert into role_assignments (tenant_id, role_id, member_id) select $1, r.id, '"+lead+"' from r")
+	return lead
 }
 
 // tell fa un giro del lavoro periodico, due volte: la seconda non deve aggiungere niente.

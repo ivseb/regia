@@ -69,6 +69,15 @@ export default {
   "settings.vuln.exploited.label": "Problems already used in attacks: fix within",
   "settings.vuln.exploited.hint":
     "From when it is known. Empty: the days in the table apply. If the table gives an earlier date, that one applies.",
+  "settings.vuln.lists.label": "Regia checks on its own which problems are used in real attacks",
+  "settings.vuln.lists.hint":
+    "Several times a day it reads the public lists of problems used in attacks and of those likely to become so. If one affects your applications it goes to the top and whoever is responsible is told. It downloads the whole lists: nothing about you goes out.",
+  "settings.vuln.lists.first": "The first reading starts in a few minutes.",
+  "settings.vuln.lists.read": "Last read {date}: {entries} problems on the list.",
+  "settings.vuln.lists.problem.network": "The list cannot be reached: Regia's network does not get to the site.",
+  "settings.vuln.lists.problem.answer": "The list's site did not answer as it should.",
+  "settings.vuln.lists.problem.content": "The list arrived incomplete or damaged, so we did not use it.",
+  "settings.vuln.lists.retry": "Regia tries again every hour.",
   "settings.vuln.second.label": "Saying a problem does not count",
   "settings.vuln.second.off": "One person is enough",
   "settings.vuln.second.critical": "A second person is needed for critical problems",

@@ -23,7 +23,9 @@ type VulnConfig struct {
 	Roles           []IDName         `json:"roles"`
 	Bodies          []IDName         `json:"bodies"`
 	Fields          []IDName         `json:"fields"`
-	CanEdit         bool             `json:"can_edit"`
+	// PublicLists: a che punto sono gli elenchi pubblici dei problemi usati in attacchi.
+	PublicLists []PublicList `json:"public_lists"`
+	CanEdit     bool         `json:"can_edit"`
 }
 
 // VulnConfig legge la configurazione.
@@ -40,6 +42,9 @@ func (s *Service) VulnConfig(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 		return nil, err
 	}
 	q := vulnsql.New(tx)
+	if c.PublicLists, err = publicLists(ctx, q); err != nil {
+		return nil, err
+	}
 	teams, err := q.ConfigTeams(ctx)
 	if err != nil {
 		return nil, err

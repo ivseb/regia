@@ -32,7 +32,8 @@ select f.application_element_id::text as application_id, coalesce(f.cve, f.rule_
   coalesce(max(f.fixed_in), '')::text as fixed_in, min(f.first_seen)::timestamptz as first_seen, min(f.due_at)::timestamptz as due_at,
   array_agg(f.id::text order by f.id)::text[] as finding_ids,
   coalesce(array_agg(distinct s.name) filter (where s.name is not null), '{}')::text[] as services,
-  coalesce(max(x.id::text), '')::text as pending_exception
+  coalesce(max(x.id::text), '')::text as pending_exception,
+  bool_or(exists (select 1 from exploited_problems k where k.ransomware and k.cve = f.cve))::boolean as ransomware
 from findings f
 left join services s on s.tenant_id = f.tenant_id and s.id = f.service_id
 left join vuln_exception_findings l on l.tenant_id = f.tenant_id and l.finding_id = f.id
@@ -43,9 +44,10 @@ group by f.application_element_id, coalesce(f.cve, f.rule_ref, '')
 order by min(f.due_at) nulls last, 2;
 
 -- name: ExploitedBefore :one
--- Quante delle applicazioni avevano un problema così in un momento passato.
+-- Quante delle applicazioni avevano un problema così in un momento passato, e si sapeva che era usato in attacchi.
 select count(distinct f.application_element_id)::int from findings f
 where f.kev and f.application_element_id = any(sqlc.arg(ids)::uuid[]) and f.first_seen <= sqlc.arg(at)::timestamptz
+  and coalesce(f.kev_since, f.first_seen) <= sqlc.arg(at)::timestamptz
   and (f.closed_at is null or f.closed_at > sqlc.arg(at)::timestamptz) and f.stage not in ('false_positive', 'not_affected');
 
 -- name: UnapprovedInstalls :many
@@ -75,7 +77,8 @@ where g.id is null or g.outcome = 'fail'
 order by a.started_at desc, a.id;
 
 -- name: Waivers :many
--- Le deroghe in attesa di una decisione, quelle in vigore che scadono entro la data e quelle in also.
+-- Le deroghe in attesa di una decisione, quelle in vigore che scadono entro la data, quelle in also e quelle su un
+-- problema che dopo la decisione è risultato usato in attacchi (newly_exploited).
 select x.id::text as id, x.number, x.application_id::text as application_id, x.reason, x.compensating, x.until, x.status, x.kind,
   x.requested_at, coalesce(x.requested_by::text, '')::text as requested_by_id, coalesce(m.display_name, '')::text as requested_by,
   x.renewal_count, wc.max_renewals, wc.max_days, wc.notice_days, coalesce(x.approval_request_id::text, '')::text as approval_request_id,
@@ -95,11 +98,15 @@ select x.id::text as id, x.number, x.application_id::text as application_id, x.r
   coalesce((select max(case f.severity when 'critical' then 4 when 'high' then 3 when 'medium' then 2 else 1 end) from vuln_exception_findings l
     join findings f on f.tenant_id = l.tenant_id and f.id = l.finding_id where l.tenant_id = x.tenant_id and l.exception_id = x.id), 1)::int as worst,
   coalesce((select bool_or(f.kev) from vuln_exception_findings l
-    join findings f on f.tenant_id = l.tenant_id and f.id = l.finding_id where l.tenant_id = x.tenant_id and l.exception_id = x.id), false)::boolean as kev
+    join findings f on f.tenant_id = l.tenant_id and f.id = l.finding_id where l.tenant_id = x.tenant_id and l.exception_id = x.id), false)::boolean as kev,
+  late.exploited::boolean as newly_exploited
 from vuln_exceptions x
+cross join lateral (select x.status = 'approved' and exists (select 1 from vuln_exception_findings l
+  join findings f on f.tenant_id = l.tenant_id and f.id = l.finding_id and f.kev and f.stage = 'exception' and f.kev_since > x.decided_at
+  where l.tenant_id = x.tenant_id and l.exception_id = x.id) as exploited) late
 left join members m on m.tenant_id = x.tenant_id and m.id = x.requested_by
 left join waiver_classes wc on wc.tenant_id = x.tenant_id and wc.id = x.waiver_class_id
-where x.application_id = any(sqlc.arg(ids)::uuid[]) and (x.status = 'pending' or (x.status = 'approved' and (x.until <= sqlc.arg(until)::date or x.id = any(sqlc.arg(also)::uuid[]))))
+where x.application_id = any(sqlc.arg(ids)::uuid[]) and (x.status = 'pending' or (x.status = 'approved' and (x.until <= sqlc.arg(until)::date or x.id = any(sqlc.arg(also)::uuid[]) or late.exploited)))
 order by x.until, x.number;
 
 -- name: DecidedWaivers :many
