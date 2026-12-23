@@ -29,6 +29,10 @@ async function axe(page: Page): Promise<Violation[]> {
 }
 
 const pages: { who: string; path: string; ready: RegExp }[] = [
+  { who: "dm", path: "/home", ready: /, Sara$/ },
+  { who: "admin", path: "/home?view=overview", ready: /, Admin$/ },
+  { who: "sicurezza", path: "/charts/new?source=vulnerabilities", ready: /Crea grafico/ },
+  { who: "dm", path: "/charts", ready: /I miei grafici/ },
   { who: "dm", path: "/requests", ready: /^Richieste$/ },
   { who: "dm", path: "/requests?view=table", ready: /^Richieste$/ },
   { who: "dm", path: "/e/DEM-3", ready: /Portale clienti B2B/ },

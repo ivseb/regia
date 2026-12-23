@@ -694,6 +694,8 @@ export type ProgramProject = {
   state: string;
   state_category: string;
   project_manager: string | null;
+  /** Chi legge è project manager di questo progetto. */
+  mine?: boolean;
   progress: number;
   signal: Signal;
   reasons: Reason[];

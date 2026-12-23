@@ -17,6 +17,8 @@ import { isAction } from "./pages/guided/readyActionsModel";
 import { Loading } from "./components/ui";
 import type { Me } from "./api";
 import { queryClient } from "./session";
+import { validateChart } from "./lib/charts";
+import { validateHome } from "./lib/home";
 import { Landing, startPath } from "./pages/todo/landing";
 
 const Requests = lazyRouteComponent(() => import("./pages/demand/Requests"), "Requests");
@@ -35,6 +37,9 @@ const ElementPage = lazyRouteComponent(() => import("./pages/elements/ElementPag
 const Lists = lazyRouteComponent(() => import("./pages/elements/Lists"), "Lists");
 const ListsIndex = lazyRouteComponent(() => import("./pages/elements/ListsIndex"), "ListsIndex");
 const DaFare = lazyRouteComponent(() => import("./pages/todo/DaFare"), "DaFare");
+const HomePage = lazyRouteComponent(() => import("./pages/home/Home"), "Home");
+const MyCharts = lazyRouteComponent(() => import("./pages/charts/MyCharts"), "MyCharts");
+const ChartEditor = lazyRouteComponent(() => import("./pages/charts/ChartEditor"), "ChartEditor");
 const Governance = lazyRouteComponent(() => import("./pages/committees/Governance"), "Governance");
 const MeetingPage = lazyRouteComponent(() => import("./pages/committees/Governance"), "MeetingPage");
 
@@ -43,7 +48,7 @@ const rootRoute = createRootRoute({ component: Root });
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
-  // Ognuno parte dal proprio lavoro (landing.tsx): il demand manager dalle richieste, il revisore dal
+  // Ognuno parte dal proprio lavoro (landing.tsx): chi ha una vista dalla pagina iniziale, il revisore dal
   // suo spazio, gli altri da «Da fare». Senza sessione si resta qui: dopo l'accesso decide Partenza.
   beforeLoad: async () => {
     const to = await startPath(queryClient.getQueryData<Me>(["me"]));
@@ -86,6 +91,29 @@ const stuckApprovalsRoute = createRoute({
 });
 // «Da fare»: la pagina unica di ciò che aspetta la persona; le vecchie code rimandano qui.
 const todoRoute = createRoute({ getParentRoute: () => rootRoute, path: "/todo", component: DaFare });
+
+// La pagina iniziale con le viste per attività, e i grafici che ognuno si fa.
+const homeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/home",
+  validateSearch: validateHome,
+  component: function HomeRoute() {
+    const { view } = homeRoute.useSearch();
+    const navigate = homeRoute.useNavigate();
+    return <HomePage view={view} onView={(v) => void navigate({ search: { view: v } })} />;
+  },
+});
+const chartsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/charts", component: MyCharts });
+const chartRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/charts/new",
+  validateSearch: validateChart,
+  component: function ChartRoute() {
+    const search = chartRoute.useSearch();
+    const navigate = chartRoute.useNavigate();
+    return <ChartEditor key={search.v ?? ""} search={search} onSearch={(s) => void navigate({ search: s })} />;
+  },
+});
 
 const roadmapRoute = createRoute({ getParentRoute: () => rootRoute, path: "/roadmap", component: Roadmap });
 const planRoute = createRoute({
@@ -2097,6 +2125,9 @@ export const router = createRouter({
     inboxRoute,
     stuckApprovalsRoute,
     todoRoute,
+    homeRoute,
+    chartsRoute,
+    chartRoute,
     processesRoute,
     processRoute,
     automationsRoute,

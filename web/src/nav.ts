@@ -41,6 +41,8 @@ export type NavCounts = {
   todoMore?: boolean;
   /** Attività: avvisi non letti. */
   activity?: number;
+  /** La persona ha una vista nella pagina iniziale, o può aggiungerne una. */
+  home?: boolean;
   timePending?: number;
 };
 
@@ -342,11 +344,13 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
 
   // Indice per obiettivo: la casa unica delle impostazioni (compare solo a chi ne ha almeno una).
   if (config.length > 0) config.unshift({ to: "/settings", label: tr("configHub.nav.config") });
-  // Menu personale: «Da fare» è la prima voce, poi le Attività (gli avvisi).
+  // Menu personale: la pagina iniziale, «Da fare», le Attività (gli avvisi) e i propri grafici.
   const personal: NavItem[] = [
     ...(me.active_tenant?.discovery ? [{ to: "/discovery", label: tr("discovery.name") }] : []),
+    ...(c.home ? [{ to: "/home", label: tr("home.nav") }] : []),
     { to: "/todo", label: tr("todo.nav.todo"), count: c.todo, more: c.todoMore, hot: true },
     { to: "/notifications", label: tr("todo.nav.activity"), count: c.activity },
+    ...(c.home ? [{ to: "/charts", label: tr("charts.mine"), match: "/charts" }] : []),
     // Il referente di un team trova qui che cosa gli chiede la sicurezza e che cosa scade.
     ...(me.active_tenant?.leads_team ? [{ to: "/my-applications", label: tr("posture.m.title") }] : []),
   ];

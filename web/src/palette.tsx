@@ -3,13 +3,14 @@
 // comandi; azioni sull'elemento aperto; ricerche recenti. Su ogni risultato ci sono azioni
 // dirette («Apri», «Assegna a me», «Copia link»: Tab sceglie, Invio esegue). Stile Atlante:
 // una lista netta, chiavi in mono, nessun effetto vetro. Sotto i 768 px è a tutto schermo.
+import { homeApi } from "./api/homeApi";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, collab, orgApi, type Element, type TransitionView } from "./api";
 import { searchEntities } from "./components/entities";
 import { ErrorNote, titleParts } from "./components/ui";
-import { moduleOn, pathVisible } from "./modules";
+import { moduleOn, pathVisible, cveOnly } from "./modules";
 import { createsRequests, opensGovernance, readsWholeOrg, writesWholeOrg } from "./lib/orgReach";
 import { navPages } from "./nav";
 import { createKinds, useCurrentKey, useKindLabel, type CreateKind, type PaletteStart } from "./shortcuts";
@@ -129,6 +130,14 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
     saveRecent(text);
     go("/search", { q: text.trim() });
   };
+  // Le voci della pagina iniziale solo a chi ha una vista o può averne una.
+  const hasHome = useQuery({
+    queryKey: ["home"],
+    queryFn: homeApi.get,
+    enabled: !!me?.active_tenant && !cveOnly(me),
+    staleTime: 60_000,
+    select: (h) => h.views.length + h.available.length > 0,
+  }).data;
   const found = useQuery({
     queryKey: ["palette", pq],
     queryFn: () => api.search(pq!, undefined, 8),
@@ -476,6 +485,13 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
     // Pagine.
     // Le stesse pagine del menu (shell.tsx), con gli stessi permessi.
     const pages: [string, string, Record<string, string>?][] = [
+      ...(hasHome
+        ? ([
+            [tr("home.nav"), "/home"],
+            [tr("charts.mine"), "/charts"],
+            [tr("charts.create"), "/charts/new"],
+          ] as typeof pages)
+        : []),
       [tr("todo.nav.todo"), "/todo"],
       [tn.plural("business_request", "Richieste"), "/requests"],
       [
@@ -589,6 +605,7 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
     return out;
     // go, move, follow, assign e openElement dipendono solo da valori già elencati.
   }, [
+    hasHome,
     text,
     dq,
     related.cycles,

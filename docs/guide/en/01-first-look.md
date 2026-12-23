@@ -103,6 +103,24 @@ Marta Ferri, the sponsor, also appears: she decides on this request, and shows t
 **Step 20. A closing sentence.**
 - The video reminds you that the menu, modules, views, roles, phase names and portal are this organisation's own.
 
+## Your home page
+
+The video predates this page. People who follow requests, projects, releases or security arrive on **Home** after signing in; everyone else still arrives on To do. Both pages are always in the **Personal** menu.
+
+- **At the top, «Waiting for you»**: the three most urgent things to do, in the same order as To do.
+- **A ready-made view for each activity**: Requests, Projects, Releases, Security. Regia picks them from your roles. With more than one, each view is a tab and the **Overview** comes first; with only one, you see it straight away.
+- **Customize**: move the tiles (by dragging them or with the arrows), widen them, remove them and add others. You can also add or remove a whole view. Changes apply only to you, and **Back to the ready-made view** undoes them.
+- An extra view opens no new data: it shows only what you can already read. A tile with nothing to say right now takes no space: its name is at the bottom of the page.
+
+### Create your own chart
+
+**Create chart** is at the top of the home page; the ones you made are in **My charts**.
+
+1. Choose where to start: open requests or open vulnerabilities. You can narrow them to one unit or one application.
+2. Choose what to count (how many, the budget requested, how long they have waited), how to split it (by phase, team, unit, month…) and how to show it (bars, line, number or table). The chart changes as you choose.
+3. Press a value to see the items behind it. **Export the data** downloads the numbers for a spreadsheet.
+4. **Save**: give it a name, choose who sees it and which view to put it in. If you share it, each person counts only what they can open, so two people may read different numbers.
+
 ## You can configure this
 
 What you saw is **this example's configuration**. Every organisation adapts it, without programming:

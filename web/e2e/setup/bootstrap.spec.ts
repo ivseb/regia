@@ -75,7 +75,7 @@ test("sessione esistente senza login, seconda verifica o preferenze ridondanti",
   page.on("request", (req) => calls.push(new URL(req.url()).pathname));
   const profile = page.waitForResponse((response) => response.url().endsWith("/api/v1/me/profile"));
   await page.goto("/");
-  await expect(page).toHaveURL(/\/todo$/);
+  await expect(page).toHaveURL(/\/home$/);
   await profile;
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
   expect(calls.filter((path) => path === "/api/v1/me")).toHaveLength(1);

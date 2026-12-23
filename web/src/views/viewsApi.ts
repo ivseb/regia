@@ -2,7 +2,8 @@
 import { call, q } from "../api";
 
 export type ViewScope = "private" | "group" | "tenant";
-export type ViewKind = "list" | "table" | "board";
+/** report: un grafico fatto dalla persona (lib/charts.ts). */
+export type ViewKind = "list" | "table" | "board" | "report";
 
 /** Impostazioni di presentazione di una vista (JSON libero sul server). */
 export type ViewSettings = {
@@ -10,6 +11,8 @@ export type ViewSettings = {
   widths?: Record<string, number>;
   /** Chiave del campo di raggruppamento (vedi groupFields in ElementTable). */
   group?: string;
+  /** Per un grafico: barre, linea, numero o tabella. */
+  form?: string;
 };
 
 export type SavedView = {

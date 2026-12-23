@@ -1,5 +1,5 @@
-// Verifica per compiti, «Partenza e Da fare»: chi entra arriva su «Da fare», il proprio lavoro (anche il
-// demand manager: le richieste sono a un clic), «Per Regia sei» dice il ruolo vero con il suo primo passo,
+// Verifica per compiti, «Partenza e Da fare»: chi ha una vista per la sua attività parte dalla pagina iniziale
+// (interface/home-charts.spec.ts), gli altri da «Da fare», il proprio lavoro. «Per Regia sei» dice il ruolo vero con il suo primo passo,
 // e il lavoro che aspetta la persona è in «Da fare» con il pulsante che porta dove si fa: il rischio
 // appena segnalato per il risk manager, le sedute per segretario e presidente, l'epic nato dal work
 // package per il team lead.
@@ -52,9 +52,10 @@ test("il risk manager entra, parte da «Da fare» e trova il rischio appena segn
   await expect(page).toHaveURL(new RegExp(`/e/${risk.key}$`));
 });
 
-test("la pagina iniziale è «Da fare» per tutti: anche il demand manager parte da lì", async ({ page }) => {
+test("il demand manager parte dalla sua vista, chi non ne ha una da «Da fare»", async ({ page }) => {
   await enters(page, "dm");
-  await expect(page).toHaveURL(/\/todo$/);
+  await expect(page).toHaveURL(/\/home$/);
+  await expect(page.getByRole("heading", { level: 2, name: /in breve$/i })).toBeVisible();
   await page.context().clearCookies();
   await enters(page, "dev");
   await expect(page).toHaveURL(/\/todo$/);
@@ -198,8 +199,8 @@ test("il team lead accetta il work package: la conferma porta all'epic nato, che
   const card = page.getByRole("region", { name: /^Progetti/ }).getByRole("listitem", { name: wp.key, exact: true });
   await card.getByRole("button", { name: "Accetta il work package", exact: true }).click();
   const fatto = page.getByTestId("dafare-fatto");
-  await expect(fatto).toContainText(new RegExp(`È nato l'epic [A-Z]+-\\d+ sulla board ${teamName}\\.`));
-  const epicKey = /epic ([A-Z]+-\d+)/.exec((await fatto.textContent()) ?? "")![1];
+  await expect(fatto).toContainText(new RegExp(`È nato l'epic [A-Z][A-Z0-9]*-\\d+ sulla board ${teamName}\\.`));
+  const epicKey = /epic ([A-Z][A-Z0-9]*-\d+)/.exec((await fatto.textContent()) ?? "")![1];
   await fatto.getByRole("link", { name: "Aggiungi le story" }).click();
   await expect(page).toHaveURL(new RegExp(`/e/${epicKey}$`));
   await expect(page.getByLabel("Aggiungi story")).toBeVisible();

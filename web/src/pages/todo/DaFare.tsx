@@ -35,6 +35,7 @@ import { Describe } from "./Notifications";
 import { Card, CardRow, Chip, DoneNote, Section, SECTION_ID, useRefreshTodo, type DoneMsg } from "./TodoParts";
 import { BenefitDeadlines } from "../demand/Benefits";
 import { Focus } from "./Priority";
+import { openAssigned } from "./priorityTasks";
 import { MORE_SECTIONS, MoreSections, sectionItems, waitingFor } from "./TodoSections";
 import { ConditionsInput, emptyCondition } from "../committees/ConditionsInput";
 import type { ConditionInput } from "../../api/committeesApi";
@@ -246,11 +247,6 @@ function ConfigChanges({ items }: { items: Proposal[] }) {
 }
 
 const WORK_TYPES = ["epic", "story", "task", "bug"];
-function openAssigned(items: MyItem[]): MyItem[] {
-  return items
-    .filter((i) => i.category !== "done" && i.category !== "cancelled")
-    .sort((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999") || a.key.localeCompare(b.key));
-}
 
 // ---------------------------------------------------------------------
 // Struttura

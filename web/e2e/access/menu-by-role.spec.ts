@@ -77,8 +77,8 @@ test("chi vede solo il budget trova «Budget», che porta all'albero dei budget"
   await expect(nav.getByRole("link", { name: "Finanza", exact: true })).toHaveCount(0);
 });
 
-test("tutti partono da «Da fare», anche l'amministratore che segue le richieste", async ({ page }) => {
+test("l'amministratore che segue richieste e progetti parte dal riepilogo", async ({ page }) => {
   await login(page, "admin");
   await page.goto("/");
-  await expect(page).toHaveURL(/\/todo$/);
+  await expect(page).toHaveURL(/\/home$/);
 });

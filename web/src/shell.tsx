@@ -53,6 +53,7 @@ import {
 import { Avatar, ModuleChip, uiIconOfPath, uiModuleOfPath } from "./components/moduleIcon";
 import { useExplain } from "./components/tidy";
 import { useTypeNames } from "./api/typesApi";
+import { homeApi } from "./api/homeApi";
 import { cveOnly, moduleOfPath, moduleOn, pathAfterSwitch, pathOn, type ModuleKey } from "./modules";
 import { useT } from "./i18n/react";
 import { Logo, SourceLink } from "./components/brand";
@@ -165,10 +166,10 @@ function Simulate({ me }: { me: Me }) {
   );
 }
 
-// All'apertura di «Da fare» il totale è già nella risposta usata dalla pagina.
+// All'apertura di «Da fare» o della pagina iniziale il totale è già nella risposta usata dalla pagina.
 // Menu, campanello e lista condividono la stessa lettura e lo stesso aggiornamento.
 function useTodoCounter(enabled: boolean) {
-  const home = useRouterState({ select: (s) => s.location.pathname === "/todo" });
+  const home = useRouterState({ select: (s) => ["/todo", "/home"].includes(s.location.pathname) });
   const list = useQuery({
     queryKey: ["todo"],
     queryFn: todoApi.todo,
@@ -322,7 +323,16 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
   });
 
   const tn = useTypeNames();
+  // «Inizio» e «I miei grafici» solo a chi ha una vista o può averne una.
+  const home = useQuery({
+    queryKey: ["home"],
+    queryFn: homeApi.get,
+    enabled: !!me.active_tenant && !cveOnly(me),
+    staleTime: 60_000,
+    select: (h) => h.views.length + h.available.length > 0,
+  });
   const counts = {
+    home: home.data,
     todo: todoCount.data?.total,
     todoMore: todoCount.data?.more,
     activity: unread.data?.unread,

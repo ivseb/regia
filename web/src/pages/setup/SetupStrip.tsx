@@ -15,7 +15,7 @@ export function SetupStrip({ me }: { me: Me }) {
   // Il riquadro sta solo dove si configura (Configurazione, tranne «Inizia da qui» stessa): in «Da fare» è tra le
   // cose «Da sapere», nelle altre pagine il lavoro viene prima e la guida si apre da Configurazione.
   const dove = path === "/settings" || (path.startsWith("/settings/") && !path.startsWith("/settings/setup"));
-  if (!admin && (path === "/" || path === "/todo") && me.active_tenant?.config?.length) return <TaskHint me={me} />;
+  if (!admin && ["/", "/todo", "/home"].includes(path) && me.active_tenant?.config?.length) return <TaskHint me={me} />;
   if (!admin || !dove) return null;
   return <Strip me={me} />;
 }

@@ -11,8 +11,8 @@ test("404 dentro la shell: pagina con stile e link per ripartire", async ({ page
   await expect(page.getByRole("heading", { name: "Pagina non trovata", level: 1 })).toBeVisible();
   await expect(page.getByText("/architecture/applicazioni")).toBeVisible();
   await page.getByRole("link", { name: "Vai all'inizio" }).click();
-  // L'inizio è «Da fare» per tutti i ruoli, amministratore compreso (start-page-todo.spec.ts).
-  await expect(page).toHaveURL(/\/todo$/);
+  // Chi amministra segue richieste e progetti: il suo inizio è la pagina con le viste (home-charts.spec.ts).
+  await expect(page).toHaveURL(/\/home$/);
 });
 
 test("board su telefono: si apre sulla prima colonna con schede", async ({ page }) => {

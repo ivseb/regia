@@ -103,6 +103,24 @@ Nel video compare anche Marta Ferri, lo sponsor, che in questo esempio decide su
 **Passo 20. Una frase finale.**
 - Il video ricorda che menu, moduli, viste, ruoli, nomi delle fasi e portale sono quelli di questa organizzazione.
 
+## La tua pagina iniziale
+
+Il video è precedente a questa pagina. Chi segue richieste, progetti, rilasci o sicurezza, dopo l'accesso arriva su **Inizio**; gli altri continuano ad arrivare su «Da fare». Le due pagine sono sempre nel menu **Personale**.
+
+- **In testa, «Aspettano te»**: le tre cose più urgenti fra quelle da fare, nello stesso ordine di «Da fare».
+- **Una vista già pronta per ogni attività**: Richieste, Progetti, Rilasci, Sicurezza. Regia le sceglie dai tuoi ruoli. Se ne hai più di una, ogni vista è una scheda e davanti c'è il **Riepilogo**; se ne hai una sola, vedi subito quella.
+- **Personalizza**: sposti i riquadri (trascinandoli o con le frecce), li allarghi, li togli e ne aggiungi altri. Puoi anche aggiungere o togliere una vista intera. Le modifiche valgono solo per te e **Torna alla vista già pronta** le annulla.
+- Una vista in più non apre dati nuovi: mostra solo ciò che puoi già leggere. Un riquadro che al momento non ha niente da dire non occupa spazio: il suo nome è in fondo alla pagina.
+
+### Crea un grafico tuo
+
+**Crea grafico** è in alto nella pagina iniziale; quelli già fatti sono in **I miei grafici**.
+
+1. Scegli da dove partire: le richieste aperte o le vulnerabilità aperte. Puoi limitarti a un'unità o a un'applicazione.
+2. Scegli che cosa contare (quante sono, il budget richiesto, da quanto aspettano), come dividerlo (per fase, team, unità, mese…) e come mostrarlo (barre, linea, numero o tabella). Il grafico cambia mentre scegli.
+3. Premi un valore per vedere le voci da cui nasce. **Esporta i dati** scarica i numeri per il foglio di calcolo.
+4. **Salva**: dai un nome, scegli chi lo vede e in quale vista metterlo. Se lo condividi, ognuno conta solo ciò che può aprire: due persone possono quindi leggere numeri diversi.
+
 ## Si può configurare
 
 Quello che hai visto è **la configurazione di questo esempio**. Ogni organizzazione la adatta senza programmare:

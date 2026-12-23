@@ -94,7 +94,7 @@ export function ModuleChip({
 /** Modulo (per il colore) della pagina a questo percorso; le pagine della piattaforma sono «platform». */
 export function uiModuleOfPath(path: string): UiModule {
   const under = (b: string) => path === b || path.startsWith(b + "/");
-  if (under("/finance") || under("/budget") || under("/todo") || under("/notifications")) return "budget";
+  if (["/finance", "/budget", "/todo", "/notifications", "/home", "/charts"].some(under)) return "budget";
   const m = moduleOfPath(path);
   if (!m) return "platform";
   if (m === "discovery") return "knowledge";
@@ -107,7 +107,7 @@ export function uiModuleOfPath(path: string): UiModule {
 /** Icona del percorso: come la sezione del menu (stella per le pagine personali, elenco, impostazioni). */
 export function uiIconOfPath(path: string): IconKey {
   const under = (b: string) => path === b || path.startsWith(b + "/");
-  if (under("/todo") || under("/notifications") || under("/profile")) return "star";
+  if (["/todo", "/notifications", "/profile", "/home", "/charts"].some(under)) return "star";
   if (under("/lists")) return "list";
   if (under("/settings") || under("/processes")) return "settings";
   return uiModuleOfPath(path);

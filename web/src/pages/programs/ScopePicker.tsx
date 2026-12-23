@@ -51,7 +51,7 @@ export function ScopePicker({ member, path }: { member: string; path: string }) 
   const choices = data?.programs ?? [];
   const units = data?.units ?? [];
   const overview = path === "/portal/programs";
-  const personal = path === "/todo" || path.startsWith("/approvals") || path === "/notifications";
+  const personal = ["/todo", "/home", "/notifications"].includes(path) || /^\/(approvals|charts)/.test(path);
   return (
     <div className="flex w-full min-w-0 items-center gap-2 md:w-auto md:max-w-[80%] lg:max-w-[68%] 2xl:max-w-[58%]">
       <label className="flex min-w-0 flex-1 items-center gap-2 md:w-72 xl:w-96">
