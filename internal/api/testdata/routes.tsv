@@ -311,6 +311,7 @@ GET /api/v1/devsecops/env-matrix	devsecops	inTenant	tenant-actor
 GET /api/v1/devsecops/env-matrix/exposure	devsecops	reads(rbac.VulnRead)	tenant-actor
 GET /api/v1/devsecops/envs	devsecops	inTenant	tenant-actor
 GET /api/v1/devsecops/fix-locks	devsecops	inTenant	tenant-actor
+GET /api/v1/devsecops/fleet	devsecops	inTenant	tenant-actor
 GET /api/v1/devsecops/gate/config	devsecops	inTenant	tenant-actor
 GET /api/v1/devsecops/gate/decisions	devsecops	inTenant	tenant-actor
 GET /api/v1/devsecops/gate/policies/{env}/history	devsecops	inTenant	tenant-actor
