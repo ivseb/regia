@@ -2,6 +2,31 @@
 
 package schema
 
+// Integrations descrive public.integrations.
+var Integrations = struct {
+	TableName string
+	TenantID  Column
+	ID        Column
+	Kind      Column
+	Name      Column
+	Config    Column
+	SecretEnc Column
+	Active    Column
+	CreatedAt Column
+	UpdatedAt Column
+}{
+	TableName: "integrations",
+	TenantID:  Column{"tenant_id", "uuid", false},
+	ID:        Column{"id", "uuid", false},
+	Kind:      Column{"kind", "text", false},
+	Name:      Column{"name", "text", false},
+	Config:    Column{"config", "jsonb", false},
+	SecretEnc: Column{"secret_enc", "bytea", true},
+	Active:    Column{"active", "boolean", false},
+	CreatedAt: Column{"created_at", "timestamp with time zone", false},
+	UpdatedAt: Column{"updated_at", "timestamp with time zone", false},
+}
+
 // Invitations descrive public.invitations.
 var Invitations = struct {
 	TableName  string

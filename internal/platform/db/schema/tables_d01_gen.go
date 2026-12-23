@@ -346,6 +346,7 @@ var Deployments = struct {
 	ApprovedBy              Column
 	ApprovedAt              Column
 	ReworkFor               Column
+	ApprovalToldAt          Column
 }{
 	TableName:               "deployments",
 	TenantID:                Column{"tenant_id", "uuid", false},
@@ -369,6 +370,7 @@ var Deployments = struct {
 	ApprovedBy:              Column{"approved_by", "text", true},
 	ApprovedAt:              Column{"approved_at", "timestamp with time zone", true},
 	ReworkFor:               Column{"rework_for", "text", true},
+	ApprovalToldAt:          Column{"approval_told_at", "timestamp with time zone", true},
 }
 
 // DeploymentsWaiting descrive public.deployments_waiting.

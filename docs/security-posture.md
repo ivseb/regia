@@ -91,6 +91,17 @@ Quando un'applicazione smette, l'avviso va una volta sola a chi ne risponde; chi
 
 La guida **Collega un'applicazione** porta in quattro passi dal nulla al primo invio, e serve anche a completare ciò che manca. La usano chi risponde dell'applicazione, solo per le sue, e chi configura DevSecOps.
 
+## Avvisi su ciò che cambia un rilascio
+
+Entro un quarto d'ora chi risponde dell'applicazione e chi fa sicurezza ricevono un avviso in **Attività** quando:
+
+- **un rilascio apre l'applicazione a Internet**, in qualunque ambiente, anche di prova. Se qualcuno aveva scritto che non è aperta, l'avviso chiede di confermare: lo si fa in «Che cosa si raggiunge da Internet», **Da completare**.
+- **una versione va in uso senza il via libera**, dove il gate ha delle regole. L'avviso dice se nessuno l'aveva chiesto o se la risposta era no. Vale la stessa regola della sintesi: una risposta arrivata entro dieci minuti dal rilascio conta, e un'eccezione approvata pure.
+
+Ogni avviso arriva una volta sola. Se nello stesso giro le applicazioni sono più di tre, chi fa sicurezza riceve un solo riassunto con il numero. Un'applicazione riservata si nomina solo a chi la può vedere.
+
+Non arriva un avviso per ciò che si scopre in ritardo: se un'applicazione già rilasciata dice per la prima volta di essere aperta a Internet, lo si legge nella mappa. Lo stesso vale per i rilasci di più di una settimana fa.
+
 ## Le mie applicazioni
 
 La pagina di chi risponde di un'applicazione, in **DevSecOps → Le mie applicazioni**: che cosa ha chiesto la sicurezza (con la risposta lì accanto), che cosa scade e che cosa manca, applicazione per applicazione. La vede chi guida un team proprietario, anche senza il permesso di leggere le vulnerabilità di tutti; serve comunque quello di leggere gli elementi.

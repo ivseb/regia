@@ -119,3 +119,29 @@ func TestKindFromName(t *testing.T) {
 		}
 	}
 }
+
+func TestOpens(t *testing.T) {
+	at := func(exposure string) []Address {
+		if exposure == "" {
+			return nil
+		}
+		return []Address{{URL: "https://a", Exposure: exposure}}
+	}
+	for name, c := range map[string]struct {
+		cur, before, now string
+		first, want      bool
+	}{
+		"era interna":                              {"internal", "internal", "internet", false, true},
+		"interna per una persona":                  {"internal", "", "internet", false, true},
+		"primo rilascio, subito aperta":            {"", "", "internet", true, true},
+		"aperta da prima, lo si scopre adesso":     {"", "", "internet", false, false},
+		"era già aperta":                           {"internet", "internet", "internet", false, false},
+		"già detto, aspetta una persona":           {"internal", "internet", "internet", false, false},
+		"richiusa ma non confermata, poi riaperta": {"internet", "internal", "internet", false, false},
+		"resta interna":                            {"restricted", "restricted", "internal", true, false},
+	} {
+		if got := Opens(at(c.cur), Declaration{Addresses: at(c.before)}, Declaration{Addresses: at(c.now)}, c.first); got != c.want {
+			t.Errorf("%s: %v, atteso %v", name, got, c.want)
+		}
+	}
+}

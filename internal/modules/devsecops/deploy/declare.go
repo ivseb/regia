@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -24,6 +25,9 @@ type declareAudit struct {
 	Addresses []declared.Address `json:"addresses"`
 	Platform  string             `json:"platform,omitempty"`
 }
+
+// freshOpening: chi carica i rilasci di mesi fa non sta aprendo niente adesso.
+const freshOpening = 7 * 24 * time.Hour
 
 type platformAudit struct {
 	Name     string `json:"name"`
@@ -103,6 +107,9 @@ func (r *deployReceipt) declare(ctx context.Context) error {
 	}
 	p := deploysql.InstallationDeclareParams{ID: row.ID, Exposure: declared.Openest(now), PlatformID: sqlval.OptionalString(platform), PlatformSaid: platformSaid,
 		At: &at, Kept: row.DeclaredKept && !news}
+	if declared.Opens(cur, before, all, row.First) && r.s.NowUTC().Sub(at) < freshOpening {
+		p.OpenedAt = &at
+	}
 	if len(now) > 0 {
 		p.Url = now[0].URL
 	} else {

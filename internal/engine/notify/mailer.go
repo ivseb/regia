@@ -262,6 +262,8 @@ func (m *Mailer) itemLink(it Item) string {
 	switch {
 	case m.baseURL != "" && it.Kind == KindVulnerability && SecurityLink(it.Payload) != "":
 		return m.baseURL + SecurityLink(it.Payload)
+	case m.baseURL != "" && it.Kind == KindVulnerability && it.ElementKey != "":
+		return m.baseURL + "/e/" + it.ElementKey + appTab(it.Payload)
 	case m.baseURL != "" && it.ElementKey != "":
 		return m.baseURL + "/requests?sel=" + it.ElementKey
 	case m.baseURL != "" && it.Kind == KindTimesheet:

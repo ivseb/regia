@@ -2,6 +2,10 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 23 dicembre 2026 · Un avviso quando un rilascio apre una porta
+
+Chi risponde di un'applicazione e chi fa sicurezza ricevono un avviso quando un rilascio la apre a Internet e quando una versione va in uso senza il via libera. Prima bisognava aprire la pagina per accorgersene. Leggi [Sicurezza in sintesi](security-posture.md).
+
 ## 23 dicembre 2026 · Collegare un'applicazione in quattro passi
 
 In **Configurazione → Collegamenti delle pipeline** una guida prepara la chiave e le righe da copiare per GitHub, GitLab, Jenkins e gli altri sistemi, poi aspetta il primo invio e dice che cosa è arrivato e che cosa manca. La stessa pagina mostra quali applicazioni mandano tutto, quali una parte, quali hanno smesso e quali non sono mai state collegate. La chiave vale per una sola applicazione e la crea chi ne risponde. Leggi [da chi arrivano i dati](security-posture.md#da-chi-arrivano-i-dati).

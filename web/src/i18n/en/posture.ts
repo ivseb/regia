@@ -349,6 +349,16 @@ export default {
     one: "One application has just stopped sending data to Regia",
     other: "{count} applications have just stopped sending data to Regia",
   },
+  "posture.notif.opened": "Since its latest release {key} <f>can be reached from the Internet</f> ({environment})",
+  "posture.notif.openedConfirm":
+    "The latest release says {key} can be reached from the Internet ({environment}), Regia says otherwise: <f>it needs confirming</f>",
+  "posture.notif.openedWaiting":
+    "The latest release says {key} can be reached from the Internet ({environment}), Regia says otherwise: <f>security has to confirm it</f>",
+  "posture.notif.openedMany": "The latest releases have opened {count} applications to the Internet",
+  "posture.notif.unapproved": "{key} {version} is in use ({environment}) and <f>nobody asked for the go-ahead</f>",
+  "posture.notif.refused": "{key} {version} is in use ({environment}) <f>although the go-ahead had been refused</f>",
+  "posture.notif.unapprovedOfApp": "{count} versions of {key} have gone into use <f>without the go-ahead</f>",
+  "posture.notif.unapprovedMany": "{count} versions have just gone into use without the go-ahead",
   "posture.notif.keySoon": "The key {key} uses to send data to Regia expires on {date}: create a new one",
   "posture.notif.keyEnded": "The key {key} used to send data to Regia expired on {date}: create a new one",
   "posture.m.links": {

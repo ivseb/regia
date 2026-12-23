@@ -14,8 +14,9 @@ import (
 
 const installationDeclare = `-- name: InstallationDeclare :exec
 update installations set addresses = $1, url = nullif($2::text, ''), exposure = $3, platform_id = $4::uuid,
-  platform_said = $5, declared = $6, declared_at = $7, declared_kept = $8, updated_at = now()
-where id::text = $9::text
+  platform_said = $5, declared = $6, declared_at = $7, declared_kept = $8,
+  opened_at = coalesce($9, opened_at), updated_at = now()
+where id::text = $10::text
 `
 
 type InstallationDeclareParams struct {
@@ -27,6 +28,7 @@ type InstallationDeclareParams struct {
 	Declared     []byte
 	At           *time.Time
 	Kept         bool
+	OpenedAt     *time.Time
 	ID           string
 }
 
@@ -40,13 +42,16 @@ func (q *Queries) InstallationDeclare(ctx context.Context, arg InstallationDecla
 		arg.Declared,
 		arg.At,
 		arg.Kept,
+		arg.OpenedAt,
 		arg.ID,
 	)
 	return err
 }
 
 const installationDeclared = `-- name: InstallationDeclared :one
-select i.id::text as id, i.addresses, coalesce(i.platform_id::text, '')::text as platform_id, i.platform_said, i.declared, i.declared_at, i.declared_kept, i.exposure
+select i.id::text as id, i.addresses, coalesce(i.platform_id::text, '')::text as platform_id, i.platform_said, i.declared, i.declared_at, i.declared_kept, i.exposure,
+  ((select count(*) from (select 1 from deployments d where d.tenant_id = i.tenant_id and d.service_id = i.service_id and d.environment_id = i.environment_id
+    and d.status = 'succeeded' limit 2) x) < 2)::boolean as first
 from installations i where i.service_id = $1 and i.environment_id = $2 for update
 `
 
@@ -64,9 +69,10 @@ type InstallationDeclaredRow struct {
 	DeclaredAt   pgtype.Timestamptz
 	DeclaredKept bool
 	Exposure     string
+	First        bool
 }
 
-// Ciò che vale e ciò che la pipeline aveva detto l'ultima volta.
+// Ciò che vale e ciò che la pipeline aveva detto l'ultima volta. first: qui non era mai uscito niente prima di adesso.
 func (q *Queries) InstallationDeclared(ctx context.Context, arg InstallationDeclaredParams) (InstallationDeclaredRow, error) {
 	row := q.db.QueryRow(ctx, installationDeclared, arg.ServiceID, arg.EnvironmentID)
 	var i InstallationDeclaredRow
@@ -79,6 +85,7 @@ func (q *Queries) InstallationDeclared(ctx context.Context, arg InstallationDecl
 		&i.DeclaredAt,
 		&i.DeclaredKept,
 		&i.Exposure,
+		&i.First,
 	)
 	return i, err
 }

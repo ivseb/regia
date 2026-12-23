@@ -566,6 +566,34 @@ export function Describe({ n }: { n: Notification }) {
           return <Rich k="posture.notif.stopped" params={{ date: str(p.since) }} slots={{ key }} />;
         case "connections_stopped":
           return <>{t("posture.notif.stoppedMany", { count })}</>;
+        case "app_opened":
+          return (
+            <Rich
+              k={
+                !p.waiting
+                  ? "posture.notif.opened"
+                  : p.security
+                    ? "posture.notif.openedConfirm"
+                    : "posture.notif.openedWaiting"
+              }
+              params={{ environment: str(p.environment) }}
+              slots={{ key }}
+            />
+          );
+        case "apps_opened":
+          return <>{t("posture.notif.openedMany", { count })}</>;
+        case "release_unapproved":
+          return count > 1 ? (
+            <Rich k="posture.notif.unapprovedOfApp" params={{ count }} slots={{ key }} />
+          ) : (
+            <Rich
+              k={p.asked ? "posture.notif.refused" : "posture.notif.unapproved"}
+              params={{ version: str(p.version), environment: str(p.environment) }}
+              slots={{ key }}
+            />
+          );
+        case "releases_unapproved":
+          return <>{t("posture.notif.unapprovedMany", { count })}</>;
         case "pipeline_key_soon":
         case "pipeline_key_ended":
           return (
@@ -603,6 +631,13 @@ export function Describe({ n }: { n: Notification }) {
   }
   return <>{n.kind}</>;
 }
+
+/** Un avviso che nomina un'applicazione ne apre la scheda; la sicurezza apre la sua pagina quando deve decidere lì. */
+const opensReach = ({ payload: p }: Notification) =>
+  p.event === "apps_opened" || (p.event === "app_opened" && !!p.security && !!p.waiting);
+const opensUnapproved = ({ payload: p }: Notification) =>
+  p.event === "releases_unapproved" || (p.event === "release_unapproved" && !!p.security);
+const APP_TABS: Record<string, "production" | "gate"> = { app_opened: "production", release_unapproved: "gate" };
 
 /** Gli avvisi che si aprono nella pagina dei collegamenti. */
 const LINK_EVENTS = ["connection_stopped", "connections_stopped", "pipeline_key_soon", "pipeline_key_ended"];
@@ -805,6 +840,24 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
         >
           {body}
         </Link>
+      ) : opensReach(n) ? (
+        <Link
+          to="/devsecops/reach"
+          search={n.payload.waiting ? { view: "missing" } : { all: true }}
+          className={cls}
+          onClick={() => onOpen(n)}
+        >
+          {body}
+        </Link>
+      ) : opensUnapproved(n) ? (
+        <Link
+          to="/devsecops/posture"
+          search={{ all: true, open: "unapproved" }}
+          className={cls}
+          onClick={() => onOpen(n)}
+        >
+          {body}
+        </Link>
       ) : n.kind === "vulnerability" && ["protection_soon", "protection_ended"].includes(str(n.payload.event)) ? (
         <Link to="/devsecops/reach" search={{ view: "protections" }} className={cls} onClick={() => onOpen(n)}>
           {body}
@@ -853,6 +906,16 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
           to="/e/$key"
           params={{ key: n.element_key }}
           search={{ tab: "status" }}
+          className={cls}
+          onClick={() => onOpen(n)}
+        >
+          {body}
+        </Link>
+      ) : n.element_key && APP_TABS[str(n.payload.event)] ? (
+        <Link
+          to="/e/$key"
+          params={{ key: n.element_key }}
+          search={{ tab: APP_TABS[str(n.payload.event)] }}
           className={cls}
           onClick={() => onOpen(n)}
         >

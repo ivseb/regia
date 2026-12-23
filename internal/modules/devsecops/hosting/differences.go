@@ -111,19 +111,20 @@ func (p pending) changes() []Change {
 }
 
 // differences raccoglie ciò che la pipeline dice e che non coincide con ciò che vale. In testa ciò che risulta più esposto.
+// Senza everywhere guarda la produzione, più ciò che si apre a Internet ovunque: un collaudo aperto è una porta come le altre.
 func differences(all []install, platforms []hostingsql.PlatformsRow, guards declared.Guards, everywhere bool) ([]Difference, error) {
 	book := newPlatformBook(platforms, guards)
 	out := []Difference{}
 	at := map[string]int{}
 	for _, i := range all {
-		if len(i.Declared) == 0 || i.DeclaredKept || (!everywhere && !i.IsProduction) {
+		if len(i.Declared) == 0 || i.DeclaredKept {
 			continue
 		}
 		p, err := book.pending(i.AddressList, i.Declared, i.PlatformID, i.PlatformSaid)
 		if err != nil {
 			return nil, err
 		}
-		if !p.any() {
+		if !p.any() || (!everywhere && !i.IsProduction && !p.opens) {
 			continue
 		}
 		key := p.key()

@@ -34,6 +34,8 @@ type Upstream interface {
 	RecomputeDora(ctx context.Context, tx pgx.Tx, full bool) (RecomputeReport, error)
 	NoticeProtections(ctx context.Context, tx pgx.Tx, days int) (int, error)
 	NoticeConnections(ctx context.Context, tx pgx.Tx) (int, error)
+	NoticeOpened(ctx context.Context, tx pgx.Tx) (int, error)
+	NoticeUnapproved(ctx context.Context, tx pgx.Tx) (int, error)
 }
 
 // New compone il servizio con quelli dei pacchetti su cui si appoggia.

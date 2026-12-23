@@ -62,6 +62,16 @@ func Openest(list []Address) string {
 	return best
 }
 
+// Opens dice se il rilascio porta su Internet un'installazione che finora non risultava aperta, anche quando deve ancora
+// confermarlo una persona. Se prima non si sapeva niente conta solo il primo rilascio: negli altri casi l'applicazione
+// può essere aperta da anni, e lo si è soltanto scoperto.
+func Opens(cur []Address, before, now Declaration, first bool) bool {
+	if Openest(now.Addresses) != Exposures[0] || Openest(before.Addresses) == Exposures[0] || Openest(cur) == Exposures[0] {
+		return false
+	}
+	return first || slices.ContainsFunc(cur, func(a Address) bool { return a.Exposure != "" })
+}
+
 // AddressKey confronta gli indirizzi come li scrivono le persone: senza schema, maiuscole e barra finale.
 func AddressKey(s string) string {
 	s = strings.TrimSpace(s)

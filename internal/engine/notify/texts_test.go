@@ -37,6 +37,17 @@ func TestDescribeInBothLanguages(t *testing.T) {
 			"1 vulnerabilità su REQ-7 scadute (alta), la più vecchia da 9 giorni", "1 vulnerability on REQ-7 overdue (alta), the oldest for 9 days"},
 		{item(KindVulnerability, map[string]any{"event": "vuln_due_soon", "count": float64(4), "due": "2026-12-01"}),
 			"4 vulnerabilità su REQ-7 scadono entro il 2026-12-01", "4 vulnerabilities on REQ-7 are due by 2026-12-01"},
+		{item(KindVulnerability, map[string]any{"event": "app_opened", "environment": "prod"}),
+			"Con l'ultimo rilascio REQ-7 si raggiunge da Internet (prod)", "Since its latest release REQ-7 can be reached from the Internet (prod)"},
+		{item(KindVulnerability, map[string]any{"event": "app_opened", "environment": "prod", "waiting": true}),
+			"L'ultimo rilascio dice che REQ-7 si raggiunge da Internet (prod), a Regia risulta di no: la sicurezza deve confermarlo",
+			"The latest release says REQ-7 can be reached from the Internet (prod), Regia says otherwise: security has to confirm it"},
+		{item(KindVulnerability, map[string]any{"event": "release_unapproved", "version": "2.0", "environment": "prod", "count": float64(1)}),
+			"REQ-7 2.0 è in uso (prod) senza aver chiesto il via libera", "REQ-7 2.0 is in use (prod) and nobody asked for the go-ahead"},
+		{item(KindVulnerability, map[string]any{"event": "release_unapproved", "version": "2.0", "environment": "prod", "asked": true, "count": float64(1)}),
+			"REQ-7 2.0 è in uso (prod) anche se il via libera era stato negato", "REQ-7 2.0 is in use (prod) although the go-ahead had been refused"},
+		{item(KindVulnerability, map[string]any{"event": "release_unapproved", "version": "2.0", "count": float64(2)}),
+			"2 versioni di REQ-7 sono andate in uso senza il via libera", "2 versions of REQ-7 have gone into use without the go-ahead"},
 		{Item{Kind: KindMention, Payload: map[string]any{}}, "Sistema ti ha menzionato in un elemento", "System mentioned you in an item"},
 	}
 	for _, c := range cases {
@@ -71,5 +82,26 @@ func TestComposeInRecipientLanguage(t *testing.T) {
 	}
 	if sub, _ = m.compose(i18n.It, two); sub != "[Regia] 2 nuove notifiche" {
 		t.Errorf("oggetto con più notifiche in italiano: %q", sub)
+	}
+}
+
+// TestReleaseNoticeLinks: la sicurezza apre la sua pagina, chi risponde dell'applicazione la scheda dell'applicazione.
+func TestReleaseNoticeLinks(t *testing.T) {
+	m := &Mailer{baseURL: "https://regia.example"}
+	for _, c := range []struct {
+		payload map[string]any
+		want    string
+	}{
+		{map[string]any{"event": "app_opened"}, "/e/APP-1?tab=production"},
+		{map[string]any{"event": "app_opened", "security": true}, "/e/APP-1?tab=production"},
+		{map[string]any{"event": "app_opened", "security": true, "waiting": true}, "/devsecops/reach?view=missing"},
+		{map[string]any{"event": "apps_opened"}, "/devsecops/reach?all=1"},
+		{map[string]any{"event": "release_unapproved"}, "/e/APP-1?tab=gate"},
+		{map[string]any{"event": "release_unapproved", "security": true}, "/devsecops/posture?all=1&open=unapproved"},
+		{map[string]any{"event": "releases_unapproved"}, "/devsecops/posture?all=1&open=unapproved"},
+	} {
+		if got := m.itemLink(Item{Kind: KindVulnerability, ElementKey: "APP-1", Payload: c.payload}); got != m.baseURL+c.want {
+			t.Errorf("%v: %s, atteso %s", c.payload, got, c.want)
+		}
 	}
 }

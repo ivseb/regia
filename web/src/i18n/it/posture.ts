@@ -348,6 +348,16 @@ export default {
     one: "Un'applicazione ha appena smesso di mandare dati a Regia",
     other: "{count} applicazioni hanno appena smesso di mandare dati a Regia",
   },
+  "posture.notif.opened": "Con l'ultimo rilascio {key} <f>si raggiunge da Internet</f> ({environment})",
+  "posture.notif.openedConfirm":
+    "L'ultimo rilascio dice che {key} si raggiunge da Internet ({environment}), a Regia risulta di no: <f>va confermato</f>",
+  "posture.notif.openedWaiting":
+    "L'ultimo rilascio dice che {key} si raggiunge da Internet ({environment}), a Regia risulta di no: <f>la sicurezza deve confermarlo</f>",
+  "posture.notif.openedMany": "Gli ultimi rilasci hanno aperto a Internet {count} applicazioni",
+  "posture.notif.unapproved": "{key} {version} è in uso ({environment}) <f>senza aver chiesto il via libera</f>",
+  "posture.notif.refused": "{key} {version} è in uso ({environment}) <f>anche se il via libera era stato negato</f>",
+  "posture.notif.unapprovedOfApp": "{count} versioni di {key} sono andate in uso <f>senza il via libera</f>",
+  "posture.notif.unapprovedMany": "{count} versioni sono appena andate in uso senza il via libera",
   "posture.notif.keySoon": "La chiave con cui {key} manda dati a Regia scade il {date}: creane una nuova",
   "posture.notif.keyEnded": "La chiave con cui {key} mandava dati a Regia è scaduta il {date}: creane una nuova",
   "posture.m.links": {

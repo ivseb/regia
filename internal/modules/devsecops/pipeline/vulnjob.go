@@ -36,6 +36,9 @@ type VulnReport struct {
 	ProtectionNotices int `json:"protection_notices"`
 	// ConnectionNotices: applicazioni che hanno appena smesso di mandare dati.
 	ConnectionNotices int `json:"connection_notices"`
+	// OpenedNotices e UnapprovedNotices: applicazioni che un rilascio ha aperto a Internet, o messo in uso senza il via libera.
+	OpenedNotices     int `json:"opened_notices"`
+	UnapprovedNotices int `json:"unapproved_notices"`
 }
 
 func (r *VulnReport) add(o VulnReport) {
@@ -49,10 +52,13 @@ func (r *VulnReport) add(o VulnReport) {
 	r.LateSteps += o.LateSteps
 	r.ProtectionNotices += o.ProtectionNotices
 	r.ConnectionNotices += o.ConnectionNotices
+	r.OpenedNotices += o.OpenedNotices
+	r.UnapprovedNotices += o.UnapprovedNotices
 }
 
 func (r VulnReport) total() int {
-	return r.Recomputed + r.ExpiredExceptions + r.ExceptionNotices + r.Notifications + r.StatementsEnded + r.LateSteps + r.ProtectionNotices + r.ConnectionNotices
+	return r.Recomputed + r.ExpiredExceptions + r.ExceptionNotices + r.Notifications + r.StatementsEnded + r.LateSteps + r.ProtectionNotices + r.ConnectionNotices +
+		r.OpenedNotices + r.UnapprovedNotices
 }
 
 // RunVulnerabilities esegue il job a intervalli finché ctx non è chiuso.
@@ -68,7 +74,8 @@ func (s *Service) RunVulnerabilities(ctx context.Context, d *db.DB, interval tim
 			log.Warn("scadenze e escalation delle vulnerabilità", "error", err)
 		} else if rep.total() > 0 {
 			log.Info("scadenze e escalation delle vulnerabilità", "recomputed", rep.Recomputed, "expired_exceptions", rep.ExpiredExceptions,
-				"exception_notices", rep.ExceptionNotices, "notifications", rep.Notifications, "findings", rep.Findings, "no_recipients", rep.NoRecipients, "statements_ended", rep.StatementsEnded, "late_steps", rep.LateSteps, "protection_notices", rep.ProtectionNotices, "connection_notices", rep.ConnectionNotices)
+				"exception_notices", rep.ExceptionNotices, "notifications", rep.Notifications, "findings", rep.Findings, "no_recipients", rep.NoRecipients, "statements_ended", rep.StatementsEnded, "late_steps", rep.LateSteps, "protection_notices", rep.ProtectionNotices, "connection_notices", rep.ConnectionNotices,
+				"opened_notices", rep.OpenedNotices, "unapproved_notices", rep.UnapprovedNotices)
 		}
 	}
 	if err := s.RealignUndeployed(ctx, d); err != nil {
@@ -158,6 +165,13 @@ func (s *Service) CheckVulnerabilitiesTenant(ctx context.Context, tx pgx.Tx) (Vu
 	}
 	// Applicazioni che hanno smesso di mandare dati e chiavi in scadenza: chi ne risponde lo sa prima di accorgersene.
 	if rep.ConnectionNotices, err = s.Upstream.NoticeConnections(ctx, tx); err != nil {
+		return rep, err
+	}
+	// Che cosa hanno appena cambiato i rilasci: applicazioni aperte a Internet e versioni in uso senza il via libera.
+	if rep.OpenedNotices, err = s.Upstream.NoticeOpened(ctx, tx); err != nil {
+		return rep, err
+	}
+	if rep.UnapprovedNotices, err = s.Upstream.NoticeUnapproved(ctx, tx); err != nil {
 		return rep, err
 	}
 	// Dichiarazioni di triage scadute: i finding tornano da correggere (e ne ricalcola le scadenze).
