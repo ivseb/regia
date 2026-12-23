@@ -48,6 +48,24 @@ export const fleetFiltered = (s: FleetSearch): boolean => !!(s.q || s.area || s.
 export const levelOf = (a: FleetApp): Level =>
   a.when === "never" ? "never" : a.priority === "now" ? "now" : a.priority ? "soon" : "fine";
 
+/** Quanti giorni di calendario mancano, contati dove sta chi guarda: come la data scritta accanto. */
+export function daysTo(iso: string, now: string): number {
+  const day = (s: string) => {
+    const d = new Date(s);
+    return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  };
+  return Math.round((day(iso) - day(now)) / 86_400_000);
+}
+
+/** Di che cosa parla il titolo della mappa: ciò che va corretto subito; se non c'è, ciò che ha comunque una data. */
+export function pressing(items: FleetApp[]): { level: "now" | "soon" | ""; apps: FleetApp[] } {
+  for (const level of ["now", "soon"] as const) {
+    const apps = items.filter((a) => levelOf(a) === level);
+    if (apps.length > 0) return { level, apps };
+  }
+  return { level: "", apps: [] };
+}
+
 /** L'applicazione come sta in un solo ambiente: ciò che gira altrove non conta. */
 function inside(a: FleetApp, env: string): FleetApp | null {
   if (env === UNRELEASED) return a.development ? a : null;

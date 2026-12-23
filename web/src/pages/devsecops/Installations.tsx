@@ -364,7 +364,7 @@ export function ApplicationVersions({ application, manyServices }: { application
             {v.at && <span className="tabular text-muted">{day(v.at)}</span>}
             <span className={v.envs.length ? "" : "text-muted"}>
               {v.envs.length
-                ? tr("environments.versioni.runs_in", { ambienti: v.envs.join(", ") })
+                ? tr("environments.versioni.runs_in", { ambienti: v.envs.map(environmentName).join(", ") })
                 : tr("environments.versioni.does_not_run")}
             </span>
           </li>

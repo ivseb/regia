@@ -120,9 +120,13 @@ export default {
     one: "{count} application out of {total} to fix now.",
     other: "{count} applications out of {total} to fix now.",
   },
+  "fleet.say.soon": {
+    one: "{count} application out of {total} to fix by its date.",
+    other: "{count} applications out of {total} to fix by their date.",
+  },
   "fleet.say.none": {
-    one: "Nothing to fix now: {count} application.",
-    other: "Nothing to fix now across {count} applications.",
+    one: "Nothing to fix: {count} application.",
+    other: "Nothing to fix across {count} applications.",
   },
   "fleet.say.open": { one: "{count} is open to the Internet.", other: "{count} are open to the Internet." },
   "fleet.say.reached": {

@@ -212,6 +212,9 @@ export function pathOn(me: Me | undefined | null, path: string): boolean {
     }
     return [
       "/devsecops/vulnerabilities",
+      // Chi chiede una correzione deve poter vedere se è stata fatta, chi la riceve deve poter rispondere.
+      "/devsecops/actions",
+      "/my-applications",
       "/settings/links",
       "/settings/vulnerabilities",
       "/profile",

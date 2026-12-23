@@ -2,7 +2,7 @@
 import { tr } from "../../i18n/core";
 import { environmentName } from "../../components/environments";
 import { giorno } from "../devsecops/parts";
-import { firstFix, onlyOutside, type Group } from "../../lib/fleet";
+import { daysTo, firstFix, onlyOutside, type Group } from "../../lib/fleet";
 import type { Fix } from "../../api/reachApi";
 import type { FleetApp } from "../../api/fleetApi";
 import { names } from "../reach/parts";
@@ -38,10 +38,6 @@ export function gainText(a: FleetApp): string {
     .filter(Boolean)
     .join(" ");
 }
-
-export const DAY = 86_400_000;
-export const daysTo = (iso: string, now: string): number =>
-  Math.round((Date.parse(iso.slice(0, 10)) - Date.parse(now.slice(0, 10))) / DAY);
 
 /** La scadenza in due righe: la parola e quanto manca. */
 export function dueText(a: FleetApp, now: string): [string, string] {

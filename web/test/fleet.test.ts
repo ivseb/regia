@@ -6,10 +6,12 @@ import {
   byAsset,
   byFix,
   byWhen,
+  daysTo,
   firstFix,
   levelOf,
   onlyOutside,
   picked,
+  pressing,
   split,
   UNRELEASED,
   validateFleet,
@@ -167,4 +169,29 @@ test("indirizzo: valori sconosciuti ignorati, filtri combinati", () => {
     { q: "x", level: "now", group: "fix" },
   );
   assert.deepEqual(ids(picked(all, { level: "soon", zone: "internal" })), ["fuori", "nuova"]);
+});
+
+test("il titolo parla di ciò che è urgente, altrimenti di ciò che ha una data: mai «niente» se qualcosa c'è", () => {
+  const soon = app("soon", { when: "week", priority: "soon" as FleetApp["priority"] });
+  const now = app("now", { when: "late", priority: "now" });
+  assert.equal(pressing([app("fine"), soon, now]).level, "now");
+  assert.deepEqual(
+    pressing([app("fine"), soon]).apps.map((a) => a.application.id),
+    ["soon"],
+  );
+  assert.equal(pressing([app("fine"), app("never", { when: "never" })]).level, "");
+});
+
+test("i giorni che mancano si contano sul calendario di chi guarda, anche subito dopo mezzanotte", () => {
+  const zone = process.env.TZ;
+  process.env.TZ = "Europe/Rome";
+  try {
+    assert.equal(daysTo("2026-12-25T10:00:00Z", "2026-12-23T23:42:00Z"), 1);
+    assert.equal(daysTo("2026-12-25", "2026-12-24T12:00:00Z"), 1);
+    assert.equal(daysTo("2026-03-30T10:00:00Z", "2026-03-28T10:00:00Z"), 2);
+    assert.equal(daysTo("2026-12-20T10:00:00Z", "2026-12-24T10:00:00Z"), -4);
+  } finally {
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+  }
 });

@@ -120,9 +120,13 @@ export default {
     one: "{count} applicazione da correggere subito su {total}.",
     other: "{count} applicazioni da correggere subito su {total}.",
   },
+  "fleet.say.soon": {
+    one: "{count} applicazione da correggere entro la sua data, su {total}.",
+    other: "{count} applicazioni da correggere entro la loro data, su {total}.",
+  },
   "fleet.say.none": {
-    one: "Niente da correggere subito: {count} applicazione.",
-    other: "Niente da correggere subito su {count} applicazioni.",
+    one: "Niente da correggere: {count} applicazione.",
+    other: "Niente da correggere su {count} applicazioni.",
   },
   "fleet.say.open": { one: "{count} è aperta a Internet.", other: "{count} sono aperte a Internet." },
   "fleet.say.reached": { one: "{count} si raggiunge da un'altra.", other: "{count} si raggiungono da un'altra." },

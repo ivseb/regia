@@ -16,6 +16,7 @@ import {
   MAP_GROUPS,
   onlyOutside,
   picked,
+  pressing,
   split,
   within,
   type FleetSearch,
@@ -111,12 +112,14 @@ const important = (a: FleetApp) => a.criticality === "critical" || a.criticality
 function headline(items: FleetApp[], lens: Lens): string {
   if (lens === "importance")
     return tr("fleet.say.important", { count: items.filter(important).length, total: items.length });
-  const now = items.filter((a) => levelOf(a) === "now").length;
-  return now ? tr("fleet.say.now", { count: now, total: items.length }) : tr("fleet.say.none", { count: items.length });
+  const { level, apps } = pressing(items);
+  return level
+    ? tr(`fleet.say.${level}`, { count: apps.length, total: items.length })
+    : tr("fleet.say.none", { count: items.length });
 }
 
 function details(items: FleetApp[], lens: Lens): string {
-  const of = lens === "importance" ? items.filter(important) : items.filter((a) => levelOf(a) === "now");
+  const of = lens === "importance" ? items.filter(important) : pressing(items).apps;
   const say = (k: "open" | "reached" | "outside" | "development", list: FleetApp[]) =>
     list.length > 0 && tr(`fleet.say.${k}`, { count: list.length });
   return [

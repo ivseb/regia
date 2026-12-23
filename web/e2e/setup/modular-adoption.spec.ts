@@ -192,6 +192,8 @@ test("Gruppo pilota · ingresso CVE, menu, permessi, rimozione e ritorno al prof
     await expect(page.locator("a[href='/releases']:visible")).toHaveCount(0);
     await expect(page.locator("a[href='/projects']:visible")).toHaveCount(0);
     await expect(page.getByTestId("apri-assistente")).toHaveCount(0);
+    await page.goto("/devsecops/actions");
+    await expect(page.getByTestId("actions")).toBeVisible();
     await page.goto("/devsecops/vulnerabilities/prepare");
     await expect(page.getByTestId("pipeline-unmapped")).toBeVisible();
     await networkStalled(page);
