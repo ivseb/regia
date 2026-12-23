@@ -17,6 +17,7 @@ import (
 	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
+	"regia/internal/platform/httpwait"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/telemetry"
 )
@@ -113,8 +114,11 @@ func (s *State) Base(mux *http.ServeMux, next http.Handler) http.Handler {
 		ctx = context.WithValue(ctx, keyRequestActor, actor)
 		method, route := telemetry.Method(r.Method), requestRoute(mux, r)
 		ctx, finish := telemetry.Request(ctx, method, route)
-		r = r.WithContext(ctx)
 		sw := &statusWriter{ResponseWriter: w}
+		// Una chiamata al modello può durare più del limite di scrittura del server.
+		ctx, closed := httpwait.With(ctx, sw)
+		defer closed()
+		r = r.WithContext(ctx)
 		sw.Header().Set("X-Request-Id", rid)
 		securityHeaders(sw.Header(), s.Dev)
 
