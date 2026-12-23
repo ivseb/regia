@@ -28,9 +28,13 @@ join ai_settings a on a.tenant_id=l.tenant_id and a.enabled
 where l.state='asked' or l.state='running' and l.lease<now() order by l.asked limit 50;
 
 -- name: ClaimLookup :one
-update discovery_lookups set state='running',looking='',tries=tries+1,lease=now()+interval '15 min'
+update discovery_lookups set state='running',looking='',tries=tries+1,lease=now()+interval '90 sec'
 where discovery_id=sqlc.arg(discovery_id)::uuid and id=sqlc.arg(id)::uuid and (state='asked' or state='running' and lease<now())
 returning tries, question, coalesce(topic_id::text,'')::text as topic_id, repository, production;
+
+-- name: KeepLookup :exec
+update discovery_lookups set lease=now()+interval '90 sec'
+where tenant_id=sqlc.arg(tenant_id)::uuid and discovery_id=sqlc.arg(discovery_id)::uuid and id=sqlc.arg(id)::uuid and state='running';
 
 -- name: LookupProgress :exec
 update discovery_lookups set looking=sqlc.arg(looking) where discovery_id=sqlc.arg(discovery_id)::uuid and id=sqlc.arg(id)::uuid and state='running';

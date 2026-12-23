@@ -14,8 +14,8 @@ import (
 
 const abandonReading = `-- name: AbandonReading :exec
 insert into discovery_readings(tenant_id,discovery_id,source_id,version,member_id,state,error,finished)
-values($1::uuid,$2::uuid,$3::uuid,$4::int,$5::uuid,'failed','access',now())
-on conflict(tenant_id,discovery_id,source_id,version) do update set state='failed',error='access',lease=null,finished=now()
+values($1::uuid,$2::uuid,$3::uuid,$4::int,$5::uuid,'failed',$6,now())
+on conflict(tenant_id,discovery_id,source_id,version) do update set state='failed',error=excluded.error,lease=null,finished=now()
 `
 
 type AbandonReadingParams struct {
@@ -24,6 +24,7 @@ type AbandonReadingParams struct {
 	SourceID    string
 	Version     int32
 	MemberID    string
+	Error       string
 }
 
 func (q *Queries) AbandonReading(ctx context.Context, arg AbandonReadingParams) error {
@@ -33,6 +34,7 @@ func (q *Queries) AbandonReading(ctx context.Context, arg AbandonReadingParams) 
 		arg.SourceID,
 		arg.Version,
 		arg.MemberID,
+		arg.Error,
 	)
 	return err
 }
@@ -105,8 +107,8 @@ func (q *Queries) AssistantState(ctx context.Context, id string) (AssistantState
 
 const claimReading = `-- name: ClaimReading :execrows
 insert into discovery_readings(discovery_id,source_id,version,member_id,state,tries,lease)
-values($1::uuid,$2::uuid,$3::int,app_member(),'running',1,now()+interval '15 min')
-on conflict(tenant_id,discovery_id,source_id,version) do update set state='running',tries=discovery_readings.tries+1,lease=now()+interval '15 min'
+values($1::uuid,$2::uuid,$3::int,app_member(),'running',1,now()+interval '90 sec')
+on conflict(tenant_id,discovery_id,source_id,version) do update set state='running',tries=discovery_readings.tries+1,lease=now()+interval '90 sec'
 where discovery_readings.state='asked' or discovery_readings.state='running' and discovery_readings.lease<now()
 `
 
@@ -127,7 +129,7 @@ func (q *Queries) ClaimReading(ctx context.Context, arg ClaimReadingParams) (int
 const dueReadings = `-- name: DueReadings :many
 select x.tenant_id::text as tenant_id, x.discovery_id::text as discovery_id, x.source_id::text as source_id, x.version, x.member_id::text as member_id, x.tries from (
  select r.tenant_id, r.discovery_id, r.source_id, r.version, r.member_id, r.tries, r.asked as since from discovery_readings r
- where r.state='asked' or r.state='running' and r.lease<now() and r.tries<3
+ where r.state='asked' or r.state='running' and r.lease<now()
  union all
  select d.tenant_id, d.id, s.id, s.version, d.reader_id, 0, s.added from discoveries d
  join lateral (select distinct on(v.id) v.id, v.version, v.private, v.added, v.body, v.kind from discovery_sources v
@@ -211,6 +213,28 @@ func (q *Queries) GithubRepositoryIsUnique(ctx context.Context, repo string) (bo
 	var column_1 bool
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const keepReading = `-- name: KeepReading :exec
+update discovery_readings set lease=now()+interval '90 sec'
+where tenant_id=$1::uuid and discovery_id=$2::uuid and source_id=$3::uuid and version=$4::int and state='running'
+`
+
+type KeepReadingParams struct {
+	TenantID    string
+	DiscoveryID string
+	SourceID    string
+	Version     int32
+}
+
+func (q *Queries) KeepReading(ctx context.Context, arg KeepReadingParams) error {
+	_, err := q.db.Exec(ctx, keepReading,
+		arg.TenantID,
+		arg.DiscoveryID,
+		arg.SourceID,
+		arg.Version,
+	)
+	return err
 }
 
 const readings = `-- name: Readings :many

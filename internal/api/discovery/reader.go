@@ -23,6 +23,8 @@ const (
 	readersAtOnce = 3
 	readingTries  = 2
 	readingTime   = 14 * time.Minute
+	// maxInterruptions: oltre questi tentativi una lettura interrotta si chiude, altrimenti resterebbe in corso per sempre.
+	maxInterruptions = 3
 )
 
 var readingSlots = make(chan struct{}, readersAtOnce)
@@ -103,9 +105,12 @@ func (s *Server) readDue(ctx context.Context) (int, error) {
 func (s *Server) readOne(ctx context.Context, d dsc.DueReading) (bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, readingTime)
 	defer cancel()
+	if d.Tries >= maxInterruptions {
+		return false, dsc.AbandonReading(ctx, s.DB.Owner, d, "timeout")
+	}
 	actor, lang, err := s.Assistant.MemberActor(ctx, d.TenantID, d.MemberID)
 	if errors.Is(err, ai.ErrForbidden) {
-		return false, dsc.AbandonReading(ctx, s.DB.Owner, d)
+		return false, dsc.AbandonReading(ctx, s.DB.Owner, d, "access")
 	}
 	if err != nil {
 		return false, err
@@ -113,11 +118,12 @@ func (s *Server) readOne(ctx context.Context, d dsc.DueReading) (bool, error) {
 	e := &discoveryEnv{ctx: i18n.WithLang(ctx, lang), actor: actor, p: &auth.Principal{TenantID: d.TenantID, MemberID: d.MemberID, AccountID: actor.AccountID, MemberType: "standard"}}
 	in, room, ok, err := s.claimReading(e, d)
 	if err != nil && ignoreGone(err) == nil {
-		return false, dsc.AbandonReading(ctx, s.DB.Owner, d)
+		return false, dsc.AbandonReading(ctx, s.DB.Owner, d, "access")
 	}
 	if err != nil || !ok {
 		return false, err
 	}
+	defer s.keepLease(ctx, func(ctx context.Context) error { return dsc.KeepReading(ctx, s.DB.Owner, d) })()
 	run := &dai.Run{TenantID: d.TenantID, Actor: actor, Lang: lang, Room: room}
 	found, failure := s.discoveryAI().Read(ctx, run, in)
 	// L'esito si scrive anche se il tempo è finito: altrimenti la lettura resterebbe in corso fino alla scadenza.

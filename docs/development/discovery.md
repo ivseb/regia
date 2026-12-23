@@ -15,7 +15,7 @@ Discovery è lo spazio che precede il demand: interviste, documenti e note racco
   - `discovery_document.go`: scelte e cose che servono;
   - `discovery_publish.go`: da candidato a richiesta di demand (`publish`) e da richiesta a progetto (`project`, `transfer`);
   - `assistant_edit.go`: lettura di una fonte, decisione sulle proposte, impostazioni dell'AI;
-  - `reader.go`: le letture in background; `lookup.go`: le ricerche nel codice in background;
+  - `reader.go`: le letture in background; `lookup.go`: le ricerche nel codice in background; `lease.go`: il rinnovo della prenotazione, che dura 90 secondi perché un lavoro interrotto da un riavvio riparta subito;
   - `discovery_ai.go`, `assist_work.go`, `assist_docs.go`: `POST /discovery/{id}/assist`, cioè domande (`ask`), riordino (`tidy`) e preparazione di un incontro (`prepare`);
   - `discovery_context.go`, `discovery_related.go`: ciò che Regia sa dell'azienda, con i permessi di chi chiede.
 - Rotte: `GET|POST /discovery`, `GET|POST /discovery/{id}`, `GET /discovery/{id}/history/{entry}`, `POST /discovery/{id}/assist`, `GET /discovery/{id}/suggestions`, `GET /discovery/{id}/chats`, `GET|DELETE /discovery/{id}/chats/{chat}`.

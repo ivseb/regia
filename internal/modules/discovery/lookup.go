@@ -136,6 +136,11 @@ func ClaimLookup(ctx context.Context, tx pgx.Tx, d DueLookup) (l Lookup, tries i
 	return Lookup{ID: d.ID, Question: r.Question, TopicID: r.TopicID, Repository: r.Repository, Production: r.Production}, int(r.Tries), err
 }
 
+// KeepLookup rinnova la prenotazione di una ricerca in corso. Va chiamata con la connessione di servizio.
+func KeepLookup(ctx context.Context, conn discoverysql.DBTX, d DueLookup) error {
+	return discoverysql.New(conn).KeepLookup(ctx, discoverysql.KeepLookupParams{TenantID: d.TenantID, DiscoveryID: d.DiscoveryID, ID: d.ID})
+}
+
 // LookupProgress segna che cosa si sta leggendo.
 func LookupProgress(ctx context.Context, tx pgx.Tx, d DueLookup, looking string) error {
 	return discoverysql.New(tx).LookupProgress(ctx, discoverysql.LookupProgressParams{DiscoveryID: d.DiscoveryID, ID: d.ID, Looking: looking})

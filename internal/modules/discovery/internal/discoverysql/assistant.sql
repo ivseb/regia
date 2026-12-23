@@ -16,9 +16,13 @@ where discovery_readings.state in ('failed','done');
 
 -- name: ClaimReading :execrows
 insert into discovery_readings(discovery_id,source_id,version,member_id,state,tries,lease)
-values(sqlc.arg(discovery_id)::uuid,sqlc.arg(source_id)::uuid,sqlc.arg(version)::int,app_member(),'running',1,now()+interval '15 min')
-on conflict(tenant_id,discovery_id,source_id,version) do update set state='running',tries=discovery_readings.tries+1,lease=now()+interval '15 min'
+values(sqlc.arg(discovery_id)::uuid,sqlc.arg(source_id)::uuid,sqlc.arg(version)::int,app_member(),'running',1,now()+interval '90 sec')
+on conflict(tenant_id,discovery_id,source_id,version) do update set state='running',tries=discovery_readings.tries+1,lease=now()+interval '90 sec'
 where discovery_readings.state='asked' or discovery_readings.state='running' and discovery_readings.lease<now();
+
+-- name: KeepReading :exec
+update discovery_readings set lease=now()+interval '90 sec'
+where tenant_id=sqlc.arg(tenant_id)::uuid and discovery_id=sqlc.arg(discovery_id)::uuid and source_id=sqlc.arg(source_id)::uuid and version=sqlc.arg(version)::int and state='running';
 
 -- name: FinishReading :exec
 update discovery_readings set state=sqlc.arg(state),error=sqlc.arg(error),lease=null,finished=case when sqlc.arg(state)='asked' then null else now() end
@@ -26,13 +30,13 @@ where discovery_id=sqlc.arg(discovery_id)::uuid and source_id=sqlc.arg(source_id
 
 -- name: AbandonReading :exec
 insert into discovery_readings(tenant_id,discovery_id,source_id,version,member_id,state,error,finished)
-values(sqlc.arg(tenant_id)::uuid,sqlc.arg(discovery_id)::uuid,sqlc.arg(source_id)::uuid,sqlc.arg(version)::int,sqlc.arg(member_id)::uuid,'failed','access',now())
-on conflict(tenant_id,discovery_id,source_id,version) do update set state='failed',error='access',lease=null,finished=now();
+values(sqlc.arg(tenant_id)::uuid,sqlc.arg(discovery_id)::uuid,sqlc.arg(source_id)::uuid,sqlc.arg(version)::int,sqlc.arg(member_id)::uuid,'failed',sqlc.arg(error),now())
+on conflict(tenant_id,discovery_id,source_id,version) do update set state='failed',error=excluded.error,lease=null,finished=now();
 
 -- name: DueReadings :many
 select x.tenant_id::text as tenant_id, x.discovery_id::text as discovery_id, x.source_id::text as source_id, x.version, x.member_id::text as member_id, x.tries from (
  select r.tenant_id, r.discovery_id, r.source_id, r.version, r.member_id, r.tries, r.asked as since from discovery_readings r
- where r.state='asked' or r.state='running' and r.lease<now() and r.tries<3
+ where r.state='asked' or r.state='running' and r.lease<now()
  union all
  select d.tenant_id, d.id, s.id, s.version, d.reader_id, 0, s.added from discoveries d
  join lateral (select distinct on(v.id) v.id, v.version, v.private, v.added, v.body, v.kind from discovery_sources v

@@ -195,6 +195,7 @@ func (r *lookupRun) search() error {
 	if err := r.s.discoveryTx(r.e, false, r.prepare); err != nil {
 		return err
 	}
+	defer r.s.keepLease(r.e.ctx, func(ctx context.Context) error { return dsc.KeepLookup(ctx, r.s.DB.Owner, r.due) })()
 	in := dai.CodeInput{Goal: r.goal, Question: r.lookup.Question, Known: r.known, Looking: r.progress}
 	webs := make([]string, len(r.targets))
 	for i, t := range r.targets {

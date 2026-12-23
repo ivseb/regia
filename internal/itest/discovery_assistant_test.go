@@ -3,13 +3,19 @@
 package itest
 
 import (
+	"context"
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	pgx "github.com/jackc/pgx/v5"
+
 	"regia/internal/devtools/fakeai"
+	dsc "regia/internal/modules/discovery"
+	"regia/internal/platform/db"
 )
 
 const discoveryNote = "Gli Acquisti approvano ogni ordine a mano\nSecondo me il fornitore è lento\nVorrei vedere lo stato senza telefonare\nSenti Carla del controllo di gestione\nChi firma quando il responsabile manca?"
@@ -138,6 +144,58 @@ func TestDiscoveryReadingAndVerdicts(t *testing.T) {
 	}
 	if g := e.suggestions(e.owner, source)["opinion"]; g["state"] != "discarded" {
 		t.Fatal(g)
+	}
+}
+
+// Un riavvio del servizio interrompe la lettura: un altro giro la riprende appena la prenotazione scade, senza aspettare
+// il tempo massimo di una lettura, e dopo troppe interruzioni la chiude.
+func TestDiscoveryInterruptedReading(t *testing.T) {
+	e := newNotebookEnv(t, "dbreak")
+	discoveryModel(e.sgEnv)
+	ctx := context.Background()
+	add := func(title string) dsc.DueReading {
+		id := e.send(e.owner, 3, "source", map[string]any{"kind": "document", "title": title, "text": discoveryNote + "\n" + title, "consent": true}, 200)["id"].(string)
+		return dsc.DueReading{TenantID: e.tenantID, DiscoveryID: path.Base(e.url), SourceID: id, MemberID: e.owner.member, Version: 1}
+	}
+	resumed, broken, next := add("Ripresa"), add("Interrotta"), add("Nuova")
+	leaseLeft := func(d dsc.DueReading) (left float64) {
+		t.Helper()
+		if err := testDB.Owner.QueryRow(ctx, `select extract(epoch from lease-now())::float8 from discovery_readings where source_id=$1`, d.SourceID).Scan(&left); err != nil {
+			t.Fatal(err)
+		}
+		return left
+	}
+	for _, d := range []dsc.DueReading{resumed, broken} {
+		if err := testDB.InTenant(ctx, e.tenantID, db.TenantOpts{Member: e.owner.member}, func(tx pgx.Tx) error {
+			ok, err := dsc.ClaimReading(ctx, tx, d)
+			if err == nil && !ok {
+				t.Error("lettura non presa")
+			}
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if left := leaseLeft(d); left <= 30 || left > 120 {
+			t.Fatalf("la prenotazione dura %v secondi", left)
+		}
+	}
+	expire := func(d dsc.DueReading, tries int) {
+		t.Helper()
+		if _, err := testDB.Owner.Exec(ctx, `update discovery_readings set lease=now()-interval '1 sec',tries=$2 where source_id=$1`, d.SourceID, tries); err != nil {
+			t.Fatal(err)
+		}
+	}
+	expire(resumed, 1)
+	if err := dsc.KeepReading(ctx, testDB.Owner, resumed); err != nil || leaseLeft(resumed) <= 30 {
+		t.Fatal("prenotazione non rinnovata", err)
+	}
+	expire(resumed, 1)
+	expire(broken, 3)
+	e.send(e.owner, 1, "read", map[string]any{"id": next.SourceID, "consent": true}, 200)
+	e.waitReading(e.owner, resumed.SourceID, "done")
+	e.waitReading(e.owner, next.SourceID, "done")
+	if got := e.waitReading(e.owner, broken.SourceID, "failed"); got["error"] != "timeout" {
+		t.Fatal(got)
 	}
 }
 

@@ -112,13 +112,13 @@ func DueReadings(ctx context.Context, conn discoverysql.DBTX, limit int32) ([]Du
 	return out, nil
 }
 
-// AbandonReading chiude una lettura che non si può più fare a nome di chi l'ha chiesta. Va chiamata con la connessione di servizio.
-func AbandonReading(ctx context.Context, conn discoverysql.DBTX, d DueReading) error {
+// AbandonReading chiude una lettura che non si può più fare, con il motivo. Va chiamata con la connessione di servizio.
+func AbandonReading(ctx context.Context, conn discoverysql.DBTX, d DueReading, reason string) error {
 	v, err := sqlval.Int32(d.Version)
 	if err != nil {
 		return err
 	}
-	return discoverysql.New(conn).AbandonReading(ctx, discoverysql.AbandonReadingParams{TenantID: d.TenantID, DiscoveryID: d.DiscoveryID, SourceID: d.SourceID, Version: v, MemberID: d.MemberID})
+	return discoverysql.New(conn).AbandonReading(ctx, discoverysql.AbandonReadingParams{TenantID: d.TenantID, DiscoveryID: d.DiscoveryID, SourceID: d.SourceID, Version: v, MemberID: d.MemberID, Error: reason})
 }
 
 // ClaimReading prende una lettura; false se nel frattempo l'ha presa un altro.
@@ -129,6 +129,15 @@ func ClaimReading(ctx context.Context, tx pgx.Tx, d DueReading) (bool, error) {
 	}
 	n, err := discoverysql.New(tx).ClaimReading(ctx, discoverysql.ClaimReadingParams{DiscoveryID: d.DiscoveryID, SourceID: d.SourceID, Version: v})
 	return n == 1, err
+}
+
+// KeepReading rinnova la prenotazione di una lettura in corso. Va chiamata con la connessione di servizio.
+func KeepReading(ctx context.Context, conn discoverysql.DBTX, d DueReading) error {
+	v, err := sqlval.Int32(d.Version)
+	if err != nil {
+		return err
+	}
+	return discoverysql.New(conn).KeepReading(ctx, discoverysql.KeepReadingParams{TenantID: d.TenantID, DiscoveryID: d.DiscoveryID, SourceID: d.SourceID, Version: v})
 }
 
 // FinishReading chiude una lettura: done, failed con il motivo, o asked per riprovare.

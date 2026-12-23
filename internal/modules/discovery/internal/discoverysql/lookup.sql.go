@@ -12,7 +12,7 @@ import (
 )
 
 const claimLookup = `-- name: ClaimLookup :one
-update discovery_lookups set state='running',looking='',tries=tries+1,lease=now()+interval '15 min'
+update discovery_lookups set state='running',looking='',tries=tries+1,lease=now()+interval '90 sec'
 where discovery_id=$1::uuid and id=$2::uuid and (state='asked' or state='running' and lease<now())
 returning tries, question, coalesce(topic_id::text,'')::text as topic_id, repository, production
 `
@@ -190,6 +190,22 @@ func (q *Queries) InsertLookup(ctx context.Context, arg InsertLookupParams) (str
 	var id string
 	err := row.Scan(&id)
 	return id, err
+}
+
+const keepLookup = `-- name: KeepLookup :exec
+update discovery_lookups set lease=now()+interval '90 sec'
+where tenant_id=$1::uuid and discovery_id=$2::uuid and id=$3::uuid and state='running'
+`
+
+type KeepLookupParams struct {
+	TenantID    string
+	DiscoveryID string
+	ID          string
+}
+
+func (q *Queries) KeepLookup(ctx context.Context, arg KeepLookupParams) error {
+	_, err := q.db.Exec(ctx, keepLookup, arg.TenantID, arg.DiscoveryID, arg.ID)
+	return err
 }
 
 const lookupProgress = `-- name: LookupProgress :exec
