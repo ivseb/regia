@@ -16,7 +16,9 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/work/core"
+	"regia/internal/modules/work/epic"
 	"regia/internal/modules/work/items"
+	"regia/internal/platform/modules"
 )
 
 //go:embed starter/*.json
@@ -36,13 +38,20 @@ func Register(eng *engine.Service) *Service {
 	eng.Facts(core.ImpactType, s.DeliveryFacts)
 	eng.Facts(core.RequestType, s.DeliveryFacts)
 	eng.Facts(core.WorkPackageType, s.DeliveryFacts)
+	for _, typ := range []string{core.ImpactType, core.RequestType, core.WorkPackageType} {
+		eng.FactModule(typ, modules.Work, "epic", "progress", "open_epics")
+	}
+	eng.ActionModule(modules.Work, core.ActionCreateEpic, core.ActionSprintStart, core.ActionSprintClose)
 	eng.Action(core.ActionCreateEpic, s.ActionCreateEpic)
 	eng.Action(core.ActionSprintStart, s.ActionSprintStart)
 	eng.Action(core.ActionSprintClose, s.ActionSprintClose, checkSprintClose)
 	eng.OnTransition(s.AfterTransition)
 	eng.OnTransition(items.RequireDefectVerification)
-	eng.OnTransition(s.TakeOnTriage) // «Prendi in carico» assegna anche il Responsabile (take_ownership.go)
-	eng.OnTransition(s.StartEpic)    // la prima story che parte avvia l'epic (epic_setup.go)
+	eng.OnTransition(s.TakeOnTriage)     // «Prendi in carico» assegna anche il Responsabile (take_ownership.go)
+	eng.OnTransition(s.StartEpic)        // la prima story che parte avvia l'epic (epic_setup.go)
+	eng.OnTransition(s.CompletePackages) // finiti gli epic, il work package li segue se l'organizzazione lo vuole
+	eng.Link(engine.ElementLink{Key: epic.LinkEpicsComplete, Kind: engine.LinkMove, From: core.TypeEpic, To: core.WorkPackageType,
+		FromMeaning: "done", ToMeaning: "done"})
 	describe(eng)
 	for _, f := range processFiles {
 		raw, err := starters.ReadFile("starter/" + f)
@@ -79,6 +88,10 @@ func describe(eng *engine.Service) {
 	}
 	eng.DescribeFactsModule("work", item...)
 	eng.DescribeFacts(core.TypeEpic, append(item, engine.FactInfo{Key: "progress", Name: "Avanzamento (% di story chiuse)", Kind: "number", Example: "100"})...)
+	for _, t := range []string{core.TypeEpic, core.TypeStory, core.TypeTask, core.TypeBug} {
+		eng.InputFacts(t, "assignee", "sprint")
+	}
+	eng.InputFacts(core.TypeSprint, "start", "end")
 	eng.DescribeFacts(core.TypeSprint,
 		engine.FactInfo{Key: "start", Name: "Data di inizio", Kind: "date"},
 		engine.FactInfo{Key: "end", Name: "Data di fine", Kind: "date"},

@@ -330,6 +330,32 @@ func (q *Queries) ItemSprintRef(ctx context.Context, sourceID string) (ItemSprin
 	return i, err
 }
 
+const packagesOfEpic = `-- name: PackagesOfEpic :many
+select w.element_id::text from elements ep
+join ext_work_package w on w.tenant_id = ep.tenant_id and (w.element_id = ep.parent_id or w.impact_id = ep.parent_id)
+where ep.id = $1::uuid and ep.parent_id is not null
+`
+
+func (q *Queries) PackagesOfEpic(ctx context.Context, epicID string) ([]string, error) {
+	rows, err := q.db.Query(ctx, packagesOfEpic, epicID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var w_element_id string
+		if err := rows.Scan(&w_element_id); err != nil {
+			return nil, err
+		}
+		items = append(items, w_element_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const requestEpics = `-- name: RequestEpics :many
 select ep.id from delivery_impacts x
 join elements ep on ep.tenant_id = x.tenant_id and ep.parent_id = x.element_id and ep.deleted_at is null and (ep.confidential_root_id is null or conf_viewer_ok(ep.confidential_root_id))

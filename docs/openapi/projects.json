@@ -2116,6 +2116,9 @@
           "kind": {
             "type": "string"
           },
+          "offer": {
+            "type": "string"
+          },
           "parent_id": {
             "type": [
               "string",
@@ -2618,6 +2621,9 @@
             "type": "string"
           },
           "kind": {
+            "type": "string"
+          },
+          "offer": {
             "type": "string"
           },
           "own_epics": {

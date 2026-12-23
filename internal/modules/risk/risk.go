@@ -24,6 +24,7 @@ import (
 	"regia/internal/modules/risk/overview"
 	"regia/internal/modules/risk/providers"
 	"regia/internal/modules/risk/risks"
+	"regia/internal/platform/modules"
 	"regia/internal/platform/rbac"
 )
 
@@ -34,9 +35,11 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 	s := newService()
 	*s.coreService = core.Service{Eng: eng, Ap: ap, Now: time.Now}
 	eng.Facts(core.RiskType, s.RiskFacts)
+	eng.FixedPhases(core.RiskType, "In trattamento")
 	eng.Facts(core.IncidentType, s.IncidentFacts)
 	eng.Facts(core.ProviderType, s.ProviderFacts)
 	eng.Facts(core.AppType, s.AppFacts)
+	eng.FactModule(core.AppType, modules.GRC, "ict_suppliers", "risks_over_threshold")
 	eng.Action(core.ActionAcceptance, s.ActionAcceptance, core.CheckIn(core.AcceptanceRefs, "stadio dell'accettazione"))
 	eng.Action(core.ActionIncident, s.ActionIncident, core.CheckIn(core.IncidentRefs, "stadio dell'incidente"))
 	if ap != nil {
@@ -56,6 +59,8 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 
 func describe(eng *engine.Service) {
 	treat := []string{"mitigate", "accept", "transfer", "avoid"}
+	eng.InputFacts(core.RiskType, "treatment", "treatment_plan", "treatment_due", "review", "category")
+	eng.InputFacts(core.IncidentType, "affected_customers", "affected_customers_pct", "downtime_minutes", "data_loss", "financial_impact", "member_states", "reputational_impact")
 	eng.DescribeFacts(core.RiskType,
 		engine.FactInfo{Key: "inherent_score", Name: "Punteggio del rischio inerente", Kind: "number", Example: "12"},
 		engine.FactInfo{Key: "inherent_level", Name: "Livello del rischio inerente", Kind: "text", Example: "high"},

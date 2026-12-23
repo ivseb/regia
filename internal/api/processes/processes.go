@@ -114,7 +114,7 @@ func (s *Server) saveDraft(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	var out *engine.ProcessInfo
 	err := s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		var err error
-		out, err = s.Engine.SaveDraft(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"), in.Definition, in.Notes)
+		out, err = s.Engine.SaveDraftWith(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"), in.Definition, in.Notes, in.Changes)
 		return err
 	})
 	if err != nil {
@@ -122,6 +122,40 @@ func (s *Server) saveDraft(w http.ResponseWriter, r *http.Request, p *auth.Princ
 		return
 	}
 	shared.WriteJSON(w, http.StatusOK, out)
+}
+
+// applyChanges mette in vigore dati, blocchi e legami di un elemento quando il percorso non cambia.
+func (s *Server) applyChanges(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in engine.VersionChanges
+	if !shared.DecodeJSON(w, r, &in) {
+		return
+	}
+	err := s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
+		return s.Engine.ApplyChanges(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"), in)
+	})
+	if err != nil {
+		s.EngineError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// elementLinks elenca i legami tra gli elementi dei moduli accesi, con le scelte dell'organizzazione.
+func (s *Server) elementLinks(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var out []engine.LinkState
+	err := s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
+		if err := engine.RequireAnyConfigureArea(r.Context(), tx, shared.ActorOf(r, p), engine.AreaProcesses); err != nil {
+			return err
+		}
+		var err error
+		out, err = s.Engine.Links(r.Context(), tx)
+		return err
+	})
+	if err != nil {
+		s.EngineError(w, r, err)
+		return
+	}
+	shared.WriteJSON(w, http.StatusOK, elementLinksResponse{Items: out})
 }
 
 // discardDraft scarta la bozza di un processo.

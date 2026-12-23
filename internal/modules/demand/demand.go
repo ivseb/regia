@@ -75,6 +75,8 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 		engine.FactInfo{Key: "currency", Name: "Valuta", Kind: "text", Values: []string{"EUR"}},
 		engine.FactInfo{Key: "score", Name: "Punteggio della scorecard", Kind: "number"},
 	)
+	eng.InputFacts(TypeKey, "description", "estimate_min", "estimate_max", "person_days", "driver", "unit", "mandatory",
+		"regulatory_deadline", "desired_date", FactPeriodStart, FactPeriodEnd, "currency")
 	eng.Starter(starterProcess)
 	// Blocchi per fase dei dati della domanda (engine/fields_blocks.go). Nel processo di partenza: dopo
 	// l'invio il richiedente non modifica più (tranne quando la richiesta gli torna in Bozza) e

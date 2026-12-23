@@ -127,3 +127,9 @@ with w as (
        and exists (select 1 from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'pmo'
        where sh.element_id = w.project_id and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, sqlc.narg(member_id)::uuid))))))
 order by w.since limit @page_size::bigint;
+
+-- name: PackageStates :many
+select coalesce(o.name, '')::text as state, coalesce(o.category, '')::text as category from ext_work_package w
+join elements e on e.tenant_id = w.tenant_id and e.id = w.element_id and e.deleted_at is null
+left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
+where w.project_id = $1;

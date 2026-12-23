@@ -121,7 +121,7 @@ func (q *Queries) MemberDisplayName(ctx context.Context, id string) (string, err
 }
 
 const processDraft = `-- name: ProcessDraft :one
-select v.id::text as id, v.number, md5(v.definition::text)::text as hash, v.definition
+select v.id::text as id, v.number, md5(v.definition::text || v.changes::text)::text as hash, v.definition
 from process_versions v
 join process_definitions p on p.tenant_id = v.tenant_id and p.id = v.process_id
 where (p.key = $1::text or p.id::text = $1::text) and v.status = 'draft'

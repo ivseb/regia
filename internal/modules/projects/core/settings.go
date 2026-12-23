@@ -13,6 +13,10 @@ import (
 	"regia/internal/platform/sqlval"
 )
 
+// LinkRequestCreates è il legame «la richiesta approvata diventa il progetto». Si sceglie nei legami
+// tra elementi; le impostazioni dei progetti lo mostrano e lo scrivono nello stesso posto.
+const LinkRequestCreates = "request_creates_project"
+
 // Settings sono le impostazioni del tenant per i progetti (projects.md §8).
 type Settings struct {
 	DefaultTemplate string `json:"default_template"`
@@ -47,18 +51,23 @@ type RoleRef struct {
 }
 
 // GetSettings legge le impostazioni (i predefiniti se il tenant non le ha ancora salvate).
-func GetSettings(ctx context.Context, tx pgx.Tx) (*Settings, error) {
-	st := &Settings{DefaultTemplate: "mixed", AutoFromRequest: true, ProgressMethod: "weighted_estimate", ToleranceDays: 10, ToleranceBudgetPct: 5}
+func (s *Service) GetSettings(ctx context.Context, tx pgx.Tx) (*Settings, error) {
+	st := &Settings{DefaultTemplate: "mixed", ProgressMethod: "weighted_estimate", ToleranceDays: 10, ToleranceBudgetPct: 5}
 	q := changesql.New(tx)
 	row, err := q.GetSettings(ctx)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
 	if err == nil {
-		st.DefaultTemplate, st.AutoFromRequest, st.ProgramsEnabled = row.DefaultTemplate, row.AutoFromRequest, row.ProgramsEnabled
+		st.DefaultTemplate, st.ProgramsEnabled = row.DefaultTemplate, row.ProgramsEnabled
 		st.ProgressMethod, st.BudgetTranches = row.ProgressMethod, row.BudgetTranches
 		st.ToleranceDays, st.ToleranceBudgetPct = int(row.ToleranceDays), row.ToleranceBudgetPct
 	}
+	link, err := s.Eng.LinkChoice(ctx, tx, LinkRequestCreates)
+	if err != nil {
+		return nil, err
+	}
+	st.AutoFromRequest = link.Enabled
 	roles, err := q.ProjectRoles(ctx)
 	if err != nil {
 		return nil, err
@@ -76,7 +85,7 @@ func (s *Service) SettingsFor(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if !actor.HasSomewhere("element.read") {
 		return nil, engine.ErrForbidden
 	}
-	st, err := GetSettings(ctx, tx)
+	st, err := s.GetSettings(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -145,7 +154,7 @@ func (s *Service) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	q := changesql.New(tx)
 	params := changesql.SaveSettingsParams{
-		DefaultTemplate: in.DefaultTemplate, AutoFromRequest: in.AutoFromRequest, ProgramsEnabled: in.ProgramsEnabled,
+		DefaultTemplate: in.DefaultTemplate, ProgramsEnabled: in.ProgramsEnabled,
 		ProgressMethod: in.ProgressMethod, ToleranceBudgetPct: in.ToleranceBudgetPct, BudgetTranches: in.BudgetTranches,
 		UpdatedBy: sqlval.OptionalString(actor.MemberID),
 	}
@@ -155,6 +164,16 @@ func (s *Service) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	if err := q.SaveSettings(ctx, params); err != nil {
 		return nil, err
+	}
+	if in.AutoFromRequest != nil {
+		link, err := s.Eng.LinkChoice(ctx, tx, LinkRequestCreates)
+		if err != nil {
+			return nil, err
+		}
+		link.Enabled = *in.AutoFromRequest
+		if err := s.Eng.SaveLink(ctx, tx, actor, link); err != nil {
+			return nil, err
+		}
 	}
 	if in.Roles != nil {
 		if err := q.ClearRoles(ctx); err != nil {

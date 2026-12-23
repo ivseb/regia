@@ -8,7 +8,7 @@ select name from roles where 'object' = any(scopes) and key = @key::text;
 select name from process_definitions where key = @key_or_id::text or id::text = @key_or_id::text;
 
 -- name: ProcessDraft :one
-select v.id::text as id, v.number, md5(v.definition::text)::text as hash, v.definition
+select v.id::text as id, v.number, md5(v.definition::text || v.changes::text)::text as hash, v.definition
 from process_versions v
 join process_definitions p on p.tenant_id = v.tenant_id and p.id = v.process_id
 where (p.key = @key_or_id::text or p.id::text = @key_or_id::text) and v.status = 'draft';

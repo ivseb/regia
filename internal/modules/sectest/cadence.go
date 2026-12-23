@@ -17,6 +17,7 @@ import (
 	"regia/internal/platform/audit"
 	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
+	"regia/internal/platform/modules"
 	"regia/internal/platform/sqlval"
 	"regia/internal/platform/telemetry"
 )
@@ -346,6 +347,9 @@ func (s *Service) CheckCadence(ctx context.Context, d *db.DB) (CadenceReport, er
 // CheckCadenceTenant avvisa, una volta sola per applicazione, tipo e scadenza, il responsabile dell'applicazione e il
 // gruppo sicurezza quando la scadenza è entro il preavviso (o già passata) e nessun test è stato prenotato.
 func (s *Service) CheckCadenceTenant(ctx context.Context, tx pgx.Tx) (CadenceReport, error) {
+	if off, err := modules.AllOff(ctx, tx, modules.Devsecops); err != nil || off {
+		return CadenceReport{}, err
+	}
 	var rep CadenceReport
 	_, _, notice, err := s.settings(ctx, tx)
 	if err != nil {

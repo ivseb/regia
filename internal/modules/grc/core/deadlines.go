@@ -9,12 +9,13 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/deadlines"
 	"regia/internal/modules/grc/internal/grcsql"
+	"regia/internal/platform/modules"
 	"regia/internal/platform/sqlval"
 )
 
 // Una sola riga per evidenza, anche quando copre più controlli.
 func RegisterDeadlines() {
-	deadlines.Register(deadlines.Source{Kind: deadlines.KindEvidence, Label: "Rinnovo evidenza", Load: evidenceDeadlines})
+	deadlines.Register(deadlines.Source{Kind: deadlines.KindEvidence, Label: "Rinnovo evidenza", Modules: []string{modules.GRC}, Load: evidenceDeadlines})
 }
 
 func evidenceDeadlines(ctx context.Context, tx pgx.Tx, actor engine.Actor, today time.Time) ([]deadlines.Item, error) {

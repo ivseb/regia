@@ -104,6 +104,16 @@ func (q *Queries) ProcessDefinition(ctx context.Context, id string) ([]byte, err
 	return definition, err
 }
 
+const remapPhaseTexts = `-- name: RemapPhaseTexts :exec
+update portal_settings s set phase_texts = (select jsonb_object_agg(coalesce($1::jsonb ->> lower(t.key), t.key), t.value) from jsonb_each(s.phase_texts) t)
+where exists (select 1 from jsonb_object_keys(s.phase_texts) k where $1::jsonb ? lower(k))
+`
+
+func (q *Queries) RemapPhaseTexts(ctx context.Context, phases []byte) error {
+	_, err := q.db.Exec(ctx, remapPhaseTexts, phases)
+	return err
+}
+
 const saveSettings = `-- name: SaveSettings :exec
 insert into portal_settings (tenant_id, welcome, types, phase_texts, updated_by, updated_at)
 values (app_tenant(), $1, $2, $3, $4, now())

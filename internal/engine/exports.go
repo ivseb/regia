@@ -24,6 +24,9 @@ type (
 	Bundle                  = core.Bundle
 	Condition               = core.Condition
 	Element                 = core.Element
+	ElementLink             = core.ElementLink
+	LinkSetting             = core.LinkSetting
+	LinkState               = core.LinkState
 	FactInfo                = core.FactInfo
 	Facts                   = core.Facts
 	FieldsChangedEvent      = core.FieldsChangedEvent
@@ -51,6 +54,9 @@ type (
 const (
 	ActionSetPhase       = core.ActionSetPhase
 	AuxNumberBase        = core.AuxNumberBase
+	LinkCreate           = core.LinkCreate
+	LinkMove             = core.LinkMove
+	LinkWait             = core.LinkWait
 	MeaningAccepted      = core.MeaningAccepted
 	MeaningApproval      = core.MeaningApproval
 	MeaningApproved      = core.MeaningApproved
@@ -90,12 +96,14 @@ var (
 	NotFound           = core.NotFound
 	OutOfRange         = core.OutOfRange
 	ParseCondition     = core.ParseCondition
+	PathIndex          = core.PathIndex
 	PhaseNameByMeaning = core.PhaseNameByMeaning
 	PreviousKeys       = core.PreviousKeys
 	Required           = core.Required
 	ReservedSpaceKey   = core.ReservedSpaceKey
 	ResolveMeaning     = core.ResolveMeaning
 	StateByMeaning     = core.StateByMeaning
+	BeforeMeaning      = core.BeforeMeaning
 	StateLabels        = core.StateLabels
 	TooLong            = core.TooLong
 )
@@ -384,6 +392,7 @@ type (
 	TransitionRule  = process.TransitionRule
 	TypeConfig      = process.TypeConfig
 	TypeCreate      = process.TypeCreate
+	VersionChanges  = process.VersionChanges
 	TypeName        = process.TypeName
 	TypeUpdate      = process.TypeUpdate
 	VariantNotice   = process.VariantNotice

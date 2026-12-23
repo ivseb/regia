@@ -10,6 +10,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/deadlines/internal/deadlinessql"
+	"regia/internal/platform/modules"
 	"regia/internal/platform/rbac"
 )
 
@@ -49,15 +50,15 @@ func vulnScope(a engine.Actor, x string, n int) (string, []any) {
 // dipendere dai moduli che le scrivono.
 
 func init() {
-	Register(Source{Kind: KindWaiver, Label: "Deroghe ai requisiti", Load: loadWaivers})
-	Register(Source{Kind: KindException, Label: "Eccezioni sulle vulnerabilità", Load: func(ctx context.Context, tx pgx.Tx, a engine.Actor, today time.Time) ([]Item, error) {
+	Register(Source{Kind: KindWaiver, Label: "Deroghe ai requisiti", Modules: []string{modules.Demand, modules.Projects}, Load: loadWaivers})
+	Register(Source{Kind: KindException, Label: "Eccezioni sulle vulnerabilità", Modules: []string{modules.Devsecops}, Load: func(ctx context.Context, tx pgx.Tx, a engine.Actor, today time.Time) ([]Item, error) {
 		return loadVuln(ctx, tx, a, today, "exception", KindException)
 	}})
-	Register(Source{Kind: KindPiano, Label: "Piani di rimedio", Load: func(ctx context.Context, tx pgx.Tx, a engine.Actor, today time.Time) ([]Item, error) {
+	Register(Source{Kind: KindPiano, Label: "Piani di rimedio", Modules: []string{modules.Devsecops}, Load: func(ctx context.Context, tx pgx.Tx, a engine.Actor, today time.Time) ([]Item, error) {
 		return loadVuln(ctx, tx, a, today, "remediation_plan", KindPiano)
 	}})
-	Register(Source{Kind: KindTappa, Label: "Tappe dei piani di rimedio", Load: loadStages})
-	Register(Source{Kind: KindOverride, Label: "Override del gate di rilascio", Load: loadOverrides})
+	Register(Source{Kind: KindTappa, Label: "Tappe dei piani di rimedio", Modules: []string{modules.Devsecops}, Load: loadStages})
+	Register(Source{Kind: KindOverride, Label: "Override del gate di rilascio", Modules: []string{modules.Devsecops}, Load: loadOverrides})
 }
 
 func maxPtr(v *int) *int { return v }

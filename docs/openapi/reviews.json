@@ -896,6 +896,9 @@
           "example": {
             "type": "string"
           },
+          "input": {
+            "type": "boolean"
+          },
           "key": {
             "type": "string"
           },
@@ -904,6 +907,9 @@
           },
           "name": {
             "type": "string"
+          },
+          "off": {
+            "type": "boolean"
           },
           "source": {
             "type": "string"

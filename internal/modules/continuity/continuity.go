@@ -15,6 +15,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/continuity/internal/continuitysql"
 	"regia/internal/modules/grc"
+	"regia/internal/platform/modules"
 	"regia/internal/platform/rbac"
 )
 
@@ -82,7 +83,13 @@ func Register(eng *engine.Service) *Service {
 	s := &Service{eng: eng, Now: time.Now}
 	eng.Facts(AppType, s.appFacts)
 	eng.Facts(CapabilityType, s.capabilityFacts)
+	for _, typ := range []string{AppType, CapabilityType} {
+		eng.FactModule(typ, modules.Continuity, "bia_*", "continuity_*", "last_test_days", "measured_*", "required_*", "mtpd_minutes",
+			"rto_inconsistent")
+	}
 	eng.Facts(BIAType, s.biaFacts)
+	eng.FixedPhases(BIAType, PhaseBIAApproved)
+	eng.FixedPhases(ResTestType, PhaseTestDone)
 	eng.Facts(ResTestType, s.testFacts)
 	describeFacts(eng)
 	eng.Guard("bia_complete", s.guardBIA)

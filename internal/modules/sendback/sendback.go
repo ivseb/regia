@@ -68,7 +68,13 @@ type Service struct {
 }
 
 // New crea il servizio sopra il motore e la finanza, di cui usa le anteprime e le restituzioni di budget.
-func New(eng *engine.Service, fin *finance.Service) *Service { return &Service{eng: eng, fin: fin} }
+func New(eng *engine.Service, fin *finance.Service) *Service {
+	s := &Service{eng: eng, fin: fin}
+	if eng != nil {
+		eng.OnPhasesRenamed(s.phasesRenamed)
+	}
+	return s
+}
 
 func sysActor(a engine.Actor) engine.Actor {
 	s := a

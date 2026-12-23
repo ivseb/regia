@@ -1,6 +1,7 @@
 package process
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -320,7 +321,31 @@ func (s *Service) MovesOnPublish(ctx context.Context, tx pgx.Tx, actor core.Acto
 	return out, nil
 }
 
-func (s *Service) transitionPlan(ctx context.Context, tx pgx.Tx, processID, excludeVersionID string, toNumber int, target *core.Workflow, rule TransitionRule) (*TransitionPlan, error) {
+// defaultRule è la regola proposta: se cambiano nomi di fase passano tutti alla versione nuova, perché le
+// regole sui dati seguono i nomi nuovi.
+func defaultRule(prev, next *core.Workflow, changes VersionChanges) TransitionRule {
+	if len(changes.phases()) > 0 {
+		return TransitionRule{Default: ModeAuto, Phases: map[string]string{}}
+	}
+	return DefaultTransitionRule(prev, next)
+}
+
+// enterForce mette in vigore ciò che accompagna una versione appena diventata quella corrente.
+func (s *Service) enterForce(ctx context.Context, tx pgx.Tx, actor core.Actor, processID, typeID string, changes VersionChanges) error {
+	if changes.empty() {
+		return nil
+	}
+	t, err := core.LoadTypeByID(ctx, tx, typeID)
+	if err != nil {
+		return err
+	}
+	if err := s.remapPhases(ctx, tx, processID, t, changes.phases()); err != nil {
+		return err
+	}
+	return s.applyChanges(ctx, tx, actor, processID, t, changes)
+}
+
+func (s *Service) transitionPlan(ctx context.Context, tx pgx.Tx, processID, excludeVersionID string, toNumber int, target *core.Workflow, rule TransitionRule, phases map[string]string) (*TransitionPlan, error) {
 	rows, err := elementsql.New(tx).ListTransitionGroups(ctx, elementsql.ListTransitionGroupsParams{
 		ProcessID: processID, ExcludeVersionID: sqlval.OptionalString(excludeVersionID)})
 	if err != nil {
@@ -331,8 +356,10 @@ func (s *Service) transitionPlan(ctx context.Context, tx pgx.Tx, processID, excl
 		tg := TransitionGroup{FromVersion: int(r.Number), Phase: r.Phase, Count: int(r.Total)}
 		tg.Mode = rule.ModeOf(tg.Phase)
 		if tg.Mode == ModeAuto {
+			// Una fase rinominata o tolta porta i suoi elementi in quella che ne ha preso il posto.
+			name := cmp.Or(phases[strings.ToLower(tg.Phase)], tg.Phase)
 			for _, p := range target.Phases {
-				if strings.EqualFold(p.Name, tg.Phase) {
+				if strings.EqualFold(p.Name, name) {
 					tg.TargetPhase = p.Name
 				}
 			}
@@ -360,7 +387,11 @@ func (s *Service) ApplyTransition(ctx context.Context, tx pgx.Tx, actor core.Act
 	if err != nil {
 		return nil, err
 	}
-	plan, err := s.transitionPlan(ctx, tx, processID, toID, toNumber, target, rule)
+	changes, err := draftChanges(ctx, tx, toID)
+	if err != nil {
+		return nil, err
+	}
+	plan, err := s.transitionPlan(ctx, tx, processID, toID, toNumber, target, rule, changes.phases())
 	if err != nil {
 		return nil, err
 	}
@@ -379,7 +410,7 @@ func (s *Service) ApplyTransition(ctx context.Context, tx pgx.Tx, actor core.Act
 }
 
 // publishVersion rende la bozza una versione pubblicata: subito, oppure programmata.
-func (s *Service) publishVersion(ctx context.Context, tx pgx.Tx, actor core.Actor, processID, typeID, vid string, number int, in PublishInput) error {
+func (s *Service) publishVersion(ctx context.Context, tx pgx.Tx, actor core.Actor, processID, typeID, vid string, number int, in PublishInput, changes VersionChanges) error {
 	q := elementsql.New(tx)
 	now, err := q.DatabaseNow(ctx)
 	if err != nil {
@@ -391,6 +422,11 @@ func (s *Service) publishVersion(ctx context.Context, tx pgx.Tx, actor core.Acto
 	}
 	if in.EffectiveTo != nil && !in.EffectiveTo.After(from) {
 		return core.Invalid("effective_to", "la data di fine deve essere dopo quella di entrata in vigore")
+	}
+	if in.Transition == nil && len(changes.phases()) > 0 {
+		// Chi resta in una fase con il nome di prima perderebbe le regole sui dati, che seguono il nome nuovo.
+		all := TransitionRule{Default: ModeAuto, Phases: map[string]string{}}
+		in.Transition = &all
 	}
 	var rule []byte
 	if in.Transition != nil {
@@ -422,7 +458,13 @@ func (s *Service) publishVersion(ctx context.Context, tx pgx.Tx, actor core.Acto
 		"version": number, "version_id": vid, "effective_from": from, "effective_to": in.EffectiveTo, "scheduled": !immediate}); err != nil {
 		return err
 	}
-	if immediate && in.Transition != nil {
+	if !immediate {
+		return nil
+	}
+	if err := s.enterForce(ctx, tx, actor, processID, typeID, changes); err != nil {
+		return err
+	}
+	if in.Transition != nil {
 		_, err := s.ApplyTransition(ctx, tx, actor, processID, typeID, vid, number, *in.Transition)
 		return err
 	}
@@ -453,7 +495,11 @@ func (s *Service) PreviewPublish(ctx context.Context, tx pgx.Tx, actor core.Acto
 		return nil, err
 	}
 	out := &PublishPreview{Version: number, Problems: Validate(w)}
-	refs, err := s.validateRefs(ctx, tx, w, typeID)
+	changes, err := draftChanges(ctx, tx, vid)
+	if err != nil {
+		return nil, err
+	}
+	refs, err := s.validateRefs(ctx, tx, w, typeID, changes)
 	if err != nil {
 		return nil, err
 	}
@@ -494,9 +540,9 @@ func (s *Service) PreviewPublish(ctx context.Context, tx pgx.Tx, actor core.Acto
 			return nil, err
 		}
 	} else {
-		rule = DefaultTransitionRule(prev, w)
+		rule = defaultRule(prev, w, changes)
 	}
-	plan, err := s.transitionPlan(ctx, tx, id, vid, number, w, rule)
+	plan, err := s.transitionPlan(ctx, tx, id, vid, number, w, rule, changes.phases())
 	if err != nil {
 		return nil, err
 	}

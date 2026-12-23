@@ -153,6 +153,38 @@ func (q *Queries) LockProject(ctx context.Context, id string) error {
 	return err
 }
 
+const packageStates = `-- name: PackageStates :many
+select coalesce(o.name, '')::text as state, coalesce(o.category, '')::text as category from ext_work_package w
+join elements e on e.tenant_id = w.tenant_id and e.id = w.element_id and e.deleted_at is null
+left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
+where w.project_id = $1
+`
+
+type PackageStatesRow struct {
+	State    string
+	Category string
+}
+
+func (q *Queries) PackageStates(ctx context.Context, projectID string) ([]PackageStatesRow, error) {
+	rows, err := q.db.Query(ctx, packageStates, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PackageStatesRow{}
+	for rows.Next() {
+		var i PackageStatesRow
+		if err := rows.Scan(&i.State, &i.Category); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const portalCoordinators = `-- name: PortalCoordinators :many
 select r.name role_name, coalesce(m.display_name, g.name, '')::text holder from role_assignments sh
 join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = any($2::text[])

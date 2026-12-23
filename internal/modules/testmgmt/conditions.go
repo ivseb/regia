@@ -8,6 +8,7 @@ import (
 	"regia/internal/modules/deadlines"
 	"regia/internal/modules/testmgmt/internal/testsql"
 	"regia/internal/platform/i18n"
+	"regia/internal/platform/modules"
 	"strings"
 	"time"
 )
@@ -104,7 +105,7 @@ func conditionSnapshot(ctx context.Context, tx pgx.Tx, id string) (json.RawMessa
 }
 
 func init() {
-	deadlines.Register(deadlines.Source{Kind: "acceptance_condition", Label: i18n.T(i18n.It, "programs.condition"), Load: conditionDeadlines})
+	deadlines.Register(deadlines.Source{Kind: "acceptance_condition", Label: i18n.T(i18n.It, "programs.condition"), Modules: []string{modules.Testing}, Load: conditionDeadlines})
 }
 func conditionDeadlines(ctx context.Context, tx pgx.Tx, a engine.Actor, today time.Time) ([]deadlines.Item, error) {
 	if a.MemberID == "" {

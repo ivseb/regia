@@ -12,7 +12,9 @@ import (
 	"regia/internal/engine/config"
 	"regia/internal/engine/core"
 	"regia/internal/engine/element"
+	"regia/internal/engine/internal/controlsql"
 	"regia/internal/engine/visibility"
+	"regia/internal/platform/modules"
 )
 
 // LinkedElements registra come un modulo trova gli elementi collegati a quelli di un tipo.
@@ -34,15 +36,33 @@ func fromLinked(ctx context.Context) bool {
 // linkedIDs raccoglie gli id degli elementi collegati, senza ripetizioni.
 func (s *Service) linkedIDs(ctx context.Context, tx pgx.Tx, el *core.Element) ([]string, error) {
 	var out []string
+	if len(s.Hooks.Linked[el.TypeKey]) == 0 {
+		return nil, nil
+	}
+	off, err := modules.Off(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
 	for _, fn := range s.Hooks.Linked[el.TypeKey] {
 		ids, err := fn(ctx, tx, el)
 		if err != nil {
 			return nil, err
 		}
 		for _, id := range ids {
-			if id != el.ID && !slices.Contains(out, id) {
-				out = append(out, id)
+			if id == el.ID || slices.Contains(out, id) {
+				continue
 			}
+			// Un elemento di un modulo spento resta com'è: nessuno lo vede e nessuno lo seguirebbe.
+			if len(off) > 0 {
+				typeKey, err := controlsql.New(tx).TypeKeyOfElement(ctx, id)
+				if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+					return nil, err
+				}
+				if off[modules.OfType(typeKey)] {
+					continue
+				}
+			}
+			out = append(out, id)
 		}
 	}
 	return out, nil

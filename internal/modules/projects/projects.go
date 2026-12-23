@@ -57,12 +57,18 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 	s.Ap = ap
 	eng.Facts(core.TypeWorkPackage, s.wpFacts)
 	eng.Facts(core.TypeProject, s.projectFacts)
+	eng.FixedPhases(core.TypeChangeRequest, "Da inviare", "In approvazione", "Approvata", "Respinta", "Ritirata")
+	eng.FixedPhases(core.TypeDeliverable, "Da consegnare", "Consegnato", "Accettato", "Annullato")
+	eng.FixedPhases(core.TypeProgressClaim, "Accettato", "Respinto")
 	describe(eng)
 	eng.OnTransition(s.afterTransition)
 	// Condizioni dell'approvazione ancora aperte all'avvio dell'esecuzione (start_conditions.go).
 	eng.OnTransitionWarning(s.ConditionsWarning)
 	// Cancello di una fase precedente ancora da approvare: il passaggio è bloccato prima del clic (start_gate.go).
 	eng.OnTransitionWarning(s.GateBlocks)
+	// Se l'organizzazione lo vuole, il progetto aspetta i suoi work package (plan/links.go).
+	eng.OnTransitionWarning(s.WaitsPackages)
+	plan.RegisterLinks(eng)
 	for _, f := range processFiles {
 		raw, err := starters.ReadFile("starter/" + f)
 		if err != nil {
@@ -92,6 +98,8 @@ func describe(eng *engine.Service) {
 		engine.FactInfo{Key: "phase", Name: "Fase del piano", Kind: "text"},
 		engine.FactInfo{Key: "plan_progress", Name: "Avanzamento nel piano (%)", Kind: "number", Example: "100"},
 	)
+	eng.InputFacts(core.TypeWorkPackage, "delivery_mode", "owner", "team")
+	eng.InputFacts(core.TypeProject, "model")
 	// I campi del progetto padre: «progetto.dimensione», «progetto.metodologia»… (parent_facts.go del motore).
 	eng.DescribeParentFacts(core.TypeWorkPackage, core.TypeProject, "project", "Progetto")
 	eng.DescribeFacts(core.TypeProject,
@@ -176,9 +184,9 @@ func (s *Service) afterTransition(ctx context.Context, tx pgx.Tx, ev engine.Tran
 	el := ev.Element
 	switch el.TypeKey {
 	case core.RequestType:
-		return s.requestMoved(ctx, tx, ev)
+		return s.RequestMoved(ctx, tx, ev)
 	case core.TypeProject:
-		// Il progetto in esecuzione o chiuso porta con sé la richiesta (consistency.go).
+		// Il progetto in esecuzione o chiuso porta con sé la richiesta (plan/links.go).
 		return s.ProjectMoved(ctx, tx, ev)
 	case core.TypeProgressClaim, core.TypeDeliverable:
 		// «Ritira» il SAL o «Annulla» il deliverable dal processo.
@@ -218,27 +226,6 @@ func (s *Service) afterTransition(ctx context.Context, tx pgx.Tx, ev engine.Tran
 		return checkGate(ctx, tx, el)
 	}
 	return nil
-}
-
-// requestMoved: la richiesta approvata diventa direttamente il progetto (se il tenant non
-// l'ha spento nelle impostazioni dei progetti).
-func (s *Service) requestMoved(ctx context.Context, tx pgx.Tx, ev engine.TransitionEvent) error {
-	if ok, err := core.Installed(ctx, tx); err != nil || !ok {
-		return err
-	}
-	st, err := core.GetSettings(ctx, tx)
-	if err != nil || !st.AutoFromRequest {
-		return err
-	}
-	if has, err := changesql.New(tx).HasProject(ctx, ev.Element.ID); err != nil || has {
-		return err
-	}
-	ok, err := plan.RequestApproved(ctx, tx, ev.Element)
-	if err != nil || !ok {
-		return err
-	}
-	_, _, err = s.FromRequestElement(ctx, tx, core.SysActor(ev.Actor), ev.Element, "")
-	return err
 }
 
 // checkGate: una voce di una fase non parte finché un cancello acceso di una fase precedente

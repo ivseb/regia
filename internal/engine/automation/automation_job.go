@@ -18,6 +18,7 @@ import (
 	"regia/internal/engine/internal/controlsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/modules"
 	"regia/internal/platform/telemetry"
 )
 
@@ -289,8 +290,15 @@ func (s *Service) timedRules(ctx context.Context, tx pgx.Tx, loc *time.Location)
 	if err != nil {
 		return nil, err
 	}
+	off, err := modules.Off(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
 	var out []timedRule
 	for _, v := range vers {
+		if off[modules.OfType(v.TypeKey)] {
+			continue // solleciti e scadenze di elementi che nessuno può aprire
+		}
 		var w core.Workflow
 		if json.Unmarshal(v.Definition, &w) != nil {
 			continue

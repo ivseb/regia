@@ -22,6 +22,7 @@ import (
 	"regia/internal/modules/docplan/internal/docplansql"
 	"regia/internal/modules/knowledge"
 	"regia/internal/modules/projects"
+	"regia/internal/platform/modules"
 )
 
 const (
@@ -47,6 +48,7 @@ type Service struct {
 func Register(eng *engine.Service, kb *knowledge.Service, proj *projects.Service) *Service {
 	s := &Service{eng: eng, kb: kb, proj: proj}
 	eng.Facts(projects.TypeProject, s.facts)
+	eng.FactModule(projects.TypeProject, modules.Knowledge, FactMissing, FactRequired)
 	eng.DescribeFacts(projects.TypeProject,
 		engine.FactInfo{Key: FactRequired, Name: "Documenti richiesti dal piano documentale", Kind: "number", Example: "0"},
 		engine.FactInfo{Key: FactMissing, Name: "Documenti richiesti non ancora approvati", Kind: "number", Example: "0"},

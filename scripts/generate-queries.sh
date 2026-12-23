@@ -29,6 +29,7 @@ if [ "$#" -eq 0 ]; then
         membersql rolesql idpsql \
         authsql \
         tenantsql \
+        modulesql \
         aisql \
         wikisql \
         problemsql \
@@ -101,6 +102,7 @@ run_one() {
         membersql|rolesql|idpsql) dir="internal/platform/admin/internal/$name" ;;
         authsql) dir="internal/platform/auth/internal/$name" ;;
         tenantsql) dir="internal/platform/tenant/internal/$name" ;;
+        modulesql) dir="internal/platform/modules/internal/$name" ;;
         auditsql) dir="internal/platform/audit/internal/$name" ;;
         calendarsql) dir="internal/platform/calendar/internal/$name" ;;
         separationsql) dir="internal/platform/separation/internal/$name" ;;

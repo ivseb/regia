@@ -15,6 +15,7 @@ import (
 	"regia/internal/engine/internal/processsql"
 	"regia/internal/engine/visibility"
 	"regia/internal/platform/i18n"
+	"regia/internal/platform/modules"
 	"regia/internal/platform/sqlval"
 )
 
@@ -52,6 +53,25 @@ func (s *Service) DescribeFacts(typeKey string, facts ...core.FactInfo) {
 		}
 		r.Facts[typeKey] = append(r.Facts[typeKey], f)
 	}
+}
+
+// InputFacts dice quali dati di un tipo scrive una persona: solo quelli si possono chiedere come
+// obbligatori, gli altri li calcola il programma.
+func (s *Service) InputFacts(typeKey string, keys ...string) {
+	r := &s.Editor
+	r.Mu.Lock()
+	defer r.Mu.Unlock()
+	if r.Inputs == nil {
+		r.Inputs = map[string][]string{}
+	}
+	r.Inputs[typeKey] = append(r.Inputs[typeKey], keys...)
+}
+
+// InputFactsOf elenca i dati del tipo scritti dalle persone.
+func (s *Service) InputFactsOf(typeKey string) []string {
+	s.Editor.Mu.RLock()
+	defer s.Editor.Mu.RUnlock()
+	return slices.Clone(s.Editor.Inputs[typeKey])
 }
 
 // DescribeFactsModule descrive i fatti di FactsModule: valgono per i tipi del modulo che non
@@ -158,6 +178,8 @@ type ProcessMeta struct {
 	// Meanings: che cosa può essere una fase di questo tipo per il programma (meaning.go); vuoto se il
 	// tipo non ne usa.
 	Meanings []core.MeaningInfo `json:"meanings"`
+	// FixedPhases: le fasi che il programma cerca per nome, che non si rinominano e non si tolgono.
+	FixedPhases []string `json:"fixed_phases"`
 }
 
 // MetaField è un campo del tipo per l'editor delle automazioni.
@@ -187,6 +209,7 @@ func (s *Service) ProcessMeta(ctx context.Context, tx pgx.Tx, actor core.Actor, 
 	}
 	m := &ProcessMeta{Type: visibility.NamedKey{Key: t.Key, Name: t.Name}, Module: t.Module, Checks: s.GuardNames(), Actions: core.LocalizeActions(ctx, s.ActionSchemas())}
 	m.Meanings = core.MeaningsFor(t.Key)
+	m.FixedPhases = s.FixedPhasesOf(t.Key)
 	q := processsql.New(tx)
 	roleRows, err := q.ListObjectRolesByName(ctx)
 	if err != nil {
@@ -222,7 +245,28 @@ func (s *Service) ProcessMeta(ctx context.Context, tx pgx.Tx, actor core.Actor, 
 	if err := s.automationMeta(ctx, tx, typeID, m); err != nil {
 		return nil, err
 	}
-	return m, nil
+	return m, s.markMeta(ctx, tx, m)
+}
+
+// markMeta segna i dati scritti dalle persone e ciò che dipende da un modulo spento: chi configura non
+// deve scegliere azioni e controlli che non farebbero nulla.
+func (s *Service) markMeta(ctx context.Context, tx pgx.Tx, m *ProcessMeta) error {
+	off, err := modules.Off(ctx, tx)
+	if err != nil {
+		return err
+	}
+	inputs := s.InputFactsOf(m.Type.Key)
+	for i := range m.Facts {
+		f := &m.Facts[i]
+		f.Input = f.Source == "field" || f.Source == "role" || slices.Contains(inputs, f.Key)
+		f.Off = off[s.ModuleOfFact(m.Type.Key, f.Key)]
+		f.Advanced = f.Advanced || f.Off
+	}
+	for i := range m.Actions {
+		m.Actions[i].Off = s.ActionOff(off, m.Actions[i].Kind)
+	}
+	m.Types = slices.DeleteFunc(m.Types, func(k visibility.NamedKey) bool { return off[modules.OfType(k.Key)] })
+	return nil
 }
 
 func (s *Service) automationMeta(ctx context.Context, tx pgx.Tx, typeID string, m *ProcessMeta) error {
@@ -310,11 +354,11 @@ func (s *Service) Catalog(ctx context.Context, tx pgx.Tx, actor core.Actor) (*Pr
 // CheckDefinition valida una definizione senza salvarla: gli stessi controlli della
 // pubblicazione (coerenza interna e riferimenti ai dati del tenant). L'editor la
 // chiama a ogni modifica per mostrare i problemi dal vivo.
-func (s *Service) CheckDefinition(ctx context.Context, tx pgx.Tx, actor core.Actor, ref string, raw []byte) ([]core.Problem, error) {
+func (s *Service) CheckDefinition(ctx context.Context, tx pgx.Tx, actor core.Actor, ref string, raw []byte, changes VersionChanges) ([]core.Problem, error) {
 	if err := automation.RequireProcess(ctx, tx, actor, ref); err != nil {
 		return nil, err
 	}
-	_, typeID, err := automation.ResolveProcess(ctx, tx, ref)
+	id, typeID, err := automation.ResolveProcess(ctx, tx, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -327,11 +371,20 @@ func (s *Service) CheckDefinition(ctx context.Context, tx pgx.Tx, actor core.Act
 		return nil, err
 	}
 	ps := Validate(w)
-	refs, err := s.validateRefs(ctx, tx, w, typeID)
+	refs, err := s.validateRefs(ctx, tx, w, typeID, changes)
 	if err != nil {
 		return nil, err
 	}
-	return append(ps, refs...), nil
+	citing, err := s.citingProblems(ctx, tx, id, changes.phases())
+	if err != nil {
+		return nil, err
+	}
+	fixed, err := s.fixedPhaseProblems(ctx, tx, typeID, w)
+	if err != nil {
+		return nil, err
+	}
+	// Mai nil: chi legge conta gli elementi dell'elenco anche quando non c'è nessun problema.
+	return append([]core.Problem{}, slices.Concat(ps, refs, citing, fixed)...), nil
 }
 
 // FactsOfType elenca i fatti disponibili per un tipo di elemento (per i costruttori di

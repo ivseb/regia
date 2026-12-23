@@ -11,6 +11,7 @@ import (
 	"regia/internal/modules/risk/core"
 	"regia/internal/modules/risk/incidents"
 	"regia/internal/modules/risk/internal/incidentsql"
+	"regia/internal/platform/modules"
 )
 
 // deadlineRow è una riga di scadenza di rischio: i due elenchi (riesame e trattamento) hanno gli stessi campi.
@@ -19,7 +20,7 @@ type deadlineRow = incidentsql.RiskReviewDeadlinesRow
 // RegisterDeadlines registra le fonti di scadenze del modulo.
 func RegisterDeadlines() {
 	for kind, label := range map[string]string{deadlines.KindReview: "Riesame del rischio", deadlines.KindTreatment: "Trattamento del rischio"} {
-		deadlines.Register(deadlines.Source{Kind: kind, Label: label, Load: func(ctx context.Context, tx pgx.Tx, actor engine.Actor, today time.Time) ([]deadlines.Item, error) {
+		deadlines.Register(deadlines.Source{Kind: kind, Label: label, Modules: []string{modules.GRC}, Load: func(ctx context.Context, tx pgx.Tx, actor engine.Actor, today time.Time) ([]deadlines.Item, error) {
 			q := incidentsql.New(tx)
 			role, member, all := core.RoleRiskOwner, incidents.OptionalMember(actor.MemberID), core.SeesAll(actor, core.RiskType)
 			var rows []deadlineRow

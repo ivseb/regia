@@ -95,14 +95,17 @@ type Phase struct {
 
 // Item è una voce del piano: work package, attività o milestone.
 type Item struct {
-	ID            string         `json:"id"`
-	Key           string         `json:"key"`
-	Title         string         `json:"title"`
-	Kind          string         `json:"kind"` // work_package | plan_activity | milestone
-	PhaseID       *string        `json:"phase_id"`
-	ParentID      *string        `json:"parent_id"` // work package dell'attività (o della milestone)
-	State         string         `json:"state"`
-	StateCategory string         `json:"state_category"`
+	ID            string  `json:"id"`
+	Key           string  `json:"key"`
+	Title         string  `json:"title"`
+	Kind          string  `json:"kind"` // work_package | plan_activity | milestone
+	PhaseID       *string `json:"phase_id"`
+	ParentID      *string `json:"parent_id"` // work package dell'attività (o della milestone)
+	State         string  `json:"state"`
+	StateCategory string  `json:"state_category"`
+	// Offer: a che punto è la proposta di un work package a chi lo realizza («to_propose», «proposed»);
+	// vuoto da quando è accettato in poi.
+	Offer         string         `json:"offer,omitempty"`
 	Start         *string        `json:"start"`
 	End           *string        `json:"end"`
 	Mode          *string        `json:"delivery_mode"`

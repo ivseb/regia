@@ -114,6 +114,8 @@ func describeFacts(eng *engine.Service) {
 		engine.FactInfo{Key: "required_rto_minutes", Name: "RTO richiesto dalla BIA (minuti)", Kind: "number", Example: "240"},
 		engine.FactInfo{Key: "bia_days", Name: "Giorni dall'approvazione della BIA", Kind: "number", Example: "200"},
 	)
+	eng.InputFacts(BIAType, "critical", "mtpd_minutes", "rto_minutes", "rpo_minutes")
+	eng.InputFacts(ResTestType, "test_type", "outcome", "measured_rto_minutes", "measured_rpo_minutes")
 	eng.DescribeFacts(BIAType,
 		engine.FactInfo{Key: "critical", Name: "Funzione critica o importante", Kind: "bool", Values: yesNo},
 		engine.FactInfo{Key: "mtpd_minutes", Name: "MTPD (minuti)", Kind: "number", Example: "1440"},

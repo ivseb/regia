@@ -53,7 +53,6 @@ const (
 var (
 	BriefHistory              = core.BriefHistory
 	BriefsMatching            = core.BriefsMatching
-	GetSettings               = core.GetSettings
 	LatestBrief               = core.LatestBrief
 	LiveProjectTitles         = core.LiveProjectTitles
 	LockBriefImport           = core.LockBriefImport

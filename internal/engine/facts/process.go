@@ -149,7 +149,13 @@ func (s *Service) evalGate(ctx context.Context, tx pgx.Tx, el *core.Element, w *
 		if err != nil {
 			return r, err
 		}
-		r.Passed = w.Cond(g.Condition).Eval(f)
+		cond := w.Cond(g.Condition)
+		// Un controllo su dati che nessuno aggiorna, perché il loro modulo è spento, non si potrebbe mai superare.
+		dormant, err := s.DormantFacts(ctx, tx, el.TypeKey, cond.Keys())
+		if err != nil {
+			return r, err
+		}
+		r.Passed = cond.Without(dormant).Eval(f)
 	}
 	if r.Passed && g.Check != "" {
 		fn, ok := s.Hooks.Guards[g.Check]

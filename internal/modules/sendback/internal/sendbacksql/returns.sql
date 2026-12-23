@@ -45,3 +45,11 @@ select d.id::text as id, d.project_id::text as project_id, coalesce(p.ref, '')::
 -- name: ReturnReview :one
 select coalesce(e.ref, '')::text as key, e.title, coalesce(r.outcome_label, '')::text as outcome_label, r.decision_note
 from ext_review r join elements e on e.tenant_id = r.tenant_id and e.id = r.element_id where r.element_id::text = sqlc.arg(id)::text;
+
+-- name: RemapReturnPhase :exec
+update demand_settings set return_phase = @phases::jsonb ->> lower(return_phase) where @phases::jsonb ? lower(return_phase);
+
+-- name: RemapOpenReturns :exec
+update demand_returns set from_phase = coalesce(@phases::jsonb ->> lower(from_phase), from_phase),
+    to_phase = coalesce(@phases::jsonb ->> lower(to_phase), to_phase)
+where decided_at is null and (@phases::jsonb ? lower(from_phase) or @phases::jsonb ? lower(to_phase));

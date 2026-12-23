@@ -90,6 +90,26 @@ func (q *Queries) OpenReturnsOfRequest(ctx context.Context, requestID string) ([
 	return items, nil
 }
 
+const remapOpenReturns = `-- name: RemapOpenReturns :exec
+update demand_returns set from_phase = coalesce($1::jsonb ->> lower(from_phase), from_phase),
+    to_phase = coalesce($1::jsonb ->> lower(to_phase), to_phase)
+where decided_at is null and ($1::jsonb ? lower(from_phase) or $1::jsonb ? lower(to_phase))
+`
+
+func (q *Queries) RemapOpenReturns(ctx context.Context, phases []byte) error {
+	_, err := q.db.Exec(ctx, remapOpenReturns, phases)
+	return err
+}
+
+const remapReturnPhase = `-- name: RemapReturnPhase :exec
+update demand_settings set return_phase = $1::jsonb ->> lower(return_phase) where $1::jsonb ? lower(return_phase)
+`
+
+func (q *Queries) RemapReturnPhase(ctx context.Context, phases []byte) error {
+	_, err := q.db.Exec(ctx, remapReturnPhase, phases)
+	return err
+}
+
 const returnByID = `-- name: ReturnByID :many
 select d.id::text as id, d.project_id::text as project_id, coalesce(p.ref, '')::text as project_key, p.title as project_title, d.request_id::text as request_id, coalesce(q.ref, '')::text as request_key, q.title as request_title,
 	case when true then d.review_id::text end as review_id, d.outcome, d.reason, d.constraints_text, d.alternatives, d.from_phase, d.to_phase, d.status,

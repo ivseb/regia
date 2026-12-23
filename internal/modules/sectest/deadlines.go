@@ -8,6 +8,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/deadlines"
+	"regia/internal/platform/modules"
 )
 
 // La coda unica delle scadenze (deadlines) mostra anche i test di sicurezza da ripetere: scaduti o entro il
@@ -15,7 +16,7 @@ import (
 // se non ce n'è, sull'applicazione, dove si richiede.
 
 func (s *Service) registerDeadlines() {
-	deadlines.Register(deadlines.Source{Kind: deadlines.KindPentest, Label: "Test di sicurezza in scadenza", Load: s.loadDeadlines})
+	deadlines.Register(deadlines.Source{Kind: deadlines.KindPentest, Label: "Test di sicurezza in scadenza", Modules: []string{modules.Devsecops}, Load: s.loadDeadlines})
 }
 
 func (s *Service) loadDeadlines(ctx context.Context, tx pgx.Tx, actor engine.Actor, today time.Time) ([]deadlines.Item, error) {

@@ -367,6 +367,7 @@ const tableCatalogue = "internal/platform/db/schema"
 
 // queryPackages elenca i pacchetti che contengono solo il codice generato dalle query.
 var queryPackages = map[string]bool{
+	"internal/platform/modules/internal/modulesql":                            true,
 	"internal/engine/internal/visibilitysql":                                  true,
 	"internal/modules/projects/internal/projectsql":                           true,
 	"internal/modules/projects/internal/itemssql":                             true,

@@ -12,6 +12,7 @@ import (
 	"regia/internal/modules/report/core"
 	"regia/internal/modules/report/internal/reportsql"
 	"regia/internal/platform/db"
+	"regia/internal/platform/modules"
 	"regia/internal/platform/telemetry"
 )
 
@@ -74,6 +75,9 @@ func (s *Service) CheckReminders(ctx context.Context, d *db.DB) (int, error) {
 
 // CheckRemindersTenant fa il controllo nel tenant della transazione; restituisce i promemoria inviati.
 func (s *Service) CheckRemindersTenant(ctx context.Context, tx pgx.Tx) (int, error) {
+	if off, err := modules.AllOff(ctx, tx, modules.Demand, modules.Projects); err != nil || off {
+		return 0, err
+	}
 	st, err := core.GetSettings(ctx, tx)
 	if err != nil {
 		return 0, err

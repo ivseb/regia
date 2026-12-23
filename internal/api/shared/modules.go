@@ -11,6 +11,7 @@ import (
 	pgx "github.com/jackc/pgx/v5"
 
 	"regia/internal/platform/db"
+	"regia/internal/platform/modules"
 	"regia/internal/platform/tenant"
 )
 
@@ -23,14 +24,11 @@ type Module struct {
 	Effect string `json:"effect"`
 	// prefissi di /api/v1/ che appartengono al modulo
 	prefixes []string
-	// defaultOff: senza riga in tenant_modules il modulo è spento («partire piccoli»): si accende
-	// da Configurazione → Moduli o con un modello di avvio che lo prevede.
-	defaultOff bool
 }
 
 // Le chiavi devono coincidere con web/src/modules.ts.
 var ModuleDefs = []Module{
-	{Key: "discovery", Name: "Discovery", Description: "Domande, incontri e documento condiviso prima del Demand.", Effect: "Le Discovery restano salvate. Demand e progetti pubblicati proseguono il loro iter.", prefixes: []string{"discovery"}, defaultOff: true},
+	{Key: "discovery", Name: "Discovery", Description: "Domande, incontri e documento condiviso prima del Demand.", Effect: "Le Discovery restano salvate. Demand e progetti pubblicati proseguono il loro iter.", prefixes: []string{"discovery"}},
 	{
 		Key: "demand", Name: "Demand e portafoglio",
 		Description: "Richieste, valutazioni, graduatoria, roadmap, cruscotto, governance, finanza e portale dei richiedenti.",
@@ -78,15 +76,40 @@ var ModuleDefs = []Module{
 		Description: "BIA delle capability, RTO e RPO richiesti contro dichiarati, incoerenze lungo le dipendenze, piani di continuità e test di resilienza.",
 		Effect:      "Spariscono la scheda Continuità, il livello sulla mappa e i blocchi nelle applicazioni; le API della continuità rispondono 404. BIA e test restano come elementi.",
 		prefixes:    []string{"continuity"},
-		defaultOff:  true,
 	},
 	{
 		Key: "testing", Name: "Gestione dei test",
 		Description: "Piano dei test con casi, passi e cartelle, cicli su versione e ambiente, esecuzione passo per passo, bug dai passi, test automatici da JUnit e migrazione da ALM.",
 		Effect:      "Spariscono il piano dei test, i cicli e l'esecuzione; le API dei test rispondono 404. I casi restano come elementi; la certificazione e il gate continuano a leggere i risultati già registrati.",
 		prefixes:    []string{"testing"},
-		defaultOff:  true,
 	},
+}
+
+// sharedPrefixes sono le aree che servono a più moduli: rispondono finché almeno uno è acceso. Le
+// valutazioni, per esempio, fermano anche progetti e work package: se sparissero con la domanda,
+// quei controlli non si potrebbero più superare. Il primo modulo è quello del menu.
+var sharedPrefixes = map[string][]string{
+	"reviews":        {modules.Demand, modules.Projects},
+	"review-config":  {modules.Demand, modules.Projects},
+	"finance":        {modules.Demand, modules.Projects},
+	"report":         {modules.Demand, modules.Projects},
+	"status-reports": {modules.Demand, modules.Projects},
+	// Anche DevSecOps: l'ordine del giorno del CAB si compone con le stesse sedute.
+	"governance":           {modules.Demand, modules.Projects, modules.Devsecops, modules.GRC},
+	"suppliers":            {modules.Devsecops, modules.Projects},
+	"supplier-assignments": {modules.Devsecops, modules.Projects},
+	"supplier-portal":      {modules.Devsecops, modules.Projects},
+}
+
+// RequestOff dice se la richiesta è di un'area spenta: il suo modulo lo è, e lo sono anche gli altri
+// moduli a cui l'area serve.
+func RequestOff(off map[string]bool, method, path string) bool {
+	mod := ModuleForRequest(method, path)
+	if mod == "" || !off[mod] {
+		return false
+	}
+	seg, _, _ := strings.Cut(strings.TrimPrefix(path, "/api/v1/"), "/")
+	return !slices.ContainsFunc(sharedPrefixes[seg], func(m string) bool { return !off[m] })
 }
 
 // ModuleByKey cerca una chiave nel catalogo dei moduli indipendentemente dallo stato di attivazione nell’organizzazione.
@@ -183,24 +206,9 @@ func (s *State) ModulesOff(ctx context.Context, tenantID string) (map[string]boo
 }
 
 // OffModules legge i moduli spenti: quelli con la riga «enabled = false» e quelli spenti di default
-// (defaultOff) che non hanno ancora una riga.
+// (modules.OffByDefault) che non hanno ancora una riga.
 func OffModules(ctx context.Context, tx pgx.Tx) (map[string]bool, error) {
-	stored, err := tenant.StoredModules(ctx, tx)
-	if err != nil {
-		return nil, err
-	}
-	off := map[string]bool{}
-	for k, on := range stored {
-		if !on {
-			off[k] = true
-		}
-	}
-	for _, m := range ModuleDefs {
-		if _, ok := stored[m.Key]; !ok && m.defaultOff {
-			off[m.Key] = true
-		}
-	}
-	return off, nil
+	return modules.Off(ctx, tx)
 }
 
 // WithModules risponde 404 alle API dei moduli spenti del tenant attivo.
@@ -218,15 +226,20 @@ func (s *State) WithModules(next http.Handler) http.Handler {
 					s.Log.Warn("moduli del tenant non disponibili", "error", err, "request_id", RequestID(r.Context()))
 				case s.processHidden(w, r, p):
 					return
-				case off[mod]:
-					m, _ := ModuleByKey(mod)
-					WriteProblem(w, r, http.StatusNotFound, "module.disabled", "il modulo «"+m.Name+"» è spento per questa organizzazione")
+				case RequestOff(off, r.Method, r.URL.Path):
+					ModuleDisabled(w, r, mod)
 					return
 				}
 			}
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// ModuleDisabled risponde che il modulo è spento: i dati ci sono ancora, ma non si aprono.
+func ModuleDisabled(w http.ResponseWriter, r *http.Request, key string) {
+	m, _ := ModuleByKey(key)
+	WriteProblem(w, r, http.StatusNotFound, "module.disabled", "il modulo «"+m.Name+"» è spento per questa organizzazione")
 }
 
 // ModuleState affianca alla definizione del modulo lo stato nell’organizzazione e, se disponibili, autore e data dell’ultima modifica.
@@ -245,7 +258,7 @@ func ReadModules(ctx context.Context, tx pgx.Tx) ([]ModuleState, error) {
 	}
 	out := make([]ModuleState, 0, len(ModuleDefs))
 	for _, m := range ModuleDefs {
-		st := ModuleState{Module: m, Enabled: !m.defaultOff}
+		st := ModuleState{Module: m, Enabled: !modules.OffByDefault(m.Key)}
 		if v, ok := stored[m.Key]; ok {
 			at := v.At
 			st.Enabled, st.UpdatedAt, st.UpdatedBy = v.Enabled, &at, v.By

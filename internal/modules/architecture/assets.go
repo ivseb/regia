@@ -204,6 +204,8 @@ func describeFacts(eng *engine.Service) {
 		engine.FactInfo{Key: "impacts", Name: "Impatti sulle applicazioni", Kind: "number", Example: "3"},
 		engine.FactInfo{Key: "impacts_to_estimate", Name: "Impatti ancora da stimare", Kind: "number", Example: "0"},
 	)
+	eng.InputFacts(ImpactType, "application", "team", "tipo_intervento", "person_days", "cost")
+	eng.InputFacts(AppType, "code", "criticality", "critical_function", "data_classification", "hosting", "team")
 	eng.DescribeFacts(ImpactType,
 		engine.FactInfo{Key: "application", Name: "Applicazione", Kind: "text"},
 		engine.FactInfo{Key: "team", Name: "Team", Kind: "text"},

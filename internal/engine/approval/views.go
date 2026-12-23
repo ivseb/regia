@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"regia/internal/engine"
 	"regia/internal/engine/approval/internal/approvalsql"
+	"regia/internal/platform/modules"
 )
 
 // StepView è un passo di approvazione da mostrare.
@@ -189,11 +190,19 @@ func (s *Service) assignedInbox(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil {
 		return nil, err
 	}
-	out := make([]InboxItem, len(rows))
-	for i, r := range rows {
-		out[i] = InboxItem{StepID: r.StepID, ElementID: r.ElementID, ElementKey: r.ElementKey, Title: r.Title, Stage: r.Stage, AmountCents: r.AmountCents,
+	// La decisione su un elemento di un modulo spento aspetta che il modulo si riaccenda: oggi non si potrebbe aprire.
+	off, err := modules.Off(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]InboxItem, 0, len(rows))
+	for _, r := range rows {
+		if modules.Hidden(off, r.ElementType) {
+			continue
+		}
+		out = append(out, InboxItem{StepID: r.StepID, ElementID: r.ElementID, ElementKey: r.ElementKey, Title: r.Title, Stage: r.Stage, AmountCents: r.AmountCents,
 			RequestedAt: r.RequestedAt, InlineDecision: r.InlineDecision, ApprovalSubject: r.Subject, TimesheetMember: r.TimesheetMember,
-			TimesheetWeek: r.TimesheetWeek, ElementType: r.ElementType, ByAdmin: r.Excluded}
+			TimesheetWeek: r.TimesheetWeek, ElementType: r.ElementType, ByAdmin: r.Excluded})
 	}
 	if out, err = withoutPrepared(ctx, tx, actor, out); err != nil {
 		return nil, err

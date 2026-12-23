@@ -20,6 +20,7 @@ import (
 	"regia/internal/modules/projects"
 	"regia/internal/modules/risk"
 	"regia/internal/modules/todo"
+	"regia/internal/platform/modules"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/sqlval"
 )
@@ -64,11 +65,7 @@ func capItems(items []todoItem) ([]todoItem, bool) {
 }
 
 // collectSections riempie le sezioni nuove e i loro numeri. Restituisce true se una lista è stata tagliata.
-func (s *Server) collectSections(ctx context.Context, tx pgx.Tx, tenantID string, actor engine.Actor, out *todoResponse, full bool) (bool, error) {
-	off, err := s.ModulesOff(ctx, tenantID)
-	if err != nil {
-		return false, err
-	}
+func (s *Server) collectSections(ctx context.Context, tx pgx.Tx, off map[string]bool, actor engine.Actor, out *todoResponse, full bool) (bool, error) {
 	more := false
 	type section struct {
 		on   bool
@@ -109,13 +106,13 @@ func (s *Server) collectSections(ctx context.Context, tx pgx.Tx, tenantID string
 		}, &out.Projects, &c.Projects, "projects"},
 		{!off["testing"], func() ([]todoItem, error) { return s.todoTests(ctx, tx, actor) }, &out.Tests, &c.Tests, "tests"},
 		{!off["devsecops"], func() ([]todoItem, error) { return s.todoSecurity(ctx, tx, actor) }, &out.Security, &c.Security, "security"},
-		{!off["grc"], func() ([]todoItem, error) { return s.todoDeadlines(ctx, tx, actor) }, &out.Deadlines, &c.Deadlines, "deadlines"},
+		{true, func() ([]todoItem, error) { return s.todoDeadlines(ctx, tx, actor, off) }, &out.Deadlines, &c.Deadlines, "deadlines"},
 		{!off["grc"], func() ([]todoItem, error) { return s.todoAudit(ctx, tx, actor) }, &out.Audit, &c.Audit, "audit"},
 		{true, func() ([]todoItem, error) { return s.todoChecks(ctx, tx, actor, off) }, &out.Checks, &c.Checks, "checks"},
 		{!off["knowledge"], func() ([]todoItem, error) { return s.todoReadings(ctx, tx, actor) }, &out.Readings, &c.Readings, "readings"},
 		// Altri compiti (todo_tasks.go): rischi, sedute, richieste dell'auditor nel perimetro.
 		{!off["grc"], func() ([]todoItem, error) { return todo.Risks(ctx, tx, actor) }, &out.Risks, &c.Risks, "risks"},
-		{!off["demand"], func() ([]todoItem, error) {
+		{modules.AnyOn(off, bodyModules...), func() ([]todoItem, error) {
 			items, quiet, err := todo.Meetings(ctx, tx, actor)
 			out.QuietWindows = quiet
 			return items, err
@@ -368,9 +365,9 @@ func (s *Server) todoSecurity(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	return out, nil
 }
 
-func (s *Server) todoDeadlines(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]todoItem, error) {
+func (s *Server) todoDeadlines(ctx context.Context, tx pgx.Tx, actor engine.Actor, off map[string]bool) ([]todoItem, error) {
 	var out []todoItem
-	if s.Risk != nil && actor.Has(risk.PermIncident) {
+	if s.Risk != nil && !off[modules.GRC] && actor.Has(risk.PermIncident) {
 		ns, err := s.Risk.OpenNotifications(ctx, tx)
 		if err != nil {
 			return nil, err
@@ -384,7 +381,7 @@ func (s *Server) todoDeadlines(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			out = append(out, it)
 		}
 	}
-	if s.Privacy != nil && actor.Has(rbac.PrivacyWrite) {
+	if s.Privacy != nil && !off[modules.GRC] && actor.Has(rbac.PrivacyWrite) {
 		bs, err := s.Privacy.Breaches(ctx, tx, actor, false)
 		if err != nil {
 			return nil, forbiddenIsEmpty(err)

@@ -1,6 +1,7 @@
 package automation
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -196,6 +197,9 @@ func userError(err error) (string, bool) {
 }
 
 func (s *Service) runAction(ctx context.Context, tx pgx.Tx, actor core.Actor, el *core.Element, a core.Action) (string, error) {
+	if on, err := s.ActionOn(ctx, tx, a); err != nil || !on {
+		return "", cmp.Or(err, core.ErrNoEffect)
+	}
 	switch a.Kind {
 	case "assign_role":
 		groupID := ""

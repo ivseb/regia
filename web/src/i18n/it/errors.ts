@@ -134,6 +134,9 @@ export default {
   "errors.validation.too_long": "Il testo è troppo lungo: al massimo {max} caratteri.",
   "errors.validation.out_of_range": "Il valore deve essere tra {min} e {max}.",
   "errors.validation.not_found": "{what}: non esiste.",
+  "errors.validation.element_link.unknown": "Questo legame tra elementi non esiste.",
+  "errors.validation.element_link.fixed": "Questo legame fa parte del funzionamento e non si cambia.",
+  "errors.validation.element_link.birth_phase": "Chi nasce parte dalla prima fase del suo processo.",
   "errors.validation.duplicate": "Esiste già un elemento con lo stesso valore.",
   "errors.validation.invalid_value": "Un valore non è valido o non è ammesso.",
 
@@ -167,4 +170,6 @@ export default {
   "errors.kind.item": "La voce indicata",
   "errors.kind.tenant": "L'organizzazione indicata",
   "errors.kind.template": "Il modello indicato",
+  "errors.validation.process.fixed_phase": "La fase «{phase}» la usa il programma: non si rinomina e non si toglie.",
+  "errors.validation.element_link.phase": "La fase «{phase}» non è nel percorso di questo elemento.",
 } satisfies Source;

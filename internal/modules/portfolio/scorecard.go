@@ -28,7 +28,13 @@ type Service struct {
 
 // New crea il servizio del portafoglio sopra il motore, che serve a proporre i valori dei criteri dai fatti
 // della richiesta.
-func New(eng *engine.Service) *Service { return &Service{eng: eng} }
+func New(eng *engine.Service) *Service {
+	s := &Service{eng: eng}
+	if eng != nil {
+		eng.OnPhasesRenamed(s.phasesRenamed)
+	}
+	return s
+}
 
 // Definition è il contenuto di una versione della scorecard.
 type Definition struct {

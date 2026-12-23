@@ -8,6 +8,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
+	"regia/internal/modules/architecture"
 	"regia/internal/modules/todo"
 )
 
@@ -18,7 +19,12 @@ func (s *Server) teamImpacts(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil || !involved {
 		return []todoImpact{}, err
 	}
-	out, err := todo.TeamImpactRows(ctx, tx, actor.MemberID, preAcceptance)
+	t, err := engine.LoadType(ctx, tx, architecture.ImpactType)
+	if err != nil {
+		return []todoImpact{}, err
+	}
+	// Prima dell'accettazione il team deve ancora stimare, accettare il perimetro o rimandarlo all'analisi.
+	out, err := todo.TeamImpactRows(ctx, tx, actor.MemberID, engine.BeforeMeaning(t.States, engine.MeaningAccepted))
 	if err != nil || !full || len(out) == 0 {
 		return out, err
 	}

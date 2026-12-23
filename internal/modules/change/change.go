@@ -118,6 +118,8 @@ type Service struct {
 func Register(eng *engine.Service, ap *approval.Service) *Service {
 	s := &Service{eng: eng, ap: ap, Now: time.Now}
 	eng.Facts(TypeKey, s.facts)
+	eng.FixedPhases(TypeKey, PhaseRegistered, PhaseInAuthorization, PhaseAuthorized, PhaseInExecution, PhaseObserving,
+		PhaseHandedOver, PhaseClosed, PhaseRejected, PhaseCancelled, PhaseRolledBack)
 	eng.Facts(TypeKey, s.condFacts)
 	describe(eng)
 	describeModelFacts(eng)

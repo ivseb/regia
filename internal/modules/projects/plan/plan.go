@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -138,7 +140,7 @@ func (s *Service) LoadPlan(ctx context.Context, tx pgx.Tx, el *engine.Element) (
 	h := &p.Project
 	h.ID, h.Key, h.Title, h.State, h.StateCategory = el.ID, el.Key, el.Title, el.State, el.StateCategory
 	h.Start, h.End = gates.DateStr(el.StartAt), gates.DateStr(el.DueAt)
-	st, err := core.GetSettings(ctx, tx)
+	st, err := s.GetSettings(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -172,6 +174,9 @@ func (s *Service) LoadPlan(ctx context.Context, tx pgx.Tx, el *engine.Element) (
 			return nil, err
 		}
 	}
+	if err := loadOffers(ctx, tx, p); err != nil {
+		return nil, err
+	}
 	if err := loadPlanEpics(ctx, tx, p); err != nil {
 		return nil, err
 	}
@@ -191,6 +196,34 @@ func (s *Service) LoadPlan(ctx context.Context, tx pgx.Tx, el *engine.Element) (
 	ComputeItemVariance(p)
 	computePhases(p)
 	return p, nil
+}
+
+// loadOffers dice quali work package aspettano di essere proposti e quali aspettano risposta. Conta il posto
+// della fase rispetto all'accettazione, non il nome: ogni organizzazione le chiama a modo suo.
+func loadOffers(ctx context.Context, tx pgx.Tx, p *core.Plan) error {
+	if !slices.ContainsFunc(p.Items, func(it core.Item) bool { return it.Kind == core.TypeWorkPackage }) {
+		return nil
+	}
+	t, err := engine.LoadType(ctx, tx, core.TypeWorkPackage)
+	if err != nil {
+		return err
+	}
+	before := engine.BeforeMeaning(t.States, engine.MeaningAccepted)
+	for i := range p.Items {
+		it := &p.Items[i]
+		if it.Kind != core.TypeWorkPackage {
+			continue
+		}
+		at := slices.IndexFunc(before, func(n string) bool { return strings.EqualFold(n, it.State) })
+		switch {
+		case at < 0:
+		case at > 0 && at == len(before)-1:
+			it.Offer = "proposed"
+		default:
+			it.Offer = "to_propose"
+		}
+	}
+	return nil
 }
 
 func loadPlanEpics(ctx context.Context, tx pgx.Tx, p *core.Plan) error {

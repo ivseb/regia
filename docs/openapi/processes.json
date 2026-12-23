@@ -78,6 +78,9 @@
           "name": {
             "type": "string"
           },
+          "off": {
+            "type": "boolean"
+          },
           "one_of": {
             "items": {
               "type": "string"
@@ -89,6 +92,44 @@
           "fields",
           "kind",
           "name"
+        ],
+        "type": "object"
+      },
+      "AssocInput": {
+        "properties": {
+          "editable_until": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ordinal": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "required_from": {
+            "type": "string"
+          },
+          "section": {
+            "type": "string"
+          },
+          "visible_when": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "editable_until",
+          "ordinal",
+          "required",
+          "required_from",
+          "section",
+          "visible_when"
         ],
         "type": "object"
       },
@@ -332,6 +373,9 @@
           "example": {
             "type": "string"
           },
+          "input": {
+            "type": "boolean"
+          },
           "key": {
             "type": "string"
           },
@@ -340,6 +384,9 @@
           },
           "name": {
             "type": "string"
+          },
+          "off": {
+            "type": "boolean"
           },
           "source": {
             "type": "string"
@@ -362,6 +409,224 @@
           "kind",
           "name",
           "source"
+        ],
+        "type": "object"
+      },
+      "FieldChange": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "new": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FieldInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "remove": {
+            "type": "boolean"
+          },
+          "rules": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AssocInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "type": "object"
+      },
+      "FieldInput": {
+        "properties": {
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "archived": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "data_type": {
+            "type": "string"
+          },
+          "default": {},
+          "help": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "multi": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "option_set_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/OptionInput"
+            },
+            "type": "array"
+          },
+          "settings": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FieldSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "aliases",
+          "archived",
+          "data_type",
+          "default",
+          "help",
+          "key",
+          "multi",
+          "name",
+          "option_set_id",
+          "options",
+          "settings"
+        ],
+        "type": "object"
+      },
+      "FieldSettings": {
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "formula": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Formula"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "group": {
+            "type": "string"
+          },
+          "groups": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "hours_per_day": {
+            "type": "number"
+          },
+          "markdown": {
+            "type": "boolean"
+          },
+          "max": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "min": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "Formula": {
+        "properties": {
+          "cells": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "object"
+          },
+          "cols": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "of": {
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "rate": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "rate_field": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
         ],
         "type": "object"
       },
@@ -468,6 +733,84 @@
           "position",
           "target",
           "title"
+        ],
+        "type": "object"
+      },
+      "LinkSetting": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "from_phase": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "to_phase": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "from_phase",
+          "key",
+          "to_phase"
+        ],
+        "type": "object"
+      },
+      "LinkState": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "fixed": {
+            "type": "boolean"
+          },
+          "from": {
+            "type": "string"
+          },
+          "from_default": {
+            "type": "string"
+          },
+          "from_meaning": {
+            "type": "string"
+          },
+          "from_phase": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "to_default": {
+            "type": "string"
+          },
+          "to_meaning": {
+            "type": "string"
+          },
+          "to_phase": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "fixed",
+          "from",
+          "from_default",
+          "from_meaning",
+          "from_phase",
+          "key",
+          "kind",
+          "to",
+          "to_default",
+          "to_meaning",
+          "to_phase"
         ],
         "type": "object"
       },
@@ -611,6 +954,32 @@
         ],
         "type": "object"
       },
+      "OptionInput": {
+        "properties": {
+          "archived": {
+            "type": "boolean"
+          },
+          "color": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "Phase": {
         "properties": {
           "category": {
@@ -744,6 +1113,16 @@
               }
             ]
           },
+          "draft_changes": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/VersionChanges"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "draft_problems": {
             "items": {
               "$ref": "#/components/schemas/core_Problem"
@@ -758,6 +1137,12 @@
           },
           "name": {
             "type": "string"
+          },
+          "phases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "priority": {
             "format": "int64",
@@ -889,6 +1274,12 @@
             },
             "type": "array"
           },
+          "fixed_phases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "groups": {
             "items": {
               "$ref": "#/components/schemas/NamedKey"
@@ -959,6 +1350,7 @@
           "dates",
           "facts",
           "fields",
+          "fixed_phases",
           "groups",
           "meanings",
           "module",
@@ -1367,6 +1759,35 @@
         },
         "type": "object"
       },
+      "VersionChanges": {
+        "properties": {
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/FieldChange"
+            },
+            "type": "array"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/LinkSetting"
+            },
+            "type": "array"
+          },
+          "locks": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "phase_map": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
       "VersionInfo": {
         "properties": {
           "created_at": {
@@ -1523,9 +1944,13 @@
       },
       "checkDefinitionInput": {
         "properties": {
+          "changes": {
+            "$ref": "#/components/schemas/VersionChanges"
+          },
           "definition": {}
         },
         "required": [
+          "changes",
           "definition"
         ],
         "type": "object"
@@ -1570,6 +1995,20 @@
           "level",
           "message",
           "path"
+        ],
+        "type": "object"
+      },
+      "elementLinksResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LinkState"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -1712,12 +2151,23 @@
       },
       "saveDraftInput": {
         "properties": {
+          "changes": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/VersionChanges"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "definition": {},
           "notes": {
             "type": "string"
           }
         },
         "required": [
+          "changes",
           "definition",
           "notes"
         ],
@@ -2098,6 +2548,57 @@
           }
         },
         "summary": "Analizza una condizione e, se si indica un elemento, la valuta sui dati di quell'elemento",
+        "tags": [
+          "processes"
+        ]
+      }
+    },
+    "/api/v1/element-links": {
+      "get": {
+        "operationId": "processes_elementLinks",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/elementLinksResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Elenca i legami tra gli elementi dei moduli accesi, con le scelte dell'organizzazione",
         "tags": [
           "processes"
         ]
@@ -2540,6 +3041,100 @@
           }
         },
         "summary": "Modifica i dati di un processo",
+        "tags": [
+          "processes"
+        ]
+      }
+    },
+    "/api/v1/processes/{ref}/changes": {
+      "post": {
+        "operationId": "processes_applyChanges",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Mette in vigore dati, blocchi e legami di un elemento quando il percorso non cambia",
         "tags": [
           "processes"
         ]

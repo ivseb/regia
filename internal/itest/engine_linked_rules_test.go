@@ -35,9 +35,8 @@ func TestLinkedRules(t *testing.T) {
 		}
 		return n
 	}
-	// Il progetto nasce solo se lo dice il processo: la creazione automatica del codice è spenta.
-	if _, err := d.Owner.Exec(ctx, `insert into project_settings (tenant_id, auto_from_request) values ($1, false)
-		on conflict (tenant_id) do update set auto_from_request = false`, e.ten.TenantID); err != nil {
+	// Il progetto nasce solo se lo dice il processo: il legame tra richiesta e progetto è spento.
+	if _, err := d.Owner.Exec(ctx, `insert into element_links (tenant_id, key, enabled) values ($1, 'request_creates_project', false)`, e.ten.TenantID); err != nil {
 		t.Fatal(err)
 	}
 

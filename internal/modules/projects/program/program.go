@@ -108,7 +108,7 @@ func (s *Service) programNumbers(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err != nil {
 		return numbers.Numbers{}, nil, err
 	}
-	st, err := core.GetSettings(ctx, tx)
+	st, err := s.GetSettings(ctx, tx)
 	if err != nil {
 		return numbers.Numbers{}, nil, err
 	}

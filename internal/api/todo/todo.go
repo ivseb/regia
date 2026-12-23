@@ -22,10 +22,14 @@ import (
 	"regia/internal/modules/todo"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
+	"regia/internal/platform/modules"
 	"regia/internal/platform/rbac"
 )
 
 const todoLimit = 100
+
+// bodyModules sono i moduli che portano decisioni agli organi: sedute e agende restano finché uno è acceso.
+var bodyModules = []string{modules.Demand, modules.Projects, modules.Devsecops, modules.GRC}
 
 type (
 	todoDecision   = todo.Decision
@@ -36,10 +40,6 @@ type (
 	todoMeeting    = todo.Meeting
 	todoItem       = todo.Item
 )
-
-// preAcceptance sono le fasi dell'impatto in cui il team deve ancora fare qualcosa (processo di partenza
-// «impact_standard»): stimare, accettare il perimetro o rimandarlo all'analisi.
-var preAcceptance = []string{"Da analizzare", "In analisi", "Stimato"}
 
 type todoReview struct {
 	ID              string  `json:"id"`
@@ -211,17 +211,22 @@ func (s *Server) collectTodo(r *http.Request, p *auth.Principal, tx pgx.Tx, full
 	out := &todoResponse{Decisions: []todoDecision{}, Reviews: []todoReview{}, Verifications: []todoVerify{}, Impacts: []todoImpact{},
 		Time: []todoWeek{}, Reports: []todoReport{}, Mentions: []notify.Item{}, Silenced: []string{}, ConfigProposals: []engine.Proposal{}}
 
-	more, err := s.collectInbox(r, p, tx, actor, out, full)
+	// Un modulo spento non chiede più niente a nessuno: le sue voci porterebbero a pagine che non rispondono.
+	off, err := s.ModulesOff(ctx, p.TenantID)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.collectPersonal(ctx, tx, p, actor, out, full); err != nil {
+	more, err := s.collectInbox(r, p, tx, actor, off, out, full)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.collectPersonal(ctx, tx, p, actor, off, out, full); err != nil {
 		return nil, err
 	}
 
 	// Le altre sezioni: richieste, progetti, test, sicurezza, scadenze,
 	// auditor, controlli e prese visione.
-	smore, err := s.collectSections(ctx, tx, p.TenantID, actor, out, full)
+	smore, err := s.collectSections(ctx, tx, off, actor, out, full)
 	if err != nil {
 		return nil, err
 	}
@@ -230,8 +235,10 @@ func (s *Server) collectTodo(r *http.Request, p *auth.Principal, tx pgx.Tx, full
 		return nil, err
 	}
 	smore = smore || cmore
-	if err := s.todoAgenda(ctx, tx, actor, out, full); err != nil {
-		return nil, err
+	if modules.AnyOn(off, bodyModules...) {
+		if err := s.todoAgenda(ctx, tx, actor, out, full); err != nil {
+			return nil, err
+		}
 	}
 
 	c := &out.Counts
@@ -239,7 +246,7 @@ func (s *Server) collectTodo(r *http.Request, p *auth.Principal, tx pgx.Tx, full
 	c.Total = c.Decisions + c.Reviews + c.Verifications + c.Impacts + c.Time + c.Reports + c.Mentions + c.ConfigChanges +
 		c.Requests + c.Projects + c.Tests + c.Security + c.Deadlines + c.Audit + c.Checks + c.Readings + c.Conditions + c.Risks + c.Meetings + c.Agenda
 	if full {
-		if err := s.collectFullExtras(ctx, tx, p, actor, out); err != nil {
+		if err := s.collectFullExtras(ctx, tx, p, actor, off, out); err != nil {
 			return nil, err
 		}
 	}
@@ -247,7 +254,7 @@ func (s *Server) collectTodo(r *http.Request, p *auth.Principal, tx pgx.Tx, full
 }
 
 // collectInbox conta (e, se full, elenca) decisioni, valutazioni e verifiche; restituisce se ce ne sono altre oltre il limite.
-func (s *Server) collectInbox(r *http.Request, p *auth.Principal, tx pgx.Tx, actor engine.Actor, out *todoResponse, full bool) (bool, error) {
+func (s *Server) collectInbox(r *http.Request, p *auth.Principal, tx pgx.Tx, actor engine.Actor, off map[string]bool, out *todoResponse, full bool) (bool, error) {
 	ctx := r.Context()
 	more := false
 	// Decisioni: i passi che l'attore può decidere.
@@ -267,13 +274,22 @@ func (s *Server) collectInbox(r *http.Request, p *auth.Principal, tx pgx.Tx, act
 		}
 	}
 
-	// Valutazioni da compilare o da esaminare.
+	// Valutazioni e verifiche dei requisiti servono sia alla domanda sia ai progetti.
+	if !modules.AnyOn(off, modules.Demand, modules.Projects) {
+		return more, nil
+	}
+	rmore, err := s.collectReviews(ctx, tx, actor, out, full)
+	return more || rmore, err
+}
+
+// collectReviews conta (e, se full, elenca) le valutazioni da compilare o da esaminare e i requisiti da verificare.
+func (s *Server) collectReviews(ctx context.Context, tx pgx.Tx, actor engine.Actor, out *todoResponse, full bool) (bool, error) {
 	rin, err := s.Reviews.InboxN(ctx, tx, actor, todoLimit)
 	if err != nil {
 		return false, err
 	}
 	out.Counts.Reviews = len(rin.Compile) + len(rin.Team) + len(rin.Dispute)
-	more = more || rin.More
+	more := rin.More
 	if full {
 		for _, group := range [][]reviews.Summary{rin.Dispute, rin.Compile, rin.Team} {
 			for _, x := range group {
@@ -303,31 +319,39 @@ func (s *Server) collectInbox(r *http.Request, p *auth.Principal, tx pgx.Tx, act
 }
 
 // collectPersonal conta (e, se full, elenca) impatti, tempo, status report, menzioni e modifiche di configurazione.
-func (s *Server) collectPersonal(ctx context.Context, tx pgx.Tx, p *auth.Principal, actor engine.Actor, out *todoResponse, full bool) error {
+func (s *Server) collectPersonal(ctx context.Context, tx pgx.Tx, p *auth.Principal, actor engine.Actor, off map[string]bool, out *todoResponse, full bool) error {
 	// Impatti del team dell'attore.
-	imp, err := s.teamImpacts(ctx, tx, actor, full)
-	if err != nil {
-		return err
-	}
-	out.Counts.Impacts = len(imp)
-	if full {
-		out.Impacts = imp
+	if !off[modules.Demand] {
+		imp, err := s.teamImpacts(ctx, tx, actor, full)
+		if err != nil {
+			return err
+		}
+		out.Counts.Impacts = len(imp)
+		if full {
+			out.Impacts = imp
+		}
 	}
 
 	// Timesheet da inviare o da approvare, status report da scrivere.
-	weeks, err := s.timeWeeks(ctx, tx, actor)
-	if err != nil {
-		return err
+	weeks := []todoWeek{}
+	if !off[modules.Work] {
+		var err error
+		if weeks, err = s.timeWeeks(ctx, tx, actor); err != nil {
+			return err
+		}
 	}
 	out.Counts.Time = len(weeks)
-	reps, err := todo.DueReports(ctx, tx, p.MemberID)
-	if err != nil {
-		return err
+	reps := []todoReport{}
+	if modules.AnyOn(off, modules.Demand, modules.Projects) {
+		var err error
+		if reps, err = todo.DueReports(ctx, tx, p.MemberID); err != nil {
+			return err
+		}
 	}
 	out.Counts.Reports = len(reps)
 	if full {
 		out.Time, out.Reports = weeks, reps
-		out.CanTime = actor.Has("element.write")
+		out.CanTime = !off[modules.Work] && actor.Has("element.write")
 	}
 
 	// Menzioni non lette (le sole notifiche che chiedono una risposta).
@@ -353,23 +377,25 @@ func (s *Server) collectPersonal(ctx context.Context, tx pgx.Tx, p *auth.Princip
 }
 
 // collectFullExtras carica le parti che compaiono solo nella pagina completa: prossima riunione, silenziate, ferme, rilasci e vulnerabilità senza responsabile.
-func (s *Server) collectFullExtras(ctx context.Context, tx pgx.Tx, p *auth.Principal, actor engine.Actor, out *todoResponse) error {
+func (s *Server) collectFullExtras(ctx context.Context, tx pgx.Tx, p *auth.Principal, actor engine.Actor, off map[string]bool, out *todoResponse) error {
 	var err error
-	if out.NextMeeting, err = todo.NextMeeting(ctx, tx, p.MemberID, actor.Has(rbac.ElementRead)); err != nil {
-		return err
+	if modules.AnyOn(off, bodyModules...) {
+		if out.NextMeeting, err = todo.NextMeeting(ctx, tx, p.MemberID, actor.Has(rbac.ElementRead)); err != nil {
+			return err
+		}
 	}
 	if out.Silenced, err = notify.Silenced(ctx, tx, p.MemberID); err != nil {
 		return err
 	}
-	if out.Stalled, err = s.todoStalled(ctx, tx, actor); err != nil {
-		return err
+	if !off[modules.Projects] {
+		if out.Stalled, err = s.todoStalled(ctx, tx, actor); err != nil {
+			return err
+		}
 	}
 	if out.Stalled == nil {
 		out.Stalled = []todoItem{}
 	}
-	if off, err := s.ModulesOff(ctx, p.TenantID); err != nil {
-		return err
-	} else if !off["devsecops"] {
+	if !off[modules.Devsecops] {
 		if out.Releases, err = s.todoReleaseSummary(ctx, tx, actor); err != nil {
 			return err
 		}
@@ -377,7 +403,7 @@ func (s *Server) collectFullExtras(ctx context.Context, tx pgx.Tx, p *auth.Princ
 			return err
 		}
 	}
-	if s.DevSecOps != nil {
+	if s.DevSecOps != nil && !off[modules.Devsecops] {
 		if out.UnownedVulns, err = s.DevSecOps.Unowned(ctx, tx, actor); err != nil {
 			return err
 		}

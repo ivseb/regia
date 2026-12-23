@@ -119,3 +119,8 @@ left join ext_impact x on x.tenant_id = e.tenant_id and x.element_id = e.parent_
 left join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
 left join members m on m.tenant_id = e.tenant_id and m.id = e.assignee_id
 where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = any(sqlc.arg(ids)::uuid[]) order by s.key, e.number;
+
+-- name: PackagesOfEpic :many
+select w.element_id::text from elements ep
+join ext_work_package w on w.tenant_id = ep.tenant_id and (w.element_id = ep.parent_id or w.impact_id = ep.parent_id)
+where ep.id = sqlc.arg(epic_id)::uuid and ep.parent_id is not null;

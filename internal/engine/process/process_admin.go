@@ -58,10 +58,14 @@ type ProcessInfo struct {
 	// CanEdit: l'attore può modificare e pubblicare questo processo (chi ha una delega su un
 	// altro processo lo vede nell'elenco ma non lo apre).
 	CanEdit bool `json:"can_edit"`
+	// Phases: le fasi del percorso in vigore, in ordine (solo nell'elenco).
+	Phases []string `json:"phases,omitempty"`
 	// Current e Draft: definizioni della versione corrente e della bozza, se esistono (solo nel dettaglio).
 	Current       *core.Workflow `json:"current,omitempty"`
 	Draft         *core.Workflow `json:"draft,omitempty"`
 	DraftProblems []core.Problem `json:"draft_problems,omitempty"`
+	// DraftChanges: dati, blocchi e legami che entrano in vigore con la bozza (version_changes.go).
+	DraftChanges *VersionChanges `json:"draft_changes,omitempty"`
 	// Warnings: avvisi sull'applicabilità (solo nel dettaglio), per esempio un pareggio di priorità.
 	Warnings []string `json:"warnings,omitempty"`
 }
@@ -80,7 +84,7 @@ func (s *Service) ListProcesses(ctx context.Context, tx pgx.Tx, actor core.Actor
 	list := make([]ProcessInfo, len(rows))
 	for i, r := range rows {
 		list[i] = ProcessInfo{ID: r.ID, Key: r.Key, Name: r.Name, Description: r.Description, TypeKey: r.TypeKey, TypeName: r.TypeName,
-			Priority: int(r.Priority), AppliesWhen: r.AppliesWhen, Archived: r.Archived, UpdatedAt: r.UpdatedAt}
+			Priority: int(r.Priority), AppliesWhen: r.AppliesWhen, Archived: r.Archived, UpdatedAt: r.UpdatedAt, Phases: r.Phases}
 	}
 	for i := range list {
 		list[i].CanEdit = scope.Can(config.AreaProcesses, config.KindProcess, list[i].Key)
@@ -143,7 +147,14 @@ func (s *Service) GetProcess(ctx context.Context, tx pgx.Tx, actor core.Actor, r
 				return nil, err
 			}
 			p.DraftProblems = Validate(p.Draft)
-			refs, err := s.validateRefs(ctx, tx, p.Draft, typeID)
+			changes, err := draftChanges(ctx, tx, v.ID)
+			if err != nil {
+				return nil, err
+			}
+			if !changes.empty() {
+				p.DraftChanges = &changes
+			}
+			refs, err := s.validateRefs(ctx, tx, p.Draft, typeID, changes)
 			if err != nil {
 				return nil, err
 			}
@@ -337,10 +348,16 @@ func (s *Service) UpdateProcess(ctx context.Context, tx pgx.Tx, actor core.Actor
 // SaveDraft salva la bozza (anche con errori, che si vedono nei problemi: chi configura
 // non perde il lavoro). La pubblicazione rifiuta le bozze con errori.
 func (s *Service) SaveDraft(ctx context.Context, tx pgx.Tx, actor core.Actor, ref string, raw []byte, notes string) (*ProcessInfo, error) {
+	return s.SaveDraftWith(ctx, tx, actor, ref, raw, notes, nil)
+}
+
+// SaveDraftWith salva la bozza e, se indicate, le modifiche che entreranno in vigore con lei. Senza,
+// quelle già salvate restano: chi modifica solo il percorso non cancella il lavoro sui dati.
+func (s *Service) SaveDraftWith(ctx context.Context, tx pgx.Tx, actor core.Actor, ref string, raw []byte, notes string, changes *VersionChanges) (*ProcessInfo, error) {
 	if err := automation.RequireProcess(ctx, tx, actor, ref); err != nil {
 		return nil, err
 	}
-	id, _, err := automation.ResolveProcess(ctx, tx, ref)
+	id, typeID, err := automation.ResolveProcess(ctx, tx, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -348,13 +365,38 @@ func (s *Service) SaveDraft(ctx context.Context, tx pgx.Tx, actor core.Actor, re
 	if err != nil {
 		return nil, err
 	}
+	if changes != nil {
+		if err := s.checkRenames(ctx, tx, typeID, w, changes.phases()); err != nil {
+			return nil, err
+		}
+	}
 	if err := saveDraft(ctx, tx, actor, id, w, notes); err != nil {
 		return nil, err
+	}
+	if changes != nil {
+		if err := s.saveDraftChanges(ctx, tx, actor, id, typeID, *changes); err != nil {
+			return nil, err
+		}
 	}
 	if err := AuditProcess(ctx, tx, actor, "process.draft.save", id, nil); err != nil {
 		return nil, err
 	}
 	return s.GetProcess(ctx, tx, actor, id)
+}
+
+func (s *Service) saveDraftChanges(ctx context.Context, tx pgx.Tx, actor core.Actor, processID, typeID string, c VersionChanges) error {
+	t, err := core.LoadTypeByID(ctx, tx, typeID)
+	if err != nil {
+		return err
+	}
+	if err := s.requireChanges(ctx, tx, actor, t.Key, c); err != nil {
+		return err
+	}
+	raw, err := json.Marshal(c)
+	if err != nil {
+		return err
+	}
+	return processsql.New(tx).SetDraftChanges(ctx, processsql.SetDraftChangesParams{ProcessID: processID, Changes: raw})
 }
 
 func saveDraft(ctx context.Context, tx pgx.Tx, actor core.Actor, processID string, w *core.Workflow, notes string) error {

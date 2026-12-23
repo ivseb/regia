@@ -106,6 +106,14 @@ type TransitionEvent struct {
 	Overridden bool
 }
 
+// PhasesRenamedFunc aggiorna i nomi di fase di un tipo salvati da un modulo.
+type PhasesRenamedFunc func(ctx context.Context, tx pgx.Tx, typeKey string, phases map[string]string) error
+
+// OnPhasesRenamed registra l'aggiornamento dei nomi di fase salvati da un modulo.
+func (s *Service) OnPhasesRenamed(fn PhasesRenamedFunc) {
+	s.Hooks.PhasesRenamed = append(s.Hooks.PhasesRenamed, fn)
+}
+
 // Hooks sono i punti di estensione per i moduli.
 type Hooks struct {
 	Guards          map[string]GuardFunc
@@ -125,6 +133,12 @@ type Hooks struct {
 	VariantChanged []VariantChangedFunc
 	// Linked: come si trovano gli elementi collegati a quelli di un tipo (linked.go).
 	Linked map[string][]LinkedFunc
+	// ActionModules e FactModules: da quale modulo dipendono le azioni e i dati (modules.go).
+	ActionModules map[string][]string
+	FactModules   map[string][]FactOwner
+	ElementLinks  []ElementLink // element_links.go
+	// PhasesRenamed: i moduli che salvano nomi di fase nelle loro impostazioni li aggiornano (nome di prima in minuscolo → di dopo).
+	PhasesRenamed []PhasesRenamedFunc
 }
 
 // ActionFunc esegue un'azione di una regola registrata da un modulo, nella transazione

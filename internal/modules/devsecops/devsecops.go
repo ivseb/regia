@@ -21,6 +21,7 @@ import (
 	"regia/internal/modules/devsecops/core"
 	"regia/internal/modules/devsecops/internal/coresql"
 	"regia/internal/modules/requirements"
+	"regia/internal/platform/modules"
 )
 
 // Il servizio riceve gli oggetti del contratto neutro dall'API di push e dai connettori.
@@ -43,6 +44,12 @@ func Register(eng *engine.Service, req *requirements.Service) *Service {
 	s.Eng, s.Req, s.Now = eng, req, time.Now
 	eng.Facts(architecture.AppType, s.AppFacts)
 	eng.Facts(architecture.RequestType, s.RequestFacts)
+	for _, typ := range []string{architecture.AppType, architecture.RequestType} {
+		eng.FactModule(typ, modules.Devsecops, "change", "last_release", "last_release_days", "late_steps", "production_critical_cves",
+			"production_high_cves", "production_releases", "ratification_denied", "released", "released_services", "releases",
+			"runtime_out_of_support", "services", "services_outside_pipeline", "vuln_*", "sonar_*", "pipeline_adherence", "missing_controls*",
+			"change_failure_rate", "lead_time_days", "mttr_hours", "release_frequency")
+	}
 	eng.DescribeFacts(architecture.AppType,
 		engine.FactInfo{Key: "production_critical_cves", Name: "CVE critiche in produzione (da correggere, non in eccezione, sulla versione in produzione)", Kind: "number", Example: "0"},
 		engine.FactInfo{Key: "production_high_cves", Name: "CVE alte in produzione (stessa definizione delle critiche)", Kind: "number", Example: "2"},

@@ -22,6 +22,7 @@ import (
 func Register(eng *engine.Service) *Service {
 	s := New(eng)
 	registerQueryFields(eng)
+	eng.OnPhasesRenamed(s.phasesRenamed)
 	return s
 }
 

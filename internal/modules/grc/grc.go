@@ -20,6 +20,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/grc/core"
+	"regia/internal/platform/modules"
 )
 
 //go:embed starter/*.json
@@ -41,6 +42,8 @@ func Register(eng *engine.Service) *Service {
 		 group by g.control_element_id`)
 	eng.Facts(core.ControlType, s.ControlFacts)
 	eng.Facts(core.AppType, s.AppFacts)
+	eng.FactModule(core.AppType, modules.GRC, "regulations")
+	eng.InputFacts(core.ControlType, "owner", "frequency", "effectiveness")
 	eng.DescribeFacts(core.ControlType,
 		engine.FactInfo{Key: "owner", Name: "Responsabile del controllo", Kind: "text"},
 		engine.FactInfo{Key: "frequency", Name: "Frequenza di verifica", Kind: "text", Values: []string{"continuous", "monthly", "quarterly", "semiannual", "annual", "biennial"}, ValueNames: core.FrequencyNames()},

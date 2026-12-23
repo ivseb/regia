@@ -13,8 +13,9 @@ func TestCABIndipendente(t *testing.T) {
 	e := newAvantiEnv(t, "cabfiles")
 	const root = "/api/v1/devsecops/cab"
 	body := map[string]any{"name": "CAB Prova", "kind": "cab", "chair_id": e.ao.member, "quorum": 2, "members": []any{map[string]any{"member_id": e.rm.member, "voting": true}}}
-	e.admin.do("PUT", "/api/v1/tenant/modules", map[string]any{"modules": map[string]bool{"demand": false}}, 200)
-	e.admin.do("GET", "/api/v1/governance/meetings", nil, 404)
+	e.admin.do("PUT", "/api/v1/tenant/modules", map[string]any{"modules": map[string]bool{"demand": false, "projects": false, "grc": false}}, 200)
+	e.admin.do("GET", "/api/v1/demand/requests", nil, 404)
+	e.admin.do("GET", "/api/v1/governance/meetings", nil, 200) // le sedute servono anche al CAB
 	bid := e.admin.do("POST", root+"/bodies", body, 201)["id"].(string)
 	body["kind"] = "steering"
 	body["name"] = "Altro organo"

@@ -5,7 +5,12 @@ select key from process_definitions where id::text = @ref::text or key = @ref::t
 select id, type_id from process_definitions where id::text = @ref::text or key = @ref::text;
 
 -- name: ListProcessDefinitions :many
-select p.id, p.key, p.name, p.description, t.key as type_key, t.name as type_name, p.priority, p.applies_when, p.archived, p.updated_at
+select p.id, p.key, p.name, p.description, t.key as type_key, t.name as type_name, p.priority, p.applies_when, p.archived, p.updated_at,
+  -- Le fasi del percorso in vigore, per mostrare in una riga come va avanti l'elemento.
+  coalesce((select array_agg(ph.value->>'name' order by ph.ordinality)
+    from process_versions v, jsonb_array_elements(v.definition->'phases') with ordinality ph
+    where v.tenant_id = p.tenant_id and v.process_id = p.id and v.status = 'published'
+      and not coalesce((ph.value->>'off_path')::boolean, false)), '{}')::text[] as phases
 from process_definitions p join element_types t on t.tenant_id = p.tenant_id and t.id = p.type_id
 order by t.name, p.priority, p.name;
 

@@ -48,6 +48,7 @@ export default {
 
   "settings.audit.action.process.create": "Process created",
   "settings.audit.action.process.update": "Process changed",
+  "settings.audit.action.element_link.save": "Link between elements changed",
   "settings.audit.action.process.draft.save": "Process draft saved",
   "settings.audit.action.process.draft.discard": "Process draft discarded",
   "settings.audit.action.process.publish": "Process published",

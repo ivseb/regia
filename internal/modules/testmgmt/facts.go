@@ -8,6 +8,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/testmgmt/internal/testsql"
+	"regia/internal/platform/modules"
 	"regia/internal/platform/sqlval"
 )
 
@@ -19,6 +20,9 @@ const (
 
 func registerFacts(eng *engine.Service) {
 	s := &Service{eng: eng}
+	for _, typ := range []string{ProjectType, WorkPackageType} {
+		eng.FactModule(typ, modules.Testing, "acceptance_signed", "cycles_criteria_unmet", "open_failed_tests")
+	}
 	eng.Facts(ProjectType, func(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
 		return s.setTestFacts(ctx, tx, el.ID, "", f)
 	})

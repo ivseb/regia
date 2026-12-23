@@ -55,6 +55,7 @@ export default {
   // il test internal/platform/audit/labels_test.go fallisce se ne manca una.
   "settings.audit.action.process.create": "Processo creato",
   "settings.audit.action.process.update": "Processo modificato",
+  "settings.audit.action.element_link.save": "Legame tra elementi modificato",
   "settings.audit.action.process.draft.save": "Bozza del processo salvata",
   "settings.audit.action.process.draft.discard": "Bozza del processo scartata",
   "settings.audit.action.process.publish": "Processo pubblicato",

@@ -24,6 +24,8 @@ func Register(mux *http.ServeMux, state *shared.State) {
 	mux.HandleFunc("POST /api/v1/processes/{ref}/versions/{number}/restore", pa(s.restoreProcessVersion))
 	mux.HandleFunc("GET /api/v1/processes/{ref}/export", pa(s.exportProcess))
 	mux.HandleFunc("PUT /api/v1/processes/{ref}/draft", pa(s.saveDraft))
+	mux.HandleFunc("POST /api/v1/processes/{ref}/changes", pa(s.applyChanges))
+	mux.HandleFunc("GET /api/v1/element-links", pa(s.elementLinks))
 	mux.HandleFunc("DELETE /api/v1/processes/{ref}/draft", pa(s.discardDraft))
 	mux.HandleFunc("POST /api/v1/processes/{ref}/publish", pa(s.publishProcess))
 	mux.HandleFunc("POST /api/v1/processes/{ref}/migration/preview", pa(s.previewMigration))

@@ -90,6 +90,27 @@ var ElementKeyAliases = struct {
 	CreatedAt: Column{"created_at", "timestamp with time zone", false},
 }
 
+// ElementLinks descrive public.element_links.
+var ElementLinks = struct {
+	TableName string
+	TenantID  Column
+	Key       Column
+	Enabled   Column
+	FromPhase Column
+	ToPhase   Column
+	UpdatedAt Column
+	UpdatedBy Column
+}{
+	TableName: "element_links",
+	TenantID:  Column{"tenant_id", "uuid", false},
+	Key:       Column{"key", "text", false},
+	Enabled:   Column{"enabled", "boolean", false},
+	FromPhase: Column{"from_phase", "text", false},
+	ToPhase:   Column{"to_phase", "text", false},
+	UpdatedAt: Column{"updated_at", "timestamp with time zone", false},
+	UpdatedBy: Column{"updated_by", "uuid", true},
+}
+
 // ElementRefCounters descrive public.element_ref_counters.
 var ElementRefCounters = struct {
 	TableName  string

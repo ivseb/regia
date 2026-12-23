@@ -71,3 +71,8 @@ where element_id = sqlc.arg(element_id)::uuid;
 -- name: ShiftRanks :exec
 update ext_demand d set rank = (sqlc.arg(ranks)::int[])[o.ord]
 from unnest(sqlc.arg(element_ids)::text[]::uuid[]) with ordinality o(id, ord) where d.element_id = o.id;
+
+-- name: RemapExcludedPhases :exec
+update portfolio_settings s set excluded_phases = (select array_agg(coalesce(sqlc.arg(phases)::jsonb ->> lower(p), p) order by n)
+	from unnest(s.excluded_phases) with ordinality u(p, n))
+where exists (select 1 from unnest(s.excluded_phases) p where sqlc.arg(phases)::jsonb ? lower(p));

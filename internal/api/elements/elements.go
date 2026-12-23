@@ -21,6 +21,7 @@ import (
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 	"regia/internal/platform/i18n"
+	"regia/internal/platform/modules"
 )
 
 // search cerca elementi con il linguaggio di query `q`, a pagine (`limit`, `cursor`), anche limitandosi a un programma (`program`).
@@ -141,13 +142,22 @@ func (s *Server) getElement(w http.ResponseWriter, r *http.Request, p *auth.Prin
 		s.EngineError(w, r, err)
 		return
 	}
-	err := s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
+	off, err := s.ModulesOff(r.Context(), p.TenantID)
+	if err != nil {
+		s.EngineError(w, r, err)
+		return
+	}
+	hidden := false
+	err = s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
 		ctx := r.Context()
 		el, err := s.Engine.Get(ctx, tx, actor, r.PathValue("ref"))
 		if err != nil {
 			return err
 		}
 		out.Element = el
+		if hidden = modules.Hidden(off, el.TypeKey); hidden {
+			return nil
+		}
 		if out.Stakeholders, err = engine.Stakeholders(ctx, tx, el.ID); err != nil {
 			return err
 		}
@@ -193,6 +203,10 @@ func (s *Server) getElement(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 	if err != nil {
 		s.EngineError(w, r, err)
+		return
+	}
+	if hidden {
+		shared.ModuleDisabled(w, r, modules.OfType(out.Element.TypeKey))
 		return
 	}
 	shared.WriteJSON(w, http.StatusOK, out)

@@ -411,6 +411,7 @@ GET /api/v1/discovery/{id}/files/{source}	discovery	inTenant	tenant-actor
 GET /api/v1/discovery/{id}/history/{entry}	discovery	inTenant	tenant-actor
 GET /api/v1/discovery/{id}/search	discovery	inTenant	tenant-actor
 GET /api/v1/discovery/{id}/suggestions	discovery	inTenant	tenant-actor
+GET /api/v1/element-links	core	pa	tenant-actor
 GET /api/v1/elements	core	inTenant	tenant-actor
 GET /api/v1/elements/{id}/activity	core	inTenant	tenant-actor
 GET /api/v1/elements/{id}/attachments	core	inTenant	tenant-actor
@@ -1365,6 +1366,7 @@ POST /api/v1/problems/work-items	core	inTenant	tenant-actor
 POST /api/v1/problems/work-links	core	inTenant	tenant-actor
 POST /api/v1/processes	core	pa	tenant-actor
 POST /api/v1/processes/import	core	pa	tenant-actor
+POST /api/v1/processes/{ref}/changes	core	pa	tenant-actor
 POST /api/v1/processes/{ref}/check	core	pa	tenant-actor
 POST /api/v1/processes/{ref}/guides	core	pa	tenant-actor
 POST /api/v1/processes/{ref}/migration	core	pa	tenant-actor

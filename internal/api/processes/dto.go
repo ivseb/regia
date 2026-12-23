@@ -19,6 +19,12 @@ type processListResponse struct {
 type saveDraftInput struct {
 	Definition json.RawMessage `json:"definition"`
 	Notes      string          `json:"notes"`
+	// Changes: dati, blocchi e legami che entrano in vigore con la bozza; assente = restano quelli già salvati.
+	Changes *engine.VersionChanges `json:"changes"`
+}
+
+type elementLinksResponse struct {
+	Items []engine.LinkState `json:"items"`
 }
 
 type importProcessResponse struct {
@@ -32,7 +38,8 @@ type checkConditionInput struct {
 }
 
 type checkDefinitionInput struct {
-	Definition json.RawMessage `json:"definition"`
+	Definition json.RawMessage       `json:"definition"`
+	Changes    engine.VersionChanges `json:"changes"`
 }
 
 type checkDefinitionResponse struct {

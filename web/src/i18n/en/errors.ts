@@ -132,6 +132,9 @@ export default {
   "errors.validation.too_long": "The text is too long: {max} characters at most.",
   "errors.validation.out_of_range": "The value must be between {min} and {max}.",
   "errors.validation.not_found": "{what} doesn't exist.",
+  "errors.validation.element_link.unknown": "This link between items doesn't exist.",
+  "errors.validation.element_link.fixed": "This link is part of how things work and can't be changed.",
+  "errors.validation.element_link.birth_phase": "New items start from the first stage of their process.",
   "errors.validation.duplicate": "An item with the same value already exists.",
   "errors.validation.invalid_value": "A value isn't valid or isn't allowed.",
 
@@ -165,4 +168,6 @@ export default {
   "errors.kind.item": "The entry you chose",
   "errors.kind.tenant": "The organization you chose",
   "errors.kind.template": "The template you chose",
+  "errors.validation.process.fixed_phase": "The program uses the “{phase}” phase: it cannot be renamed or removed.",
+  "errors.validation.element_link.phase": "The “{phase}” phase is not on this element’s path.",
 } satisfies Translation<typeof it>;

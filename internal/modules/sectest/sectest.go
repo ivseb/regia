@@ -11,6 +11,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops"
 	"regia/internal/modules/requirements"
+	"regia/internal/platform/modules"
 	"regia/internal/platform/rbac"
 )
 
@@ -86,6 +87,10 @@ func Register(eng *engine.Service, req *requirements.Service, dso *devsecops.Ser
 	eng.Facts(TypeKey, s.testFacts)
 	eng.Facts(AppType, s.appFacts)
 	eng.Facts(ProjType, s.projectFacts)
+	for _, typ := range []string{AppType, ProjType} {
+		eng.FactModule(typ, modules.Devsecops, "next_pentest", "pentest_*", "late_checklists", "open_checklists",
+			"open_findings", "open_critical_findings", "open_high_findings")
+	}
 	describeFacts(eng)
 	s.registerDeadlines()
 	eng.Guard(CheckChecklist, s.guardChecklist)

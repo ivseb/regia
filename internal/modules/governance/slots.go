@@ -15,6 +15,7 @@ import (
 	"regia/internal/platform/audit"
 	"regia/internal/platform/calendar"
 	"regia/internal/platform/db"
+	"regia/internal/platform/modules"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/sqlval"
 	"regia/internal/platform/telemetry"
@@ -441,6 +442,9 @@ func (s *Service) CheckBookingReminders(ctx context.Context, d *db.DB) (int, err
 // CheckBookingRemindersTenant manda i solleciti di un'organizzazione. È idempotente: ogni sollecito parte una
 // volta sola per data promessa (una data cambiata li riapre).
 func (s *Service) CheckBookingRemindersTenant(ctx context.Context, tx pgx.Tx) (int, error) {
+	if off, err := modules.AllOff(ctx, tx, modules.Demand, modules.Projects, modules.Devsecops, modules.GRC); err != nil || off {
+		return 0, err
+	}
 	q := govsql.New(tx)
 	list, err := q.DueReminders(ctx)
 	if err != nil {

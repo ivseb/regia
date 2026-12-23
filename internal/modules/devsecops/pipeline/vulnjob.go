@@ -14,6 +14,7 @@ import (
 	"regia/internal/modules/devsecops/internal/pipelinesql"
 	"regia/internal/modules/devsecops/vulns"
 	"regia/internal/platform/db"
+	"regia/internal/platform/modules"
 	"regia/internal/platform/telemetry"
 )
 
@@ -144,6 +145,9 @@ func (s *Service) CheckVulnerabilities(ctx context.Context, d *db.DB) (VulnRepor
 
 // CheckVulnerabilitiesTenant esegue il giro per un tenant.
 func (s *Service) CheckVulnerabilitiesTenant(ctx context.Context, tx pgx.Tx) (VulnReport, error) {
+	if off, err := modules.AllOff(ctx, tx, modules.Devsecops); err != nil || off {
+		return VulnReport{}, err
+	}
 	var rep VulnReport
 	pol, err := vulns.LoadVulnPolicy(ctx, tx)
 	if err != nil {

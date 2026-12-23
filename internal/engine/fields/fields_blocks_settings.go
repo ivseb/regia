@@ -47,6 +47,23 @@ type TypeLocks struct {
 	Proposal []TypeLockItem `json:"proposal"`
 }
 
+// RequireAdmin ammette chi configura i campi.
+func RequireAdmin(a core.Actor) error { return requireFieldsAdmin(a) }
+
+// RequireLocks ammette chi può cambiare fino a quando si modificano i dati del tipo.
+func RequireLocks(ctx context.Context, tx pgx.Tx, a core.Actor, typeKey string) error {
+	t, err := core.LoadType(ctx, tx, typeKey)
+	if err != nil {
+		return err
+	}
+	if ok, err := canConfigureLocks(ctx, tx, a, t.ID); err != nil {
+		return err
+	} else if !ok {
+		return core.ErrForbidden
+	}
+	return nil
+}
+
 // canConfigureLocks: chi gestisce i campi, o chi configura un processo del tipo.
 func canConfigureLocks(ctx context.Context, tx pgx.Tx, a core.Actor, typeID string) (bool, error) {
 	if requireFieldsAdmin(a) == nil {

@@ -313,7 +313,7 @@ func applyPlans(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res 
 	}
 	// Il modello predefinito dell'organizzazione diventa la cascata, ma solo se nessuno ha scelto un altro
 	// predefinito (quello di sistema è «mixed»).
-	st, err := projects.GetSettings(ctx, tx)
+	st, err := d.Proj.GetSettings(ctx, tx)
 	if err != nil {
 		return err
 	}

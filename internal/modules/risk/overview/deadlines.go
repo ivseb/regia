@@ -14,6 +14,7 @@ import (
 	"regia/internal/modules/risk/internal/incidentsql"
 	"regia/internal/modules/risk/providers"
 	"regia/internal/platform/db"
+	"regia/internal/platform/modules"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/telemetry"
 )
@@ -99,6 +100,9 @@ func (s *Service) CheckDeadlines(ctx context.Context, d *db.DB) (DeadlineReport,
 
 // CheckDeadlinesTenant controlla le scadenze di un tenant.
 func (s *Service) CheckDeadlinesTenant(ctx context.Context, tx pgx.Tx) (DeadlineReport, error) {
+	if off, err := modules.AllOff(ctx, tx, modules.GRC); err != nil || off {
+		return DeadlineReport{}, err
+	}
 	if ok, err := db.TryTenantJob(ctx, tx, "risk_deadlines"); err != nil || !ok {
 		return DeadlineReport{}, err
 	}

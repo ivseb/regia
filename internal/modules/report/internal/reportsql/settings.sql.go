@@ -10,6 +10,15 @@ import (
 	"time"
 )
 
+const ensureReportSettings = `-- name: EnsureReportSettings :exec
+insert into report_settings (tenant_id) values (app_tenant()) on conflict (tenant_id) do nothing
+`
+
+func (q *Queries) EnsureReportSettings(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, ensureReportSettings)
+	return err
+}
+
 const getReportSettings = `-- name: GetReportSettings :one
 select frequency, reminder_days, phases, regulatory, updated_at from report_settings
 `
@@ -58,6 +67,16 @@ func (q *Queries) PutReportSettings(ctx context.Context, arg PutReportSettingsPa
 		arg.Regulatory,
 		arg.UpdatedBy,
 	)
+	return err
+}
+
+const remapReportPhases = `-- name: RemapReportPhases :exec
+update report_settings s set phases = (select array_agg(coalesce($1::jsonb ->> lower(p), p) order by n) from unnest(s.phases) with ordinality u(p, n))
+where exists (select 1 from unnest(s.phases) p where $1::jsonb ? lower(p))
+`
+
+func (q *Queries) RemapReportPhases(ctx context.Context, phases []byte) error {
+	_, err := q.db.Exec(ctx, remapReportPhases, phases)
 	return err
 }
 

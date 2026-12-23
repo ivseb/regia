@@ -73,13 +73,12 @@ func (q *Queries) ClearRoles(ctx context.Context) error {
 }
 
 const getSettings = `-- name: GetSettings :one
-select default_template, auto_from_request, programs_enabled, progress_method, tolerance_days, tolerance_budget_pct::float8,
+select default_template, programs_enabled, progress_method, tolerance_days, tolerance_budget_pct::float8,
     coalesce(budget_tranches, false) as budget_tranches from project_settings
 `
 
 type GetSettingsRow struct {
 	DefaultTemplate    string
-	AutoFromRequest    bool
 	ProgramsEnabled    bool
 	ProgressMethod     string
 	ToleranceDays      int32
@@ -92,7 +91,6 @@ func (q *Queries) GetSettings(ctx context.Context) (GetSettingsRow, error) {
 	var i GetSettingsRow
 	err := row.Scan(
 		&i.DefaultTemplate,
-		&i.AutoFromRequest,
 		&i.ProgramsEnabled,
 		&i.ProgressMethod,
 		&i.ToleranceDays,
@@ -140,29 +138,26 @@ func (q *Queries) ProjectRoles(ctx context.Context) ([]ProjectRolesRow, error) {
 }
 
 const saveSettings = `-- name: SaveSettings :exec
-insert into project_settings (tenant_id, default_template, auto_from_request, programs_enabled, progress_method,
+insert into project_settings (tenant_id, default_template, programs_enabled, progress_method,
     tolerance_days, tolerance_budget_pct, updated_by, budget_tranches)
     values (app_tenant(),
       coalesce($1::text, 'mixed'),
-      coalesce($2::bool, true),
-      coalesce($3::bool, false),
-      coalesce($4::text, 'weighted_estimate'),
-      coalesce($5::int, 10),
-      coalesce($6::float8, 5), $7, $8::bool)
+      coalesce($2::bool, false),
+      coalesce($3::text, 'weighted_estimate'),
+      coalesce($4::int, 10),
+      coalesce($5::float8, 5), $6, $7::bool)
     on conflict (tenant_id) do update set
       default_template = coalesce($1::text, project_settings.default_template),
-      auto_from_request = coalesce($2::bool, project_settings.auto_from_request),
-      programs_enabled = coalesce($3::bool, project_settings.programs_enabled),
-      progress_method = coalesce($4::text, project_settings.progress_method),
-      tolerance_days = coalesce($5::int, project_settings.tolerance_days),
-      tolerance_budget_pct = coalesce($6::float8, project_settings.tolerance_budget_pct),
-      budget_tranches = coalesce($8::bool, project_settings.budget_tranches),
-      updated_by = $7, updated_at = now()
+      programs_enabled = coalesce($2::bool, project_settings.programs_enabled),
+      progress_method = coalesce($3::text, project_settings.progress_method),
+      tolerance_days = coalesce($4::int, project_settings.tolerance_days),
+      tolerance_budget_pct = coalesce($5::float8, project_settings.tolerance_budget_pct),
+      budget_tranches = coalesce($7::bool, project_settings.budget_tranches),
+      updated_by = $6, updated_at = now()
 `
 
 type SaveSettingsParams struct {
 	DefaultTemplate    *string
-	AutoFromRequest    *bool
 	ProgramsEnabled    *bool
 	ProgressMethod     *string
 	ToleranceDays      *int32
@@ -174,7 +169,6 @@ type SaveSettingsParams struct {
 func (q *Queries) SaveSettings(ctx context.Context, arg SaveSettingsParams) error {
 	_, err := q.db.Exec(ctx, saveSettings,
 		arg.DefaultTemplate,
-		arg.AutoFromRequest,
 		arg.ProgramsEnabled,
 		arg.ProgressMethod,
 		arg.ToleranceDays,

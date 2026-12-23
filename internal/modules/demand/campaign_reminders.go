@@ -10,6 +10,7 @@ import (
 
 	"regia/internal/modules/demand/internal/planningsql"
 	"regia/internal/platform/db"
+	"regia/internal/platform/modules"
 	"regia/internal/platform/telemetry"
 )
 
@@ -71,6 +72,9 @@ func (c *Campaigns) CheckReminders(ctx context.Context, d *db.DB) (int, error) {
 // CheckRemindersTenant fa il controllo nel tenant della transazione, con «oggi» indicato (le prove lo spostano);
 // restituisce quanti solleciti sono partiti (uno per scadenza e anticipo).
 func (c *Campaigns) CheckRemindersTenant(ctx context.Context, tx pgx.Tx, today string) (int, error) {
+	if off, err := modules.AllOff(ctx, tx, modules.Demand); err != nil || off {
+		return 0, err
+	}
 	open, err := openCampaigns(ctx, tx)
 	if err != nil {
 		return 0, err

@@ -21,6 +21,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/reviews/internal/reviewsql"
+	"regia/internal/platform/modules"
 	"regia/internal/platform/sqlval"
 )
 
@@ -99,6 +100,9 @@ func Register(eng *engine.Service) *Service {
 	eng.Action(ActionOpen, s.actionOpen, s.checkOpen)
 	eng.Action(ActionSync, s.actionSync)
 	eng.Action(ActionStage, s.actionStage, checkStage)
+	// Le valutazioni si leggono dalle richieste e dai progetti: senza nessuno dei due resterebbero aperte per nessuno.
+	eng.ActionModule(modules.Demand, ActionOpen)
+	eng.ActionModule(modules.Projects, ActionOpen)
 	// Descrizioni per l'editor visuale dei processi.
 	eng.DescribeAction(engine.ActionSchema{Kind: ActionOpen, Name: "Apri una valutazione",
 		Description: "Apre una valutazione del tipo indicato: per la richiesta o il progetto, oppure una per ogni impatto o work package che soddisfa la condizione.",

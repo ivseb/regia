@@ -40,6 +40,13 @@ func (s *Service) ActivateDue(ctx context.Context, tx pgx.Tx) (int, error) {
 		if err := AuditProcess(ctx, tx, sys, "process.activate", d.ProcessID, map[string]any{"version": int(d.Number), "version_id": d.ID}); err != nil {
 			return 0, err
 		}
+		changes, err := draftChanges(ctx, tx, d.ID)
+		if err != nil {
+			return 0, err
+		}
+		if err := s.enterForce(ctx, tx, sys, d.ProcessID, d.TypeID, changes); err != nil {
+			return 0, err
+		}
 		if len(d.Transition) > 0 {
 			var rule TransitionRule
 			if err := json.Unmarshal(d.Transition, &rule); err != nil {

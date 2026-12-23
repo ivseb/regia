@@ -51,7 +51,11 @@ func (s *Service) PublishWith(ctx context.Context, tx pgx.Tx, actor core.Actor, 
 		return nil, nil, err
 	}
 	problems := Validate(w)
-	refs, err := s.validateRefs(ctx, tx, w, typeID)
+	changes, err := draftChanges(ctx, tx, vid)
+	if err != nil {
+		return nil, nil, err
+	}
+	refs, err := s.validateRefs(ctx, tx, w, typeID, changes)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -71,7 +75,7 @@ func (s *Service) PublishWith(ctx context.Context, tx pgx.Tx, actor core.Actor, 
 	if err := q.SetVersionNotes(ctx, processsql.SetVersionNotesParams{ID: vid, Notes: notes}); err != nil {
 		return nil, nil, err
 	}
-	if err := s.publishVersion(ctx, tx, actor, id, typeID, vid, number, in); err != nil {
+	if err := s.publishVersion(ctx, tx, actor, id, typeID, vid, number, in, changes); err != nil {
 		return nil, nil, err
 	}
 	p, err := s.GetProcess(ctx, tx, actor, id)

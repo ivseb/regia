@@ -39,3 +39,33 @@ func TestModuleForRequest(t *testing.T) {
 		}
 	}
 }
+
+// Le aree comuni restano finché serve a un modulo acceso: a demand spento le valutazioni di un
+// progetto devono restare apribili, altrimenti il suo controllo non si supera più.
+func TestRequestOffSharedAreas(t *testing.T) {
+	for _, c := range []struct {
+		name, path string
+		off        []string
+		want       bool
+	}{
+		{"valutazioni senza demand", "/api/v1/reviews/REV-1", []string{"demand"}, false},
+		{"valutazioni senza demand né progetti", "/api/v1/reviews/REV-1", []string{"demand", "projects"}, true},
+		{"organi con il solo devsecops", "/api/v1/governance/bodies", []string{"demand", "projects", "grc"}, false},
+		{"richieste senza demand", "/api/v1/demand/requests", []string{"demand"}, true},
+		{"portale fornitori senza devsecops", "/api/v1/supplier-portal/work", []string{"devsecops"}, false},
+		{"piattaforma", "/api/v1/me", []string{"demand"}, false},
+	} {
+		off := map[string]bool{}
+		for _, m := range c.off {
+			off[m] = true
+		}
+		if got := RequestOff(off, "GET", c.path); got != c.want {
+			t.Errorf("%s: spenta %v, atteso %v", c.name, got, c.want)
+		}
+	}
+	for p, mods := range sharedPrefixes {
+		if first := ModuleForRequest("GET", "/api/v1/"+p); first != mods[0] {
+			t.Errorf("area %s: il primo modulo è %q, il catalogo dice %q", p, mods[0], first)
+		}
+	}
+}

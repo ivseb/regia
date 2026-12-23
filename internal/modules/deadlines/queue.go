@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/modules"
 	"regia/internal/platform/rbac"
 )
 
@@ -86,7 +87,10 @@ type Filter struct {
 type Source struct {
 	Kind  string
 	Label string
-	Load  func(ctx context.Context, tx pgx.Tx, actor engine.Actor, today time.Time) ([]Item, error)
+	// Modules sono i moduli a cui la sorgente serve: le sue righe spariscono quando sono tutti spenti.
+	// Vuoto: la sorgente c'è sempre.
+	Modules []string
+	Load    func(ctx context.Context, tx pgx.Tx, actor engine.Actor, today time.Time) ([]Item, error)
 }
 
 var (
@@ -135,8 +139,15 @@ func List(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Filter) (*Queue,
 	mu.RLock()
 	list := slices.Clone(sources)
 	mu.RUnlock()
+	off, err := modules.Off(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
 	q := &Queue{Items: []Item{}, Counts: map[string]int{}}
 	for _, s := range list {
+		if len(s.Modules) > 0 && !modules.AnyOn(off, s.Modules...) {
+			continue
+		}
 		items, err := s.Load(ctx, tx, actor, today)
 		if err != nil {
 			return nil, err

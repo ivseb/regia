@@ -26,7 +26,7 @@ type accessScope struct {
 }
 
 func (s *Server) channelScope(ctx context.Context, tx pgx.Tx, el *engine.Element, off map[string]bool) (accessScope, error) {
-	disabled := func(path string) bool { return off[shared.ModuleForRequest(http.MethodGet, "/api/v1/"+path)] }
+	disabled := func(path string) bool { return shared.RequestOff(off, http.MethodGet, "/api/v1/"+path) }
 	scope := accessScope{csvOff: disabled("elements/" + el.ID + "/requirements.csv"), reasons: map[string]string{}}
 	fields, err := s.Engine.FieldViews(ctx, tx, el)
 	if err != nil {

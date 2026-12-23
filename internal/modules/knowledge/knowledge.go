@@ -93,6 +93,7 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 	eng.Starter(raw)
 	eng.OnTransition(s.afterTransition)
 	eng.Facts(TypePage, s.facts)
+	eng.FixedPhases(TypePage, initialPhase, ReviewPhase)
 	// Le regole speciali di «Chi approva» dei documenti possono guardare il nome del documento.
 	eng.DescribeFacts(TypePage, engine.FactInfo{Key: "title", Name: "Nome del documento", Kind: "text", Example: "Analisi tecnica"})
 	if ap != nil {

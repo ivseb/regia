@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -149,7 +148,7 @@ func (s *Service) patchImpactProcess(ctx context.Context, tx pgx.Tx, actor engin
 			return nil
 		}
 	}
-	if !slices.ContainsFunc(w.Phases, func(p engine.Phase) bool { return strings.EqualFold(p.Name, "Accettato") }) {
+	if !slices.ContainsFunc(w.Phases, func(p engine.Phase) bool { return engine.ResolveMeaning(p.Meaning, p.Name) == engine.MeaningAccepted }) {
 		return nil // processo personalizzato senza la fase: l'azienda sceglie dove mettere la regola
 	}
 	// Il motore del provisioning conosce solo le azioni di questo modulo: quelle degli altri

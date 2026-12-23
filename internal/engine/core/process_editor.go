@@ -26,6 +26,11 @@ type FactInfo struct {
 	// Advanced: dato fuori contesto (es. un ruolo che nessun elemento del tipo usa). L'editor lo
 	// mostra solo in modalità «avanzato».
 	Advanced bool `json:"advanced,omitempty"`
+	// Input: lo scrive una persona sull'elemento. Gli altri dati li calcola il programma e non ha senso
+	// chiedere a qualcuno di compilarli.
+	Input bool `json:"input,omitempty"`
+	// Off: lo alimenta un modulo spento; una condizione che lo usa non ferma nessuno.
+	Off bool `json:"off,omitempty"`
 }
 
 // ActionField è un parametro di un tipo di azione delle regole.
@@ -46,6 +51,8 @@ type ActionSchema struct {
 	Fields      []ActionField `json:"fields"`
 	// OneOf: parametri alternativi, ne va indicato esattamente uno (es. gruppo oppure membro).
 	OneOf []string `json:"one_of,omitempty"`
+	// Off: è di un modulo spento, quindi non ha effetto.
+	Off bool `json:"off,omitempty"`
 }
 
 // editorRegistry raccoglie le descrizioni registrate dai moduli all'avvio.
@@ -53,6 +60,8 @@ type editorRegistry struct {
 	Mu       sync.RWMutex
 	Facts    map[string][]FactInfo // per chiave del tipo
 	ModFacts map[string][]FactInfo // per modulo, per i tipi senza fatti propri
+	Inputs   map[string][]string   // dati scritti dalle persone, per chiave del tipo
+	Fixed    map[string][]string   // fasi che il programma cerca per nome, per chiave del tipo
 	Actions  []ActionSchema
 	Starters []Bundle
 	Dates    map[string][]DateSource  // date dei moduli per gli eventi «at:», per chiave del tipo

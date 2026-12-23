@@ -11,6 +11,7 @@ import (
 	"regia/internal/modules/projects/core"
 	"regia/internal/modules/projects/internal/itemssql"
 	"regia/internal/modules/projects/plan"
+	"regia/internal/platform/modules"
 )
 
 // Regole tra richiesta e progetto (docs/development/automations.md, «Elementi collegati»).
@@ -84,6 +85,9 @@ func (s *Service) RegisterLinkedRules(createRequest RetroRequestFunc) {
 		Name: "Parti del progetto che la loro area non ha ancora accettato", Kind: "number", Example: "0"})
 
 	eng.Facts(core.RequestType, s.startedProjectsFact)
+	eng.FactModule(core.RequestType, modules.Projects, FactStartedProjects, FactOpenProjects, FactCancelledProjects)
+	eng.ActionModule(modules.Projects, ActionCreateProject)
+	eng.ActionModule(modules.Demand, ActionRegisterInPortfolio)
 	eng.DescribeFacts(core.RequestType, engine.FactInfo{Key: FactStartedProjects,
 		Name: "Progetti della richiesta già partiti (in esecuzione, in chiusura o chiusi)", Kind: "number", Example: "1"},
 		engine.FactInfo{Key: FactOpenProjects, Name: "Progetti della richiesta ancora aperti (né chiusi né annullati)", Kind: "number", Example: "0"},

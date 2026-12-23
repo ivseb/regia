@@ -94,6 +94,22 @@ func resolveStates(states []State) []State {
 	return states
 }
 
+// BeforeMeaning elenca, nell'ordine del percorso, le fasi che vengono prima di quella con quel significato;
+// nessuna se il percorso non ce l'ha.
+func BeforeMeaning(states []State, meaning string) []string {
+	out := []string{}
+	for _, s := range states {
+		if s.OffPath {
+			continue
+		}
+		if s.Meaning == meaning {
+			return out
+		}
+		out = append(out, s.Name)
+	}
+	return nil
+}
+
 // MeaningOf dà il significato (già risolto) della fase con quel nome tra gli stati; vuoto se la fase
 // non c'è o non ne ha.
 func MeaningOf(states []State, name string) string {

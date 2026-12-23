@@ -14,6 +14,7 @@ import (
 	"regia/internal/modules/reviews/internal/reviewsql"
 	"regia/internal/platform/calendar"
 	"regia/internal/platform/db"
+	"regia/internal/platform/modules"
 	"regia/internal/platform/telemetry"
 )
 
@@ -85,6 +86,9 @@ func (s *Service) CheckSLA(ctx context.Context, d *db.DB) (SLAReport, error) {
 
 // CheckSLATenant fa il controllo nel tenant della transazione.
 func (s *Service) CheckSLATenant(ctx context.Context, tx pgx.Tx) (SLAReport, error) {
+	if off, err := modules.AllOff(ctx, tx, modules.Demand, modules.Projects); err != nil || off {
+		return SLAReport{}, err
+	}
 	var rep SLAReport
 	rows, err := reviewsql.New(tx).ReviewsForSLA(ctx)
 	if err != nil {

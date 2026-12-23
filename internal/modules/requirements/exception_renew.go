@@ -13,6 +13,7 @@ import (
 	"regia/internal/modules/deadlines"
 	"regia/internal/modules/requirements/internal/reqsql"
 	"regia/internal/platform/db"
+	"regia/internal/platform/modules"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/sqlval"
 	"regia/internal/platform/telemetry"
@@ -212,6 +213,9 @@ func (s *Service) CheckExpiry(ctx context.Context, d *db.DB) (ExpiryReport, erro
 // CheckExpiryTenant: le deroghe scadute (scadenza passata) tornano aperte con un passaggio
 // di sistema; quelle vicine alla scadenza ricevono un preavviso, una volta sola.
 func (s *Service) CheckExpiryTenant(ctx context.Context, tx pgx.Tx) (ExpiryReport, error) {
+	if off, err := modules.AllOff(ctx, tx, modules.Demand, modules.Projects); err != nil || off {
+		return ExpiryReport{}, err
+	}
 	var rep ExpiryReport
 	st, err := loadSettings(ctx, tx)
 	if err != nil {

@@ -246,7 +246,7 @@
     "internal/modules/regulated -> internal/modules/devsecops": 8,
     "internal/modules/regulated -> internal/modules/docplan": 1,
     "internal/modules/regulated -> internal/modules/governance": 1,
-    "internal/modules/regulated -> internal/modules/projects": 5,
+    "internal/modules/regulated -> internal/modules/projects": 4,
     "internal/modules/regulated -> internal/modules/requirements": 2,
     "internal/modules/regulated -> internal/modules/reviews": 2,
     "internal/modules/regulated -> internal/modules/sectest": 1,

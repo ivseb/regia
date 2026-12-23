@@ -17,7 +17,9 @@ import (
 
 // validateRefs controlla i riferimenti ai dati del tenant: ruoli, gruppi, controlli,
 // politiche di approvazione.
-func (s *Service) validateRefs(ctx context.Context, tx pgx.Tx, w *core.Workflow, typeID string) ([]core.Problem, error) {
+// Le modifiche che accompagnano la versione contano: una politica legata al nome di prima di una fase la
+// segue, e un campo nuovo esiste già per le regole che lo citano.
+func (s *Service) validateRefs(ctx context.Context, tx pgx.Tx, w *core.Workflow, typeID string, changes VersionChanges) ([]core.Problem, error) {
 	q := processsql.New(tx)
 	keys, err := q.ObjectRoleKeys(ctx)
 	if err != nil {
@@ -27,7 +29,7 @@ func (s *Service) validateRefs(ctx context.Context, tx pgx.Tx, w *core.Workflow,
 	for i, k := range keys {
 		roleKeys[i] = sqlval.Deref(k)
 	}
-	rc := &refsCheck{s: s, ctx: ctx, tx: tx, q: q, typeID: typeID, roleKeys: roleKeys, ps: []core.Problem{}}
+	rc := &refsCheck{s: s, ctx: ctx, tx: tx, q: q, typeID: typeID, roleKeys: roleKeys, changes: changes, ps: []core.Problem{}}
 	if err := rc.checkTransitionRefs(w); err != nil {
 		return nil, err
 	}
@@ -62,6 +64,7 @@ type refsCheck struct {
 	typeID       string
 	roleKeys     []string
 	knownActions map[string]bool
+	changes      VersionChanges
 	dates        []core.DateSource
 	ps           []core.Problem
 }
@@ -79,7 +82,7 @@ func (rc *refsCheck) checkTransitionRefs(w *core.Workflow) error {
 			}
 		}
 		if t.Approval != "" {
-			ok, err := rc.q.ApprovalPolicyExists(rc.ctx, processsql.ApprovalPolicyExistsParams{Stage: t.To, TypeID: rc.typeID})
+			ok, err := rc.policyExists(t.To)
 			if err != nil {
 				return err
 			}
@@ -90,6 +93,23 @@ func (rc *refsCheck) checkTransitionRefs(w *core.Workflow) error {
 		}
 	}
 	return nil
+}
+
+// policyExists cerca la politica della fase, anche con il nome che la fase ha adesso.
+func (rc *refsCheck) policyExists(phase string) (bool, error) {
+	names := []string{phase}
+	for from, to := range rc.changes.phases() {
+		if strings.EqualFold(to, phase) {
+			names = append(names, from)
+		}
+	}
+	for _, name := range names {
+		ok, err := rc.q.ApprovalPolicyExists(rc.ctx, processsql.ApprovalPolicyExistsParams{Stage: name, TypeID: rc.typeID})
+		if err != nil || ok {
+			return ok, err
+		}
+	}
+	return false, nil
 }
 
 // checkGateRefs controlla che i controlli dei cancelli esistano o fossero già in una versione pubblicata.
@@ -127,7 +147,7 @@ func (rc *refsCheck) checkEventRef(i int, r core.Rule) error {
 		if err != nil {
 			return err
 		}
-		if !ok {
+		if !ok && !rc.changes.adds(ev.Field) {
 			rc.problem("error", path, fmt.Sprintf("il campo %q non è del tipo", ev.Field), "validation.rule.field_unknown")
 		}
 	case ev.Kind == "review" && ev.Review != "*":

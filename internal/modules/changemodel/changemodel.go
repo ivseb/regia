@@ -59,6 +59,8 @@ type Service struct {
 func Register(eng *engine.Service, ap *approval.Service, gov *governance.Service) *Service {
 	s := &Service{eng: eng, ap: ap, gov: gov, Now: time.Now}
 	eng.Facts(TypeKey, s.modelFacts)
+	eng.FixedPhases(TypeKey, "Bozza", ApprovalPhase, "Revocato", "Scaduto")
+	eng.InputFacts(TypeKey, "condition", "due_date", "sample")
 	eng.DescribeFacts(TypeKey,
 		engine.FactInfo{Key: "condition", Name: "Condizione del modello", Kind: "presence"},
 		engine.FactInfo{Key: "due_date", Name: "Scadenza del modello", Kind: "date", Example: "2027-12-31"},

@@ -291,6 +291,17 @@ func (q *Queries) RankingItems(ctx context.Context, arg RankingItemsParams) ([]R
 	return items, nil
 }
 
+const remapExcludedPhases = `-- name: RemapExcludedPhases :exec
+update portfolio_settings s set excluded_phases = (select array_agg(coalesce($1::jsonb ->> lower(p), p) order by n)
+	from unnest(s.excluded_phases) with ordinality u(p, n))
+where exists (select 1 from unnest(s.excluded_phases) p where $1::jsonb ? lower(p))
+`
+
+func (q *Queries) RemapExcludedPhases(ctx context.Context, phases []byte) error {
+	_, err := q.db.Exec(ctx, remapExcludedPhases, phases)
+	return err
+}
+
 const setRank = `-- name: SetRank :exec
 update ext_demand set rank = $1::int, rank_reason = $2::text, rank_set_by = $3::uuid, rank_set_at = clock_timestamp()
 where element_id = $4::uuid

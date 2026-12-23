@@ -54,7 +54,7 @@ func (s *Server) checkDefinition(w http.ResponseWriter, r *http.Request, p *auth
 	var moving []engine.PhaseMove
 	err := s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
 		var err error
-		out, err = s.Engine.CheckDefinition(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"), in.Definition)
+		out, err = s.Engine.CheckDefinition(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"), in.Definition, in.Changes)
 		if err != nil {
 			return err
 		}

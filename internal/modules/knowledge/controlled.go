@@ -15,6 +15,7 @@ import (
 	"regia/internal/modules/knowledge/internal/knowledgesql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/modules"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/telemetry"
 )
@@ -262,6 +263,9 @@ func (s *Service) CheckReminders(ctx context.Context, d *db.DB) (int, error) {
 // CheckRemindersTenant manda i promemoria del tenant della transazione: una volta per
 // scadenza, agli approvatori e al responsabile della pagina (chi l'ha creata).
 func (s *Service) CheckRemindersTenant(ctx context.Context, tx pgx.Tx) (int, error) {
+	if off, err := modules.AllOff(ctx, tx, modules.Knowledge); err != nil || off {
+		return 0, err
+	}
 	q := knowledgesql.New(tx)
 	list, err := q.DueReviews(ctx, reminderDays)
 	if err != nil {

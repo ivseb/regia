@@ -324,6 +324,7 @@ var ProcessVersions = struct {
 	EffectiveTo   Column
 	DeprecatedAt  Column
 	Transition    Column
+	Changes       Column
 }{
 	TableName:     "process_versions",
 	TenantID:      Column{"tenant_id", "uuid", false},
@@ -341,6 +342,7 @@ var ProcessVersions = struct {
 	EffectiveTo:   Column{"effective_to", "timestamp with time zone", true},
 	DeprecatedAt:  Column{"deprecated_at", "timestamp with time zone", true},
 	Transition:    Column{"transition", "jsonb", true},
+	Changes:       Column{"changes", "jsonb", false},
 }
 
 // ProgramApplications descrive public.program_applications.
@@ -561,7 +563,6 @@ var ProjectSettings = struct {
 	TableName          string
 	TenantID           Column
 	DefaultTemplate    Column
-	AutoFromRequest    Column
 	ProgramsEnabled    Column
 	ProgressMethod     Column
 	UpdatedBy          Column
@@ -574,7 +575,6 @@ var ProjectSettings = struct {
 	TableName:          "project_settings",
 	TenantID:           Column{"tenant_id", "uuid", false},
 	DefaultTemplate:    Column{"default_template", "text", false},
-	AutoFromRequest:    Column{"auto_from_request", "boolean", false},
 	ProgramsEnabled:    Column{"programs_enabled", "boolean", false},
 	ProgressMethod:     Column{"progress_method", "text", false},
 	UpdatedBy:          Column{"updated_by", "uuid", true},

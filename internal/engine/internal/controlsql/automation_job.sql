@@ -28,9 +28,10 @@ delete from automation_log where at < @before;
 
 -- name: TimedRuleVersions :many
 select v.id::text as id, v.process_id::text as process_id, v.number, v.definition,
-       coalesce(v.published_at, v.created_at) as published, p.type_id::text as type_id
+       coalesce(v.published_at, v.created_at) as published, p.type_id::text as type_id, t.key as type_key
 from process_versions v
 join process_definitions p on p.tenant_id = v.tenant_id and p.id = v.process_id
+join element_types t on t.tenant_id = p.tenant_id and t.id = p.type_id
 where v.status <> 'draft'
   and v.definition @? '$.rules[*] ? (@.on starts with "at:" || @.on starts with "every:")'
   and exists (select 1 from elements e where e.process_version_id = v.id and e.deleted_at is null)

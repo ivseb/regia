@@ -2,6 +2,8 @@ package core
 
 import (
 	"fmt"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -369,6 +371,28 @@ func (c Condition) Eval(f Facts) bool {
 	return false
 }
 
+// Without è la condizione senza le clausole che citano i fatti indicati. Un'alternativa che resta
+// vuota cade; se cadono tutte la condizione è vuota, cioè sempre vera: non resta nulla da chiedere.
+func (c Condition) Without(facts map[string]bool) Condition {
+	if len(facts) == 0 {
+		return c
+	}
+	out := Condition{src: c.src}
+	for _, alt := range c.alts {
+		var kept []clause
+		for _, cl := range alt {
+			if facts[strings.ToLower(cl.key)] || slices.ContainsFunc(cl.values, func(m matcher) bool { return facts[strings.ToLower(m.ref)] }) {
+				continue
+			}
+			kept = append(kept, cl)
+		}
+		if len(kept) > 0 {
+			out.alts = append(out.alts, kept)
+		}
+	}
+	return out
+}
+
 // Keys elenca i fatti usati dalla condizione (per mostrare cosa serve e per gli avvisi).
 func (c Condition) Keys() []string {
 	seen := map[string]bool{}
@@ -537,4 +561,22 @@ func compareFacts(a, b any, op string) bool {
 		return compareStr(sa[:10], sb[:10], op)
 	}
 	return false
+}
+
+// phaseClause è la parte di una condizione che confronta la fase: la chiave e i suoi valori.
+var phaseClause = regexp.MustCompile(`(?i)(\b(?:state|stato|fase)\s*:\s*)((?:"[^"]*"|[^\s,"]+)(?:\s*,\s*(?:"[^"]*"|[^\s,"]+))*)`)
+
+var phaseValue = regexp.MustCompile(`"[^"]*"|[^\s,"]+`)
+
+// RenamePhases riscrive una condizione con i nomi nuovi delle fasi (nome di prima in minuscolo → di dopo).
+func RenamePhases(cond string, phases map[string]string) string {
+	return phaseClause.ReplaceAllStringFunc(cond, func(m string) string {
+		parts := phaseClause.FindStringSubmatch(m)
+		return parts[1] + phaseValue.ReplaceAllStringFunc(parts[2], func(v string) string {
+			if to, ok := phases[strings.ToLower(strings.Trim(v, `"`))]; ok {
+				return `"` + to + `"`
+			}
+			return v
+		})
+	})
 }
