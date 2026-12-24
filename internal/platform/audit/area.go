@@ -50,7 +50,7 @@ var Aree = []string{
 // prefissi annidati della stessa area): il test lo controlla.
 var prefissiArea = map[string][]string{
 	AreaProcesses:    {"process", "element_link", "involve", "setup.process", "notification_rule", "ready_action.field", "ready_action.back"},
-	AreaAssessments:  {"review", "advice_area", "review_type", "review_team", "review_config", "questionnaire", "scorecard", "ready_action.question"},
+	AreaAssessments:  {"review", "advice_area", "review_type", "review_team", "review_config", "questionnaire", "ready_action.question"},
 	AreaRequirements: {"requirement", "requirement_catalog", "requirement_config", "requirement_settings", "exception", "exception_policy", "waiver_class"},
 	AreaDevSecOps:    {"devsecops", "release_gate", "ready_action.sla", "supplier", "sectest"},
 	AreaApprovals:    {"approval"},
@@ -65,7 +65,7 @@ var prefissiArea = map[string][]string{
 		"admin.by_admin", "tenant.platform_admin_join"},
 	AreaArchitectures: {"application", "capability", "diagram", "technology", "relation", "relation_type", "architecture", "external_service"},
 	AreaConoscenza:    {"kb", "page", "wiki", "discovery"},
-	AreaProjects:      {"plan", "project", "projects", "docplan", "portfolio", "board", "demand", "problem", "status_report", "sprint"},
+	AreaProjects:      {"plan", "project", "projects", "docplan", "portfolio", "scorecard", "board", "demand", "problem", "status_report", "sprint"},
 	AreaTest:          {"testing", "test"},
 	AreaIA:            {"ai"},
 	AreaOrganizzazione: {"area", "tenant.create", "tenant.update", "tenant.appearance", "tenant.language", "tenant.modules", "tenant.cve_profile", "tenant.cve_reconciled",

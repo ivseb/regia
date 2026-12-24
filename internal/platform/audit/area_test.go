@@ -45,6 +45,10 @@ func TestAreaOf(t *testing.T) {
 		{"devsecops.gate", "", AreaDevSecOps},
 		{"risk_matrix.save", "", AreaRisks},
 		{"budget.create", "", AreaFinance},
+		// I punteggi delle richieste servono alla classifica del portafoglio, non sono valutazioni.
+		{"scorecard.score", "", AreaProjects},
+		{"scorecard.publish", "", AreaProjects},
+		{"questionnaire.publish", "", AreaAssessments},
 		{"element.update", "process", AreaContents},
 		// Azione sconosciuta: ripiega sul tipo di entità, altrimenti «altro».
 		{"qualcosa.di_nuovo", "portal_entry", AreaPortal},
