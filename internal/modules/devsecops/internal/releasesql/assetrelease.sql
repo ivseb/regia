@@ -1,6 +1,6 @@
 -- name: AssetByRef :one
 select e.id::text, e.ref, e.title from elements e join ext_logical_asset x on x.tenant_id = e.tenant_id and x.element_id = e.id
-where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and (e.id = element_ref_id(sqlc.arg(ref)::text) or e.id::text = sqlc.arg(ref)::text) limit 1;
+where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and (e.id = (select element_ref_id(sqlc.arg(ref)::text)) or e.id::text = sqlc.arg(ref)::text) limit 1;
 
 -- name: AssetRows :many
 select e.id::text as application_id, e.ref, a.code, e.title, coalesce(sv.id::text, '')::text as service_id, coalesce(sv.name, '')::text as service, (not c.composed)::boolean as shared

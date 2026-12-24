@@ -77,7 +77,7 @@ select e.id::text as id, e.ref::text as key, coalesce(a.code, '')::text as code,
 from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'application'
 left join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and (lower(a.code) = lower($1::text) or e.id::text = $1::text or e.id = element_ref_id($1::text))
+where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and (lower(a.code) = lower($1::text) or e.id::text = $1::text or e.id = (select element_ref_id($1::text)))
 limit 1
 `
 
@@ -140,7 +140,7 @@ join elements re on re.tenant_id = x.tenant_id and re.id = x.request_id and re.d
 join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id
 left join options ro on ro.tenant_id = re.tenant_id and ro.id = re.state_id
 where x.application_id = $1::uuid and coalesce(io.category, '') <> 'cancelled'
- and (re.id::text = $2::text or re.id = element_ref_id($2::text))
+ and (re.id::text = $2::text or re.id = (select element_ref_id($2::text)))
 order by re.number, ie.number
 `
 
@@ -212,7 +212,7 @@ left join options po on po.tenant_id = pe.tenant_id and po.id = pe.state_id
 where w.application_id = $1::uuid and coalesce(wo.category, '') <> 'cancelled'
   and exists (select 1 from applicability c where c.tenant_id = w.tenant_id and c.target_element_id = w.element_id and c.requirement_element_id is not null)
   and exists (select 1 from project_requests pr join elements re on re.tenant_id = pr.tenant_id and re.id = pr.request_id
-	where pr.project_id = w.project_id and (re.id::text = $2::text or re.id = element_ref_id($2::text)))
+	where pr.project_id = w.project_id and (re.id::text = $2::text or re.id = (select element_ref_id($2::text))))
 order by pe.number, we.number
 `
 
@@ -470,7 +470,7 @@ func (q *Queries) RequirementFacts(ctx context.Context, elementID string) (Requi
 
 const resolveApplication = `-- name: ResolveApplication :one
 select e.id::text from elements e join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-where e.deleted_at is null and (lower(a.code) = lower($1::text) or e.id = element_ref_id($1::text) or e.id::text = $1::text) limit 1
+where e.deleted_at is null and (lower(a.code) = lower($1::text) or e.id = (select element_ref_id($1::text)) or e.id::text = $1::text) limit 1
 `
 
 func (q *Queries) ResolveApplication(ctx context.Context, ref string) (string, error) {

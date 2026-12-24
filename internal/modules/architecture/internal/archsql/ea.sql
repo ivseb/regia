@@ -43,7 +43,7 @@ from elements e
 join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
 join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
-	and (sqlc.narg(types)::text[] is null or t.key = any(sqlc.narg(types)::text[])) and e.id = element_ref_id(sqlc.arg(ref)::text) limit 3;
+	and (sqlc.narg(types)::text[] is null or t.key = any(sqlc.narg(types)::text[])) and e.id = (select element_ref_id(sqlc.arg(ref)::text)) limit 3;
 
 -- name: ResolveNodeByCode :many
 select e.id, coalesce(e.ref, '')::text as ref, e.title, t.id as type_id, t.key as type_key, t.name as type_name

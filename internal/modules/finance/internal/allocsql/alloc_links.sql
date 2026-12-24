@@ -55,7 +55,7 @@ select exists (select 1 from budget_allocations a join budget_periods p on p.ten
 
 -- name: ElementByRef :one
 select e.id from elements e join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-where (e.id::text = sqlc.arg(ref)::text or e.id = element_ref_id(sqlc.arg(ref)::text)) and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id) or conf_shared_ok(e.shared_read, conf_viewer()));
+where (e.id::text = sqlc.arg(ref)::text or e.id = (select element_ref_id(sqlc.arg(ref)::text))) and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id) or conf_shared_ok(e.shared_read, conf_viewer()));
 
 -- name: BudgetAllocationLink :one
 select b.allocation_id, b.element_id, b.fiscal_year_id

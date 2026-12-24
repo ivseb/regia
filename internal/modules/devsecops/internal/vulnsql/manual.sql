@@ -2,7 +2,7 @@
 select e.id::text from elements e
 join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
 where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-  and (lower(a.code) = lower(sqlc.arg(ref)::text) or e.id = element_ref_id(sqlc.arg(ref)::text) or e.id::text = sqlc.arg(ref)::text)
+  and (lower(a.code) = lower(sqlc.arg(ref)::text) or e.id = (select element_ref_id(sqlc.arg(ref)::text)) or e.id::text = sqlc.arg(ref)::text)
 order by (lower(a.code) = lower(sqlc.arg(ref)::text)) desc nulls last limit 1;
 
 -- name: InsertManualFinding :one

@@ -2,7 +2,7 @@
 select e.id::text as id, case when exists (select from element_unit_history h where h.element_id = e.id and h.valid_to > sqlc.arg(at)::pg_catalog.timestamptz)
   then (select h.unit_id from element_unit_history h where h.element_id = e.id and h.valid_to > sqlc.arg(at)::pg_catalog.timestamptz order by h.valid_to limit 1)
   else e.unit_id end as unit_id, (e.confidential_root_id is not null)::boolean as confidential
-from elements e where (e.id::text = sqlc.arg(ref)::text or e.id = element_ref_id(sqlc.arg(ref)::text)) and e.deleted_at is null and e.created_at <= sqlc.arg(at)::pg_catalog.timestamptz;
+from elements e where (e.id::text = sqlc.arg(ref)::text or e.id = (select element_ref_id(sqlc.arg(ref)::text))) and e.deleted_at is null and e.created_at <= sqlc.arg(at)::pg_catalog.timestamptz;
 
 -- name: OrgReaders :many
 select h.m::text as member, r.name as role from role_assignments ra

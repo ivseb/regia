@@ -18,7 +18,7 @@ join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.por
 join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft and coalesce(o.category, '') not in ('done', 'cancelled')
-  and e.id = element_ref_id($2) and ((e.reporter_id = $1::uuid or exists (select 1 from role_assignments sh
+  and e.id = (select element_ref_id($2)) and ((e.reporter_id = $1::uuid or exists (select 1 from role_assignments sh
 	join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'requester'
 	where sh.element_id = e.id and sh.member_id = $1::uuid)) or $3::boolean)
 `

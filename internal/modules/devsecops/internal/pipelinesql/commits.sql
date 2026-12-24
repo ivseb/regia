@@ -1,7 +1,7 @@
 -- Chiave di oggi o di prima della rinumerazione (alias): i commit vecchi restano collegati.
 -- name: CommitElementByKey :one
 select e.id, e.space_id from elements e
-where e.id = element_ref_id(sqlc.arg(ref)::text) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id));
+where e.id = (select element_ref_id(sqlc.arg(ref)::text)) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id));
 
 -- name: ElementCommitAdd :execrows
 insert into element_commits (tenant_id, id, element_id, service_id, repository, sha, title, author, committed_at, url, source, pr_number)

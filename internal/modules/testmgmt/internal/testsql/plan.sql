@@ -17,7 +17,7 @@ select count(*)
 			or (sqlc.arg(folder)::text <> 'none' and case when sqlc.arg(deep)::bool then x.folder_id in (with recursive down as (select id from test_folders where id::text = sqlc.arg(folder)::text
 				union all select c.id from test_folders c join down on c.parent_id = down.id) select id from down)
 				else x.folder_id::text = sqlc.arg(folder)::text end))
-		and (sqlc.arg(q)::text = '' or e.title ilike '%' || sqlc.arg(q)::text || '%' or e.id = element_ref_id(sqlc.arg(q)::text) or x.automation_key ilike '%' || sqlc.arg(q)::text || '%')
+		and (sqlc.arg(q)::text = '' or e.title ilike '%' || sqlc.arg(q)::text || '%' or e.id = (select element_ref_id(sqlc.arg(q)::text)) or x.automation_key ilike '%' || sqlc.arg(q)::text || '%')
 		and (sqlc.arg(kind)::text = '' or coalesce(x.kind, 'manual') = sqlc.arg(kind)::text)
 		and case when sqlc.arg(state)::text <> '' then coalesce(o.category, '') = sqlc.arg(state)::text else coalesce(o.category, '') <> 'cancelled' end;
 
@@ -39,7 +39,7 @@ select e.id, e.ref, e.title, coalesce(o.name, '') as state, coalesce(o.category,
 			or (sqlc.arg(folder)::text <> 'none' and case when sqlc.arg(deep)::bool then x.folder_id in (with recursive down as (select id from test_folders where id::text = sqlc.arg(folder)::text
 				union all select c.id from test_folders c join down on c.parent_id = down.id) select id from down)
 				else x.folder_id::text = sqlc.arg(folder)::text end))
-		and (sqlc.arg(q)::text = '' or e.title ilike '%' || sqlc.arg(q)::text || '%' or e.id = element_ref_id(sqlc.arg(q)::text) or x.automation_key ilike '%' || sqlc.arg(q)::text || '%')
+		and (sqlc.arg(q)::text = '' or e.title ilike '%' || sqlc.arg(q)::text || '%' or e.id = (select element_ref_id(sqlc.arg(q)::text)) or x.automation_key ilike '%' || sqlc.arg(q)::text || '%')
 		and (sqlc.arg(kind)::text = '' or coalesce(x.kind, 'manual') = sqlc.arg(kind)::text)
 		and case when sqlc.arg(state)::text <> '' then coalesce(o.category, '') = sqlc.arg(state)::text else coalesce(o.category, '') <> 'cancelled' end
 		order by e.number limit sqlc.arg(row_limit)::int offset sqlc.arg(row_offset)::bigint;

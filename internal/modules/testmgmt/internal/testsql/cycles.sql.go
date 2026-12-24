@@ -197,12 +197,12 @@ select s.id::text as id, s.name, s.origin, s.status, a.id as app_id, a.ref as ap
 	left join test_set_items i on i.tenant_id = s.tenant_id and i.test_set_id = s.id
 	where s.origin in ('native', 'import')
 	and ($2::text = '' or s.id::text = $2::text)
-	and ($3::text = '' or (a.id::text = $3::text or a.id = element_ref_id($3::text)))
+	and ($3::text = '' or (a.id::text = $3::text or a.id = (select element_ref_id($3::text))))
 	and ($4::text not in ('open', 'closed')
 		or ($4::text = 'open' and s.origin = 'native' and s.status = 'open')
 		or ($4::text = 'closed' and (s.origin = 'import' or s.status = 'closed')))
 	and ($5::text = '' or ($5::text = 'none' and s.cycle_kind is null) or ($5::text <> 'none' and s.cycle_kind = $5::text))
-	and ($6::text = '' or (s.project_element_id::text = $6::text or s.project_element_id = element_ref_id($6::text)))
+	and ($6::text = '' or (s.project_element_id::text = $6::text or s.project_element_id = (select element_ref_id($6::text))))
 	and ($7::text = '' or (s.name ilike '%' || $7::text || '%' or s.change_number = upper($7::text) or s.release ilike '%' || $7::text || '%'))
 	and (not $8::bool or exists (select 1 from test_set_items m where m.test_set_id = s.id and m.assignee_id = $1::uuid))
 	group by s.tenant_id, s.id, a.tenant_id, a.id, sa.tenant_id, sa.id, pj.tenant_id, pj.id

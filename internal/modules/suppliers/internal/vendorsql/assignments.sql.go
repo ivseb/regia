@@ -192,7 +192,7 @@ join org_units s on s.tenant_id = sa.tenant_id and s.id = sa.holder_unit_id
 join elements e on e.tenant_id = sa.tenant_id and e.id = sa.element_id
 left join members g on g.tenant_id = sa.tenant_id and g.id = sa.granted_by
 left join members rv on rv.tenant_id = sa.tenant_id and rv.id = sa.revoked_by
-where sa.role_id = (select id from roles where key = 'supplier') and (sa.element_id::text = $1::text or sa.element_id = element_ref_id($1::text)) order by sa.revoked_at is not null, sa.expires_at desc
+where sa.role_id = (select id from roles where key = 'supplier') and (sa.element_id::text = $1::text or sa.element_id = (select element_ref_id($1::text))) order by sa.revoked_at is not null, sa.expires_at desc
 `
 
 type AssignmentsOfApplicationRow struct {

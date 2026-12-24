@@ -41,7 +41,7 @@ join org_units s on s.tenant_id = sa.tenant_id and s.id = sa.holder_unit_id
 join elements e on e.tenant_id = sa.tenant_id and e.id = sa.element_id
 left join members g on g.tenant_id = sa.tenant_id and g.id = sa.granted_by
 left join members rv on rv.tenant_id = sa.tenant_id and rv.id = sa.revoked_by
-where sa.role_id = (select id from roles where key = 'supplier') and (sa.element_id::text = sqlc.arg(app)::text or sa.element_id = element_ref_id(sqlc.arg(app)::text)) order by sa.revoked_at is not null, sa.expires_at desc;
+where sa.role_id = (select id from roles where key = 'supplier') and (sa.element_id::text = sqlc.arg(app)::text or sa.element_id = (select element_ref_id(sqlc.arg(app)::text))) order by sa.revoked_at is not null, sa.expires_at desc;
 
 -- name: ActiveAssignments :many
 -- Gli affidamenti in corso di tutti i fornitori.

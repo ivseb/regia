@@ -213,7 +213,7 @@ from elements e
 join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
 join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
-	and ($1::text[] is null or t.key = any($1::text[])) and e.id = element_ref_id($2::text) limit 3
+	and ($1::text[] is null or t.key = any($1::text[])) and e.id = (select element_ref_id($2::text)) limit 3
 `
 
 type ResolveNodeByKeyParams struct {

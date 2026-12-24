@@ -12,7 +12,7 @@ import (
 
 const commitElementByKey = `-- name: CommitElementByKey :one
 select e.id, e.space_id from elements e
-where e.id = element_ref_id($1::text) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+where e.id = (select element_ref_id($1::text)) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 `
 
 type CommitElementByKeyRow struct {

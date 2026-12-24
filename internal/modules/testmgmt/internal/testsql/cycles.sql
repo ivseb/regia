@@ -12,12 +12,12 @@ select s.id::text as id, s.name, s.origin, s.status, a.id as app_id, a.ref as ap
 	left join test_set_items i on i.tenant_id = s.tenant_id and i.test_set_id = s.id
 	where s.origin in ('native', 'import')
 	and (sqlc.arg(cycle_id)::text = '' or s.id::text = sqlc.arg(cycle_id)::text)
-	and (sqlc.arg(application)::text = '' or (a.id::text = sqlc.arg(application)::text or a.id = element_ref_id(sqlc.arg(application)::text)))
+	and (sqlc.arg(application)::text = '' or (a.id::text = sqlc.arg(application)::text or a.id = (select element_ref_id(sqlc.arg(application)::text))))
 	and (sqlc.arg(status)::text not in ('open', 'closed')
 		or (sqlc.arg(status)::text = 'open' and s.origin = 'native' and s.status = 'open')
 		or (sqlc.arg(status)::text = 'closed' and (s.origin = 'import' or s.status = 'closed')))
 	and (sqlc.arg(kind)::text = '' or (sqlc.arg(kind)::text = 'none' and s.cycle_kind is null) or (sqlc.arg(kind)::text <> 'none' and s.cycle_kind = sqlc.arg(kind)::text))
-	and (sqlc.arg(project)::text = '' or (s.project_element_id::text = sqlc.arg(project)::text or s.project_element_id = element_ref_id(sqlc.arg(project)::text)))
+	and (sqlc.arg(project)::text = '' or (s.project_element_id::text = sqlc.arg(project)::text or s.project_element_id = (select element_ref_id(sqlc.arg(project)::text))))
 	and (sqlc.arg(q)::text = '' or (s.name ilike '%' || sqlc.arg(q)::text || '%' or s.change_number = upper(sqlc.arg(q)::text) or s.release ilike '%' || sqlc.arg(q)::text || '%'))
 	and (not sqlc.arg(mine)::bool or exists (select 1 from test_set_items m where m.test_set_id = s.id and m.assignee_id = sqlc.narg(member_id)::uuid))
 	group by s.tenant_id, s.id, a.tenant_id, a.id, sa.tenant_id, sa.id, pj.tenant_id, pj.id

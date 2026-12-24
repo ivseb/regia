@@ -89,7 +89,7 @@ func (q *Queries) MoveElementUnit(ctx context.Context, arg MoveElementUnitParams
 
 const shareTarget = `-- name: ShareTarget :one
 select e.id::text as id, case when true then e.unit_id::text end as unit_id, (e.confidential_root_id is null or conf_can_see(e.confidential_root_id, $1::uuid))::boolean as visible
-from elements e where (e.id::text = $2::text or e.id = element_ref_id($2::text)) and e.deleted_at is null
+from elements e where (e.id::text = $2::text or e.id = (select element_ref_id($2::text))) and e.deleted_at is null
 `
 
 type ShareTargetParams struct {

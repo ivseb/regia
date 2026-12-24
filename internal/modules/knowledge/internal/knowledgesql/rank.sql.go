@@ -99,7 +99,7 @@ const siblingRank = `-- name: SiblingRank :one
 select e.rank from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 where e.space_id = $1::uuid and e.parent_id is not distinct from $2::uuid and e.deleted_at is null
   and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id <> $3::uuid
-  and (e.id::text = $4::text or e.id = element_ref_id($4::text))
+  and (e.id::text = $4::text or e.id = (select element_ref_id($4::text)))
 `
 
 type SiblingRankParams struct {

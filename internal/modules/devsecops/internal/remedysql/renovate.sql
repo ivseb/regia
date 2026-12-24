@@ -68,7 +68,7 @@ update dependency_updates set closed_at = sqlc.arg(at) where service_id = sqlc.a
 -- name: ServicesWithOpenUpdates :many
 select sv.id from services sv left join elements ae on ae.tenant_id = sv.tenant_id and ae.id = sv.application_element_id
 where sv.archived_at is null and (sqlc.arg(application)::text = '' or sv.application_element_id::text = sqlc.arg(application)::text
-	or ae.id = element_ref_id(sqlc.arg(application)::text) or lower(coalesce(ae.ref, '')) = lower(sqlc.arg(application)::text))
+	or ae.id = (select element_ref_id(sqlc.arg(application)::text)) or lower(coalesce(ae.ref, '')) = lower(sqlc.arg(application)::text))
   and (sqlc.arg(service)::text = '' or sv.id::text = sqlc.arg(service)::text or lower(sv.name) = lower(sqlc.arg(service)::text))
   and exists (select 1 from dependency_updates u where u.tenant_id = sv.tenant_id and u.service_id = sv.id and u.closed_at is null);
 

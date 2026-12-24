@@ -25,7 +25,7 @@ select count(*)
 			or ($3::text <> 'none' and case when $4::bool then x.folder_id in (with recursive down as (select id from test_folders where id::text = $3::text
 				union all select c.id from test_folders c join down on c.parent_id = down.id) select id from down)
 				else x.folder_id::text = $3::text end))
-		and ($5::text = '' or e.title ilike '%' || $5::text || '%' or e.id = element_ref_id($5::text) or x.automation_key ilike '%' || $5::text || '%')
+		and ($5::text = '' or e.title ilike '%' || $5::text || '%' or e.id = (select element_ref_id($5::text)) or x.automation_key ilike '%' || $5::text || '%')
 		and ($6::text = '' or coalesce(x.kind, 'manual') = $6::text)
 		and case when $7::text <> '' then coalesce(o.category, '') = $7::text else coalesce(o.category, '') <> 'cancelled' end
 `
@@ -189,7 +189,7 @@ select e.id, e.ref, e.title, coalesce(o.name, '') as state, coalesce(o.category,
 			or ($3::text <> 'none' and case when $4::bool then x.folder_id in (with recursive down as (select id from test_folders where id::text = $3::text
 				union all select c.id from test_folders c join down on c.parent_id = down.id) select id from down)
 				else x.folder_id::text = $3::text end))
-		and ($5::text = '' or e.title ilike '%' || $5::text || '%' or e.id = element_ref_id($5::text) or x.automation_key ilike '%' || $5::text || '%')
+		and ($5::text = '' or e.title ilike '%' || $5::text || '%' or e.id = (select element_ref_id($5::text)) or x.automation_key ilike '%' || $5::text || '%')
 		and ($6::text = '' or coalesce(x.kind, 'manual') = $6::text)
 		and case when $7::text <> '' then coalesce(o.category, '') = $7::text else coalesce(o.category, '') <> 'cancelled' end
 		order by e.number limit $9::int offset $8::bigint

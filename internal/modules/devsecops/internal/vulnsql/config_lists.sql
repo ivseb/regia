@@ -21,5 +21,5 @@ select e.id::text as id, e.ref::text as key, e.title as name from elements e
 join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'risk'
 where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.number is not null
-  and (sqlc.arg(q)::text = '' or lower(e.title) like '%' || lower(sqlc.arg(q)::text) || '%' or e.id = element_ref_id(sqlc.arg(q)::text))
+  and (sqlc.arg(q)::text = '' or lower(e.title) like '%' || lower(sqlc.arg(q)::text) || '%' or e.id = (select element_ref_id(sqlc.arg(q)::text)))
 order by e.number desc limit 100;

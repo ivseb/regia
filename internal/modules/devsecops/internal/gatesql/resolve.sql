@@ -14,7 +14,7 @@ select id, name from application_release_services where archived_at is null and 
 select e.id from elements e
 join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'business_request'
-where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and (e.id::text = sqlc.arg(ref)::text or e.id = element_ref_id(sqlc.arg(ref)::text)) limit 1;
+where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and (e.id::text = sqlc.arg(ref)::text or e.id = (select element_ref_id(sqlc.arg(ref)::text))) limit 1;
 
 -- name: RequestOfChange :one
 select request_element_id from changes where number = sqlc.arg(number)::text or sqlc.arg(number)::text = any(aliases) limit 1;

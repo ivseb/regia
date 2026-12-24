@@ -24,7 +24,7 @@ where ($1::text = 'all'
   and not exists (select 1 from elements hx where hx.id in (fa.application_element_id, (select hs.application_element_id from services hs where hs.id = fa.service_id))
 	and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id))
   and ($3::text = '' or fa.verdict = $3::text)
-  and ($4::text = '' or (fa.application_element_id::text = $4::text or ae.id = element_ref_id($4::text)))
+  and ($4::text = '' or (fa.application_element_id::text = $4::text or ae.id = (select element_ref_id($4::text))))
   and ($5::text = '' or (fa.service_id::text = $5::text or lower(sv.name) = lower($5::text)))
   and ($6::text = '' or (lower(sv.name) like $6::text or lower(coalesce(ae.title, '')) like $6::text or lower(fa.ref) like $6::text
        or exists (select 1 from unnest(fa.fixed) x where lower(x) like $6::text) or ('fx-' || fa.number) = lower($7::text)))
@@ -461,7 +461,7 @@ where ($1::text = 'all'
   and not exists (select 1 from elements hx where hx.id in (fa.application_element_id, (select hs.application_element_id from services hs where hs.id = fa.service_id))
 	and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id))
   and ($3::text = '' or fa.verdict = $3::text)
-  and ($4::text = '' or (fa.application_element_id::text = $4::text or ae.id = element_ref_id($4::text)))
+  and ($4::text = '' or (fa.application_element_id::text = $4::text or ae.id = (select element_ref_id($4::text))))
   and ($5::text = '' or (fa.service_id::text = $5::text or lower(sv.name) = lower($5::text)))
   and ($6::text = '' or (lower(sv.name) like $6::text or lower(coalesce(ae.title, '')) like $6::text or lower(fa.ref) like $6::text
        or exists (select 1 from unnest(fa.fixed) x where lower(x) like $6::text) or ('fx-' || fa.number) = lower($7::text)))

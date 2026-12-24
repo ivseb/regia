@@ -73,7 +73,7 @@ from elements e
 join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'application'
 join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = element_ref_id($1::text)
+where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = (select element_ref_id($1::text))
 `
 
 type AppByKeyRow struct {

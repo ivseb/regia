@@ -30,7 +30,7 @@ const applicationIDByRef = `-- name: ApplicationIDByRef :one
 select e.id::text as id from elements e
 join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
 join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-where e.deleted_at is null and (lower(a.code) = lower($1::text) or e.id = element_ref_id($1::text) or e.id::text = $1::text)
+where e.deleted_at is null and (lower(a.code) = lower($1::text) or e.id = (select element_ref_id($1::text)) or e.id::text = $1::text)
 order by (lower(a.code) = lower($1::text)) desc nulls last limit 1
 `
 

@@ -120,7 +120,7 @@ const unlinkDocument = `-- name: UnlinkDocument :execrows
 delete from relations r using relation_types rt, elements e, spaces sp
 where rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $1 and r.source_id = $2::uuid
   and e.tenant_id = r.tenant_id and e.id = r.target_id and sp.tenant_id = e.tenant_id and sp.id = e.space_id
-  and (e.id::text = $3::text or e.id = element_ref_id($3::text))
+  and (e.id::text = $3::text or e.id = (select element_ref_id($3::text)))
 `
 
 type UnlinkDocumentParams struct {

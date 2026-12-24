@@ -2,7 +2,7 @@
 select e.id::text as id from elements e
 join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
 join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-where e.deleted_at is null and (lower(a.code) = lower(sqlc.arg(ref)::text) or e.id = element_ref_id(sqlc.arg(ref)::text) or e.id::text = sqlc.arg(ref)::text)
+where e.deleted_at is null and (lower(a.code) = lower(sqlc.arg(ref)::text) or e.id = (select element_ref_id(sqlc.arg(ref)::text)) or e.id::text = sqlc.arg(ref)::text)
 order by (lower(a.code) = lower(sqlc.arg(ref)::text)) desc nulls last limit 1;
 
 -- name: ServiceByName :one

@@ -116,7 +116,7 @@ func (q *Queries) RenameSupplier(ctx context.Context, arg RenameSupplierParams) 
 
 const resolveApplication = `-- name: ResolveApplication :one
 select e.id::text from elements e join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-where (e.id::text = $1::text or e.id = element_ref_id($1::text)) and e.deleted_at is null
+where (e.id::text = $1::text or e.id = (select element_ref_id($1::text))) and e.deleted_at is null
 `
 
 func (q *Queries) ResolveApplication(ctx context.Context, ref string) (string, error) {

@@ -465,7 +465,7 @@ func (q *Queries) RefreshRequestSchedule(ctx context.Context, requestID string) 
 const requestImpactByRef = `-- name: RequestImpactByRef :one
 select e.id from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 join delivery_impacts x on x.tenant_id = e.tenant_id and x.element_id = e.id
-where (e.id::text = $1::text or e.id = element_ref_id($1::text)) and x.request_id = $2 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+where (e.id::text = $1::text or e.id = (select element_ref_id($1::text))) and x.request_id = $2 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 `
 
 type RequestImpactByRefParams struct {

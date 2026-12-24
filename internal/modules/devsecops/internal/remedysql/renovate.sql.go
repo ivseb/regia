@@ -398,7 +398,7 @@ func (q *Queries) ServiceIDByName(ctx context.Context, name string) (string, err
 const servicesWithOpenUpdates = `-- name: ServicesWithOpenUpdates :many
 select sv.id from services sv left join elements ae on ae.tenant_id = sv.tenant_id and ae.id = sv.application_element_id
 where sv.archived_at is null and ($1::text = '' or sv.application_element_id::text = $1::text
-	or ae.id = element_ref_id($1::text) or lower(coalesce(ae.ref, '')) = lower($1::text))
+	or ae.id = (select element_ref_id($1::text)) or lower(coalesce(ae.ref, '')) = lower($1::text))
   and ($2::text = '' or sv.id::text = $2::text or lower(sv.name) = lower($2::text))
   and exists (select 1 from dependency_updates u where u.tenant_id = sv.tenant_id and u.service_id = sv.id and u.closed_at is null)
 `

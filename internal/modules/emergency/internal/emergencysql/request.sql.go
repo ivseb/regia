@@ -43,7 +43,7 @@ func (q *Queries) CurrentViewer(ctx context.Context) (string, error) {
 
 const elementTarget = `-- name: ElementTarget :one
 select e.id::text as id, e.unit_id, (e.ref || ' ' || e.title)::text as label from elements e
-where e.deleted_at is null and e.confidential_root_id is null and (e.id::text = $1::text or e.id = element_ref_id($1::text))
+where e.deleted_at is null and e.confidential_root_id is null and (e.id::text = $1::text or e.id = (select element_ref_id($1::text)))
 `
 
 type ElementTargetRow struct {

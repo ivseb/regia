@@ -261,7 +261,7 @@ func (q *Queries) ElementAllocationOptions(ctx context.Context, arg ElementAlloc
 
 const elementByRef = `-- name: ElementByRef :one
 select e.id from elements e join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-where (e.id::text = $1::text or e.id = element_ref_id($1::text)) and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id) or conf_shared_ok(e.shared_read, conf_viewer()))
+where (e.id::text = $1::text or e.id = (select element_ref_id($1::text))) and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id) or conf_shared_ok(e.shared_read, conf_viewer()))
 `
 
 func (q *Queries) ElementByRef(ctx context.Context, ref string) (string, error) {

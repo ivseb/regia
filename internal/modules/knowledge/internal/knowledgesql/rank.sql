@@ -2,7 +2,7 @@
 select e.rank from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 where e.space_id = sqlc.arg(space_id)::uuid and e.parent_id is not distinct from sqlc.narg(parent_id)::uuid and e.deleted_at is null
   and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id <> sqlc.arg(id)::uuid
-  and (e.id::text = sqlc.arg(ref)::text or e.id = element_ref_id(sqlc.arg(ref)::text));
+  and (e.id::text = sqlc.arg(ref)::text or e.id = (select element_ref_id(sqlc.arg(ref)::text)));
 
 -- name: RankAfter :one
 select rank from elements

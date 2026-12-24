@@ -1,6 +1,6 @@
 -- name: ShareTarget :one
 select e.id::text as id, case when true then e.unit_id::text end as unit_id, (e.confidential_root_id is null or conf_can_see(e.confidential_root_id, sqlc.arg(member_id)::uuid))::boolean as visible
-from elements e where (e.id::text = sqlc.arg(ref)::text or e.id = element_ref_id(sqlc.arg(ref)::text)) and e.deleted_at is null;
+from elements e where (e.id::text = sqlc.arg(ref)::text or e.id = (select element_ref_id(sqlc.arg(ref)::text))) and e.deleted_at is null;
 
 -- name: SharingHeader :one
 select coalesce((select name from org_units where id = e.unit_id), '')::text as unit_name,

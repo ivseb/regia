@@ -8,7 +8,7 @@ on conflict do nothing;
 delete from relations r using relation_types rt, elements e, spaces sp
 where rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = sqlc.arg(relation_key) and r.source_id = sqlc.arg(source_id)::uuid
   and e.tenant_id = r.tenant_id and e.id = r.target_id and sp.tenant_id = e.tenant_id and sp.id = e.space_id
-  and (e.id::text = sqlc.arg(target)::text or e.id = element_ref_id(sqlc.arg(target)::text));
+  and (e.id::text = sqlc.arg(target)::text or e.id = (select element_ref_id(sqlc.arg(target)::text)));
 
 -- name: DocumentsOf :many
 with src as (

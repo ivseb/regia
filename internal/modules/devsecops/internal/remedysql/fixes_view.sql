@@ -16,7 +16,7 @@ where (sqlc.arg(status_mode)::text = 'all'
   and not exists (select 1 from elements hx where hx.id in (fa.application_element_id, (select hs.application_element_id from services hs where hs.id = fa.service_id))
 	and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id))
   and (sqlc.arg(verdict)::text = '' or fa.verdict = sqlc.arg(verdict)::text)
-  and (sqlc.arg(application)::text = '' or (fa.application_element_id::text = sqlc.arg(application)::text or ae.id = element_ref_id(sqlc.arg(application)::text)))
+  and (sqlc.arg(application)::text = '' or (fa.application_element_id::text = sqlc.arg(application)::text or ae.id = (select element_ref_id(sqlc.arg(application)::text))))
   and (sqlc.arg(service)::text = '' or (fa.service_id::text = sqlc.arg(service)::text or lower(sv.name) = lower(sqlc.arg(service)::text)))
   and (sqlc.arg(q_like)::text = '' or (lower(sv.name) like sqlc.arg(q_like)::text or lower(coalesce(ae.title, '')) like sqlc.arg(q_like)::text or lower(fa.ref) like sqlc.arg(q_like)::text
        or exists (select 1 from unnest(fa.fixed) x where lower(x) like sqlc.arg(q_like)::text) or ('fx-' || fa.number) = lower(sqlc.arg(q_exact)::text)))
@@ -38,7 +38,7 @@ where (sqlc.arg(status_mode)::text = 'all'
   and not exists (select 1 from elements hx where hx.id in (fa.application_element_id, (select hs.application_element_id from services hs where hs.id = fa.service_id))
 	and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id))
   and (sqlc.arg(verdict)::text = '' or fa.verdict = sqlc.arg(verdict)::text)
-  and (sqlc.arg(application)::text = '' or (fa.application_element_id::text = sqlc.arg(application)::text or ae.id = element_ref_id(sqlc.arg(application)::text)))
+  and (sqlc.arg(application)::text = '' or (fa.application_element_id::text = sqlc.arg(application)::text or ae.id = (select element_ref_id(sqlc.arg(application)::text))))
   and (sqlc.arg(service)::text = '' or (fa.service_id::text = sqlc.arg(service)::text or lower(sv.name) = lower(sqlc.arg(service)::text)))
   and (sqlc.arg(q_like)::text = '' or (lower(sv.name) like sqlc.arg(q_like)::text or lower(coalesce(ae.title, '')) like sqlc.arg(q_like)::text or lower(fa.ref) like sqlc.arg(q_like)::text
        or exists (select 1 from unnest(fa.fixed) x where lower(x) like sqlc.arg(q_like)::text) or ('fx-' || fa.number) = lower(sqlc.arg(q_exact)::text)));

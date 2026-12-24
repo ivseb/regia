@@ -60,7 +60,7 @@ select id::text as id, archived from org_units where kind = 'supplier' and id::t
 
 -- name: ResolveApplication :one
 select e.id::text from elements e join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-where (e.id::text = sqlc.arg(ref)::text or e.id = element_ref_id(sqlc.arg(ref)::text)) and e.deleted_at is null;
+where (e.id::text = sqlc.arg(ref)::text or e.id = (select element_ref_id(sqlc.arg(ref)::text))) and e.deleted_at is null;
 
 -- name: DatabaseToday :one
 select to_char(current_date, 'YYYY-MM-DD')::text;

@@ -338,7 +338,7 @@ func (q *Queries) SecurityPeople(ctx context.Context) ([]string, error) {
 
 const statementApplicationByRef = `-- name: StatementApplicationByRef :one
 select ae.id::text from elements ae join ext_application x on x.tenant_id = ae.tenant_id and x.element_id = ae.id
-where (ae.id::text = $1::text or ae.id = element_ref_id($1::text))
+where (ae.id::text = $1::text or ae.id = (select element_ref_id($1::text)))
   and (ae.confidential_root_id is null or conf_viewer_ok(ae.confidential_root_id))
 `
 

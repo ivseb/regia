@@ -39,7 +39,7 @@ func EnvServiceScope(team, application, origin string, mine bool, member, q stri
 	}
 	if application != "" {
 		p := arg(application)
-		cond = append(cond, "(ae.id::text = "+p+" or ae.id = element_ref_id("+p+"))")
+		cond = append(cond, "(ae.id::text = "+p+" or ae.id = (select element_ref_id("+p+")))")
 	}
 	if mine && member != "" {
 		cond = append(cond, "a.owner_team_id in (select tm.unit_id from unit_members tm where tm.member_id::text = "+arg(member)+")")

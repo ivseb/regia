@@ -25,7 +25,7 @@ join spaces sp on sp.tenant_id = el.tenant_id and sp.id = el.space_id
 left join members m on m.tenant_id = e.tenant_id and m.id = e.requested_by
 join elements rq on (rq.confidential_root_id is null or conf_viewer_ok(rq.confidential_root_id)) and rq.tenant_id = e.tenant_id and rq.id = e.requirement_id
 join spaces rs on rs.tenant_id = rq.tenant_id and rs.id = rq.space_id
-where rq.id = element_ref_id(sqlc.arg(ref)::text) or rq.id::text = sqlc.arg(ref)::text;
+where rq.id = (select element_ref_id(sqlc.arg(ref)::text)) or rq.id::text = sqlc.arg(ref)::text;
 
 -- name: AdherenceDerivedLinks :many
 select a.id::text as id, 'adoption_pr'::text as action, a.pr_url as ref, a.title as label, a.state as status, a.pr_url as url, a.created_at as at, m.display_name as by
