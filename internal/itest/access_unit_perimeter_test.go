@@ -442,3 +442,62 @@ func TestHandoverMovesUnitAssignments(t *testing.T) {
 		t.Fatalf("passaggio dell'incarico di gestore: subentrante %d, uscente revocato %d", now, was)
 	}
 }
+
+// L'appartenenza che accompagna l'ingresso in azienda non autorizza il lavoro dei reparti.
+func TestCompanyMembershipStopsAtCompany(t *testing.T) {
+	e := newTracEnv(t)
+	company := spUnit(t, e, "Società", "company", "", "")
+	spExec(t, `update org_units u set member_role_id=(select id from roles r where r.tenant_id=u.tenant_id and r.key='contributor') where u.id=$1`, company)
+	person := unitMember(t, e, "collaboratore")
+	dept := spUnit(t, e, "Salute", "department", company, "")
+	_, key := teamStory(t, e, "Team salute", dept, "Lavoro del team")
+	var root, child bool
+	if err := testDB.Owner.QueryRow(context.Background(), `select $2::uuid=any(perimeter_units($1,'element.write')), $3::uuid=any(perimeter_units($1,'element.write'))`, person.member, company, dept).Scan(&root, &child); err != nil || !root || child {
+		t.Fatalf("accessi per appartenenza: società %v, reparto %v, errore %v", root, child, err)
+	}
+	person.do("GET", "/api/v1/elements/"+key, nil, http.StatusNotFound)
+	spGrant(t, e, person.member, company, "viewer")
+	person.do("GET", "/api/v1/elements/"+key, nil, http.StatusOK)
+}
+
+// Un ruolo dato su un oggetto di configurazione vale lì: non apre il lavoro di tutta l'organizzazione.
+func TestConfigAssignmentIsNotOrganizationWide(t *testing.T) {
+	e := newTracEnv(t)
+	person := unitMember(t, e, "gestore")
+	holds := func() (ok bool) {
+		if err := testDB.Owner.QueryRow(context.Background(), `select org_holds($1, 'element.read')`, person.member).Scan(&ok); err != nil {
+			t.Fatal(err)
+		}
+		return ok
+	}
+	const grant = `insert into role_assignments (tenant_id, role_id, member_id, config_kind, config_key)
+		select tenant_id, id, $2, $3, $3 from roles where tenant_id = $1 and key = 'viewer'`
+	spExec(t, grant, e.tenantID, person.member, "process")
+	if holds() {
+		t.Fatal("l'incarico su un processo dà la lettura di tutta l'organizzazione")
+	}
+	spExec(t, grant, e.tenantID, person.member, nil)
+	if !holds() {
+		t.Fatal("lo stesso ruolo sull'organizzazione deve dare la lettura")
+	}
+}
+
+// Il reparto che arriva dall'identità aziendale trova il reparto, mai un programma con lo stesso nome.
+func TestDepartmentNeverMatchesProgram(t *testing.T) {
+	e := newTracEnv(t)
+	const name = "Trasformazione omonima"
+	match := func() (id *string) {
+		if err := testDB.Owner.QueryRow(context.Background(), `select idp_match_unit($1)::text`, name).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	spExec(t, `insert into org_units (tenant_id, name, kind) values ($1, $2, 'program')`, e.tenantID, name)
+	if got := match(); got != nil {
+		t.Fatalf("il reparto ha trovato il programma %s", *got)
+	}
+	dept := spUnit(t, e, name, "department", "", "")
+	if got := match(); got == nil || *got != dept {
+		t.Fatalf("il reparto omonimo non si trova: %v", got)
+	}
+}
