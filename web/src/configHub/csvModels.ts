@@ -34,7 +34,7 @@ export function csvModel(kind: CsvKind): CsvModel {
             "",
             "alta",
             tr("configHub.import.yes"),
-            "riservati",
+            "personali",
             "",
             "240",
             "60",
