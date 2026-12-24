@@ -123,6 +123,12 @@ func checkReviewSLA(ctx context.Context, tx pgx.Tx, q *reviewsql.Queries, cal *c
 	if err != nil {
 		return err
 	}
+	if r.UnitID == "" {
+		// Nessuno la esamina ancora: lo sa chi amministra.
+		if team, err = q.DisputeAdmins(ctx); err != nil {
+			return err
+		}
+	}
 	switch {
 	case late == 0 && r.RemindedAt == nil && !cal.AddWorkdays(today, r.ReminderDays).Before(due):
 		if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindSLA, ElementID: r.ID, Members: team},

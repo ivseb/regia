@@ -10,11 +10,11 @@ import (
 )
 
 const insertReviewType = `-- name: InsertReviewType :exec
-insert into review_types (tenant_id, id, key, name, description, unit_id, scope, template_key, mandatory, outcomes, deciders, owner_roles, output_fields,
+insert into review_types (tenant_id, id, key, name, description, unit_id, area_key, scope, template_key, mandatory, outcomes, deciders, owner_roles, output_fields,
   sla_days, reminder_days, escalation_days)
-values (app_tenant(), $1, $2, $3, $4, $5, $6, $7,
-  $8, $9, $10, $11, $12,
-  $13, $14, $15)
+values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8,
+  $9, $10, $11, $12, $13,
+  $14, $15, $16)
 `
 
 type InsertReviewTypeParams struct {
@@ -22,7 +22,8 @@ type InsertReviewTypeParams struct {
 	Key            string
 	Name           string
 	Description    string
-	UnitID         string
+	UnitID         *string
+	AreaKey        *string
 	Scope          string
 	TemplateKey    string
 	Mandatory      bool
@@ -42,6 +43,7 @@ func (q *Queries) InsertReviewType(ctx context.Context, arg InsertReviewTypePara
 		arg.Name,
 		arg.Description,
 		arg.UnitID,
+		arg.AreaKey,
 		arg.Scope,
 		arg.TemplateKey,
 		arg.Mandatory,
@@ -57,14 +59,16 @@ func (q *Queries) InsertReviewType(ctx context.Context, arg InsertReviewTypePara
 }
 
 const reviewTypes = `-- name: ReviewTypes :many
-select rt.id, rt.key, rt.name, rt.description, rt.unit_id, coalesce(t.code, t.id::text)::text as unit_key, t.name as unit, lm.display_name as unit_lead,
+select rt.id, rt.key, rt.name, rt.description, coalesce(rt.unit_id::text, '')::text as unit_id, coalesce(t.code, t.id::text, '')::text as unit_key,
+       coalesce(t.name, aa.name, '')::text as unit, rt.area_key, lm.display_name as unit_lead,
        (select count(*) from unit_members um where um.tenant_id = t.tenant_id and um.unit_id = t.id
          and (um.valid_to is null or um.valid_to >= current_date))::int as unit_members,
        rt.scope, rt.template_key, q.name as template, q.version as template_version,
        rt.mandatory, rt.outcomes, rt.deciders, rt.owner_roles, rt.sla_days, rt.reminder_days, rt.escalation_days,
        rt.archived, t.manager_id as lead_id, q.id as template_id, rt.output_fields
 from review_types rt
-join org_units t on t.tenant_id = rt.tenant_id and t.id = rt.unit_id
+left join org_units t on t.tenant_id = rt.tenant_id and t.id = rt.unit_id
+left join advice_areas aa on aa.tenant_id = rt.tenant_id and aa.key = rt.area_key
 left join members lm on lm.tenant_id = t.tenant_id and lm.id = t.manager_id
 left join questionnaire_templates q on q.tenant_id = rt.tenant_id and q.key = rt.template_key and q.status = 'published'
 where ($1::text is null or rt.id::text = $1::text or rt.key = $1::text)
@@ -79,6 +83,7 @@ type ReviewTypesRow struct {
 	UnitID          string
 	UnitKey         string
 	Unit            string
+	AreaKey         *string
 	UnitLead        *string
 	UnitMembers     int32
 	Scope           string
@@ -115,6 +120,7 @@ func (q *Queries) ReviewTypes(ctx context.Context, ref *string) ([]ReviewTypesRo
 			&i.UnitID,
 			&i.UnitKey,
 			&i.Unit,
+			&i.AreaKey,
 			&i.UnitLead,
 			&i.UnitMembers,
 			&i.Scope,
@@ -168,18 +174,21 @@ func (q *Queries) TypeScope(ctx context.Context, key string) (string, error) {
 const updateReviewType = `-- name: UpdateReviewType :exec
 update review_types set
   name = coalesce(nullif(trim($1::text), ''), name), description = coalesce($2::text, description),
-  unit_id = coalesce($3::uuid, unit_id), scope = coalesce($4::text, scope), template_key = coalesce($5::text, template_key),
-  mandatory = coalesce($6::bool, mandatory), outcomes = coalesce($7::jsonb, outcomes), deciders = coalesce($8::text, deciders),
-  owner_roles = coalesce($9::text[], owner_roles), archived = coalesce($10::bool, archived), output_fields = coalesce($11::jsonb, output_fields),
-  sla_days = coalesce($12::int, sla_days), reminder_days = coalesce($13::int, reminder_days),
-  escalation_days = case when $14::bool then $15::int else escalation_days end, updated_at = now()
-where id = $16
+  unit_id = case when $3::bool then $4::uuid else unit_id end, area_key = coalesce($5::text, area_key),
+  scope = coalesce($6::text, scope), template_key = coalesce($7::text, template_key),
+  mandatory = coalesce($8::bool, mandatory), outcomes = coalesce($9::jsonb, outcomes), deciders = coalesce($10::text, deciders),
+  owner_roles = coalesce($11::text[], owner_roles), archived = coalesce($12::bool, archived), output_fields = coalesce($13::jsonb, output_fields),
+  sla_days = coalesce($14::int, sla_days), reminder_days = coalesce($15::int, reminder_days),
+  escalation_days = case when $16::bool then $17::int else escalation_days end, updated_at = now()
+where id = $18
 `
 
 type UpdateReviewTypeParams struct {
 	Name           *string
 	Description    *string
+	SetUnit        bool
 	UnitID         *string
+	AreaKey        *string
 	Scope          *string
 	TemplateKey    *string
 	Mandatory      *bool
@@ -199,7 +208,9 @@ func (q *Queries) UpdateReviewType(ctx context.Context, arg UpdateReviewTypePara
 	_, err := q.db.Exec(ctx, updateReviewType,
 		arg.Name,
 		arg.Description,
+		arg.SetUnit,
 		arg.UnitID,
+		arg.AreaKey,
 		arg.Scope,
 		arg.TemplateKey,
 		arg.Mandatory,

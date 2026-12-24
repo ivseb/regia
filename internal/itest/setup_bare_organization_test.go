@@ -44,6 +44,7 @@ func textRows(t *testing.T, tenantID, query string) []string {
 var structureQueries = map[string]string{
 	"groups":       `select name from groups where tenant_id=$1 and system_kind is null`,
 	"units":        `select name from org_units where tenant_id=$1 and kind <> 'company'`,
+	"opinions":     `select key from advice_areas where tenant_id=$1 and needed`,
 	"bodies":       `select kind || ' ' || name from governance_bodies where tenant_id=$1`,
 	"review types": `select key from review_types where tenant_id=$1`,
 	"group rules": `select p.key || ' ' || (r->>'key') || ' ' || (a->>'role') || ' ' || (a->>'group') from process_definitions p
@@ -98,6 +99,12 @@ func TestChosenModelBringsTheStructure(t *testing.T) {
 	full.admin.do("POST", startPath, body, 201)
 	want := structureOf(t, full.ten.TenantID)
 	for name, got := range structureOf(t, bare.ten.TenantID) {
+		if name == "units" { // chi dà i pareri lo dice l'organizzazione: nessun ufficio nasce da sé
+			if len(got) > 0 {
+				t.Errorf("reparti creati senza chiederlo: %v", got)
+			}
+			continue
+		}
 		if len(got) == 0 || !slices.Equal(got, want[name]) {
 			t.Errorf("%s:\n avuti  %s\n attesi %s", name, strings.Join(got, "; "), strings.Join(want[name], "; "))
 		}
@@ -113,7 +120,7 @@ func TestControlsAddedLaterBringTheStructure(t *testing.T) {
 	a.admin.do("POST", startPath, map[string]any{"choice": "standard"}, 201)
 	a.admin.do("POST", startPath, map[string]any{"choice": "regulated"}, 201)
 	got := structureOf(t, a.ten.TenantID)
-	for _, name := range []string{"groups", "units", "bodies", "review types", "group rules"} {
+	for _, name := range []string{"groups", "opinions", "bodies", "review types", "group rules"} {
 		if len(got[name]) == 0 {
 			t.Errorf("manca: %s", name)
 		}

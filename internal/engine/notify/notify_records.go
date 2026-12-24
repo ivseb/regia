@@ -31,6 +31,7 @@ func emailItemOf(r notifysql.EmailNotificationRow) Item {
 
 // approvalActivePayload: contenuto dell'avviso di un passo di approvazione diventato attivo.
 type approvalActivePayload struct {
+	Event     string `json:"event,omitempty"` // «nobody»: nessuno può decidere il passo
 	RequestID string `json:"request_id"`
 	Stage     string `json:"stage"`
 }

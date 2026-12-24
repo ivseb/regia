@@ -29,14 +29,18 @@ join spaces ps on ps.tenant_id = p.tenant_id and ps.id = p.space_id
 left join options po on po.tenant_id = p.tenant_id and po.id = p.state_id
 where coalesce(po.category, '') not in ('done', 'cancelled') and p.due_at < $2
 union all
-select imp.key, imp.app, ('valutazione ' || rt.name || ' in ritardo (scadeva il ' || to_char(x.due_on, 'DD/MM/YYYY') || ')')::text
+select imp.key, imp.app, ('valutazione ' || coalesce(u.name, a.name, '') || ' in ritardo (scadeva il ' || to_char(x.due_on, 'DD/MM/YYYY') || ')')::text
 from imp join ext_review x on x.impact_id = imp.id
-join org_units rt on rt.tenant_id = x.tenant_id and rt.id = x.unit_id
+join review_types y on y.tenant_id = x.tenant_id and y.id = x.review_type_id
+left join org_units u on u.tenant_id = x.tenant_id and u.id = x.unit_id
+left join advice_areas a on a.tenant_id = y.tenant_id and a.key = y.area_key
 where x.mandatory and x.stage in ('submitted', 'exam') and x.due_on < $2
 union all
-select imp.key, imp.app, ('esito negativo della valutazione ' || rt.name)::text
+select imp.key, imp.app, ('esito negativo della valutazione ' || coalesce(u.name, a.name, ''))::text
 from imp join ext_review x on x.impact_id = imp.id
-join org_units rt on rt.tenant_id = x.tenant_id and rt.id = x.unit_id
+join review_types y on y.tenant_id = x.tenant_id and y.id = x.review_type_id
+left join org_units u on u.tenant_id = x.tenant_id and u.id = x.unit_id
+left join advice_areas a on a.tenant_id = y.tenant_id and a.key = y.area_key
 where x.stage = 'concluded' and x.outcome_polarity = 'negative' and x.superseded_by is null
 order by 1, 3
 `
@@ -73,11 +77,13 @@ func (q *Queries) BlockedImpacts(ctx context.Context, arg BlockedImpactsParams) 
 }
 
 const lateReviews = `-- name: LateReviews :many
-select coalesce(e.ref, '')::text as ref, e.title, rt.name as team, x.due_on, x.mandatory
+select coalesce(e.ref, '')::text as ref, e.title, coalesce(u.name, a.name, '')::text as team, x.due_on, x.mandatory
 from ext_review x
 join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-join org_units rt on rt.tenant_id = x.tenant_id and rt.id = x.unit_id
+join review_types y on y.tenant_id = x.tenant_id and y.id = x.review_type_id
+left join org_units u on u.tenant_id = x.tenant_id and u.id = x.unit_id
+left join advice_areas a on a.tenant_id = y.tenant_id and a.key = y.area_key
 where x.request_id = $1::uuid and x.stage in ('submitted', 'exam') and x.due_on < $2
 order by x.due_on, e.number
 `

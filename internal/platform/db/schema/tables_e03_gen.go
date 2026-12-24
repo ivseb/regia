@@ -2,6 +2,61 @@
 
 package schema
 
+// ExtRequirement descrive public.ext_requirement.
+var ExtRequirement = struct {
+	TableName             string
+	TenantID              Column
+	ElementID             Column
+	RequestID             Column
+	ImpactID              Column
+	Scope                 Column
+	Origin                Column
+	ReviewID              Column
+	PrescriptionID        Column
+	CatalogKey            Column
+	CatalogVersion        Column
+	CatalogItemKey        Column
+	BaselineKey           Column
+	Category              Column
+	VerificationMethod    Column
+	VerificationCheck     Column
+	VerificationCriterion Column
+	VerifierUnitID        Column
+	VerifierRole          Column
+	Stage                 Column
+	CreatedAt             Column
+	RuleKey               Column
+	ProjectID             Column
+	WorkPackageID         Column
+	VerifierArea          Column
+}{
+	TableName:             "ext_requirement",
+	TenantID:              Column{"tenant_id", "uuid", false},
+	ElementID:             Column{"element_id", "uuid", false},
+	RequestID:             Column{"request_id", "uuid", true},
+	ImpactID:              Column{"impact_id", "uuid", true},
+	Scope:                 Column{"scope", "text", false},
+	Origin:                Column{"origin", "text", false},
+	ReviewID:              Column{"review_id", "uuid", true},
+	PrescriptionID:        Column{"prescription_id", "uuid", true},
+	CatalogKey:            Column{"catalog_key", "text", true},
+	CatalogVersion:        Column{"catalog_version", "integer", true},
+	CatalogItemKey:        Column{"catalog_item_key", "text", true},
+	BaselineKey:           Column{"baseline_key", "text", true},
+	Category:              Column{"category", "text", false},
+	VerificationMethod:    Column{"verification_method", "text", false},
+	VerificationCheck:     Column{"verification_check", "text", true},
+	VerificationCriterion: Column{"verification_criterion", "text", false},
+	VerifierUnitID:        Column{"verifier_unit_id", "uuid", true},
+	VerifierRole:          Column{"verifier_role", "text", true},
+	Stage:                 Column{"stage", "text", false},
+	CreatedAt:             Column{"created_at", "timestamp with time zone", false},
+	RuleKey:               Column{"rule_key", "text", true},
+	ProjectID:             Column{"project_id", "uuid", true},
+	WorkPackageID:         Column{"work_package_id", "uuid", true},
+	VerifierArea:          Column{"verifier_area", "text", true},
+}
+
 // ExtResilienceTest descrive public.ext_resilience_test.
 var ExtResilienceTest = struct {
 	TableName          string
@@ -84,7 +139,7 @@ var ExtReview = struct {
 	TenantID:             Column{"tenant_id", "uuid", false},
 	ElementID:            Column{"element_id", "uuid", false},
 	ReviewTypeID:         Column{"review_type_id", "uuid", false},
-	UnitID:               Column{"unit_id", "uuid", false},
+	UnitID:               Column{"unit_id", "uuid", true},
 	TemplateID:           Column{"template_id", "uuid", false},
 	RequestID:            Column{"request_id", "uuid", true},
 	ImpactID:             Column{"impact_id", "uuid", true},

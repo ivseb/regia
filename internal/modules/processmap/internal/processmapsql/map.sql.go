@@ -145,8 +145,8 @@ func (q *Queries) PublishedProcesses(ctx context.Context) ([]PublishedProcessesR
 }
 
 const reviewTypes = `-- name: ReviewTypes :many
-select t.key, t.name, rt.name as team, t.scope, t.mandatory, t.archived
-from review_types t join org_units rt on rt.id = t.unit_id
+select t.key, t.name, coalesce(rt.name, a.name, '')::text as team, t.scope, t.mandatory, t.archived
+from review_types t left join org_units rt on rt.id = t.unit_id left join advice_areas a on a.key = t.area_key
 `
 
 type ReviewTypesRow struct {

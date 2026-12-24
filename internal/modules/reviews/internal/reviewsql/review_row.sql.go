@@ -12,7 +12,7 @@ import (
 
 const reviewByID = `-- name: ReviewByID :one
 
-select e.id, e.ref, e.title, rt.id as type_id, rt.key as type_key, rt.name as type_name, rt.scope, t.id as unit_id, t.name as team, t.manager_id as lead_id,
+select e.id, e.ref, e.title, rt.id as type_id, rt.key as type_key, rt.name as type_name, rt.scope, coalesce(x.unit_id::text, '')::text as unit_id, coalesce(t.name, aa.name, '')::text as team, t.manager_id as lead_id,
        rt.sla_days, rt.deciders, rt.outcomes, x.template_id, coalesce(x.request_id, x.project_id) as request_id, coalesce(x.impact_id, x.work_package_id) as impact_id,
        x.mandatory, x.stage, x.answers,
        x.submitted_at, x.due_on, x.paused_on, x.outcome, x.outcome_label, x.outcome_polarity, x.decision_note, x.decided_at,
@@ -26,7 +26,8 @@ join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.delet
 join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 join review_types rt on rt.tenant_id = x.tenant_id and rt.id = x.review_type_id
-join org_units t on t.tenant_id = x.tenant_id and t.id = x.unit_id
+left join org_units t on t.tenant_id = x.tenant_id and t.id = x.unit_id
+left join advice_areas aa on aa.tenant_id = rt.tenant_id and aa.key = rt.area_key
 left join members dm on dm.tenant_id = x.tenant_id and dm.id = x.decided_by
 where x.element_id = $1
 `
@@ -133,7 +134,7 @@ func (q *Queries) ReviewByID(ctx context.Context, elementID string) (ReviewByIDR
 }
 
 const reviewByIDForUpdate = `-- name: ReviewByIDForUpdate :one
-select e.id, e.ref, e.title, rt.id as type_id, rt.key as type_key, rt.name as type_name, rt.scope, t.id as unit_id, t.name as team, t.manager_id as lead_id,
+select e.id, e.ref, e.title, rt.id as type_id, rt.key as type_key, rt.name as type_name, rt.scope, coalesce(x.unit_id::text, '')::text as unit_id, coalesce(t.name, aa.name, '')::text as team, t.manager_id as lead_id,
        rt.sla_days, rt.deciders, rt.outcomes, x.template_id, coalesce(x.request_id, x.project_id) as request_id, coalesce(x.impact_id, x.work_package_id) as impact_id,
        x.mandatory, x.stage, x.answers,
        x.submitted_at, x.due_on, x.paused_on, x.outcome, x.outcome_label, x.outcome_polarity, x.decision_note, x.decided_at,
@@ -147,7 +148,8 @@ join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.delet
 join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 join review_types rt on rt.tenant_id = x.tenant_id and rt.id = x.review_type_id
-join org_units t on t.tenant_id = x.tenant_id and t.id = x.unit_id
+left join org_units t on t.tenant_id = x.tenant_id and t.id = x.unit_id
+left join advice_areas aa on aa.tenant_id = rt.tenant_id and aa.key = rt.area_key
 left join members dm on dm.tenant_id = x.tenant_id and dm.id = x.decided_by
 where x.element_id = $1
 for update of x
@@ -253,7 +255,7 @@ func (q *Queries) ReviewByIDForUpdate(ctx context.Context, elementID string) (Re
 }
 
 const reviewsForSLA = `-- name: ReviewsForSLA :many
-select e.id, e.ref, e.title, rt.id as type_id, rt.key as type_key, rt.name as type_name, rt.scope, t.id as unit_id, t.name as team, t.manager_id as lead_id,
+select e.id, e.ref, e.title, rt.id as type_id, rt.key as type_key, rt.name as type_name, rt.scope, coalesce(x.unit_id::text, '')::text as unit_id, coalesce(t.name, aa.name, '')::text as team, t.manager_id as lead_id,
        rt.sla_days, rt.deciders, rt.outcomes, x.template_id, coalesce(x.request_id, x.project_id) as request_id, coalesce(x.impact_id, x.work_package_id) as impact_id,
        x.mandatory, x.stage, x.answers,
        x.submitted_at, x.due_on, x.paused_on, x.outcome, x.outcome_label, x.outcome_polarity, x.decision_note, x.decided_at,
@@ -267,7 +269,8 @@ join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.delet
 join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 join review_types rt on rt.tenant_id = x.tenant_id and rt.id = x.review_type_id
-join org_units t on t.tenant_id = x.tenant_id and t.id = x.unit_id
+left join org_units t on t.tenant_id = x.tenant_id and t.id = x.unit_id
+left join advice_areas aa on aa.tenant_id = rt.tenant_id and aa.key = rt.area_key
 left join members dm on dm.tenant_id = x.tenant_id and dm.id = x.decided_by
 where x.stage in ('submitted','exam') and x.due_on is not null and x.escalated_at is null
 for update of x skip locked

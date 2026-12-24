@@ -11,7 +11,7 @@ import (
 )
 
 const summariesByIDs = `-- name: SummariesByIDs :many
-select e.id, e.ref::text as key, e.title, rt.key as type_key, rt.name as type_name, rt.scope, x.mandatory, t.name as team, x.stage,
+select e.id, e.ref::text as key, e.title, rt.key as type_key, rt.name as type_name, rt.scope, x.mandatory, coalesce(t.name, aa.name, '')::text as team, (x.unit_id is null)::bool as unassigned, x.stage,
        coalesce(o.name, '') as state, coalesce(o.category, '') as state_category, re.ref::text as request_key, re.title as request_title,
        case when ie.id is null then null else ie.ref end as impact_key, (case when true then ap.title end) as application,
        x.due_on, (x.paused_on is not null)::bool as paused, x.outcome_label, x.outcome_polarity, x.required_total, x.required_missing,
@@ -23,7 +23,8 @@ join lateral (select e.id,e.ref,e.title,e.space_id,e.state_id,e.created_at,e.num
 join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 join review_types rt on rt.tenant_id = x.tenant_id and rt.id = x.review_type_id
-join org_units t on t.tenant_id = x.tenant_id and t.id = x.unit_id
+left join org_units t on t.tenant_id = x.tenant_id and t.id = x.unit_id
+left join advice_areas aa on aa.tenant_id = rt.tenant_id and aa.key = rt.area_key
 cross join lateral (select coalesce(x.request_id, x.project_id) as id offset 0) re_key
 join lateral (select re.id,re.ref,re.title,re.space_id,re.tenant_id from elements re
 	where (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id)) and re.tenant_id = x.tenant_id and re.id = re_key.id limit 1) re on true
@@ -48,7 +49,8 @@ type SummariesByIDsRow struct {
 	TypeName        string
 	Scope           string
 	Mandatory       bool
-	Team            string
+	Team            *string
+	Unassigned      *bool
 	Stage           string
 	State           *string
 	StateCategory   *string
@@ -86,6 +88,7 @@ func (q *Queries) SummariesByIDs(ctx context.Context, ids []string) ([]Summaries
 			&i.Scope,
 			&i.Mandatory,
 			&i.Team,
+			&i.Unassigned,
 			&i.Stage,
 			&i.State,
 			&i.StateCategory,
@@ -116,7 +119,7 @@ func (q *Queries) SummariesByIDs(ctx context.Context, ids []string) ([]Summaries
 
 const summariesOfSubject = `-- name: SummariesOfSubject :many
 
-select e.id, e.ref::text as key, e.title, rt.key as type_key, rt.name as type_name, rt.scope, x.mandatory, t.name as team, x.stage,
+select e.id, e.ref::text as key, e.title, rt.key as type_key, rt.name as type_name, rt.scope, x.mandatory, coalesce(t.name, aa.name, '')::text as team, (x.unit_id is null)::bool as unassigned, x.stage,
        coalesce(o.name, '') as state, coalesce(o.category, '') as state_category, re.ref::text as request_key, re.title as request_title,
        case when ie.id is null then null else ie.ref end as impact_key, (case when true then ap.title end) as application,
        x.due_on, (x.paused_on is not null)::bool as paused, x.outcome_label, x.outcome_polarity, x.required_total, x.required_missing,
@@ -128,7 +131,8 @@ join lateral (select e.id,e.ref,e.title,e.space_id,e.state_id,e.created_at,e.num
 join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 join review_types rt on rt.tenant_id = x.tenant_id and rt.id = x.review_type_id
-join org_units t on t.tenant_id = x.tenant_id and t.id = x.unit_id
+left join org_units t on t.tenant_id = x.tenant_id and t.id = x.unit_id
+left join advice_areas aa on aa.tenant_id = rt.tenant_id and aa.key = rt.area_key
 cross join lateral (select coalesce(x.request_id, x.project_id) as id offset 0) re_key
 join lateral (select re.id,re.ref,re.title,re.space_id,re.tenant_id from elements re
 	where (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id)) and re.tenant_id = x.tenant_id and re.id = re_key.id limit 1) re on true
@@ -154,7 +158,8 @@ type SummariesOfSubjectRow struct {
 	TypeName        string
 	Scope           string
 	Mandatory       bool
-	Team            string
+	Team            *string
+	Unassigned      *bool
 	Stage           string
 	State           *string
 	StateCategory   *string
@@ -197,6 +202,7 @@ func (q *Queries) SummariesOfSubject(ctx context.Context, subject string) ([]Sum
 			&i.Scope,
 			&i.Mandatory,
 			&i.Team,
+			&i.Unassigned,
 			&i.Stage,
 			&i.State,
 			&i.StateCategory,

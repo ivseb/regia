@@ -194,6 +194,13 @@ select d.to_member_id::text from delegations d
 where d.from_member_id in (select member_id from who) and d.scope in ('approvals', 'all')
   and now() between d.valid_from and d.valid_to;
 
+-- name: ActiveAdmins :many
+select m.id::text from members m
+where m.status = 'active' and m.member_type = 'standard'
+  and exists (select 1 from role_assignments ra join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id
+	where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and ro.permissions && array['*', 'tenant.admin']
+	  and (ra.member_id = m.id or ra.group_id in (select member_groups(m.id))));
+
 -- name: MemberName :one
 select display_name from members where id = $1;
 

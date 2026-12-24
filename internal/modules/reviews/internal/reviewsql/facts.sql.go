@@ -121,9 +121,11 @@ select count(*)::int as total,
        coalesce((select count(*) from review_prescriptions p join ext_review r2 on r2.tenant_id = p.tenant_id and r2.element_id = p.review_id
                  where p.status = 'accepted' and r2.stage = 'concluded' and r2.superseded_by is null
                    and (r2.request_id = $2::uuid or r2.impact_id = $2::uuid or r2.project_id = $2::uuid or r2.work_package_id = $2::uuid)), 0)::int as prescriptions,
-       coalesce(array_agg(distinct t.name) filter (where t.name is not null), '{}'::text[])::text[] as teams
+       coalesce(array_agg(distinct coalesce(t.name, aa.name)) filter (where coalesce(t.name, aa.name) is not null), '{}'::text[])::text[] as teams
 from ext_review r
-join org_units t on t.tenant_id = r.tenant_id and t.id = r.unit_id
+join review_types rt on rt.tenant_id = r.tenant_id and rt.id = r.review_type_id
+left join org_units t on t.tenant_id = r.tenant_id and t.id = r.unit_id
+left join advice_areas aa on aa.tenant_id = rt.tenant_id and aa.key = rt.area_key
 where r.stage <> 'cancelled' and r.superseded_by is null
   and (r.request_id = $2::uuid or r.impact_id = $2::uuid or r.project_id = $2::uuid or r.work_package_id = $2::uuid)
 `

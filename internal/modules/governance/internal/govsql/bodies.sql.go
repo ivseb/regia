@@ -268,7 +268,7 @@ type InsertBodyParams struct {
 	Name               string
 	Kind               string
 	Description        string
-	ChairID            string
+	ChairID            *string
 	SecretaryID        *string
 	Quorum             *int16
 	ApprovalLimitCents *int64
@@ -444,7 +444,7 @@ type UpdateBodyParams struct {
 	Name               string
 	Kind               string
 	Description        string
-	ChairID            string
+	ChairID            *string
 	SecretaryID        *string
 	Quorum             *int16
 	ApprovalLimitCents *int64

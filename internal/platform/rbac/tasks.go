@@ -4,7 +4,7 @@ package rbac
 // il permesso che serve. Un'organizzazione appena configurata può avere un modulo acceso in cui
 // nessuno, a parte l'amministratore, può fare un'azione necessaria (creare ed eseguire i test,
 // approvare le BIA, lanciare le revisioni degli accessi...). Da questo elenco unico Regia lo dice a
-// chi configura (Configurazione → Persone → Chi fa cosa, «Inizia da qui», «Da fare») e a chi si
+// chi configura (Configurazione → Organizzazione → Chi può fare che cosa, «Inizia da qui», «Da fare») e a chi si
 // trova davanti un'azione che non può fare (chi può farla, a chi chiedere il ruolo).
 //
 // L'amministratore può comunque tutto (d'ufficio, con motivazione e audit): qui conta chi lo può fare

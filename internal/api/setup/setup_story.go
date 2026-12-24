@@ -139,7 +139,8 @@ func (s *Server) story(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*set
 	return out, nil
 }
 
-// readOffices ricorda a chi va ogni valutazione e restituisce gli uffici senza persone.
+// readOffices ricorda a chi va ogni valutazione e restituisce i pareri che nessuno può ancora dare: senza un'unità, o con
+// un'unità senza persone.
 func (t *storyteller) readOffices(ctx context.Context) ([]string, error) {
 	types, err := t.s.Reviews.Types(ctx, t.tx, t.actor)
 	if err != nil {

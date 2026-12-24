@@ -68,7 +68,7 @@ select count(*) from governance_body_groups where body_id = sqlc.arg(body_id);
 select count(*) from body_effective_members(sqlc.arg(body_id)::uuid) where voting;
 
 -- name: UpdateBody :exec
-update governance_bodies set name = sqlc.arg(name), kind = sqlc.arg(kind), description = sqlc.arg(description), chair_id = sqlc.arg(chair_id)::uuid,
+update governance_bodies set name = sqlc.arg(name), kind = sqlc.arg(kind), description = sqlc.arg(description), chair_id = sqlc.narg(chair_id)::uuid,
     secretary_id = sqlc.narg(secretary_id)::uuid, quorum = sqlc.narg(quorum),
     approval_limit_cents = sqlc.narg(approval_limit_cents), archived = sqlc.arg(archived), inline_decision = coalesce(sqlc.narg(inline_decision), inline_decision),
     auto_agenda = coalesce(sqlc.narg(auto_agenda), auto_agenda), sample_size = coalesce(sqlc.narg(sample_size), sample_size),
@@ -81,7 +81,7 @@ where id = sqlc.arg(id);
 -- name: InsertBody :exec
 insert into governance_bodies (tenant_id, id, name, kind, description, chair_id, secretary_id, quorum, approval_limit_cents, archived, inline_decision,
     auto_agenda, sample_size, ratify_offsession, ratify_offsession_from, bookable, slot_minutes, outcome_days)
-values (app_tenant(), sqlc.arg(id), sqlc.arg(name), sqlc.arg(kind), sqlc.arg(description), sqlc.arg(chair_id)::uuid, sqlc.narg(secretary_id)::uuid, sqlc.narg(quorum),
+values (app_tenant(), sqlc.arg(id), sqlc.arg(name), sqlc.arg(kind), sqlc.arg(description), sqlc.narg(chair_id)::uuid, sqlc.narg(secretary_id)::uuid, sqlc.narg(quorum),
     sqlc.narg(approval_limit_cents), sqlc.arg(archived), coalesce(sqlc.narg(inline_decision), true), coalesce(sqlc.narg(auto_agenda), false), coalesce(sqlc.narg(sample_size), 0),
     coalesce(sqlc.narg(ratify_offsession), false), case when sqlc.narg(ratify_offsession)::boolean is true then now() end, coalesce(sqlc.narg(bookable), false),
     coalesce(sqlc.narg(slot_minutes), 30), coalesce(sqlc.narg(outcome_days), 10));

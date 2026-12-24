@@ -122,7 +122,7 @@ func (s *Service) insertReview(ctx context.Context, tx pgx.Tx, q *reviewsql.Quer
 			return nil, err
 		}
 	}
-	in := reviewsql.InsertReviewParams{ElementID: el.ID, ReviewTypeID: typ.ID, UnitID: typ.UnitID, TemplateID: *typ.TemplateIDCu,
+	in := reviewsql.InsertReviewParams{ElementID: el.ID, ReviewTypeID: typ.ID, UnitID: sqlval.OptionalString(typ.UnitID), TemplateID: *typ.TemplateIDCu,
 		Mandatory: typ.Mandatory, OpenedByRule: sqlval.OptionalString(rule)}
 	var impID *string
 	if imp != nil {
@@ -139,7 +139,7 @@ func (s *Service) insertReview(ctx context.Context, tx pgx.Tx, q *reviewsql.Quer
 	return el, nil
 }
 
-// assignReviewRoles assegna il team (l'unità), il suo responsabile e chi compila; restituisce chi compila, per gli avvisi.
+// assignReviewRoles assegna il team (l'unità, se c'è già), il suo responsabile e chi compila; restituisce chi compila, per gli avvisi.
 func (s *Service) assignReviewRoles(ctx context.Context, tx pgx.Tx, actor engine.Actor, typ *ReviewType, elID, reqID, impRef string) ([]string, []string, error) {
 	if err := setUnitRole(ctx, tx, actor, elID, RoleTeam, typ.UnitID); err != nil {
 		return nil, nil, err
@@ -230,9 +230,26 @@ func (s *Service) recordReviewOpened(ctx context.Context, tx pgx.Tx, actor engin
 	if err != nil {
 		return err
 	}
+	if typ.UnitID == "" {
+		if err := tellAdmins(ctx, tx, actor, typ, el); err != nil {
+			return err
+		}
+	}
 	_, err = notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindReview, ElementID: el.ID, ActorID: actor.MemberID,
 		Groups: ownerGroups, Members: append(teamMembers, ownerMembers...)},
 		openedNotice{Event: "opened", Team: typ.Unit, Type: typ.Name})
+	return err
+}
+
+// tellAdmins avvisa chi amministra che la valutazione non ha nessuno che la esamini: può indicare l'unità, o decidere
+// lui d'ufficio.
+func tellAdmins(ctx context.Context, tx pgx.Tx, actor engine.Actor, typ *ReviewType, el *engine.Element) error {
+	admins, err := reviewsql.New(tx).DisputeAdmins(ctx)
+	if err != nil {
+		return err
+	}
+	_, err = notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindReview, ElementID: el.ID, ActorID: actor.MemberID, Members: admins},
+		openedNotice{Event: "unassigned", Team: typ.Unit, Type: typ.Name})
 	return err
 }
 

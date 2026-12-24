@@ -1342,6 +1342,9 @@
               "null"
             ]
           },
+          "verifier_unassigned": {
+            "type": "boolean"
+          },
           "work_package_key": {
             "type": [
               "string",
@@ -1383,6 +1386,7 @@
           "verifier_role_name",
           "verifier_team",
           "verifier_team_key",
+          "verifier_unassigned",
           "work_package_key"
         ],
         "type": "object"

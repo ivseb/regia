@@ -31,7 +31,7 @@ var roles = []struct{ key, name string }{
 	{RoleLead, "Responsabile del team valutatore"},
 }
 
-// Package è la configurazione delle valutazioni in JSON: gruppi da creare, unità che valutano,
+// Package è la configurazione delle valutazioni in JSON: gruppi da creare, competenze su cui si chiedono pareri,
 // modelli di questionario, tipi e modifiche ai processi (regole e gate). È il formato del
 // pacchetto di partenza e dell'export.
 type Package struct {
@@ -46,8 +46,8 @@ type Package struct {
 	ProcessPatches []ProcessPatch    `json:"process_patches,omitempty"`
 }
 
-// PackageTeam è un'unità dell'albero che valuta (il codice è la chiave). Group, se c'è, elenca le persone
-// da aggiungere come membri alla creazione; SLA e escalation sono i valori dei tipi che non ne indicano di propri.
+// PackageTeam è una competenza su cui si chiedono pareri (areas.go): la segue l'unità con lo stesso codice o nome, se
+// c'è. Group, usato solo da Provision, elenca le persone da mettere nell'unità che crea; SLA e escalation sono i valori dei tipi che non ne indicano di propri.
 type PackageTeam struct {
 	Key            string `json:"key"`
 	Name           string `json:"name"`
@@ -125,8 +125,8 @@ type ImportResult struct {
 	Skipped   []string `json:"skipped"`
 }
 
-// Import porta un pacchetto nel tenant: crea gruppi e team mancanti (quelli esistenti per
-// chiave si aggiornano), salva ogni modello come bozza e, con publish, la pubblica; crea
+// Import porta un pacchetto nel tenant: crea i gruppi mancanti e le competenze su cui si chiedono pareri (areas.go),
+// salva ogni modello come bozza e, con publish, la pubblica; crea
 // o aggiorna i tipi; applica le modifiche ai processi come nuova versione (saltate se il
 // processo ha già una bozza in lavorazione, per non sovrascriverla).
 func (s *Service) Import(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *Package, publish bool) (*ImportResult, error) {
@@ -141,7 +141,7 @@ func (s *Service) Import(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *
 	}
 	teamSLA := map[string]PackageTeam{}
 	for _, t := range p.Teams {
-		if err := ensureTeamUnit(ctx, tx, t); err != nil {
+		if err := ensureArea(ctx, tx, t); err != nil {
 			return nil, fmt.Errorf("team %s: %w", t.Key, err)
 		}
 		teamSLA[t.Key] = t
@@ -387,17 +387,47 @@ func (s *Service) Export(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*P
 // Provision configura il modulo in un tenant: tipo "review" nello spazio delle richieste,
 // ruoli, processo della valutazione e, la prima volta, il pacchetto di partenza (team,
 // modelli, tipi, regole e gate nei processi della domanda e dell'impatto). È idempotente
-// e va eseguito dopo demand e architecture. Il responsabile dei team è l'amministratore,
-// finché non se ne indica un altro.
+// e va eseguito dopo demand e architecture. Crea anche un ufficio per ogni competenza, retto dall'amministratore: è la
+// strada delle organizzazioni d'esempio e di prova; chi parte da «Inizia da qui» indica le sue unità.
 func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 	if err := ProvisionBase(ctx, tx, adminMemberID); err != nil {
 		return err
 	}
-	return Register(engine.New()).ProvisionStructure(ctx, tx, adminMemberID)
+	configured, err := Configured(ctx, tx)
+	if err != nil || configured {
+		return err
+	}
+	p, err := starterAssessments()
+	if err != nil {
+		return err
+	}
+	q := reviewsql.New(tx)
+	for _, g := range p.Groups {
+		if err := q.InsertGroup(ctx, reviewsql.InsertGroupParams{ID: db.NewID(), Name: strings.TrimSpace(g)}); err != nil {
+			return err
+		}
+	}
+	for _, t := range p.Teams {
+		if err := ensureTeamUnit(ctx, tx, t); err != nil {
+			return fmt.Errorf("team %s: %w", t.Key, err)
+		}
+	}
+	if err := Register(engine.New()).ProvisionStructure(ctx, tx, adminMemberID); err != nil {
+		return err
+	}
+	return q.SetTeamManagers(ctx, adminMemberID)
 }
 
-// ProvisionBase prepara il tipo di elemento, i ruoli e il processo delle valutazioni, senza decidere chi valuta: gli
-// uffici che valutano e le loro valutazioni arrivano con ProvisionStructure.
+func starterAssessments() (*Package, error) {
+	raw, err := starters.ReadFile("starter/assessments_standard.json")
+	if err != nil {
+		return nil, err
+	}
+	return ParsePackage(raw)
+}
+
+// ProvisionBase prepara il tipo di elemento, i ruoli e il processo delle valutazioni, senza decidere chi valuta: le
+// competenze su cui si chiedono pareri e le loro valutazioni arrivano con ProvisionStructure.
 func ProvisionBase(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 	q := reviewsql.New(tx)
 	typeID, err := ensureElementType(ctx, q)
@@ -425,33 +455,27 @@ func ProvisionBase(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 	return importStarterProcess(ctx, tx, eng, engine.Actor{MemberID: adminMemberID, Permissions: []string{"*"}})
 }
 
-// Configured dice se l'organizzazione ha già delle valutazioni, e quindi gli uffici che le fanno.
+// Configured dice se l'organizzazione ha già delle valutazioni.
 func Configured(ctx context.Context, tx pgx.Tx) (bool, error) {
 	return reviewsql.New(tx).AnyReviewType(ctx)
 }
 
-// ProvisionStructure porta il pacchetto di partenza: gli uffici che valutano, i questionari, i tipi di valutazione e le
-// regole che li attivano. Non fa nulla se l'organizzazione ha già le sue valutazioni.
+// ProvisionStructure porta il pacchetto di partenza: le competenze su cui si chiedono pareri, i questionari, i tipi di
+// valutazione e le regole che li attivano. Chi li dà lo dice poi l'organizzazione (areas.go). Non fa nulla se l'organizzazione ha già le sue valutazioni.
 func (s *Service) ProvisionStructure(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
-	q := reviewsql.New(tx)
 	actor := engine.Actor{MemberID: adminMemberID, Permissions: []string{"*"}}
-	configured, err := q.AnyReviewType(ctx)
+	configured, err := Configured(ctx, tx)
 	if err != nil || configured {
 		return err
 	}
-	raw, err := starters.ReadFile("starter/assessments_standard.json")
-	if err != nil {
-		return err
-	}
-	p, err := ParsePackage(raw)
+	p, err := starterAssessments()
 	if err != nil {
 		return err
 	}
 	if _, err := s.Import(ctx, tx, actor, p, true); err != nil {
 		return fmt.Errorf("pacchetto delle valutazioni: %w", err)
 	}
-	// Il responsabile delle unità che valutano è l'amministratore, finché non se ne indica un altro.
-	return q.SetTeamManagers(ctx, adminMemberID)
+	return nil
 }
 
 // ensureElementType trova il tipo di elemento «valutazione» o lo crea.

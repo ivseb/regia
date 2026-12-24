@@ -245,15 +245,8 @@ func applyReviews(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, re
 		return err
 	}
 	todo := *p
-	todo.Teams, todo.Templates, todo.Types = nil, nil, nil
-	// Team, questionari e tipi che ci sono già non si toccano.
-	for _, t := range p.Teams {
-		if ok, err := regulatedsql.New(tx).UnitCodeExists(ctx, t.Key); err != nil {
-			return err
-		} else if !ok {
-			todo.Teams = append(todo.Teams, t)
-		}
-	}
+	todo.Templates, todo.Types = nil, nil
+	// Questionari e tipi che ci sono già non si toccano.
 	for _, t := range p.Templates {
 		if ok, err := regulatedsql.New(tx).TemplateKeyExists(ctx, t.Key); err != nil {
 			return err

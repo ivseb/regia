@@ -205,7 +205,7 @@ func (d *Definition) checkRefs(ctx context.Context, tx pgx.Tx) ([]engine.Problem
 			if err != nil {
 				return nil, err
 			}
-			if !ok {
+			if ok == nil || !*ok {
 				ps = append(ps, engine.Problem{Level: "error", Path: p + ".team", Msg: fmt.Sprintf("team valutatore %q inesistente", it.Verification.Team)})
 			}
 		}

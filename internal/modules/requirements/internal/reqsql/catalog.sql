@@ -7,7 +7,8 @@ select k::text from (
 where k is not null and k <> '' order by 1 limit 200;
 
 -- name: VerifierTeamExists :one
-select exists (select 1 from org_units where (code = sqlc.arg(ref)::text or id::text = sqlc.arg(ref)::text) and kind <> 'supplier' and not archived);
+select exists (select 1 from org_units where (code = sqlc.arg(ref)::text or id::text = sqlc.arg(ref)::text) and kind <> 'supplier' and not archived)
+  or exists (select 1 from advice_areas where key = sqlc.arg(ref)::text);
 
 -- name: ObjectRoleExists :one
 select exists (select 1 from roles where key = sqlc.arg(key)::text and 'object' = any(scopes));

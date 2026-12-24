@@ -268,8 +268,13 @@ func (q *Queries) VerifierRoleID(ctx context.Context, key string) (string, error
 }
 
 const verifierUnit = `-- name: VerifierUnit :one
-select id::text from org_units where (code = $1::text or id::text = $1::text) and kind <> 'supplier'
-and (not $2::bool or not archived)
+select v.unit_id::text as unit_id, v.area::text as area from (
+  select coalesce(a.unit_id::text, '') as unit_id, case when a.unit_id is null then a.key else '' end as area, 1 as ord
+  from advice_areas a where a.key = $1::text
+  union all
+  select u.id::text, '', 2 from org_units u where (u.code = $1::text or u.id::text = $1::text) and u.kind <> 'supplier'
+    and (not $2::bool or not u.archived)) v
+order by v.ord limit 1
 `
 
 type VerifierUnitParams struct {
@@ -277,9 +282,15 @@ type VerifierUnitParams struct {
 	Active bool
 }
 
-func (q *Queries) VerifierUnit(ctx context.Context, arg VerifierUnitParams) (string, error) {
+type VerifierUnitRow struct {
+	UnitID string
+	Area   string
+}
+
+// L'unità della competenza con quella chiave (area piena finché non ne ha una), altrimenti l'unità con quel codice o id.
+func (q *Queries) VerifierUnit(ctx context.Context, arg VerifierUnitParams) (VerifierUnitRow, error) {
 	row := q.db.QueryRow(ctx, verifierUnit, arg.Ref, arg.Active)
-	var id string
-	err := row.Scan(&id)
-	return id, err
+	var i VerifierUnitRow
+	err := row.Scan(&i.UnitID, &i.Area)
+	return i, err
 }

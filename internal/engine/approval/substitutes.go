@@ -84,7 +84,7 @@ type CreatedDelegation struct {
 }
 
 // canManageDelegations: ognuno le proprie; quelle degli altri chi amministra le persone
-// (tenant.admin, lo stesso permesso di Configurazione → Persone e accessi).
+// (tenant.admin, lo stesso permesso di Configurazione → Organizzazione → Persone).
 func canManageDelegations(actor engine.Actor, memberID string) bool {
 	return (actor.MemberID != "" && actor.MemberID == memberID) || actor.Has(permTenantAdmin)
 }

@@ -673,6 +673,7 @@ GET /api/v1/requirement-config/export	core	inTenant	tenant-actor
 GET /api/v1/requirements/inbox	core	inTenant	tenant-actor
 GET /api/v1/requirements/{ref}	core	inTenant	tenant-actor
 GET /api/v1/review-config	demand	inTenant	tenant-actor
+GET /api/v1/review-config/areas	demand	inTenant	tenant-actor
 GET /api/v1/review-config/dossier-fields	demand	inTenant	tenant-actor
 GET /api/v1/review-config/export	demand	inTenant	tenant-actor
 GET /api/v1/review-config/template-facts	demand	inTenant	tenant-actor
@@ -881,6 +882,7 @@ PATCH /api/v1/processes/{ref}/guides/{id}	core	pa	tenant-actor
 PATCH /api/v1/processes/{ref}/versions/{number}/effective	core	pa	tenant-actor
 PATCH /api/v1/project-reports/{id}	projects	inTenant	tenant-actor
 PATCH /api/v1/requirements/{ref}	core	inTenant	tenant-actor
+PATCH /api/v1/review-config/areas/{key}	demand	inTenant	tenant-actor
 PATCH /api/v1/review-config/types/{id}	demand	inTenant	tenant-actor
 PATCH /api/v1/reviews/{ref}/prescriptions/{id}	demand	inTenant	tenant-actor
 PATCH /api/v1/risks/{ref}	grc	inTenant	tenant-actor

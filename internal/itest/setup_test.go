@@ -74,7 +74,7 @@ func TestSetupModelAndRestore(t *testing.T) {
 	// Checklist calcolata: un tenant appena creato ha l'organizzazione già sistemata dalla creazione ma non le persone,
 	// le norme, gli organi né il budget né la prova. Con un collega già dentro non si chiede più da dove partire.
 	st := adm.do("GET", "/api/v1/setup", nil, http.StatusOK)
-	if st["total"].(float64) != 9 || step(st, "start")["done"] != true || step(st, "regulations")["done"] != false || step(st, "trial")["done"] != false || step(st, "budget")["done"] != false {
+	if st["total"].(float64) != 10 || step(st, "start")["done"] != true || step(st, "regulations")["done"] != false || step(st, "trial")["done"] != false || step(st, "budget")["done"] != false {
 		t.Fatalf("passi iniziali: %v", st)
 	}
 	// Persone: c'è qualcuno oltre all'amministratore (ed), ma nei moduli accesi rischi, incidenti ed evidenze

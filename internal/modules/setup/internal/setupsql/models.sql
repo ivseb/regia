@@ -27,10 +27,7 @@ update review_types set name = 'Parere di conformità del progetto'
 where key = 'project_compliance_opinion' and name = 'Parere compliance e DORA del progetto';
 
 -- name: InsertBody :exec
-insert into governance_bodies (tenant_id, id, name, kind, chair_id) values (app_tenant(), sqlc.arg(id)::uuid, sqlc.arg(name), sqlc.arg(kind), sqlc.arg(chair_id)::uuid);
-
--- name: AddBodyMember :exec
-insert into governance_body_members (tenant_id, body_id, member_id) values (app_tenant(), sqlc.arg(body_id)::uuid, sqlc.arg(member_id)::uuid);
+insert into governance_bodies (tenant_id, id, name, kind) values (app_tenant(), sqlc.arg(id)::uuid, sqlc.arg(name), sqlc.arg(kind));
 
 -- name: MakeBodyBookable :exec
 update governance_bodies set bookable = true where id = sqlc.arg(id)::uuid;

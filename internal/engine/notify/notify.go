@@ -141,7 +141,8 @@ func emit(ctx context.Context, tx pgx.Tx, n Notice, data any) ([]string, error) 
 
 // ApprovalActive notifica gli assegnatari dei passi diventati attivi in una richiesta di
 // approvazione (membri, gruppi, organi e i loro delegati). prevOrdinal è l'ordinale attivo
-// prima dell'operazione: se non è cambiato, nessuno riceve una seconda notifica.
+// prima dell'operazione: se non è cambiato, nessuno riceve una seconda notifica. Se il passo non ha nessuno (un comitato
+// ancora vuoto) lo sa chi amministra, che può indicare chi decide o decidere d'ufficio.
 func ApprovalActive(ctx context.Context, tx pgx.Tx, actorID, requestID string, prevOrdinal int) error {
 	q := notifysql.New(tx)
 	head, err := q.ActiveApprovalStep(ctx, requestID)
@@ -155,8 +156,14 @@ func ApprovalActive(ctx context.Context, tx pgx.Tx, actorID, requestID string, p
 	if err != nil {
 		return err
 	}
-	_, err = EmitPayload(ctx, tx, Notice{Kind: KindApproval, ElementID: head.ElementID, ActorID: actorID, Members: members},
-		approvalActivePayload{RequestID: requestID, Stage: head.Stage})
+	payload := approvalActivePayload{RequestID: requestID, Stage: head.Stage}
+	if len(members) == 0 {
+		payload.Event = "nobody"
+		if members, err = q.ActiveAdmins(ctx); err != nil {
+			return err
+		}
+	}
+	_, err = EmitPayload(ctx, tx, Notice{Kind: KindApproval, ElementID: head.ElementID, ActorID: actorID, Members: members}, payload)
 	return err
 }
 

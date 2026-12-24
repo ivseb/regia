@@ -265,7 +265,7 @@ func (s *Service) canOpen(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 
 // inUnit: la persona è membro in corso di validità dell'unità che valuta.
 func inUnit(ctx context.Context, tx pgx.Tx, unitID, memberID string) (bool, error) {
-	if memberID == "" {
+	if memberID == "" || unitID == "" {
 		return false, nil
 	}
 	return reviewsql.New(tx).UnitHasMember(ctx, reviewsql.UnitHasMemberParams{UnitID: unitID, MemberID: memberID})
@@ -273,11 +273,17 @@ func inUnit(ctx context.Context, tx pgx.Tx, unitID, memberID string) (bool, erro
 
 // unitMembers: le persone attive che valutano per conto dell'unità.
 func unitMembers(ctx context.Context, tx pgx.Tx, unitID string) ([]string, error) {
+	if unitID == "" {
+		return nil, nil
+	}
 	return reviewsql.New(tx).UnitMembers(ctx, unitID)
 }
 
 // setUnitRole assegna all'unità un ruolo sulla valutazione.
 func setUnitRole(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID, role, unitID string) error {
+	if unitID == "" {
+		return nil
+	}
 	n, err := reviewsql.New(tx).AssignUnitRole(ctx, reviewsql.AssignUnitRoleParams{ElementID: elementID, Role: role, UnitID: unitID})
 	if err != nil || n == 0 {
 		return err

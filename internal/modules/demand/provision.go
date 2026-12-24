@@ -12,6 +12,7 @@ import (
 	"regia/internal/engine/approval"
 	"regia/internal/modules/demand/internal/requestsql"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 const (
@@ -96,10 +97,11 @@ func ProvisionBase(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 }
 
 // ProvisionStructure aggiunge a un'organizzazione già pronta i gruppi del demand, il comitato investimenti, le regole
-// che affidano le richieste ai gruppi e le soglie di firma, se la politica è ancora quella con il solo sponsor.
+// che affidano le richieste ai gruppi e le soglie di firma, se la politica è ancora quella con il solo sponsor. Gruppi e
+// comitato nascono vuoti: chi amministra configura, non è una delle figure dell'organizzazione.
 func ProvisionStructure(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 	q := requestsql.New(tx)
-	if err := createGroups(ctx, q, adminMemberID); err != nil {
+	if err := createGroups(ctx, q, ""); err != nil {
 		return err
 	}
 	b, err := engine.ParseBundle(starterProcess)
@@ -118,7 +120,7 @@ func ProvisionStructure(ctx context.Context, tx pgx.Tx, adminMemberID string) er
 	if err != nil || !changed {
 		return err
 	}
-	return createCommittee(ctx, q, adminMemberID)
+	return createCommittee(ctx, q, "")
 }
 
 // ProvisionNew è Provision per le organizzazioni create da ora: il processo di partenza chiede, per inviare
@@ -254,6 +256,7 @@ func createDemandSpace(ctx context.Context, q *requestsql.Queries, typeID, admin
 }
 
 // createGroups crea i gruppi che mancano; quelli che ci sono già restano con le loro persone.
+// adminMemberID entra in Demand management e PMO, se indicato.
 func createGroups(ctx context.Context, q *requestsql.Queries, adminMemberID string) error {
 	for _, g := range []string{"Demand management", "PMO", "Compliance"} {
 		gid := db.NewID()
@@ -261,8 +264,8 @@ func createGroups(ctx context.Context, q *requestsql.Queries, adminMemberID stri
 		if err != nil {
 			return err
 		}
-		if created == 0 || g == "Compliance" {
-			continue // la Compliance nasce vuota: la popola l'amministratore
+		if created == 0 || adminMemberID == "" || g == "Compliance" {
+			continue
 		}
 		if err := q.AddGroupMember(ctx, requestsql.AddGroupMemberParams{GroupID: gid, MemberID: adminMemberID}); err != nil {
 			return err
@@ -271,9 +274,10 @@ func createGroups(ctx context.Context, q *requestsql.Queries, adminMemberID stri
 	return nil
 }
 
+// createCommittee crea il comitato investimenti, retto da adminMemberID se indicato e altrimenti senza nessuno.
 func createCommittee(ctx context.Context, q *requestsql.Queries, adminMemberID string) error {
 	bodyID := db.NewID()
-	if err := q.CreateCommittee(ctx, requestsql.CreateCommitteeParams{ID: bodyID, ChairID: &adminMemberID}); err != nil {
+	if err := q.CreateCommittee(ctx, requestsql.CreateCommitteeParams{ID: bodyID, ChairID: sqlval.OptionalString(adminMemberID)}); err != nil || adminMemberID == "" {
 		return err
 	}
 	return q.AddCommitteeMember(ctx, requestsql.AddCommitteeMemberParams{BodyID: bodyID, MemberID: adminMemberID})

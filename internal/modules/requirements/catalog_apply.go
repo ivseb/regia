@@ -252,7 +252,7 @@ func (cr *catalogRun) newFrom(ctx context.Context, tx pgx.Tx, baseline string, i
 		Check: it.Verification.Check, Criterion: it.Verification.Criterion, VerifierRole: it.Verification.Role, ReviewID: cr.opt.ReviewID}
 	if it.Verification.Team != "" {
 		var err error
-		in.VerifierTeamID, err = verifierUnit(ctx, tx, it.Verification.Team, false)
+		in.VerifierTeamID, in.VerifierArea, err = verifierUnit(ctx, tx, it.Verification.Team, false)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return in, engine.NotFound("verification", "team", "team valutatore %q inesistente", it.Verification.Team)
 		}

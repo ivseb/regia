@@ -233,9 +233,11 @@ func (h holder) assign(ctx context.Context, tx pgx.Tx, actor engine.Actor, eleme
 	return setRole(ctx, tx, actor, elementID, role, h.member, h.group)
 }
 
-// verifierUnit cerca l'unità che verifica per codice o id.
-func verifierUnit(ctx context.Context, tx pgx.Tx, ref string, active bool) (string, error) {
-	return reqsql.New(tx).VerifierUnit(ctx, reqsql.VerifierUnitParams{Ref: ref, Active: active})
+// verifierUnit cerca l'unità che verifica: quella della competenza indicata, o quella con quel codice o id. area è piena
+// quando la competenza non ha ancora un'unità: il requisito resta da assegnare finché qualcuno non la indica.
+func verifierUnit(ctx context.Context, tx pgx.Tx, ref string, active bool) (unitID, area string, err error) {
+	row, err := reqsql.New(tx).VerifierUnit(ctx, reqsql.VerifierUnitParams{Ref: ref, Active: active})
+	return row.UnitID, row.Area, err
 }
 
 // setUnitRole assegna un ruolo sull'elemento a un'unità: ne fanno parte i suoi membri.

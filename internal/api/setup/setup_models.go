@@ -375,10 +375,7 @@ func runModelRest(ctx context.Context, tx pgx.Tx, memberID string, m setupModel,
 			continue
 		}
 		id := db.NewID()
-		if err := setup.InsertBody(ctx, tx, id, b.name(lang), b.Kind, memberID); err != nil {
-			return err
-		}
-		if err := setup.AddBodyMember(ctx, tx, id, memberID); err != nil {
+		if err := setup.InsertBody(ctx, tx, id, b.name(lang), b.Kind); err != nil {
 			return err
 		}
 		if slices.Contains(m.BookableBodies, b.Key) {

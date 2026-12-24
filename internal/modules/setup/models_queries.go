@@ -73,14 +73,9 @@ func RenameProjectComplianceReview(ctx context.Context, tx pgx.Tx) error {
 	return setupsql.New(tx).RenameProjectComplianceReview(ctx)
 }
 
-// InsertBody crea un organo di governo con il suo presidente.
-func InsertBody(ctx context.Context, tx pgx.Tx, id, name, kind, chairID string) error {
-	return setupsql.New(tx).InsertBody(ctx, setupsql.InsertBodyParams{ID: id, Name: name, Kind: kind, ChairID: chairID})
-}
-
-// AddBodyMember aggiunge un membro all'organo.
-func AddBodyMember(ctx context.Context, tx pgx.Tx, bodyID, memberID string) error {
-	return setupsql.New(tx).AddBodyMember(ctx, setupsql.AddBodyMemberParams{BodyID: bodyID, MemberID: memberID})
+// InsertBody crea un organo di governo senza nessuno: chi ne fa parte lo dice l'organizzazione.
+func InsertBody(ctx context.Context, tx pgx.Tx, id, name, kind string) error {
+	return setupsql.New(tx).InsertBody(ctx, setupsql.InsertBodyParams{ID: id, Name: name, Kind: kind})
 }
 
 // MakeBodyBookable rende l'organo prenotabile in agenda.

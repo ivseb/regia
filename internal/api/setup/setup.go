@@ -59,7 +59,7 @@ const (
 )
 
 // skippableSteps sono i passi che si possono mettere da parte: chi configura decide che va bene così.
-var skippableSteps = []string{"modules", "team", "bodies", "budget", "regulations", "code"}
+var skippableSteps = []string{"modules", "team", "advice", "bodies", "budget", "regulations", "code"}
 
 // setupStep è un passo della checklist; lo stato lo calcola il sistema da ciò che c'è nel tenant.
 type setupStep struct {
@@ -73,7 +73,7 @@ type setupStep struct {
 	Count int `json:"count"`
 	// Reason: perché un passo con oggetti già presenti resta da fare, quando «non c'è ancora niente» sarebbe falso:
 	// uncovered_roles (ci sono colleghi, ma qualche azione non ha nessuno che la faccia), unstaffed (organi senza
-	// membri), unverified (norme con testi che nessuno ha verificato).
+	// membri), unassigned (pareri che nessuna unità dà ancora), unverified (norme con testi che nessuno ha verificato).
 	Reason string `json:"reason,omitempty"`
 }
 
@@ -190,9 +190,26 @@ func (b *setupBuilder) peopleSteps() error {
 	return nil
 }
 
-// governanceSteps calcola i passi da «Chi approva e comitati» alla prova finale.
+// adviceStep ricorda i pareri senza un'unità; chi non ne chiede non vede il passo.
+func (b *setupBuilder) adviceStep() error {
+	needed, unassigned, err := setup.AdviceAreas(b.ctx, b.tx)
+	if err != nil || needed == 0 || b.off["demand"] {
+		return err
+	}
+	reason, count := "", needed
+	if unassigned > 0 {
+		reason, count = "unassigned", unassigned
+	}
+	b.add("advice", count, unassigned == 0, false, reason)
+	return nil
+}
+
+// governanceSteps calcola i passi da «Chi dà i pareri» alla prova finale.
 func (b *setupBuilder) governanceSteps() error {
 	ctx, tx, off := b.ctx, b.tx, b.off
+	if err := b.adviceStep(); err != nil {
+		return err
+	}
 	bodies, err := setup.ActiveBodies(ctx, tx)
 	if err != nil {
 		return err

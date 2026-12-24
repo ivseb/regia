@@ -17,11 +17,11 @@ import (
 // "Tutti i membri" è di sistema: lo popola l'app e non si modifica.
 
 // GroupUsage dice dove il gruppo è usato: le regole dei processi lo citano per nome,
-// gli elementi e le approvazioni in corso lo
-// hanno come titolare o assegnatario.
+// il piano dei documenti dice
+// quali scrive o firma, gli elementi e le approvazioni in corso lo hanno come titolare o assegnatario.
 type GroupUsage struct {
 	Processes []string `json:"processes"`
-	Bodies    []string `json:"bodies"`
+	Documents []string `json:"documents"`
 	Elements  int      `json:"elements"`
 	Approvals int      `json:"approvals"`
 }
@@ -31,8 +31,8 @@ func (u GroupUsage) blocking() []string {
 	if len(u.Processes) > 0 {
 		out = append(out, "processi: "+strings.Join(u.Processes, ", "))
 	}
-	if len(u.Bodies) > 0 {
-		out = append(out, "organi: "+strings.Join(u.Bodies, ", "))
+	if len(u.Documents) > 0 {
+		out = append(out, "documenti: "+strings.Join(u.Documents, ", "))
 	}
 	return out
 }
@@ -50,20 +50,19 @@ type Group struct {
 	Created    time.Time  `json:"created_at"`
 }
 
-func scanUsage(procs, bodies []byte, u *GroupUsage) {
+func scanUsage(procs, docs []byte, u *GroupUsage) {
 	_ = json.Unmarshal(procs, &u.Processes)
-	_ = json.Unmarshal(bodies, &u.Bodies)
+	_ = json.Unmarshal(docs, &u.Documents)
 	if u.Processes == nil {
 		u.Processes = []string{}
 	}
-	if u.Bodies == nil {
-		u.Bodies = []string{}
+	if u.Documents == nil {
+		u.Documents = []string{}
 	}
 }
 
 // ListGroups elenca i gruppi con membri, ruoli e utilizzi. Le regole dei processi si cercano nelle versioni
-// pubblicate e nelle bozze dei processi non archiviati (azioni con "group": nome); gli organi di governance non
-// hanno oggi un gruppo collegato e l'elenco resta vuoto finché lo schema non lo prevede.
+// pubblicate e nelle bozze dei processi non archiviati (azioni con "group": nome).
 func (s *Service) ListGroups(ctx context.Context, tenantID string) ([]Group, error) {
 	out := []Group{}
 	err := s.read(ctx, tenantID, func(tx pgx.Tx) error {
@@ -76,7 +75,7 @@ func (s *Service) ListGroups(ctx context.Context, tenantID string) ([]Group, err
 			g.Usage.Elements, g.Usage.Approvals = int(r.Elements), int(r.Approvals)
 			_ = json.Unmarshal(r.Members, &g.Members)
 			_ = json.Unmarshal(r.Roles, &g.Roles)
-			scanUsage(r.Processes, r.Bodies, &g.Usage)
+			scanUsage(r.Processes, r.Documents, &g.Usage)
 			out = append(out, g)
 		}
 		return nil
@@ -90,7 +89,7 @@ func groupUsage(ctx context.Context, tx pgx.Tx, id string) (name string, system 
 		return "", false, u, notFound(err)
 	}
 	u.Elements, u.Approvals = int(r.Elements), int(r.Approvals)
-	scanUsage(r.Processes, r.Bodies, &u)
+	scanUsage(r.Processes, r.Documents, &u)
 	return r.Name, r.System, u, nil
 }
 

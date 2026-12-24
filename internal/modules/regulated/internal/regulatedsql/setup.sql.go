@@ -201,17 +201,6 @@ func (q *Queries) TestExitDefaultsSet(ctx context.Context) (bool, error) {
 	return found, err
 }
 
-const unitCodeExists = `-- name: UnitCodeExists :one
-select exists (select 1 from org_units where code = $1::text)::boolean as found
-`
-
-func (q *Queries) UnitCodeExists(ctx context.Context, code string) (bool, error) {
-	row := q.db.QueryRow(ctx, unitCodeExists, code)
-	var found bool
-	err := row.Scan(&found)
-	return found, err
-}
-
 const vulnPolicyExists = `-- name: VulnPolicyExists :one
 select exists (select 1 from vuln_policy)::boolean as found
 `

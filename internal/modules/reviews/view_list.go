@@ -23,6 +23,7 @@ type Summary struct {
 	TypeName        string     `json:"type_name"`
 	Scope           string     `json:"scope"`
 	Mandatory       bool       `json:"mandatory"`
+	Unassigned      bool       `json:"unassigned"` // Team è una competenza senza un'unità che la esamini
 	Team            string     `json:"team"`
 	Stage           string     `json:"stage"`
 	State           string     `json:"state"`
@@ -53,7 +54,7 @@ func (s *Service) summariesOf(rows []reviewsql.SummariesOfSubjectRow, cal *calen
 	late := map[time.Time]int{}
 	return convertRows(rows, func(r reviewsql.SummariesOfSubjectRow) Summary {
 		x := Summary{ID: r.ID, Key: sqlval.Deref(r.Key), Title: r.Title, TypeKey: r.TypeKey, TypeName: r.TypeName, Scope: r.Scope,
-			Mandatory: r.Mandatory, Team: r.Team, Stage: r.Stage, State: sqlval.Deref(r.State), StateCategory: sqlval.Deref(r.StateCategory),
+			Mandatory: r.Mandatory, Team: sqlval.Deref(r.Team), Unassigned: isTrue(r.Unassigned), Stage: r.Stage, State: sqlval.Deref(r.State), StateCategory: sqlval.Deref(r.StateCategory),
 			RequestKey: sqlval.Deref(r.RequestKey), RequestTitle: r.RequestTitle, ImpactKey: r.ImpactKey, Application: r.Application,
 			DueOn: r.DueOn, Paused: isTrue(r.Paused), OutcomeLabel: r.OutcomeLabel, OutcomePolarity: r.OutcomePolarity,
 			RequiredTotal: int(r.RequiredTotal), RequiredMissing: int(r.RequiredMissing), Superseded: isTrue(r.Superseded),

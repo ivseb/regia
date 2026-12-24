@@ -2,9 +2,9 @@
   "format": "regia.reviews/v1",
   "name": "Questionari d'esempio del processo regolato",
   "description": "Sei questionari generici: dimensione del progetto, coinvolgimento dell'architettura, sicurezza, checklist infrastrutturale, privacy e rischi dell'AI. Si sostituiscono con i questionari dell'organizzazione.",
-  "groups": ["Infrastruttura"],
+  "groups": [],
   "teams": [
-    {"key": "infrastructure", "name": "Infrastruttura", "description": "Piattaforme, reti e ambienti di esecuzione.", "group": "Infrastruttura", "sla_days": 5, "reminder_days": 1, "escalation_days": 2}
+    {"key": "infrastructure", "name": "Infrastruttura", "description": "Piattaforme, reti e ambienti di esecuzione.", "sla_days": 5, "reminder_days": 1, "escalation_days": 2}
   ],
   "templates": [
     {

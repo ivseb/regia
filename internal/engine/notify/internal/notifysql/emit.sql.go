@@ -9,6 +9,34 @@ import (
 	"context"
 )
 
+const activeAdmins = `-- name: ActiveAdmins :many
+select m.id::text from members m
+where m.status = 'active' and m.member_type = 'standard'
+  and exists (select 1 from role_assignments ra join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id
+	where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and ro.permissions && array['*', 'tenant.admin']
+	  and (ra.member_id = m.id or ra.group_id in (select member_groups(m.id))))
+`
+
+func (q *Queries) ActiveAdmins(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, activeAdmins)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var m_id string
+		if err := rows.Scan(&m_id); err != nil {
+			return nil, err
+		}
+		items = append(items, m_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const activeApprovalStep = `-- name: ActiveApprovalStep :one
 select case when true then (select min(ordinal) from approval_steps where request_id = rq.id and decision = 'pending') end as active,
 	coalesce(rq.element_id::text, '')::text as element_id, rq.stage

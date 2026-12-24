@@ -46,8 +46,10 @@ type Info struct {
 	VerifierTeam  *string `json:"verifier_team"`
 	VerifierTeamK *string `json:"verifier_team_key"` // codice dell'unità, o il suo id se non ne ha
 	VerifierRole  *string `json:"verifier_role"`
-	VerifierRoleN *string `json:"verifier_role_name"`
-	CreatedAt     string  `json:"created_at"`
+	// VerifierUnassigned: chi verifica è una competenza (VerifierTeam) che non ha ancora un'unità.
+	VerifierUnassigned bool    `json:"verifier_unassigned"`
+	VerifierRoleN      *string `json:"verifier_role_name"`
+	CreatedAt          string  `json:"created_at"`
 	// Progetto e work package: un requisito nato da una valutazione del progetto sta sul progetto, con le
 	// celle sui work package (WorkPackageKey: il work package di un requisito di applicazione).
 	ProjectID      *string `json:"project_id"`

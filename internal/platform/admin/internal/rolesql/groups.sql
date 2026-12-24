@@ -11,7 +11,8 @@ select g.id, g.name, (g.system_kind is not null)::bool as system, g.created_at,
             join process_versions v on v.tenant_id = p.tenant_id and v.process_id = p.id and v.status in ('published', 'draft')
             where not p.archived and exists (select 1 from jsonb_path_query(v.definition, 'lax $.**.group') x
                                              where jsonb_typeof(x) = 'string' and lower(x #>> '{}') = lower(g.name))), '[]') as processes,
-  '[]'::jsonb as bodies,
+  coalesce((select jsonb_agg(dr.name order by dr.ordinal) from document_plan_rows dr
+            where not dr.archived and g.id in (dr.author_group_id, dr.approver_group_id)), '[]') as documents,
   (select count(distinct sh.element_id) from role_assignments sh where sh.group_id = g.id and sh.element_id is not null) as elements,
   (select count(*) from approval_step_assignees asg join approval_steps st on st.tenant_id = asg.tenant_id and st.id = asg.step_id
    where asg.group_id = g.id and st.decision = 'pending') as approvals
@@ -24,7 +25,8 @@ select g.name, (g.system_kind is not null)::bool as system,
             join process_versions v on v.tenant_id = p.tenant_id and v.process_id = p.id and v.status in ('published', 'draft')
             where not p.archived and exists (select 1 from jsonb_path_query(v.definition, 'lax $.**.group') x
                                              where jsonb_typeof(x) = 'string' and lower(x #>> '{}') = lower(g.name))), '[]') as processes,
-  '[]'::jsonb as bodies,
+  coalesce((select jsonb_agg(dr.name order by dr.ordinal) from document_plan_rows dr
+            where not dr.archived and g.id in (dr.author_group_id, dr.approver_group_id)), '[]') as documents,
   (select count(distinct sh.element_id) from role_assignments sh where sh.group_id = g.id and sh.element_id is not null) as elements,
   (select count(*) from approval_step_assignees asg join approval_steps st on st.tenant_id = asg.tenant_id and st.id = asg.step_id
    where asg.group_id = g.id and st.decision = 'pending') as approvals

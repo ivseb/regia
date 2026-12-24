@@ -38,6 +38,7 @@ var localizedColumns = []struct {
 	{"process_definitions", []string{"name"}},
 	{"approval_policies", []string{"name"}},
 	{"review_types", []string{"name"}},
+	{"advice_areas", []string{"name"}},
 	{"risk_matrices", []string{"name"}},
 	{"incident_schemes", []string{"name"}},
 	{"governance_bodies", []string{"name"}},

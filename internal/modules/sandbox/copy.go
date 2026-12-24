@@ -53,11 +53,13 @@ var copyTables = []copySpec{
 	{table: "roles", where: "scopes = '{object}' and key <> 'supplier'"},
 	{table: "governance_bodies", where: "true"},
 	{table: "approval_policies", where: "true"},
-	// Le unità che valutano: le sole che i tipi di valutazione richiedono, senza padre né legami con altre righe.
-	{table: "org_units", where: "id in (select unit_id from review_types)",
+	// Le unità che valutano: le sole che i tipi di valutazione e le competenze richiedono, senza padre né legami con altre
+	// righe. L'azienda della prova c'è già: se è lei a dare un parere, nella prova resta da assegnare.
+	{table: "org_units", where: "kind <> 'company' and id in (select unit_id from review_types union select unit_id from advice_areas)",
 		patch:      `'{"parent_id": null, "space_id": null, "triage_id": null, "member_role_id": null}'::jsonb`,
 		clearWhere: "kind in ('team', 'department') and parent_id is null and code is not null"},
-	{table: "review_types", where: "true"},
+	{table: "advice_areas", where: "true", patch: withoutCompanyUnit},
+	{table: "review_types", where: "true", patch: withoutCompanyUnit},
 	{table: "questionnaire_templates", where: "status = 'published'"},
 	{table: "process_definitions", where: "true"},
 	{table: "process_versions", where: "status = 'published'"},
@@ -75,6 +77,9 @@ var copyTables = []copySpec{
 	{table: "dora_settings", where: "true"},
 	{table: "tenant_appearance", where: "true"},
 }
+
+// withoutCompanyUnit toglie l'unità quando è l'azienda, che non si copia.
+const withoutCompanyUnit = `case when exists (select from org_units c where c.id = t.unit_id and c.kind = 'company') then '{"unit_id": null}'::jsonb else '{}'::jsonb end`
 
 // appendOnlyTables: tabelle di versioni pubblicate immutabili (non si cancellano): la copia aggiunge una
 // versione nuova se il contenuto differisce, e la pulizia toglie solo le bozze.

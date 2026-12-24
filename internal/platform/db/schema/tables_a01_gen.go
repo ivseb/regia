@@ -354,6 +354,27 @@ var AdminReviews = struct {
 	Note:       Column{"note", "text", true},
 }
 
+// AdviceAreas descrive public.advice_areas.
+var AdviceAreas = struct {
+	TableName string
+	TenantID  Column
+	Key       Column
+	Name      Column
+	UnitID    Column
+	Needed    Column
+	CreatedAt Column
+	UpdatedAt Column
+}{
+	TableName: "advice_areas",
+	TenantID:  Column{"tenant_id", "uuid", false},
+	Key:       Column{"key", "text", false},
+	Name:      Column{"name", "text", false},
+	UnitID:    Column{"unit_id", "uuid", true},
+	Needed:    Column{"needed", "boolean", false},
+	CreatedAt: Column{"created_at", "timestamp with time zone", false},
+	UpdatedAt: Column{"updated_at", "timestamp with time zone", false},
+}
+
 // AICalls descrive public.ai_calls.
 var AICalls = struct {
 	TableName        string

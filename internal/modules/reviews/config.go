@@ -179,7 +179,8 @@ type ReviewType struct {
 	Key         string    `json:"key"`
 	Name        string    `json:"name"`
 	Description string    `json:"description"`
-	UnitID      string    `json:"unit_id"`
+	UnitID      string    `json:"unit_id"` // vuoto: la competenza (AreaKey) non ha ancora un'unità
+	AreaKey     *string   `json:"area_key"`
 	UnitKey     string    `json:"unit_key"` // codice dell'unità, o il suo id se non ne ha
 	Unit        string    `json:"unit"`
 	UnitLead    *string   `json:"unit_lead"`
@@ -217,7 +218,7 @@ func intOf(n *int32) *int {
 func typesOf(rows []reviewsql.ReviewTypesRow) ([]ReviewType, error) {
 	out := make([]ReviewType, 0, len(rows))
 	for _, r := range rows {
-		t := ReviewType{ID: r.ID, Key: r.Key, Name: r.Name, Description: r.Description, UnitID: r.UnitID, UnitKey: r.UnitKey, Unit: r.Unit,
+		t := ReviewType{ID: r.ID, Key: r.Key, Name: r.Name, Description: r.Description, UnitID: r.UnitID, AreaKey: r.AreaKey, UnitKey: r.UnitKey, Unit: r.Unit,
 			UnitLead: r.UnitLead, UnitMembers: int(r.UnitMembers), Scope: r.Scope, TemplateKey: r.TemplateKey, Template: r.Template,
 			TemplateVer: intOf(r.TemplateVersion), Mandatory: r.Mandatory, Deciders: r.Deciders, OwnerRoles: r.OwnerRoles,
 			SLADays: int(r.SlaDays), ReminderDays: int(r.ReminderDays), EscalationDays: intOf(r.EscalationDays),
@@ -269,7 +270,8 @@ func (s *Service) reviewType(ctx context.Context, tx pgx.Tx, ref string) (*Revie
 	return &list[0], nil
 }
 
-// TypeInput crea o modifica un tipo di valutazione. Team è il codice o il nome dell'unità che valuta (o UnitID).
+// TypeInput crea o modifica un tipo di valutazione. Team è la chiave di una competenza oppure il codice o il nome
+// dell'unità che valuta (o UnitID; vuoto = l'unità della sua competenza).
 // EscalationDays 0 = nessuna escalation.
 type TypeInput struct {
 	Key         string    `json:"key"`
@@ -290,6 +292,8 @@ type TypeInput struct {
 	EscalationDays *int `json:"escalation_days"`
 	// OutputFields: i campi che la valutazione scrive alla conclusione (exits.go); nil = invariati.
 	OutputFields []OutputField `json:"output_fields"`
+	// area: la competenza indicata da Team.
+	area *string
 }
 
 func validateOutcomes(os []Outcome) error {
@@ -356,8 +360,19 @@ func (in *TypeInput) check(ctx context.Context, tx pgx.Tx) error {
 	return nil
 }
 
-// resolveUnit porta l'unità che valuta (indicata per codice o per id) al suo id.
+// resolveUnit porta chi valuta (una competenza, oppure un'unità indicata per codice o per id) all'id dell'unità; vuoto se
+// la competenza non ne ha ancora una.
 func (in *TypeInput) resolveUnit(ctx context.Context, tx pgx.Tx) error {
+	if in.Team != nil && in.UnitID == nil {
+		unit, err := reviewsql.New(tx).AdviceAreaUnit(ctx, *in.Team)
+		if err == nil {
+			in.area, in.UnitID = in.Team, &unit
+			return nil
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+	}
 	if in.Team != nil && in.UnitID == nil {
 		t, err := teamOf(ctx, tx, *in.Team)
 		if errors.Is(err, engine.ErrNotFound) {
@@ -367,7 +382,7 @@ func (in *TypeInput) resolveUnit(ctx context.Context, tx pgx.Tx) error {
 			return err
 		}
 		in.UnitID = &t.ID
-	} else if in.UnitID != nil {
+	} else if in.UnitID != nil && *in.UnitID != "" {
 		t, err := teamOf(ctx, tx, *in.UnitID)
 		if errors.Is(err, engine.ErrNotFound) {
 			return engine.NotFound("unit_id", "unit", "unità %q inesistente", *in.UnitID)
@@ -441,13 +456,16 @@ func (s *Service) createType(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err := s.validateOutputs(ctx, tx, *in.Scope, *in.TemplateKey, in.Outcomes, in.OutputFields); err != nil {
 		return nil, err
 	}
+	if *in.UnitID == "" && in.area == nil {
+		return nil, engine.Required("unit_id", "indica l'unità che valuta")
+	}
 	outputs, _ := json.Marshal(in.OutputFields)
 	if in.OwnerRoles == nil {
 		in.OwnerRoles = defaultOwnerRoles(*in.Scope)
 	}
 	outcomes, _ := json.Marshal(in.Outcomes)
 	row := reviewsql.InsertReviewTypeParams{ID: db.NewID(), Key: in.Key, Name: strings.TrimSpace(*in.Name), Description: sqlval.Deref(in.Description),
-		UnitID: *in.UnitID, Scope: *in.Scope, TemplateKey: *in.TemplateKey, Mandatory: true, Outcomes: outcomes, Deciders: "team",
+		UnitID: sqlval.OptionalString(*in.UnitID), AreaKey: in.area, Scope: *in.Scope, TemplateKey: *in.TemplateKey, Mandatory: true, Outcomes: outcomes, Deciders: "team",
 		OwnerRoles: in.OwnerRoles, OutputFields: outputs, SlaDays: 5, ReminderDays: 1}
 	if in.SLADays != nil {
 		row.SlaDays = int32(*in.SLADays)
@@ -499,11 +517,15 @@ func (s *Service) UpdateType(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err := in.check(ctx, tx); err != nil {
 		return nil, err
 	}
+	if err := in.followArea(ctx, tx, t); err != nil {
+		return nil, err
+	}
 	outcomes, outputs, err := s.checkTypeOutputs(ctx, tx, t, in)
 	if err != nil {
 		return nil, err
 	}
-	row := reviewsql.UpdateReviewTypeParams{ID: t.ID, Name: in.Name, Description: in.Description, UnitID: in.UnitID, Scope: in.Scope,
+	row := reviewsql.UpdateReviewTypeParams{ID: t.ID, Name: in.Name, Description: in.Description, UnitID: sqlval.OptionalString(sqlval.Deref(in.UnitID)),
+		SetUnit: in.UnitID != nil, AreaKey: in.area, Scope: in.Scope,
 		TemplateKey: in.TemplateKey, Mandatory: in.Mandatory, Outcomes: outcomes, Deciders: in.Deciders, OwnerRoles: in.OwnerRoles,
 		Archived: in.Archived, OutputFields: outputs, SlaDays: int32Of(in.SLADays), ReminderDays: int32Of(in.ReminderDays),
 		SetEscalation: in.EscalationDays != nil}
@@ -518,6 +540,19 @@ func (s *Service) UpdateType(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	return s.reviewType(ctx, tx, t.ID)
+}
+
+// followArea: senza un'unità il tipo segue la sua competenza, quale che sia l'unità che la segue oggi.
+func (in *TypeInput) followArea(ctx context.Context, tx pgx.Tx, t *ReviewType) error {
+	if in.UnitID == nil || *in.UnitID != "" || in.area != nil {
+		return nil
+	}
+	if t.AreaKey == nil {
+		return engine.Required("unit_id", "indica l'unità che valuta")
+	}
+	unit, err := reviewsql.New(tx).AdviceAreaUnit(ctx, *t.AreaKey)
+	in.UnitID = &unit
+	return err
 }
 
 // int32Of porta a 32 bit un numero opzionale dell'interfaccia, lasciando l'assenza.

@@ -75,6 +75,9 @@ select count(*) from review_types where not archived;
 -- name: CountActivePolicies :one
 select count(*) from approval_policies where active and stage not like '@%';
 
+-- name: CountAdviceAreas :one
+select (count(*) filter (where needed))::int as needed, (count(*) filter (where needed and unit_id is null))::int as unassigned from advice_areas;
+
 -- name: CountReviewTeamsWithoutMembers :one
 select count(*) from org_units u where not u.archived
 and exists (select 1 from review_types y where y.tenant_id = u.tenant_id and y.unit_id = u.id)

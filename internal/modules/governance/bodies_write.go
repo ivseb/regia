@@ -15,8 +15,8 @@ import (
 	"regia/internal/platform/sqlval"
 )
 
-// BodyInput crea o modifica un organo. Members sostituisce l'elenco dei membri; il
-// presidente è sempre membro votante.
+// BodyInput crea o modifica un organo. Members sostituisce l'elenco dei membri; il presidente, se c'è, è
+// sempre membro votante.
 type BodyInput struct {
 	Name               string `json:"name"`
 	Kind               string `json:"kind"`
@@ -146,9 +146,6 @@ func (in *BodyInput) normalize() error {
 	if !kindRe.MatchString(in.Kind) {
 		return engine.InvalidValue("kind", "tipo non valido (minuscole, cifre e _)")
 	}
-	if in.ChairID == "" {
-		return engine.Required("chair_id", "serve un presidente")
-	}
 	if in.ApprovalLimitCents != nil && *in.ApprovalLimitCents < 0 {
 		return engine.InvalidCode("validation.not_negative", "approval_limit_cents", "non può essere negativo")
 	}
@@ -156,8 +153,9 @@ func (in *BodyInput) normalize() error {
 	if err := in.checkRanges(); err != nil {
 		return err
 	}
-	// Con i gruppi i votanti dipendono dai loro membri: il limite si controlla dopo la scrittura.
-	if in.Quorum != nil && in.Groups != nil && len(*in.Groups) == 0 && *in.Quorum > voting {
+	// Con i gruppi i votanti dipendono dai loro membri: il limite si controlla dopo la scrittura. Un comitato ancora
+	// senza persone può già dire il suo quorum.
+	if in.Quorum != nil && voting > 0 && in.Groups != nil && len(*in.Groups) == 0 && *in.Quorum > voting {
 		return engine.OutOfRange("quorum", 1, voting, "il quorum va da 1 al numero dei membri votanti (%d)", voting)
 	}
 	return nil
@@ -174,7 +172,7 @@ func (in *BodyInput) normalizeMembers() int {
 		seen[m.MemberID] = true
 		members = append(members, m)
 	}
-	if !seen[in.ChairID] {
+	if in.ChairID != "" && !seen[in.ChairID] {
 		t := true
 		members = append(members, MemberInput{MemberID: in.ChairID, Voting: &t})
 	}
@@ -338,7 +336,7 @@ func (s *Service) writeBody(ctx context.Context, tx pgx.Tx, id string, in BodyIn
 		if err != nil {
 			return err
 		}
-		if int64(*in.Quorum) > voting {
+		if voting > 0 && int64(*in.Quorum) > voting {
 			return engine.OutOfRange("quorum", 1, int(voting), "il quorum va da 1 al numero dei membri votanti (%d)", voting)
 		}
 	}
@@ -364,12 +362,12 @@ func writeBodyRow(ctx context.Context, q *govsql.Queries, id string, in BodyInpu
 		return &n
 	}
 	if create {
-		return q.InsertBody(ctx, govsql.InsertBodyParams{ID: id, Name: in.Name, Kind: in.Kind, Description: in.Description, ChairID: in.ChairID,
+		return q.InsertBody(ctx, govsql.InsertBodyParams{ID: id, Name: in.Name, Kind: in.Kind, Description: in.Description, ChairID: sqlval.OptionalString(in.ChairID),
 			SecretaryID: sqlval.OptionalString(in.SecretaryID), Quorum: quorum, ApprovalLimitCents: in.ApprovalLimitCents, Archived: in.Archived,
 			InlineDecision: in.InlineDecision, AutoAgenda: in.AutoAgenda, SampleSize: opt(in.SampleSize), RatifyOffsession: in.RatifyOffsession,
 			Bookable: in.Bookable, SlotMinutes: opt(in.SlotMinutes), OutcomeDays: opt(in.OutcomeDays)})
 	}
-	return q.UpdateBody(ctx, govsql.UpdateBodyParams{ID: id, Name: in.Name, Kind: in.Kind, Description: in.Description, ChairID: in.ChairID,
+	return q.UpdateBody(ctx, govsql.UpdateBodyParams{ID: id, Name: in.Name, Kind: in.Kind, Description: in.Description, ChairID: sqlval.OptionalString(in.ChairID),
 		SecretaryID: sqlval.OptionalString(in.SecretaryID), Quorum: quorum, ApprovalLimitCents: in.ApprovalLimitCents, Archived: in.Archived,
 		InlineDecision: in.InlineDecision, AutoAgenda: in.AutoAgenda, SampleSize: opt(in.SampleSize), RatifyOffsession: in.RatifyOffsession,
 		Bookable: in.Bookable, SlotMinutes: opt(in.SlotMinutes), OutcomeDays: opt(in.OutcomeDays)})

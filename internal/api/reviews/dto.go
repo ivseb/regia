@@ -65,3 +65,8 @@ type aiProposeIn struct {
 type aiDecideIn struct {
 	Decisions []reviews.AIDecision `json:"decisions"`
 }
+
+// areasOut è l'elenco delle competenze su cui si chiedono pareri.
+type areasOut struct {
+	Items []reviews.Area `json:"items"`
+}

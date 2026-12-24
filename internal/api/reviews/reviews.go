@@ -18,6 +18,8 @@ import (
 func (s *Server) reviewsHandlers(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/reviews/inbox", shared.InTenant(s.reviewInbox))
 	mux.HandleFunc("GET /api/v1/review-config", shared.InTenant(s.reviewConfig))
+	mux.HandleFunc("GET /api/v1/review-config/areas", shared.InTenant(s.adviceAreas))
+	mux.HandleFunc("PATCH /api/v1/review-config/areas/{key}", shared.InTenant(s.updateAdviceArea))
 	mux.HandleFunc("GET /api/v1/review-config/export", shared.InTenant(s.exportReviews))
 	mux.HandleFunc("POST /api/v1/review-config/import", shared.InTenant(s.importReviews))
 	mux.HandleFunc("POST /api/v1/review-config/types", shared.InTenant(s.createReviewType))
@@ -106,6 +108,26 @@ func (s *Server) reviewConfig(w http.ResponseWriter, r *http.Request, p *auth.Pr
 			return nil, err
 		}
 		return &configOut{Types: types, Templates: templates, Triggers: triggers, OutcomesDefault: reviews.DefaultOutcomes, CanEdit: canEdit}, nil
+	})
+}
+
+// adviceAreas elenca le competenze su cui l'organizzazione chiede pareri, con l'unità che le segue.
+func (s *Server) adviceAreas(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	reviewJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*areasOut, error) {
+		items, err := s.Reviews.Areas(r.Context(), tx, shared.ActorOf(r, p))
+		return &areasOut{Items: items}, err
+	})
+}
+
+// updateAdviceArea indica l'unità che dà un parere (vuota = da assegnare) o che quel parere non serve.
+// Serve poter configurare tutta l'area; le valutazioni che aspettavano passano subito all'unità indicata.
+func (s *Server) updateAdviceArea(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in reviews.AreaInput
+	if !shared.DecodeJSON(w, r, &in) {
+		return
+	}
+	reviewJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*reviews.Area, error) {
+		return s.Reviews.UpdateArea(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("key"), in)
 	})
 }
 

@@ -134,6 +134,22 @@ func (q *Queries) CountActiveTeams(ctx context.Context) (int64, error) {
 	return count, err
 }
 
+const countAdviceAreas = `-- name: CountAdviceAreas :one
+select (count(*) filter (where needed))::int as needed, (count(*) filter (where needed and unit_id is null))::int as unassigned from advice_areas
+`
+
+type CountAdviceAreasRow struct {
+	Needed     int32
+	Unassigned int32
+}
+
+func (q *Queries) CountAdviceAreas(ctx context.Context) (CountAdviceAreasRow, error) {
+	row := q.db.QueryRow(ctx, countAdviceAreas)
+	var i CountAdviceAreasRow
+	err := row.Scan(&i.Needed, &i.Unassigned)
+	return i, err
+}
+
 const countBodiesToStaff = `-- name: CountBodiesToStaff :one
 select count(*) from governance_bodies b where not b.archived
 and (select count(*) from governance_body_members m where m.tenant_id = b.tenant_id and m.body_id = b.id) < 2

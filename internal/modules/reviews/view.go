@@ -30,10 +30,12 @@ type Info struct {
 	Mandatory bool   `json:"mandatory"`
 	TeamID    string `json:"team_id"`
 	Team      string `json:"team"`
-	Deciders  string `json:"deciders"`
-	Stage     string `json:"stage"`
-	Request   Ref    `json:"request"`
-	Impact    *Ref   `json:"impact"`
+	// Unassigned: nessuna unità segue ancora la competenza (Team), quindi nessuno può esaminare la valutazione.
+	Unassigned bool   `json:"unassigned"`
+	Deciders   string `json:"deciders"`
+	Stage      string `json:"stage"`
+	Request    Ref    `json:"request"`
+	Impact     *Ref   `json:"impact"`
 	// OnProject: Request è il progetto e Impact il work package.
 	OnProject       bool       `json:"on_project"`
 	Application     *string    `json:"application"`
@@ -256,7 +258,7 @@ func (s *Service) fillTransitions(ctx context.Context, tx pgx.Tx, actor engine.A
 // reviewInfo compone la testata della valutazione: stato, scadenza, ritardo, richiesta, impatto o work package e applicazione.
 func (s *Service) reviewInfo(ctx context.Context, tx pgx.Tx, r *reviewRow, version int) (Info, error) {
 	info := Info{ID: r.ID, Key: r.Key, Title: r.Title, TypeKey: r.TypeKey, TypeName: r.TypeName, Scope: r.Scope, Mandatory: r.Mandatory,
-		TeamID: r.UnitID, Team: r.Team, Deciders: r.Deciders, Stage: r.Stage, SubmittedAt: r.SubmittedAt, Paused: r.PausedOn != nil,
+		TeamID: r.UnitID, Team: r.Team, Unassigned: r.UnitID == "", Deciders: r.Deciders, Stage: r.Stage, SubmittedAt: r.SubmittedAt, Paused: r.PausedOn != nil,
 		Outcome: r.Outcome, OutcomeLabel: r.OutcomeLabel, OutcomePolarity: r.OutcomePolarity, DecisionNote: r.DecisionNote,
 		DecidedAt: r.DecidedAt, DecidedBy: r.DecidedByName, SupersededBy: r.SupersededByKey, OpenedByRule: r.OpenedByRule,
 		TemplateVersion: version, OnProject: r.OnProject}

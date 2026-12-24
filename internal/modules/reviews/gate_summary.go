@@ -60,6 +60,10 @@ type actors struct {
 // teamActors: il team valutatore (o il solo responsabile, se decide lui).
 func (s *Service) teamActors(ctx context.Context, tx pgx.Tx, r *reviewRow) (actors, error) {
 	var a actors
+	if r.UnitID == "" {
+		a.Who = r.Team + " (nessuna unità dà ancora questo parere)"
+		return a, nil
+	}
 	var lead string
 	if r.LeadID != nil {
 		name, err := reviewsql.New(tx).MemberDisplayName(ctx, *r.LeadID)

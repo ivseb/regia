@@ -10,9 +10,6 @@ select exists (select 1 from criticality_labels)::boolean as found;
 -- name: CatalogKeyExists :one
 select exists (select 1 from requirement_catalogs where key = sqlc.arg(key)::text)::boolean as found;
 
--- name: UnitCodeExists :one
-select exists (select 1 from org_units where code = sqlc.arg(code)::text)::boolean as found;
-
 -- name: TemplateKeyExists :one
 select exists (select 1 from questionnaire_templates where key = sqlc.arg(key)::text)::boolean as found;
 

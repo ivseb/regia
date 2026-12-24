@@ -53,6 +53,12 @@ func MembersAndInvitations(ctx context.Context, tx pgx.Tx) (int, error) {
 	return int(n), err
 }
 
+// AdviceAreas conta le competenze su cui si chiedono pareri e quante non hanno ancora un'unità che li dia.
+func AdviceAreas(ctx context.Context, tx pgx.Tx) (needed, unassigned int, err error) {
+	n, err := setupsql.New(tx).CountAdviceAreas(ctx)
+	return int(n.Needed), int(n.Unassigned), err
+}
+
 // ActiveTeams conta i team non archiviati.
 func ActiveTeams(ctx context.Context, tx pgx.Tx) (int, error) {
 	n, err := setupsql.New(tx).CountActiveTeams(ctx)

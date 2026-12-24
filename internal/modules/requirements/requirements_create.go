@@ -57,7 +57,7 @@ func (s *Service) FromReview(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	var keys []string
 	for _, p := range list {
 		in := NewRequirement{Title: titleOf(p.Text), Text: p.Text, Category: p.Category, Origin: "prescription",
-			ReviewID: reviewID, PrescriptionID: p.ID, Method: "manual", VerifierTeamID: teamID,
+			ReviewID: reviewID, PrescriptionID: p.ID, Method: "manual", VerifierTeamID: teamID, VerifierArea: scope.Area,
 			Criterion: "Verifica del team che ha prescritto il requisito (" + reviewKey + ")."}
 		el, err := s.create(ctx, tx, actor, sub, in)
 		if err != nil {
@@ -73,7 +73,7 @@ func (s *Service) FromReview(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			title = titleOf(p.Text)
 		}
 		in := NewRequirement{Title: title, Text: p.Text, Category: p.Category, Origin: "questionnaire",
-			ReviewID: reviewID, RuleKey: p.RuleKey, Method: p.Method, Check: p.CheckKey, VerifierTeamID: teamID,
+			ReviewID: reviewID, RuleKey: p.RuleKey, Method: p.Method, Check: p.CheckKey, VerifierTeamID: teamID, VerifierArea: scope.Area,
 			Criterion: "Verifica del team che ha derivato il requisito dal questionario (" + reviewKey + ")."}
 		el, err := s.create(ctx, tx, actor, sub, in)
 		if err != nil {
@@ -165,6 +165,7 @@ type NewRequirement struct {
 	Check                 string
 	Criterion             string
 	VerifierTeamID        string
+	VerifierArea          string // la competenza, finché non ha un'unità
 	VerifierRole          string
 }
 
@@ -279,7 +280,7 @@ func (s *Service) insertRequirementRow(ctx context.Context, tx pgx.Tx, actor eng
 		in.Method = "manual"
 	}
 	if in.VerifierTeamID != "" {
-		if _, err := verifierUnit(ctx, tx, in.VerifierTeamID, false); err != nil {
+		if _, _, err := verifierUnit(ctx, tx, in.VerifierTeamID, false); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return nil, engine.NotFound("verifier", "team", "team verificatore inesistente")
 			}
@@ -298,7 +299,7 @@ func (s *Service) insertRequirementRow(ctx context.Context, tx pgx.Tx, actor eng
 		BaselineKey: sqlval.OptionalString(in.BaselineKey), Category: strings.TrimSpace(in.Category), VerificationMethod: in.Method,
 		VerificationCheck: sqlval.OptionalString(in.Check), VerificationCriterion: strings.TrimSpace(in.Criterion),
 		VerifierUnitID: sqlval.OptionalString(in.VerifierTeamID), VerifierRole: sqlval.OptionalString(in.VerifierRole),
-		RuleKey: sqlval.OptionalString(in.RuleKey)}); err != nil {
+		RuleKey: sqlval.OptionalString(in.RuleKey), VerifierArea: sqlval.OptionalString(in.VerifierArea)}); err != nil {
 		return nil, err
 	}
 	return el, nil

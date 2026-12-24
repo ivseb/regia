@@ -9,20 +9,6 @@ import (
 	"context"
 )
 
-const addBodyMember = `-- name: AddBodyMember :exec
-insert into governance_body_members (tenant_id, body_id, member_id) values (app_tenant(), $1::uuid, $2::uuid)
-`
-
-type AddBodyMemberParams struct {
-	BodyID   string
-	MemberID string
-}
-
-func (q *Queries) AddBodyMember(ctx context.Context, arg AddBodyMemberParams) error {
-	_, err := q.db.Exec(ctx, addBodyMember, arg.BodyID, arg.MemberID)
-	return err
-}
-
 const bodyNames = `-- name: BodyNames :many
 select name, name as label from governance_bodies
 `
@@ -159,23 +145,17 @@ func (q *Queries) FrameworkNames(ctx context.Context) ([]FrameworkNamesRow, erro
 }
 
 const insertBody = `-- name: InsertBody :exec
-insert into governance_bodies (tenant_id, id, name, kind, chair_id) values (app_tenant(), $1::uuid, $2, $3, $4::uuid)
+insert into governance_bodies (tenant_id, id, name, kind) values (app_tenant(), $1::uuid, $2, $3)
 `
 
 type InsertBodyParams struct {
-	ID      string
-	Name    string
-	Kind    string
-	ChairID string
+	ID   string
+	Name string
+	Kind string
 }
 
 func (q *Queries) InsertBody(ctx context.Context, arg InsertBodyParams) error {
-	_, err := q.db.Exec(ctx, insertBody,
-		arg.ID,
-		arg.Name,
-		arg.Kind,
-		arg.ChairID,
-	)
+	_, err := q.db.Exec(ctx, insertBody, arg.ID, arg.Name, arg.Kind)
 	return err
 }
 

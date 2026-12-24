@@ -1,6 +1,6 @@
 -- name: UpdateRequirementCriterion :exec
 update ext_requirement set category = $2, verification_method = $3, verification_check = $4, verification_criterion = $5,
-	verifier_unit_id = $6, verifier_role = $7 where element_id = $1;
+	verifier_unit_id = $6, verifier_role = $7, verifier_area = $8 where element_id = $1;
 
 -- name: CellImpactOrWorkPackage :one
 select coalesce(work_package_id, impact_id) from ext_requirement where element_id = $1;
@@ -40,7 +40,8 @@ select x.element_id::text as id, e.ref::text as key, e.title, e.body_text as tex
        x.catalog_key, case when true then (select c.name from requirement_catalogs c where c.key = x.catalog_key and c.version = x.catalog_version) end as catalog_name,
        x.catalog_version as catalog_ver, x.catalog_item_key as catalog_item, x.baseline_key,
        x.verification_method as method, x.verification_check as check, x.verification_criterion as criterion,
-       t.name as verifier_team, case when t.id is null then null else coalesce(t.code, t.id::text) end as verifier_team_k, x.verifier_role,
+       case when t.id is null then aa.name else t.name end as verifier_team, case when t.id is null then aa.key else coalesce(t.code, t.id::text) end as verifier_team_k, x.verifier_role,
+       (x.verifier_unit_id is null and x.verifier_role is null)::bool as verifier_unassigned,
        case when true then (select r.name from roles r where r.key = x.verifier_role) end as verifier_role_n,
        to_char(x.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')::text as created_at,
        x.project_id as project_id, pe.ref as project_key, pe.title as project_title, case when true then (select we.ref from elements we where we.id = x.work_package_id) end as work_package_key
@@ -51,4 +52,5 @@ left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 left join elements re on (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id)) and re.tenant_id = x.tenant_id and re.id = x.request_id
 left join elements pe on (pe.confidential_root_id is null or conf_viewer_ok(pe.confidential_root_id)) and pe.tenant_id = x.tenant_id and pe.id = x.project_id
 left join org_units t on t.tenant_id = x.tenant_id and t.id = x.verifier_unit_id
+left join advice_areas aa on aa.tenant_id = x.tenant_id and aa.key = x.verifier_area
 where x.element_id = $1;

@@ -17,12 +17,14 @@ update applicability set status = 'applicable', progress = case when progress = 
 	decided_by = sqlc.narg(decided_by), decided_at = now(), updated_at = now() where requirement_element_id = sqlc.arg(element_id)::uuid;
 
 -- name: ReviewOutcome :one
-select coalesce(outcome_polarity, '')::text as polarity, request_id, impact_id, unit_id::text as team_id
+select coalesce(outcome_polarity, '')::text as polarity, request_id, impact_id, coalesce(unit_id::text, '')::text as team_id
 from ext_review where element_id = $1;
 
 -- name: ReviewScope :one
-select x.request_id, x.impact_id, x.project_id, x.work_package_id, x.unit_id::text as team_id, e.ref::text as ref
-from ext_review x join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = x.tenant_id and e.id = x.element_id
+select x.request_id, x.impact_id, x.project_id, x.work_package_id, coalesce(x.unit_id::text, '')::text as team_id,
+       case when x.unit_id is null then coalesce(rt.area_key, '') else '' end::text as area, e.ref::text as ref
+from ext_review x join review_types rt on rt.tenant_id = x.tenant_id and rt.id = x.review_type_id
+join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = x.tenant_id and e.id = x.element_id
 join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where x.element_id = $1;
 
 -- name: ReviewPolarity :one
@@ -63,8 +65,8 @@ select exists (select 1 from ext_requirement where origin = 'questionnaire' and 
 -- name: InsertRequirement :exec
 insert into ext_requirement (tenant_id, element_id, request_id, impact_id, project_id, work_package_id, scope, origin, review_id, prescription_id,
 	catalog_key, catalog_version, catalog_item_key, baseline_key, category, verification_method, verification_check, verification_criterion,
-	verifier_unit_id, verifier_role, rule_key)
-values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20);
+	verifier_unit_id, verifier_role, rule_key, verifier_area)
+values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21);
 
 -- name: AddProjectCells :exec
 insert into applicability (tenant_id, id, requirement_element_id, project_id, target_element_id, status, progress)

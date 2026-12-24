@@ -10,8 +10,14 @@ insert into role_assignments (tenant_id, element_id, role_id, holder_unit_id)
 select app_tenant(), sqlc.arg(element_id)::uuid, r.id, sqlc.arg(unit_id)::uuid from roles r where r.key = sqlc.arg(role_key)::text on conflict do nothing;
 
 -- name: VerifierUnit :one
-select id::text from org_units where (code = sqlc.arg(ref)::text or id::text = sqlc.arg(ref)::text) and kind <> 'supplier'
-and (not sqlc.arg(active)::bool or not archived);
+-- L'unità della competenza con quella chiave (area piena finché non ne ha una), altrimenti l'unità con quel codice o id.
+select v.unit_id::text as unit_id, v.area::text as area from (
+  select coalesce(a.unit_id::text, '') as unit_id, case when a.unit_id is null then a.key else '' end as area, 1 as ord
+  from advice_areas a where a.key = sqlc.arg(ref)::text
+  union all
+  select u.id::text, '', 2 from org_units u where (u.code = sqlc.arg(ref)::text or u.id::text = sqlc.arg(ref)::text) and u.kind <> 'supplier'
+    and (not sqlc.arg(active)::bool or not u.archived)) v
+order by v.ord limit 1;
 
 -- name: RoleHolders :many
 select coalesce(sh.member_id::text, '')::text as member, coalesce(sh.group_id::text, '')::text as grp, coalesce(sh.holder_unit_id::text, '')::text as unit,

@@ -173,7 +173,7 @@ values (app_tenant(), $1, $2, $3, $4, $5, $6,
 type InsertReviewParams struct {
 	ElementID     string
 	ReviewTypeID  string
-	UnitID        string
+	UnitID        *string
 	TemplateID    string
 	RequestID     *string
 	ImpactID      *string

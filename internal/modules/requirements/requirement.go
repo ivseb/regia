@@ -84,6 +84,8 @@ type CreateInput struct {
 	Criterion    string `json:"verification_criterion"`
 	VerifierTeam string `json:"verifier_team"` // codice o id dell'unità che verifica
 	VerifierRole string `json:"verifier_role"`
+	// verifierArea: la competenza che verificherà, se non ha ancora un'unità.
+	verifierArea string
 }
 
 func (in *CreateInput) verifier(ctx context.Context, tx pgx.Tx) (string, error) {
@@ -107,10 +109,11 @@ func (in *CreateInput) verifier(ctx context.Context, tx pgx.Tx) (string, error) 
 		}
 		return "", nil
 	}
-	id, err := verifierUnit(ctx, tx, in.VerifierTeam, true)
+	id, area, err := verifierUnit(ctx, tx, in.VerifierTeam, true)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", engine.NotFound("verifier_team", "team", "team valutatore inesistente")
 	}
+	in.verifierArea = area
 	return id, err
 }
 
@@ -245,7 +248,7 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		return nil, err
 	}
 	r, err := s.create(ctx, tx, actor, sub, NewRequirement{Title: in.Title, Text: in.Text, Category: in.Category, Origin: "manual",
-		Method: in.Method, Check: in.Check, Criterion: in.Criterion, VerifierTeamID: teamID, VerifierRole: in.VerifierRole})
+		Method: in.Method, Check: in.Check, Criterion: in.Criterion, VerifierTeamID: teamID, VerifierArea: in.verifierArea, VerifierRole: in.VerifierRole})
 	if err != nil {
 		return nil, err
 	}
@@ -306,7 +309,7 @@ func (s *Service) Update(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	q := reqsql.New(tx)
 	if err := q.UpdateRequirementCriterion(ctx, reqsql.UpdateRequirementCriterionParams{ElementID: el.ID, Category: category, VerificationMethod: ci.Method,
 		VerificationCheck: sqlval.OptionalString(ci.Check), VerificationCriterion: ci.Criterion, VerifierUnitID: sqlval.OptionalString(teamID),
-		VerifierRole: sqlval.OptionalString(ci.VerifierRole)}); err != nil {
+		VerifierRole: sqlval.OptionalString(ci.VerifierRole), VerifierArea: sqlval.OptionalString(ci.verifierArea)}); err != nil {
 		return nil, err
 	}
 	// Chi verifica cambia: si riassegna il ruolo.

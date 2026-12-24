@@ -50,7 +50,7 @@ var Aree = []string{
 // prefissi annidati della stessa area): il test lo controlla.
 var prefissiArea = map[string][]string{
 	AreaProcesses:    {"process", "element_link", "involve", "setup.process", "notification_rule", "ready_action.field", "ready_action.back"},
-	AreaAssessments:  {"review", "review_type", "review_team", "review_config", "questionnaire", "scorecard", "ready_action.question"},
+	AreaAssessments:  {"review", "advice_area", "review_type", "review_team", "review_config", "questionnaire", "scorecard", "ready_action.question"},
 	AreaRequirements: {"requirement", "requirement_catalog", "requirement_config", "requirement_settings", "exception", "exception_policy", "waiver_class"},
 	AreaDevSecOps:    {"devsecops", "release_gate", "ready_action.sla", "supplier", "sectest"},
 	AreaApprovals:    {"approval"},

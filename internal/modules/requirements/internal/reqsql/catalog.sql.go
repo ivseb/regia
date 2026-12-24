@@ -348,11 +348,12 @@ func (q *Queries) UpdateCatalogDraft(ctx context.Context, arg UpdateCatalogDraft
 
 const verifierTeamExists = `-- name: VerifierTeamExists :one
 select exists (select 1 from org_units where (code = $1::text or id::text = $1::text) and kind <> 'supplier' and not archived)
+  or exists (select 1 from advice_areas where key = $1::text)
 `
 
-func (q *Queries) VerifierTeamExists(ctx context.Context, ref string) (bool, error) {
+func (q *Queries) VerifierTeamExists(ctx context.Context, ref string) (*bool, error) {
 	row := q.db.QueryRow(ctx, verifierTeamExists, ref)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
+	var column_1 *bool
+	err := row.Scan(&column_1)
+	return column_1, err
 }

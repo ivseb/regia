@@ -62,6 +62,7 @@ func textsMentions() map[string]i18n.Msg {
 		"notify.role.group":              {It: "{actor} ha assegnato al tuo gruppo il ruolo {role} su {key}", En: "{actor} assigned the {role} role on {key} to your group"},
 		"notify.role":                    {It: "{actor} ti ha assegnato il ruolo {role} su {key}", En: "{actor} assigned you the {role} role on {key}"},
 		"notify.phase":                   {It: "{key} è passata da {from} a {to}", En: "{key} moved from {from} to {to}"},
+		"notify.approval.nobody":         {It: "Nessuno può decidere l'approvazione di {key} (fase {stage}): indica chi decide, o decidi d'ufficio", En: "No one can decide the approval of {key} (phase {stage}): say who decides, or decide as administrator"},
 		"notify.approval":                {It: "Approvazione in attesa della tua decisione: {key} (fase {stage})", En: "Approval waiting for your decision: {key} (phase {stage})"},
 		"notify.referent":                {It: "Sei referente del team sull'impatto {key}", En: "You are the team lead on impact {key}"},
 		// «Non mi serve più»: il richiedente chiede di chiudere la richiesta; chi la segue risponde.
@@ -85,6 +86,7 @@ func textsReviews() map[string]i18n.Msg {
 	return map[string]i18n.Msg{
 		// Valutazioni
 		"notify.review.opened":            {It: "Nuova valutazione per il team {team}: {key}", En: "New review for the {team} team: {key}"},
+		"notify.review.unassigned":        {It: "Nessuno dà ancora il parere «{team}»: {key} aspetta che tu indichi chi", En: "No one gives the “{team}” opinion yet: {key} is waiting for you to say who"},
 		"notify.review.section":           {It: "{actor} ti ha assegnato la sezione «{section}» di {key}", En: "{actor} assigned you the “{section}” section of {key}"},
 		"notify.review.submitted":         {It: "{key} è stata inviata al team {team}", En: "{key} was sent to the {team} team"},
 		"notify.review.clarification":     {It: "Il team {team} chiede chiarimenti su {key}", En: "The {team} team asks for clarification on {key}"},
