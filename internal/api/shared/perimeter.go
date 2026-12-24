@@ -65,8 +65,14 @@ func supplierAllowed(method, path string) bool {
 
 // externalReads: una persona esterna con un ruolo «assegnabile a un esterno» (il revisore esterno) legge dove i suoi
 // permessi lo consentono; le richieste che scrivono restano fuori dal perimetro anche se un permesso le ammetterebbe.
-func externalReads(p *auth.Principal, method string) bool {
-	return len(p.Permissions) > 0 && (method == http.MethodGet || method == http.MethodHead)
+func externalReads(p *auth.Principal, method, path string) bool {
+	return len(p.Permissions) > 0 && (method == http.MethodGet || method == http.MethodHead || asksInPost(method, path))
+}
+
+// asksInPost: la domanda al gate su più rilasci insieme arriva in POST perché ha un elenco nel corpo, ma il gestore apre
+// una transazione di sola lettura. Senza questa eccezione chi legge soltanto vedrebbe la pagina di un rilascio senza risposta.
+func asksInPost(method, path string) bool {
+	return method == http.MethodPost && path == "/api/v1/devsecops/gate/release"
 }
 
 // WithPerimeter ferma le richieste di un fornitore fuori dal suo elenco. Il controllo usa il
@@ -76,7 +82,7 @@ func (s *State) WithPerimeter(next http.Handler) http.Handler {
 		// Chi amministra e sta simulando una persona del fornitore (impersonate.go) deve poter cambiare
 		// persona e tornare se stesso: quelle chiamate sono sue, non del fornitore.
 		if p := Principal(r.Context()); p != nil && p.MemberType == "supplier" && !supplierAllowed(r.Method, r.URL.Path) &&
-			!externalReads(p, r.Method) &&
+			!externalReads(p, r.Method, r.URL.Path) &&
 			!(p.Impersonator != nil && strings.HasPrefix(r.URL.Path, "/api/v1/admin/impersonation")) {
 			if len(p.Permissions) > 0 {
 				WriteProblem(w, r, http.StatusForbidden, "perimeter.read_only", "il tuo accesso è di sola lettura")

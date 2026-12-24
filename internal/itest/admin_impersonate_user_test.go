@@ -233,6 +233,8 @@ func TestSimulateUser(t *testing.T) {
 			t.Fatalf("anteprima %s: %q", method, c)
 		}
 	}
+	// La domanda al gate è una lettura anche se arriva in POST: chi guarda in anteprima vede la stessa risposta.
+	admin.do("POST", "/api/v1/devsecops/gate/release", map[string]any{"items": []any{}}, http.StatusOK)
 	admin.do("POST", "/api/v1/admin/impersonation", map[string]any{"member_id": sec.member}, http.StatusForbidden)
 	admin.do("DELETE", "/api/v1/admin/impersonation", nil, http.StatusNoContent)
 	admin.do("GET", "/api/v1/admin/members", nil, http.StatusOK)

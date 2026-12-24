@@ -62,6 +62,7 @@ test("una versione installata dice dove gira e che cosa rispose il gate allora",
     environments: ["test", "prod"],
     since: "2026-12-01",
   });
+  assert.equal(verdictOf(live, says([], { unavailable: 1 }))!.answer, null);
   assert.equal(was({ recorded: { outcome: "pass" } }), "wasYes");
   assert.equal(was({ recorded: { outcome: "fail" }, accepted: { how: "ignored" } }), "wasNo");
   assert.equal(was({ recorded: { outcome: "fail", overridden: true } }), "wasOverride");

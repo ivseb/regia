@@ -217,7 +217,8 @@ func (s *State) WithPrincipal(next http.Handler) http.Handler {
 					case r.Method == http.MethodDelete && r.URL.Path == "/api/v1/admin/impersonation",
 						r.Method == http.MethodPost && r.URL.Path == "/api/v1/auth/logout":
 						// Solo l'uscita è consentita. Per operare occorre una nuova simulazione.
-					case r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions:
+					case r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions,
+						asksInPost(r.Method, r.URL.Path):
 						ctx = db.WithPreview(ctx)
 					default:
 						WriteProblem(w, r, http.StatusForbidden, "impersonation.read_only", "Anteprima in sola lettura. Esci dall’anteprima per apportare modifiche.")

@@ -71,7 +71,11 @@ function installedAnswer(gates: VerdictGate["gates"]): VerdictAnswer {
 
 function gateAnswer(place: VerdictPlace, g: VerdictGate, next?: string): VerdictAnswer | null {
   if (g.pending > 0) return null;
-  if (g.gates.length === 0) return g.unavailable ? "unknown" : g.noPolicy && place.is === "planned" ? "free" : null;
+  if (g.gates.length === 0) {
+    // Di una versione che gira già non serve dire che non si sa se si può installare.
+    if (g.unavailable) return place.is === "running" ? null : "unknown";
+    return g.noPolicy && place.is === "planned" ? "free" : null;
+  }
   if (g.gates.every((x) => x.installed)) return installedAnswer(g.gates);
   const open = g.gates.filter((x) => !x.installed);
   if (open.some((x) => x.blocked)) return "no";
