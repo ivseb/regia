@@ -82,7 +82,7 @@ test("il revisore ha il menu ridotto ai moduli di controllo", async ({ page }) =
   await page.goto("/compliance");
   const nav = page.getByRole("navigation", { name: "Navigazione principale" });
   await expect(nav.getByRole("button", { name: "DevSecOps", exact: true })).toBeVisible();
-  for (const name of ["Rischi e conformità", "Architettura", "Documenti", "Registro di audit"]) {
+  for (const name of ["Rischi e conformità", "Architettura", "Servizi esterni", "Documenti", "Registro di audit"]) {
     await expect(nav.getByRole("link", { name, exact: true }), name).toBeVisible();
   }
   // Conformità e Rischi sono schede della stessa voce.

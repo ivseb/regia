@@ -254,6 +254,7 @@ const AUDITOR_PATHS = [
   "/devsecops",
   "/releases",
   "/architecture",
+  "/external-services",
   "/documents",
   "/lists",
   "/settings/audit",
