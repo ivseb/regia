@@ -32,6 +32,7 @@ export default {
   "reach.w.reached": "Ci si può arrivare passando da un'altra applicazione.",
   "reach.w.data": "Tiene dati di persone, denaro o credenziali.",
   "reach.w.important": "È un'applicazione importante.",
+  "reach.w.secret": "Nel codice c'è un segreto che funziona ancora.",
   "reach.w.kev": "Il problema è già usato in attacchi.",
   "reach.w.shielded": "Una protezione ferma il problema: c'è un po' di tempo.",
   "reach.w.restricted": "Da Internet si raggiunge solo con una VPN o un accesso.",

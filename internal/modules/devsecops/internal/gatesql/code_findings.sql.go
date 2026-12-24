@@ -12,20 +12,22 @@ import (
 const codeFindingsOfVersion = `-- name: CodeFindingsOfVersion :many
 with scans as (
   select distinct on (c.category, c.scanner) c.category, c.fingerprints from code_scans c
-  where c.service_id = $1::uuid and c.category = any($3::text[])
-    and case when $4::text = '' then c.version <> ''
-      else c.version = $4::text or ($5::text <> '' and c.commit = $5::text) end
-  order by c.category, c.scanner, (c.version = $4::text) desc, c.scanned_at desc
+  where c.service_id = $1::uuid and c.category = any($4::text[])
+    and case when $5::text = '' then c.version <> ''
+      else c.version = $5::text or ($6::text <> '' and c.commit = $6::text) end
+  order by c.category, c.scanner, (c.version = $5::text) desc, c.scanned_at desc
 )
 select s.category, count(distinct f.id)::int as findings from scans s
 left join findings f on f.service_id = $1::uuid and f.category = s.category and f.fingerprint = any(s.fingerprints)
-  and f.severity = any($2::text[]) and f.stage not in ('exception', 'false_positive', 'not_affected')
+  and (f.severity = any($2::text[]) or f.validity = 'valid')
+  and (f.category <> 'secret' or not $3::boolean or f.validity = 'valid') and f.stage not in ('exception', 'false_positive', 'not_affected')
 group by s.category
 `
 
 type CodeFindingsOfVersionParams struct {
 	ServiceID  string
 	Severities []string
+	ValidOnly  bool
 	Categories []string
 	Version    string
 	Commit     string
@@ -42,6 +44,7 @@ func (q *Queries) CodeFindingsOfVersion(ctx context.Context, arg CodeFindingsOfV
 	rows, err := q.db.Query(ctx, codeFindingsOfVersion,
 		arg.ServiceID,
 		arg.Severities,
+		arg.ValidOnly,
 		arg.Categories,
 		arg.Version,
 		arg.Commit,

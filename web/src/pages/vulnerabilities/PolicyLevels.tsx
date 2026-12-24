@@ -53,6 +53,41 @@ export function PolicyLevels({ p, set, ro }: Props) {
           </span>
           <span className="text-[12px] text-muted">{t("settings.vuln.exploited.hint")}</span>
         </label>
+        <div className="flex flex-col gap-2">
+          <label className="flex flex-col gap-1">
+            <span className="label">{t("settings.vuln.secret.label")}</span>
+            <span className="flex items-center gap-2">
+              <input
+                className="field w-20 text-right font-mono"
+                type="number"
+                min={1}
+                max={90}
+                placeholder="–"
+                disabled={ro}
+                value={p.secret_days ?? ""}
+                onChange={(e) => {
+                  const n = Math.round(Number(e.target.value));
+                  set((q) => ({ ...q, secret_days: n >= 1 ? Math.min(90, n) : null }));
+                }}
+              />
+              {t("settings.vuln.daysLower")}
+            </span>
+            <span className="text-[12px] text-muted">{t("settings.vuln.secret.hint")}</span>
+          </label>
+          <label className="flex items-start gap-2">
+            <input
+              type="checkbox"
+              className="mt-1"
+              disabled={ro}
+              checked={!!p.valid_secret_waivers}
+              onChange={(e) => set((q) => ({ ...q, valid_secret_waivers: e.target.checked }))}
+            />
+            <span>
+              {t("settings.vuln.secret.waiver")}
+              <span className="block text-[12px] text-muted">{t("settings.vuln.secret.waiverHint")}</span>
+            </span>
+          </label>
+        </div>
         <label className="flex flex-col gap-1">
           <span className="label">{t("settings.vuln.second.label")}</span>
           <Select

@@ -531,6 +531,8 @@ export default {
     "Nessuna politica di approvazione delle eccezioni: configurala in Configurazione → Regole delle vulnerabilità.",
   "errors.validation.devsecops.exception_none_eligible":
     "Nessuna delle vulnerabilità scelte è da correggere o senza una richiesta in corso.",
+  "errors.validation.devsecops.exception_valid_secret":
+    "Un segreto ancora valido non si accetta come rischio: va revocato, poi tolto dal codice.",
   "errors.validation.devsecops.exception_service_no_app":
     "Le vulnerabilità di un servizio senza applicazione non si possono mettere in eccezione: associa prima il servizio a un'applicazione.",
   "errors.validation.devsecops.exception_too_long": "Un'eccezione dura al massimo {max}.",

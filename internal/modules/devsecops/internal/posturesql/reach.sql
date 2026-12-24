@@ -17,11 +17,12 @@ where i.retired_at is null and s.application_element_id = any(sqlc.arg(ids)::uui
 order by 1, e.is_production desc, e.name, i.id;
 
 -- name: ReachProblems :many
--- I problemi gravi (critici o già usati in attacchi) ancora aperti, uno per applicazione. shielded: tutte le
+-- I problemi gravi (critici, già usati in attacchi, o segreti che funzionano ancora) aperti, uno per applicazione. shielded: tutte le
 -- installazioni su Internet del servizio stanno dietro una protezione che ferma proprio quel problema.
 with shields as materialized (select installation_id, cve from shielded_installations())
 select f.application_element_id::text as application_id, coalesce(nullif(f.cve, ''), f.rule_ref, f.id::text)::text as cve,
-  bool_or(f.kev)::boolean as kev, coalesce(max(f.package), '')::text as package, coalesce(max(f.summary), '')::text as summary,
+  bool_or(f.kev)::boolean as kev, coalesce(max(f.package) filter (where f.category = 'vulnerability'), '')::text as package, coalesce(max(f.summary), max(f.package), '')::text as summary,
+  coalesce(bool_or(f.validity = 'valid'), false)::boolean as live_secret,
   coalesce(max(f.fixed_in), '')::text as fixed_in, min(f.due_at)::timestamptz as due_at,
   -- Il servizio che ha il problema è lui stesso aperto a Internet, o non si sa di quale servizio si parla.
   bool_or(f.service_id is null or exists (select 1 from installations i where i.tenant_id = f.tenant_id and i.service_id = f.service_id
@@ -31,7 +32,7 @@ select f.application_element_id::text as application_id, coalesce(nullif(f.cve, 
     and not exists (select 1 from installations i where i.tenant_id = f.tenant_id and i.service_id = f.service_id and i.exposure = 'internet' and i.retired_at is null
       and not exists (select 1 from shields x where x.installation_id = i.id and (x.cve = f.cve or x.cve = any(f.aliases))))))::boolean as shielded
 from findings f
-where f.stage in ('open', 'taken', 'in_progress') and (f.kev or f.severity = 'critical') and f.category in ('vulnerability', 'code', 'config')
+where f.stage in ('open', 'taken', 'in_progress') and (f.validity = 'valid' or (f.kev or f.severity = 'critical') and f.category in ('vulnerability', 'code', 'config'))
   and f.application_element_id = any(sqlc.arg(ids)::uuid[])
 group by f.application_element_id, coalesce(nullif(f.cve, ''), f.rule_ref, f.id::text)
 order by 1, bool_or(f.kev) desc, min(f.due_at) nulls last, 2;

@@ -214,6 +214,15 @@ func TestGateCodeFindings(t *testing.T) {
 	if res, said := check("3.2.0", "ccc3333"); res != "fail" || !strings.Contains(said, "non è stata fatta") {
 		t.Errorf("un commit mai analizzato passa: %s %s", res, said)
 	}
+	// A richiesta contano solo i segreti che funzionano ancora, a qualunque gravità.
+	rule(map[string]any{"categories": []string{"secret"}, "severity": "critical", "max": 0, "require_scan": true, "valid_only": true})
+	if res, said := check("3.0.0", ""); res != "pass" {
+		t.Errorf("un segreto di cui non si sa se funziona ferma il rilascio: %s %s", res, said)
+	}
+	p.exec(t, "update findings set validity = 'valid' where tenant_id = $1 and category = 'secret'")
+	if res, said := check("3.0.0", ""); res != "fail" {
+		t.Errorf("un segreto che funziona ancora doveva fermare il rilascio: %s %s", res, said)
+	}
 	// Ciò che una persona ha escluso non conta più.
 	p.exec(t, "update findings set stage = 'false_positive', closed_at = now() where tenant_id = $1 and category = 'secret'")
 	if res, said := check("3.0.0", ""); res != "pass" {

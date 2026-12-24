@@ -54,6 +54,8 @@ func (b *builder) automatic(a Application, services []posturesql.ServiceControls
 		b.oldest("libraries", false, services, func(r posturesql.ServiceControlsRow) pgtype.Timestamptz { return r.LibrariesAt }),
 		b.oldest("code", a.thirdParty, services, func(r posturesql.ServiceControlsRow) pgtype.Timestamptz { return r.CodeAt }),
 		b.oldest("secrets", a.thirdParty, services, func(r posturesql.ServiceControlsRow) pgtype.Timestamptz { return r.SecretsAt }),
+		// Non tutte le applicazioni hanno file di configurazione da guardare: conta solo per chi lo manda.
+		b.oldest("config", true, services, func(r posturesql.ServiceControlsRow) pgtype.Timestamptz { return r.ConfigAt }),
 	}
 }
 

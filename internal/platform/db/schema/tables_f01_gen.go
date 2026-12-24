@@ -145,6 +145,10 @@ var Findings = struct {
 	RequirementIds         Column
 	KevSince               Column
 	ExploitedToldAt        Column
+	Validity               Column
+	ValidSince             Column
+	ValidToldAt            Column
+	BaseImage              Column
 }{
 	TableName:              "findings",
 	TenantID:               Column{"tenant_id", "uuid", false},
@@ -188,6 +192,10 @@ var Findings = struct {
 	RequirementIds:         Column{"requirement_ids", "uuid[]", false},
 	KevSince:               Column{"kev_since", "timestamp with time zone", true},
 	ExploitedToldAt:        Column{"exploited_told_at", "timestamp with time zone", true},
+	Validity:               Column{"validity", "text", true},
+	ValidSince:             Column{"valid_since", "timestamp with time zone", true},
+	ValidToldAt:            Column{"valid_told_at", "timestamp with time zone", true},
+	BaseImage:              Column{"base_image", "text", true},
 }
 
 // FiscalYears descrive public.fiscal_years.

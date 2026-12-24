@@ -28,12 +28,14 @@ func (q *Queries) BranchIsDefault(ctx context.Context, arg BranchIsDefaultParams
 
 const codeFindingUpsert = `-- name: CodeFindingUpsert :exec
 insert into findings (tenant_id, fingerprint, source, category, rule_ref, cve, severity, application_element_id, status,
-		first_seen, last_seen, service_id, package, layer, url, summary, details)
+		first_seen, last_seen, service_id, package, layer, url, summary, details, validity)
 values (app_tenant(), $1, $2, $3, $4, $4, $5, $6, 'open',
-	$7, $7, $8, $9, 'app', $10, $11, $12)
+	$7, $7, $8, $9, 'app', $10, $11, $12, $13)
 on conflict (tenant_id, fingerprint) do update set severity = excluded.severity, last_seen = greatest(findings.last_seen, excluded.last_seen),
 	first_seen = least(findings.first_seen, excluded.first_seen), application_element_id = excluded.application_element_id,
-	package = excluded.package, summary = excluded.summary, details = findings.details || excluded.details, url = coalesce(excluded.url, findings.url)
+	package = excluded.package, summary = excluded.summary, details = findings.details || excluded.details, url = coalesce(excluded.url, findings.url),
+	-- Uno strumento che non controlla la validità non cancella ciò che ha detto un altro.
+	validity = coalesce(nullif(excluded.validity, 'unknown'), findings.validity, excluded.validity)
 `
 
 type CodeFindingUpsertParams struct {
@@ -49,6 +51,7 @@ type CodeFindingUpsertParams struct {
 	Url                  *string
 	Summary              *string
 	Details              []byte
+	Validity             *string
 }
 
 func (q *Queries) CodeFindingUpsert(ctx context.Context, arg CodeFindingUpsertParams) error {
@@ -65,6 +68,7 @@ func (q *Queries) CodeFindingUpsert(ctx context.Context, arg CodeFindingUpsertPa
 		arg.Url,
 		arg.Summary,
 		arg.Details,
+		arg.Validity,
 	)
 	return err
 }

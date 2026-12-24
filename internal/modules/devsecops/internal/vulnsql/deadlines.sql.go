@@ -16,7 +16,7 @@ select d.severity::text as severity, d.criticality::text as criticality, count(d
   (count(distinct d.vuln_key) filter (where d.due_at < $1::pg_catalog.timestamptz))::int as overdue,
   (count(distinct d.vuln_key) filter (where d.due_at >= $1::pg_catalog.timestamptz and d.due_at < $1::pg_catalog.timestamptz + $2::int * interval '1 day'))::int as soon
 from vuln_deadlines($3::jsonb, $4::int, $5::int, $6::text, $7::text[],
-  $8::int, null) d
+  $8::int, $9::int, null) d
 where d.severity <> 'info' group by d.severity, d.criticality
 `
 
@@ -29,6 +29,7 @@ type DeadlinePreviewParams struct {
 	ExposureField  string
 	ExposureValues []string
 	ExploitedDays  *int32
+	SecretDays     *int32
 }
 
 type DeadlinePreviewRow struct {
@@ -51,6 +52,7 @@ func (q *Queries) DeadlinePreview(ctx context.Context, arg DeadlinePreviewParams
 		arg.ExposureField,
 		arg.ExposureValues,
 		arg.ExploitedDays,
+		arg.SecretDays,
 	)
 	if err != nil {
 		return nil, err
@@ -80,10 +82,10 @@ func (q *Queries) DeadlinePreview(ctx context.Context, arg DeadlinePreviewParams
 const deadlinePreviewApplications = `-- name: DeadlinePreviewApplications :many
 select e.ref::text as ref, e.title, count(distinct d.vuln_key)::int as overdue
 from vuln_deadlines($1::jsonb, $2::int, $3::int, $4::text, $5::text[],
-  $6::int, null) d
+  $6::int, $7::int, null) d
 join findings f on f.id = d.finding_id
 join elements e on e.tenant_id = f.tenant_id and e.id = f.application_element_id
-where d.due_at < $7::pg_catalog.timestamptz
+where d.due_at < $8::pg_catalog.timestamptz
 group by e.ref, e.title order by overdue desc, e.title limit 5
 `
 
@@ -94,6 +96,7 @@ type DeadlinePreviewApplicationsParams struct {
 	ExposureField  string
 	ExposureValues []string
 	ExploitedDays  *int32
+	SecretDays     *int32
 	Now            time.Time
 }
 
@@ -112,6 +115,7 @@ func (q *Queries) DeadlinePreviewApplications(ctx context.Context, arg DeadlineP
 		arg.ExposureField,
 		arg.ExposureValues,
 		arg.ExploitedDays,
+		arg.SecretDays,
 		arg.Now,
 	)
 	if err != nil {
@@ -136,7 +140,7 @@ const recomputeDeadlines = `-- name: RecomputeDeadlines :execrows
 update findings f set sla_days = d.days, due_at = d.due_at,
   team_id = case when $1::boolean and not f.team_manual then d.owner_team_id else f.team_id end
 from vuln_deadlines($2::jsonb, $3::int, $4::int, $5::text, $6::text[],
-  $7::int, $8::uuid) d
+  $7::int, $8::int, $9::uuid) d
 where d.finding_id = f.id and (f.sla_days is distinct from d.days or f.due_at is distinct from d.due_at
   or ($1::boolean and not f.team_manual and f.team_id is distinct from d.owner_team_id))
 `
@@ -149,6 +153,7 @@ type RecomputeDeadlinesParams struct {
 	ExposureField  string
 	ExposureValues []string
 	ExploitedDays  *int32
+	SecretDays     *int32
 	ServiceID      *string
 }
 
@@ -162,6 +167,7 @@ func (q *Queries) RecomputeDeadlines(ctx context.Context, arg RecomputeDeadlines
 		arg.ExposureField,
 		arg.ExposureValues,
 		arg.ExploitedDays,
+		arg.SecretDays,
 		arg.ServiceID,
 	)
 	if err != nil {

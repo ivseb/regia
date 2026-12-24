@@ -2,6 +2,10 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 24 dicembre 2026 · Segreti, configurazioni e immagini di base, non solo librerie
+
+**DevSecOps → Vulnerabilità** tratta allo stesso modo tutti i tipi di problema: librerie, immagini, segreti nel codice, errori, configurazioni e licenze. Ogni tipo mostra ciò che serve per correggerlo: per un segreto se funziona ancora, per una configurazione che cosa c'è e che cosa serve, per un'immagine di base quante vulnerabilità chiude aggiornarla. Scadenze, richieste di correzione, eccezioni, gate, avvisi, grafici e Conformità sono gli stessi. Un segreto che funziona ancora è urgente a ogni gravità e, di partenza, non si può accettare come rischio. Leggi [Non solo librerie](devsecops.md#non-solo-librerie).
+
 ## 24 dicembre 2026 · Mettere in piedi un'organizzazione da una pagina sola
 
 **Configurazione → Inizia da qui** non ha più schede. La prima volta chiede come volete lavorare e prepara da sola processi, comitati e norme, dopo averti fatto vedere che cosa cambia. Poi mostra un solo elenco: in alto che cosa fare adesso e perché, sotto tutto il resto con il suo stato. Ciò che non serve si mette da parte. L'ultimo passo prova l'iter con una richiesta finta. Chi amministra già un'altra organizzazione può partire dalla sua configurazione con **Come un'altra mia organizzazione**: persone, permessi, lavoro, budget e collegamenti esterni non si copiano. Le deleghe stanno in **Persone e accessi → Ruoli → Deleghe**. Chi ha DORA attiva non la perde più aggiungendo un altro punto di partenza. Leggi [Dal primo avvio al gruppo pilota](first-setup.md#chi-amministra-lorganizzazione).

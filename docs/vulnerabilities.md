@@ -11,7 +11,7 @@ Scegli origine e applicazione. In alto trovi due pulsanti con contatori. Aprili 
 | Domanda | Dove guardare | Unità |
 |---|---|---|
 | Che cosa gira e che prove ne abbiamo? | **Installazioni con analisi recente** | Una versione confermata per servizio e ambiente |
-| Quali criticità richiedono attenzione? | **Rilievi critici aperti** | Un rilievo per servizio e componente, anche se compare in più produzioni |
+| Quali criticità richiedono attenzione? | **CVE critiche aperte** | Un rilievo per servizio e componente, anche se compare in più produzioni |
 | Quale intervento fare? | **Tutto il lavoro**, in attesa di rilascio o decisioni | Una CVE per servizio, anche quando compare in più gruppi |
 
 Nei gruppi di lavoro le CVE di due servizi diversi contano due volte. Una riga può comprendere più CVE. Quando la stessa CVE compare in più gruppi dello stesso servizio, il totale la conta una volta nella prima categoria applicabile fra **da fare**, **senza correzione**, **in attesa di rilascio** e **decisa**. I rilievi del codice, della configurazione, dei segreti e delle licenze contano singolarmente.

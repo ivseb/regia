@@ -437,12 +437,15 @@ export type CodeFindingsParams = {
   severity: "critical" | "high" | "medium";
   max: number;
   require_scan: boolean;
+  /** Dei segreti contano solo quelli che funzionano ancora. */
+  valid_only: boolean;
 };
 export const CODE_FINDINGS_DEFAULTS: CodeFindingsParams = {
   categories: ["secret", "code"],
   severity: "high",
   max: 0,
   require_scan: false,
+  valid_only: false,
 };
 export const codeFindingsParams = (p: Record<string, unknown> | undefined): CodeFindingsParams => ({
   ...CODE_FINDINGS_DEFAULTS,

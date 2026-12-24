@@ -249,19 +249,22 @@ func (c *decisionCollector) vulnerabilities() {
 		case it.State == InterventionReady:
 			c.lateRelease(it)
 		case it.State != InterventionTodo:
-		case it.Kind == "secret":
-			d := Decision{Code: "secret", Name: it.Title, DueAt: it.DueAt, Urgent: true, Action: "assign", Panel: "vulnerabilities", Finding: it.ID}
+		case it.Kind == "secret" && !it.Test:
+			d := Decision{Code: "secret", N: it.Count, Name: it.Title, DueAt: it.DueAt, Urgent: true, Action: "assign", Panel: "vulnerabilities", Finding: it.FindingIDs[0]}
+			if it.Validity == "valid" {
+				d.Code = "live_secret"
+			}
 			if !it.InProgress {
 				c.out = append(c.out, d)
 			}
-		case it.Kind == "code" || it.Kind == "config" || it.Kind == "license":
+		case it.Kind == "secret" || it.Kind == "code" || it.Kind == "config" || it.Kind == "license":
 			if c.isSoon(it.DueAt) && !it.InProgress {
 				dues = append(dues, it)
 			}
 		case it.Kind == "vendor":
 			c.vendor(it)
 		case it.Kind == vulns.RemedyImage:
-			c.out = append(c.out, Decision{Code: "rebuild", N: it.Count, Critical: it.Critical, High: it.High, DueAt: it.DueAt, Urgent: it.KEV || c.isSoon(it.DueAt), Action: "rebuild_image", Panel: "vulnerabilities"})
+			c.out = append(c.out, Decision{Code: "rebuild", Name: it.Image, N: it.Count, Critical: it.Critical, High: it.High, DueAt: it.DueAt, Urgent: it.KEV || c.isSoon(it.DueAt), Action: "rebuild_image", Panel: "vulnerabilities"})
 		default:
 			libs = append(libs, it)
 		}
@@ -318,7 +321,7 @@ func (c *decisionCollector) mergeInterventions(code string, l []Intervention) {
 		it := l[0]
 		d.Name, d.Current, d.Version = it.Package, it.Current, it.Target
 		if it.Title != "" {
-			d.Name, d.Finding = it.Title, it.ID
+			d.Name, d.Finding = it.Title, it.FindingIDs[0]
 		}
 		if it.Update != nil && it.Update.State == "pending_approval" {
 			d.Action, d.Update = "renovate", it.Update.ID

@@ -40,18 +40,20 @@ func (q *Queries) ApprovalForStage(ctx context.Context, arg ApprovalForStagePara
 const blockingCounts = `-- name: BlockingCounts :one
 select
     (select count(*) from findings where application_element_id::text = any($1::text[]) and status = 'open' and severity in ('critical', 'high'))::bigint as cves,
+    (select count(*) from findings where application_element_id::text = any($1::text[]) and stage in ('open', 'taken', 'in_progress') and validity = 'valid')::bigint as valid_secrets,
     (select count(*) from vuln_exceptions where application_id::text = any($1::text[]) and status in ('pending', 'approved'))::bigint as waivers
 `
 
 type BlockingCountsRow struct {
-	Cves    int64
-	Waivers int64
+	Cves         int64
+	ValidSecrets int64
+	Waivers      int64
 }
 
 func (q *Queries) BlockingCounts(ctx context.Context, appIds []string) (BlockingCountsRow, error) {
 	row := q.db.QueryRow(ctx, blockingCounts, appIds)
 	var i BlockingCountsRow
-	err := row.Scan(&i.Cves, &i.Waivers)
+	err := row.Scan(&i.Cves, &i.ValidSecrets, &i.Waivers)
 	return i, err
 }
 

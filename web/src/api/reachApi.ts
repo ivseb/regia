@@ -14,6 +14,7 @@ export type Why =
   | "data"
   | "important"
   | "kev"
+  | "secret"
   | "shielded"
   | "restricted"
   | "unknown"
@@ -33,6 +34,8 @@ export type ReachProblem = {
   where: string[];
   /** Non viene dal controllo di una versione: una prova di sicurezza, il codice. */
   loose: boolean;
+  /** Un segreto nel codice che funziona ancora. */
+  live_secret: boolean;
 };
 /** Un aggiornamento da fare, o una correzione nel codice se il pacchetto manca. */
 export type Fix = {
@@ -43,6 +46,7 @@ export type Fix = {
   text: string;
   closes: number;
   kev: boolean;
+  live_secret: boolean;
   where: string[];
   loose: boolean;
 };

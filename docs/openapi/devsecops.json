@@ -7414,6 +7414,9 @@
           "kev": {
             "type": "boolean"
           },
+          "live_secret": {
+            "type": "boolean"
+          },
           "loose": {
             "type": "boolean"
           },
@@ -7439,6 +7442,7 @@
         "required": [
           "closes",
           "kev",
+          "live_secret",
           "loose",
           "package",
           "problem",
@@ -15055,6 +15059,9 @@
           "kev": {
             "type": "boolean"
           },
+          "live_secret": {
+            "type": "boolean"
+          },
           "loose": {
             "type": "boolean"
           },
@@ -15082,6 +15089,7 @@
           "due_at",
           "fixed_in",
           "kev",
+          "live_secret",
           "loose",
           "open",
           "package",
@@ -16336,6 +16344,19 @@
           },
           "id": {
             "type": "string"
+          },
+          "image": {
+            "type": "string"
+          },
+          "image_files": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "image_fixes": {
+            "format": "int64",
+            "type": "integer"
           },
           "jump": {
             "type": "string"
@@ -20282,6 +20303,9 @@
       },
       "VulnDetail": {
         "properties": {
+          "actual": {
+            "type": "string"
+          },
           "aliases": {
             "items": {
               "type": "string"
@@ -20320,6 +20344,9 @@
               "string",
               "null"
             ]
+          },
+          "base_image": {
+            "type": "string"
           },
           "category": {
             "type": "string"
@@ -20421,6 +20448,9 @@
             },
             "type": "array"
           },
+          "expected": {
+            "type": "string"
+          },
           "file": {
             "type": "string"
           },
@@ -20440,8 +20470,17 @@
             },
             "type": "array"
           },
+          "group": {
+            "type": "string"
+          },
           "id": {
             "type": "string"
+          },
+          "image_files": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "kev": {
             "type": "boolean"
@@ -20465,6 +20504,9 @@
                 "type": "null"
               }
             ]
+          },
+          "must_revoke": {
+            "type": "boolean"
           },
           "others": {
             "items": {
@@ -20493,6 +20535,9 @@
           },
           "phases": {
             "$ref": "#/components/schemas/Phases"
+          },
+          "platform": {
+            "type": "string"
           },
           "service": {
             "type": [
@@ -20549,6 +20594,12 @@
           "team_manual": {
             "type": "boolean"
           },
+          "test": {
+            "type": "boolean"
+          },
+          "tool_state": {
+            "type": "string"
+          },
           "updates": {
             "items": {
               "$ref": "#/components/schemas/VulnUpdate"
@@ -20560,6 +20611,9 @@
               "string",
               "null"
             ]
+          },
+          "validity": {
+            "type": "string"
           },
           "version": {
             "type": [
@@ -20603,6 +20657,7 @@
           "id",
           "kev",
           "layer",
+          "must_revoke",
           "others",
           "overdue",
           "package",
@@ -20667,6 +20722,9 @@
       },
       "VulnItem": {
         "properties": {
+          "actual": {
+            "type": "string"
+          },
           "application": {
             "type": [
               "string",
@@ -20699,6 +20757,9 @@
               "string",
               "null"
             ]
+          },
+          "base_image": {
+            "type": "string"
           },
           "category": {
             "type": "string"
@@ -20778,6 +20839,9 @@
               "null"
             ]
           },
+          "expected": {
+            "type": "string"
+          },
           "file": {
             "type": "string"
           },
@@ -20791,8 +20855,17 @@
               "null"
             ]
           },
+          "group": {
+            "type": "string"
+          },
           "id": {
             "type": "string"
+          },
+          "image_files": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "kev": {
             "type": "boolean"
@@ -20815,6 +20888,9 @@
               "string",
               "null"
             ]
+          },
+          "platform": {
+            "type": "string"
           },
           "service": {
             "type": [
@@ -20871,6 +20947,12 @@
           "team_manual": {
             "type": "boolean"
           },
+          "test": {
+            "type": "boolean"
+          },
+          "tool_state": {
+            "type": "string"
+          },
           "updates": {
             "items": {
               "$ref": "#/components/schemas/VulnUpdate"
@@ -20882,6 +20964,9 @@
               "string",
               "null"
             ]
+          },
+          "validity": {
+            "type": "string"
           },
           "version": {
             "type": [
@@ -21119,6 +21204,13 @@
           "second_person": {
             "type": "string"
           },
+          "secret_days": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "soon_days": {
             "format": "int64",
             "type": "integer"
@@ -21129,6 +21221,9 @@
               "string",
               "null"
             ]
+          },
+          "valid_secret_waivers": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -21145,8 +21240,10 @@
           "max_exception_days",
           "public_lists",
           "second_person",
+          "secret_days",
           "soon_days",
-          "updated_at"
+          "updated_at",
+          "valid_secret_waivers"
         ],
         "type": "object"
       },
@@ -21354,6 +21451,12 @@
           "id": {
             "type": "string"
           },
+          "image": {
+            "type": "string"
+          },
+          "image_file": {
+            "type": "string"
+          },
           "layer": {
             "type": "string"
           },
@@ -21367,6 +21470,9 @@
             "type": "string"
           },
           "summary": {
+            "type": "string"
+          },
+          "tool_state": {
             "type": "string"
           },
           "url": {

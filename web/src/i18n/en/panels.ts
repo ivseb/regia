@@ -87,6 +87,14 @@ export default {
   "panels.dec.hotfix.p": "The next release would bring the error back. It has to be carried over from branch {branch}.",
   "panels.dec.secret": "There is a secret written in the code",
   "panels.dec.secret.p": "{name}. It must be revoked, not just deleted.",
+  "panels.dec.live_secret": {
+    one: "There is a secret in the code that still works",
+    other: "There are {count} secrets in the code that still work",
+  },
+  "panels.dec.rebuild.image": {
+    one: "Updating {name} closes one vulnerability",
+    other: "Updating {name} closes {count} vulnerabilities",
+  },
   "panels.dec.vendor": {
     one: "{version} is out: it closes one vulnerability",
     other: "{version} is out: it closes {count} vulnerabilities",

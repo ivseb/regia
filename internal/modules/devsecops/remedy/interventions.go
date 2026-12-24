@@ -13,7 +13,6 @@ import (
 	"regia/internal/modules/devsecops/devboard"
 	"regia/internal/modules/devsecops/release"
 	"regia/internal/modules/devsecops/vulns"
-	"regia/internal/platform/sqlval"
 )
 
 // Interventi: le vulnerabilità viste da chi deve agire. Ogni vulnerabilità sta in un posto solo:
@@ -54,6 +53,7 @@ type Intervention struct {
 	Title string            `json:"title"` // il testo del rilievo, per ciò che non è una libreria
 	File  string            `json:"file"`
 	Line  int               `json:"line"`
+	InterventionExtra
 
 	// Count: le vulnerabilità che la riga chiude. Distinct: quelle non già contate in un'altra riga, per i totali.
 	Count       int             `json:"count"`
@@ -306,6 +306,7 @@ func (s *Service) addTodoInterventions(ctx context.Context, tx pgx.Tx, ib *inter
 		}
 		ib.sum(&it, rs)
 		it.ID, it.Package, it.Current, it.Target, it.Path, it.Jump, it.Notes = r.ID, r.Package, r.Current, r.Target, r.Path, r.Jump, r.Release
+		it.Image, it.ImageFiles, it.ImageFixes = r.Image, r.ImageFiles, r.ImageFixes
 		if r.Kind == vulns.RemedyLibrary {
 			it.Update = updateOf(b, r.Package)
 		}
@@ -375,8 +376,8 @@ func sortInterventions(items []Intervention) {
 		if d := rank[a.State] - rank[c.State]; d != 0 {
 			return d
 		}
-		if a.KEV != c.KEV {
-			if a.KEV {
+		if x, y := a.now(), c.now(); x != y {
+			if x {
 				return -1
 			}
 			return 1
@@ -483,41 +484,4 @@ func updateOf(b *devboard.BoardService, pkg string) *InterventionUpdate {
 		}
 	}
 	return best
-}
-
-// codeInterventions: segreti, codice, configurazione, licenze e rilievi a mano, uno per riga.
-func (s *Service) codeInterventions(ctx context.Context, tx pgx.Tx, actor engine.Actor, vf vulns.VulnFilter, by map[string]*devboard.BoardService,
-	base func(*devboard.BoardService, string, string) Intervention, out *InterventionList) error {
-	vf.Category, vf.Stage = "code", "open"
-	items, err := s.AllVulns(ctx, tx, actor, vf)
-	if err != nil {
-		return err
-	}
-	for _, v := range items {
-		b := by[sqlval.Deref(v.ServiceID)]
-		if b == nil {
-			continue
-		}
-		it := base(b, InterventionTodo, v.Category)
-		it.ID, it.Title, it.Package, it.File, it.Line, it.Count, it.MaxSeverity, it.DueAt, it.Overdue = v.ID, sqlval.Deref(v.Description), v.CVE, v.File, v.Line, 1, v.Severity, v.DueAt, v.Overdue
-		if it.Title == "" {
-			it.Title = v.CVE
-		}
-		if v.AssigneeID == nil {
-			it.free = vulns.VulnTally{v.ID: v.Severity}
-		}
-		it.Team, it.TeamID, it.FindingIDs, it.CVEs, it.CVECount, it.InProgress = v.Team, v.TeamID, []string{v.ID}, []string{v.CVE}, 1, v.Stage != "open"
-		countSeverity(&it, v.Severity)
-		out.Items = append(out.Items, it)
-	}
-	return nil
-}
-
-func countSeverity(it *Intervention, sev string) {
-	switch sev {
-	case "critical":
-		it.Critical++
-	case "high":
-		it.High++
-	}
 }

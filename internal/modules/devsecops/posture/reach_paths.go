@@ -99,9 +99,9 @@ func (a *ReachApp) judge(reached bool) {
 	if a.Grave == 0 {
 		return
 	}
-	kev, inOpen, allShielded := false, false, true
+	kev, live, inOpen, allShielded := false, false, false, true
 	for _, p := range a.Problems {
-		kev = kev || p.Kev
+		kev, live = kev || p.Kev, live || p.LiveSecret
 		if p.Open {
 			inOpen = true
 			allShielded = allShielded && p.Shielded
@@ -110,6 +110,10 @@ func (a *ReachApp) judge(reached bool) {
 	a.Priority, a.Why = a.exposed(reached, kev, inOpen && allShielded)
 	if kev {
 		a.Why = append(a.Why, WhyKev)
+	}
+	// Chi ha letto il codice può usare il segreto da dove vuole: non conta da dove si raggiunge l'applicazione.
+	if live {
+		a.Priority, a.Why = PriorityNow, append([]string{WhySecret}, a.Why...)
 	}
 	if a.Data {
 		a.Why = append(a.Why, WhyData)

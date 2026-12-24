@@ -92,6 +92,10 @@ export type Policy = {
   exploited_days: number | null;
   /** Regia guarda da sola gli elenchi pubblici dei problemi usati in attacchi. */
   public_lists: boolean;
+  /** Giorni per revocare un segreto ancora valido; null = vale la tabella. */
+  secret_days: number | null;
+  /** Un segreto ancora valido si può mettere in eccezione. */
+  valid_secret_waivers: boolean;
   updated_at: string | null;
   default: boolean;
 };
@@ -131,7 +135,11 @@ export type Preview = {
   apps: { key: string; name: string; overdue: number; now: number }[];
 };
 
+export type FindingKind = "library" | "image" | "secret" | "code" | "config" | "license" | "manual";
+
 export type Filters = {
+  /** Il tipo di problema; «all» tutti, vuoto solo librerie e immagini. */
+  category?: FindingKind | "all" | "";
   team?: string;
   application?: string;
   severity?: string;
@@ -199,6 +207,19 @@ export type Item = {
   closed_change?: string;
   /** Gli ambienti in cui gira adesso una versione del servizio che la contiene (solo nell'elenco). */
   where?: { environment: string; version: string; production: boolean }[];
+  /** vulnerability, secret, code, config, license. Ciò che segue dipende dal tipo. */
+  category?: string;
+  file?: string;
+  line?: number;
+  validity?: string;
+  base_image?: string;
+  image_files?: string[];
+  expected?: string;
+  actual?: string;
+  platform?: string;
+  group?: string;
+  test?: boolean;
+  tool_state?: string;
   /** Gli aggiornamenti delle dipendenze aperti sullo stesso servizio che toccano il suo pacchetto (solo nell'elenco):
    *  ref è il riferimento della pull request, to la versione verso cui porta il pacchetto (se nota). */
   updates?: { ref: string; title: string; url: string | null; to: string }[];
@@ -253,6 +274,8 @@ export type PlanStep = {
 };
 export type Detail = Item & {
   event_page?: { total: number };
+  /** Un segreto che funziona ancora, con regole che non ammettono un'eccezione. */
+  must_revoke?: boolean;
   aliases: string[];
   events: VEvent[];
   exceptions: Exception[];

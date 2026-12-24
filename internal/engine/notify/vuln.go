@@ -35,6 +35,8 @@ func releaseEvent(payload map[string]any) string {
 		return "app_exploited_accepted"
 	case event == "app_exploited" && payload["due"] == nil:
 		return "app_exploited_undated"
+	case event == "app_secrets" && payload["due"] == nil:
+		return "app_secrets_undated"
 	case event == "release_unapproved" && count > 1:
 		return "releases_of_app"
 	case event == "release_unapproved" && flag("asked"):
@@ -63,6 +65,13 @@ func SecurityLink(payload map[string]any) string {
 			return "/devsecops/posture?all=1&open=unapproved"
 		}
 		return ""
+	case "app_secrets":
+		if security {
+			return "/devsecops/vulnerabilities?category=secret&view=list"
+		}
+		return "/my-applications"
+	case "apps_secrets":
+		return "/devsecops/vulnerabilities?category=secret&view=list"
 	case "app_exploited":
 		// Un rischio accettato non è fra i problemi da correggere: si apre dove si può decidere di nuovo.
 		accepted, _ := payload["accepted"].(bool)

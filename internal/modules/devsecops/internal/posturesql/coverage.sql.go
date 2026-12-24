@@ -147,7 +147,8 @@ const serviceControls = `-- name: ServiceControls :many
 select s.id::text as id, s.name, s.application_element_id::text as application_id,
   (select max(r.scanned_at) from vuln_reports r where r.tenant_id = s.tenant_id and r.service_id = s.id)::timestamptz as libraries_at,
   (select max(c.scanned_at) from code_scans c where c.tenant_id = s.tenant_id and c.service_id = s.id and c.category = 'code')::timestamptz as code_at,
-  (select max(c.scanned_at) from code_scans c where c.tenant_id = s.tenant_id and c.service_id = s.id and c.category = 'secret')::timestamptz as secrets_at
+  (select max(c.scanned_at) from code_scans c where c.tenant_id = s.tenant_id and c.service_id = s.id and c.category = 'secret')::timestamptz as secrets_at,
+  (select max(c.scanned_at) from code_scans c where c.tenant_id = s.tenant_id and c.service_id = s.id and c.category = 'config')::timestamptz as config_at
 from application_release_services s
 where s.archived_at is null and s.application_element_id = any($1::uuid[]) order by s.name, s.id
 `
@@ -159,6 +160,7 @@ type ServiceControlsRow struct {
 	LibrariesAt   pgtype.Timestamptz
 	CodeAt        pgtype.Timestamptz
 	SecretsAt     pgtype.Timestamptz
+	ConfigAt      pgtype.Timestamptz
 }
 
 // L'ultimo esito di ogni controllo automatico per servizio; nullo se non è mai arrivato.
@@ -178,6 +180,7 @@ func (q *Queries) ServiceControls(ctx context.Context, ids []string) ([]ServiceC
 			&i.LibrariesAt,
 			&i.CodeAt,
 			&i.SecretsAt,
+			&i.ConfigAt,
 		); err != nil {
 			return nil, err
 		}

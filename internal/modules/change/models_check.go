@@ -86,7 +86,7 @@ func (s *Service) condFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, 
 }
 
 // conditionFacts calcola i fatti dei modelli: applicazione.criticita e applicazione.esposizione (una voce per
-// applicazione toccata), open_blocking_cves, open_waivers, green_pipeline_controls, post_review.
+// applicazione toccata), open_blocking_cves, open_valid_secrets, open_waivers, green_pipeline_controls, post_review.
 // tipo_intervento è un campo del change e arriva con gli altri campi.
 func (s *Service) conditionFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, set func(key string, vals ...any)) error {
 	q := changemgmtsql.New(tx)
@@ -132,6 +132,7 @@ func (s *Service) conditionFacts(ctx context.Context, tx pgx.Tx, el *engine.Elem
 		return err
 	}
 	set("open_blocking_cves", int(blocking.Cves))
+	set("open_valid_secrets", int(blocking.ValidSecrets))
 	set("open_waivers", int(blocking.Waivers))
 	// Controlli della pipeline: l'ultimo esito di ogni servizio delle applicazioni è «passed» (ce n'è almeno uno).
 	checks, err := q.PipelineChecks(ctx, appIDs)
@@ -154,7 +155,8 @@ func describeModelFacts(eng *engine.Service) {
 	eng.DescribeFacts(TypeKey,
 		engine.FactInfo{Key: "application.criticality", Name: "Criticità delle applicazioni toccate", Kind: "text", Values: []string{"low", "medium", "high", "critical"}, ValueNames: engine.CriticalityValueNames},
 		engine.FactInfo{Key: "application.exposure", Name: "Esposizione delle applicazioni toccate", Kind: "text", Values: []string{"exposed", "internal"}, ValueNames: map[string]string{"exposed": "esposte", "internal": "interne"}},
-		engine.FactInfo{Key: "open_blocking_cves", Name: "Vulnerabilità gravi ancora aperte nelle applicazioni toccate", Kind: "number", Example: "0"},
+		engine.FactInfo{Key: "open_blocking_cves", Name: "Problemi di sicurezza gravi, di ogni tipo, ancora aperti nelle applicazioni toccate", Kind: "number", Example: "0"},
+		engine.FactInfo{Key: "open_valid_secrets", Name: "Segreti che funzionano ancora nel codice delle applicazioni toccate", Kind: "number", Example: "0"},
 		engine.FactInfo{Key: "open_waivers", Name: "Deroghe alle vulnerabilità ancora aperte", Kind: "number", Example: "0"},
 		engine.FactInfo{Key: "green_pipeline_controls", Name: "Gli ultimi controlli della pipeline sono tutti passati", Kind: "bool", Values: yn},
 		engine.FactInfo{Key: "post_review", Name: "Esito della revisione a posteriori del CAB", Kind: "text", Values: []string{"da fare", "confermata", "negativa"}},

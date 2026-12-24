@@ -14,6 +14,7 @@ export type Decisione = {
     | "waiting"
     | "hotfix"
     | "secret"
+    | "live_secret"
     | "vendor"
     | "due"
     | "rebuild"
@@ -303,6 +304,14 @@ export type Intervento = {
   title: string;
   file: string;
   line: number;
+  /** Per un segreto: valid, invalid, unknown. test: sta solo in file di prova. */
+  validity?: string;
+  test?: boolean;
+  /** I punti da correggere: i primi, se sono tanti. */
+  places?: { id: string; file: string; line: number; expected?: string; actual?: string }[];
+  image?: string;
+  image_files?: string[];
+  image_fixes?: number;
   count: number;
   /** Quelle non già contate in un'altra riga: si sommano per i totali. */
   distinct: number;

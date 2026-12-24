@@ -45,7 +45,10 @@ func readVulns(ctx context.Context, tx pgx.Tx, fl VulnFilter, where string, args
 		}
 		out = append(out, v)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, fillExtras(ctx, tx, out)
 }
 
 // vulnOrder è l'ordine dell'elenco: senza una scelta, prima le scadenze più vicine e poi le più gravi.

@@ -52,6 +52,17 @@ type CodeFinding struct {
 	Line     int    `json:"line,omitempty"`
 	Summary  string `json:"summary,omitempty"`
 	URL      string `json:"url,omitempty"`
+	// Validity: per un segreto, se funziona ancora (valid, invalid, unknown). Il valore non si manda mai.
+	Validity string `json:"validity,omitempty"`
+	// Expected e Actual: per una configurazione, che cosa ci dovrebbe essere e che cosa c'è.
+	Expected string `json:"expected,omitempty"`
+	Actual   string `json:"actual,omitempty"`
+	Platform string `json:"platform,omitempty"` // Dockerfile, Terraform, Kubernetes…
+	Group    string `json:"group,omitempty"`    // l'argomento della regola
+	// ToolState: che cosa ne ha deciso chi usa lo strumento (not_exploitable, confirmed…). Regia lo mostra e basta.
+	ToolState string `json:"tool_state,omitempty"`
+	// Fingerprint: un identificativo che resta lo stesso se la riga si sposta. Facoltativo.
+	Fingerprint string `json:"fingerprint,omitempty"`
 }
 
 // CodeScan è il risultato di un'analisi di una categoria. Report è un file SARIF 2.1.0; in alternativa

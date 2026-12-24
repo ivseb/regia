@@ -9,7 +9,7 @@ export default {
   "cveOps.title": "Installazioni e scadenze delle criticità",
   "cveOps.installs": "Installazioni con analisi recente · {n} su {total}",
   "cveOps.missing": "Da verificare · {n}",
-  "cveOps.critical": "Rilievi critici aperti · {n}",
+  "cveOps.critical": "CVE critiche aperte · {n}",
   "cveOps.overview": "Confronto 48 h · {soon} in scadenza · {late} in ritardo",
   "cveOps.scope":
     "Dati al {at}. Valgono i filtri di origine e applicazione. Le viste del lavoro qui sotto hanno conteggi propri.",

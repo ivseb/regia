@@ -98,6 +98,30 @@ func (q *Queries) ApplicationRefsByIDs(ctx context.Context, ids []string) ([]App
 	return items, nil
 }
 
+const codeFindingCounts = `-- name: CodeFindingCounts :one
+select (count(*) filter (where validity = 'valid'))::bigint as valid_secrets,
+  (count(*) filter (where category <> 'vulnerability' and due_at < $1))::bigint as overdue from findings
+where application_element_id = any($2::uuid[]) and stage in ('open','taken','in_progress')
+and not exists (select 1 from services sa where sa.tenant_id = findings.tenant_id and sa.id = findings.service_id and sa.archived_at is not null)
+`
+
+type CodeFindingCountsParams struct {
+	Now    *time.Time
+	AppIds []string
+}
+
+type CodeFindingCountsRow struct {
+	ValidSecrets int64
+	Overdue      int64
+}
+
+func (q *Queries) CodeFindingCounts(ctx context.Context, arg CodeFindingCountsParams) (CodeFindingCountsRow, error) {
+	row := q.db.QueryRow(ctx, codeFindingCounts, arg.Now, arg.AppIds)
+	var i CodeFindingCountsRow
+	err := row.Scan(&i.ValidSecrets, &i.Overdue)
+	return i, err
+}
+
 const deleteEffectivenessRule = `-- name: DeleteEffectivenessRule :exec
 delete from grc_effectiveness_rules where control_element_id = $1
 `

@@ -11,6 +11,7 @@ export type ChartBy =
   | "month"
   | "application"
   | "severity"
+  | "type"
   | "signal"
   | "project"
   | "program"
@@ -58,7 +59,7 @@ export const OPTIONS: Record<ChartSource, Options> = {
     without: { estimate: ["month", "person"] },
     months: 3,
   },
-  vulnerabilities: { measures: ["count", "age"], by: ["application", "severity", "team", "month"] },
+  vulnerabilities: { measures: ["count", "age"], by: ["application", "severity", "type", "team", "month"] },
 };
 
 /** Le misure che sono una percentuale di un intero. */

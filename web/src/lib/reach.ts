@@ -29,6 +29,7 @@ export const priorityRank = (p: Priority): number => ORDER.indexOf(p);
 
 /** Al più tre motivi: prima ciò che la rende urgente, poi da dove si raggiunge. */
 const WEIGHT: Why[] = [
+  "secret",
   "kev",
   "open",
   "reached",

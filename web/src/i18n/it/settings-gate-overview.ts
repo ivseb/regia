@@ -50,6 +50,7 @@ export default {
     one: "nel codice c’è più di {count} rilievo di gravità {sev} ({what})",
     other: "nel codice ci sono più di {count} rilievi di gravità {sev} ({what})",
   },
+  "settings.gatevista.if.validOnly": "dei segreti contano solo quelli che funzionano ancora",
   "settings.gatevista.if.noCodeScan": "il codice della versione non è stato analizzato",
   "settings.gatevista.if.noChange": "manca il change",
   "settings.gatevista.if.change": "il change non è autorizzato",
@@ -114,8 +115,9 @@ export default {
   "settings.gatevista.giorni": { one: "{count} giorno", other: "{count} giorni" },
   "settings.gatevista.daysFrom": "da {a} a {b} giorni",
   "settings.gatevista.defaultDeadlines":
-    "Scadenze per chiudere le CVE (valori di partenza, mai personalizzati) a seconda della criticità dell'applicazione:",
-  "settings.gatevista.scadenze": "Scadenze per chiudere le CVE, a seconda della criticità dell'applicazione:",
+    "Scadenze per correggere i problemi di sicurezza (valori di partenza, mai personalizzati) a seconda della criticità dell'applicazione:",
+  "settings.gatevista.scadenze":
+    "Scadenze per correggere i problemi di sicurezza, a seconda della criticità dell'applicazione:",
   "settings.gatevista.sev.critical": "critica",
   "settings.gatevista.sev.high": "alta",
   "settings.gatevista.sev.medium": "media",

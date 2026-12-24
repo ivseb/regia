@@ -88,6 +88,14 @@ export default {
   "panels.dec.hotfix.p": "Col prossimo rilascio l'errore tornerebbe. Va riportata dal ramo {branch}.",
   "panels.dec.secret": "C'è un segreto scritto nel codice",
   "panels.dec.secret.p": "{name}. Va revocato, non solo cancellato.",
+  "panels.dec.live_secret": {
+    one: "C'è un segreto ancora valido nel codice",
+    other: "Ci sono {count} segreti ancora validi nel codice",
+  },
+  "panels.dec.rebuild.image": {
+    one: "Aggiornare {name} chiude una vulnerabilità",
+    other: "Aggiornare {name} chiude {count} vulnerabilità",
+  },
   "panels.dec.vendor": {
     one: "È uscita la {version}: chiude una vulnerabilità",
     other: "È uscita la {version}: chiude {count} vulnerabilità",

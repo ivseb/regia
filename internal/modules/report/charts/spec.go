@@ -40,6 +40,7 @@ const (
 	ByMonth       = "month"
 	ByApplication = "application"
 	BySeverity    = "severity"
+	ByType        = "type"
 	BySignal      = "signal"
 	ByProject     = "project"
 	ByProgram     = "program"
@@ -82,7 +83,7 @@ var allowed = map[string]choices{
 	},
 	SourceVulnerabilities: {
 		measures: []string{MeasureCount, MeasureAge},
-		groups:   []string{ByApplication, BySeverity, ByTeam, ByMonth},
+		groups:   []string{ByApplication, BySeverity, ByType, ByTeam, ByMonth},
 	},
 	SourceProjects: {
 		measures: []string{MeasureCount, MeasureLate, MeasureSpent},

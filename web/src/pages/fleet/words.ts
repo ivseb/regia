@@ -8,6 +8,7 @@ import type { FleetApp } from "../../api/fleetApi";
 import { names } from "../reach/parts";
 
 export function fixText(f: Fix): string {
+  if (f.live_secret) return tr("fleet.fix.secret", { text: f.text });
   if (!f.package) return tr("fleet.fix.code", { text: f.text });
   return f.to
     ? tr("fleet.fix.update", { package: f.package, version: f.to })

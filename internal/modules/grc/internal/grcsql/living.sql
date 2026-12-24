@@ -29,6 +29,12 @@ select (count(*) filter (where severity = 'critical'))::bigint as critical, coun
 where application_element_id = any(sqlc.arg(app_ids)::uuid[]) and stage in ('open','taken','in_progress') and due_at is not null and due_at < sqlc.arg(now)
 and not exists (select 1 from services sa where sa.tenant_id = findings.tenant_id and sa.id = findings.service_id and sa.archived_at is not null);
 
+-- name: CodeFindingCounts :one
+select (count(*) filter (where validity = 'valid'))::bigint as valid_secrets,
+  (count(*) filter (where category <> 'vulnerability' and due_at < sqlc.arg(now)))::bigint as overdue from findings
+where application_element_id = any(sqlc.arg(app_ids)::uuid[]) and stage in ('open','taken','in_progress')
+and not exists (select 1 from services sa where sa.tenant_id = findings.tenant_id and sa.id = findings.service_id and sa.archived_at is not null);
+
 -- name: GateOutcomeCounts :one
 select (count(*) filter (where outcome = 'pass'))::bigint as passed, (count(*) filter (where outcome = 'fail'))::bigint as failed
 from gate_decisions where application_element_id = any(sqlc.arg(app_ids)::uuid[]) and created_at >= sqlc.arg(since);

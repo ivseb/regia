@@ -23,7 +23,11 @@ export function cveNotice(items: WithAlert[] | null | undefined, max = 3): { des
 }
 
 /** Il minimo di una vulnerabilità per accorpare la stessa CVE ripetuta su più pacchetti. */
-export type ConCVE = { id: string; cve: string; service_id: string | null; stage: string; package: string | null };
+export type ConCVE = { id: string; cve: string; service_id: string | null; stage: string; package: string | null } & {
+  /** Più rilievi della stessa regola nel codice sono lavori diversi; lo stesso problema in due immagini anche. */
+  category?: string;
+  base_image?: string;
+};
 
 /**
  * Accorpa nell'elenco le righe che sono la stessa CVE sullo stesso servizio e nello stesso stadio
@@ -34,11 +38,11 @@ export function mergeSameCVE<T extends ConCVE>(items: T[] | null | undefined): {
   const out: { principale: T; altri: T[] }[] = [];
   const at = new Map<string, number>();
   for (const it of items ?? []) {
-    if (!it.service_id) {
+    if (!it.service_id || (it.category && it.category !== "vulnerability")) {
       out.push({ principale: it, altri: [] });
       continue;
     }
-    const key = `${it.cve}|${it.service_id}|${it.stage}`;
+    const key = `${it.cve}|${it.service_id}|${it.stage}|${it.base_image ?? ""}`;
     const i = at.get(key);
     if (i === undefined) {
       at.set(key, out.length);

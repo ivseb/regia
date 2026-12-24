@@ -14,12 +14,14 @@ import (
 const groupOpenVulns = `-- name: GroupOpenVulns :many
 with v as (
   select f.first_seen,
-    (case when f.cve <> '' then hashtextextended(coalesce(f.service_id, f.application_element_id)::text || '|' || f.cve, 0)
+    (case when f.cve <> '' and f.category = 'vulnerability' then hashtextextended(coalesce(f.service_id, f.application_element_id)::text || '|' || f.cve, 0)
       else hashtextextended(f.id::text, 0) end) as vuln,
     (case $2::text
       when 'application' then coalesce(f.application_element_id::text, '')
       when 'team' then coalesce(f.team_id::text, '')
       when 'severity' then f.severity::text
+      when 'type' then case when f.source like 'manual:%' then 'manual' when f.category <> 'vulnerability' then f.category
+        when f.layer = 'image' then 'image' else 'library' end
       when 'month' then case when to_char(f.first_seen at time zone $3::text, 'YYYY-MM') < $4::text
         then $5::text else to_char(f.first_seen at time zone $3::text, 'YYYY-MM') end
       else '' end)::text as id,
@@ -28,7 +30,7 @@ with v as (
   left join elements ae on ae.tenant_id = f.tenant_id and ae.id = f.application_element_id
   left join org_units t on t.tenant_id = f.tenant_id and t.id = f.team_id
   left join services sv on sv.tenant_id = f.tenant_id and sv.id = f.service_id
-  where f.severity <> 'info' and f.category = 'vulnerability' and f.stage in ('open', 'taken', 'in_progress')
+  where f.severity <> 'info' and (f.category = 'vulnerability' or $2::text = 'type') and f.stage in ('open', 'taken', 'in_progress')
     and (sv.id is null or sv.archived_at is null)
     and not exists (select 1 from elements hx where hx.tenant_id = f.tenant_id and hx.id in (f.application_element_id, sv.application_element_id)
       and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id))
@@ -64,7 +66,8 @@ type GroupOpenVulnsRow struct {
 
 // Le vulnerabilità da correggere per gruppo, più la riga del totale (is_total). Contano quelle che la persona vede,
 // con le regole di VulnFilter.Where e di VulnKey: una CVE in più pacchetti dello stesso servizio vale una volta. Ciò che
-// è stato scoperto prima di first_month (AAAA-MM) si somma nel gruppo earlier.
+// è stato scoperto prima di first_month (AAAA-MM) si somma nel gruppo earlier. Per tipo contano anche segreti, codice,
+// configurazioni e licenze: negli altri raggruppamenti si parla di librerie e immagini.
 func (q *Queries) GroupOpenVulns(ctx context.Context, arg GroupOpenVulnsParams) ([]GroupOpenVulnsRow, error) {
 	rows, err := q.db.Query(ctx, groupOpenVulns,
 		arg.Now,

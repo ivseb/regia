@@ -19,6 +19,7 @@ non ce n'è nessuna, tutte le applicazioni), in `internal/modules/grc/controls/l
 | Fatto | Da dove |
 | --- | --- |
 | `vuln_critical_overdue`, `vuln_overdue` | `findings` aperti con `due_at` passata (stesse fasi di `devsecops/vulnfacts.go`) |
+| `secrets_valid`, `code_overdue` | `findings` aperti con `validity = 'valid'`; quelli che non sono CVE con `due_at` passata |
 | `gates_passed_90d`, `gates_failed_90d` | `gate_decisions` degli ultimi 90 giorni |
 | `releases_approved_90d`, `releases_without_sbom` | `releases` in produzione degli ultimi 90 giorni, con o senza `sboms` della stessa versione |
 | `access_review_days` | ultima evidenza valida del collettore `iam.access_review` (assente se non c'è) |

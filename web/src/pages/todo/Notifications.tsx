@@ -629,6 +629,16 @@ export function Describe({ n }: { n: Notification }) {
           );
         case "apps_exploited":
           return <>{t("posture.notif.exploitedMany", { count })}</>;
+        case "app_secrets":
+          return (
+            <Rich
+              k={p.due ? "posture.notif.secrets" : "posture.notif.secretsUndated"}
+              params={{ count, date: str(p.due) }}
+              slots={{ key }}
+            />
+          );
+        case "apps_secrets":
+          return <>{t("posture.notif.secretsMany", { count })}</>;
         case "release_unapproved":
           return count > 1 ? (
             <Rich k="posture.notif.unapprovedOfApp" params={{ count }} slots={{ key }} />
@@ -682,6 +692,8 @@ export function Describe({ n }: { n: Notification }) {
 /** Un avviso che nomina un'applicazione ne apre la scheda; la sicurezza apre la sua pagina quando deve decidere lì. */
 const opensReach = ({ payload: p }: Notification) =>
   p.event === "apps_opened" || (p.event === "app_opened" && !!p.security && !!p.waiting);
+const opensSecrets = ({ payload: p }: Notification) =>
+  p.event === "apps_secrets" || (p.event === "app_secrets" && !!p.security);
 /** La riga di «Sicurezza in sintesi» che un avviso apre. */
 function postureLine({ payload: p }: Notification): "unapproved" | "exploited" | "expiring" | undefined {
   if (p.event === "releases_unapproved" || (p.event === "release_unapproved" && p.security)) return "unapproved";
@@ -901,7 +913,8 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
           {body}
         </Link>
       ) : n.kind === "vulnerability" &&
-        (n.payload.event === "security_ask" || (n.payload.event === "app_exploited" && !n.payload.security)) ? (
+        (n.payload.event === "security_ask" ||
+          (["app_exploited", "app_secrets"].includes(str(n.payload.event)) && !n.payload.security)) ? (
         <Link to="/my-applications" className={cls} onClick={() => onOpen(n)}>
           {body}
         </Link>
@@ -922,6 +935,15 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
         <Link
           to="/devsecops/reach"
           search={n.payload.waiting ? { view: "missing" } : { all: true }}
+          className={cls}
+          onClick={() => onOpen(n)}
+        >
+          {body}
+        </Link>
+      ) : opensSecrets(n) ? (
+        <Link
+          to="/devsecops/vulnerabilities"
+          search={{ view: "list", category: "secret" }}
           className={cls}
           onClick={() => onOpen(n)}
         >

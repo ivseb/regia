@@ -62,9 +62,13 @@ type VulnPolicy struct {
 	// ExploitedDays: giorni per correggere un problema già usato in attacchi; vuoto = vale la tabella.
 	ExploitedDays *int `json:"exploited_days"`
 	// PublicLists: Regia guarda da sola gli elenchi pubblici dei problemi usati in attacchi (MarkExploited).
-	PublicLists bool       `json:"public_lists"`
-	UpdatedAt   *time.Time `json:"updated_at"`
-	Default     bool       `json:"default"`
+	PublicLists bool `json:"public_lists"`
+	// SecretDays: giorni per revocare un segreto ancora valido; vuoto = vale la tabella.
+	SecretDays *int `json:"secret_days"`
+	// ValidSecretWaivers: un segreto ancora valido si può mettere in eccezione. Di partenza no: si revoca.
+	ValidSecretWaivers bool       `json:"valid_secret_waivers"`
+	UpdatedAt          *time.Time `json:"updated_at"`
+	Default            bool       `json:"default"`
 }
 
 func ip(n int) *int { return &n }
@@ -127,6 +131,7 @@ func LoadVulnPolicy(ctx context.Context, tx pgx.Tx) (VulnPolicy, error) {
 	p.DoraPercent, p.ExposedPercent, p.ExposureValues, p.SoonDays, p.AutoAssign = int(row.DoraPercent), int(row.ExposedPercent), row.ExposureValues, int(row.SoonDays), row.AutoAssign
 	p.ExceptionNoticeDays, p.MaxExceptionDays, p.UpdatedAt = int(row.ExceptionNoticeDays), int(row.MaxExceptionDays), &row.UpdatedAt
 	p.SecondPerson, p.ExploitedDays, p.PublicLists = row.SecondPerson, intOf(row.ExploitedDays), row.PublicLists
+	p.SecretDays, p.ValidSecretWaivers = intOf(row.SecretDays), row.ValidSecretWaivers
 	p.Default = false
 	p.ExposureField = sqlval.Deref(row.ExposureField)
 	p.Matrix = nil
@@ -165,6 +170,9 @@ func (p *VulnPolicy) validate(ctx context.Context, tx pgx.Tx) error {
 	}
 	if p.ExploitedDays != nil && (*p.ExploitedDays < 1 || *p.ExploitedDays > 90) {
 		return engine.OutOfRange("exploited_days", 1, 90, "i problemi già usati in attacchi si correggono in 1-90 giorni")
+	}
+	if p.SecretDays != nil && (*p.SecretDays < 1 || *p.SecretDays > 90) {
+		return engine.OutOfRange("secret_days", 1, 90, "un segreto ancora valido si revoca in 1-90 giorni")
 	}
 	if p.SecondPerson == "" {
 		p.SecondPerson = SecondPersonOff
@@ -294,7 +302,8 @@ func (s *Service) SaveVulnPolicy(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err := coresql.New(tx).SaveVulnPolicyRow(ctx, coresql.SaveVulnPolicyRowParams{Matrix: rawM, DoraPercent: int32(in.DoraPercent), ExposedPercent: int32(in.ExposedPercent),
 		ExposureField: core.IngestOptional(in.ExposureField), ExposureValues: in.ExposureValues, SoonDays: int32(in.SoonDays), AutoAssign: in.AutoAssign,
 		ExceptionNoticeDays: int32(in.ExceptionNoticeDays), MaxExceptionDays: int32(in.MaxExceptionDays), Escalation: rawE, UpdatedBy: core.IngestOptional(actor.MemberID),
-		SecondPerson: in.SecondPerson, Now: s.NowUTC(), ExploitedDays: int32Of(in.ExploitedDays), PublicLists: in.PublicLists}); err != nil {
+		SecondPerson: in.SecondPerson, Now: s.NowUTC(), ExploitedDays: int32Of(in.ExploitedDays), PublicLists: in.PublicLists,
+		SecretDays: int32Of(in.SecretDays), ValidSecretWaivers: in.ValidSecretWaivers}); err != nil {
 		return VulnPolicy{}, 0, err
 	}
 	pol, err := LoadVulnPolicy(ctx, tx)
@@ -326,7 +335,7 @@ func (s *Service) RecomputeDue(ctx context.Context, tx pgx.Tx, p VulnPolicy, ser
 		return 0, err
 	}
 	n, err := vulnsql.New(tx).RecomputeDeadlines(ctx, vulnsql.RecomputeDeadlinesParams{AutoAssign: p.AutoAssign, Matrix: raw, DoraPercent: int32(p.DoraPercent),
-		ExposedPercent: int32(p.ExposedPercent), ExposureField: p.ExposureField, ExposureValues: p.ExposureValues, ExploitedDays: int32Of(p.ExploitedDays), ServiceID: core.IngestOptional(serviceID)})
+		ExposedPercent: int32(p.ExposedPercent), ExposureField: p.ExposureField, ExposureValues: p.ExposureValues, ExploitedDays: int32Of(p.ExploitedDays), SecretDays: int32Of(p.SecretDays), ServiceID: core.IngestOptional(serviceID)})
 	return int(n), err
 }
 
@@ -403,7 +412,7 @@ func (s *Service) previewTotals(ctx context.Context, tx pgx.Tx, p VulnPolicy) (m
 		return nil, tot, err
 	}
 	rows, err := vulnsql.New(tx).DeadlinePreview(ctx, vulnsql.DeadlinePreviewParams{Matrix: raw, DoraPercent: int32(p.DoraPercent), ExposedPercent: int32(p.ExposedPercent),
-		ExposureField: p.ExposureField, ExposureValues: p.ExposureValues, ExploitedDays: int32Of(p.ExploitedDays), Now: s.NowUTC(), SoonDays: int32(p.SoonDays)})
+		ExposureField: p.ExposureField, ExposureValues: p.ExposureValues, ExploitedDays: int32Of(p.ExploitedDays), SecretDays: int32Of(p.SecretDays), Now: s.NowUTC(), SoonDays: int32(p.SoonDays)})
 	if err != nil {
 		return nil, tot, err
 	}
@@ -456,7 +465,7 @@ func (s *Service) PreviewVulnPolicy(ctx context.Context, tx pgx.Tx, actor engine
 		return nil, err
 	}
 	apps, err := vulnsql.New(tx).DeadlinePreviewApplications(ctx, vulnsql.DeadlinePreviewApplicationsParams{Matrix: raw, DoraPercent: int32(in.DoraPercent),
-		ExposedPercent: int32(in.ExposedPercent), ExposureField: in.ExposureField, ExposureValues: in.ExposureValues, ExploitedDays: int32Of(in.ExploitedDays), Now: s.NowUTC()})
+		ExposedPercent: int32(in.ExposedPercent), ExposureField: in.ExposureField, ExposureValues: in.ExposureValues, ExploitedDays: int32Of(in.ExploitedDays), SecretDays: int32Of(in.SecretDays), Now: s.NowUTC()})
 	if err != nil {
 		return nil, err
 	}

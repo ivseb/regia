@@ -26,7 +26,7 @@ import (
 
 // LivingFacts sono i fatti che una regola può usare, nell'ordine in cui si offrono.
 var LivingFacts = []string{
-	"vuln_critical_overdue", "vuln_overdue", "gates_passed_90d", "gates_failed_90d",
+	"vuln_critical_overdue", "vuln_overdue", "secrets_valid", "code_overdue", "gates_passed_90d", "gates_failed_90d",
 	"releases_approved_90d", "releases_without_sbom", "access_review_days", "valid_evidence", "expired_evidence",
 }
 
@@ -262,6 +262,11 @@ func (s *Service) livingFactValues(ctx context.Context, tx pgx.Tx, m *coverage.M
 		return nil, err
 	}
 	out["vuln_critical_overdue"], out["vuln_overdue"] = float64(over.Critical), float64(over.Total)
+	code, err := q.CodeFindingCounts(ctx, grcsql.CodeFindingCountsParams{AppIds: ids, Now: &now})
+	if err != nil {
+		return nil, err
+	}
+	out["secrets_valid"], out["code_overdue"] = float64(code.ValidSecrets), float64(code.Overdue)
 	since := now.AddDate(0, 0, -livingWindowDays)
 	gates, err := q.GateOutcomeCounts(ctx, grcsql.GateOutcomeCountsParams{AppIds: ids, Since: since})
 	if err != nil {

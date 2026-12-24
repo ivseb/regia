@@ -67,6 +67,11 @@ type Remedy struct {
 	Release *core.ReleaseLink `json:"release"`
 	// Path: come il pacchetto arriva nel servizio (diretta, transitiva, non disponibile).
 	Path *DepPath `json:"path"`
+	// Image: l'immagine di base da cambiare, se si sa; ImageFiles i file che la usano; ImageFixes quanti dei suoi problemi
+	// hanno già una correzione pubblicata.
+	Image      string   `json:"image,omitempty"`
+	ImageFiles []string `json:"image_files,omitempty"`
+	ImageFixes int      `json:"image_fixes,omitempty"`
 }
 
 // RemedyList è la risposta di GET …/vuln/remedies.
@@ -94,6 +99,8 @@ type RemedyRow struct {
 	ServiceID, Service                           string
 	AppID, AppKey, App, PURL                     *string
 	Assigned                                     bool // qualcuno l'ha in carico
+	Image                                        string
+	ImageFiles                                   []string
 }
 
 // Remedies raggruppa le vulnerabilità da correggere per rimedio, con gli stessi filtri
@@ -157,6 +164,9 @@ func (s *Service) RemedyRowsFor(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err := rows.Err(); err != nil {
 		return nil, nil, err
 	}
+	if err := fillImages(ctx, tx, all); err != nil {
+		return nil, nil, err
+	}
 	out := &RemedyList{Items: []Remedy{}}
 	if err := tx.QueryRow(ctx, "select count(*)::int "+VulnFrom+" where f.service_id is null and f.source like 'manual:%' and "+where, args...).Scan(&out.Manual); err != nil {
 		return nil, nil, err
@@ -182,6 +192,9 @@ func GroupRemedies(rows []RemedyRow, now time.Time) (items []Remedy, total, with
 		target := core.TargetFor(f.Installed, f.FixedIn)
 		kind, pkg, cur := RemedyLibrary, f.Pkg, f.Installed
 		switch {
+		case f.Image != "":
+			// Si sa da quale immagine viene: si cambia quella, anche se non si sa ancora quale versione la corregge.
+			kind, pkg, cur = RemedyImage, "", f.Image
 		case target == "":
 			// Senza correzione: per le librerie un gruppo per pacchetto; per l'immagine uno solo per servizio.
 			kind = RemedyNoFix
@@ -202,6 +215,13 @@ func GroupRemedies(rows []RemedyRow, now time.Time) (items []Remedy, total, with
 				cves: map[string]bool{}, pkgs: map[string]bool{}}
 			byID[id] = a
 			order = append(order, id)
+		}
+		a.r.ImageFiles = imageFiles(a.r.ImageFiles, f.ImageFiles)
+		if f.Image != "" {
+			a.r.Image = f.Image
+			if target != "" {
+				a.r.ImageFixes++
+			}
 		}
 		a.add(f, kind, target)
 	}

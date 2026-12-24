@@ -169,7 +169,7 @@ func (a *ReachApp) install(r posturesql.ReachInstallationsRow) {
 
 func (a *ReachApp) problem(r posturesql.ReachProblemsRow) {
 	p := ReachProblem{CVE: sqlval.Deref(r.Cve), Package: sqlval.Deref(r.Package), Summary: sqlval.Deref(r.Summary), FixedIn: sqlval.Deref(r.FixedIn),
-		Kev: yes(r.Kev), Open: yes(r.Open), Shielded: yes(r.Shielded), DueAt: r.DueAt, Where: []string{}}
+		Kev: yes(r.Kev), Open: yes(r.Open), Shielded: yes(r.Shielded), DueAt: r.DueAt, LiveSecret: yes(r.LiveSecret), Where: []string{}}
 	a.Problems = append(a.Problems, p)
 	a.Grave++
 	if p.DueAt != nil && (a.DueAt == nil || p.DueAt.Before(*a.DueAt)) {
@@ -192,7 +192,7 @@ func (a *ReachApp) trim() {
 
 func problemRank(p ReachProblem) int {
 	r := 3
-	if p.Kev {
+	if p.Kev || p.LiveSecret {
 		r--
 	}
 	if p.Open && !p.Shielded {

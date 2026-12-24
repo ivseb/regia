@@ -10,7 +10,7 @@ export default {
   "cveOps.title": "Installations and critical deadlines",
   "cveOps.installs": "Installations with recent scans · {n} of {total}",
   "cveOps.missing": "To verify · {n}",
-  "cveOps.critical": "Open critical findings · {n}",
+  "cveOps.critical": "Open critical CVEs · {n}",
   "cveOps.overview": "48 h comparison · {soon} due soon · {late} overdue",
   "cveOps.scope": "Data as of {at}. Origin and application filters apply. The work views below have separate counts.",
   "cveOps.origin":

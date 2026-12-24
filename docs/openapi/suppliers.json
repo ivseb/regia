@@ -969,6 +969,9 @@
       },
       "VulnDetail": {
         "properties": {
+          "actual": {
+            "type": "string"
+          },
           "aliases": {
             "items": {
               "type": "string"
@@ -1007,6 +1010,9 @@
               "string",
               "null"
             ]
+          },
+          "base_image": {
+            "type": "string"
           },
           "category": {
             "type": "string"
@@ -1108,6 +1114,9 @@
             },
             "type": "array"
           },
+          "expected": {
+            "type": "string"
+          },
           "file": {
             "type": "string"
           },
@@ -1127,8 +1136,17 @@
             },
             "type": "array"
           },
+          "group": {
+            "type": "string"
+          },
           "id": {
             "type": "string"
+          },
+          "image_files": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "kev": {
             "type": "boolean"
@@ -1152,6 +1170,9 @@
                 "type": "null"
               }
             ]
+          },
+          "must_revoke": {
+            "type": "boolean"
           },
           "others": {
             "items": {
@@ -1180,6 +1201,9 @@
           },
           "phases": {
             "$ref": "#/components/schemas/Phases"
+          },
+          "platform": {
+            "type": "string"
           },
           "service": {
             "type": [
@@ -1236,6 +1260,12 @@
           "team_manual": {
             "type": "boolean"
           },
+          "test": {
+            "type": "boolean"
+          },
+          "tool_state": {
+            "type": "string"
+          },
           "updates": {
             "items": {
               "$ref": "#/components/schemas/VulnUpdate"
@@ -1247,6 +1277,9 @@
               "string",
               "null"
             ]
+          },
+          "validity": {
+            "type": "string"
           },
           "version": {
             "type": [
@@ -1290,6 +1323,7 @@
           "id",
           "kev",
           "layer",
+          "must_revoke",
           "others",
           "overdue",
           "package",
@@ -1354,6 +1388,9 @@
       },
       "VulnItem": {
         "properties": {
+          "actual": {
+            "type": "string"
+          },
           "application": {
             "type": [
               "string",
@@ -1386,6 +1423,9 @@
               "string",
               "null"
             ]
+          },
+          "base_image": {
+            "type": "string"
           },
           "category": {
             "type": "string"
@@ -1465,6 +1505,9 @@
               "null"
             ]
           },
+          "expected": {
+            "type": "string"
+          },
           "file": {
             "type": "string"
           },
@@ -1478,8 +1521,17 @@
               "null"
             ]
           },
+          "group": {
+            "type": "string"
+          },
           "id": {
             "type": "string"
+          },
+          "image_files": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "kev": {
             "type": "boolean"
@@ -1502,6 +1554,9 @@
               "string",
               "null"
             ]
+          },
+          "platform": {
+            "type": "string"
           },
           "service": {
             "type": [
@@ -1558,6 +1613,12 @@
           "team_manual": {
             "type": "boolean"
           },
+          "test": {
+            "type": "boolean"
+          },
+          "tool_state": {
+            "type": "string"
+          },
           "updates": {
             "items": {
               "$ref": "#/components/schemas/VulnUpdate"
@@ -1569,6 +1630,9 @@
               "string",
               "null"
             ]
+          },
+          "validity": {
+            "type": "string"
           },
           "version": {
             "type": [

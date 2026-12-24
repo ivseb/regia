@@ -69,6 +69,10 @@ export default {
   "settings.vuln.exploited.label": "Problems already used in attacks: fix within",
   "settings.vuln.exploited.hint":
     "From when it is known. Empty: the days in the table apply. If the table gives an earlier date, that one applies.",
+  "settings.vuln.secret.label": "Secrets in the code that still work: revoke within",
+  "settings.vuln.secret.hint": "From when it is known that they work. Empty: the days in the table apply.",
+  "settings.vuln.secret.waiver": "A secret that still works can be accepted as a risk",
+  "settings.vuln.secret.waiverHint": "Off: nobody can ask for an exception while the secret works, it must be revoked.",
   "settings.vuln.lists.label": "Regia checks on its own which problems are used in real attacks",
   "settings.vuln.lists.hint":
     "Several times a day it reads the public lists of problems used in attacks and of those likely to become so. If one affects your applications it goes to the top and whoever is responsible is told. It downloads the whole lists: nothing about you goes out.",

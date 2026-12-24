@@ -86,3 +86,20 @@ test("ambito dello SBOM: si dice solo ciò che lo SBOM dichiara", () => {
   assert.equal(packageScope(null), null);
   assert.equal(packageScope("test"), null);
 });
+
+test("i problemi nel codice non si uniscono, e nemmeno la stessa CVE in due immagini di base", () => {
+  const row = (id: string, more: object) => ({
+    id,
+    cve: "generic-key",
+    service_id: "s1",
+    stage: "open",
+    package: "generic-key",
+    ...more,
+  });
+  const secrets = [row("1", { category: "secret" }), row("2", { category: "secret" })];
+  assert.equal(mergeSameCVE(secrets).length, 2);
+  const images = ["node:24", "alpine:3.24"].map((base_image, i) =>
+    row(String(i), { cve: "CVE-2026-1", category: "vulnerability", base_image }),
+  );
+  assert.equal(mergeSameCVE(images).length, 2);
+});

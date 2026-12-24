@@ -91,6 +91,12 @@ func (b *whereBuilder) scopeConds() {
 	case "all":
 	case "code":
 		cond = append(cond, "f.category <> 'vulnerability'")
+	case "manual":
+		cond = append(cond, "f.source like 'manual:%'")
+	case "library":
+		cond = append(cond, "f.category = 'vulnerability' and f.source not like 'manual:%' and f.layer is distinct from 'image'")
+	case "image":
+		cond = append(cond, "f.category = 'vulnerability' and f.source not like 'manual:%' and f.layer = 'image'")
 	default:
 		cond = append(cond, "f.category = "+arg(fl.Category))
 	}
@@ -291,6 +297,7 @@ type VulnItem struct {
 	Category string `json:"category"`
 	File     string `json:"file,omitempty"`
 	Line     int    `json:"line,omitempty"`
+	FindingExtra
 	// ClosedVersion e ClosedChange: per le chiuse da sole, la versione in produzione quando si sono
 	// chiuse e il change che l'ha portata (solo nei dettagli).
 	ClosedVersion string `json:"closed_version,omitempty"`
@@ -477,6 +484,8 @@ type VulnDetail struct {
 	// Path: come il pacchetto arriva nel servizio (diretta, transitiva o non disponibile), dallo SBOM.
 	// Vuoto per i pacchetti dell'immagine e per le vulnerabilità senza servizio.
 	Path *DepPath `json:"path"`
+	// MustRevoke: è un segreto che funziona ancora e le regole non ammettono un'eccezione: non si offre di chiederla.
+	MustRevoke bool `json:"must_revoke"`
 }
 
 // FollowedSQL è la condizione «il membro segue la vulnerabilità con alias f»: gli è assegnata, o è di un team
@@ -522,6 +531,9 @@ func (s *Service) VulnDetailPage(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err := s.ClosedBy(ctx, tx, one); err != nil {
 		return nil, err
 	}
+	if err := fillExtras(ctx, tx, one); err != nil {
+		return nil, err
+	}
 	v = one[0]
 	d := &VulnDetail{VulnItem: v, Aliases: []string{}, Events: []VulnEvent{}, Exceptions: []ExceptionView{}, Others: []VulnItem{}}
 	if d.Aliases, err = vulnsql.New(tx).FindingAliases(ctx, id); err != nil {
@@ -537,6 +549,9 @@ func (s *Service) VulnDetailPage(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, err
 	}
 	if d.Path, err = findingPath(ctx, tx, d.VulnItem); err != nil {
+		return nil, err
+	}
+	if d.MustRevoke, err = mustRevoke(ctx, tx, v); err != nil {
 		return nil, err
 	}
 	d.EventPage = page

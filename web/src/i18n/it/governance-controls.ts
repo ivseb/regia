@@ -27,8 +27,10 @@ export default {
   "governance.controlli.fact_none": "nessun dato",
   "governance.controlli.fact_releases_approved_90d": "Rilasci approvati in produzione negli ultimi 90 giorni",
   "governance.controlli.fact_releases_without_sbom": "Rilasci in produzione senza SBOM negli ultimi 90 giorni",
-  "governance.controlli.fact_vuln_critical_overdue": "Vulnerabilità critiche oltre lo SLA",
-  "governance.controlli.fact_vuln_overdue": "Vulnerabilità oltre lo SLA, di ogni gravità",
+  "governance.controlli.fact_vuln_critical_overdue": "Problemi di sicurezza critici oltre la scadenza",
+  "governance.controlli.fact_secrets_valid": "Segreti che funzionano ancora nel codice",
+  "governance.controlli.fact_code_overdue": "Codice, configurazioni, licenze e segreti oltre la scadenza",
+  "governance.controlli.fact_vuln_overdue": "Problemi di sicurezza oltre la scadenza, di ogni tipo e gravità",
   "governance.controlli.history": "Decisioni recenti",
   "governance.controlli.map_all_controls": "Tutti i controlli",
   "governance.controlli.map_apply": {

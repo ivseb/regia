@@ -173,6 +173,19 @@ type Vulnerability struct {
 	// sfruttamento nei prossimi 30 giorni, da 0 a 1. Facoltativi: li danno alcuni scanner (grype).
 	Exploited bool     `json:"exploited,omitempty"`
 	EPSS      *float64 `json:"epss,omitempty"`
+	// Image: l'immagine di base che porta il pacchetto (node:24-alpine), se viene da lì; ImageFile, il Dockerfile che la usa.
+	Image     string `json:"image,omitempty"`
+	ImageFile string `json:"image_file,omitempty"`
+	// ToolState: che cosa ne ha deciso chi usa lo strumento (not_exploitable, confirmed…). Regia lo mostra e basta.
+	ToolState string `json:"tool_state,omitempty"`
+}
+
+// BaseImage è l'analisi di un'immagine di partenza, fatta a parte: Report è l'output di grype o di trivy così com'è.
+type BaseImage struct {
+	Image           string          `json:"image"`
+	File            string          `json:"file,omitempty"`
+	Report          json.RawMessage `json:"report,omitempty"`
+	Vulnerabilities []Vulnerability `json:"vulnerabilities,omitempty"`
 }
 
 // VulnReport è il risultato di una scansione di un artefatto.
@@ -192,6 +205,11 @@ type VulnReport struct {
 	Scanner         string          `json:"scanner"` // grype | trivy | osv | other
 	ScannedAt       time.Time       `json:"scanned_at"`
 	Vulnerabilities []Vulnerability `json:"vulnerabilities"`
+	// BaseImages: le immagini di partenza, analizzate a parte. I problemi che portano loro si attribuiscono a loro.
+	BaseImages []BaseImage `json:"base_images,omitempty"`
+	// IncludesImage: Report comprende già l'immagine costruita. Le immagini di partenza allora dicono solo da dove viene
+	// un problema: ciò che la costruzione ha già aggiornato non si aggiunge.
+	IncludesImage bool `json:"includes_image,omitempty"`
 }
 
 // FixAttempt è il resoconto di un tentativo di correzione delle vulnerabilità, mandato dallo

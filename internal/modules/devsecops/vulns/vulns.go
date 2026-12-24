@@ -43,6 +43,8 @@ type vuln struct {
 	KEV                                                                bool
 	EPSS                                                               *float64
 	fp                                                                 string
+	Image, Tool                                                        string
+	ImageFiles                                                         []string
 }
 
 // NormVuln pulisce una vulnerabilità del report: identificativo in maiuscolo (si preferisce la
@@ -69,7 +71,8 @@ func NormVuln(v contract.Vulnerability) (vuln, bool) {
 		return vuln{}, false
 	}
 	out := vuln{ID: id, Aliases: als, Package: core.Clip(v.Package, 300), PURL: core.Clip(v.PURL, 1000), Version: core.Clip(v.Version, 120),
-		FixedIn: core.Clip(v.FixedIn, 200), URL: CleanURL(v.URL), Summary: core.Clip(strings.TrimSpace(v.Summary), 600), KEV: v.Exploited}
+		FixedIn: core.Clip(v.FixedIn, 200), URL: CleanURL(v.URL), Summary: core.Clip(strings.TrimSpace(v.Summary), 600), KEV: v.Exploited,
+		Image: core.Clip(strings.TrimSpace(v.Image), 300), ImageFiles: imageFile(v.ImageFile), Tool: core.Clip(strings.ToLower(strings.TrimSpace(v.ToolState)), 40)}
 	if v.EPSS != nil && *v.EPSS >= 0 && *v.EPSS <= 1 {
 		e := *v.EPSS
 		out.EPSS = &e
@@ -94,6 +97,9 @@ func NormVuln(v contract.Vulnerability) (vuln, bool) {
 			out.Layer = "image"
 		}
 	}
+	if out.Image != "" {
+		out.Layer = "image"
+	}
 	return out, true
 }
 
@@ -107,6 +113,9 @@ func (s *Service) IngestVulnReport(ctx context.Context, tx pgx.Tx, actor engine.
 // ReceiveVulnReport salva un report e dà la ricevuta; scrive nel registro di audit e prende un
 // blocco per servizio, quindi due report dello stesso servizio non corrono insieme.
 func (s *Service) ReceiveVulnReport(ctx context.Context, tx pgx.Tx, actor engine.Actor, in contract.VulnReport) (*Receipt, error) {
+	if err := addBaseImages(&in); err != nil {
+		return nil, err
+	}
 	if len(in.Vulnerabilities) > MaxVulnerabilities {
 		return nil, engine.InvalidParams("validation.devsecops.vulns_too_many", "vulnerabilities", map[string]any{"max": MaxVulnerabilities}, "troppe vulnerabilità in un report (massimo %d)", MaxVulnerabilities)
 	}
@@ -193,7 +202,11 @@ func dedupVulns(serviceID string, raws []contract.Vulnerability) (vs []vuln, ski
 		if v.PURL == "" {
 			v.PURL = genericPURL(v.Package, v.Version)
 		}
-		h := sha256.Sum256([]byte(serviceID + "|" + v.ID + "|" + v.PURL))
+		key := serviceID + "|" + v.ID + "|" + v.PURL
+		if v.Image != "" { // la stessa libreria nell'immagine e nel codice sono due lavori diversi
+			key += "|" + v.Image
+		}
+		h := sha256.Sum256([]byte(key))
 		v.fp = hex.EncodeToString(h[:])
 		if i, ok := byFP[v.fp]; ok {
 			mergeVuln(&vs[i], v)
@@ -217,6 +230,7 @@ func mergeVuln(dst *vuln, v vuln) {
 		dst.Summary = v.Summary
 	}
 	dst.KEV = dst.KEV || v.KEV
+	dst.ImageFiles = imageFiles(dst.ImageFiles, v.ImageFiles)
 	if v.EPSS != nil && (dst.EPSS == nil || *v.EPSS > *dst.EPSS) {
 		dst.EPSS = v.EPSS
 	}
@@ -227,7 +241,7 @@ func upsertFindingsBatch(ctx context.Context, tx pgx.Tx, scanner string, ref Svc
 	n := len(batch)
 	fps, ids, sevs, cves, comps, pkgs, vers, fixes, layers, urls, sums := make([]string, n), make([]string, n), make([]string, n), make([]string, n),
 		make([]string, n), make([]string, n), make([]string, n), make([]string, n), make([]string, n), make([]string, n), make([]string, n)
-	aliases := make([]string, n)
+	aliases, images, details := make([]string, n), make([]string, n), make([]string, n)
 	kevs := make([]bool, n)
 	epss := make([]*float64, n)
 	for i, v := range batch {
@@ -235,7 +249,9 @@ func upsertFindingsBatch(ctx context.Context, tx pgx.Tx, scanner string, ref Svc
 		pkgs[i], vers[i], fixes[i], layers[i], urls[i], sums[i] = v.Package, v.Version, v.FixedIn, v.Layer, v.URL, v.Summary
 		raw, _ := json.Marshal(v.Aliases)
 		aliases[i] = string(raw)
-		kevs[i], epss[i] = v.KEV, v.EPSS
+		kevs[i], epss[i], images[i] = v.KEV, v.EPSS, v.Image
+		raw, _ = json.Marshal(vulnDetails{ImageFiles: v.ImageFiles, Tool: v.Tool})
+		details[i] = string(raw)
 	}
 	// SQL testuale: epss è un array di reali con elementi nulli, che sqlc genererebbe non nulli (float32).
 	rows, err := tx.Query(ctx, `insert into findings (tenant_id, id, fingerprint, source, rule_ref, cve, severity, application_element_id, component_id,
@@ -254,7 +270,11 @@ func upsertFindingsBatch(ctx context.Context, tx pgx.Tx, scanner string, ref Svc
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
+	found, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, err
+	}
+	return found, vulnsql.New(tx).SetBaseImages(ctx, vulnsql.SetBaseImagesParams{Fingerprints: fps, Images: images, Details: details})
 }
 
 // countVulns conta le vulnerabilità per severità e livello e ne produce il JSON dei conteggi del report.

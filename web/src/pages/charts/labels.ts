@@ -70,6 +70,7 @@ export function groupName(s: ChartSpec, g: Pick<ChartGroup, "key" | "label">, st
   if (g.key === LATER) return tr("charts.later");
   if (s.by === "month") return g.key ? monthName(g.key) : tr("charts.none.month");
   if (s.by === "severity") return SEV_NAME[g.key] ?? g.key;
+  if (s.by === "type") return tr(`vulnerabilities.kind.${g.key}` as Key);
   if (s.by === "signal") return tr(`charts.signal.${g.key}` as Key);
   if (s.by === "outcome") return outcomeName(g.key);
   if (!g.label) return tr(`charts.none.${s.by}`);

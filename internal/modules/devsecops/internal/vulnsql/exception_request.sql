@@ -10,7 +10,7 @@ where st.request_id = sqlc.arg(request_id) and st.decision = 'pending'
 select exists (select 1 from org_units where kind = 'team' and manager_id = sqlc.arg(member_id)::uuid);
 
 -- name: LockFindingsForException :many
-select id::text, application_element_id, severity, stage, exception_id is not null as taken from findings
+select id::text, application_element_id, severity, stage, exception_id is not null as taken, coalesce(validity, '') = 'valid' as valid_secret from findings
 where id = any(sqlc.arg(ids)::uuid[])
   and not exists (select 1 from elements hx where hx.id in (findings.application_element_id, (select hs.application_element_id from services hs where hs.id = findings.service_id))
   and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id)) for update;

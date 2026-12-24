@@ -23,6 +23,7 @@ type codeFindingsParams struct {
 	Severity    string   `json:"severity"`     // critical | high (critici e alti) | medium
 	Max         int      `json:"max"`          // quanti se ne tollerano, per categoria
 	RequireScan bool     `json:"require_scan"` // senza l'analisi di questa versione il gate fallisce
+	ValidOnly   bool     `json:"valid_only"`   // dei segreti contano solo quelli che funzionano ancora
 }
 
 var codeCategories = []string{"secret", "code", "config", "license"}
@@ -40,6 +41,7 @@ func normCodeFindingsParams(r GateRule, bad ruleBadFunc) (any, error) {
 			return nil, bad("i tipi di rilievo sono secret, code, config e license")
 		}
 	}
+	p.ValidOnly = p.ValidOnly && slices.Contains(p.Categories, "secret")
 	p.Categories = slices.DeleteFunc(slices.Clone(codeCategories), func(c string) bool { return !slices.Contains(p.Categories, c) })
 	if _, ok := severitiesFrom[p.Severity]; !ok {
 		return nil, bad("la gravità è critical (critici), high (critici e alti) o medium (critici, alti e medi)")
@@ -76,7 +78,7 @@ func (s *Service) ruleCodeFindings(ctx context.Context, tx pgx.Tx, g *GateCtx, r
 	}
 	out := []GateReason{}
 	for _, id := range g.svcIDs {
-		rows, err := gatesql.New(tx).CodeFindingsOfVersion(ctx, gatesql.CodeFindingsOfVersionParams{ServiceID: id, Categories: p.Categories, Version: version, Commit: commit, Severities: severitiesFrom[p.Severity]})
+		rows, err := gatesql.New(tx).CodeFindingsOfVersion(ctx, gatesql.CodeFindingsOfVersionParams{ServiceID: id, Categories: p.Categories, Version: version, Commit: commit, Severities: severitiesFrom[p.Severity], ValidOnly: p.ValidOnly})
 		if err != nil {
 			return nil, err
 		}

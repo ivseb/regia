@@ -167,7 +167,7 @@ func (q *Queries) LinkRiskToApplication(ctx context.Context, arg LinkRiskToAppli
 }
 
 const lockFindingsForException = `-- name: LockFindingsForException :many
-select id::text, application_element_id, severity, stage, exception_id is not null as taken from findings
+select id::text, application_element_id, severity, stage, exception_id is not null as taken, coalesce(validity, '') = 'valid' as valid_secret from findings
 where id = any($1::uuid[])
   and not exists (select 1 from elements hx where hx.id in (findings.application_element_id, (select hs.application_element_id from services hs where hs.id = findings.service_id))
   and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id)) for update
@@ -179,6 +179,7 @@ type LockFindingsForExceptionRow struct {
 	Severity             string
 	Stage                string
 	Taken                *bool
+	ValidSecret          bool
 }
 
 func (q *Queries) LockFindingsForException(ctx context.Context, ids []string) ([]LockFindingsForExceptionRow, error) {
@@ -196,6 +197,7 @@ func (q *Queries) LockFindingsForException(ctx context.Context, ids []string) ([
 			&i.Severity,
 			&i.Stage,
 			&i.Taken,
+			&i.ValidSecret,
 		); err != nil {
 			return nil, err
 		}

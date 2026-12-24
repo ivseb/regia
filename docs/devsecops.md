@@ -171,7 +171,7 @@ Una riga per prodotto e una colonna per ambiente. In ogni casella le vulnerabili
 
 ## Vulnerabilità
 
-Apri **Installazioni con analisi recente** per verificare versioni e fonti. **Rilievi critici aperti** distingue le urgenze dalle chiusure storiche e confronta i tempi con una simulazione a 48 ore. Sotto trovi una riga per **intervento**. Una singola modifica può riguardare molte vulnerabilità.
+Apri **Installazioni con analisi recente** per verificare versioni e fonti. **CVE critiche aperte** distingue le urgenze dalle chiusure storiche e confronta i tempi con una simulazione a 48 ore. Sotto trovi una riga per **intervento**. Una singola modifica può riguardare molte vulnerabilità.
 
 - **da fare**: c'è qualcosa da aggiornare, ricostruire, installare o correggere;
 - **correzione disponibile, rilascio in attesa** indica una versione da installare e verificare nelle produzioni ancora esposte.
@@ -179,6 +179,24 @@ Apri **Installazioni con analisi recente** per verificare versioni e fonti. **Ri
 - **decisa**: qualcuno ha scritto che non ci riguarda o che si accetta per un periodo.
 
 Si parte da critiche e alte, correzioni disponibili, vulnerabilità sfruttate e rilievi del codice. **Anche medie e basse** mostra il resto. Le singole CVE, le correzioni, le eccezioni, le campagne e le azioni chieste si aprono sopra i gruppi di lavoro: vedi [Vulnerabilità](vulnerabilities.md).
+
+### Non solo librerie
+
+Le librerie vulnerabili sono uno dei tipi di problema. Gli altri stanno nelle stesse pagine e seguono le stesse regole: scadenza, richiesta di correzione, eccezione da approvare, gate, avvisi, grafici e Conformità. Il filtro **Tipo** ne lascia uno solo.
+
+| Tipo | Che cosa mostra | Che cosa si fa |
+|---|---|---|
+| **Librerie** | pacchetto, versione, versione che corregge | si aggiorna il pacchetto |
+| **Immagini** | l'immagine di base che porta i pacchetti e i Dockerfile che la usano | si aggiorna l'immagine, una riga per tutte le sue vulnerabilità |
+| **Segreti nel codice** | regola, file, riga e se il segreto funziona ancora; il valore non arriva mai a Regia | si revoca, poi si toglie dal codice |
+| **Errori nel codice** | regola, file e riga | si corregge il codice |
+| **Configurazioni** | che cosa c'è, che cosa serve e in quali punti | si corregge il file; la stessa regola in più punti è una riga sola |
+| **Licenze** | la licenza che non va bene e dove | si cambia il componente o si chiede un'eccezione |
+
+- **Un segreto che funziona ancora è urgente a qualunque gravità.** Avvisa la sicurezza e chi risponde dell'applicazione. In **Configurazione → DevSecOps → Vulnerabilità** si dice entro quanti giorni va revocato e se lo si può accettare come rischio; di partenza no.
+- **I segreti nei file di prova** stanno in una riga sola per servizio, perché di solito sono finti. Se lo sono, **Falso positivo** li toglie e non tornano più.
+- **Nel gate** la regola sui problemi del codice può contare solo i segreti che funzionano ancora.
+- **Nei grafici** «Tipo di problema» divide le vulnerabilità per tipo.
 
 ## I pulsanti: Regia coordina, il repository esegue
 

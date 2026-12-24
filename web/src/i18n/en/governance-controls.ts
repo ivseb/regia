@@ -28,8 +28,10 @@ export default {
   "governance.controlli.fact_none": "no data",
   "governance.controlli.fact_releases_approved_90d": "Production releases approved in the last 90 days",
   "governance.controlli.fact_releases_without_sbom": "Production releases without an SBOM in the last 90 days",
-  "governance.controlli.fact_vuln_critical_overdue": "Critical vulnerabilities past their SLA",
-  "governance.controlli.fact_vuln_overdue": "Vulnerabilities past their SLA, any severity",
+  "governance.controlli.fact_vuln_critical_overdue": "Critical security problems past their deadline",
+  "governance.controlli.fact_secrets_valid": "Secrets in the code that still work",
+  "governance.controlli.fact_code_overdue": "Code, configurations, licences and secrets past their deadline",
+  "governance.controlli.fact_vuln_overdue": "Security problems past their deadline, any type and severity",
   "governance.controlli.history": "Recent decisions",
   "governance.controlli.map_all_controls": "All controls",
   "governance.controlli.map_apply": {

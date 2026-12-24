@@ -71,5 +71,6 @@ export default {
   "settings.gate.code.sevCritical": "critici",
   "settings.gate.code.sevHigh": "critici e alti",
   "settings.gate.code.sevMedium": "critici, alti e medi",
+  "settings.gate.code.validOnly": "Dei segreti contano solo quelli che funzionano ancora",
   "settings.gate.code.scan": "Se questa versione non è stata analizzata, la regola non è soddisfatta",
 } satisfies Source;

@@ -40,6 +40,7 @@ select exposure_field, exposure_values from vuln_policy;
 -- name: BlockingCounts :one
 select
     (select count(*) from findings where application_element_id::text = any(sqlc.arg(app_ids)::text[]) and status = 'open' and severity in ('critical', 'high'))::bigint as cves,
+    (select count(*) from findings where application_element_id::text = any(sqlc.arg(app_ids)::text[]) and stage in ('open', 'taken', 'in_progress') and validity = 'valid')::bigint as valid_secrets,
     (select count(*) from vuln_exceptions where application_id::text = any(sqlc.arg(app_ids)::text[]) and status in ('pending', 'approved'))::bigint as waivers;
 
 -- name: PipelineChecks :one

@@ -93,7 +93,8 @@ export function ProblemRow({ a, p, secures }: { a: ReachApp; p: ReachProblem; se
   return (
     <li className="flex flex-col gap-1 border-b border-hair py-2 last:border-b-0">
       <span className="[overflow-wrap:anywhere]">
-        {p.summary || code} {p.kev && <Tag tone="danger">{t("reach.d.kev")}</Tag>}{" "}
+        {p.summary || code} {p.kev && <Tag tone="danger">{t("reach.d.kev")}</Tag>}
+        {p.live_secret && <Tag tone="danger">{t("vulnerabilities.validity.valid")}</Tag>}{" "}
         {p.shielded && <Tag tone="ok">{t("reach.d.shielded")}</Tag>}
       </span>
       <span>{p.fixed_in ? t("reach.d.fix", { version: p.fixed_in }) : t("reach.d.noFix")}</span>

@@ -175,6 +175,16 @@ Ciò che un'analisi trova e che non riguarda una libreria. `category`: `secret`,
 
 Ogni invio è il quadro completo di quella categoria per quel ramo (`branch`) o quella versione (`version`): ciò che non c'è più si chiude da solo. **Il valore di un segreto non si manda e non si conserva mai**: Regia tiene la regola, il file e la riga.
 
+Per ogni rilievo di `findings` si possono aggiungere, tutti facoltativi:
+
+- `validity`: per un segreto, `valid` se funziona ancora, `invalid` se non funziona più, `unknown` se non si sa. In un file SARIF si legge da `properties.validationStatus`.
+- `expected` e `actual`: per una configurazione, che cosa ci dovrebbe essere e che cosa c'è.
+- `platform` (Dockerfile, Terraform, Kubernetes) e `group`, l'argomento della regola.
+- `tool_state`: che cosa ne ha deciso chi usa lo strumento, per esempio `not_exploitable`. Regia lo mostra ma non chiude niente da sola: la decisione si prende in Regia.
+- `fingerprint`: un identificativo che resta uguale se la riga si sposta.
+
+In `report` va bene anche il **JSON di KICS** così com'è: dice atteso e attuale, che nel suo SARIF non ci sono.
+
 ```bash
 jq -n --slurpfile r risultati.sarif '{format:"regia.devsecops/v1", service:{name:"clienti-api"}, category:"secret", branch:"main",
   scanned_at:(now|todate), report:$r[0]}' \
@@ -209,6 +219,8 @@ jq -n --slurpfile doc sbom.cdx.json --arg v "$VERSION" --arg d "$DIGEST" \
 Due modi:
 - `report`: l'output JSON di **grype** (`-o json`) o di **trivy** (`--format json`) così com'è;
 - `vulnerabilities`: l'elenco del contratto (`id`, `aliases`, `package`, `purl`, `version`, `fixed_in`, `severity`, `layer`: `image` o `app`; facoltativi `url` dell'avviso e `summary`, il titolo o riassunto dell'avviso che Regia mostra nel triage).
+
+Le **immagini di base** si possono analizzare a parte e mandare insieme, in `base_images`: per ognuna `image` (`node:24-alpine`), `file` (il Dockerfile che la usa) e `report` oppure `vulnerabilities`. Così Regia dice quali problemi si chiudono aggiornando l'immagine e non il codice. Se `report` comprende già l'immagine costruita, aggiungi `"includes_image": true`: ciò che la costruzione ha già aggiornato non si conta. Chi manda l'elenco del contratto può scrivere `image` e `image_file` su ogni vulnerabilità.
 
 L'analisi di un ramo (develop, release/1.4, una pull request) porta anche `branch`: Regia la confronta con la destinazione e in **Sviluppo** dice quante vulnerabilità il ramo porta o chiude, senza scadenze e senza contarle negli ambienti. Nella scheda dell'applicazione compaiono solo i rami duraturi (predefiniti: `main`, `master`, `develop`, `release/*`, `hotfix/*`; si cambiano in **Configurazione → DevSecOps**). Gli ambienti contano l'ultima analisi della versione che ci gira.
 

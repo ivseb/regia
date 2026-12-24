@@ -504,6 +504,8 @@ export default {
     "No exception approval policy: set one up in Configuration → Vulnerability rules.",
   "errors.validation.devsecops.exception_none_eligible":
     "None of the chosen vulnerabilities is open to fix or free of a pending request.",
+  "errors.validation.devsecops.exception_valid_secret":
+    "A secret that still works cannot be accepted as a risk: revoke it, then remove it from the code.",
   "errors.validation.devsecops.exception_service_no_app":
     "Vulnerabilities of a service with no application cannot be given an exception: link the service to an application first.",
   "errors.validation.devsecops.exception_too_long": "An exception can last {max} at most.",

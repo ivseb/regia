@@ -43,6 +43,8 @@ type VulnReport struct {
 	// Exploited: problemi che gli elenchi pubblici dicono da adesso usati in attacchi. ExploitedNotices: le applicazioni avvisate.
 	Exploited        int `json:"exploited"`
 	ExploitedNotices int `json:"exploited_notices"`
+	// SecretNotices: le applicazioni avvisate perché nel loro codice c'è un segreto ancora valido.
+	SecretNotices int `json:"secret_notices"`
 	// Confirmed: richieste della sicurezza che un controllo ha chiuso o rimandato.
 	Confirmed int `json:"confirmed"`
 }
@@ -62,12 +64,13 @@ func (r *VulnReport) add(o VulnReport) {
 	r.UnapprovedNotices += o.UnapprovedNotices
 	r.Exploited += o.Exploited
 	r.ExploitedNotices += o.ExploitedNotices
+	r.SecretNotices += o.SecretNotices
 	r.Confirmed += o.Confirmed
 }
 
 func (r VulnReport) total() int {
 	return r.Recomputed + r.ExpiredExceptions + r.ExceptionNotices + r.Notifications + r.StatementsEnded + r.LateSteps + r.ProtectionNotices + r.ConnectionNotices +
-		r.OpenedNotices + r.UnapprovedNotices + r.Exploited + r.ExploitedNotices + r.Confirmed
+		r.OpenedNotices + r.UnapprovedNotices + r.Exploited + r.ExploitedNotices + r.SecretNotices + r.Confirmed
 }
 
 // RunVulnerabilities esegue il job a intervalli finché ctx non è chiuso.
@@ -84,7 +87,7 @@ func (s *Service) RunVulnerabilities(ctx context.Context, d *db.DB, interval tim
 		} else if rep.total() > 0 {
 			log.Info("scadenze e escalation delle vulnerabilità", "recomputed", rep.Recomputed, "expired_exceptions", rep.ExpiredExceptions,
 				"exception_notices", rep.ExceptionNotices, "notifications", rep.Notifications, "findings", rep.Findings, "no_recipients", rep.NoRecipients, "statements_ended", rep.StatementsEnded, "late_steps", rep.LateSteps, "protection_notices", rep.ProtectionNotices, "connection_notices", rep.ConnectionNotices,
-				"opened_notices", rep.OpenedNotices, "unapproved_notices", rep.UnapprovedNotices, "exploited", rep.Exploited, "exploited_notices", rep.ExploitedNotices, "confirmed", rep.Confirmed)
+				"opened_notices", rep.OpenedNotices, "unapproved_notices", rep.UnapprovedNotices, "exploited", rep.Exploited, "exploited_notices", rep.ExploitedNotices, "secret_notices", rep.SecretNotices, "confirmed", rep.Confirmed)
 		}
 	}
 	if err := s.RealignUndeployed(ctx, d); err != nil {
@@ -207,6 +210,9 @@ func (s *Service) CheckVulnerabilitiesTenant(ctx context.Context, tx pgx.Tx) (Vu
 	}
 	// Per ultimo: ciò che si dice ha già lo stadio e la scadenza giusti.
 	if rep.ExploitedNotices, err = s.NoticeExploited(ctx, tx); err != nil {
+		return rep, err
+	}
+	if rep.SecretNotices, err = s.NoticeValidSecrets(ctx, tx); err != nil {
 		return rep, err
 	}
 	rep.Confirmed, err = s.Upstream.ConfirmActions(ctx, tx, "")

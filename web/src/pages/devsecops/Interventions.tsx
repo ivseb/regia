@@ -17,6 +17,7 @@ import { useMe } from "../../shell";
 import { OperationalCycle } from "../vulnerabilities/OperationalCycle";
 import { sampleDeadline, scheduleConflict } from "../vulnerabilities/vulnOperations";
 import { dataOra, SevBadge } from "../vulnerabilities/parts";
+import { isKind, KindFilter, placeText, Validity } from "../vulnerabilities/FindingKind";
 import { Apri, Azione, ServiceName, Panel, Sezione, giorno, gravi } from "./parts";
 
 export const STATI: InterventionStatus[] = ["todo", "ready", "nofix", "decided"];
@@ -57,6 +58,7 @@ const MOTORE: Record<string, string> = { renovate: "Renovate", dependabot: "Depe
 export function interventionTitle(i: Intervento): string {
   switch (i.kind) {
     case "image":
+      if (i.image) return tr("vulnerabilities.kind.base_image.update", { image: i.image });
       return tr(i.state === "nofix" ? "panels.vul.image_without" : "panels.vul.rebuild");
     case "vendor":
       return i.target
@@ -70,6 +72,8 @@ export function interventionTitle(i: Intervento): string {
         : `${i.package} ${i.current}`.trim();
     case "decision":
       return i.package || i.title;
+    case "secret":
+      return i.test ? tr("vulnerabilities.kind.test.title", { count: i.count }) : i.title || i.package;
     default:
       return i.title || i.package;
   }
@@ -90,6 +94,10 @@ export function interventionDetail(i: Intervento): string {
   }
   if (i.state === "decided")
     return [i.decision, i.until ? tr("panels.vul.until_date", { day: giorno(i.until) }) : ""]
+      .filter(Boolean)
+      .join(". ");
+  if (i.count > 1 && i.places?.length)
+    return [tr("vulnerabilities.kind.places", { count: i.count }), i.in_progress ? tr("panels.vul.in_work") : ""]
       .filter(Boolean)
       .join(". ");
   if (i.file) return tr("panels.vul.file", { file: i.line > 0 ? `${i.file}:${i.line}` : i.file });
@@ -115,6 +123,10 @@ export function interventionDetail(i: Intervento): string {
         ? tr("panels.vul.carried_by", { via: i.path.via[0] })
         : tr("panels.vul.none_proposes"),
     );
+  } else if (i.image) {
+    if (i.image_files?.length)
+      out.push(tr("vulnerabilities.kind.base_image.files", { files: i.image_files.join(", ") }));
+    out.push(tr("vulnerabilities.kind.base_image.fixes", { count: i.image_fixes ?? 0 }));
   } else if (i.kind === "image")
     out.push(tr(i.state === "nofix" ? "panels.vul.image_without.p" : "panels.dec.rebuild.p"));
   else if (i.kind === "vendor") out.push(i.target ? tr("panels.dec.third") : tr("panels.vul.no_version"));
@@ -153,6 +165,61 @@ export function DoIntervention({ i }: { i: Intervento }): ReactNode {
   return assegna;
 }
 
+/** Per un segreto se funziona ancora e che cosa farne; per ciò che sta nel codice, i punti da correggere. */
+function CodeWork({ i }: { i: Intervento }) {
+  const v = i.validity === "valid" || i.validity === "invalid" ? i.validity : "unknown";
+  const places = i.places ?? [];
+  const told = places.some((p) => p.expected || p.actual);
+  return (
+    <>
+      {i.kind === "secret" && (
+        <span className="block text-[13.5px]" data-testid="segreto-che-fare">
+          {!i.test && <Validity v={v} />}{" "}
+          {tr(i.test ? "vulnerabilities.kind.test.do" : `vulnerabilities.validity.${v}.do`)}
+        </span>
+      )}
+      {(places.length > 1 || told) && (
+        <details className="text-[13.5px]">
+          <summary className="cursor-pointer text-muted">{tr("vulnerabilities.kind.where")}</summary>
+          <ul className="m-0 mt-1 flex list-none flex-col gap-1.5 p-0">
+            {places.map((p) => (
+              <li key={p.id} className="[overflow-wrap:anywhere]">
+                <span className="font-mono text-[12.5px]">{placeText(p)}</span>
+                {p.expected && (
+                  <span className="block text-muted">
+                    {tr("vulnerabilities.kind.expected")}: {p.expected}
+                  </span>
+                )}
+                {p.actual && (
+                  <span className="block text-muted">
+                    {tr("vulnerabilities.kind.actual")}: {p.actual}
+                  </span>
+                )}
+              </li>
+            ))}
+            {i.count > places.length && (
+              <li className="text-muted">
+                {tr("vulnerabilities.kind.places.more", { count: i.count - places.length })}
+              </li>
+            )}
+          </ul>
+        </details>
+      )}
+      {(i.count > 1 || i.kind === "secret") && (
+        <Link
+          to="/devsecops/vulnerabilities"
+          search={{ view: "list", category: i.kind, q: i.service }}
+          className="block w-fit text-[13.5px]"
+        >
+          {tr(i.test ? "vulnerabilities.kind.open.test" : "vulnerabilities.kind.open")}
+        </Link>
+      )}
+    </>
+  );
+}
+
+const IN_CODE = ["secret", "code", "config", "license"];
+
 function Rows({ stato, items }: { stato: InterventionStatus; items: Intervento[] }) {
   const only = !featureOn(useMe().data, "releases");
   const howMany = stato === "nofix" || stato === "decided" ? tr("panels.vul.col.howMany") : tr("panels.vul.col.chiude");
@@ -181,8 +248,7 @@ function Rows({ stato, items }: { stato: InterventionStatus; items: Intervento[]
       <tbody>
         {items.map((i) => {
           const det = interventionDetail(i);
-          const cve =
-            i.kind === "secret" || i.kind === "code" || i.kind === "config" || i.kind === "license" ? [] : i.cves;
+          const cve = IN_CODE.includes(i.kind) ? [] : i.cves;
           return (
             <tr key={i.id} data-testid="intervento" data-tipo={i.kind}>
               <td className="intera">
@@ -193,6 +259,7 @@ function Rows({ stato, items }: { stato: InterventionStatus; items: Intervento[]
                   </span>
                 )}
                 {det && <span className="block text-[13.5px] text-muted [overflow-wrap:anywhere]">{det}</span>}
+                {IN_CODE.includes(i.kind) && <CodeWork i={i} />}
                 {i.state === "ready" && !only && (
                   <>
                     {i.change && <span className="block text-[13px]">{tr("cveOps.change", { key: i.change })}</span>}
@@ -290,7 +357,10 @@ function Rows({ stato, items }: { stato: InterventionStatus; items: Intervento[]
 
 const PRIME = 40;
 
-export type InterventionsSearch = { app?: string; all?: boolean };
+export type InterventionsSearch = { app?: string; all?: boolean; category?: string };
+/** Le righe di un tipo: librerie, prodotti di terzi e versioni nuove parlano tutte di librerie. */
+const ofKind = (i: Intervento, k: string) =>
+  !k || i.kind === k || (k === "library" && !IN_CODE.includes(i.kind) && i.kind !== "image" && i.kind !== "manual");
 
 export function InterventiPage({
   search,
@@ -317,7 +387,9 @@ export function InterventiPage({
         .map((i) => [i.application_ref!, i.application ?? i.service]),
     ),
   ].sort((a, b) => a[1].localeCompare(b[1]));
-  const ofApps = (d?.items ?? []).filter((i) => !search.app || i.application_ref === search.app);
+  const ofApps = (d?.items ?? []).filter(
+    (i) => (!search.app || i.application_ref === search.app) && ofKind(i, search.category ?? ""),
+  );
   // Di partenza critiche e alte, più i rilievi del codice: le altre si vedono se si chiedono.
   const importantOnes = ofApps.filter((i) => i.important);
   const items = search.all ? ofApps : importantOnes.map((i) => ({ ...i, distinct: i.priority_distinct ?? i.distinct }));
@@ -370,10 +442,10 @@ export function InterventiPage({
         )}
         <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
           {(apps.length > 1 || search.app) && (
-            <label className="flex min-w-0 flex-col gap-1 text-[13px] text-muted">
-              {tr("panels.col.applicazione")}
+            <label className="flex min-w-0 flex-col gap-1">
+              <span className="label text-muted">{tr("panels.col.applicazione")}</span>
               <Select
-                className="field py-1.5 text-fg"
+                className="field py-1.5"
                 value={search.app ?? ""}
                 onChange={(e) => onSearch({ ...search, app: e.target.value || undefined })}
               >
@@ -389,6 +461,10 @@ export function InterventiPage({
               </Select>
             </label>
           )}
+          <KindFilter
+            value={isKind(search.category) ? search.category : ""}
+            onChange={(k) => onSearch({ ...search, category: k || undefined })}
+          />
           <SourceFilter origine={origine} setSource={setSource} />
           <label className="flex items-center gap-2 pb-1.5 text-[13.5px]">
             <input

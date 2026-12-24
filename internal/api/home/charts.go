@@ -136,6 +136,9 @@ func vulnValue(g devsecops.VulnGroup, spec report.ChartSpec) float64 {
 
 // pickVulns restringe il filtro al gruppo scelto; la chiave vuota è il gruppo senza applicazione o senza team.
 func pickVulns(fl devsecops.VulnFilter, spec report.ChartSpec, today time.Time, loc *time.Location) (devsecops.VulnFilter, error) {
+	if spec.By == report.ChartByType {
+		fl.Category = "all"
+	}
 	if !spec.Picked {
 		return fl, nil
 	}
@@ -153,6 +156,8 @@ func pickVulns(fl devsecops.VulnFilter, spec report.ChartSpec, today time.Time, 
 		fl.Application = pick
 	case report.ChartByTeam:
 		fl.Team = pick
+	case report.ChartByType:
+		fl.Category = pick
 	case report.ChartBySeverity:
 		fl.Severity = pick
 	case report.ChartByMonth:

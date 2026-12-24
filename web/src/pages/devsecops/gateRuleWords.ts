@@ -97,6 +97,7 @@ function codeFindings(p: Params): string[] {
       what: named(cats.length ? cats : ["secret", "code", "config"]),
     }),
     p.require_scan === true ? tr("settings.gatevista.if.noCodeScan") : "",
+    p.valid_only === true && (!cats.length || cats.includes("secret")) ? tr("settings.gatevista.if.validOnly") : "",
   ];
 }
 

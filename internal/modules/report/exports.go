@@ -108,6 +108,7 @@ const (
 	ChartByApplication         = charts.ByApplication
 	ChartByMonth               = charts.ByMonth
 	ChartBySeverity            = charts.BySeverity
+	ChartByType                = charts.ByType
 	ChartByTeam                = charts.ByTeam
 	ChartEarlierMonths         = charts.EarlierMonths
 	ChartMaxItems              = charts.MaxItems

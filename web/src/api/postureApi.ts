@@ -133,7 +133,7 @@ export type Closure = {
   can_decide: boolean;
   by_admin: boolean;
 };
-export type ControlKind = "libraries" | "code" | "secrets" | "test";
+export type ControlKind = "libraries" | "code" | "secrets" | "config" | "test";
 export type Control = {
   kind: ControlKind;
   status: "ok" | "stale" | "never" | "exempt";

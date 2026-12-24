@@ -72,6 +72,11 @@ export default {
   "settings.vuln.exploited.label": "Problemi già usati in attacchi: correggere entro",
   "settings.vuln.exploited.hint":
     "Da quando si sa. Vuoto: valgono i giorni della tabella. Se la tabella dà una data più vicina, vale quella.",
+  "settings.vuln.secret.label": "Segreti ancora validi nel codice: revocare entro",
+  "settings.vuln.secret.hint": "Da quando si sa che funzionano. Vuoto: valgono i giorni della tabella.",
+  "settings.vuln.secret.waiver": "Un segreto ancora valido si può accettare come rischio",
+  "settings.vuln.secret.waiverHint":
+    "Spento: nessuno può chiedere un'eccezione finché il segreto funziona, va revocato.",
   "settings.vuln.lists.label": "Regia controlla da sola quali problemi sono usati in attacchi reali",
   "settings.vuln.lists.hint":
     "Legge più volte al giorno gli elenchi pubblici dei problemi usati in attacchi e di quelli che rischiano di diventarlo. Se uno riguarda le vostre applicazioni lo mette in cima e avvisa chi ne risponde. Scarica gli elenchi interi: fuori non esce niente su di voi.",

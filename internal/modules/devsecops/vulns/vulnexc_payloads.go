@@ -47,6 +47,7 @@ type vulnExceptionDecisionAudit struct {
 type vulnExcFinding struct {
 	id, app, sev, stage string
 	taken               bool
+	validSecret         bool
 }
 
 func lockExceptionFindings(ctx context.Context, tx pgx.Tx, ids []string) ([]vulnExcFinding, error) {
@@ -56,7 +57,7 @@ func lockExceptionFindings(ctx context.Context, tx pgx.Tx, ids []string) ([]vuln
 	}
 	out := make([]vulnExcFinding, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, vulnExcFinding{id: r.ID, app: sqlval.Deref(r.ApplicationElementID), sev: r.Severity, stage: r.Stage, taken: r.Taken != nil && *r.Taken})
+		out = append(out, vulnExcFinding{id: r.ID, app: sqlval.Deref(r.ApplicationElementID), sev: r.Severity, stage: r.Stage, taken: r.Taken != nil && *r.Taken, validSecret: r.ValidSecret})
 	}
 	return out, nil
 }

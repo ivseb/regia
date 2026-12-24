@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -93,6 +94,11 @@ type sarifResult struct {
 			} `json:"region"`
 		} `json:"physicalLocation"`
 	} `json:"locations"`
+	Properties struct {
+		Validation string `json:"validationStatus"`
+		Severity   string `json:"severity"`
+		ResultID   string `json:"resultId"`
+	} `json:"properties"`
 	Fingerprints map[string]string `json:"fingerprints"`
 	Partial      map[string]string `json:"partialFingerprints"`
 	Suppressions []json.RawMessage `json:"suppressions"`
@@ -145,12 +151,19 @@ func parseSARIF(category string, raw []byte) (tool string, out []contract.CodeFi
 	return tool, out, prints, nil
 }
 
+var opaqueRule = regexp.MustCompile(`(?i)^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
+
 // sarifFinding costruisce il rilievo di un risultato SARIF con la sua impronta.
 func sarifFinding(category string, x sarifResult, ru sarifRule) (contract.CodeFinding, string) {
 	f := contract.CodeFinding{Rule: x.RuleID, URL: ru.HelpURI}
 	if f.Rule == "" {
 		f.Rule = ru.ID
 	}
+	// Alcuni strumenti danno alla regola un codice illeggibile e mettono il nome a parte.
+	if ru.Name != "" && opaqueRule.MatchString(f.Rule) {
+		f.Rule = ru.Name
+	}
+	f.Validity = x.Properties.Validation
 	// Per un segreto il messaggio dello strumento può contenere il valore: vale solo il testo della regola.
 	for _, t := range []string{ru.Short.Text, ru.Full.Text, ru.Name} {
 		if f.Summary == "" {
@@ -160,7 +173,9 @@ func sarifFinding(category string, x sarifResult, ru sarifRule) (contract.CodeFi
 	if f.Summary == "" && category != "secret" {
 		f.Summary = strings.TrimSpace(x.Message.Text)
 	}
-	f.Severity = sarifSeverity(category, x.Level, ru)
+	if f.Severity = strings.ToLower(x.Properties.Severity); f.Severity == "" {
+		f.Severity = sarifSeverity(category, x.Level, ru)
+	}
 	if len(x.Locations) > 0 {
 		f.File, f.Line = x.Locations[0].Physical.Artifact.URI, x.Locations[0].Physical.Region.StartLine
 	}
@@ -169,6 +184,9 @@ func sarifFinding(category string, x sarifResult, ru sarifRule) (contract.CodeFi
 		if print == "" {
 			print = x.Fingerprints[k]
 		}
+	}
+	if print == "" {
+		print = x.Properties.ResultID
 	}
 	return f, print
 }
@@ -276,8 +294,11 @@ func (s *Service) PushCodeScan(ctx context.Context, tx pgx.Tx, actor engine.Acto
 func collectCodeFindings(in *contract.CodeScan) ([]contract.CodeFinding, []string, error) {
 	list := in.Findings
 	prints := make([]string, len(list))
+	for i, f := range list {
+		prints[i] = f.Fingerprint
+	}
 	if len(in.Report) > 0 && string(in.Report) != "null" {
-		tool, fs, ps, err := parseSARIF(in.Category, in.Report)
+		tool, fs, ps, err := parseCodeReport(in.Category, in.Report)
 		if err != nil {
 			return nil, nil, engine.InvalidValue("report", "%s", err.Error())
 		}
@@ -343,7 +364,7 @@ func (s *Service) storeCodeFindings(ctx context.Context, tx pgx.Tx, q *pipelines
 		return nil
 	}
 	for _, r := range rows {
-		details, _ := json.Marshal(codeFindingDetails{File: r.File, Line: r.Line})
+		details, _ := json.Marshal(detailsOf(in.Category, r.CodeFinding))
 		title := r.Summary
 		if title == "" {
 			title = r.Rule
@@ -351,17 +372,12 @@ func (s *Service) storeCodeFindings(ctx context.Context, tx pgx.Tx, q *pipelines
 		pkg := core.Clip(title, 200)
 		if err := q.CodeFindingUpsert(ctx, pipelinesql.CodeFindingUpsertParams{Fingerprint: r.fp, Source: scanner, Category: in.Category, Rule: &r.Rule,
 			Severity: r.Severity, ApplicationElementID: sqlval.OptionalString(ref.AppID), SeenAt: at, ServiceID: &ref.ID, Package: &pkg,
-			Url: sqlval.OptionalString(r.URL), Summary: sqlval.OptionalString(r.Summary), Details: details}); err != nil {
+			Url: sqlval.OptionalString(r.URL), Summary: sqlval.OptionalString(r.Summary), Details: details,
+			Validity: sqlval.OptionalString(codeValidity(in.Category, r.Validity))}); err != nil {
 			return err
 		}
 	}
 	return s.refreshCodeFindings(ctx, tx, ref.ID)
-}
-
-// codeFindingDetails è il dettaglio salvato con un rilievo del codice (colonna details).
-type codeFindingDetails struct {
-	File string `json:"file"`
-	Line int    `json:"line"`
 }
 
 // lastingBranch: il ramo principale o uno di quelli duraturi, non un ramo di lavoro.

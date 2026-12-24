@@ -23,6 +23,8 @@ import type { FactInfo } from "../../api";
 const FACT_KEYS = [
   "vuln_critical_overdue",
   "vuln_overdue",
+  "secrets_valid",
+  "code_overdue",
   "gates_passed_90d",
   "gates_failed_90d",
   "releases_approved_90d",
@@ -39,6 +41,10 @@ export const factName = (k: string): string => {
       return tr("governance.controlli.fact_vuln_critical_overdue");
     case "vuln_overdue":
       return tr("governance.controlli.fact_vuln_overdue");
+    case "secrets_valid":
+      return tr("governance.controlli.fact_secrets_valid");
+    case "code_overdue":
+      return tr("governance.controlli.fact_code_overdue");
     case "gates_passed_90d":
       return tr("governance.controlli.fact_gates_passed_90d");
     case "gates_failed_90d":

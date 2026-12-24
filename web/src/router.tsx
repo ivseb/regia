@@ -826,6 +826,7 @@ type VulnSearch = {
   all?: boolean;
   cve?: string;
   fx?: string;
+  category?: string;
   op?: string;
   cmp?: string;
 };
@@ -835,7 +836,7 @@ const vulnerabilityRoutes = [
     path: "/devsecops/vulnerabilities",
     // Senza vista: che cosa fare, per intervento (Interventions.tsx), con app (chiave) e tutte (anche medie e basse).
     // vista: le viste di dettaglio (Vulnerabilities.tsx). q: filtro iniziale dell'elenco; cve: la CVE aperta;
-    // fx: la correzione (FX-n); op: l'azione chiesta (OP-n); cmp: la campagna (CMP-n).
+    // fx: la correzione (FX-n); category: il tipo di problema; op: l'azione chiesta (OP-n); cmp: la campagna (CMP-n).
     validateSearch: (s: Record<string, unknown>): VulnSearch => {
       const vista = VISTE_VULN.includes(s.view as VistaVuln)
         ? (s.view as VistaVuln)
@@ -847,6 +848,7 @@ const vulnerabilityRoutes = [
         ...(searchText(s.q) ? { q: searchText(s.q) } : {}),
         ...(!vista && searchText(s.app) ? { app: searchText(s.app) } : {}),
         ...(!vista && searchFlag(s.all) ? { all: true } : {}),
+        ...((!vista || vista === "list") && searchText(s.category) ? { category: searchText(s.category) } : {}),
         ...(vista === "cve" && searchText(s.cve) ? { cve: searchText(s.cve) } : {}),
         ...(vista === "fixes" && searchText(s.fx) ? { fx: searchText(s.fx) } : {}),
         ...(vista === "operations" && searchText(s.op) ? { op: searchText(s.op) } : {}),

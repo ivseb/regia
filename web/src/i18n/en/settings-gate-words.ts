@@ -72,5 +72,6 @@ export default {
   "settings.gate.code.sevCritical": "critical",
   "settings.gate.code.sevHigh": "critical and high",
   "settings.gate.code.sevMedium": "critical, high and medium",
+  "settings.gate.code.validOnly": "Of the secrets, only those that still work count",
   "settings.gate.code.scan": "If this version was not analysed, the rule is not met",
 } satisfies Translation<typeof it>;

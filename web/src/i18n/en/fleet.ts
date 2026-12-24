@@ -85,6 +85,7 @@ export default {
   "fleet.due.beforeOut": "before releasing it",
 
   "fleet.fix.update": "Update {package} to {version}",
+  "fleet.fix.secret": "Revoke the secret: {text}",
   "fleet.fix.none": "{package}: no fix available yet",
   "fleet.fix.code": "Fix: {text}",
   "fleet.fix.group": "Update {package}",

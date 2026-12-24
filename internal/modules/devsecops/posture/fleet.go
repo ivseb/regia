@@ -201,7 +201,7 @@ func fixesOf(problems []ReachProblem) []Fix {
 		}
 		f := &out[i]
 		f.Closes++
-		f.Kev = f.Kev || p.Kev
+		f.Kev, f.LiveSecret = f.Kev || p.Kev, f.LiveSecret || p.LiveSecret
 		f.Loose = f.Loose && p.Loose
 		f.Where = addOnce(f.Where, p.Where...)
 		switch {

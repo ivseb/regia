@@ -51,6 +51,9 @@ func (s *Service) RequestException(ctx context.Context, tx pgx.Tx, actor engine.
 	if len(fs) != len(r.ids) {
 		return nil, engine.ErrNotFound
 	}
+	if !r.pol.ValidSecretWaivers && slices.ContainsFunc(fs, func(x vulnExcFinding) bool { return x.validSecret }) {
+		return nil, engine.InvalidCode("validation.devsecops.exception_valid_secret", "ids", "un segreto ancora valido non si accetta: va revocato, poi tolto dal codice")
+	}
 	byApp, apps, err := groupExceptionFindings(fs)
 	if err != nil {
 		return nil, err

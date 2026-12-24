@@ -25,6 +25,7 @@ const (
 	WhyData       = "data"       // tiene dati di persone, soldi o credenziali
 	WhyImportant  = "important"  // è un'applicazione importante
 	WhyKev        = "kev"        // il problema è già usato in attacchi
+	WhySecret     = "secret"     // nel codice c'è un segreto che funziona ancora
 	WhyShielded   = "shielded"   // una protezione che vale ferma il problema
 	WhyRestricted = "restricted" // da Internet solo con VPN o accesso
 	WhyUnknown    = "unknown"    // nessuno ha detto da dove si raggiunge
@@ -48,6 +49,8 @@ type ReachProblem struct {
 	Where []string `json:"where"`
 	// Loose: non viene dal controllo di una versione (una prova di sicurezza, il codice): chi guarda solo le versioni non lo trova.
 	Loose bool `json:"loose"`
+	// LiveSecret: un segreto nel codice che funziona ancora. Si revoca, e nessuna protezione lo ferma.
+	LiveSecret bool `json:"live_secret"`
 }
 
 // ReachApp è un'applicazione con ciò che serve a capire quanto è a rischio.
@@ -97,6 +100,8 @@ type Fix struct {
 	Text   string `json:"text"`
 	Closes int    `json:"closes"`
 	Kev    bool   `json:"kev"`
+	// LiveSecret: è un segreto che funziona ancora, si revoca.
+	LiveSecret bool `json:"live_secret"`
 	// Where: gli ambienti dove serve.
 	Where []string `json:"where"`
 	// Loose: nessuno dei problemi viene dal controllo di una versione.

@@ -51,6 +51,7 @@ import {
   environmentName,
 } from "../../components/environments";
 import { FixFinding, NewFinding, RilievoInfo } from "./ManualFinding";
+import { CodeFindingLine, FindingFacts, inCode, isKind, KindFilter, kindName } from "./FindingKind";
 import { AssignDialog } from "../devsecops/Assign";
 import { WhoCanDoIt } from "../../components/WhoCanDoIt";
 
@@ -147,12 +148,16 @@ function DetailPanel({ id, canAct, canSecure }: { id: string; canAct: boolean; c
                 {x.service ?? "—"}
               </span>
               <span>
-                <span className="label mr-1.5 text-muted">{tr("governance.vulnerabilities.layer")}</span>
-                {x.layer === "image"
-                  ? tr("vulnerabilities.detailView.image_layer")
-                  : x.layer === "app"
-                    ? tr("vulnerabilities.detailView.application_layer")
-                    : "—"}
+                <span className="label mr-1.5 text-muted">
+                  {tr(inCode(x) ? "vulnerabilities.kind.label" : "governance.vulnerabilities.layer")}
+                </span>
+                {inCode(x)
+                  ? kindName(x.category ?? "")
+                  : x.layer === "image"
+                    ? tr("vulnerabilities.detailView.image_layer")
+                    : x.layer === "app"
+                      ? tr("vulnerabilities.detailView.application_layer")
+                      : "—"}
               </span>
               <span>
                 <span className="label mr-1.5 text-muted">{tr("governance.vulnerabilities.first_detection")}</span>
@@ -197,8 +202,9 @@ function DetailPanel({ id, canAct, canSecure }: { id: string; canAct: boolean; c
               </>
             ) : (
               <>
+                <FindingFacts it={x} />
                 <Advisory items={[x]} />
-                <DependencyPath path={x.path} />
+                {!inCode(x) && <DependencyPath path={x.path} />}
               </>
             )}
             {x.phases && <StageBar p={x.phases} />}
@@ -241,7 +247,7 @@ function DetailPanel({ id, canAct, canSecure }: { id: string; canAct: boolean; c
               </div>
             )}
             {x.fixes && <VulnerabilityFixes fixes={x.fixes} />}
-            <PrepareFix origin={x.application_origin} finding={id} />
+            {!inCode(x) && <PrepareFix origin={x.application_origin} finding={id} />}
             {x.others.length > 0 && (
               <div className="flex flex-col gap-1">
                 <span className="label text-muted">
@@ -278,7 +284,13 @@ function DetailPanel({ id, canAct, canSecure }: { id: string; canAct: boolean; c
                 />
               </div>
             )}
-            <ProblemActions kind="finding" refKey={id} actions={["work_item", "exception"]} canException={canAct} />
+            {x.must_revoke && <p className="m-0 text-muted">{tr("vulnerabilities.kind.must_revoke")}</p>}
+            <ProblemActions
+              kind="finding"
+              refKey={id}
+              actions={x.must_revoke ? ["work_item"] : ["work_item", "exception"]}
+              canException={canAct}
+            />
           </div>
           <div className="flex min-w-0 flex-col gap-1.5">
             <span className="label text-muted">{tr("governance.vulnerabilities.storia")}</span>
@@ -471,17 +483,26 @@ function Row({
             <span className="font-mono text-[13px] font-semibold text-accent">{it.cve}</span>
             <SevBadge sev={it.severity} />
           </button>
-          <span className="block min-w-0 text-[12.5px]">
-            <span className="font-medium">{it.package ?? "—"}</span>{" "}
-            <span className="font-mono tabular text-muted">{it.version}</span>
-            {it.fixed_in ? (
-              <span className="block text-ok">
-                {tr("governance.vulnerabilities.fix_with")} <span className="font-mono">{it.fixed_in}</span>
-              </span>
-            ) : (
-              <span className="block text-muted">{tr("governance.devsecops.no_fix_available")}</span>
-            )}
-          </span>
+          {inCode(it) ? (
+            <CodeFindingLine it={it} />
+          ) : (
+            <span className="block min-w-0 text-[12.5px]">
+              <span className="font-medium">{it.package ?? "—"}</span>{" "}
+              <span className="font-mono tabular text-muted">{it.version}</span>
+              {it.base_image && (
+                <span className="block text-muted">
+                  {tr("vulnerabilities.kind.base_image")} <span className="font-mono">{it.base_image}</span>
+                </span>
+              )}
+              {it.fixed_in ? (
+                <span className="block text-ok">
+                  {tr("governance.vulnerabilities.fix_with")} <span className="font-mono">{it.fixed_in}</span>
+                </span>
+              ) : (
+                <span className="block text-muted">{tr("governance.devsecops.no_fix_available")}</span>
+              )}
+            </span>
+          )}
           {altri.length > 0 && (
             <span
               className="mt-0.5 block min-w-0 break-words text-[12.5px] text-muted"
@@ -1238,7 +1259,7 @@ const PAGE = 25;
 
 type Vista = "list" | "cve" | "fixes" | "exceptions" | "campaigns" | "operations";
 /** Indirizzo della pagina: q (filtro iniziale), vista, la CVE, la correzione, l'operazione e la campagna aperte. */
-type PageSearch = { q?: string; view?: Vista; cve?: string; fx?: string; op?: string; cmp?: string };
+type PageSearch = { q?: string; category?: string; view?: Vista; cve?: string; fx?: string; op?: string; cmp?: string };
 
 /** Le viste di dettaglio: si aprono da «Vulnerabilità» (devsecops/Interventions.tsx), che dice che cosa fare. */
 const SCHEDE: { key: Vista; label: string }[] = [
@@ -1310,6 +1331,7 @@ export function VulnerabilitiesPage() {
       search: {
         q: search.q,
         view: v,
+        category: v === "list" ? search.category : undefined,
         cve: v === "cve" && open ? open : undefined,
         fx: v === "fixes" && open ? open : undefined,
         op: v === "operations" && open ? open : undefined,
@@ -1338,6 +1360,14 @@ export function VulnerabilitiesPage() {
   const [typed, setTyped] = useState(initialQ);
   const [mine, setMine] = useState(false);
   const [kev, setKev] = useState(false);
+  // Il tipo sta nell'indirizzo: un avviso su un segreto apre l'elenco già ristretto.
+  const kind = isKind(search.category) ? search.category : "";
+  const setKind = (category: string) =>
+    navigate({
+      to: "/devsecops/vulnerabilities",
+      search: { q: search.q, view: "list", category: category || undefined },
+      replace: true,
+    });
   const [cveStage, setCveStage] = useState<CVEStage>("");
   const [cveDue, setCveDue] = useState<"" | "overdue">("");
   const [cveSort, setCveSort] = useState<CVEFilters["sort"]>("");
@@ -1361,7 +1391,14 @@ export function VulnerabilitiesPage() {
     placeholderData: keepPreviousData,
     enabled: canRead,
   });
-  const filters: Filters = { ...dashF, kev, stage, due: stage === "open" ? due : "", sort };
+  const filters: Filters = {
+    ...dashF,
+    category: view === "list" ? kind || "all" : undefined,
+    kev,
+    stage,
+    due: stage === "open" ? due : "",
+    sort,
+  };
   const history = useHistoryPage(filters, PAGE);
   const listF = { ...filters, ...history.params };
   const list = useQuery({
@@ -1373,7 +1410,7 @@ export function VulnerabilitiesPage() {
   const soon = d?.kpis.soon_days ?? 7;
   useEffect(
     () => setSel([]),
-    [history.params.offset, team, app, sevs, text, mine, kev, origine, stage, due, sort, env],
+    [history.params.offset, team, app, sevs, text, mine, kev, kind, origine, stage, due, sort, env],
   );
   const items = list.data?.items ?? [];
   // Una riga può valere più vulnerabilità (la stessa CVE su più pacchetti): si seleziona tutto il gruppo.
@@ -1381,7 +1418,16 @@ export function VulnerabilitiesPage() {
   const toggleGroup = (ids: string[]) =>
     setSel((s) => (ids.every((i) => s.includes(i)) ? s.filter((x) => !ids.includes(x)) : [...new Set([...s, ...ids])]));
   const allSel = items.length > 0 && items.every((i) => sel.includes(i.id));
-  const filtered = !!(team || app || sevs.length || text || mine || kev || origine !== baseSource);
+  const filtered = !!(
+    team ||
+    app ||
+    sevs.length ||
+    text ||
+    mine ||
+    kev ||
+    (view === "list" && kind) ||
+    origine !== baseSource
+  );
   const withFilters = view === "list" || view === "cve";
   // Con una CVE aperta il titolo è il suo codice, non quello dello strumento di ricerca.
   // Chi vede solo le sue non ha un «elenco completo»: il titolo è quello della pagina.
@@ -1485,6 +1531,7 @@ export function VulnerabilitiesPage() {
                   </Select>
                 </label>
                 <SourceFilter origine={origine} setSource={setSource} />
+                {view === "list" && <KindFilter value={kind} onChange={setKind} />}
                 <label className="flex flex-col gap-1">
                   <span className="label text-muted">{tr("governance.risks.cerca")}</span>
                   <input
@@ -1549,6 +1596,7 @@ export function VulnerabilitiesPage() {
                       setMine(false);
                       setKev(false);
                       setSource(baseSource);
+                      if (kind) setKind("");
                     }}
                   >
                     {tr("governance.vulnerabilities.reset_filters")}

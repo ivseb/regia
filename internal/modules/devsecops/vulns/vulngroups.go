@@ -21,7 +21,7 @@ type VulnGroup struct {
 	Open, AgeDays int
 }
 
-// VulnGrouping dice quali vulnerabilità contare e come raggrupparle: per application, team, severity o month
+// VulnGrouping dice quali vulnerabilità contare e come raggrupparle: per application, team, severity, type o month
 // (il mese di scoperta). I mesi si contano nel fuso Zone; ciò che è stato scoperto prima di FirstMonth (AAAA-MM)
 // si somma nel gruppo Earlier.
 type VulnGrouping struct {
@@ -34,7 +34,7 @@ type VulnGrouping struct {
 	Earlier    string
 }
 
-var vulnGroupings = []string{"application", "team", "severity", "month"}
+var vulnGroupings = []string{"application", "team", "severity", "month", "type"}
 
 // GroupVulns raggruppa le vulnerabilità da correggere che la persona vede e ne dà il totale, contando ogni
 // vulnerabilità una volta sola.

@@ -7,12 +7,14 @@ returning id;
 
 -- name: CodeFindingUpsert :exec
 insert into findings (tenant_id, fingerprint, source, category, rule_ref, cve, severity, application_element_id, status,
-		first_seen, last_seen, service_id, package, layer, url, summary, details)
+		first_seen, last_seen, service_id, package, layer, url, summary, details, validity)
 values (app_tenant(), sqlc.arg(fingerprint), sqlc.arg(source), sqlc.arg(category), sqlc.arg(rule), sqlc.arg(rule), sqlc.arg(severity), sqlc.narg(application_element_id), 'open',
-	sqlc.arg(seen_at), sqlc.arg(seen_at), sqlc.arg(service_id), sqlc.arg(package), 'app', sqlc.narg(url), sqlc.narg(summary), sqlc.arg(details))
+	sqlc.arg(seen_at), sqlc.arg(seen_at), sqlc.arg(service_id), sqlc.arg(package), 'app', sqlc.narg(url), sqlc.narg(summary), sqlc.arg(details), sqlc.narg(validity))
 on conflict (tenant_id, fingerprint) do update set severity = excluded.severity, last_seen = greatest(findings.last_seen, excluded.last_seen),
 	first_seen = least(findings.first_seen, excluded.first_seen), application_element_id = excluded.application_element_id,
-	package = excluded.package, summary = excluded.summary, details = findings.details || excluded.details, url = coalesce(excluded.url, findings.url);
+	package = excluded.package, summary = excluded.summary, details = findings.details || excluded.details, url = coalesce(excluded.url, findings.url),
+	-- Uno strumento che non controlla la validità non cancella ciò che ha detto un altro.
+	validity = coalesce(nullif(excluded.validity, 'unknown'), findings.validity, excluded.validity);
 
 -- name: BranchIsDefault :one
 select exists (select 1 from branches where service_id = sqlc.arg(service_id) and ref = sqlc.arg(ref) and is_default);

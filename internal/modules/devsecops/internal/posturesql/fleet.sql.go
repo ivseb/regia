@@ -120,16 +120,16 @@ with rep as materialized (
   from findings f
   join installations i on i.tenant_id = f.tenant_id and i.service_id = f.service_id and i.retired_at is null
   join environments e on e.tenant_id = i.tenant_id and e.id = i.environment_id and e.is_production and not e.ignored and not e.temporary
-  where f.stage in ('open', 'taken', 'in_progress') and (f.kev or f.severity = 'critical') and f.application_element_id = any($1::uuid[])
+  where f.stage in ('open', 'taken', 'in_progress') and (f.kev or f.severity = 'critical' or f.validity = 'valid') and f.application_element_id = any($1::uuid[])
     and not exists (select 1 from vuln_report_findings l where l.tenant_id = f.tenant_id and l.finding_id = f.id)
 )
 select p.application_element_id::text as application_id, coalesce(nullif(f.cve, ''), f.rule_ref, f.id::text)::text as cve,
   array_agg(distinct p.environment order by p.environment)::text[] as environments, bool_or(p.exposure = 'internet')::boolean as internet,
   bool_and(f.stage in ('closed', 'resolved'))::boolean as closed, bool_and(p.loose)::boolean as loose, bool_or(f.kev)::boolean as kev,
-  coalesce(max(f.package), '')::text as package, coalesce(max(f.summary), '')::text as summary, coalesce(max(f.fixed_in), '')::text as fixed_in,
+  coalesce(max(f.package) filter (where f.category = 'vulnerability'), '')::text as package, coalesce(max(f.summary), max(f.package), '')::text as summary, coalesce(max(f.fixed_in), '')::text as fixed_in,
   max(p.scanned_at)::timestamptz as scanned_at
 from placed p
-join findings f on f.id = p.finding_id and (f.kev or f.severity = 'critical')
+join findings f on f.id = p.finding_id and (f.kev or f.severity = 'critical' or f.validity = 'valid')
   and (f.stage in ('open', 'taken', 'in_progress', 'resolved') or (f.stage = 'closed' and f.closed_reason = 'auto'))
 group by p.application_element_id, coalesce(nullif(f.cve, ''), f.rule_ref, f.id::text)
 order by 1, 2

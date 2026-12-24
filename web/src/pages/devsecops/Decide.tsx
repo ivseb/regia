@@ -47,6 +47,8 @@ export function racconta(d: Decisione): { che: string; why: string } {
       return { che: tr("panels.dec.hotfix"), why: tr("panels.dec.hotfix.p", { branch: d.name }) };
     case "secret":
       return { che: tr("panels.dec.secret"), why: tr("panels.dec.secret.p", { name: d.name }) };
+    case "live_secret":
+      return { che: tr("panels.dec.live_secret", { count: d.n }), why: tr("panels.dec.secret.p", { name: d.name }) };
     case "vendor":
       return {
         che: d.version
@@ -60,7 +62,12 @@ export function racconta(d: Decisione): { che: string; why: string } {
         why: tr(d.n === 1 ? "panels.dec.due.p1" : "panels.dec.due.p"),
       };
     case "rebuild":
-      return { che: tr("panels.dec.rebuild", { count: d.n }), why: tr("panels.dec.rebuild.p") };
+      return {
+        che: d.name
+          ? tr("panels.dec.rebuild.image", { name: d.name, count: d.n })
+          : tr("panels.dec.rebuild", { count: d.n }),
+        why: tr("panels.dec.rebuild.p"),
+      };
     case "updates":
       return d.n === 1
         ? {
