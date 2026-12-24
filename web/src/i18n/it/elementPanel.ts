@@ -129,8 +129,9 @@ export default {
   "elementPanel.anytime": "Regole che non dipendono da una fase",
   "elementPanel.anytimeHelp": "Alla nascita, quando cambia un dato, a una scadenza.",
   "elementPanel.addAnytime": "Aggiungi una regola",
-  "elementPanel.group.custom": "Aggiunti da voi",
-  "elementPanel.group.customNote": "Li create, cambiate e togliete voi.",
+  "elementPanel.group.custom": "Dati in più",
+  "elementPanel.group.customNote":
+    "Alcuni sono già pronti alla partenza, altri li aggiungete voi. Potete cambiarli e toglierli.",
   "elementPanel.group.base": "Di base",
   "elementPanel.group.baseNote": "Ci sono sempre. Decidete quando servono e quando si bloccano.",
   "elementPanel.group.people": "Persone",

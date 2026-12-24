@@ -12,6 +12,7 @@ import {
   lockedFrom,
   mainPath,
   pathChanged,
+  phaseCounts,
   published,
   rename,
   requiredFrom,
@@ -194,4 +195,16 @@ test("chi corregge un dato bloccato: conta solo se cambia, in qualunque ordine",
   assert.deepEqual(changesOf(b, withDraft(b, s.def, changes)), changes, "la bozza si riapre com'era");
   s.fields = [];
   assert.deepEqual(changesOf(b, s).corrections, { importo: [] }, "un dato tolto non ha più una scelta");
+});
+
+test("un dato obbligatorio si conta una volta sola, anche se lo impone un controllo", () => {
+  const s = base();
+  s.fields = [];
+  const sponsor = [{ key: "role.sponsor", requirable: true }];
+  assert.deepEqual(phaseCounts(s, sponsor, "Decisione"), { data: 1, checks: 0, rules: 1 });
+  // Un controllo che chiede altro resta un controllo; uno su un dato che non si può rendere obbligatorio anche.
+  s.def.gates![0].condition = "amount > 10";
+  assert.deepEqual(phaseCounts(s, sponsor, "Decisione"), { data: 0, checks: 1, rules: 1 });
+  s.def.gates![0].condition = "role.sponsor: presente";
+  assert.deepEqual(phaseCounts(s, [], "Decisione"), { data: 0, checks: 1, rules: 1 });
 });

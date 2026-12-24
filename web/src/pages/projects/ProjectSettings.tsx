@@ -109,7 +109,11 @@ export function SettingsForm() {
       </div>
       <Switch
         label={t("projects.voci.settings.autoFromRequest")}
-        help={t("projects.voci.settings.autoFromRequestHelp")}
+        help={t(
+          s.auto_from_request
+            ? "projects.voci.settings.autoFromRequestOn"
+            : "projects.voci.settings.autoFromRequestOff",
+        )}
         disabled={ro}
         on={s.auto_from_request}
         onChange={(v) => setS({ ...s, auto_from_request: v })}

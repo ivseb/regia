@@ -310,6 +310,31 @@ export function onlyNeeds(g: Gate): string | null {
   return m && m.rows.length === 1 && m.rows[0].op === "present" ? m.rows[0].fact : null;
 }
 
+/**
+ * Quanti dati, controlli e regole ha una fase. Un controllo che chiede solo un dato di base è quel dato
+ * obbligatorio: si conta lì e basta, come nelle regole della fase (PhaseRules.tsx).
+ */
+export function phaseCounts(
+  s: Pick<PanelState, "def" | "fields">,
+  base: { key: string; requirable: boolean }[],
+  name: string,
+): { data: number; checks: number; rules: number } {
+  const d = s.def;
+  const asked = base.filter((b) => b.requirable);
+  const data =
+    s.fields.filter((f) => same(f.from, name)).length + asked.filter((b) => same(requiredFrom(d, b.key), name)).length;
+  const isData = (key: string) => {
+    const g = (d.gates ?? []).find((x) => x.key === key);
+    const f = g && onlyNeeds(g);
+    return !!f && asked.some((b) => b.key.toLowerCase() === f.toLowerCase());
+  };
+  const checks = entries(d, name)
+    .slice(0, 1)
+    .flatMap((i) => d.transitions[i].gates ?? [])
+    .filter((key) => !isData(key)).length;
+  return { data, checks, rules: rulesIn(d, name).length };
+}
+
 /** Il controllo, qualunque altra cosa chieda, non passa se il dato manca. */
 function needs(g: Gate, key: string): boolean {
   if (!g.condition) return false;

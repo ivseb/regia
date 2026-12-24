@@ -4,19 +4,7 @@ import { arcsOf } from "./arcs";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../../i18n/react";
 import { baseFields, linkSentence, type Panel } from "./context";
-import {
-  entries,
-  forwardIndex,
-  insertAfter,
-  linkFrom,
-  linkTo,
-  mainPath,
-  offPath,
-  requiredFrom,
-  returns,
-  rulesIn,
-  same,
-} from "./model";
+import { forwardIndex, insertAfter, linkFrom, linkTo, mainPath, offPath, phaseCounts, returns, same } from "./model";
 
 /** Oltre questo numero di ritorni il disegno parte senza: si accendono con la casella. */
 const MANY_RETURNS = 4;
@@ -35,16 +23,10 @@ export function PathDrawing({ p, onAdded }: { p: Panel; onAdded: () => void }) {
       (l) => (l.from === p.typeKey && same(linkFrom(l), name)) || (l.to === p.typeKey && same(linkTo(l), name)),
     );
   const summary = (name: string) => {
-    const data =
-      p.s.fields.filter((f) => same(f.from, name)).length +
-      base.filter((b) => b.requirable && same(requiredFrom(d, b.key), name)).length;
-    const gates = entries(d, name)
-      .slice(0, 1)
-      .flatMap((i) => d.transitions[i].gates ?? []).length;
-    const rules = rulesIn(d, name).length;
+    const { data, checks, rules } = phaseCounts(p.s, base, name);
     return [
       data ? t("elementPanel.count.data", { count: data }) : "",
-      gates ? t("elementPanel.count.checks", { count: gates }) : "",
+      checks ? t("elementPanel.count.checks", { count: checks }) : "",
       rules ? t("elementPanel.count.rules", { count: rules }) : "",
     ].filter(Boolean);
   };
