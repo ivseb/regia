@@ -64,8 +64,15 @@ func TestDiscoveryIsolationAndPublication(t *testing.T) {
 	}
 	post(reader, url, 2, "source", doc, 403)
 	reader.do("GET", url+"/history/"+source, nil, 404)
-	if reader.do("GET", url, nil, 200)["space"].(map[string]any)["unread"] != false || strings.Contains(reader.raw(url, 200), "7171") || strings.Contains(stranger.raw(path, 200), "Visione") {
-		t.Fatal("fonte o titolo riservato")
+	if reader.do("GET", url, nil, 200)["space"].(map[string]any)["unread"] != false {
+		t.Fatal("una fonte riservata non deve far risultare novità a chi non la vede")
+	}
+	// Si cerca il titolo intero: quattro cifre da sole capitano anche negli identificativi e negli orari.
+	if body := reader.raw(url, 200); strings.Contains(body, "Private 7171") {
+		t.Fatalf("la fonte riservata si vede: %s", body)
+	}
+	if strings.Contains(stranger.raw(path, 200), "Visione") {
+		t.Fatal("il titolo riservato si vede nell'elenco di chi non partecipa")
 	}
 	draft := func(body map[string]any) map[string]any { return map[string]any{"kind": "candidate", "content": body} }
 	post(owner, url, 2, "note", draft(map[string]any{"title": "Bozza", "body": "Una sintesi", "evidence": []string{source + ":1"}}), 403)
