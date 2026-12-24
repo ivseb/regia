@@ -36,7 +36,6 @@ export default {
   "governance.architecture.team_contact_becomes":
     "Il referente del team diventa «Referente del team» su ogni impatto delle applicazioni del team: è lui che accetta il perimetro e porta l'impatto fino al rilascio. La capacità (giorni/persona a settimana, 5 = una persona a tempo pieno) serve al piano automatico e al carico dei team.",
   "governance.architecture.import_from_csv": "Importa da CSV",
-  "governance.architecture.import_catalog_from_csv": ": importa il catalogo da CSV",
   "governance.architecture.imported": "Importate: ",
   "governance.architecture.no_logical_asset_add_one":
     "Nessun asset logico: aggiungine uno o importa il catalogo dalla scheda Applicazioni.",

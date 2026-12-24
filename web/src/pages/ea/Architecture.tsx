@@ -278,6 +278,22 @@ function Applications({ canWrite }: { canWrite: boolean }) {
     queryKey: ["applications", needle, "catalog", page],
     queryFn: () => api.applications(needle, page * 25, 25),
   });
+  const start = canWrite && (
+    <div className="flex flex-wrap items-start gap-3">
+      <NewApplication />
+      <ImportCSV />
+    </div>
+  );
+  // Senza applicazioni non c'è niente da cercare né una tabella da leggere: si dice da dove si comincia.
+  if (!search && !needle && page === 0 && apps.data?.items.length === 0)
+    return (
+      <>
+        <p className="m-0 max-w-3xl" data-testid="catalog-start">
+          {tr("ea.first.why.catalog")} {tr(canWrite ? "ea.first.catalogStart" : "ea.first.ask")}
+        </p>
+        {start}
+      </>
+    );
   return (
     <>
       <div className="flex flex-wrap items-end gap-3">
@@ -294,12 +310,7 @@ function Applications({ canWrite }: { canWrite: boolean }) {
           />
         </label>
       </div>
-      {canWrite && (
-        <div className="flex flex-wrap items-start gap-3">
-          <NewApplication />
-          <ImportCSV />
-        </div>
-      )}
+      {start}
       <ErrorNote error={apps.error} />
       <Pages page={page} change={setPage} busy={apps.isFetching} more={!!apps.data?.more} />
       <div className="@container/catalogo min-w-0 overflow-x-auto">
@@ -372,10 +383,7 @@ function Applications({ canWrite }: { canWrite: boolean }) {
               <tr>
                 <td colSpan={7} className="py-8 text-muted">
                   {tr("governance.architecture.no_application")}
-                  {search
-                    ? tr("governance.architecture.matches_search")
-                    : tr("governance.architecture.import_catalog_from_csv")}
-                  .
+                  {tr("governance.architecture.matches_search")}.
                 </td>
               </tr>
             )}

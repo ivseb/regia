@@ -115,7 +115,6 @@ export default {
   "fleet.n.quiet": "Nothing to fix.",
   "fleet.n.quietImportance": "No important applications.",
   "fleet.n.nothing": "No applications match these filters.",
-  "fleet.n.empty": "There are no applications yet.",
 
   "fleet.say.now": {
     one: "{count} application out of {total} to fix now.",

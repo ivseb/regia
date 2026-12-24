@@ -115,7 +115,6 @@ export default {
   "fleet.n.quiet": "Niente da correggere.",
   "fleet.n.quietImportance": "Nessuna applicazione importante.",
   "fleet.n.nothing": "Nessuna applicazione con questi filtri.",
-  "fleet.n.empty": "Non c'è ancora nessuna applicazione.",
 
   "fleet.say.now": {
     one: "{count} applicazione da correggere subito su {total}.",

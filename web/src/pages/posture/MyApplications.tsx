@@ -4,6 +4,8 @@ import { useCallback, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { PageHeader } from "../../shell";
+import { EmptyFleet } from "../fleet/EmptyFleet";
+import { useSeesFleet } from "../fleet/data";
 import { ErrorNote, Loading } from "../../components/ui";
 import { crumbs } from "../../lib/crumbs";
 import { useT } from "../../i18n/react";
@@ -62,15 +64,19 @@ function Asked({ list, now, d, secures }: { list: Entry[]; now: string; d: Decis
 export function MyApplicationsPage() {
   const t = useT();
   const d = useDecisions();
+  // Chi non è referente di nessun team riceverebbe un rifiuto: si dice invece come diventarlo.
+  const allowed = useSeesFleet();
   const [waiver, setWaiver] = useState<Waiver | null>(null);
   const close = useCallback(() => setWaiver(null), []);
   const q = useQuery({
     queryKey: ["posture", "mine"],
     queryFn: () => postureApi.get({ mine: true, scope: "all", days: 30 }),
+    enabled: allowed,
   });
   const r = useQuery({
     queryKey: ["reach", "mine"],
     queryFn: () => reachApi.map({ mine: true, scope: "all" }),
+    enabled: allowed,
   });
   const [detail, setDetail] = useState("");
   const closeDetail = useCallback(() => setDetail(""), []);
@@ -93,8 +99,8 @@ export function MyApplicationsPage() {
       <PageHeader path={crumbs("devsecops")} title={t("posture.m.title")} aiuto={t("posture.m.help")} />
       <div className="flex max-w-5xl min-w-0 flex-col gap-7 px-4 pt-2 pb-24 md:px-7" data-testid="my-applications">
         <ErrorNote error={q.error ?? r.error ?? actions.error ?? d.error} />
-        {q.isPending && <Loading rows={4} />}
-        {o && o.mine.length === 0 && <p className="m-0 text-[16px]">{t("posture.m.none")}</p>}
+        {q.isLoading && <Loading rows={4} />}
+        {(!allowed || o?.mine.length === 0) && <EmptyFleet mine why={t("ea.first.why.mine")} />}
         {actions.data && <Asked list={asked} now={actions.data.at} d={d} secures={actions.data.secures} />}
         {o && o.mine.length > 0 && !waiting && busy.length === 0 && (
           <p className="m-0 text-[16px]">{t("posture.m.clear")}</p>

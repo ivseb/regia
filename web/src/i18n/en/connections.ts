@@ -56,7 +56,6 @@ export default {
   "connections.s1.label": "Application",
   "connections.s1.pick": "Choose an application",
   "connections.s1.empty": "First register at least one application: a key works for one application only.",
-  "connections.s1.register": "Register an application",
   "connections.s1.nobody":
     "An application is connected by whoever answers for it, or by the DevSecOps manager. You do not answer for any.",
   "connections.s2.title": "What do you use to build and release?",

@@ -7,6 +7,8 @@ export default {
     "Tutto ciò che è stato chiesto sulle applicazioni e a che punto è. Una correzione non la chiude chi la fa: la chiude il controllo successivo, quando non trova più il problema.",
   "actions.empty":
     "Finora non è stato chiesto niente. Dalla pagina di un'applicazione puoi chiedere di correggere un problema: poi la segui qui.",
+  "actions.emptyOthers":
+    "Finora non è stato chiesto niente. Le richieste le fa chi si occupa di sicurezza: quando ne arriva una, la segui qui.",
   "actions.emptyGo": "Apri le applicazioni",
   "actions.nothing": "Nessuna azione con questi filtri.",
   "actions.open": { one: "{count} azione aperta.", other: "{count} azioni aperte." },

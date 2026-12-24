@@ -36,7 +36,6 @@ export default {
   "governance.architecture.team_contact_becomes":
     "The team lead becomes “Team lead” on every impact of the team's applications: they accept the scope and carry the impact through to release. Capacity (person-days per week, 5 = one full-time person) is used by the automatic plan and the team workload.",
   "governance.architecture.import_from_csv": "Import from CSV",
-  "governance.architecture.import_catalog_from_csv": ": import the catalog from CSV",
   "governance.architecture.imported": "Imported:",
   "governance.architecture.no_logical_asset_add_one":
     "No logical assets: add one or import the catalog from the Applications tab.",

@@ -318,7 +318,10 @@ export default {
   "posture.m.title": "Le mie applicazioni",
   "posture.m.help":
     "Le applicazioni di cui risponde il tuo team: che cosa ti ha chiesto la sicurezza, che cosa scade e che cosa manca.",
-  "posture.m.none": "Non sei referente di nessun team che risponde di un'applicazione.",
+  "posture.m.none": "Qui compaiono le applicazioni dei team di cui sei il referente, e adesso non ce ne sono.",
+  "posture.m.noneName": "Il referente si sceglie nella pagina dei team.",
+  "posture.m.noneAsk": "Se rispondi di un'applicazione, chiedi a chi gestisce i team di indicarti come referente.",
+  "posture.m.noneGo": "Apri i team",
   "posture.m.clear": "Tutto a posto: nessuna domanda aperta e niente in scadenza nel prossimo mese.",
   "posture.m.asked": "Ti hanno chiesto",
   "posture.m.q.exploited": "{by} chiede a che punto è la correzione di un problema già usato in attacchi.",

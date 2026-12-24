@@ -319,7 +319,10 @@ export default {
   "posture.m.title": "My applications",
   "posture.m.help":
     "The applications your team is responsible for: what security has asked you, what is due and what is missing.",
-  "posture.m.none": "You are not the lead of any team responsible for an application.",
+  "posture.m.none": "Here you find the applications of the teams you are the contact for, and there are none now.",
+  "posture.m.noneName": "The contact is chosen on the teams page.",
+  "posture.m.noneAsk": "If you answer for an application, ask whoever manages the teams to name you as the contact.",
+  "posture.m.noneGo": "Open the teams",
   "posture.m.clear": "All good: no open questions and nothing due in the next month.",
   "posture.m.asked": "You have been asked",
   "posture.m.q.exploited": "{by} asks how the fix for a problem already used in attacks is going.",

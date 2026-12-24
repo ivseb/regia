@@ -24,6 +24,7 @@ import type { Fleet, FleetApp } from "../../api/fleetApi";
 import { Labelled } from "../reach/parts";
 import { AskNote } from "../posture/items";
 import { useFleet } from "./data";
+import { EmptyFleet } from "./EmptyFleet";
 import { FleetFilters, GroupHead, Levels, Places } from "./parts";
 import { assetText, dueText, gainText, joined, sizeText, whatText, zoneText } from "./words";
 
@@ -38,8 +39,8 @@ export function ApplicationsPage({ search, onSearch }: Props) {
   return (
     <Panel title={t("fleet.list.title")} aiuto={t("fleet.list.help")} testid="fleet-list">
       <ErrorNote error={q.error} />
-      {q.isPending && <Loading rows={6} />}
-      {q.data && q.data.items.length === 0 && <p className="m-0 text-muted">{t("fleet.n.empty")}</p>}
+      {q.isLoading && <Loading rows={6} />}
+      {!q.isLoading && !q.error && !q.data?.items.length && <EmptyFleet why={t("ea.first.why.list")} />}
       {q.data && q.data.items.length > 0 && <ListView f={q.data} search={search} onSearch={onSearch} />}
     </Panel>
   );

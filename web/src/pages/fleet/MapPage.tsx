@@ -29,6 +29,7 @@ import {
 import type { Fleet, FleetApp } from "../../api/fleetApi";
 import { Labelled } from "../reach/parts";
 import { useFleet } from "./data";
+import { EmptyFleet } from "./EmptyFleet";
 import { FleetFilters, GroupHead, Levels, Places } from "./parts";
 import { assetText, joined, sizeText, whatText, zoneText } from "./words";
 
@@ -43,8 +44,8 @@ export function MapPage({ search, onSearch }: Props) {
   return (
     <Panel title={t("fleet.map.title")} aiuto={t("fleet.map.help")} testid="fleet-map">
       <ErrorNote error={q.error} />
-      {q.isPending && <Loading rows={6} />}
-      {q.data && q.data.items.length === 0 && <p className="m-0 text-muted">{t("fleet.n.empty")}</p>}
+      {q.isLoading && <Loading rows={6} />}
+      {!q.isLoading && !q.error && !q.data?.items.length && <EmptyFleet why={t("ea.first.why.map")} />}
       {q.data && q.data.items.length > 0 && <MapView f={q.data} search={search} onSearch={onSearch} />}
     </Panel>
   );

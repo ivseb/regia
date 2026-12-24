@@ -1,15 +1,13 @@
 // La guida che collega un'applicazione, in quattro passi: quale, con che cosa, le righe da copiare, che cosa arriva.
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { connectionsApi, type Connection, type Health } from "../../api/connectionsApi";
 import { EntitySelect, Select } from "../../components/select";
 import { ErrorNote, Loading } from "../../components/ui";
 import { serviceNameFrom } from "../../lib/connections";
 import { firstSystem, rememberSystem, SYSTEMS, TRIED, type System, type Where } from "../../lib/pipelinePieces";
 import { useT } from "../../i18n/react";
-import { pathVisible } from "../../modules";
-import { useMe } from "../../shell";
+import { FirstApplication } from "../ea/FirstApplication";
 import { Arrivals } from "./Arrivals";
 import { KeyStep } from "./KeyStep";
 import { Lines } from "./Lines";
@@ -27,25 +25,9 @@ export function Step({ n, title, children }: { n: number; title: string; childre
   );
 }
 
-/** Senza applicazioni in anagrafica non c'è niente a cui legare una chiave: si dice da dove si comincia. */
-function NoApplications() {
-  const t = useT();
-  const me = useMe().data;
-  return (
-    <p className="m-0">
-      {t("connections.s1.empty")}{" "}
-      {pathVisible(me, "/architecture") && (
-        <Link to="/architecture" className="text-accent underline">
-          {t("connections.s1.register")}
-        </Link>
-      )}
-    </p>
-  );
-}
-
 function PickApplication({ h, app, onApp }: { h: Health; app: string; onApp: (id: string) => void }) {
   const t = useT();
-  if (h.applications.length === 0) return <NoApplications />;
+  if (h.applications.length === 0) return <FirstApplication why={t("connections.s1.empty")} />;
   if (h.can_configure)
     return (
       <EntitySelect

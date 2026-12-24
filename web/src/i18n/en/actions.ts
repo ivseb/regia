@@ -7,6 +7,8 @@ export default {
     "Everything that was asked about the applications and where it stands. A fix is not closed by whoever makes it: the next check closes it, when it no longer finds the problem.",
   "actions.empty":
     "Nothing has been asked yet. From an application's page you can ask for a problem to be fixed: you then follow it here.",
+  "actions.emptyOthers":
+    "Nothing has been asked so far. Requests come from whoever looks after security: when one arrives, you follow it here.",
   "actions.emptyGo": "Open the applications",
   "actions.nothing": "No actions with these filters.",
   "actions.open": { one: "{count} open action.", other: "{count} open actions." },

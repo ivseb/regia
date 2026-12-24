@@ -13,7 +13,10 @@ export default {
   "shell.menu.lists.intro":
     "Lists have filters, saved views and grouping. Views marked as favorites also appear at the top of the menu.",
   "shell.menu.lists.views": "Saved views",
-  "shell.menu.lists.noViews": "No saved views.",
+  "shell.menu.lists.noViews":
+    "Open a list and choose the filters you need: save them as a view and you will find it here.",
+  "shell.menu.lists.none":
+    "Here you find the lists of the parts of Regia you use. Right now there is none you can open.",
   "shell.menu.lists.open": "Open the list",
   "shell.menu.lists.favorite": "favorite",
   "shell.menu.newProject": "Opens the new project form",

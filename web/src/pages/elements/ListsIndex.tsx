@@ -33,6 +33,10 @@ export function ListsIndex() {
         aiuto={t("shell.menu.lists.intro")}
       />
       <div className="flex flex-col gap-6 px-4 pb-12 md:px-7">
+        {me.data && lists.length === 0 && <p className="m-0 max-w-3xl">{t("shell.menu.lists.none")}</p>}
+        {lists.length > 0 && views.every((v) => v.isSuccess && v.data.items.length === 0) && (
+          <p className="m-0 max-w-3xl">{t("shell.menu.lists.noViews")}</p>
+        )}
         <ul
           className="m-0 grid list-none grid-cols-1 gap-x-8 gap-y-6 p-0 md:grid-cols-2 xl:grid-cols-3"
           data-testid="elenchi"
@@ -49,10 +53,7 @@ export function ListsIndex() {
                 >
                   {name}
                 </Link>
-                <span className="label pt-1 text-muted">{t("shell.menu.lists.views")}</span>
-                {views[i]?.isSuccess && saved.length === 0 && (
-                  <p className="m-0 py-1 text-[12.5px] text-muted">{t("shell.menu.lists.noViews")}</p>
-                )}
+                {saved.length > 0 && <span className="label pt-1 text-muted">{t("shell.menu.lists.views")}</span>}
                 {saved.length > 0 && (
                   <ul className="m-0 flex list-none flex-col p-0">
                     {saved.map((v) => (

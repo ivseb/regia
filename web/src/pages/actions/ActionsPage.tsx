@@ -8,6 +8,8 @@ import { useT } from "../../i18n/react";
 import { actionAreas, byTurn, chosen, entries, type ActionsSearch } from "../../lib/actions";
 import type { Actions } from "../../api/actionsApi";
 import { Panel } from "../devsecops/parts";
+import { EmptyFleet } from "../fleet/EmptyFleet";
+import { useFleet } from "../fleet/data";
 import { GroupHead } from "../fleet/parts";
 import { DecisionToast, useDecisions, type Decisions } from "../posture/useDecisions";
 import { Labelled } from "../reach/parts";
@@ -23,10 +25,28 @@ export function ActionsPage({ search, onSearch }: Props) {
   return (
     <Panel title={t("actions.title")} aiuto={t("actions.help")} testid="actions">
       <ErrorNote error={q.error ?? d.error} />
-      {q.isPending && <Loading rows={6} />}
+      {q.isLoading && <Loading rows={6} />}
+      {!q.isLoading && !q.error && !q.data && <EmptyFleet why={t("ea.first.why.actions")} />}
       {q.data && <View o={q.data} d={d} search={search} onSearch={onSearch} />}
       <DecisionToast d={d} />
     </Panel>
+  );
+}
+
+/** Ancora nessuna richiesta: senza applicazioni si comincia da quelle, poi le fa chi si occupa di sicurezza. */
+function NothingAsked({ secures }: { secures: boolean }) {
+  const t = useT();
+  const fleet = useFleet();
+  if (fleet.isLoading) return <Loading />;
+  if (fleet.data?.items.length === 0) return <EmptyFleet why={t("ea.first.why.actions")} />;
+  if (!secures) return <p className="m-0 max-w-[75ch]">{t("actions.emptyOthers")}</p>;
+  return (
+    <div className="flex max-w-3xl flex-col items-start gap-3">
+      <p className="m-0">{t("actions.empty")}</p>
+      <Link to="/devsecops/applications" className="btn btn-primary no-underline">
+        {t("actions.emptyGo")}
+      </Link>
+    </div>
   );
 }
 
@@ -38,12 +58,7 @@ function View({ o, d, search, onSearch }: Props & { o: Actions; d: Decisions }) 
   const groups = byTurn(shown);
   const count = (turn: string) => groups.find((g) => g.turn === turn)?.items.length ?? 0;
   const open = shown.length - count("closed");
-  if (all.length === 0)
-    return (
-      <p className="m-0 max-w-[75ch]">
-        {t("actions.empty")} <Link to="/devsecops/applications">{t("actions.emptyGo")}</Link>
-      </p>
-    );
+  if (all.length === 0) return <NothingAsked secures={o.secures} />;
   return (
     <div className="flex min-w-0 flex-col gap-6">
       <Filters all={actionAreas(all)} search={search} onSearch={onSearch} />

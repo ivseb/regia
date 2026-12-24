@@ -6,6 +6,7 @@ import { ErrorNote, Loading } from "../../components/ui";
 import { counts, GROUPS, opened, TONE, type LinksSearch } from "../../lib/connections";
 import { useT } from "../../i18n/react";
 import { giorno } from "../devsecops/parts";
+import { FirstApplication } from "../ea/FirstApplication";
 import { Reasons } from "./Reasons";
 import { UnmappedServices } from "../devsecops/UnmappedServices";
 
@@ -106,9 +107,17 @@ function List({ h, search, onSearch }: { h: Health; search: LinksSearch; onSearc
 }
 
 export function ConnectionHealth({ search, onSearch }: { search: LinksSearch; onSearch: (s: LinksSearch) => void }) {
+  const t = useT();
   const q = useQuery({ queryKey: ["connections"], queryFn: connectionsApi.health });
   if (q.isPending) return <Loading rows={6} />;
   if (q.error) return <ErrorNote error={q.error} />;
+  if (q.data.applications.length === 0)
+    return (
+      <>
+        <FirstApplication why={t("ea.first.why.links")} />
+        {q.data.unmapped > 0 && <UnmappedServices link={false} />}
+      </>
+    );
   return (
     <>
       <List h={q.data} search={search} onSearch={onSearch} />

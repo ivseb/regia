@@ -55,7 +55,6 @@ export default {
   "connections.s1.label": "Applicazione",
   "connections.s1.pick": "Scegli un'applicazione",
   "connections.s1.empty": "Prima serve almeno un'applicazione in anagrafica: la chiave vale per una sola applicazione.",
-  "connections.s1.register": "Registra un'applicazione",
   "connections.s1.nobody":
     "Collega un'applicazione chi ne risponde, oppure il responsabile DevSecOps. Tu non rispondi di nessuna.",
   "connections.s2.title": "Che cosa usate per compilare e rilasciare?",
