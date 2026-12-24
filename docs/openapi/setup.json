@@ -59,6 +59,23 @@
         ],
         "type": "object"
       },
+      "Approver": {
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "member": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "Assignment": {
         "properties": {
           "area": {
@@ -88,6 +105,68 @@
           "owner",
           "revision",
           "state"
+        ],
+        "type": "object"
+      },
+      "Choice": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name"
+        ],
+        "type": "object"
+      },
+      "FactInfo": {
+        "properties": {
+          "advanced": {
+            "type": "boolean"
+          },
+          "example": {
+            "type": "string"
+          },
+          "input": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "off": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": "string"
+          },
+          "value_names": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "values": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "name",
+          "source"
         ],
         "type": "object"
       },
@@ -125,6 +204,29 @@
         "required": [
           "key",
           "name"
+        ],
+        "type": "object"
+      },
+      "Manager": {
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "owner": {
+            "type": "boolean"
+          },
+          "people": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "owner"
         ],
         "type": "object"
       },
@@ -203,6 +305,188 @@
         ],
         "type": "object"
       },
+      "Policy": {
+        "properties": {
+          "due_days": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "outcomes": {
+            "properties": {
+              "approve": {
+                "type": "string"
+              },
+              "defer": {
+                "type": "string"
+              },
+              "reject": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "approve",
+              "defer",
+              "reject"
+            ],
+            "type": "object"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/approval_Rule"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "outcomes",
+          "rules"
+        ],
+        "type": "object"
+      },
+      "PolicyDetail": {
+        "properties": {
+          "ambiguous": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/Choice"
+              },
+              "type": "array"
+            },
+            "type": "object"
+          },
+          "area": {
+            "type": "string"
+          },
+          "can_edit": {
+            "type": "boolean"
+          },
+          "fact_type": {
+            "type": "string"
+          },
+          "fact_types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "has_outcomes": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "managed_by": {
+            "items": {
+              "$ref": "#/components/schemas/Manager"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "names": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "needs_steps": {
+            "type": "boolean"
+          },
+          "open_requests": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "perm": {
+            "type": "string"
+          },
+          "phases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "processes": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyProcess"
+            },
+            "type": "array"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/Policy"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "thresholds": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ambiguous",
+          "area",
+          "can_edit",
+          "fact_type",
+          "fact_types",
+          "has_outcomes",
+          "id",
+          "managed_by",
+          "name",
+          "names",
+          "needs_steps",
+          "open_requests",
+          "perm",
+          "phases",
+          "processes",
+          "rules",
+          "stage",
+          "thresholds",
+          "type",
+          "updated_at",
+          "updated_by",
+          "version"
+        ],
+        "type": "object"
+      },
+      "PolicyProcess": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phase": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "phase"
+        ],
+        "type": "object"
+      },
       "Problem": {
         "properties": {
           "code": {
@@ -274,35 +558,6 @@
         ],
         "type": "object"
       },
-      "Rule": {
-        "properties": {
-          "actions": {
-            "items": {
-              "$ref": "#/components/schemas/Action"
-            },
-            "type": "array"
-          },
-          "key": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "on": {
-            "type": "string"
-          },
-          "when": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "actions",
-          "key",
-          "name",
-          "on"
-        ],
-        "type": "object"
-      },
       "StarterCatalog": {
         "properties": {
           "key": {
@@ -342,6 +597,26 @@
           "unverified",
           "verified_at",
           "verified_by"
+        ],
+        "type": "object"
+      },
+      "Step": {
+        "properties": {
+          "approvers": {
+            "items": {
+              "$ref": "#/components/schemas/Approver"
+            },
+            "type": "array"
+          },
+          "independent": {
+            "type": "boolean"
+          },
+          "mode": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "approvers"
         ],
         "type": "object"
       },
@@ -402,6 +677,45 @@
         ],
         "type": "object"
       },
+      "When": {
+        "properties": {
+          "amount_gt": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "amount_lte": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "driver": {
+            "type": "string"
+          },
+          "if": {
+            "type": "string"
+          },
+          "risk_gt": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "risk_lte": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "Workflow": {
         "properties": {
           "gates": {
@@ -421,7 +735,7 @@
           },
           "rules": {
             "items": {
-              "$ref": "#/components/schemas/Rule"
+              "$ref": "#/components/schemas/core_Rule"
             },
             "type": "array"
           },
@@ -435,6 +749,24 @@
         "required": [
           "initial",
           "transitions"
+        ],
+        "type": "object"
+      },
+      "approval_Rule": {
+        "properties": {
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/Step"
+            },
+            "type": "array"
+          },
+          "when": {
+            "$ref": "#/components/schemas/When"
+          }
+        },
+        "required": [
+          "steps",
+          "when"
         ],
         "type": "object"
       },
@@ -478,6 +810,35 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "core_Rule": {
+        "properties": {
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/Action"
+            },
+            "type": "array"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "on": {
+            "type": "string"
+          },
+          "when": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "actions",
+          "key",
+          "name",
+          "on"
         ],
         "type": "object"
       },
@@ -769,6 +1130,16 @@
           "present": {
             "format": "int64",
             "type": "integer"
+          },
+          "story": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/setupStory"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -962,6 +1333,34 @@
         ],
         "type": "object"
       },
+      "setupStory": {
+        "properties": {
+          "bodies": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "chapters": {
+            "items": {
+              "$ref": "#/components/schemas/storyChapter"
+            },
+            "type": "array"
+          },
+          "offices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "bodies",
+          "chapters",
+          "offices"
+        ],
+        "type": "object"
+      },
       "stagePath": {
         "properties": {
           "counts": {
@@ -1024,6 +1423,179 @@
           "choice",
           "finance",
           "team_name"
+        ],
+        "type": "object"
+      },
+      "storyChapter": {
+        "properties": {
+          "approval": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PolicyDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/storyConditioned"
+            },
+            "type": "array"
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/FactInfo"
+            },
+            "type": "array"
+          },
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "gates": {
+            "items": {
+              "$ref": "#/components/schemas/storyGate"
+            },
+            "type": "array"
+          },
+          "key": {
+            "type": "string"
+          },
+          "opinions": {
+            "items": {
+              "$ref": "#/components/schemas/storyOpinion"
+            },
+            "type": "array"
+          },
+          "path": {
+            "items": {
+              "$ref": "#/components/schemas/storyPhase"
+            },
+            "type": "array"
+          },
+          "side": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "stages": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "variants": {
+            "items": {
+              "$ref": "#/components/schemas/storyVariant"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "documents",
+          "facts",
+          "fields",
+          "gates",
+          "key",
+          "opinions",
+          "path",
+          "side",
+          "stages",
+          "variants"
+        ],
+        "type": "object"
+      },
+      "storyConditioned": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "when": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "when"
+        ],
+        "type": "object"
+      },
+      "storyGate": {
+        "properties": {
+          "environment": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "rules": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "environment",
+          "mode",
+          "rules"
+        ],
+        "type": "object"
+      },
+      "storyOpinion": {
+        "properties": {
+          "reviews": {
+            "items": {
+              "$ref": "#/components/schemas/storyConditioned"
+            },
+            "type": "array"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reviews",
+          "unit"
+        ],
+        "type": "object"
+      },
+      "storyPhase": {
+        "properties": {
+          "approval": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "storyVariant": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "when": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "path",
+          "when"
         ],
         "type": "object"
       }
