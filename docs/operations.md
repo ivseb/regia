@@ -273,6 +273,8 @@ regia tenant create --data ./data --slug acme --name "ACME S.p.A." --admin-email
 
 `tenant create` resta il modo per creare la prima organizzazione (e il primo account); `--platform-admin` rende superamministratore anche quell'account. Dettagli in [development/organizations.md](development/organizations.md).
 
+Dalla stessa pagina il superamministratore **sospende** un'organizzazione (nessuno entra, i dati restano) e, una volta sospesa, la **elimina** per sempre riscrivendone l'identificativo. Fai prima un backup se potrebbe servire ancora: da Regia non si torna indietro, e il ripristino riguarda l'intera istanza, non una sola organizzazione. Restano gli account delle persone, i file in `files/` e una riga con nome, data e chi l'ha eliminata.
+
 ## Applicare un modello a un'organizzazione esistente
 
 Un modello di partenza si può applicare anche a un'organizzazione che lavora già, da riga di comando, senza password, come `tenant provision`:

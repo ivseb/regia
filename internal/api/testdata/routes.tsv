@@ -1351,6 +1351,7 @@ POST /api/v1/plan-phases/{id}/gate	projects	inTenant	tenant-actor
 POST /api/v1/plan-phases/{id}/waiver	projects	inTenant	tenant-actor
 POST /api/v1/platform/oauth/clients/{id}/revoke	core	s.platformAdmin	platform
 POST /api/v1/platform/tenants	core	s.platformAdmin	platform
+POST /api/v1/platform/tenants/{id}/delete	core	s.platformAdmin	platform
 POST /api/v1/platform/tenants/{id}/reactivate	core	s.platformAdmin	platform
 POST /api/v1/platform/tenants/{id}/suspend	core	s.platformAdmin	platform
 POST /api/v1/portal/catalog	demand	inTenant	tenant-actor

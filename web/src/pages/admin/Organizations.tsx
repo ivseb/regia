@@ -13,6 +13,7 @@ import { ErrorNote, Loading, SectionTitle, date, useSingleSubmission } from "../
 import { useT, useLang } from "../../i18n/react";
 import { LANGUAGES, isLang } from "../../i18n/languages";
 import { PlatformOAuthSection } from "./ConnectedApps";
+import { DeleteOrganization, DeletedOrganizations } from "./OrganizationDelete";
 
 /** Dal nome all'identificativo: minuscole, cifre e trattini. */
 function slugOf(name: string): string {
@@ -72,6 +73,7 @@ export function OrganizationsPage() {
                 </ul>
               )}
             </section>
+            <DeletedOrganizations items={list.data?.deleted ?? []} />
             <PlatformOAuthSection />
           </>
         )}
@@ -90,6 +92,7 @@ function Row({ org, member }: { org: OrgRow; member: boolean }) {
   const current = me.data?.active_tenant?.tenant_id === org.id;
   const suspended = org.status !== "active";
   const [editing, setEditing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [name, setName] = useState(org.name);
   const nameId = useId();
   // Dopo ogni modifica si ricarica l'elenco e il profilo (il selettore dell'organizzazione ne dipende).
@@ -184,9 +187,16 @@ function Row({ org, member }: { org: OrgRow; member: boolean }) {
           </button>
         )}
         {suspended ? (
-          <button className="btn" disabled={reactivate.isPending} onClick={() => reactivate.mutate()}>
-            {t("organizations.reactivate")}
-          </button>
+          <>
+            <button className="btn" disabled={reactivate.isPending} onClick={() => reactivate.mutate()}>
+              {t("organizations.reactivate")}
+            </button>
+            {!deleting && (
+              <button className="btn btn-danger" onClick={() => setDeleting(true)}>
+                {t("organizations.delete")}
+              </button>
+            )}
+          </>
         ) : current ? (
           <span className="text-[12.5px] text-muted">{t("organizations.suspend.same")}</span>
         ) : (
@@ -199,6 +209,7 @@ function Row({ org, member }: { org: OrgRow; member: boolean }) {
           />
         )}
       </div>
+      {suspended && deleting && <DeleteOrganization org={org} onCancel={() => setDeleting(false)} onDone={done} />}
       {!suspended && !current && <span className="text-[12.5px] text-muted">{t("organizations.suspend.effect")}</span>}
       {!member && !suspended && (
         <span className="text-[12.5px] text-muted">{t("organizations.automatically.effect")}</span>

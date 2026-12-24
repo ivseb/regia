@@ -31,11 +31,23 @@ La sospensione non cancella niente: i dati restano, ma nessuno entra finché non
 - **Token API**: `api_token_use` già richiedeva `tenants.status = 'active'`: un token di un tenant sospeso dà 401.
 - **Interfaccia**: il selettore dell'organizzazione mostra la sospesa «(sospesa)» e non selezionabile (si preferisce mostrarla, così la persona capisce perché non c'è); senza organizzazioni attive la pagina dice «L'organizzazione X è sospesa. Rivolgiti all'amministratore dell'istanza.» (`OrganizationSuspended`). Le pagine `/platform/...` restano raggiungibili al superamministratore.
 
+## Eliminare un'organizzazione
+
+`POST /api/v1/platform/tenants/{id}/delete` `{confirm}` elimina per sempre un'organizzazione **già sospesa**; `confirm` è il suo identificativo. Errori: 409 `platform.delete_requires_suspended` se è attiva, 422 `platform.delete_confirm_mismatch` se l'identificativo non corrisponde, 404 `platform.tenant_not_found`.
+
+- `tenant.Delete` blocca la riga, porta lo stato a `offboarding` e cancella la riga di `tenants`, tutto in una transazione: o va via tutto, o non cambia niente. Lo stato `offboarding` si vede solo dentro quella transazione.
+- Le righe le toglie il trigger `purge_tenant` (migrazione 0617), che parte solo con `offboarding`. Ricava l'ordine dalle chiavi esterne del database, quindi una tabella nuova con `tenant_id` è compresa senza fare niente. Se due tabelle si indicano a vicenda, almeno uno dei due legami deve essere `on delete set null`: altrimenti l'eliminazione si ferma e la prova `TestDeleteOrganization` fallisce.
+- **Resta** in `tenant_deletions` nome, identificativo, numero di persone, data e account di chi ha eliminato: il registro dell'organizzazione va via con lei. `GET /api/v1/platform/tenants` la espone in `deleted`; una riga va anche nel log del server.
+- **Restano gli account** delle persone, con le altre organizzazioni. Chi aveva solo quella entra e legge che non ha un'organizzazione attiva.
+- **Un ambiente di prova collegato non si elimina con il principale**: perde il legame e resta nell'elenco come organizzazione a sé, da eliminare a parte.
+- **I file allegati restano nella cartella dati** (`files/`), come per ogni allegato tolto: sono indirizzati per contenuto e lo stesso file può servire a un'altra organizzazione. Nessuna pagina li mostra più.
+- L'identificativo torna libero.
+
 ## Interfaccia
 
 - Link «Gestisci organizzazioni» sotto il selettore dell'organizzazione nella shell, solo per il superamministratore. Il selettore resta com'è (compare con più di un tenant).
 - Pagina «Organizzazioni» (`web/src/pages/admin/Organizations.tsx`, `web/src/api/organizationsApi.ts`): modulo (nome, identificativo proposto dal nome, lingua con il selettore comune, valuta base, altro amministratore facoltativo) ed elenco.
-- Ogni riga mostra lo stato (Attiva/Sospesa) e le azioni «Rinomina» (modifica in linea), «Sospendi» (con conferma che spiega l'effetto) e «Riattiva». «Entra» non compare per una sospesa; per l'organizzazione in cui si sta lavorando «Sospendi» è sostituito da una nota.
+- Ogni riga mostra lo stato (Attiva/Sospesa) e le azioni «Rinomina» (modifica in linea), «Sospendi» (con conferma che spiega l'effetto) e «Riattiva». Una sospesa ha anche «Elimina» (`OrganizationDelete.tsx`): spiega che cosa va via e che cosa resta e chiede di riscrivere l'identificativo. Sotto l'elenco, se ce ne sono, le organizzazioni eliminate. «Entra» non compare per una sospesa; per l'organizzazione in cui si sta lavorando «Sospendi» è sostituito da una nota.
 - Dopo la creazione: «Entra» cambia organizzazione e porta a «Inizia da qui» (nella lingua scelta); un riquadro spiega i tre passi per mettere dentro le persone (Configurazione → Persone e accessi → «Aggiungi persona» → «Invita») con il pulsante «Entra e apri Persone e accessi».
 
 ## Il superamministratore entra in ogni organizzazione
@@ -49,8 +61,7 @@ La sospensione non cancella niente: i dati restano, ma nessuno entra finché non
 ## Cosa non c'è (ancora)
 
 - Il **modello di partenza** non si sceglie alla creazione: i modelli si applicano da dentro il tenant (`Inizia da qui`, `internal/api/setup/setup_start.go`), e la pagina lo dice.
-- Niente eliminazione (né stato «in chiusura» dall'interfaccia) di un'organizzazione.
 
 ## Test
 
-`internal/itest/platform_organizations_test.go` (403 per chi non è superamministratore, validazioni, creazione con membership attiva, invito, isolamento RLS; rinomina, sospensione con audit, sessione che perde l'accesso, cambio rifiutato, login con la sola organizzazione sospesa, riattivazione, 409 sulla propria; ingresso d'ufficio del superamministratore con `other_tenants`, audit una volta sola, promozione da editor, sospesa chiusa) e `web/e2e/setup/organizations.spec.ts` (anche a 375 px).
+`internal/itest/platform_organizations_test.go` (403 per chi non è superamministratore, validazioni, creazione con membership attiva, invito, isolamento RLS; rinomina, sospensione con audit, sessione che perde l'accesso, cambio rifiutato, login con la sola organizzazione sospesa, riattivazione, 409 sulla propria; ingresso d'ufficio del superamministratore con `other_tenants`, audit una volta sola, promozione da editor, sospesa chiusa), `internal/itest/platform_tenant_delete_test.go` (eliminazione: rifiuti, nessuna riga rimasta, traccia, identificativo di nuovo libero; `expectTenantPurged` la ripete anche a fine giro delle prove di regressione che riempiono di più un'organizzazione) e `web/e2e/setup/organizations.spec.ts` (anche a 375 px).

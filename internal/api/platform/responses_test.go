@@ -12,7 +12,7 @@ func TestResponsesJSONContract(t *testing.T) {
 		got  any
 		want string
 	}{
-		{"elenco nullo", itemsOut{}, `{"items":null}`},
+		{"elenco nullo", itemsOut{}, `{"deleted":null,"items":null}`},
 		{"nome", renamedOut{ID: "i", Name: "n"}, `{"id":"i","name":"n"}`},
 		{"stato", statusOut{ID: "i", Status: "active"}, `{"id":"i","status":"active"}`},
 		{"creata", createdOut{TenantID: "t", Slug: "s", Name: "n"}, `{"name":"n","slug":"s","tenant_id":"t"}`},

@@ -741,6 +741,8 @@ export default {
   "errors.validation.organizations.admin_email_invalid": "The other administrator's email address is not valid.",
   "errors.platform.cannot_suspend_current":
     "You can't suspend the organization you are working in: enter another one first.",
+  "errors.platform.delete_requires_suspended": "Suspend the organization first, then you can delete it.",
+  "errors.platform.delete_confirm_mismatch": "The identifier you typed doesn't match: check it and try again.",
   "errors.platform.tenant_not_found": "This organization no longer exists.",
   "errors.tenant.suspended": "The organization is suspended: contact the instance administrator.",
 

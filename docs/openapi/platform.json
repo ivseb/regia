@@ -1,6 +1,35 @@
 {
   "components": {
     "schemas": {
+      "Deletion": {
+        "properties": {
+          "deleted_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deleted_by": {
+            "type": "string"
+          },
+          "members": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "deleted_at",
+          "deleted_by",
+          "members",
+          "name",
+          "slug"
+        ],
+        "type": "object"
+      },
       "LinkJSON": {
         "properties": {
           "expires_at": {
@@ -179,6 +208,12 @@
       },
       "itemsOut": {
         "properties": {
+          "deleted": {
+            "items": {
+              "$ref": "#/components/schemas/Deletion"
+            },
+            "type": "array"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/Summary"
@@ -187,6 +222,7 @@
           }
         },
         "required": [
+          "deleted",
           "items"
         ],
         "type": "object"
@@ -309,7 +345,7 @@
             "description": "Errore"
           }
         },
-        "summary": "Elenca tutte le organizzazioni dell'istanza con il numero di membri; riservato al superamministratore",
+        "summary": "Elenca tutte le organizzazioni dell'istanza con il numero di membri, e quelle eliminate; riservato al superamministratore",
         "tags": [
           "platform"
         ]
@@ -509,6 +545,119 @@
           }
         },
         "summary": "Cambia il nome (non l'identificativo), con la stessa validazione della creazione",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
+    "/api/v1/platform/tenants/{id}/delete": {
+      "post": {
+        "description": "Chi elimina riscrive l'identificativo (confirm): è l'unica conferma che non si dà per abitudine.",
+        "operationId": "platform_platformDeleteTenant",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "confirm": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "confirm"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Elimina per sempre un'organizzazione sospesa con tutto ciò che contiene",
         "tags": [
           "platform"
         ]

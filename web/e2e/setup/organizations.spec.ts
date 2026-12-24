@@ -145,3 +145,41 @@ test("a 375 px la rinomina in linea non fa scorrere in orizzontale", async ({ pa
   await expect(riga.getByRole("button", { name: "Salva" })).toBeVisible();
   await expectNoHorizontalScroll(page);
 });
+
+test("un'organizzazione sospesa si elimina per sempre riscrivendo l'identificativo", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const { nome, slug } = await orgConPersona(playwright, baseURL!);
+  await page.setViewportSize({ width: 375, height: 800 });
+  await login(page, "admin");
+  await page.goto("/platform/organizations");
+  const riga = page.getByTestId(`org-${slug}`);
+  // Da attiva non si elimina: la riga dice che prima va sospesa.
+  await expect(riga).toContainText("Per eliminarla del tutto, prima va sospesa");
+  await expect(riga.getByRole("button", { name: "Elimina" })).toHaveCount(0);
+  await riga.getByRole("button", { name: "Sospendi" }).click();
+  await riga.getByRole("button", { name: "Sì, sospendi" }).click();
+
+  await riga.getByRole("button", { name: "Elimina", exact: true }).click();
+  const conferma = page.getByTestId(`org-elimina-${slug}`);
+  await expect(conferma).toContainText("Non si torna indietro");
+  await expect(conferma).toContainText("2 persone");
+  await expectNoHorizontalScroll(page);
+  const elimina = conferma.getByRole("button", { name: "Elimina per sempre" });
+  await expect(elimina).toBeDisabled();
+  await conferma.getByRole("textbox").fill(nome);
+  await expect(elimina).toBeDisabled();
+  await conferma.getByRole("textbox").fill(slug);
+  await elimina.click();
+
+  await expect(riga).toHaveCount(0);
+  const eliminate = page.getByTestId("organizzazioni-eliminate");
+  await expect(eliminate).toContainText(nome);
+  await expect(eliminate).toContainText("da Admin Demo");
+  await expectNoHorizontalScroll(page);
+
+  // L'identificativo è di nuovo libero.
+  await call(page.request, "POST", "/api/v1/platform/tenants", { name: nome, slug });
+});

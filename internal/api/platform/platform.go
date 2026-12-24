@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/mail"
@@ -15,6 +16,7 @@ import (
 	"regia/internal/platform/admin"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
+	"regia/internal/platform/httpwait"
 	"regia/internal/platform/i18n"
 	"regia/internal/platform/tenant"
 )
@@ -25,6 +27,7 @@ func (s *Server) platformRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PATCH /api/v1/platform/tenants/{id}", s.PlatformAdmin(s.platformRenameTenant))
 	mux.HandleFunc("POST /api/v1/platform/tenants/{id}/suspend", s.PlatformAdmin(s.platformSetStatus("suspended")))
 	mux.HandleFunc("POST /api/v1/platform/tenants/{id}/reactivate", s.PlatformAdmin(s.platformSetStatus("active")))
+	mux.HandleFunc("POST /api/v1/platform/tenants/{id}/delete", s.PlatformAdmin(s.platformDeleteTenant))
 }
 
 // platformActor è chi agisce nell'audit del tenant: il superamministratore, con il suo membro
@@ -87,14 +90,50 @@ func (s *Server) platformSetStatus(status string) func(http.ResponseWriter, *htt
 	}
 }
 
-// platformTenants elenca tutte le organizzazioni dell'istanza con il numero di membri; riservato al superamministratore.
+// platformDeleteTenant elimina per sempre un'organizzazione sospesa con tutto ciò che contiene. Chi elimina riscrive
+// l'identificativo (confirm): è l'unica conferma che non si dà per abitudine.
+func (s *Server) platformDeleteTenant(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in struct {
+		Confirm string `json:"confirm"`
+	}
+	if !shared.DecodeJSON(w, r, &in) {
+		return
+	}
+	id := r.PathValue("id")
+	// Se il browser smette di aspettare, il lavoro arriva comunque in fondo: a metà non resta mai.
+	httpwait.Extend(r.Context(), tenant.DeleteLimit)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), tenant.DeleteLimit)
+	defer cancel()
+	gone, err := tenant.Delete(ctx, s.DB, id, strings.TrimSpace(in.Confirm), platformActor(p, id))
+	switch {
+	case errors.Is(err, tenant.ErrNotFound):
+		shared.WriteProblem(w, r, http.StatusNotFound, "platform.tenant_not_found", "organizzazione inesistente")
+	case errors.Is(err, tenant.ErrNotSuspended):
+		shared.WriteProblem(w, r, http.StatusConflict, "platform.delete_requires_suspended", err.Error())
+	case errors.Is(err, tenant.ErrConfirmMismatch):
+		shared.ProblemField(w, r, http.StatusUnprocessableEntity, "platform.delete_confirm_mismatch", err.Error(), "confirm")
+	case err != nil:
+		s.Internal(w, r, err)
+	default:
+		s.Log.Warn("organizzazione eliminata", "tenant_id", id, "slug", gone.Slug, "members", gone.Members, "account_id", p.AccountID,
+			"request_id", shared.RequestID(r.Context()))
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// platformTenants elenca tutte le organizzazioni dell'istanza con il numero di membri, e quelle eliminate; riservato al superamministratore.
 func (s *Server) platformTenants(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	rows, err := tenant.List(r.Context(), s.DB)
 	if err != nil {
 		s.Internal(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, itemsOut{Items: rows})
+	deleted, err := tenant.Deletions(r.Context(), s.DB)
+	if err != nil {
+		s.Internal(w, r, err)
+		return
+	}
+	shared.WriteJSON(w, http.StatusOK, itemsOut{Deleted: deleted, Items: rows})
 }
 
 type newTenantBody struct {

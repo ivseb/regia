@@ -63,9 +63,25 @@ export default {
   "organizations.suspend": "Sospendi",
   "organizations.suspend.safe": "Sì, sospendi",
   "organizations.suspend.effect":
-    "I membri non potranno più entrare finché non la riattivi. I dati restano: non viene cancellato niente.",
+    "I membri non potranno più entrare finché non la riattivi. I dati restano: non viene cancellato niente. Per eliminarla del tutto, prima va sospesa.",
   "organizations.suspend.same": "Non puoi sospendere l'organizzazione in cui stai lavorando: entra in un'altra.",
   "organizations.reactivate": "Riattiva",
+  "organizations.delete": "Elimina",
+  "organizations.delete.title": "Eliminare «{name}» per sempre?",
+  "organizations.delete.what": {
+    one: "Si cancella tutto quello che contiene: richieste, progetti, documenti, impostazioni, registro e i ruoli di {count} persona. Non si torna indietro.",
+    other:
+      "Si cancella tutto quello che contiene: richieste, progetti, documenti, impostazioni, registro e i ruoli di {count} persone. Non si torna indietro.",
+  },
+  "organizations.delete.stays":
+    "Restano gli account delle persone: chi lavora anche in altre organizzazioni continua come prima. L'identificativo torna libero.",
+  "organizations.delete.confirm": "Per confermare scrivi l'identificativo: {slug}",
+  "organizations.delete.do": "Elimina per sempre",
+  "organizations.delete.doing": "Eliminazione in corso…",
+  "organizations.delete.cancel": "Annulla",
+  "organizations.deleted.title": "Organizzazioni eliminate",
+  "organizations.deleted.by": "Eliminata il {date} da {name}",
+  "organizations.deleted.on": "Eliminata il {date}",
   "organizations.altrove": "{key} sta nell'altra tua organizzazione «{name}», non in questa.",
   "organizations.vaiA": "Vai a «{name}»",
   "organizations.conDaFare": {

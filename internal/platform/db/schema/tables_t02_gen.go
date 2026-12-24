@@ -2,6 +2,87 @@
 
 package schema
 
+// TestSets descrive public.test_sets.
+var TestSets = struct {
+	TableName            string
+	TenantID             Column
+	ID                   Column
+	Origin               Column
+	IntegrationID        Column
+	SourceKey            Column
+	ExternalID           Column
+	Project              Column
+	Name                 Column
+	Folder               Column
+	Status               Column
+	CycleKey             Column
+	Cycle                Column
+	ReleaseKey           Column
+	Release              Column
+	ChangeNumber         Column
+	RepositoryID         Column
+	ApplicationElementID Column
+	URL                  Column
+	SourceUpdatedAt      Column
+	FirstSeenAt          Column
+	UpdatedAt            Column
+	Environment          Column
+	Description          Column
+	StartsOn             Column
+	EndsOn               Column
+	CreatedBy            Column
+	Automated            Column
+	CycleKind            Column
+	ProjectElementID     Column
+	ExitCriteria         Column
+	AcceptanceStatus     Column
+	AcceptanceRequestID  Column
+	AcceptanceSignedBy   Column
+	AcceptanceSignedAt   Column
+	AcceptanceNote       Column
+	AcceptanceSnapshot   Column
+	AcceptanceSnapshotAt Column
+}{
+	TableName:            "test_sets",
+	TenantID:             Column{"tenant_id", "uuid", false},
+	ID:                   Column{"id", "uuid", false},
+	Origin:               Column{"origin", "text", false},
+	IntegrationID:        Column{"integration_id", "uuid", true},
+	SourceKey:            Column{"source_key", "text", false},
+	ExternalID:           Column{"external_id", "text", false},
+	Project:              Column{"project", "text", false},
+	Name:                 Column{"name", "text", false},
+	Folder:               Column{"folder", "text", false},
+	Status:               Column{"status", "text", false},
+	CycleKey:             Column{"cycle_key", "text", false},
+	Cycle:                Column{"cycle", "text", false},
+	ReleaseKey:           Column{"release_key", "text", false},
+	Release:              Column{"release", "text", false},
+	ChangeNumber:         Column{"change_number", "text", false},
+	RepositoryID:         Column{"repository_id", "uuid", true},
+	ApplicationElementID: Column{"application_element_id", "uuid", true},
+	URL:                  Column{"url", "text", false},
+	SourceUpdatedAt:      Column{"source_updated_at", "timestamp with time zone", true},
+	FirstSeenAt:          Column{"first_seen_at", "timestamp with time zone", false},
+	UpdatedAt:            Column{"updated_at", "timestamp with time zone", false},
+	Environment:          Column{"environment", "text", false},
+	Description:          Column{"description", "text", false},
+	StartsOn:             Column{"starts_on", "date", true},
+	EndsOn:               Column{"ends_on", "date", true},
+	CreatedBy:            Column{"created_by", "uuid", true},
+	Automated:            Column{"automated", "boolean", false},
+	CycleKind:            Column{"cycle_kind", "text", true},
+	ProjectElementID:     Column{"project_element_id", "uuid", true},
+	ExitCriteria:         Column{"exit_criteria", "jsonb", true},
+	AcceptanceStatus:     Column{"acceptance_status", "text", false},
+	AcceptanceRequestID:  Column{"acceptance_request_id", "uuid", true},
+	AcceptanceSignedBy:   Column{"acceptance_signed_by", "uuid", true},
+	AcceptanceSignedAt:   Column{"acceptance_signed_at", "timestamp with time zone", true},
+	AcceptanceNote:       Column{"acceptance_note", "text", false},
+	AcceptanceSnapshot:   Column{"acceptance_snapshot", "jsonb", true},
+	AcceptanceSnapshotAt: Column{"acceptance_snapshot_at", "timestamp with time zone", true},
+}
+
 // TestingAppSource descrive public.testing_app_source.
 var TestingAppSource = struct {
 	TableName     string

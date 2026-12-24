@@ -8,6 +8,8 @@ package tenantsql
 import (
 	"context"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const activeTenants = `-- name: ActiveTenants :many
@@ -99,6 +101,15 @@ func (q *Queries) AdminRoleID(ctx context.Context) (string, error) {
 	return id, err
 }
 
+const allowLongDelete = `-- name: AllowLongDelete :exec
+select set_config('statement_timeout', $1::text, true)
+`
+
+func (q *Queries) AllowLongDelete(ctx context.Context, limitMs string) error {
+	_, err := q.db.Exec(ctx, allowLongDelete, limitMs)
+	return err
+}
+
 const assignRoleByKey = `-- name: AssignRoleByKey :execrows
 insert into role_assignments (tenant_id, id, role_id, member_id)
 select $1, $2, id, $3::uuid from roles where key = $4::text
@@ -122,6 +133,15 @@ func (q *Queries) AssignRoleByKey(ctx context.Context, arg AssignRoleByKeyParams
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const deleteTenant = `-- name: DeleteTenant :exec
+delete from tenants where id = $1
+`
+
+func (q *Queries) DeleteTenant(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, deleteTenant, id)
+	return err
 }
 
 const insertAdminAssignment = `-- name: InsertAdminAssignment :exec
@@ -261,6 +281,30 @@ func (q *Queries) InsertTenant(ctx context.Context, arg InsertTenantParams) erro
 	return err
 }
 
+const insertTenantDeletion = `-- name: InsertTenantDeletion :exec
+insert into tenant_deletions (former_id, slug, name, members, deleted_by)
+values ($1, $2, $3, $4, $5::uuid)
+`
+
+type InsertTenantDeletionParams struct {
+	FormerID  string
+	Slug      string
+	Name      string
+	Members   int32
+	DeletedBy string
+}
+
+func (q *Queries) InsertTenantDeletion(ctx context.Context, arg InsertTenantDeletionParams) error {
+	_, err := q.db.Exec(ctx, insertTenantDeletion,
+		arg.FormerID,
+		arg.Slug,
+		arg.Name,
+		arg.Members,
+		arg.DeletedBy,
+	)
+	return err
+}
+
 const insertTenantLanguage = `-- name: InsertTenantLanguage :exec
 insert into tenant_language (tenant_id, locale) values ($1, $2)
 `
@@ -295,6 +339,47 @@ func (q *Queries) InstanceUsed(ctx context.Context) (bool, error) {
 	var used bool
 	err := row.Scan(&used)
 	return used, err
+}
+
+const listTenantDeletions = `-- name: ListTenantDeletions :many
+select d.former_id, d.slug, d.name, d.members, d.deleted_at, coalesce(nullif(a.display_name, ''), a.email::text, '')::text as deleted_by
+from tenant_deletions d left join accounts a on a.id = d.deleted_by order by d.deleted_at desc
+`
+
+type ListTenantDeletionsRow struct {
+	FormerID  string
+	Slug      string
+	Name      string
+	Members   int32
+	DeletedAt pgtype.Timestamptz
+	DeletedBy string
+}
+
+func (q *Queries) ListTenantDeletions(ctx context.Context) ([]ListTenantDeletionsRow, error) {
+	rows, err := q.db.Query(ctx, listTenantDeletions)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTenantDeletionsRow{}
+	for rows.Next() {
+		var i ListTenantDeletionsRow
+		if err := rows.Scan(
+			&i.FormerID,
+			&i.Slug,
+			&i.Name,
+			&i.Members,
+			&i.DeletedAt,
+			&i.DeletedBy,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listTenants = `-- name: ListTenants :many
@@ -357,6 +442,30 @@ func (q *Queries) LockTenant(ctx context.Context, id string) (LockTenantRow, err
 	row := q.db.QueryRow(ctx, lockTenant, id)
 	var i LockTenantRow
 	err := row.Scan(&i.Name, &i.Status)
+	return i, err
+}
+
+const lockTenantForDelete = `-- name: LockTenantForDelete :one
+select t.slug, t.name, t.status, (select count(*) from members m where m.tenant_id = t.id)::int as members
+from tenants t where t.id = $1 for update of t
+`
+
+type LockTenantForDeleteRow struct {
+	Slug    string
+	Name    string
+	Status  string
+	Members int32
+}
+
+func (q *Queries) LockTenantForDelete(ctx context.Context, id string) (LockTenantForDeleteRow, error) {
+	row := q.db.QueryRow(ctx, lockTenantForDelete, id)
+	var i LockTenantForDeleteRow
+	err := row.Scan(
+		&i.Slug,
+		&i.Name,
+		&i.Status,
+		&i.Members,
+	)
 	return i, err
 }
 

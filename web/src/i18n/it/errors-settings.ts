@@ -779,6 +779,8 @@ export default {
   "errors.validation.organizations.admin_email_invalid": "L'indirizzo email dell'altro amministratore non è valido.",
   "errors.platform.cannot_suspend_current":
     "Non puoi sospendere l'organizzazione in cui stai lavorando: entra prima in un'altra.",
+  "errors.platform.delete_requires_suspended": "Prima sospendi l'organizzazione, poi puoi eliminarla.",
+  "errors.platform.delete_confirm_mismatch": "L'identificativo che hai scritto non corrisponde: controllalo e riprova.",
   "errors.platform.tenant_not_found": "Questa organizzazione non esiste più.",
   "errors.tenant.suspended": "L'organizzazione è sospesa: rivolgiti all'amministratore dell'istanza.",
 

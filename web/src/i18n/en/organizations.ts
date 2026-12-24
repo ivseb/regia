@@ -58,9 +58,25 @@ export default {
   "organizations.suspend": "Suspend",
   "organizations.suspend.safe": "Yes, suspend",
   "organizations.suspend.effect":
-    "Members will not be able to enter until you reactivate it. The data stays: nothing is deleted.",
+    "Members will not be able to enter until you reactivate it. The data stays: nothing is deleted. To delete it for good, suspend it first.",
   "organizations.suspend.same": "You can't suspend the organization you are working in: enter another one.",
   "organizations.reactivate": "Reactivate",
+  "organizations.delete": "Delete",
+  "organizations.delete.title": "Delete “{name}” forever?",
+  "organizations.delete.what": {
+    one: "Everything in it is deleted: requests, projects, documents, settings, the log and the roles of {count} person. This can't be undone.",
+    other:
+      "Everything in it is deleted: requests, projects, documents, settings, the log and the roles of {count} people. This can't be undone.",
+  },
+  "organizations.delete.stays":
+    "People's accounts stay: anyone who also works in other organizations carries on as before. The identifier becomes free again.",
+  "organizations.delete.confirm": "To confirm, type the identifier: {slug}",
+  "organizations.delete.do": "Delete forever",
+  "organizations.delete.doing": "Deleting…",
+  "organizations.delete.cancel": "Cancel",
+  "organizations.deleted.title": "Deleted organizations",
+  "organizations.deleted.by": "Deleted on {date} by {name}",
+  "organizations.deleted.on": "Deleted on {date}",
   "organizations.altrove": '{key} is in your other organization "{name}", not in this one.',
   "organizations.vaiA": 'Go to "{name}"',
   "organizations.conDaFare": {

@@ -74,6 +74,10 @@ func demandRegressionRunAllowed(t *testing.T, cases []demandRegressionCase) {
 			}
 		})
 	}
+	// Dopo aver scritto da ogni rotta, l'organizzazione si elimina senza lasciare righe e senza toccare l'altra.
+	t.Run("delete organization", func(t *testing.T) {
+		expectTenantPurged(t, e.a.tenantID, e.b.tenantID)
+	})
 }
 
 func demandRegressionRunDenied(t *testing.T, cases []demandRegressionCase) {

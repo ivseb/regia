@@ -81,3 +81,21 @@ select (not exists(select from tenants) and not exists(select from accounts))::b
 
 -- name: ShareLockTenantStatus :one
 select status from tenants where id = sqlc.arg(id) for share;
+
+-- name: LockTenantForDelete :one
+select t.slug, t.name, t.status, (select count(*) from members m where m.tenant_id = t.id)::int as members
+from tenants t where t.id = sqlc.arg(id) for update of t;
+
+-- name: AllowLongDelete :exec
+select set_config('statement_timeout', sqlc.arg(limit_ms)::text, true);
+
+-- name: DeleteTenant :exec
+delete from tenants where id = sqlc.arg(id);
+
+-- name: InsertTenantDeletion :exec
+insert into tenant_deletions (former_id, slug, name, members, deleted_by)
+values (sqlc.arg(former_id), sqlc.arg(slug), sqlc.arg(name), sqlc.arg(members), sqlc.arg(deleted_by)::uuid);
+
+-- name: ListTenantDeletions :many
+select d.former_id, d.slug, d.name, d.members, d.deleted_at, coalesce(nullif(a.display_name, ''), a.email::text, '')::text as deleted_by
+from tenant_deletions d left join accounts a on a.id = d.deleted_by order by d.deleted_at desc;

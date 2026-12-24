@@ -67,6 +67,25 @@ var TenantAppearance = struct {
 	UpdatedAt: Column{"updated_at", "timestamp with time zone", false},
 }
 
+// TenantDeletions descrive public.tenant_deletions.
+var TenantDeletions = struct {
+	TableName string
+	FormerID  Column
+	Slug      Column
+	Name      Column
+	Members   Column
+	DeletedAt Column
+	DeletedBy Column
+}{
+	TableName: "tenant_deletions",
+	FormerID:  Column{"former_id", "uuid", false},
+	Slug:      Column{"slug", "text", false},
+	Name:      Column{"name", "text", false},
+	Members:   Column{"members", "integer", false},
+	DeletedAt: Column{"deleted_at", "timestamp with time zone", false},
+	DeletedBy: Column{"deleted_by", "uuid", true},
+}
+
 // TenantEmergency descrive public.tenant_emergency.
 var TenantEmergency = struct {
 	TableName string
@@ -503,85 +522,4 @@ var TestSetItems = struct {
 	AssigneeID:      Column{"assignee_id", "uuid", true},
 	Position:        Column{"position", "integer", false},
 	Variant:         Column{"variant", "text", false},
-}
-
-// TestSets descrive public.test_sets.
-var TestSets = struct {
-	TableName            string
-	TenantID             Column
-	ID                   Column
-	Origin               Column
-	IntegrationID        Column
-	SourceKey            Column
-	ExternalID           Column
-	Project              Column
-	Name                 Column
-	Folder               Column
-	Status               Column
-	CycleKey             Column
-	Cycle                Column
-	ReleaseKey           Column
-	Release              Column
-	ChangeNumber         Column
-	RepositoryID         Column
-	ApplicationElementID Column
-	URL                  Column
-	SourceUpdatedAt      Column
-	FirstSeenAt          Column
-	UpdatedAt            Column
-	Environment          Column
-	Description          Column
-	StartsOn             Column
-	EndsOn               Column
-	CreatedBy            Column
-	Automated            Column
-	CycleKind            Column
-	ProjectElementID     Column
-	ExitCriteria         Column
-	AcceptanceStatus     Column
-	AcceptanceRequestID  Column
-	AcceptanceSignedBy   Column
-	AcceptanceSignedAt   Column
-	AcceptanceNote       Column
-	AcceptanceSnapshot   Column
-	AcceptanceSnapshotAt Column
-}{
-	TableName:            "test_sets",
-	TenantID:             Column{"tenant_id", "uuid", false},
-	ID:                   Column{"id", "uuid", false},
-	Origin:               Column{"origin", "text", false},
-	IntegrationID:        Column{"integration_id", "uuid", true},
-	SourceKey:            Column{"source_key", "text", false},
-	ExternalID:           Column{"external_id", "text", false},
-	Project:              Column{"project", "text", false},
-	Name:                 Column{"name", "text", false},
-	Folder:               Column{"folder", "text", false},
-	Status:               Column{"status", "text", false},
-	CycleKey:             Column{"cycle_key", "text", false},
-	Cycle:                Column{"cycle", "text", false},
-	ReleaseKey:           Column{"release_key", "text", false},
-	Release:              Column{"release", "text", false},
-	ChangeNumber:         Column{"change_number", "text", false},
-	RepositoryID:         Column{"repository_id", "uuid", true},
-	ApplicationElementID: Column{"application_element_id", "uuid", true},
-	URL:                  Column{"url", "text", false},
-	SourceUpdatedAt:      Column{"source_updated_at", "timestamp with time zone", true},
-	FirstSeenAt:          Column{"first_seen_at", "timestamp with time zone", false},
-	UpdatedAt:            Column{"updated_at", "timestamp with time zone", false},
-	Environment:          Column{"environment", "text", false},
-	Description:          Column{"description", "text", false},
-	StartsOn:             Column{"starts_on", "date", true},
-	EndsOn:               Column{"ends_on", "date", true},
-	CreatedBy:            Column{"created_by", "uuid", true},
-	Automated:            Column{"automated", "boolean", false},
-	CycleKind:            Column{"cycle_kind", "text", true},
-	ProjectElementID:     Column{"project_element_id", "uuid", true},
-	ExitCriteria:         Column{"exit_criteria", "jsonb", true},
-	AcceptanceStatus:     Column{"acceptance_status", "text", false},
-	AcceptanceRequestID:  Column{"acceptance_request_id", "uuid", true},
-	AcceptanceSignedBy:   Column{"acceptance_signed_by", "uuid", true},
-	AcceptanceSignedAt:   Column{"acceptance_signed_at", "timestamp with time zone", true},
-	AcceptanceNote:       Column{"acceptance_note", "text", false},
-	AcceptanceSnapshot:   Column{"acceptance_snapshot", "jsonb", true},
-	AcceptanceSnapshotAt: Column{"acceptance_snapshot_at", "timestamp with time zone", true},
 }

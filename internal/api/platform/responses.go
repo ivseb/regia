@@ -8,9 +8,10 @@ import (
 // Le risposte di forma fissa dei gestori della piattaforma; i campi seguono l'ordine alfabetico
 // delle chiavi JSON, come le mappe che hanno sostituito.
 
-// itemsOut è l'elenco delle organizzazioni; una lista nulla resta `null`.
+// itemsOut è l'elenco delle organizzazioni e di quelle eliminate; una lista nulla resta `null`.
 type itemsOut struct {
-	Items []tenant.Summary `json:"items"`
+	Deleted []tenant.Deletion `json:"deleted"`
+	Items   []tenant.Summary  `json:"items"`
 }
 
 // renamedOut è la risposta al cambio di nome.
