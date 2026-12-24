@@ -18,17 +18,21 @@ import { PageHeader, useMe } from "../../shell";
 import { ErrorNote, SectionTitle, mainPath, Loading } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { tr } from "../../i18n/core";
+import { hasAnyPerm } from "../../configHub/configIndex";
+import { moduleOn } from "../../modules";
+import { managesAll } from "./ownersModel";
 
 export function ProgressConfig() {
   const t = useT();
-  const perms = useMe().data?.active_tenant?.permissions ?? [];
-  const has = (p: string) => perms.includes("*") || perms.includes(p);
-  const canPortal = has("tenant.admin") || has("portfolio.admin");
+  const me = useMe().data;
+  // Il portale è delle richieste. Lo cambia anche chi ne è responsabile per intero, come decide il server.
+  const canPortal = moduleOn(me, "demand") && managesAll(me, "portal");
+  const readsReports = !canPortal || hasAnyPerm(me, ["element.read", "portfolio.admin", "tenant.admin"]);
   return (
     <>
       <PageHeader path={t("settings.path.progress")} title={t("settings.progress.statusReportAndPortal")} />
       <div className="flex max-w-4xl flex-col gap-10 px-4 pb-12 md:px-7">
-        <ReportSettingsForm />
+        {readsReports && <ReportSettingsForm />}
         {canPortal && <PortalSettingsForm />}
       </div>
     </>
@@ -39,9 +43,12 @@ function ReportSettingsForm() {
   const t = useT();
   const qc = useQueryClient();
   const st = useQuery({ queryKey: ["report-settings"], queryFn: reportApi.settings });
+  const me = useMe().data;
+  const requests = moduleOn(me, "demand");
   const type = useQuery({
     queryKey: ["type", "business_request"],
     queryFn: () => api.type("business_request"),
+    enabled: requests,
     staleTime: 300_000,
   });
   const [s, setS] = useState<ReportSettings | null>(null);
@@ -100,26 +107,33 @@ function ReportSettingsForm() {
           </span>
         </label>
       </div>
-      <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
-        <legend className="label mb-1.5 p-0">{t("settings.progress.stagesInWhichThe")}</legend>
-        <div className="flex flex-wrap gap-x-5 gap-y-2">
-          {phases.map((p) => (
-            <label key={p} className="flex items-center gap-1.5">
-              <input
-                type="checkbox"
-                className="size-4 accent-[var(--accent)]"
-                disabled={ro}
-                checked={s.phases.includes(p)}
-                onChange={(e) =>
-                  setS({ ...s, phases: e.target.checked ? [...s.phases, p] : s.phases.filter((x) => x !== p) })
-                }
-              />
-              {p}
-            </label>
-          ))}
-        </div>
-        <span className="text-[12px] text-muted">{t("settings.progress.ilPmOSe")}</span>
-      </fieldset>
+      {moduleOn(me, "projects") && (
+        <p className="m-0 text-[13px]" data-testid="report-progetti">
+          {t("settings.progress.projectsRule")}
+        </p>
+      )}
+      {requests && (
+        <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0" data-testid="report-fasi-richiesta">
+          <legend className="label mb-1.5 p-0">{t("settings.progress.stagesInWhichThe")}</legend>
+          <div className="flex flex-wrap gap-x-5 gap-y-2">
+            {phases.map((p) => (
+              <label key={p} className="flex items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-[var(--accent)]"
+                  disabled={ro}
+                  checked={s.phases.includes(p)}
+                  onChange={(e) =>
+                    setS({ ...s, phases: e.target.checked ? [...s.phases, p] : s.phases.filter((x) => x !== p) })
+                  }
+                />
+                {p}
+              </label>
+            ))}
+          </div>
+          <span className="text-[12px] text-muted">{t("settings.progress.ilPmOSe")}</span>
+        </fieldset>
+      )}
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
         <legend className="label mb-1.5 p-0">{t("settings.progress.regulatoryIndicatorsOfDashboard")}</legend>
         <span className="text-[12px] text-muted">{t("settings.progress.aLabelAndA")}</span>

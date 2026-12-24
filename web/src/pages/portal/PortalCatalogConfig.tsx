@@ -110,8 +110,10 @@ function EntryList({ cfg, onOpen }: { cfg: CatalogConfig; onOpen: (key: string) 
   const order = useMutation({ mutationFn: (keys: string[]) => catalogApi.reorder(keys), onSuccess: refresh });
   const [name, setName] = useState("");
   const [type, setType] = useState("");
+  // Che cosa crea la voce lo decide la persona, non l'ordine dell'elenco; con un tipo solo non c'è scelta.
+  const chosen = type || (cfg.types.length === 1 ? cfg.types[0].key : "");
   const create = useSingleSubmission({
-    mutationFn: () => catalogApi.create({ label: name, type: type || cfg.types[0]?.key }),
+    mutationFn: () => catalogApi.create({ label: name, type: chosen }),
     onSuccess: async (e) => {
       setName("");
       await refresh();
@@ -199,7 +201,7 @@ function EntryList({ cfg, onOpen }: { cfg: CatalogConfig; onOpen: (key: string) 
             className="flex flex-wrap items-end gap-3"
             onSubmit={(e) => {
               e.preventDefault();
-              if (name.trim()) create.mutate();
+              if (name.trim() && chosen) create.mutate();
             }}
           >
             <label className="flex min-w-56 flex-1 flex-col gap-1">
@@ -208,11 +210,8 @@ function EntryList({ cfg, onOpen }: { cfg: CatalogConfig; onOpen: (key: string) 
             </label>
             <label className="flex min-w-56 flex-col gap-1">
               <span className="label">{t("settings.portale.addType")}</span>
-              <Select
-                className="field"
-                value={type || cfg.types[0]?.key || ""}
-                onChange={(e) => setType(e.target.value)}
-              >
+              <Select className="field" value={chosen} onChange={(e) => setType(e.target.value)}>
+                {!chosen && <option value="">{t("settings.portale.chooseType")}</option>}
                 {cfg.types.map((x) => (
                   <option key={x.key} value={x.key}>
                     {x.name}
@@ -220,7 +219,7 @@ function EntryList({ cfg, onOpen }: { cfg: CatalogConfig; onOpen: (key: string) 
                 ))}
               </Select>
             </label>
-            <button className="btn btn-primary" disabled={!name.trim() || create.isPending}>
+            <button className="btn btn-primary" disabled={!name.trim() || !chosen || create.isPending}>
               {t("settings.portale.addButton")}
             </button>
           </form>

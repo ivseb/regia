@@ -8,6 +8,8 @@ export default {
   "settings.coinvolgi.button": "Involve a team",
   "settings.coinvolgi.intro":
     "In a few steps you say which team to involve, when, and what it must do. The system writes the rest: review type, process rule and new version.",
+  "settings.coinvolgi.whoCan":
+    "Involving a team changes a process: whoever administers processes or the organization does it. Ask them, and say which team is needed and when.",
   "settings.coinvolgi.passi": "Wizard steps",
   "settings.coinvolgi.passo": "{n}. {name}",
   "settings.coinvolgi.passo.team": "Which team",
@@ -27,6 +29,7 @@ export default {
 
   "settings.coinvolgi.quando.titolo": "When does it come into play?",
   "settings.coinvolgi.quando.processo": "For which process",
+  "settings.coinvolgi.quando.chooseProcess": "Choose the process",
   "settings.coinvolgi.quando.fase": "At which moment",
   "settings.coinvolgi.quando.onCreation": "As soon as the request is created",
   "settings.coinvolgi.quando.entrando": 'When the request enters "{phase}"',

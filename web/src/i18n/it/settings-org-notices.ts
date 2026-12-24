@@ -30,6 +30,7 @@ export default {
   "settings.avvisi.turnOn": "Riattiva",
   "settings.avvisi.readOnly": "Sola lettura: è di un processo che non gestisci.",
   "settings.avvisi.createdBy": "Creata da {name}",
+  "settings.avvisi.processPlaceholder": "Scegli il processo",
   "settings.avvisi.process": "Processo",
 
   "settings.avvisi.s.phase_enter": "Quando un elemento di {process} entra in {stage}, avvisa {who} {channel}.",
@@ -82,6 +83,7 @@ export default {
   "settings.avvisi.f.messagePlaceholder": "Da guardare entro domani",
   "settings.avvisi.f.enabled": "Regola attiva",
   "settings.avvisi.f.missing": "Mancano dei dati: scegli la fase e almeno un destinatario.",
+  "settings.avvisi.f.missingProcess": "Scegli prima il processo.",
 
   "settings.avvisi.notif.label": "Avvisi dell'organizzazione",
   "settings.avvisi.notif.hint":

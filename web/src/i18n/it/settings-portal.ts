@@ -19,6 +19,7 @@ export default {
   "settings.portale.editNamed": "Modifica {name}",
   "settings.portale.addTitle": "Aggiungi una voce",
   "settings.portale.addName": "Nome della voce",
+  "settings.portale.chooseType": "Scegli che cosa crea",
   "settings.portale.addType": "Che cosa crea",
   "settings.portale.addButton": "Aggiungi la voce",
   "settings.portale.back": "Tutte le voci",

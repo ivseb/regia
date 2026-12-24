@@ -228,7 +228,8 @@ export function AlertRules({ processKey }: { processKey?: string }) {
       <MutError errors={[toggle.error, remove.error]} />
       {editing === "new" ? (
         <RuleForm
-          initial={emptyInput(processKey ?? editable[0]?.key ?? "")}
+          // Il processo lo sceglie la persona, non l'ordine dell'elenco; con uno solo non c'è niente da scegliere.
+          initial={emptyInput(processKey ?? (editable.length === 1 ? editable[0].key : ""))}
           data={data}
           lockProcess={!!processKey}
           pending={save.isPending}
@@ -317,6 +318,7 @@ function RuleForm({
             aria-label={t("settings.avvisi.process")}
             value={r.process}
             options={processOptions}
+            placeholder={t("settings.avvisi.processPlaceholder")}
             onChange={(v) => patch({ process: v, stage: "", when: "" })}
           />
         </label>
@@ -400,7 +402,11 @@ function RuleForm({
         </label>
       )}
       <MutError errors={[error]} />
-      {!ready && <span className="text-[12.5px] text-muted">{t("settings.avvisi.f.missing")}</span>}
+      {!ready && (
+        <span className="text-[12.5px] text-muted">
+          {t(r.process ? "settings.avvisi.f.missing" : "settings.avvisi.f.missingProcess")}
+        </span>
+      )}
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary touch-44" disabled={!ready || pending}>
           {pending
@@ -541,6 +547,9 @@ export function ProcessAlerts({ processKey }: { processKey: string }) {
   );
 }
 
+/** Le azioni di questa pagina: le pubblicazioni dei processi stanno nella pagina del processo. */
+const NOTICE_ACTIONS = ["notification_rule"];
+
 /** Configurazione → Avvisi dell'organizzazione: tutte le regole che la persona vede, e «Ultime modifiche qui». */
 export function AvvisiOrganizzazione() {
   const t = useT();
@@ -559,11 +568,13 @@ export function AvvisiOrganizzazione() {
         <AlertRules />
         {/* L'area intera a chi gestisce tutti i processi; a chi ne gestisce alcuni, quelli suoi. */}
         {canAll ? (
-          <LatestChanges area="processes" />
+          <LatestChanges area="processes" azioni={NOTICE_ACTIONS} />
         ) : (
           editable
             .slice(0, 3)
-            .map((p) => <LatestChanges key={p.key} area="processes" kind="process" objectKey={p.key} />)
+            .map((p) => (
+              <LatestChanges key={p.key} area="processes" kind="process" objectKey={p.key} azioni={NOTICE_ACTIONS} />
+            ))
         )}
       </div>
     </>

@@ -19,6 +19,7 @@ export default {
   "settings.portale.editNamed": "Edit {name}",
   "settings.portale.addTitle": "Add an entry",
   "settings.portale.addName": "Entry name",
+  "settings.portale.chooseType": "Choose what it creates",
   "settings.portale.addType": "What it creates",
   "settings.portale.addButton": "Add the entry",
   "settings.portale.back": "All entries",

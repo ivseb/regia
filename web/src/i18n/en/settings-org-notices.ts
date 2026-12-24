@@ -30,6 +30,7 @@ export default {
   "settings.avvisi.turnOn": "Turn on",
   "settings.avvisi.readOnly": "Read only: it belongs to a process you don't manage.",
   "settings.avvisi.createdBy": "Created by {name}",
+  "settings.avvisi.processPlaceholder": "Choose the process",
   "settings.avvisi.process": "Process",
 
   "settings.avvisi.s.phase_enter": "When a {process} item enters {stage}, notify {who} {channel}.",
@@ -81,6 +82,7 @@ export default {
   "settings.avvisi.f.messagePlaceholder": "To look at by tomorrow",
   "settings.avvisi.f.enabled": "Rule on",
   "settings.avvisi.f.missing": "Something is missing: choose the phase and at least one recipient.",
+  "settings.avvisi.f.missingProcess": "Choose the process first.",
 
   "settings.avvisi.notif.label": "Organization notices",
   "settings.avvisi.notif.hint":

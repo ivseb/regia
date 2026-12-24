@@ -890,7 +890,9 @@ export default {
   "settings.progress.defaultPeriodicity": "Default frequency",
   "settings.progress.reminderToPm": "Reminder to the PM",
   "settings.progress.daysBeforeDeadline": "days before the due date",
-  "settings.progress.stagesInWhichThe": "Stages where the report is expected",
+  "settings.progress.projectsRule":
+    "For projects there is nothing to choose: the report is expected while the project is in progress.",
+  "settings.progress.stagesInWhichThe": "For requests: stages where the report is expected",
   "settings.progress.ilPmOSe":
     "The PM (or, if missing, the demand manager) gets the reminder in notifications; each request can have its own frequency.",
   "settings.progress.regulatoryIndicatorsOfDashboard": "Regulatory indicators on the dashboard",

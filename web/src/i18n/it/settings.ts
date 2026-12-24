@@ -891,7 +891,9 @@ export default {
   "settings.progress.defaultPeriodicity": "Periodicità di default",
   "settings.progress.reminderToPm": "Promemoria al PM",
   "settings.progress.daysBeforeDeadline": "giorni prima della scadenza",
-  "settings.progress.stagesInWhichThe": "Fasi in cui il report è atteso",
+  "settings.progress.projectsRule":
+    "Per i progetti non c'è niente da scegliere: il report è atteso mentre il progetto è in corso.",
+  "settings.progress.stagesInWhichThe": "Per le richieste: fasi in cui il report è atteso",
   "settings.progress.ilPmOSe":
     "Il PM (o, se manca, il demand manager) riceve il promemoria nelle notifiche; ogni richiesta può avere la sua periodicità.",
   "settings.progress.regulatoryIndicatorsOfDashboard": "Indicatori normativi del cruscotto",

@@ -8,6 +8,7 @@ import { api } from "../../api";
 import { EntitySelect, Select } from "../../components/select";
 import { PageHeader, useMe } from "../../shell";
 import { ErrorNote, Loading } from "../../components/ui";
+import { INVOLVE_PERMS, hasAnyPerm } from "../../configHub/configIndex";
 import { useT } from "../../i18n/react";
 import { involveApi, type InvolveInput, type InvolveResult } from "../../api/involveTeamApi";
 import { ConditionBuilder } from "../processEditor/ConditionBuilder";
@@ -16,9 +17,23 @@ import { describeCondition } from "../processEditor/model";
 const STEPS = ["team", "quando", "cosa", "conferma"] as const;
 type Step = (typeof STEPS)[number];
 
+/** La procedura cambia i processi: a chi non li amministra dice a chi chiedere, invece di rifiutare alla fine. */
 export function CoinvolgiPage() {
   const t = useT();
-  const perms = useMe().data?.active_tenant?.permissions ?? [];
+  const me = useMe().data;
+  if (hasAnyPerm(me, INVOLVE_PERMS)) return <InvolveSteps perms={me?.active_tenant?.permissions ?? []} />;
+  return (
+    <>
+      <PageHeader path={t("settings.coinvolgi.path")} title={t("settings.coinvolgi.title")} />
+      <p className="m-0 max-w-[760px] px-4 pb-12 text-muted md:px-7" data-testid="coinvolgi-chi-puo">
+        {t("settings.coinvolgi.whoCan")}
+      </p>
+    </>
+  );
+}
+
+function InvolveSteps({ perms }: { perms: string[] }) {
+  const t = useT();
   // Un team nuovo lo crea chi può modificare l'architettura (come dalla pagina dei team); gli altri ne scelgono uno.
   const canNewTeam = ["*", "tenant.admin", "architecture.write"].some((p) => perms.includes(p));
   const [step, setStep] = useState<Step>("team");
@@ -37,7 +52,8 @@ export function CoinvolgiPage() {
   const requestProcesses = (processes.data?.items ?? []).filter(
     (p) => p.type === "business_request" && !p.archived && p.versions.some((v) => v.status === "published"),
   );
-  const chosen = process || requestProcesses[0]?.key || "";
+  // Con un solo processo non c'è niente da scegliere; con più d'uno decide la persona, non l'ordine dell'elenco.
+  const chosen = process || (requestProcesses.length === 1 ? requestProcesses[0].key : "");
   const detail = useQuery({ queryKey: ["process", chosen], queryFn: () => api.process(chosen), enabled: !!chosen });
   const phases = (detail.data?.current?.phases ?? []).filter((p) => !p.off_path);
 
@@ -157,6 +173,7 @@ export function CoinvolgiPage() {
                           setPhase("");
                         }}
                       >
+                        {!chosen && <option value="">{t("settings.coinvolgi.quando.chooseProcess")}</option>}
                         {requestProcesses.map((p) => (
                           <option key={p.key} value={p.key}>
                             {p.name}

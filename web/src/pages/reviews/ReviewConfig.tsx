@@ -2,7 +2,7 @@ import { TabRail } from "../../components/TabRail";
 import { EntitySelect, Select } from "../../components/select";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { reviewsApi } from "../../api/reviewsApi";
 import { fieldsApi } from "../../api/fieldsApi";
 import { OwnerLine } from "../../components/OwnersUi";
@@ -16,9 +16,14 @@ import {
   type ReviewScope,
   type ReviewType,
 } from "../../api";
-import { keyFrom } from "../processEditor/model";
+import { useTypeFacts } from "../../api/configHubApi";
+import { INVOLVE_PERMS, hasAnyPerm } from "../../configHub/configIndex";
+import { pathVisible } from "../../modules";
+import { managesAll, managesAny } from "../configuration/ownersModel";
+import { describeCondition, factValueNames, keyFrom } from "../processEditor/model";
 import { ruleSentence, type RuleRefs } from "../processEditor/RuleSentence";
-import { PageHeader } from "../../shell";
+import type { Names } from "../processEditor/rulePhrases";
+import { PageHeader, useMe } from "../../shell";
 import { ErrorNote, ROLE_NAMES, useSingleSubmission } from "../../components/ui";
 import { QuestionnaireEditor } from "../questionnaireEditor/Editor";
 import { ReviewOutputs, cleanOutputs } from "./ReviewOutputs";
@@ -35,6 +40,9 @@ export type ReviewConfigTab = "types" | "models";
 export function ReviewConfigPage({ tab, template }: { tab: ReviewConfigTab; template?: string }) {
   const t = useT();
   const cfg = useQuery({ queryKey: ["review-config"], queryFn: reviewsApi.config });
+  const me = useMe().data;
+  // La procedura cambia i processi: chi gestisce solo le valutazioni riceverebbe un rifiuto.
+  const canInvolve = hasAnyPerm(me, INVOLVE_PERMS) && pathVisible(me, "/settings/involve");
   const tabs: [ReviewConfigTab, string][] = [
     ["types", t("settings.review.tabTypes")],
     ["models", t("settings.review.tabTemplates")],
@@ -53,9 +61,11 @@ export function ReviewConfigPage({ tab, template }: { tab: ReviewConfigTab; temp
                 className="btn no-underline"
               />
             )}
-            <Link to="/settings/involve" className="btn no-underline">
-              {t("settings.coinvolgi.button")}
-            </Link>
+            {canInvolve && (
+              <Link to="/settings/involve" className="btn no-underline">
+                {t("settings.coinvolgi.button")}
+              </Link>
+            )}
             <a className="btn no-underline" href={reviewsApi.exportUrl()} download="assessments.json">
               {t("settings.common.exportJson")}
             </a>
@@ -92,6 +102,16 @@ export function ReviewConfigPage({ tab, template }: { tab: ReviewConfigTab; temp
   );
 }
 
+/** Le azioni che cambiano la configurazione: «review» da solo porterebbe qui anche le risposte alle singole valutazioni. */
+const REVIEW_CONFIG_ACTIONS = [
+  "review_type",
+  "review_config",
+  "review_team",
+  "questionnaire",
+  "advice_area",
+  "ready_action.question",
+];
+
 /** «Ultime modifiche qui»: del modello aperto nella scheda Modelli, di tutta l'area nelle altre. */
 function ReviewRecent({ cfg, tab, template }: { cfg: Config; tab: ReviewConfigTab; template?: string }) {
   if (tab === "models") {
@@ -107,7 +127,7 @@ function ReviewRecent({ cfg, tab, template }: { cfg: Config; tab: ReviewConfigTa
       />
     );
   }
-  return <LatestChanges className="mt-8" area="reviews" enabled={cfg.can_edit} />;
+  return <LatestChanges className="mt-8" area="reviews" azioni={REVIEW_CONFIG_ACTIONS} enabled={cfg.can_edit} />;
 }
 
 function useRefresh() {
@@ -119,6 +139,9 @@ function useRefresh() {
 // Tipi di valutazione
 // ---------------------------------------------------------------------
 
+/** I tipi su cui una valutazione può scrivere (gli stessi di ReviewOutputs). */
+const OUTPUT_TYPES = ["business_request", "impact", "project", "work_package"];
+
 function Types({ cfg }: { cfg: Config }) {
   const t = useT();
   const [editing, setEditing] = useState<string | null>(null);
@@ -126,8 +149,18 @@ function Types({ cfg }: { cfg: Config }) {
   const linked = new Set((cfg.triggers ?? []).map((r) => r.review_type));
   const unlinked = cfg.types.filter((r) => !r.archived && !linked.has(r.key));
   // Nomi dei campi per il riepilogo di cosa scrive la valutazione (la chiave se il campo non c'è più).
-  const fieldsQ = useQuery({ queryKey: ["fields-admin"], queryFn: fieldsApi.list });
-  const fieldName = (key: string) => fieldsQ.data?.items.find((f) => f.key === key)?.name ?? key;
+  // Si leggono dai tipi, aperti a tutti: l'elenco completo dei campi è di chi li amministra.
+  const writes = cfg.types.some((x) => x.output_fields.length > 0);
+  const fieldsQ = useQueries({
+    queries: OUTPUT_TYPES.map((type) => ({
+      queryKey: ["type-fields", type],
+      queryFn: () => fieldsApi.typeFields(type),
+      enabled: writes,
+      staleTime: 60_000,
+    })),
+  });
+  const fieldName = (key: string) =>
+    fieldsQ.flatMap((x) => x.data?.items ?? []).find((f) => f.key === key)?.name ?? key;
   return (
     <div className="flex flex-col gap-4">
       <p className="m-0 max-w-3xl text-[13px] text-muted">
@@ -256,6 +289,16 @@ function scopeLabel(scope: ReviewScope): string {
   }
 }
 
+/** I nomi dei dati e dei loro valori, per leggere le condizioni a parole; con due tipi vale il primo che li conosce. */
+function useFactNames([first, second]: [string, string]): Names {
+  const a = useTypeFacts(first).facts;
+  const b = useTypeFacts(second).facts;
+  return useMemo(() => {
+    const all = [...a, ...b];
+    return { facts: Object.fromEntries([...all].reverse().map((f) => [f.key, f.name])), values: factValueNames(all) };
+  }, [a, b]);
+}
+
 /** «Quando si apre»: le regole dei processi che aprono questo tipo di valutazione, come frasi. */
 function WhenOpens({ type, cfg }: { type: ReviewType; cfg: Config }) {
   const t = useT();
@@ -271,9 +314,16 @@ function WhenOpens({ type, cfg }: { type: ReviewType; cfg: Config }) {
   const procs = useQuery({ queryKey: ["processes"], queryFn: api.processes, enabled: adding });
   // I tipi per progetto e work package si aprono dai processi del progetto, gli altri da quelli della richiesta.
   const onProject = type.scope === "project" || type.scope === "work_package";
-  const procTypes = onProject ? ["project", "work_package"] : ["business_request", "impact"];
-  const choices = (procs.data?.items ?? []).filter((p) => !p.archived && procTypes.includes(p.type));
-  const chosen = process || choices[0]?.key || "";
+  const procTypes: [string, string] = onProject ? ["project", "work_package"] : ["business_request", "impact"];
+  const names = useFactNames(procTypes);
+  // La regola si scrive nel processo: la aggiunge chi può cambiarne almeno uno.
+  const me = useMe().data;
+  const canRule = managesAll(me, "processes") || managesAny(me, "processes");
+  const choices = (procs.data?.items ?? []).filter(
+    (p) => !p.archived && p.can_edit !== false && procTypes.includes(p.type),
+  );
+  // Con un solo processo non c'è niente da scegliere; con più d'uno decide la persona, non l'ordine dell'elenco.
+  const chosen = process || (choices.length === 1 ? choices[0].key : "");
   return (
     <div className="flex flex-col gap-1 text-[12.5px]" data-testid="quando-si-apre">
       <span className="label">{t("configHub.review.whenOpens")}</span>
@@ -290,9 +340,20 @@ function WhenOpens({ type, cfg }: { type: ReviewType; cfg: Config }) {
               <span>
                 {ruleSentence(
                   t,
-                  { on: x.on, when: x.when, actions: [{ kind: "open_review", ref: type.key, when: x.action_when }] },
+                  { on: x.on, when: x.when, actions: [{ kind: "open_review", ref: type.key }] },
                   refs,
+                  names,
                 )}
+                {/* La condizione dell'azione sta a parte: la frase della regola la scriverebbe con i codici. */}
+                {x.action_when &&
+                  ` ${t(
+                    type.scope === "work_package"
+                      ? "settings.regole.onlyWorkPackagesIf"
+                      : "settings.regole.onlyImpactsIf",
+                    {
+                      condition: describeCondition(x.action_when, names.facts, names.values),
+                    },
+                  )}`}
               </span>
               <Link
                 to="/processes/$key"
@@ -306,7 +367,7 @@ function WhenOpens({ type, cfg }: { type: ReviewType; cfg: Config }) {
           ))}
         </ul>
       )}
-      {cfg.can_edit && !adding && (
+      {cfg.can_edit && canRule && !adding && (
         <button className="btn min-h-11 self-start md:min-h-0" onClick={() => setAdding(true)}>
           {t("settings.regole.addRule")}
         </button>
@@ -328,6 +389,7 @@ function WhenOpens({ type, cfg }: { type: ReviewType; cfg: Config }) {
                 value={chosen}
                 onChange={(e) => setProcess(e.target.value)}
               >
+                {!chosen && <option value="">{t("settings.regole.chooseProcess")}</option>}
                 {choices.map((p) => (
                   <option key={p.key} value={p.key}>
                     {p.name}
@@ -337,6 +399,7 @@ function WhenOpens({ type, cfg }: { type: ReviewType; cfg: Config }) {
               <div className="flex flex-wrap gap-2">
                 <button
                   className="btn btn-primary min-h-11 md:min-h-0"
+                  disabled={!chosen}
                   onClick={() =>
                     nav({
                       to: "/processes/$key",

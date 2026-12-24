@@ -7,6 +7,8 @@ export default {
   "settings.coinvolgi.button": "Coinvolgi un team",
   "settings.coinvolgi.intro":
     "In pochi passi dici quale team vuoi coinvolgere, quando e cosa deve fare. Il resto lo scrive il sistema: tipo di valutazione, regola del processo e nuova versione.",
+  "settings.coinvolgi.whoCan":
+    "Coinvolgere un team cambia un processo: lo fa chi amministra i processi o l'organizzazione. Chiedi a loro e di' quale team serve e quando.",
   "settings.coinvolgi.passi": "Passi della procedura",
   "settings.coinvolgi.passo": "{n}. {name}",
   "settings.coinvolgi.passo.team": "Quale team",
@@ -26,6 +28,7 @@ export default {
 
   "settings.coinvolgi.quando.titolo": "Quando entra in gioco?",
   "settings.coinvolgi.quando.processo": "Per quale processo",
+  "settings.coinvolgi.quando.chooseProcess": "Scegli il processo",
   "settings.coinvolgi.quando.fase": "In quale momento",
   "settings.coinvolgi.quando.onCreation": "Appena la richiesta viene creata",
   "settings.coinvolgi.quando.entrando": "Quando la richiesta entra in «{phase}»",

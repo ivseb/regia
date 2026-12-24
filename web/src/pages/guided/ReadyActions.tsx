@@ -244,23 +244,31 @@ function DemandForm({ search, onBody }: FormProps) {
   const valid =
     !!tpl && !draft && (mode === "add" ? !!label.trim() && (type !== "single" || choices.length >= 2) : !!question);
   useBody(onBody, body, valid);
+  if (cfg.error) return <ErrorNote error={cfg.error} />;
+  if (cfg.isPending) return <Loading className="m-0 text-muted" />;
+  // Senza un questionario le altre domande non portano a niente: si dice da dove si comincia.
+  if (templates.length === 0)
+    return (
+      <div className="flex flex-col gap-2" data-testid="domanda-senza-questionari">
+        <p className="m-0">{t("settings.azioniPronte.question.nessuno")}</p>
+        <Link to="/settings/assessments" search={{ tab: "models" }} className="text-accent underline">
+          {t("settings.azioniPronte.question.goToModels")}
+        </Link>
+      </div>
+    );
   return (
     <>
       <Row label={t("settings.azioniPronte.question.questionario")}>
-        {templates.length === 0 && !cfg.isPending ? (
-          <p className="m-0 text-muted">{t("settings.azioniPronte.question.nessuno")}</p>
-        ) : (
-          <OptionSelect
-            aria-label={t("settings.azioniPronte.question.questionario")}
-            value={tpl}
-            onChange={(v) => {
-              setTpl(v);
-              setSection("");
-              setQuestion("");
-            }}
-            options={templates.map((x) => ({ value: x.key, label: x.name }))}
-          />
-        )}
+        <OptionSelect
+          aria-label={t("settings.azioniPronte.question.questionario")}
+          value={tpl}
+          onChange={(v) => {
+            setTpl(v);
+            setSection("");
+            setQuestion("");
+          }}
+          options={templates.map((x) => ({ value: x.key, label: x.name }))}
+        />
       </Row>
       {draft && (
         <p className="m-0 text-danger" role="alert">

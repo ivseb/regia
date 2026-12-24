@@ -37,7 +37,8 @@ export default {
   "settings.azioniPronte.question.intro":
     "Scegli il questionario del tuo team e dì cosa vuoi cambiare. Le valutazioni già aperte restano come sono: la domanda nuova compare nelle prossime.",
   "settings.azioniPronte.question.questionario": "Quale questionario",
-  "settings.azioniPronte.question.nessuno": "Non hai questionari da modificare.",
+  "settings.azioniPronte.question.nessuno": "Non hai questionari da modificare: prima ne serve uno.",
+  "settings.azioniPronte.question.goToModels": "Vai ai questionari",
   "settings.azioniPronte.question.bozza":
     "Questo questionario ha una bozza non pubblicata: prima pubblicala o scartala.",
   "settings.azioniPronte.question.cosa": "Cosa vuoi fare",

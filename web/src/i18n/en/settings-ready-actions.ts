@@ -38,7 +38,8 @@ export default {
   "settings.azioniPronte.question.intro":
     "Choose your team's questionnaire and say what you want to change. Reviews already open stay as they are: the new question appears in the next ones.",
   "settings.azioniPronte.question.questionario": "Which questionnaire",
-  "settings.azioniPronte.question.nessuno": "You have no questionnaire to change.",
+  "settings.azioniPronte.question.nessuno": "You have no questionnaire to change: you need one first.",
+  "settings.azioniPronte.question.goToModels": "Go to the questionnaires",
   "settings.azioniPronte.question.bozza": "This questionnaire has an unpublished draft: publish or discard it first.",
   "settings.azioniPronte.question.cosa": "What do you want to do",
   "settings.azioniPronte.question.add": "Add a question",
