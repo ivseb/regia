@@ -16,7 +16,7 @@ export type SetupStep = {
   skipped?: boolean;
   count: number;
   /** Perché resta da fare anche se qualcosa c'è già. */
-  reason?: "uncovered_roles" | "unstaffed" | "unverified";
+  reason?: "uncovered_roles" | "no_teams" | "unassigned" | "unstaffed" | "unverified";
 };
 /** start: modello di partenza, «empty» se da vuoto, niente se non si è scelto; fresh: appena nata, si comincia dalla
  *  domanda; role_gaps: azioni che fermano il lavoro e che nessuno, a parte chi amministra, può fare. */

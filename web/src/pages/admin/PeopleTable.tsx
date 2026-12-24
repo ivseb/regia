@@ -126,7 +126,9 @@ function Identity({
 function Units({ m }: { m: AdminMember }) {
   const t = useT();
   if (!m.units.length) return <span className="text-muted">{t("organization.people.noUnit")}</span>;
-  return m.units.map((u) => (
+  // Della società fanno parte tutti: si scrive solo per chi non ha un reparto.
+  const own = m.units.filter((u) => u.kind !== "company");
+  return (own.length ? own : m.units).map((u) => (
     <span key={u.id} className="block">
       {u.name}
     </span>
@@ -145,7 +147,7 @@ function Capabilities({ m, duties }: { m: AdminMember; duties?: string[] }) {
       </span>
     );
   const names = duties.slice(0, SHOWN).map(dutyName);
-  if (duties.length > SHOWN) names.push(t("whoDoesWhat.others", { count: duties.length - SHOWN }));
+  if (duties.length > SHOWN) names.push(t("organization.people.moreDuties", { count: duties.length - SHOWN }));
   return (
     <>
       <span className="block">{names.length ? names.join(" · ") : t("organization.people.readOnly")}</span>

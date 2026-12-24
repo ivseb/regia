@@ -87,8 +87,9 @@ func TestSetupModelAndRestore(t *testing.T) {
 	if step(st, "people")["reason"] != "uncovered_roles" {
 		t.Fatalf("persone senza motivo dei ruoli scoperti: %v", step(st, "people"))
 	}
-	if r, ok := step(st, "team")["reason"]; ok {
-		t.Fatalf("il motivo dei ruoli scoperti vale solo per le persone: %v", r)
+	// I reparti ci sono e i team no: il passo lo dice, invece di chiedere di disegnare l'organigramma.
+	if s := step(st, "team"); s["done"] == false && s["reason"] != "no_teams" {
+		t.Fatalf("passo dei team con l'organigramma già disegnato: %v", s)
 	}
 
 	// Modelli: il primo è disponibile, gli altri sono in arrivo.

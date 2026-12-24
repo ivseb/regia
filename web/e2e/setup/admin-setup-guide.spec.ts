@@ -43,11 +43,12 @@ test("guida unica «Inizia da qui»: i passi dell'ex percorso ci sono, il vecchi
   await expect(page).toHaveURL(/\/process-map/);
 
   await page.goto("/settings/setup?tab=list");
+  // I reparti ci sono già: il passo porta dove si creano i team.
   await page
     .getByTestId("passo-team")
     .getByRole("link", { name: /Divisioni e team/ })
     .click();
-  await expect(page).toHaveURL(/\/settings\/organization/);
+  await expect(page).toHaveURL(/\/time\/team/);
 });
 
 test("guida unica su organizzazione attiva: le incoerenze stanno sotto il passo che le riguarda, con il collegamento per sistemarle", async ({

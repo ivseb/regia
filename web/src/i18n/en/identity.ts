@@ -79,7 +79,7 @@ export default {
   "identity.tokenName": "Token name (for example Entra ID)",
   "identity.newToken": "Create token",
   "identity.badge.oidc": "from IdP",
-  "identity.badge.scim": "from SCIM",
+  "identity.badge.scim": "from the corporate directory",
   "identity.badge.suspendedIdp": "suspended by IdP",
   "identity.badge.onlyViewer": "Reader only",
   "identity.confirmToMember": "Confirm: the “Requester” role is removed",

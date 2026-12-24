@@ -46,4 +46,5 @@ export default {
   "organization.objects.path": "settings / elements",
   "organization.objects.title": "Roles on single elements",
   "organization.people.emptyGroup": "nobody",
+  "organization.people.moreDuties": { one: "one more activity", other: "{count} more activities" },
 } satisfies Source;

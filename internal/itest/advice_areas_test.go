@@ -101,6 +101,19 @@ func TestApprovalWithNobodyTellsAdministrators(t *testing.T) {
 	}
 }
 
+// «Inizia da qui» chiede di disegnare l'organigramma solo finché non c'è un reparto; poi chiede i team.
+func TestTeamStepAsksForTeamsOnceDepartmentsExist(t *testing.T) {
+	e := newBareEnv(t)
+	e.admin.do("POST", startPath, map[string]any{"choice": "regulated", "finance": true}, http.StatusCreated)
+	if s := setupStepOf(t, e.admin.do("GET", "/api/v1/setup", nil, http.StatusOK), "team"); s["reason"] != nil {
+		t.Fatalf("senza reparti si disegna l'organigramma: %v", s)
+	}
+	e.admin.do("POST", "/api/v1/org/units", map[string]any{"name": "Vendite", "kind": "department"}, http.StatusCreated)
+	if s := setupStepOf(t, e.admin.do("GET", "/api/v1/setup", nil, http.StatusOK), "team"); s["reason"] != "no_teams" {
+		t.Fatalf("con un reparto mancano i team: %v", s)
+	}
+}
+
 // TestGroupThatSignsDocumentsIsInUse: un gruppo che firma i documenti del progetto lo dice nella sua scheda e non si
 // cancella; ogni gruppo di partenza serve a qualcosa.
 func TestGroupThatSignsDocumentsIsInUse(t *testing.T) {

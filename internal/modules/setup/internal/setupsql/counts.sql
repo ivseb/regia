@@ -7,6 +7,9 @@ select (select count(*) from members) + (select count(*) from invitations);
 -- name: CountActiveTeams :one
 select count(*) from org_units where kind = 'team' and not archived;
 
+-- name: HasDepartments :one
+select exists (select 1 from org_units where kind in ('division', 'department') and not archived);
+
 -- name: CountActiveSpaces :one
 select count(*) from spaces where not archived;
 

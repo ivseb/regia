@@ -48,6 +48,8 @@ export default {
     other: "{count} people besides you, but {gaps} tasks still have nobody.",
   },
   "settings.setup.reason.uncovered_roles.action": "Assign the tasks",
+  "settings.setup.reason.no_teams": "The departments are there. The teams that do the work are missing.",
+  "settings.setup.reason.no_teams.action": "Create a team",
   "settings.setup.reason.unassigned": {
     one: "{count} opinion has no one to give it yet.",
     other: "{count} opinions have no one to give them yet.",

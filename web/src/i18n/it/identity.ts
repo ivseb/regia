@@ -78,7 +78,7 @@ export default {
   "identity.tokenName": "Nome del token (per esempio Entra ID)",
   "identity.newToken": "Crea token",
   "identity.badge.oidc": "dall'IdP",
-  "identity.badge.scim": "da SCIM",
+  "identity.badge.scim": "dalla rubrica aziendale",
   "identity.badge.suspendedIdp": "sospeso dall'IdP",
   "identity.badge.onlyViewer": "solo Lettore",
   "identity.confirmToMember": "Conferma: il ruolo «Richiedente» si toglie",

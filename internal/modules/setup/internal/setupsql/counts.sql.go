@@ -355,6 +355,17 @@ func (q *Queries) CountUnverifiedFrameworks(ctx context.Context) (int64, error) 
 	return count, err
 }
 
+const hasDepartments = `-- name: HasDepartments :one
+select exists (select 1 from org_units where kind in ('division', 'department') and not archived)
+`
+
+func (q *Queries) HasDepartments(ctx context.Context) (bool, error) {
+	row := q.db.QueryRow(ctx, hasDepartments)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const hasWork = `-- name: HasWork :one
 select exists (select 1 from elements where deleted_at is null)
 `

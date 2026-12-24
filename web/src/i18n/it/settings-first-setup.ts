@@ -48,6 +48,8 @@ export default {
     other: "{count} persone oltre a te, ma {gaps} compiti non hanno ancora nessuno.",
   },
   "settings.setup.reason.uncovered_roles.action": "Assegna i compiti",
+  "settings.setup.reason.no_teams": "I reparti ci sono. Mancano i team che fanno il lavoro.",
+  "settings.setup.reason.no_teams.action": "Crea un team",
   "settings.setup.reason.unassigned": {
     one: "{count} parere non ha ancora chi lo dà.",
     other: "{count} pareri non hanno ancora chi li dà.",

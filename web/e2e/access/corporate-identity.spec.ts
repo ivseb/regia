@@ -52,7 +52,7 @@ test("identità aziendale: mappatura, SCIM e gruppo governato", async ({ page })
 
   await page.goto(`/settings/people?tab=members&sel=${user.id}`);
   const member = page.getByRole("row").filter({ hasText: `Persona SCIM ${tag}` });
-  await expect(member.getByText("da SCIM")).toBeVisible();
+  await expect(member.getByText("dalla rubrica aziendale")).toBeVisible();
 
   // Il gruppo di Regia è governato dall'IdP: niente aggiunte a mano.
   await page.goto(`/settings/people?tab=groups&sel=${group.id}`);

@@ -186,7 +186,17 @@ func (b *setupBuilder) peopleSteps() error {
 		reason = "uncovered_roles"
 	}
 	b.add("people", people-1, people > 1 && out.RoleGaps == 0, false, reason)
-	b.add("team", teams, teams > 0, false, "")
+	reason = ""
+	if teams == 0 {
+		drawn, err := setup.HasDepartments(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if drawn {
+			reason = "no_teams"
+		}
+	}
+	b.add("team", teams, teams > 0, false, reason)
 	return nil
 }
 

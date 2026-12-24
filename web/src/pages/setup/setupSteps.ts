@@ -22,6 +22,7 @@ export const STEP_LINK: Record<StepKey, Destination> = {
 export function stepLink(st: SetupStep, start: string): Destination {
   if (st.key === "start" && start && start !== "empty") return { to: "/settings/setup", search: { tab: "applied" } };
   if (st.reason === "uncovered_roles") return { to: "/settings/people", search: { tab: "duties" } };
+  if (st.reason === "no_teams") return { to: "/time/team" };
   if (st.reason === "unverified") return { to: "/settings/setup", search: { tab: "applied" } };
   return STEP_LINK[st.key];
 }

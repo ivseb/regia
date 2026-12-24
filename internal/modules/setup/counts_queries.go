@@ -65,6 +65,11 @@ func ActiveTeams(ctx context.Context, tx pgx.Tx) (int, error) {
 	return int(n), err
 }
 
+// HasDepartments dice se l'organigramma è già disegnato: c'è almeno una divisione o un reparto.
+func HasDepartments(ctx context.Context, tx pgx.Tx) (bool, error) {
+	return setupsql.New(tx).HasDepartments(ctx)
+}
+
 // ActiveSpaces conta gli spazi non archiviati.
 func ActiveSpaces(ctx context.Context, tx pgx.Tx) (int, error) {
 	n, err := setupsql.New(tx).CountActiveSpaces(ctx)
