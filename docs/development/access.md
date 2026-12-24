@@ -108,7 +108,7 @@ Un incarico (`role_assignments`) ha un titolare (persona, gruppo o unità; con `
 
 ## Permessi dei gruppi, organi con gruppi e diagrammi C4
 - **Gruppi piatti.** Un gruppo è un elenco di persone, da IdP o manuale: un ruolo dato a un gruppo vale per i suoi membri, senza gruppi padre né eredità.
-- **Spiegazione dei permessi:** `GET /api/v1/admin/members/{id}/access` (catena gruppo → ruolo → permesso); in Persone e accessi, per ogni membro, «Da dove arrivano i permessi».
+- **Spiegazione dei permessi:** `GET /api/v1/admin/members/{id}/access` (catena gruppo → ruolo → permesso); in Persone e accessi, per ogni membro, «Accessi e incarichi».
 - **Organi di governance con gruppi:** `governance_body_groups`; `BodyInput.groups` (assente = invariati). I membri effettivi si calcolano a ogni lettura, alla creazione della seduta e alla convocazione (le presenze si riallineano; chi è già segnato presente resta). Il quorum conta i votanti effettivi.
 - **Diagrammi C4** (`internal/modules/architecture/c4.go`): `POST /api/v1/architecture/diagrams/c4 {root_id, level}` con level `context` | `container` (applicazione) | `component` (asset logico: i moduli sono le applicazioni che lo compongono). Si salva solo la specifica (`layout.c4`: attori, nodi nascosti) e le posizioni (`layout.pos`); riquadri e frecce si calcolano dal grafo a ogni apertura. Container: servizi DevSecOps (`services`), tecnologie di categoria database, asset di cui fa parte. Frontend: `web/src/pages/ea/c4.tsx` (disposizione a strati, legenda, export SVG e PNG); pulsanti nella scheda Architettura dell'elemento.
 

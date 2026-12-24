@@ -72,6 +72,7 @@ Sono supportati i filtri `eq` su `userName`, `externalId`, `emails.value` e `id`
 - **Accesso:** un'app registrata con il redirect `https://<istanza>/api/v1/auth/oidc/callback`.
   - Per avere il claim dei gruppi, in «Token configuration» si aggiunge il **groups claim**. Entra manda gli **object ID** dei gruppi, ed è con quelli che si mappa.
   - Con molti gruppi conviene «Groups assigned to the application», per non superare il limite oltre il quale Entra non manda più il claim.
+  - Di solito Entra non manda `email_verified`, e senza conferma Regia rifiuta il primo accesso. Chi gestisce l'installazione imposta `REGIA_OIDC_TRUST_EMAIL=true`, solo se l'app registrata accetta gli account della sola azienda.
 - **Provisioning:** nell'app aziendale (Enterprise application), sezione Provisioning, modalità automatica:
   - Tenant URL: l'URL SCIM;
   - Secret Token: il token.
@@ -93,7 +94,7 @@ Sono supportati i filtri `eq` su `userName`, `externalId`, `emails.value` e `id`
 
 ## Domande dell'auditor
 
-- **Chi ha accesso a cosa:** in Persone e accessi, per ogni membro, «Da dove arrivano i permessi» mostra la catena completa, per esempio: gruppo dell'IdP → gruppo di Regia → ruolo → permesso.
+- **Chi ha accesso a cosa:** in Persone e accessi, per ogni membro, «Accessi e incarichi» mostra la catena completa, per esempio: gruppo dell'IdP → gruppo di Regia → ruolo → permesso.
 - **Chi l'ha deciso:** il registro di audit riporta per ogni evento chi l'ha fatto e da dove:
   - creazioni: `member.provision`, `scim.user.create`;
   - sospensioni: `member.suspend` con la fonte, `scim.user.suspend`;

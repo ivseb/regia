@@ -78,7 +78,7 @@ Poi:
 1. La pagina di accesso mostra «Accedi con Kanidm». Entra con una persona di `regia_utenti`.
 2. In **Profilo** si vede l'identità collegata.
 3. In **Identità aziendale** i gruppi della persona compaiono tra i gruppi dell'IdP, con il numero di persone.
-4. In **Persone e accessi**, per quella persona, «Da dove arrivano i permessi» mostra la catena: gruppo di Kanidm → gruppo di Regia → ruolo.
+4. In **Persone e accessi**, per quella persona, «Accessi e incarichi» mostra la catena: gruppo di Kanidm → gruppo di Regia → ruolo.
 
 ## Errori tipici
 
