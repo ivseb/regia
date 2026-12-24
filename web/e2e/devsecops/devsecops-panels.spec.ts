@@ -231,9 +231,7 @@ test("presidio operativo, ricerca e cronologia del servizio", async ({ page }) =
     .click();
   await expect(page.getByTestId("exposure-list")).toBeVisible();
   await page.goto("/devsecops/vulnerabilities/prepare");
-  const goal = page.getByTestId("adoption-goal");
-  await goal.getByRole("button", { name: "Ricevere scansioni" }).click();
-  await expect(goal).toContainText("senza accesso al repository");
+  await expect(page.getByTestId("prepara-riepilogo")).toContainText("I dati arrivano?");
   await page.goto("/devsecops/metrics");
   await expect(page.getByTestId("delivery-summary")).toContainText("rework_for");
 });

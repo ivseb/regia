@@ -1,7 +1,7 @@
 // «Prepara le vulnerabilità» (internal/modules/devsecops/remedy/prepare.go, pages/vulnerabilities/Prepare.tsx):
 // dalla pagina Vulnerabilità si apre la lista di controllo; un'applicazione con un rilascio che ha
-// SBOM e scansione mostra quel passo fatto e la scansione settimanale da fare; il pulsante del
-// passo porta alla pagina dei token; la pagina non ha violazioni gravi di accessibilità.
+// SBOM e scansione mostra quel passo fatto e la scansione settimanale fra ciò che si può fare; il pulsante del
+// passo porta alla pagina dei token; quante applicazioni mandano tutto è lo stesso numero di «Collegamenti»; la pagina non ha violazioni gravi di accessibilità.
 import { test, expect, type Page } from "@playwright/test";
 import { createRequire } from "node:module";
 import { apiAs, call, login, uniq } from "../fixtures";
@@ -93,12 +93,21 @@ test("prepara le vulnerabilità: si apre dalla pagina Vulnerabilità, mostra i p
   await page.getByTestId("vai-prepara").click();
   await expect(page).toHaveURL(/\/devsecops\/vulnerabilities\/prepare$/);
   await expect(page.getByRole("heading", { level: 1, name: "Prepara le vulnerabilità" })).toBeVisible();
-  await expect(page.getByTestId("prepara-riepilogo")).toContainText("applicazion");
+  const sentence = (testid: string) =>
+    page
+      .getByTestId(testid)
+      .getByText(/mandano tutto quello che serve|manda tutto quello che serve/)
+      .innerText();
 
   // --- L'applicazione con i cinque passi: rilascio fatto, scansione settimanale da fare.
   const app = page.getByTestId("prepara-app").filter({ hasText: name });
   await expect(app).toHaveCount(1);
   await expect(app.getByTestId("prepara-passo")).toHaveCount(5);
+  // Le vulnerabilità e il rilascio arrivano, ma non si sa dove gira: manca una parte, e i passi facoltativi stanno a parte.
+  const verdict = app.getByTestId("prepara-giudizio");
+  await expect(verdict).toHaveAttribute("data-state", "part");
+  await expect(verdict).toContainText("Non sappiamo dove gira o chi la raggiunge.");
+  await expect(app).toContainText("Si può fare anche");
   // Con molte applicazioni i passi sono ripiegati: si aprono dalla matrice in cima (o sono già aperti).
   if (!(await app.locator('[data-passo="release_scan"]').isVisible())) await app.getByTestId("prepara-apri").click();
   await expect(app.locator('[data-passo="release_scan"]')).toBeVisible();
@@ -107,8 +116,8 @@ test("prepara le vulnerabilità: si apre dalla pagina Vulnerabilità, mostra i p
   await expect(settimanale).toHaveAttribute("data-stato", "todo");
   await expect(settimanale).toContainText("Finora sono arrivate solo le scansioni fatte al rilascio.");
 
-  // --- Solo quelle con qualcosa da fare: l'applicazione resta.
-  await page.getByLabel("Solo quelle con qualcosa da fare").check();
+  // --- Solo quelle che non mandano tutto: l'applicazione resta.
+  await page.getByLabel("Solo quelle che non mandano tutto").check();
   await expect(app).toHaveCount(1);
 
   // --- I dettagli tecnici sono ripiegati; l'esempio per il job settimanale è lì dentro.
@@ -123,6 +132,20 @@ test("prepara le vulnerabilità: si apre dalla pagina Vulnerabilità, mostra i p
   // --- Il pulsante del passo porta alla pagina dei token personali.
   await settimanale.getByRole("link", { name: "Crea il token per il CI" }).click();
   await expect(page).toHaveURL(/\/profile$/);
+
+  // --- «Collegamenti» dice la stessa frase, con gli stessi numeri, e lo stesso motivo. Le altre prove possono
+  // registrare un'applicazione fra una lettura e l'altra: si rileggono tutte e due.
+  const health = page.getByTestId("salute-collegamenti");
+  await expect(async () => {
+    await page.goto("/devsecops/vulnerabilities/prepare");
+    const here = await sentence("prepara-riepilogo");
+    await page.goto("/settings/links?state=part");
+    expect(await sentence("salute-collegamenti")).toBe(here);
+  }).toPass({ timeout: 45_000 });
+  await health.getByRole("searchbox").fill(name);
+  await expect(health.getByRole("listitem").filter({ hasText: name })).toContainText(
+    "Non sappiamo dove gira o chi la raggiunge.",
+  );
 });
 
 test("prepara le vulnerabilità: il pezzo per la pipeline cambia con il sistema e non mostra il token", async ({

@@ -358,7 +358,7 @@ Tre funzioni di Vulnerabilità usano GitHub oltre alla lettura dei rilasci. Gli 
 3. La credenziale di avvio: la App «azioni» installata su quel repository (consigliato), oppure un token con il solo permesso *Actions* in scrittura, incollato nell'azione. Il token dell'azione, se c'è, vale al posto della App.
 4. La sicurezza preme **Verifica i file** e **Approva** il contenuto. Se il file cambia, l'azione si ferma finché non viene riapprovato.
 
-La pagina [Prepara le vulnerabilità](vulnerability-prep.md) dice, applicazione per applicazione, quale di questi passi manca.
+La pagina [Prepara le vulnerabilità](vulnerability-prep.md) dice, applicazione per applicazione, se i dati arrivano e quali di questi passi si possono ancora fare.
 
 ## 10. Verificare che funziona
 

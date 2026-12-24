@@ -24,7 +24,8 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-// «Prepara le vulnerabilità»: la lista di controllo per applicazione cambia man mano che si fanno
+// «Prepara le vulnerabilità»: il giudizio sui collegamenti è lo stesso della pagina «Collegamenti» e i passi, facoltativi,
+// non lo cambiano. La lista dei passi per applicazione cambia man mano che si fanno
 // i passi (repository collegato, SBOM e scansione al rilascio, scansione periodica, azioni
 // consentite approvate, Renovate allineato); chi legge la vede ma non ha i collegamenti verso la
 // configurazione; il filtro per team restringe l'elenco.
@@ -113,13 +114,40 @@ func TestDevsecopsPrepare(t *testing.T) {
 		return a
 	}
 
-	// --- Niente ancora: due applicazioni (VUO non ha servizi), tutto da fare.
+	// verdict è il giudizio sul collegamento con i suoi motivi; agrees controlla che la pagina «Collegamenti» dica lo
+	// stesso di ogni applicazione e conti gli stessi numeri.
+	verdict := func(app map[string]any) string {
+		out := app["state"].(string)
+		for _, w := range list(app["why"]) {
+			out += "/" + obj(w)["code"].(string)
+		}
+		return out
+	}
+	agrees := func(when string) {
+		t.Helper()
+		v, apps := get(lettore, "")
+		n := map[string]int{}
+		for _, x := range list(lettore.do("GET", connectionsPath, nil, http.StatusOK)["applications"]) {
+			a := obj(x)
+			n[a["state"].(string)]++
+			if p := apps[a["title"].(string)]; p != nil && p["state"] != a["state"] {
+				t.Errorf("%s: %s è %v in Prepara e %v in Collegamenti", when, a["title"], p["state"], a["state"])
+			}
+		}
+		sum := obj(v["summary"])
+		if num(sum["receiving"]) != n["all"] || num(sum["part"]) != n["part"] || num(sum["stopped"]) != n["stopped"] || num(sum["never"]) != n["never"] ||
+			num(sum["applications"]) != n["all"]+n["part"]+n["stopped"]+n["never"] {
+			t.Errorf("%s: Prepara conta %s, Collegamenti %v", when, jsonString(sum), n)
+		}
+	}
+
+	// --- Niente ancora: due applicazioni elencate (VUO non ha servizi, ma si conta), nessuna collegata.
 	v, apps := get(lettore, "")
-	if len(apps) != 2 || apps["Senza servizi"] != nil || num(obj(v["summary"])["applications"]) != 2 || num(obj(v["summary"])["ready"]) != 0 {
+	if len(apps) != 2 || apps["Senza servizi"] != nil || num(obj(v["summary"])["applications"]) != 3 || num(obj(v["summary"])["never"]) != 3 || num(obj(v["summary"])["silent"]) != 1 {
 		t.Fatalf("elenco iniziale: %s", jsonString(v))
 	}
 	ord := apps["Gestione ordini"]
-	if ord["next_step"] != "connected" || ord["ready"] != false || step(ord, "connected") != "todo/no_integration" ||
+	if verdict(ord) != "never/never" || step(ord, "connected") != "todo/no_integration" ||
 		step(ord, "release_scan") != "todo/pipeline_missing" || step(ord, "weekly_scan") != "todo/no_scan" ||
 		step(ord, "actions") != "todo/none" || step(ord, "renovate") != "todo/unknown" {
 		t.Fatalf("passi iniziali: %s", jsonString(ord))
@@ -127,9 +155,7 @@ func TestDevsecopsPrepare(t *testing.T) {
 	if pag := apps["Pagamenti"]; step(pag, "actions") != "na/needs_repository" || step(pag, "renovate") != "na/needs_repository" {
 		t.Fatalf("servizio senza repository: %s", jsonString(pag))
 	}
-	if obj(v["summary"])["most_missing"] != "connected" || num(obj(obj(v["summary"])["missing"])["connected"]) != 2 {
-		t.Fatalf("riepilogo: %s", jsonString(v["summary"]))
-	}
+	agrees("all'inizio")
 	// Permessi: il lettore vede, senza i collegamenti alla configurazione; l'amministratore li ha.
 	if v["can_connect"] != false || v["can_policy"] != false || v["can_actions"] != false || v["can_token"] != false {
 		t.Fatalf("permessi del lettore: %s", jsonString(v))
@@ -141,7 +167,7 @@ func TestDevsecopsPrepare(t *testing.T) {
 		t.Fatalf("permessi della sicurezza: %s", jsonString(s))
 	}
 	// Filtro per team.
-	if _, f := get(lettore, "?team="+ordini); len(f) != 1 || f["Gestione ordini"] == nil {
+	if v, f := get(lettore, "?team="+ordini); len(f) != 1 || f["Gestione ordini"] == nil || num(obj(v["summary"])["applications"]) != 2 {
 		t.Fatalf("filtro per team: %v", f)
 	}
 
@@ -170,7 +196,7 @@ func TestDevsecopsPrepare(t *testing.T) {
 	}
 	a := want(lettore, "connected", "done/confirmed")
 	facts := obj(obj(list(a["services"])[0])["facts"])
-	if a["next_step"] != "release_scan" || step(a, "release_scan") != "todo/profile_ready" || facts["integration_kind"] != "github" || facts["profile"] != "Rilasci" {
+	if step(a, "release_scan") != "todo/profile_ready" || facts["integration_kind"] != "github" || facts["profile"] != "Rilasci" {
 		t.Fatalf("dopo il collegamento: %s", jsonString(a))
 	}
 	if _, f := get(lettore, ""); step(f["Pagamenti"], "connected") != "todo/not_found" {
@@ -190,10 +216,20 @@ func TestDevsecopsPrepare(t *testing.T) {
 	}
 	report(rel.Add(time.Hour))
 	want(lettore, "release_scan", "done/received")
-	a = want(lettore, "weekly_scan", "todo/never")
-	if a["next_step"] != "weekly_scan" {
-		t.Fatalf("prossimo passo dopo il rilascio: %s", jsonString(a))
+	// I dati arrivano, ma non si sa dove gira: una parte manca, e non è un passo facoltativo.
+	if a = want(lettore, "weekly_scan", "todo/never"); verdict(a) != "part/where_unknown" {
+		t.Fatalf("giudizio dopo il rilascio: %s", jsonString(a))
 	}
+	agrees("senza sapere dove gira")
+	if _, err := d.Owner.Exec(ctx, `with p as (insert into platforms (tenant_id, name, kind) values ($1, 'Server di prova', 'vm') returning id)
+		update installations set exposure = 'internal', platform_id = p.id from p where tenant_id = $1`, ten.TenantID); err != nil {
+		t.Fatal(err)
+	}
+	// Con vulnerabilità, rilasci e luogo è a posto, anche se tre passi facoltativi non sono fatti.
+	if a = want(lettore, "weekly_scan", "todo/never"); verdict(a) != "all" {
+		t.Fatalf("giudizio con tutti i dati: %s", jsonString(a))
+	}
+	agrees("con tutti i dati")
 
 	// --- 3. Scansione periodica: una di 20 giorni fa (fatta giorni dopo il suo rilascio, quindi
 	// periodica, ma vecchia), poi una di oggi.
@@ -202,10 +238,7 @@ func TestDevsecopsPrepare(t *testing.T) {
 		"vulnerabilities": []any{}}, http.StatusAccepted)
 	want(lettore, "weekly_scan", "todo/stale")
 	report(now.Add(-time.Hour))
-	a = want(lettore, "weekly_scan", "done/recent")
-	if a["next_step"] != "actions" {
-		t.Fatalf("prossimo passo dopo la scansione: %s", jsonString(a))
-	}
+	want(lettore, "weekly_scan", "done/recent")
 
 	// --- 4. Azioni consentite: senza credenziale solo lettura, poi da approvare, poi pronte.
 	const O = "/api/v1/devsecops/ops"
@@ -221,7 +254,7 @@ func TestDevsecopsPrepare(t *testing.T) {
 		sic.do("POST", O+"/catalog/"+id+"/approve", map[string]any{"sha": obj(files[0])["sha"]}, http.StatusOK)
 	}
 	a = want(lettore, "actions", "done/ready")
-	if facts := obj(obj(list(a["services"])[0])["facts"]); facts["rescan"] != "ready" || facts["prepare_fix"] != "ready" || a["next_step"] != "renovate" {
+	if facts := obj(obj(list(a["services"])[0])["facts"]); facts["rescan"] != "ready" || facts["prepare_fix"] != "ready" {
 		t.Fatalf("azioni pronte: %s", jsonString(a))
 	}
 
@@ -247,11 +280,6 @@ func TestDevsecopsPrepare(t *testing.T) {
 	want(lettore, "renovate", "todo/different")
 	file := bearerDo(t, srv.URL, pipeTok, "GET", "/api/v1/devsecops/renovate-config?service=orders-api&format=file", nil, http.StatusOK)
 	push("dependency-updates", upd(jsonString(file)), http.StatusAccepted)
-	a = want(lettore, "renovate", "done/aligned")
-	if a["ready"] != true || a["next_step"] != "" {
-		t.Fatalf("applicazione pronta: %s", jsonString(a))
-	}
-	if v := lettore.do("GET", P, nil, http.StatusOK); num(obj(v["summary"])["ready"]) != 1 || obj(v["summary"])["most_missing"] != "connected" {
-		t.Fatalf("riepilogo finale: %s", jsonString(v["summary"]))
-	}
+	want(lettore, "renovate", "done/aligned")
+	agrees("alla fine")
 }

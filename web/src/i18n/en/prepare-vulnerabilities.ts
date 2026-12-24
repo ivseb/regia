@@ -3,40 +3,36 @@ import type { Translation } from "../types";
 import type it from "../it/prepare-vulnerabilities";
 
 export default {
-  "prepare.completed_pl": "Completed steps · {n} of {total}",
+  "prepare.completed_pl": "{n} of {total} already done",
   "prepare.visible": "Applications shown · {shown} of {total}",
   "prepare.link": "Get vulnerabilities ready",
   "prepare.titolo": "Get vulnerabilities ready",
   "prepare.intro":
-    "Scan submissions work independently of connectors. The five checks for each application also cover repository access and automated actions. Both are optional.",
+    "Here you see whether the data of each application arrives and, separately, what can be added: connecting the repository, a weekly scan, actions in the pipelines. These are extras: skipping them leaves nothing pending.",
   "prepare.torna": "Back to vulnerabilities",
   "prepare.configurazione": "Vulnerability rules",
   "prepare.indice.d":
-    "Application by application, what is missing for Regia to see and govern vulnerabilities, and where to do it.",
+    "Application by application, whether vulnerability data arrives, what is missing and what can be added.",
   "prepare.indice.k": "vulnerabilities sbom scan repository github gitea gitlab renovate actions ci",
   "prepare.whatToDo": "Get the applications' vulnerabilities into Regia",
   "prepare.whatToDo.h":
-    "“Get vulnerabilities ready” tells you, application by application, the missing step and takes you where it is done.",
+    "“Get vulnerabilities ready” tells you, application by application, whether data arrives and what can be added.",
   "prepare.config.spiega":
-    'Not sure where to start? The "Get vulnerabilities ready" page tells you, application by application, what is missing and where to do it.',
+    'Not sure where to start? The "Get vulnerabilities ready" page tells you, application by application, whether data arrives, what is missing and what can be added.',
 
-  "prepare.riepilogo.titolo": "Summary",
-  "prepare.riepilogo.ready_plural": {
-    one: "{ready} of {count} application is ready",
-    other: "{ready} of {count} applications are ready",
+  "prepare.data": "Does the data arrive?",
+  "prepare.also": "Also possible",
+  "prepare.silent": {
+    one: "One has no service yet, so it is not in the list below.",
+    other: "{count} have no service yet, so they are not in the list below.",
   },
-  "prepare.riepilogo.manca": {
-    one: 'The step missing most often: "{step}" ({count} application)',
-    other: 'The step missing most often: "{step}" ({count} applications)',
-  },
-  "prepare.riepilogo.all_done": "Nothing is missing: every application is ready.",
   "prepare.truncated": "Only the first {max} applications are shown: filter by team to see the others.",
 
   "prepare.filtri": "Filters",
   "prepare.filtro.team": "Team",
   "prepare.filtro.tutti": "All teams",
   "prepare.filtro.no_team": "No team",
-  "prepare.filtro.da_fare": "Only those with something to do",
+  "prepare.filtro.da_fare": "Only those that do not send everything",
   "prepare.vuoto":
     "No applications have mapped services yet. Send the first data from the pipeline and map the service to the catalog later.",
   "prepare.empty_filter": "No application matches these filters.",
@@ -44,15 +40,13 @@ export default {
   "prepare.connect_gitea": "Connect Gitea",
   "prepare.connect_gitlab": "Connect GitLab",
 
-  "prepare.pronta": "Ready",
-  "prepare.next": "Next step: {step}",
   "prepare.no_team": "no team",
   "prepare.servizi": { one: "{count} service", other: "{count} services" },
   "prepare.in_service": "In the service {service}.",
   "prepare.passi": "Steps for {app}",
 
   "prepare.stato.done": "Done",
-  "prepare.stato.todo": "To do",
+  "prepare.stato.todo": "Can be done",
   "prepare.stato.na": "Not needed yet",
 
   "prepare.passo.connected": "Repository connected",
@@ -147,7 +141,7 @@ export default {
   "prepare.per_service": "Detail by service",
   "prepare.col.applicazione": "Application",
   "prepare.stato_breve.done": "done",
-  "prepare.stato_breve.todo": "to do",
+  "prepare.stato_breve.todo": "can be done",
   "prepare.stato_breve.na": "not needed",
   "prepare.open_steps": "show the steps",
   "prepare.close_steps": "hide the steps",

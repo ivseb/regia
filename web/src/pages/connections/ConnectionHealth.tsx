@@ -1,45 +1,17 @@
 // Come stanno i collegamenti: quattro gruppi, prima chi ha smesso, e per ogni applicazione che cosa manca e da quando.
 import { useQuery } from "@tanstack/react-query";
-import { connectionsApi, type ApplicationHealth, type Health, type Why } from "../../api/connectionsApi";
+import { connectionsApi, type ApplicationHealth, type Health } from "../../api/connectionsApi";
 import { useFilteredPages } from "../../components/Pages";
 import { ErrorNote, Loading } from "../../components/ui";
-import { counts, GROUPS, opened, reasons, type Group, type LinksSearch } from "../../lib/connections";
+import { counts, GROUPS, opened, TONE, type LinksSearch } from "../../lib/connections";
 import { useT } from "../../i18n/react";
 import { giorno } from "../devsecops/parts";
+import { Reasons } from "./Reasons";
 import { UnmappedServices } from "../devsecops/UnmappedServices";
-
-const TONE: Record<Group, string> = { stopped: "text-danger", part: "text-flag", never: "text-muted", all: "text-ok" };
-
-const SHOWN = 3;
-
-function whyText(t: ReturnType<typeof useT>, w: Why): string {
-  if (w.code !== "stopped" && w.code !== "scans_stopped") return t(`connections.w.${w.code}`);
-  const text = t(`connections.w.${w.code}`, { date: giorno(w.since) });
-  return w.every > 0 ? `${text} ${t("connections.w.every", { count: w.every })}` : text;
-}
-
-/** Un motivo, con i servizi a cui vale quando l'applicazione ne ha più d'uno. */
-function Reason({ why, services, named }: { why: Why; services: string[]; named: boolean }) {
-  const t = useT();
-  const more = services.length - SHOWN;
-  return (
-    <span className="[overflow-wrap:anywhere]">
-      {whyText(t, why)}
-      {named && (
-        <span className="text-muted">
-          {" "}
-          {services.slice(0, SHOWN).join(", ")}
-          {more > 0 && ` ${t("connections.w.more", { count: more })}`}
-        </span>
-      )}
-    </span>
-  );
-}
 
 function Row({ a, onConnect }: { a: ApplicationHealth; onConnect: () => void }) {
   const t = useT();
   const why = a.services.flatMap((s) => s.why);
-  const blind = a.state !== "never" && a.services.some((s) => s.deploy_at && !s.located);
   return (
     <li
       className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2 border-b border-hair py-3"
@@ -51,13 +23,10 @@ function Row({ a, onConnect }: { a: ApplicationHealth; onConnect: () => void }) 
           {(a.lead || a.team) && <span className="text-muted"> · {a.lead || a.team}</span>}
         </span>
         {a.services.length === 0 && <span className="text-muted">{t("connections.w.never")}</span>}
-        {reasons(why).map((r) => (
-          <Reason key={r.why.service + r.why.code} {...r} named={a.services.length > 1} />
-        ))}
+        <Reasons why={why} named={a.services.length > 1} />
         {why.length === 0 && a.last_at && (
           <span className="text-muted">{t("connections.last", { date: giorno(a.last_at) })}</span>
         )}
-        {blind && <span className="text-muted">{t("connections.w.where")}</span>}
         {a.key_until && (
           <span className="text-[13px] text-muted">{t("connections.keyUntil", { date: giorno(a.key_until) })}</span>
         )}

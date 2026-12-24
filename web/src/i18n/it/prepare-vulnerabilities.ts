@@ -3,40 +3,36 @@
 import type { Source } from "../types";
 
 export default {
-  "prepare.completed_pl": "Passi completati · {n} di {total}",
+  "prepare.completed_pl": "{n} su {total} già fatti",
   "prepare.visible": "Applicazioni visualizzate · {shown} di {total}",
   "prepare.link": "Prepara le vulnerabilità",
   "prepare.titolo": "Prepara le vulnerabilità",
   "prepare.intro":
-    "La ricezione delle scansioni è indipendente dai connettori. I cinque controlli per applicazione indicano anche se sono pronte la lettura del repository e le azioni automatiche, entrambe facoltative.",
+    "Qui si vede se i dati di ogni applicazione arrivano e, a parte, che cosa si può aggiungere: collegare il repository, una scansione ogni settimana, le azioni nelle pipeline. Sono aggiunte: chi non le fa non ha niente in sospeso.",
   "prepare.torna": "Torna alle vulnerabilità",
   "prepare.configurazione": "Regole delle vulnerabilità",
   "prepare.indice.d":
-    "Applicazione per applicazione, cosa manca perché Regia veda e governi le vulnerabilità, e dove farlo.",
+    "Applicazione per applicazione, se i dati sulle vulnerabilità arrivano, che cosa manca e che cosa si può aggiungere.",
   "prepare.indice.k": "vulnerabilità sbom scansione repository github gitea gitlab renovate azioni ci",
   "prepare.whatToDo": "Far arrivare in Regia le vulnerabilità delle applicazioni",
   "prepare.whatToDo.h":
-    "«Prepara le vulnerabilità» dice, applicazione per applicazione, il passo che manca e porta dove si fa.",
+    "«Prepara le vulnerabilità» dice, applicazione per applicazione, se i dati arrivano e che cosa si può aggiungere.",
   "prepare.config.spiega":
-    "Non sai da dove cominciare? La pagina «Prepara le vulnerabilità» dice, applicazione per applicazione, cosa manca e dove farlo.",
+    "Non sai da dove cominciare? La pagina «Prepara le vulnerabilità» dice, applicazione per applicazione, se i dati arrivano, che cosa manca e che cosa si può aggiungere.",
 
-  "prepare.riepilogo.titolo": "In sintesi",
-  "prepare.riepilogo.ready_plural": {
-    one: "{ready} su {count} applicazione è pronta",
-    other: "{ready} su {count} applicazioni sono pronte",
+  "prepare.data": "I dati arrivano?",
+  "prepare.also": "Si può fare anche",
+  "prepare.silent": {
+    one: "Una non ha ancora nessun servizio, quindi nell'elenco qui sotto non c'è.",
+    other: "{count} non hanno ancora nessun servizio, quindi nell'elenco qui sotto non ci sono.",
   },
-  "prepare.riepilogo.manca": {
-    one: "Il passo che manca più spesso: «{step}» ({count} applicazione)",
-    other: "Il passo che manca più spesso: «{step}» ({count} applicazioni)",
-  },
-  "prepare.riepilogo.all_done": "Non manca niente: tutte le applicazioni sono pronte.",
   "prepare.truncated": "Sono mostrate le prime {max} applicazioni: usa il filtro per team per vedere le altre.",
 
   "prepare.filtri": "Filtri",
   "prepare.filtro.team": "Team",
   "prepare.filtro.tutti": "Tutti i team",
   "prepare.filtro.no_team": "Senza team",
-  "prepare.filtro.da_fare": "Solo quelle con qualcosa da fare",
+  "prepare.filtro.da_fare": "Solo quelle che non mandano tutto",
   "prepare.vuoto":
     "Nessuna applicazione ha ancora servizi associati. Puoi inviare i primi dati dalla pipeline e collegare il servizio al catalogo in seguito.",
   "prepare.empty_filter": "Nessuna applicazione con questi filtri.",
@@ -44,15 +40,13 @@ export default {
   "prepare.connect_gitea": "Collega Gitea",
   "prepare.connect_gitlab": "Collega GitLab",
 
-  "prepare.pronta": "Pronta",
-  "prepare.next": "Prossimo passo: {step}",
   "prepare.no_team": "senza team",
   "prepare.servizi": { one: "{count} servizio", other: "{count} servizi" },
   "prepare.in_service": "Nel servizio {service}.",
   "prepare.passi": "Passi di {app}",
 
   "prepare.stato.done": "Fatto",
-  "prepare.stato.todo": "Da fare",
+  "prepare.stato.todo": "Si può fare",
   "prepare.stato.na": "Non serve ora",
 
   "prepare.passo.connected": "Repository collegato",
@@ -145,7 +139,7 @@ export default {
   "prepare.per_service": "Dettaglio per servizio",
   "prepare.col.applicazione": "Applicazione",
   "prepare.stato_breve.done": "fatto",
-  "prepare.stato_breve.todo": "da fare",
+  "prepare.stato_breve.todo": "si può fare",
   "prepare.stato_breve.na": "non serve",
   "prepare.open_steps": "mostra i passi",
   "prepare.close_steps": "nascondi i passi",

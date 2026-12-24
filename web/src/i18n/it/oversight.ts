@@ -89,19 +89,6 @@ export default {
   "oversight.unstamped": "Stato di esposizione non dichiarato",
   "oversight.explain":
     "Prima i rilievi KEV. A parità contano rischio non accettato, esposizione Internet, funzione critica, scadenze, gravità critica e probabilità EPSS.",
-  "oversight.goal": "Scegli il tuo obiettivo",
-  "oversight.observe": "Ricevere scansioni",
-  "oversight.govern": "Governare le evidenze",
-  "oversight.automate": "Automatizzare",
-  "oversight.observeNote":
-    "Verifica le scansioni periodiche. Puoi inviare i report direttamente dalla pipeline, anche senza accesso al repository.",
-  "oversight.governNote":
-    "Per ciascun servizio verifica scansione periodica, distinta dei componenti e report della versione rilasciata. Il team deve essere indicato.",
-  "oversight.automateNote":
-    "Controlla tutti i cinque passi, incluse connessione e azioni. La selezione cambia la verifica di preparazione, senza attivare operazioni.",
-  "oversight.missingTeam": "Assegna il team responsabile in Architettura",
-  "oversight.stepsNote":
-    "Il riepilogo è relativo all’obiettivo selezionato. La matrice mostra anche gli altri passi per chi vuole proseguire.",
   "oversight.dry": "Prima di pubblicare",
   "oversight.dryNote":
     "Applicazioni con controlli insufficienti o senza evidenze nella simulazione. I piani aperti sul loro perimetro richiedono una verifica. Nessun blocco viene applicato da questa anteprima.",

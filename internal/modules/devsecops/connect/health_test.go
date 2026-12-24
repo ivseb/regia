@@ -26,7 +26,7 @@ func TestSilence(t *testing.T) {
 }
 
 func TestJudge(t *testing.T) {
-	daily := connectsql.ArrivalsRow{Name: "api", ScanAt: ago(1), DeployAt: ago(1), AnyDays: 200, AnyGap: 1, ScanDays: 200, ScanGap: 1}
+	daily := connectsql.ArrivalsRow{Name: "api", ScanAt: ago(1), DeployAt: ago(1), AnyDays: 200, AnyGap: 1, ScanDays: 200, ScanGap: 1, Installed: true, Located: true}
 	for name, c := range map[string]struct {
 		change      func(*connectsql.ArrivalsRow)
 		state, code string
@@ -37,8 +37,10 @@ func TestJudge(t *testing.T) {
 		"raro ma regolare":       {func(r *connectsql.ArrivalsRow) { r.ScanAt, r.DeployAt, r.AnyGap, r.ScanGap = ago(80), ago(80), 90, 90 }, StateAll, ""},
 		"scansioni ferme":        {func(r *connectsql.ArrivalsRow) { r.ScanAt = ago(40) }, StatePart, "scans_stopped"},
 		"mai una scansione":      {func(r *connectsql.ArrivalsRow) { r.ScanAt = pgtype.Timestamptz{} }, StatePart, "scans_never"},
-		"mai un rilascio":        {func(r *connectsql.ArrivalsRow) { r.DeployAt = pgtype.Timestamptz{} }, StatePart, "deploys_never"},
-		"rilascio detto altrove": {func(r *connectsql.ArrivalsRow) { r.DeployAt, r.Installed = pgtype.Timestamptz{}, true }, StateAll, ""},
+		"mai un rilascio":        {func(r *connectsql.ArrivalsRow) { r.DeployAt, r.Installed = pgtype.Timestamptz{}, false }, StatePart, "deploys_never"},
+		"rilascio detto altrove": {func(r *connectsql.ArrivalsRow) { r.DeployAt = pgtype.Timestamptz{} }, StateAll, ""},
+		"non si sa dove gira":    {func(r *connectsql.ArrivalsRow) { r.Located = false }, StatePart, "where_unknown"},
+		"mai in produzione":      {func(r *connectsql.ArrivalsRow) { r.Installed = false }, StatePart, "where_unknown"},
 		"niente di niente":       {func(r *connectsql.ArrivalsRow) { *r = connectsql.ArrivalsRow{Name: "api"} }, StateNever, "never"},
 		"appena cominciato":      {func(r *connectsql.ArrivalsRow) { r.AnyDays, r.ScanDays, r.ScanAt, r.DeployAt = 1, 1, ago(30), ago(30) }, StateAll, ""},
 		"solo commit, poi niente": {func(r *connectsql.ArrivalsRow) {
@@ -78,6 +80,19 @@ func TestOverall(t *testing.T) {
 		if got := overall(c.origin, c.services); got != c.want {
 			t.Errorf("%s %v: %s, atteso %s", c.origin, c.services, got, c.want)
 		}
+	}
+}
+
+func TestSummary(t *testing.T) {
+	app := func(state string, services int) ApplicationHealth {
+		return ApplicationHealth{State: state, Services: make([]ServiceHealth, services)}
+	}
+	var got Summary
+	for _, a := range []ApplicationHealth{app(StateAll, 1), app(StatePart, 2), app(StateStopped, 1), app(StateNever, 1), app(StateNever, 0), app(StateSupplier, 0)} {
+		got.add(a)
+	}
+	if want := (Summary{Applications: 5, Receiving: 1, Part: 1, Stopped: 1, Never: 2, Silent: 1}); got != want {
+		t.Errorf("%+v, atteso %+v", got, want)
 	}
 }
 

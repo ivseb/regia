@@ -2,7 +2,7 @@
 import { call, q } from "../http";
 
 export type ConnectionState = "stopped" | "part" | "never" | "all" | "supplier";
-export type WhyCode = "stopped" | "never" | "scans_never" | "scans_stopped" | "deploys_never";
+export type WhyCode = "stopped" | "never" | "scans_never" | "scans_stopped" | "deploys_never" | "where_unknown";
 export type Why = { code: WhyCode; service: string; since: string | null; every: number };
 
 export type ServiceHealth = {

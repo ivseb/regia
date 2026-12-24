@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/connect"
 	"regia/internal/modules/devsecops/contract"
 	"regia/internal/modules/devsecops/core"
 	"regia/internal/modules/devsecops/internal/remedysql"
@@ -18,9 +19,9 @@ import (
 	"regia/internal/platform/rbac"
 )
 
-// «Prepara le vulnerabilità»: per ogni applicazione del catalogo che ha servizi, la lista di
-// controllo di quello che serve perché Regia veda e governi le sue vulnerabilità. Cinque passi
-// per servizio:
+// «Prepara le vulnerabilità»: per ogni applicazione del catalogo che ha servizi, se i suoi dati arrivano e che cosa si può
+// aggiungere. Se arrivano lo dice il pacchetto connect, lo stesso giudizio della pagina «Collegamenti». I cinque passi
+// per servizio sono aggiunte facoltative e non lo cambiano:
 //
 //  1. connected: il repository è collegato e confermato in un'integrazione attiva (GitHub,
 //     Gitea, GitLab);
@@ -115,17 +116,20 @@ type PrepareService struct {
 	Facts      PrepareFacts  `json:"facts"`
 }
 
-// PrepareApp è un'applicazione con lo stato dei passi (quello del servizio peggiore) e i servizi.
+// PrepareApp è un'applicazione con il giudizio sul suo collegamento, lo stato dei passi (quello del servizio peggiore) e i
+// servizi.
 type PrepareApp struct {
-	ID       string           `json:"application_id"`
-	Key      string           `json:"application_key"`
-	Name     string           `json:"application"`
-	TeamID   *string          `json:"team_id"`
-	Team     *string          `json:"team"`
-	Ready    bool             `json:"ready"`
-	Next     string           `json:"next_step"`
-	Steps    []PrepareStep    `json:"steps"`
-	Services []PrepareService `json:"services"`
+	ID     string        `json:"application_id"`
+	Key    string        `json:"application_key"`
+	Name   string        `json:"application"`
+	TeamID *string       `json:"team_id"`
+	Team   *string       `json:"team"`
+	State  string        `json:"state"`
+	Why    []connect.Why `json:"why"`
+	// CanConnect: chi legge può aprire la guida che la collega.
+	CanConnect bool             `json:"can_connect"`
+	Steps      []PrepareStep    `json:"steps"`
+	Services   []PrepareService `json:"services"`
 }
 
 // PrepareIntegration è un'integrazione attiva su cui collegare i repository.
@@ -139,13 +143,8 @@ type PrepareIntegration struct {
 type PrepareView struct {
 	Items     []PrepareApp `json:"items"`
 	Truncated bool         `json:"truncated"`
-	Summary   struct {
-		Applications int `json:"applications"`
-		Ready        int `json:"ready"`
-		// Missing: per passo, quante applicazioni lo hanno da fare; MostMissing il passo che manca più spesso.
-		Missing     map[string]int `json:"missing"`
-		MostMissing string         `json:"most_missing"`
-	} `json:"summary"`
+	// Summary: quante applicazioni ci sono in ogni stato, comprese quelle senza servizi che qui non si elencano.
+	Summary      connect.Summary      `json:"summary"`
 	Teams        []vulns.IDName       `json:"teams"`
 	Integrations []PrepareIntegration `json:"integrations"`
 	RecentDays   int                  `json:"recent_days"`
@@ -220,14 +219,19 @@ func (s *Service) PrepareVulns(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	now := s.NowUTC()
 	v := &PrepareView{Items: []PrepareApp{}, Teams: []vulns.IDName{}, Integrations: []PrepareIntegration{}, RecentDays: PrepareRecentDays,
 		CanConnect: actor.Has(rbac.TenantAdmin), CanPolicy: core.CanConfigure(actor), CanActions: vulns.CanSecure(actor), CanToken: actor.Has(core.PermWrite)}
-	v.Summary.Missing = map[string]int{}
+	team := strings.TrimSpace(fl.Team)
+	verdicts, sum, err := connect.Verdicts(ctx, tx, actor, now, team)
+	if err != nil {
+		return nil, err
+	}
+	v.Summary = sum
 
 	q := remedysql.New(tx)
 	d := &prepareData{}
-	if err := d.load(ctx, tx, q, v, fl); err != nil {
+	if err := d.load(ctx, tx, q, v, team); err != nil {
 		return nil, err
 	}
-	v.addServices(d, now)
+	v.addServices(d, verdicts, now)
 	v.summarize()
 	// Voci del filtro: i team attivi.
 	teams, err := q.PrepareTeams(ctx)
@@ -242,11 +246,11 @@ func (s *Service) PrepareVulns(ctx context.Context, tx pgx.Tx, actor engine.Acto
 
 // load legge i dati nell'ordine in cui servono: integrazioni, servizi, scansioni, azioni e
 // Renovate.
-func (d *prepareData) load(ctx context.Context, tx pgx.Tx, q *remedysql.Queries, v *PrepareView, fl PrepareFilter) error {
+func (d *prepareData) load(ctx context.Context, tx pgx.Tx, q *remedysql.Queries, v *PrepareView, team string) error {
 	if err := d.loadIntegrations(ctx, q, v); err != nil {
 		return err
 	}
-	if err := d.loadServices(ctx, q, fl); err != nil {
+	if err := d.loadServices(ctx, q, team); err != nil {
 		return err
 	}
 	if err := d.loadScans(ctx, q); err != nil {
@@ -275,8 +279,8 @@ func (d *prepareData) loadIntegrations(ctx context.Context, q *remedysql.Queries
 
 // loadServices legge le applicazioni con servizi e i loro servizi, con il repository
 // visto dai connettori (prima quello confermato).
-func (d *prepareData) loadServices(ctx context.Context, q *remedysql.Queries, fl PrepareFilter) error {
-	svcRows, err := q.PrepareServices(ctx, strings.TrimSpace(fl.Team))
+func (d *prepareData) loadServices(ctx context.Context, q *remedysql.Queries, team string) error {
+	svcRows, err := q.PrepareServices(ctx, team)
 	if err != nil {
 		return err
 	}
@@ -363,12 +367,18 @@ func (d *prepareData) loadRenovate(ctx context.Context, tx pgx.Tx, q *remedysql.
 	return nil
 }
 
-// addServices calcola i passi di ogni servizio e li raggruppa per applicazione.
-func (v *PrepareView) addServices(d *prepareData, now time.Time) {
+// addServices calcola i passi di ogni servizio e li raggruppa per applicazione. Le applicazioni senza giudizio sono quelle
+// dismesse o confluite in un'altra: non c'è niente da preparare.
+func (v *PrepareView) addServices(d *prepareData, verdicts map[string]connect.ApplicationHealth, now time.Time) {
 	var app *PrepareApp
 	for _, x := range d.all {
+		health, ok := verdicts[x.appID]
+		if !ok {
+			continue
+		}
 		if app == nil || app.ID != x.appID {
-			v.Items = append(v.Items, PrepareApp{ID: x.appID, Key: x.appKey, Name: x.app, TeamID: x.teamID, Team: x.team, Services: []PrepareService{}})
+			v.Items = append(v.Items, PrepareApp{ID: x.appID, Key: x.appKey, Name: x.app, TeamID: x.teamID, Team: x.team, State: health.State,
+				Why: health.Reasons(), CanConnect: health.CanConnect, Services: []PrepareService{}})
 			app = &v.Items[len(v.Items)-1]
 		}
 		app.Services = append(app.Services, d.serviceSteps(x, now))
@@ -498,7 +508,7 @@ func (d *prepareData) renovateStep(f *PrepareFacts, x prepSvcRow, serviceID stri
 }
 
 // summarize riassume per applicazione: per ogni passo lo stato del servizio peggiore (da fare
-// prima di non applicabile prima di fatto); pronta se non ha niente da fare.
+// prima di non applicabile prima di fatto).
 func (v *PrepareView) summarize() {
 	rank := map[string]int{PrepTodo: 0, PrepNA: 1, PrepDone: 2}
 	for i := range v.Items {
@@ -515,26 +525,9 @@ func (v *PrepareView) summarize() {
 			if len(a.Services) == 1 {
 				a.Steps[k].Service = ""
 			}
-			if a.Steps[k].State == PrepTodo {
-				v.Summary.Missing[a.Steps[k].Key]++
-				if a.Next == "" {
-					a.Next = a.Steps[k].Key
-				}
-			}
 		}
 		// Prima i servizi più indietro.
 		sort.SliceStable(a.Services, func(x, y int) bool { return a.Services[x].Done < a.Services[y].Done })
-		a.Ready = a.Next == ""
-		if a.Ready {
-			v.Summary.Ready++
-		}
-	}
-	v.Summary.Applications = len(v.Items)
-	best := 0
-	for _, k := range PrepareSteps {
-		if n := v.Summary.Missing[k]; n > best {
-			best, v.Summary.MostMissing = n, k
-		}
 	}
 }
 

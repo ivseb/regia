@@ -14,7 +14,9 @@ import (
 	"regia/internal/modules/devsecops/internal/connectsql"
 )
 
-// Gli stati di un collegamento.
+// Gli stati di un collegamento. A posto (StateAll) vuol dire che arrivano le tre cose che servono: vulnerabilità, rilasci
+// e dove gira in produzione. Il resto (repository collegato, scansione settimanale, azioni nelle pipeline) è facoltativo
+// e non entra nel giudizio: lo racconta «Prepara le vulnerabilità», che riprende questo stato e non ne calcola un altro.
 const (
 	StateStopped = "stopped"
 	StatePart    = "part"
@@ -80,6 +82,15 @@ type ApplicationHealth struct {
 	Services    []ServiceHealth `json:"services"`
 
 	teamID, leadID string
+}
+
+// Reasons sono i motivi di tutti i servizi per cui l'applicazione non è a posto.
+func (a *ApplicationHealth) Reasons() []Why {
+	out := []Why{}
+	for _, s := range a.Services {
+		out = append(out, s.Why...)
+	}
+	return out
 }
 
 // Health è il quadro dei collegamenti.
@@ -154,6 +165,9 @@ func judge(r connectsql.ArrivalsRow, now time.Time) ServiceHealth {
 	}
 	if h.DeployAt == nil && !r.Installed {
 		add(StatePart, "deploys_never", nil, 0)
+	} else if !h.Located {
+		// Senza sapere dove gira e chi la raggiunge non si può dire che cosa è esposto: non è a posto.
+		add(StatePart, "where_unknown", nil, 0)
 	}
 	return h
 }
@@ -213,6 +227,55 @@ func load(ctx context.Context, tx pgx.Tx, now time.Time, p connectsql.Applicatio
 		out[i].State = overall(origins[i], out[i].Services)
 	}
 	return out, nil
+}
+
+// Summary conta le applicazioni per stato. Applications sono quelle da collegare, quindi senza quelle dei fornitori; Silent
+// quelle, fra le mai collegate, che non hanno ancora nessun servizio.
+type Summary struct {
+	Applications int `json:"applications"`
+	Receiving    int `json:"receiving"`
+	Part         int `json:"part"`
+	Stopped      int `json:"stopped"`
+	Never        int `json:"never"`
+	Silent       int `json:"silent"`
+}
+
+func (n *Summary) add(a ApplicationHealth) {
+	switch a.State {
+	case StateSupplier:
+		return
+	case StateAll:
+		n.Receiving++
+	case StatePart:
+		n.Part++
+	case StateStopped:
+		n.Stopped++
+	default:
+		n.Never++
+		if len(a.Services) == 0 {
+			n.Silent++
+		}
+	}
+	n.Applications++
+}
+
+// NoTeam sceglie le applicazioni senza un team.
+const NoTeam = "none"
+
+// Verdicts è il giudizio sui collegamenti per chi lo mostra accanto ad altro: lo stato di ogni applicazione che actor può
+// vedere, per identificativo, e quante sono in ogni stato. team vuoto vuol dire tutte.
+func Verdicts(ctx context.Context, tx pgx.Tx, actor engine.Actor, now time.Time, team string) (map[string]ApplicationHealth, Summary, error) {
+	apps, err := load(ctx, tx, now, connectsql.ApplicationsParams{})
+	byID, sum := make(map[string]ApplicationHealth, len(apps)), Summary{}
+	for _, a := range apps {
+		if team != "" && a.teamID != team && (team != NoTeam || a.teamID != "") {
+			continue
+		}
+		a.allow(actor)
+		byID[a.ID] = a
+		sum.add(a)
+	}
+	return byID, sum, err
 }
 
 // ConnectionHealth è lo stato dei collegamenti di tutte le applicazioni che chi legge può vedere, prima quelli rotti.

@@ -85,11 +85,13 @@ La sintesi vale quanto i dati che riceve. In **Configurazione → Collegamenti d
 | Gruppo | Che cosa vuol dire |
 |---|---|
 | Hanno smesso di mandare dati | Arrivavano, e tacciono da più del solito. |
-| Ne mandano una parte | Mancano le vulnerabilità o i rilasci, oppure le vulnerabilità si sono fermate mentre il resto continua. |
+| Ne mandano una parte | Mancano le vulnerabilità o i rilasci, oppure non si sa dove gira in produzione o chi la raggiunge, oppure le vulnerabilità si sono fermate mentre il resto continua. |
 | Mai collegate | Non è mai arrivato niente. |
-| Mandano tutto | Vulnerabilità e rilasci arrivano. |
+| Mandano tutto | Vulnerabilità e rilasci arrivano, e si sa dove gira. |
 
 «Più del solito» si misura sul ritmo di ogni servizio: il doppio dell'intervallo che copre nove invii su dieci, mai meno di 14 giorni né più di un anno. Con meno di tre giorni di invii non c'è ancora un ritmo e si aspettano 180 giorni. I rilasci da soli non contano come fermi, perché sono irregolari: conta il silenzio di tutto, o delle vulnerabilità. Le applicazioni dei fornitori restano a parte, perché la loro pipeline non è nostra.
+
+Ciò che è facoltativo, come il repository collegato o una scansione ogni settimana, non conta: si trova in [Prepara le vulnerabilità](vulnerability-prep.md), che dà lo stesso giudizio.
 
 Quando un'applicazione smette, l'avviso va una volta sola a chi ne risponde; chi si occupa di sicurezza riceve un riassunto, e la sintesi mostra una riga soltanto se c'è qualcosa di fermo. Chi risponde dell'applicazione è avvisato anche quando la chiave della pipeline sta per scadere o è scaduta, se non ce n'è già un'altra.
 

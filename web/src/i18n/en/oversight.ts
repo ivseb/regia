@@ -88,19 +88,6 @@ export default {
   "oversight.unstamped": "Exposure not reported",
   "oversight.explain":
     "KEV findings come first. Ties use unaccepted risk, Internet exposure, critical function, deadlines, critical severity and EPSS probability.",
-  "oversight.goal": "Choose your goal",
-  "oversight.observe": "Receive scans",
-  "oversight.govern": "Govern evidence",
-  "oversight.automate": "Automate",
-  "oversight.observeNote":
-    "Verify periodic scans. You can send reports directly from a pipeline without repository access.",
-  "oversight.governNote":
-    "For each service check periodic scans, bill of materials and report for the released version. Assign a team.",
-  "oversight.automateNote":
-    "Check all five steps including connection and actions. Selecting this option changes the readiness check without enabling operations.",
-  "oversight.missingTeam": "Assign the owning team in Architecture",
-  "oversight.stepsNote":
-    "The summary refers to the current goal. The matrix also shows the other steps for further adoption.",
   "oversight.dry": "Before publishing",
   "oversight.dryNote":
     "Applications with missing or insufficient checks in this simulation. Review open plans in scope. This preview applies no blocks.",

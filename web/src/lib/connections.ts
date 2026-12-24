@@ -6,6 +6,15 @@ import { searchFlag, searchText } from "../routeSearch.ts";
 export const GROUPS = ["stopped", "part", "never", "all"] as const satisfies ConnectionState[];
 export type Group = (typeof GROUPS)[number];
 
+/** Il colore di ogni stato, uguale ovunque lo si legga. */
+export const TONE: Record<ConnectionState, string> = {
+  stopped: "text-danger",
+  part: "text-flag",
+  never: "text-muted",
+  all: "text-ok",
+  supplier: "text-muted",
+};
+
 export type LinksSearch = { app?: string; connect?: boolean; state?: Group; mine?: boolean };
 
 export const isGroup = (v: unknown): v is Group => GROUPS.includes(v as Group);

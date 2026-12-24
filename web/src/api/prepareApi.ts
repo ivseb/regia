@@ -1,7 +1,7 @@
 // API di «Prepara le vulnerabilità» (internal/api/devsecops_prepare.go, internal/modules/devsecops/remedy/prepare.go):
-// per ogni applicazione con servizi, lo stato dei cinque passi perché Regia veda e governi le sue
-// vulnerabilità. Le regole stanno nel server; qui i tipi e qualche funzione pura per la pagina.
+// per ogni applicazione con servizi, se i suoi dati arrivano e i cinque passi facoltativi per averne di più. Le regole stanno nel server; qui i tipi e qualche funzione pura per la pagina.
 import { call } from "./";
+import type { ConnectionState, Why } from "./connectionsApi";
 
 export const PREP_STEPS = ["connected", "release_scan", "weekly_scan", "actions", "renovate"] as const;
 export type PrepStepKey = (typeof PREP_STEPS)[number];
@@ -46,8 +46,10 @@ export type PrepApp = {
   application: string;
   team_id: string | null;
   team: string | null;
-  ready: boolean;
-  next_step: "" | PrepStepKey;
+  /** Lo stato del collegamento e i suoi motivi: lo stesso giudizio della pagina «Collegamenti». */
+  state: ConnectionState;
+  why: Why[];
+  can_connect: boolean;
   steps: PrepStep[];
   services: PrepService[];
 };
@@ -57,9 +59,11 @@ export type PrepView = {
   truncated: boolean;
   summary: {
     applications: number;
-    ready: number;
-    missing: Partial<Record<PrepStepKey, number>>;
-    most_missing: "" | PrepStepKey;
+    receiving: number;
+    part: number;
+    stopped: number;
+    never: number;
+    silent: number;
   };
   teams: { id: string; name: string }[];
   integrations: { id: string; kind: "github" | "gitea" | "gitlab"; name: string }[];
@@ -74,25 +78,6 @@ export const prepareApi = {
   view: (team?: string) =>
     call<PrepView>("GET", `/devsecops/vuln/prepare${team ? `?team=${encodeURIComponent(team)}` : ""}`),
 };
-
-/** Il riepilogo di un elenco (filtrato): applicazioni, pronte, passo che manca più spesso. */
-export function recap(items: PrepApp[]): {
-  total: number;
-  ready: number;
-  most: "" | PrepStepKey;
-  mostCount: number;
-} {
-  const missing = new Map<PrepStepKey, number>();
-  for (const a of items)
-    for (const s of a.steps) if (s.state === "todo") missing.set(s.key, (missing.get(s.key) ?? 0) + 1);
-  let most: "" | PrepStepKey = "";
-  let mostCount = 0;
-  for (const k of PREP_STEPS) {
-    const n = missing.get(k) ?? 0;
-    if (n > mostCount) [most, mostCount] = [k, n];
-  }
-  return { total: items.length, ready: items.filter((a) => a.ready).length, most, mostCount };
-}
 
 /** La pagina dell'integrazione dove si collega il repository: quella del servizio, se c'è. */
 export function integrationPage(

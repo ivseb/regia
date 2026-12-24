@@ -191,7 +191,9 @@ func (p *postureEnv) connectionStates(t *testing.T) {
 			t.Errorf("%s: %v %q, atteso %s %q", when, x["state"], got, want, why)
 		}
 	}
-	is("vulnerabilità e rilasci", "all", "")
+	is("vulnerabilità e rilasci, senza sapere dove gira", "part", "where_unknown")
+	p.exec(t, "with p as (insert into platforms (tenant_id, name, kind) values ($1, 'Server delle prove', 'vm') returning id) update installations set exposure = 'internal', platform_id = p.id from p where tenant_id = $1")
+	is("vulnerabilità, rilasci e dove gira", "all", "")
 	p.exec(t, "update vuln_reports set received_at = "+testNow+" - interval '200 days' where tenant_id = $1 and service_id = (select id from services where tenant_id = $1 and name = '"+p.webSvc+"')")
 	is("scansioni ferme", "part", "scans_stopped")
 	// Un rilascio al giorno per un mese, poi il silenzio.

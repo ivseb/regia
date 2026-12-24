@@ -1,16 +1,15 @@
 import { useFilteredPages } from "../../components/Pages";
-// «Prepara le vulnerabilità» (internal/modules/devsecops/remedy/prepare.go): per ogni applicazione con
-// servizi, la lista di controllo dei cinque passi perché Regia veda e governi le sue vulnerabilità
-// (repository collegato, SBOM e scansione al rilascio, scansione settimanale, azioni consentite,
-// Renovate), con lo stato del servizio più indietro, una frase su cosa vuol dire, il pulsante verso
-// la pagina dove si fa il passo e i dettagli tecnici ripiegati. I pulsanti verso la configurazione
-// compaiono solo a chi può usarla.
-import { useMemo, useState, type ReactNode } from "react";
+// «Prepara le vulnerabilità» (internal/modules/devsecops/remedy/prepare.go): per ogni applicazione con servizi, se i suoi
+// dati arrivano (lo stesso giudizio di «Collegamenti») e, sotto «Si può fare anche», i cinque passi facoltativi
+// (repository collegato, SBOM e scansione al rilascio, scansione settimanale, azioni consentite, Renovate) con lo stato
+// del servizio più indietro, a che cosa servono e il pulsante verso la pagina dove si fanno. I pulsanti verso la
+// configurazione compaiono solo a chi può usarla.
+import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { UnmappedServices } from "../devsecops/UnmappedServices";
 import { FlowHealth } from "./FlowHealth";
-import { cveOnly, featureOn } from "../../modules";
+import { cveOnly } from "../../modules";
 import { PageHeader, useMe } from "../../shell";
 import { crumbs } from "../../lib/crumbs";
 import { Select } from "../../components/select";
@@ -20,7 +19,6 @@ import {
   PREP_STEPS,
   integrationPage,
   prepareApi,
-  recap,
   type PrepApp,
   type PrepFacts,
   type PrepService,
@@ -31,11 +29,14 @@ import {
 } from "../../api/prepareApi";
 import { day } from "./parts";
 import { PipelineSnippet } from "./PipelineSnippet";
+import { PrepareSummary, PrepareVerdict } from "./PrepareSummary";
+import { TONE } from "../../lib/connections";
 import { OP_KIND_NAME } from "./Operations";
 import { EnvironmentsAndBranches, environmentsStatus } from "./EnvironmentsAndBranches";
 import { dsoApi, type Config } from "../../api/devsecopsApi";
 
-const STATE_MARK: Record<PrepState, string> = { done: "bg-ok", todo: "bg-flag", na: "bg-hair" };
+// Un passo non fatto è un riquadro vuoto, non un avviso: è facoltativo.
+const STATE_MARK: Record<PrepState, string> = { done: "bg-ok", todo: "border border-rule", na: "bg-hair" }; // i18n-ok: classi di stile
 
 const KIND_NAME: Record<string, string> = { github: "GitHub", gitea: "Gitea", gitlab: "GitLab" }; // i18n-ok: nomi di prodotto
 
@@ -278,10 +279,9 @@ function Technical({ s, f, servizio }: { s: PrepStep; f: PrepFacts; servizio: st
 /** Un passo dell'applicazione: stato, titolo, a cosa serve, perché, pulsante, dettagli. */
 function Passo({ app, s, n, v }: { app: PrepApp; s: PrepStep; n: number; v: PrepView }) {
   const f = serviceOf(app, s).facts;
-  const next = app.next_step === s.key;
   return (
     <li
-      className={`flex flex-col gap-1.5 border-l-2 py-1 pl-3 ${next ? "border-accent" : "border-hair"}`}
+      className="flex flex-col gap-1.5 border-l-2 border-hair py-1 pl-3"
       data-testid="prepara-passo"
       data-passo={s.key}
       data-stato={s.state}
@@ -346,8 +346,8 @@ function ByService({ app }: { app: PrepApp }) {
 const idApp = (app: PrepApp) => `prepara-${app.application_id}`;
 
 /**
- * Il colpo d'occhio: un'applicazione per riga, un passo per colonna. Con molte applicazioni i
- * passi di ognuna sono ripiegati più sotto: dal nome qui si apre il dettaglio.
+ * Il colpo d'occhio: un'applicazione per riga, se i dati arrivano e poi un passo facoltativo per colonna. Con molte
+ * applicazioni i passi di ognuna sono ripiegati più sotto: dal nome qui si apre il dettaglio.
  */
 function Matrice({ items, apri }: { items: PrepApp[]; apri: (app: PrepApp) => void }) {
   return (
@@ -357,6 +357,9 @@ function Matrice({ items, apri }: { items: PrepApp[]; apri: (app: PrepApp) => vo
           <tr className="label h-8 text-left align-bottom text-muted">
             <th scope="col" className="border-b-2 border-rule pr-3 pb-1 font-semibold">
               {tr("prepare.col.applicazione")}
+            </th>
+            <th scope="col" className="border-b-2 border-rule px-2 pb-1 font-semibold">
+              {tr("prepare.data")}
             </th>
             {PREP_STEPS.map((k, i) => (
               <th key={k} scope="col" className="border-b-2 border-rule px-2 pb-1 font-semibold" title={nomePasso(k)}>
@@ -374,6 +377,7 @@ function Matrice({ items, apri }: { items: PrepApp[]; apri: (app: PrepApp) => vo
                   {a.application}
                 </a>
               </th>
+              <td className={`px-2 py-1.5 font-semibold ${TONE[a.state]}`}>{tr(`connections.state.${a.state}`)}</td>
               {a.steps.map((st) => (
                 <td key={st.key} className="px-2 py-1.5" data-stato={st.state}>
                   <span
@@ -381,9 +385,7 @@ function Matrice({ items, apri }: { items: PrepApp[]; apri: (app: PrepApp) => vo
                     title={`${nomePasso(st.key)}: ${tr(`prepare.stato.${st.state}`)}`}
                   >
                     <span aria-hidden="true" className={`inline-block size-2.5 ${STATE_MARK[st.state]}`} />
-                    <span className={st.state === "todo" ? "font-semibold" : "text-muted"}>
-                      {tr(`prepare.stato_breve.${st.state}`)}
-                    </span>
+                    <span className="text-muted">{tr(`prepare.stato_breve.${st.state}`)}</span>
                   </span>
                 </td>
               ))}
@@ -395,7 +397,7 @@ function Matrice({ items, apri }: { items: PrepApp[]; apri: (app: PrepApp) => vo
   );
 }
 
-/** Un'applicazione: nome, team, pronta o prossimo passo, i cinque passi (ripiegabili). */
+/** Un'applicazione: nome, team, se i dati arrivano e che cosa manca, i cinque passi facoltativi (ripiegabili). */
 function Applicazione({ app, v, aperta, cambia }: { app: PrepApp; v: PrepView; aperta: boolean; cambia: () => void }) {
   const titleId = idApp(app);
   const bodyId = `${titleId}-passi`;
@@ -405,7 +407,6 @@ function Applicazione({ app, v, aperta, cambia }: { app: PrepApp; v: PrepView; a
       aria-labelledby={titleId}
       data-testid="prepara-app"
       data-app={app.application_key}
-      data-pronta={app.ready}
     >
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2 id={titleId} className="m-0 scroll-mt-4 text-[16px] font-bold">
@@ -416,31 +417,26 @@ function Applicazione({ app, v, aperta, cambia }: { app: PrepApp; v: PrepView; a
         <span className="text-[12.5px] text-muted">
           {app.team ?? tr("prepare.no_team")} · {tr("prepare.servizi", { count: app.services.length })}
         </span>
-        <span className="w-full text-[12.5px] tabular md:hidden">
+      </div>
+      <PrepareVerdict app={app} />
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h3 className="m-0 text-[14px] font-semibold">{tr("prepare.also")}</h3>
+        <span className="text-[12.5px] text-muted tabular">
           {tr("prepare.completed_pl", {
             n: app.steps.filter((s) => s.state === "done").length,
             total: app.steps.length,
           })}
         </span>
-        <span className="flex w-full min-w-0 flex-wrap items-baseline gap-x-3 text-[12.5px] font-semibold md:ml-auto md:w-auto">
-          {app.ready ? (
-            <Stato state="done" />
-          ) : !app.next_step ? (
-            tr("oversight.missingTeam")
-          ) : (
-            tr("prepare.next", { step: nomePasso(app.next_step) })
-          )}
-          <button
-            type="button"
-            className="touch-44 font-normal text-accent underline"
-            aria-expanded={aperta}
-            aria-controls={bodyId}
-            onClick={cambia}
-            data-testid="prepara-apri"
-          >
-            {tr(aperta ? "prepare.close_steps" : "prepare.open_steps")}
-          </button>
-        </span>
+        <button
+          type="button"
+          className="touch-44 text-[12.5px] text-accent underline"
+          aria-expanded={aperta}
+          aria-controls={bodyId}
+          onClick={cambia}
+          data-testid="prepara-apri"
+        >
+          {tr(aperta ? "prepare.close_steps" : "prepare.open_steps")}
+        </button>
       </div>
       <div id={bodyId} hidden={!aperta} className="flex flex-col gap-3">
         <ol
@@ -505,35 +501,15 @@ export function PreparaPage() {
   const q = useQuery({ queryKey: ["vuln-prepare", team], queryFn: () => prepareApi.view(team) });
   const me = useMe().data;
   const focus = cveOnly(me);
-  const operations = featureOn(me, "operations");
-  const [picked, choose] = useState<"observe" | "govern" | "automate">(focus ? "observe" : "automate");
-  const goal = picked === "automate" && !operations ? "observe" : picked;
   const v = focus && q.data ? { ...q.data, can_connect: false, can_policy: false, can_actions: false } : q.data;
-  const portfolio = useMemo(
-    () =>
-      (v?.items ?? []).map((a): PrepApp => {
-        if (goal === "automate") return a;
-        const steps = a.steps.map((s) =>
-          (goal === "observe" && s.key !== "weekly_scan") ||
-          (goal === "govern" && s.key !== "weekly_scan" && s.key !== "release_scan")
-            ? { ...s, state: "na" as const }
-            : s,
-        );
-        const next = steps.find((s) => s.state === "todo");
-        return { ...a, steps, ready: !next && (goal !== "govern" || !!a.team_id), next_step: next?.key ?? "" };
-      }),
-    [v, goal],
-  );
-  const items = portfolio.filter((a) => !soloDaFare || !a.ready);
+  const items = (v?.items ?? []).filter((a) => !soloDaFare || (a.state !== "all" && a.state !== "supplier"));
   const slice = useFilteredPages(
     items,
     (a) => [a.application, a.application_key, a.team, ...a.services.flatMap((s) => [s.name, s.repository])],
     12,
     -1,
-    team + soloDaFare + goal,
+    team + soloDaFare,
   );
-  const r = recap(portfolio);
-  const unassigned = goal === "govern" && portfolio.some((a) => !a.team_id);
   // Con poche applicazioni i passi restano aperti; con tante si parte dalla matrice e si apre
   // quella che interessa (null = nessuna scelta ancora: vale la regola delle poche).
   const [aperte, setOpenF] = useState<Set<string> | null>(null);
@@ -568,57 +544,7 @@ export function PreparaPage() {
         {q.isPending && <Loading rows={4} />}
         {v && (
           <>
-            <section className="flex flex-col gap-2" data-testid="adoption-goal">
-              <SectionTitle>{tr("oversight.goal")}</SectionTitle>
-              <div className="flex flex-wrap gap-2">
-                {(["observe", "govern", "automate"] as const).map(
-                  (k) =>
-                    (operations || k !== "automate") && (
-                      <button type="button" className="btn" aria-pressed={goal === k} key={k} onClick={() => choose(k)}>
-                        {tr(
-                          k === "observe"
-                            ? "oversight.observe"
-                            : k === "govern"
-                              ? "oversight.govern"
-                              : "oversight.automate",
-                        )}
-                      </button>
-                    ),
-                )}
-              </div>
-              <p className="m-0 max-w-3xl">
-                {tr(
-                  goal === "observe"
-                    ? "oversight.observeNote"
-                    : goal === "govern"
-                      ? "oversight.governNote"
-                      : "oversight.automateNote",
-                )}
-              </p>
-              <p className="m-0 max-w-3xl text-sm text-muted">{tr("oversight.stepsNote")}</p>
-            </section>
-            <section
-              className="flex flex-col gap-2"
-              aria-label={tr("prepare.riepilogo.titolo")}
-              data-testid="prepara-riepilogo"
-            >
-              <SectionTitle>{tr("prepare.riepilogo.titolo")}</SectionTitle>
-              <p className="m-0 border-l-2 border-rule pl-3 text-[15px] font-semibold tabular">
-                {tr("prepare.riepilogo.ready_plural", { ready: r.ready, count: r.total })}
-              </p>
-              {r.total > 0 && (
-                <p className="m-0 border-l-2 border-rule pl-3 text-[13.5px]">
-                  {unassigned
-                    ? tr("oversight.missingTeam")
-                    : r.most
-                      ? tr("prepare.riepilogo.manca", { step: nomePasso(r.most), count: r.mostCount })
-                      : tr("prepare.riepilogo.all_done")}
-                </p>
-              )}
-              {v.truncated && (
-                <p className="m-0 text-[12.5px] text-flag">{tr("prepare.truncated", { max: v.items.length })}</p>
-              )}
-            </section>
+            <PrepareSummary v={v} />
             <section
               className="flex flex-wrap items-end gap-x-5 gap-y-2 border-b border-hair pb-4"
               aria-label={tr("prepare.filtri")}
@@ -672,16 +598,11 @@ export function PreparaPage() {
               </p>
             )}
             {slice.controls}
-            {slice.items.length > 1 && (
-              <Matrice
-                items={slice.items.map((a) => v.items.find((o) => o.application_id === a.application_id) ?? a)}
-                apri={(a) => cambia(a.application_id, true)}
-              />
-            )}
+            {slice.items.length > 1 && <Matrice items={slice.items} apri={(a) => cambia(a.application_id, true)} />}
             {slice.items.map((a) => (
               <Applicazione
                 key={a.application_id}
-                app={{ ...a, steps: v.items.find((o) => o.application_id === a.application_id)?.steps ?? a.steps }}
+                app={a}
                 v={v}
                 aperta={isOpen(a.application_id)}
                 cambia={() => cambia(a.application_id)}

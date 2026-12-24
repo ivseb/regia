@@ -19,6 +19,7 @@ Il pacchetto radice è la facciata: `Register` (`devsecops.go`) crea il servizio
 | `metrics` | metriche DORA, cruscotto del servizio, percorso dei rilasci, esito delle correzioni |
 | `gate` | cancelli di rilascio: politica, regole, evidenze, deroghe |
 | `release` | catalogo dei rilasci, lavagna, certificazione, fascicolo per il CAB, calendario dei cambi |
+| `connect` | stato dei collegamenti delle applicazioni, l'unico giudizio su chi manda i dati, e chiavi delle pipeline |
 | `remedy` | bonifica: campagne, interventi, aggiornamenti delle dipendenze, terze parti |
 | `posture` | sintesi della sicurezza per chi decide, che cosa si raggiunge da Internet, risposta alle deroghe, domande a chi risponde delle applicazioni e azioni seguite fino al controllo che le chiude |
 | `hosting` | piattaforme, protezioni e problemi che fermano, proposte per le installazioni da completare, differenze con le pipeline da confermare |
