@@ -47,6 +47,7 @@ I comandi:
 | `regia-ci branch` | racconta il ramo o la pull request in cui gira la pipeline: numero, titolo e destinazione li ricava dal CI. A mano: `--ref`, `--target`, `--title`, `--number`, `--state`, `--default` (il ramo principale), `--feeds AMBIENTE` |
 | `regia-ci check --name NOME --outcome passed\|failed\|skipped\|running [--stage FASE] [--url U]` | l'esito di un controllo, anche mentre gira; `--stage` è il nome della fase come la chiami tu |
 | `regia-ci findings --category secret\|code\|config\|license --file risultati.sarif` | segreti, errori nel codice, configurazioni e licenze, da un file SARIF o dal JSON di KICS, per chi ha già i file. I pezzi di codice si tolgono prima dell'invio |
+| `regia-ci checkmarx --file results.json [--types sca,containers,config,secrets,code]` | i risultati di una scansione di Checkmarx One: vedi [Risultati di Checkmarx One](#risultati-di-checkmarx-one) |
 | `regia-ci release --environment prod`, `regia-ci commits` | il rilascio e i commit |
 | `regia-ci release --state candidate\|approved\|published\|withdrawn [--change CHG --provisional] [--planned-for DATA]` | una versione non ancora uscita. Quando arriva il numero definitivo: `--change CHG-2240 --change-alias TMP-318` |
 | `regia-ci deploy --environment prod --status waiting [--note TESTO]` | approvata e non ancora installata. `--status removed`: lì non gira più |
@@ -78,6 +79,21 @@ Le variabili: `REGIA_URL` e `REGIA_TOKEN` (segreto) servono sempre. Facoltative:
 - Gli strumenti hanno versione e impronta fisse nell'immagine. Dopo la prima costruzione l'analisi di segreti e configurazioni funziona senza Internet.
 
 Con l'azione di GitHub, il modello di Azure DevOps, la libreria di Jenkins e `others/regia.sh` l'immagine giusta si sceglie da sola quando il comando è `analyze`. Su GitLab c'è `.regia-analyze`; su Bitbucket, CircleCI e Gitea si scrive `ghcr.io/ivseb/regia-ci:analyze`. Se i programmi si copiano fuori dall'immagine, come su GitHub e Gitea, Opengrep vuole una macchina con glibc: Debian e Ubuntu vanno bene, Alpine no.
+
+### Risultati di Checkmarx One
+
+Se la pipeline lancia già Checkmarx One, basta un passo in più. Il suo programma scrive i risultati in un file con `--report-format json`; `regia-ci` lo legge, lo traduce e lo invia.
+
+```bash
+regia-ci checkmarx --file results.json --types sca,config,secrets,code
+```
+
+- **`--types` dice quali analisi sono state fatte**: `sca` (librerie), `containers` (immagini), `config`, `secrets`, `code`. Il file non lo dice, e senza `--types` partono solo i tipi con almeno un risultato: quando di un tipo non resta più niente, i problemi vecchi resterebbero aperti.
+- Il valore dei segreti e i pezzi di codice non partono.
+- Lo stato deciso in Checkmarx arriva come indicazione. La decisione si prende in Regia.
+- È scritto sul formato pubblico del programma di Checkmarx e provato con dati inventati, non ancora con un'istanza vera.
+
+Chi non ha una pipeline importa i fogli Excel: vedi [I risultati di Checkmarx](devsecops.md#i-risultati-di-checkmarx).
 
 Ogni sottosezione qui sotto mostra il pezzo minimo; l'esempio completo (analisi, cancello, deploy, azioni di Regia) è nel file indicato. Lo stato di verifica di ogni file è nella tabella di [`ci/README.md`](../ci/README.md): GitHub e Gitea sono da provare nel Home lab, gli altri sono scritti seguendo la documentazione del sistema e non ancora provati su un'istanza vera.
 

@@ -127,7 +127,7 @@ func (s *Service) ReceiveVulnReport(ctx context.Context, tx pgx.Tx, actor engine
 	if err != nil {
 		return nil, err
 	}
-	ref, err := s.EnsureService(ctx, tx, actor, in.Service, "pipeline", true)
+	ref, err := s.EnsureService(ctx, tx, actor, in.Service, "pipeline", !in.Imported)
 	if err != nil {
 		return nil, err
 	}
@@ -175,7 +175,7 @@ func (s *Service) ReceiveVulnReport(ctx context.Context, tx pgx.Tx, actor engine
 	// I vulnerabili di un report sono al più MaxVulnerabilities (controllato in testa): il totale sta in un int32.
 	if err := q.InsertVulnReport(ctx, vulnsql.InsertVulnReportParams{ID: id, ServiceID: ref.ID, Version: version, Digest: digest, Scanner: scanner,
 		ScannedAt: at, Counts: rawCounts, Total: int32(len(vs)), Branch: core.Clip(strings.TrimPrefix(strings.TrimSpace(in.Branch), "refs/heads/"), 200),
-		Environment: reportEnv, Commit: core.Clip(in.Commit, 80), Target: CleanRef(in.Target)}); err != nil {
+		Environment: reportEnv, Commit: core.Clip(in.Commit, 80), Target: CleanRef(in.Target), Imported: in.Imported}); err != nil {
 		return nil, err
 	}
 	if err := s.linkVulnReport(ctx, tx, q, ref, in, id, reportEnv, version, digest, at, findingIDs); err != nil {
@@ -308,6 +308,11 @@ func (s *Service) linkVulnReport(ctx context.Context, tx pgx.Tx, q *vulnsql.Quer
 	}
 	if err := q.InsertReportFindings(ctx, vulnsql.InsertReportFindingsParams{ReportID: id, FindingIds: findingIDs}); err != nil {
 		return err
+	}
+	if in.Imported {
+		if err := q.ApplyImportedReport(ctx, id); err != nil {
+			return err
+		}
 	}
 	if err := s.RefreshFindings(ctx, tx, ref.ID); err != nil {
 		return err

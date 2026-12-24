@@ -210,6 +210,8 @@ type VulnReport struct {
 	// IncludesImage: Report comprende già l'immagine costruita. Le immagini di partenza allora dicono solo da dove viene
 	// un problema: ciò che la costruzione ha già aggiornato non si aggiunge.
 	IncludesImage bool `json:"includes_image,omitempty"`
+	// Imported: l'ha portato una persona da un foglio, non una pipeline. Non dice niente sulla salute del collegamento.
+	Imported bool `json:"-"`
 }
 
 // FixAttempt è il resoconto di un tentativo di correzione delle vulnerabilità, mandato dallo

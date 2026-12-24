@@ -102,6 +102,19 @@ export default {
   "errors.validation.devsecops.release_not_manual":
     "Only a release registered by hand can be cancelled: this one came from a pipeline.",
 
+  "errors.validation.devsecops.import_nothing":
+    "There are no Checkmarx results in the sheets: at least the project, severity and problem columns are needed.",
+  "errors.validation.devsecops.import_too_many": "Too many projects at once: {max} at most.",
+  "errors.validation.devsecops.import_project": "Project {project} is not in the sheets.",
+  "errors.validation.devsecops.import_same_part":
+    "Two rows go to part {service}: the second would erase the first. Pick one or change the name.",
+  "errors.validation.devsecops.import_other_app":
+    "Part {service} already belongs to another application: use another name.",
+  "errors.validation.devsecops.import_cannot_create":
+    "Part {service} belongs to no application: whoever configures DevSecOps can link it.",
+  "errors.devsecops.import_too_large": "The sheets exceed 40 MB: import them in several rounds.",
+  "errors.devsecops.import_files": "Pick one to ten Excel sheets.",
+  "errors.validation.devsecops.import_unreadable": "{file} is not an Excel sheet (.xlsx) I can read.",
   "errors.validation.devsecops.manual_future": "The date of the finding cannot be in the future.",
   "errors.validation.devsecops.manual_duplicate": "This application already has a finding with this identifier.",
   "errors.validation.devsecops.manual_no_fix":

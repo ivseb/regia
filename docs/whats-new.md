@@ -2,6 +2,10 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 24 dicembre 2026 · I risultati di Checkmarx entrano in Regia
+
+Librerie, immagini, configurazioni, segreti ed errori nel codice trovati da Checkmarx One si portano in Regia da un foglio Excel, con un'anteprima prima di scrivere, oppure dalla pipeline con `regia-ci checkmarx`. Seguono scadenze, gate, eccezioni e report come tutti gli altri. Leggi [I risultati di Checkmarx](devsecops.md#i-risultati-di-checkmarx).
+
 ## 24 dicembre 2026 · Le pipeline cercano anche segreti, configurazioni ed errori nel codice
 
 Un comando solo, `regia-ci analyze`, lancia tre strumenti aperti e manda a Regia ciò che trovano. Il valore dei segreti non esce dalla pipeline. `regia-ci scan --dockerfile Dockerfile` dice quali vulnerabilità arrivano dall'immagine di partenza. Le righe da copiare sono in **Collega un'applicazione**, sotto **Controllare anche segreti, configurazioni e codice**. Leggi [Segreti, configurazioni e codice](pipeline-integration.md#segreti-configurazioni-e-codice).

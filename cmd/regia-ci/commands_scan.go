@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"regia/internal/modules/devsecops/contract"
 )
 
 // --- sbom e vuln -------------------------------------------------------------------------
@@ -53,10 +55,19 @@ func (a *app) cmdVuln(args []string) int {
 	if err != nil {
 		return 2
 	}
-	return a.sendVuln(rep, *scanner, *ramo, *digest, nil, false)
+	return a.sendVuln(vulnData{report: rep}, *scanner, *ramo, *digest)
 }
 
-func (a *app) sendVuln(rep json.RawMessage, scanner, ramo, digest string, base []scannedImage, includesImage bool) int {
+// vulnData sono i risultati da inviare: il file di uno strumento così com'è (report), oppure un elenco già tradotto.
+type vulnData struct {
+	report json.RawMessage
+	list   []contract.Vulnerability
+	base   []scannedImage
+	// includesImage: l'immagine costruita è già nell'analisi, e ciò che la costruzione ha aggiornato non si conta.
+	includesImage bool
+}
+
+func (a *app) sendVuln(data vulnData, scanner, ramo, digest string) int {
 	svc, err := a.servizio()
 	if err != nil {
 		return 2
@@ -66,11 +77,14 @@ func (a *app) sendVuln(rep json.RawMessage, scanner, ramo, digest string, base [
 		return 2
 	}
 	corpo := map[string]any{"format": formato, "service": svc, "version": v, "scanner": scanner,
-		"scanned_at": a.now(), "report": rep}
-	if len(base) > 0 {
-		corpo["base_images"] = base
-		// L'immagine costruita è già nell'analisi: ciò che la costruzione ha aggiornato non si conta.
-		corpo["includes_image"] = includesImage
+		"scanned_at": a.now()}
+	if data.report != nil {
+		corpo["report"] = data.report
+	} else {
+		corpo["vulnerabilities"] = append([]contract.Vulnerability{}, data.list...)
+	}
+	if len(data.base) > 0 {
+		corpo["base_images"], corpo["includes_image"] = data.base, data.includesImage
 	}
 	if ramo != "" {
 		corpo["branch"] = ramo
@@ -158,7 +172,7 @@ func (a *app) cmdScan(args []string) int {
 	if err != nil {
 		return 2
 	}
-	return a.sendVuln(rep, "grype", *ramo, *digest, base, *img != "")
+	return a.sendVuln(vulnData{report: rep, base: base, includesImage: *img != ""}, "grype", *ramo, *digest)
 }
 
 // countSources conta le sorgenti indicate: scan ne vuole esattamente una.

@@ -17,6 +17,9 @@ import (
 	"regia/internal/modules/devsecops/vulns"
 )
 
+// ResultsChoice è un progetto dei fogli di risultati da importare.
+type ResultsChoice = pipeline.ResultsChoice
+
 // Tipi del pacchetto core che il resto di Regia usa attraverso il modulo.
 type (
 	HistoryPage = core.HistoryPage

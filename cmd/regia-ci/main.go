@@ -189,6 +189,8 @@ Comandi
   branch      racconta il ramo o la pull request in cui gira la pipeline:  [--ref R] [--target T] [--title T] [--number N] [--state open|draft|merged|closed|deleted] [--default] [--feeds AMBIENTE] [--bot] | --file rami.json [--complete]
   check       registra l'esito di un controllo:  --name NOME --outcome passed|failed|skipped|running [--stage FASE] [--url U]
   findings    invia segreti, errori nel codice, configurazioni o licenze:  --category secret|code|config|license --file risultati.sarif|kics.json [--branch b] [--scanner S]
+  checkmarx   invia i risultati di una scansione di Checkmarx One:  --file results.json [--types sca,containers,config,secrets,code] [--branch b]
+              --types dice quali analisi sono state fatte: quelle senza più problemi si chiudono anche in Regia
   external    dice quali servizi di altri usa l'applicazione:  (--address HOST | --file elenco.txt | --har prova.har)... [--own DOMINI_NOSTRI] [--environment e] [--complete]
   release     registra un rilascio:  --environment prod [--change CHG] [--notes-file F]
               o una versione non ancora uscita:  --state candidate|approved|published|withdrawn [--change CHG --provisional] [--change-title T] [--change-alias VECCHIO] [--planned-for DATA]

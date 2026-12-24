@@ -208,16 +208,17 @@ func (a *app) cmdFindings(args []string) int {
 	if err != nil {
 		return 2
 	}
-	return a.sendFindings(*categoria, *scanner, *ramo, rep)
+	return a.sendFindings(*categoria, *scanner, *ramo, "report", rep)
 }
 
-// sendFindings invia il risultato di un'analisi del codice per il ramo o per la versione in cui gira la pipeline.
-func (a *app) sendFindings(category, scanner, branch string, rep any) int {
+// sendFindings invia il risultato di un'analisi del codice per il ramo o per la versione in cui gira la pipeline: il file
+// dello strumento (field «report») o un elenco già tradotto («findings»).
+func (a *app) sendFindings(category, scanner, branch, field string, data any) int {
 	svc, err := a.servizio()
 	if err != nil {
 		return 2
 	}
-	corpo := map[string]any{"format": formato, "service": svc, "category": category, "scanned_at": a.now(), "report": rep}
+	corpo := map[string]any{"format": formato, "service": svc, "category": category, "scanned_at": a.now(), field: data}
 	set := func(k, v string) {
 		if v != "" {
 			corpo[k] = v

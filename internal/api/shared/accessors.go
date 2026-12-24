@@ -17,6 +17,9 @@ var romeTZ = func() *time.Location {
 	return time.UTC
 }()
 
+// RomeTZ è il fuso con cui si leggono le date che non dicono il loro.
+func RomeTZ() *time.Location { return romeTZ }
+
 // ParseExpiry accetta un istante RFC 3339 o una data riferita al fuso di Roma e interpreta il campo vuoto come assenza di scadenza.
 func ParseExpiry(v *string) (*time.Time, bool) {
 	if v == nil || strings.TrimSpace(*v) == "" {

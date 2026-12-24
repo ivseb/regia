@@ -22,7 +22,7 @@ svc as (
   select s.* from services s join apps on apps.id = s.application_element_id where s.archived_at is null
 ),
 days as (
-  select r.service_id, 'scan' as kind, r.received_at::date as d from vuln_reports r join svc on svc.id = r.service_id where r.received_at > sqlc.arg(since)::timestamptz
+  select r.service_id, 'scan' as kind, r.received_at::date as d from vuln_reports r join svc on svc.id = r.service_id where not r.imported and r.received_at > sqlc.arg(since)::timestamptz
   union
   select x.service_id, 'deploy', x.received_at::date from deployments x join svc on svc.id = x.service_id where x.received_at > sqlc.arg(since)::timestamptz
 ),
@@ -36,7 +36,7 @@ rhythm as (
 )
 select s.id::text as id, s.name, coalesce(s.provider, '')::text as provider, coalesce(s.repository, '')::text as repository, s.application_element_id::text as application_id,
   s.last_seen_at, s.silence_told,
-  (select max(r.received_at) from vuln_reports r where r.tenant_id = s.tenant_id and r.service_id = s.id)::timestamptz as scan_at,
+  (select max(r.received_at) from vuln_reports r where r.tenant_id = s.tenant_id and r.service_id = s.id and not r.imported)::timestamptz as scan_at,
   (select max(d.received_at) from deployments d where d.tenant_id = s.tenant_id and d.service_id = s.id)::timestamptz as deploy_at,
   coalesce(a.days, 0)::int as any_days, coalesce(a.gap, 0)::int as any_gap, coalesce(c.days, 0)::int as scan_days, coalesce(c.gap, 0)::int as scan_gap,
   exists (select 1 from installations i join environments v on v.tenant_id = i.tenant_id and v.id = i.environment_id

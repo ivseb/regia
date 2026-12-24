@@ -50,6 +50,7 @@ import {
   useSource,
   environmentName,
 } from "../../components/environments";
+import { ImportResults } from "./ImportResults";
 import { FixFinding, NewFinding, RilievoInfo } from "./ManualFinding";
 import { CodeFindingLine, FindingFacts, inCode, isKind, KindFilter, kindName } from "./FindingKind";
 import { AssignDialog } from "../devsecops/Assign";
@@ -1457,7 +1458,10 @@ export function VulnerabilitiesPage() {
             </Link>
             {/* Quello che uno scanner non trova (penetration test, audit) lo aggiunge chi fa sicurezza. */}
             {view === "list" && d?.can_secure && (
-              <NewFinding onDone={(r) => setMsg(tr("findings.recorded", { code: r.cve }))} />
+              <div className="flex flex-wrap gap-2">
+                <ImportResults onDone={setMsg} />
+                <NewFinding onDone={(r) => setMsg(tr("findings.recorded", { code: r.cve }))} />
+              </div>
             )}
           </div>
         )}

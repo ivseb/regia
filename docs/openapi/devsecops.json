@@ -17006,6 +17006,130 @@
         ],
         "type": "object"
       },
+      "ResultCount": {
+        "properties": {
+          "critical": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "high": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "critical",
+          "high",
+          "kind",
+          "total"
+        ],
+        "type": "object"
+      },
+      "ResultPart": {
+        "properties": {
+          "application": {
+            "type": "string"
+          },
+          "application_id": {
+            "type": "string"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "counts": {
+            "items": {
+              "$ref": "#/components/schemas/ResultCount"
+            },
+            "type": "array"
+          },
+          "known": {
+            "type": "boolean"
+          },
+          "latest": {
+            "type": "boolean"
+          },
+          "project": {
+            "type": "string"
+          },
+          "scanned_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "service": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "application",
+          "application_id",
+          "branch",
+          "counts",
+          "known",
+          "latest",
+          "project",
+          "scanned_at",
+          "service",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ResultsImported": {
+        "properties": {
+          "parts": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "problems": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "unchanged": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "parts",
+          "problems",
+          "unchanged"
+        ],
+        "type": "object"
+      },
+      "ResultsPreview": {
+        "properties": {
+          "can_create": {
+            "type": "boolean"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/ResultPart"
+            },
+            "type": "array"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/checkmarx_Problem"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "can_create",
+          "parts",
+          "problems"
+        ],
+        "type": "object"
+      },
       "Rule": {
         "properties": {
           "steps": {
@@ -22297,6 +22421,26 @@
         "required": [
           "adoptions",
           "checked"
+        ],
+        "type": "object"
+      },
+      "checkmarx_Problem": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "rows": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "sheet": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "rows",
+          "sheet"
         ],
         "type": "object"
       },
@@ -51663,6 +51807,180 @@
           }
         },
         "summary": "Raggruppa le vulnerabilità da correggere per rimedio, con gli stessi filtri dell'elenco (applicazione, team, gravità, ambiente, testo)",
+        "tags": [
+          "devsecops"
+        ]
+      }
+    },
+    "/api/v1/devsecops/vuln/results": {
+      "post": {
+        "description": "Serve il permesso di sicurezza; per creare parti nuove anche quello di configurazione.",
+        "operationId": "devsecops_importResults",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "choices",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultsImported"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Scrive i progetti scelti dei fogli: gli stessi file dell'anteprima e, nel campo «choices», l'elenco JSON dei progetti con la parte e l'applicazione",
+        "tags": [
+          "devsecops"
+        ]
+      }
+    },
+    "/api/v1/devsecops/vuln/results/preview": {
+      "post": {
+        "description": "Serve il permesso di sicurezza.",
+        "operationId": "devsecops_previewResults",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultsPreview"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Legge i fogli Excel dei risultati di Checkmarx (uno o più campi «file», multipart) e dice che cosa c'è e in quale parte di applicazione andrebbe, senza scrivere niente",
         "tags": [
           "devsecops"
         ]

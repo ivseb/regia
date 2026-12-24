@@ -111,6 +111,19 @@ export default {
     "Si annulla solo un rilascio registrato a mano: questo è arrivato da una pipeline.",
 
   // Errori dei rilievi inseriti a mano (internal/modules/devsecops/vulns/vulnmanual.go, ops.go).
+  "errors.validation.devsecops.import_nothing":
+    "Nei fogli non ci sono risultati di Checkmarx: servono almeno le colonne con il progetto, la gravità e il problema.",
+  "errors.validation.devsecops.import_too_many": "Troppi progetti in una volta: al massimo {max}.",
+  "errors.validation.devsecops.import_project": "Nei fogli non c'è il progetto {project}.",
+  "errors.validation.devsecops.import_same_part":
+    "Due righe finiscono nella parte {service}: la seconda cancellerebbe la prima. Scegline una o cambia nome.",
+  "errors.validation.devsecops.import_other_app":
+    "La parte {service} è già di un'altra applicazione: usa un altro nome.",
+  "errors.validation.devsecops.import_cannot_create":
+    "La parte {service} non è di nessuna applicazione: la collega chi configura DevSecOps.",
+  "errors.devsecops.import_too_large": "I fogli superano 40 MB: importali in più volte.",
+  "errors.devsecops.import_files": "Scegli da uno a dieci fogli Excel.",
+  "errors.validation.devsecops.import_unreadable": "{file} non è un foglio Excel (.xlsx) che riesco a leggere.",
   "errors.validation.devsecops.manual_future": "La data del rilievo non può essere nel futuro.",
   "errors.validation.devsecops.manual_duplicate":
     "Su questa applicazione c'è già un rilievo con questo identificativo.",

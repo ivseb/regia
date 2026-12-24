@@ -421,6 +421,7 @@ var VulnReports = struct {
 	Environment Column
 	Commit      Column
 	Target      Column
+	Imported    Column
 }{
 	TableName:   "vuln_reports",
 	TenantID:    Column{"tenant_id", "uuid", false},
@@ -437,6 +438,7 @@ var VulnReports = struct {
 	Environment: Column{"environment", "text", false},
 	Commit:      Column{"commit", "text", false},
 	Target:      Column{"target", "text", false},
+	Imported:    Column{"imported", "boolean", false},
 }
 
 // VulnStatements descrive public.vuln_statements.

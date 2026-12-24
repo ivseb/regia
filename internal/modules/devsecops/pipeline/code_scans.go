@@ -249,7 +249,7 @@ func (s *Service) PushCodeScan(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		at = s.NowUTC()
 	}
 	at = at.UTC().Truncate(time.Microsecond)
-	ref, err := s.EnsureService(ctx, tx, actor, in.Service, "pipeline", true)
+	ref, err := s.EnsureService(ctx, tx, actor, in.Service, "pipeline", !in.Imported)
 	if err != nil {
 		return nil, err
 	}

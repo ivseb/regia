@@ -197,7 +197,29 @@ Le librerie vulnerabili sono uno dei tipi di problema. Gli altri stanno nelle st
 - **I segreti nei file di prova** stanno in una riga sola per servizio, perché di solito sono finti. Se lo sono, **Falso positivo** li toglie e non tornano più.
 - **Nel gate** la regola sui problemi del codice può contare solo i segreti che funzionano ancora.
 - **Nei grafici** «Tipo di problema» divide le vulnerabilità per tipo.
+- **Chi usa Checkmarx One** porta gli stessi risultati in due modi: dalla pipeline, o da un foglio Excel. Vedi [I risultati di Checkmarx](#i-risultati-di-checkmarx).
 - **Li trovano le pipeline**, con un comando solo e strumenti aperti: vedi [Segreti, configurazioni e codice](pipeline-integration.md#segreti-configurazioni-e-codice).
+
+### I risultati di Checkmarx
+
+Regia non si collega a Checkmarx: riceve i suoi risultati e li tratta come quelli di ogni altro strumento. Librerie, immagini, configurazioni, segreti ed errori nel codice prendono scadenza, responsabile, gate, eccezioni e report.
+
+**Dalla pipeline**, quando c'è già una scansione: `regia-ci checkmarx --file results.json`. I dettagli sono in [Pipeline di CI](pipeline-integration.md#risultati-di-checkmarx-one).
+
+**Da un foglio Excel**, senza pipeline: **Vulnerabilità → Elenco completo → Importa da Excel**. Lo vede chi fa sicurezza.
+
+1. Scegli i fogli, anche tutti insieme. Regia li riconosce dalle colonne, non dal nome.
+2. Guarda che cosa ha letto: ogni progetto con ramo, data dell'analisi e numero di problemi per tipo. Finché non confermi non scrive niente.
+3. Se conosce già il progetto, dice in quale applicazione va. Se non lo conosce, scegli l'applicazione e il nome della parte nuova.
+
+Da sapere:
+
+- **Un foglio nuovo prende il posto di quello prima**, progetto per progetto e tipo per tipo: ciò che non c'è più risulta corretto. Per questo il foglio va scaricato intero, senza filtri. Un progetto che non è nel foglio resta com'è, e un foglio più vecchio non riapre niente.
+- **Le scadenze partono dalla data della scansione** scritta nel foglio, non da quando lo importi.
+- **Decide Regia.** «Non sfruttabile» in Checkmarx si vede nel dettaglio, ma non chiude il problema: qui serve la conferma di una persona.
+- **Il valore dei segreti non entra mai**, nemmeno quando una configurazione contiene una password.
+- **La stessa libreria trovata da due strumenti è un problema solo.** Per i pacchetti di sistema delle immagini e per i segreti può invece comparire due volte, perché gli strumenti li chiamano in modo diverso.
+- **Un'importazione non vale come pipeline collegata**: in **Collegamenti delle pipeline** quell'applicazione risulta ancora da collegare.
 
 ## I pulsanti: Regia coordina, il repository esegue
 

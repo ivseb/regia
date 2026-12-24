@@ -22,6 +22,8 @@ func (s *Server) vulnRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/devsecops/vuln/items/{id}", shared.InTenant(s.vulnItem))
 	mux.HandleFunc("POST /api/v1/devsecops/vuln/bulk", shared.InTenant(s.vulnBulk))
 	mux.HandleFunc("POST /api/v1/devsecops/vuln/manual", shared.InTenant(s.vulnManual))
+	mux.HandleFunc("POST /api/v1/devsecops/vuln/results/preview", shared.InTenant(s.previewResults))
+	mux.HandleFunc("POST /api/v1/devsecops/vuln/results", shared.InTenant(s.importResults))
 	mux.HandleFunc("PATCH /api/v1/devsecops/vuln/manual/{id}", shared.InTenant(s.vulnManualUpdate))
 	mux.HandleFunc("GET /api/v1/devsecops/vuln/exceptions", shared.InTenant(s.vulnExceptions))
 	mux.HandleFunc("POST /api/v1/devsecops/vuln/exceptions", shared.InTenant(s.vulnRequestException))

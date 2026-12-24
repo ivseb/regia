@@ -77,6 +77,7 @@ type CodeScan struct {
 	ScannedAt time.Time       `json:"scanned_at"`
 	Report    json.RawMessage `json:"report,omitempty"`
 	Findings  []CodeFinding   `json:"findings,omitempty"`
+	Imported  bool            `json:"-"` // come in VulnReport
 }
 
 // Stage è una tappa del percorso di un servizio, con il nome che le dà chi lo gestisce.

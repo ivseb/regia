@@ -160,7 +160,7 @@ func (a *app) analyzeOne(x analysis, o analyzeOptions) (ran bool, err error) {
 	}
 	relativePaths(rep, o.dir)
 	fmt.Fprintf(a.err, "regia-ci: %s, %d da inviare\n", x.label, countResults(b))
-	if a.sendFindings(x.category, x.tool, o.branch, rep) != 0 {
+	if a.sendFindings(x.category, x.tool, o.branch, "report", rep) != 0 {
 		return false, errAlreadyTold
 	}
 	return true, nil

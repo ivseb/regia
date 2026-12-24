@@ -7,7 +7,24 @@ package pipelinesql
 
 import (
 	"context"
+	"time"
 )
+
+const serviceForImport = `-- name: ServiceForImport :one
+select s.id::text as id, coalesce(s.application_element_id::text, '')::text as application_id from services s where lower(s.name) = lower($1) and s.archived_at is null
+`
+
+type ServiceForImportRow struct {
+	ID            string
+	ApplicationID string
+}
+
+func (q *Queries) ServiceForImport(ctx context.Context, name string) (ServiceForImportRow, error) {
+	row := q.db.QueryRow(ctx, serviceForImport, name)
+	var i ServiceForImportRow
+	err := row.Scan(&i.ID, &i.ApplicationID)
+	return i, err
+}
 
 const serviceIDByName = `-- name: ServiceIDByName :one
 select id from services where lower(name) = lower($1)
@@ -18,4 +35,73 @@ func (q *Queries) ServiceIDByName(ctx context.Context, name string) (string, err
 	var id string
 	err := row.Scan(&id)
 	return id, err
+}
+
+const servicesOfProjects = `-- name: ServicesOfProjects :many
+select p.project::text as project, s.id::text as id, s.name, coalesce(s.application_element_id::text, '')::text as application_id, coalesce(e.title, '')::text as application
+from unnest($1::text[]) as p(project)
+join lateral (
+  select s.tenant_id, s.id, s.name, s.repository, s.provider, s.url, s.repository_id, s.application_element_id, s.declared_application, s.mapping_source, s.first_seen_at, s.last_seen_at, s.created_at, s.archived_at, s.archived_note, s.inventory_source, s.archived_by_inventory, s.stages, s.intake_owner_id, s.silence_told from services s
+  where s.archived_at is null and (lower(s.repository) = lower(p.project) or lower(s.name) in (lower(p.project), lower(regexp_replace(p.project, '^.*/', ''))))
+  order by lower(s.repository) = lower(p.project) desc nulls last, lower(s.name) limit 1
+) s on true
+left join elements e on e.tenant_id = s.tenant_id and e.id = s.application_element_id
+`
+
+type ServicesOfProjectsRow struct {
+	Project       string
+	ID            string
+	Name          string
+	ApplicationID string
+	Application   string
+}
+
+// Le parti che corrispondono ai progetti di un altro strumento: stesso repository, o stesso nome dell'ultimo pezzo.
+func (q *Queries) ServicesOfProjects(ctx context.Context, projects []string) ([]ServicesOfProjectsRow, error) {
+	rows, err := q.db.Query(ctx, servicesOfProjects, projects)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ServicesOfProjectsRow{}
+	for rows.Next() {
+		var i ServicesOfProjectsRow
+		if err := rows.Scan(
+			&i.Project,
+			&i.ID,
+			&i.Name,
+			&i.ApplicationID,
+			&i.Application,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const versionRunningAt = `-- name: VersionRunningAt :one
+select coalesce(
+  (select d.version from deployments_live d join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id
+    where d.service_id = $1::uuid and d.status in ('succeeded', 'running') and d.started_at <= $2
+    order by e.is_production desc, e.ordinal desc, d.started_at desc limit 1),
+  (select r.version from releases r where r.service_id = $1::uuid and r.released_at <= $2 and r.withdrawn_at is null
+    order by r.released_at desc, r.id desc limit 1), '')::text as version
+`
+
+type VersionRunningAtParams struct {
+	ServiceID string
+	At        time.Time
+}
+
+// La versione installata nel momento indicato (la produzione prima degli altri ambienti) o, se non risulta installata,
+// l'ultima pubblicata fino ad allora. Vuota se non c'è.
+func (q *Queries) VersionRunningAt(ctx context.Context, arg VersionRunningAtParams) (string, error) {
+	row := q.db.QueryRow(ctx, versionRunningAt, arg.ServiceID, arg.At)
+	var version string
+	err := row.Scan(&version)
+	return version, err
 }
