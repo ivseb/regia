@@ -53,7 +53,9 @@ test("budget: chi gestisce la finanza aggiunge una soglia, vede cosa cambia e lo
   await expect(page.getByTestId("proposta-in-attesa").first()).toContainText("in attesa di approvazione");
   await approveProposals(playwright, baseURL!);
   await page.goto("/finance?tab=structure");
-  await expect(soglie).toHaveCount(prima + 1);
+  // La soglia nuova ha le stesse firme di quella accanto: in lettura le due righe sono una sola, e la pagina lo dice.
+  await expect(budget.getByTestId("chi-approva-stesse-firme")).toBeVisible();
+  await expect(soglie).toHaveCount(prima);
 
   // Lo storico: la versione in vigore e quella di prima, con chi l'ha sostituita (chi ha approvato).
   await budget.getByTestId("chi-approva-dettagli").locator("summary").first().click();
@@ -66,6 +68,7 @@ test("budget: chi gestisce la finanza aggiunge una soglia, vede cosa cambia e lo
 
   // Si torna come prima: la soglia aggiunta si toglie e si pubblica.
   await budget.getByRole("button", { name: "Modifica" }).click();
+  await expect(soglie).toHaveCount(prima + 1);
   await soglie
     .nth(prima - 1)
     .getByRole("button", { name: /^Togli «/ })

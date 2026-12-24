@@ -9,7 +9,7 @@ import { Link } from "@tanstack/react-router";
 import { isProposed } from "../../lib/fourEyesModel";
 import { WaitingProposals } from "../../components/WaitingProposals";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { typeOn } from "../../modules";
+import { approvalOn } from "../../modules";
 import { useMe } from "../../shell";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -55,7 +55,10 @@ import {
   euroInput,
   hasEmptyIf,
   hasIf,
+  hasMissing,
   isBare,
+  mergeSameSteps,
+  missingText,
   modeText,
   parseEuro,
   setBound,
@@ -100,8 +103,8 @@ export function WhoApproves({ process, stage, area, levels, onSaved, focus, canC
   }, [focus, list.data]);
   if (list.isPending) return <Loading className="text-muted" />;
   if (list.error) return <ErrorNote error={list.error} />;
-  // Una regola su elementi di un modulo spento non decide niente finché il modulo non si riaccende.
-  const items = list.data.items.filter((p) => !p.type || typeOn(me.data, p.type));
+  // Una regola di un modulo spento non decide niente finché il modulo non si riaccende.
+  const items = list.data.items.filter((p) => approvalOn(me.data, p));
   if (items.length === 0) {
     if (stage && CREATABLE.includes(stage))
       return <PolicyCard stage={stage} levels={levels} onSaved={onSaved} canCreate={!!canCreate} />;
@@ -254,6 +257,7 @@ function areaOfStage(stage?: string): Area {
     "@exception": "exception",
     "@vuln_exception": "vuln_exception",
     "@gate_override": "gate_override",
+    "@test_acceptance": "test_acceptance",
     "@budget": "budget",
     "@budget_transfer": "budget_transfer",
   };
@@ -395,7 +399,13 @@ function PolicyCard({
     for (const g of choices.data?.groups ?? []) m[`group:${g.key}`] = g.name;
     return m;
   }, [p, choices.data]);
-  const nameOf = (a: Approver) => names[approverKey(a)] ?? say("whoApproves.approva.notFound");
+  const nameOf = (a: Approver) => names[approverKey(a)] ?? missingText(a, say);
+  // In lettura le soglie con le stesse firme sono un caso solo; in modifica si vedono tutte, come sono salvate.
+  const readRules = mergeSameSteps(saved.rules, kind);
+  const shownRules = edit ? draft.rules : readRules;
+  const inForce = edit ? draft.rules : saved.rules;
+  const sameSigners = mergeSameSteps(inForce, kind).length < inForce.length;
+  const readFmt: Fmt = { ...fmt, context: readRules };
   const incomplete =
     draft.rules.some((r) =>
       r.steps.some((s) => s.approvers.some((a) => !(a.role ?? a.body ?? a.group ?? a.member ?? "").trim())),
@@ -480,7 +490,7 @@ function PolicyCard({
       >
         {titolo}
         <span className="flex min-w-0 flex-col gap-0.5 pl-3.5">
-          <Summary rules={saved.rules} fmt={fmt} nameOf={nameOf} />
+          <Summary rules={readRules} fmt={readFmt} nameOf={nameOf} />
           {/* Al caricamento la bozza è vuota per un attimo («dirty» senza regole): non è una bozza vera. */}
           {dirty && draft.rules.length > 0 && (
             <span className="text-[12px] font-semibold text-flag">{t("whoApproves.approva.draftOpen")}</span>
@@ -515,9 +525,9 @@ function PolicyCard({
       )}
       <AmbiguousBodies rules={edit ? draft.rules : saved.rules} ambiguous={p?.ambiguous ?? {}} />
       <ThresholdTable
-        rules={edit ? draft.rules : saved.rules}
+        rules={shownRules}
         edit={edit}
-        fmt={fmt}
+        fmt={edit ? fmt : readFmt}
         needsSteps={p?.needs_steps ?? true}
         gateFacts={area === "project_gate" ? allFacts : undefined}
         factType={factType}
@@ -530,6 +540,16 @@ function PolicyCard({
         ambiguous={p?.ambiguous ?? {}}
         onChange={setRules}
       />
+      {sameSigners && (
+        <p className="m-0 text-[12.5px] text-muted" data-testid="chi-approva-stesse-firme">
+          {t("whoApproves.approva.sameSigners")}
+        </p>
+      )}
+      {!edit && choices.isFetched && hasMissing(saved.rules, names) && (
+        <p className="m-0 text-[12.5px] font-semibold text-flag" data-testid="chi-approva-manca">
+          {t(canEdit ? "whoApproves.approva.missing.fix" : "whoApproves.approva.missing.ask")}
+        </p>
+      )}
       <details
         ref={detailsRef}
         className="min-w-0 border-t border-hair pt-1.5 text-[12.5px]"
@@ -1187,7 +1207,7 @@ function ApproverPicker({
   ];
   // Un ruolo o un organo che non c'è più resta visibile, segnalato.
   if ((value.role || value.body || value.group) && !options.some((o) => o.value === key))
-    options.unshift({ value: key, label: names[key] ?? t("whoApproves.approva.notFound") });
+    options.unshift({ value: key, label: names[key] ?? missingText(value, say) });
   const picked = value.member !== undefined ? "member:" : value.role || value.body || value.group ? key : "";
   return (
     <>

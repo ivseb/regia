@@ -9,7 +9,7 @@ import { useT } from "../../i18n/react";
 import { moneyExact } from "../../lib/money";
 import { envLabel } from "../devsecops/gateConfigModel";
 import { factValueNames, humanFact } from "../processEditor/model";
-import { approverKey, type Fmt } from "../whoApproves/model";
+import { approverKey, missingText, type Fmt } from "../whoApproves/model";
 import { approvalCases } from "./storyModel";
 
 const say = (k: string, p?: Record<string, string | number>) => lookup(k, p) ?? k;
@@ -167,7 +167,7 @@ function Approval({ c, words }: { c: StoryChapter; words: (src: string) => strin
     context: p.rules.rules,
     ifText: (src) => t("whoApproves.approva.condizione.se", { condition: words(src) }),
   };
-  const nameOf = (a: Approver) => p.names[approverKey(a)] ?? t("whoApproves.approva.notFound");
+  const nameOf = (a: Approver) => p.names[approverKey(a)] ?? missingText(a, say);
   return (
     <Row label={t(c.key === "risk" ? "settings.story.whoAccepts" : "settings.story.who")}>
       {approvalCases(p.rules.rules, fmt, nameOf).map((x) => {

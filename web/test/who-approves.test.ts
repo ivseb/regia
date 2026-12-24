@@ -9,6 +9,9 @@ import {
   addThreshold,
   cleanRules,
   hasEmptyIf,
+  hasMissing,
+  mergeSameSteps,
+  missingText,
   changeText,
   parseEuro,
   setBound,
@@ -195,5 +198,46 @@ test("la verifica indipendente resta sul suo passo anche dopo copia e riordino",
   assert.match(
     changeText({ code: "step_independence_changed", params: { when: rules[0].when, step: 2, after: true } }, amount),
     /reviewAdded.*n=2/,
+  );
+});
+
+test("due soglie vicine con le stesse firme si leggono come un caso solo", () => {
+  const owner = [step("owner")];
+  const both: Rule[] = [
+    { when: { risk_lte: 9 }, steps: owner },
+    { when: { risk_gt: 9 }, steps: owner },
+  ];
+  assert.deepEqual(mergeSameSteps(both, "risk"), [{ when: {}, steps: owner }]);
+  // Firme diverse, o lo stesso approvatore con un'altra regola di firma: restano separate.
+  assert.equal(mergeSameSteps(stageGate, "amount").length, 3);
+  const any: Rule[] = [both[0], { when: {}, steps: [{ approvers: [{ role: "owner" }], mode: "any" }] }];
+  assert.equal(mergeSameSteps(any, "risk").length, 2);
+  // Una condizione libera non si confonde con le soglie, e due casi non attigui non si uniscono.
+  assert.equal(mergeSameSteps([{ when: { if: "x: 1" }, steps: owner }, both[1]], "risk").length, 2);
+  assert.equal(mergeSameSteps([{ when: { risk_lte: 3 }, steps: owner }, both[1]], "risk").length, 2);
+  // Le prime due unite, la terza no: resta il limite più alto.
+  const three: Rule[] = [
+    { when: { amount_lte: 100 }, steps: owner },
+    { when: { amount_lte: 500 }, steps: owner },
+    { when: {}, steps: [step("pmo")] },
+  ];
+  assert.deepEqual(
+    mergeSameSteps(three, "amount").map((r) => r.when),
+    [{ amount_lte: 500 }, {}],
+  );
+});
+
+test("chi manca si dice per nome: comitato, ruolo, gruppo o persona", () => {
+  const k = "whoApproves.approva.missing";
+  assert.equal(missingText({ body: "steering" }, say), `${k}.body.steering`);
+  assert.equal(missingText({ body: "0b9d" }, say), `${k}.body.any`);
+  assert.equal(missingText({ role: "pm" }, say), `${k}.role`);
+  assert.equal(missingText({ group: "g" }, say), `${k}.group`);
+  assert.equal(missingText({ member: "m" }, say), `${k}.member`);
+  assert.equal(missingText({ role: "" }, say), `${k}.choose`);
+  assert.equal(hasMissing(stageGate, { "role:sponsor": "Sponsor", "role:pmo": "PMO" }), true);
+  assert.equal(
+    hasMissing(stageGate, { "role:sponsor": "Sponsor", "role:pmo": "PMO", "body:investment_committee": "CI" }),
+    false,
   );
 });

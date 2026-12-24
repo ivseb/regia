@@ -17,7 +17,16 @@ import { moneyExact } from "../../lib/money";
 import { FREQUENCIES } from "../../api/reportApi";
 import { PageHeader, useMe } from "../../shell";
 import { ErrorNote, Loading } from "../../components/ui";
-import { approverKey, modeText, stepNames, thresholdLabel, type Fmt } from "../whoApproves/model";
+import {
+  approverKey,
+  hasMissing,
+  mergeSameSteps,
+  missingText,
+  modeText,
+  stepNames,
+  thresholdLabel,
+  type Fmt,
+} from "../whoApproves/model";
 
 const say = (k: string, p?: Record<string, string | number>) => lookup(k, p) ?? k;
 
@@ -265,14 +274,16 @@ function Iter({ p }: { p: PolicyDetail }) {
     names.plan_phase = t("projects.governance.phase");
     names.change_authorized = t("projects.governance.authorized");
   }
+  // Come in «Chi approva»: le soglie con le stesse firme si leggono come un caso solo.
+  const rules = mergeSameSteps(p.rules.rules, p.thresholds);
   const fmt: Fmt = {
     say,
     money: (c) => moneyExact(c),
     kind: p.thresholds,
-    context: p.rules.rules,
+    context: rules,
     ifText: (src) => phrase(src, names, values),
   };
-  const nameOf = (a: Approver) => p.names[approverKey(a)] ?? t("whoApproves.approva.notFound");
+  const nameOf = (a: Approver) => p.names[approverKey(a)] ?? missingText(a, say);
   return (
     <div className="flex flex-col gap-1.5" data-testid={`progetto-iter-${p.area}`}>
       <h3 className="m-0 text-[15px] font-bold">
@@ -283,13 +294,11 @@ function Iter({ p }: { p: PolicyDetail }) {
       )}
       {p.rules.rules.length === 0 && <span className="text-muted">{t("whoApproves.approva.noApproval")}</span>}
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-        {p.rules.rules.map((r, i) => {
+        {rules.map((r, i) => {
           const names = stepNames(r.steps, nameOf);
           return (
             <li key={i} className="flex flex-col gap-0.5 border-b border-hair pb-1.5">
-              {p.rules.rules.length > 1 && (
-                <span className="text-[12.5px] font-semibold">{thresholdLabel(p.rules.rules, i, fmt)}</span>
-              )}
+              {rules.length > 1 && <span className="text-[12.5px] font-semibold">{thresholdLabel(rules, i, fmt)}</span>}
               {r.steps.length === 0 ? (
                 <span>{t("whoApproves.approva.noApproval")}</span>
               ) : (
@@ -314,6 +323,11 @@ function Iter({ p }: { p: PolicyDetail }) {
           );
         })}
       </ul>
+      {hasMissing(p.rules.rules, p.names) && (
+        <span className="text-[12.5px] font-semibold text-flag">
+          {t(p.can_edit ? "whoApproves.approva.missing.fix" : "whoApproves.approva.missing.ask")}
+        </span>
+      )}
       <span className="text-[12.5px] text-muted">
         {p.rules.due_days
           ? t("config.progetto.approva.within", { count: p.rules.due_days })
@@ -575,7 +589,7 @@ function Report({ v, entries }: { v: ProjectView; entries: Entries }) {
             <dt className="text-muted">{t("config.progetto.report.reminder")}</dt>
             <dd className="m-0">{t("config.progetto.report.daysBefore", { count: r.reminder_days })}</dd>
             <dt className="text-muted">{t("config.progetto.report.fasi")}</dt>
-            <dd className="m-0">{r.phases.length > 0 ? r.phases.join(", ") : t("config.progetto.report.allStages")}</dd>
+            <dd className="m-0">{t("config.progetto.report.whileRunning")}</dd>
           </>
         )}
         <dt className="text-muted">{t("config.progetto.report.visibility")}</dt>

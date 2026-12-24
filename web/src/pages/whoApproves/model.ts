@@ -113,6 +113,79 @@ export function approverKey(a: Approver): string {
   return `member:${a.member ?? ""}`;
 }
 
+const BODY_KINDS = ["investment_committee", "steering", "architecture_board", "cab", "cab_emergency"];
+
+/**
+ * Che cosa manca al posto di chi approva: il comitato, il ruolo, il gruppo o la persona che la regola cita e
+ * che non c'è (o non c'è più). Le regole di partenza citano il tipo di comitato: allora se ne dice il nome.
+ */
+export function missingText(a: Approver, say: Say): string {
+  if (!(a.role ?? a.body ?? a.group ?? a.member ?? "").trim()) return say("whoApproves.approva.missing.choose");
+  if (a.body !== undefined)
+    return say(
+      BODY_KINDS.includes(a.body)
+        ? `whoApproves.approva.missing.body.${a.body}`
+        : "whoApproves.approva.missing.body.any",
+    );
+  if (a.role !== undefined) return say("whoApproves.approva.missing.role");
+  return say(a.group !== undefined ? "whoApproves.approva.missing.group" : "whoApproves.approva.missing.member");
+}
+
+/** La regola cita qualcuno che non c'è (chi non è ancora stato scelto in una bozza non conta). */
+export function hasMissing(rules: Rule[], names: Record<string, string>): boolean {
+  return rules.some((r) =>
+    r.steps.some((s) => s.approvers.some((a) => !!(a.role ?? a.body ?? a.group ?? a.member) && !names[approverKey(a)])),
+  );
+}
+
+/** Le firme di una regola in una forma che si confronta: stessi passi, stessi approvatori, stesso modo. */
+function signature(steps: Step[]): string {
+  return JSON.stringify(
+    steps.map((s) => [
+      s.approvers.map(approverKey).sort(),
+      s.approvers.length > 1 || s.approvers[0]?.role ? (s.mode ?? "all") : "",
+      !!s.independent,
+    ]),
+  );
+}
+
+/** L'intervallo di una regola fatta solo di soglie; null se ha anche un driver, una condizione o l'altra dimensione. */
+function rangeOf(w: When, kind: Thresholds): { gt: number; lte: number } | null {
+  const other = kind === "risk" ? (w.amount_lte ?? w.amount_gt) : (w.risk_lte ?? w.risk_gt);
+  if (hasIf(w) || w.driver || other != null) return null;
+  const b = boundsOf(w, kind);
+  return { gt: b.gt ?? -Infinity, lte: b.lte ?? Infinity };
+}
+
+/**
+ * Le regole come si leggono: due soglie vicine con le stesse firme sono un caso solo («Sempre: Titolare del
+ * rischio», non due righe uguali che fanno cercare la differenza). La regola salvata non cambia: vale la prima
+ * che corrisponde, quindi unire due intervalli attigui e vicini nell'ordine dà lo stesso risultato.
+ */
+export function mergeSameSteps(rules: Rule[], kind: Thresholds): Rule[] {
+  const out: Rule[] = [];
+  for (const r of rules) {
+    const last = out.at(-1);
+    const a = last && rangeOf(last.when, kind);
+    const b = rangeOf(r.when, kind);
+    if (
+      !last ||
+      !a ||
+      !b ||
+      Math.max(a.gt, b.gt) > Math.min(a.lte, b.lte) ||
+      signature(last.steps) !== signature(r.steps)
+    ) {
+      out.push(r);
+      continue;
+    }
+    const lte = Math.max(a.lte, b.lte);
+    const gt = Math.min(a.gt, b.gt);
+    const upper = setBound({}, "lte", kind, lte === Infinity ? undefined : lte);
+    out[out.length - 1] = { ...last, when: setBound(upper, "gt", kind, gt === -Infinity ? undefined : gt) };
+  }
+  return out;
+}
+
 /** la frase del passo, «Devono firmare tutti: A, B» / «Ne basta uno fra: A, B»; con un ruolo solo, senza ripetere il nome; un solo nome senza ruolo: nessuna scelta da dire. */
 export function modeText(s: Step, names: string[], say: Say): string {
   if (names.length === 0) return "";
