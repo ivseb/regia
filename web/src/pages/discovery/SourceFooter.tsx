@@ -9,6 +9,7 @@ import { SaveError } from "./SaveError";
 export function SourceFooter({ d, source, versions }: { d: Desk; source: Source; versions: SourceText[] }) {
   const t = useN();
   const save = useSaveEntry(d);
+  const remove = useSaveEntry(d, () => d.go("sources"));
   const ref = { id: source.id, version: source.version };
   return (
     <div className="ds-stack ds-context">
@@ -46,11 +47,11 @@ export function SourceFooter({ d, source, versions }: { d: Desk; source: Source;
             label={t("delete")}
             question={t("source.delete")}
             busy={save.busy}
-            confirm={() => save.mutate({ action: "source_delete", ...ref }, { onSuccess: () => d.go("sources") })}
+            confirm={() => remove.mutate({ action: "source_delete", ...ref })}
           />
         </div>
       )}
-      <SaveError error={save.error} />
+      <SaveError error={remove.error ?? save.error} />
     </div>
   );
 }

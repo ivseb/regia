@@ -18,6 +18,7 @@ export function TopicPage({ d, topic }: { d: Desk; topic: Topic }) {
   const t = useN();
   const tr = useDoc();
   const save = useSaveEntry(d);
+  const remove = useSaveEntry(d, () => d.go("home"));
   const leads = d.view.leads.filter((l) => l.topic_id === topic.id);
   const linked = d.view.sources.filter((s) => s.kind !== "code" && materialOf(d, s.id).topic_id === topic.id);
   const states: TopicState[] = ["open", "undecided", "clear"];
@@ -46,7 +47,7 @@ export function TopicPage({ d, topic }: { d: Desk; topic: Topic }) {
           <span className="ds-pill">{t(`state.${topic.state}`)}</span>
         )}
       </div>
-      <SaveError error={save.error} />
+      <SaveError error={remove.error ?? save.error} />
       <section className="ds-stack">
         <div className="ds-line">
           <h3>{t("known")}</h3>
@@ -90,10 +91,7 @@ export function TopicPage({ d, topic }: { d: Desk; topic: Topic }) {
           question={t("topic.delete")}
           busy={save.busy}
           confirm={() =>
-            save.mutate(
-              { action: "topic_delete", notebook: { topic: { id: topic.id, rev: topic.rev } } },
-              { onSuccess: () => d.go("home") },
-            )
+            remove.mutate({ action: "topic_delete", notebook: { topic: { id: topic.id, rev: topic.rev } } })
           }
         />
       )}

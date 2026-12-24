@@ -235,3 +235,41 @@ test("Discovery · ordine, ipotesi, eliminazione, archivio e accesso d’ufficio
   await expect(admin.getByText("Come deve evolvere Regia")).toHaveCount(0);
   await admin.context().close();
 });
+
+test("Discovery · chi elimina ciò che sta guardando torna all’elenco, anche se la pagina si rilegge prima", async ({
+  page,
+}) => {
+  const { path, send } = await newNotebook(page);
+  const topic = await send("topic", { rev: 1, notebook: { topic: { title: "Cosa da togliere" } } });
+  await send("source", { kind: "note", title: "Nota da togliere", text: "Nota da togliere", consent: true });
+
+  // Il server elimina subito, ma la risposta arriva solo dopo che la rilettura ha già tolto la voce.
+  let answer = () => {};
+  await page.route("**/api/v1/discovery/*", async (route) => {
+    if (!/"(source|topic)_delete"/.test(route.request().postData() ?? "")) return route.fallback();
+    const response = await route.fetch();
+    await new Promise<void>((resolve) => {
+      answer = resolve;
+      void page.evaluate(() => document.dispatchEvent(new Event("visibilitychange", { bubbles: true })));
+    });
+    await route.fulfill({ response });
+  });
+  const removeHere = async () => {
+    await button(page, "Elimina").click();
+    await button(page, "Elimina").click();
+    await expect(desk(page)).toContainText("Questa voce non c’è più");
+    answer();
+    await expect(desk(page)).not.toContainText("Questa voce non c’è più");
+    await expect(page).not.toHaveURL(/item=/);
+  };
+
+  await page.goto(path + "&view=sources");
+  await button(page, /^Nota da togliere/).click();
+  await removeHere();
+  await expect(page).toHaveURL(/view=sources/);
+
+  await page.goto(path + "&view=home&item=" + topic.id);
+  await expect(desk(page).getByRole("heading", { name: "Cosa da togliere" })).toBeVisible();
+  await removeHere();
+  await expect(desk(page).getByText("Cosa da togliere")).toHaveCount(0);
+});

@@ -29,13 +29,16 @@ const rootKey = (d: Desk) => ["discovery", d.tenant, d.member, d.view.space.id];
  * Salva una voce del quaderno. La pagina è già aggiornata quando il salvataggio risulta concluso.
  * `busy` vale per ogni salvataggio in corso sulla stessa Discovery: un secondo comando partito prima
  * della rilettura avrebbe la revisione vecchia e verrebbe rifiutato come se l'avesse cambiata un altro.
+ * `done` parte prima della rilettura, e anche se la voce è già sparita dalla pagina: chi elimina la
+ * voce che sta guardando deve lasciarla da qui, perché il seguito di `mutate` si perde con la sua scheda.
  */
-export function useSaveEntry(d: Desk) {
+export function useSaveEntry(d: Desk, done?: () => void) {
   const cache = useQueryClient();
   const mutationKey = [...rootKey(d), "save"];
   const save = useSingleSubmission({
     mutationKey,
     mutationFn: (ch: Change) => send<Result>(d, ch),
+    onSuccess: done,
     onSettled: () => cache.invalidateQueries({ queryKey: rootKey(d) }),
   });
   return { ...save, busy: useIsMutating({ mutationKey }) > 0 };
