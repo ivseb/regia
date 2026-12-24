@@ -32,62 +32,63 @@ var ModuleDefs = []Module{
 	{
 		Key: "demand", Name: "Demand e portafoglio",
 		Description: "Richieste, valutazioni, graduatoria, roadmap, cruscotto, governance, finanza e portale dei richiedenti.",
-		Effect:      "Spariscono richieste, cruscotto, roadmap, graduatoria, governance, finanza e portale; le API della domanda rispondono 404.",
+		Effect:      "Spariscono richieste, cruscotto, roadmap, graduatoria, governance, finanza e portale.",
 		prefixes:    []string{"demand", "portfolio", "scorecards", "governance", "finance", "portal", "report", "status-reports", "dashboard", "reviews", "review-config", "impacts"},
 	},
 	{
 		Key: "projects", Name: "Progetti",
 		Description: "Progetti sopra le epiche: piano del PM con fasi, work package agili, a cascata o del fornitore, milestone e Panoramica.",
-		Effect:      "Spariscono progetti, piani e Panoramica; le API dei progetti rispondono 404.",
+		Effect:      "Spariscono progetti, piani e Panoramica.",
 		prefixes:    []string{"projects", "plan-items", "plan-phases", "plan-baselines", "change-requests", "progress-claims", "deliverables", "programs", "project-reports"},
 	},
 	{
 		Key: "work", Name: "Work e delivery",
 		Description: "Board dei team, backlog e sprint, il mio lavoro, timesheet e capacità.",
-		Effect:      "Spariscono board, backlog, il mio lavoro e timesheet; le API del lavoro rispondono 404.",
+		Effect:      "Spariscono board, backlog, il mio lavoro e timesheet.",
 		prefixes:    []string{"work"},
 	},
 	{
 		Key: "knowledge", Name: "Knowledge",
 		Description: "Spazi di documentazione, pagine, documenti controllati e conferme di lettura.",
-		Effect:      "Spariscono i documenti; le API di Knowledge rispondono 404.",
+		Effect:      "Spariscono i documenti.",
 		prefixes:    []string{"kb"},
 	},
 	{
 		Key: "devsecops", Name: "DevSecOps",
 		Description: "Rilasci, vulnerabilità, metriche di consegna, aderenza della pipeline, connettori GitHub, GitLab e Gitea.",
-		Effect:      "Spariscono pannello, vulnerabilità, metriche e aderenza; le API DevSecOps (anche quelle delle pipeline) rispondono 404.",
+		Effect:      "Spariscono pannello, vulnerabilità, metriche e aderenza, e Regia smette di ricevere i dati delle pipeline.",
 		prefixes:    []string{"devsecops", "suppliers", "supplier-assignments", "supplier-portal", "security-tests"},
 	},
 	{
 		Key: "grc", Name: "Conformità, rischi e incidenti",
 		Description: "Cataloghi normativi, controlli ed evidenze, rischi, fornitori ICT, incidenti e notifiche alle autorità.",
-		Effect:      "Spariscono conformità, rischi e incidenti; le loro API rispondono 404.",
+		Effect:      "Spariscono conformità, rischi e incidenti.",
 		prefixes:    []string{"grc", "risk", "risks", "risks.csv", "risk-config", "ict", "incidents", "regulatory-notifications", "privacy"},
 	},
 	{
 		Key: "architecture", Name: "Architettura",
 		Description: "Mappa delle applicazioni, capability, dipendenze, razionalizzazione e diagrammi.",
-		Effect:      "Spariscono mappa, capability e diagrammi; le loro API rispondono 404. Il catalogo delle applicazioni e degli asset resta in lettura, perché lo usano le altre aree.",
+		Effect:      "Spariscono mappa, capability e diagrammi. Il catalogo delle applicazioni e degli asset resta in lettura, perché lo usano le altre aree.",
 		prefixes:    []string{"architecture", "external-services"},
 	},
 	{
 		Key: "continuity", Name: "Continuità operativa",
 		Description: "BIA delle capability, RTO e RPO richiesti contro dichiarati, incoerenze lungo le dipendenze, piani di continuità e test di resilienza.",
-		Effect:      "Spariscono la scheda Continuità, il livello sulla mappa e i blocchi nelle applicazioni; le API della continuità rispondono 404. BIA e test restano come elementi.",
+		Effect:      "Spariscono la scheda Continuità, il livello sulla mappa e i blocchi nelle applicazioni. BIA e test restano come elementi.",
 		prefixes:    []string{"continuity"},
 	},
 	{
 		Key: "testing", Name: "Gestione dei test",
 		Description: "Piano dei test con casi, passi e cartelle, cicli su versione e ambiente, esecuzione passo per passo, bug dai passi, test automatici da JUnit e migrazione da ALM.",
-		Effect:      "Spariscono il piano dei test, i cicli e l'esecuzione; le API dei test rispondono 404. I casi restano come elementi; la certificazione e il gate continuano a leggere i risultati già registrati.",
+		Effect:      "Spariscono il piano dei test, i cicli e l'esecuzione. I casi restano come elementi; la certificazione e il gate continuano a leggere i risultati già registrati.",
 		prefixes:    []string{"testing"},
 	},
 }
 
 // sharedPrefixes sono le aree che servono a più moduli: rispondono finché almeno uno è acceso. Le
 // valutazioni, per esempio, fermano anche progetti e work package: se sparissero con la domanda,
-// quei controlli non si potrebbero più superare. Il primo modulo è quello del menu.
+// quei controlli non si potrebbero più superare. Il primo modulo è quello del menu. La chiave è il primo
+// pezzo del percorso o, quando solo una parte dell'area è comune, i primi due.
 var sharedPrefixes = map[string][]string{
 	"reviews":        {modules.Demand, modules.Projects},
 	"review-config":  {modules.Demand, modules.Projects},
@@ -101,6 +102,19 @@ var sharedPrefixes = map[string][]string{
 	"suppliers":            {modules.Devsecops, modules.Projects},
 	"supplier-assignments": {modules.Devsecops, modules.Projects},
 	"supplier-portal":      {modules.Devsecops, modules.Projects},
+	// Lo strumento dei test serve ai rilasci e alla gestione dei test, che si accendono da soli.
+	"devsecops/alm": {modules.Devsecops, modules.Testing},
+}
+
+// sharedBy dice a quali moduli serve l'area di un percorso, se serve a più d'uno.
+func sharedBy(path string) []string {
+	parts := strings.SplitN(strings.TrimPrefix(path, "/api/v1/"), "/", 3)
+	if len(parts) > 1 {
+		if mods, ok := sharedPrefixes[parts[0]+"/"+parts[1]]; ok {
+			return mods
+		}
+	}
+	return sharedPrefixes[parts[0]]
 }
 
 // RequestOff dice se la richiesta è di un'area spenta: il suo modulo lo è, e lo sono anche gli altri
@@ -110,8 +124,7 @@ func RequestOff(off map[string]bool, method, path string) bool {
 	if mod == "" || !off[mod] {
 		return false
 	}
-	seg, _, _ := strings.Cut(strings.TrimPrefix(path, "/api/v1/"), "/")
-	return !slices.ContainsFunc(sharedPrefixes[seg], func(m string) bool { return !off[m] })
+	return !slices.ContainsFunc(sharedBy(path), func(m string) bool { return !off[m] })
 }
 
 // ModuleByKey cerca una chiave nel catalogo dei moduli indipendentemente dallo stato di attivazione nell’organizzazione.

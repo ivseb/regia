@@ -108,6 +108,26 @@ func TestTenantModules(t *testing.T) {
 	}
 }
 
+// Lo strumento dei test si collega finché serve ai test o a DevSecOps; gli altri seguono DevSecOps.
+func TestTestToolFollowsEitherModule(t *testing.T) {
+	e := newSGEnv(t, "strumento-test")
+	admin := login(t, e.srv.URL, "admin@"+e.slug+".test", testPassword)
+	status := map[bool]int{true: http.StatusOK, false: http.StatusNotFound}
+	for _, c := range []struct{ devsecops, testing bool }{{true, true}, {true, false}, {false, true}, {false, false}} {
+		admin.do("PUT", "/api/v1/tenant/modules", map[string]any{"modules": map[string]bool{"devsecops": c.devsecops, "testing": c.testing}}, http.StatusOK)
+		admin.do("GET", "/api/v1/devsecops/alm/integrations", nil, status[c.devsecops || c.testing])
+		for _, other := range []string{"github", "gitlab", "gitea", "servicenow", "sonar"} {
+			admin.do("GET", "/api/v1/devsecops/"+other+"/integrations", nil, status[c.devsecops])
+		}
+	}
+	admin.do("PUT", "/api/v1/tenant/modules", map[string]any{"modules": map[string]bool{"testing": true}}, http.StatusOK)
+	made := admin.do("POST", "/api/v1/devsecops/alm/integrations", map[string]any{"name": "Prove", "base_url": "https://alm.example.com/qcbin", "auth": "apikey",
+		"client_id": "regia", "client_secret": "segreto-di-prova", "projects": []any{map[string]any{"domain": "QUALITA", "project": "Ordini"}}}, http.StatusCreated)
+	if made["id"] == "" {
+		t.Fatalf("collegamento non creato: %v", made)
+	}
+}
+
 func containsStr(s, sub string) bool {
 	for i := 0; i+len(sub) <= len(s); i++ {
 		if s[i:i+len(sub)] == sub {

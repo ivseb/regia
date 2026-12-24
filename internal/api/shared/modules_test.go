@@ -1,6 +1,7 @@
 package shared
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -43,6 +44,7 @@ func TestModuleForRequest(t *testing.T) {
 // Le aree comuni restano finché serve a un modulo acceso: a demand spento le valutazioni di un
 // progetto devono restare apribili, altrimenti il suo controllo non si supera più.
 func TestRequestOffSharedAreas(t *testing.T) {
+	const almPath = "/api/v1/devsecops/alm/integrations"
 	for _, c := range []struct {
 		name, path string
 		off        []string
@@ -54,6 +56,12 @@ func TestRequestOffSharedAreas(t *testing.T) {
 		{"richieste senza demand", "/api/v1/demand/requests", []string{"demand"}, true},
 		{"portale fornitori senza devsecops", "/api/v1/supplier-portal/work", []string{"devsecops"}, false},
 		{"piattaforma", "/api/v1/me", []string{"demand"}, false},
+		{"strumento dei test con i due moduli", almPath, nil, false},
+		{"strumento dei test senza devsecops", almPath, []string{"devsecops"}, false},
+		{"strumento dei test senza gestione dei test", almPath, []string{"testing"}, false},
+		{"strumento dei test senza nessuno dei due", almPath, []string{"devsecops", "testing"}, true},
+		{"gli altri strumenti senza devsecops", "/api/v1/devsecops/github/integrations", []string{"devsecops"}, true},
+		{"gli altri strumenti senza gestione dei test", "/api/v1/devsecops/github/integrations", []string{"testing"}, false},
 	} {
 		off := map[string]bool{}
 		for _, m := range c.off {
@@ -66,6 +74,15 @@ func TestRequestOffSharedAreas(t *testing.T) {
 	for p, mods := range sharedPrefixes {
 		if first := ModuleForRequest("GET", "/api/v1/"+p); first != mods[0] {
 			t.Errorf("area %s: il primo modulo è %q, il catalogo dice %q", p, mods[0], first)
+		}
+	}
+}
+
+// Chi sceglie se spegnere un modulo legge che cosa sparisce, non che cosa rispondono le API.
+func TestModuleEffectIsPlain(t *testing.T) {
+	for _, m := range ModuleDefs {
+		if m.Effect == "" || strings.Contains(m.Effect, "404") || strings.Contains(m.Effect, "API") {
+			t.Errorf("%s: %q", m.Key, m.Effect)
 		}
 	}
 }

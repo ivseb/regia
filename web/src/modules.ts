@@ -115,6 +115,8 @@ const SHARED_PATHS: [string, ModuleKey[]][] = [
   // Le classi di deroga valgono per i requisiti (richieste, progetti) e per vulnerabilità e piani di rimedio.
   ["/settings/waivers", ["demand", "projects", "devsecops"]],
   ["/external-services", ["architecture", "devsecops"]],
+  // Lo strumento dei test serve ai rilasci e alla gestione dei test, che si accendono da soli.
+  ["/settings/integrations/alm", ["devsecops", "testing"]],
 ];
 
 const under = (path: string, base: string) => path === base || path.startsWith(base + "/");
