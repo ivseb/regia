@@ -9,7 +9,7 @@ import { ErrorNote, Loading, SectionTitle, ago } from "../../components/ui";
 import { crumbs } from "../../lib/crumbs";
 import { useT } from "../../i18n/react";
 import { DevsecopsTabs } from "../../components/portfolio-ui";
-import { DecisionRow, ReleaseHistory, groupReleases } from "./GatePanel";
+import { DecisionRow, ReleaseHistory, groupReleases } from "./GateDecisionRow";
 import { environmentName } from "../../components/environments";
 
 type Group = { latest: DecisionView; older: DecisionView[] };

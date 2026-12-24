@@ -32,7 +32,7 @@ import {
 import { PageHeader } from "../../shell";
 import { ErrorNote, SectionTitle, Loading } from "../../components/ui";
 import { ConditionBuilder } from "../processEditor/ConditionBuilder";
-import { ReasonList, ResultBadge } from "./GatePanel";
+import { ReasonList, ResultBadge } from "./GateReasons";
 import { useT } from "../../i18n/react";
 import { Trans } from "../../i18n/Trans";
 import { tr } from "../../i18n/core";

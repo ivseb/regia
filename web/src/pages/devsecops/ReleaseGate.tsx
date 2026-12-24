@@ -9,7 +9,7 @@ import { gateBatches, gateIndex, type GateCoverage } from "./releaseGateChecks";
 import { gateApi, type GateAccepted, type GateReason, type ReleaseGate, type ReleaseGateItem } from "../../api/gateApi";
 import { useT } from "../../i18n/react";
 import { fmtDateTime } from "../../i18n/format";
-import { ReasonList } from "./GatePanel";
+import { ReasonList } from "./GateReasons";
 import { environmentName } from "../../components/environments";
 import { useFirst } from "./First";
 
