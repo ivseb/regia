@@ -11,6 +11,7 @@ import (
 
 	"regia/internal/modules/devsecops/metrics"
 	"regia/internal/modules/devsecops/pipeline"
+	"regia/internal/modules/requirements"
 	"regia/internal/platform/i18n"
 )
 
@@ -71,7 +72,19 @@ func TestFrasiInglesi(t *testing.T) {
 			}
 		}
 	}
+	missing := func(n int, label string) requirements.GateImpact {
+		im := requirements.GateImpact{Request: "DEM-3", RequestTtl: "Portale: seconda fase", Impact: "IMP-3", ImpactTtl: "Area"}
+		for range n {
+			im.Summary.Missing = append(im.Summary.Missing, requirements.MissingItem{Key: "REQ-1", Title: "Log", StatusLabel: label})
+		}
+		return im
+	}
+	three := missing(2, "Da accettare")
+	three.Summary.Missing = append(three.Summary.Missing, missing(1, "Da verificare").Summary.Missing...)
 	for it, en := range map[string]string{
+		missingRequirements(three):                       "Portale: seconda fase: 3 requirements are missing (2 to accept, 1 to verify).",
+		missingRequirements(missing(1, "Da realizzare")): "Portale: seconda fase: one requirement is missing, to build.",
+		missingRequirements(missing(4, "Da accettare")):  "Portale: seconda fase: 4 requirements are missing, to accept.",
 		summarize(&GateOutcome{Result: "fail", Reasons: []GateReason{{Status: "fail"}, {Status: "fail"}}}, "block"):                                                                                                                  "The release is blocked: 2 rules not met.",
 		summarize(&GateOutcome{Result: "warn", RawResult: "fail", Reasons: []GateReason{{Status: "fail"}}}, "warn"):                                                                                                                  "1 rule not met: the gate is in warning mode and does not block.",
 		summarize(&GateOutcome{Overridden: true, Reasons: []GateReason{{Status: "fail"}}}, "block"):                                                                                                                                  "Passed with an approved override (1 rule not met).",
@@ -118,5 +131,21 @@ func TestRuleChangesInEnglish(t *testing.T) {
 		`Class "Critiche", Licenze: from off to blocking`, `Class "Critiche", Segreti: warning`, `Class removed: "Vecchia"`, `Exposure field: "x" → "y"`}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("modifiche in inglese:\n%s", strings.Join(got, "\n"))
+	}
+}
+
+// Le decisioni già registrate tenevano nome, codici ed elenco in una riga: si leggono come le nuove, con i codici nel dettaglio.
+func TestShortenRecordedReasons(t *testing.T) {
+	rs := []GateReason{
+		{Kind: RuleRequirements, Message: "Portale clienti B2B · seconda fase · DEM-3, impatto «Frontend · Portale» · IMP-3: requisiti non verificati né in deroga: REQ-42 «Fornitori» (da accettare), R…"},
+		{Kind: RuleRequirements, Message: "Il modulo dei requisiti non è attivo."},
+		{Kind: RuleVulnerabilities, Message: "api 1.0: 1 CVE critica."},
+	}
+	localizeReasons(i18n.Default, rs)
+	if rs[0].Message != "Portale clienti B2B · seconda fase: ci sono requisiti da completare." || !strings.HasPrefix(rs[0].Detail, "DEM-3, impatto «Frontend") {
+		t.Errorf("motivo registrato: %q / %q", rs[0].Message, rs[0].Detail)
+	}
+	if rs[1].Detail != "" || rs[2].Detail != "" || rs[2].Message != "api 1.0: 1 CVE critica." {
+		t.Errorf("gli altri motivi non si toccano: %+v", rs[1:])
 	}
 }

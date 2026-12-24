@@ -191,7 +191,8 @@ func TestGateRelease(t *testing.T) {
 	if g1["result"] != "fail" || g1["mode"] != "block" || len(reasons) != 5 {
 		t.Fatalf("gate fail: %v", g1)
 	}
-	if reasons["requirements"]["status"] != "fail" || !strings.Contains(reasons["requirements"]["message"].(string), brKey) ||
+	if reasons["requirements"]["status"] != "fail" || !strings.Contains(reasons["requirements"]["message"].(string), "requisiti da accettare") ||
+		!strings.Contains(reasons["requirements"]["detail"].(string), brKey) ||
 		!strings.HasPrefix(reasons["requirements"]["url"].(string), "https://regia.example.test/e/"+brKey) {
 		t.Fatalf("motivo dei requisiti: %v", reasons["requirements"])
 	}
@@ -693,6 +694,13 @@ func TestGateRelease(t *testing.T) {
 		}
 		if !visible {
 			t.Fatal("blocco precedente ai limiti storici non visibile")
+		}
+		// Si cerca per parole di servizio, applicazione e ambiente, anche maiuscole; il conteggio segue la ricerca.
+		for q, want := range map[string]float64{"EXTRA-605": 1, "extra-605+prod": 1, "extra-605+nessuno": 0} {
+			found := view("gate/decisions?view=portfolio&limit=20&q=" + q)
+			if n := obj(found["page"])["total"]; n != want {
+				t.Errorf("ricerca %q: %v consegne, attese %v", q, n, want)
+			}
 		}
 		if obj(pg["page"])["total"].(float64) < 605 || obj(pg["page"])["blocks"].(float64) < 1 || len(list(pg["items"])) < 20 {
 			t.Fatalf("gruppi: %v", pg["page"])

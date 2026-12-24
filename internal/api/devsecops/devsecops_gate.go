@@ -226,7 +226,7 @@ func (s *Server) gateDecisions(w http.ResponseWriter, r *http.Request, p *auth.P
 			}
 		}
 		items, err := s.DevSecOps.Decisions(shared.LangCtx(r.Context(), tx, p), tx, shared.ActorOf(r, p), devsecops.DecisionFilter{
-			Application: q.Get("application"), Request: q.Get("request"), Change: q.Get("change"), Result: q.Get("result"), Limit: limit, Page: page})
+			Application: q.Get("application"), Request: q.Get("request"), Change: q.Get("change"), Result: q.Get("result"), Search: q.Get("q"), Limit: limit, Page: page})
 		if page != nil {
 			return pagedOut{Items: items, Page: page}, err
 		}

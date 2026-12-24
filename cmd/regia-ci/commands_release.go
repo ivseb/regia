@@ -213,7 +213,7 @@ func (a *app) cmdGate(args []string) int {
 		Overridden bool   `json:"overridden"`
 		URL        string `json:"url"`
 		Reasons    []struct {
-			Label, Status, Message, URL string
+			Label, Status, Message, Detail, URL string
 		} `json:"reasons"`
 	}
 	if err := json.Unmarshal(r.Corpo, &g); err != nil || (g.Result != "pass" && g.Result != "fail" && g.Result != "warn") {
@@ -236,6 +236,9 @@ func (a *app) cmdGate(args []string) int {
 			continue
 		}
 		fmt.Fprintf(a.out, "  - %s: %s %s\n", m.Label, m.Message, m.URL)
+		if m.Detail != "" {
+			fmt.Fprintf(a.out, "    %s\n", m.Detail)
+		}
 	}
 	if g.URL != "" {
 		fmt.Fprintf(a.out, "Dettaglio: %s\n", g.URL)

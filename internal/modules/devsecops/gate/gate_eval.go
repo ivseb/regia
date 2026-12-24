@@ -53,8 +53,9 @@ type GateReason struct {
 	Rule       string `json:"rule"` // id della regola
 	Kind       string `json:"kind"`
 	Label      string `json:"label"`
-	Status     string `json:"status"` // pass | warn | fail
-	Message    string `json:"message"`
+	Status     string `json:"status"`           // pass | warn | fail
+	Message    string `json:"message"`          // la frase che si legge: che cosa manca e quanto
+	Detail     string `json:"detail,omitempty"` // i nomi e i codici dietro la frase, per chi deve sistemarli
 	URL        string `json:"url,omitempty"`
 	Overridden bool   `json:"overridden,omitempty"`
 }

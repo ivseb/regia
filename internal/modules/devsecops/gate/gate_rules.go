@@ -66,8 +66,6 @@ func (s *Service) ruleRequirements(ctx context.Context, tx pgx.Tx, sys engine.Ac
 		}
 		return []GateReason{g.Reason(r, "pass", msg, "")}, nil
 	}
-	// Nome e codice insieme: «Portale clienti B2B · DEM-3, impatto
-	// «Frontend area riservata» · DEM-8: …», non solo «DEM-3 (DEM-8)».
 	open := []requirements.GateImpact{}
 	for _, im := range res.Impacts {
 		if !im.Summary.Ready {
@@ -81,8 +79,9 @@ func (s *Service) ruleRequirements(ctx context.Context, tx pgx.Tx, sys engine.Ac
 			out = append(out, g.Reason(r, "fail", otherImpacts(len(open)-4), s.requirementsLink(ctx, tx, open[i].Request, open[i].Impact, open[i].Summary.Missing)))
 			break
 		}
-		text := fmt.Sprintf("%s · %s, impatto «%s» · %s: %s", im.RequestTtl, im.Request, im.ImpactTtl, im.Impact, requirements.MissingMessage(im.Summary.Missing))
-		out = append(out, g.Reason(r, "fail", core.Clip(text, 300)+ellipsis(text, 300), s.requirementsLink(ctx, tx, im.Request, im.Impact, im.Summary.Missing)))
+		reason := g.Reason(r, "fail", missingRequirements(im), s.requirementsLink(ctx, tx, im.Request, im.Impact, im.Summary.Missing))
+		reason.Detail = missingDetail(im)
+		out = append(out, reason)
 	}
 	if len(out) == 0 { // per sicurezza: i motivi del modulo dei requisiti così come sono
 		for _, text := range res.Reasons {

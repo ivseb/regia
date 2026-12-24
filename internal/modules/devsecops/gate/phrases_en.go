@@ -68,6 +68,12 @@ func phrasesGateRequirements() [][2]string {
 		{"{x}: {n} requisiti senza applicazione, cioè non collegati a nessun impatto: il gate non li può verificare.", "{x}: {n} requirements without applicability, i.e. not linked to any impact: the gate cannot check them."},
 		{"… e un altro impatto con requisiti da completare.", "… and one more impact with requirements to complete."},
 		{"… e altri {n} impatti con requisiti da completare.", "… and {n} more impacts with requirements to complete."},
+		{"{x}: mancano {n} requisiti ({list}).", "{x}: {n} requirements are missing ({list})."},
+		{"{x}: mancano {n} requisiti {st}.", "{x}: {n} requirements are missing, {st}."},
+		{"{x}: manca un requisito {st}.", "{x}: one requirement is missing, {st}."},
+		{"da accettare", "to accept"}, {"da realizzare", "to build"}, {"da verificare", "to verify"},
+		{"{x}: ci sono requisiti da completare.", "{x}: there are requirements to complete."},
+		{"{n} da accettare", "{n} to accept"}, {"{n} da realizzare", "{n} to build"}, {"{n} da verificare", "{n} to verify"},
 		{"{req}, impatto «{imp}» · {key}: {x}", "{req}, impact “{imp}” · {key}: {x}"},
 		{"requisiti non verificati né in deroga: {x} e altri {n}", "requirements neither verified nor under exception: {x} and {n} more"},
 		{"requisiti non verificati né in deroga: {x}", "requirements neither verified nor under exception: {x}"},
@@ -296,8 +302,10 @@ func phrasesPipelineMetrics() [][2]string {
 
 // localizeReasons mette nella lingua di chi legge i motivi di una decisione.
 func localizeReasons(lang string, rs []GateReason) {
+	shorten(rs)
 	for i := range rs {
 		rs[i].Label, rs[i].Message = i18n.Phrase(lang, rs[i].Label), i18n.Phrase(lang, rs[i].Message)
+		rs[i].Detail = i18n.Phrase(lang, rs[i].Detail)
 	}
 }
 
