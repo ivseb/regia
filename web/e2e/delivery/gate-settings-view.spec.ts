@@ -111,7 +111,11 @@ test("ogni regola è una frase che dice tutto ciò che controlla; le spente sono
           max_age_days: 7,
         }),
         r("checks", { names: ["secrets", "test"] }),
-        r("window", { days: [1, 2, 3, 4, 5], from: "07:00", to: "20:00", tz: "Europe/Rome" }, "warn"),
+        r(
+          "window",
+          { days: [1, 2, 3, 4, 5], from: "07:00", to: "20:00", timezone: "Europe/Rome", blackouts: [] },
+          "warn",
+        ),
         r("requirements", {}, "block", false),
       ],
       override_enabled: true,
