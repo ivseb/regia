@@ -157,10 +157,16 @@ func (r *reader) item(row externalsql.ServicesRow, u *usage, deals map[string]ex
 	if !r.readsRegistry() {
 		x.Agreement.ProviderID, x.Agreement.Provider, x.Agreement.Contracts = "", "", 0
 	}
-	mine := me != "" && (row.OwnerID == me || asked && row.AskedToID == me)
+	mine := me != "" && (row.OwnerID == me || asked && row.AskedToID == me || x.onlyMine())
 	x.Edits = mine || manages(r.actor)
 	x.Yours = mine || slices.ContainsFunc(x.Uses, func(u Use) bool { return u.Yours })
 	return x
+}
+
+// onlyMine: nessuno ne risponde e lo usano solo applicazioni di chi guarda, quindi lo può descrivere senza chiedere. Se lo
+// usa anche qualcun altro decide chi cura il censimento, perché ciò che si scrive vale per tutti.
+func (x *Item) onlyMine() bool {
+	return x.OwnerID == "" && !x.Hidden && len(x.Loose) == 0 && len(x.Uses) > 0 && !slices.ContainsFunc(x.Uses, func(u Use) bool { return !u.Yours })
 }
 
 // link legge l'accordo dal registro dei fornitori, se il servizio è collegato e là c'è almeno un contratto.

@@ -53,7 +53,7 @@ type (
 // Do registra una decisione su un servizio e restituisce com'è dopo; con merge restituisce quello che resta.
 func (s *Service) Do(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in Step) (*Item, error) {
 	q := externalsql.New(tx)
-	row, err := s.lock(ctx, q, actor, id)
+	row, err := s.lock(ctx, tx, q, actor, id)
 	if err != nil {
 		return nil, err
 	}
@@ -169,7 +169,7 @@ func (s *Service) merge(ctx context.Context, tx pgx.Tx, q *externalsql.Queries, 
 	if err != nil {
 		return nil, err
 	}
-	target, err := s.lock(ctx, q, actor, into)
+	target, err := s.lock(ctx, tx, q, actor, into)
 	if err != nil {
 		return nil, err
 	}

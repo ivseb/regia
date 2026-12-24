@@ -205,6 +205,10 @@ func (p *postureEnv) externalLead(t *testing.T) {
 			t.Errorf("senza leggere il catalogo si vede solo ciò che riguarda le proprie applicazioni: %v", x["name"])
 		}
 	}
+	// Lo usano solo le sue applicazioni e nessuno ne risponde: lo descrive senza chiedere.
+	a.outsider.do("PATCH", externalsPath+"/"+id, map[string]any{"name": "Mappe", "way": "page", "data_level": "none", "purpose": "Mostra le sedi"}, http.StatusOK)
+	a.dso.do("PUT", externalsPath+"/"+id+"/uses/"+p.appID, nil, http.StatusOK)
+	a.outsider.doRaw("PATCH", externalsPath+"/"+id, map[string]any{"name": "Altro", "way": "page"}).expect(t, http.StatusForbidden)
 	use := externalsPath + "/" + id + "/uses/"
 	a.outsider.do("DELETE", use+p.webApp, nil, http.StatusOK)
 	a.dso.do("PUT", use+p.appID, nil, http.StatusOK)

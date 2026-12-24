@@ -73,7 +73,7 @@ func (in *Input) clean() error {
 	return err
 }
 
-// Create aggiunge un servizio. Chi guida un team può farlo per le sue applicazioni, e ne risponde se non indica altri.
+// Create aggiunge un servizio. Chi guida un team può farlo per le sue applicazioni.
 func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, in Input) (*Item, error) {
 	q := externalsql.New(tx)
 	if err := in.clean(); err != nil {
@@ -116,7 +116,7 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, in 
 // Update descrive un servizio; uno trovato da una pipeline da qui in poi è censito.
 func (s *Service) Update(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in Input) (*Item, error) {
 	q := externalsql.New(tx)
-	if _, err := s.lock(ctx, q, actor, id); err != nil {
+	if _, err := s.lock(ctx, tx, q, actor, id); err != nil {
 		return nil, err
 	}
 	if err := in.clean(); err != nil {
@@ -195,7 +195,7 @@ func activeMember(ctx context.Context, q *externalsql.Queries, field, id string)
 }
 
 // lock blocca il servizio per chi lo cambia: chi cura il censimento, chi ne risponde e la persona a cui è stato chiesto.
-func (s *Service) lock(ctx context.Context, q *externalsql.Queries, actor engine.Actor, id string) (externalsql.LockServiceRow, error) {
+func (s *Service) lock(ctx context.Context, tx pgx.Tx, q *externalsql.Queries, actor engine.Actor, id string) (externalsql.LockServiceRow, error) {
 	if !engine.IsUUID(id) {
 		return externalsql.LockServiceRow{}, engine.ErrNotFound
 	}
@@ -206,11 +206,14 @@ func (s *Service) lock(ctx context.Context, q *externalsql.Queries, actor engine
 	if err != nil {
 		return row, err
 	}
-	me := actor.MemberID
-	if !manages(actor) && (me == "" || row.OwnerID != me && row.AskedTo != me) {
+	if manages(actor) {
+		return row, nil
+	}
+	x, err := s.one(ctx, tx, actor, id)
+	if errors.Is(err, engine.ErrNotFound) || err == nil && !x.Edits {
 		return row, engine.ErrForbidden
 	}
-	return row, nil
+	return row, err
 }
 
 // addUse registra che un'applicazione usa il servizio: lo dice chi cura il censimento o chi risponde dell'applicazione.

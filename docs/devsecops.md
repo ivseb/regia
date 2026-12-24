@@ -80,7 +80,7 @@ L'elenco è diviso per che cosa serve adesso:
 
 Che cosa si può fare:
 
-- **Aggiorna la scheda**: lo fa chi amministra Architettura o DevSecOps, chi risponde del servizio, chi risponde di un'applicazione che lo usa.
+- **Aggiorna la scheda**: lo fa chi amministra Architettura o DevSecOps, chi risponde del servizio, la persona a cui è stato chiesto. Se nessuno ne risponde e lo usano solo le tue applicazioni, lo puoi descrivere tu.
 - **Chiedi a qualcuno**: la persona riceve un avviso. Quando non manca più niente la richiesta si chiude da sola e chi l'ha fatta riceve un avviso.
 - **Va bene così**: serve un motivo, che resta scritto. Vale per ciò che manca oggi: se domani manca altro, il servizio torna da sistemare.
 - **Non si usa più**: se una pipeline lo trova ancora torna fra quelli da sistemare; se non lo trova più, la pagina dice da quale giorno.
