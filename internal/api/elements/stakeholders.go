@@ -390,7 +390,7 @@ func (s *Server) applyStakeholder(ctx context.Context, tx pgx.Tx, actor engine.A
 		if _, err := s.Projects.SetManager(ctx, tx, actor, el.ID, in.MemberID, 0); err != nil {
 			return false, err
 		}
-		if err := s.docRolesChanged(ctx, tx, actor, el); err != nil {
+		if err := s.projectRolesChanged(ctx, tx, actor, el); err != nil {
 			return false, err
 		}
 		return reason == "", nil
@@ -398,7 +398,7 @@ func (s *Server) applyStakeholder(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err := engine.SetStakeholder(ctx, tx, actor, el.ID, role, in.MemberID, in.GroupID, replace); err != nil {
 		return false, err
 	}
-	return false, s.docRolesChanged(ctx, tx, actor, el)
+	return false, s.projectRolesChanged(ctx, tx, actor, el)
 }
 
 // removeElementStakeholder toglie un ruolo dell'elemento alla persona (`member_id`) o al gruppo (`group_id`) indicati.
@@ -465,9 +465,17 @@ func roleReasonOf(reason string, needed bool) (string, error) {
 	return reason, nil
 }
 
-// docRolesChanged: un ruolo del progetto è cambiato; i documenti del piano nati senza quel ruolo lo ricevono.
-func (s *Server) docRolesChanged(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element) error {
-	if s.DocumentPlan == nil || el.TypeKey != projects.TypeProject {
+// projectRolesChanged: un ruolo del progetto è cambiato; i documenti del piano e le valutazioni nati senza quel ruolo lo ricevono.
+func (s *Server) projectRolesChanged(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element) error {
+	if el.TypeKey != projects.TypeProject {
+		return nil
+	}
+	if s.Reviews != nil {
+		if err := s.Reviews.RolesChanged(ctx, tx, actor, el.ID); err != nil {
+			return err
+		}
+	}
+	if s.DocumentPlan == nil {
 		return nil
 	}
 	return s.DocumentPlan.RolesChanged(ctx, tx, actor, el.ID)

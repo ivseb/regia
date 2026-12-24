@@ -345,6 +345,12 @@ func (s *Server) projectFromRequest(w http.ResponseWriter, r *http.Request, p *a
 		if err != nil {
 			return nil, err
 		}
+		// Il PM scelto qui arriva dopo la nascita del progetto: le valutazioni già aperte passano a lui.
+		if created && s.Reviews != nil {
+			if err := s.Reviews.RolesChanged(r.Context(), tx, shared.ActorOf(r, p), el.ID); err != nil {
+				return nil, err
+			}
+		}
 		return createdOut{Project: el, Created: created}, nil
 	})
 }

@@ -110,6 +110,7 @@ func TestProjectAssessments(t *testing.T) {
 	admin := login(t, srv.URL, "admin@"+slug+".test", testPassword)
 	sec := login(t, srv.URL, "sec@"+slug+".test", testPassword)
 	lead := login(t, srv.URL, "lead@"+slug+".test", testPassword)
+	arcUser := login(t, srv.URL, "arc@"+slug+".test", testPassword)
 	list := func(v any) []any { l, _ := v.([]any); return l }
 	obj := func(v any) map[string]any { m, _ := v.(map[string]any); return m }
 
@@ -219,6 +220,28 @@ func TestProjectAssessments(t *testing.T) {
 	}
 	opened := admin.do("POST", "/api/v1/elements/"+pk+"/reviews", map[string]any{"type": "project_compliance_opinion"}, http.StatusCreated)
 	compKey := obj(opened["review"])["key"].(string)
+	// Le valutazioni nate senza project manager sono di chi le ha aperte: quando lo si nomina passano a lui,
+	// e quella dell'applicazione resta al responsabile del team, che ha la precedenza.
+	ownerOf := func(key string) []string {
+		var out []string
+		for _, x := range list(admin.do("GET", "/api/v1/reviews/"+key, nil, http.StatusOK)["stakeholders"]) {
+			if m := obj(x); m["role"] == "review_owner" {
+				out = append(out, m["name"].(string))
+			}
+		}
+		return out
+	}
+	if got := ownerOf(compKey); slices.Equal(got, []string{"arc"}) {
+		t.Fatalf("il parere è già del project manager: %v", got)
+	}
+	before := ownerOf(secKey)
+	admin.do("PUT", "/api/v1/elements/"+pk+"/stakeholders/project_manager", map[string]any{"member_id": arcUser.member, "reason": "Nomina del project manager"}, http.StatusOK)
+	if got := ownerOf(compKey); !slices.Equal(got, []string{"arc"}) {
+		t.Fatalf("dopo la nomina il parere lo compila %v, atteso il project manager", got)
+	}
+	if got := ownerOf(secKey); !slices.Equal(got, before) {
+		t.Fatalf("la valutazione dell'applicazione è passata da %v a %v", before, got)
+	}
 	// Il tipo sulla richiesta non si apre sul progetto.
 	admin.do("POST", "/api/v1/elements/"+pk+"/reviews", map[string]any{"type": "security_review"}, http.StatusUnprocessableEntity)
 

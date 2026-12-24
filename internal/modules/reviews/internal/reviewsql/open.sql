@@ -38,6 +38,24 @@ select app_tenant(), sqlc.arg(element_id)::uuid, r.id, sqlc.narg(member_id)::uui
 insert into role_assignments (tenant_id, element_id, role_id, holder_unit_id)
 select app_tenant(), sqlc.arg(element_id)::uuid, r.id, sqlc.arg(unit_id)::uuid from roles r where r.key = sqlc.arg(role)::text on conflict do nothing;
 
+-- name: FallbackOwnedReviews :many
+-- Le valutazioni del progetto non ancora iniziate la cui compilazione è toccata a chi le ha aperte, perché nessuno
+-- aveva ancora uno dei ruoli previsti dal tipo.
+select x.element_id::text as review_id, coalesce(x.work_package_id::text, '')::text as work_package_id, t.owner_roles, e.reporter_id::text as opener_id
+from ext_review x
+join review_types t on t.tenant_id = x.tenant_id and t.id = x.review_type_id
+join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
+join role_assignments sh on sh.tenant_id = x.tenant_id and sh.element_id = x.element_id and sh.member_id = e.reporter_id
+join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = sqlc.arg(owner_role)::text
+where x.project_id = sqlc.arg(project_id)::uuid and x.superseded_by is null and o.category = 'todo'
+order by e.number;
+
+-- name: RemoveMemberRole :exec
+delete from role_assignments sh using roles r
+where r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = sqlc.arg(role)::text
+  and sh.element_id = sqlc.arg(element_id)::uuid and sh.member_id = sqlc.arg(member_id)::uuid;
+
 -- name: OwnerAndCompilerHolders :many
 select sh.member_id, sh.group_id from role_assignments sh
 join roles ro on ro.tenant_id = sh.tenant_id and ro.id = sh.role_id
