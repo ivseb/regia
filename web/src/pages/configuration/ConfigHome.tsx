@@ -130,16 +130,10 @@ export function ConfigHome() {
         {!cerca && (
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
             <div className="flex flex-col gap-6">
-              {admin && (
-                <Link className="btn justify-self-start" to="/settings/setup" search={{ tab: "guide" }}>
-                  {t("setupGuide.openGuide")}
-                </Link>
-              )}
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2" data-testid="config-ingressi">
                 {admin && (
                   <Link
                     to="/settings/setup"
-                    search={{ tab: "steps" }}
                     className="flex min-h-11 flex-col gap-1 border border-hair p-3 text-fg no-underline hover:border-rule hover:text-accent"
                     data-testid="ingresso-avvio"
                   >

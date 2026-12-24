@@ -28,6 +28,7 @@ const (
 
 // Funzioni del pacchetto core che il resto di Regia usa attraverso il modulo.
 var (
+	DoraChosen          = core.DoraChosen
 	HasOwnRegisterItems = core.HasOwnRegisterItems
 	MatrixName          = core.MatrixName
 	SetDoraApplies      = core.SetDoraApplies

@@ -484,7 +484,7 @@ function Empty({ canEdit }: { canEdit: boolean }) {
           </Link>
           <Link
             to="/settings/setup"
-            search={{ tab: "models" }}
+            search={{ tab: "start" }}
             className="touch-44 inline-flex items-center text-accent underline"
           >
             {tr("work.vuoti.conformita.modello")}

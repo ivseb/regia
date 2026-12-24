@@ -39,7 +39,7 @@ func (s *Server) launchTasks(w http.ResponseWriter, r *http.Request, p *auth.Pri
 				return nil, err
 			}
 			if n != 1 {
-				return nil, staleGuide()
+				return nil, engine.InvalidCode("validation.setup.stale", "revision", "Configurazione aggiornata da un altro utente. Ricarica prima di continuare.")
 			}
 			if err = setupAudit(ctx, tx, r, p, "setup.step.assignment", assignmentPayload{Owner: in.Owner, State: in.State, Revision: in.Revision}); err != nil {
 				return nil, err

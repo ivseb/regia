@@ -3,108 +3,142 @@ import type { Translation } from "../types";
 import type it from "../it/settings-first-setup";
 
 export default {
-  "settings.avvio.gapsAction": "Assign uncovered tasks",
-  "settings.avvio.gapsTitle": "People invited, tasks to assign",
+  "settings.avvio.intro":
+    "The steps to set the organization up. The system works out their status from what is really there: there is nothing to tick.",
+  "settings.avvio.now": "Now",
+  "settings.avvio.skip": "Fine as it is for now",
+  "settings.avvio.resume": "Resume",
+
+  "settings.avvio.start.question": "How do you want to work in {org}?",
+  "settings.avvio.start.hint":
+    "Choose what looks most like you: processes, committees and parts of the product set themselves up. You see what changes before confirming, and you can adapt everything afterwards.",
+  "settings.avvio.start.regulated.title": "Requests, projects and releases with controls",
+  "settings.avvio.start.regulated.text":
+    "Reviews, documents, committees and release gates, stricter the more an application matters. For those who must account for how they work.",
+  "settings.avvio.start.standard.title": "Requests and projects, the simple way",
+  "settings.avvio.start.standard.text":
+    "A request is approved with its budget and becomes a project. Add controls when you need them.",
+  "settings.avvio.start.team.title": "Just one team's work",
+  "settings.avvio.start.team.text": "A board with To do, In progress and Done. No requests, budgets or regulations.",
+  "settings.avvio.start.finance": "We are a bank or an insurer",
+  "settings.avvio.start.financeText": "Adds DORA and NIS2, with texts to be verified.",
+  "settings.avvio.start.preview": "See what gets set up",
+  "settings.avvio.start.empty": "Start from scratch",
+  "settings.avvio.start.previewTitle": "Here is what gets set up",
+  "settings.avvio.start.previewText":
+    "Nothing already there is deleted or overwritten. What gets created stays: there is no “Undo” button, but you can edit or archive it.",
+  "settings.avvio.start.apply": "Set up the organization",
+  "settings.avvio.start.back": "Change the answer",
+  "settings.avvio.start.next": "Go to the next steps",
+  "settings.avvio.start.add": "Add another starting point",
+
+  "settings.setup.skipped": "Set aside: fine as it is for now.",
+  "settings.setup.reason.uncovered_roles": {
+    one: "{count} person besides you, but {gaps} tasks still have nobody.",
+    other: "{count} people besides you, but {gaps} tasks still have nobody.",
+  },
+  "settings.setup.reason.uncovered_roles.action": "Assign the tasks",
+  "settings.setup.reason.unstaffed": {
+    one: "{count} committee has fewer than two people.",
+    other: "{count} committees have fewer than two people.",
+  },
+  "settings.setup.reason.unstaffed.action": "Put people on the committees",
+  "settings.setup.reason.unverified": {
+    one: "{count} regulation has texts nobody has verified yet.",
+    other: "{count} regulations have texts nobody has verified yet.",
+  },
+  "settings.setup.reason.unverified.action": "Verify the texts",
+  "settings.setup.step.start.title": "Starting point",
+  "settings.setup.step.start.why": "Processes, committees and the parts of the product that are on depend on it.",
+  "settings.setup.step.start.todo": "To be chosen.",
+  "settings.setup.step.start.done": "Started with “{name}”.",
+  "settings.setup.step.start.action": "Choose",
+  "settings.setup.step.start.review": "What it brought in",
+  "settings.setup.step.modules.title": "Parts of the product that are on",
+  "settings.setup.step.modules.why": "Keep on only the ones you use: the others disappear from menus and search.",
+  "settings.setup.step.modules.todo": "The starting ones are on.",
+  "settings.setup.step.modules.done": { one: "{count} part on.", other: "{count} parts on." },
+  "settings.setup.step.modules.action": "Choose",
+  "settings.setup.step.modules.review": "Change",
+  "settings.setup.step.people.title": "Add people",
+  "settings.setup.step.people.why":
+    "Without people nobody can make requests or approve them. Invite them one by one or upload a list.",
+  "settings.setup.step.people.todo": "For now it is just you.",
+  "settings.setup.step.people.done": { one: "{count} person besides you.", other: "{count} people besides you." },
+  "settings.setup.step.people.action": "Add people",
+  "settings.setup.step.people.review": "See people",
+  "settings.setup.step.team.title": "Divisions and teams",
+  "settings.setup.step.team.why":
+    "Divisions say whose requests and budgets they are; teams do the work, each with its own board.",
+  "settings.setup.step.team.todo": "No team.",
+  "settings.setup.step.team.done": { one: "{count} team.", other: "{count} teams." },
+  "settings.setup.step.team.action": "Draw the org chart",
+  "settings.setup.step.team.review": "See the org chart",
+  "settings.setup.step.bodies.title": "Approvers and committees",
+  "settings.setup.step.bodies.why": "Who decides on requests, risks and changes, and who sits on each committee.",
+  "settings.setup.step.bodies.todo": "No committee.",
+  "settings.setup.step.bodies.done": {
+    one: "{count} committee, with its people.",
+    other: "{count} committees, with their people.",
+  },
+  "settings.setup.step.bodies.action": "Create a committee",
+  "settings.setup.step.bodies.review": "See the committees",
+  "settings.setup.step.budget.title": "This year's budget",
+  "settings.setup.step.budget.why": "You need an open fiscal year with its ceiling: requests are funded from there.",
+  "settings.setup.step.budget.todo": "No open fiscal year.",
+  "settings.setup.step.budget.done": { one: "{count} open fiscal year.", other: "{count} open fiscal years." },
+  "settings.setup.step.budget.action": "Open the fiscal year",
+  "settings.setup.step.budget.review": "See the budget",
+  "settings.setup.step.regulations.title": "Regulations",
+  "settings.setup.step.regulations.why":
+    "Choose the regulations that concern you and verify the texts: the starting ones are summaries and not authoritative.",
+  "settings.setup.step.regulations.todo": "No regulation chosen.",
+  "settings.setup.step.regulations.done": {
+    one: "{count} regulation verified.",
+    other: "{count} regulations verified.",
+  },
+  "settings.setup.step.regulations.action": "Choose the regulations",
+  "settings.setup.step.regulations.review": "See the regulations",
+  "settings.setup.step.code.title": "Code and vulnerabilities",
+  "settings.setup.step.code.why": "Connect GitHub, Gitea or GitLab: Regia reads your applications' releases and scans.",
+  "settings.setup.step.code.todo": "No code connection.",
+  "settings.setup.step.code.done": { one: "{count} code connection.", other: "{count} code connections." },
+  "settings.setup.step.code.action": "Connect the code",
+  "settings.setup.step.code.review": "See the connections",
+  "settings.setup.step.trial.title": "Try it with a mock request",
+  "settings.setup.step.trial.why":
+    "Checks that a request reaches those who decide, with the real people and rules. Nothing is left behind.",
+  "settings.setup.step.trial.todo": "Best done last.",
+  "settings.setup.step.trial.done": "The trial succeeded.",
+  "settings.setup.step.trial.action": "Run the trial",
+  "settings.setup.step.trial.review": "Run it again",
+  "settings.setup.step.start.empty": "Started from scratch.",
+  "settings.setup.step.start.none": "The organization is already in use: no need to choose one.",
+  "settings.setup.step.trial.real": "There are real requests already.",
+
   "settings.avvio.path": "configuration / start here",
   "settings.avvio.title": "Start here",
   "settings.avvio.nav": "Start here",
-  "settings.avvio.tab.steps": "Steps",
-  "settings.avvio.tab.models": "Templates",
-  "settings.avvio.tab.applied": "What is applied",
 
-  "settings.avvio.intro":
-    "The steps to set the organization up. The system works out the status of each step from what is really there: there is nothing to tick.",
   "settings.avvio.progress": "{done} of {total} steps done",
   "settings.avvio.stato.fatto": "done",
   "settings.avvio.stato.dafare": "to do",
   "settings.avvio.stato.creato": "Created",
   "settings.avvio.stato.nuovo": "New",
   "settings.avvio.stato.presente": "Already there",
-  "settings.avvio.nonServe": "Not needed: the module is off.",
-  "settings.avvio.open": "Open: {name}",
-  "settings.avvio.review": "Review",
-  "settings.avvio.vai": "Go",
-  "settings.avvio.seeModels": "Start from a template",
   "settings.avvio.reclose": "Close «Start here»",
   "settings.avvio.reclosed": "«Start here» is closed.",
   "settings.avvio.riapri": "Reopen",
-  "settings.avvio.recloseAfter": "You can close it once every step is done.",
   "settings.avvio.striscia.testo": "Start here: {done} of {total} steps done.",
   "settings.avvio.striscia.open": "Open",
 
-  "settings.setup.step.organization.title": "Organization and language",
-  "settings.setup.step.organization.text":
-    "Choose the organization's language: the names of types, phases and processes are created in it.",
-  "settings.setup.step.organization.done": "The organization's language is chosen.",
-  "settings.setup.step.organization.todo": "Not chosen yet: for now it is Italian.",
-  "settings.setup.step.modules.title": "Modules chosen",
-  "settings.setup.step.modules.text":
-    "Keep on only the parts of the product you use: the others disappear from menus and search.",
-  "settings.setup.step.modules.done": "The modules have been chosen.",
-  "settings.setup.step.modules.todo": "For now every module is on.",
-  "settings.setup.step.people.title": "People invited",
-  "settings.setup.step.people.text": "Invite your colleagues and give each one the right role.",
-  "settings.setup.step.people.done": {
-    one: "{count} person besides you.",
-    other: "{count} people besides you.",
-  },
-  "settings.setup.step.people.gaps": {
-    one: "{count} person besides you, but {gaps} actions still have nobody to do them: give the role in “Who does what”.",
-    other:
-      "{count} people besides you, but {gaps} actions still have nobody to do them: give the role in “Who does what”.",
-  },
-  "settings.setup.step.people.todo": "For now it is just you.",
-  "settings.setup.step.team.title": "Teams",
-  "settings.setup.step.team.text": "Create the teams that do the work: each one has its own board.",
-  "settings.setup.step.team.done": { one: "{count} team.", other: "{count} teams." },
-  "settings.setup.step.team.todo": "No team: the board has nowhere to show the work.",
-  "settings.setup.step.process.title": "Request process",
-  "settings.setup.step.process.text":
-    "Look at the phases a request goes through to reach a decision and adapt them to the way you work.",
-  "settings.setup.step.process.done": "The process has been adapted or confirmed.",
-  "settings.setup.step.process.todo":
-    "You are using the starting process: review it, adapt it or start from a template.",
-  "settings.setup.step.bodies.title": "Governance bodies",
-  "settings.setup.step.bodies.text": "The committees that decide: who sits on them and what they answer for.",
-  "settings.setup.step.bodies.done": { one: "{count} governance body.", other: "{count} governance bodies." },
-  "settings.setup.step.bodies.todo": "There is only the investment committee, with you in it.",
-  "settings.setup.step.regulations.title": "Applicable regulations",
-  "settings.setup.step.regulations.text":
-    "Load the regulatory catalogs that concern you and decide which requirements apply to you.",
-  "settings.setup.step.regulations.done": { one: "{count} regulation loaded.", other: "{count} regulations loaded." },
-  "settings.setup.step.regulations.todo": "No regulation loaded.",
-  "settings.setup.step.code.title": "Code and vulnerabilities",
-  "settings.setup.step.code.text":
-    "Connect GitHub, Gitea or GitLab: Regia reads releases and scans, and “Get vulnerabilities ready” tells you, application by application, what is missing.",
-  "settings.setup.step.code.done": { one: "{count} code integration.", other: "{count} code integrations." },
-  "settings.setup.step.code.todo": "No repository connected yet.",
-  "settings.setup.step.request.title": "First request",
-  "settings.setup.step.request.text": "Enter a real request to try the path from submission to decision.",
-  "settings.setup.step.request.done": { one: "{count} request entered.", other: "{count} requests entered." },
-  "settings.setup.step.request.todo": "No request yet.",
-
-  "settings.avvio.modelli.intro":
-    "A template brings in, in one go, what a type of company needs: modules, processes, governance bodies and regulations. Before applying it you see exactly what it creates; it deletes and overwrites nothing that is already there.",
   "settings.avvio.modello.bank_insurance.nome": "Bank or insurer",
-  "settings.avvio.modello.bank_insurance.testo":
-    "DORA, NIS2, committees and IT risks. Uses compliance, DevSecOps and architecture together.",
   "settings.avvio.modello.software_house.nome": "Software house",
-  "settings.avvio.modello.software_house.testo": "Product, releases and pipeline security. Available soon.",
   "settings.avvio.modello.sme.nome": "Small business",
-  "settings.avvio.modello.sme.testo": "Few people and few processes: the minimum to get going. Available soon.",
   "settings.avvio.modello.public_sector.nome": "Public administration",
-  "settings.avvio.modello.public_sector.testo": "AgID rules, procedures and transparency. Available soon.",
   "settings.avvio.modello.consultant.nome": "Consultant or firm",
-  "settings.avvio.modello.consultant.testo": "Several clients, each with its own space. Available soon.",
-  "settings.avvio.incoming": "Coming soon",
-  "settings.avvio.applicato": "Applied",
-  "settings.avvio.anteprima": "See what it creates",
-  "settings.avvio.closePreview": "Close the preview",
-  "settings.avvio.applica": "Apply the template",
   "settings.avvio.applicazione": "Applying…",
-  "settings.avvio.deletesNothing": "It deletes and overwrites nothing that is already there.",
   "settings.avvio.backToSteps": "Back to the steps",
-  "settings.avvio.seeApplied": "See what is applied",
   "settings.avvio.willCreate": "Applying it creates {new} objects; {present} are already there and stay as they are.",
   "settings.avvio.fatto": "Done: {new} objects created, {present} were already there.",
   "settings.avvio.toVerify": "To be verified",
@@ -120,8 +154,6 @@ export default {
   "settings.avvio.kind.review_type": "Review types",
   "settings.avvio.kind.version": "New process versions",
   "settings.avvio.modello.lean_demand.nome": "Lean demand, reviews in the project",
-  "settings.avvio.modello.lean_demand.testo":
-    "The request decides what to do and the budget with a rough estimate; security, architecture, privacy and compliance are reviewed on the project and on each application it touches. Publishes new process versions: requests already started stay on their path.",
   "settings.avvio.kind.setting": "Settings",
   "settings.avvio.kind.plan_template": "Plan templates",
   "settings.avvio.kind.document_plan": "Document plan",
@@ -132,8 +164,6 @@ export default {
   "settings.avvio.kind.change_model": "Standard change models",
   "settings.avvio.kind.agenda": "Agenda windows",
   "settings.avvio.modello.regulated_sdlc.nome": "Regulated SDLC",
-  "settings.avvio.modello.regulated_sdlc.testo":
-    "Annual demand, reviews on the project, a document plan by project size, change and CAB only when needed, security by class. Sample content: import your own questionnaires and catalog.",
 
   "settings.avvio.applicato.intro":
     "Everything that came from a template or from the starting package, and its state now. A modified process can be put back to its original: you first see what changes.",
@@ -176,48 +206,7 @@ export default {
   "settings.avvio.passaggio": "Transition",
   "settings.avvio.gate": "Checks",
   "settings.avvio.regola": "Rule",
-  "settings.avvio.stato.starting": "starter content, to review",
-  "settings.setup.step.starter":
-    "Starter content, to review: something is already there, brought by a template or created with the organisation, and nobody has looked at it yet.",
-  "settings.setup.step.bodies.starter": {
-    one: "Starter content, to review: {count} body, but nobody is in it apart from you.",
-    other: "Starter content, to review: {count} bodies, but nobody is in them apart from you.",
-  },
-  "settings.avvio.fineAsIs": "It's fine as it is",
-  "settings.avvio.fineAsIsFor": "It's fine as it is: {name}",
-  "settings.avvio.zero.title": "Start from a template or from scratch",
-  "settings.avvio.zero.text":
-    "A template brings modules, processes, bodies and standards for a type of company in one go, and you adapt it afterwards. Or start from scratch and do the steps below one by one.",
-  "settings.avvio.zero.fatto": "You applied “{name}”: the steps below are the ones left to complete.",
-  "settings.avvio.zero.choose": "Choose a template",
-  "settings.avvio.ora.title": "Do this now",
-  "settings.avvio.ora.intro": "In this order: first the people in roles and teams, then spaces, processes and reviews.",
   "settings.avvio.groupCount": "{new} new · {present} already there",
-  "settings.avvio.riga.cambia": "In your work",
-  "settings.avvio.riga.somma": "With other templates",
-  "settings.avvio.riga.indietro": "Going back",
-  "settings.avvio.indietro":
-    "There is no “Undo” button: a template deletes and overwrites nothing, but what it creates stays. New objects can be archived or edited by hand; a changed process can be restored to the original from “What is applied”.",
-  "settings.avvio.modello.bank_insurance.cambia":
-    "Turns on compliance, DevSecOps and architecture, loads DORA and NIS2 (texts to be checked) and creates four committees: ICT risk, information security, architecture and change (CAB).",
-  "settings.avvio.modello.bank_insurance.somma":
-    "It adds up with the others: what is already there stays as it is. It is the template for the sector's standards and committees; the development process comes with “Regulated SDLC”. The shared change committee (CAB) is not duplicated.",
-  "settings.avvio.modello.lean_demand.cambia":
-    "Moves the security, architecture, privacy and compliance reviews from the request to the project, with new process versions: requests already started stay on their path.",
-  "settings.avvio.modello.lean_demand.somma":
-    "It is the base of “Regulated SDLC”, which includes it: you do not need both.",
-  "settings.avvio.modello.regulated_sdlc.cambia":
-    "Brings the complete regulated process: fields, requirements, questionnaires, document plan by size, release gates, waivers, change and CAB, with sample content to replace with your own.",
-  "settings.avvio.modello.regulated_sdlc.somma":
-    "It includes “Lean demand”. “Bank or insurer” does not replace it: it adds the sector's standards and committees, and the two can be applied one after the other.",
-  "settings.avvio.modello.solo_person.cambia":
-    "Creates a team, a kanban board and a To do, In progress, Done flow; turns off demand and compliance.",
-  "settings.avvio.modello.solo_person.somma":
-    "It is for people working alone: it turns off modules other templates turn on, so it does not add up with them.",
-  "settings.avvio.conferma.titolo": "Apply “{name}”?",
-  "settings.avvio.conferma.testo":
-    "{new} new objects are created; {present} are already there and stay as they are. It cannot be undone with a button: do you want to go ahead?",
-  "settings.avvio.conferma.si": "Yes, apply the template",
   "settings.avvio.applicato.theSystem": "applied on {date} from the command line",
   "settings.avvio.carriedBy": "brought by the “{name}” template",
 } satisfies Translation<typeof it>;

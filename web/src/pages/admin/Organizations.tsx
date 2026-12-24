@@ -26,7 +26,7 @@ function slugOf(name: string): string {
 }
 
 /** Cambia organizzazione come fa il menu e porta dove indicato. */
-function useEnter(to: string, guide = false) {
+function useEnter(to: string) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   return useMutation({
@@ -34,8 +34,7 @@ function useEnter(to: string, guide = false) {
     onSuccess: (m) => {
       qc.setQueryData(["me"], m);
       qc.resetQueries({ predicate: (q) => !(q.queryKey.length === 1 && q.queryKey[0] === "me") });
-      if (guide) navigate({ to: "/settings/setup", search: { tab: "guide" } });
-      else navigate({ to: to as never });
+      navigate({ to: to as never });
     },
   });
 }
@@ -337,7 +336,7 @@ function CreateForm({ onDone }: { onDone: (r: NewOrgResult) => void }) {
 
 function Done({ res, onAgain }: { res: NewOrgResult; onAgain: () => void }) {
   const t = useT();
-  const enter = useEnter("/settings/setup", true);
+  const enter = useEnter("/settings/setup");
   const enterPeople = useEnter("/settings/people");
   const link = res.invite?.link;
   const href = link ? (link.url ?? `${window.location.origin}${link.path}`) : "";

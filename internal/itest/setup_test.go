@@ -72,9 +72,9 @@ func TestSetupModelAndRestore(t *testing.T) {
 	ed.do("POST", "/api/v1/setup/models/bank_insurance", nil, http.StatusForbidden)
 
 	// Checklist calcolata: un tenant appena creato ha l'organizzazione già sistemata dalla creazione ma non le persone,
-	// le norme, gli organi né la prima richiesta.
+	// le norme, gli organi né il budget né la prova. Con un collega già dentro non si chiede più da dove partire.
 	st := adm.do("GET", "/api/v1/setup", nil, http.StatusOK)
-	if st["total"].(float64) != 11 || step(st, "regulations")["done"] != false || step(st, "request")["done"] != false || step(st, "modules")["done"] != false {
+	if st["total"].(float64) != 9 || step(st, "start")["done"] != true || step(st, "regulations")["done"] != false || step(st, "trial")["done"] != false || step(st, "budget")["done"] != false {
 		t.Fatalf("passi iniziali: %v", st)
 	}
 	// Persone: c'è qualcuno oltre all'amministratore (ed), ma nei moduli accesi rischi, incidenti ed evidenze
@@ -147,29 +147,28 @@ func TestSetupModelAndRestore(t *testing.T) {
 		}
 	}
 	st = adm.do("GET", "/api/v1/setup", nil, http.StatusOK)
-	for _, k := range []string{"modules", "regulations"} {
-		if step(st, k)["done"] != true {
-			t.Fatalf("passo %s non avanzato: %v", k, st)
-		}
+	if step(st, "modules")["done"] != true {
+		t.Fatalf("moduli non avanzati: %v", st)
 	}
-	// Organi e processo portati dal modello sono «di partenza, da rivedere»: negli organi c'è solo l'amministratore.
-	for _, k := range []string{"bodies", "process"} {
-		if step(st, k)["done"] != false || step(st, k)["starter"] != true {
-			t.Fatalf("passo %s dovrebbe essere di partenza: %v", k, step(st, k))
-		}
+	// Le norme portate dal modello hanno testi da verificare e negli organi c'è solo l'amministratore: restano da fare.
+	if r := step(st, "regulations"); r["done"] != false || r["reason"] != "unverified" || r["count"] != float64(2) {
+		t.Fatalf("norme: %v", r)
 	}
-	// «Va bene così» lo rende fatto; si può togliere; un passo senza contenuti di partenza non si conferma.
-	st = adm.do("POST", "/api/v1/setup/steps/process/reviewed", nil, http.StatusOK)
-	if step(st, "process")["done"] != true || step(st, "process")["starter"] == true {
-		t.Fatalf("passo confermato: %v", step(st, "process"))
+	if b := step(st, "bodies"); b["done"] != false || b["reason"] != "unstaffed" {
+		t.Fatalf("comitati: %v", b)
 	}
-	st = adm.do("DELETE", "/api/v1/setup/steps/process/reviewed", nil, http.StatusOK)
-	if step(st, "process")["starter"] != true {
-		t.Fatalf("conferma tolta: %v", step(st, "process"))
+	// «Per ora va bene così» mette da parte un passo; si può riprendere. Le persone non si mettono da parte.
+	st = adm.do("POST", "/api/v1/setup/steps/bodies/reviewed", nil, http.StatusOK)
+	if b := step(st, "bodies"); b["done"] != true || b["skipped"] != true {
+		t.Fatalf("passo messo da parte: %v", b)
 	}
-	adm.do("POST", "/api/v1/setup/steps/norme/reviewed", nil, http.StatusUnprocessableEntity)
-	ed.do("POST", "/api/v1/setup/steps/process/reviewed", nil, http.StatusForbidden)
-	if step(st, "request")["done"] != false || st["model"] != "bank_insurance" {
+	st = adm.do("DELETE", "/api/v1/setup/steps/bodies/reviewed", nil, http.StatusOK)
+	if b := step(st, "bodies"); b["done"] != false || b["reason"] != "unstaffed" {
+		t.Fatalf("passo ripreso: %v", b)
+	}
+	adm.do("POST", "/api/v1/setup/steps/people/reviewed", nil, http.StatusUnprocessableEntity)
+	ed.do("POST", "/api/v1/setup/steps/bodies/reviewed", nil, http.StatusForbidden)
+	if step(st, "trial")["done"] != false || st["model"] != "bank_insurance" || st["start"] != "bank_insurance" {
 		t.Fatalf("stato dopo il modello: %v", st)
 	}
 	// Riapplicarlo non duplica niente.
@@ -190,6 +189,10 @@ func TestSetupModelAndRestore(t *testing.T) {
 		}
 	}
 	adm.do("POST", "/api/v1/setup/applied/catalogs/inesistente/verify", nil, http.StatusNotFound)
+	adm.do("POST", "/api/v1/setup/applied/catalogs/nis2/verify", nil, http.StatusOK)
+	if r := step(adm.do("GET", "/api/v1/setup", nil, http.StatusOK), "regulations"); r["done"] != true {
+		t.Fatalf("norme verificate: %v", r)
+	}
 
 	// Chiusura della pagina.
 	if adm.do("POST", "/api/v1/setup/close", nil, http.StatusOK)["closed"] != true {

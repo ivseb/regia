@@ -1,11 +1,11 @@
 # Modello «Persona sola / home lab»
 
 Il pilota «Home lab» (una persona sola, un laboratorio personale) ha richiesto una trentina di chiamate per
-arrivare a una configurazione semplice. Il modello `solo_person` di «Inizia da qui → Modelli» la porta in un
+arrivare a una configurazione semplice. Il modello `solo_person` (in «Inizia da qui», «Solo il lavoro di un team») la porta in un
 passo, in **una transazione**, ed è **idempotente**: riapplicarlo non duplica team, tipi o versioni dei processi.
 
 Codice: `internal/api/setup/setup_person.go` (il passo) e `internal/api/setup/setup_models.go` (catalogo, anteprima,
-applicazione). Interfaccia: `web/src/pages/setup/Setup.tsx`. Testi: `web/src/i18n/{it,en}/settings-solo-model.ts`.
+applicazione). Interfaccia: `web/src/pages/setup/SetupStart.tsx`. Testi: `web/src/i18n/{it,en}/settings-solo-model.ts`.
 Nessuna migrazione.
 
 ## Cosa fa

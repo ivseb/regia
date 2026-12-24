@@ -67,34 +67,29 @@ test("dal primo avvio al collaudo con ripresa e codice monouso", async ({ page, 
     const reply = page.waitForResponse((r) => r.url() === setup);
     await page.getByRole("button", { name: "Crea e vai all’accesso" }).click();
     expect((await reply).status()).toBe(204);
-    await expect(page).toHaveURL(/setup.*tab=guide/);
+    await expect(page).toHaveURL(/\/settings\/setup/);
     expect(existsSync(file)).toBe(false);
     expect((await request.post(setup, { data: { ...attempt, code } })).status()).toBe(403);
     await page.getByLabel("Email", { exact: true }).fill(email);
     await page.locator('input[autocomplete="current-password"]').fill(password);
     await page.getByRole("button", { name: "Accedi", exact: true }).click();
-    await expect(page.getByText("Da dove volete partire?")).toBeVisible();
-    const next = page.getByRole("button", { name: "Continua", exact: true });
-    await next.click();
-    await expect(page.getByText("Verifica i moduli del pilota")).toBeVisible();
-    await page.reload();
-    await expect(page.getByText("Verifica i moduli del pilota")).toBeVisible();
-    await next.click();
-    await page.locator("summary").filter({ hasText: "Aggiungi i primi colleghi" }).click();
-    await expect(page.getByText(email, { exact: true }).first()).toBeVisible();
-    await next.click();
-    await page.locator("summary").filter({ hasText: "Chi firma e per quali importi?" }).click();
-    await expect(page.getByText("Processi e approvazioni", { exact: true }).first()).toBeVisible();
-    await next.click();
-    await page.locator("summary").filter({ hasText: "Gestisci deleghe" }).click();
-    await expect(page.getByTestId("responsabili-pagina")).toBeVisible();
-    await next.click();
-    await page.getByRole("button", { name: "Esegui collaudo" }).click();
-    await expect(page.getByText("Risolvi i blocchi e ripeti il collaudo")).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Come volete lavorare in/ })).toBeVisible();
+    await page.getByTestId("avvio-vuoto").click();
+    // Anche partendo da vuoto si passa all'elenco, e a una ripresa non si ripete la domanda.
+    await expect(page.getByTestId("passo-start")).toHaveAttribute("data-done", "true");
+    await page.goto(base + "/settings/setup");
+    await expect(page.getByTestId("avvio-adesso")).toContainText("Aggiungi le persone");
     await page.setViewportSize({ width: 375, height: 812 });
+    await page
+      .getByTestId("passo-trial")
+      .getByRole("button", { name: /Fai la prova/ })
+      .click();
+    const prova = page.getByTestId("avvio-prova");
+    await prova.getByRole("button", { name: "Prova l'iter" }).click();
+    await expect(prova.getByRole("status")).toContainText("Manca ancora qualcosa");
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await page.getByRole("button", { name: "Risolvi", exact: true }).first().click();
-    await expect(page.getByText("Aggiungi i primi colleghi", { exact: false }).first()).toBeVisible();
+    await prova.getByRole("link", { name: "Risolvi" }).first().click();
+    await expect(page).not.toHaveURL(/\/settings\/setup/);
     expect(errors).toEqual([]);
   } finally {
     if (server.exitCode === null && server.signalCode === null) {

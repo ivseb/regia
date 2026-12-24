@@ -86,24 +86,13 @@ func (q *Queries) CountActiveTeams(ctx context.Context) (int64, error) {
 	return count, err
 }
 
-const countAdaptedRequestProcesses = `-- name: CountAdaptedRequestProcesses :one
-select count(*) from process_versions v join process_definitions d on d.id = v.process_id
-join element_types t on t.id = d.type_id where t.key = 'business_request' and v.status = 'published' and v.number > 1
+const countBodiesToStaff = `-- name: CountBodiesToStaff :one
+select count(*) from governance_bodies b where not b.archived
+and (select count(*) from governance_body_members m where m.tenant_id = b.tenant_id and m.body_id = b.id) < 2
 `
 
-func (q *Queries) CountAdaptedRequestProcesses(ctx context.Context) (int64, error) {
-	row := q.db.QueryRow(ctx, countAdaptedRequestProcesses)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
-const countBodiesWithSeveralMembers = `-- name: CountBodiesWithSeveralMembers :one
-select count(*) from (select body_id from governance_body_members group by body_id having count(*) > 1) x
-`
-
-func (q *Queries) CountBodiesWithSeveralMembers(ctx context.Context) (int64, error) {
-	row := q.db.QueryRow(ctx, countBodiesWithSeveralMembers)
+func (q *Queries) CountBodiesToStaff(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countBodiesToStaff)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -175,17 +164,6 @@ func (q *Queries) CountKnowledgeSpacesWithoutLead(ctx context.Context) (int64, e
 	return count, err
 }
 
-const countLanguageRows = `-- name: CountLanguageRows :one
-select count(*) from tenant_language
-`
-
-func (q *Queries) CountLanguageRows(ctx context.Context) (int64, error) {
-	row := q.db.QueryRow(ctx, countLanguageRows)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const countMembersAndInvitations = `-- name: CountMembersAndInvitations :one
 select (select count(*) from members) + (select count(*) from invitations)
 `
@@ -203,6 +181,17 @@ select count(*) from tenant_modules
 
 func (q *Queries) CountModuleRows(ctx context.Context) (int64, error) {
 	row := q.db.QueryRow(ctx, countModuleRows)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countOpenFiscalYears = `-- name: CountOpenFiscalYears :one
+select count(*) from fiscal_years where status = 'open'
+`
+
+func (q *Queries) CountOpenFiscalYears(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countOpenFiscalYears)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -256,29 +245,6 @@ func (q *Queries) CountReviewTeamsWithoutMembers(ctx context.Context) (int64, er
 	return count, err
 }
 
-const countReviewTypesAndPolicies = `-- name: CountReviewTypesAndPolicies :one
-select (select count(*) from review_types where not archived) + (select count(*) from approval_policies where active and stage not like '@%')
-`
-
-func (q *Queries) CountReviewTypesAndPolicies(ctx context.Context) (int64, error) {
-	row := q.db.QueryRow(ctx, countReviewTypesAndPolicies)
-	var column_1 int64
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
-const countSpacesWithoutLead = `-- name: CountSpacesWithoutLead :one
-select (select count(*) from spaces where not archived and kind = 'knowledge' and lead_id is null)
-+ (select count(*) from org_units where kind = 'team' and not archived and space_id is not null and manager_id is null)
-`
-
-func (q *Queries) CountSpacesWithoutLead(ctx context.Context) (int64, error) {
-	row := q.db.QueryRow(ctx, countSpacesWithoutLead)
-	var column_1 int64
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
 const countStandardMembers = `-- name: CountStandardMembers :one
 select count(*) from members where status in ('active','invited') and member_type = 'standard'
 `
@@ -311,6 +277,29 @@ func (q *Queries) CountTeamsWithoutSpace(ctx context.Context) (int64, error) {
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const countUnverifiedFrameworks = `-- name: CountUnverifiedFrameworks :one
+select count(*) from frameworks f where f.owner_tenant_id = app_tenant() and f.starter is not null
+and not exists (select 1 from setup_applied_models a where a.kind = 'catalog' and a.key = f.key and a.verified_at is not null)
+`
+
+func (q *Queries) CountUnverifiedFrameworks(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countUnverifiedFrameworks)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const hasWork = `-- name: HasWork :one
+select exists (select 1 from elements where deleted_at is null)
+`
+
+func (q *Queries) HasWork(ctx context.Context) (bool, error) {
+	row := q.db.QueryRow(ctx, hasWork)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const isClosed = `-- name: IsClosed :one

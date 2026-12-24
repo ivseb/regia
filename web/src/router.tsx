@@ -1354,8 +1354,17 @@ const AuditLog = lazyRouteComponent(() => import("./pages/audit/AuditLog"), "Aud
 const WebhooksPage = lazyRouteComponent(() => withTexts("integrations", import("./pages/admin/Webhooks")), "Webhooks");
 const InvitePage = lazyRouteComponent(() => import("./pages/auth/PublicLinks"), "InvitePage");
 const PasswordPage = lazyRouteComponent(() => import("./pages/auth/PublicLinks"), "PasswordPage");
-type AdminTabKey = "members" | "roles" | "duties" | "groups" | "objects" | "identity" | "security";
-const ADMIN_TAB_KEYS: AdminTabKey[] = ["members", "roles", "duties", "groups", "objects", "identity", "security"];
+type AdminTabKey = "members" | "roles" | "duties" | "groups" | "objects" | "owners" | "identity" | "security";
+const ADMIN_TAB_KEYS: AdminTabKey[] = [
+  "members",
+  "roles",
+  "duties",
+  "groups",
+  "objects",
+  "owners",
+  "identity",
+  "security",
+];
 export const adminRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/people",
@@ -1426,18 +1435,22 @@ const modulesRoute = createRoute({
   path: "/settings/modules",
   component: ModulesConfig,
 });
-// Primo avvio guidato: «Inizia da qui», modelli per tipo di azienda e cosa è applicato.
+// «Inizia da qui»: una pagina sola. Gli indirizzi delle vecchie schede restano validi.
 const AvvioPage = lazyRouteComponent(() => import("./pages/setup/Setup"), "AvvioPage");
-const AVVIO_TABS = ["guide", "steps", "models", "applied"] as const;
+type SetupTabKey = "start" | "applied" | "list";
+const SETUP_TABS: Record<string, SetupTabKey> = {
+  start: "start",
+  applied: "applied",
+  list: "list",
+  models: "start",
+  steps: "list",
+};
 const setupRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/setup",
-  validateSearch: (s: Record<string, unknown>): { tab?: (typeof AVVIO_TABS)[number] } => ({
-    tab: AVVIO_TABS.includes(s.tab as (typeof AVVIO_TABS)[number]) ? (s.tab as (typeof AVVIO_TABS)[number]) : undefined,
-  }),
+  validateSearch: (s: Record<string, unknown>): { tab?: SetupTabKey } => ({ tab: SETUP_TABS[String(s.tab)] }),
   component: function SetupRoute() {
-    const { tab } = setupRoute.useSearch();
-    return <AvvioPage tab={tab ?? "steps"} />;
+    return <AvvioPage tab={setupRoute.useSearch().tab} />;
   },
 });
 // Ambiente di prova e promuovi: tenant di prova collegato, confronto e promozione.
@@ -1455,7 +1468,7 @@ const guideAdminRoutes = [
     getParentRoute: () => rootRoute,
     path: "/settings/path",
     beforeLoad: () => {
-      throw redirect({ to: "/settings/setup", search: { tab: "steps" } as never });
+      throw redirect({ to: "/settings/setup" });
     },
   }),
   createRoute({ getParentRoute: () => rootRoute, path: "/process-map", component: ProcessMapPage }),

@@ -2,9 +2,6 @@ package setup
 
 import (
 	"context"
-	"encoding/json"
-	"reflect"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -12,38 +9,6 @@ import (
 	"regia/internal/modules/setup/internal/setupsql"
 	"regia/internal/platform/sqlval"
 )
-
-// ReadGuide legge le scelte salvate della guida: la revisione, il piano (nel valore puntato da plan) e
-// la data di aggiornamento. Se non c'è niente di salvato torna pgx.ErrNoRows.
-func ReadGuide(ctx context.Context, tx pgx.Tx, plan any) (revision int, updated *time.Time, err error) {
-	row, err := setupsql.New(tx).ReadGuide(ctx)
-	if err != nil {
-		return 0, nil, err
-	}
-	// Il piano letto sostituisce per intero i valori di partenza del chiamante: una scelta assente nel
-	// documento salvato resta vuota, non prende il valore predefinito.
-	if v := reflect.ValueOf(plan); v.Kind() == reflect.Pointer && !v.IsNil() {
-		v.Elem().SetZero()
-	}
-	if err = json.Unmarshal(row.Plan, plan); err != nil {
-		return 0, nil, err
-	}
-	return int(row.Revision), &row.UpdatedAt, nil
-}
-
-// SaveGuide salva il piano se la revisione è quella attesa (0 = prima scrittura); restituisce le righe
-// toccate, che sono 0 quando un altro utente ha già cambiato la guida.
-func SaveGuide(ctx context.Context, tx pgx.Tx, plan any, revision int) (int64, error) {
-	raw, err := json.Marshal(plan)
-	if err != nil {
-		return 0, err
-	}
-	rev, err := sqlval.Int32(revision)
-	if err != nil {
-		return 0, err
-	}
-	return setupsql.New(tx).SaveGuide(ctx, setupsql.SaveGuideParams{Plan: raw, Revision: rev})
-}
 
 // Assignment è un incarico di configurazione assegnato al titolare di una delega.
 type Assignment struct {

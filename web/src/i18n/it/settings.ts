@@ -1340,6 +1340,7 @@ export default {
   "settings.admin.tab.ruoli": "Ruoli",
   "settings.admin.tab.gruppi": "Gruppi",
   "settings.admin.tab.objects": "Ruoli sugli oggetti",
+  "settings.admin.tab.owners": "Deleghe",
   "settings.admin.tab.sicurezza": "Sicurezza",
   "settings.admin.memberType.standard": "membro",
   "settings.admin.memberType.requester": "richiedente del portale",

@@ -41,12 +41,6 @@ func SetStepReviewed(ctx context.Context, tx pgx.Tx, step, memberID string, revi
 	return q.UnreviewStep(ctx, step)
 }
 
-// LanguageRows conta le righe della lingua dell'organizzazione.
-func LanguageRows(ctx context.Context, tx pgx.Tx) (int, error) {
-	n, err := setupsql.New(tx).CountLanguageRows(ctx)
-	return int(n), err
-}
-
 // ModuleRows conta i moduli di cui il tenant ha deciso lo stato.
 func ModuleRows(ctx context.Context, tx pgx.Tx) (int, error) {
 	n, err := setupsql.New(tx).CountModuleRows(ctx)
@@ -71,12 +65,6 @@ func ActiveSpaces(ctx context.Context, tx pgx.Tx) (int, error) {
 	return int(n), err
 }
 
-// SpacesWithoutLead conta gli spazi di documentazione e quelli di consegna dei team senza responsabile.
-func SpacesWithoutLead(ctx context.Context, tx pgx.Tx) (int, error) {
-	n, err := setupsql.New(tx).CountSpacesWithoutLead(ctx)
-	return int(n), err
-}
-
 // KnowledgeSpacesWithoutLead conta gli spazi di documentazione senza responsabile.
 func KnowledgeSpacesWithoutLead(ctx context.Context, tx pgx.Tx) (int, error) {
 	n, err := setupsql.New(tx).CountKnowledgeSpacesWithoutLead(ctx)
@@ -89,28 +77,33 @@ func DeliveryTeamsWithoutLead(ctx context.Context, tx pgx.Tx) (int, error) {
 	return int(n), err
 }
 
-// AdaptedRequestProcesses conta le versioni pubblicate oltre la prima del processo delle richieste.
-func AdaptedRequestProcesses(ctx context.Context, tx pgx.Tx) (int, error) {
-	n, err := setupsql.New(tx).CountAdaptedRequestProcesses(ctx)
-	return int(n), err
-}
-
-// ReviewTypesAndPolicies conta i tipi di valutazione e le regole di approvazione attive.
-func ReviewTypesAndPolicies(ctx context.Context, tx pgx.Tx) (int, error) {
-	n, err := setupsql.New(tx).CountReviewTypesAndPolicies(ctx)
-	return int(n), err
-}
-
 // ActiveBodies conta gli organi di governo non archiviati.
 func ActiveBodies(ctx context.Context, tx pgx.Tx) (int, error) {
 	n, err := setupsql.New(tx).CountActiveBodies(ctx)
 	return int(n), err
 }
 
-// BodiesWithSeveralMembers conta gli organi con più di un membro.
-func BodiesWithSeveralMembers(ctx context.Context, tx pgx.Tx) (int, error) {
-	n, err := setupsql.New(tx).CountBodiesWithSeveralMembers(ctx)
+// BodiesToStaff conta gli organi non archiviati con meno di due membri.
+func BodiesToStaff(ctx context.Context, tx pgx.Tx) (int, error) {
+	n, err := setupsql.New(tx).CountBodiesToStaff(ctx)
 	return int(n), err
+}
+
+// OpenFiscalYears conta gli esercizi aperti.
+func OpenFiscalYears(ctx context.Context, tx pgx.Tx) (int, error) {
+	n, err := setupsql.New(tx).CountOpenFiscalYears(ctx)
+	return int(n), err
+}
+
+// UnverifiedFrameworks conta i cataloghi di norme di partenza che nessuno ha ancora verificato.
+func UnverifiedFrameworks(ctx context.Context, tx pgx.Tx) (int, error) {
+	n, err := setupsql.New(tx).CountUnverifiedFrameworks(ctx)
+	return int(n), err
+}
+
+// HasWork dice se nell'organizzazione c'è già qualche elemento (richieste, progetti, attività…).
+func HasWork(ctx context.Context, tx pgx.Tx) (bool, error) {
+	return setupsql.New(tx).HasWork(ctx)
 }
 
 // PublishedFrameworks conta i cataloghi di norme del tenant con una versione pubblicata.

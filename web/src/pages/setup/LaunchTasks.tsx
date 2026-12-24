@@ -1,4 +1,3 @@
-import { lazy } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { call } from "../../http";
@@ -8,9 +7,7 @@ import { ErrorNote, Loading } from "../../components/ui";
 import { setupApi, type LaunchTask } from "../../api/setupApi";
 import { ownersApi } from "../../api/ownersApi";
 import { objectLink, ownerText } from "../../components/OwnersUi";
-import { GuidedTool } from "./LaunchPeople";
 
-const Owners = lazy(() => import("../configuration/OwnersConfig").then((m) => ({ default: m.OwnersTab })));
 type State = LaunchTask["state"];
 const path = "/setup/assignments";
 export function useLaunchTasks(enabled: boolean) {
@@ -35,6 +32,8 @@ export function LaunchTasks({ admin = false }: { admin?: boolean }) {
   if (tasks.error) return <ErrorNote error={tasks.error} />;
   const list = tasks.data?.items ?? [];
   if (!admin && !list.length) return null;
+  // Senza deleghe non c'è niente da far verificare.
+  if (admin && all.data && !all.data.items.some((o) => !o.implicit)) return null;
   const rows = admin
     ? (all.data?.items ?? [])
         .filter((o) => !o.implicit)
@@ -61,13 +60,8 @@ export function LaunchTasks({ admin = false }: { admin?: boolean }) {
     <section className="grid min-w-0 gap-3">
       <h2 className="text-xl font-semibold">{t(admin ? "setupGuide.delegates" : "setupGuide.myTasks")}</h2>
       <p>{t(admin ? "setupGuide.tasksIntro" : "setupGuide.reviewHelp")}</p>
-      {admin && (
-        <GuidedTool title={t("setupGuide.manageOwners")} hint={t("setupGuide.tasksHelp")}>
-          <Owners />
-        </GuidedTool>
-      )}
       <ErrorNote error={change.error ?? all.error} />
-      {admin && all.isPending ? <Loading /> : admin && !rows.length && <p>{t("setupGuide.tasksEmpty")}</p>}
+      {admin && all.isPending && <Loading />}
       {rows.map(({ id, area, kind, key, target, who, task }) => {
         const link = objectLink(area, kind, key);
         const send = (state: State | "cancel") => change.mutate({ owner: id, revision: task?.revision ?? 0, state });

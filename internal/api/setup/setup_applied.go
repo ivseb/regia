@@ -66,7 +66,8 @@ func defKey(w *engine.Workflow) string {
 	return string(b)
 }
 
-// baseline è il processo com'era alla fine del provisioning: tutte le versioni create dalla stessa
+// baseline è il processo come l'ha lasciato l'ultima partenza, alla nascita o con un modello applicato dopo: un modello che
+// adatta un processo non è una modifica da ripristinare, altrimenti «Ripristina» disferebbe la scelta. Le versioni create dalla stessa
 // transazione (creazione del tenant, «tenant provision» o applicazione di un modello) hanno lo stesso
 // created_at, perché now() è quello d'inizio transazione. L'ultima di quelle è il pacchetto di partenza
 // con le integrazioni dei moduli (gate delle valutazioni e dei requisiti, regole) già dentro: è ciò a

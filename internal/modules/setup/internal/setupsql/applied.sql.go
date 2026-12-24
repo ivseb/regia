@@ -156,7 +156,8 @@ func (q *Queries) ModelApplied(ctx context.Context, key string) (bool, error) {
 const processBaselineVersion = `-- name: ProcessBaselineVersion :one
 select case when true then (select max(v.number) from process_versions v join process_definitions d on d.id = v.process_id
 where d.key = $1 and v.status <> 'draft'
-  and v.created_at = (select min(x.created_at) from process_versions x where x.process_id = d.id)) end as number
+  and (v.created_at = (select min(x.created_at) from process_versions x where x.process_id = d.id)
+    or v.created_at in (select a.applied_at from setup_applied_models a where a.kind = 'model'))) end as number
 `
 
 func (q *Queries) ProcessBaselineVersion(ctx context.Context, processKey string) (*int32, error) {

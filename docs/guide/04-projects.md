@@ -180,7 +180,7 @@ Un progetto non decide da solo quali documenti gli servono: lo dice il **piano d
 
 ## Il modello «Dal demand al progetto»
 
-Da «Inizia da qui → Modelli» (o con `regia tenant apply-model --slug … --model demand_project`) un'organizzazione può scegliere un percorso unico dalla richiesta al progetto. Si applica anche dopo gli altri modelli; le richieste e i progetti già avviati restano sul loro percorso. Si può riapplicare: chi lo ha applicato in una versione precedente riceve le correzioni, e le richieste e i progetti fermi nelle fasi corrette passano alla versione nuova.
+Da «Inizia da qui», scegliendo «Richieste e progetti» (semplice o con controlli; o con `regia tenant apply-model --slug … --model demand_project`) un'organizzazione può scegliere un percorso unico dalla richiesta al progetto. Si applica anche dopo gli altri modelli; le richieste e i progetti già avviati restano sul loro percorso. Si può riapplicare: chi lo ha applicato in una versione precedente riceve le correzioni, e le richieste e i progetti fermi nelle fasi corrette passano alla versione nuova.
 
 - **La richiesta** va da «Bozza» a «Candidata», poi «In messa a punto» (chi la prende in carico la stima e prepara il budget), «Verifica del budget» (qui decidono lo sponsor e gli organi previsti dalle soglie) e «In portafoglio». Fuori percorso restano «Respinta», «Ritirata», «Rimandata» (all'anno dopo) e «Sospesa». Sulla richiesta stanno solo il bisogno, la stima e le aree toccate: le valutazioni tecniche si fanno sul progetto.
 - **Il progetto nasce da solo** appena la richiesta entra «In portafoglio», e parte da «Disegno». Per passare alla pianificazione serve che sia nominato chi coordina; entrando in pianificazione si aprono le valutazioni dei work package.

@@ -20,7 +20,9 @@ import (
 //
 //	GET    /api/v1/setup                                      i passi di «Inizia da qui», con lo stato calcolato
 //	POST   /api/v1/setup/close    DELETE ...                 richiude / riapre la pagina
-//	POST   /api/v1/setup/steps/{key}/reviewed  DELETE ...      conferma / toglie la conferma di un passo «di partenza»
+//	POST   /api/v1/setup/steps/{key}/reviewed  DELETE ...      mette da parte un passo («va bene così») / lo riprende
+//	GET    /api/v1/setup/start     POST ...                    la scelta di partenza (setup_start.go)
+//	POST   /api/v1/setup/test-run                             la prova con una richiesta finta (setup_trial.go)
 //	GET    /api/v1/setup/models                              i modelli per tipo di azienda
 //	GET    /api/v1/setup/models/{key}                        anteprima: cosa crea, senza scrivere
 //	POST   /api/v1/setup/models/{key}                        applica il modello
@@ -31,7 +33,10 @@ import (
 //
 // Tutto richiede tenant.admin: i passi sono per chi configura l'organizzazione.
 func (s *Server) setupRoutes(mux *http.ServeMux) {
-	s.launchRoutes(mux)
+	mux.HandleFunc("GET /api/v1/setup/assignments", shared.SessionTenant(shared.InternalOnly(s.launchTasks)))
+	mux.HandleFunc("POST /api/v1/setup/assignments", shared.SessionTenant(shared.InternalOnly(s.launchTasks)))
+	mux.HandleFunc("POST /api/v1/setup/test-run", shared.Can(rbac.TenantAdmin, s.launchTest))
+	s.startRoutes(mux)
 	mux.HandleFunc("GET /api/v1/setup", shared.Can(rbac.TenantAdmin, s.setupSteps))
 	mux.HandleFunc("POST /api/v1/setup/steps/{key}/reviewed", shared.Can(rbac.TenantAdmin, s.setupReviewed(true)))
 	mux.HandleFunc("DELETE /api/v1/setup/steps/{key}/reviewed", shared.Can(rbac.TenantAdmin, s.setupReviewed(false)))
@@ -46,21 +51,28 @@ func (s *Server) setupRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/setup/applied/catalogs/{key}/verify", shared.Can(rbac.TenantAdmin, s.setupVerify))
 }
 
+// Passi che si ricordano senza un oggetto da contare.
+const (
+	stepStart = "start" // la scelta di partenza, anche «da vuoto»
+	stepTrial = "trial" // la prova con una richiesta finta
+)
+
+// skippableSteps sono i passi che si possono mettere da parte: chi configura decide che va bene così.
+var skippableSteps = []string{"modules", "team", "bodies", "budget", "regulations", "code"}
+
 // setupStep è un passo della checklist; lo stato lo calcola il sistema da ciò che c'è nel tenant.
 type setupStep struct {
 	Key string `json:"key"`
-	// Done: il passo è fatto (o non serve, con NotNeeded).
+	// Done: il passo è fatto (o non serve, con NotNeeded, o è stato messo da parte, con Skipped).
 	Done      bool `json:"done"`
 	NotNeeded bool `json:"not_needed,omitempty"`
-	// Starter: c'è già qualcosa, ma viene dal modello o dall'avvio dell'organizzazione e nessuno l'ha riguardato:
-	// «di partenza, da rivedere». Non conta tra i passi fatti finché qualcuno non lo conferma (setup_reviewed_steps)
-	// o non lo cambia a mano.
-	Starter bool `json:"starter,omitempty"`
-	// Count: quanti oggetti lo soddisfano (persone, team, organi…), per la frase sotto il titolo.
+	// Skipped: non è fatto, ma qualcuno ha detto che va bene così.
+	Skipped bool `json:"skipped,omitempty"`
+	// Count: quanti oggetti lo riguardano (persone, team, organi da completare…), per la frase sotto il titolo.
 	Count int `json:"count"`
-	// Reason: perché un passo con oggetti già presenti resta da fare (oggi solo «ruoli_scoperti» per «Persone»:
-	// ci sono colleghi, ma qualche azione non ha nessuno che la faccia). Senza, la frase «Per ora ci sei solo tu»
-	// sarebbe falsa.
+	// Reason: perché un passo con oggetti già presenti resta da fare, quando «non c'è ancora niente» sarebbe falso:
+	// uncovered_roles (ci sono colleghi, ma qualche azione non ha nessuno che la faccia), unstaffed (organi senza
+	// membri), unverified (norme con testi che nessuno ha verificato).
 	Reason string `json:"reason,omitempty"`
 }
 
@@ -69,6 +81,11 @@ type setupState struct {
 	Done   int         `json:"done"`
 	Total  int         `json:"total"`
 	Closed bool        `json:"closed"`
+	// Start: come è partita l'organizzazione, con le parole della domanda iniziale (regulated, standard, team, empty);
+	// chi ha applicato un modello fuori da quelle scelte vede la sua chiave. Vuoto = non si è ancora scelto.
+	Start string `json:"start"`
+	// Fresh: organizzazione appena nata e senza scelta di partenza: la pagina comincia dalla domanda.
+	Fresh bool `json:"fresh"`
 	// Model: il modello applicato per ultimo (vuoto = nessuno).
 	Model string `json:"model"`
 	// RoleGaps: azioni che fermano il lavoro di un modulo acceso e che nessuno, a parte
@@ -82,18 +99,19 @@ type setupBuilder struct {
 	tx       pgx.Tx
 	off      map[string]bool
 	out      *setupState
-	hasModel bool
 	reviewed []string
 }
 
-func (b *setupBuilder) add(key string, count int, done, notNeeded bool) {
-	b.out.Steps = append(b.out.Steps, setupStep{Key: key, Count: count, Done: done || notNeeded, NotNeeded: notNeeded})
-}
-
-// addStarter aggiunge un passo con contenuti di partenza: fatto se qualcuno li ha riguardati o cambiati a mano, altrimenti «di partenza».
-func (b *setupBuilder) addStarter(key string, count int, hasContent, byHand, notNeeded bool) {
-	done := slices.Contains(b.reviewed, key) || byHand
-	b.out.Steps = append(b.out.Steps, setupStep{Key: key, Count: count, Done: (done && hasContent) || notNeeded, NotNeeded: notNeeded, Starter: hasContent && !done && !notNeeded})
+// add aggiunge un passo; reason vale solo se il passo resta da fare.
+func (b *setupBuilder) add(key string, count int, done, notNeeded bool, reason string) {
+	st := setupStep{Key: key, Count: count, Done: done || notNeeded, NotNeeded: notNeeded}
+	if !st.Done && slices.Contains(b.reviewed, key) {
+		st.Done, st.Skipped = true, true
+	}
+	if !st.Done {
+		st.Reason = reason
+	}
+	b.out.Steps = append(b.out.Steps, st)
 }
 
 func (s *Server) computeSetup(ctx context.Context, tx pgx.Tx, tenantID string) (*setupState, error) {
@@ -102,21 +120,19 @@ func (s *Server) computeSetup(ctx context.Context, tx pgx.Tx, tenantID string) (
 		off = map[string]bool{}
 	}
 	out := &setupState{Steps: []setupStep{}}
-	model, err := setup.LastAppliedModel(ctx, tx)
+	b := &setupBuilder{ctx: ctx, tx: tx, off: off, out: out}
+	if out.Model, err = setup.LastAppliedModel(ctx, tx); err != nil {
+		return nil, err
+	}
+	if b.reviewed, err = setup.ReviewedSteps(ctx, tx); err != nil {
+		return nil, err
+	}
+	applied, err := setup.AppliedModelKeys(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	out.Model = model
-	b := &setupBuilder{ctx: ctx, tx: tx, off: off, out: out, hasModel: out.Model != ""}
-	// Passi con contenuti di partenza: fatti se qualcuno li ha riguardati o cambiati a mano, altrimenti «di partenza».
-	b.reviewed, err = setup.ReviewedSteps(ctx, tx)
-	if err != nil {
-		return nil, err
-	}
+	out.Start = startedWith(applied, out.Model, slices.Contains(b.reviewed, stepStart))
 	if err := b.peopleSteps(); err != nil {
-		return nil, err
-	}
-	if err := b.workSteps(); err != nil {
 		return nil, err
 	}
 	if err := b.governanceSteps(); err != nil {
@@ -132,25 +148,31 @@ func (s *Server) computeSetup(ctx context.Context, tx pgx.Tx, tenantID string) (
 	return out, err
 }
 
-// peopleSteps calcola i passi da «Organizzazione» a «Team», nell'ordine in cui compaiono.
+// peopleSteps calcola i passi da «Punto di partenza» a «Divisioni e team», nell'ordine in cui compaiono.
 func (b *setupBuilder) peopleSteps() error {
 	ctx, tx, out := b.ctx, b.tx, b.out
-	n, err := setup.LanguageRows(ctx, tx)
+	people, err := setup.MembersAndInvitations(ctx, tx)
 	if err != nil {
 		return err
 	}
-	b.add("organization", n, n > 0, false)
+	teams, err := setup.ActiveTeams(ctx, tx)
+	if err != nil {
+		return err
+	}
+	work, err := setup.HasWork(ctx, tx)
+	if err != nil {
+		return err
+	}
+	// Un'organizzazione che lavora già non deve scegliere da dove partire: il passo è fatto anche senza modello.
+	out.Fresh = out.Start == "" && people <= 1 && teams == 0 && !work
+	b.add(stepStart, 0, !out.Fresh, false, "")
 
-	n, err = setup.ModuleRows(ctx, tx)
+	n, err := setup.ModuleRows(ctx, tx)
 	if err != nil {
 		return err
 	}
-	b.add("modules", n, n > 0 || b.hasModel, false)
+	b.add("modules", len(shared.ModuleDefs)-len(b.off), n > 0 || out.Start != "", false, "")
 
-	n, err = setup.MembersAndInvitations(ctx, tx)
-	if err != nil {
-		return err
-	}
 	// Persone: fatto quando c'è qualcuno oltre a chi configura e, nei moduli accesi, ogni azione che
 	// ferma il lavoro ha almeno una persona con il ruolo («Chi fa cosa», who_does_what.go).
 	cov, err := responsibilitieshttp.DutiesCoverage(ctx, tx, b.off)
@@ -158,85 +180,63 @@ func (b *setupBuilder) peopleSteps() error {
 		return err
 	}
 	out.RoleGaps = responsibilitieshttp.BlockingGaps(cov)
-	b.add("people", n-1, n > 1 && out.RoleGaps == 0, false)
-	if n > 1 && out.RoleGaps > 0 {
-		out.Steps[len(out.Steps)-1].Reason = "uncovered_roles"
+	reason := ""
+	if people > 1 {
+		reason = "uncovered_roles"
 	}
-
-	n, err = setup.ActiveTeams(ctx, tx)
-	if err != nil {
-		return err
-	}
-	b.add("team", n, n > 0, false)
+	b.add("people", people-1, people > 1 && out.RoleGaps == 0, false, reason)
+	b.add("team", teams, teams > 0, false, "")
 	return nil
 }
 
-// workSteps calcola i passi da «Spazi» a «Organi», nell'ordine in cui compaiono.
-func (b *setupBuilder) workSteps() error {
-	ctx, tx, out, off := b.ctx, b.tx, b.out, b.off
-	// Spazi di lavoro: fatto quando ce n'è almeno uno e ognuno ha un responsabile.
-	n, err := setup.ActiveSpaces(ctx, tx)
-	if err != nil {
-		return err
-	}
-	noLead, err := setup.SpacesWithoutLead(ctx, tx)
-	if err != nil {
-		return err
-	}
-	b.addStarter("spaces", n, n > 0, false, false)
-	if noLead > 0 {
-		// Uno spazio senza responsabile non è «da rivedere»: manca proprio, e il passo resta da fare.
-		out.Steps[len(out.Steps)-1].Starter = false
-		out.Steps[len(out.Steps)-1].Done = false
-	}
-
-	n, err = setup.AdaptedRequestProcesses(ctx, tx)
-	if err != nil {
-		return err
-	}
-	b.addStarter("process", n, n > 0 || b.hasModel, n > 0 && !b.hasModel, off["demand"])
-
-	// Valutazioni e approvazioni: i tipi di valutazione e le regole di approvazione.
-	n, err = setup.ReviewTypesAndPolicies(ctx, tx)
-	if err != nil {
-		return err
-	}
-	b.addStarter("assessments", n, n > 0 || b.hasModel, false, off["demand"])
-
-	n, err = setup.ActiveBodies(ctx, tx)
-	if err != nil {
-		return err
-	}
-	more, err := setup.BodiesWithSeveralMembers(ctx, tx)
-	if err != nil {
-		return err
-	}
-	b.addStarter("bodies", n, n > 0, more > 0, off["demand"])
-	return nil
-}
-
-// governanceSteps calcola gli ultimi passi: norme, codice e prima richiesta.
+// governanceSteps calcola i passi da «Chi approva e comitati» alla prova finale.
 func (b *setupBuilder) governanceSteps() error {
 	ctx, tx, off := b.ctx, b.tx, b.off
-	n, err := setup.PublishedFrameworks(ctx, tx)
+	bodies, err := setup.ActiveBodies(ctx, tx)
 	if err != nil {
 		return err
 	}
-	b.add("regulations", n, n > 0, off["grc"])
+	unstaffed, err := setup.BodiesToStaff(ctx, tx)
+	if err != nil {
+		return err
+	}
+	reason, count := "", bodies
+	if unstaffed > 0 {
+		reason, count = "unstaffed", unstaffed
+	}
+	b.add("bodies", count, bodies > 0 && unstaffed == 0, off["demand"], reason)
 
-	// Codice e vulnerabilità: fatto quando c'è un'integrazione attiva con GitHub, Gitea o GitLab
-	// (da lì «Prepara le vulnerabilità» dice, applicazione per applicazione, cosa manca).
-	n, err = setup.CodeIntegrations(ctx, tx)
+	n, err := setup.OpenFiscalYears(ctx, tx)
 	if err != nil {
 		return err
 	}
-	b.add("code", n, n > 0, off["devsecops"])
+	b.add("budget", n, n > 0, off["demand"], "")
 
-	n, err = setup.BusinessRequests(ctx, tx)
+	if n, err = setup.PublishedFrameworks(ctx, tx); err != nil {
+		return err
+	}
+	unverified, err := setup.UnverifiedFrameworks(ctx, tx)
 	if err != nil {
 		return err
 	}
-	b.add("request", n, n > 0, off["demand"])
+	reason, count = "", n
+	if unverified > 0 {
+		reason, count = "unverified", unverified
+	}
+	b.add("regulations", count, n > 0 && unverified == 0, off["grc"], reason)
+
+	// Codice: fatto quando c'è un'integrazione attiva con GitHub, Gitea o GitLab.
+	if n, err = setup.CodeIntegrations(ctx, tx); err != nil {
+		return err
+	}
+	b.add("code", n, n > 0, off["devsecops"], "")
+
+	// Prova: riuscita, oppure superata dai fatti perché ci sono già richieste vere. Non si mette da parte: è lì che si
+	// vede se ciò che si è configurato regge.
+	if n, err = setup.BusinessRequests(ctx, tx); err != nil {
+		return err
+	}
+	b.add(stepTrial, n, n > 0 || slices.Contains(b.reviewed, stepTrial), off["demand"], "")
 	return nil
 }
 
@@ -266,13 +266,12 @@ func setupAudit(ctx context.Context, tx pgx.Tx, r *http.Request, p *auth.Princip
 		ActorAccountID: p.AccountID, ActorMemberID: p.MemberID, IP: shared.ClientIP(r)}, payload)
 }
 
-// setupReviewed conferma (o toglie la conferma) che un passo con contenuti di partenza è stato riguardato:
-// da «di partenza, da rivedere» diventa «fatto». Solo i passi che possono avere contenuti di partenza.
+// setupReviewed mette da parte un passo («va bene così», POST) o lo riprende (DELETE): messo da parte conta come fatto.
 func (s *Server) setupReviewed(on bool) func(http.ResponseWriter, *http.Request, *auth.Principal) {
 	return func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 		step := r.PathValue("key")
-		if !slices.Contains([]string{"spaces", "process", "assessments", "bodies"}, step) {
-			s.EngineError(w, r, engine.InvalidCode("validation.setup.step_invalid", "key", "questo passo non ha contenuti di partenza da confermare"))
+		if !slices.Contains(skippableSteps, step) {
+			s.EngineError(w, r, engine.InvalidCode("validation.setup.step_invalid", "key", "questo passo non si può mettere da parte"))
 			return
 		}
 		shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*setupState, error) {

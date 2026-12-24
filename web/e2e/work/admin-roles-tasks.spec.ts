@@ -47,11 +47,10 @@ test("admin: nella scheda di un'altra persona il sostituto decide «al posto di�
 test("admin: «Tutta l'area» di Chi approva dice che copre tutti gli iter e suggerisce un solo oggetto", async ({
   page,
 }) => {
-  // La panoramica delle deleghe sta nella guida d'avvio, passo «Deleghe».
+  // Le deleghe stanno con ruoli e persone.
   await login(page, "admin");
-  await page.goto("/settings/setup?tab=guide");
-  await page.getByRole("button", { name: /· Deleghe$/ }).click();
-  await page.locator("summary").filter({ hasText: "Gestisci deleghe" }).click();
+  await page.goto("/settings/people?tab=roles");
+  await page.getByRole("link", { name: "Deleghe", exact: true }).click();
   await page.getByTestId("responsabili-area-approvals").click();
   const nota = page.getByTestId("responsabili-tutta-area");
   await expect(nota).toContainText("tutti gli iter di approvazione");

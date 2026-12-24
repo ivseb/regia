@@ -68,7 +68,7 @@ Progetto   → Valutazioni del progetto (per esempio il parere compliance)
 Esecuzione (si parte quando le valutazioni obbligatorie sono chiuse)
 ```
 
-Il modello si sceglie in «Inizia da qui» → Modelli. Come passarci e tornare indietro: [Valutazioni](assessments.md).
+Si sceglie in «Inizia da qui», rispondendo a come volete lavorare. Come passarci e tornare indietro: [Valutazioni](assessments.md).
 
 Accanto a questo filo ci sono i moduli che lo sorvegliano: i **rischi** e i **controlli** di conformità, i **documenti**, i **test** con i loro cicli e il **gate** di rilascio. Si agganciano agli stessi oggetti: un controllo raccoglie le evidenze delle certificazioni, un caso di test verifica una story, un rischio cita la richiesta.
 

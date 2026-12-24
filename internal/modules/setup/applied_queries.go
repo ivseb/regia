@@ -28,8 +28,9 @@ type AppliedModel struct {
 	AppliedBy *string   `json:"applied_by"`
 }
 
-// ProcessBaselineVersion è l'ultima versione pubblicata creata insieme alla prima del processo, cioè il
-// pacchetto di partenza con le integrazioni dei moduli già dentro; 0 se non c'è una versione di riferimento.
+// ProcessBaselineVersion è l'ultima versione pubblicata creata insieme alla prima del processo o insieme a un
+// modello applicato, cioè il pacchetto di partenza con le integrazioni dei moduli e della scelta iniziale già
+// dentro; 0 se non c'è una versione di riferimento.
 func ProcessBaselineVersion(ctx context.Context, tx pgx.Tx, processKey string) (int, error) {
 	n, err := setupsql.New(tx).ProcessBaselineVersion(ctx, processKey)
 	if err != nil || n == nil {

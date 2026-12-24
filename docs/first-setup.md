@@ -13,20 +13,37 @@ Il codice è monouso e dura un’ora. Se scade a istanza ancora vuota, riavvia R
 
 ## Chi amministra l’organizzazione
 
-Apri **Configurazione → Inizia da qui → Guida**. Puoi tornare alla guida dopo aver consultato gli altri strumenti. Le risposte e il passo corrente sono condivisi tra gli amministratori della stessa organizzazione. Se un collega li ha modificati, ricarica prima di continuare. I singoli editor hanno il proprio salvataggio.
+Apri **Configurazione → Inizia da qui**. È una pagina sola: ci arrivi anche appena creata un'organizzazione.
 
-1. **Obiettivi**. Scegli settore, dimensione, livello e tipo di accesso. Puoi chiedere un perimetro suggerito o selezionare le attività una per una. Per la sola bacheca seleziona il lavoro dei team e togli il Demand. La continuità include la mappa delle applicazioni.
-2. **Moduli**. Verifica quali sono già attivi. Attiva quelli mancanti se servono. La scelta vale per tutta l’organizzazione. Un modulo fuori dal pilota conserva il proprio stato. Prima di applicare un modello leggi cosa cambia nell’anteprima. Puoi anche proseguire con le impostazioni esistenti.
-3. **Persone**. Configura gli accessi, invita i colleghi e crea o importa le unità aziendali. Gli incarichi richiedono persone attive. I gruppi distribuiscono permessi, mentre i team organizzano il lavoro. Controlla [Chi fa cosa](who-does-what.md) per scoprire quali azioni dipendono ancora dall’amministratore.
-4. **Processi**. Rivedi calendario, portale, progetti, firme, soglie e strumenti delle aree scelte. Le conferme negli editor valgono subito secondo le normali regole di pubblicazione. Per sperimentare variazioni di processo usa l’ambiente di prova.
-5. **Deleghe**. In **Gestisci deleghe** scegli un responsabile per un’area o per un singolo oggetto, poi premi **Assegna verifica**. Il referente trova l’incarico in Configurazione, apre l’area e invia per conferma. L’amministratore può verificarlo, riaprirlo o ritirarlo. Ritirare l’incarico lascia la delega in vigore. Revocare la delega elimina l’incarico. La conferma non pubblica proposte in attesa di approvazione.
-6. **Collaudo**. Esegui i controlli, apri **Risolvi** per gli incarichi o i dati mancanti e ripeti la prova. Gli avvisi non impediscono di concludere. La chiusura archivia la guida e non cambia i permessi di accesso. Puoi riaprirla dalla scheda Passi e consultare gli eventi nel registro.
+**La prima volta chiede come volete lavorare.** Scegli la frase che vi somiglia di più:
 
-## Esempio di prova Demand
+- **Richieste, progetti e rilasci con controlli**: valutazioni, documenti, comitati e gate di rilascio, più severi dove l'applicazione conta di più. Vedi [il processo regolato](regulated-sdlc.md).
+- **Richieste e progetti, in modo semplice**: la richiesta si approva con il suo budget e diventa un progetto.
+- **Solo il lavoro di un team**: una board, senza richieste, budget o norme.
+
+Se siete una banca o un'assicurazione, spunta la casella: si aggiungono DORA e NIS2. **Vedi che cosa si prepara** elenca tutto prima di scrivere qualcosa; **Prepara l'organizzazione** conferma. Con **Parto da vuoto** non si crea niente e fai tutto tu.
+
+**Da lì in poi c'è un solo elenco.** In alto, sotto **Adesso**, il prossimo passo, perché serve e il pulsante che ci porta. Sotto, tutti i passi con il loro stato, che Regia calcola da ciò che c'è davvero:
+
+1. **Punto di partenza**. **Che cosa ha portato** mostra processi, comitati e norme arrivati con la scelta; un processo modificato si può riportare all'originale. Da lì si aggiunge anche un altro punto di partenza.
+2. **Parti del prodotto accese**. Quelle spente spariscono da menu e ricerche.
+3. **Aggiungi le persone**. È fatto quando c'è qualcuno oltre a te e nessun compito che ferma il lavoro è scoperto: vedi [Chi fa cosa](who-does-what.md).
+4. **Divisioni e team**.
+5. **Chi approva e comitati**. Ogni comitato ha bisogno di almeno due persone.
+6. **Budget dell'anno**. Serve un esercizio aperto.
+7. **Norme**. I testi di partenza sono sintesi: il passo è fatto quando qualcuno li ha verificati.
+8. **Codice e vulnerabilità**, se DevSecOps è acceso.
+9. **Prova con una richiesta finta**, da fare per ultima.
+
+Ciò che non vi serve si mette da parte con **Per ora va bene così** e si riprende quando volete. Se nei dati c'è qualcosa che non torna, per esempio un team senza persone, compare sotto il passo che lo riguarda con il collegamento per sistemarlo.
+
+**Farsi aiutare.** In **Persone e accessi → Ruoli → Deleghe** scegli un responsabile per un'area o per un singolo oggetto, poi premi **Assegna verifica**. Il referente trova l'incarico in Configurazione, apre l'area e invia per conferma; chi amministra lo conferma, lo riapre o lo ritira. Ritirare l'incarico lascia la delega in vigore; revocare la delega elimina l'incarico.
+
+## Esempio di prova con una richiesta
 
 Aggiungi un’unità richiedente e due colleghi distinti per la richiesta e la sponsorizzazione. Scegli persone già abilitate. Verifica i membri del gruppo PMO e il quorum del comitato investimenti. Con la politica standard, una richiesta da 40.000 richiede lo sponsor, a 80.000 serve anche il PMO e a 300.000 interviene anche il comitato. Gli importi sono nella valuta di base. Se modifichi le regole, cambiano i destinatari calcolati.
 
-Il collaudo crea una richiesta temporanea e prova il primo passaggio in avanti. Poi valuta le regole di firma per i tre importi. Gli amministratori non sono conteggiati per coprire i ruoli e le firme. Un processo personalizzato può richiedere campi o condizioni ulteriori. Controlla gli avvisi e riproduci il caso nell’ambiente di prova. Il registro conserva l’esito aggregato, senza creare una richiesta di produzione.
+La prova crea una richiesta temporanea e prova il primo passaggio in avanti. Poi valuta le regole di firma per i tre importi. Gli amministratori non sono conteggiati per coprire i ruoli e le firme. Un processo personalizzato può richiedere campi o condizioni ulteriori. Controlla gli avvisi e riproduci il caso nell’ambiente di prova. Il registro conserva l’esito aggregato, senza creare una richiesta di produzione.
 
 ## Prima di estendere l’accesso
 
@@ -34,4 +51,4 @@ I controlli su posta, HTTPS e collegamenti leggono la configurazione. Il control
 
 ## Partire dalle interviste
 
-Si può scegliere [Discovery](guide/13-discovery.md) come primo modulo indipendente. Nella guida apri Discovery, abilita gli analisti e verifica insieme a loro gli inviti e la riservatezza delle fonti. Il collaudo segnala se mancano creatori abilitati. I suggerimenti AI sono facoltativi e richiedono un’autorizzazione separata. Attiva Demand e Progetti quando vuoi rendere operative le proposte.
+Si può scegliere [Discovery](guide/13-discovery.md) come primo modulo indipendente. Accendi Discovery tra le parti del prodotto, abilita gli analisti e verifica insieme a loro gli inviti e la riservatezza delle fonti. La prova segnala se mancano creatori abilitati. I suggerimenti AI sono facoltativi e richiedono un’autorizzazione separata. Attiva Demand e Progetti quando vuoi rendere operative le proposte.

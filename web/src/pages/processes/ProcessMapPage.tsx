@@ -40,7 +40,7 @@ export function ProcessMapPage() {
         actions={
           <>
             {admin && (
-              <Link to="/settings/setup" search={{ tab: "steps" }} className="btn no-underline">
+              <Link to="/settings/setup" className="btn no-underline">
                 {t("path.start")}
               </Link>
             )}

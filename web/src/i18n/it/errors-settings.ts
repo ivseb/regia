@@ -15,7 +15,8 @@ export default {
   "errors.validation.setup.nothing_to_restore": "Il processo è già quello di partenza: non c'è niente da ripristinare.",
   "errors.validation.setup.restore_invalid":
     "Il processo di partenza non è compatibile con i dati attuali: correggi prima i riferimenti mancanti.",
-  "errors.validation.setup.step_invalid": "Questo passo non ha contenuti di partenza da confermare.",
+  "errors.validation.setup.step_invalid": "Questo passo non si può mettere da parte.",
+  "errors.validation.setup.start_invalid": "Scegli come volete lavorare.",
 
   "errors.validation.org_notices.event": "Scegli quando deve partire l'avviso.",
   "errors.validation.org_notices.stage_required": "Scegli la fase in cui deve partire l'avviso.",

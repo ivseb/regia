@@ -5,6 +5,8 @@ const PIPELINE = "la chiama la pipeline o un sistema collegato, non una persona"
 const APPROVA = "chi approva si decide in Configurazione, pagina «Chi approva»";
 
 export const ECCEZIONI: Record<string, string> = {
+  "POST /setup/models/*":
+    "a schermo si sceglie come lavorare (POST /setup/start) e i modelli li combina il server; il modello singolo resta per script e riga di comando",
   // Dati che arrivano da pipeline, scanner e sistemi collegati.
   "POST /devsecops/branches": PIPELINE,
   "POST /devsecops/check-runs": PIPELINE,

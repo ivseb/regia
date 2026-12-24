@@ -1,7 +1,8 @@
 -- name: ProcessBaselineVersion :one
 select case when true then (select max(v.number) from process_versions v join process_definitions d on d.id = v.process_id
 where d.key = sqlc.arg(process_key) and v.status <> 'draft'
-  and v.created_at = (select min(x.created_at) from process_versions x where x.process_id = d.id)) end as number;
+  and (v.created_at = (select min(x.created_at) from process_versions x where x.process_id = d.id)
+    or v.created_at in (select a.applied_at from setup_applied_models a where a.kind = 'model'))) end as number;
 
 -- name: AppliedModels :many
 select a.key, a.applied_at, m.display_name from setup_applied_models a

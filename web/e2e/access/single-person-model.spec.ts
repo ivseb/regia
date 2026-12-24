@@ -15,28 +15,22 @@ test("persona sola: un passo da «Inizia da qui» alla board con Attività e Ide
   const sw = await page.request.post("/api/v1/me/tenant", { data: { tenant_id: t.tenant_id } });
   expect(sw.ok()).toBeTruthy();
 
-  // «Inizia da qui» → Modelli: la scheda del modello e la sua anteprima.
-  await page.goto("/settings/setup?tab=models");
-  const scheda = page.getByTestId("modello-solo_person");
-  await expect(scheda).toContainText("Persona sola / home lab");
-  await scheda.getByRole("button", { name: "Vedi cosa crea" }).click();
+  // «Inizia da qui»: «Solo il lavoro di un team», con la chiave della board (unica nell'organizzazione) e il nome del team.
+  await page.goto("/settings/setup");
+  await page.getByTestId("avvio-scelta-team").check();
   const campi = page.getByTestId("persona-campi");
-  await expect(campi).toBeVisible();
-  const anteprima = page.getByTestId("modello-anteprima");
-  await expect(anteprima).toContainText("Attività");
-  await expect(anteprima).toContainText("Idea");
-  await expect(anteprima).toContainText("Home lab");
-
-  // La chiave della board la sceglie chi applica (unica nell'organizzazione).
   const chiave = `E${id
     .replace(/[^a-z0-9]/g, "")
     .toUpperCase()
     .slice(0, 8)}`;
   await campi.getByRole("textbox", { name: "Chiave della board" }).fill(chiave);
-  await campi.getByRole("textbox", { name: "Nome del team" }).click(); // esce dal campo: l'anteprima si rilegge
+  await page.getByRole("button", { name: "Vedi che cosa si prepara" }).click();
+  const anteprima = page.getByTestId("modello-anteprima");
+  await expect(anteprima).toContainText("Attività");
+  await expect(anteprima).toContainText("Idea");
+  await expect(anteprima).toContainText("Home lab");
   await expect(anteprima).toContainText(`${chiave} · Kanban`);
-  await page.getByTestId("modello-applica").click();
-  await page.getByTestId("modello-conferma").click();
+  await page.getByTestId("avvio-applica").click();
   await expect(page.getByTestId("modello-applicato")).toBeVisible();
 
   // La board dello spazio: kanban senza sprint, tre colonne.

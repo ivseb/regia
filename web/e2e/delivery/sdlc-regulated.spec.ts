@@ -56,10 +56,9 @@ test.describe("SDLC regolato", () => {
 
   test("organizzazione vuota: il modello si applica dall'anteprima", async ({ page }) => {
     await login(page, "admin", slug);
-    await page.goto("/settings/setup?tab=models");
-    const scheda = page.getByTestId("modello-regulated_sdlc");
-    await expect(scheda).toContainText("SDLC regolato");
-    await scheda.getByRole("button", { name: "Vedi cosa crea" }).click();
+    await page.goto("/settings/setup");
+    await page.getByTestId("avvio-scelta-regulated").check();
+    await page.getByRole("button", { name: "Vedi che cosa si prepara" }).click();
     const anteprima = page.getByTestId("modello-anteprima");
     for (const sezione of [
       "Tipi di valutazione",
@@ -74,9 +73,8 @@ test.describe("SDLC regolato", () => {
     }
     await expect(anteprima).toContainText("Dimensione del progetto");
     await expect(anteprima).toContainText("Progetto correttivo");
-    await page.getByTestId("modello-applica").click();
-    await page.getByTestId("modello-conferma").click();
-    await expect(page.getByTestId("modello-applicato")).toBeVisible();
+    // La pagina aggiunge anche «Dal demand al progetto»; qui si prova il solo processo regolato.
+    await call(admin, "POST", "/api/v1/setup/models/regulated_sdlc");
     await expectNoHorizontalScroll(page);
 
     // Persone e anagrafica di base, via API: un referente di business (solo portale), la sicurezza e un

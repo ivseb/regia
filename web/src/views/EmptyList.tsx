@@ -45,7 +45,7 @@ export function EmptyList({ typeKey }: { typeKey: string }) {
             {admin && (
               <Link
                 to="/settings/setup"
-                search={{ tab: "models" }}
+                search={{ tab: "start" }}
                 className="touch-44 inline-flex items-center text-accent underline"
               >
                 {t("work.vuoti.modello")}

@@ -13,29 +13,24 @@ import (
 // PilotCheck è un controllo della prova di avvio: un'espressione booleana su un modulo.
 type PilotCheck struct {
 	Key, Module, SQL string
-	Step             int
 	Required         bool
 }
 
-// PilotChecks elenca i controlli sul tenant; con la sincronizzazione SCIM si aggiunge quello dei token.
-func PilotChecks(scim bool) []PilotCheck {
-	checks := []PilotCheck{
-		{"delegation", "", "not exists(select from setup_assignments where state<>'done')", 4, true},
+// PilotChecks elenca i controlli sull'organizzazione, ognuno con il modulo a cui serve.
+func PilotChecks() []PilotCheck {
+	return []PilotCheck{
+		{"delegation", "", "not exists(select from setup_assignments where state<>'done')", true},
 		{"teamReady", "work", `exists(select from org_units t join spaces s on s.id=t.space_id and not s.archived
  join members lead on lead.id=t.manager_id and lead.status='active'
  join unit_members tm on tm.unit_id=t.id join members m on m.id=tm.member_id and m.status='active'
- where t.kind='team' and not t.archived)`, 2, true},
-		{"discoveryCreators", "discovery", "exists(select from discovery_config d join members m on m.id=any(d.creators) and m.tenant_id=d.tenant_id where m.status='active' and m.member_type='standard')", 3, false},
-		{"documents", "knowledge", "exists(select from spaces s join members m on m.id=s.lead_id and m.status='active' where not s.archived and s.kind='knowledge')", 3, true},
-		{"apps", "architecture", "exists(select from ext_application)", 3, false},
-		{"framework", "grc", "exists(select from frameworks f join framework_versions v on v.framework_id=f.id where f.owner_tenant_id=app_tenant() and v.status='published')", 3, false},
-		{"connector", "devsecops", "exists(select from integrations where active and kind in ('github','gitlab','gitea'))", 3, false},
-		{"project", "projects", "exists(select from process_versions v join process_definitions d on d.id=v.process_id join element_types t on t.id=d.type_id where t.key='project' and v.status='published')", 3, true},
+ where t.kind='team' and not t.archived)`, true},
+		{"discoveryCreators", "discovery", "exists(select from discovery_config d join members m on m.id=any(d.creators) and m.tenant_id=d.tenant_id where m.status='active' and m.member_type='standard')", false},
+		{"documents", "knowledge", "exists(select from spaces s join members m on m.id=s.lead_id and m.status='active' where not s.archived and s.kind='knowledge')", true},
+		{"apps", "architecture", "exists(select from ext_application)", false},
+		{"framework", "grc", "exists(select from frameworks f join framework_versions v on v.framework_id=f.id where f.owner_tenant_id=app_tenant() and v.status='published')", false},
+		{"connector", "devsecops", "exists(select from integrations where active and kind in ('github','gitlab','gitea'))", false},
+		{"project", "projects", "exists(select from process_versions v join process_definitions d on d.id=v.process_id join element_types t on t.id=d.type_id where t.key='project' and v.status='published')", true},
 	}
-	if scim {
-		checks = append(checks, PilotCheck{"sync", "", "exists(select from scim_tokens where revoked_at is null)", 2, true})
-	}
-	return checks
 }
 
 // Run esegue il controllo. L'espressione è un frammento di SQL scelto dall'elenco di PilotChecks: resta

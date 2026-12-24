@@ -178,7 +178,7 @@ func pathPeopleStage(ctx context.Context, tx pgx.Tx, av *setupState) (stagePath,
 		t1.Status = "partial"
 	case people+invited > 1:
 		t1.Status = "done"
-	case av.Steps[0].Done:
+	case av.Start != "":
 		t1.Status = "partial"
 	default:
 		t1.Status = "todo"

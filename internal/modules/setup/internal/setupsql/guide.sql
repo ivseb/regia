@@ -1,12 +1,3 @@
--- name: ReadGuide :one
-select revision, plan, updated_at from setup_guide;
-
--- name: SaveGuide :execrows
-insert into setup_guide(tenant_id,plan)
-select app_tenant(),sqlc.arg(plan)::jsonb where sqlc.arg(revision)::int=0 or exists(select from setup_guide where revision=sqlc.arg(revision)::int)
-on conflict(tenant_id) do update set plan=excluded.plan,revision=setup_guide.revision+1,updated_at=now()
-where setup_guide.revision=sqlc.arg(revision)::int;
-
 -- name: OpenAssignment :execrows
 insert into setup_assignments(tenant_id,owner_id,changed_by)
 select app_tenant(),id,sqlc.arg(member_id)::uuid from config_assignments where id=sqlc.arg(owner)::uuid

@@ -5,6 +5,9 @@ select name from risk_matrices where key = sqlc.arg(key);
 select coalesce((select dora_applies from tenant_regulations where tenant_id = app_tenant()),
 	exists (select 1 from incident_schemes where key = 'dora' and active))::bool;
 
+-- name: DoraChosen :one
+select exists (select 1 from tenant_regulations where tenant_id = app_tenant() and dora_applies);
+
 -- name: SetDoraApplies :exec
 insert into tenant_regulations (tenant_id, dora_applies, updated_by) values (app_tenant(), sqlc.arg(dora), sqlc.narg(updated_by))
 on conflict (tenant_id) do update set dora_applies = excluded.dora_applies, updated_by = excluded.updated_by, updated_at = now();

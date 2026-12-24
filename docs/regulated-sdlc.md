@@ -6,9 +6,9 @@ Ogni passo descritto qui sotto è provato da `web/e2e/delivery/sdlc-regulated.sp
 
 ## Come si applica
 
-1. **Inizia da qui, Modelli** (`/settings/setup?tab=modelli`).
-2. Scegli **SDLC regolato** e premi **Vedi cosa crea**: l'anteprima elenca, per tipo, ciò che il modello aggiungerebbe e ciò che c'è già.
-3. **Applica**. Il modello si può applicare anche a un'organizzazione già avviata: crea solo ciò che manca e non tocca ciò che avete già scritto (nell'anteprima è «già presente»). Riapplicarlo non duplica niente.
+1. **Configurazione → Inizia da qui** (`/settings/setup`).
+2. Scegli **Richieste, progetti e rilasci con controlli**, spunta la casella se siete una banca o un'assicurazione e premi **Vedi che cosa si prepara**: l'anteprima elenca, per tipo, ciò che il modello aggiungerebbe e ciò che c'è già.
+3. **Prepara l'organizzazione**. Oltre a questo modello si applica «Dal demand al progetto». Si può fare anche a un'organizzazione già avviata: crea solo ciò che manca e non tocca ciò che avete già scritto (nell'anteprima è «già presente»). Riapplicarlo non duplica niente.
 
 Da riga di comando: `regia tenant apply-model --slug <organizzazione> --model regulated_sdlc`.
 
@@ -125,7 +125,7 @@ Il modello è un punto di partenza. Ogni semplificazione è un'opzione, e riguar
 | Tempi di correzione | Configurazione, Vulnerabilità | Giorni per gravità e criticità, durata massima delle eccezioni |
 | Classi di deroga | Configurazione, Deroghe ed eccezioni | Durata, rinnovi, preavviso e organo che decide |
 | Modelli di change standard | Configurazione, Change, Modelli standard | Non approvando nessun modello, ogni change passa dal responsabile o dal CAB |
-| Un processo modificato dal modello | Inizia da qui, «Applicato» | Si ripristina la versione di partenza con l'anteprima della differenza |
+| Un processo modificato dal modello | Inizia da qui, «Che cosa ha portato» | Si ripristina la versione di partenza con l'anteprima della differenza |
 
 ## Come importare i propri questionari e il proprio catalogo
 
@@ -149,4 +149,4 @@ I contenuti d'esempio non vanno cancellati: quando avete i vostri, **archiviatel
 - Test e accettazione: [Gestione dei test](test-management.md) e [Test di sicurezza](security-testing.md).
 - Deroghe, eccezioni e scadenze: [Deroghe ed eccezioni](waivers.md).
 - Numeri e soglie: [Indicatori](indicators.md).
-- Cosa il modello ha creato e cosa è cambiato: Inizia da qui, «Applicato».
+- Cosa il modello ha creato e cosa è cambiato: Inizia da qui, «Che cosa ha portato».

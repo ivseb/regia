@@ -1,39 +1,40 @@
-// Primo avvio guidato: passi calcolati dal sistema, modelli per tipo
-// di azienda con anteprima, cosa è applicato e ripristino dei processi di partenza. Vedi internal/api/setup.go.
+// «Inizia da qui»: scelta di partenza con anteprima, passi calcolati dal sistema, prova finale, che cosa ha portato la
+// partenza e ripristino dei processi. Vedi internal/api/setup.
 import type { Key } from "../i18n/core";
+import { queryString } from "../http";
 import { call, type Definition } from "./";
 
-export type StepKey =
-  | "organization"
-  | "modules"
-  | "people"
-  | "team"
-  | "spaces"
-  | "process"
-  | "assessments"
-  | "bodies"
-  | "regulations"
-  | "code"
-  | "request";
+export type StepKey = "start" | "modules" | "people" | "team" | "bodies" | "budget" | "regulations" | "code" | "trial";
 
-/** starter: c'è già qualcosa, ma viene da un modello o dall'avvio e nessuno l'ha riguardato («di partenza, da rivedere»). */
 export type SetupStep = {
   key: StepKey;
   done: boolean;
   not_needed?: boolean;
-  starter?: boolean;
+  /** Non è fatto, ma qualcuno ha detto che per ora va bene così. */
+  skipped?: boolean;
   count: number;
-  reason?: "uncovered_roles";
+  /** Perché resta da fare anche se qualcosa c'è già. */
+  reason?: "uncovered_roles" | "unstaffed" | "unverified";
 };
-/** role_gaps: azioni che fermano il lavoro e che nessuno, a parte chi amministra, può fare (tengono aperto «Persone»). */
+/** start: modello di partenza, «empty» se da vuoto, niente se non si è scelto; fresh: appena nata, si comincia dalla
+ *  domanda; role_gaps: azioni che fermano il lavoro e che nessuno, a parte chi amministra, può fare. */
 export type SetupState = {
   steps: SetupStep[];
   done: number;
   total: number;
   closed: boolean;
+  start: string;
+  fresh: boolean;
   model: string;
   role_gaps: number;
 };
+
+/** Come si vuole lavorare; i modelli che servono li sceglie il server. */
+export type StartChoice = "regulated" | "standard" | "team" | "empty";
+export type StartInput = { choice: StartChoice; finance?: boolean; board_key?: string; team_name?: string };
+
+export type TrialCheck = { key: string; status: "ok" | "blocked" | "warning"; detail?: string; amount?: number };
+export type TrialResult = { ready: boolean; checks: TrialCheck[] };
 
 export type ModelKey =
   | "bank_insurance"
@@ -45,18 +46,6 @@ export type ModelKey =
   | "sme"
   | "public_sector"
   | "consultant";
-/** Parametri facoltativi di un modello (oggi solo «solo_person»): chiave della board e nome del team. */
-export type ModelParams = { board_key?: string; team_name?: string };
-function paramsQuery(p?: ModelParams): string {
-  const q = new URLSearchParams();
-  if (p?.board_key) q.set("board_key", p.board_key);
-  if (p?.team_name) q.set("team_name", p.team_name);
-  const s = q.toString();
-  return s ? `?${s}` : "";
-}
-
-export type ModelRow = { key: ModelKey; available: boolean; applied: boolean };
-
 export type ItemKind =
   | "module"
   | "type"
@@ -89,7 +78,7 @@ export type SetupItem = {
   using?: string;
 };
 export type SetupPreview = {
-  key: ModelKey;
+  key: string;
   available: boolean;
   items: SetupItem[];
   new: number;
@@ -187,11 +176,9 @@ export const setupApi = {
   unreview: (step: StepKey) => call<SetupState>("DELETE", `/setup/steps/${step}/reviewed`),
   close: () => call<SetupState>("POST", "/setup/close"),
   reopen: () => call<SetupState>("DELETE", "/setup/close"),
-  models: () => call<{ items: ModelRow[] }>("GET", "/setup/models"),
-  preview: (key: string, params?: ModelParams) =>
-    call<SetupPreview>("GET", `/setup/models/${encodeURIComponent(key)}${paramsQuery(params)}`),
-  apply: (key: string, params?: ModelParams) =>
-    call<SetupPreview>("POST", `/setup/models/${encodeURIComponent(key)}`, params),
+  startPreview: (v: StartInput) => call<SetupPreview>("GET", `/setup/start${queryString(v)}`),
+  startApply: (v: StartInput) => call<SetupPreview>("POST", "/setup/start", v),
+  trial: (v: { requester: string; sponsor: string; unit: string }) => call<TrialResult>("POST", "/setup/test-run", v),
   applied: () => call<Applied>("GET", "/setup/applied"),
   restorePreview: (key: string) => call<RestorePreview>("GET", `/setup/applied/processes/${encodeURIComponent(key)}`),
   restore: (key: string, fromVersion: number) =>

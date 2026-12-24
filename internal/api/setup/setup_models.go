@@ -316,9 +316,14 @@ func runModelRest(ctx context.Context, tx pgx.Tx, memberID string, m setupModel,
 			return err
 		}
 	}
-	// Norme: DORA vale solo per i modelli che portano il suo catalogo (banca e assicurazione). Per gli
-	// altri si spegne lo schema degli incidenti e il parere di conformità del progetto non cita DORA.
-	dora := slices.Contains(m.Catalogs, "dora")
+	// Norme: DORA vale per i modelli che portano il suo catalogo (banca e assicurazione). Gli altri spengono lo schema
+	// degli incidenti e tolgono DORA dal parere di conformità, ma non se qualcuno l'ha già scelta: applicare un secondo
+	// modello non deve togliere una norma a cui l'organizzazione è soggetta.
+	chosen, err := risk.DoraChosen(ctx, tx)
+	if err != nil {
+		return err
+	}
+	dora := chosen || slices.Contains(m.Catalogs, "dora")
 	if err := risk.SetDoraApplies(ctx, tx, memberID, dora); err != nil {
 		return err
 	}

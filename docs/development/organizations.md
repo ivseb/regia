@@ -48,7 +48,7 @@ La sospensione non cancella niente: i dati restano, ma nessuno entra finché non
 
 ## Cosa non c'è (ancora)
 
-- Il **modello di partenza** non si sceglie alla creazione: i modelli si applicano da dentro il tenant (`Inizia da qui` → Modelli, `internal/api/setup/setup_models.go`), e la pagina lo dice.
+- Il **modello di partenza** non si sceglie alla creazione: i modelli si applicano da dentro il tenant (`Inizia da qui`, `internal/api/setup/setup_start.go`), e la pagina lo dice.
 - Niente eliminazione (né stato «in chiusura» dall'interfaccia) di un'organizzazione.
 
 ## Test

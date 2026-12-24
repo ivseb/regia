@@ -28,10 +28,12 @@ type assignmentPayload struct {
 	Revision int    `json:"revision"`
 }
 
-type guidePayload struct {
-	Step     int      `json:"step"`
-	Modules  []string `json:"modules"`
-	Revision int      `json:"revision"`
+type startPayload struct {
+	Choice  string   `json:"choice"`
+	Finance bool     `json:"finance"`
+	Models  []string `json:"models"`
+	New     int      `json:"new"`
+	Present int      `json:"present"`
 }
 
 type modelApplyCLIPayload struct {
@@ -47,7 +49,6 @@ type modelApplyPayload struct {
 }
 
 type trialPayload struct {
-	Revision int  `json:"revision"`
 	Blocked  int  `json:"blocked"`
 	Warnings int  `json:"warnings"`
 	Ready    bool `json:"ready"`

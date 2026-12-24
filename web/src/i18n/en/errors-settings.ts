@@ -15,7 +15,8 @@ export default {
   "errors.validation.setup.nothing_to_restore": "The process is already the starting one: there is nothing to restore.",
   "errors.validation.setup.restore_invalid":
     "The starting process is not compatible with the current data: fix the missing references first.",
-  "errors.validation.setup.step_invalid": "This step has no starting content to confirm.",
+  "errors.validation.setup.step_invalid": "This step cannot be set aside.",
+  "errors.validation.setup.start_invalid": "Choose how you want to work.",
 
   "errors.validation.org_notices.event": "Choose when the notice should go out.",
   "errors.validation.org_notices.stage_required": "Choose the phase in which the notice should go out.",

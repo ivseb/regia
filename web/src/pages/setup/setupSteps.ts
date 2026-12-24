@@ -1,20 +1,56 @@
 import type { Me } from "../../api";
-import type { StepKey, SetupState } from "../../api/setupApi";
+import type { IssueCode, SetupState, SetupStep, StepKey, TappaKey } from "../../api/setupApi";
 import { pathOn } from "../../modules";
 
-/** Dove porta ogni passo. */
-export const STEP_LINK: Record<StepKey, { to: string; search?: Record<string, string> }> = {
-  organization: { to: "/profile" },
+export type Destination = { to: string; search?: Record<string, string> };
+
+/** Dove porta ogni passo; la prova si fa nella pagina stessa. */
+export const STEP_LINK: Record<StepKey, Destination> = {
+  start: { to: "/settings/setup", search: { tab: "start" } },
   modules: { to: "/settings/modules" },
   people: { to: "/settings/people" },
-  team: { to: "/time/team" },
-  spaces: { to: "/documents" },
-  process: { to: "/processes" },
-  assessments: { to: "/settings/assessments" },
+  team: { to: "/settings/organization" },
   bodies: { to: "/governance" },
+  budget: { to: "/finance" },
   regulations: { to: "/compliance", search: { tab: "catalogs" } },
   code: { to: "/devsecops/vulnerabilities/prepare" },
-  request: { to: "/requests/new" },
+  trial: { to: "/settings/setup" },
+};
+
+/** La destinazione tiene conto di che cosa manca: compiti scoperti e norme da verificare hanno la loro pagina. */
+export function stepLink(st: SetupStep, start: string): Destination {
+  if (st.key === "start" && start && start !== "empty") return { to: "/settings/setup", search: { tab: "applied" } };
+  if (st.reason === "uncovered_roles") return { to: "/settings/people", search: { tab: "duties" } };
+  if (st.reason === "unverified") return { to: "/settings/setup", search: { tab: "applied" } };
+  return STEP_LINK[st.key];
+}
+
+/** Passi che si possono mettere da parte con «Per ora va bene così» (l'elenco lo controlla il server). */
+export const SKIPPABLE: StepKey[] = ["modules", "team", "bodies", "budget", "regulations", "code"];
+
+/** Passo sotto cui si mostrano le incoerenze di ogni area. */
+export const AREA_STEP: Record<TappaKey, StepKey | null> = {
+  people: "people",
+  team: "team",
+  spaces: "team",
+  processes: "bodies",
+  assessments: "bodies",
+  modules: null,
+};
+
+/** Dove si sistema ogni incoerenza. */
+export const ISSUE_LINK: Record<IssueCode, Destination> = {
+  team_without_members: { to: "/time/team" },
+  team_without_space: { to: "/time/team" },
+  process_not_published: { to: "/processes" },
+  starter_process: { to: "/processes" },
+  assessment_team_without_members: { to: "/settings/organization" },
+  assessment_without_rule: { to: "/settings/assessments", search: { tab: "types" } },
+  missing_assessment_rule: { to: "/processes" },
+  approval_without_policy: { to: "/processes" },
+  space_without_owner: { to: "/documents" },
+  team_space_without_contact: { to: "/time/team" },
+  uncovered_roles: { to: "/settings/people", search: { tab: "duties" } },
 };
 
 export function currentSteps(me: Me | undefined, state: SetupState) {

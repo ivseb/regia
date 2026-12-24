@@ -3,6 +3,5 @@ import type { Translation } from "../types";
 import type it from "../it/setupGuide-start";
 
 export default {
-  "setupGuide.homeStart.vaBene": "{lingua} is fine",
   "setupGuide.homeStart.doNotShow": "Don't show again",
 } satisfies Translation<typeof it>;

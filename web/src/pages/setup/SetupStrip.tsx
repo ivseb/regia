@@ -94,13 +94,6 @@ function Strip({ me }: { me: Me }) {
       >
         {t("settings.avvio.striscia.open")}
       </Link>
-      <Link
-        to="/settings/setup"
-        search={{ tab: "guide" }}
-        className="touch-44 inline-flex items-center text-[13px] text-accent underline"
-      >
-        {t("setupGuide.return")}
-      </Link>
       <button className="btn btn-quiet text-[13px]" onClick={hide}>
         {t("setupGuide.homeStart.doNotShow")}
       </button>

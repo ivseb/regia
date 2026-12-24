@@ -21,33 +21,35 @@ test("guida unica «Inizia da qui»: i passi dell'ex percorso ci sono, il vecchi
     "/api/v1/setup",
   );
   expect(api.steps.map((t) => t.key)).toEqual([
-    "organization",
+    "start",
     "modules",
     "people",
     "team",
-    "spaces",
-    "process",
-    "assessments",
     "bodies",
+    "budget",
     "regulations",
     "code",
-    "request",
+    "trial",
   ]);
+  await page.goto("/settings/setup?tab=list");
   for (const t of api.steps) await expect(page.getByTestId(`passo-${t.key}`)).toBeVisible();
-  // Un solo conteggio: lo stesso della striscia.
+  // Un solo conteggio: lo stesso della striscia. Niente schede: la pagina è una sola.
   await expect(page.getByTestId("avvio-progress")).toContainText(`${api.done} di ${api.total}`);
-  await expect(page.getByRole("link", { name: "Vedi il percorso guidato" })).toHaveCount(0);
+  await expect(page.getByRole("tab")).toHaveCount(0);
 
   // La mappa dei processi resta raggiungibile dalla guida.
   await page.getByTestId("avvio-vai-mappa").click();
   await expect(page).toHaveURL(/\/process-map/);
 
-  await page.goto("/settings/setup");
-  await page.getByTestId("passo-team").getByRole("link").click();
-  await expect(page).toHaveURL(/\/time\/team/); // i team si gestiscono in un posto solo: Timesheet → Team
+  await page.goto("/settings/setup?tab=list");
+  await page
+    .getByTestId("passo-team")
+    .getByRole("link", { name: /Divisioni e team/ })
+    .click();
+  await expect(page).toHaveURL(/\/settings\/organization/);
 });
 
-test("guida unica su organizzazione attiva: le incoerenze stanno in «Ora fai questo», in ordine, con il collegamento per sistemarle", async ({
+test("guida unica su organizzazione attiva: le incoerenze stanno sotto il passo che le riguarda, con il collegamento per sistemarle", async ({
   page,
 }) => {
   await login(page, "admin");
@@ -58,7 +60,9 @@ test("guida unica su organizzazione attiva: le incoerenze stanno in «Ora fai qu
   );
   await page.goto("/settings/setup");
   for (const t of api.stages) {
-    for (const is of t.issues) await expect(page.getByTestId(`percorso-incoerenza-${is.code}`)).toBeVisible();
+    // I processi di partenza vanno bene così, e i compiti scoperti li dice già il passo «Persone».
+    for (const is of t.issues.filter((x) => !["starter_process", "uncovered_roles"].includes(x.code)))
+      await expect(page.getByTestId(`percorso-incoerenza-${is.code}`)).toBeVisible();
   }
   // Dalla configurazione si arriva alla guida, non a una seconda.
   await page.goto("/settings");

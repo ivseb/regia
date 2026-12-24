@@ -288,7 +288,7 @@ regia tenant apply-model --data ./data --slug acme --model lean_demand
 - Rilanciare non crea doppioni né nuove versioni.
 - Nel registro di audit l'applicazione risulta fatta dal **sistema** (`setup.model.apply`, con `cli: true`), come le nuove versioni dei processi.
 
-**Tornare indietro.** Le versioni precedenti restano nella storia del processo. In «Inizia da qui» → Cosa è applicato i tre processi risultano «modificati»: **Ripristina** li riporta alla versione di partenza, come nuova versione, dopo aver mostrato cosa cambia. I tipi di valutazione sul progetto si archiviano da Configurazione → Valutazioni. Dettagli in [Valutazioni](assessments.md) e in [development/project-assessments.md](development/project-assessments.md).
+**Tornare indietro.** Le versioni precedenti restano nella storia del processo. In «Inizia da qui» → Che cosa ha portato i tre processi risultano «modificati»: **Ripristina** li riporta alla versione di partenza, come nuova versione, dopo aver mostrato cosa cambia. I tipi di valutazione sul progetto si archiviano da Configurazione → Valutazioni. Dettagli in [Valutazioni](assessments.md) e in [development/project-assessments.md](development/project-assessments.md).
 
 ## Aggiornamento
 

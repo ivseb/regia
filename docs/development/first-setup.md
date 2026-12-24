@@ -1,17 +1,32 @@
-# Primo avvio guidato (proposta 7B)
+# Primo avvio guidato
 
-Pagina `/settings/setup` («Inizia da qui»), solo per `tenant.admin`. Quattro schede: **Guida**, **Passi**, **Modelli**, **Cosa è applicato**. Vedi la [procedura per chi installa e amministra](../first-setup.md).
+Pagina `/settings/setup` («Inizia da qui»), solo per `tenant.admin`. Una pagina sola: la domanda iniziale (`SetupStart.tsx`) finché l'organizzazione è nuova, poi un solo elenco (`SetupList.tsx`); «Che cosa ha portato» (`SetupApplied.tsx`) si apre dal primo passo. Gli indirizzi delle vecchie schede (`?tab=guide`, `steps`, `models`, `applied`) restano validi. Vedi la [procedura per chi installa e amministra](../first-setup.md).
 
-## Inizializzazione e guida
+## Inizializzazione, deleghe e prova
 
 - Su un database senza account e senza organizzazioni, `regia serve` genera un codice casuale di 32 byte in `keys/setup.code` con permessi 0600. Il processo conserva il digest e la scadenza. La configurazione pubblica del login espone soltanto il flag `setup`. `POST /api/v1/auth/setup` consuma il codice dopo il commit. `tenant.Create` serializza il controllo di prima inizializzazione con la creazione da terminale. La prima organizzazione e il suo amministratore di istanza nascono nella stessa transazione. L’accesso passa dal login ordinario.
-- `GET/PUT /api/v1/setup/guida` legge o salva il piano con la sua revisione. Il salvataggio non concede ruoli e non modifica i moduli. La scheda è disponibile su `/settings/setup?tab=guida`. I collegamenti precedenti mantengono la scheda Passi. Per le nuove aree estendere `web/src/pages/setup/launch.ts`, i relativi testi, gli strumenti in `LaunchProcesses` e i controlli in `internal/api/setup/setup_trial.go`.
 - `GET/POST /api/v1/setup/assignments` richiede la sessione dell’organizzazione. L’incarico dipende dalla delega, con cancellazione a cascata. La verifica della titolarità diretta o tramite gruppo avviene anche alla scrittura. L’amministratore apre, conferma, riapre e ritira. Il delegato invia per conferma. La migrazione 0442 attiva RLS su entrambe le tabelle.
-- `POST /api/v1/setup/test-run` richiede amministratore e revisione del piano. Le prove Demand in una sottotransazione usano creazione, transizione e anteprima effettive. Il rollback precede la scrittura del riepilogo di audit. La prova non attiva né disattiva l’organizzazione.
-- Prove in `internal/itest/setup_guide_test.go`, `web/test/launch.test.ts` e `web/e2e/setup/first-setup.spec.ts`. Quest’ultima avvia un processo dedicato con una directory temporanea vuota. Codice: `internal/api/shared/initial_setup.go` (codice di accesso), `internal/api/setup/first_access.go` (primo accesso), `internal/api/setup/provisioners.go` (inizializzazione dei moduli), `internal/api/setup/setup_guide.go` (guida), `web/src/pages/setup/Setup.tsx`, `web/src/pages/setup/SetupStrip.tsx`, migrazione `0061_primo_avvio.sql`.
+- `POST /api/v1/setup/test-run` richiede l'amministratore. Controlla solo i moduli accesi. La prova della richiesta usa creazione, transizione e anteprima vere in una sottotransazione, annullata prima di scrivere il riepilogo nel registro. Se niente blocca, il passo «Prova» è fatto. Un controllo nuovo si aggiunge in `setup.PilotChecks` o in `internal/api/setup/setup_trial.go`, con il testo `setupGuide.<chiave>` e il collegamento in `SetupTrial.tsx`.
+- Prove in `internal/itest/setup_guide_test.go`, `internal/itest/setup_start_test.go` e `web/e2e/setup/first-setup.spec.ts`. Quest’ultima avvia un processo dedicato con una directory temporanea vuota. Codice: `internal/api/shared/initial_setup.go` (codice di accesso), `internal/api/setup/first_access.go` (primo accesso), `internal/api/setup/provisioners.go` (inizializzazione dei moduli), `web/src/pages/setup/Setup.tsx`, `web/src/pages/setup/SetupStrip.tsx`, migrazione `0061_primo_avvio.sql`.
 
-## Passi (checklist calcolata)
-Undici passi. Ai primi otto l'accordatura di dicembre 2026 ha aggiunto «Spazi di lavoro» e «Valutazioni e approvazioni», venuti dal vecchio percorso guidato; poi è arrivato «Codice e vulnerabilità», fatto quando c'è un'integrazione attiva con GitHub, Gitea o GitLab, che porta a «Prepara le vulnerabilità» (non serve a DevSecOps spento). I primi otto (organizzazione e lingua, moduli, persone, team, processo della richiesta, organi di governo, norme, prima richiesta). Lo stato lo calcola `computeAvvio` da ciò che c'è nel tenant: nessuna spunta manuale. Il passo «Persone» è fatto quando c'è qualcuno oltre a chi configura e nessuna azione che ferma il lavoro di un modulo acceso è scoperta (`role_gaps`, [Chi fa cosa](who-does-what.md)); sotto il passo compare l'incoerenza `ruoli_scoperti`. Un passo di un modulo spento vale «non serve». La striscia in testa alle pagine resta finché non è tutto fatto; a passi completi si può richiudere (`setup_state`) e riaprire dalla pagina.
+- La tabella `setup_guide` conteneva la bozza della vecchia guida: nessuno la legge più.
+
+## Scelta di partenza
+`GET /api/v1/setup/start?choice=…&finance=…` (anteprima) e `POST /api/v1/setup/start` (`internal/api/setup/setup_start.go`). Chi configura dice come vuole lavorare; quali modelli servono e in che ordine lo decide `startModels`:
+
+| Scelta | Modelli |
+|---|---|
+| `regulated` | `regulated_sdlc`, poi `demand_project` |
+| `standard` | `demand_project` |
+| `team` | `solo_person` (con `board_key` e `team_name`) |
+| `empty` | nessuno: si ricorda solo la scelta (passo `start` in `setup_reviewed_steps`) |
+
+`finance` aggiunge i cataloghi DORA e NIS2 ai modelli e accende il modulo che li contiene. Tutto avviene in una transazione; l'anteprima è la stessa esecuzione, annullata. Un modello che non porta DORA la spegne solo se nessuno l'ha scelta prima (`risk.DoraChosen`): applicarne un secondo non toglie una norma a cui l'organizzazione è soggetta.
+
+La domanda compare da sola solo in un'organizzazione nuova (`fresh`: una persona, nessun team, nessun elemento, nessuna scelta). Le altre vedono subito l'elenco.
+
+## Passi (elenco calcolato)
+Nove passi: `start`, `modules`, `people`, `team`, `bodies`, `budget`, `regulations`, `code`, `trial`. Lo stato lo calcola `computeSetup` da ciò che c'è: nessuna spunta a mano. `reason` dice perché un passo resta aperto quando qualcosa c'è già: `uncovered_roles` ([Chi fa cosa](who-does-what.md)), `unstaffed` (comitati con meno di due persone), `unverified` (norme con testi da verificare). Un passo di un modulo spento non compare. `POST|DELETE /setup/steps/{key}/reviewed` mette da parte un passo («Per ora va bene così», `skipped`) o lo riprende; `start`, `people` e `trial` non si mettono da parte. Le incoerenze di `GET /setup/path` stanno sotto il passo che le riguarda (`AREA_STEP` in `setupSteps.ts`). A passi completi la pagina si può richiudere (`setup_state`).
 
 ## Modelli per tipo di azienda
 `SetupCatalogItem` (`internal/api/setup/setup_models.go`) elenca i modelli. Un modello **non duplica** niente: rilancia le `Provision` dei moduli (idempotenti), importa gli starter dei cataloghi (`grc.ImportStarter`), accende i moduli e aggiunge gli organi di governo tipici. Disponibili: `bank_insurance` (DORA, NIS2, quattro comitati, tutti i moduli) e `lean_demand` («Demand snello, valutazioni nel progetto»: le stesse Provision più `reviews.ApplyLean`, che sposta le valutazioni sul progetto e sui work package con nuove versioni dei processi; l'anteprima elenca anche i tipi di valutazione e le nuove versioni, vedi [project-assessments.md](project-assessments.md)). Lo stesso modello si applica da riga di comando a un'organizzazione esistente con `regia tenant apply-model`. `software_house`, `pmi`, `pa`, `consulente` hanno la struttura ma sono «in arrivo» (`Available: false`: anteprima e applicazione rifiutate con `validation.setup.model_unavailable`).
@@ -30,7 +45,7 @@ Parte del modello snello e aggiunge `regolato.Apply` (`internal/modules/regulate
 - Il parere di conformità (N5) si apre una volta sola per progetto: `open_review` con regola deduplica per tipo e bersaglio.
 Non fa: DORA (`Catalogs` vuoto), campagna d'esempio, import CSV del catalogo.
 
-## Cosa è applicato e ripristino
+## Che cosa ha portato e ripristino
 `setup_applied_models` ricorda i modelli applicati, gli oggetti che hanno portato e le verifiche. I processi di partenza si riconoscono dalla chiave (registro `engine.Starter`), senza riga. Per ognuno si confronta la versione pubblicata con l'**originale**, cioè l'ultima versione creata dalla stessa transazione di provisioning (stesso `created_at`, `baseline` in `internal/api/setup/setup_applied.go`): non il file nudo, perché i moduli lo integrano alla creazione (gate delle valutazioni e dei requisiti). Se differisce è «modificato» e `Ripristina` (con anteprima della differenza e `from_version` contro le pubblicazioni concorrenti) salva l'originale come bozza e lo pubblica come nuova versione; le richieste già avviate restano sulla loro versione. Limite noto: se un modulo viene provisionato in un secondo momento, le sue integrazioni non rientrano nell'originale.
 
 ## Stati vuoti

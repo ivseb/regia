@@ -22,6 +22,17 @@ func (q *Queries) DoraApplies(ctx context.Context) (bool, error) {
 	return column_1, err
 }
 
+const doraChosen = `-- name: DoraChosen :one
+select exists (select 1 from tenant_regulations where tenant_id = app_tenant() and dora_applies)
+`
+
+func (q *Queries) DoraChosen(ctx context.Context) (bool, error) {
+	row := q.db.QueryRow(ctx, doraChosen)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const hasOwnRegisterItems = `-- name: HasOwnRegisterItems :one
 select (exists (
 	select 1 from elements e

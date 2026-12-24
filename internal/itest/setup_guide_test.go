@@ -11,35 +11,12 @@ import (
 	"regia/internal/platform/tenant"
 )
 
-func TestSetupGuide(t *testing.T) {
+func TestSetupAssignments(t *testing.T) {
 	a := newAdminEnv(t)
 	ownerUser := a.createMember("responsabile", "editor")
 	other := a.createMember("collega", "editor")
-	const guide = "/api/v1/setup/guida"
 	const tasks = "/api/v1/setup/assignments"
-	ownerUser.do("GET", guide, nil, 403)
-	draft := a.admin.do("GET", guide, nil, 200)
-	if draft["revision"] != float64(0) {
-		t.Fatal(draft)
-	}
-	plan := draft["plan"].(map[string]any)
-	put := map[string]any{"revision": 0, "plan": plan}
-	plan["modules"] = []string{"continuity"}
-	a.admin.do("PUT", guide, put, 422)
-	plan["modules"] = []string{"architecture", "continuity"}
-	plan["step"] = 4
-	ownerUser.do("PUT", guide, put, 403)
-	if out := a.admin.do("PUT", guide, put, 200); out["revision"] != float64(1) {
-		t.Fatal(out)
-	}
-	a.admin.do("PUT", guide, put, 422)
-	if got := a.admin.do("GET", guide, nil, 200)["plan"].(map[string]any)["step"]; got != float64(4) {
-		t.Fatal(got)
-	}
 	b := newAdminEnv(t)
-	if b.admin.do("GET", guide, nil, 200)["revision"] != float64(0) {
-		t.Fatal("bozza di un'altra organizzazione")
-	}
 	owner := a.admin.do("POST", "/api/v1/config-owners", map[string]any{"member_id": ownerUser.member, "area": "processes"}, 201)["id"].(string)
 	change := func(u *user, state string, rev, status int) {
 		u.do("POST", tasks, map[string]any{"owner": owner, "state": state, "revision": rev}, status)
@@ -90,10 +67,8 @@ func TestSetupInstanceAlreadyConfigured(t *testing.T) {
 
 func TestSetupStaging(t *testing.T) {
 	a := newAdminEnv(t)
-	const guide = "/api/v1/setup/guida"
 	const run = "/api/v1/setup/test-run"
-	a.admin.do("PUT", guide, map[string]any{"revision": 0, "plan": a.admin.do("GET", guide, nil, 200)["plan"]}, 200)
-	req := map[string]any{"revision": 1}
+	req := map[string]any{}
 	if a.admin.do("POST", run, req, 200)["ready"] != false {
 		t.Fatal("nessun collega")
 	}
@@ -138,17 +113,21 @@ func TestSetupStaging(t *testing.T) {
 	if r := routes(); r[80000] != "ok" || r[300000] != "blocked" {
 		t.Fatalf("quorum solo amministrativo: %v", r)
 	}
+	// Finché la prova trova blocchi il passo resta da fare, e non si può mettere da parte.
+	if st := setupStepOf(t, a.admin.do("GET", "/api/v1/setup", nil, 200), "trial"); st["done"] != false {
+		t.Fatalf("prova con blocchi: %v", st)
+	}
+	a.admin.do("POST", "/api/v1/setup/steps/trial/reviewed", nil, 422)
 }
 
 func TestSetupAllModules(t *testing.T) {
 	a := newAdminEnv(t)
-	const guide = "/api/v1/setup/guida"
-	plan := a.admin.do("GET", guide, nil, 200)["plan"].(map[string]any)
-	a.admin.do("PUT", "/api/v1/tenant/modules", map[string]any{"modules": map[string]bool{"discovery": true}}, 200)
-	plan["modules"] = []string{"discovery", "demand", "projects", "work", "knowledge", "architecture", "grc", "devsecops", "testing", "continuity"}
-	plan["access"] = "scim"
-	a.admin.do("PUT", guide, map[string]any{"revision": 0, "plan": plan}, 200)
-	out := a.admin.do("POST", "/api/v1/setup/test-run", map[string]any{"revision": 1}, 200)
+	on := map[string]bool{}
+	for _, k := range []string{"discovery", "demand", "projects", "work", "knowledge", "architecture", "grc", "devsecops", "testing", "continuity"} {
+		on[k] = true
+	}
+	a.admin.do("PUT", "/api/v1/tenant/modules", map[string]any{"modules": on}, 200)
+	out := a.admin.do("POST", "/api/v1/setup/test-run", map[string]any{}, 200)
 	if out["ready"] != false {
 		t.Fatal("mancano le responsabilità")
 	}
@@ -156,7 +135,7 @@ func TestSetupAllModules(t *testing.T) {
 	for _, raw := range out["checks"].([]any) {
 		seen[raw.(map[string]any)["key"].(string)] = true
 	}
-	for _, k := range []string{"discoveryCreators", "teamReady", "documents", "apps", "framework", "connector", "project", "sync"} {
+	for _, k := range []string{"discoveryCreators", "teamReady", "documents", "apps", "framework", "connector", "project"} {
 		if !seen[k] {
 			t.Errorf("verifica mancante: %s", k)
 		}
@@ -179,5 +158,16 @@ func TestSetupGroupAssignment(t *testing.T) {
 	colleague.do("POST", tasks, map[string]any{"owner": owner, "state": "review", "revision": 1}, 422)
 	if len(colleague.do("GET", tasks, nil, 200)["items"].([]any)) != 0 {
 		t.Fatal("incarico ancora visibile")
+	}
+}
+
+// Una prova riuscita chiude il passo «Prova» come fatto, non come messo da parte.
+func TestSetupTrialPassed(t *testing.T) {
+	a := newAdminEnv(t)
+	if _, err := needDB(t).Owner.Exec(context.Background(), "insert into setup_reviewed_steps(tenant_id,step) values($1,'trial')", a.ten.TenantID); err != nil {
+		t.Fatal(err)
+	}
+	if st := setupStepOf(t, a.admin.do("GET", "/api/v1/setup", nil, 200), "trial"); st["done"] != true || st["skipped"] == true {
+		t.Fatalf("prova riuscita: %v", st)
 	}
 }

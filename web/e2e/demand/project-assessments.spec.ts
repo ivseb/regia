@@ -47,18 +47,10 @@ test.describe("valutazioni nel progetto", () => {
     expect(created.ok(), `creazione organizzazione: ${created.status()}`).toBeTruthy();
     await login(page, "admin", slug);
 
-    // «Inizia da qui» → Modelli: anteprima con i tipi di valutazione e le nuove versioni dei processi.
-    await page.goto("/settings/setup?tab=models");
-    const scheda = page.getByTestId("modello-lean_demand");
-    await expect(scheda).toContainText("Demand snello, valutazioni nel progetto");
-    await scheda.getByRole("button", { name: "Vedi cosa crea" }).click();
-    const anteprima = page.getByTestId("modello-anteprima");
-    await expect(anteprima).toContainText("Tipi di valutazione");
-    await expect(anteprima).toContainText("Security review dell'applicazione");
-    await expect(anteprima).toContainText("Nuove versioni dei processi");
-    await page.getByTestId("modello-applica").click();
-    await page.getByTestId("modello-conferma").click();
-    await expect(page.getByTestId("modello-applicato")).toBeVisible();
+    // Il solo modello delle valutazioni nel progetto: dalla pagina si sceglie come lavorare, non il modello.
+    const anteprima = await call(page.request, "GET", "/api/v1/setup/models/lean_demand");
+    expect(anteprima.items.some((i: { kind: string }) => i.kind === "review_type")).toBe(true);
+    await call(page.request, "POST", "/api/v1/setup/models/lean_demand");
 
     // Un progetto con due work package su applicazioni diverse (dati via API).
     const self = (await call(page.request, "GET", "/api/v1/me")).active_tenant.member_id ?? me.active_tenant?.member_id;

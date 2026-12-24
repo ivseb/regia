@@ -1336,6 +1336,7 @@ export default {
   "settings.admin.tab.ruoli": "Roles",
   "settings.admin.tab.gruppi": "Groups",
   "settings.admin.tab.objects": "Roles on items",
+  "settings.admin.tab.owners": "Delegations",
   "settings.admin.tab.sicurezza": "Security",
   "settings.admin.memberType.standard": "member",
   "settings.admin.memberType.requester": "portal requester",

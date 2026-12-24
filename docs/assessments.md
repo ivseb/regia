@@ -29,16 +29,16 @@ Le valutazioni si vedono nella scheda **Valutazioni** del progetto, con quelle d
 
 ## Come passarci
 
-**Organizzazione nuova.** In **Configurazione → Inizia da qui → Modelli** scegli «Demand snello, valutazioni nel progetto», guarda l'anteprima e applica.
+**Organizzazione nuova.** In **Configurazione → Inizia da qui** scegli «Richieste e progetti, in modo semplice» o «con controlli»: tutte e due portano le valutazioni sul progetto. Guarda l'anteprima e conferma.
 
-**Organizzazione che lavora già.** Si applica allo stesso modo da «Inizia da qui», oppure l'amministratore dell'istanza lo fa da riga di comando: [Applicare un modello a un'organizzazione esistente](operations.md#applicare-un-modello-a-unorganizzazione-esistente).
+**Organizzazione che lavora già.** Si aggiunge da «Inizia da qui» → **Che cosa ha portato** → **Aggiungi un altro punto di partenza**, oppure l'amministratore dell'istanza lo fa da riga di comando: [Applicare un modello a un'organizzazione esistente](operations.md#applicare-un-modello-a-unorganizzazione-esistente).
 
 In tutti e due i casi:
 - non si cancella niente: nascono i tipi di valutazione sul progetto e una **nuova versione** dei processi della richiesta, del progetto e del work package;
 - le richieste e i work package già avviati restano sul loro percorso, con le valutazioni che avevano;
 - le richieste nuove partono dalla versione nuova.
 
-**Tornare indietro.** In «Inizia da qui» → **Cosa è applicato** i tre processi risultano modificati: «Ripristina» li riporta alla versione di partenza.
+**Tornare indietro.** In «Inizia da qui» → **Che cosa ha portato** i tre processi risultano modificati: «Ripristina» li riporta alla versione di partenza.
 
 ## Regole e cancelli su misura
 

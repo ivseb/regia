@@ -1,0 +1,204 @@
+// La prima domanda di «Inizia da qui»: come volete lavorare. Chi configura sceglie in parole sue; quali modelli servono e
+// in che ordine lo decide il server (internal/api/setup/setup_start.go).
+import { useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { setupApi, type SetupPreview, type StartChoice, type StartInput } from "../../api/setupApi";
+import { ErrorNote, Loading } from "../../components/ui";
+import { useT } from "../../i18n/react";
+import { useMe } from "../../shell";
+import { PreviewList } from "./SetupPreview";
+
+const CHOICES = ["regulated", "standard", "team"] as const satisfies readonly StartChoice[];
+
+export function SetupStart({
+  fresh,
+  result,
+  onApplied,
+}: {
+  fresh: boolean;
+  result: SetupPreview | null;
+  onApplied: (v: SetupPreview) => void;
+}) {
+  const t = useT();
+  const qc = useQueryClient();
+  const me = useMe().data;
+  const org = me?.tenants.find((o) => o.tenant_id === me.active_tenant?.tenant_id)?.name ?? "";
+  const [choice, setChoice] = useState<(typeof CHOICES)[number]>("regulated");
+  const [finance, setFinance] = useState(false);
+  const [persona, setPersona] = useState({ board_key: "HL", team_name: t("settings.persona.defaultTeam") });
+  // La scelta di cui si guarda l'anteprima: cambiando le risposte si torna alla domanda.
+  const [asked, setAsked] = useState<StartInput | null>(null);
+  const input: StartInput =
+    choice === "team"
+      ? { choice, board_key: persona.board_key.trim().toUpperCase(), team_name: persona.team_name.trim() }
+      : { choice, finance };
+  const preview = useQuery({
+    queryKey: ["avvio", "partenza", asked],
+    queryFn: () => setupApi.startPreview(asked!),
+    enabled: !!asked && !result,
+    retry: false,
+  });
+  const apply = useMutation({
+    mutationFn: (v: StartInput) => setupApi.startApply(v),
+    onSuccess: (data, v) => {
+      if (v.choice !== "empty") onApplied(data);
+      for (const k of ["avvio", "me", "tenant-modules"]) qc.invalidateQueries({ queryKey: [k] });
+    },
+  });
+  if (result) return <Applied result={result} />;
+  if (asked)
+    return (
+      <section className="flex flex-col gap-4" data-testid="avvio-anteprima">
+        <h2 className="m-0 text-[20px] font-bold">{t("settings.avvio.start.previewTitle")}</h2>
+        <p className="m-0 max-w-3xl text-muted">{t("settings.avvio.start.previewText")}</p>
+        {preview.isPending && <Loading />}
+        <ErrorNote error={preview.error ?? apply.error} />
+        <div className="flex flex-wrap gap-3">
+          <button
+            className="btn btn-primary"
+            disabled={!preview.data || apply.isPending}
+            onClick={() => apply.mutate(asked)}
+            data-testid="avvio-applica"
+          >
+            {t(apply.isPending ? "settings.avvio.applicazione" : "settings.avvio.start.apply")}
+          </button>
+          <button className="btn" disabled={apply.isPending} onClick={() => setAsked(null)}>
+            {t("settings.avvio.start.back")}
+          </button>
+        </div>
+        {preview.data && <PreviewList data={preview.data} />}
+      </section>
+    );
+  return (
+    <form
+      className="flex flex-col gap-4"
+      data-testid="avvio-scelta"
+      onSubmit={(e) => {
+        e.preventDefault();
+        setAsked(input);
+      }}
+    >
+      <h2 className="m-0 text-[20px] font-bold" id="avvio-domanda">
+        {t("settings.avvio.start.question", { org })}
+      </h2>
+      <p className="m-0 max-w-3xl text-muted">{t("settings.avvio.start.hint")}</p>
+      <div role="radiogroup" aria-labelledby="avvio-domanda" className="flex flex-col">
+        {CHOICES.map((k) => (
+          <label key={k} className="flex cursor-pointer items-start gap-3 border-b border-hair py-3">
+            <input
+              type="radio"
+              name="start"
+              className="mt-1"
+              checked={choice === k}
+              onChange={() => setChoice(k)}
+              data-testid={`avvio-scelta-${k}`}
+            />
+            <span className="min-w-0">
+              <span className="font-semibold">{t(`settings.avvio.start.${k}.title`)}</span>
+              <span className="block text-[13px] text-muted">{t(`settings.avvio.start.${k}.text`)}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+      {choice === "team" ? (
+        <PersonaFields value={persona} onChange={setPersona} />
+      ) : (
+        <label className="flex min-h-11 cursor-pointer items-start gap-3">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={finance}
+            onChange={(e) => setFinance(e.target.checked)}
+            data-testid="avvio-finanza"
+          />
+          <span>
+            {t("settings.avvio.start.finance")}
+            <span className="block text-[13px] text-muted">{t("settings.avvio.start.financeText")}</span>
+          </span>
+        </label>
+      )}
+      <ErrorNote error={apply.error} />
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="submit" className="btn btn-primary">
+          {t("settings.avvio.start.preview")}
+        </button>
+        {fresh ? (
+          <button
+            type="button"
+            className="btn"
+            disabled={apply.isPending}
+            onClick={() => apply.mutate({ choice: "empty" })}
+            data-testid="avvio-vuoto"
+          >
+            {t("settings.avvio.start.empty")}
+          </button>
+        ) : (
+          <Link to="/settings/setup" className="btn no-underline">
+            {t("settings.common.annulla")}
+          </Link>
+        )}
+      </div>
+    </form>
+  );
+}
+
+function Applied({ result }: { result: SetupPreview }) {
+  const t = useT();
+  const board = result.items.find((i) => i.kind === "board");
+  return (
+    <section className="flex flex-col gap-4" data-testid="avvio-applicato">
+      <div className="flex flex-wrap gap-3">
+        <Link to="/settings/setup" search={{ tab: "list" }} className="btn btn-primary no-underline">
+          {t("settings.avvio.start.next")}
+        </Link>
+        {board && (
+          <Link
+            to={"/delivery/board" as never}
+            search={{ space: board.key } as never}
+            className="btn no-underline"
+            data-testid="modello-apri-board"
+          >
+            {t("settings.persona.doneGoBoard")}
+          </Link>
+        )}
+      </div>
+      <PreviewList data={result} done />
+    </section>
+  );
+}
+
+type PersonaDraft = { board_key: string; team_name: string };
+
+function PersonaFields({ value, onChange }: { value: PersonaDraft; onChange: (v: PersonaDraft) => void }) {
+  const t = useT();
+  return (
+    <div className="flex flex-col gap-3" data-testid="persona-campi">
+      <div className="flex flex-wrap gap-3">
+        <label className="flex w-40 flex-col gap-1">
+          <span className="label">{t("settings.persona.chiave")}</span>
+          <input
+            className="field font-mono uppercase"
+            value={value.board_key}
+            maxLength={20}
+            onChange={(e) => onChange({ ...value, board_key: e.target.value.toUpperCase() })}
+            aria-describedby="persona-chiave-aiuto"
+          />
+        </label>
+        <label className="flex min-w-48 flex-1 flex-col gap-1">
+          <span className="label">{t("settings.persona.team")}</span>
+          <input
+            className="field"
+            value={value.team_name}
+            maxLength={120}
+            onChange={(e) => onChange({ ...value, team_name: e.target.value })}
+          />
+        </label>
+      </div>
+      <p id="persona-chiave-aiuto" className="m-0 text-[12.5px] text-muted">
+        {t("settings.persona.keyHelp")} {t("settings.persona.teamHelp")}
+      </p>
+      <p className="m-0 text-[12.5px] text-muted">{t("settings.persona.nota")}</p>
+    </div>
+  );
+}

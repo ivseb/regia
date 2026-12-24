@@ -23,7 +23,6 @@ import (
 type launchCase struct {
 	Key    string `json:"key"`
 	Status string `json:"status"`
-	Step   int    `json:"step"`
 	Detail string `json:"detail,omitempty"`
 	Amount int64  `json:"amount,omitempty"`
 }
@@ -33,7 +32,7 @@ type launchReport struct {
 	Ready  bool         `json:"ready"`
 }
 
-func (out *launchReport) add(key string, ok, required bool, step int, detail string) {
+func (out *launchReport) add(key string, ok, required bool, detail string) {
 	status := "ok"
 	if !ok {
 		status = "warning"
@@ -42,18 +41,18 @@ func (out *launchReport) add(key string, ok, required bool, step int, detail str
 			status = "blocked"
 		}
 	}
-	out.Checks = append(out.Checks, launchCase{Key: key, Status: status, Detail: detail, Step: step})
+	out.Checks = append(out.Checks, launchCase{Key: key, Status: status, Detail: detail})
 }
 
+// pilotInput indica con chi si fa la prova; ciò che manca lo sceglie il sistema.
 type pilotInput struct {
-	Revision  int    `json:"revision"`
 	Requester string `json:"requester"`
 	Sponsor   string `json:"sponsor"`
 	Unit      string `json:"unit"`
 }
 
-// launchTest esegue la prova del piano di avvio con dati di prova, poi annullati, e restituisce i controlli con il loro esito e se l'organizzazione è pronta.
-// revision deve essere la revisione corrente del piano, altrimenti la richiesta è respinta; l'esito aggregato è registrato nel registro di audit.
+// launchTest prova la configurazione sui moduli accesi con una richiesta finta, poi annullata, e restituisce i controlli
+// con il loro esito. Nel registro resta solo l'esito aggregato; se non c'è niente che blocca, il passo «Prova» è fatto.
 func (s *Server) launchTest(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in pilotInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -61,15 +60,8 @@ func (s *Server) launchTest(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	}
 	ctx := r.Context()
 	shared.TenantJSON(s.State, w, r, p, false, 200, func(tx pgx.Tx) (any, error) {
-		d, err := loadLaunch(ctx, tx)
-		if err != nil {
-			return nil, err
-		}
-		if d.Revision != in.Revision || d.Revision == 0 {
-			return nil, staleGuide()
-		}
 		out := &launchReport{Ready: true}
-		if err = s.checkPilot(ctx, tx, d.Plan, in, out); err != nil {
+		if err := s.checkPilot(ctx, tx, in, out); err != nil {
 			return nil, err
 		}
 		blocked, warnings := 0, 0
@@ -81,68 +73,56 @@ func (s *Server) launchTest(w http.ResponseWriter, r *http.Request, p *auth.Prin
 				warnings++
 			}
 		}
-		// Le prove sono già annullate. Resta solo l'esito aggregato.
-		if err = setupAudit(ctx, tx, r, p, "setup.step.trial", trialPayload{Revision: d.Revision, Blocked: blocked, Warnings: warnings, Ready: out.Ready}); err != nil {
+		if err := setup.SetStepReviewed(ctx, tx, stepTrial, p.MemberID, out.Ready); err != nil {
+			return nil, err
+		}
+		if err := setupAudit(ctx, tx, r, p, "setup.step.trial", trialPayload{Blocked: blocked, Warnings: warnings, Ready: out.Ready}); err != nil {
 			return nil, err
 		}
 		return out, nil
 	})
 }
 
-func (s *Server) checkPilot(ctx context.Context, tx pgx.Tx, plan launchPlan, in pilotInput, out *launchReport) error {
+func (s *Server) checkPilot(ctx context.Context, tx pgx.Tx, in pilotInput, out *launchReport) error {
 	off, err := shared.OffModules(ctx, tx)
 	if err != nil {
 		return err
 	}
-	scope := map[string]bool{}
-	for _, m := range shared.ModuleDefs {
-		scope[m.Key] = !slices.Contains(plan.Modules, m.Key) || off[m.Key]
-	}
-	s.addEnvironmentChecks(plan, off, out)
-	checks := setup.PilotChecks(plan.Access == "scim")
-	for _, check := range checks {
-		if scope[check.Module] {
+	s.addEnvironmentChecks(out)
+	for _, check := range setup.PilotChecks() {
+		if off[check.Module] {
 			continue
 		}
 		ok, err := check.Run(ctx, tx)
 		if err != nil {
 			return err
 		}
-		out.add(check.Key, ok, check.Required, check.Step, "")
+		out.add(check.Key, ok, check.Required, "")
 	}
-	people, active, err := pilotColleagues(ctx, tx, scope, out)
+	people, active, err := pilotColleagues(ctx, tx, off, out)
 	if err != nil {
 		return err
 	}
-	if !slices.Contains(plan.Modules, "demand") || off["demand"] {
+	if off["demand"] {
 		return nil
 	}
 	return s.checkDemandTrial(ctx, tx, in, out, people, active)
 }
 
-// addEnvironmentChecks aggiunge le verifiche dell'ambiente (moduli, accesso, posta, HTTPS, copie di sicurezza) che non toccano il database.
-func (s *Server) addEnvironmentChecks(plan launchPlan, off map[string]bool, out *launchReport) {
-	for _, k := range plan.Modules {
-		out.add("module", !off[k], true, 1, k)
-	}
-	access := plan.Access
-	if access == "oidc" || access == "mixed" {
-		out.add("sso", s.OIDC != nil, true, 2, "")
-	}
-	if access == "local" || access == "mixed" {
-		out.add("password", !s.Auth.PasswordLoginDisabled(), true, 2, "")
-	}
-	out.add("smtp", s.Administration.InviteMail != nil, false, 2, "")
-	out.add("https", strings.HasPrefix(strings.ToLower(s.Administration.BaseURL), "https://"), false, -1, "")
+// addEnvironmentChecks aggiunge le verifiche dell'installazione (accesso, posta, HTTPS, copie di sicurezza) che non toccano il database.
+func (s *Server) addEnvironmentChecks(out *launchReport) {
+	out.add("signin", s.OIDC != nil || !s.Auth.PasswordLoginDisabled(), true, "")
+	out.add("smtp", s.Administration.InviteMail != nil, false, "")
+	out.add("https", strings.HasPrefix(strings.ToLower(s.Administration.BaseURL), "https://"), false, "")
 	var backups doctor.Report
 	if s.BackupDir != "" {
 		doctor.Backups(&backups, s.BackupDir, time.Now())
 	}
-	out.add("backups", backups.Count(doctor.OK) > 0, false, -1, "")
+	out.add("backups", backups.Count(doctor.OK) > 0, false, "")
 }
 
 // pilotColleagues verifica i colleghi attivi non amministratori e le azioni scoperte; restituisce chi può fare la prova e l'insieme dei suoi identificativi.
-func pilotColleagues(ctx context.Context, tx pgx.Tx, scope map[string]bool, out *launchReport) ([]responsibilitieshttp.DutyHolder, map[string]bool, error) {
+func pilotColleagues(ctx context.Context, tx pgx.Tx, off map[string]bool, out *launchReport) ([]responsibilitieshttp.DutyHolder, map[string]bool, error) {
 	people, err := responsibilitieshttp.LoadDutyHolders(ctx, tx)
 	if err != nil {
 		return nil, nil, err
@@ -160,14 +140,14 @@ func pilotColleagues(ctx context.Context, tx pgx.Tx, scope map[string]bool, out 
 	for _, h := range people {
 		active[h.ID] = true
 	}
-	out.add("colleagues", len(people) > 0, true, 2, "")
-	duties, err := responsibilitieshttp.DutiesCoverageOf(ctx, tx, scope, people)
+	out.add("colleagues", len(people) > 0, true, "")
+	duties, err := responsibilitieshttp.DutiesCoverageOf(ctx, tx, off, people)
 	if err != nil {
 		return nil, nil, err
 	}
 	for _, d := range duties {
 		if d.Enabled && d.Gap() {
-			out.add("duty", false, d.Level == rbac.DutyBlocking, 2, d.Key)
+			out.add("duty", false, d.Level == rbac.DutyBlocking, d.Key)
 		}
 	}
 	return people, active, nil
@@ -193,9 +173,9 @@ func (s *Server) checkDemandTrial(ctx context.Context, tx pgx.Tx, in pilotInput,
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return err
 	}
-	out.add("unit", unit != "", true, 2, label)
-	out.add("requester", who.ID != "", true, 2, who.Name)
-	out.add("sponsor", sponsor.ID != "", true, 2, sponsor.Name)
+	out.add("unit", unit != "", true, label)
+	out.add("requester", who.ID != "", true, who.Name)
+	out.add("sponsor", sponsor.ID != "", true, sponsor.Name)
 	if unit == "" || who.ID == "" || sponsor.ID == "" {
 		return nil
 	}
@@ -225,16 +205,16 @@ func (s *Server) simulateDemand(ctx context.Context, parent pgx.Tx, out *launchR
 		return err
 	}
 	if actor.Has(rbac.TenantAdmin) {
-		return staleGuide()
+		return engine.ErrForbidden // la prova con i permessi di chi amministra passerebbe sempre
 	}
 
 	estimate := int64(8000000)
 	el, e := s.Demand.Create(ctx, tx, actor, demand.NewRequest{Title: "Prova di avvio", Description: "Verifica della configurazione", SponsorID: sponsor.ID, Data: demand.Data{RequestingUnitID: &unit, EstimateHighCents: &estimate}})
 	if e != nil {
-		out.add("create", false, true, 3, "")
+		out.add("create", false, true, "")
 		return nil
 	}
-	out.add("create", true, true, 3, "")
+	out.add("create", true, true, "")
 	available, e := s.Engine.Available(ctx, tx, actor, el)
 	if e != nil {
 		return e
@@ -259,7 +239,7 @@ func (s *Server) simulateDemand(ctx context.Context, parent pgx.Tx, out *launchR
 		reason = nil
 		break
 	}
-	out.add("send", submitted, true, 3, strings.Join(reason, ", "))
+	out.add("send", submitted, true, strings.Join(reason, ", "))
 	if !submitted || el.ProcessVersionID == nil {
 		return nil
 	}
@@ -278,7 +258,7 @@ func (s *Server) previewTrialApprovals(ctx context.Context, tx pgx.Tx, actor eng
 		}
 	}
 	if len(stages) == 0 {
-		out.add("stage", false, false, 3, "")
+		out.add("stage", false, false, "")
 		return nil
 	}
 	for _, stage := range stages {
@@ -288,13 +268,13 @@ func (s *Server) previewTrialApprovals(ctx context.Context, tx pgx.Tx, actor eng
 				return e
 			}
 			if route == nil {
-				out.add("route", false, true, 3, stage)
+				out.add("route", false, true, stage)
 			} else {
 				var targets []string
 				for _, entry := range route.Entries {
 					targets = append(targets, entry.Label)
 				}
-				out.add("route", !route.Gap && route.CoveredBy(active), true, 3, stage+" · "+strings.Join(targets, ", "))
+				out.add("route", !route.Gap && route.CoveredBy(active), true, stage+" · "+strings.Join(targets, ", "))
 			}
 			out.Checks[len(out.Checks)-1].Amount = amount
 		}

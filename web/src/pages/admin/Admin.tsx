@@ -30,6 +30,8 @@ import { AccessExplainSection } from "./AdminAccess";
 import { RoleMarks } from "./RoleMarks";
 import { EmergencySetting } from "../access/EmergencySetting";
 import { IdentityTab } from "./AdminIdentity";
+import { OwnersTab } from "../configuration/OwnersConfig";
+import { LaunchTasks } from "../setup/LaunchTasks";
 import { WhoDoesWhatTab } from "./WhoDoesWhat";
 import { InlineExpiry, MemberExpiry } from "../access/ExpiryControls";
 import { SubstitutesSection } from "../approvals/Substitutes";
@@ -44,7 +46,7 @@ import type { SeparationWarning } from "../../api/separationApi";
 import { SeparationOverride } from "./SeparationOverride";
 import { isMachineRole, roleDescription } from "./systemRoles";
 
-export type AdminTab = "members" | "roles" | "duties" | "groups" | "objects" | "identity" | "security";
+export type AdminTab = "members" | "roles" | "duties" | "groups" | "objects" | "owners" | "identity" | "security";
 const TYPE_LABELS: Record<string, string> = {
   get standard() {
     return tr("settings.admin.memberType.standard");
@@ -122,6 +124,14 @@ export function AdminPage({ tab, selected }: { tab: AdminTab; selected?: string 
       {tab === "duties" && <WhoDoesWhatTab />}
       {tab === "groups" && <GroupsTab selected={selected} onSelect={(sel) => go({ sel })} />}
       {tab === "objects" && <StakeholderTab />}
+      {tab === "owners" && (
+        <>
+          <OwnersTab />
+          <div className="px-4 pb-12 md:px-7">
+            <LaunchTasks admin />
+          </div>
+        </>
+      )}
       {tab === "identity" && <IdentityTab />}
       {tab === "security" && <SecurityTab />}
     </>

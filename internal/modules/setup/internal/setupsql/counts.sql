@@ -1,6 +1,3 @@
--- name: CountLanguageRows :one
-select count(*) from tenant_language;
-
 -- name: CountModuleRows :one
 select count(*) from tenant_modules;
 
@@ -13,28 +10,28 @@ select count(*) from org_units where kind = 'team' and not archived;
 -- name: CountActiveSpaces :one
 select count(*) from spaces where not archived;
 
--- name: CountSpacesWithoutLead :one
-select (select count(*) from spaces where not archived and kind = 'knowledge' and lead_id is null)
-+ (select count(*) from org_units where kind = 'team' and not archived and space_id is not null and manager_id is null);
-
 -- name: CountKnowledgeSpacesWithoutLead :one
 select count(*) from spaces where not archived and kind = 'knowledge' and lead_id is null;
 
 -- name: CountDeliveryTeamsWithoutLead :one
 select count(*) from org_units where kind = 'team' and not archived and space_id is not null and manager_id is null;
 
--- name: CountAdaptedRequestProcesses :one
-select count(*) from process_versions v join process_definitions d on d.id = v.process_id
-join element_types t on t.id = d.type_id where t.key = 'business_request' and v.status = 'published' and v.number > 1;
-
--- name: CountReviewTypesAndPolicies :one
-select (select count(*) from review_types where not archived) + (select count(*) from approval_policies where active and stage not like '@%');
-
 -- name: CountActiveBodies :one
 select count(*) from governance_bodies where not archived;
 
--- name: CountBodiesWithSeveralMembers :one
-select count(*) from (select body_id from governance_body_members group by body_id having count(*) > 1) x;
+-- name: CountBodiesToStaff :one
+select count(*) from governance_bodies b where not b.archived
+and (select count(*) from governance_body_members m where m.tenant_id = b.tenant_id and m.body_id = b.id) < 2;
+
+-- name: CountOpenFiscalYears :one
+select count(*) from fiscal_years where status = 'open';
+
+-- name: CountUnverifiedFrameworks :one
+select count(*) from frameworks f where f.owner_tenant_id = app_tenant() and f.starter is not null
+and not exists (select 1 from setup_applied_models a where a.kind = 'catalog' and a.key = f.key and a.verified_at is not null);
+
+-- name: HasWork :one
+select exists (select 1 from elements where deleted_at is null);
 
 -- name: CountPublishedFrameworks :one
 select count(distinct f.id) from frameworks f join framework_versions v on v.framework_id = f.id

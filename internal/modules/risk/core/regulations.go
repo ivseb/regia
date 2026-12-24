@@ -26,6 +26,12 @@ func DoraApplies(ctx context.Context, tx pgx.Tx) (bool, error) {
 	return incidentsql.New(tx).DoraApplies(ctx)
 }
 
+// DoraChosen dice se qualcuno ha scelto che all'organizzazione si applica DORA: a differenza di DoraApplies non
+// guarda lo schema degli incidenti, che in un'organizzazione nuova è acceso senza che nessuno l'abbia deciso.
+func DoraChosen(ctx context.Context, tx pgx.Tx) (bool, error) {
+	return incidentsql.New(tx).DoraChosen(ctx)
+}
+
 // Norme legge la scelta (a chiunque nel tenant).
 func (s *Service) Norme(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*Norme, error) {
 	v, err := DoraApplies(ctx, tx)

@@ -7,7 +7,6 @@ package setupsql
 
 import (
 	"context"
-	"time"
 )
 
 const cancelAssignment = `-- name: CancelAssignment :execrows
@@ -92,23 +91,6 @@ func (q *Queries) OpenAssignment(ctx context.Context, arg OpenAssignmentParams) 
 	return result.RowsAffected(), nil
 }
 
-const readGuide = `-- name: ReadGuide :one
-select revision, plan, updated_at from setup_guide
-`
-
-type ReadGuideRow struct {
-	Revision  int32
-	Plan      []byte
-	UpdatedAt time.Time
-}
-
-func (q *Queries) ReadGuide(ctx context.Context) (ReadGuideRow, error) {
-	row := q.db.QueryRow(ctx, readGuide)
-	var i ReadGuideRow
-	err := row.Scan(&i.Revision, &i.Plan, &i.UpdatedAt)
-	return i, err
-}
-
 const reviewAssignment = `-- name: ReviewAssignment :execrows
 update setup_assignments i set changed_by=$1::uuid,state=$2::text,revision=i.revision+1,changed_at=now()
 from config_assignments o where i.owner_id=o.id and i.owner_id=$3::uuid and i.revision=$4::int and i.state='open'
@@ -131,26 +113,6 @@ func (q *Queries) ReviewAssignment(ctx context.Context, arg ReviewAssignmentPara
 		arg.Revision,
 		arg.Admin,
 	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const saveGuide = `-- name: SaveGuide :execrows
-insert into setup_guide(tenant_id,plan)
-select app_tenant(),$1::jsonb where $2::int=0 or exists(select from setup_guide where revision=$2::int)
-on conflict(tenant_id) do update set plan=excluded.plan,revision=setup_guide.revision+1,updated_at=now()
-where setup_guide.revision=$2::int
-`
-
-type SaveGuideParams struct {
-	Plan     []byte
-	Revision int32
-}
-
-func (q *Queries) SaveGuide(ctx context.Context, arg SaveGuideParams) (int64, error) {
-	result, err := q.db.Exec(ctx, saveGuide, arg.Plan, arg.Revision)
 	if err != nil {
 		return 0, err
 	}
