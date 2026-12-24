@@ -370,7 +370,7 @@ func (s *Service) ListVulns(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if limit < 1 || limit > 200 {
 		limit = 50
 	}
-	items, err := readVulns(ctx, tx, "select "+VulnCols+VulnFrom+" where "+where+" order by "+vulnOrder(fl.Sort)+" limit "+strconv.Itoa(limit)+" offset "+strconv.Itoa(max(fl.Offset, 0)), args, now)
+	items, err := readVulns(ctx, tx, fl, where, args, limit, now)
 	if err != nil {
 		return nil, err
 	}
