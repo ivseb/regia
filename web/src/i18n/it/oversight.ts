@@ -5,7 +5,6 @@ export default {
   "oversight.next": "Avanti",
   "oversight.first": "Vai ai blocchi",
   "oversight.groups": "Consegne valutate · {count}",
-  "oversight.gateScope": "Tutto lo storico · Per servizio, versione, ambiente e change",
   "oversight.age": "Età massima di ogni analisi in giorni · 0 senza limite",
   "oversight.sources": "Scanner obbligatori, separati da virgola",
   "oversight.digest": "Richiedi l’impronta SHA-256 e confrontala con ogni report",

@@ -59,6 +59,7 @@ function waiverTarget(
   kind: string,
   requestKey?: string,
   message = "",
+  service = "",
 ): { to: string; search?: Record<string, string>; label: string } | null {
   // accanto a «Chiedi override» (passa una volta, per questo rilascio) il nome dice su cosa vale la deroga.
   // I requisiti di un progetto non stanno sulla richiesta da cui nasce: si va al primo requisito che manca, lì si chiede la deroga.
@@ -78,7 +79,7 @@ function waiverTarget(
   if (kind === "vulnerabilities")
     return {
       to: "/devsecops/vulnerabilities",
-      search: { view: "list" },
+      search: service ? { view: "list", q: service } : { view: "list" },
       label: tr("governance.gatepanel.request_waiver_vulnerability"),
     };
   return null;
@@ -142,7 +143,9 @@ export function ReasonList({
       {reasons.map((r, i) => {
         const to = itLink(r.url);
         const open = r.status !== "pass" && !r.overridden;
-        const waiver = open ? waiverTarget(r.kind, requestKey, r.message) : null;
+        const waiver = open
+          ? waiverTarget(r.kind, requestKey, `${r.message} ${r.detail ?? ""}`, decision?.service)
+          : null;
         return (
           <li key={r.rule + i} className="flex items-baseline gap-2 text-[13px]">
             <span aria-hidden="true" className={`w-3 shrink-0 text-center font-semibold ${TEXT_TONE[r.status]}`}>
@@ -177,6 +180,12 @@ export function ReasonList({
                     {tr("governance.gatepanel.open")}
                   </a>
                 </>
+              )}
+              {r.detail && r.status !== "pass" && (
+                <details className="mt-0.5 text-[12.5px] text-muted" data-testid="motivo-dettaglio">
+                  <summary className="cursor-pointer">{tr("gate.reason.detail")}</summary>
+                  <span className="[overflow-wrap:anywhere]">{r.detail}</span>
+                </details>
               )}
               {open && (onOverride || waiver) && (
                 <span className="mt-1 flex flex-wrap gap-2">

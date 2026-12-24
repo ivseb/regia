@@ -6,7 +6,6 @@ export default {
   "oversight.next": "Next",
   "oversight.first": "Go to blockers",
   "oversight.groups": "Deliveries evaluated · {count}",
-  "oversight.gateScope": "Full history · By service, version, environment and change",
   "oversight.age": "Maximum age per scan in days · 0 for no limit",
   "oversight.sources": "Required scanners, separated by commas",
   "oversight.digest": "Require the SHA-256 digest and match every report",

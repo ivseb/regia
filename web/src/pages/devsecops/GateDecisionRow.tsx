@@ -86,6 +86,22 @@ export function ReleaseHistory({
   );
 }
 
+/** Le altre regole non soddisfatte, per nome: chi dice no separato da chi avvisa soltanto. */
+function OtherReasons({ reasons }: { reasons: GateReason[] }) {
+  const names = (status: GateReason["status"]) =>
+    [...new Set(reasons.filter((r) => r.status === status).map((r) => r.label))].join(", ");
+  const no = names("fail");
+  const warns = names("warn");
+  if (!no && !warns) return null;
+  return (
+    <p className="m-0 pl-5 text-[12.5px] text-muted" data-testid="altri-motivi">
+      {[no && tr("gate.reason.others", { names: no }), warns && tr("gate.reason.warns", { names: warns })]
+        .filter(Boolean)
+        .join(" ")}
+    </p>
+  );
+}
+
 export function DecisionRow({
   d,
   refKey,
@@ -100,7 +116,8 @@ export function DecisionRow({
   const [open, setOpen] = useState(false);
   const [asking, setAsking] = useState(false);
   const [seed, setSeed] = useState("");
-  const firstBad = d.reasons.find((r) => r.status !== "pass");
+  // Prima chi dice no, poi chi avvisa soltanto.
+  const firstBad = d.reasons.find((r) => r.status === "fail") ?? d.reasons.find((r) => r.status !== "pass");
   // L'override parte dal motivo del blocco: il modulo lo cita sopra la motivazione, che resta da scrivere.
   const onOverride = d.can_override
     ? (r: GateReason) => {
@@ -112,37 +129,33 @@ export function DecisionRow({
     <div className="flex min-w-0 flex-col gap-1.5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <ResultBadge result={d.result} overridden={d.overridden} />
-        <span className="font-semibold">{environmentName(d.environment)}</span>
-        {/* Nome e codice insieme: «Portale clienti · APP-MOB», non solo il codice. */}
-        {showApp && (
-          <Link to="/e/$key" params={{ key: d.application.key }} search={{ tab: "gate" }} className="no-underline">
-            {d.application.title}
-            <span className="font-mono text-[12px] text-muted"> · {d.application.code || d.application.key}</span>
-          </Link>
-        )}
-        {d.service && <span className="font-medium [overflow-wrap:anywhere]">{d.service}</span>}
-        {d.change && <span className="text-muted">{d.change}</span>}
-        {d.version && <span className="font-mono text-[12px]">{d.version}</span>}
-        {d.artifact_digest && (
-          <details className="max-w-full text-xs [overflow-wrap:anywhere]">
-            <summary className="cursor-pointer font-mono">{d.artifact_digest.slice(0, 19)}…</summary>
-            <code>{d.artifact_digest}</code>
-          </details>
-        )}
+        <span className="min-w-0 [overflow-wrap:anywhere]">
+          {/* Nome e codice insieme: «Portale clienti · APP-MOB», non solo il codice. */}
+          {showApp && (
+            <>
+              <Link
+                to="/e/$key"
+                params={{ key: d.application.key }}
+                search={{ tab: "gate" }}
+                className="font-semibold no-underline"
+              >
+                {d.application.title}
+                <span className="font-mono text-[12px] font-normal text-muted">
+                  {" "}
+                  · {d.application.code || d.application.key}
+                </span>
+              </Link>
+              {" · "}
+            </>
+          )}
+          {[d.service, d.version].filter(Boolean).join(" ")}{" "}
+          <span className="font-semibold">{tr("releases.gate.in", { env: environmentName(d.environment) })}</span>
+        </span>
         {superseded && (
           <span className="text-[12px] text-muted" title={tr("governance.gatepanel.for_the_same_release_c")}>
             {tr("governance.gatepanel.superata")}
           </span>
         )}
-        {d.request && (
-          <Link to="/e/$key" params={{ key: d.request.key }} className="text-[12.5px] no-underline">
-            {d.request.title}
-            <span className="font-mono text-[12px] text-muted"> · {d.request.key}</span>
-          </Link>
-        )}
-        <span className="text-[12px] text-muted" title={fmtDateTime(d.at)}>
-          {d.actor} · {ago(d.at)}
-        </span>
         <button
           className="ml-auto text-[12px] text-accent underline"
           aria-expanded={open}
@@ -152,7 +165,10 @@ export function DecisionRow({
         </button>
       </div>
       {!open && firstBad && (
-        <ReasonList reasons={[firstBad]} onOverride={onOverride} requestKey={d.request?.key} decision={d} />
+        <>
+          <ReasonList reasons={[firstBad]} onOverride={onOverride} requestKey={d.request?.key} decision={d} />
+          <OtherReasons reasons={d.reasons.filter((r) => r !== firstBad)} />
+        </>
       )}
       {open && <ReasonList reasons={d.reasons} onOverride={onOverride} requestKey={d.request?.key} decision={d} />}
       {d.override && (
@@ -181,6 +197,21 @@ export function DecisionRow({
           onDone={() => setAsking(false)}
         />
       )}
+      <p className="m-0 text-[12px] text-muted" title={fmtDateTime(d.at)}>
+        {tr("gate.reason.asked", { who: d.actor, when: ago(d.at) })}
+        {d.change && ` · ${d.change}`}
+        {d.request && (
+          <>
+            {" · "}
+            <Link to="/e/$key" params={{ key: d.request.key }}>
+              {d.request.title} · {d.request.key}
+            </Link>
+          </>
+        )}
+        {open && d.artifact_digest && (
+          <span className="block font-mono [overflow-wrap:anywhere]">{d.artifact_digest}</span>
+        )}
+      </p>
       {open && d.result !== "pass" && <ProblemActions kind="gate_decision" refKey={d.id} compact />}
     </div>
   );

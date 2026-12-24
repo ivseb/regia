@@ -20,6 +20,7 @@ import { useMe } from "../../shell";
 import { moduleOn } from "../../modules";
 import { NextStepBox } from "./PlannedRelease";
 import { ChangeLine, ScheduledWindowLine, PlanBody } from "./ReleasePlan";
+import { ReleaseVerdict } from "./ReleaseVerdict";
 import { Provenance } from "./ReleaseSource";
 import { VersionSecurity, Arrived } from "./ReleaseSecurity";
 import { Items } from "./ReleaseElements";
@@ -54,32 +55,29 @@ export function ReleasePage({ id }: { id: string }) {
   );
 }
 
-/** «Bloccato dal gate: perché» e chi ha accettato di andare avanti: in alto, subito dopo il prossimo passo. */
-function GateBox({ d }: { d: ReleaseDetail }) {
-  const items = detailChecks(d);
-  const index = useReleaseGate(items);
-  return <GateDelRilascio coverage={gateCoverage(items, index)} summary />;
-}
-
 function ReleaseBody({ d, id }: { d: ReleaseDetail; id: string }) {
   const t = useT();
   const r = d.release;
   const w = d.window;
+  const checks = detailChecks(d);
+  const coverage = gateCoverage(checks, useReleaseGate(checks));
+  // Prima se si può installare, poi che cosa fare e perché il gate dice no; che cosa contiene e da dove viene seguono.
   if (d.plan && d.plan.status !== "released") {
     return (
       <>
+        <ReleaseVerdict d={d} coverage={coverage} />
+        <NextStepBox d={d} id={id} />
+        <GateDelRilascio coverage={coverage} summary />
+        <PlanBody d={d} id={id} />
         <ScopeSummary d={d} />
         <Items d={d} id={id} />
-        <NextStepBox d={d} id={id} />
-        <PlanBody d={d} id={id} />
-        <GateBox d={d} />
         <Notes d={d} />
       </>
     );
   }
   return (
     <>
-      <ScopeSummary d={d} />
+      <ReleaseVerdict d={d} coverage={coverage} />
       <EntryCancelled d={d} />
       {d.arrived?.some((a) => !a.current && a.replaced_by) && (
         <section className="flex flex-col gap-1 border-l-4 border-flag bg-sel/30 p-3" data-testid="versione-sostituita">
@@ -100,7 +98,7 @@ function ReleaseBody({ d, id }: { d: ReleaseDetail; id: string }) {
         </section>
       )}
       <NextStepBox d={d} id={id} />
-      <GateBox d={d} />
+      <GateDelRilascio coverage={coverage} summary />
       <section className="flex flex-col gap-1.5" aria-label={t("releases.dettagli")}>
         <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[14px]">
           <span className={r.production ? "font-semibold" : "text-muted"}>{environmentName(r.environment)}</span>
@@ -123,13 +121,14 @@ function ReleaseBody({ d, id }: { d: ReleaseDetail; id: string }) {
             : t("releases.window_before", { a: date(w.to) })}
         </p>
       </section>
+      <Arrived d={d} />
+      <ScopeSummary d={d} />
+      <Items d={d} id={id} />
+      <VersionSecurity d={d} />
+      <ReleaseChangesSection d={d} />
+      <Notes d={d} />
       <Provenance d={d} />
       <CancelEntry d={d} id={id} />
-      <VersionSecurity d={d} />
-      <Arrived d={d} />
-      <ReleaseChangesSection d={d} />
-      <Items d={d} id={id} />
-      <Notes d={d} />
     </>
   );
 }

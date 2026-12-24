@@ -116,6 +116,8 @@ export type GateReason = {
   label: string;
   status: GateResult;
   message: string;
+  /** Nomi e codici dietro la frase. */
+  detail?: string;
   url?: string;
   overridden?: boolean;
 };
@@ -352,7 +354,9 @@ export const gateApi = {
   config: () => call<GateConfig>("GET", "/devsecops/gate/config"),
   panel: (ref: string, offset = 0, overrides = 0) =>
     call<GatePanel>("GET", `/devsecops/elements/${q(ref)}/gate?offset=${offset}&override_offset=${overrides}`),
-  decisions: (p: { offset?: number; leader?: string; result?: string; limit?: number; change?: string } = {}) => {
+  decisions: (
+    p: { offset?: number; leader?: string; result?: string; limit?: number; change?: string; q?: string } = {},
+  ) => {
     const s = new URLSearchParams();
     if (p.offset != null) {
       s.set("view", p.leader ? "history" : "summary");
@@ -361,6 +365,7 @@ export const gateApi = {
     if (p.leader) s.set("leader", p.leader);
     if (p.result) s.set("result", p.result);
     if (p.change) s.set("change", p.change);
+    if (p.q) s.set("q", p.q);
     if (p.limit) s.set("limit", String(p.limit));
     return call<{ items: DecisionView[]; page?: { total: number; blocks: number } }>(
       "GET",

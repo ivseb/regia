@@ -2,10 +2,11 @@
 // (la risposta più recente per quel rilascio è «bloccato»), con il perché una versione bloccata può risultare anche
 // rilasciata; sotto le altre decisioni, una riga per rilascio. Prima stavano in fondo a «Pianifica un rilascio».
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { gateApi, type DecisionView } from "../../api/gateApi";
 import { PageHeader } from "../../shell";
 import { ErrorNote, Loading, SectionTitle, ago } from "../../components/ui";
+import { useDebounced } from "../../lib/useDebounced";
 import { crumbs } from "../../lib/crumbs";
 import { useT } from "../../i18n/react";
 import { DevsecopsTabs } from "../../components/portfolio-ui";
@@ -30,10 +31,13 @@ function note(t: ReturnType<typeof useT>, g: Group): string | null {
 export function DecisioniGatePage() {
   const t = useT();
   const [offset, setOffset] = useState(0);
+  const [typed, setTyped] = useState("");
+  const search = useDebounced(typed.trim(), 300);
   const size = 20;
   const q = useQuery({
-    queryKey: ["gate-decisions", "tutte", offset],
-    queryFn: () => gateApi.decisions({ limit: size, offset }),
+    queryKey: ["gate-decisions", "tutte", offset, search],
+    queryFn: () => gateApi.decisions({ limit: size, offset, q: search }),
+    placeholderData: keepPreviousData,
   });
   const page = q.data?.page;
   const groups = groupReleases(q.data?.items ?? []);
@@ -50,8 +54,20 @@ export function DecisioniGatePage() {
           <>
             {page && (
               <div className="flex flex-wrap items-center gap-3 text-sm" data-testid="gate-portfolio">
+                {(search || page.total > 0) && (
+                  <input
+                    type="search"
+                    className="field w-full sm:w-80"
+                    aria-label={t("gate.decisioni.search")}
+                    placeholder={t("gate.decisioni.search")}
+                    value={typed}
+                    onChange={(e) => {
+                      setTyped(e.target.value);
+                      setOffset(0);
+                    }}
+                  />
+                )}
                 <strong>{t("oversight.groups", { count: page.total })}</strong>
-                <span>{t("oversight.gateScope")}</span>
                 {offset > 0 && (
                   <button className="btn" onClick={() => setOffset(offset - size)}>
                     {t("oversight.prev")}
@@ -84,7 +100,7 @@ export function DecisioniGatePage() {
                 {t("gate.decisioni.blocked_pl")}
               </SectionTitle>
               {(page?.blocks ?? blocchi.length) === 0 && (
-                <p className="m-0 text-muted">{t("gate.decisioni.noBlock")}</p>
+                <p className="m-0 text-muted">{t(search ? "gate.decisioni.noMatch" : "gate.decisioni.noBlock")}</p>
               )}
               {page && page.blocks > 0 && blocchi.length === 0 && (
                 <button className="btn self-start" onClick={() => setOffset(0)}>
@@ -95,7 +111,9 @@ export function DecisioniGatePage() {
             </section>
             <section className="flex min-w-0 flex-col gap-2" aria-label={t("gate.decisioni.altre")}>
               <SectionTitle>{t("gate.decisioni.altre")}</SectionTitle>
-              {altre.length === 0 && <p className="m-0 text-muted">{t("gate.decisioni.nessuna")}</p>}
+              {altre.length === 0 && (
+                <p className="m-0 text-muted">{t(search ? "gate.decisioni.noMatch" : "gate.decisioni.nessuna")}</p>
+              )}
               <GroupList groups={altre} t={t} />
             </section>
           </>

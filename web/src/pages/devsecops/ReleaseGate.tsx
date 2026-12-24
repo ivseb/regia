@@ -155,7 +155,7 @@ export function GateDelRilascio({
     showApp ? [g.application.title, g.service, g.version].filter(Boolean).join(" · ") : g.version;
   return (
     <div className="flex min-w-0 flex-col gap-4 [overflow-wrap:anywhere]" data-testid="gate-rilascio">
-      {summary && <GateStatus coverage={coverage} />}
+      {summary && !(coverage.blocked && coverage.checks.length === 1) && <GateStatus coverage={coverage} told />}
       <DestinazioniGate coverage={coverage} />
       {stop.length > 0 && (
         <section
