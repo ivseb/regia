@@ -25,6 +25,10 @@ test("progetto annullato: la richiesta torna a chi governa la domanda, che la ch
   const req = admin.req;
   await call(req, "POST", "/api/v1/setup/models/demand_project", {});
   const me = admin.me.active_tenant!.member_id;
+  // Il gruppo che governa le richieste nasce vuoto: qui ne fa parte chi fa la prova.
+  const groups = await call<{ items: { id: string; name: string }[] }>(req, "GET", "/api/v1/admin/groups");
+  const demand = groups.items.find((g) => g.name === "Demand management")!;
+  await call(req, "POST", `/api/v1/admin/groups/${demand.id}/members`, { member_id: me });
   const decide = async (key: string) => {
     const d = await call<Detail>(req, "GET", `/api/v1/elements/${key}`);
     for (const a of d.approvals.filter((x) => x.status === "pending")) {

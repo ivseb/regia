@@ -19,9 +19,9 @@ with candidati as materialized (
 	where e.deleted_at is null and e.resolved_at is null and not e.is_draft
 		and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		and e.id in (
-			select element_id from role_assignments where element_id is not null and assignment_held(member_id, group_id, holder_unit_id, $1)
+			select element_id from role_assignments where element_id is not null and (assignment_held(member_id, group_id, holder_unit_id, $1) or group_id = any($2::uuid[]))
 		)
-	  and (coalesce(e.process_version_id::text, '') || ':' || lower(o.name)) = any($2::text[])
+	  and (coalesce(e.process_version_id::text, '') || ':' || lower(o.name)) = any($3::text[])
 	order by e.updated_at, e.id limit 150
 )
 select e.id::text as id, coalesce(la.from_phase, '')::text as from_phase, coalesce(la.comment, '')::text as comment, coalesce(m.display_name, '')::text as by, case when la.at is null then null else la.at end as at
@@ -34,8 +34,9 @@ select e.id::text as id, coalesce(la.from_phase, '')::text as from_phase, coales
 `
 
 type AdvanceCandidatesParams struct {
-	MemberID string
-	Phases   []string
+	MemberID    string
+	EmptyGroups []string
+	Phases      []string
 }
 
 type AdvanceCandidatesRow struct {
@@ -47,7 +48,7 @@ type AdvanceCandidatesRow struct {
 }
 
 func (q *Queries) AdvanceCandidates(ctx context.Context, arg AdvanceCandidatesParams) ([]AdvanceCandidatesRow, error) {
-	rows, err := q.db.Query(ctx, advanceCandidates, arg.MemberID, arg.Phases)
+	rows, err := q.db.Query(ctx, advanceCandidates, arg.MemberID, arg.EmptyGroups, arg.Phases)
 	if err != nil {
 		return nil, err
 	}
@@ -119,7 +120,8 @@ func (q *Queries) BIAInReview(ctx context.Context) ([]BIAInReviewRow, error) {
 }
 
 const cancelledProjectCandidates = `-- name: CancelledProjectCandidates :many
-select e.id::text as id, p.id::text as project_id, coalesce(p.ref, '')::text as project_key, p.title as project_title
+select e.id::text as id, p.id::text as project_id, coalesce(p.ref, '')::text as project_key, p.title as project_title,
+	exists (select 1 from role_assignments ra where ra.element_id = e.id and ra.group_id = any($1::uuid[]))::boolean as unattended
 from elements e
 join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'business_request'
 join lateral (select c.id, c.ref, c.title from project_requests pr
@@ -135,21 +137,27 @@ where e.deleted_at is null and e.resolved_at is null and not e.is_draft
 		left join options ao on ao.tenant_id = a.tenant_id and ao.id = a.state_id
 		where pr.tenant_id = e.tenant_id and pr.request_id = e.id and coalesce(ao.category, '') not in ('done', 'cancelled'))
 	and e.id in (
-		select element_id from role_assignments where element_id is not null and assignment_held(member_id, group_id, holder_unit_id, $1)
+		select element_id from role_assignments where element_id is not null and (assignment_held(member_id, group_id, holder_unit_id, $2) or group_id = any($1::uuid[]))
 	)
 order by e.updated_at limit 50
 `
+
+type CancelledProjectCandidatesParams struct {
+	EmptyGroups []string
+	MemberID    string
+}
 
 type CancelledProjectCandidatesRow struct {
 	ID           string
 	ProjectID    string
 	ProjectKey   string
 	ProjectTitle string
+	Unattended   bool
 }
 
 // Con più progetti la richiesta compare una volta sola, e solo se nessuno è ancora in lavorazione.
-func (q *Queries) CancelledProjectCandidates(ctx context.Context, memberID string) ([]CancelledProjectCandidatesRow, error) {
-	rows, err := q.db.Query(ctx, cancelledProjectCandidates, memberID)
+func (q *Queries) CancelledProjectCandidates(ctx context.Context, arg CancelledProjectCandidatesParams) ([]CancelledProjectCandidatesRow, error) {
+	rows, err := q.db.Query(ctx, cancelledProjectCandidates, arg.EmptyGroups, arg.MemberID)
 	if err != nil {
 		return nil, err
 	}
@@ -162,6 +170,7 @@ func (q *Queries) CancelledProjectCandidates(ctx context.Context, memberID strin
 			&i.ProjectID,
 			&i.ProjectKey,
 			&i.ProjectTitle,
+			&i.Unattended,
 		); err != nil {
 			return nil, err
 		}
@@ -283,6 +292,32 @@ func (q *Queries) DraftEvidence(ctx context.Context, arg DraftEvidenceParams) ([
 	return items, nil
 }
 
+const emptyGroups = `-- name: EmptyGroups :many
+select g.id::text from groups g where g.system_kind is null and not exists (select 1 from group_members gm
+	join members m on m.tenant_id = gm.tenant_id and m.id = gm.member_id and m.status in ('active', 'invited')
+	where gm.tenant_id = g.tenant_id and gm.group_id = g.id and (gm.expires_at is null or gm.expires_at > now()))
+`
+
+func (q *Queries) EmptyGroups(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, emptyGroups)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var g_id string
+		if err := rows.Scan(&g_id); err != nil {
+			return nil, err
+		}
+		items = append(items, g_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const ledTeamIDs = `-- name: LedTeamIDs :many
 select id::text from org_units where kind = 'team' and manager_id = $1::uuid order by name
 `
@@ -308,11 +343,16 @@ func (q *Queries) LedTeamIDs(ctx context.Context, memberID string) ([]string, er
 }
 
 const memberHasStakes = `-- name: MemberHasStakes :one
-select exists (select 1 from role_assignments where element_id is not null and assignment_held(member_id, group_id, holder_unit_id, $1))::boolean as involved
+select exists (select 1 from role_assignments where element_id is not null and (assignment_held(member_id, group_id, holder_unit_id, $1) or group_id = any($2::uuid[])))::boolean as involved
 `
 
-func (q *Queries) MemberHasStakes(ctx context.Context, memberID string) (bool, error) {
-	row := q.db.QueryRow(ctx, memberHasStakes, memberID)
+type MemberHasStakesParams struct {
+	MemberID    string
+	EmptyGroups []string
+}
+
+func (q *Queries) MemberHasStakes(ctx context.Context, arg MemberHasStakesParams) (bool, error) {
+	row := q.db.QueryRow(ctx, memberHasStakes, arg.MemberID, arg.EmptyGroups)
 	var involved bool
 	err := row.Scan(&involved)
 	return involved, err
@@ -367,17 +407,22 @@ from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.t
 where e.deleted_at is null and e.resolved_at is null and not e.is_draft
 	and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 	and e.id in (
-		select element_id from role_assignments where element_id is not null and assignment_held(member_id, group_id, holder_unit_id, $1)
+		select element_id from role_assignments where element_id is not null and (assignment_held(member_id, group_id, holder_unit_id, $1) or group_id = any($2::uuid[]))
 	)
 `
+
+type RequestTypeVersionsParams struct {
+	MemberID    string
+	EmptyGroups []string
+}
 
 type RequestTypeVersionsRow struct {
 	TypeID  string
 	Version string
 }
 
-func (q *Queries) RequestTypeVersions(ctx context.Context, memberID string) ([]RequestTypeVersionsRow, error) {
-	rows, err := q.db.Query(ctx, requestTypeVersions, memberID)
+func (q *Queries) RequestTypeVersions(ctx context.Context, arg RequestTypeVersionsParams) ([]RequestTypeVersionsRow, error) {
+	rows, err := q.db.Query(ctx, requestTypeVersions, arg.MemberID, arg.EmptyGroups)
 	if err != nil {
 		return nil, err
 	}

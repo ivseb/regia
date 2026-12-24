@@ -1,5 +1,11 @@
+-- name: EmptyGroups :many
+select g.id::text from groups g where g.system_kind is null and not exists (select 1 from group_members gm
+	join members m on m.tenant_id = gm.tenant_id and m.id = gm.member_id and m.status in ('active', 'invited')
+	where gm.tenant_id = g.tenant_id and gm.group_id = g.id and (gm.expires_at is null or gm.expires_at > now()));
+
 -- name: CancelledProjectCandidates :many
-select e.id::text as id, p.id::text as project_id, coalesce(p.ref, '')::text as project_key, p.title as project_title
+select e.id::text as id, p.id::text as project_id, coalesce(p.ref, '')::text as project_key, p.title as project_title,
+	exists (select 1 from role_assignments ra where ra.element_id = e.id and ra.group_id = any(sqlc.arg(empty_groups)::uuid[]))::boolean as unattended
 from elements e
 join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'business_request'
 -- Con più progetti la richiesta compare una volta sola, e solo se nessuno è ancora in lavorazione.
@@ -16,7 +22,7 @@ where e.deleted_at is null and e.resolved_at is null and not e.is_draft
 		left join options ao on ao.tenant_id = a.tenant_id and ao.id = a.state_id
 		where pr.tenant_id = e.tenant_id and pr.request_id = e.id and coalesce(ao.category, '') not in ('done', 'cancelled'))
 	and e.id in (
-		select element_id from role_assignments where element_id is not null and assignment_held(member_id, group_id, holder_unit_id, sqlc.arg(member_id))
+		select element_id from role_assignments where element_id is not null and (assignment_held(member_id, group_id, holder_unit_id, sqlc.arg(member_id)) or group_id = any(sqlc.arg(empty_groups)::uuid[]))
 	)
 order by e.updated_at limit 50;
 
@@ -58,7 +64,7 @@ from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = s
 where sh.element_id = sqlc.arg(element_id)::uuid and r.key = any(sqlc.arg(roles)::text[]);
 
 -- name: MemberHasStakes :one
-select exists (select 1 from role_assignments where element_id is not null and assignment_held(member_id, group_id, holder_unit_id, sqlc.arg(member_id)))::boolean as involved;
+select exists (select 1 from role_assignments where element_id is not null and (assignment_held(member_id, group_id, holder_unit_id, sqlc.arg(member_id)) or group_id = any(sqlc.arg(empty_groups)::uuid[])))::boolean as involved;
 
 -- name: RequestTypeVersions :many
 select distinct e.type_id::text as type_id, coalesce(e.process_version_id::text, '')::text as version
@@ -66,7 +72,7 @@ from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.t
 where e.deleted_at is null and e.resolved_at is null and not e.is_draft
 	and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 	and e.id in (
-		select element_id from role_assignments where element_id is not null and assignment_held(member_id, group_id, holder_unit_id, sqlc.arg(member_id))
+		select element_id from role_assignments where element_id is not null and (assignment_held(member_id, group_id, holder_unit_id, sqlc.arg(member_id)) or group_id = any(sqlc.arg(empty_groups)::uuid[]))
 	);
 
 -- name: AdvanceCandidates :many
@@ -78,7 +84,7 @@ with candidati as materialized (
 	where e.deleted_at is null and e.resolved_at is null and not e.is_draft
 		and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 		and e.id in (
-			select element_id from role_assignments where element_id is not null and assignment_held(member_id, group_id, holder_unit_id, sqlc.arg(member_id))
+			select element_id from role_assignments where element_id is not null and (assignment_held(member_id, group_id, holder_unit_id, sqlc.arg(member_id)) or group_id = any(sqlc.arg(empty_groups)::uuid[]))
 		)
 	  and (coalesce(e.process_version_id::text, '') || ':' || lower(o.name)) = any(sqlc.arg(phases)::text[])
 	order by e.updated_at, e.id limit 150

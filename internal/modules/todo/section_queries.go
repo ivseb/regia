@@ -41,10 +41,22 @@ func StepIsMine(ctx context.Context, tx pgx.Tx, memberID string, el *engine.Elem
 	return true, nil
 }
 
+// Stakeholder è la persona di cui si cercano le richieste. EmptyGroups si riempie solo per chi amministra: ciò che è
+// affidato a un gruppo senza nessuno arriva a lui, altrimenti resterebbe fermo senza che nessuno lo veda.
+type Stakeholder struct {
+	MemberID    string
+	EmptyGroups []string
+}
+
+// EmptyGroups elenca i gruppi in cui oggi non c'è nessuno.
+func EmptyGroups(ctx context.Context, tx pgx.Tx) ([]string, error) {
+	return todosql.New(tx).EmptyGroups(ctx)
+}
+
 // MemberHasStakes dice se il membro ha almeno un incarico, di persona o con un gruppo: senza, si evita
 // la scansione delle richieste.
-func MemberHasStakes(ctx context.Context, tx pgx.Tx, memberID string) (bool, error) {
-	return todosql.New(tx).MemberHasStakes(ctx, memberID)
+func MemberHasStakes(ctx context.Context, tx pgx.Tx, who Stakeholder) (bool, error) {
+	return todosql.New(tx).MemberHasStakes(ctx, todosql.MemberHasStakesParams{MemberID: who.MemberID, EmptyGroups: who.EmptyGroups})
 }
 
 // TypeVersion è un tipo di richiesta con la versione del processo con cui sono state aperte.
@@ -52,8 +64,8 @@ type TypeVersion struct{ Type, Version string }
 
 // RequestTypeVersions elenca le coppie tipo e versione di processo delle richieste del membro: le fasi
 // da far avanzare dipendono dalla versione, quindi si leggono una volta per coppia.
-func RequestTypeVersions(ctx context.Context, tx pgx.Tx, memberID string) ([]TypeVersion, error) {
-	rows, err := todosql.New(tx).RequestTypeVersions(ctx, memberID)
+func RequestTypeVersions(ctx context.Context, tx pgx.Tx, who Stakeholder) ([]TypeVersion, error) {
+	rows, err := todosql.New(tx).RequestTypeVersions(ctx, todosql.RequestTypeVersionsParams{MemberID: who.MemberID, EmptyGroups: who.EmptyGroups})
 	if err != nil {
 		return nil, err
 	}
@@ -74,8 +86,8 @@ type AdvanceCandidate struct {
 // AdvanceCandidates legge le richieste del membro nelle fasi indicate (chiavi «versione:fase»), le prime 150
 // per data di modifica. Lo storico serve solo per quelle: a parità di data si ordina per UUID, e
 // l'ultimo passaggio di fase dice se la richiesta è tornata indietro, quando e con quale motivo.
-func AdvanceCandidates(ctx context.Context, tx pgx.Tx, memberID string, phases []string) ([]AdvanceCandidate, error) {
-	rows, err := todosql.New(tx).AdvanceCandidates(ctx, todosql.AdvanceCandidatesParams{MemberID: memberID, Phases: phases})
+func AdvanceCandidates(ctx context.Context, tx pgx.Tx, who Stakeholder, phases []string) ([]AdvanceCandidate, error) {
+	rows, err := todosql.New(tx).AdvanceCandidates(ctx, todosql.AdvanceCandidatesParams{MemberID: who.MemberID, EmptyGroups: who.EmptyGroups, Phases: phases})
 	if err != nil {
 		return nil, err
 	}

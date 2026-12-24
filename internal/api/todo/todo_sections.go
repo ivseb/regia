@@ -139,23 +139,38 @@ func (s *Server) collectSections(ctx context.Context, tx pgx.Tx, off map[string]
 	return more, nil
 }
 
+// stakeholderOf dice di chi sono le richieste da cercare: chi amministra riceve anche quelle affidate a un gruppo vuoto.
+func stakeholderOf(ctx context.Context, tx pgx.Tx, actor engine.Actor) (todo.Stakeholder, error) {
+	who := todo.Stakeholder{MemberID: actor.MemberID}
+	if !shared.ActorAdmin(actor) {
+		return who, nil
+	}
+	var err error
+	who.EmptyGroups, err = todo.EmptyGroups(ctx, tx)
+	return who, err
+}
+
 func (s *Server) todoRequests(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]todoItem, error) {
 	if actor.MemberID == "" {
 		return nil, nil
 	}
 	// Prima si cercano i ruoli dell'attore. Senza incarichi si evita la scansione delle richieste.
-	involved, err := todo.MemberHasStakes(ctx, tx, actor.MemberID)
+	who, err := stakeholderOf(ctx, tx, actor)
+	if err != nil {
+		return nil, err
+	}
+	involved, err := todo.MemberHasStakes(ctx, tx, who)
 	if err != nil || !involved {
 		return nil, err
 	}
-	phases, err := s.advancePhases(ctx, tx, actor)
+	phases, err := s.advancePhases(ctx, tx, who)
 	if err != nil {
 		return nil, err
 	}
 	if len(phases) == 0 {
 		return nil, nil
 	}
-	cands, err := todo.AdvanceCandidates(ctx, tx, actor.MemberID, phases)
+	cands, err := todo.AdvanceCandidates(ctx, tx, who, phases)
 	if err != nil {
 		return nil, err
 	}
@@ -194,8 +209,8 @@ func (s *Server) todoRequests(ctx context.Context, tx pgx.Tx, actor engine.Actor
 }
 
 // advancePhases elenca le fasi da far avanzare, nella forma «versione:fase»; dipendono dalla versione del processo e si leggono una volta per versione.
-func (s *Server) advancePhases(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]string, error) {
-	pairs, err := todo.RequestTypeVersions(ctx, tx, actor.MemberID)
+func (s *Server) advancePhases(ctx context.Context, tx pgx.Tx, who todo.Stakeholder) ([]string, error) {
+	pairs, err := todo.RequestTypeVersions(ctx, tx, who)
 	if err != nil {
 		return nil, err
 	}

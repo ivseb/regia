@@ -3,6 +3,7 @@
 package itest
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"testing"
@@ -118,6 +119,24 @@ func TestCancelledProjectRequestReturnsToDemand(t *testing.T) {
 	if got := todo(estraneo); strings.Contains(got, `"project_cancelled"`) {
 		t.Fatalf("chi non ha un ruolo sulla richiesta non la trova tra le sue cose da fare: %s", got)
 	}
+	// Se nessuno governa la domanda la richiesta non resta ferma di nascosto: la trova chi amministra.
+	d := needDB(t)
+	demandGroup := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := d.Owner.Exec(context.Background(), sql, append([]any{e.tenID}, args...)...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	demandGroup(`delete from group_members gm using groups g where g.tenant_id = gm.tenant_id and g.id = gm.group_id
+		and g.name = 'Demand management' and g.tenant_id = $1`)
+	if got := todo(admin); !strings.Contains(got, `"project_cancelled"`) {
+		t.Fatalf("gruppo vuoto: la richiesta tornata indietro arriva a chi amministra: %s", got)
+	}
+	if got := todo(estraneo); strings.Contains(got, `"project_cancelled"`) {
+		t.Fatalf("gruppo vuoto: chi non amministra non la trova: %s", got)
+	}
+	demandGroup(`insert into group_members (tenant_id, group_id, member_id)
+		select g.tenant_id, g.id, $2 from groups g where g.tenant_id = $1 and g.name = 'Demand management'`, admin.member)
 	// I due passaggi sono di chi governa la domanda, con la motivazione.
 	// La pagina della richiesta dice la stessa cosa: tocca a chi può decidere, e il progetto si presenta come annullato.
 	if got := jsonString(admin.do("GET", "/api/v1/elements/"+key+"/path", nil, http.StatusOK)["todo"]); !strings.Contains(got, `"project_cancelled"`) {

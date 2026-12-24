@@ -343,8 +343,21 @@ test.describe("SDLC regolato", () => {
       `/api/v1/elements/${chg.key}`,
     );
     expect(dettaglio.approvals[0].steps[0].approver).toContain("CAB");
-    const organi = await call<{ items: { id: string; kind: string }[] }>(admin, "GET", "/api/v1/governance/bodies");
+    const organi = await call<{ items: { id: string; kind: string; name: string }[] }>(
+      admin,
+      "GET",
+      "/api/v1/governance/bodies",
+    );
     const cab = organi.items.find((o) => o.kind === "cab")!;
+    // Il comitato nasce senza nessuno: prima di riunirlo ci si mettono le persone.
+    const io = (await call(admin, "GET", "/api/v1/me")).active_tenant.member_id as string;
+    await call(admin, "PATCH", `/api/v1/governance/bodies/${cab.id}`, {
+      name: cab.name,
+      kind: "cab",
+      chair_id: io,
+      quorum: 1,
+      members: [],
+    });
     const seduta = await call<{ id: string }>(admin, "POST", "/api/v1/governance/meetings", {
       body_id: cab.id,
       title: uniq("CAB del mese"),

@@ -47,10 +47,10 @@ test("admin: nella scheda di un'altra persona il sostituto decide «al posto di�
 test("admin: «Tutta l'area» di Chi approva dice che copre tutti gli iter e suggerisce un solo oggetto", async ({
   page,
 }) => {
-  // Le deleghe stanno con ruoli e persone.
+  // Chi cura la configurazione sta accanto a «Chi può fare che cosa».
   await login(page, "admin");
   await page.goto("/settings/people?tab=roles");
-  await page.getByRole("link", { name: "Deleghe", exact: true }).click();
+  await page.getByRole("link", { name: "Chi cura la configurazione", exact: true }).click();
   await page.getByTestId("responsabili-area-approvals").click();
   const nota = page.getByTestId("responsabili-tutta-area");
   await expect(nota).toContainText("tutti gli iter di approvazione");

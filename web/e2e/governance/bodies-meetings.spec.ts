@@ -21,15 +21,11 @@ test("nuovo organo: obbligatori segnati, errore sotto il campo e «Dove intervie
   await expect(form.getByRole("alert").filter({ hasText: "Scrivi il nome" })).toBeVisible();
   await form.getByLabel(/^Nome/).fill(nome);
   await form.getByRole("button", { name: "Crea l'organo" }).click();
-  await expect(form.getByRole("alert").filter({ hasText: "Scegli il presidente" })).toBeVisible();
-  // L'errore sta sotto il campo, vicino al pulsante, non in un fumetto lontano.
-  const err = await form.getByRole("alert").filter({ hasText: "Scegli il presidente" }).boundingBox();
-  const campo = await page.locator("#organo-presidente").boundingBox();
-  expect(Math.abs(err!.y - campo!.y)).toBeLessThan(120);
-  await scegli(page.locator("#organo-presidente"), { index: 1 });
-  // Senza tipo il salvataggio lo chiede, sotto il campo.
-  await form.getByRole("button", { name: "Crea l'organo" }).click();
-  await expect(form.getByRole("alert").filter({ hasText: "Scegli il tipo" })).toBeVisible();
+  // Il presidente può mancare: si sceglie quando c'è la persona. Il tipo invece serve, e l'errore sta sotto il campo.
+  const err = form.getByRole("alert").filter({ hasText: "Scegli il tipo" });
+  await expect(err).toBeVisible();
+  const campo = await form.locator("#organo-tipo").boundingBox();
+  expect(Math.abs((await err.boundingBox())!.y - campo!.y)).toBeLessThan(120);
   await scegli(page.locator("#organo-tipo"), "Altro organo");
   await form.getByRole("button", { name: "Crea l'organo" }).click();
   const riga = page.locator("li", { hasText: nome });
