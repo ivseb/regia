@@ -1,4 +1,3 @@
-import { DeliveryGuide } from "../change/DeliveryGuide";
 import { Pages } from "../../components/Pages";
 // Elenco dei rilasci (/releases): quelli dichiarati dalla pipeline e quelli pianificati dal release
 // manager, con i filtri per change, ambiente e stato, e «Pianifica un rilascio» (verifica per
@@ -98,7 +97,20 @@ export function ReleasesPage({ search, onSearch }: { search: ReleasesSearch; onS
   const [newChange, setNewChange] = useState(false);
   return (
     <>
-      <PageHeader path={crumbs("delivery")} title={t("releases.manage.titolo")} />
+      <PageHeader
+        path={crumbs("delivery")}
+        title={t("releases.manage.titolo")}
+        actions={
+          d &&
+          !newChange &&
+          !planning && (
+            <>
+              {canCreate && <NewChangeButton onClick={() => setNewChange(true)} />}
+              <PlanButton canPlan={d.can_plan} grantors={d.grantors} onClick={() => setPlanning(true)} />
+            </>
+          )
+        }
+      />
       <ReleasesTabs />
       <div className="flex max-w-6xl min-w-0 flex-col gap-7 px-4 pt-5 pb-10 md:px-7">
         <Link
@@ -108,12 +120,6 @@ export function ReleasesPage({ search, onSearch }: { search: ReleasesSearch; onS
         >
           {t("panels.rel.torna")}
         </Link>
-        {d && !newChange && !planning && (
-          <DeliveryGuide
-            plan={<PlanButton canPlan={d.can_plan} grantors={d.grantors} onClick={() => setPlanning(true)} />}
-            change={canCreate && <NewChangeButton onClick={() => setNewChange(true)} />}
-          />
-        )}
         {d?.can_plan && planning && <p className="m-0 text-muted">{t("scale.planNotice")}</p>}
         <details>
           <summary className="touch-44 cursor-pointer text-sm text-accent max-md:py-3">

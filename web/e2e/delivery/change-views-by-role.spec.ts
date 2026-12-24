@@ -109,13 +109,17 @@ test("sul telefono si raggiungono il registro, la coda e il CAB con comandi di a
     const side = await control.evaluate((el: HTMLElement) => Math.min(el.offsetWidth, el.offsetHeight));
     expect(side).toBeGreaterThanOrEqual(44);
   };
-  for (const url of ["/releases", "/change/calendar"]) {
-    await page.goto(url);
-    const guide = page.getByTestId("delivery-guide");
-    await touch(guide.getByRole("link", { name: "Registro change" }));
-    await touch(guide.getByRole("link", { name: "Le mie decisioni" }));
-    await expectNoHorizontalScroll(page);
-  }
+  await page.goto("/change/calendar");
+  const guide = page.getByTestId("delivery-guide");
+  await touch(guide.getByRole("link", { name: "Registro change" }));
+  await touch(guide.getByRole("link", { name: "Le mie decisioni" }));
+  await expectNoHorizontalScroll(page);
+  // Con dei rilasci già in vista la guida non serve più: restano i due comandi.
+  await page.goto("/releases");
+  await touch(page.getByTestId("nuovo-change"));
+  await touch(page.getByTestId("apri-pianifica"));
+  await expect(page.getByTestId("delivery-guide")).toHaveCount(0);
+  await expectNoHorizontalScroll(page);
   await page.goto("/change/cab");
   const inbox = page.getByTestId("cab-desk").getByRole("link", { name: "Le mie decisioni" });
   await touch(inbox);

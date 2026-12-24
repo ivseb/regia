@@ -159,8 +159,9 @@ test("dal blocco Codice alla pagina del rilascio, con le note e la certificazion
     await expect(page.getByRole("heading", { level: 1 })).toContainText(change);
     await expect(page.getByRole("link", { name: key }).first()).toBeVisible();
 
-    // Anche dal pannello dei rilasci la versione porta alla pagina del rilascio.
+    // Anche dal pannello dei rilasci la versione porta alla pagina del rilascio: è già in produzione, sta fra i conclusi.
     await page.goto("/releases");
+    await page.getByTestId("turn-done").getByRole("button", { name: "Mostra", exact: true }).click();
     const gruppo = page.getByTestId("rilascio").filter({ hasText: change });
     if ((await gruppo.getAttribute("open")) === null) await gruppo.locator("summary").first().click();
     await gruppo.getByRole("link", { name: version, exact: true }).first().click();

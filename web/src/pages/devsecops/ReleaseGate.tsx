@@ -11,6 +11,7 @@ import { useT } from "../../i18n/react";
 import { fmtDateTime } from "../../i18n/format";
 import { ReasonList } from "./GatePanel";
 import { environmentName } from "../../components/environments";
+import { useFirst } from "./First";
 
 /** I lotti sono indipendenti. Un errore non cancella i blocchi degli altri lotti. */
 export function useReleaseGate(items: ReleaseGateItem[]) {
@@ -33,8 +34,9 @@ export function useReleaseGate(items: ReleaseGateItem[]) {
   );
 }
 
-/** Visibile anche a rilascio chiuso. L'avanzamento delle installazioni non dice se il gate ha risposto. */
-export function GateStatus({ coverage }: { coverage: GateCoverage }) {
+/** Visibile anche a rilascio chiuso. L'avanzamento delle installazioni non dice se il gate ha risposto.
+ * `told`: che il gate lo ferma è già scritto accanto, con il perché. */
+export function GateStatus({ coverage, told }: { coverage: GateCoverage; told?: boolean }) {
   const t = useT();
   const { checks, gates, pending, unavailable, noPolicy, unrecorded, blocked, warning } = coverage;
   if (!checks.length) return null;
@@ -47,8 +49,7 @@ export function GateStatus({ coverage }: { coverage: GateCoverage }) {
       data-testid="gate-copertura"
       className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-[13px]"
     >
-      <span className="text-muted">{t("releases.gate.coverage", { done, total: checks.length })}</span>
-      {blocked && (
+      {blocked && !told && (
         <b className="text-flag" data-testid="rilascio-bloccato-gate">
           {t("releases.gate.tag")}
         </b>
@@ -70,6 +71,9 @@ export function GateStatus({ coverage }: { coverage: GateCoverage }) {
         <b className="text-ok">
           {t(gates.every((g) => g.installed) ? "releases.gate.recorded" : "releases.gate.passed")}
         </b>
+      )}
+      {checks.length > 1 && (
+        <span className="text-muted">{t("releases.gate.coverage", { done, total: checks.length })}</span>
       )}
     </span>
   );
@@ -123,14 +127,19 @@ export function GateDelRilascio({
 }) {
   const { gates, canConfigure } = coverage;
   const t = useT();
+  // Un rilascio può avere centinaia di destinazioni: di ogni elenco si leggono le prime, le altre a richiesta.
   const stop = gates.filter((g) => g.blocked);
+  const stopShown = useFirst(stop, 3);
   const planned = gates.filter((g) => !g.installed && (g.accepted || g.result === "warn"));
+  const plannedShown = useFirst(planned, 3);
   const avanti = gates.filter((g) => g.installed && g.accepted);
+  const avantiShown = useFirst(avanti, 5);
   const blockedTitle = stop.every((g) => g.production)
     ? t("releases.gate.bloccato")
     : t("releases.gate.environmentBlock");
   // una versione già in produzione non si valuta «adesso»: si dice che cosa rispose il gate quando fu installata.
   const installedOnes = gates.filter((g) => g.recorded && !g.accepted);
+  const installedShown = useFirst(installedOnes, 5);
   if (
     !coverage.checks.length ||
     (!summary &&
@@ -155,7 +164,7 @@ export function GateDelRilascio({
           data-testid="gate-bloccato"
         >
           <h3 className="m-0 text-[15px] font-bold text-flag">{blockedTitle}</h3>
-          {stop.map((g) => (
+          {stopShown.items.map((g) => (
             <div key={g.check_id} className="flex min-w-0 flex-col gap-1.5">
               <p className="m-0 text-[13px]">
                 <span className="font-semibold">{nome(g)}</span>
@@ -187,6 +196,7 @@ export function GateDelRilascio({
               </p>
             </div>
           ))}
+          {stopShown.more}
         </section>
       )}
       {planned.length > 0 && (
@@ -196,7 +206,7 @@ export function GateDelRilascio({
           data-testid="gate-anteprima"
         >
           <h3 className="m-0 text-[14px] font-semibold">{t("releases.gate.preview")}</h3>
-          {planned.map((g) => (
+          {plannedShown.items.map((g) => (
             <div key={g.check_id} className="flex flex-col gap-1 text-[13px]">
               <p className="m-0">
                 <strong>
@@ -211,6 +221,7 @@ export function GateDelRilascio({
               {g.reasons.length > 0 && <GateReasons reasons={g.reasons} />}
             </div>
           ))}
+          {plannedShown.more}
         </section>
       )}
       {avanti.length > 0 && (
@@ -221,7 +232,7 @@ export function GateDelRilascio({
         >
           <h3 className="m-0 text-[13px] font-semibold">{t("releases.gate.avanti")}</h3>
           <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]">
-            {avanti.map((g) => (
+            {avantiShown.items.map((g) => (
               <li key={g.check_id} data-how={g.accepted!.how}>
                 <span className="font-semibold">
                   {nome(g)} · {environmentName(g.environment)}
@@ -230,23 +241,27 @@ export function GateDelRilascio({
               </li>
             ))}
           </ul>
+          {avantiShown.more}
         </section>
       )}
       {installedOnes.length > 0 && (
-        <ul
-          className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]"
-          aria-label={t("releases.gate.installata.titolo")}
-          data-testid="gate-installata"
-        >
-          {installedOnes.map((g) => (
-            <li key={g.check_id}>
-              <span className="font-semibold">
-                {nome(g)} · {environmentName(g.environment)}
-              </span>
-              : <Recorded g={g} />
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul
+            className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]"
+            aria-label={t("releases.gate.installata.titolo")}
+            data-testid="gate-installata"
+          >
+            {installedShown.items.map((g) => (
+              <li key={g.check_id}>
+                <span className="font-semibold">
+                  {nome(g)} · {environmentName(g.environment)}
+                </span>
+                : <Recorded g={g} />
+              </li>
+            ))}
+          </ul>
+          {installedShown.more}
+        </>
       )}
     </div>
   );

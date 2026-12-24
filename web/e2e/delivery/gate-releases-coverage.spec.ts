@@ -201,3 +201,48 @@ test("CHG-6 separa l'arrivo storico dalla versione corrente e dalla nuova verifi
   await expect(page.getByTestId("rilascio")).toContainText("Autorizzazione mancante per CHG-6");
   await page.screenshot({ path: "test-results/chg-6-sostituzione.png", fullPage: true });
 });
+
+test("i rilasci stanno sotto chi deve muoversi; per quelli conclusi il gate si chiede solo aprendoli", async ({
+  page,
+}) => {
+  const done = release("CHG-FATTO", [], ["prod"]);
+  done.done = true;
+  done.phases[2].done = 1;
+  const big = release("CHG-GRANDE", ["prod"]);
+  big.components = Array.from({ length: 40 }, (_, i) => ({
+    ...big.components[0],
+    service_id: "s" + i,
+    service: "parte-" + i,
+  }));
+  const waiting = release("CHG-FIRMA", ["prod"]);
+  waiting.phases[1].done = 0;
+  waiting.missing = [{ code: "approval", names: [] }];
+  await setup(page, [release("CHG-FERMO", ["prod"]), big, waiting, release("CHG-LIBERO", ["prod"]), done]);
+  const asked = new Set<string>();
+  await page.route("**/api/v1/devsecops/gate/release", async (route) => {
+    const { items }: { items: ReleaseGateItem[] } = route.request().postDataJSON();
+    for (const x of items) asked.add(x.change ?? "");
+    await route.fulfill({
+      json: { items: items.map((x) => outcome(x, x.change === "CHG-FERMO")), can_configure: false },
+    });
+  });
+  await page.goto("/releases");
+  const row = (change: string) => page.getByTestId("rilascio").filter({ hasText: change });
+  await expect(page.getByTestId("turn-approve")).toContainText("Fai approvare il change CHG-FIRMA");
+  // Un rilascio che il gate ferma non dice «installa»: dice che cosa lo ferma.
+  await expect(row("CHG-FERMO")).toContainText("Fermo al gate: Change autorizzato");
+  await expect(row("CHG-FERMO")).not.toContainText("Installa");
+  await expect(row("CHG-LIBERO")).toContainText("Installa");
+  await expect(row("CHG-LIBERO")).toContainText("Gate superato");
+  await expect(row("CHG-FATTO")).toHaveCount(0);
+  expect([...asked].sort()).toEqual(["CHG-FERMO", "CHG-FIRMA", "CHG-GRANDE", "CHG-LIBERO"]);
+  // Centinaia di componenti: i primi, gli altri a richiesta.
+  await row("CHG-GRANDE").locator("summary").first().click();
+  await expect(row("CHG-GRANDE").locator("tbody tr")).toHaveCount(10);
+  await row("CHG-GRANDE").getByRole("button", { name: "Mostra altri 30" }).click();
+  await expect(row("CHG-GRANDE").locator("tbody tr")).toHaveCount(40);
+  await page.getByTestId("turn-done").getByRole("button", { name: "Mostra", exact: true }).click();
+  await row("CHG-FATTO").locator("summary").first().click();
+  await expect(row("CHG-FATTO").getByTestId("gate-installata")).toContainText("gate superato");
+  expect(asked.has("CHG-FATTO")).toBe(true);
+});

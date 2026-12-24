@@ -20,7 +20,6 @@ export default {
   "releases.desk.now": "{service} · running {version}",
   "releases.desk.current":
     "Running today · {current} of {total} expected versions. Check replacements before evaluating a new release.",
-  "releases.desk.replaced": "Version replaced",
   "releases.desk.history":
     "{service} {version} was installed in {env}. Version {current} has been running since {when}.",
   "releases.desk.artifactChanged": "Same version, different artifact",
@@ -61,7 +60,7 @@ export default {
   "releases.gate.noRule": "No rule currently applies. This version is linked to the change.",
   "releases.gate.unrecorded": "No recorded decision ({count})",
   "releases.gate.otherTargets": "other production targets",
-  "releases.gate.coverage": "Gate · targets checked {done} of {total}",
+  "releases.gate.coverage": "Destinations checked by the gate: {done} of {total}",
   "releases.gate.pending": "Checking ({count})",
   "releases.gate.unavailable": "Check unavailable ({count})",
   "releases.gate.noPolicy": "No active rules ({count})",

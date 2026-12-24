@@ -19,7 +19,6 @@ export default {
   "releases.desk.now": "{service} · in esercizio {version}",
   "releases.desk.current":
     "In esercizio oggi · {current} su {total} versioni previste. Consulta le sostituzioni prima di valutare un nuovo rilascio.",
-  "releases.desk.replaced": "Versione sostituita",
   "releases.desk.history": "{service} {version} è stata installata in {env}. Dal {when} è in esercizio la {current}.",
   "releases.desk.artifactChanged": "Stessa versione, artefatto diverso",
   "releases.desk.recheck":
@@ -60,7 +59,7 @@ export default {
   "releases.gate.noRule": "Nessuna regola applicabile al momento. Questa versione è collegata al change.",
   "releases.gate.unrecorded": "Senza decisione registrata ({count})",
   "releases.gate.otherTargets": "altre destinazioni di produzione",
-  "releases.gate.coverage": "Gate · destinazioni verificate {done} su {total}",
+  "releases.gate.coverage": "Destinazioni verificate dal gate: {done} su {total}",
   "releases.gate.pending": "In verifica ({count})",
   "releases.gate.unavailable": "Verifica non disponibile ({count})",
   "releases.gate.noPolicy": "Senza regole attive ({count})",
