@@ -6,7 +6,14 @@ import { Link, useLocation } from "@tanstack/react-router";
 import { PageHeader } from "../../shell";
 import { useMe } from "../../shell";
 import { useT } from "../../i18n/react";
-import { GOALS, configEntries, goalDescription, goalTitle, searchEntries } from "../../configHub/configIndex";
+import {
+  GOALS,
+  configEntries,
+  goalDescription,
+  goalTitle,
+  searchEntries,
+  workEntries,
+} from "../../configHub/configIndex";
 import { searchQuestions, whatToDo } from "../../configHub/questions";
 import { LaunchTasks } from "../setup/LaunchTasks";
 import { MyAreas } from "../../components/OwnersUi";
@@ -42,7 +49,9 @@ export function ConfigHome() {
   const [q, setQ] = useState("");
   const search = useRef<HTMLInputElement>(null);
   const all = useMemo(() => configEntries(me.data), [me.data, t]);
-  const shown = useMemo(() => searchEntries(all, q), [all, q]);
+  // Scadenze e budget sono elenchi di lavoro: chi li cerca li trova, chi sfoglia le impostazioni no.
+  const work = useMemo(() => workEntries(me.data), [me.data, t]);
+  const shown = useMemo(() => (q.trim() ? searchEntries([...all, ...work], q) : all), [all, work, q]);
   const domande = useMemo(() => whatToDo(me.data), [me.data, t]);
   const foundF = useMemo(() => searchQuestions(domande, q), [domande, q]);
   const inside = useContents(q);

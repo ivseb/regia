@@ -6,8 +6,8 @@
 // la versione completa.
 import type { Me } from "../api";
 import { tr, type Key } from "../i18n/core";
-import { pathVisible } from "../modules";
-import { hasAnyPerm, norm } from "./configIndex";
+import { anyModuleOn, pathVisible, type ModuleKey } from "../modules";
+import { GOVERNED_MODULES, INVOLVE_PERMS, hasAnyPerm, norm } from "./configIndex";
 import { managesAny, type ConfigArea } from "../pages/configuration/ownersModel";
 
 type Def = {
@@ -26,6 +26,8 @@ type Def = {
   perms: string[];
   /** Oppure chi è responsabile (anche di un solo oggetto) di una di queste aree di configurazione. */
   areas?: ConfigArea[];
+  /** La domanda ha senso solo se almeno uno di questi moduli è acceso (come nell'indice). */
+  modules?: ModuleKey[];
 };
 
 const DEFS: Def[] = [
@@ -42,7 +44,7 @@ const DEFS: Def[] = [
     id: "coinvolgi",
     text: "configHub.whatToDo.q.coinvolgi",
     to: "/settings/involve",
-    perms: ["tenant.admin", "process.admin"],
+    perms: INVOLVE_PERMS,
   },
   // Due cose diverse con la stessa parola: le fasi del piano di un progetto e i passaggi di stato di un tipo di elemento.
   {
@@ -68,7 +70,13 @@ const DEFS: Def[] = [
     perms: ["process.admin", "tenant.admin", "finance.write", "risk.admin", "devsecops.admin", "requirements.admin"],
     areas: ["approvals"],
   },
-  { id: "comitato", text: "configHub.whatToDo.q.comitato", to: "/governance", perms: ["portfolio.admin"] },
+  {
+    id: "comitato",
+    text: "configHub.whatToDo.q.comitato",
+    to: "/governance",
+    perms: ["portfolio.admin"],
+    modules: GOVERNED_MODULES,
+  },
   {
     id: "calendario",
     text: "configHub.whatToDo.q.calendario",
@@ -181,7 +189,10 @@ export type Domanda = {
 /** Le domande che la persona può portare a termine, nella lingua corrente. */
 export function whatToDo(me: Me | undefined | null): Domanda[] {
   return DEFS.filter(
-    (d) => (hasAnyPerm(me, d.perms) || (d.areas ?? []).some((a) => managesAny(me, a))) && pathVisible(me, d.to),
+    (d) =>
+      (hasAnyPerm(me, d.perms) || (d.areas ?? []).some((a) => managesAny(me, a))) &&
+      pathVisible(me, d.to) &&
+      (!d.modules || anyModuleOn(me, d.modules)),
   ).map((d) => ({
     id: d.id,
     text: tr(d.text),

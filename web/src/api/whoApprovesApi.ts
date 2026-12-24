@@ -31,6 +31,7 @@ export type Area =
   | "exception"
   | "vuln_exception"
   | "gate_override"
+  | "test_acceptance"
   | "project_gate"
   | "change_request"
   | "other";

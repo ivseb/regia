@@ -22,8 +22,9 @@ registerHooks({
 });
 
 await setLang("it", false);
-const { configEntries, searchEntries } = await import("../src/configHub/configIndex.ts");
+const { configEntries, searchEntries, workEntries } = await import("../src/configHub/configIndex.ts");
 const { whatToDo } = await import("../src/configHub/questions.ts");
+const { approvalOn, pathOn } = await import("../src/modules.ts");
 
 const me = (permissions: string[], modules?: Record<string, boolean>): Me => ({
   account_id: "a",
@@ -55,7 +56,6 @@ test("chi vede la voce ma non può modificarla la trova in sola lettura", () => 
   const ro = (id: string) => editor.find((e) => e.id === id)?.readOnly;
   assert.equal(ro("scorecard"), true);
   assert.equal(ro("bodies"), true);
-  assert.equal(ro("budget"), true);
   assert.equal(ro("risks"), true);
   // Gli spazi dei documenti li crea chi scrive.
   assert.equal(ro("spaces"), false);
@@ -64,7 +64,6 @@ test("chi vede la voce ma non può modificarla la trova in sola lettura", () => 
 
   const pmo = configEntries(me(["element.read", "element.write", "portfolio.admin"]));
   assert.equal(pmo.find((e) => e.id === "scorecard")!.readOnly, false);
-  assert.equal(pmo.find((e) => e.id === "budget")!.readOnly, true);
 
   const finanza = configEntries(me(["element.read", "finance.read"]));
   assert.equal(finanza.find((e) => e.id === "rates")!.readOnly, true);
@@ -139,4 +138,62 @@ test("accessi e collegamenti hanno una destinazione diretta per gli amministrato
   }
   const viewer = configEntries(me(["element.read"]));
   assert.ok(!viewer.some((e) => ["roles", "groups", "objectAccess", "collegamenti"].includes(e.id)));
+});
+
+// Una persona sola che segue le proprie applicazioni: niente richieste, progetti né conformità.
+const solo = { demand: false, projects: false, grc: false, continuity: false, testing: false, discovery: false };
+
+test("con i moduli spenti restano solo voci e domande che servono", () => {
+  const entries = ids(configEntries(me(["*"], solo)));
+  const gone = ["pianoDocumentale", "modelliPiano", "portal", "coinvolgi", "bodies", "modelliStandard", "indicatori"];
+  for (const id of gone) assert.ok(!entries.includes(id), id);
+  for (const id of ["people", "processes", "gate", "vulns", "deroghe"]) assert.ok(entries.includes(id), id);
+  const questions = ids(whatToDo(me(["*"], solo)));
+  for (const id of ["coinvolgi", "fasiPiano", "comitato", "riprendi"]) assert.ok(!questions.includes(id), id);
+  // Con tutto acceso ci sono; e basta un modulo fra quelli che usano la pagina.
+  const all = ids(configEntries(me(["*"])));
+  for (const id of gone) assert.ok(all.includes(id), id);
+  assert.ok(ids(configEntries(me(["*"], { ...solo, grc: true }))).includes("bodies"));
+});
+
+test("la pagina di un modulo spento non si apre, quella condivisa resta finché un modulo la usa", () => {
+  const projectsOff = me(["*"], { projects: false });
+  assert.equal(pathOn(projectsOff, "/settings/document-plan"), false);
+  assert.equal(pathOn(projectsOff, "/settings/plan-templates"), false);
+  const demandOff = me(["*"], { demand: false });
+  assert.equal(pathOn(demandOff, "/settings/portal"), false);
+  assert.equal(pathOn(demandOff, "/settings/involve"), false);
+  assert.equal(pathOn(demandOff, "/settings/waivers"), true);
+  assert.equal(pathOn(me(["*"], { demand: false, projects: false, devsecops: false }), "/settings/waivers"), false);
+});
+
+test("scadenze e budget non sono impostazioni: fuori dall'indice, trovati cercando", () => {
+  const all = configEntries(me(["*"]));
+  assert.ok(!all.some((e) => e.to === "/deadlines" || e.to === "/budget"));
+  const work = workEntries(me(["element.read"]));
+  assert.deepEqual(ids(work), ["scadenze", "budget"]);
+  assert.ok(ids(searchEntries([...all, ...work], "scadenze")).includes("scadenze"));
+  assert.ok(ids(searchEntries([...all, ...work], "budget")).includes("budget"));
+  assert.deepEqual(ids(workEntries(me(["*"], solo))), ["scadenze"]);
+});
+
+test("chi gestisce tutto il portale trova la pagina dei suoi testi, chi ne gestisce una voce no", () => {
+  const manager = (all: boolean): Me => {
+    const x = me(["element.read"]);
+    x.active_tenant!.config = [{ area: "portal", all, objects: [] }];
+    return x;
+  };
+  assert.ok(ids(configEntries(manager(true))).includes("progress"));
+  assert.ok(!ids(configEntries(manager(false))).includes("progress"));
+  assert.ok(ids(configEntries(manager(false))).includes("portal"));
+});
+
+test("un iter di approvazione si vede solo con il suo modulo acceso", () => {
+  const off = me(["*"], solo);
+  for (const area of ["budget", "budget_transfer", "exception", "risk_acceptance", "test_acceptance"])
+    assert.equal(approvalOn(off, { area }), false, area);
+  assert.equal(approvalOn(off, { area: "vuln_exception" }), true);
+  assert.equal(approvalOn(off, { area: "process", type: "change" }), true);
+  assert.equal(approvalOn(off, { area: "project_gate", type: "project" }), false);
+  assert.equal(approvalOn(me(["*"], { demand: false }), { area: "budget" }), true);
 });

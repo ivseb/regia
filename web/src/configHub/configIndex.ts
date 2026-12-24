@@ -1,10 +1,11 @@
 // Indice «Configurazione»: tutte le pagine di impostazioni,
 // anche quelle sparse nelle pagine operative, organizzate per obiettivo. L'elenco serve alla
-// pagina `/settings` e alla palette ⌘K (`configEntries`): una sola fonte.
+// pagina `/settings` e alla palette ⌘K (`configEntries`): una sola fonte. Gli elenchi di lavoro
+// (scadenze, budget) non sono impostazioni: stanno a parte (`workEntries`) e si trovano solo cercando.
 import type { Me } from "../api";
 import { tr, type Key } from "../i18n/core";
-import { pathVisible } from "../modules";
-import { managesAny, type ConfigArea } from "../pages/configuration/ownersModel";
+import { anyModuleOn, pathVisible, type ModuleKey } from "../modules";
+import { managesAll, managesAny, type ConfigArea } from "../pages/configuration/ownersModel";
 
 export type GoalKey =
   | "organization"
@@ -41,6 +42,8 @@ type Def = {
   perms?: string[];
   /** Oppure chi è responsabile (anche di un solo oggetto) di una di queste aree di configurazione. */
   areas?: ConfigArea[];
+  /** Oppure chi è responsabile di una di queste aree per intero: a chi ha un solo oggetto la pagina non serve. */
+  wholeAreas?: ConfigArea[];
   /** Oppure chi guida almeno un'unità (vi assegna gli incarichi delegabili). */
   unitManagers?: boolean;
   /**
@@ -49,6 +52,11 @@ type Def = {
    * (requireAdmin, requireWrite, CanConfigure… in internal/modules). Assente = chi vede modifica.
    */
   editPerms?: string[];
+  /**
+   * La pagina è aperta anche ad altri moduli, ma come impostazione serve solo se almeno uno di questi
+   * è acceso: chi segue solo le proprie applicazioni non ha organi né indicatori da configurare.
+   */
+  modules?: ModuleKey[];
   /** Sinonimi per la ricerca («chi approva», «obbligatorio», «legale»…), separati da spazi o virgole. */
   keywords?: Key;
   /** Destinazione diretta per queste ricerche esatte, separate da virgole. */
@@ -57,6 +65,12 @@ type Def = {
   title?: Key;
   description?: Key;
 };
+
+/** Chi può coinvolgere un team: la procedura scrive nei processi (canInvolve in internal/api/demand). */
+export const INVOLVE_PERMS = ["tenant.admin", "process.admin"];
+
+/** Moduli di chi lavora con organi, indicatori e modelli di change comuni. */
+export const GOVERNED_MODULES: ModuleKey[] = ["demand", "projects", "grc"];
 
 const DEFS: Def[] = [
   {
@@ -163,7 +177,7 @@ const DEFS: Def[] = [
   { id: "modules", goal: "organization", to: "/settings/modules", perms: ["tenant.admin"] },
   { id: "avvio", goal: "organization", to: "/settings/setup", perms: ["tenant.admin"] },
   { id: "mappaProcessi", goal: "processes", to: "/process-map" },
-  { id: "coinvolgi", goal: "processes", to: "/settings/involve", perms: ["tenant.admin", "process.admin"] },
+  { id: "coinvolgi", goal: "processes", to: "/settings/involve", perms: INVOLVE_PERMS },
   { id: "prova", goal: "organization", to: "/settings/sandbox", perms: ["tenant.admin"] },
   {
     id: "spaces",
@@ -302,7 +316,13 @@ const DEFS: Def[] = [
     description: "docplan.indice.tpl.d",
     keywords: "docplan.indice.tpl.k",
   },
-  { id: "progress", goal: "processes", to: "/settings/progress", perms: ["portfolio.admin", "tenant.admin"] },
+  {
+    id: "progress",
+    goal: "processes",
+    to: "/settings/progress",
+    perms: ["portfolio.admin", "tenant.admin"],
+    wholeAreas: ["portal"],
+  },
   {
     id: "portal",
     goal: "processes",
@@ -328,20 +348,12 @@ const DEFS: Def[] = [
     keywords: "waivers.indice.classes.k",
   },
   {
-    id: "scadenze",
-    goal: "governance",
-    to: "/deadlines",
-    perms: ["element.read"],
-    title: "waivers.indice.scadenze.t",
-    description: "waivers.indice.scadenze.d",
-    keywords: "waivers.indice.scadenze.k",
-  },
-  {
     id: "bodies",
     goal: "governance",
     to: "/governance",
     perms: ["element.read"],
     editPerms: ["portfolio.admin"],
+    modules: GOVERNED_MODULES,
     keywords: "configHub.indice.e.bodies.k",
   },
   {
@@ -370,7 +382,6 @@ const DEFS: Def[] = [
     perms: ["finance.read"],
     editPerms: ["finance.write"],
   },
-  { id: "budget", goal: "finance", to: "/budget", perms: ["element.read"], editPerms: ["finance.write"] },
   { id: "dsoSettings", goal: "devsecops", to: "/settings/devsecops", perms: ["devsecops.admin", "tenant.admin"] },
   {
     id: "modelliStandard",
@@ -378,6 +389,7 @@ const DEFS: Def[] = [
     to: "/settings/change/models",
     perms: ["element.read"],
     editPerms: ["element.write"],
+    modules: GOVERNED_MODULES,
     title: "cab.indice.t",
     description: "cab.indice.d",
     keywords: "cab.indice.k",
@@ -388,6 +400,7 @@ const DEFS: Def[] = [
     to: "/settings/indicators",
     perms: ["element.read"],
     editPerms: ["portfolio.admin", "tenant.admin"],
+    modules: GOVERNED_MODULES,
     title: "indicators.cfg.indice.t",
     description: "indicators.cfg.indice.d",
     keywords: "indicators.cfg.indice.k",
@@ -514,6 +527,20 @@ const DEFS: Def[] = [
   { id: "lang", goal: "language", to: "/profile" },
 ];
 
+/** Elenchi di lavoro che chi configura cerca ancora qui: fuori dall'indice, dentro la ricerca e la palette. */
+const WORK_DEFS: Def[] = [
+  {
+    id: "scadenze",
+    goal: "governance",
+    to: "/deadlines",
+    perms: ["element.read"],
+    title: "waivers.indice.scadenze.t",
+    description: "waivers.indice.scadenze.d",
+    keywords: "waivers.indice.scadenze.k",
+  },
+  { id: "budget", goal: "finance", to: "/budget", perms: ["element.read"], editPerms: ["finance.write"] },
+];
+
 export type ConfigEntry = {
   id: string;
   goal: GoalKey;
@@ -543,26 +570,39 @@ export const goalDescription = (g: GoalKey): string => tr(`configHub.indice.goal
  * corrente e nell'ordine dell'indice. È anche l'elenco per la palette ⌘K.
  */
 export function configEntries(me: Me | undefined | null): ConfigEntry[] {
+  return entriesOf(DEFS, me);
+}
+
+/** Gli elenchi di lavoro da aggiungere a una ricerca (mai all'indice che si sfoglia). */
+export function workEntries(me: Me | undefined | null): ConfigEntry[] {
+  return entriesOf(WORK_DEFS, me);
+}
+
+function entriesOf(defs: Def[], me: Me | undefined | null): ConfigEntry[] {
   const allowed = (d: Def) =>
     hasAnyPerm(me, d.perms) ||
     (d.areas ?? []).some((a) => managesAny(me, a)) ||
+    (d.wholeAreas ?? []).some((a) => managesAll(me, a)) ||
     (!!d.unitManagers && !!me?.active_tenant?.manages_units);
-  return DEFS.filter((d) => allowed(d) && pathVisible(me, d.to)).map((d) => ({
-    id: d.id,
-    goal: d.goal,
-    goalTitle: goalTitle(d.goal),
-    title: tr(d.title ?? (`configHub.indice.e.${d.id}.t` as Key)),
-    description: tr(d.description ?? (`configHub.indice.e.${d.id}.d` as Key)),
-    to: d.to,
-    search: d.search,
-    keywords: d.keywords ? tr(d.keywords) : "",
-    aliases: d.aliases
-      ? tr(d.aliases)
-          .split(",")
-          .map((a) => norm(a.trim()))
-      : undefined,
-    readOnly: d.editPerms !== undefined && !hasAnyPerm(me, d.editPerms),
-  }));
+  const useful = (d: Def) => pathVisible(me, d.to) && (!d.modules || anyModuleOn(me, d.modules));
+  return defs
+    .filter((d) => allowed(d) && useful(d))
+    .map((d) => ({
+      id: d.id,
+      goal: d.goal,
+      goalTitle: goalTitle(d.goal),
+      title: tr(d.title ?? (`configHub.indice.e.${d.id}.t` as Key)),
+      description: tr(d.description ?? (`configHub.indice.e.${d.id}.d` as Key)),
+      to: d.to,
+      search: d.search,
+      keywords: d.keywords ? tr(d.keywords) : "",
+      aliases: d.aliases
+        ? tr(d.aliases)
+            .split(",")
+            .map((a) => norm(a.trim()))
+        : undefined,
+      readOnly: d.editPerms !== undefined && !hasAnyPerm(me, d.editPerms),
+    }));
 }
 
 export const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();

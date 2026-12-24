@@ -20,7 +20,7 @@ import { useT } from "./i18n/react";
 import { lookup } from "./i18n/core";
 import { startVisita } from "./pages/guided/visita";
 import { reads, seesRiskArea } from "./lib/reads";
-import { configEntries, entryHref, searchEntries } from "./configHub/configIndex";
+import { configEntries, entryHref, searchEntries, workEntries } from "./configHub/configIndex";
 
 import { ALL_TYPES, paletteQuery, useRelatedResults, useSearchTypes } from "./globalSearch";
 import { useDebounced } from "./lib/useDebounced";
@@ -229,7 +229,7 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
     [allPages],
   );
   // Le voci dell'indice «Configurazione» con i loro sinonimi (configHub/configIndex.ts): «renovate» trova le regole delle vulnerabilità.
-  const configIndex = useMemo(() => configEntries(me), [me]);
+  const configIndex = useMemo(() => [...configEntries(me), ...workEntries(me)], [me]);
 
   const items = useMemo<Item[]>(() => {
     const q = text.trim().toLowerCase();

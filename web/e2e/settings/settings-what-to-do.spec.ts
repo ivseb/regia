@@ -74,7 +74,6 @@ test("chi lavora alle richieste vede in sola lettura ciò che non può cambiare"
   await expect(page.getByTestId("sola-lettura-scorecard")).toHaveText("sola lettura");
   await expect(page.getByRole("link", { name: "Apri Scorecard e graduatoria (sola lettura)" })).toBeVisible();
   await expect(page.getByTestId("sola-lettura-bodies")).toBeVisible();
-  await expect(page.getByTestId("sola-lettura-budget")).toBeVisible();
   // Gli spazi dei documenti li crea chi scrive: niente etichetta.
   await expect(page.getByTestId("sola-lettura-spaces")).toHaveCount(0);
 

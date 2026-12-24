@@ -7,6 +7,8 @@ import { projectConfigApi } from "../../api/configProjectApi";
 import { destinazione, dove, searchContents } from "../../configHub/contents";
 import type { ConfigEntry } from "../../configHub/configIndex";
 import { useT } from "../../i18n/react";
+import { approvalOn } from "../../modules";
+import { useMe } from "../../shell";
 
 /** Cerca nei contenuti; `enabled` è falso finché non c'è nulla da cercare (nessuna chiamata al server). */
 export function useContents(query: string) {
@@ -19,7 +21,13 @@ export function useContents(query: string) {
   });
   const t = useT();
   // La lingua entra nella dipendenza: le etichette dei risultati cambiano con lei.
-  const hits = useMemo(() => (q.length >= 2 && list.data ? searchContents(list.data.items, q) : []), [list.data, q, t]);
+  const me = useMe().data;
+  // Un iter di un modulo spento non si vede in «Chi approva»: trovarlo qui porterebbe a una pagina senza di lui.
+  const items = useMemo(
+    () => (list.data?.items ?? []).filter((c) => c.kind !== "policy" || approvalOn(me, { area: c.area })),
+    [list.data, me],
+  );
+  const hits = useMemo(() => (q.length >= 2 ? searchContents(items, q) : []), [items, q, t]);
   return { hits, loading: q.length >= 2 && list.isLoading, active: q.length >= 2 };
 }
 

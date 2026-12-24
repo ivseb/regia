@@ -48,10 +48,19 @@ const MODULE_PATHS: Record<ModuleKey, string[]> = {
     "/settings/progress",
     "/settings/assessments",
     "/settings/requirements",
+    "/settings/portal",
+    "/settings/involve",
+    "/settings/waivers",
     "/lists/impacts",
     "/settings/actions/question",
   ],
-  projects: ["/projects", "/settings/projects", "/settings/project"],
+  projects: [
+    "/projects",
+    "/settings/projects",
+    "/settings/project",
+    "/settings/document-plan",
+    "/settings/plan-templates",
+  ],
   work: ["/delivery", "/time"],
   knowledge: ["/documents", "/lists/documents"],
   devsecops: [
@@ -103,6 +112,8 @@ const SHARED_PATHS: [string, ModuleKey[]][] = [
   ["/settings/progress", ["demand", "projects"]],
   ["/governance", ["demand", "projects", "devsecops", "grc"]],
   ["/settings/suppliers", ["devsecops", "projects"]],
+  // Le classi di deroga valgono per i requisiti (richieste, progetti) e per vulnerabilità e piani di rimedio.
+  ["/settings/waivers", ["demand", "projects", "devsecops"]],
   ["/external-services", ["architecture", "devsecops"]],
 ];
 
@@ -169,6 +180,24 @@ export function typeOn(me: Me | undefined | null, typeKey: string): boolean {
   return !own || moduleOn(me, own);
 }
 
+/** Iter di approvazione senza un tipo di elemento: i moduli che li usano (gli altri seguono il loro tipo, typeOn). */
+const APPROVAL_MODULES: Record<string, ModuleKey[]> = {
+  budget: ["demand", "projects"],
+  budget_transfer: ["demand", "projects"],
+  exception: ["demand", "projects"],
+  risk_acceptance: ["grc"],
+  vuln_exception: ["devsecops"],
+  gate_override: ["devsecops"],
+  test_acceptance: ["testing"],
+};
+
+/** L'iter decide qualcosa: è acceso il modulo del suo tipo, o almeno uno di quelli che usano la sua area. */
+export function approvalOn(me: Me | undefined | null, p: { type?: string; area?: string }): boolean {
+  if (p.type && !typeOn(me, p.type)) return false;
+  const keys = p.area ? APPROVAL_MODULES[p.area] : undefined;
+  return !keys || anyModuleOn(me, keys);
+}
+
 /** Il profilo dedicato richiede sia la lettura CVE sia il modulo operativo. */
 export function cveOnly(me: Me | undefined | null): boolean {
   return me?.active_tenant?.cve_only === true && me.active_tenant.modules?.devsecops !== false;
@@ -177,6 +206,11 @@ export function cveOnly(me: Me | undefined | null): boolean {
 export function moduleOn(me: Me | undefined | null, key: ModuleKey): boolean {
   if (cveOnly(me) && key !== "devsecops") return false;
   return me?.active_tenant?.modules?.[key] !== false;
+}
+
+/** Almeno uno dei moduli è acceso. */
+export function anyModuleOn(me: Me | undefined | null, keys: ModuleKey[]): boolean {
+  return keys.some((k) => moduleOn(me, k));
 }
 
 /**
