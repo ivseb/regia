@@ -73,6 +73,7 @@ export default {
     "Each class says how long a waiver, exception or remediation plan lasts, how many times it can be renewed, with how much notice and who decides it. Without a class the general limits apply and renewals are unlimited.",
   "waivers.classes.emptyTitle": "No classes",
   "waivers.classes.emptyText": "Add a class to set the maximum duration and renewals.",
+  "waivers.classes.emptyTextRead": "Whoever manages processes or security creates them.",
   "waivers.classes.summary": "up to {days} days, {renewals} renewals, {notice} days' notice",
   "waivers.classes.archived": "Archived",
   "waivers.classes.new": "New class",

@@ -194,6 +194,9 @@ type MetaField struct {
 // usano come valori dei fatti (ValueNames). La mappa non si modifica: la leggono tutti.
 var CriticalityValueNames = map[string]string{"low": "bassa", "medium": "media", "high": "alta", "critical": "critica"}
 
+// CriticalityAliases: i nomi italiani dei livelli, per i fatti che li portano insieme al codice (FactInfo.Aliases).
+var CriticalityAliases = []string{"bassa", "media", "alta", "critica"}
+
 // ProcessMeta restituisce i metadati per l'editor del processo indicato.
 func (s *Service) ProcessMeta(ctx context.Context, tx pgx.Tx, actor core.Actor, ref string) (*ProcessMeta, error) {
 	if err := automation.RequireProcess(ctx, tx, actor, ref); err != nil {

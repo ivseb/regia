@@ -80,7 +80,7 @@ export default {
   "errors.validation.projects.dep_self": "An item cannot depend on itself.",
   "errors.validation.projects.dep_unknown": "“{ref}” is not an item of this project.",
   "errors.validation.projects.gate_closed": "The phase “{phase}” has a gate to approve before moving on.",
-  "errors.validation.projects.gate_no_policy": "No approval policy for phase gates: set one up in Approvals.",
+  "errors.validation.projects.gate_no_policy": "No rule says who approves phase gates: set one up in “Who approves”.",
   "errors.validation.projects.gate_off": "The phase has no approval gate.",
   "errors.validation.projects.gate_status": "The gate is already awaiting approval or approved.",
   "errors.validation.projects.mode": "Delivery mode not allowed: agile, waterfall, or supplier.",
@@ -107,7 +107,7 @@ export default {
     "{key} dates and estimates are fixed by baseline {number}: changing them takes a change request, which once approved becomes the next baseline.",
   "errors.validation.projects.baseline_empty": "The plan is empty: add at least one item before setting the baseline.",
   "errors.validation.projects.baseline_missing": "The plan has no baseline yet: set it before requesting a change.",
-  "errors.validation.projects.cr_no_policy": "No approval policy for change requests: set one up in Approvals.",
+  "errors.validation.projects.cr_no_policy": "No rule says who approves change requests: set one up in “Who approves”.",
   "errors.validation.projects.cr_open": "The project already has an open change request.",
   "errors.validation.projects.claim_empty": "Enter the percentage reached or the amount of the progress claim.",
   "errors.validation.projects.claim_pending":

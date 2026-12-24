@@ -65,6 +65,9 @@ func (fs *factSet) add(f core.FactInfo) {
 		if len(fs.out[i].ValueNames) == 0 {
 			fs.out[i].ValueNames = f.ValueNames
 		}
+		if len(fs.out[i].Aliases) == 0 {
+			fs.out[i].Aliases = f.Aliases
+		}
 		return
 	}
 	fs.idx[f.Key] = len(fs.out)

@@ -2,7 +2,7 @@
 import type { Source } from "../types";
 
 export default {
-  "risks.norme.conf.titolo": "Compliance: evidence",
+  "risks.norme.conf.titolo": "Evidence notices and validity",
   "risks.norme.conf.notice": "Notice days",
   "risks.norme.conf.noticeHelp": "How many days before it expires an evidence is flagged (0 to 365).",
   "risks.norme.conf.durata": "Default validity (days)",

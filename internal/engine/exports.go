@@ -424,6 +424,8 @@ const (
 var (
 	CreatableModules      = process.CreatableModules
 	CriticalityValueNames = process.CriticalityValueNames
+	// CriticalityAliases sono i nomi italiani dei livelli di criticità che le condizioni riconoscono oltre al codice.
+	CriticalityAliases = process.CriticalityAliases
 )
 
 // Funzioni del pacchetto process che il resto di Regia usa attraverso il modulo.

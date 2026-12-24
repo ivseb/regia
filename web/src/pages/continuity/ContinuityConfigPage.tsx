@@ -4,7 +4,7 @@
 // collettore `continuity.test`, a cui va l'evidenza dei test eseguiti.
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../api";
 import { PageHeader, useMe } from "../../shell";
 import { moduleOn } from "../../modules";
@@ -53,7 +53,7 @@ export function ContinuityConfigPage() {
         {s.data && !s.data.ready && <NotReady can={s.data.can} />}
         {s.data?.ready && <Editor key={s.data.version} settings={s.data} />}
         {s.data?.ready && <Versions />}
-        {s.data?.ready && <Collectors canEdit={s.data.can.admin} />}
+        {s.data?.ready && <Collectors />}
       </div>
     </>
   );
@@ -511,24 +511,20 @@ function Versions() {
   );
 }
 
-/** Controlli GRC iscritti al collettore dei test: ricevono l'evidenza quando un test è eseguito. */
-function Collectors({ canEdit }: { canEdit: boolean }) {
+/**
+ * Controlli GRC iscritti al collettore dei test: ricevono l'evidenza quando un test è eseguito. Li legge e li cambia chi
+ * lavora sulla conformità: a chi gestisce solo la continuità la sezione non serve e non compare.
+ */
+function Collectors() {
   const t = useT();
   const qc = useQueryClient();
   const me = useMe().data;
-  const grcOn = moduleOn(me, "grc");
-  const list = useQuery({ queryKey: ["grc", "controls"], queryFn: grcApi.controls, enabled: grcOn });
-  // L'elenco dei controlli non riporta i collettori: si leggono dal dettaglio di ognuno (al massimo 200).
-  const controls = (list.data?.items ?? []).slice(0, 200);
-  const details = useQueries({
-    queries: controls.map((c) => ({
-      queryKey: ["grc", "control", c.key],
-      queryFn: () => grcApi.control(c.key),
-      staleTime: 60_000,
-    })),
-  });
-  const loaded = details.every((d) => !d.isPending);
-  const enrolled = details.flatMap((d) => (d.data && d.data.collectors.includes(TEST_COLLECTOR) ? [d.data] : []));
+  const perms = me?.active_tenant?.permissions ?? [];
+  const canEdit = perms.includes("*") || perms.includes("grc.admin");
+  const canRead = moduleOn(me, "grc") && (canEdit || perms.includes("grc.read"));
+  const list = useQuery({ queryKey: ["grc", "controls"], queryFn: grcApi.controls, enabled: canRead });
+  const controls = list.data?.items ?? [];
+  const enrolled = controls.filter((c) => c.collectors.includes(TEST_COLLECTOR));
   const [pick, setPick] = useState("");
   const toggle = useMutation({
     mutationFn: async ({ key, add }: { key: string; add: boolean }) => {
@@ -538,21 +534,25 @@ function Collectors({ canEdit }: { canEdit: boolean }) {
     },
     onSuccess: (v) => {
       qc.setQueryData(["grc", "control", v.key], v);
-      void qc.invalidateQueries({ queryKey: ["grc", "control", v.key] });
+      void qc.invalidateQueries({ queryKey: ["grc", "controls"] });
       setPick("");
     },
   });
-  if (!grcOn) return null;
+  if (!canRead) return null;
   const enrolledKeys = new Set(enrolled.map((c) => c.key));
   return (
-    <section className="flex flex-col gap-2" aria-label={t("continuity.config.collectors")}>
+    <section
+      className="flex flex-col gap-2"
+      aria-label={t("continuity.config.collectors")}
+      data-testid="continuita-collettori"
+    >
       <SectionTitle>{t("continuity.config.collectors")}</SectionTitle>
       <p className="m-0 text-[12.5px] text-muted">
         {t("continuity.config.collectorsHelp", { collector: TEST_COLLECTOR })}
       </p>
       <ErrorNote error={list.error} />
-      {(list.isPending || !loaded) && <Loading rows={2} />}
-      {list.data && loaded && enrolled.length === 0 && (
+      {list.isPending && <Loading rows={2} />}
+      {list.data && enrolled.length === 0 && (
         <p className="m-0 text-[13px] text-muted">{t("continuity.config.noCollectors")}</p>
       )}
       <ul className="m-0 flex list-none flex-col p-0">

@@ -126,7 +126,8 @@ export default {
   "work.governance.saveDraft": "Save draft",
   "work.governance.regenerate": "Regenerate from decisions",
   "work.governance.approveMinutes": "Approve the minutes",
-  "work.governance.chairApproves": "The chair approves the minutes; they can't be edited afterward.",
+  "work.governance.chairApproves":
+    "This board has no chair: choose one in “Boards and meetings” so the minutes can be approved. After approval they can't be edited.",
   "work.governance.chairApprovesNamed": "The chair ({chair}) approves the minutes; they can't be edited afterward.",
   "work.notifications.kind.mention.label": "Mentions",
   "work.notifications.kind.mention.hint": "Someone mentions you with @ in a comment",

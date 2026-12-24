@@ -620,8 +620,7 @@ export default {
   "settings.risk.referenceOnlyTheReference": "Reference (the reference only, never the text of the regulation)",
   "settings.risk.criteriaConditionsOnFacts": "Criteria (conditions on incident facts)",
   "settings.risk.addACriterion": "add a criterion",
-  "settings.risk.outcomeRuleUses":
-    "Outcome rule (uses criterion.key, criteria_met, primary_criteria, secondary_criteria)",
+  "settings.risk.outcomeRuleUses": "When the outcome applies: choose from the criteria above and the incident data",
   "settings.risk.notificationDeadlineSteps":
     "Notification milestones (terms: detected, classified, or stage:key + hours “h” or days “d”; the first applies)",
   "settings.risk.addAStep": "add a milestone",
@@ -930,6 +929,8 @@ export default {
   "settings.scorecard.media": "average",
   "settings.scorecard.minima": "minimum",
   "settings.scorecard.excludedStages": "Excluded stages",
+  "settings.scorecard.excludedStagesHint": "Requests in these stages stay out of the ranking.",
+  "settings.scorecard.addStage": "Add a stage",
   "settings.scorecard.rolesThatForce": "Roles that force the order",
   "settings.collab.youFollowBecauseYouAre": "You follow it because you're the author or have a role",
   "settings.collab.doNotFollow": "Unfollow",

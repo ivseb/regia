@@ -362,7 +362,6 @@ type ControlView struct {
 	Text              string                  `json:"text"`
 	EffectivenessNote string                  `json:"effectiveness_note"`
 	AssessedBy        string                  `json:"assessed_by"`
-	Collectors        []string                `json:"collectors"`
 	Mapped            []MappedReq             `json:"requirements"`
 	Scopes            []coverage.DecisionView `json:"scopes"`
 	Needs             []ScopeNeed             `json:"needs"`
@@ -389,7 +388,7 @@ func (s *Service) Control(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	if err != nil {
 		return nil, err
 	}
-	owner, note, assessedBy, collectors, text := row.OwnerID, row.EffectivenessNote, row.AssessedBy, row.Collectors, row.BodyText
+	owner, note, assessedBy, text := row.OwnerID, row.EffectivenessNote, row.AssessedBy, row.BodyText
 	isOwner := owner != nil && *owner == actor.MemberID && actor.MemberID != ""
 	if !core.CanRead(actor) && !isOwner {
 		return nil, engine.ErrForbidden
@@ -402,7 +401,7 @@ func (s *Service) Control(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	if c == nil {
 		return nil, engine.ErrNotFound
 	}
-	v := &ControlView{ControlSummary: m.Summary(c), Text: text, EffectivenessNote: note, AssessedBy: assessedBy, Collectors: collectors,
+	v := &ControlView{ControlSummary: m.Summary(c), Text: text, EffectivenessNote: note, AssessedBy: assessedBy,
 		Mapped: []MappedReq{}, Scopes: m.Decisions(c.Rows), Needs: []ScopeNeed{}, Evidence: []coverage.EvidenceRef{},
 		Can: ControlCan{Edit: actor.Has(core.PermAdmin), AddEvidence: actor.Has(core.PermAdmin) || isOwner, Validate: actor.Has(core.PermAdmin)}}
 	mapped, err := q.ControlMappedRequirements(ctx, id)

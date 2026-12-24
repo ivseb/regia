@@ -2,7 +2,7 @@
 import type { Source } from "../types";
 
 export default {
-  "risks.norme.conf.titolo": "Conformità: evidenze",
+  "risks.norme.conf.titolo": "Avvisi e durata delle evidenze",
   "risks.norme.conf.notice": "Giorni di preavviso",
   "risks.norme.conf.noticeHelp": "Quanti giorni prima della scadenza un'evidenza si segnala (da 0 a 365).",
   "risks.norme.conf.durata": "Durata predefinita (giorni)",

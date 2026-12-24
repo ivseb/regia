@@ -620,8 +620,7 @@ export default {
   "settings.risk.referenceOnlyTheReference": "Riferimento (solo il riferimento, mai il testo della norma)",
   "settings.risk.criteriaConditionsOnFacts": "Criteri (condizioni sui fatti dell'incidente)",
   "settings.risk.addACriterion": "aggiungi un criterio",
-  "settings.risk.outcomeRuleUses":
-    "Regola dell'esito (usa criterion.chiave, criteria_met, primary_criteria, secondary_criteria)",
+  "settings.risk.outcomeRuleUses": "Quando l'esito scatta: scegli tra i criteri qui sopra e i dati dell'incidente",
   "settings.risk.notificationDeadlineSteps":
     "Tappe di notifica (termini: detected, classified o stage:chiave + ore «h» o giorni «g»; vale il primo)",
   "settings.risk.addAStep": "aggiungi una tappa",
@@ -931,6 +930,8 @@ export default {
   "settings.scorecard.media": "media",
   "settings.scorecard.minima": "minima",
   "settings.scorecard.excludedStages": "Fasi escluse",
+  "settings.scorecard.excludedStagesHint": "Le richieste in queste fasi non entrano in graduatoria.",
+  "settings.scorecard.addStage": "Aggiungi una fase",
   "settings.scorecard.rolesThatForce": "Ruoli che forzano l'ordine",
   "settings.collab.youFollowBecauseYouAre": "Lo segui perché sei autore o hai un ruolo",
   "settings.collab.doNotFollow": "Non seguire",

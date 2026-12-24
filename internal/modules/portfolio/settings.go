@@ -3,6 +3,8 @@ package portfolio
 import (
 	"context"
 	"errors"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -55,6 +57,34 @@ type SettingsInput struct {
 	RankRoles      *[]string `json:"rank_roles"`
 }
 
+// knownPhases controlla che le fasi escluse esistano per le richieste e le riporta al nome esatto, quello che la
+// graduatoria confronta: una fase scritta male non escluderebbe niente. Una fase già salvata (saved) che non c'è più
+// si può tenere, così cambiare un'altra impostazione non si ferma lì.
+func knownPhases(ctx context.Context, tx pgx.Tx, in, saved []string) ([]string, error) {
+	t, err := engine.LoadType(ctx, tx, "business_request")
+	if err != nil {
+		return nil, err
+	}
+	// Anche le fasi delle versioni di prima: una richiesta può esserci ancora ferma.
+	known := slices.Concat(t.States, t.Options)
+	out := make([]string, 0, len(in))
+	for _, name := range in {
+		name = strings.TrimSpace(name)
+		i := slices.IndexFunc(known, func(st engine.State) bool { return strings.EqualFold(st.Name, name) })
+		switch {
+		case i >= 0:
+			name = known[i].Name
+		case !slices.Contains(saved, name):
+			return nil, engine.InvalidParam("validation.portfolio.phase_unknown", "excluded_phases", "phase", name,
+				"la fase «%s» non esiste nel processo delle richieste", name)
+		}
+		if !slices.Contains(out, name) {
+			out = append(out, name)
+		}
+	}
+	return out, nil
+}
+
 // UpdateSettings salva le impostazioni della graduatoria (permesso portfolio.admin).
 func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Actor, in SettingsInput) (Settings, error) {
 	if err := requireAdmin(actor); err != nil {
@@ -85,7 +115,9 @@ func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		}
 	}
 	if in.ExcludedPhases != nil {
-		st.ExcludedPhases = *in.ExcludedPhases
+		if st.ExcludedPhases, err = knownPhases(ctx, tx, *in.ExcludedPhases, st.ExcludedPhases); err != nil {
+			return st, err
+		}
 	}
 	if in.RankRoles != nil {
 		for _, r := range *in.RankRoles {

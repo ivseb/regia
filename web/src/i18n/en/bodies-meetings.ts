@@ -60,6 +60,11 @@ export default {
   "bodies.assente.elenco": "Away now: {names}.",
 
   "bodies.consegne.open": "Boards and meetings",
+  "bodies.empty.title": "No boards: you only need one if you decide together",
+  "bodies.empty.text":
+    "A board is a group that decides in meetings: an investment committee, a CAB. If a single person decides at your place, you can do without.",
+  "bodies.empty.create": "Create the first board",
+  "bodies.empty.whoApproves": "Choose who decides in “Who approves”",
   "bodies.consegne.presidente": "Chair of “{title}”",
   "bodies.consegne.secretary": "Secretary of “{title}”",
   "bodies.consegne.memberVotes": "Voting member of “{title}”",

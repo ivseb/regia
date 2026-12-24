@@ -237,6 +237,7 @@ export type ControlSummary = {
   missing_scopes: number;
   next_expiry: string | null;
   next_review: string | null;
+  collectors: string[];
 };
 export type MappedReq = {
   id: string;
@@ -260,7 +261,6 @@ export type ControlView = ControlSummary & {
   text: string;
   effectiveness_note: string;
   assessed_by: string;
-  collectors: string[];
   requirements: MappedReq[];
   scopes: DecisionView[];
   needs: ScopeNeed[];

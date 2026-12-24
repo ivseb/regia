@@ -23,9 +23,12 @@ export default {
   "continuity.duration.value": "{label}: valore",
   "continuity.duration.unit": "{label}: unità",
 
-  "continuity.field.mtpd": "MTPD",
-  "continuity.field.rto": "RTO",
-  "continuity.field.rpo": "RPO",
+  "continuity.field.mtpd": "Fermo massimo (MTPD)",
+  "continuity.field.rto": "Ripartire entro (RTO)",
+  "continuity.field.rpo": "Dati che si possono perdere (RPO)",
+  "continuity.abbr.mtpd": "MTPD",
+  "continuity.abbr.rto": "RTO",
+  "continuity.abbr.rpo": "RPO",
   "continuity.field.critical": "Funzione critica",
 
   "continuity.common.yes": "sì",
@@ -128,8 +131,8 @@ export default {
   "continuity.bia.empty": "Nessuna capability. Si creano in Architettura → Capability.",
   "continuity.bia.colCapability": "Capability",
   "continuity.bia.colState": "BIA",
-  "continuity.bia.colRto": "RTO",
-  "continuity.bia.colMtpd": "MTPD",
+  "continuity.bia.colRto": "Ripartire entro (RTO)",
+  "continuity.bia.colMtpd": "Fermo massimo (MTPD)",
   "continuity.bia.colApps": "Applicazioni",
   "continuity.bia.critical": "critica",
   "continuity.bia.none": "nessuna BIA",
@@ -288,8 +291,9 @@ export default {
   "continuity.config.thresholds": "Soglie",
   "continuity.config.testMaxAge": "Test valido per (giorni)",
   "continuity.config.biaReview": "Revisione della BIA (mesi)",
-  "continuity.config.criticalMtpd": "Critica con MTPD entro",
-  "continuity.config.criticalHelp": "Una funzione si propone critica quando il suo MTPD è entro {limit}.",
+  "continuity.config.criticalMtpd": "Critica con fermo massimo (MTPD) entro",
+  "continuity.config.criticalHelp":
+    "Una funzione si propone critica quando il fermo massimo tollerabile è entro {limit}.",
   "continuity.config.conflict":
     "Qualcuno ha salvato la configurazione mentre la modificavi. Ricarica per vedere la versione nuova: le tue modifiche non salvate si perdono.",
   "continuity.config.reload": "Ricarica",

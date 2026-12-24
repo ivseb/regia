@@ -23,9 +23,12 @@ export default {
   "continuity.duration.value": "{label}: value",
   "continuity.duration.unit": "{label}: unit",
 
-  "continuity.field.mtpd": "MTPD",
-  "continuity.field.rto": "RTO",
-  "continuity.field.rpo": "RPO",
+  "continuity.field.mtpd": "Maximum downtime (MTPD)",
+  "continuity.field.rto": "Back up within (RTO)",
+  "continuity.field.rpo": "Data that can be lost (RPO)",
+  "continuity.abbr.mtpd": "MTPD",
+  "continuity.abbr.rto": "RTO",
+  "continuity.abbr.rpo": "RPO",
   "continuity.field.critical": "Critical function",
 
   "continuity.common.yes": "yes",
@@ -129,8 +132,8 @@ export default {
   "continuity.bia.empty": "No capabilities. Create them in Architecture → Capabilities.",
   "continuity.bia.colCapability": "Capability",
   "continuity.bia.colState": "BIA",
-  "continuity.bia.colRto": "RTO",
-  "continuity.bia.colMtpd": "MTPD",
+  "continuity.bia.colRto": "Back up within (RTO)",
+  "continuity.bia.colMtpd": "Maximum downtime (MTPD)",
   "continuity.bia.colApps": "Applications",
   "continuity.bia.critical": "critical",
   "continuity.bia.none": "no BIA",
@@ -294,8 +297,9 @@ export default {
   "continuity.config.thresholds": "Thresholds",
   "continuity.config.testMaxAge": "Test valid for (days)",
   "continuity.config.biaReview": "BIA review (months)",
-  "continuity.config.criticalMtpd": "Critical with MTPD within",
-  "continuity.config.criticalHelp": "A function is proposed as critical when its MTPD is within {limit}.",
+  "continuity.config.criticalMtpd": "Critical with maximum downtime (MTPD) within",
+  "continuity.config.criticalHelp":
+    "A function is proposed as critical when its maximum tolerable downtime is within {limit}.",
   "continuity.config.conflict":
     "Someone saved the configuration while you were editing it. Reload to see the new version: your unsaved changes will be lost.",
   "continuity.config.reload": "Reload",

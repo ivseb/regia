@@ -72,6 +72,11 @@ export default {
 
   // Consegne: ruoli negli organi
   "bodies.consegne.open": "Organi e sedute",
+  "bodies.empty.title": "Nessun organo: serve solo se da voi si decide insieme",
+  "bodies.empty.text":
+    "Un organo è un gruppo che decide in seduta: un comitato investimenti, un CAB. Se da voi decide una persona sola potete farne a meno.",
+  "bodies.empty.create": "Crea il primo organo",
+  "bodies.empty.whoApproves": "Scegli chi decide in «Chi approva»",
   "bodies.consegne.presidente": "Presidente di «{title}»",
   "bodies.consegne.secretary": "Segretario di «{title}»",
   "bodies.consegne.memberVotes": "Membro votante di «{title}»",

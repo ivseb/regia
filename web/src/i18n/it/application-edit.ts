@@ -6,8 +6,8 @@ export default {
   // Blocco «Applicazione» e modulo di modifica
   "application.edit": "Modifica",
   "application.editTitle": "Modifica l'applicazione",
-  "application.rto": "RTO",
-  "application.rpo": "RPO",
+  "application.rto": "Ripartire entro (RTO)",
+  "application.rpo": "Dati che si possono perdere (RPO)",
   "application.rtoHint": "Entro quanto l'applicazione deve tornare disponibile dopo un'interruzione.",
   "application.rpoHint": "Quanti dati si possono perdere al massimo, misurati in tempo.",
   "application.durationEmpty": "Lascia vuoto se non è ancora deciso: il valore si toglie.",

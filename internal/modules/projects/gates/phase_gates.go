@@ -81,7 +81,7 @@ func (s *Service) requestPhase(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, err
 	}
 	if reqID == "" {
-		return nil, engine.InvalidCode("validation.projects.gate_no_policy", "gate", "nessuna politica di approvazione per i cancelli di fase: configurala in Approvazioni")
+		return nil, engine.InvalidCode("validation.projects.gate_no_policy", "gate", "nessuna regola dice chi approva i cancelli di fase: impostala in «Chi approva»")
 	}
 	if err := q.StartGate(ctx, itemssql.StartGateParams{PhaseID: phaseID, RequestID: reqID, Waiver: waiver}); err != nil {
 		return nil, err

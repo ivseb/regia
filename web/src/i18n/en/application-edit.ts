@@ -5,8 +5,8 @@ import type it from "../it/application-edit";
 export default {
   "application.edit": "Edit",
   "application.editTitle": "Edit the application",
-  "application.rto": "RTO",
-  "application.rpo": "RPO",
+  "application.rto": "Back up within (RTO)",
+  "application.rpo": "Data that can be lost (RPO)",
   "application.rtoHint": "How quickly the application must be available again after an outage.",
   "application.rpoHint": "The most data that may be lost, measured in time.",
   "application.durationEmpty": "Leave it empty if it hasn't been decided yet: the value is removed.",

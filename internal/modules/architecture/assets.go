@@ -3,6 +3,8 @@ package architecture
 import (
 	"context"
 	"errors"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -198,8 +200,8 @@ func describeFacts(eng *engine.Service) {
 		engine.FactInfo{Key: "asset", Name: "Asset citati", Kind: "text"},
 		engine.FactInfo{Key: "applications", Name: "Applicazioni impattate", Kind: "text"},
 		engine.FactInfo{Key: "team", Name: "Team coinvolti", Kind: "text"},
-		engine.FactInfo{Key: "data_classification", Name: "Classificazione dei dati", Kind: "text", Values: DataKinds, ValueNames: dataKindValueNames},
-		engine.FactInfo{Key: "max_criticality", Name: "Criticità massima delle applicazioni", Kind: "text", Values: crit, ValueNames: critNames},
+		engine.FactInfo{Key: "data_classification", Name: "Classificazione dei dati", Kind: "text", Values: DataKinds, ValueNames: dataKindValueNames, Aliases: slices.Sorted(maps.Values(dataKindNames))},
+		engine.FactInfo{Key: "max_criticality", Name: "Criticità massima delle applicazioni", Kind: "text", Values: crit, ValueNames: critNames, Aliases: engine.CriticalityAliases},
 		engine.FactInfo{Key: "critical_function", Name: "Tocca una funzione critica (DORA)", Kind: "bool"},
 		engine.FactInfo{Key: "impacts", Name: "Impatti sulle applicazioni", Kind: "number", Example: "3"},
 		engine.FactInfo{Key: "impacts_to_estimate", Name: "Impatti ancora da stimare", Kind: "number", Example: "0"},
@@ -210,18 +212,18 @@ func describeFacts(eng *engine.Service) {
 		engine.FactInfo{Key: "application", Name: "Applicazione", Kind: "text"},
 		engine.FactInfo{Key: "team", Name: "Team", Kind: "text"},
 		engine.FactInfo{Key: "tipo_intervento", Name: "Tipo di intervento", Kind: "text",
-			Values: []string{"new", "change", "config", "decommission", "none", "verify", "pending"}, ValueNames: changeKinds},
+			Values: []string{"new", "change", "config", "decommission", "none", "verify", "pending"}, ValueNames: changeKinds, Aliases: slices.Sorted(maps.Values(changeKinds))},
 		engine.FactInfo{Key: "person_days", Name: "Giornate stimate", Kind: "number"},
 		engine.FactInfo{Key: "cost", Name: "Costo (euro)", Kind: "number"},
-		engine.FactInfo{Key: "criticality", Name: "Criticità dell'applicazione", Kind: "text", Values: crit, ValueNames: critNames},
+		engine.FactInfo{Key: "criticality", Name: "Criticità dell'applicazione", Kind: "text", Values: crit, ValueNames: critNames, Aliases: engine.CriticalityAliases},
 		engine.FactInfo{Key: "critical_function", Name: "Funzione critica (DORA)", Kind: "bool"},
 		engine.FactInfo{Key: "request", Name: "Richiesta", Kind: "text"},
 	)
 	eng.DescribeFacts(AppType,
 		engine.FactInfo{Key: "code", Name: "Codice", Kind: "text"},
-		engine.FactInfo{Key: "criticality", Name: "Criticità", Kind: "text", Values: crit, ValueNames: critNames},
+		engine.FactInfo{Key: "criticality", Name: "Criticità", Kind: "text", Values: crit, ValueNames: critNames, Aliases: engine.CriticalityAliases},
 		engine.FactInfo{Key: "critical_function", Name: "Funzione critica (DORA)", Kind: "bool"},
-		engine.FactInfo{Key: "data_classification", Name: "Classificazione dei dati", Kind: "text", Values: DataKinds, ValueNames: dataKindValueNames},
+		engine.FactInfo{Key: "data_classification", Name: "Classificazione dei dati", Kind: "text", Values: DataKinds, ValueNames: dataKindValueNames, Aliases: slices.Sorted(maps.Values(dataKindNames))},
 		engine.FactInfo{Key: "hosting", Name: "Hosting", Kind: "text"},
 		engine.FactInfo{Key: "team", Name: "Team", Kind: "text"},
 		engine.FactInfo{Key: "asset", Name: "Asset", Kind: "text"},

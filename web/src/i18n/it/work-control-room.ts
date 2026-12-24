@@ -107,7 +107,8 @@ export default {
 
   // Pacchetto della seduta
   "work.cabina.pack.title": "Pacchetto della seduta",
-  "work.cabina.pack.none": "Nessuna seduta in calendario: pianificala in Governance.",
+  "work.cabina.pack.none": "Nessuna seduta in calendario.",
+  "work.cabina.pack.plan": "Pianificala in «Organi e sedute»",
   "work.cabina.pack.meeting": "Seduta",
   "work.cabina.pack.print": "Stampa il pacchetto",
   "work.cabina.pack.minutes": "Genera verbale",

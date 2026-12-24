@@ -30,7 +30,6 @@ import { WhoApproves } from "../whoApproves/WhoApproves";
 import { DueAdvanced, DueRows, Timeline } from "./Deadlines";
 import { LatestChanges } from "../../configHub/LatestChanges";
 import { RegulationsEditor } from "./Regulations";
-import { ComplianceSettings } from "./ComplianceSettings";
 
 const TONES: Record<Tone, string> = {
   get ok() {
@@ -60,7 +59,6 @@ export default function RiskConfig() {
         {!c.can_edit && t("settings.risk.toEditMatricesAnd")}
       </p>
       <RegulationsEditor />
-      <ComplianceSettings />
       <WaitingProposals kinds={["risk_matrix", "risk_acceptance_policy"]} />
       {c.matrices.map((m) => (
         <MatrixEditor key={m.key} m={m} c={c} />
@@ -625,16 +623,7 @@ function SchemeEditor({ s, canEdit }: { s: Scheme; canEdit: boolean }) {
               {s.when
                 ? phrase(
                     s.when,
-                    {
-                      ...Object.fromEntries(
-                        s.criteria.map((c) => [
-                          `criterion.${c.key}`,
-                          tr("configHub.risk.criterionMet", { name: c.name }),
-                        ]),
-                      ),
-                      secondary_criteria: tr("configHub.risk.secondaryCount"),
-                      ...names,
-                    },
+                    Object.fromEntries(outcomeFacts(s.criteria, incidentFacts.facts).map((f) => [f.key, f.name])),
                     values,
                   )
                 : t("configHub.risk.outcomeNever")}
@@ -788,7 +777,7 @@ function SchemeEditor({ s, canEdit }: { s: Scheme; canEdit: boolean }) {
   );
 }
 
-/** Dati dell'esito: quelli dell'incidente più «criterio.<chiave>» per ogni criterio e il numero dei secondari. */
+/** Dati dell'esito: quelli dell'incidente, un sì/no per ogni criterio e quanti criteri sono soddisfatti. */
 function outcomeFacts(criteria: Criterion[], base: FactInfo[]): FactInfo[] {
   return [
     ...criteria.map((c): FactInfo => ({
@@ -797,6 +786,8 @@ function outcomeFacts(criteria: Criterion[], base: FactInfo[]): FactInfo[] {
       kind: "bool",
       source: "module",
     })),
+    { key: "criteria_met", name: tr("configHub.risk.metCount"), kind: "number", source: "module" },
+    { key: "primary_criteria", name: tr("configHub.risk.primaryCount"), kind: "number", source: "module" },
     { key: "secondary_criteria", name: tr("configHub.risk.secondaryCount"), kind: "number", source: "module" },
     ...base,
   ];

@@ -18,6 +18,7 @@ import {
 import { PageHeader, useMe } from "../../shell";
 import { managesAll } from "../../api/ownersApi";
 import { OwnerLine } from "../../components/OwnersUi";
+import { EmptyState } from "../../components/emptyState";
 import { ErrorNote, SectionTitle, useSingleSubmission } from "../../components/ui";
 import { moneyExact } from "../../lib/money";
 import { fmtScore } from "../demand/Evaluation";
@@ -119,6 +120,9 @@ export function Governance() {
   // Gli organi archiviati si vedono solo a chi li può ripristinare, e solo se ce n'è almeno uno.
   const archivedCount = (bodies.data?.items ?? []).filter((b) => b.archived && (canAdmin || b.can_edit)).length;
   const shown = (bodies.data?.items ?? []).filter((b) => !b.archived || (showArchived && (canAdmin || b.can_edit)));
+  // Senza organi e senza sedute passate o future, elenco delle prossime e calendario sarebbero due riquadri vuoti.
+  const noBodies = !!bodies.data && !bodies.data.items.some((b) => !b.archived);
+  const showMeetings = !noBodies || upcomingShown.length > 0 || (meetings.data?.items.length ?? 0) > 0;
   const meUser = useMe();
   // Creare un organo: chi gestisce tutta la governance. Modificarne uno: anche il suo responsabile (can_edit).
   const canNew = canAdmin || managesAll(meUser.data, "governance");
@@ -144,7 +148,8 @@ export function Governance() {
         <section className="flex flex-col gap-2">
           <SectionTitle
             aside={
-              canNew && (
+              canNew &&
+              !noBodies && (
                 <button className="text-[12px] text-accent underline" onClick={() => setEditing("new")}>
                   {t("work.governance.newBody")}
                 </button>
@@ -155,6 +160,26 @@ export function Governance() {
           </SectionTitle>
           {canNew && <DuplicateBodies bodies={(bodies.data?.items ?? []).filter((b) => !b.archived)} />}
           {editing === "new" && <BodyForm onDone={(id) => (setEditing(null), setSavedBody(id ?? null))} />}
+          {noBodies && editing !== "new" && (
+            <EmptyState
+              title={t("bodies.empty.title")}
+              text={t("bodies.empty.text")}
+              action={
+                <div className="flex flex-wrap items-center gap-4">
+                  {canNew && (
+                    <button className="btn btn-primary" onClick={() => setEditing("new")}>
+                      {t("bodies.empty.create")}
+                    </button>
+                  )}
+                  {canNew && (
+                    <Link to="/settings/who-approves" className="text-accent underline">
+                      {t("bodies.empty.whoApproves")}
+                    </Link>
+                  )}
+                </div>
+              }
+            />
+          )}
           <ul className="m-0 flex list-none flex-col p-0">
             {shown.map((b) => (
               <li key={b.id} className="flex flex-col gap-1 border-b border-hair py-2.5">
@@ -261,59 +286,63 @@ export function Governance() {
           )}
         </section>
 
-        <section className="flex flex-col gap-2">
-          <SectionTitle>{t("work.governance.upcoming")}</SectionTitle>
-          <MeetingList items={upcomingShown} empty={t("work.governance.noUpcoming")} />
-        </section>
+        {showMeetings && (
+          <>
+            <section className="flex flex-col gap-2">
+              <SectionTitle>{t("work.governance.upcoming")}</SectionTitle>
+              <MeetingList items={upcomingShown} empty={t("work.governance.noUpcoming")} />
+            </section>
 
-        <section className="flex flex-col gap-3">
-          <SectionTitle
-            aside={
-              <span className="flex items-center gap-1">
-                <button
-                  className="btn px-2 py-0.5"
-                  aria-label={t("work.governance.prevMonth")}
-                  onClick={() => {
-                    setTouched(true);
-                    setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1));
-                  }}
-                >
-                  ←
-                </button>
-                <span className="w-32 text-center text-[13px] font-semibold capitalize">
-                  {fmtDate(month, { month: "long", year: "numeric" })}
-                </span>
-                <button
-                  className="btn px-2 py-0.5"
-                  aria-label={t("work.governance.nextMonth")}
-                  onClick={() => {
-                    setTouched(true);
-                    setMonth(next);
-                  }}
-                >
-                  →
-                </button>
-              </span>
-            }
-          >
-            {t("work.governance.calendar")}
-          </SectionTitle>
-          <MonthGrid month={month} items={meetings.data?.items ?? []} />
-          {monthRest.length === 0 && (meetings.data?.items.length ?? 0) > 0 ? (
-            <p className="m-0 text-[12.5px] text-muted" data-testid="calendario-gia-sopra">
-              {t("bodies.calendario.alreadyAbove")}
-            </p>
-          ) : (
-            <MeetingList
-              items={monthRest}
-              empty={
-                nextMeeting
-                  ? t("work.governance.noMeetingsNext", { when: dayTime(nextMeeting.scheduled_at) })
-                  : t("work.governance.noMeetings")
-              }
-            />
-          )}
-        </section>
+            <section className="flex flex-col gap-3">
+              <SectionTitle
+                aside={
+                  <span className="flex items-center gap-1">
+                    <button
+                      className="btn px-2 py-0.5"
+                      aria-label={t("work.governance.prevMonth")}
+                      onClick={() => {
+                        setTouched(true);
+                        setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1));
+                      }}
+                    >
+                      ←
+                    </button>
+                    <span className="w-32 text-center text-[13px] font-semibold capitalize">
+                      {fmtDate(month, { month: "long", year: "numeric" })}
+                    </span>
+                    <button
+                      className="btn px-2 py-0.5"
+                      aria-label={t("work.governance.nextMonth")}
+                      onClick={() => {
+                        setTouched(true);
+                        setMonth(next);
+                      }}
+                    >
+                      →
+                    </button>
+                  </span>
+                }
+              >
+                {t("work.governance.calendar")}
+              </SectionTitle>
+              <MonthGrid month={month} items={meetings.data?.items ?? []} />
+              {monthRest.length === 0 && (meetings.data?.items.length ?? 0) > 0 ? (
+                <p className="m-0 text-[12.5px] text-muted" data-testid="calendario-gia-sopra">
+                  {t("bodies.calendario.alreadyAbove")}
+                </p>
+              ) : (
+                <MeetingList
+                  items={monthRest}
+                  empty={
+                    nextMeeting
+                      ? t("work.governance.noMeetingsNext", { when: dayTime(nextMeeting.scheduled_at) })
+                      : t("work.governance.noMeetings")
+                  }
+                />
+              )}
+            </section>
+          </>
+        )}
 
         {/* Il registro viene dopo le sedute: prima ciò che sta per succedere, poi ciò che è cambiato. */}
         <LatestChanges area="governance" enabled={canNew} />

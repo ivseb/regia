@@ -31,6 +31,7 @@ import {
   type RuleView,
 } from "../../api/grcApi";
 import { MappingWorkbench } from "./ComplianceMapping";
+import { ComplianceSettings } from "./ComplianceSettings";
 import { livingApi } from "../../api/grcLivingApi";
 import { CoverageBar, CoverageMark, EvidenceLink, EvidenceMark, FrameworkTag, scopeLabel, useGrcPerms } from "./grc-ui";
 import "../../print.css";
@@ -179,6 +180,7 @@ function ComplianceView({ search, admin }: { search: ComplianceSearch; admin: bo
         {tab === "controls" && <Controls />}
         {tab === "mapping" && <MappingWorkbench />}
         {tab === "evidence" && <EvidenceTab status={search.status} admin={admin} />}
+        {tab === "evidence" && <ComplianceSettings />}
         {tab === "catalogs" && <Catalogs />}
         {tab === "rules" && <RulesTab />}
       </div>

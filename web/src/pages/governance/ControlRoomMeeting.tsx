@@ -48,7 +48,12 @@ export function ControlRoomMeeting() {
     return (
       <section aria-label={t("work.cabina.pack.title")} className="flex flex-col gap-2">
         <h2 className="label m-0">{t("work.cabina.pack.title")}</h2>
-        <p className="m-0 text-muted">{t("work.cabina.pack.none")}</p>
+        <p className="m-0 text-muted">
+          {t("work.cabina.pack.none")}{" "}
+          <Link to="/governance" className="text-accent underline">
+            {t("work.cabina.pack.plan")}
+          </Link>
+        </p>
       </section>
     );
   }

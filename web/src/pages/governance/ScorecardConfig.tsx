@@ -1,7 +1,7 @@
-import { Select } from "../../components/select";
+import { OptionSelect, Select } from "../../components/select";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { portfolioApi, type ScorecardDefinition } from "../../api";
+import { api, portfolioApi, type ScorecardDefinition } from "../../api";
 import { ScorecardEditor } from "../configEditors/ScorecardEditor";
 import { ErrorNote, ROLE_NAMES, SectionTitle, date } from "../../components/ui";
 import { useT } from "../../i18n/react";
@@ -137,13 +137,14 @@ function SettingsForm() {
   const st = rk.data?.settings;
   const [mandatory, setMandatory] = useState(true);
   const [basis, setBasis] = useState<"low" | "mid" | "high">("high");
-  const [phases, setPhases] = useState("");
+  const type = useQuery({ queryKey: ["type", "business_request"], queryFn: () => api.type("business_request") });
+  const [phases, setPhases] = useState<string[]>([]);
   const [roles, setRoles] = useState("");
   useEffect(() => {
     if (!st) return;
     setMandatory(st.mandatory_first);
     setBasis(st.estimate_basis);
-    setPhases(st.excluded_phases.join(", "));
+    setPhases(st.excluded_phases);
     setRoles(st.rank_roles.join(", "));
   }, [st]);
   const save = useMutation({
@@ -151,10 +152,7 @@ function SettingsForm() {
       portfolioApi.updateSettings({
         mandatory_first: mandatory,
         estimate_basis: basis,
-        excluded_phases: phases
-          .split(",")
-          .map((s) => s.trim())
-          .filter(Boolean),
+        excluded_phases: phases,
         rank_roles: roles
           .split(",")
           .map((s) => s.trim())
@@ -164,6 +162,8 @@ function SettingsForm() {
   });
   if (!rk.data || !st) return null;
   const can = rk.data.can_admin;
+  // Una fase salvata che il processo non ha più resta in elenco, così si vede e si può togliere.
+  const phaseNames = [...new Set([...(type.data?.states ?? []).map((x) => x.name), ...phases])];
   return (
     <section className="flex flex-col gap-2">
       <SectionTitle
@@ -199,10 +199,21 @@ function SettingsForm() {
             <option value="low">{t("settings.scorecard.minima")}</option>
           </Select>
         </label>
-        <label className="flex flex-col gap-1">
-          <span className="label">{t("settings.scorecard.excludedStages")}</span>
-          <input className="field" disabled={!can} value={phases} onChange={(e) => setPhases(e.target.value)} />
-        </label>
+        <div className="flex flex-col gap-1">
+          <span className="label" id="ranking-excluded-phases">
+            {t("settings.scorecard.excludedStages")}
+          </span>
+          <OptionSelect
+            multiple
+            aria-labelledby="ranking-excluded-phases"
+            disabled={!can}
+            options={phaseNames.map((name) => ({ value: name, label: name }))}
+            value={phases}
+            onChange={setPhases}
+            placeholder={t("settings.scorecard.addStage")}
+          />
+          <span className="text-[12.5px] text-muted">{t("settings.scorecard.excludedStagesHint")}</span>
+        </div>
         <label className="flex flex-col gap-1">
           <span className="label">{t("settings.scorecard.rolesThatForce")}</span>
           <input className="field font-mono" disabled={!can} value={roles} onChange={(e) => setRoles(e.target.value)} />

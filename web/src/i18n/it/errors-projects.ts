@@ -85,7 +85,7 @@ export default {
   "errors.validation.projects.dep_unknown": "«{ref}» non è una voce di questo progetto.",
   "errors.validation.projects.gate_closed": "La fase «{phase}» ha un cancello da approvare prima di andare avanti.",
   "errors.validation.projects.gate_no_policy":
-    "Nessuna politica di approvazione per i cancelli di fase: configurala in Approvazioni.",
+    "Nessuna regola dice chi approva i cancelli di fase: impostala in «Chi approva».",
   "errors.validation.projects.gate_off": "La fase non ha un cancello di approvazione.",
   "errors.validation.projects.gate_status": "Il cancello è già in approvazione o approvato.",
   "errors.validation.projects.mode": "Modo di consegna non ammesso: agile, a cascata o fornitore.",
@@ -115,7 +115,7 @@ export default {
   "errors.validation.projects.baseline_missing":
     "Il piano non ha ancora una baseline: fissala prima di chiedere una variazione.",
   "errors.validation.projects.cr_no_policy":
-    "Nessuna politica di approvazione per le change request: configurala in Approvazioni.",
+    "Nessuna regola dice chi approva le change request: impostala in «Chi approva».",
   "errors.validation.projects.cr_open": "Il progetto ha già una change request aperta.",
   "errors.validation.projects.claim_empty": "Indica la percentuale raggiunta o l'importo del SAL.",
   "errors.validation.projects.claim_pending": "C'è già un SAL da accettare: aspetta la decisione del PM.",

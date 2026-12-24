@@ -7,6 +7,7 @@ import { setLang } from "../src/i18n/core.ts";
 await setLang("it", false);
 import { completeRows, fromGroups, phrase, toGroups } from "../src/configHub/groups.ts";
 import { conditionError, factValueNames } from "../src/pages/processEditor/model.ts";
+import { unknownValues } from "../src/pages/processEditor/unknownValues.ts";
 
 test("ogni condizione a righe semplici torna uguale dopo testo → gruppi → testo", () => {
   for (const src of [
@@ -106,4 +107,36 @@ test("la frase mostra il nome dei valori che sono codici; un valore senza nome r
   );
   // Senza i nomi dei valori la frase resta quella di prima: i codici.
   assert.equal(phrase("data_classification: personal", names), "Classificazione dei dati è personal");
+});
+
+test("un valore scritto col nome che il server riconosce non è segnalato; uno sbagliato sì", () => {
+  const facts = [
+    {
+      key: "max_criticality",
+      name: "Criticità",
+      kind: "text" as const,
+      source: "module" as const,
+      values: ["low", "medium", "high", "critical"],
+      value_names: { critical: "critica" },
+      aliases: ["bassa", "media", "alta", "critica"],
+    },
+  ];
+  const wrong = (src: string) => unknownValues(toGroups(src)!, facts).map((u) => u.value);
+  assert.deepEqual(wrong("max_criticality: critica"), []);
+  assert.deepEqual(wrong("max_criticality: Alta, critical"), []);
+  assert.deepEqual(wrong("max_criticality: critca"), ["critca"]);
+  // Il nome leggibile da solo non basta: il server confronta il codice, quindi l'avviso resta.
+  assert.deepEqual(
+    unknownValues(toGroups('category: "in corso"')!, [
+      {
+        key: "category",
+        name: "Categoria",
+        kind: "text",
+        source: "base",
+        values: ["doing"],
+        value_names: { doing: "in corso" },
+      },
+    ]).length,
+    1,
+  );
 });

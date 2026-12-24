@@ -147,7 +147,7 @@ function ApplicationBlock({ d }: { d: ApplicationContinuity }) {
                   {x.kind === "provider" ? t("continuity.kind.provider") : t("continuity.kind.application")}
                 </span>
                 <span>
-                  <span className="text-muted">{t("continuity.field.rto")} </span>
+                  <span className="text-muted">{t("continuity.abbr.rto")} </span>
                   <Minutes m={x.rto_minutes} />
                 </span>
                 {x.slower && <span className="font-semibold text-danger">{t("continuity.block.slower")}</span>}
@@ -201,9 +201,9 @@ function ServedCapabilities({ d }: { d: ApplicationContinuity }) {
                   <span className="font-mono text-[11.5px] text-muted">{c.bia.key}</span> {stateName(c.bia.state)}
                 </span>
                 <span className="tabular">
-                  <span className="text-muted">{t("continuity.field.rto")} </span>
+                  <span className="text-muted">{t("continuity.abbr.rto")} </span>
                   <Minutes m={c.bia.rto_minutes} />
-                  <span className="ml-2 text-muted">{t("continuity.field.rpo")} </span>
+                  <span className="ml-2 text-muted">{t("continuity.abbr.rpo")} </span>
                   <Minutes m={c.bia.rpo_minutes} />
                 </span>
                 <Link to="/e/$key" params={{ key: c.bia.key }} className="text-accent">
@@ -281,15 +281,15 @@ function CapabilityBlock({ d }: { d: CapabilityContinuity }) {
           </p>
           <p className="m-0 flex flex-wrap gap-x-4 tabular">
             <span>
-              <span className="text-muted">{t("continuity.field.mtpd")} </span>
+              <span className="text-muted">{t("continuity.abbr.mtpd")} </span>
               <Minutes m={b.mtpd_minutes} />
             </span>
             <span>
-              <span className="text-muted">{t("continuity.field.rto")} </span>
+              <span className="text-muted">{t("continuity.abbr.rto")} </span>
               <Minutes m={b.rto_minutes} />
             </span>
             <span>
-              <span className="text-muted">{t("continuity.field.rpo")} </span>
+              <span className="text-muted">{t("continuity.abbr.rpo")} </span>
               <Minutes m={b.rpo_minutes} />
             </span>
           </p>
@@ -319,7 +319,7 @@ function CapabilityBlock({ d }: { d: CapabilityContinuity }) {
                   {a.title}
                 </Link>
                 <span>
-                  <span className="text-muted">{t("continuity.field.rto")} </span>
+                  <span className="text-muted">{t("continuity.abbr.rto")} </span>
                   <Minutes m={a.rto_minutes} />
                   {b && (
                     <span className="ml-1.5">
@@ -328,7 +328,7 @@ function CapabilityBlock({ d }: { d: CapabilityContinuity }) {
                   )}
                 </span>
                 <span>
-                  <span className="text-muted">{t("continuity.field.rpo")} </span>
+                  <span className="text-muted">{t("continuity.abbr.rpo")} </span>
                   <Minutes m={a.rpo_minutes} />
                   {b && (
                     <span className="ml-1.5">

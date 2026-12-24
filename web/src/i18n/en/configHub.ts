@@ -35,6 +35,8 @@ export default {
   "configHub.risk.criterionNever": "the criterion is never met",
   "configHub.risk.nounIncidents": "incidents",
   "configHub.risk.criterionMet": "Criterion met: {name}",
+  "configHub.risk.metCount": "Criteria met",
+  "configHub.risk.primaryCount": "Main criteria met",
   "configHub.risk.secondaryCount": "Secondary criteria met",
   "configHub.bozza.yes": "yes",
   "configHub.bozza.no": "no",

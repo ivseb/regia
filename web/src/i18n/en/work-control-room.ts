@@ -97,7 +97,8 @@ export default {
   "work.cabina.cmp.onlyHere": "inside only here: {keys}",
 
   "work.cabina.pack.title": "Meeting pack",
-  "work.cabina.pack.none": "No meetings scheduled: plan one in Governance.",
+  "work.cabina.pack.none": "No meetings scheduled.",
+  "work.cabina.pack.plan": "Plan one in “Boards and meetings”",
   "work.cabina.pack.meeting": "Meeting",
   "work.cabina.pack.print": "Print the pack",
   "work.cabina.pack.minutes": "Generate minutes",

@@ -30,13 +30,17 @@ type ControlSummary struct {
 	MissingScopes    int        `json:"missing_scopes"` // perimetri in cui serve e non ha evidenza valida
 	NextExpiry       *time.Time `json:"next_expiry"`
 	NextReview       *time.Time `json:"next_review"`
+	Collectors       []string   `json:"collectors"` // raccolte automatiche a cui è iscritto
 }
 
 // Summary riassume un controllo: fase, responsabile, requisiti coperti ed evidenze.
 func (m *Model) Summary(c *CtrlModel) ControlSummary {
 	cs := ControlSummary{ID: c.ID, Key: c.Key, Title: c.Title, Phase: c.Phase, Operational: c.Operational(), OwnerID: c.OwnerID, Owner: c.Owner,
 		Frequency: c.Frequency, Kind: c.Kind, Automation: c.Automation, Effectiveness: c.Effectiveness, AssessedAt: c.AssessedAt,
-		Frameworks: []string{}, Requirements: len(c.Reqs)}
+		Frameworks: []string{}, Requirements: len(c.Reqs), Collectors: c.collectors}
+	if cs.Collectors == nil {
+		cs.Collectors = []string{}
+	}
 	for _, r := range c.Reqs {
 		if !ContainsStr(cs.Frameworks, r.Fw.Key) {
 			cs.Frameworks = append(cs.Frameworks, r.Fw.Key)

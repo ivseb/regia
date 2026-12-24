@@ -16,6 +16,7 @@ import {
   type Op,
 } from "./model";
 import { Explain } from "./Explain";
+import { unknownValues } from "./unknownValues";
 import { completeRows, fromGroups, phrase, toGroups, type CondGroups } from "../../configHub/groups";
 import { homeApi, useTypeFacts, type CondCount } from "../../api/configHubApi";
 import { useT } from "../../i18n/react";
@@ -101,30 +102,6 @@ type Props = {
   /** Come si chiamano gli elementi contati («applicazioni», «richieste»); senza, «elementi». */
   noun?: string;
 };
-
-/**
- * I valori scritti a mano che il dato non può avere: la riga non sarà mai vera e chi configura non se ne
- * accorge, perché si salva e si pubblica lo stesso. Solo per i dati con un elenco di valori noto.
- */
-export function unknownValues(
-  groups: CondGroups,
-  facts: FactInfo[],
-  extra?: Record<string, string[]>,
-): { fact: string; value: string; known: string[] }[] {
-  const out: { fact: string; value: string; known: string[] }[] = [];
-  for (const g of groups)
-    for (const r of g) {
-      if (r.op !== "is" && r.op !== "isnot") continue;
-      const info = facts.find((f) => f.key === r.fact);
-      if (info?.openValues) continue;
-      const known = [...(info?.values ?? []), ...(extra?.[r.fact] ?? [])];
-      if (known.length === 0) continue;
-      const low = new Set(known.map((k) => k.toLowerCase()));
-      for (const v of r.values)
-        if (v.trim() && !low.has(v.trim().toLowerCase())) out.push({ fact: r.fact, value: v.trim(), known });
-    }
-  return out;
-}
 
 export function ConditionBuilder({
   value,

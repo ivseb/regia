@@ -5,7 +5,7 @@
   "notes": "Pacchetto di partenza",
   "definition": {
     "name": "Scorecard del portafoglio",
-    "description": "Pacchetto di partenza: cinque criteri pesati, punteggio da 0 a 100 (demand.md §6). Si modifica dalla configurazione: ogni pubblicazione è una nuova versione.",
+    "description": "Pacchetto di partenza: cinque criteri pesati, punteggio da 0 a 100. Si modifica dalla configurazione: ogni pubblicazione è una nuova versione.",
     "method": "weighted",
     "scorer_roles": ["demand_manager", "pmo"],
     "criteria": [

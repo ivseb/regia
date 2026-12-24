@@ -125,7 +125,8 @@ export default {
   "work.governance.saveDraft": "Salva la bozza",
   "work.governance.regenerate": "Rigenera dalle decisioni",
   "work.governance.approveMinutes": "Approva il verbale",
-  "work.governance.chairApproves": "Il verbale lo approva il presidente; dopo non si modifica più.",
+  "work.governance.chairApproves":
+    "L'organo non ha un presidente: indicane uno in «Organi e sedute» perché approvi il verbale. Dopo l'approvazione non si modifica più.",
   "work.governance.chairApprovesNamed": "Il verbale lo approva il presidente ({chair}); dopo non si modifica più.",
   "work.notifications.kind.mention.label": "Menzioni",
   "work.notifications.kind.mention.hint": "Qualcuno ti cita con @ in un commento",

@@ -969,6 +969,12 @@
           "advanced": {
             "type": "boolean"
           },
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "example": {
             "type": "string"
           },

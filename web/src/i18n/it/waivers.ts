@@ -73,6 +73,7 @@ export default {
     "Ogni classe dice quanto dura una deroga, un'eccezione o un piano di rimedio, quante volte si rinnova, con quanto preavviso e chi la decide. Senza classe valgono i limiti generali e i rinnovi sono senza limite.",
   "waivers.classes.emptyTitle": "Nessuna classe",
   "waivers.classes.emptyText": "Aggiungi una classe per fissare durata e rinnovi massimi.",
+  "waivers.classes.emptyTextRead": "Le crea chi gestisce i processi o la sicurezza.",
   "waivers.classes.summary": "fino a {days} giorni, {renewals} rinnovi, preavviso {notice} giorni",
   "waivers.classes.archived": "Archiviata",
   "waivers.classes.new": "Nuova classe",

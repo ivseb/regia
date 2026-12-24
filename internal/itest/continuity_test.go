@@ -256,6 +256,16 @@ func TestContinuity(t *testing.T) {
 
 	// --- Test di resilienza: esito, evidenza, rilievi --------------------------------
 	ctrl := admin.do("POST", "/api/v1/grc/controls", map[string]any{"title": "Test di continuità delle funzioni critiche", "collectors": []string{"continuity.test"}}, http.StatusCreated)
+	// L'elenco dei controlli dice già a quali raccolte è iscritto ciascuno: la pagina non apre i controlli uno per uno.
+	enrolled := 0
+	for _, x := range cList(admin.do("GET", "/api/v1/grc/controls", nil, http.StatusOK)["items"]) {
+		if c := cObj(x); len(cList(c["collectors"])) == 1 {
+			enrolled++
+		}
+	}
+	if enrolled != 1 {
+		t.Fatalf("controlli iscritti nell'elenco: %d, atteso 1", enrolled)
+	}
 	bcm.do("POST", base+"/tests", map[string]any{"subject": key("HB"), "type": "inesistente", "planned_on": "2026-11-20"}, http.StatusUnprocessableEntity)
 	bcm.do("POST", base+"/tests", map[string]any{"subject": biaKey, "type": "restore", "planned_on": "2026-11-20"}, http.StatusUnprocessableEntity)
 	tst := bcm.do("POST", base+"/tests", map[string]any{"subject": key("HB"), "type": "restore", "planned_on": time.Now().Format(time.DateOnly)}, http.StatusCreated)

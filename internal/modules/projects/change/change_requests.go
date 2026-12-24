@@ -173,7 +173,7 @@ func (s *Service) submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, pro
 	}
 	reqID, err := s.Ap.OpenSubject(ctx, sp, actor, proj, core.SubjectChangeRequest, core.CRPolicyStage, core.CRPolicyStage+": "+crKey, 0)
 	if err == nil && reqID == "" {
-		err = engine.InvalidCode("validation.projects.cr_no_policy", "approval", "nessuna politica di approvazione per le change request: configurala in Approvazioni")
+		err = engine.InvalidCode("validation.projects.cr_no_policy", "approval", "nessuna regola dice chi approva le change request: impostala in «Chi approva»")
 	}
 	if err != nil {
 		if rbErr := sp.Rollback(ctx); rbErr != nil {

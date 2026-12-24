@@ -92,7 +92,7 @@ func describe(eng *engine.Service) {
 		engine.FactInfo{Key: "member_states", Name: "Stati membri coinvolti", Kind: "number", Example: "2"},
 		engine.FactInfo{Key: "reputational_impact", Name: "Impatto reputazionale", Kind: "bool"},
 		engine.FactInfo{Key: "critical_function", Name: "Colpisce una funzione critica (DORA)", Kind: "bool"},
-		engine.FactInfo{Key: "max_criticality", Name: "Criticità massima delle applicazioni impattate", Kind: "text", Values: []string{"low", "medium", "high", "critical"}, ValueNames: engine.CriticalityValueNames},
+		engine.FactInfo{Key: "max_criticality", Name: "Criticità massima delle applicazioni impattate", Kind: "text", Values: []string{"low", "medium", "high", "critical"}, ValueNames: engine.CriticalityValueNames, Aliases: engine.CriticalityAliases},
 		engine.FactInfo{Key: "applications", Name: "Applicazioni impattate", Kind: "text"},
 		engine.FactInfo{Key: "cause", Name: "Causa", Kind: "text", Values: incidents.CauseCodes(), ValueNames: incidents.Causes},
 		engine.FactInfo{Key: "recurring", Name: "Incidente ricorrente", Kind: "bool"},

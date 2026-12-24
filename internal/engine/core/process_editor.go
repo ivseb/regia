@@ -22,7 +22,10 @@ type FactInfo struct {
 	// come Name e portato nella lingua di chi chiama. Le condizioni salvate tengono il codice: il
 	// nome serve solo a mostrarle a parole e a proporre i valori nell'editor.
 	ValueNames map[string]string `json:"value_names,omitempty"`
-	Source     string            `json:"source"` // base | modulo | campo | ruolo | elemento
+	// Aliases: gli altri modi di scrivere un valore che le condizioni riconoscono oltre a Values (il nome italiano
+	// accanto al codice). Non si propongono: servono a non segnalare come sbagliata una condizione che funziona.
+	Aliases []string `json:"aliases,omitempty"`
+	Source  string   `json:"source"` // base | modulo | campo | ruolo | elemento
 	// Advanced: dato fuori contesto (es. un ruolo che nessun elemento del tipo usa). L'editor lo
 	// mostra solo in modalità «avanzato».
 	Advanced bool `json:"advanced,omitempty"`
