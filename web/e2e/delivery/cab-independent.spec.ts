@@ -1,6 +1,17 @@
 import { randomUUID } from "node:crypto";
-import { expect, test } from "@playwright/test";
+import { expect, test, type APIRequestContext } from "@playwright/test";
 import { call, createTenant, login } from "../fixtures";
+
+type Policy = { id: string; type: string; version: number; rules: Record<string, unknown> };
+
+/** Cambia chi approva gli elementi di un tipo, come da «Chi approva». */
+async function decides(req: APIRequestContext, type: string, rules: unknown[]) {
+  const url = "/api/v1/approval-policies";
+  const all = await call<{ items: Policy[] }>(req, "GET", url);
+  const id = all.items.find((p) => p.type === type)!.id;
+  const policy = await call<Policy>(req, "GET", `${url}/${id}`);
+  await call(req, "PUT", `${url}/${id}`, { version: policy.version, rules: { ...policy.rules, rules } });
+}
 
 test("CAB senza Demand, stesso fascicolo nelle tre viste e piano condivisibile", async ({ page }) => {
   const slug = "cab-" + randomUUID().slice(0, 10);
@@ -104,6 +115,13 @@ test("standard dentro e fuori modello, urgenza con ratifica ancora pendente", as
     title: "Correttivo su polizze",
     condition: "tipo_intervento: Correttivo",
   });
+  // Un'organizzazione nuova non dà per scontato nessun CAB: chi lo crea dice in «Chi approva» che cosa decide.
+  const sign = (body: string) => [{ approvers: [{ body }] }];
+  await decides(page.request, "change_model", [{ when: {}, steps: sign("cab") }]);
+  await decides(page.request, "change", [
+    { when: { if: "classe_change: Emergenza" }, steps: sign("cab_emergency") },
+    { when: {}, steps: [{ approvers: [{ role: "application_owner" }] }] },
+  ]);
   const move = (id: string, to: string) => post("/elements/" + id + "/transitions", { to });
   await move(model.id, "In approvazione");
   const meeting = await post(root + "/meetings", { body_id: cab.id, scheduled_at: new Date().toISOString() });

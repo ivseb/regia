@@ -54,6 +54,8 @@ test.describe("Questionari precompilati dall'AI", () => {
     TENANT = slug;
     const { req } = await apiAs(playwright, baseURL!, "admin", slug);
     await call(req, "PUT", "/api/v1/tenant/modules", { modules: { architecture: true } });
+    // Gli uffici che valutano, con i loro questionari, arrivano solo con la scelta «con controlli».
+    await call(req, "POST", "/api/v1/setup/start", { choice: "regulated" });
     await call(req, "POST", "/api/v1/architecture/applications/import", {
       csv: "codice;nome;criticita;funzione_critica;classificazione_dati;hosting\nFE;Frontend area clienti;alta;no;personali;eu_cloud\n",
     });
