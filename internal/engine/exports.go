@@ -433,6 +433,8 @@ var (
 	DefaultTransitionRule = process.DefaultTransitionRule
 	Lifecycle             = process.Lifecycle
 	ParseBundle           = process.ParseBundle
+	RuleFits              = process.RuleFits
+	WithoutGroupActions   = process.WithoutGroupActions
 	ParseVigoreDate       = process.ParseVigoreDate
 	RuleProblem           = process.RuleProblem
 	RuleType              = process.RuleType

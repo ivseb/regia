@@ -114,8 +114,23 @@ func setupModelByKey(key string) (setupModel, bool) {
 
 type provisionFn = func(ctx context.Context, tx pgx.Tx, adminMemberID string) error
 
-// setupProvisioners sono le Provision dei moduli, nello stesso ordine di cmd/regia/tenant.go.
-func setupProvisioners() []provisionFn {
+// baseProvisioners preparano i moduli senza gruppi, uffici e comitati: ciò che serve a ogni organizzazione, anche di una
+// persona sola. L'ordine conta: ogni modulo trova pronti i tipi degli altri che gli servono.
+func baseProvisioners() []provisionFn {
+	return []provisionFn{demand.ProvisionBase, architecture.ProvisionBase, portfolio.Provision, finance.ProvisionBase, reviews.ProvisionBase,
+		work.Provision, projects.Provision, requirements.ProvisionBase, risk.ProvisionBase, grc.ProvisionBase, knowledge.Provision,
+		continuity.Provision, testmgmt.Provision, change.ProvisionBase, calendar.Provision, changemodel.ProvisionBase, sectest.Provision, engine.EnsureRefPrefixes}
+}
+
+// structureProvisioners aggiungono la struttura che i modelli aziendali propongono: gruppi, uffici che valutano, comitato
+// investimenti, e le regole e le firme che li citano. Vanno dopo baseProvisioners.
+func structureProvisioners() []provisionFn {
+	return []provisionFn{demand.ProvisionStructure, architecture.ProvisionStructure, finance.ProvisionStructure, reviews.ProvisionStructure,
+		requirements.ProvisionStructure, risk.ProvisionStructure, grc.ProvisionStructure, change.ProvisionStructure, changemodel.ProvisionStructure}
+}
+
+// fullProvisioners preparano i moduli già con la struttura di partenza, in un passaggio solo e nello stesso ordine.
+func fullProvisioners() []provisionFn {
 	return []provisionFn{demand.ProvisionNew, architecture.Provision, portfolio.Provision, finance.Provision, reviews.Provision,
 		work.Provision, projects.Provision, requirements.Provision, risk.Provision, grc.Provision, knowledge.Provision,
 		continuity.Provision, testmgmt.Provision, change.Provision, calendar.Provision, changemodel.Provision, sectest.Provision, engine.EnsureRefPrefixes}
@@ -271,7 +286,7 @@ func ApplyModelFull(ctx context.Context, tx pgx.Tx, adminMemberID, key string, b
 type importStarterFn = func(ctx context.Context, tx pgx.Tx, actor engine.Actor, key string, publish bool) (*grc.StarterResult, error)
 
 func runModelAs(ctx context.Context, tx pgx.Tx, memberID, actorID string, m setupModel, lang string, importStarter importStarterFn, actor engine.Actor, reg regulated.Deps, dp demandproject.Deps) (*ModelResult, error) {
-	for _, prov := range setupProvisioners() {
+	for _, prov := range append(baseProvisioners(), structureProvisioners()...) {
 		if err := prov(ctx, tx, memberID); err != nil {
 			return nil, err
 		}

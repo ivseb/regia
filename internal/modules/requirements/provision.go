@@ -185,7 +185,7 @@ func (s *Service) Export(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*P
 }
 
 // applyPatch aggiunge al processo ciò che manca e pubblica una nuova versione. Non fa nulla
-// se il processo non esiste, se ha una bozza aperta o se c'è già tutto.
+// se il processo non esiste, se ha una bozza aperta o se c'è già tutto; salta le regole su fasi che il processo non ha.
 func (s *Service) applyPatch(ctx context.Context, tx pgx.Tx, actor engine.Actor, pp ProcessPatch) (bool, error) {
 	adm := actor
 	adm.Permissions = append(slices.Clone(actor.Permissions), engine.PermProcessAdmin)
@@ -222,7 +222,7 @@ func (s *Service) applyPatch(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 	}
 	for _, r := range pp.Rules {
-		if !slices.ContainsFunc(w.Rules, func(x engine.Rule) bool { return x.Key == r.Key }) {
+		if engine.RuleFits(w, r) && !slices.ContainsFunc(w.Rules, func(x engine.Rule) bool { return x.Key == r.Key }) {
 			w.Rules = append(w.Rules, r)
 			changed = true
 		}
@@ -250,6 +250,50 @@ func (s *Service) applyPatch(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 // le baseline, regola delle baseline sulla domanda e gate di rilascio sull'impatto). È
 // idempotente e va eseguito dopo demand, architecture e reviews.
 func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
+	if err := ProvisionBase(ctx, tx, adminMemberID); err != nil {
+		return err
+	}
+	return ProvisionStructure(ctx, tx, adminMemberID)
+}
+
+// ProvisionStructure porta il catalogo di partenza, che affida le verifiche agli uffici che valutano, e le regole e i
+// gate che lo usano. Va dopo reviews e non fa nulla se l'organizzazione ha già un suo catalogo.
+func ProvisionStructure(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
+	configured, err := reqsql.New(tx).AnyCatalog(ctx)
+	if err != nil || configured {
+		return err
+	}
+	p, err := starterPackage()
+	if err != nil {
+		return err
+	}
+	_, s := provisionEngine()
+	actor := engine.Actor{MemberID: adminMemberID, Permissions: []string{"*"}}
+	if _, err := s.Import(ctx, tx, actor, &Package{Format: p.Format, Catalogs: p.Catalogs, ProcessPatches: p.ProcessPatches}, true); err != nil {
+		return fmt.Errorf("pacchetto dei requisiti: %w", err)
+	}
+	return nil
+}
+
+func starterPackage() (*Package, error) {
+	raw, err := starters.ReadFile("starter/requirements_standard.json")
+	if err != nil {
+		return nil, err
+	}
+	return ParsePackage(raw)
+}
+
+// provisionEngine è un motore con tutti i moduli che le versioni dei processi citano (azioni e controlli), così la
+// pubblicazione delle modifiche valida i riferimenti.
+func provisionEngine() (*engine.Service, *Service) {
+	eng := engine.New()
+	ap := approval.Register(eng)
+	reviews.Register(eng)
+	return eng, Register(eng, ap)
+}
+
+// ProvisionBase prepara tipi, ruoli, processi, impostazioni e politica delle deroghe, senza catalogo dei requisiti.
+func ProvisionBase(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 	q := reqsql.New(tx)
 	for _, t := range types {
 		typeID, err := q.ElementTypeID(ctx, t.key)
@@ -276,12 +320,7 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 	if err := q.InsertOriginRelationType(ctx, reqsql.InsertOriginRelationTypeParams{ID: db.NewID(), Key: RelOrigin}); err != nil {
 		return err
 	}
-	// Un motore con tutti i moduli che le versioni dei processi citano (azioni e controlli),
-	// così la pubblicazione delle modifiche valida i riferimenti.
-	eng := engine.New()
-	ap := approval.Register(eng)
-	reviews.Register(eng)
-	s := Register(eng, ap)
+	eng, s := provisionEngine()
 	actor := engine.Actor{MemberID: adminMemberID, Permissions: []string{"*"}}
 	for _, f := range []string{"requirement_standard.json", "exception_standard.json"} {
 		raw, err := starters.ReadFile("starter/" + f)
@@ -310,15 +349,11 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 	if configured {
 		return nil
 	}
-	raw, err := starters.ReadFile("starter/requirements_standard.json")
+	p, err := starterPackage()
 	if err != nil {
 		return err
 	}
-	p, err := ParsePackage(raw)
-	if err != nil {
-		return err
-	}
-	if _, err := s.Import(ctx, tx, actor, p, true); err != nil {
+	if _, err := s.Import(ctx, tx, actor, &Package{Format: p.Format, Settings: p.Settings, ExceptionPolicy: p.ExceptionPolicy}, true); err != nil {
 		return fmt.Errorf("pacchetto dei requisiti: %w", err)
 	}
 	return nil

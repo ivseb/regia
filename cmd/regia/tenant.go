@@ -102,7 +102,8 @@ func cmdTenantProvision(ctx context.Context, args []string) error {
 		return err
 	}
 	defer rt.close()
-	if err := tenant.Provision(ctx, rt.db, *slug, api.Provisioners()); err != nil {
+	// Senza la struttura di partenza: un aggiornamento non porta gruppi e uffici a chi non li ha scelti.
+	if err := tenant.Provision(ctx, rt.db, *slug, api.BaseProvisioners()); err != nil {
 		return err
 	}
 	fmt.Printf("Moduli configurati nel tenant %s\n", *slug)

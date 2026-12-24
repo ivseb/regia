@@ -118,7 +118,7 @@ func (s *Server) runPersona(ctx context.Context, tx pgx.Tx, p *auth.Principal, a
 	if err != nil {
 		return nil, err
 	}
-	for _, prov := range []provisionFn{architecture.Provision, work.Provision, projects.Provision, knowledge.Provision} {
+	for _, prov := range []provisionFn{architecture.ProvisionBase, work.Provision, projects.Provision, knowledge.Provision} {
 		if err := prov(ctx, tx, p.MemberID); err != nil {
 			return nil, err
 		}

@@ -62,6 +62,39 @@ var roles = []struct{ key, name string }{
 // Provision configura il modulo in un tenant. È idempotente e va eseguito dopo quello
 // del demand (gli impatti stanno nello spazio delle richieste).
 func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
+	return provision(ctx, tx, adminMemberID, true)
+}
+
+// ProvisionBase è Provision senza il gruppo del demand management: gli impatti nascono senza una regola che li affidi.
+func ProvisionBase(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
+	return provision(ctx, tx, adminMemberID, false)
+}
+
+// ProvisionStructure aggiunge a un'organizzazione già pronta il gruppo del demand management e la regola che gli affida gli impatti.
+func ProvisionStructure(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
+	if err := archsql.New(tx).CreateDemandGroup(ctx, db.NewID()); err != nil {
+		return err
+	}
+	b, err := starterBundle("impact_standard.json")
+	if err != nil {
+		return err
+	}
+	return engine.New().AddGroupActions(ctx, tx, engine.Actor{MemberID: adminMemberID, Permissions: []string{"*"}}, b, "Gruppi che seguono gli impatti")
+}
+
+func starterBundle(file string) (*engine.Bundle, error) {
+	raw, err := starters.ReadFile("starter/" + file)
+	if err != nil {
+		return nil, err
+	}
+	b, err := engine.ParseBundle(raw)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", file, err)
+	}
+	return b, nil
+}
+
+func provision(ctx context.Context, tx pgx.Tx, adminMemberID string, groups bool) error {
 	q := archsql.New(tx)
 	if err := provisionCatalog(ctx, q, adminMemberID); err != nil {
 		return err
@@ -75,11 +108,13 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 			return err
 		}
 	}
-	// Il gruppo Demand management serve alla regola del pacchetto degli impatti.
-	if err := q.CreateDemandGroup(ctx, db.NewID()); err != nil {
-		return err
+	if groups {
+		// Il gruppo Demand management serve alla regola del pacchetto degli impatti.
+		if err := q.CreateDemandGroup(ctx, db.NewID()); err != nil {
+			return err
+		}
 	}
-	if err := importStarters(ctx, tx, q, adminMemberID); err != nil {
+	if err := importStarters(ctx, tx, q, adminMemberID, groups); err != nil {
 		return err
 	}
 	// Architettura enterprise: capability, tipi di dipendenza, impostazioni (ea.go).
@@ -117,16 +152,15 @@ func provisionCatalog(ctx context.Context, q *archsql.Queries, adminMemberID str
 }
 
 // importStarters importa i pacchetti di processo di serie dei tipi che non ne hanno ancora uno.
-func importStarters(ctx context.Context, tx pgx.Tx, q *archsql.Queries, adminMemberID string) error {
+func importStarters(ctx context.Context, tx pgx.Tx, q *archsql.Queries, adminMemberID string, groups bool) error {
 	actor := engine.Actor{MemberID: adminMemberID, Permissions: []string{"*"}}
 	for _, f := range []string{"logical_asset_standard.json", "application_standard.json", "impact_standard.json"} {
-		raw, err := starters.ReadFile("starter/" + f)
+		b, err := starterBundle(f)
 		if err != nil {
 			return err
 		}
-		b, err := engine.ParseBundle(raw)
-		if err != nil {
-			return fmt.Errorf("%s: %w", f, err)
+		if !groups {
+			engine.WithoutGroupActions(b.Definition)
 		}
 		has, err := q.TypeHasProcess(ctx, b.Type)
 		if err != nil {

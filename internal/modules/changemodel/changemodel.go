@@ -117,6 +117,24 @@ func (s *Service) modelFacts(ctx context.Context, tx pgx.Tx, el *engine.Element,
 // Provision prepara il modulo in un tenant: spazio, tipo, relazione con gli incidenti, politica di
 // approvazione del CAB e processo. Idempotente. Chi non ha ancora il tipo lo ottiene al primo uso (Ensure).
 func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
+	return provision(ctx, tx, adminMemberID, true)
+}
+
+// ProvisionBase è Provision senza CAB: i modelli li approva chi amministra l'organizzazione.
+func ProvisionBase(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
+	return provision(ctx, tx, adminMemberID, false)
+}
+
+// ProvisionStructure affida al CAB l'approvazione dei modelli, se la politica è ancora quella di partenza.
+func ProvisionStructure(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
+	_, err := approval.ApplyStarterPolicy(ctx, tx, ApprovalPhase, []byte(cabPolicy), approval.Approver{Member: adminMemberID})
+	return err
+}
+
+const cabPolicy = `{"outcomes": {"approve": "Approvato", "reject": "Bozza", "defer": "Bozza"},
+	"rules": [{"when": {}, "steps": [{"approvers": [{"body": "cab"}]}]}]}`
+
+func provision(ctx context.Context, tx pgx.Tx, adminMemberID string, cab bool) error {
 	typeID, err := provisionType(ctx, tx, adminMemberID)
 	if err != nil {
 		return err
@@ -133,9 +151,13 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 		return err
 	}
 	if !hasPolicy {
-		raw := `{"outcomes": {"approve": "Approvato", "reject": "Bozza", "defer": "Bozza"},
-			"rules": [{"when": {}, "steps": [{"approvers": [{"body": "cab"}]}]}]}`
-		if err := q.InsertApprovalPolicy(ctx, changemodelsql.InsertApprovalPolicyParams{ID: db.NewID(), Name: PolicyName, TypeID: &typeID, Stage: ApprovalPhase, Rules: []byte(raw)}); err != nil {
+		raw := []byte(cabPolicy)
+		if !cab {
+			if raw, err = approval.SimpleStarterPolicy(raw, approval.Approver{Member: adminMemberID}); err != nil {
+				return err
+			}
+		}
+		if err := q.InsertApprovalPolicy(ctx, changemodelsql.InsertApprovalPolicyParams{ID: db.NewID(), Name: PolicyName, TypeID: &typeID, Stage: ApprovalPhase, Rules: raw}); err != nil {
 			return err
 		}
 	}

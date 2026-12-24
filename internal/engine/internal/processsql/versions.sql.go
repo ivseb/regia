@@ -10,6 +10,30 @@ import (
 	"time"
 )
 
+const allVersionDefinitions = `-- name: AllVersionDefinitions :many
+select definition from process_versions where process_id = $1::uuid
+`
+
+func (q *Queries) AllVersionDefinitions(ctx context.Context, processID string) ([][]byte, error) {
+	rows, err := q.db.Query(ctx, allVersionDefinitions, processID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := [][]byte{}
+	for rows.Next() {
+		var definition []byte
+		if err := rows.Scan(&definition); err != nil {
+			return nil, err
+		}
+		items = append(items, definition)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countPublishedElementsInPhase = `-- name: CountPublishedElementsInPhase :one
 select count(*) from elements e join process_versions v on v.id = e.process_version_id
 join options o on o.tenant_id = e.tenant_id and o.id = e.state_id

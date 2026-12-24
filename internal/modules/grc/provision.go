@@ -31,6 +31,39 @@ var roles = []struct{ key, name string }{
 // il ruolo Auditor con grc.read se è ancora quello di sistema. I cataloghi non si caricano
 // qui: il tenant sceglie quali pacchetti di partenza importare. È idempotente.
 func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
+	return provision(ctx, tx, adminMemberID, true)
+}
+
+// ProvisionBase è Provision senza il gruppo Compliance: i controlli nascono senza una regola che li affidi.
+func ProvisionBase(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
+	return provision(ctx, tx, adminMemberID, false)
+}
+
+// ProvisionStructure aggiunge a un'organizzazione già pronta il gruppo Compliance e la regola che gli affida i controlli.
+func ProvisionStructure(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
+	if err := grcsql.New(tx).ProvisionGroup(ctx, grcsql.ProvisionGroupParams{ID: db.NewID(), Name: core.GroupCompliance}); err != nil {
+		return err
+	}
+	b, err := controlBundle()
+	if err != nil {
+		return err
+	}
+	return engine.New().AddGroupActions(ctx, tx, engine.Actor{MemberID: adminMemberID, Permissions: []string{"*"}}, b, "Gruppi che seguono i controlli")
+}
+
+func controlBundle() (*engine.Bundle, error) {
+	raw, err := starters.ReadFile("starter/control_standard.json")
+	if err != nil {
+		return nil, err
+	}
+	b, err := engine.ParseBundle(raw)
+	if err != nil {
+		return nil, fmt.Errorf("control_standard.json: %w", err)
+	}
+	return b, nil
+}
+
+func provision(ctx context.Context, tx pgx.Tx, adminMemberID string, groups bool) error {
 	q := grcsql.New(tx)
 	if err := q.ProvisionSpace(ctx, grcsql.ProvisionSpaceParams{ID: db.NewID(), Key: core.SpaceKey, LeadID: &adminMemberID}); err != nil {
 		return err
@@ -47,8 +80,10 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 			return err
 		}
 	}
-	if err := q.ProvisionGroup(ctx, grcsql.ProvisionGroupParams{ID: db.NewID(), Name: core.GroupCompliance}); err != nil {
-		return err
+	if groups {
+		if err := q.ProvisionGroup(ctx, grcsql.ProvisionGroupParams{ID: db.NewID(), Name: core.GroupCompliance}); err != nil {
+			return err
+		}
 	}
 	if err := q.ProvisionSettings(ctx); err != nil {
 		return err
@@ -57,13 +92,12 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 	if err := q.ExtendAuditorRole(ctx); err != nil {
 		return err
 	}
-	raw, err := starters.ReadFile("starter/control_standard.json")
+	b, err := controlBundle()
 	if err != nil {
 		return err
 	}
-	b, err := engine.ParseBundle(raw)
-	if err != nil {
-		return fmt.Errorf("control_standard.json: %w", err)
+	if !groups {
+		engine.WithoutGroupActions(b.Definition)
 	}
 	has, err := q.ControlProcessExists(ctx, b.Type)
 	if err != nil {

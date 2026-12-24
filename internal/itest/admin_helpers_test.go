@@ -44,13 +44,18 @@ func newAdminEnv(t *testing.T) *adminEnv { return newAdminEnvBox(t, secretbox.Ra
 
 // newAdminEnvBox usa la chiave applicativa indicata (il test del backup la vuole su disco).
 func newAdminEnvBox(t *testing.T, box *secretbox.Box) *adminEnv {
+	return newAdminEnvWith(t, box, []tenant.Provisioner{demand.Provision, architecture.Provision})
+}
+
+// newAdminEnvWith crea l'organizzazione con le configurazioni iniziali indicate.
+func newAdminEnvWith(t *testing.T, box *secretbox.Box, provision []tenant.Provisioner) *adminEnv {
 	d := needDB(t)
 	ctx := context.Background()
 	adminSeq++
 	slug := fmt.Sprintf("adm%d-%s", adminSeq, strings.ReplaceAll(time.Now().Format("150405.000000"), ".", ""))
 	ten, err := tenant.Create(ctx, d, tenant.CreateInput{
 		Slug: slug, Name: "Admin " + slug, AdminEmail: "admin@" + slug + ".test", AdminName: "Amministratrice", AdminPassword: testPassword,
-		Provision: []tenant.Provisioner{demand.Provision, architecture.Provision},
+		Provision: provision,
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -280,7 +280,7 @@ func ensureTeamUnit(ctx context.Context, tx pgx.Tx, t PackageTeam) error {
 }
 
 // applyPatch aggiunge al processo ciò che manca e pubblica una nuova versione. Non fa nulla
-// se il processo non esiste, se ha una bozza aperta o se c'è già tutto.
+// se il processo non esiste, se ha una bozza aperta o se c'è già tutto; salta le regole su fasi che il processo non ha.
 func (s *Service) applyPatch(ctx context.Context, tx pgx.Tx, actor engine.Actor, pp ProcessPatch) (bool, error) {
 	adm := actor
 	adm.Permissions = append(slices.Clone(actor.Permissions), engine.PermProcessAdmin)
@@ -317,7 +317,7 @@ func (s *Service) applyPatch(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 	}
 	for _, r := range pp.Rules {
-		if !slices.ContainsFunc(w.Rules, func(x engine.Rule) bool { return x.Key == r.Key }) {
+		if engine.RuleFits(w, r) && !slices.ContainsFunc(w.Rules, func(x engine.Rule) bool { return x.Key == r.Key }) {
 			w.Rules = append(w.Rules, r)
 			changed = true
 		}
@@ -390,6 +390,15 @@ func (s *Service) Export(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*P
 // e va eseguito dopo demand e architecture. Il responsabile dei team è l'amministratore,
 // finché non se ne indica un altro.
 func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
+	if err := ProvisionBase(ctx, tx, adminMemberID); err != nil {
+		return err
+	}
+	return ProvisionStructure(ctx, tx, adminMemberID)
+}
+
+// ProvisionBase prepara il tipo di elemento, i ruoli e il processo delle valutazioni, senza decidere chi valuta: gli
+// uffici che valutano e le loro valutazioni arrivano con ProvisionStructure.
+func ProvisionBase(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 	q := reviewsql.New(tx)
 	typeID, err := ensureElementType(ctx, q)
 	if err != nil {
@@ -407,18 +416,21 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 			return err
 		}
 	}
-	eng := engine.New()
-	s := Register(eng)
-	actor := engine.Actor{MemberID: adminMemberID, Permissions: []string{"*"}}
 	hasProcess, err := q.TypeHasProcess(ctx, typeID)
-	if err != nil {
+	if err != nil || hasProcess {
 		return err
 	}
-	if !hasProcess {
-		if err := importStarterProcess(ctx, tx, eng, actor); err != nil {
-			return err
-		}
-	}
+	eng := engine.New()
+	Register(eng)
+	return importStarterProcess(ctx, tx, eng, engine.Actor{MemberID: adminMemberID, Permissions: []string{"*"}})
+}
+
+// ProvisionStructure porta il pacchetto di partenza: gli uffici che valutano, i questionari, i tipi di valutazione e le
+// regole che li attivano. Non fa nulla se l'organizzazione ha già le sue valutazioni.
+func ProvisionStructure(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
+	q := reviewsql.New(tx)
+	s := Register(engine.New())
+	actor := engine.Actor{MemberID: adminMemberID, Permissions: []string{"*"}}
 	configured, err := q.AnyReviewType(ctx)
 	if err != nil || configured {
 		return err

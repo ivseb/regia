@@ -63,6 +63,9 @@ func defaultPolicy() approval.Policy {
 	return policy
 }
 
+// sponsor decide a ogni importo finché l'organizzazione non sceglie uffici e comitati.
+var sponsor = approval.Approver{Role: "sponsor"}
+
 // urgencyHelp è il criterio per scegliere l'urgenza (si vede nel modulo del portale).
 const urgencyHelp = "Alta: serve entro il trimestre o c'è una scadenza esterna. Media: serve entro l'anno. Bassa: può aspettare."
 
@@ -80,14 +83,49 @@ const (
 // adminMemberID entra nei gruppi Demand management e PMO e nel comitato, così il tenant
 // è utilizzabile subito; l'amministratore li ridistribuisce poi alle persone giuste.
 func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
-	return provision(ctx, tx, adminMemberID, nil)
+	return provision(ctx, tx, adminMemberID, nil, true)
+}
+
+// ProvisionBase è ProvisionNew senza gruppi, comitato e firme oltre a quella dello sponsor: chi lavora da solo o ha
+// un'altra struttura non trova uffici che non ha.
+func ProvisionBase(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
+	return provision(ctx, tx, adminMemberID, func(w *engine.Workflow) {
+		requireSubmissionDetails(w)
+		engine.WithoutGroupActions(w)
+	}, false)
+}
+
+// ProvisionStructure aggiunge a un'organizzazione già pronta i gruppi del demand, il comitato investimenti, le regole
+// che affidano le richieste ai gruppi e le soglie di firma, se la politica è ancora quella con il solo sponsor.
+func ProvisionStructure(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
+	q := requestsql.New(tx)
+	if err := createGroups(ctx, q, adminMemberID); err != nil {
+		return err
+	}
+	b, err := engine.ParseBundle(starterProcess)
+	if err != nil {
+		return err
+	}
+	actor := engine.Actor{MemberID: adminMemberID, Permissions: []string{"*"}}
+	if err := engine.New().AddGroupActions(ctx, tx, actor, b, "Gruppi che seguono le richieste"); err != nil {
+		return err
+	}
+	full, err := json.Marshal(defaultPolicy())
+	if err != nil {
+		return err
+	}
+	changed, err := approval.ApplyStarterPolicy(ctx, tx, ApprovalStage, full, sponsor)
+	if err != nil || !changed {
+		return err
+	}
+	return createCommittee(ctx, q, adminMemberID)
 }
 
 // ProvisionNew è Provision per le organizzazioni create da ora: il processo di partenza chiede, per inviare
 // la richiesta, la descrizione del bisogno e l'unità richiedente (due controlli sul passaggio «Invia»).
 // Le organizzazioni esistenti restano come sono: il loro processo non cambia in silenzio.
 func ProvisionNew(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
-	return provision(ctx, tx, adminMemberID, requireSubmissionDetails)
+	return provision(ctx, tx, adminMemberID, requireSubmissionDetails, true)
 }
 
 func requireSubmissionDetails(w *engine.Workflow) {
@@ -103,14 +141,14 @@ func requireSubmissionDetails(w *engine.Workflow) {
 	}
 }
 
-func provision(ctx context.Context, tx pgx.Tx, adminMemberID string, configure func(*engine.Workflow)) error {
+func provision(ctx context.Context, tx pgx.Tx, adminMemberID string, configure func(*engine.Workflow), structure bool) error {
 	q := requestsql.New(tx)
 	exists, err := q.HasType(ctx, TypeKey)
 	if err != nil {
 		return err
 	}
 	if exists {
-		return ensureProcess(ctx, tx, adminMemberID, configure)
+		return ensureProcess(ctx, tx, adminMemberID, configure, structure)
 	}
 	stateSet := db.NewID()
 	if err := q.CreateStateSet(ctx, stateSet); err != nil {
@@ -128,7 +166,24 @@ func provision(ctx context.Context, tx pgx.Tx, adminMemberID string, configure f
 	if err := createDemandSpace(ctx, q, typeID, adminMemberID); err != nil {
 		return err
 	}
-	return ensureProcess(ctx, tx, adminMemberID, configure)
+	rules, err := json.Marshal(defaultPolicy())
+	if err != nil {
+		return err
+	}
+	if structure {
+		if err := createGroups(ctx, q, adminMemberID); err != nil {
+			return err
+		}
+		if err := createCommittee(ctx, q, adminMemberID); err != nil {
+			return err
+		}
+	} else if rules, err = approval.SimpleStarterPolicy(rules, sponsor); err != nil {
+		return err
+	}
+	if err := q.CreatePolicy(ctx, requestsql.CreatePolicyParams{ID: db.NewID(), TypeID: &typeID, Stage: ApprovalStage, Rules: rules}); err != nil {
+		return err
+	}
+	return ensureProcess(ctx, tx, adminMemberID, configure, structure)
 }
 
 func createExampleFields(ctx context.Context, q *requestsql.Queries, typeID string) error {
@@ -195,33 +250,39 @@ func createDemandSpace(ctx context.Context, q *requestsql.Queries, typeID, admin
 			return err
 		}
 	}
+	return nil
+}
+
+// createGroups crea i gruppi che mancano; quelli che ci sono già restano con le loro persone.
+func createGroups(ctx context.Context, q *requestsql.Queries, adminMemberID string) error {
 	for _, g := range []string{"Demand management", "PMO", "Compliance"} {
 		gid := db.NewID()
-		if err := q.CreateGroup(ctx, requestsql.CreateGroupParams{ID: gid, Name: g}); err != nil {
+		created, err := q.CreateGroup(ctx, requestsql.CreateGroupParams{ID: gid, Name: g})
+		if err != nil {
 			return err
 		}
-		if g == "Compliance" {
-			continue // il gruppo nasce vuoto: lo popola l'amministratore
+		if created == 0 || g == "Compliance" {
+			continue // la Compliance nasce vuota: la popola l'amministratore
 		}
 		if err := q.AddGroupMember(ctx, requestsql.AddGroupMemberParams{GroupID: gid, MemberID: adminMemberID}); err != nil {
 			return err
 		}
 	}
+	return nil
+}
+
+func createCommittee(ctx context.Context, q *requestsql.Queries, adminMemberID string) error {
 	bodyID := db.NewID()
 	if err := q.CreateCommittee(ctx, requestsql.CreateCommitteeParams{ID: bodyID, ChairID: &adminMemberID}); err != nil {
 		return err
 	}
-	if err := q.AddCommitteeMember(ctx, requestsql.AddCommitteeMemberParams{BodyID: bodyID, MemberID: adminMemberID}); err != nil {
-		return err
-	}
-	pol, _ := json.Marshal(defaultPolicy())
-	return q.CreatePolicy(ctx, requestsql.CreatePolicyParams{ID: db.NewID(), TypeID: &typeID, Stage: ApprovalStage, Rules: pol})
+	return q.AddCommitteeMember(ctx, requestsql.AddCommitteeMemberParams{BodyID: bodyID, MemberID: adminMemberID})
 }
 
 // ensureProcess importa e pubblica il pacchetto di partenza se il tipo non ha ancora
 // processi. Per i tenant creati prima del motore di processo (workflow nel codice)
 // porta anche le richieste esistenti sulla versione 1 e stacca il vecchio workflow.
-func ensureProcess(ctx context.Context, tx pgx.Tx, adminMemberID string, configure func(*engine.Workflow)) error {
+func ensureProcess(ctx context.Context, tx pgx.Tx, adminMemberID string, configure func(*engine.Workflow), structure bool) error {
 	q := requestsql.New(tx)
 	t, err := q.TypeProcess(ctx, TypeKey)
 	if err != nil {
@@ -230,8 +291,10 @@ func ensureProcess(ctx context.Context, tx pgx.Tx, adminMemberID string, configu
 	if t.HasProcess {
 		return nil
 	}
-	if err := q.EnsureCompliance(ctx, db.NewID()); err != nil {
-		return err
+	if structure {
+		if err := q.EnsureCompliance(ctx, db.NewID()); err != nil {
+			return err
+		}
 	}
 	b, err := engine.ParseBundle(starterProcess)
 	if err != nil {

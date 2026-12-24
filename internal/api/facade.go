@@ -43,6 +43,9 @@ type ModelResult = setuphttp.ModelResult
 // Provisioners restituisce le inizializzazioni disponibili alla creazione di un’organizzazione.
 func Provisioners() []tenant.Provisioner { return setuphttp.Provisioners() }
 
+// BaseProvisioners sono le configurazioni iniziali senza gruppi, uffici e comitati.
+func BaseProvisioners() []tenant.Provisioner { return setuphttp.BaseProvisioners() }
+
 // PrepareInitialSetup prepara il primo accesso solo quando manca un amministratore.
 func PrepareInitialSetup(ctx context.Context, d *db.DB, dir string) (*InitialSetup, error) {
 	return shared.PrepareInitialSetup(ctx, d, dir)

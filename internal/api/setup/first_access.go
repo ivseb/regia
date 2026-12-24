@@ -31,7 +31,7 @@ func (s *Server) initialSetup(w http.ResponseWriter, r *http.Request) {
 			shared.WriteProblem(w, r, 422, "auth.setup_fields", "controlla nome, identificativo, lingua, valuta, email e password")
 			return
 		}
-		_, err = tenant.Create(r.Context(), s.DB, tenant.CreateInput{FirstInstance: true, Company: true, Slug: in.Slug, Name: in.Name, Language: in.Language, BaseCurrency: in.Currency, AdminEmail: in.Email, AdminPassword: in.Password, Provision: Provisioners()})
+		_, err = tenant.Create(r.Context(), s.DB, tenant.CreateInput{FirstInstance: true, Company: true, Slug: in.Slug, Name: in.Name, Language: in.Language, BaseCurrency: in.Currency, AdminEmail: in.Email, AdminPassword: in.Password, Provision: BaseProvisioners()})
 		if errors.Is(err, tenant.ErrInitialized) {
 			invalidate()
 			deny()

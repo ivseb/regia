@@ -37,8 +37,8 @@ on conflict do nothing;
 -- name: SetRoleScope :exec
 update roles set capabilities = sqlc.arg(capabilities)::jsonb, scopes = array(select distinct unnest(scopes || '{object}')) where key = sqlc.arg(key);
 
--- name: CreateGroup :exec
-insert into groups (tenant_id, id, name) values (app_tenant(), $1, $2);
+-- name: CreateGroup :execrows
+insert into groups (tenant_id, id, name) values (app_tenant(), $1, $2) on conflict do nothing;
 
 -- name: AddGroupMember :exec
 insert into group_members (tenant_id, group_id, member_id) values (app_tenant(), $1, $2);

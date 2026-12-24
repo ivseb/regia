@@ -129,8 +129,8 @@ func (q *Queries) CreateField(ctx context.Context, arg CreateFieldParams) error 
 	return err
 }
 
-const CreateGroup = `-- name: CreateGroup :exec
-insert into groups (tenant_id, id, name) values (app_tenant(), $1, $2)
+const CreateGroup = `-- name: CreateGroup :execrows
+insert into groups (tenant_id, id, name) values (app_tenant(), $1, $2) on conflict do nothing
 `
 
 type CreateGroupParams struct {
@@ -138,9 +138,12 @@ type CreateGroupParams struct {
 	Name string
 }
 
-func (q *Queries) CreateGroup(ctx context.Context, arg CreateGroupParams) error {
-	_, err := q.db.Exec(ctx, CreateGroup, arg.ID, arg.Name)
-	return err
+func (q *Queries) CreateGroup(ctx context.Context, arg CreateGroupParams) (int64, error) {
+	result, err := q.db.Exec(ctx, CreateGroup, arg.ID, arg.Name)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const CreateOption = `-- name: CreateOption :exec

@@ -108,3 +108,6 @@ order by created_at desc, id desc limit 1;
 select coalesce(a.removed->>'name', '')::text from activities a
 where a.element_id = @element_id::uuid and a.kind = 'state' and lower(a.added->>'name') = lower(@current::text)
 order by a.created_at desc limit 1;
+
+-- name: AllVersionDefinitions :many
+select definition from process_versions where process_id = @process_id::uuid;

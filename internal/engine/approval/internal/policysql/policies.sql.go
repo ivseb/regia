@@ -398,6 +398,25 @@ func (q *Queries) PublishedProcesses(ctx context.Context) ([]PublishedProcessesR
 	return items, nil
 }
 
+const replaceUntouchedPolicyRules = `-- name: ReplaceUntouchedPolicyRules :execrows
+update approval_policies set rules = $1::jsonb
+where stage = $2::text and version = 1 and rules = $3::jsonb
+`
+
+type ReplaceUntouchedPolicyRulesParams struct {
+	Rules     []byte
+	Stage     string
+	Untouched []byte
+}
+
+func (q *Queries) ReplaceUntouchedPolicyRules(ctx context.Context, arg ReplaceUntouchedPolicyRulesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, replaceUntouchedPolicyRules, arg.Rules, arg.Stage, arg.Untouched)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const requestRules = `-- name: RequestRules :one
 select coalesce(
 	(select v.rules from approval_requests rq

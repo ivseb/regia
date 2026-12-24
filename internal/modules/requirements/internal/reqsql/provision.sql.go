@@ -33,6 +33,17 @@ func (q *Queries) AddSpaceType(ctx context.Context, arg AddSpaceTypeParams) erro
 	return err
 }
 
+const anyCatalog = `-- name: AnyCatalog :one
+select exists (select 1 from requirement_catalogs)
+`
+
+func (q *Queries) AnyCatalog(ctx context.Context) (bool, error) {
+	row := q.db.QueryRow(ctx, anyCatalog)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const elementTypeID = `-- name: ElementTypeID :one
 select id::text from element_types where key = $1
 `

@@ -151,7 +151,7 @@ func (s *Server) platformCreateTenant(w http.ResponseWriter, r *http.Request, p 
 		name = p.Email
 	}
 	out, err := tenant.Create(r.Context(), s.DB, tenant.CreateInput{Company: in.Company == nil || *in.Company, Slug: in.Slug, Name: in.Name, AdminEmail: p.Email, AdminName: name,
-		BaseCurrency: in.Currency, Language: in.Language, Provision: setuphttp.Provisioners()})
+		BaseCurrency: in.Currency, Language: in.Language, Provision: setuphttp.BaseProvisioners()})
 	if errors.Is(err, tenant.ErrSlugTaken) {
 		shared.ProblemField(w, r, http.StatusConflict, "validation.organizations.slug_taken", "esiste già un'organizzazione con questo identificativo", "slug")
 		return

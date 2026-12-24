@@ -106,3 +106,7 @@ select coalesce(
 	 join approval_policy_versions v on v.tenant_id = rq.tenant_id and v.policy_id = rq.policy_id and v.version = rq.policy_version
 	 where rq.id = sqlc.arg(request_id)::uuid),
 	(select rules from approval_policies where id = sqlc.arg(policy_id)::uuid))::jsonb as rules;
+
+-- name: ReplaceUntouchedPolicyRules :execrows
+update approval_policies set rules = sqlc.arg(rules)::jsonb
+where stage = sqlc.arg(stage)::text and version = 1 and rules = sqlc.arg(untouched)::jsonb;

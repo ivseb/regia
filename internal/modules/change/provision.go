@@ -40,8 +40,28 @@ var roles = []struct{ key, name string }{
 // dà un elemento a ogni change già presente nell'anagrafica dei rilasci. Idempotente; va eseguita dopo
 // l'architettura (le applicazioni) e il DevSecOps non serve: le tabelle ci sono sempre.
 func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
+	return provision(ctx, tx, adminMemberID, true)
+}
+
+// ProvisionBase è Provision senza CAB: ogni rilascio lo autorizza il responsabile dell'applicazione.
+func ProvisionBase(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
+	return provision(ctx, tx, adminMemberID, false)
+}
+
+// ProvisionStructure porta a un'organizzazione già pronta le decisioni del CAB sui rilasci d'emergenza e a rischio alto,
+// se la politica è ancora quella di partenza.
+func ProvisionStructure(ctx context.Context, tx pgx.Tx, _ string) error {
+	rules, err := starterPolicy()
+	if err != nil {
+		return err
+	}
+	_, err = approval.ApplyStarterPolicy(ctx, tx, PolicyStage, rules, applicationOwner)
+	return err
+}
+
+func provision(ctx context.Context, tx pgx.Tx, adminMemberID string, cab bool) error {
 	svc := newProvisioner()
-	if err := svc.prepare(ctx, tx, adminMemberID); err != nil {
+	if err := svc.prepare(ctx, tx, adminMemberID, cab); err != nil {
 		return err
 	}
 	return svc.backfill(ctx, tx)
@@ -71,7 +91,7 @@ func (s *Service) ensureReady(ctx context.Context, tx pgx.Tx) error {
 	if ok, err := ready(ctx, tx); err != nil || ok { // un altro l'ha preparato mentre aspettavamo
 		return err
 	}
-	if err := s.prepare(ctx, tx, ""); err != nil {
+	if err := s.prepare(ctx, tx, "", true); err != nil {
 		return err
 	}
 	return s.backfill(ctx, tx)
@@ -83,7 +103,7 @@ func lockTenant(ctx context.Context, tx pgx.Tx, what string) error {
 }
 
 // prepare crea tutto ciò che serve tranne l'elemento dei change esistenti.
-func (s *Service) prepare(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
+func (s *Service) prepare(ctx context.Context, tx pgx.Tx, adminMemberID string, cab bool) error {
 	q := changemgmtsql.New(tx)
 	if err := provisionType(ctx, tx, adminMemberID); err != nil {
 		return err
@@ -102,7 +122,7 @@ func (s *Service) prepare(ctx context.Context, tx pgx.Tx, adminMemberID string) 
 	}
 	actor := engine.Actor{MemberID: adminMemberID, Permissions: []string{"*"}}
 	// La politica prima del processo: la transizione con approvazione la richiede già attiva.
-	if err := s.defaultPolicy(ctx, tx); err != nil {
+	if err := s.defaultPolicy(ctx, tx, cab); err != nil {
 		return err
 	}
 	if err := s.importProcess(ctx, tx, actor); err != nil {
@@ -176,14 +196,27 @@ func (s *Service) importFields(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	return nil
 }
 
-// defaultPolicy: la politica di autorizzazione di partenza, senza instradamento: decide il responsabile
-// dell'applicazione. Chi gestisce i CAB la riscrive (Configurazione → Chi approva).
-func (s *Service) defaultPolicy(ctx context.Context, tx pgx.Tx) error {
+var applicationOwner = approval.Approver{Role: RoleApplicationOwn}
+
+// defaultPolicy crea la politica di autorizzazione di partenza se manca; senza CAB decide il responsabile
+// dell'applicazione. Si riscrive in Configurazione → Chi approva.
+func (s *Service) defaultPolicy(ctx context.Context, tx pgx.Tx, cab bool) error {
 	q := changemgmtsql.New(tx)
 	has, err := q.HasPolicy(ctx, changemgmtsql.HasPolicyParams{TypeKey: TypeKey, Stage: PolicyStage})
 	if err != nil || has {
 		return err
 	}
+	rules, err := starterPolicy()
+	if err == nil && !cab {
+		rules, err = approval.SimpleStarterPolicy(rules, applicationOwner)
+	}
+	if err != nil {
+		return err
+	}
+	return q.InsertPolicy(ctx, changemgmtsql.InsertPolicyParams{ID: db.NewID(), Name: PolicyName, Stage: PolicyStage, Rules: rules, TypeKey: TypeKey})
+}
+
+func starterPolicy() ([]byte, error) {
 	// Il documento delle regole si salva com'è: la sua forma la fissa il motore di approvazione.
 	step := func(approver map[string]string) []any {
 		return []any{map[string]any{"approvers": []map[string]string{approver}}}
@@ -191,7 +224,7 @@ func (s *Service) defaultPolicy(ctx context.Context, tx pgx.Tx) error {
 	// Instradamento: l'emergenza la decide il CAB ristretto, un rischio alto il CAB, il resto il
 	// responsabile dell'applicazione. Se l'organizzazione non ha l'organo, il passo resta senza approvatori e si
 	// sistema in Configurazione, Chi approva.
-	rules, _ := json.Marshal(map[string]any{
+	return json.Marshal(map[string]any{
 		"outcomes": map[string]string{"approve": PhaseAuthorized, "reject": PhaseRejected, "defer": PhaseRegistered},
 		"rules": []map[string]any{
 			{"when": map[string]any{"if": FieldClass + ": Emergenza"}, "steps": step(map[string]string{"body": "cab_emergency"})},
@@ -199,7 +232,6 @@ func (s *Service) defaultPolicy(ctx context.Context, tx pgx.Tx) error {
 			{"when": map[string]any{}, "steps": step(map[string]string{"role": RoleApplicationOwn})},
 		},
 	})
-	return q.InsertPolicy(ctx, changemgmtsql.InsertPolicyParams{ID: db.NewID(), Name: PolicyName, Stage: PolicyStage, Rules: rules, TypeKey: TypeKey})
 }
 
 // backfill dà un elemento a ogni change dell'anagrafica che non l'ha (kind «change»). Chiuso se il change

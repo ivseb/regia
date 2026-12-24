@@ -24,3 +24,6 @@ select exists (select 1 from process_definitions p join element_types t on t.ten
 
 -- name: RequirementsConfigured :one
 select (exists (select 1 from requirement_catalogs) or exists (select 1 from requirement_settings))::bool;
+
+-- name: AnyCatalog :one
+select exists (select 1 from requirement_catalogs);

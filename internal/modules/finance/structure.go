@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"regia/internal/engine"
+	"regia/internal/engine/approval"
 	"regia/internal/modules/finance/internal/structuresql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
@@ -202,6 +203,54 @@ var starterCategories = []struct{ code, name, nature, sourcing string }{
 //     investimenti (le stesse della demand, demand.md §16);
 //   - trasferimenti: fino a 10 k€ basta chi ha finance.write; oltre decide il PMO.
 func Provision(ctx context.Context, tx pgx.Tx, _ string) error {
+	return provision(ctx, tx, true)
+}
+
+// ProvisionBase è Provision senza le firme di PMO e comitato investimenti: sul budget decide lo sponsor.
+func ProvisionBase(ctx context.Context, tx pgx.Tx, _ string) error {
+	return provision(ctx, tx, false)
+}
+
+// ProvisionStructure aggiunge a un'organizzazione già pronta le firme di PMO e comitato investimenti, dove le politiche
+// del budget sono ancora quelle di partenza.
+func ProvisionStructure(ctx context.Context, tx pgx.Tx, _ string) error {
+	for _, p := range starterPolicies() {
+		rules, err := json.Marshal(policyRules{Rules: p.rules})
+		if err != nil {
+			return err
+		}
+		if _, err := approval.ApplyStarterPolicy(ctx, tx, p.stage, rules, budgetSponsor); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+var budgetSponsor = approval.Approver{Role: "sponsor"}
+
+type starterPolicy struct {
+	name, stage string
+	rules       []policyRule
+}
+
+func starterPolicies() []starterPolicy {
+	i64 := func(v int64) *int64 { return &v }
+	role := func(r string) policyStep { return policyStep{Approvers: []policyApprover{{Role: r}}} }
+	committee := policyStep{Approvers: []policyApprover{{Body: "investment_committee"}}}
+	return []starterPolicy{
+		{"Approvazione del budget", PolicyBudget, []policyRule{
+			{When: policyWhen{AmountLTE: i64(5_000_000)}, Steps: []policyStep{role("sponsor")}},
+			{When: policyWhen{AmountLTE: i64(25_000_000)}, Steps: []policyStep{role("sponsor"), role("pmo")}},
+			{Steps: []policyStep{role("sponsor"), role("pmo"), committee}},
+		}},
+		{"Trasferimenti di budget", PolicyTransfer, []policyRule{
+			{When: policyWhen{AmountLTE: i64(1_000_000)}, Steps: []policyStep{}},
+			{Steps: []policyStep{role("pmo")}},
+		}},
+	}
+}
+
+func provision(ctx context.Context, tx pgx.Tx, offices bool) error {
 	q := structuresql.New(tx)
 	for _, c := range starterCategories {
 		if err := q.ProvisionCategory(ctx, structuresql.ProvisionCategoryParams{ID: db.NewID(), Name: c.name, Code: &c.code,
@@ -215,24 +264,7 @@ func Provision(ctx context.Context, tx pgx.Tx, _ string) error {
 	if err := q.ProvisionSettings(ctx); err != nil {
 		return err
 	}
-	i64 := func(v int64) *int64 { return &v }
-	role := func(r string) policyStep { return policyStep{Approvers: []policyApprover{{Role: r}}} }
-	committee := policyStep{Approvers: []policyApprover{{Body: "investment_committee"}}}
-	policies := []struct {
-		name, stage string
-		rules       []policyRule
-	}{
-		{"Approvazione del budget", PolicyBudget, []policyRule{
-			{When: policyWhen{AmountLTE: i64(5_000_000)}, Steps: []policyStep{role("sponsor")}},
-			{When: policyWhen{AmountLTE: i64(25_000_000)}, Steps: []policyStep{role("sponsor"), role("pmo")}},
-			{Steps: []policyStep{role("sponsor"), role("pmo"), committee}},
-		}},
-		{"Trasferimenti di budget", PolicyTransfer, []policyRule{
-			{When: policyWhen{AmountLTE: i64(1_000_000)}, Steps: []policyStep{}},
-			{Steps: []policyStep{role("pmo")}},
-		}},
-	}
-	for _, p := range policies {
+	for _, p := range starterPolicies() {
 		ok, err := q.PolicyExists(ctx, p.stage)
 		if err != nil {
 			return err
@@ -240,7 +272,13 @@ func Provision(ctx context.Context, tx pgx.Tx, _ string) error {
 		if ok {
 			continue
 		}
-		rules, _ := json.Marshal(policyRules{Rules: p.rules})
+		rules, err := json.Marshal(policyRules{Rules: p.rules})
+		if err == nil && !offices {
+			rules, err = approval.SimpleStarterPolicy(rules, budgetSponsor)
+		}
+		if err != nil {
+			return err
+		}
 		if err := q.InsertPolicy(ctx, structuresql.InsertPolicyParams{ID: db.NewID(), Name: p.name, Stage: p.stage, Rules: rules}); err != nil {
 			return err
 		}

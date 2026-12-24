@@ -5,6 +5,7 @@ import (
 	"embed"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 
 	"github.com/jackc/pgx/v5"
@@ -60,9 +61,91 @@ var relationTypes = []struct{ key, out, in string }{
 //   - la prima volta, il pacchetto di configurazione (matrice 5×5, impostazioni, politica di
 //     accettazione, schemi DORA e NIS2).
 func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
-	q := risksql.New(tx)
-	if err := provisionStructure(ctx, q, adminMemberID); err != nil {
+	return provision(ctx, tx, adminMemberID, true)
+}
+
+// ProvisionBase è Provision senza i gruppi del modulo: rischi e incidenti nascono senza regole che li affidino a
+// qualcuno e l'accettazione la decide sempre il titolare del rischio.
+func ProvisionBase(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
+	return provision(ctx, tx, adminMemberID, false)
+}
+
+// ProvisionStructure aggiunge a un'organizzazione già pronta i gruppi del modulo, le regole che affidano loro rischi e
+// incidenti e la firma del comitato sui rischi alti, se la politica di accettazione è ancora quella senza comitato.
+func ProvisionStructure(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
+	if err := insertGroups(ctx, risksql.New(tx)); err != nil {
 		return err
+	}
+	eng := engine.New()
+	s := Register(eng, approval.Register(eng))
+	actor := engine.Actor{MemberID: adminMemberID, Permissions: []string{"*"}}
+	for _, f := range processFiles {
+		b, err := starterBundle(f)
+		if err != nil {
+			return err
+		}
+		if err := eng.AddGroupActions(ctx, tx, actor, b, "Gruppi che seguono rischi e incidenti"); err != nil {
+			return err
+		}
+	}
+	p, err := starterPackage()
+	if err != nil {
+		return err
+	}
+	now, err := s.GetPolicy(ctx, tx)
+	if err != nil {
+		return err
+	}
+	if !reflect.DeepEqual(now.Rules, withoutCommittee(p.AcceptancePolicy)) {
+		return nil
+	}
+	_, err = s.UpdatePolicy(ctx, tx, actor, p.AcceptancePolicy)
+	return err
+}
+
+func starterBundle(file string) (*engine.Bundle, error) {
+	raw, err := starters.ReadFile("starter/" + file)
+	if err != nil {
+		return nil, err
+	}
+	b, err := engine.ParseBundle(raw)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", file, err)
+	}
+	return b, nil
+}
+
+func starterPackage() (*config.Package, error) {
+	raw, err := starters.ReadFile("starter/risks_standard.json")
+	if err != nil {
+		return nil, err
+	}
+	return config.ParsePackage(raw)
+}
+
+// withoutCommittee è la politica di accettazione di chi non ha un comitato rischi: decide il titolare del rischio.
+func withoutCommittee(rules []approval.Rule) []approval.Rule {
+	return approval.WithoutOffices(rules, approval.Approver{Role: core.RoleRiskOwner})
+}
+
+func insertGroups(ctx context.Context, q *risksql.Queries) error {
+	for _, g := range []string{core.GroupRisk, core.GroupIncident} {
+		if err := q.InsertGroup(ctx, risksql.InsertGroupParams{ID: db.NewID(), Name: g}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func provision(ctx context.Context, tx pgx.Tx, adminMemberID string, groups bool) error {
+	q := risksql.New(tx)
+	if err := provisionObjects(ctx, q, adminMemberID); err != nil {
+		return err
+	}
+	if groups {
+		if err := insertGroups(ctx, q); err != nil {
+			return err
+		}
 	}
 	// Un motore con le azioni di questo modulo (e quelle già pubblicate da altri, come
 	// segnaposto) per validare i processi di partenza.
@@ -71,13 +154,12 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 	s := Register(eng, ap)
 	actor := engine.Actor{MemberID: adminMemberID, Permissions: []string{"*"}}
 	for _, f := range processFiles {
-		raw, err := starters.ReadFile("starter/" + f)
+		b, err := starterBundle(f)
 		if err != nil {
 			return err
 		}
-		b, err := engine.ParseBundle(raw)
-		if err != nil {
-			return fmt.Errorf("%s: %w", f, err)
+		if !groups {
+			engine.WithoutGroupActions(b.Definition)
 		}
 		has, err := q.HasProcessForType(ctx, b.Type)
 		if err != nil {
@@ -108,13 +190,12 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 	if configured {
 		return nil
 	}
-	raw, err := starters.ReadFile("starter/risks_standard.json")
+	p, err := starterPackage()
 	if err != nil {
 		return err
 	}
-	p, err := config.ParsePackage(raw)
-	if err != nil {
-		return err
+	if !groups {
+		p.AcceptancePolicy = withoutCommittee(p.AcceptancePolicy)
 	}
 	if _, err := s.Import(ctx, tx, actor, p); err != nil {
 		return fmt.Errorf("pacchetto dei rischi: %w", err)
@@ -122,9 +203,9 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 	return nil
 }
 
-// provisionStructure crea spazi, tipi, ruoli, gruppi e relazioni del modulo, uno alla volta e in
+// provisionObjects crea spazi, tipi, ruoli e relazioni del modulo, uno alla volta e in
 // quest'ordine perché i tipi si collegano agli spazi appena creati.
-func provisionStructure(ctx context.Context, q *risksql.Queries, adminMemberID string) error {
+func provisionObjects(ctx context.Context, q *risksql.Queries, adminMemberID string) error {
 	for _, sp := range spaces {
 		if err := q.InsertSpace(ctx, risksql.InsertSpaceParams{ID: db.NewID(), Key: sp.key, Name: sp.name, Kind: sp.kind, LeadID: &adminMemberID}); err != nil {
 			return err
@@ -154,11 +235,6 @@ func provisionStructure(ctx context.Context, q *risksql.Queries, adminMemberID s
 		}
 		// Se la chiave esiste già come ruolo di sistema, il ruolo diventa assegnabile anche sugli elementi.
 		if err := q.AllowObjectScope(ctx, r.key); err != nil {
-			return err
-		}
-	}
-	for _, g := range []string{core.GroupRisk, core.GroupIncident} {
-		if err := q.InsertGroup(ctx, risksql.InsertGroupParams{ID: db.NewID(), Name: g}); err != nil {
 			return err
 		}
 	}
