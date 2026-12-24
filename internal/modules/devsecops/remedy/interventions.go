@@ -127,6 +127,7 @@ const (
 // e per gravità; summaryOnly salta il calcolo di installazioni e prove.
 type InterventionFilter struct {
 	summaryOnly bool // i conteggi della home e della vista per CVE non richiedono installazioni e prove
+	pendingOnly bool // chi cerca che cosa resta da decidere non legge le vulnerabilità già decise
 	devboard.MatrixFilter
 	Severity string
 }
@@ -191,8 +192,10 @@ func (s *Service) interventions(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err := s.codeInterventions(ctx, tx, actor, vf, by, ib.base, out); err != nil {
 		return nil, err
 	}
-	if err := s.decidedInterventions(ctx, tx, actor, vf, by, ib.base, out); err != nil {
-		return nil, err
+	if !fl.pendingOnly {
+		if err := s.decidedInterventions(ctx, tx, actor, vf, by, ib.base, out); err != nil {
+			return nil, err
+		}
 	}
 	sortInterventions(out.Items)
 	for i := range out.Items {
@@ -486,7 +489,7 @@ func updateOf(b *devboard.BoardService, pkg string) *InterventionUpdate {
 func (s *Service) codeInterventions(ctx context.Context, tx pgx.Tx, actor engine.Actor, vf vulns.VulnFilter, by map[string]*devboard.BoardService,
 	base func(*devboard.BoardService, string, string) Intervention, out *InterventionList) error {
 	vf.Category, vf.Stage = "code", "open"
-	items, err := s.allVulns(ctx, tx, actor, vf)
+	items, err := s.AllVulns(ctx, tx, actor, vf)
 	if err != nil {
 		return err
 	}
@@ -508,22 +511,6 @@ func (s *Service) codeInterventions(ctx context.Context, tx pgx.Tx, actor engine
 		out.Items = append(out.Items, it)
 	}
 	return nil
-}
-
-// allVulns legge l'elenco pagina per pagina, senza escludere le decisioni in coda.
-func (s *Service) allVulns(ctx context.Context, tx pgx.Tx, actor engine.Actor, vf vulns.VulnFilter) ([]vulns.VulnItem, error) {
-	var out []vulns.VulnItem
-	for vf.Limit, vf.Offset = 200, 0; ; vf.Offset += 200 {
-		l, err := s.ListVulns(ctx, tx, actor, vf)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, l.Items...)
-		if len(l.Items) == 0 || len(out) >= l.Total {
-			break
-		}
-	}
-	return out, nil
 }
 
 func countSeverity(it *Intervention, sev string) {

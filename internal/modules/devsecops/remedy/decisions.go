@@ -100,7 +100,7 @@ func (s *Service) DecisionsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return nil, err
 	}
-	iv, err := s.interventions(ctx, tx, actor, InterventionFilter{MatrixFilter: fl}, board, groups)
+	iv, err := s.interventions(ctx, tx, actor, InterventionFilter{MatrixFilter: fl, pendingOnly: true}, board, groups)
 	if err != nil {
 		return nil, err
 	}

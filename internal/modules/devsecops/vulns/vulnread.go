@@ -1,0 +1,60 @@
+package vulns
+
+import (
+	"context"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine"
+	"regia/internal/modules/devsecops/core"
+)
+
+// AllVulns legge in una volta sola tutte le vulnerabilità del filtro, nell'ordine dell'elenco. Serve a chi le compone
+// tutte: a pagine, conteggio e ordinamento si rifarebbero a ogni pagina e il tempo crescerebbe col quadrato. Non dice
+// dove girano né quali aggiornamenti le toccano: chi mostra una pagina usa ListVulns.
+func (s *Service) AllVulns(ctx context.Context, tx pgx.Tx, actor engine.Actor, fl VulnFilter) ([]VulnItem, error) {
+	if !actor.Has(core.PermRead) {
+		return nil, engine.ErrForbidden
+	}
+	pol, err := LoadVulnPolicy(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	now := s.NowUTC()
+	where, args := fl.Where(1, actor.MemberID, false, now, pol.SoonDays)
+	return readVulns(ctx, tx, "select "+VulnCols+VulnFrom+" where "+where+" order by "+vulnOrder(fl.Sort), args, now)
+}
+
+func readVulns(ctx context.Context, tx pgx.Tx, query string, args []any, now time.Time) ([]VulnItem, error) {
+	rows, err := tx.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []VulnItem{}
+	for rows.Next() {
+		v, err := ScanVuln(rows, now)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}
+
+// vulnOrder è l'ordine dell'elenco: senza una scelta, prima le scadenze più vicine e poi le più gravi.
+func vulnOrder(sort string) string {
+	const severity = "case f.severity when 'critical' then 4 when 'high' then 3 when 'medium' then 2 else 1 end desc"
+	const rest = ", f.first_seen, f.cve, f.service_id::text, f.package, f.id"
+	switch sort {
+	case "severity":
+		return severity + ", f.due_at nulls last" + rest
+	case "age":
+		return "f.first_seen, f.cve, f.id"
+	case "application":
+		return "ae.title nulls last, f.due_at nulls last, f.id"
+	default:
+		return "f.due_at nulls last, " + severity + rest
+	}
+}

@@ -370,32 +370,11 @@ func (s *Service) ListVulns(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if limit < 1 || limit > 200 {
 		limit = 50
 	}
-	order := "f.due_at nulls last, case f.severity when 'critical' then 4 when 'high' then 3 when 'medium' then 2 else 1 end desc, f.first_seen, f.cve, f.service_id::text, f.package"
-	switch fl.Sort {
-	case "severity":
-		order = "case f.severity when 'critical' then 4 when 'high' then 3 when 'medium' then 2 else 1 end desc, f.due_at nulls last, f.first_seen, f.cve, f.service_id::text, f.package"
-	case "age":
-		order = "f.first_seen, f.cve"
-	case "application":
-		order = "ae.title nulls last, f.due_at nulls last"
-	}
-	rows, err := tx.Query(ctx, "select "+VulnCols+VulnFrom+" where "+where+" order by "+order+", f.id limit "+strconv.Itoa(limit)+" offset "+strconv.Itoa(max(fl.Offset, 0)), args...)
+	items, err := readVulns(ctx, tx, "select "+VulnCols+VulnFrom+" where "+where+" order by "+vulnOrder(fl.Sort)+" limit "+strconv.Itoa(limit)+" offset "+strconv.Itoa(max(fl.Offset, 0)), args, now)
 	if err != nil {
 		return nil, err
 	}
-	out := &VulnList{Items: []VulnItem{}, Total: total, Distinct: distinct}
-	for rows.Next() {
-		v, err := ScanVuln(rows, now)
-		if err != nil {
-			rows.Close()
-			return nil, err
-		}
-		out.Items = append(out.Items, v)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
+	out := &VulnList{Items: items, Total: total, Distinct: distinct}
 	if err := FillVulnWhere(ctx, tx, out.Items); err != nil {
 		return nil, err
 	}

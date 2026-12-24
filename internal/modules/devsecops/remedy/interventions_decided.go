@@ -19,7 +19,7 @@ func (s *Service) decidedInterventions(ctx context.Context, tx pgx.Tx, actor eng
 	pos := map[string]int{}
 	for _, stage := range []string{"not_affected", "exception"} {
 		vf.Category, vf.Stage = "all", stage
-		items, err := s.allVulns(ctx, tx, actor, vf)
+		items, err := s.AllVulns(ctx, tx, actor, vf)
 		if err != nil {
 			return err
 		}
