@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   budgetApi,
+  portfolioApi,
   type BudgetGranularity,
   type BudgetSettings,
   type BudgetSettingsInput,
@@ -71,6 +72,14 @@ export function BudgetSettingsForm({ canWrite, currency }: { canWrite: boolean; 
       qc.invalidateQueries({ queryKey: ["finance"] });
     },
   });
+  // Il comitato conta solo sopra una soglia, e si sceglie tra i tipi che l'organizzazione ha davvero; se quello scelto
+  // non c'è (o non c'è più) resta in elenco, detto com'è.
+  const bodies = useQuery({ queryKey: ["bodies"], queryFn: portfolioApi.bodies });
+  const present = new Set((bodies.data?.items ?? []).filter((b) => !b.archived).map((b) => b.kind));
+  const kindOptions = BODIES.filter((b) => b === body || !bodies.data || present.has(b)).map((b) => {
+    const name = t(`budget.settings.bodyKind.${b}`);
+    return { value: b, label: bodies.data && !present.has(b) ? t("budget.settings.bodyMissing", { name }) : name };
+  });
   const dirty =
     !!s &&
     (granShort !== s.period_granularity ||
@@ -134,14 +143,21 @@ export function BudgetSettingsForm({ canWrite, currency }: { canWrite: boolean; 
             />
             <span className="text-[11.5px] text-muted">{t("budget.settings.thresholdHelp")}</span>
           </Field>
-          <Field label={t("budget.settings.body")}>
-            <OptionSelect
-              disabled={!canWrite}
-              value={body}
-              onChange={(v) => setBody(v as BudgetSettings["transfer_body_kind"])}
-              options={BODIES.map((b) => ({ value: b, label: t(`budget.settings.bodyKind.${b}`) }))}
-            />
-          </Field>
+          {threshold.trim() !== "" &&
+            (bodies.data && !BODIES.some((b) => present.has(b)) ? (
+              <p className="m-0 text-[12.5px] text-flag" role="status">
+                {t("budget.settings.noBodies")}
+              </p>
+            ) : (
+              <Field label={t("budget.settings.body")}>
+                <OptionSelect
+                  disabled={!canWrite}
+                  value={body}
+                  onChange={(v) => setBody(v as BudgetSettings["transfer_body_kind"])}
+                  options={kindOptions}
+                />
+              </Field>
+            ))}
           <Field label={t("budget.catena.label")}>
             <OptionSelect
               disabled={!canWrite}

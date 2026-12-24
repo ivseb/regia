@@ -1844,6 +1844,8 @@ export const financeApi = {
     call<FundingSource>("PATCH", `/finance/funding-sources/${q(id)}`, p),
   exchangeRates: () => call<{ items: ExchangeRate[] }>("GET", "/finance/exchange-rates"),
   setExchangeRate: (x: ExchangeRate) => call<ExchangeRate>("PUT", "/finance/exchange-rates", x),
+  deleteExchangeRate: (x: ExchangeRate) =>
+    call<void>("DELETE", `/finance/exchange-rates/${q(x.currency)}/${q(x.valid_on)}`),
 
   budgets: (f: { fiscal_year?: string; element?: string; all?: boolean }) =>
     call<{ items: Budget[] }>(
@@ -2284,6 +2286,8 @@ export type FactInfo = {
   values?: string[];
   /** Nome leggibile dei valori che sono codici (codice → nome), nella lingua di chi legge. */
   value_names?: Record<string, string>;
+  /** Altri modi di scrivere un valore che il server riconosce oltre a `values`: non si propongono. */
+  aliases?: string[];
   source: "base" | "module" | "field" | "role" | "element" | "question";
   /** Fuori contesto (es. un ruolo che nessun elemento del tipo usa): si vede in modalità avanzata. */
   advanced?: boolean;

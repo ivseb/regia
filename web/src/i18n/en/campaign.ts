@@ -42,7 +42,13 @@ export default {
   "campaign.form.groupHelp": "A request field. Deadlines and invitations are given per this group.",
   "campaign.form.subgroup": "Then by (for example the stream)",
   "campaign.form.noGroup": "None: a single group",
-  "campaign.form.noFiscalYear": "Every fiscal year already has its campaign. A new year is created from Finance.",
+  "campaign.years.noneTitle": "There is no fiscal year yet",
+  "campaign.years.noneText":
+    "A campaign collects the requests of a fiscal year: create the fiscal year first, then the campaign.",
+  "campaign.years.create": "Create the fiscal year in Finance",
+  "campaign.years.askFinance": "Whoever manages finance creates it: ask someone with that role.",
+  "campaign.years.allUsedTitle": "Every fiscal year already has its campaign",
+  "campaign.years.allUsedText": "A new campaign needs another fiscal year.",
   "campaign.form.crea": "Create the campaign",
 
   "campaign.fase.dal": "from {from} to {to}",

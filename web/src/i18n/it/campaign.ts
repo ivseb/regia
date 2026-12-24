@@ -41,7 +41,13 @@ export default {
   "campaign.form.groupHelp": "Un campo della richiesta. Le scadenze e gli inviti si danno per questo gruppo.",
   "campaign.form.subgroup": "Poi per (per esempio lo stream)",
   "campaign.form.noGroup": "Nessuno: un solo gruppo",
-  "campaign.form.noFiscalYear": "Tutti gli esercizi hanno già la loro campagna. Un esercizio nuovo si crea da Finanza.",
+  "campaign.years.noneTitle": "Non c'è ancora nessun esercizio",
+  "campaign.years.noneText":
+    "Una campagna raccoglie le richieste di un esercizio: prima si crea l'esercizio, poi la campagna.",
+  "campaign.years.create": "Crea l'esercizio in Finanza",
+  "campaign.years.askFinance": "Lo crea chi gestisce la finanza: chiedilo a chi ha quel ruolo.",
+  "campaign.years.allUsedTitle": "Tutti gli esercizi hanno già la loro campagna",
+  "campaign.years.allUsedText": "Per una campagna nuova serve un altro esercizio.",
   "campaign.form.crea": "Crea la campagna",
 
   "campaign.fase.dal": "dal {from} al {to}",

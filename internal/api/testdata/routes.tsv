@@ -60,6 +60,7 @@ DELETE /api/v1/fields/{ref}	core	inTenant	tenant-actor
 DELETE /api/v1/fields/{ref}/types/{type}	core	inTenant	tenant-actor
 DELETE /api/v1/finance/budgets/{id}	demand	fr	tenant-actor
 DELETE /api/v1/finance/costs/{id}	demand	fr	tenant-actor
+DELETE /api/v1/finance/exchange-rates/{currency}/{valid_on}	demand	fr	tenant-actor
 DELETE /api/v1/finance/import-profiles/{id}	demand	fr	tenant-actor
 DELETE /api/v1/finance/rates/{id}	demand	fr	tenant-actor
 DELETE /api/v1/finance/work-logs/{id}	demand	fr	tenant-actor

@@ -236,7 +236,7 @@ test("chiusura guidata del periodo: anteprima, conferma e annullamento", async (
   await page.goto(`/budget?period=${s.periodId}`);
   await page.getByRole("button", { name: "Chiudi il periodo" }).click();
   const wiz = page.getByRole("region", { name: /^Chiusura di / });
-  await expect(wiz.getByText("Torna al padre").first()).toBeVisible();
+  await expect(wiz.getByText("Torna all'unità sopra").first()).toBeVisible();
   await expect(wiz.getByRole("row", { name: new RegExp(s.rep.name) })).toBeVisible();
   await wiz.getByRole("button", { name: "Avvia la chiusura" }).click();
   await wiz.getByRole("button", { name: "Conferma la chiusura" }).click();

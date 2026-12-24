@@ -38,7 +38,7 @@
   - `GET /overview`: impostazioni, esercizi con totali, categorie, fonti, campi dell'import; `PUT /settings` (`labor_category_id`, `portfolio_fiscal_year_id` o `clear_portfolio`, `portfolio_basis` `envelope`/`residual`, `alert_thresholds`);
   - esercizi: `POST /fiscal-years`, `PATCH /fiscal-years/{id}` (`name`, `start_date`, `end_date`, `status`, `envelope_cents` o `clear_envelope`);
   - categorie e fonti: `POST /categories`, `PATCH /categories/{id}`, `POST /funding-sources`;
-  - cambi: `GET /exchange-rates?currency=`, `PUT /exchange-rates` con `{currency, valid_on, rate_to_base}`;
+  - cambi: `GET /exchange-rates?currency=`, `PUT /exchange-rates` con `{currency, valid_on, rate_to_base}`, `DELETE /exchange-rates/{currency}/{valid_on}` (rifiutato se un costo usa quel cambio);
   - budget: `GET /budgets?fiscal_year=&element=&all=true`, `POST /budgets` con `{element, fiscal_year_id, kind, note, lines}` (`kind` = `requested`, `revised`, `forecast`; per revisione e previsione senza righe si copia la corrente), `GET /budgets/{id}`, `PUT /budgets/{id}/lines` con `{lines, note}`, `POST /budgets/{id}/submit`, `DELETE /budgets/{id}` (solo bozze);
   - trasferimenti: `GET /transfers?fiscal_year=`, `POST /transfers` con `{from_line_id, to_line_id, amount_cents, reason}`;
   - voci: `GET /costs?element=&category=&kind=&source=&from=&to=&q=&cursor=&limit=` (con i totali della selezione), `POST /costs`, `DELETE /costs/{id}` (non quelle da ore);

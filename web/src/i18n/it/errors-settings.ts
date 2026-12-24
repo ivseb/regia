@@ -66,7 +66,7 @@ export default {
   // (engine.InvalidCode / InvalidParams); in italiano si mostra il dettaglio del server, qui c'è il testo per
   // la lingua inglese e per i code. I segnaposto {nome} sono i parametri del server.
   "errors.validation.approval.body_not_configured":
-    "Nessun organo «{body}» configurato: crealo in Governance, oppure cambia chi approva in «Chi approva».",
+    "Nessun organo «{body}» configurato: crealo in «Organi e sedute», oppure cambia chi approva in «Chi approva».",
   "errors.validation.approval.engine_unavailable": "Il motore delle approvazioni non è disponibile.",
   "errors.validation.approval.no_approver": "Nessun approvatore per «{label}».",
   "errors.validation.approval.no_approvers_for_case": "La politica «{policy}» non prevede approvatori per questo caso.",
@@ -163,6 +163,8 @@ export default {
   "errors.validation.finance.period_outside_year": "Il periodo è fuori dall'esercizio.",
   "errors.validation.finance.period_warnings": "{detail}",
   "errors.validation.finance.ranking_none": "Nessuna richiesta in graduatoria per queste unità.",
+  "errors.validation.finance.exchange_rate_in_use":
+    "Il cambio è già usato da costi registrati: non si toglie. Per correggerlo salva un valore nuovo per lo stesso giorno.",
   "errors.validation.finance.rate_in_use": "La tariffa è usata da voci non calcolate dalle ore.",
   "errors.validation.finance.rate_not_positive": "Il cambio deve essere positivo.",
   "errors.validation.finance.rate_overlap":
@@ -170,7 +172,7 @@ export default {
   "errors.validation.finance.reserve_exceeded":
     "Supera di {excess} la riserva di «{label}» (stanziato {allocated}, già ripartito {split}).",
   "errors.validation.finance.root_not_archivable": "La radice non si archivia.",
-  "errors.validation.finance.target_not_child": "Uno dei destinatari non è un figlio di questo nodo.",
+  "errors.validation.finance.target_not_child": "Uno dei destinatari non sta direttamente sotto questa unità.",
   "errors.validation.finance.target_percent_missing": "«{label}»: manca la percentuale.",
   "errors.validation.finance.target_ranking_between_units":
     "«{label}»: le richieste in graduatoria si ripartiscono tra unità.",
@@ -190,7 +192,7 @@ export default {
   "errors.validation.finance.transfer_lines_same_year": "Le righe devono essere dello stesso esercizio.",
   "errors.validation.finance.transfer_no_approver":
     "Nessun responsabile può approvare il trasferimento: chiedilo alla finanza.",
-  "errors.validation.finance.transfer_no_common_node": "I nodi non hanno un nodo in comune.",
+  "errors.validation.finance.transfer_no_common_node": "Non c'è un'unità che le comprende entrambe.",
   "errors.validation.finance.transfer_node_same": "Il nodo di destinazione deve essere diverso da quello di partenza.",
   "errors.validation.finance.transfer_nodes_not_visible":
     "I due nodi devono essere visibili a chi chiede il trasferimento: per spostare denaro tra aree diverse lo chiede la finanza.",

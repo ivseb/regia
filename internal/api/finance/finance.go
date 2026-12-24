@@ -32,6 +32,7 @@ func (s *Server) financeRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PATCH /api/v1/finance/funding-sources/{id}", fr(s.updateFundingSource))
 	mux.HandleFunc("GET /api/v1/finance/exchange-rates", fr(s.listExchangeRates))
 	mux.HandleFunc("PUT /api/v1/finance/exchange-rates", fr(s.setExchangeRate))
+	mux.HandleFunc("DELETE /api/v1/finance/exchange-rates/{currency}/{valid_on}", fr(s.deleteExchangeRate))
 
 	mux.HandleFunc("GET /api/v1/finance/budgets", fr(s.listBudgets))
 	mux.HandleFunc("POST /api/v1/finance/budgets", fr(s.createBudget))
@@ -256,6 +257,13 @@ func (s *Server) setExchangeRate(w http.ResponseWriter, r *http.Request, p *auth
 	}
 	financeJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*finance.ExchangeRate, error) {
 		return s.Finance.SetExchangeRate(r.Context(), tx, shared.ActorOf(r, p), in)
+	})
+}
+
+// deleteExchangeRate toglie un tasso di cambio non ancora usato da nessun costo.
+func (s *Server) deleteExchangeRate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	financeJSON(s, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
+		return nil, s.Finance.DeleteExchangeRate(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("currency"), r.PathValue("valid_on"))
 	})
 }
 

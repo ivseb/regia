@@ -30,3 +30,12 @@ where sqlc.arg(currency)::text = '' or currency = upper(sqlc.arg(currency)::text
 -- name: SaveExchangeRate :exec
 insert into exchange_rates (tenant_id, currency, valid_on, rate_to_base) values (app_tenant(), $1, $2, $3)
 on conflict (tenant_id, currency, valid_on) do update set rate_to_base = excluded.rate_to_base;
+
+-- name: CountCostsUsingRate :one
+-- Costi convertiti con questo cambio: la loro data cade tra il suo giorno e quello del cambio successivo.
+select count(*) from cost_entries c where c.currency = sqlc.arg(currency)::text and c.entry_date >= sqlc.arg(valid_on)::date
+	and not exists (select 1 from exchange_rates x where x.currency = sqlc.arg(currency)::text and x.valid_on > sqlc.arg(valid_on)::date and x.valid_on <= c.entry_date);
+
+-- name: DeleteExchangeRate :one
+delete from exchange_rates where currency = sqlc.arg(currency)::text and valid_on = sqlc.arg(valid_on)::date
+returning rate_to_base::float8 as rate_to_base;

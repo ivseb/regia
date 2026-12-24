@@ -52,6 +52,41 @@ func (q *Queries) Categories(ctx context.Context) ([]CategoriesRow, error) {
 	return items, nil
 }
 
+const countCostsUsingRate = `-- name: CountCostsUsingRate :one
+select count(*) from cost_entries c where c.currency = $1::text and c.entry_date >= $2::date
+	and not exists (select 1 from exchange_rates x where x.currency = $1::text and x.valid_on > $2::date and x.valid_on <= c.entry_date)
+`
+
+type CountCostsUsingRateParams struct {
+	Currency string
+	ValidOn  time.Time
+}
+
+// Costi convertiti con questo cambio: la loro data cade tra il suo giorno e quello del cambio successivo.
+func (q *Queries) CountCostsUsingRate(ctx context.Context, arg CountCostsUsingRateParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countCostsUsingRate, arg.Currency, arg.ValidOn)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const deleteExchangeRate = `-- name: DeleteExchangeRate :one
+delete from exchange_rates where currency = $1::text and valid_on = $2::date
+returning rate_to_base::float8 as rate_to_base
+`
+
+type DeleteExchangeRateParams struct {
+	Currency string
+	ValidOn  time.Time
+}
+
+func (q *Queries) DeleteExchangeRate(ctx context.Context, arg DeleteExchangeRateParams) (float64, error) {
+	row := q.db.QueryRow(ctx, deleteExchangeRate, arg.Currency, arg.ValidOn)
+	var rate_to_base float64
+	err := row.Scan(&rate_to_base)
+	return rate_to_base, err
+}
+
 const exchangeRates = `-- name: ExchangeRates :many
 select currency, valid_on, rate_to_base::float8 as rate_to_base from exchange_rates
 where $1::text = '' or currency = upper($1::text) order by currency, valid_on desc limit 500

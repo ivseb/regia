@@ -56,7 +56,7 @@ export default {
   "errors.validation.risk.voluntary_regime_inactive": "The DORA regime is not active in this organisation.",
 
   "errors.validation.approval.body_not_configured":
-    "No “{body}” board is configured: create it in Governance, or change who approves in “Who approves”.",
+    "No “{body}” board is configured: create it in “Boards and meetings”, or change who approves in “Who approves”.",
   "errors.validation.approval.engine_unavailable": "The approval engine isn't available.",
   "errors.validation.approval.no_approver": "No approver for “{label}”.",
   "errors.validation.approval.no_approvers_for_case": "The policy “{policy}” has no approvers for this case.",
@@ -146,6 +146,8 @@ export default {
   "errors.validation.finance.period_outside_year": "The period falls outside the fiscal year.",
   "errors.validation.finance.period_warnings": "{detail}",
   "errors.validation.finance.ranking_none": "No ranked requests for these units.",
+  "errors.validation.finance.exchange_rate_in_use":
+    "The rate is already used by recorded costs, so it can't be removed. To correct it, save a new value for the same day.",
   "errors.validation.finance.rate_in_use": "The rate is used by entries that aren't calculated from hours.",
   "errors.validation.finance.rate_not_positive": "The exchange rate must be positive.",
   "errors.validation.finance.rate_overlap":
@@ -153,7 +155,7 @@ export default {
   "errors.validation.finance.reserve_exceeded":
     "This exceeds the reserve of “{label}” by {excess} ({allocated} allocated, {split} already split).",
   "errors.validation.finance.root_not_archivable": "The root can't be archived.",
-  "errors.validation.finance.target_not_child": "One of the recipients isn't a child of this node.",
+  "errors.validation.finance.target_not_child": "One of the recipients isn't directly under this unit.",
   "errors.validation.finance.target_percent_missing": "“{label}”: the percentage is missing.",
   "errors.validation.finance.target_ranking_between_units": "“{label}”: ranked requests are split among units.",
   "errors.validation.finance.target_repeated": "A recipient is listed twice.",
@@ -170,7 +172,7 @@ export default {
   "errors.validation.finance.transfer_line_same": "The destination line must differ from the source line.",
   "errors.validation.finance.transfer_lines_same_year": "The lines must belong to the same fiscal year.",
   "errors.validation.finance.transfer_no_approver": "No manager can approve the transfer. Ask finance.",
-  "errors.validation.finance.transfer_no_common_node": "The nodes have no ancestor in common.",
+  "errors.validation.finance.transfer_no_common_node": "There is no unit that includes both.",
   "errors.validation.finance.transfer_node_same": "The destination node must differ from the source node.",
   "errors.validation.finance.transfer_nodes_not_visible":
     "Both nodes must be visible to whoever requests the transfer. Moving money between different areas is up to finance.",

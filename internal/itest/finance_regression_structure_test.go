@@ -205,6 +205,17 @@ var financeRegressionStructureCases = []financeRegressionCase{
 				}
 			}}
 	}},
+	{route: "DELETE /api/v1/finance/exchange-rates/{currency}/{valid_on}", prepare: func(f *financeRegressionEnv) financeRegressionCall {
+		f.base()
+		body := map[string]any{"currency": "SEK", "valid_on": "2026-02-01", "rate_to_base": 0.08}
+		f.a.fin.do("PUT", "/api/v1/finance/exchange-rates", body, http.StatusOK)
+		return financeRegressionCall{method: "DELETE", path: "/api/v1/finance/exchange-rates/SEK/2026-02-01", status: http.StatusNoContent, denied: financeRegressionNoWrite(),
+			verify: func() {
+				if n := len(f.a.fin.do("GET", "/api/v1/finance/exchange-rates?currency=SEK", nil, http.StatusOK)["items"].([]any)); n != 0 {
+					f.t.Fatal("cambio non tolto")
+				}
+			}}
+	}},
 	{route: "PUT /api/v1/demand/requests/{ref}/ev", prepare: func(f *financeRegressionEnv) financeRegressionCall {
 		key := f.requestKey()
 		body := map[string]any{"ev_enabled": true, "ev_method": "percent_complete", "percent_complete": 40}

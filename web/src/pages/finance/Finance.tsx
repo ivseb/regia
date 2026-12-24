@@ -10,7 +10,9 @@ import {
   financeApi,
   type Budget,
   type BudgetKind,
+  type CostCategory,
   type CostFilter,
+  type ExchangeRate,
   type FinOverview,
   type FiscalYear,
   type FundingSource,
@@ -2983,6 +2985,125 @@ function FundingSourceRow({ f, canWrite }: { f: FundingSource; canWrite: boolean
   );
 }
 
+/** Una categoria di costo: nome e codice si rinominano, si spegne e si riaccende. Natura e origine restano quelle. */
+function CategoryRow({ c, canWrite }: { c: CostCategory; canWrite: boolean }) {
+  const t = useT();
+  const invalidate = useInvalidate();
+  const [edit, setEdit] = useState<{ name: string; code: string } | null>(null);
+  const save = useMutation({
+    mutationFn: (p: { name?: string; code?: string; active?: boolean }) => financeApi.updateCategory(c.id, p),
+    onSuccess: () => {
+      setEdit(null);
+      invalidate();
+    },
+  });
+  if (edit)
+    return (
+      <tr className="border-b border-hair">
+        <Td colSpan={5}>
+          <form
+            className="flex flex-wrap items-end gap-2"
+            aria-label={t("budget.fin.renameCategory", { name: c.name })}
+            onSubmit={(e) => {
+              e.preventDefault();
+              save.mutate({ name: edit.name, code: edit.code });
+            }}
+          >
+            <Field label={t("budget.fin.nome")}>
+              <input
+                className="field w-64"
+                required
+                autoFocus
+                value={edit.name}
+                onChange={(e) => setEdit({ ...edit, name: e.target.value })}
+              />
+            </Field>
+            <Field label={t("budget.fin.codice")}>
+              <input
+                className="field w-28 font-mono"
+                value={edit.code}
+                onChange={(e) => setEdit({ ...edit, code: e.target.value.toUpperCase() })}
+              />
+            </Field>
+            <button className="btn btn-primary" disabled={save.isPending}>
+              {t("budget.fin.salva")}
+            </button>
+            <button type="button" className="btn" onClick={() => setEdit(null)}>
+              {t("budget.fin.annulla")}
+            </button>
+            <ErrorNote error={save.error} />
+          </form>
+        </Td>
+      </tr>
+    );
+  return (
+    <tr className={`border-b border-hair ${c.active ? "" : "text-muted"}`}>
+      <Td>{c.name}</Td>
+      <Td mono>{c.code ?? "—"}</Td>
+      <Td mono>{c.nature.toUpperCase()}</Td>
+      <Td hide="hidden sm:table-cell">
+        {c.sourcing === "internal" ? t("budget.fin.interna") : t("budget.fin.esterna")}
+      </Td>
+      <Td right>
+        {canWrite && (
+          <span className="inline-flex gap-3">
+            <button
+              className="text-[12px] text-muted underline hover:text-fg"
+              aria-label={t("budget.fin.renameCategory", { name: c.name })}
+              onClick={() => {
+                save.reset();
+                setEdit({ name: c.name, code: c.code ?? "" });
+              }}
+            >
+              {t("budget.fin.rename")}
+            </button>
+            <button
+              className="text-[12px] text-muted underline hover:text-fg"
+              disabled={save.isPending}
+              onClick={() => save.mutate({ active: !c.active })}
+            >
+              {c.active ? t("budget.fin.deactivate") : t("budget.fin.reactivate")}
+            </button>
+          </span>
+        )}
+        {save.error ? <ErrorNote error={save.error} /> : null}
+      </Td>
+    </tr>
+  );
+}
+
+/** Un cambio: chi scrive lo toglie se è un errore; se un costo l'ha già usato, il server rifiuta e la riga dice perché. */
+function ExchangeRateRow({ x, base, canWrite }: { x: ExchangeRate; base: string; canWrite: boolean }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const drop = useMutation({
+    mutationFn: () => financeApi.deleteExchangeRate(x),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["finance", "fx"] }),
+  });
+  return (
+    <tr className="border-b border-hair">
+      <Td mono>{x.currency}</Td>
+      <Td mono>{date(x.valid_on)}</Td>
+      <Td right mono>
+        {fmtNumber(x.rate_to_base, { maximumFractionDigits: 6 })} {base}
+      </Td>
+      {canWrite && (
+        <Td right>
+          <button
+            className="text-[12px] text-muted underline hover:text-danger"
+            aria-label={t("budget.fin.removeFxOf", { currency: x.currency, date: date(x.valid_on) })}
+            disabled={drop.isPending}
+            onClick={() => drop.mutate()}
+          >
+            {t("budget.fin.removeFx")}
+          </button>
+          {drop.error ? <ErrorNote error={drop.error} /> : null}
+        </Td>
+      )}
+    </tr>
+  );
+}
+
 function StructureTab({ ov }: { ov: FinOverview }) {
   const t = useT();
   const invalidate = useInvalidate();
@@ -2994,10 +3115,6 @@ function StructureTab({ ov }: { ov: FinOverview }) {
       invalidate();
       setCat({ ...cat, name: "", code: "" });
     },
-  });
-  const toggle = useMutation({
-    mutationFn: (c: { id: string; active: boolean }) => financeApi.updateCategory(c.id, { active: c.active }),
-    onSuccess: invalidate,
   });
   const [fs, setFs] = useState("");
   const addFs = useSingleSubmission({
@@ -3110,24 +3227,7 @@ function StructureTab({ ov }: { ov: FinOverview }) {
           }
         >
           {ov.categories.map((c) => (
-            <tr key={c.id} className={`border-b border-hair ${c.active ? "" : "text-muted"}`}>
-              <Td>{c.name}</Td>
-              <Td mono>{c.code ?? "—"}</Td>
-              <Td mono>{c.nature.toUpperCase()}</Td>
-              <Td hide="hidden sm:table-cell">
-                {c.sourcing === "internal" ? t("budget.fin.interna") : t("budget.fin.esterna")}
-              </Td>
-              <Td right>
-                {w && (
-                  <button
-                    className="text-[12px] text-muted underline hover:text-fg"
-                    onClick={() => toggle.mutate({ id: c.id, active: !c.active })}
-                  >
-                    {c.active ? t("budget.fin.deactivate") : t("budget.fin.reactivate")}
-                  </button>
-                )}
-              </Td>
-            </tr>
+            <CategoryRow key={c.id} c={c} canWrite={w} />
           ))}
         </Table>
         {w && (
@@ -3173,7 +3273,7 @@ function StructureTab({ ov }: { ov: FinOverview }) {
               {t("budget.fin.add")}
             </button>
             <div className="sm:col-span-5">
-              <ErrorNote error={addCat.error ?? toggle.error} />
+              <ErrorNote error={addCat.error} />
             </div>
           </form>
         )}
@@ -3223,18 +3323,13 @@ function StructureTab({ ov }: { ov: FinOverview }) {
               <Th>{t("budget.fin.valuta")}</Th>
               <Th>{t("budget.fin.dal")}</Th>
               <Th right>{t("budget.fin.oneUnit")}</Th>
+              {w && <Th />}
             </>
           }
           empty={rates.data && rates.data.items.length === 0 ? t("budget.fin.noFx") : undefined}
         >
           {rates.data?.items.map((x) => (
-            <tr key={x.currency + x.valid_on} className="border-b border-hair">
-              <Td mono>{x.currency}</Td>
-              <Td mono>{date(x.valid_on)}</Td>
-              <Td right mono>
-                {fmtNumber(x.rate_to_base, { maximumFractionDigits: 6 })} {ov.settings.base_currency}
-              </Td>
-            </tr>
+            <ExchangeRateRow key={x.currency + x.valid_on} x={x} base={ov.settings.base_currency} canWrite={w} />
           ))}
         </Table>
         {w && (

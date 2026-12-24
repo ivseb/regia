@@ -125,6 +125,27 @@ function NewCampaign({ onDone }: { onDone: () => void }) {
     },
   });
   const campi = (fields.data?.items ?? []).map((f) => ({ value: f.key, label: f.name }));
+  const perms = useMe().data?.active_tenant?.permissions ?? [];
+  const canCreateYear = perms.includes("*") || perms.includes("finance.write");
+  // Senza un esercizio libero il modulo non si potrebbe inviare: al suo posto si dice che cosa manca e chi lo crea.
+  if (years.data && free.length === 0) {
+    const none = years.data.items.length === 0;
+    return (
+      <EmptyState
+        title={t(none ? "campaign.years.noneTitle" : "campaign.years.allUsedTitle")}
+        text={t(none ? "campaign.years.noneText" : "campaign.years.allUsedText")}
+        action={
+          canCreateYear ? (
+            <Link to="/finance" className="btn no-underline">
+              {t("campaign.years.create")}
+            </Link>
+          ) : (
+            <p className="m-0 text-[13px] text-muted">{t("campaign.years.askFinance")}</p>
+          )
+        }
+      />
+    );
+  }
   const submit = (e: FormEvent) => {
     e.preventDefault();
     create.mutate();
@@ -181,9 +202,6 @@ function NewCampaign({ onDone }: { onDone: () => void }) {
           />
         </label>
       </div>
-      {years.data && free.length === 0 && (
-        <p className="m-0 text-[13px] text-flag">{t("campaign.form.noFiscalYear")}</p>
-      )}
       <ErrorNote error={create.error} />
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary" disabled={create.isPending || !year || !title.trim()}>

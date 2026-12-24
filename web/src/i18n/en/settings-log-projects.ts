@@ -13,6 +13,7 @@ export default {
 
   "settings.audit.action.finance.settings": "Finance settings changed",
   "settings.audit.action.finance.portfolio_sync": "Portfolio synced with finance",
+  "settings.audit.action.exchange_rate.delete": "Exchange rate removed",
   "settings.audit.action.exchange_rate.set": "Exchange rate set",
   "settings.audit.action.funding_source.create": "Funding source created",
   "settings.audit.action.funding_source.update": "Funding source changed",

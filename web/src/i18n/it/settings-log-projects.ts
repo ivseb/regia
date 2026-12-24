@@ -15,6 +15,7 @@ export default {
   // il test internal/platform/audit/labels_test.go fallisce se ne manca una.
   "settings.audit.action.finance.settings": "Impostazioni della finanza modificate",
   "settings.audit.action.finance.portfolio_sync": "Portafoglio allineato alla finanza",
+  "settings.audit.action.exchange_rate.delete": "Tasso di cambio tolto",
   "settings.audit.action.exchange_rate.set": "Tasso di cambio impostato",
   "settings.audit.action.funding_source.create": "Fonte di finanziamento creata",
   "settings.audit.action.funding_source.update": "Fonte di finanziamento modificata",

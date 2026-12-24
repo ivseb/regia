@@ -274,3 +274,36 @@ func (s *Service) SetExchangeRate(ctx context.Context, tx pgx.Tx, actor engine.A
 	out := ExchangeRate{Currency: cur, ValidOn: d.Format(time.DateOnly), RateToBase: in.RateToBase}
 	return &out, s.audTyped(ctx, tx, actor, "exchange_rate.set", "exchange_rate", "", exchangeRateAudit{Currency: cur, ValidOn: out.ValidOn, RateToBase: in.RateToBase})
 }
+
+// DeleteExchangeRate toglie un cambio scritto per sbaglio. Un cambio con cui è già stato convertito un costo resta: senza,
+// il costo non si potrebbe più ricalcolare; il suo valore si corregge salvandone uno nuovo per lo stesso giorno.
+func (s *Service) DeleteExchangeRate(ctx context.Context, tx pgx.Tx, actor engine.Actor, currency, validOn string) error {
+	if err := requireWrite(actor); err != nil {
+		return err
+	}
+	cur, err := normCurrency(currency, "")
+	if err != nil {
+		return err
+	}
+	d, err := parseDate("valid_on", validOn)
+	if err != nil {
+		return err
+	}
+	q := structuresql.New(tx)
+	used, err := q.CountCostsUsingRate(ctx, structuresql.CountCostsUsingRateParams{Currency: cur, ValidOn: d})
+	if err != nil {
+		return err
+	}
+	if used > 0 {
+		return engine.InvalidParam("validation.finance.exchange_rate_in_use", "valid_on", "n", used,
+			"il cambio è già usato da costi registrati (%d): non si toglie, ma si può correggere salvando un valore nuovo per lo stesso giorno", used)
+	}
+	rate, err := q.DeleteExchangeRate(ctx, structuresql.DeleteExchangeRateParams{Currency: cur, ValidOn: d})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return engine.ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	return s.audTyped(ctx, tx, actor, "exchange_rate.delete", "exchange_rate", "", exchangeRateAudit{Currency: cur, ValidOn: d.Format(time.DateOnly), RateToBase: rate})
+}
