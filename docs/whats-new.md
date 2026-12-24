@@ -2,6 +2,14 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 24 dicembre 2026 · La configurazione dice le cose come stanno
+
+Le pagine di **Configurazione** mostrano solo ciò che si può fare davvero. Quelle dei moduli spenti spariscono, chi non ha un permesso legge a chi chiederlo e le pagine ancora vuote spiegano a che cosa servono e da dove si comincia. **Chi approva** dice chi manca e che cosa succede intanto.
+
+Un'emergenza trova sempre chi la decide: senza un comitato ristretto tocca al CAB, e senza nemmeno quello al responsabile dell'applicazione. Una richiesta affidata a un gruppo ancora vuoto arriva in **Da fare** a chi amministra. In **Finanza** le categorie si rinominano e un cambio scritto per sbaglio si toglie, se nessun costo lo usa.
+
+**Prepara le vulnerabilità** e **Collegamenti** danno lo stesso giudizio su ogni applicazione. È più severo di prima: se non si sa dove gira un'applicazione, risulta che manda solo una parte dei dati. Leggi [Prepara le vulnerabilità](vulnerability-prep.md).
+
 ## 24 dicembre 2026 · L'organizzazione in tre pagine
 
 **Configurazione → Organizzazione** ha tre schede. **Organigramma** mostra tutta la struttura in una vista sola: si cerca un reparto o una persona, si tocca un riquadro per cambiarlo, e in alto c'è scritto che cosa manca. **Persone** dice in parole che cosa può fare ciascuno. **Chi può fare che cosa** elenca le attività e chi le fa.
