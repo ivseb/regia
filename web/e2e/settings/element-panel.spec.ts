@@ -201,7 +201,7 @@ test("un dato bloccato si corregge con motivazione: si sceglie dal pannello e si
   baseURL,
 }) => {
   const { slug, req } = await ownOrg(playwright, baseURL!);
-  const lead = await addPerson(req, "lead@demo.test", "Rita Manager", ["contributor"]);
+  const lead = await addPerson(req, "lead@demo.test", "Rita Manager", ["editor"]);
   await addPerson(req, "dev@demo.test", "Dario Lettore", ["editor"]);
   await call(req, "POST", "/api/v1/org-units", { name: "Vendite", kind: "department" });
   await call(req, "POST", "/api/v1/org-units", { name: "Sinistri", kind: "department" });
