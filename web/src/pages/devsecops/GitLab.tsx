@@ -29,6 +29,7 @@ import { PageHeader } from "../../shell";
 import { ErrorNote, SectionTitle, ago, useSingleSubmission } from "../../components/ui";
 import { ConfirmButton, CopyBox, KV, MutError, SidePanel, Tag, dateTime } from "../../components/adminUi";
 import { useT } from "../../i18n/react";
+import { ToolAccess } from "../connections/ToolAccess";
 import { Trans } from "../../i18n/Trans";
 import type { Key } from "../../i18n/core";
 import { fmtNumber, fmtTime } from "../../i18n/format";
@@ -59,19 +60,22 @@ const TRIGGER: Record<GLRun["trigger"], Key> = {
 
 type Search = { tab?: GitLabTab; sel?: string; integration?: string };
 
-export function GitLabPage({ tab, sel, integration }: { tab: GitLabTab; sel?: string; integration?: string }) {
+type PageProps = { tab: GitLabTab; sel?: string; integration?: string };
+
+export function GitLabPage(p: PageProps) {
+  const t = useT();
+  return (
+    <ToolAccess path={t("gitlab.path")} title="GitLab" /* i18n-ok: nome del prodotto */>
+      <GitLabIntegrations {...p} />
+    </ToolAccess>
+  );
+}
+
+function GitLabIntegrations({ tab, sel, integration }: PageProps) {
   const t = useT();
   const navigate = useNavigate();
   const go = (s: Search) => navigate({ to: PATH, search: { tab, ...s } });
   const list = useQuery({ queryKey: ["gl-integrations"], queryFn: gitlabApi.list, refetchInterval: 10_000 });
-  if (list.error instanceof ApiError && list.error.status === 403) {
-    return (
-      <>
-        <PageHeader path={t("gitlab.path")} title="GitLab" /* i18n-ok: nome del prodotto */ />
-        <p className="px-4 text-muted md:px-7">{t("gitlab.needAdmin")}</p>
-      </>
-    );
-  }
   const items = list.data?.items ?? [];
   const current = items.find((i) => i.id === integration) ?? items[0];
   return (

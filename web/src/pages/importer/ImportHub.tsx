@@ -14,26 +14,19 @@ import { ImportPage } from "./Import";
 import { OrgImport } from "../organization/OrgImport";
 import { ImportTab as CostsImport } from "../finance/Finance";
 import { csvModel, downloadCsv, type CsvKind } from "../../configHub/csvModels";
+import { IMPORT_KINDS, importKinds, openedImport } from "../../lib/importKinds";
 
 export type ImportWhat = CsvKind;
-export const IMPORT_KINDS: ImportWhat[] = ["work", "applications", "costs", "organization"];
-
-const NEED: Record<ImportWhat, string[]> = {
-  work: ["tenant.admin"],
-  applications: ["architecture.write", "tenant.admin"],
-  costs: ["finance.write", "tenant.admin"],
-  organization: ["finance.write", "tenant.admin"],
-};
 
 export function ImportHub({ cosa, runId }: { cosa?: ImportWhat; runId?: string }) {
   const t = useT();
   const me = useMe();
-  const perms = me.data?.active_tenant?.permissions ?? [];
-  const can = (k: ImportWhat) => perms.includes("*") || NEED[k].some((p) => perms.includes(p));
-  const kinds = IMPORT_KINDS.filter(can);
   // Una esecuzione aperta resta nella procedura del lavoro, senza il selettore.
   if (runId) return <ImportPage runId={runId} />;
-  const current: ImportWhat = cosa && kinds.includes(cosa) ? cosa : (kinds[0] ?? "lavoro");
+  const perms = me.data?.active_tenant?.permissions ?? [];
+  const kinds = importKinds(perms);
+  const current = openedImport(perms, cosa);
+  if (!current) return <ImportDenied pending={!me.data} />;
   return (
     <>
       <PageHeader path={t("import.path")} title={t("import.title")} />
@@ -70,6 +63,33 @@ export function ImportHub({ cosa, runId }: { cosa?: ImportWhat; runId?: string }
           <OrgImport />
         </div>
       )}
+    </>
+  );
+}
+
+/** Nessuna importazione permessa: che cosa si può importare qui, chi lo fa e a chi chiedere. */
+function ImportDenied({ pending }: { pending: boolean }) {
+  const t = useT();
+  return (
+    <>
+      <PageHeader path={t("import.path")} title={t("import.title")} />
+      <div className="flex max-w-3xl flex-col gap-3 px-4 pb-12 md:px-7" data-testid="import-denied">
+        {pending ? (
+          <Loading />
+        ) : (
+          <>
+            <p className="m-0">{t("configHub.import.denied")}</p>
+            <ul className="m-0 flex flex-col gap-1 pl-5">
+              {IMPORT_KINDS.map((k) => (
+                <li key={k}>
+                  <strong>{t(`configHub.import.kind.${k}`)}</strong>: {t(`configHub.import.who.${k}`)}
+                </li>
+              ))}
+            </ul>
+            <p className="m-0">{t("configHub.import.ask")}</p>
+          </>
+        )}
+      </div>
     </>
   );
 }

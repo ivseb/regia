@@ -30,6 +30,7 @@ import { ErrorNote, SectionTitle, ago, useSingleSubmission } from "../../compone
 import { ConfirmButton, CopyBox, KV, MutError, SidePanel, Tag, dateTime } from "../../components/adminUi";
 import { TagSchemeQuestions } from "./TagSchemes";
 import { useT } from "../../i18n/react";
+import { ToolAccess } from "../connections/ToolAccess";
 import { Trans } from "../../i18n/Trans";
 import type { Key } from "../../i18n/core";
 import { fmtNumber, fmtTime } from "../../i18n/format";
@@ -60,19 +61,22 @@ const TRIGGER: Record<GTRun["trigger"], Key> = {
 
 type Search = { tab?: GiteaTab; sel?: string; integration?: string };
 
-export function GiteaPage({ tab, sel, integration }: { tab: GiteaTab; sel?: string; integration?: string }) {
+type PageProps = { tab: GiteaTab; sel?: string; integration?: string };
+
+export function GiteaPage(p: PageProps) {
+  const t = useT();
+  return (
+    <ToolAccess path={t("gitea.path")} title="Gitea" /* i18n-ok: nome del prodotto */>
+      <GiteaIntegrations {...p} />
+    </ToolAccess>
+  );
+}
+
+function GiteaIntegrations({ tab, sel, integration }: PageProps) {
   const t = useT();
   const navigate = useNavigate();
   const go = (s: Search) => navigate({ to: PATH, search: { tab, ...s } });
   const list = useQuery({ queryKey: ["gt-integrations"], queryFn: giteaApi.list, refetchInterval: 10_000 });
-  if (list.error instanceof ApiError && list.error.status === 403) {
-    return (
-      <>
-        <PageHeader path={t("gitea.path")} title="Gitea" /* i18n-ok: nome del prodotto */ />
-        <p className="px-4 text-muted md:px-7">{t("gitea.needAdmin")}</p>
-      </>
-    );
-  }
   const items = list.data?.items ?? [];
   const current = items.find((i) => i.id === integration) ?? items[0];
   return (

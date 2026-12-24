@@ -25,6 +25,7 @@ import { ErrorNote, SectionTitle, ago, useSingleSubmission } from "../../compone
 import { ConfirmButton, KV, MutError, SidePanel, Tag, dateTime } from "../../components/adminUi";
 import { SonarGateTag } from "./SonarQuality";
 import { useT } from "../../i18n/react";
+import { ToolAccess } from "../connections/ToolAccess";
 import { Trans } from "../../i18n/Trans";
 import type { Key } from "../../i18n/core";
 import { fmtNumber } from "../../i18n/format";
@@ -54,19 +55,22 @@ const TRIGGER: Record<string, Key> = {
 
 type Search = { tab?: SonarTab; sel?: string; integration?: string };
 
-export function SonarPage({ tab, sel, integration }: { tab: SonarTab; sel?: string; integration?: string }) {
+type PageProps = { tab: SonarTab; sel?: string; integration?: string };
+
+export function SonarPage(p: PageProps) {
+  const t = useT();
+  return (
+    <ToolAccess path={t("sonar.path")} title={TITLE}>
+      <SonarIntegrations {...p} />
+    </ToolAccess>
+  );
+}
+
+function SonarIntegrations({ tab, sel, integration }: PageProps) {
   const t = useT();
   const navigate = useNavigate();
   const go = (s: Search) => navigate({ to: PATH, search: { tab, ...s } });
   const list = useQuery({ queryKey: ["sonar-integrations"], queryFn: sonarApi.list, refetchInterval: 10_000 });
-  if (list.error instanceof ApiError && list.error.status === 403) {
-    return (
-      <>
-        <PageHeader path={t("sonar.path")} title={TITLE} />
-        <p className="px-4 text-muted md:px-7">{t("sonar.needAdmin")}</p>
-      </>
-    );
-  }
   const items = list.data?.items ?? [];
   const current = items.find((i) => i.id === integration) ?? items[0];
   return (

@@ -1,9 +1,8 @@
-// Testi dei gruppi di chiavi «gitea.path.», «gitea.needAdmin.», «gitea.newIntegration.», «gitea.sections.», «gitea.tab.», «gitea.sync.», «gitea.trigger.», «gitea.noIntegrationYet.» e altre.
+// Testi dei gruppi di chiavi «gitea.path.», «gitea.newIntegration.», «gitea.sections.», «gitea.tab.», «gitea.sync.», «gitea.trigger.», «gitea.noIntegrationYet.» e altre.
 import type { Source } from "../types";
 
 export default {
   "gitea.path": "configurazione / integrazioni / gitea",
-  "gitea.needAdmin": "Serve il permesso «Amministrare l'organizzazione» (tenant.admin).",
   "gitea.newIntegration": "Nuova integrazione",
   "gitea.sections": "Sezioni",
   "gitea.tab.integrazioni": "Integrazioni",

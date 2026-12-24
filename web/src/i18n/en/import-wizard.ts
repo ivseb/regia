@@ -3,7 +3,7 @@ import type { Translation } from "../types";
 import type it from "../it/import-wizard";
 
 export default {
-  "import.path": "SETTINGS / IMPORT",
+  "import.path": "configuration / import",
   "import.title": "Import from other tools",
   "import.noPermission": "You need the “Administer the organization” permission (tenant.admin).",
   "import.intro":

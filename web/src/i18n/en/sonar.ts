@@ -4,7 +4,6 @@ import type it from "../it/sonar";
 
 export default {
   "sonar.path": "settings / integrations / sonar",
-  "sonar.needAdmin": "You need the “Administer the organization” permission (tenant.admin).",
   "sonar.newIntegration": "New integration",
   "sonar.sections": "Sections",
   "sonar.tab.integrazioni": "Integrations",

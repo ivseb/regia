@@ -27,6 +27,7 @@ import { ErrorNote, SectionTitle, ago, useSingleSubmission } from "../../compone
 import { ConfirmButton, CopyBox, KV, MutError, SidePanel, Tag, dateTime } from "../../components/adminUi";
 import { SNChangeRow, SNIncidentRow } from "./ServiceNowRecords";
 import { useT } from "../../i18n/react";
+import { ToolAccess } from "../connections/ToolAccess";
 import { Trans } from "../../i18n/Trans";
 import type { Key } from "../../i18n/core";
 import { fmtNumber } from "../../i18n/format";
@@ -66,19 +67,22 @@ const TRIGGER: Record<SNRun["trigger"], Key> = {
 
 type Search = { tab?: ServiceNowTab; sel?: string; integration?: string };
 
-export function ServiceNowPage({ tab, sel, integration }: { tab: ServiceNowTab; sel?: string; integration?: string }) {
+type PageProps = { tab: ServiceNowTab; sel?: string; integration?: string };
+
+export function ServiceNowPage(p: PageProps) {
+  const t = useT();
+  return (
+    <ToolAccess path={t("servicenow.path")} title="ServiceNow" /* i18n-ok: nome del prodotto */>
+      <ServiceNowIntegrations {...p} />
+    </ToolAccess>
+  );
+}
+
+function ServiceNowIntegrations({ tab, sel, integration }: PageProps) {
   const t = useT();
   const navigate = useNavigate();
   const go = (s: Search) => navigate({ to: PATH, search: { tab, ...s } });
   const list = useQuery({ queryKey: ["sn-integrations"], queryFn: servicenowApi.list, refetchInterval: 10_000 });
-  if (list.error instanceof ApiError && list.error.status === 403) {
-    return (
-      <>
-        <PageHeader path={t("servicenow.path")} title="ServiceNow" /* i18n-ok: nome del prodotto */ />
-        <p className="px-4 text-muted md:px-7">{t("servicenow.needAdmin")}</p>
-      </>
-    );
-  }
   const items = list.data?.items ?? [];
   const current = items.find((i) => i.id === integration) ?? items[0];
   return (

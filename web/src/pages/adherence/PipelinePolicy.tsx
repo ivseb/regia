@@ -276,7 +276,7 @@ export function PipelinePolicyPage({ tab, from }: { tab: PolicyTab; from?: numbe
         {st.data && tab === "versions" && <VersionsTab state={st.data} />}
         {st.data && tab === "adoption" && <AdoptionTab state={st.data} />}
         {tab === "adherence" && (
-          <Suspense fallback={null}>
+          <Suspense fallback={<Loading />}>
             <Adherence />
           </Suspense>
         )}

@@ -4,7 +4,6 @@ import type it from "../it/alm";
 
 export default {
   "alm.path": "settings / integrations / alm",
-  "alm.needAdmin": "You need the «Administer the organisation» permission (tenant.admin).",
   "alm.newIntegration": "New integration",
   "alm.sections": "Sections",
   "alm.tab.integrazioni": "Integrations",

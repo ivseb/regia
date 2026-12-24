@@ -127,10 +127,11 @@ export function EaPage({
   wide?: boolean;
 }) {
   const t = useT();
+  const here = EA_TABS.find((tab) => tab.id === active)?.label ?? "ea.order.settingsShort";
   return (
     <>
       <PageHeader
-        path={`${crumbs("governance", "architecture")} / ${active}`}
+        path={`${crumbs("governance", "architecture")} / ${t(here).toLowerCase()}`}
         title={title ?? t("ea.tabs.title")}
         actions={actions}
       />

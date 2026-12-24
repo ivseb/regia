@@ -4,7 +4,6 @@ import type it from "../it/github-integration";
 
 export default {
   "github.path": "configuration / integrations / github",
-  "github.needAdmin": "You need the “Administer the organization” permission (tenant.admin).",
   "github.newIntegration": "New integration",
   "github.sections": "Sections",
   "github.tab.integrazioni": "Integrations",

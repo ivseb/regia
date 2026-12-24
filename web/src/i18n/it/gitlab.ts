@@ -1,9 +1,8 @@
-// Testi dei gruppi di chiavi «gitlab.path.», «gitlab.needAdmin.», «gitlab.newIntegration.», «gitlab.sections.», «gitlab.tab.», «gitlab.sync.», «gitlab.trigger.», «gitlab.noIntegrationYet.» e altre.
+// Testi dei gruppi di chiavi «gitlab.path.», «gitlab.newIntegration.», «gitlab.sections.», «gitlab.tab.», «gitlab.sync.», «gitlab.trigger.», «gitlab.noIntegrationYet.» e altre.
 import type { Source } from "../types";
 
 export default {
   "gitlab.path": "configurazione / integrazioni / gitlab",
-  "gitlab.needAdmin": "Serve il permesso «Amministrare l'organizzazione» (tenant.admin).",
   "gitlab.newIntegration": "Nuova integrazione",
   "gitlab.sections": "Sezioni",
   "gitlab.tab.integrazioni": "Integrazioni",

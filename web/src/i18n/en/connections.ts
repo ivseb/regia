@@ -6,6 +6,8 @@ export default {
     "Pipelines tell Regia what applications contain, what problems they have, which version runs and where. Here you see who does it, who has stopped and how to start.",
   "connections.technical":
     "For those who write pipelines: what arrives from each service, events, examples and actions",
+  "connections.toolsAdminOnly":
+    "External tools are connected by whoever administers the organization. If you need one, ask them.",
   "connections.connect": "Connect an application",
   "connections.connectThis": "Connect the pipeline",
   "connections.back": "Back to the list",

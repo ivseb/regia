@@ -2,7 +2,7 @@
 import type { Source } from "../types";
 
 export default {
-  "import.path": "CONFIGURAZIONE / IMPORT",
+  "import.path": "configurazione / importazione",
   "import.title": "Import da altri strumenti",
   "import.noPermission": "Serve il permesso «Amministrare l'organizzazione» (tenant.admin).",
   "import.intro":

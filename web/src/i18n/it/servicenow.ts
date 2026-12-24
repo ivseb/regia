@@ -1,9 +1,8 @@
-// Testi dei gruppi di chiavi «servicenow.path.», «servicenow.needAdmin.», «servicenow.newIntegration.», «servicenow.sections.», «servicenow.tab.», «servicenow.prio.», «servicenow.sync.», «servicenow.trigger.» e altre.
+// Testi dei gruppi di chiavi «servicenow.path.», «servicenow.newIntegration.», «servicenow.sections.», «servicenow.tab.», «servicenow.prio.», «servicenow.sync.», «servicenow.trigger.» e altre.
 import type { Source } from "../types";
 
 export default {
   "servicenow.path": "configurazione / integrazioni / servicenow",
-  "servicenow.needAdmin": "Serve il permesso «Amministrare l'organizzazione» (tenant.admin).",
   "servicenow.newIntegration": "Nuova integrazione",
   "servicenow.sections": "Sezioni",
   "servicenow.tab.integrazioni": "Integrazioni",

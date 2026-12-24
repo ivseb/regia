@@ -35,6 +35,7 @@ import { PageHeader } from "../../shell";
 import { ErrorNote, SectionTitle, ago, useSingleSubmission } from "../../components/ui";
 import { ConfirmButton, KV, MutError, SidePanel, Tag, dateTime } from "../../components/adminUi";
 import { useT } from "../../i18n/react";
+import { ToolAccess } from "../connections/ToolAccess";
 import { Trans } from "../../i18n/Trans";
 import type { Key } from "../../i18n/core";
 import { fmtNumber } from "../../i18n/format";
@@ -86,19 +87,22 @@ const UNIT_KIND: Record<ALMUnitKind, Key> = {
 
 type Search = { tab?: AlmTab; sel?: string; integration?: string };
 
-export function AlmPage({ tab, sel, integration }: { tab: AlmTab; sel?: string; integration?: string }) {
+type PageProps = { tab: AlmTab; sel?: string; integration?: string };
+
+export function AlmPage(p: PageProps) {
+  const t = useT();
+  return (
+    <ToolAccess path={t("alm.path")} title={TITLE}>
+      <AlmIntegrations {...p} />
+    </ToolAccess>
+  );
+}
+
+function AlmIntegrations({ tab, sel, integration }: PageProps) {
   const t = useT();
   const navigate = useNavigate();
   const go = (s: Search) => navigate({ to: PATH, search: { tab, ...s } });
   const list = useQuery({ queryKey: ["alm-integrations"], queryFn: almApi.list, refetchInterval: 10_000 });
-  if (list.error instanceof ApiError && list.error.status === 403) {
-    return (
-      <>
-        <PageHeader path={t("alm.path")} title={TITLE} />
-        <p className="px-4 text-muted md:px-7">{t("alm.needAdmin")}</p>
-      </>
-    );
-  }
   const items = list.data?.items ?? [];
   const current = items.find((i) => i.id === integration) ?? items[0];
   return (

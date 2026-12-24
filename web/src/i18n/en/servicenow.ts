@@ -4,7 +4,6 @@ import type it from "../it/servicenow";
 
 export default {
   "servicenow.path": "settings / integrations / servicenow",
-  "servicenow.needAdmin": "You need the «Administer the organisation» permission (tenant.admin).",
   "servicenow.newIntegration": "New integration",
   "servicenow.sections": "Sections",
   "servicenow.tab.integrazioni": "Integrations",

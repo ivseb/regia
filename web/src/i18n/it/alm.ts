@@ -1,9 +1,8 @@
-// Testi dei gruppi di chiavi «alm.path.», «alm.needAdmin.», «alm.newIntegration.», «alm.sections.», «alm.tab.», «alm.sync.», «alm.trigger.», «alm.noIntegrationYet.» e altre.
+// Testi dei gruppi di chiavi «alm.path.», «alm.newIntegration.», «alm.sections.», «alm.tab.», «alm.sync.», «alm.trigger.», «alm.noIntegrationYet.» e altre.
 import type { Source } from "../types";
 
 export default {
   "alm.path": "configurazione / integrazioni / alm",
-  "alm.needAdmin": "Serve il permesso «Amministrare l'organizzazione» (tenant.admin).",
   "alm.newIntegration": "Nuova integrazione",
   "alm.sections": "Sezioni",
   "alm.tab.integrazioni": "Integrazioni",

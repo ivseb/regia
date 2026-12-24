@@ -1,9 +1,8 @@
-// Testi dei gruppi di chiavi «sonar.path.», «sonar.needAdmin.», «sonar.newIntegration.», «sonar.sections.», «sonar.tab.», «sonar.sync.», «sonar.trigger.», «sonar.noIntegrationYet.» e altre.
+// Testi dei gruppi di chiavi «sonar.path.», «sonar.newIntegration.», «sonar.sections.», «sonar.tab.», «sonar.sync.», «sonar.trigger.», «sonar.noIntegrationYet.» e altre.
 import type { Source } from "../types";
 
 export default {
   "sonar.path": "configurazione / integrazioni / sonar",
-  "sonar.needAdmin": "Serve il permesso «Amministrare l'organizzazione» (tenant.admin).",
   "sonar.newIntegration": "Nuova integrazione",
   "sonar.sections": "Sezioni",
   "sonar.tab.integrazioni": "Integrazioni",

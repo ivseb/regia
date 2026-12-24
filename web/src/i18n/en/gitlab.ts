@@ -4,7 +4,6 @@ import type it from "../it/gitlab";
 
 export default {
   "gitlab.path": "configuration / integrations / gitlab",
-  "gitlab.needAdmin": "You need the “Administer the organization” permission (tenant.admin).",
   "gitlab.newIntegration": "New integration",
   "gitlab.sections": "Sections",
   "gitlab.tab.integrazioni": "Integrations",

@@ -5,6 +5,8 @@ export default {
   "connections.help":
     "Le pipeline raccontano a Regia che cosa contengono le applicazioni, che problemi hanno, che versione gira e dove. Qui si vede chi lo fa, chi ha smesso e come cominciare.",
   "connections.technical": "Per chi scrive le pipeline: che cosa arriva da ogni servizio, eventi, esempi e azioni",
+  "connections.toolsAdminOnly":
+    "Gli strumenti esterni li collega chi amministra l'organizzazione. Se te ne serve uno, chiedi a loro.",
   "connections.connect": "Collega un'applicazione",
   "connections.connectThis": "Collega la pipeline",
   "connections.back": "Torna all'elenco",

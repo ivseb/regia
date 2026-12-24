@@ -28,6 +28,7 @@ import { ConfirmButton, CopyBox, KV, MutError, SidePanel, Tag, dateTime } from "
 import { TagSchemeQuestions } from "./TagSchemes";
 import { ActionsAppSection, AppReturnNotice, AppWizard, ReadAppStatus } from "./GitHubApp";
 import { useT } from "../../i18n/react";
+import { ToolAccess } from "../connections/ToolAccess";
 import { Trans } from "../../i18n/Trans";
 import type { Key } from "../../i18n/core";
 import { fmtNumber, fmtTime } from "../../i18n/format";
@@ -61,29 +62,22 @@ type Search = { tab?: GitHubTab; sel?: string; integration?: string; app?: strin
 /** L'esito del ritorno da GitHub dopo la creazione o l'installazione di una App. */
 export type AppReturn = { app?: string; reason?: string; kind?: string };
 
-export function GitHubPage({
-  tab,
-  sel,
-  integration,
-  ret,
-}: {
-  tab: GitHubTab;
-  sel?: string;
-  integration?: string;
-  ret?: AppReturn;
-}) {
+type PageProps = { tab: GitHubTab; sel?: string; integration?: string; ret?: AppReturn };
+
+export function GitHubPage(p: PageProps) {
+  const t = useT();
+  return (
+    <ToolAccess path={t("github.path")} title="GitHub" /* i18n-ok: nome del prodotto */>
+      <GitHubIntegrations {...p} />
+    </ToolAccess>
+  );
+}
+
+function GitHubIntegrations({ tab, sel, integration, ret }: PageProps) {
   const t = useT();
   const navigate = useNavigate();
   const go = (s: Search) => navigate({ to: PATH, search: { tab, ...s } });
   const list = useQuery({ queryKey: ["gh-integrations"], queryFn: githubApi.list, refetchInterval: 10_000 });
-  if (list.error instanceof ApiError && list.error.status === 403) {
-    return (
-      <>
-        <PageHeader path={t("github.path")} title="GitHub" /* i18n-ok: nome del prodotto */ />
-        <p className="px-4 text-muted md:px-7">{t("github.needAdmin")}</p>
-      </>
-    );
-  }
   const items = list.data?.items ?? [];
   const current = items.find((i) => i.id === integration) ?? items[0];
   return (

@@ -4,7 +4,6 @@ import type it from "../it/gitea-integration";
 
 export default {
   "gitea.path": "configuration / integrations / gitea",
-  "gitea.needAdmin": "You need the “Administer the organization” permission (tenant.admin).",
   "gitea.newIntegration": "New integration",
   "gitea.sections": "Sections",
   "gitea.tab.integrazioni": "Integrations",

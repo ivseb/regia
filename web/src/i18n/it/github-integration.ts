@@ -1,9 +1,8 @@
-// Testi dei gruppi di chiavi «github.path.», «github.needAdmin.», «github.newIntegration.», «github.sections.», «github.tab.», «github.sync.», «github.trigger.», «github.noIntegrationYet.» e altre.
+// Testi dei gruppi di chiavi «github.path.», «github.newIntegration.», «github.sections.», «github.tab.», «github.sync.», «github.trigger.», «github.noIntegrationYet.» e altre.
 import type { Source } from "../types";
 
 export default {
   "github.path": "configurazione / integrazioni / github",
-  "github.needAdmin": "Serve il permesso «Amministrare l'organizzazione» (tenant.admin).",
   "github.newIntegration": "Nuova integrazione",
   "github.sections": "Sezioni",
   "github.tab.integrazioni": "Integrazioni",
