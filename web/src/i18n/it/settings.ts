@@ -339,7 +339,6 @@ export default {
   "settings.gate.releaseGate": "Gate di rilascio",
   "settings.gate.primaDelDeployLa":
     "Prima del deploy la pipeline chiede a Regia il via libera. Per ogni ambiente scegli quali regole contano e se bloccano o avvisano soltanto; accanto vedi subito cosa succederebbe per un'applicazione. Ogni risposta si registra, con i motivi.",
-  "settings.gate.rulesPerEnvironment": "Regole per ambiente",
   "settings.gate.ambienti": "Ambienti",
   "settings.gate.allOthers": "Tutti gli altri",
   "settings.gate.newEnvironment": "Nuovo ambiente",

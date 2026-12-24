@@ -12,6 +12,8 @@ import { Trans } from "../../i18n/Trans";
 import { WhoApproves } from "../whoApproves/WhoApproves";
 import { LatestChanges } from "../../configHub/LatestChanges";
 import { GateOverview } from "./GateOverview";
+import { GateSentences } from "./GateSentences";
+import type { AskedRule } from "./GateRuleEditor";
 import { needsProductionLabel } from "../../components/environments";
 import { blockingEnv, envLabel, isProductionEnv, modeName, recordDataNames } from "./gateConfigModel";
 import { PolicyEditor } from "./GatePolicyEditor";
@@ -44,13 +46,6 @@ export function GateConfigPageForm({ embedded = false }: { embedded?: boolean })
         {cfg.isPending && <Loading className="m-0 text-muted" />}
         {c && (
           <>
-            <GateOverview
-              cfg={c}
-              env={blockingEnv(
-                c,
-                c.policies.map((p) => p.environment),
-              )}
-            />
             <Environments cfg={c} />
             <Approvers cfg={c} />
             <EvidenceMap cfg={c} />
@@ -79,87 +74,108 @@ function Environments({ cfg }: { cfg: GateConfig }) {
   // Si apre sull'ambiente che blocca (la produzione), non sul primo in ordine alfabetico.
   const current = sel && all.includes(sel) ? sel : blockingEnv(cfg, all);
   const free = cfg.environments.map((e) => e.name).filter((n) => !all.includes(n));
+  const saved = cfg.policies.find((p) => p.environment === current);
+  // «Cambia» accanto a una frase apre quella regola nella modifica.
+  const [asked, setAsked] = useState<AskedRule | null>(null);
   return (
-    <section
-      id="gate-regole"
-      className="flex min-w-0 scroll-mt-4 flex-col gap-4"
-      aria-label={t("settings.gate.rulesPerEnvironment")}
-    >
-      <SectionTitle>{t("settings.gate.rulesPerEnvironment")}</SectionTitle>
-      <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label={t("settings.gate.ambienti")}>
-        {all.map((n) => {
-          const p = cfg.policies.find((x) => x.environment === n);
-          return (
-            <button
-              key={n}
-              role="tab"
-              aria-selected={n === current}
-              className={`border px-2.5 py-1 text-[13px] ${n === current ? "border-accent bg-sel font-semibold" : "border-hair"}`}
-              onClick={() => setSel(n)}
+    <>
+      <section
+        className="flex min-w-0 flex-col gap-4"
+        aria-label={t("settings.gatevista.titolo")}
+        data-testid="gate-vista"
+      >
+        <SectionTitle>{t("settings.gatevista.titolo")}</SectionTitle>
+        <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label={t("settings.gate.ambienti")}>
+          {all.map((n) => {
+            const p = cfg.policies.find((x) => x.environment === n);
+            return (
+              <button
+                key={n}
+                role="tab"
+                aria-selected={n === current}
+                className={`border px-2.5 py-1 text-[13px] ${n === current ? "border-accent bg-sel font-semibold" : "border-hair"}`}
+                onClick={() => setSel(n)}
+              >
+                {envLabel(n)}
+                <span className="ml-1.5 text-[11px] text-muted">
+                  {isProductionEnv(cfg, n) && n !== "*" && needsProductionLabel(n, true)
+                    ? `${t("settings.gatevers.produzione")} · `
+                    : ""}
+                  {p ? modeName(p.mode).toLowerCase() : t("settings.gate.newLower")}
+                </span>
+              </button>
+            );
+          })}
+          {cfg.can_edit && (
+            <form
+              className="flex items-center gap-1.5"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const n = name.trim().toLowerCase();
+                if (!n) return;
+                if (!all.includes(n)) setAdded([...added, n]);
+                setSel(n);
+                setName("");
+              }}
             >
-              {envLabel(n)}
-              <span className="ml-1.5 text-[11px] text-muted">
-                {isProductionEnv(cfg, n) && n !== "*" && needsProductionLabel(n, true)
-                  ? `${t("settings.gatevers.produzione")} · `
-                  : ""}
-                {p ? modeName(p.mode).toLowerCase() : t("settings.gate.newLower")}
-              </span>
-            </button>
-          );
-        })}
-        {cfg.can_edit && (
-          <form
-            className="flex items-center gap-1.5"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const n = name.trim().toLowerCase();
-              if (!n) return;
-              if (!all.includes(n)) setAdded([...added, n]);
-              setSel(n);
-              setName("");
-            }}
-          >
-            <input
-              className="field w-40 py-1 text-[13px]"
-              list="gate-envs"
-              aria-label={t("settings.gate.newEnvironment")}
-              placeholder={t("settings.gate.addEnvironment")}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
+              <input
+                className="field w-40 py-1 text-[13px]"
+                list="gate-envs"
+                aria-label={t("settings.gate.newEnvironment")}
+                placeholder={t("settings.gate.addEnvironment")}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+              <datalist id="gate-envs">
+                {!all.includes("*") && <option value="*">{t("settings.gate.allOtherEnvironments")}</option>}
+                {free.map((n) => (
+                  <option key={n} value={n} />
+                ))}
+              </datalist>
+              <button className="btn py-1" disabled={name.trim() === ""}>
+                {t("settings.common.add")}
+              </button>
+            </form>
+          )}
+        </div>
+        {current === null && (
+          <p className="m-0 text-muted">
+            <Trans
+              k="settings.gate.noEnvironment"
+              slots={{ example: <span className="font-mono">{t("settings.gate.prod")}</span> }}
             />
-            <datalist id="gate-envs">
-              {!all.includes("*") && <option value="*">{t("settings.gate.allOtherEnvironments")}</option>}
-              {free.map((n) => (
-                <option key={n} value={n} />
-              ))}
-            </datalist>
-            <button className="btn py-1" disabled={name.trim() === ""}>
-              {t("settings.common.add")}
-            </button>
-          </form>
+          </p>
         )}
-      </div>
-      {current === null && (
-        <p className="m-0 text-muted">
-          <Trans
-            k="settings.gate.noEnvironment"
-            slots={{ example: <span className="font-mono">{t("settings.gate.prod")}</span> }}
+        {current !== null && (
+          <GateSentences
+            env={current}
+            policy={saved}
+            onChange={cfg.can_edit ? (r) => setAsked((x) => ({ id: r.id, n: (x?.n ?? 0) + 1 })) : undefined}
           />
-        </p>
-      )}
+        )}
+        <GateOverview cfg={cfg} env={current} />
+      </section>
       {current !== null && (
-        <PolicyEditor
-          key={current}
-          cfg={cfg}
-          env={current}
-          saved={cfg.policies.find((p) => p.environment === current)}
-          onGone={() => {
-            setAdded(added.filter((a) => a !== current));
-            setSel(null);
-          }}
-        />
+        <section
+          id="gate-regole"
+          className="flex min-w-0 scroll-mt-4 flex-col gap-4"
+          aria-label={t("settings.gatevista.edit", { env: envLabel(current) })}
+        >
+          <SectionTitle>{t("settings.gatevista.edit", { env: envLabel(current) })}</SectionTitle>
+          <PolicyEditor
+            key={current}
+            cfg={cfg}
+            env={current}
+            saved={saved}
+            asked={asked}
+            onGone={() => {
+              setAdded(added.filter((a) => a !== current));
+              setSel(null);
+            }}
+          />
+        </section>
       )}
-    </section>
+    </>
   );
 }
 

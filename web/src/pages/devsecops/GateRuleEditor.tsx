@@ -1,6 +1,7 @@
+import { failsWhen } from "./gateRuleWords";
 // Una regola del gate: accesa o spenta, se blocca o avvisa, e i suoi parametri.
 import { Select } from "../../components/select";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   RULE_HELP,
   RULE_NAMES,
@@ -14,7 +15,6 @@ import {
 import { ConditionBuilder } from "../processEditor/ConditionBuilder";
 import { useT } from "../../i18n/react";
 import { tr } from "../../i18n/core";
-import { paramsText, ruleWhen } from "./gateConfigModel";
 import { CodeFindingsFields } from "./CodeFindingsFields";
 import { asNum, asStr, asList } from "./gateParams";
 import {
@@ -27,11 +27,15 @@ import {
 } from "./GateRuleFields";
 import { WindowFields } from "./GateWindowFields";
 
+/** La regola chiesta con «Cambia»: `n` cresce a ogni richiesta, così la stessa regola si riapre. */
+export type AskedRule = { id: string; n: number };
+
 export function RuleEditor({
   rule,
   cfg,
   disabled,
   startOpen = false,
+  asked = 0,
   onChange,
   onRemove,
 }: {
@@ -39,16 +43,28 @@ export function RuleEditor({
   cfg: GateConfig;
   disabled: boolean;
   startOpen?: boolean;
+  asked?: number;
   onChange: (r: GateRule) => void;
   onRemove: () => void;
 }) {
   const t = useT();
   // Una riga compatta: i parametri si aprono a richiesta; una regola appena aggiunta parte aperta.
   const [open, setOpen] = useState(startOpen);
+  const row = useRef<HTMLDivElement>(null);
+  const [seen, setSeen] = useState(0);
+  if (asked !== seen) {
+    setSeen(asked);
+    if (asked > 0) setOpen(true);
+  }
+  useEffect(() => {
+    if (asked === 0) return;
+    row.current?.scrollIntoView({ block: "center" });
+    row.current?.focus({ preventScroll: true });
+  }, [asked]);
   const p = rule.params ?? {};
   const set = (patch: Record<string, unknown>) => onChange({ ...rule, params: { ...p, ...patch } });
   return (
-    <div className="flex flex-col gap-2 border-b border-hair py-3">
+    <div ref={row} tabIndex={-1} className="flex flex-col gap-2 border-b border-hair py-3 outline-none">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <label className="flex items-center gap-2">
           <input
@@ -338,12 +354,9 @@ export function RuleEditor({
   );
 }
 
-/** La riga chiusa di una regola, a parole: «vale solo quando…» per le regole con condizione, altrimenti i suoi parametri. */
+/** La riga chiusa di una regola: quando dice no, o quando avvisa. */
 function ruleSummary(rule: GateRule): string {
-  const p = rule.params ?? {};
-  if (rule.kind === "acceptance" || rule.kind === "security_test" || rule.kind === "condition") {
-    const when = asStr(p.when).trim();
-    return when ? tr("settings.gate.appliesOnlyWhenRow", { when: ruleWhen(when) }) : tr("settings.gate.alwaysApplies");
-  }
-  return paramsText(p) || RULE_HELP[rule.kind];
+  const when = failsWhen(rule);
+  if (!when) return RULE_HELP[rule.kind];
+  return tr(rule.level === "block" ? "settings.gatevista.rowNo" : "settings.gatevista.rowWarn", { when });
 }

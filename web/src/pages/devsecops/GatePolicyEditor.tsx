@@ -24,7 +24,7 @@ import { type Change, diffFields, diffList } from "../../configHub/differences";
 import { VersionHistory } from "./GateVersions";
 import { environmentName } from "../../components/environments";
 import { MODES, appsTouched, paramsText } from "./gateConfigModel";
-import { RuleEditor } from "./GateRuleEditor";
+import { RuleEditor, type AskedRule } from "./GateRuleEditor";
 import { Preview } from "./GatePreview";
 
 const KINDS: RuleKind[] = [
@@ -44,11 +44,13 @@ export function PolicyEditor({
   cfg,
   env,
   saved,
+  asked,
   onGone,
 }: {
   cfg: GateConfig;
   env: string;
   saved?: GatePolicy;
+  asked?: AskedRule | null;
   onGone: () => void;
 }) {
   const t = useT();
@@ -142,6 +144,7 @@ export function PolicyEditor({
                 cfg={cfg}
                 disabled={!edit}
                 startOpen={fresh.current.has(r)}
+                asked={asked && r.id === asked.id ? asked.n : 0}
                 onChange={(x) => {
                   if (fresh.current.has(r)) fresh.current.add(x);
                   setRule(i, x);

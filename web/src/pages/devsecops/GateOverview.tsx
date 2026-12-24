@@ -1,59 +1,42 @@
-// «Gate di produzione: che cosa controlla»: in un posto solo ciò che
-// decide se un rilascio passa: le regole del gate, i controlli che la pipeline deve fare per classe
-// di applicazione, le scadenze delle vulnerabilità e chi approva gli override. Sola lettura: ogni
-// blocco rimanda alla pagina in cui si modifica.
+// Accanto alle regole del gate, il resto di ciò che decide un rilascio: i controlli che la pipeline deve fare per classe
+// di applicazione, le scadenze delle vulnerabilità e chi approva gli override. Sola lettura: ogni blocco rimanda alla
+// pagina in cui si modifica.
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { polApi, MODE_NAME, type Mode, type PolicyClass, type PolicyState } from "../../api/policyApi";
 import { vulnApi, type Policy as VulnPolicy, type Sev } from "../../api/vulnApi";
 import type { GateConfig, GatePolicy } from "../../api/gateApi";
-import { SectionTitle } from "../../components/ui";
 import { useT } from "../../i18n/react";
-import { envLabel, modeName, recordDataNames, ruleLine, ruleName } from "./gateConfigModel";
 
 const SEVS: Sev[] = ["critical", "high", "medium", "low"];
 
+/** Ciò che conta oltre alle regole: si legge qui e si cambia nella sua pagina. */
 export function GateOverview({ cfg, env }: { cfg: GateConfig; env: string | null }) {
-  recordDataNames(cfg.facts);
   const t = useT();
   const pipeline = useQuery({ queryKey: ["pol-policy"], queryFn: polApi.policy, retry: false });
   const vuln = useQuery({ queryKey: ["vuln-config"], queryFn: vulnApi.config, retry: false });
   const policy = env ? cfg.policies.find((p) => p.environment === env) : undefined;
   return (
-    <section
-      className="flex min-w-0 flex-col gap-4"
-      aria-label={t("settings.gatevista.titolo")}
-      data-testid="gate-vista"
-    >
-      <SectionTitle>{t("settings.gatevista.titolo")}</SectionTitle>
-      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("settings.gatevista.intro")}</p>
-      <div className="grid min-w-0 grid-cols-1 gap-x-8 gap-y-6 lg:grid-cols-2">
-        <Block
-          titolo={t("settings.gatevista.regole", { env: env ? envLabel(env) : "" })}
-          link={<a href="#gate-regole">{t("settings.gatevista.editHere")}</a>}
-        >
-          <GateRules policy={policy} env={env} />
-        </Block>
-        <Block
-          titolo={t("settings.gatevista.pipeline")}
-          link={<Link to="/settings/devsecops/policy">{t("settings.gatevista.editPipeline")}</Link>}
-        >
-          {pipeline.data ? <PipelineByClass state={pipeline.data} /> : <Vuoto query={pipeline} />}
-        </Block>
-        <Block
-          titolo={t("settings.gatevista.vulnerabilita")}
-          link={<Link to="/settings/vulnerabilities">{t("settings.gatevista.editVuln")}</Link>}
-        >
-          {vuln.data ? <VulnThresholds policy={vuln.data.policy} gate={policy} /> : <Vuoto query={vuln} />}
-        </Block>
-        <Block
-          titolo={t("settings.gatevista.approva")}
-          link={<a href="#gate-approvatori">{t("settings.gatevista.editHere")}</a>}
-        >
-          <WhoApproves cfg={cfg} policy={policy} />
-        </Block>
-      </div>
-    </section>
+    <div className="grid min-w-0 grid-cols-1 gap-x-8 gap-y-6 lg:grid-cols-3">
+      <Block
+        titolo={t("settings.gatevista.pipeline")}
+        link={<Link to="/settings/devsecops/policy">{t("settings.gatevista.editPipeline")}</Link>}
+      >
+        {pipeline.data ? <PipelineByClass state={pipeline.data} /> : <Vuoto query={pipeline} />}
+      </Block>
+      <Block
+        titolo={t("settings.gatevista.vulnerabilita")}
+        link={<Link to="/settings/vulnerabilities">{t("settings.gatevista.editVuln")}</Link>}
+      >
+        {vuln.data ? <VulnThresholds policy={vuln.data.policy} /> : <Vuoto query={vuln} />}
+      </Block>
+      <Block
+        titolo={t("settings.gatevista.approva")}
+        link={<a href="#gate-approvatori">{t("settings.gatevista.change")}</a>}
+      >
+        <WhoApproves cfg={cfg} policy={policy} />
+      </Block>
+    </div>
   );
 }
 
@@ -76,31 +59,6 @@ function Vuoto({ query }: { query: { isPending: boolean } }) {
     <p className="m-0 text-[12.5px] text-muted">
       {query.isPending ? t("settings.gatevista.carico") : t("settings.gatevista.notVisible")}
     </p>
-  );
-}
-
-function GateRules({ policy, env }: { policy?: GatePolicy; env: string | null }) {
-  const t = useT();
-  if (!env) return <p className="m-0 text-[12.5px] text-muted">{t("settings.gatevista.noEnvironment")}</p>;
-  if (!policy)
-    return <p className="m-0 text-[12.5px] text-muted">{t("settings.gatevista.noRules", { env: envLabel(env) })}</p>;
-  return (
-    <div className="flex min-w-0 flex-col gap-1.5">
-      <p className="m-0 text-[13px]">
-        <span className="font-semibold">{modeName(policy.mode)}</span>
-        <span className="text-muted"> · {t("settings.gatevista.gateMode")}</span>
-      </p>
-      {policy.mode !== "off" && (
-        <ul className="m-0 flex list-none flex-col p-0">
-          {policy.rules.map((r, i) => (
-            <li key={r.id || i} className="flex min-w-0 flex-col border-b border-hair py-1 text-[13px] last:border-b-0">
-              <span className="font-semibold">{ruleName(r)}</span>
-              <span className="text-muted [overflow-wrap:anywhere]">{ruleLine(r)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
   );
 }
 
@@ -145,10 +103,9 @@ function PipelineByClass({ state }: { state: PolicyState }) {
   );
 }
 
-/** La soglia del gate sulle vulnerabilità e le scadenze con cui le CVE vanno chiuse. */
-function VulnThresholds({ policy, gate }: { policy: VulnPolicy; gate?: GatePolicy }) {
+/** Le scadenze con cui le CVE vanno chiuse. */
+function VulnThresholds({ policy }: { policy: VulnPolicy }) {
   const t = useT();
-  const regola = gate?.rules.find((r) => r.kind === "vulnerabilities");
   const giorni = (s: Sev): string => {
     const v = Object.values(policy.matrix[s] ?? {}).filter((x): x is number => typeof x === "number");
     if (v.length === 0) return t("settings.gatevista.noDeadline");
@@ -158,12 +115,6 @@ function VulnThresholds({ policy, gate }: { policy: VulnPolicy; gate?: GatePolic
   };
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      {regola && (
-        <p className="m-0 text-[13px]">
-          <span className="font-semibold">{ruleName(regola)}</span>
-          <span className="text-muted"> · {ruleLine(regola)}</span>
-        </p>
-      )}
       <p className="m-0 text-[12.5px] text-muted">
         {policy.default ? t("settings.gatevista.defaultDeadlines") : t("settings.gatevista.scadenze")}
       </p>

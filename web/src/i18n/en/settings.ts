@@ -341,7 +341,6 @@ export default {
   "settings.gate.releaseGate": "Release gate",
   "settings.gate.primaDelDeployLa":
     "Before deploying, the pipeline asks Regia for the go-ahead. For each environment you choose which rules count and whether they block or only warn; next to it you see what would happen for an application. Every answer is recorded, with the reasons.",
-  "settings.gate.rulesPerEnvironment": "Rules by environment",
   "settings.gate.ambienti": "Environments",
   "settings.gate.allOthers": "All others",
   "settings.gate.newEnvironment": "New environment",

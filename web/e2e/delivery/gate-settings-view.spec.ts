@@ -1,5 +1,5 @@
 // Configurazione del gate e il gate nelle pagine dei rilasci:
-//  - la pagina si apre sull'ambiente che blocca (non sul primo in ordine alfabetico), con la vista «che cosa controlla»;
+//  - la pagina si apre sull'ambiente che blocca (non sul primo in ordine alfabetico), con le regole scritte a frasi;
 //  - la regola ha un nome solo, «Change autorizzato», come nel pannello;
 //  - le versioni delle regole si leggono a parole e «Torna a questa» le porta nella modifica;
 //  - «Cosa cambia» dice quante applicazioni tocca; «Ultime modifiche» non mescola le decisioni della pipeline;
@@ -43,13 +43,21 @@ test("la pagina del gate si apre sulla produzione, con la vista d'insieme, le ve
     ).toHaveAttribute("aria-selected", "false");
     await page.getByRole("tab", { name: /^Prod-e2e/ }).click();
 
-    // La vista «che cosa controlla»: regole, pipeline, vulnerabilità, chi approva; un nome solo per la regola.
+    // Le regole a frasi, poi pipeline, scadenze e chi approva; un nome solo per la regola.
     const vista = page.getByTestId("gate-vista");
-    await expect(vista).toContainText("Gate di produzione: che cosa controlla");
-    await expect(vista).toContainText("Regole del gate · ");
-    await expect(vista).toContainText("Change autorizzato");
+    await expect(vista).toContainText("Che cosa ferma un rilascio");
+    const frasi = page.getByTestId("gate-frasi");
+    await expect(frasi).toContainText("In Prod-e2e non si va se:");
+    await expect(frasi).toContainText("manca il change; oppure il change non è autorizzato");
+    await expect(frasi).toContainText("Change autorizzato");
     await expect(vista).toContainText("Controlli della pipeline, per classe di applicazione");
     await expect(vista).toContainText("Chi approva gli override");
+    // «Cambia» apre quella regola nella modifica.
+    const apri = page.getByTestId("gate-regola-apri-change_approved");
+    await expect(apri).toHaveAttribute("aria-expanded", "false");
+    await frasi.getByRole("button", { name: "Cambia la regola «Change autorizzato»" }).click();
+    await expect(apri).toHaveAttribute("aria-expanded", "true");
+    await expect(apri).toBeInViewport();
     await expect(page.getByText("Change approvato")).toHaveCount(0);
 
     // «Cosa cambia» dice anche quante applicazioni tocca.

@@ -34,7 +34,7 @@ export default {
     "Si aspetta la versione {versione} in {ambiente}: il rilascio avanza da solo quando la pipeline la dichiara.",
   "releases.pianificato.passo.no_pipeline":
     "Se per questa applicazione non c'è una pipeline, registra a mano che la versione è uscita con «Registra a mano».",
-  "releases.pianificato.passo.certify": "Il rilascio è arrivato: prepara la certificazione del change {numero}.",
+  "releases.pianificato.passo.certify": "Regia ha ricevuto la versione: prepara la certificazione del change {numero}.",
   "releases.pianificato.passo.prepara": "Prepara la certificazione",
 
   "releases.pianificato.modifica.open": "Modifica",

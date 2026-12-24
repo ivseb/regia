@@ -34,7 +34,7 @@ export default {
     "Waiting for version {versione} in {ambiente}: the release moves on by itself when the pipeline declares it.",
   "releases.pianificato.passo.no_pipeline":
     "If this application has no pipeline, record by hand that the version is out with “Record by hand”.",
-  "releases.pianificato.passo.certify": "The release has arrived: prepare the certification of change {numero}.",
+  "releases.pianificato.passo.certify": "Regia received the version: prepare the certification of change {numero}.",
   "releases.pianificato.passo.prepara": "Prepare the certification",
 
   "releases.pianificato.modifica.open": "Edit",

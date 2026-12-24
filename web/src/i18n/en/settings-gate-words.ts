@@ -54,8 +54,6 @@ export default {
   "settings.gate.param.v.request": "of the request",
   "settings.gate.openParameters": "Parameters",
   "settings.gate.closeParameters": "Close",
-  "settings.gate.appliesOnlyWhenRow": "Applies only when: {when}",
-  "settings.gate.alwaysApplies": "Always applies",
   "settings.gate.param.k.categories": "what is looked for",
   "settings.gate.param.k.require_scan": "this version must be analysed",
   "settings.gate.param.v.secret": "passwords and keys",
