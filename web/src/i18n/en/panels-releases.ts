@@ -127,6 +127,7 @@ export default {
   "panels.rel.sum": { one: "One release in progress.", other: "{count} releases in progress." },
   "panels.rel.sumNone": "No release in progress.",
   "panels.rel.nothing": "No release with these filters.",
+  "panels.rel.moreOf": "Show {count} more of {total}",
   "panels.rel.more": { one: "Show one more", other: "Show {count} more" },
   "panels.rel.findHint": "Component, version or change",
   "panels.rel.mineAll": "All",

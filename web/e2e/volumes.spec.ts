@@ -88,8 +88,18 @@ for (const path of [
     });
     const start = Date.now();
     await page.goto(path, { waitUntil: "domcontentloaded" });
-    await expect(page.locator('[data-testid="page-controls"]:visible').first()).toBeVisible({ timeout: 30000 });
+    // I rilasci in corso sono divisi per chi deve muoversi e ne aprono cinquanta per volta; le altre pagine hanno le pagine.
+    const more = page.getByTestId("turn-approve").getByRole("button", { name: /^Mostra altri 50 di \d+$/ });
+    const ready = path === "/releases" ? more : page.locator('[data-testid="page-controls"]:visible').first();
+    await expect(ready).toBeVisible({ timeout: 30000 });
     await page.waitForLoadState("networkidle");
+    if (path === "/releases") {
+      const rows = page.getByTestId("turn-approve").getByRole("heading", { level: 3 });
+      const before = await rows.count();
+      await more.click();
+      await expect(rows).toHaveCount(before + 50);
+      await page.waitForLoadState("networkidle");
+    }
     const nodes = await page.locator("main *").count();
     expect(nodes).toBeLessThan(6000);
     const ms = Date.now() - start;

@@ -130,6 +130,7 @@ export default {
   "panels.rel.sum": { one: "Un rilascio in corso.", other: "{count} rilasci in corso." },
   "panels.rel.sumNone": "Nessun rilascio in corso.",
   "panels.rel.nothing": "Nessun rilascio con questi filtri.",
+  "panels.rel.moreOf": "Mostra altri {count} di {total}",
   "panels.rel.more": { one: "Mostra un altro", other: "Mostra altri {count}" },
   "panels.rel.findHint": "Componente, versione o change",
   "panels.rel.mineAll": "Tutti",
