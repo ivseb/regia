@@ -39,7 +39,7 @@ import { tr, type Key } from "../../i18n/core";
 import { Trans } from "../../i18n/Trans";
 import { crumbs } from "../../lib/crumbs";
 import { EmptyState } from "../../components/emptyState";
-import { GrcTabs, subTabClass } from "../../components/portfolio-ui";
+import { GrcTabs, subTabActive, subTabClass } from "../../components/portfolio-ui";
 import { CreateAssistant } from "../ai/CreateAssistant";
 import { ServiceNowProposals } from "../devsecops/ServiceNowRecords";
 import { servicenowApi, type SNProposal } from "../../api/servicenowApi";
@@ -90,6 +90,7 @@ export function RisksPage({ tab: asked }: { tab: RiskTab }) {
                 aria-selected={tab === t.id}
                 to="/risks"
                 search={{ tab: t.id === "dashboard" || (!dashboard && t.id === "risks") ? undefined : t.id }}
+                activeOptions={subTabActive}
                 className={subTabClass(tab === t.id)}
               >
                 {t.label}

@@ -15,6 +15,12 @@ import { Altro } from "./tidy";
 
 const under = (path: string, base: string) => path === base || path.startsWith(base + "/");
 
+/**
+ * Per i link delle schede la cui prima voce toglie `tab` dall'indirizzo: senza, il router la considera la pagina
+ * attuale anche quando è aperta un'altra scheda, e se ne vedono due evidenziate.
+ */
+export const subTabActive = { explicitUndefined: true };
+
 /** La classe di una scheda di sezione dentro la riga delle pagine (`sub` di PageTabs). */
 export const subTabClass = (on: boolean) =>
   `touch-44 inline-flex shrink-0 items-center whitespace-nowrap pb-2 no-underline ${on ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`;

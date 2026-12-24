@@ -23,7 +23,7 @@ import { Dialog } from "../../components/work-ui";
 import { Countdown, dateTime, fromLocalInput, toLocalInput } from "../../components/riskUi";
 import { DpiaDialog, DpiaTab, TreatmentDialog, TreatmentsTab, emptyTreatment, useTreatments } from "./PrivacyRegister";
 import { Block, Check, DataBadges, DpiaBadge, Empty, IssueBadge, TField } from "./privacy-ui";
-import { GrcTabs, subTabClass } from "../../components/portfolio-ui";
+import { GrcTabs, subTabActive, subTabClass } from "../../components/portfolio-ui";
 
 export type PrivacyTab = "overview" | "processing" | "dpia" | "breaches" | "flows";
 const TABS: PrivacyTab[] = ["overview", "processing", "dpia", "breaches", "flows"];
@@ -58,6 +58,7 @@ export function PrivacyPage({ tab }: { tab: PrivacyTab }) {
                 search={{ tab: k === "overview" ? undefined : k }}
                 role="tab"
                 aria-selected={tab === k}
+                activeOptions={subTabActive}
                 className={subTabClass(tab === k)}
               >
                 {t(`governance.privacy.tab.${k}`)}

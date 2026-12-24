@@ -42,7 +42,7 @@ import { crumbs } from "../../lib/crumbs";
 import { ConditionBuilder } from "../processEditor/ConditionBuilder";
 import type { CondCount } from "../../api/configHubApi";
 import type { FactInfo } from "../../api";
-import { GrcTabs, subTabClass } from "../../components/portfolio-ui";
+import { GrcTabs, subTabActive, subTabClass } from "../../components/portfolio-ui";
 import { RequirementControlActions } from "./ComplianceSections";
 
 export type ComplianceTab =
@@ -160,6 +160,7 @@ function ComplianceView({ search, admin }: { search: ComplianceSearch; admin: bo
                 search={{ tab: k === "overview" ? undefined : k }}
                 role="tab"
                 aria-selected={tab === k}
+                activeOptions={subTabActive}
                 className={subTabClass(tab === k)}
               >
                 {TAB_LABELS[k]}

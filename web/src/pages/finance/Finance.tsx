@@ -48,7 +48,7 @@ import {
   sourceLabel,
   statusLabel,
 } from "../../components/finance-ui";
-import { FinanceTabs, subTabClass } from "../../components/portfolio-ui";
+import { FinanceTabs, subTabActive, subTabClass } from "../../components/portfolio-ui";
 import { WithdrawApproval } from "../approvals/WithdrawApproval";
 import { OpenApproval, BudgetChiDecide } from "../budget/BudgetChiDecide";
 import { COST_TYPES, ElementPick } from "../budget/ElementPick";
@@ -78,6 +78,7 @@ export function Finance({ tab, richiesta }: { tab: FinTab; richiesta?: string })
                 search={{ tab: k === "budget" ? undefined : k, request: richiesta }}
                 role="tab"
                 aria-selected={tab === k}
+                activeOptions={subTabActive}
                 className={subTabClass(tab === k)}
               >
                 {t(`budget.fin.tab.${k}`)}
