@@ -74,7 +74,11 @@ export default {
   "waivers.classes.emptyTitle": "Nessuna classe",
   "waivers.classes.emptyText": "Aggiungi una classe per fissare durata e rinnovi massimi.",
   "waivers.classes.emptyTextRead": "Le crea chi gestisce i processi o la sicurezza.",
-  "waivers.classes.summary": "fino a {days} giorni, {renewals} rinnovi, preavviso {notice} giorni",
+  "waivers.classes.summary": {
+    zero: "fino a {days} giorni, senza rinnovi, preavviso {notice} giorni",
+    one: "fino a {days} giorni, un rinnovo, preavviso {notice} giorni",
+    other: "fino a {days} giorni, {count} rinnovi, preavviso {notice} giorni",
+  },
   "waivers.classes.archived": "Archiviata",
   "waivers.classes.new": "Nuova classe",
   "waivers.classes.save": "Salva la classe",

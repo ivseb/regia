@@ -83,6 +83,16 @@ test("chi gestisce il portale ne cambia il benvenuto", async ({ page, playwright
   }
 });
 
+test("una valutazione che si apre dopo un'altra la chiama per nome", async ({ page, playwright, baseURL }) => {
+  const { slug, req } = await newOrg(playwright, baseURL!);
+  await call(req, "POST", "/api/v1/setup/start", { choice: "regulated", finance: true });
+  await login(page, "admin", slug);
+  await page.goto("/settings/assessments");
+  const after = page.getByTestId("quando-si-apre-regola").filter({ hasText: "si conclude la valutazione" });
+  await expect(after.first()).toBeVisible();
+  await expect(after.filter({ hasText: /«[a-z]+_[a-z_]+»/ })).toHaveCount(0);
+});
+
 test("chi gestisce le valutazioni non trova «Coinvolgi un team» e legge le regole a parole", async ({
   page,
   playwright,

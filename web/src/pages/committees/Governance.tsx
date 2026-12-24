@@ -415,7 +415,7 @@ function MeetingList({ items, empty }: { items: MeetingSummary[]; empty: string 
             className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2 text-fg no-underline hover:bg-sel/50"
           >
             <span className="w-36 shrink-0 font-mono text-[12.5px] tabular">{dayTime(m.scheduled_at)}</span>
-            <span className="min-w-0 flex-1">
+            <span className="min-w-0 grow basis-full sm:basis-0">
               {/* una seduta senza titolo si chiama come il suo organo (la data sta già accanto). */}
               <span className="font-semibold">{m.title.trim() || m.body}</span>{" "}
               {m.title.trim() && <span className="text-[12px] text-muted">{m.body}</span>}

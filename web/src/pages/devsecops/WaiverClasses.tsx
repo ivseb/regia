@@ -96,7 +96,7 @@ export function DerogheClassiPage() {
               <span className="font-semibold">{c.name}</span>
               <span className="font-mono text-[12px] text-muted">{c.key}</span>
               <span className="text-[12.5px] text-muted">
-                {t("waivers.classes.summary", { days: c.max_days, renewals: c.max_renewals, notice: c.notice_days })}
+                {t("waivers.classes.summary", { days: c.max_days, count: c.max_renewals, notice: c.notice_days })}
               </span>
               {c.archived && (
                 <span className="border border-hair px-1.5 text-[11px] text-muted">

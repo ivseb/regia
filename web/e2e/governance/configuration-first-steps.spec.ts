@@ -130,6 +130,7 @@ test("classi di deroga: chi non le gestisce le legge senza comandi", async ({ pa
   await page.goto("/settings/waivers");
   const first = page.getByTestId("deroghe-classe").filter({ hasText: name });
   await expect(first).toBeVisible();
+  await expect(first).toContainText("un rinnovo");
   await expect(page.getByTestId("deroghe-classe-nuova")).toHaveCount(0);
   await first.getByRole("button").first().click();
   await expect(page.getByTestId("deroghe-classe-editor")).toBeVisible();
@@ -157,4 +158,28 @@ test("conformità e rischi: ogni impostazione sta nella sua pagina, con parole l
   await expect(entry.getByText("security", { exact: true })).toHaveCount(0);
   await expect(entry.getByText("Sicurezza", { exact: true })).toHaveCount(0);
   await shot(page, "catalogo-nuovo");
+});
+
+test("da telefono il titolo di una seduta non finisce sotto il conto delle decisioni", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, "admin");
+  const { items } = await call<{ items: { id: string; archived: boolean }[] }>(
+    page.request,
+    "GET",
+    "/api/v1/governance/bodies",
+  );
+  const m = await call<{ id: string }>(page.request, "POST", "/api/v1/governance/meetings", {
+    body_id: items.find((b) => !b.archived)!.id,
+    title: uniq("Comitato straordinario investimenti"),
+    scheduled_at: new Date(Date.now() + 5 * 86_400_000).toISOString(),
+    location: "",
+    link: "",
+    propose: false,
+  });
+  await page.goto("/governance");
+  const row = page.locator(`a[href="/governance/meetings/${m.id}"]`).first();
+  await expect(row).toBeVisible();
+  const title = (await row.getByText(/Comitato straordinario/).boundingBox())!;
+  const count = (await row.getByText(/decisi/).boundingBox())!;
+  expect(title.y + title.height).toBeLessThanOrEqual(count.y + 1);
 });

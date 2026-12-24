@@ -74,7 +74,11 @@ export default {
   "waivers.classes.emptyTitle": "No classes",
   "waivers.classes.emptyText": "Add a class to set the maximum duration and renewals.",
   "waivers.classes.emptyTextRead": "Whoever manages processes or security creates them.",
-  "waivers.classes.summary": "up to {days} days, {renewals} renewals, {notice} days' notice",
+  "waivers.classes.summary": {
+    zero: "up to {days} days, no renewals, {notice} days' notice",
+    one: "up to {days} days, one renewal, {notice} days' notice",
+    other: "up to {days} days, {count} renewals, {notice} days' notice",
+  },
   "waivers.classes.archived": "Archived",
   "waivers.classes.new": "New class",
   "waivers.classes.save": "Save the class",

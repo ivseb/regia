@@ -315,7 +315,9 @@ function WhenOpens({ type, cfg }: { type: ReviewType; cfg: Config }) {
   // I tipi per progetto e work package si aprono dai processi del progetto, gli altri da quelli della richiesta.
   const onProject = type.scope === "project" || type.scope === "work_package";
   const procTypes: [string, string] = onProject ? ["project", "work_package"] : ["business_request", "impact"];
-  const names = useFactNames(procTypes);
+  const facts = useFactNames(procTypes);
+  // Una regola può partire dalla fine di un'altra valutazione: anche quella si legge con il suo nome.
+  const names: Names = { ...facts, reviewTypes: refs.reviewTypes };
   // La regola si scrive nel processo: la aggiunge chi può cambiarne almeno uno.
   const me = useMe().data;
   const canRule = managesAll(me, "processes") || managesAny(me, "processes");
