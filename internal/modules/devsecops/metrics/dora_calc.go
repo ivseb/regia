@@ -153,6 +153,17 @@ type doraData struct {
 // loadDora legge i deploy di produzione e gli incidenti nell'intervallo [from, to). Se appID
 // non è vuoto, solo quelli dell'applicazione.
 func loadDora(ctx context.Context, tx pgx.Tx, from, to time.Time, appID string) (*doraData, error) {
+	d, err := loadDoraRows(ctx, tx, from, to, appID)
+	if err != nil {
+		return nil, err
+	}
+	// Deploy dei connettori e dei rilasci per la stessa versione: si conta una volta.
+	d.deploys = dedupeDeploys(d.deploys)
+	return d, nil
+}
+
+// loadDoraRows è loadDora con i deploy così come sono registrati, doppioni compresi.
+func loadDoraRows(ctx context.Context, tx pgx.Tx, from, to time.Time, appID string) (*doraData, error) {
 	d := &doraData{apps: map[string]*appInfo{}, appNames: map[string]string{}}
 	// Applicazioni: team owner e asset che le compongono.
 	q := metricssql.New(tx)
@@ -184,8 +195,6 @@ func loadDora(ctx context.Context, tx pgx.Tx, from, to time.Time, appID string) 
 	for _, r := range deploys {
 		d.deploys = append(d.deploys, doraDeployRow(r, d.apps))
 	}
-	// Deploy dei connettori e dei rilasci per la stessa versione: si conta una volta.
-	d.deploys = dedupeDeploys(d.deploys)
 	// Incidenti collegati ad applicazioni o asset.
 	incidents, err := q.DoraIncidents(ctx, metricssql.DoraIncidentsParams{AppType: architecture.AppType, AssetType: architecture.AssetType,
 		RelImpacts: doraRelImpacts, FromAt: from.Add(-90 * 24 * time.Hour), ToAt: to})

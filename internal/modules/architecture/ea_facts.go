@@ -20,11 +20,62 @@ import (
 	"regia/internal/modules/architecture/internal/archsql"
 )
 
-// appDependents conta le applicazioni (in esercizio o no, non cancellate) che dipendono
-// da id, a tutti i livelli e direttamente.
-func appDependents(ctx context.Context, tx pgx.Tx, id string) (all, direct int, err error) {
-	n, err := archsql.New(tx).AppDependents(ctx, id)
-	return int(n.Total), int(n.Direct), err
+// dependencyNet è la rete «chi dipende da chi» tra gli elementi dell'architettura, con le applicazioni visibili.
+type dependencyNet struct {
+	dependents map[string][]string
+	apps       map[string]bool
+}
+
+type sharedNet struct{}
+
+// loadDependencyNet legge la rete: chi calcola i fatti di molte applicazioni di fila la legge una volta sola.
+func loadDependencyNet(ctx context.Context, tx pgx.Tx) (*dependencyNet, error) {
+	return engine.SharedRead(ctx, sharedNet{}, func() (*dependencyNet, error) {
+		q := archsql.New(tx)
+		edges, err := q.DependencyEdges(ctx)
+		if err != nil {
+			return nil, err
+		}
+		apps, err := q.VisibleApplicationIDs(ctx)
+		if err != nil {
+			return nil, err
+		}
+		n := &dependencyNet{dependents: map[string][]string{}, apps: make(map[string]bool, len(apps))}
+		for _, e := range edges {
+			n.dependents[e.Dependency] = append(n.dependents[e.Dependency], e.Dependent)
+		}
+		for _, id := range apps {
+			n.apps[id] = true
+		}
+		return n, nil
+	})
+}
+
+// count conta le applicazioni (in esercizio o no, non cancellate) che dipendono da id, a tutti i livelli e
+// direttamente. Si passa anche per ciò che non è un'applicazione; un elemento già visto non si ripercorre,
+// così i cicli terminano.
+func (n *dependencyNet) count(id string) (all, direct int) {
+	seen := map[string]bool{id: true}
+	for level, first := []string{id}, true; len(level) > 0; first = false {
+		var next []string
+		for _, from := range level {
+			for _, d := range n.dependents[from] {
+				if seen[d] {
+					continue
+				}
+				seen[d] = true
+				next = append(next, d)
+				if n.apps[d] {
+					all++
+					if first {
+						direct++
+					}
+				}
+			}
+		}
+		level = next
+	}
+	return all, direct
 }
 
 type appEA struct {
@@ -37,11 +88,12 @@ type appEA struct {
 }
 
 func loadAppEA(ctx context.Context, tx pgx.Tx, id string) (*appEA, error) {
-	a := &appEA{}
-	var err error
-	if a.dependents, a.direct, err = appDependents(ctx, tx, id); err != nil {
+	net, err := loadDependencyNet(ctx, tx)
+	if err != nil {
 		return nil, err
 	}
+	a := &appEA{}
+	a.dependents, a.direct = net.count(id)
 	q := archsql.New(tx)
 	caps, err := q.SupportedCapabilities(ctx, id)
 	if err != nil {
@@ -121,22 +173,21 @@ func (s *Service) eaRequestFacts(ctx context.Context, tx pgx.Tx, el *engine.Elem
 	if err != nil || len(apps) == 0 {
 		return err
 	}
-	max := 0
-	for _, id := range apps {
-		n, _, err := appDependents(ctx, tx, id)
-		if err != nil {
-			return err
-		}
-		if n > max {
-			max = n
-		}
+	net, err := loadDependencyNet(ctx, tx)
+	if err != nil {
+		return err
 	}
-	f.Set("max_dependents", max)
+	most := 0
+	for _, id := range apps {
+		n, _ := net.count(id)
+		most = max(most, n)
+	}
+	f.Set("max_dependents", most)
 	return nil
 }
 
 func registerEA(s *Service, eng *engine.Service) {
-	eng.Facts(AppType, s.eaAppFacts)
+	eng.Facts(AppType, s.eaAppFacts, "capability", "dependents", "direct_dependents", "depends_on", "time", "end_of_support_days")
 	eng.Facts(ImpactType, s.eaImpactFacts)
 	eng.Facts(RequestType, s.eaRequestFacts)
 	times := []string{"tolerate", "invest", "migrate", "eliminate"}

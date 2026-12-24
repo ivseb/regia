@@ -9,6 +9,62 @@ import (
 	"context"
 )
 
+const elementsForFacts = `-- name: ElementsForFacts :many
+select e.id, coalesce(e.ref, '')::text as ref, e.title, t.key as type_key, t.name as type_name, s.key as space_key,
+       coalesce(o.name, '')::text as state, coalesce(o.category, '')::text as state_category
+from elements e
+join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
+join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
+left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
+where e.id = any($1::uuid[]) and t.key = $2::text and e.deleted_at is null
+order by e.number
+`
+
+type ElementsForFactsParams struct {
+	Ids     []string
+	TypeKey string
+}
+
+type ElementsForFactsRow struct {
+	ID            string
+	Ref           string
+	Title         string
+	TypeKey       string
+	TypeName      string
+	SpaceKey      string
+	State         string
+	StateCategory string
+}
+
+func (q *Queries) ElementsForFacts(ctx context.Context, arg ElementsForFactsParams) ([]ElementsForFactsRow, error) {
+	rows, err := q.db.Query(ctx, elementsForFacts, arg.Ids, arg.TypeKey)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ElementsForFactsRow{}
+	for rows.Next() {
+		var i ElementsForFactsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Ref,
+			&i.Title,
+			&i.TypeKey,
+			&i.TypeName,
+			&i.SpaceKey,
+			&i.State,
+			&i.StateCategory,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listEnumOptionNames = `-- name: ListEnumOptionNames :many
 select name from options where option_set_id = $1::uuid and not archived order by ordinal
 `

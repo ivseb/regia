@@ -6,6 +6,10 @@ Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida 
 
 **Configurazione → Inizia da qui** non ha più schede. La prima volta chiede come volete lavorare e prepara da sola processi, comitati e norme, dopo averti fatto vedere che cosa cambia. Poi mostra un solo elenco: in alto che cosa fare adesso e perché, sotto tutto il resto con il suo stato. Ciò che non serve si mette da parte. L'ultimo passo prova l'iter con una richiesta finta. Chi amministra già un'altra organizzazione può partire dalla sua configurazione con **Come un'altra mia organizzazione**: persone, permessi, lavoro, budget e collegamenti esterni non si copiano. Le deleghe stanno in **Persone e accessi → Ruoli → Deleghe**. Chi ha DORA attiva non la perde più aggiungendo un altro punto di partenza. Leggi [Dal primo avvio al gruppo pilota](first-setup.md#chi-amministra-lorganizzazione).
 
+## 24 dicembre 2026 · Provare una regola di Conformità senza aspettare
+
+In **Conformità → Applicabilità** la prova di una condizione dice in un paio di secondi a quante applicazioni si applica, anche quando sono centinaia. Prima poteva servire più di mezzo minuto. Le applicazioni trovate sono le stesse.
+
 ## 24 dicembre 2026 · Un rilascio si può installare o no, e perché
 
 **Rilasci e certificazioni** si apre in un paio di secondi anche con migliaia di rilasci e li divide per chi deve muoversi: da finire, da approvare, da installare, da preparare. Ogni riga dice che cosa fare. La pagina di un rilascio comincia con una frase sola: si può installare, oppure no e per quale regola.

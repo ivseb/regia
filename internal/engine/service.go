@@ -47,8 +47,8 @@ func New() *Service {
 	s := newService()
 	*s.coreService = core.Service{Hooks: core.Hooks{
 		Guards:      map[string]core.GuardFunc{},
-		Facts:       map[string][]core.FactsFunc{},
-		ModuleFacts: map[string][]core.FactsFunc{},
+		Facts:       map[string][]core.FactsSource{},
+		ModuleFacts: map[string][]core.FactsSource{},
 		Actions:     map[string]core.ActionDef{},
 		Linked:      map[string][]core.LinkedFunc{},
 	}}

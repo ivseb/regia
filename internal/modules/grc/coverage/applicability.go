@@ -96,54 +96,6 @@ func (s *Service) ResolveScope(ctx context.Context, tx pgx.Tx, kind, target stri
 	return Scope{}, engine.InvalidValue("scope", "perimetro non ammesso (%s)", strings.Join(scopeKinds, ", "))
 }
 
-// scopedFacts è un perimetro con i suoi fatti.
-type scopedFacts struct {
-	Scope
-	facts engine.Facts
-}
-
-// scopesOf elenca i perimetri di un tipo con i fatti, per valutare le regole.
-func (s *Service) scopesOf(ctx context.Context, tx pgx.Tx, kind string, st *core.Settings) ([]scopedFacts, error) {
-	var out []scopedFacts
-	switch kind {
-	case "legal_entity":
-		rows, err := grcsql.New(tx).LegalEntityScopes(ctx)
-		if err != nil {
-			return nil, err
-		}
-		for _, sc := range rows {
-			f := engine.Facts{}
-			f.Set("name", sc.Name)
-			f.Set("code", sc.Code)
-			f.Set("type", "legal_entity", "entità legale")
-			out = append(out, scopedFacts{Scope{Kind: kind, ID: sc.ID, Key: sc.Code, Name: sc.Name}, f})
-		}
-		return out, nil
-	case "application", "process":
-		types := []string{core.AppType}
-		if kind == "process" {
-			types = st.ProcessTypes
-		}
-		ids, err := grcsql.New(tx).ScopeElementIDs(ctx, types)
-		if err != nil {
-			return nil, err
-		}
-		for _, id := range ids {
-			el, err := s.Eng.Get(ctx, tx, core.SysActor, id)
-			if err != nil {
-				return nil, err
-			}
-			f, err := s.Eng.ElementFacts(ctx, tx, el)
-			if err != nil {
-				return nil, err
-			}
-			out = append(out, scopedFacts{Scope{Kind: kind, ID: el.ID, Key: el.Key, Name: el.Title}, f})
-		}
-		return out, nil
-	}
-	return nil, nil
-}
-
 // ---------------------------------------------------------------------
 // Regole
 
@@ -393,7 +345,7 @@ func (s *Service) Preview(ctx context.Context, tx pgx.Tx, actor engine.Actor, sc
 	if err != nil {
 		return nil, err
 	}
-	scs, err := s.scopesOf(ctx, tx, scope, st)
+	scs, err := s.scopesOf(ctx, tx, scope, st, cond.Keys())
 	if err != nil {
 		return nil, err
 	}
@@ -438,6 +390,10 @@ func (s *Service) Recompute(ctx context.Context, tx pgx.Tx, actor engine.Actor) 
 	if err != nil {
 		return nil, err
 	}
+	keys := map[string][]string{} // perimetro → fatti usati dalle sue regole
+	for _, r := range rules {
+		keys[r.in.Scope] = append(keys[r.in.Scope], r.cond.Keys()...)
+	}
 	cache := map[string][]scopedFacts{}
 	var reqIDs, ctrlIDs, kinds, targets, ruleKeys []string
 	for _, r := range rules {
@@ -446,7 +402,7 @@ func (s *Service) Recompute(ctx context.Context, tx pgx.Tx, actor engine.Actor) 
 		}
 		scs, ok := cache[r.in.Scope]
 		if !ok {
-			if scs, err = s.scopesOf(ctx, tx, r.in.Scope, st); err != nil {
+			if scs, err = s.scopesOf(ctx, tx, r.in.Scope, st, keys[r.in.Scope]); err != nil {
 				return nil, err
 			}
 			cache[r.in.Scope] = scs

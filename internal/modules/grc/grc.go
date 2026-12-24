@@ -41,7 +41,7 @@ func Register(eng *engine.Service) *Service {
 		 where ev.status = 'valid' and ev.valid_until > now() - interval '30 days'
 		 group by g.control_element_id`)
 	eng.Facts(core.ControlType, s.ControlFacts)
-	eng.Facts(core.AppType, s.AppFacts)
+	eng.Facts(core.AppType, s.AppFacts, "regulations")
 	eng.FactModule(core.AppType, modules.GRC, "regulations")
 	eng.InputFacts(core.ControlType, "owner", "frequency", "effectiveness")
 	eng.DescribeFacts(core.ControlType,

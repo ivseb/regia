@@ -29,7 +29,7 @@ func (s *Service) RegisterVuln(eng *engine.Service) {
 		Source: `select application_element_id as element_id, due_at as v from findings
 			where stage in ` + OpenStages + ` and due_at is not null and application_element_id is not null`,
 	})
-	eng.Facts(architecture.AppType, s.vulnAppFacts)
+	eng.Facts(architecture.AppType, s.vulnAppFacts, "vuln_overdue", "vuln_due_soon", "vuln_exceptions")
 	eng.Facts(architecture.RequestType, s.vulnRequestFacts)
 	eng.DescribeFacts(architecture.AppType,
 		engine.FactInfo{Key: "vuln_overdue", Name: "Vulnerabilità da correggere oltre la scadenza", Kind: "number", Example: "0"},

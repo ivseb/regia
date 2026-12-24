@@ -3,6 +3,7 @@ package facts
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -12,15 +13,19 @@ import (
 	"regia/internal/platform/sqlval"
 )
 
-// Facts registra il fornitore di fatti di un modulo per un tipo di elemento.
-func (s *Service) Facts(typeKey string, fn core.FactsFunc) {
-	s.Hooks.Facts[typeKey] = append(s.Hooks.Facts[typeKey], fn)
+// Facts registra il fornitore di fatti di un modulo per un tipo di elemento. keys, se indicati, sono i soli fatti
+// che fn produce: chi ne chiede altri (WithFactKeys) non lo interroga.
+func (s *Service) Facts(typeKey string, fn core.FactsFunc, keys ...string) {
+	for i, k := range keys {
+		keys[i] = strings.ToLower(k)
+	}
+	s.Hooks.Facts[typeKey] = append(s.Hooks.Facts[typeKey], core.FactsSource{Keys: keys, Fn: fn})
 }
 
 // FactsModule registra il fornitore di fatti per tutti i tipi di un modulo che non ne hanno di
 // propri (registrati per chiave con Facts): vale anche per i tipi creati dopo dall'editor.
 func (s *Service) FactsModule(module string, fn core.FactsFunc) {
-	s.Hooks.ModuleFacts[module] = append(s.Hooks.ModuleFacts[module], fn)
+	s.Hooks.ModuleFacts[module] = append(s.Hooks.ModuleFacts[module], core.FactsSource{Fn: fn})
 }
 
 // ElementFacts raccoglie i fatti su cui si valutano condizioni, gate e regole:
@@ -29,6 +34,8 @@ func (s *Service) FactsModule(module string, fn core.FactsFunc) {
 //     chiave e titolo, importi in unità con la valuta in <chiave>.valuta);
 //   - i ruoli sull'elemento: ruolo.<chiave> = nomi dei titolari;
 //   - i fatti del modulo del tipo.
+//
+// In un contesto di WithFactKeys bastano i fatti chiesti: ruoli e moduli che non servono non si leggono.
 func (s *Service) ElementFacts(ctx context.Context, tx pgx.Tx, el *core.Element) (core.Facts, error) {
 	f := core.Facts{}
 	f.Set("type", el.TypeKey, el.TypeName)
@@ -37,7 +44,7 @@ func (s *Service) ElementFacts(ctx context.Context, tx pgx.Tx, el *core.Element)
 	f.Set("category", el.StateCategory)
 	f.Set("space", el.SpaceKey)
 	if len(el.Fields) > 0 {
-		defs, err := fields.LoadTypeFields(ctx, tx, el.TypeID)
+		defs, err := core.SharedRead(ctx, typeFields{el.TypeID}, func() ([]fields.FieldDef, error) { return fields.LoadTypeFields(ctx, tx, el.TypeID) })
 		if err != nil {
 			return nil, err
 		}
@@ -45,29 +52,44 @@ func (s *Service) ElementFacts(ctx context.Context, tx pgx.Tx, el *core.Element)
 			return nil, err
 		}
 	}
-	holders, err := processsql.New(tx).ElementRoleHolders(ctx, el.ID)
+	sources := s.Hooks.Facts[el.TypeKey]
+	if len(sources) == 0 && len(s.Hooks.ModuleFacts) > 0 {
+		if module, err := processsql.New(tx).ElementTypeModule(ctx, el.TypeID); err == nil {
+			sources = s.Hooks.ModuleFacts[module]
+		}
+	}
+	roles, sources := neededFor(ctx, sources)
+	if roles {
+		if err := roleFacts(ctx, tx, el.ID, f); err != nil {
+			return nil, err
+		}
+	}
+	if _, limited := core.FactKeys(ctx); limited {
+		// I fatti di altri elementi che un modulo legge per i suoi non hanno questo limite.
+		ctx = core.WithFactKeys(ctx, nil)
+	}
+	for _, src := range sources {
+		if err := src.Fn(ctx, tx, el, f); err != nil {
+			return nil, err
+		}
+	}
+	return f, nil
+}
+
+// roleFacts aggiunge i titolari dei ruoli sull'elemento.
+func roleFacts(ctx context.Context, tx pgx.Tx, id string, f core.Facts) error {
+	holders, err := processsql.New(tx).ElementRoleHolders(ctx, id)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	roles := map[string][]any{}
 	for _, h := range holders {
 		roles[sqlval.Deref(h.Key)] = append(roles[sqlval.Deref(h.Key)], h.Holder)
 	}
 	for k, v := range roles {
-		f.Set("role."+k, v...)
+		f.Set(rolePrefix+k, v...)
 	}
-	fns := s.Hooks.Facts[el.TypeKey]
-	if len(fns) == 0 && len(s.Hooks.ModuleFacts) > 0 {
-		if module, err := processsql.New(tx).ElementTypeModule(ctx, el.TypeID); err == nil {
-			fns = s.Hooks.ModuleFacts[module]
-		}
-	}
-	for _, fn := range fns {
-		if err := fn(ctx, tx, el, f); err != nil {
-			return nil, err
-		}
-	}
-	return f, nil
+	return nil
 }
 
 // LazyFacts calcola i fatti solo se servono, una volta.

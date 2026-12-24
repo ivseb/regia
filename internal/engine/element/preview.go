@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine/core"
+	"regia/internal/engine/internal/elementsql"
 	"regia/internal/engine/visibility"
 )
 
@@ -37,14 +38,60 @@ func (s *Service) PreviewElements(ctx context.Context, tx pgx.Tx, a core.Actor, 
 	if err != nil {
 		return nil, nil, err
 	}
+	facts, err := s.factsInBulk(ctx, tx, typ, els, keys)
+	return els, facts, err
+}
+
+// ElementWithFacts è un elemento con i fatti calcolati in blocco.
+type ElementWithFacts struct {
+	ID, Key, Title string
+	Facts          core.Facts
+}
+
+// FactsInBulk calcola con poche letture i fatti keys degli elementi indicati, tutti del tipo typ, in ordine di numero.
+// ok è falso se il tipo non sa produrre in blocco tutte le chiavi: allora si usa ElementFacts, un elemento alla
+// volta. La visibilità spetta a chi ha scelto gli identificativi.
+func (s *Service) FactsInBulk(ctx context.Context, tx pgx.Tx, typ string, ids, keys []string) (out []ElementWithFacts, ok bool, err error) {
+	if !s.loadsInBulk(typ, keys) {
+		return nil, false, nil
+	}
+	rows, err := elementsql.New(tx).ElementsForFacts(ctx, elementsql.ElementsForFactsParams{Ids: ids, TypeKey: typ})
+	if err != nil {
+		return nil, false, err
+	}
+	els := make([]*core.Element, len(rows))
+	for i, r := range rows {
+		els[i] = &core.Element{ID: r.ID, TypeKey: r.TypeKey, TypeName: r.TypeName, State: r.State, StateCategory: r.StateCategory, SpaceKey: r.SpaceKey}
+	}
+	facts, err := s.factsInBulk(ctx, tx, typ, els, keys)
+	if err != nil {
+		return nil, false, err
+	}
+	out = make([]ElementWithFacts, len(rows))
+	for i, r := range rows {
+		out[i] = ElementWithFacts{ID: r.ID, Key: r.Ref, Title: r.Title, Facts: facts[r.ID]}
+	}
+	return out, true, nil
+}
+
+// loadsInBulk dice se il caricatore del tipo sa produrre tutte le chiavi.
+func (s *Service) loadsInBulk(typ string, keys []string) bool {
 	loader := s.Preview[typ]
 	if loader.Load == nil {
-		return els, nil, nil
+		return false
 	}
 	for _, k := range keys {
 		if !slices.Contains(loader.Keys, k) && !slices.Contains([]string{"type", "state", "category", "phase", "space"}, k) {
-			return els, nil, nil
+			return false
 		}
+	}
+	return true
+}
+
+// factsInBulk calcola i fatti di più elementi con il caricatore del tipo; nil se non sa produrre tutte le chiavi.
+func (s *Service) factsInBulk(ctx context.Context, tx pgx.Tx, typ string, els []*core.Element, keys []string) (map[string]core.Facts, error) {
+	if !s.loadsInBulk(typ, keys) {
+		return nil, nil
 	}
 	out := map[string]core.Facts{}
 	ids := make([]string, 0, len(els))
@@ -58,8 +105,8 @@ func (s *Service) PreviewElements(ctx context.Context, tx pgx.Tx, a core.Actor, 
 		ids = append(ids, el.ID)
 		out[el.ID] = f
 	}
-	if len(ids) > 0 {
-		err = loader.Load(ctx, tx, ids, out)
+	if len(ids) == 0 {
+		return out, nil
 	}
-	return els, out, err
+	return out, s.Preview[typ].Load(ctx, tx, ids, out)
 }

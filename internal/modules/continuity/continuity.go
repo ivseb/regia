@@ -81,7 +81,8 @@ type Service struct {
 // partenza, tipo di problema.
 func Register(eng *engine.Service) *Service {
 	s := &Service{eng: eng, Now: time.Now}
-	eng.Facts(AppType, s.appFacts)
+	eng.Facts(AppType, s.appFacts, "required_rto_minutes", "required_rpo_minutes", "rto_inconsistent", "continuity_issues", "last_test_days",
+		"continuity_plan", "bia_critical_function")
 	eng.Facts(CapabilityType, s.capabilityFacts)
 	for _, typ := range []string{AppType, CapabilityType} {
 		eng.FactModule(typ, modules.Continuity, "bia_*", "continuity_*", "last_test_days", "measured_*", "required_*", "mtpd_minutes",

@@ -42,7 +42,8 @@ var (
 func Register(eng *engine.Service, req *requirements.Service) *Service {
 	s := newService()
 	s.Eng, s.Req, s.Now = eng, req, time.Now
-	eng.Facts(architecture.AppType, s.AppFacts)
+	eng.Facts(architecture.AppType, s.AppFacts, "production_critical_cves", "production_high_cves", "last_release_days", "services",
+		"services_outside_pipeline", "late_steps", "ratification_denied", "runtime_out_of_support")
 	eng.Facts(architecture.RequestType, s.RequestFacts)
 	for _, typ := range []string{architecture.AppType, architecture.RequestType} {
 		eng.FactModule(typ, modules.Devsecops, "change", "last_release", "last_release_days", "late_steps", "production_critical_cves",

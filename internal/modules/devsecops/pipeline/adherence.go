@@ -392,7 +392,7 @@ func (s *Service) Adherence(ctx context.Context, tx pgx.Tx, actor engine.Actor) 
 // RegisterPolicyFacts registra sul motore i fatti dell'aderenza alla politica della pipeline
 // (stato, controlli mancanti e loro chiavi) per le condizioni dei processi sulle applicazioni.
 func (s *Service) RegisterPolicyFacts(eng *engine.Service) {
-	eng.Facts(architecture.AppType, s.policyFacts)
+	eng.Facts(architecture.AppType, s.policyFacts, "pipeline_adherence", "missing_controls", "missing_controls_list")
 	eng.DescribeFacts(architecture.AppType,
 		engine.FactInfo{Key: "pipeline_adherence", Name: "Aderenza della pipeline alla politica", Kind: "text",
 			Values: []string{StAdherent, StPartial, StOff, StNone}, Example: StAdherent,
@@ -402,9 +402,15 @@ func (s *Service) RegisterPolicyFacts(eng *engine.Service) {
 	)
 }
 
+// sharedPolicy tiene la politica per chi legge i fatti di molte applicazioni di fila.
+type sharedPolicy struct{}
+
 // policyFacts: senza una politica salvata i fatti non esistono (le condizioni non li vedono).
 func (s *Service) policyFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
-	def, _, err := LoadPolicy(ctx, tx)
+	def, err := engine.SharedRead(ctx, sharedPolicy{}, func() (*PolicyDef, error) {
+		def, _, err := LoadPolicy(ctx, tx)
+		return def, err
+	})
 	if err != nil || def == nil {
 		return err
 	}

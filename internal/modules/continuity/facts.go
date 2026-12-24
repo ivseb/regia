@@ -14,12 +14,17 @@ import (
 // preparato: altrimenti non aggiungono niente (e non costano query).
 
 func (s *Service) readyModel(ctx context.Context, tx pgx.Tx) (*model, error) {
-	ok, err := isReady(ctx, tx)
-	if err != nil || !ok {
-		return nil, err
-	}
-	return loadModel(ctx, tx, s.Now())
+	return engine.SharedRead(ctx, sharedModel{}, func() (*model, error) {
+		ok, err := isReady(ctx, tx)
+		if err != nil || !ok {
+			return nil, err
+		}
+		return loadModel(ctx, tx, s.Now())
+	})
 }
+
+// sharedModel tiene il modello per chi legge i fatti di molte applicazioni di fila: è lo stesso per tutte.
+type sharedModel struct{}
 
 func (s *Service) appFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
 	m, err := s.readyModel(ctx, tx)

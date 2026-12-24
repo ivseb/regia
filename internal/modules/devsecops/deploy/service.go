@@ -34,7 +34,6 @@ type Service struct {
 // stanno sopra di lui: li fornisce il servizio del modulo, che si collega alla creazione.
 // Ogni voce è una dipendenza all'indietro: toglierne una è un miglioramento.
 type Upstream interface {
-	DoraFacts(ctx context.Context, tx pgx.Tx, appID string, f engine.Facts) error
 	ReleaseEvidence(ctx context.Context, tx pgx.Tx, actor engine.Actor, appID, releaseID, service, version, env string, production bool,
 		checks []contract.CheckResult, at time.Time, releaseURL, change string) ([]string, error)
 }

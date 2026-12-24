@@ -19,10 +19,6 @@ import (
 // AppFacts calcola i fatti dell'applicazione (DORA, tappe di rimedio in ritardo, runtime fuori
 // supporto, ratifiche negate) che le condizioni dei processi leggono. Solo lettura.
 func (s *Service) AppFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
-	// Metriche DORA dell'applicazione (dora_store.go).
-	if err := s.DoraFacts(ctx, tx, el.ID, f); err != nil {
-		return err
-	}
 	// Tappe dei piani di rimedio in vigore scadute e non fatte (vulnplan.go).
 	late, err := deploysql.New(tx).LateRemediationSteps(ctx, deploysql.LateRemediationStepsParams{ApplicationID: el.ID, Today: s.Today()})
 	if err != nil {

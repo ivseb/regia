@@ -117,8 +117,8 @@ func (s *Service) OnPhasesRenamed(fn PhasesRenamedFunc) {
 // Hooks sono i punti di estensione per i moduli.
 type Hooks struct {
 	Guards          map[string]GuardFunc
-	Facts           map[string][]FactsFunc // per chiave del tipo; più moduli possono contribuire
-	ModuleFacts     map[string][]FactsFunc // per modulo: valgono per i tipi del modulo senza fatti propri (anche creati dopo)
+	Facts           map[string][]FactsSource // per chiave del tipo; più moduli possono contribuire
+	ModuleFacts     map[string][]FactsSource // per modulo: valgono per i tipi del modulo senza fatti propri (anche creati dopo)
 	AfterTransition []func(ctx context.Context, tx pgx.Tx, ev TransitionEvent) error
 	Actions         map[string]ActionDef // azioni delle regole registrate dai moduli
 	// Warnings: avvisi dei moduli sui passaggi delle persone (transition_notices.go).

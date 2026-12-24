@@ -368,14 +368,14 @@ func sortPreviewRows(rows []PreviewRow) {
 // Fatti
 
 // DoraFacts: i quattro numeri dell'applicazione sugli ultimi fact_days giorni.
-func (s *Service) DoraFacts(ctx context.Context, tx pgx.Tx, appID string, f engine.Facts) error {
+func (s *Service) DoraFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
 	st, err := loadDoraSettings(ctx, tx)
 	if err != nil {
 		return err
 	}
 	now := s.NowUTC()
 	from := now.AddDate(0, 0, -st.FactDays)
-	data, err := loadDora(ctx, tx, from.Add(-90*24*time.Hour), now.Add(time.Minute), appID)
+	data, err := loadAppDora(ctx, tx, from.Add(-90*24*time.Hour), now.Add(time.Minute), el.ID)
 	if err != nil {
 		return err
 	}
@@ -397,10 +397,11 @@ func (s *Service) DoraFacts(ctx context.Context, tx pgx.Tx, appID string, f engi
 	return nil
 }
 
-// RegisterDoraFacts descrive al motore regole i quattro fatti DORA (frequenza dei rilasci, lead time,
+// RegisterDoraFacts dà al motore regole i quattro fatti DORA (frequenza dei rilasci, lead time,
 // tasso di fallimento e tempo di ripristino) per il tipo di elemento indicato, così le condizioni li
 // vedono nell'editor.
 func (s *Service) RegisterDoraFacts(eng *engine.Service, appType string) {
+	eng.Facts(appType, s.DoraFacts, "release_frequency", "lead_time_days", "change_failure_rate", "mttr_hours")
 	eng.DescribeFacts(appType,
 		engine.FactInfo{Key: "release_frequency", Name: "Rilasci in produzione a settimana (ultimi giorni configurati)", Kind: "number", Example: "2"},
 		engine.FactInfo{Key: "lead_time_days", Name: "Lead time delle modifiche, mediana in giorni", Kind: "number", Example: "3"},

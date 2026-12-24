@@ -85,7 +85,7 @@ type Service struct {
 func Register(eng *engine.Service, req *requirements.Service, dso *devsecops.Service) *Service {
 	s := &Service{eng: eng, req: req, dso: dso, Now: time.Now}
 	eng.Facts(TypeKey, s.testFacts)
-	eng.Facts(AppType, s.appFacts)
+	eng.Facts(AppType, s.appFacts, "next_pentest", "pentest_overdue")
 	eng.Facts(ProjType, s.projectFacts)
 	for _, typ := range []string{AppType, ProjType} {
 		eng.FactModule(typ, modules.Devsecops, "next_pentest", "pentest_*", "late_checklists", "open_checklists",

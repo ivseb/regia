@@ -1,6 +1,8 @@
 package engine
 
 import (
+	"context"
+
 	"regia/internal/engine/automation"
 	"regia/internal/engine/config"
 	"regia/internal/engine/core"
@@ -79,6 +81,11 @@ var (
 	RefPrefixes  = core.RefPrefixes
 )
 
+// SharedRead legge un dato una volta sola nei giri aperti con WithSharedReads.
+func SharedRead[T any](ctx context.Context, key any, load func() (T, error)) (T, error) {
+	return core.SharedRead(ctx, key, load)
+}
+
 // Funzioni del pacchetto core che il resto di Regia usa attraverso il modulo.
 var (
 	DateInvalid        = core.DateInvalid
@@ -86,6 +93,7 @@ var (
 	EnsureRefPrefixes  = core.EnsureRefPrefixes
 	GateRemedy         = core.GateRemedy
 	HasErrors          = core.HasErrors
+	HasSharedReads     = core.HasSharedReads
 	Invalid            = core.Invalid
 	InvalidCode        = core.InvalidCode
 	InvalidParams      = core.InvalidParams
@@ -106,6 +114,8 @@ var (
 	BeforeMeaning      = core.BeforeMeaning
 	StateLabels        = core.StateLabels
 	TooLong            = core.TooLong
+	WithFactKeys       = core.WithFactKeys
+	WithSharedReads    = core.WithSharedReads
 )
 
 // InvalidParam inserisce il valore scalare nel dizionario di traduzione dell'errore. È una funzione

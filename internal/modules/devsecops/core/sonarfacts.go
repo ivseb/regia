@@ -58,7 +58,8 @@ func AppQuality(ctx context.Context, tx pgx.Tx, appID string) ([]qualityRow, err
 // RegisterSonarFacts registra nel motore i fatti sonar_* dell'applicazione e il loro
 // catalogo descrittivo, così condizioni di gate e regole possono usarli.
 func (s *Service) RegisterSonarFacts(eng *engine.Service) {
-	eng.Facts(architecture.AppType, s.sonarFacts)
+	eng.Facts(architecture.AppType, s.sonarFacts, "sonar_projects", "sonar_gate_passed", "sonar_gates_failed", "sonar_bug", "sonar_vulnerabilities",
+		"sonar_hotspots_to_review", "sonar_code_smell", "sonar_coverage", "sonar_duplications", "sonar_security_rating", "sonar_analysis_days")
 	eng.DescribeFacts(architecture.AppType,
 		engine.FactInfo{Key: "sonar_projects", Name: "Progetti Sonar letti dell'applicazione", Kind: "number", Example: "2"},
 		engine.FactInfo{Key: "sonar_gate_passed", Name: "Quality gate Sonar superato da tutti i progetti dell'applicazione", Kind: "bool", Values: []string{"sì", "no"}},
