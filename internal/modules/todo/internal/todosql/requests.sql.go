@@ -482,6 +482,25 @@ func (q *Queries) StepRoleHolders(ctx context.Context, arg StepRoleHoldersParams
 	return i, err
 }
 
+const stepUnattended = `-- name: StepUnattended :one
+select coalesce(not exists (select 1 from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+	where sh.element_id = $1::uuid and r.key = any($2::text[])
+	  and (sh.group_id is null or sh.group_id <> all($3::uuid[]))), false)::boolean as unattended
+`
+
+type StepUnattendedParams struct {
+	ElementID   string
+	Roles       []string
+	EmptyGroups []string
+}
+
+func (q *Queries) StepUnattended(ctx context.Context, arg StepUnattendedParams) (bool, error) {
+	row := q.db.QueryRow(ctx, stepUnattended, arg.ElementID, arg.Roles, arg.EmptyGroups)
+	var unattended bool
+	err := row.Scan(&unattended)
+	return unattended, err
+}
+
 const updateAsks = `-- name: UpdateAsks :many
 select distinct on (e.id) e.id::text as id, e.ref, e.title, coalesce(a.display_name, '')::text as requested_by,
        coalesce(n.payload->>'quote', '')::text as quote, n.created_at

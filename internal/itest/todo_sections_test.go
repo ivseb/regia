@@ -620,3 +620,35 @@ func TestTodoCancelledProjectAsksNothing(t *testing.T) {
 		t.Fatalf("progetti fermi, finestre quiete e rilasci: %v", r)
 	}
 }
+
+// Una richiesta affidata a un gruppo in cui non c'è nessuno arriva a chi amministra; appena il gruppo ha una persona
+// arriva a lei, e chi amministra non la vede più.
+func TestTodoRequestOfAnEmptyGroupReachesTheAdministrator(t *testing.T) {
+	e := newTodoEnv(t)
+	u := e.users
+	d := needDB(t)
+	group := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := d.Owner.Exec(context.Background(), sql, append([]any{e.ten.TenantID}, args...)...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	group(`delete from group_members gm using groups g where g.tenant_id = gm.tenant_id and g.id = gm.group_id
+		and g.name = 'Demand management' and g.tenant_id = $1`)
+	id := u["req"].do("POST", "/api/v1/demand/requests", map[string]any{"title": "Nuovo sportello", "sponsor_id": u["spo"].member}, http.StatusCreated)["id"].(string)
+	e.move("req", id, "Inviata", "")
+	if it := e.find("admin", "requests", id); it == nil || it["kind"] != "take" || it["unattended"] != true {
+		t.Fatalf("gruppo vuoto: la richiesta arriva a chi amministra: %v", it)
+	}
+	if it := e.find("altro", "requests", id); it != nil {
+		t.Fatalf("chi non amministra non la vede: %v", it)
+	}
+	group(`insert into group_members (tenant_id, group_id, member_id)
+		select g.tenant_id, g.id, $2 from groups g where g.tenant_id = $1 and g.name = 'Demand management'`, u["dm1"].member)
+	if it := e.find("dm1", "requests", id); it == nil {
+		t.Fatal("la persona del gruppo la trova da prendere in carico")
+	}
+	if it := e.find("admin", "requests", id); it != nil {
+		t.Fatalf("il gruppo ha una persona: chi amministra non la vede più: %v", it)
+	}
+}

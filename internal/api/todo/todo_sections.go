@@ -197,7 +197,7 @@ func (s *Server) todoRequests(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		if el == nil {
 			continue
 		}
-		it, ok, err := s.requestToAdvance(ctx, tx, preview, actor, c, el)
+		it, ok, err := s.requestToAdvance(ctx, tx, preview, actor, who, c, el)
 		if err != nil {
 			return nil, err
 		}
@@ -232,10 +232,13 @@ func (s *Server) advancePhases(ctx context.Context, tx pgx.Tx, who todo.Stakehol
 }
 
 // requestToAdvance compone la voce di una richiesta che l'attore deve far avanzare; ok è falso se la richiesta non è sua da muovere.
-func (s *Server) requestToAdvance(ctx context.Context, tx pgx.Tx, preview context.Context, actor engine.Actor, c todo.AdvanceCandidate, el *engine.Element) (todoItem, bool, error) {
+func (s *Server) requestToAdvance(ctx context.Context, tx pgx.Tx, preview context.Context, actor engine.Actor, who todo.Stakeholder, c todo.AdvanceCandidate, el *engine.Element) (todoItem, bool, error) {
 	kind, st, err := s.Engine.NextStep(preview, tx, actor, el)
 	if err != nil {
 		return todoItem{}, false, err
+	}
+	if st == nil && len(who.EmptyGroups) > 0 {
+		return s.requestNobodyMoves(ctx, tx, preview, actor, who, c, el)
 	}
 	if st == nil || (kind == engine.AdvanceResubmit && (c.From == "" || strings.EqualFold(c.From, el.State))) {
 		return todoItem{}, false, nil
@@ -271,6 +274,20 @@ func (s *Server) requestToAdvance(ctx context.Context, tx pgx.Tx, preview contex
 		it.Since = c.At
 	}
 	return it, true, nil
+}
+
+// requestNobodyMoves compone la voce per chi amministra quando il passaggio spetta a un gruppo vuoto: lo può fare d'ufficio,
+// con la motivazione, ma la cosa da sapere è che nel gruppo non c'è nessuno.
+func (s *Server) requestNobodyMoves(ctx context.Context, tx pgx.Tx, preview context.Context, actor engine.Actor, who todo.Stakeholder, c todo.AdvanceCandidate, el *engine.Element) (todoItem, bool, error) {
+	kind, st, err := s.Engine.NextStepForced(preview, tx, actor, el)
+	if err != nil || st == nil || kind == engine.AdvanceResubmit {
+		return todoItem{}, false, err
+	}
+	nobody, err := todo.StepUnattended(ctx, tx, who, el.ID, st)
+	if err != nil || !nobody {
+		return todoItem{}, false, err
+	}
+	return todoItem{Kind: kind, ID: el.ID, Key: el.Key, Title: el.Title, State: el.State, Step: stepOf(st), Since: c.At, Unattended: true}, true, nil
 }
 
 func (s *Server) todoProjects(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]todoItem, error) {

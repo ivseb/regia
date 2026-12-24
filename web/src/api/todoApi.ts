@@ -288,6 +288,8 @@ export type TodoItem = {
   note?: string;
   by?: string;
   since?: string;
+  /** Spetta a un gruppo in cui non c'è nessuno: la voce arriva a chi amministra. */
+  unattended?: boolean;
   percent?: number;
   amount_cents?: number;
   severity?: string;

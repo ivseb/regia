@@ -53,6 +53,11 @@ func EmptyGroups(ctx context.Context, tx pgx.Tx) ([]string, error) {
 	return todosql.New(tx).EmptyGroups(ctx)
 }
 
+// StepUnattended dice che il passaggio spetta a ruoli che sulla richiesta non ha nessuno: o mancano, o li ha solo un gruppo vuoto.
+func StepUnattended(ctx context.Context, tx pgx.Tx, who Stakeholder, elementID string, st *engine.AdvanceStep) (bool, error) {
+	return todosql.New(tx).StepUnattended(ctx, todosql.StepUnattendedParams{ElementID: elementID, Roles: st.Roles, EmptyGroups: who.EmptyGroups})
+}
+
 // MemberHasStakes dice se il membro ha almeno un incarico, di persona o con un gruppo: senza, si evita
 // la scansione delle richieste.
 func MemberHasStakes(ctx context.Context, tx pgx.Tx, who Stakeholder) (bool, error) {

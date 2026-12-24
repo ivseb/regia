@@ -2,6 +2,7 @@ package lifecycle
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -157,6 +158,15 @@ func (s *Service) AdvanceKind(ctx context.Context, tx pgx.Tx, el *core.Element) 
 // ForwardSteps elenca i passaggi in avanti che l'attore può fare (con i suoi ruoli, senza forzature
 // dell'amministratore), esclusi quelli che chiudono o annullano l'elemento.
 func (s *Service) ForwardSteps(ctx context.Context, tx pgx.Tx, actor core.Actor, el *core.Element) ([]AdvanceStep, error) {
+	views, err := s.Available(ctx, tx, actor, el)
+	if err != nil {
+		return nil, err
+	}
+	return s.forwardOf(ctx, tx, el, views)
+}
+
+// forwardOf tiene i passaggi in avanti, esclusi quelli che chiudono o annullano l'elemento, con i ruoli che li permettono.
+func (s *Service) forwardOf(ctx context.Context, tx pgx.Tx, el *core.Element, views []TransitionView) ([]AdvanceStep, error) {
 	fl, err := s.FlowOf(ctx, tx, el)
 	if err != nil {
 		return nil, err
@@ -164,10 +174,6 @@ func (s *Service) ForwardSteps(ctx context.Context, tx pgx.Tx, actor core.Actor,
 	from, ok := core.FindStateByID(fl.States, sqlval.Deref(el.StateID))
 	if !ok {
 		return nil, nil
-	}
-	views, err := s.Available(ctx, tx, actor, el)
-	if err != nil {
-		return nil, err
 	}
 	var out []AdvanceStep
 	for _, v := range views {
@@ -202,6 +208,35 @@ func (s *Service) NextStep(ctx context.Context, tx pgx.Tx, actor core.Actor, el 
 	if err != nil {
 		return "", nil, err
 	}
+	if st := pickStep(kind, steps); st != nil {
+		return kind, st, nil
+	}
+	return "", nil, nil
+}
+
+// NextStepForced è la stessa mossa quando spetta a un ruolo che chi amministra non ha, ma che può fare d'ufficio con la
+// motivazione. Serve a chi cerca le richieste che nessun altro può muovere.
+func (s *Service) NextStepForced(ctx context.Context, tx pgx.Tx, actor core.Actor, el *core.Element) (string, *AdvanceStep, error) {
+	kind, err := s.AdvanceKind(ctx, tx, el)
+	if err != nil || kind == "" {
+		return "", nil, err
+	}
+	held, err := s.Reserved(ctx, tx, actor, el)
+	if err != nil {
+		return "", nil, err
+	}
+	steps, err := s.forwardOf(ctx, tx, el, slices.DeleteFunc(held, func(v TransitionView) bool { return !v.Override }))
+	if err != nil {
+		return "", nil, err
+	}
+	if st := pickStep(kind, steps); st != nil {
+		return kind, st, nil
+	}
+	return "", nil, nil
+}
+
+// pickStep sceglie fra i passaggi quello che corrisponde alla mossa della fase.
+func pickStep(kind string, steps []AdvanceStep) *AdvanceStep {
 	var blocked *AdvanceStep
 	for i := range steps {
 		st := &steps[i]
@@ -221,10 +256,7 @@ func (s *Service) NextStep(ctx context.Context, tx pgx.Tx, actor core.Actor, el 
 				continue
 			}
 		}
-		return kind, st, nil
+		return st
 	}
-	if blocked != nil {
-		return kind, blocked, nil
-	}
-	return "", nil, nil
+	return blocked
 }

@@ -511,6 +511,12 @@ function Chips({ it, stateName }: { it: TodoItem; stateName: (s: string) => stri
     it.kind !== "test_cycle"
   )
     chips.push(<Chip key="state">{t("todo.s.state", { state: stateName(it.state) })}</Chip>);
+  if (it.unattended)
+    chips.push(
+      <Chip key="unattended" tone="flag">
+        {t("todo.s.unattended")}
+      </Chip>,
+    );
   if (it.kind === "test" && it.state === "blocked")
     chips.push(
       <Chip key="blocked" tone="flag">

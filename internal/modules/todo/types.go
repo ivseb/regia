@@ -204,4 +204,6 @@ type Item struct {
 	// Fallback: la voce arriva all'amministratore perché nessuno ha il permesso di suo (who_does_what.go):
 	// è la chiave dell'azione di «Chi fa cosa» (continuity_approve, grc_admin), per dire quale ruolo manca.
 	Fallback string `json:"fallback,omitempty"`
+	// Unattended: il passaggio spetta a un gruppo vuoto, quindi la voce arriva a chi amministra.
+	Unattended bool `json:"unattended,omitempty"`
 }

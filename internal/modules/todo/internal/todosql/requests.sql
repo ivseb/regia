@@ -63,6 +63,11 @@ select coalesce(bool_or(sh.member_id = sqlc.arg(member_id)::uuid), false)::boole
 from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 where sh.element_id = sqlc.arg(element_id)::uuid and r.key = any(sqlc.arg(roles)::text[]);
 
+-- name: StepUnattended :one
+select coalesce(not exists (select 1 from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+	where sh.element_id = sqlc.arg(element_id)::uuid and r.key = any(sqlc.arg(roles)::text[])
+	  and (sh.group_id is null or sh.group_id <> all(sqlc.arg(empty_groups)::uuid[]))), false)::boolean as unattended;
+
 -- name: MemberHasStakes :one
 select exists (select 1 from role_assignments where element_id is not null and (assignment_held(member_id, group_id, holder_unit_id, sqlc.arg(member_id)) or group_id = any(sqlc.arg(empty_groups)::uuid[])))::boolean as involved;
 

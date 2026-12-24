@@ -2265,6 +2265,9 @@
           },
           "title": {
             "type": "string"
+          },
+          "unattended": {
+            "type": "boolean"
           }
         },
         "required": [

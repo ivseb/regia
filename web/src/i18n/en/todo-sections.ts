@@ -55,6 +55,7 @@ export default {
   "todo.s.by": "From {name}",
   "todo.s.cycle": "Cycle {name}",
   "todo.s.blocked": "Blocked",
+  "todo.s.unattended": "There is nobody in the group that handles it",
   "todo.s.app": "Application {name}",
   "todo.s.team": "Team {name}",
   "todo.s.due": "By {date}",

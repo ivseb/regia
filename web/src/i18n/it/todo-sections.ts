@@ -59,6 +59,7 @@ export default {
   "todo.s.by": "Da {name}",
   "todo.s.cycle": "Ciclo {name}",
   "todo.s.blocked": "Bloccato",
+  "todo.s.unattended": "Nel gruppo che se ne occupa non c'è nessuno",
   "todo.s.app": "Applicazione {name}",
   "todo.s.team": "Team {name}",
   "todo.s.due": "Entro il {date}",
