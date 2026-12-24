@@ -11,4 +11,4 @@ order by x.concluded_at desc limit 1;
 select months from sectest_cadence where kind = $1 and criticality = $2;
 
 -- name: RequestProject :one
-select project_id from project_requests where request_id = $1;
+select project_id from project_requests where request_id = $1 and carries_request_scope;

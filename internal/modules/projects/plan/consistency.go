@@ -23,7 +23,7 @@ import (
 // «Avvia l'esecuzione», un progetto chiuso con la richiesta e i work package ancora aperti.
 //
 //   - Quando il progetto va in esecuzione la richiesta che è ancora prima dell'esecuzione la segue;
-//     quando il progetto si chiude, la richiesta in esecuzione si chiude. Lo fa il motore, con un
+//     quando si chiude il suo ultimo progetto, la richiesta in esecuzione si chiude. Lo fa il motore, con un
 //     passaggio di sistema del processo della richiesta: se il processo non lo prevede o un gate lo
 //     blocca, la richiesta resta dov'è e la Panoramica lo dice.
 //   - Il progetto annullato non tocca la richiesta (può continuare in un altro progetto) né i work
@@ -77,6 +77,9 @@ func (s *Service) workPackageCoherence(ctx context.Context, tx pgx.Tx, p *core.P
 	return out, nil
 }
 
+// openRequestCodes: il segnale della richiesta rimasta aperta, secondo come è finito il progetto.
+var openRequestCodes = map[string]string{"done": "request_open_project_closed", "cancelled": "request_open_project_cancelled"}
+
 // requestCoherence confronta lo stato di ogni richiesta del progetto con la fase del progetto.
 func (s *Service) requestCoherence(ctx context.Context, tx pgx.Tx, p *core.Plan, pc string, projOffPath bool) ([]Coherence, error) {
 	out := []Coherence{}
@@ -95,10 +98,15 @@ func (s *Service) requestCoherence(ctx context.Context, tx pgx.Tx, p *core.Plan,
 		rc := req.StateCategory
 		reqOpen := rc != "done" && rc != "cancelled"
 		switch {
-		case pc == "done" && reqOpen:
-			out = append(out, Coherence{Code: "request_open_project_closed", Count: 1, Ref: ref, State: req.State})
-		case pc == "cancelled" && reqOpen:
-			out = append(out, Coherence{Code: "request_open_project_cancelled", Count: 1, Ref: ref, State: req.State})
+		case (pc == "done" || pc == "cancelled") && reqOpen:
+			// Con un altro progetto in lavorazione la richiesta è aperta a ragione.
+			busy, err := projectsql.New(tx).HasOpenProjects(ctx, req.ID)
+			if err != nil {
+				return nil, err
+			}
+			if !busy {
+				out = append(out, Coherence{Code: openRequestCodes[pc], Count: 1, Ref: ref, State: req.State})
+			}
 		case (pc == "todo" || pc == "in_progress") && !reqOpen:
 			out = append(out, Coherence{Code: "request_closed_project_open", Count: 1, Ref: ref, State: req.State})
 		case pc == "in_progress" && !projOffPath:

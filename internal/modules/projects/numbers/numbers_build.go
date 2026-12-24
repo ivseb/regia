@@ -409,7 +409,7 @@ func (s *Service) attachBudgets(ctx context.Context, tx pgx.Tx, actor engine.Act
 	requests := make(map[string][]string, len(plans))
 	for i, p := range plans {
 		ids[i] = p.Project.ID
-		requests[p.Project.ID] = requestIDs(p)
+		requests[p.Project.ID] = p.Project.BudgetRequestIDs()
 	}
 	visible, err := s.BudgetVisibleAmong(ctx, tx, actor, ids)
 	if err != nil || len(visible) == 0 {

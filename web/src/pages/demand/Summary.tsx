@@ -30,8 +30,8 @@ import { sentence, withoutBlocked } from "../../lib/block";
 import { Collapsible } from "../../components/Collapsible";
 
 // «È nato il progetto»: il modulo dei progetti si carica a parte.
-const RequestProjectBorn = lazy(() =>
-  import("../projects/RequestProject").then((m) => ({ default: m.RequestProjectBorn })),
+const RequestProjectBanner = lazy(() =>
+  import("../projects/RequestProject").then((m) => ({ default: m.RequestProjectBanner })),
 );
 // Il blocco «Continuità» dell'applicazione, con il suo modulo.
 const ContinuityBlock = lazy(() =>
@@ -283,7 +283,7 @@ function RequestSummaryBody({
   return (
     <div className="flex min-w-0 flex-col gap-6" aria-label={t("summary.req.label")}>
       <Suspense fallback={null}>
-        <RequestProjectBorn refKey={detail.element.key || detail.element.id} />
+        <RequestProjectBanner refKey={detail.element.key || detail.element.id} summary />
       </Suspense>
       {decision && (
         <section

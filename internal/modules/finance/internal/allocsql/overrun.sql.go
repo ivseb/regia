@@ -18,7 +18,7 @@ with recursive up(id, parent_id, depth) as (
 	join elements e on e.id = u.parent_id or e.id = x.request_id
 	where u.depth < 30)
 select u.id::text as id,
-       coalesce((select pr.project_id::text from project_requests pr where pr.request_id = u.id), '')::text as of_project,
+       coalesce((select pr.project_id::text from project_requests pr where pr.request_id = u.id and pr.carries_request_scope), '')::text as of_project,
        exists (select 1 from ext_project p where p.element_id = u.id) as is_project,
        exists (select 1 from budgets b where b.element_id = u.id and b.status = 'approved' and b.kind <> 'forecast') as has_budget
 from up u order by u.depth
@@ -124,7 +124,7 @@ func (q *Queries) OverrunTitle(ctx context.Context, id string) (OverrunTitleRow,
 }
 
 const projectRequestIDs = `-- name: ProjectRequestIDs :many
-select request_id::text from project_requests where project_id::text = $1 order by created_at
+select request_id::text from project_requests where project_id::text = $1 and carries_request_scope order by created_at
 `
 
 func (q *Queries) ProjectRequestIDs(ctx context.Context, projectID string) ([]string, error) {

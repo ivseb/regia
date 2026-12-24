@@ -99,10 +99,12 @@ var (
 
 // Tipi del pacchetto numbers che il resto di Regia usa attraverso il modulo.
 type (
-	Numbers      = numbers.Numbers
-	Summary      = numbers.Summary
-	TrancheInput = numbers.TrancheInput
-	Tranches     = numbers.Tranches
+	Numbers           = numbers.Numbers
+	RequestProjectRef = numbers.RequestProjectRef
+	RequestProjects   = numbers.RequestProjects
+	Summary           = numbers.Summary
+	TrancheInput      = numbers.TrancheInput
+	Tranches          = numbers.Tranches
 )
 
 // Funzioni del pacchetto numbers che il resto di Regia usa attraverso il modulo.

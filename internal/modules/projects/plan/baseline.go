@@ -73,11 +73,7 @@ func (s *Service) BudgetSnapshot(ctx context.Context, tx pgx.Tx, p *core.Plan) (
 	if s.Budget == nil {
 		return nil, nil
 	}
-	ids := make([]string, len(p.Project.Requests))
-	for i, r := range p.Project.Requests {
-		ids[i] = r.ID
-	}
-	budgets, err := s.Budget(ctx, tx, engine.Actor{Permissions: []string{"*"}}, map[string][]string{p.Project.ID: ids})
+	budgets, err := s.Budget(ctx, tx, engine.Actor{Permissions: []string{"*"}}, map[string][]string{p.Project.ID: p.Project.BudgetRequestIDs()})
 	b := budgets[p.Project.ID]
 	if b != nil {
 		b.Budgets = nil // la baseline tiene solo gli importi
@@ -423,7 +419,7 @@ func budgetByProgram(ctx context.Context, tx pgx.Tx, actor engine.Actor, ids []s
 }
 
 func (s *Service) budgetByRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, ids []string) ([]string, error) {
-	rows, err := changesql.New(tx).ProjectRequests(ctx, ids)
+	rows, err := changesql.New(tx).BudgetRequests(ctx, ids)
 	if err != nil {
 		return nil, err
 	}

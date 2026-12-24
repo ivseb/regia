@@ -27,10 +27,13 @@ type ClosePreview struct {
 	Budget      *finance.ReturnPreview `json:"budget"`
 }
 
-func (s *Service) closeIDs(pj *engine.Element, reqs []*engine.Element) []string {
+// closeIDs: di chi si restituisce il budget. Quello della richiesta torna solo con il progetto che lo porta.
+func (s *Service) closeIDs(pj *engine.Element, reqs []projectRequest) []string {
 	ids := []string{pj.ID}
 	for _, r := range reqs {
-		ids = append(ids, r.ID)
+		if r.carries {
+			ids = append(ids, r.ID)
+		}
 	}
 	return ids
 }
@@ -56,7 +59,7 @@ func (s *Service) ClosePreview(ctx context.Context, tx pgx.Tx, a engine.Actor, r
 	}
 	out := &ClosePreview{ProjectOpen: open(pj), Requests: []RequestRef{}}
 	for _, r := range reqs {
-		out.Requests = append(out.Requests, RequestRef{ID: r.ID, Key: r.Key, Title: r.Title, Phase: r.State, Open: open(r)})
+		out.Requests = append(out.Requests, r.ref())
 	}
 	if out.Waiting, err = sendbacksql.New(tx).OpenReturnOfProjectExists(ctx, pj.ID); err != nil {
 		return nil, err
@@ -78,7 +81,7 @@ type CloseResult struct {
 	Budget       *finance.ReturnResult `json:"budget,omitempty"`
 }
 
-// Close: il progetto si annulla, la richiesta si chiude e il budget non impegnato torna al padre.
+// Close: il progetto si annulla, la richiesta si chiude (se non ha altri progetti in lavorazione) e il budget non impegnato torna al padre.
 func (s *Service) Close(ctx context.Context, tx pgx.Tx, a engine.Actor, ref string, in CloseInput) (*CloseResult, error) {
 	pj, err := s.project(ctx, tx, a, ref)
 	if err != nil {
@@ -120,13 +123,37 @@ func (s *Service) Close(ctx context.Context, tx pgx.Tx, a engine.Actor, ref stri
 	return res, nil
 }
 
+// resumeRequest: la richiesta che va avanti con altri progetti non resta ad aspettare una decisione già presa su
+// questo: se era tornata indietro per lui, riprende dalla fase di prima.
+func (s *Service) resumeRequest(ctx context.Context, tx pgx.Tx, a engine.Actor, r projectRequest, returnID *string, reason string) (RequestRef, error) {
+	ref := r.ref()
+	if returnID == nil {
+		return ref, nil
+	}
+	rets, err := s.returnByID(ctx, tx, *returnID)
+	if err != nil {
+		return ref, err
+	}
+	if len(rets) == 0 || rets[0].RequestID != r.ID || !strings.EqualFold(r.State, rets[0].ToPhase) {
+		return ref, nil
+	}
+	if err := s.move(ctx, tx, a, r.Element, rets[0].FromPhase, "La richiesta prosegue con gli altri progetti: "+reason); err != nil {
+		return ref, err
+	}
+	ref.Phase = rets[0].FromPhase
+	return ref, nil
+}
+
 // closeRequest porta una richiesta aperta del progetto chiuso in una fase di annullamento o di fine, se il processo lo permette.
-func (s *Service) closeRequest(ctx context.Context, tx pgx.Tx, a engine.Actor, r *engine.Element, reason string) (RequestRef, error) {
-	ref := RequestRef{ID: r.ID, Key: r.Key, Title: r.Title, Phase: r.State, Open: open(r)}
+func (s *Service) closeRequest(ctx context.Context, tx pgx.Tx, a engine.Actor, r projectRequest, returnID *string, reason string) (RequestRef, error) {
+	ref := r.ref()
 	if !ref.Open {
 		return ref, nil
 	}
-	rp, _, err := s.eng.Phases(ctx, tx, r)
+	if ref.StaysOpen {
+		return s.resumeRequest(ctx, tx, a, r, returnID, reason)
+	}
+	rp, _, err := s.eng.Phases(ctx, tx, r.Element)
 	if err != nil {
 		return ref, err
 	}
@@ -140,7 +167,7 @@ func (s *Service) closeRequest(ctx context.Context, tx pgx.Tx, a engine.Actor, r
 		}
 	}
 	for _, to := range cands {
-		if err := s.move(ctx, tx, a, r, to, "Il progetto è stato chiuso: "+reason); err == nil {
+		if err := s.move(ctx, tx, a, r.Element, to, "Il progetto è stato chiuso: "+reason); err == nil {
 			ref.Phase, ref.Open = to, false
 			break
 		}
@@ -176,7 +203,7 @@ func (s *Service) closeProject(ctx context.Context, tx pgx.Tx, a engine.Actor, p
 		return nil, err
 	}
 	for _, r := range reqs {
-		ref, err := s.closeRequest(ctx, tx, a, r, reason)
+		ref, err := s.closeRequest(ctx, tx, a, r, returnID, reason)
 		if err != nil {
 			return nil, err
 		}

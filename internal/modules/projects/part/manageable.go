@@ -48,6 +48,10 @@ func (s *Service) DetachRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if req.TypeKey != core.RequestType {
 		return engine.ErrNotFound
 	}
+	// Chi crea o collega un progetto dalla stessa richiesta aspetta che lo scollegamento sia finito, e viceversa.
+	if err := suppliersql.New(tx).LockRequest(ctx, req.ID); err != nil {
+		return err
+	}
 	linked, err := suppliersql.New(tx).HasRequest(ctx, suppliersql.HasRequestParams{ProjectID: proj.ID, RequestID: req.ID})
 	if err != nil {
 		return err

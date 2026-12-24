@@ -30,8 +30,15 @@ select exists (select 1 from demand_returns where project_id::text = sqlc.arg(pr
 -- name: CloseReturnByAdmin :exec
 update demand_returns set status = 'closed', decided_by = sqlc.narg(decided_by)::uuid, decided_at = now(), decision_note = sqlc.arg(note)::text where id::text = sqlc.arg(id)::text;
 
--- name: RequestIDsOfProject :many
-select request_id::text from project_requests where project_id::text = sqlc.arg(project_id)::text order by created_at;
+-- name: RequestsOfProject :many
+-- others_open: la richiesta ha un altro progetto ancora in lavorazione.
+select pr.request_id::text as request_id, pr.carries_request_scope,
+	exists (select 1 from project_requests x
+		join elements p on p.tenant_id = x.tenant_id and p.id = x.project_id and p.deleted_at is null
+		left join options o on o.tenant_id = p.tenant_id and o.id = p.state_id
+		where x.tenant_id = pr.tenant_id and x.request_id = pr.request_id and x.project_id <> pr.project_id
+			and coalesce(o.category, '') not in ('done', 'cancelled'))::boolean as others_open
+from project_requests pr where pr.project_id::text = sqlc.arg(project_id)::text order by pr.created_at;
 
 -- name: ReturnPhase :one
 select return_phase from demand_settings;

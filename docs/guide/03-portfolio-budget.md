@@ -112,7 +112,7 @@ Apri **Simula** nel budget per provare un importo diverso. Espandi **Scenari** p
 
 ### 4. Chiudere un progetto e restituire il budget non impegnato
 
-Dalla scheda del progetto, **Chiudi e restituisci il budget non impegnato** mostra prima l'anteprima («tornano 74 k€ a Direzione Sinistri») e chiede la motivazione. Alla conferma il progetto si annulla, la richiesta si chiude e per ogni stanziamento nasce un movimento di tipo «restituzione», tutti nello stesso lotto, con la motivazione. Serve il permesso sulla finanza oppure il ruolo di project manager o PMO; i periodi già chiusi non si toccano.
+Dalla scheda del progetto, **Chiudi e restituisci il budget non impegnato** mostra prima l'anteprima («tornano 74 k€ a Direzione Sinistri») e chiede la motivazione. Alla conferma il progetto si annulla, la richiesta si chiude (se non ha altri progetti in corso) e per ogni stanziamento nasce un movimento di tipo «restituzione», tutti nello stesso lotto, con la motivazione. Serve il permesso sulla finanza oppure il ruolo di project manager o PMO; i periodi già chiusi non si toccano.
 
 **Che cosa vuol dire «impegnato».** È il maggiore tra gli ordini aperti e il consuntivo già registrato sul progetto. Non conta il budget approvato: quello è il piano che si abbandona. Ciò che resta dello stanziamento, tolto quanto è già distribuito ai livelli sotto, torna al nodo padre. I budget del progetto collegati agli stanziamenti si scollegano, così non risultano impegnati oltre il nuovo limite.
 

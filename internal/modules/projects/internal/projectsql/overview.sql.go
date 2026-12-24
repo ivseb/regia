@@ -78,6 +78,21 @@ func (q *Queries) ApplicationWork(ctx context.Context, applicationID *string) ([
 	return items, nil
 }
 
+const hasOpenProjects = `-- name: HasOpenProjects :one
+select exists (select 1 from project_requests pr
+join elements p on p.tenant_id = pr.tenant_id and p.id = pr.project_id and p.deleted_at is null
+left join options o on o.tenant_id = p.tenant_id and o.id = p.state_id
+where pr.request_id = $1 and coalesce(o.category, '') not in ('done', 'cancelled'))
+`
+
+// La richiesta resta aperta finché c'è un suo progetto in lavorazione.
+func (q *Queries) HasOpenProjects(ctx context.Context, requestID string) (bool, error) {
+	row := q.db.QueryRow(ctx, hasOpenProjects, requestID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const latestReports = `-- name: LatestReports :many
 select distinct on (element_id) element_id::text as project_id, overall from status_reports
 where element_id = any($1::uuid[]) and status = 'submitted' order by element_id, period_end desc
@@ -247,7 +262,9 @@ const portalProject = `-- name: PortalProject :one
 select pr.project_id::text from project_requests pr
 join elements p on p.tenant_id = pr.tenant_id and p.id = pr.project_id and p.deleted_at is null
   and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id))
-where pr.request_id = $1 order by pr.created_at limit 1
+left join options o on o.tenant_id = p.tenant_id and o.id = p.state_id
+where pr.request_id = $1
+order by (coalesce(o.category, '') = 'cancelled'), pr.carries_request_scope desc, pr.created_at, pr.project_id limit 1
 `
 
 func (q *Queries) PortalProject(ctx context.Context, requestID string) (string, error) {
@@ -289,7 +306,7 @@ func (q *Queries) PortfolioIDs(ctx context.Context, includeClosed bool) ([]strin
 const projectIDs = `-- name: ProjectIDs :many
 select pr.project_id::text from project_requests pr
 join elements e on e.tenant_id = pr.tenant_id and e.id = pr.project_id and e.deleted_at is null
-where pr.request_id = $1 order by pr.created_at
+where pr.request_id = $1 order by pr.created_at, pr.project_id
 `
 
 func (q *Queries) ProjectIDs(ctx context.Context, requestID string) ([]string, error) {
@@ -364,24 +381,46 @@ func (q *Queries) ProjectLeads(ctx context.Context, arg ProjectLeadsParams) ([]P
 	return items, nil
 }
 
-const projectOfRequest = `-- name: ProjectOfRequest :one
-select p.id::text, p.ref, p.title from project_requests pr
-join elements p on p.tenant_id = pr.tenant_id and p.id = pr.project_id and p.deleted_at is null and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id))
-join spaces s on s.tenant_id = p.tenant_id and s.id = p.space_id
+const projectsOfRequest = `-- name: ProjectsOfRequest :many
+select p.id::text as id, coalesce(p.ref, '')::text as ref, p.title, (coalesce(o.category, '') = 'cancelled')::boolean as cancelled
+from project_requests pr
+join elements p on p.tenant_id = pr.tenant_id and p.id = pr.project_id and p.deleted_at is null
+left join options o on o.tenant_id = p.tenant_id and o.id = p.state_id
 where pr.request_id = $1
+order by (coalesce(o.category, '') = 'cancelled'), pr.carries_request_scope desc, pr.created_at, p.id
 `
 
-type ProjectOfRequestRow struct {
-	PID   string
-	Ref   *string
-	Title string
+type ProjectsOfRequestRow struct {
+	ID        string
+	Ref       string
+	Title     string
+	Cancelled bool
 }
 
-func (q *Queries) ProjectOfRequest(ctx context.Context, requestID string) (ProjectOfRequestRow, error) {
-	row := q.db.QueryRow(ctx, projectOfRequest, requestID)
-	var i ProjectOfRequestRow
-	err := row.Scan(&i.PID, &i.Ref, &i.Title)
-	return i, err
+// Prima i progetti non annullati, a partire da quello che porta budget e interventi della richiesta.
+func (q *Queries) ProjectsOfRequest(ctx context.Context, requestID string) ([]ProjectsOfRequestRow, error) {
+	rows, err := q.db.Query(ctx, projectsOfRequest, requestID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ProjectsOfRequestRow{}
+	for rows.Next() {
+		var i ProjectsOfRequestRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Ref,
+			&i.Title,
+			&i.Cancelled,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const requestCandidates = `-- name: RequestCandidates :many
@@ -391,7 +430,11 @@ join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
   and coalesce(o.category, '') not in ('done', 'cancelled')
-  and not exists (select 1 from project_requests pr where pr.request_id = e.id)
+  -- Si può collegare anche la richiesta il cui progetto è stato annullato o a cui restano solo progetti aggiuntivi.
+  and not exists (select 1 from project_requests pr
+    join elements p on p.tenant_id = pr.tenant_id and p.id = pr.project_id and p.deleted_at is null
+    left join options po on po.tenant_id = p.tenant_id and po.id = p.state_id
+    where pr.request_id = e.id and pr.carries_request_scope and coalesce(po.category, '') <> 'cancelled')
   and ($2::text = '' or e.title ilike '%' || $2::text || '%' or (e.ref) ilike $2::text || '%')
 order by e.number desc limit 200
 `

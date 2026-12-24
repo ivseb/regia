@@ -79,7 +79,7 @@ test("ritorno alla richiesta: il progetto riporta, il business chiude dal portal
   await box.getByTestId("ritorno-nota").fill("Non ha più senso senza la scadenza di giugno");
   await page.screenshot({ path: `test-results/ritorno-portale-${info.project.name}.png` });
   await box.getByTestId("ritorno-decidi").click();
-  await expect(page.getByTestId("portale-ritorno-deciso")).toContainText("chiusa");
+  await expect(page.getByTestId("portale-ritorno-deciso")).toContainText("Il business ha scelto di chiudere");
   await page.setViewportSize({ width: 375, height: 800 });
   await expectNoHorizontalScroll(page);
   expect((await call<Detail>(admin, "GET", `/api/v1/elements/${project!.key}`)).element.state).toBe("Annullato");

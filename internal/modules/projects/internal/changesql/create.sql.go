@@ -150,10 +150,10 @@ func (q *Queries) HasProgram(ctx context.Context, arg HasProgramParams) (bool, e
 
 const inheritRoles = `-- name: InheritRoles :many
 with ins as (
-        insert into role_assignments (tenant_id, element_id, role_id, member_id, group_id, holder_unit_id)
-        select sh.tenant_id, $1::uuid, sh.role_id, sh.member_id, sh.group_id, sh.holder_unit_id from role_assignments sh
+        insert into role_assignments (tenant_id, element_id, role_id, member_id, group_id, holder_unit_id, holder_include_sub, expires_at)
+        select sh.tenant_id, $1::uuid, sh.role_id, sh.member_id, sh.group_id, sh.holder_unit_id, sh.holder_include_sub, sh.expires_at from role_assignments sh
         join project_roles pr on pr.tenant_id = sh.tenant_id and pr.role_id = sh.role_id and pr.inherit_from_request
-        where sh.element_id = $2 on conflict do nothing
+        where sh.element_id = $2 and assignment_active(sh.valid_from, sh.expires_at) on conflict do nothing
         returning role_id, member_id, group_id)
     select r.key::text as key, r.name, ins.member_id, ins.group_id
     from ins join roles r on r.id = ins.role_id
@@ -197,16 +197,29 @@ func (q *Queries) InheritRoles(ctx context.Context, arg InheritRolesParams) ([]I
 }
 
 const linkRequest = `-- name: LinkRequest :exec
-insert into project_requests (tenant_id, project_id, request_id) values (app_tenant(), $1, $2)
+insert into project_requests (tenant_id, project_id, request_id, carries_request_scope, creation_key)
+    values (app_tenant(), $1, $2, $3::uuid is null, $3::uuid)
+    on conflict (tenant_id, request_id, project_id) do update set carries_request_scope = true, creation_key = null
 `
 
 type LinkRequestParams struct {
-	ProjectID string
-	RequestID string
+	ProjectID   string
+	RequestID   string
+	CreationKey *string
 }
 
+// Un progetto aggiuntivo già collegato può diventare quello che porta budget e interventi della richiesta.
 func (q *Queries) LinkRequest(ctx context.Context, arg LinkRequestParams) error {
-	_, err := q.db.Exec(ctx, linkRequest, arg.ProjectID, arg.RequestID)
+	_, err := q.db.Exec(ctx, linkRequest, arg.ProjectID, arg.RequestID, arg.CreationKey)
+	return err
+}
+
+const lockRequest = `-- name: LockRequest :exec
+select id from elements where id = $1 for update
+`
+
+func (q *Queries) LockRequest(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, lockRequest, id)
 	return err
 }
 
@@ -277,15 +290,49 @@ func (q *Queries) PendingImpacts(ctx context.Context, arg PendingImpactsParams) 
 	return items, nil
 }
 
-const requestProject = `-- name: RequestProject :one
-select project_id::text from project_requests where request_id = $1
+const requestProjects = `-- name: RequestProjects :many
+select pr.project_id::text as project_id, pr.carries_request_scope, coalesce(pr.creation_key::text, '')::text as creation_key,
+    (coalesce(o.category, '') = 'cancelled')::boolean as cancelled, (p.deleted_at is not null)::boolean as deleted
+    from project_requests pr
+    join elements p on p.tenant_id = pr.tenant_id and p.id = pr.project_id
+    left join options o on o.tenant_id = p.tenant_id and o.id = p.state_id
+    where pr.request_id = $1
+    order by (coalesce(o.category, '') = 'cancelled'), pr.carries_request_scope desc, pr.created_at, pr.project_id
 `
 
-func (q *Queries) RequestProject(ctx context.Context, requestID string) (string, error) {
-	row := q.db.QueryRow(ctx, requestProject, requestID)
-	var project_id string
-	err := row.Scan(&project_id)
-	return project_id, err
+type RequestProjectsRow struct {
+	ProjectID           string
+	CarriesRequestScope bool
+	CreationKey         string
+	Cancelled           bool
+	Deleted             bool
+}
+
+// I legami della richiesta, prima quelli non annullati e tra questi quello che ne porta budget e interventi.
+func (q *Queries) RequestProjects(ctx context.Context, requestID string) ([]RequestProjectsRow, error) {
+	rows, err := q.db.Query(ctx, requestProjects, requestID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RequestProjectsRow{}
+	for rows.Next() {
+		var i RequestProjectsRow
+		if err := rows.Scan(
+			&i.ProjectID,
+			&i.CarriesRequestScope,
+			&i.CreationKey,
+			&i.Cancelled,
+			&i.Deleted,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const setDates = `-- name: SetDates :exec

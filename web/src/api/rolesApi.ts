@@ -30,6 +30,14 @@ export type ElementRoles = {
 /** reason: perché si cambia il ruolo; il server la chiede se qualcuno lo perde. */
 export type HolderInput = { member_id?: string; group_id?: string; replace?: boolean; reason?: string };
 
+/** additional_project_key: un UUID che chiede un progetto in più; ripetuto, ritrova quello già creato. */
+export type RequestProjectInput = {
+  manager_id?: string;
+  business_owner_id?: string;
+  additional_project_key?: string;
+  title?: string;
+};
+
 export const roleKeys = {
   of: (ref: string) => ["element-roles", ref] as const,
 };
@@ -47,8 +55,8 @@ export const rolesApi = {
   appTeam: (appId: string, teamId: string) =>
     call<unknown>("PATCH", `/architecture/applications/${q(appId)}`, { team_id: teamId }),
   /** «Crea il progetto» dalla richiesta approvata, con il PM e il referente di business scelti. */
-  projectFromRequest: (ref: string, roles: { manager_id?: string; business_owner_id?: string }) =>
-    call<{ project: Element; created: boolean }>("POST", `/demand/requests/${q(ref)}/project`, roles),
+  projectFromRequest: (ref: string, input: RequestProjectInput) =>
+    call<{ project: Element; created: boolean }>("POST", `/demand/requests/${q(ref)}/project`, input),
 };
 
 /** Ruoli obbligatori senza nessuno. */

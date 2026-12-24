@@ -4900,8 +4900,75 @@
         ],
         "type": "object"
       },
+      "RequestProjectRef": {
+        "properties": {
+          "cancelled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cancelled",
+          "id",
+          "key",
+          "title"
+        ],
+        "type": "object"
+      },
+      "RequestProjects": {
+        "properties": {
+          "approved": {
+            "type": "boolean"
+          },
+          "can_add": {
+            "type": "boolean"
+          },
+          "can_create": {
+            "type": "boolean"
+          },
+          "cancelled": {
+            "type": "boolean"
+          },
+          "project": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RequestProjectRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/RequestProjectRef"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "approved",
+          "can_add",
+          "can_create",
+          "cancelled",
+          "project",
+          "projects"
+        ],
+        "type": "object"
+      },
       "RequestRef": {
         "properties": {
+          "carries_scope": {
+            "type": "boolean"
+          },
           "id": {
             "type": "string"
           },
@@ -4919,6 +4986,7 @@
           }
         },
         "required": [
+          "carries_scope",
           "id",
           "key",
           "state",
@@ -4928,16 +4996,24 @@
       },
       "RequestRoles": {
         "properties": {
+          "additional_project_key": {
+            "type": "string"
+          },
           "business_owner_id": {
             "type": "string"
           },
           "manager_id": {
             "type": "string"
+          },
+          "title": {
+            "type": "string"
           }
         },
         "required": [
+          "additional_project_key",
           "business_owner_id",
-          "manager_id"
+          "manager_id",
+          "title"
         ],
         "type": "object"
       },
@@ -6358,32 +6434,6 @@
         ],
         "type": "object"
       },
-      "requestProjectOut": {
-        "properties": {
-          "approved": {
-            "type": "boolean"
-          },
-          "cancelled": {
-            "type": "boolean"
-          },
-          "project": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/Ref"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "approved",
-          "cancelled",
-          "project"
-        ],
-        "type": "object"
-      },
       "revokeInput": {
         "properties": {
           "note": {
@@ -7184,7 +7234,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/requestProjectOut"
+                  "$ref": "#/components/schemas/RequestProjects"
                 }
               }
             },
@@ -7231,13 +7281,13 @@
             "description": "Errore"
           }
         },
-        "summary": "Restituisce il progetto in cui è confluita una richiesta, se c'è, e se la richiesta è approvata; un progetto annullato è segnalato come tale",
+        "summary": "Restituisce i progetti della richiesta che chi chiama può leggere, il primo a parte, se la richiesta è approvata e se chi chiama può creare il primo progetto o aggiungerne un altro; un progetto annullato è segnalato come tale",
         "tags": [
           "projects"
         ]
       },
       "post": {
-        "description": "Il corpo è facoltativo e indica il PM e il referente di business: senza scelta il PM resta quello della richiesta o, se manca, diventa chi crea il progetto. Se il progetto c'era già, i ruoli non si toccano.",
+        "description": "Il corpo è facoltativo e indica il PM e il referente di business: senza scelta il PM resta quello della richiesta o, se manca, diventa chi crea il progetto. Se il progetto c'era già, i ruoli non si toccano. Con additional_project_key (un UUID scelto da chi chiama) crea un altro progetto della stessa richiesta, con piano e conti propri e, se indicato, un titolo suo: ripetere la chiamata con la stessa chiave restituisce il progetto già creato.",
         "operationId": "projects_projectFromRequest",
         "parameters": [
           {

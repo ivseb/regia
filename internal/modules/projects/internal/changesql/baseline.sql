@@ -65,5 +65,6 @@ select item_id, kind, key, title, phase_id, phase_name,
 -- name: ProjectPrograms :many
 select element_id::text as project_id, program_id::text as program_id from ext_project where element_id = any(@project_ids::uuid[]) and program_id is not null;
 
--- name: ProjectRequests :many
-select project_id::text as project_id, request_id::text as request_id from project_requests where project_id = any(@project_ids::uuid[]);
+-- name: BudgetRequests :many
+-- Le richieste di cui il progetto porta il budget.
+select project_id::text as project_id, request_id::text as request_id from project_requests where project_id = any(@project_ids::uuid[]) and carries_request_scope;

@@ -111,7 +111,7 @@ func loadHeads(ctx context.Context, tx pgx.Tx, ps *plans) error {
 	}
 	for _, r := range requests {
 		h := &ps.byID[r.ProjectID].Project
-		h.Requests = append(h.Requests, core.RequestRef{ID: r.ID, Key: r.Ref, Title: r.Title, State: r.State})
+		h.Requests = append(h.Requests, core.RequestRef{ID: r.ID, Key: r.Ref, Title: r.Title, State: r.State, CarriesScope: r.CarriesRequestScope})
 	}
 	targets, err := q.RequestTargets(ctx, ps.ids)
 	if err != nil {

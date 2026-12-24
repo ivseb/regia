@@ -44,6 +44,8 @@ type RequestRef struct {
 	Key   string `json:"key"`
 	Title string `json:"title"`
 	State string `json:"state"`
+	// CarriesScope: il progetto porta budget e interventi della richiesta; un progetto aggiuntivo ha i suoi.
+	CarriesScope bool `json:"carries_scope"`
 	// Restricted: richiesta che l'attore non può leggere (senza titolo né stato).
 	Restricted bool `json:"restricted,omitempty"`
 }
@@ -219,4 +221,15 @@ func (p *Plan) Tasks() []planning.Task {
 			EffortDays: it.EffortDays, Capacity: it.Capacity, Deps: deps, Milestone: it.Kind == TypeMilestone, TeamID: it.TeamID, Team: it.Team})
 	}
 	return out
+}
+
+// BudgetRequestIDs sono le richieste di cui il progetto porta il budget.
+func (h *Head) BudgetRequestIDs() []string {
+	ids := make([]string, 0, len(h.Requests))
+	for _, r := range h.Requests {
+		if r.CarriesScope {
+			ids = append(ids, r.ID)
+		}
+	}
+	return ids
 }

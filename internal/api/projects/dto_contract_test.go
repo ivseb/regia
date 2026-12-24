@@ -126,9 +126,11 @@ func TestSmallOutputsEncoding(t *testing.T) {
 	contractJSON(t, "schedule", scheduleOut{Changes: []planning.Change{{ID: "i", Key: "WP-1", Start: "2026-01-05", End: "2026-01-06", Cause: "auto"}}},
 		`{"changes":[{"id":"i","key":"WP-1","start":"2026-01-05","end":"2026-01-06","cause":"auto"}]}`)
 	contractJSON(t, "schedule nil", scheduleOut{}, `{"changes":null}`)
-	contractJSON(t, "request project absent", requestProjectOut{Approved: true}, `{"project":null,"approved":true,"cancelled":false}`)
-	contractJSON(t, "request project", requestProjectOut{Project: &projects.Ref{ID: "p", Key: "P-1", Title: "T"}, Cancelled: true},
-		`{"project":{"id":"p","key":"P-1","title":"T"},"approved":false,"cancelled":true}`)
+	contractJSON(t, "request project absent", projects.RequestProjects{Projects: []projects.RequestProjectRef{}, Approved: true},
+		`{"project":null,"projects":[],"approved":true,"cancelled":false,"can_create":false,"can_add":false}`)
+	ref := projects.RequestProjectRef{Ref: projects.Ref{ID: "p", Key: "P-1", Title: "T"}, Cancelled: true}
+	contractJSON(t, "request project", projects.RequestProjects{Project: &ref, Projects: []projects.RequestProjectRef{ref}, Cancelled: true},
+		`{"project":{"id":"p","key":"P-1","title":"T","cancelled":true},"projects":[{"id":"p","key":"P-1","title":"T","cancelled":true}],"approved":false,"cancelled":true,"can_create":false,"can_add":false}`)
 	contractJSON(t, "program none", programOut{}, `{"program":null}`)
 	contractJSON(t, "program", programOut{Program: &projects.Ref{ID: "g", Key: "PRG-1", Title: "Programma"}},
 		`{"program":{"id":"g","key":"PRG-1","title":"Programma"}}`)

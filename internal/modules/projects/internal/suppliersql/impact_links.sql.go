@@ -59,7 +59,7 @@ array(select k.package_id::text from project_impact_links k join ext_work_packag
 from project_requests pr join ext_impact x on x.request_id=pr.request_id and x.tenant_id=pr.tenant_id
 join elements e on e.tenant_id=x.tenant_id and e.id=x.element_id and e.deleted_at is null
 join elements r on r.id=x.request_id and r.tenant_id=x.tenant_id and r.deleted_at is null
-where pr.project_id=$1 and (r.confidential_root_id is null or conf_viewer_ok(r.confidential_root_id))
+where pr.project_id=$1 and pr.carries_request_scope and (r.confidential_root_id is null or conf_viewer_ok(r.confidential_root_id))
 order by e.ref
 `
 
@@ -104,7 +104,7 @@ func (q *Queries) Impacts(ctx context.Context, projectID string) ([]ImpactsRow, 
 const lockImpact = `-- name: LockImpact :one
 select coalesce(coalesce(w.impact_id,w.restart_impact_id)=i.element_id,false)::boolean as origin,
 exists(select 1 from delivery_impacts d where d.element_id=i.element_id),i.request_id::text
-from ext_work_package w join project_requests pr on pr.project_id=w.project_id and pr.tenant_id=w.tenant_id
+from ext_work_package w join project_requests pr on pr.project_id=w.project_id and pr.tenant_id=w.tenant_id and pr.carries_request_scope
 join ext_impact i on i.tenant_id=pr.tenant_id and i.request_id=pr.request_id
 join elements e on e.id=w.element_id and e.deleted_at is null
 left join options o on o.id=e.state_id

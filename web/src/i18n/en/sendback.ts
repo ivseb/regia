@@ -49,7 +49,7 @@ export default {
   "sendback.form.cancel": "Cancel",
   "sendback.close.title": "Close and return the uncommitted budget",
   "sendback.close.intro":
-    "The project is cancelled, the request is closed and whatever is not committed yet goes back to whoever allocated it. Before confirming you see how much and to whom.",
+    "The project is cancelled and whatever is not committed yet goes back to whoever allocated it. If the request has no other projects in progress, it is closed too. Before confirming you see how much and to whom.",
   "sendback.close.waiting":
     "The request is waiting for the business's decision: the business decides on closing from the portal.",
   "sendback.close.waitingAdmin":
@@ -62,12 +62,13 @@ export default {
   "sendback.close.col.returns": "Goes back",
   "sendback.close.committedNote":
     '"Already committed" is what was ordered or spent (the larger of the two): it does not go back.',
-  "sendback.close.nothing": "There is nothing to return: everything allocated is already committed.",
+  "sendback.close.nothing": "There is no budget to return: nothing was allocated, or it is all committed already.",
   "sendback.close.unlink": {
     one: "{count} budget is unlinked from the allocation.",
     other: "{count} budgets are unlinked from the allocations.",
   },
   "sendback.close.requests": "The request is closed too: {keys}.",
+  "sendback.close.requestsStay": "The request stays open, because it has other projects in progress: {keys}.",
   "sendback.close.reason": "Why it is closed",
   "sendback.close.confirm": "Close and return",
   "sendback.portal.title": "It cannot be done this way: it is up to you",
@@ -80,7 +81,7 @@ export default {
   "sendback.portal.readOnly": "The decision belongs to whoever opened the request or to the sponsor.",
   "sendback.portal.decided.proceed": "You decided to go on with an alternative ({who}, {day}).",
   "sendback.portal.decided.variation": "A variation was requested ({who}, {day}): the request went back to approval.",
-  "sendback.portal.decided.closed": "The request was closed ({who}, {day}).",
+  "sendback.portal.decided.closed": "The business chose to close ({who}, {day}).",
   "sendback.portal.choose": "How do you want to go on?",
   "sendback.portal.choice.proceed": "Go on with an alternative",
   "sendback.portal.choice.variation": "Ask for a variation",
@@ -90,7 +91,7 @@ export default {
   "sendback.portal.choiceHint.variation":
     "More budget or more time is needed: the request goes back to approval with the variation.",
   "sendback.portal.choiceHint.close":
-    "The project is cancelled, the request is closed and the budget not yet committed goes back to whoever allocated it.",
+    "The project is cancelled and the budget not yet committed goes back to whoever allocated it. The request is closed, unless it has other projects in progress.",
   "sendback.portal.alternatives": "With which alternative?",
   "sendback.portal.extraBudget": "Extra budget (€)",
   "sendback.portal.extraDays": "Extra days",

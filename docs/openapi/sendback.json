@@ -407,6 +407,9 @@
           "phase": {
             "type": "string"
           },
+          "stays_open": {
+            "type": "boolean"
+          },
           "title": {
             "type": "string"
           }
@@ -416,6 +419,7 @@
           "key",
           "open",
           "phase",
+          "stays_open",
           "title"
         ],
         "type": "object"

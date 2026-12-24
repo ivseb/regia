@@ -21,7 +21,7 @@ La radice è la facciata: `projects.go` registra il modulo sul nucleo (fatti, re
 
 ## Entità e tabelle
 
-- Progetto (`elements` + `ext_project`): modello di consegna, programma, tolleranze proprie. Richieste confluite (`project_requests`), ruoli (`project_roles`, `role_assignments`), impostazioni (`project_settings`), schede preliminari (`project_briefs`).
+- Progetto (`elements` + `ext_project`): modello di consegna, programma, tolleranze proprie. Legami con le richieste (`project_requests`: più progetti per richiesta, uno solo ne porta budget e interventi), ruoli (`project_roles`, `role_assignments`), impostazioni (`project_settings`), schede preliminari (`project_briefs`).
 - Fasi (`plan_phases`, con cancello e richiesta di approvazione), work package (`ext_work_package`), attività (`ext_plan_activity`), milestone (`ext_milestone`), avanzamento storicizzato (`ext_plan_progress`). Le date stanno in `elements`, le dipendenze in `relations`.
 - Baseline (`plan_baselines`, `plan_baseline_items`) e change request (`ext_change_request`, con `approval_requests`, `approval_steps`): scritte dal modulo.
 - Dipendenze tra progetti (`project_dependencies`), collegamenti agli impatti (`project_impact_links`), conflitti sull'applicazione (`plan_conflicts`): letti e scritti.

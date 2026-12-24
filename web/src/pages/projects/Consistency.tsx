@@ -227,6 +227,9 @@ function Requests({ data, refKey }: { data: Overview; refKey: string }) {
                 </Link>
               )}
               {!r.restricted && <span className="text-[12.5px] text-muted">{r.state}</span>}
+              {!r.carries_scope && (
+                <span className="basis-full text-[12.5px] text-muted">{t("projects.richieste.additional")}</span>
+              )}
               {!r.restricted && data.can_edit && (
                 <ConfirmStep
                   primary={false}

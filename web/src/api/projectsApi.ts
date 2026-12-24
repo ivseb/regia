@@ -18,7 +18,17 @@ export type Signal = "green" | "amber" | "red" | "none";
 export type GateStatus = "open" | "pending" | "approved" | "rejected";
 
 export type Ref = { id: string; key: string; title: string };
-export type RequestRef = Ref & { state: string; restricted?: boolean };
+/** carries_scope: il progetto porta budget e interventi della richiesta. */
+export type RequestRef = Ref & { state: string; carries_scope: boolean; restricted?: boolean };
+export type RequestProjectRef = Ref & { cancelled: boolean };
+export type RequestProjects = {
+  project: RequestProjectRef | null;
+  projects: RequestProjectRef[];
+  approved: boolean;
+  cancelled: boolean;
+  can_create: boolean;
+  can_add: boolean;
+};
 
 export type ProjectHead = {
   id: string;
@@ -1026,9 +1036,8 @@ export const projectsApi = {
   saveSettings: (s: Partial<Omit<ProjectSettings, "available_roles" | "can_edit">>) =>
     call<ProjectSettings>("PUT", "/projects/settings", s),
 
-  /** Il progetto della richiesta (null se non c'è) e se la richiesta è approvata. */
-  ofRequest: (ref: string) =>
-    call<{ project: Ref | null; approved: boolean; cancelled?: boolean }>("GET", `/demand/requests/${q(ref)}/project`),
+  /** I progetti della richiesta che si possono leggere (project è il primo) e che cosa si può fare. */
+  ofRequest: (ref: string) => call<RequestProjects>("GET", `/demand/requests/${q(ref)}/project`),
   /** «Crea il progetto»: la richiesta approvata diventa il progetto (o restituisce quello che ha già). */
   fromRequest: (ref: string) =>
     call<{ project: Element; created: boolean }>("POST", `/demand/requests/${q(ref)}/project`),

@@ -37,7 +37,7 @@ func (q *Queries) ExistingProjects(ctx context.Context, requestID string) ([]str
 
 const hasActiveProject = `-- name: HasActiveProject :one
 select exists (select 1 from project_requests pr
-join elements p on p.tenant_id = pr.tenant_id and p.id = pr.project_id
+join elements p on p.tenant_id = pr.tenant_id and p.id = pr.project_id and p.deleted_at is null
 left join options o on o.tenant_id = p.tenant_id and o.id = p.state_id
 where pr.request_id = $1 and coalesce(o.category, '') <> 'cancelled')
 `
@@ -131,7 +131,7 @@ left join ext_impact x on x.tenant_id = w.tenant_id and x.element_id = coalesce(
 where w.project_id = $1 and coalesce(o.category, '') <> 'cancelled'
 union all
 select x.estimate_cost_cents from delivery_impacts x
-join project_requests pr on pr.tenant_id = x.tenant_id and pr.request_id = x.request_id and pr.project_id = $1
+join project_requests pr on pr.tenant_id = x.tenant_id and pr.request_id = x.request_id and pr.project_id = $1 and pr.carries_request_scope
 join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
 left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 where coalesce(o.category, '') <> 'cancelled' and not exists (select 1 from ext_work_package w

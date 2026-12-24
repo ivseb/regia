@@ -1,5 +1,5 @@
 // «Chiudi e restituisci il budget non impegnato»: l'anteprima («tornano 74 k€ a Direzione Sinistri») prima
-// della conferma. Il progetto si annulla, la richiesta si chiude e ciò che non è impegnato (né ordinato né
+// della conferma. Il progetto si annulla, la richiesta si chiude (se non ha altri progetti) e ciò che non è impegnato (né ordinato né
 // consuntivato) torna al padre con un movimento «return» tracciato.
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -39,6 +39,13 @@ export function BudgetRefund({ refKey, onDone }: { refKey: string; onDone: () =>
   if (q.error) return <ErrorNote error={q.error} />;
   if (!q.data) return <Loading className="m-0 text-muted" />;
   const b = q.data.budget;
+  const keysOf = (stays: boolean) =>
+    q.data.requests
+      .filter((r) => r.open && r.stays_open === stays)
+      .map((r) => r.key)
+      .join(", ");
+  const closing = keysOf(false);
+  const staying = keysOf(true);
   const blocked = q.data.waiting && !q.data.by_admin;
   return (
     <form
@@ -113,16 +120,8 @@ export function BudgetRefund({ refKey, onDone }: { refKey: string; onDone: () =>
           </p>
         ))}
       </div>
-      {q.data.requests.some((r) => r.open) && (
-        <p className="m-0 text-[13px] text-muted">
-          {t("sendback.close.requests", {
-            keys: q.data.requests
-              .filter((r) => r.open)
-              .map((r) => r.key)
-              .join(", "),
-          })}
-        </p>
-      )}
+      {closing && <p className="m-0 text-[13px] text-muted">{t("sendback.close.requests", { keys: closing })}</p>}
+      {staying && <p className="m-0 text-[13px] text-muted">{t("sendback.close.requestsStay", { keys: staying })}</p>}
       <label className="flex flex-col gap-1">
         <span className="label text-muted">{t("sendback.close.reason")}</span>
         <textarea

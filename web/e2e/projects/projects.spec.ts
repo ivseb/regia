@@ -1,7 +1,17 @@
 // Progetti: richiesta approvata che diventa progetto, Panoramica del PM, tabella dei
 // work package, «Nuovo progetto» misto e telefono senza scorrimento orizzontale.
 import { test, expect } from "@playwright/test";
-import { scegli, advance, apiAs, call, expectNoHorizontalScroll, login, newRequest, uniq } from "../fixtures";
+import {
+  scegli,
+  advance,
+  apiAs,
+  call,
+  expectNoHorizontalScroll,
+  login,
+  newRequest,
+  openSection,
+  uniq,
+} from "../fixtures";
 import { budgetApprovato } from "../budget";
 
 /** Richiesta con due impatti, approvata dallo sponsor: nel tenant demo diventa da sola un progetto. */
@@ -89,6 +99,39 @@ test("richiesta approvata: il progetto, la Panoramica e i work package agili", a
   await expect(rows.filter({ hasText: "Agile" })).toHaveCount(2);
   await page.getByRole("tab", { name: "Milestone" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+
+  // Dalla stessa richiesta un altro progetto: ha un titolo suo e nessuno degli interventi del primo.
+  await page.goto(`/e/${key}?tab=summary`);
+  await page.getByRole("button", { name: "Crea un altro progetto" }).click();
+  const form = page.getByRole("form", { name: "Crea un altro progetto" });
+  const extra = uniq("Formazione degli sportelli");
+  await expect(form.getByRole("button", { name: "Crea il progetto" })).toBeDisabled();
+  await form.getByLabel("Titolo del nuovo progetto").fill(extra);
+  await form.getByRole("button", { name: "Crea il progetto" }).click();
+  await expect(page.getByRole("heading", { name: extra, level: 1 })).toBeVisible();
+  await page.getByTestId("schede-gruppi").getByRole("button", { name: "Avanzamento", exact: true }).click();
+  await page.getByRole("tab", { name: "Panoramica" }).click();
+  await expect(page.getByText("Il piano non ha ancora voci")).toBeVisible();
+  await page.goto(`/e/${key}?tab=summary`);
+  await expect(nato).toHaveCount(2);
+  await expect(nato.first()).not.toContainText(extra);
+  await expect(nato.last()).toContainText(extra);
+
+  // Chiuderlo non chiude la richiesta, che va avanti con il primo progetto, e lo dice prima di confermare.
+  await nato.last().getByRole("link", { name: "Apri il progetto" }).click();
+  await openSection(page, "Altri dettagli");
+  await page.getByTestId("ritorno-chiudi").click();
+  const close = page.getByTestId("restituzione-form");
+  await expect(close).toContainText(`La richiesta resta aperta, perché ha altri progetti in corso: ${key}.`);
+  await expect(close).not.toContainText("Si chiude anche la richiesta");
+  await close.getByTestId("restituzione-motivo").fill("La formazione si fa con il primo progetto");
+  await close.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "test-results/chiusura-progetto-aggiuntivo.png" });
+  await close.getByTestId("restituzione-conferma").click();
+  await expect(close).toBeHidden();
+  await page.goto(`/e/${key}?tab=summary`);
+  await expect(nato).toHaveCount(1);
+  await expect(page.getByTestId("progetto-annullato")).toBeVisible();
 });
 
 test("Nuovo progetto misto: Panoramica vuota con le fasi", async ({ page }) => {

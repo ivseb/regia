@@ -9,7 +9,7 @@ from approval_requests a left join discovery_gates g on g.tenant_id=a.tenant_id 
 where a.element_id=sqlc.arg(request)::uuid and a.subject='stage_gate' order by a.requested_at desc,a.id desc limit 25;
 
 -- name: ProjectIDOfRequest :one
-select project_id::text from project_requests where request_id=sqlc.arg(request)::uuid;
+select project_id::text from project_requests where request_id=sqlc.arg(request)::uuid and carries_request_scope;
 
 -- name: TransferExists :one
 select exists(select from discovery_transfers where request_id=sqlc.arg(request)::uuid and project_id=sqlc.arg(project)::uuid);

@@ -112,7 +112,7 @@ Open **Simulate** in the budget panel to try a different amount. Expand **Scenar
 
 ### 4. Closing a project and returning uncommitted budget
 
-From the project, choose **Close and return the uncommitted budget**. Read the preview before giving a reason. Confirming cancels the project, closes the request and records each return in the same batch. This requires finance permission or the project manager or PMO role. Closed periods stay unchanged.
+From the project, choose **Close and return the uncommitted budget**. Read the preview before giving a reason. Confirming cancels the project, closes the request (if it has no other projects in progress) and records each return in the same batch. This requires finance permission or the project manager or PMO role. Closed periods stay unchanged.
 
 The committed amount is the higher of open orders and recorded actuals. After accounting for allocations to lower levels, the remainder returns to the parent. The project budgets are unlinked from the allocations.
 

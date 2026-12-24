@@ -148,6 +148,12 @@ func (s *Service) alignRequest(ctx context.Context, tx pgx.Tx, ev engine.Transit
 	if req.StateID == nil || req.StateCategory == "done" || req.StateCategory == "cancelled" {
 		return nil
 	}
+	if link.Key == LinkClosedMoves {
+		// La richiesta si chiude con l'ultimo dei suoi progetti.
+		if busy, err := projectsql.New(tx).HasOpenProjects(ctx, req.ID); err != nil || busy {
+			return err
+		}
+	}
 	states, _, err := s.Eng.Phases(ctx, tx, req)
 	if err != nil {
 		return err

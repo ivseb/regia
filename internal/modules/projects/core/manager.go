@@ -61,8 +61,7 @@ func (s *Service) SetManager(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
-	role := ManagerRole(el.TypeKey)
-	if role == "" {
+	if ManagerRole(el.TypeKey) == "" {
 		return nil, engine.InvalidCode("validation.projects.manager_type", "element", "il responsabile si cambia solo su progetti e programmi")
 	}
 	if version != 0 && version != el.Version {
@@ -71,6 +70,13 @@ func (s *Service) SetManager(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if ok, err := s.CanSetManager(ctx, tx, actor, el); err != nil || !ok {
 		return nil, FirstErr(err, engine.ErrForbidden)
 	}
+	return AssignManager(ctx, tx, actor, el, memberID)
+}
+
+// AssignManager nomina il responsabile senza controllare chi lo chiede: serve alla prima nomina, che fa parte della
+// creazione del progetto. Per sostituirlo si passa da SetManager, che verifica il diritto di pianificare.
+func AssignManager(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, memberID string) (*engine.Element, error) {
+	role := ManagerRole(el.TypeKey)
 	if memberID == "" {
 		return nil, engine.InvalidCode("validation.projects.manager_required", "member_id", "il responsabile è obbligatorio")
 	}

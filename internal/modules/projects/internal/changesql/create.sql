@@ -27,21 +27,34 @@ select (r.confidential_root_id is null or
 select exists (select 1 from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
     where sh.element_id = @element_id and r.key = @role_key::text);
 
--- name: RequestProject :one
-select project_id::text from project_requests where request_id = $1;
+-- name: LockRequest :exec
+select id from elements where id = $1 for update;
+
+-- name: RequestProjects :many
+-- I legami della richiesta, prima quelli non annullati e tra questi quello che ne porta budget e interventi.
+select pr.project_id::text as project_id, pr.carries_request_scope, coalesce(pr.creation_key::text, '')::text as creation_key,
+    (coalesce(o.category, '') = 'cancelled')::boolean as cancelled, (p.deleted_at is not null)::boolean as deleted
+    from project_requests pr
+    join elements p on p.tenant_id = pr.tenant_id and p.id = pr.project_id
+    left join options o on o.tenant_id = p.tenant_id and o.id = p.state_id
+    where pr.request_id = $1
+    order by (coalesce(o.category, '') = 'cancelled'), pr.carries_request_scope desc, pr.created_at, pr.project_id;
 
 -- name: UnlinkRequest :exec
 delete from project_requests where request_id = $1 and project_id = $2;
 
 -- name: LinkRequest :exec
-insert into project_requests (tenant_id, project_id, request_id) values (app_tenant(), $1, $2);
+-- Un progetto aggiuntivo già collegato può diventare quello che porta budget e interventi della richiesta.
+insert into project_requests (tenant_id, project_id, request_id, carries_request_scope, creation_key)
+    values (app_tenant(), @project_id, @request_id, sqlc.narg(creation_key)::uuid is null, sqlc.narg(creation_key)::uuid)
+    on conflict (tenant_id, request_id, project_id) do update set carries_request_scope = true, creation_key = null;
 
 -- name: InheritRoles :many
 with ins as (
-        insert into role_assignments (tenant_id, element_id, role_id, member_id, group_id, holder_unit_id)
-        select sh.tenant_id, @project_id::uuid, sh.role_id, sh.member_id, sh.group_id, sh.holder_unit_id from role_assignments sh
+        insert into role_assignments (tenant_id, element_id, role_id, member_id, group_id, holder_unit_id, holder_include_sub, expires_at)
+        select sh.tenant_id, @project_id::uuid, sh.role_id, sh.member_id, sh.group_id, sh.holder_unit_id, sh.holder_include_sub, sh.expires_at from role_assignments sh
         join project_roles pr on pr.tenant_id = sh.tenant_id and pr.role_id = sh.role_id and pr.inherit_from_request
-        where sh.element_id = @request_id on conflict do nothing
+        where sh.element_id = @request_id and assignment_active(sh.valid_from, sh.expires_at) on conflict do nothing
         returning role_id, member_id, group_id)
     select r.key::text as key, r.name, ins.member_id, ins.group_id
     from ins join roles r on r.id = ins.role_id;

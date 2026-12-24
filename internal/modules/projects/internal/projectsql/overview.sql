@@ -16,11 +16,21 @@ from leads;
 select distinct on (element_id) element_id::text as project_id, overall from status_reports
 where element_id = any(@project_ids::uuid[]) and status = 'submitted' order by element_id, period_end desc;
 
--- name: ProjectOfRequest :one
-select p.id::text, p.ref, p.title from project_requests pr
-join elements p on p.tenant_id = pr.tenant_id and p.id = pr.project_id and p.deleted_at is null and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id))
-join spaces s on s.tenant_id = p.tenant_id and s.id = p.space_id
-where pr.request_id = $1;
+-- name: ProjectsOfRequest :many
+-- Prima i progetti non annullati, a partire da quello che porta budget e interventi della richiesta.
+select p.id::text as id, coalesce(p.ref, '')::text as ref, p.title, (coalesce(o.category, '') = 'cancelled')::boolean as cancelled
+from project_requests pr
+join elements p on p.tenant_id = pr.tenant_id and p.id = pr.project_id and p.deleted_at is null
+left join options o on o.tenant_id = p.tenant_id and o.id = p.state_id
+where pr.request_id = $1
+order by (coalesce(o.category, '') = 'cancelled'), pr.carries_request_scope desc, pr.created_at, p.id;
+
+-- name: HasOpenProjects :one
+-- La richiesta resta aperta finché c'è un suo progetto in lavorazione.
+select exists (select 1 from project_requests pr
+join elements p on p.tenant_id = pr.tenant_id and p.id = pr.project_id and p.deleted_at is null
+left join options o on o.tenant_id = p.tenant_id and o.id = p.state_id
+where pr.request_id = $1 and coalesce(o.category, '') not in ('done', 'cancelled'));
 
 -- name: RequestIDs :many
 select request_id::text from project_requests where project_id = $1 order by created_at;
@@ -35,7 +45,11 @@ join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
   and coalesce(o.category, '') not in ('done', 'cancelled')
-  and not exists (select 1 from project_requests pr where pr.request_id = e.id)
+  -- Si può collegare anche la richiesta il cui progetto è stato annullato o a cui restano solo progetti aggiuntivi.
+  and not exists (select 1 from project_requests pr
+    join elements p on p.tenant_id = pr.tenant_id and p.id = pr.project_id and p.deleted_at is null
+    left join options po on po.tenant_id = p.tenant_id and po.id = p.state_id
+    where pr.request_id = e.id and pr.carries_request_scope and coalesce(po.category, '') <> 'cancelled')
   and (@filter_text::text = '' or e.title ilike '%' || @filter_text::text || '%' or (e.ref) ilike @filter_text::text || '%')
 order by e.number desc limit 200;
 
@@ -43,7 +57,9 @@ order by e.number desc limit 200;
 select pr.project_id::text from project_requests pr
 join elements p on p.tenant_id = pr.tenant_id and p.id = pr.project_id and p.deleted_at is null
   and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id))
-where pr.request_id = $1 order by pr.created_at limit 1;
+left join options o on o.tenant_id = p.tenant_id and o.id = p.state_id
+where pr.request_id = $1
+order by (coalesce(o.category, '') = 'cancelled'), pr.carries_request_scope desc, pr.created_at, pr.project_id limit 1;
 
 -- name: PortalCoordinators :many
 select r.name role_name, coalesce(m.display_name, g.name, '')::text holder from role_assignments sh
@@ -56,7 +72,7 @@ order by array_position(@roles::text[], r.key), 2;
 -- name: ProjectIDs :many
 select pr.project_id::text from project_requests pr
 join elements e on e.tenant_id = pr.tenant_id and e.id = pr.project_id and e.deleted_at is null
-where pr.request_id = $1 order by pr.created_at;
+where pr.request_id = $1 order by pr.created_at, pr.project_id;
 
 -- name: ApplicationWork :many
 select w.element_id::text, we.ref, we.title, w.project_id::text, pe.ref project_ref, pe.title project_title,

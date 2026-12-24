@@ -262,7 +262,7 @@ func (q *Queries) ProjectDetails(ctx context.Context, projectIds []string) ([]Pr
 }
 
 const projectRequests = `-- name: ProjectRequests :many
-select pr.project_id, r.id, r.ref::text as ref, r.title, coalesce(o.name, '') as state
+select pr.project_id, r.id, r.ref::text as ref, r.title, coalesce(o.name, '') as state, pr.carries_request_scope
 from project_requests pr
 join elements r on r.tenant_id = pr.tenant_id and r.id = pr.request_id and r.deleted_at is null and (r.confidential_root_id is null or conf_viewer_ok(r.confidential_root_id))
 join spaces s on s.tenant_id = r.tenant_id and s.id = r.space_id
@@ -271,11 +271,12 @@ where pr.project_id = any($1::uuid[]) order by pr.created_at
 `
 
 type ProjectRequestsRow struct {
-	ProjectID string
-	ID        string
-	Ref       string
-	Title     string
-	State     string
+	ProjectID           string
+	ID                  string
+	Ref                 string
+	Title               string
+	State               string
+	CarriesRequestScope bool
 }
 
 func (q *Queries) ProjectRequests(ctx context.Context, projectIds []string) ([]ProjectRequestsRow, error) {
@@ -293,6 +294,7 @@ func (q *Queries) ProjectRequests(ctx context.Context, projectIds []string) ([]P
 			&i.Ref,
 			&i.Title,
 			&i.State,
+			&i.CarriesRequestScope,
 		); err != nil {
 			return nil, err
 		}

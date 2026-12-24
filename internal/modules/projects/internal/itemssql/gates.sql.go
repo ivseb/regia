@@ -12,7 +12,7 @@ import (
 
 const authorizedChange = `-- name: AuthorizedChange :one
 with linked as (
-    select pr.request_id from project_requests pr where pr.project_id=$1
+    select pr.request_id from project_requests pr where pr.project_id=$1 and pr.carries_request_scope
 ), candidates as (
     select c.id, c.authorized_at,c.element_id from changes c
     join linked l on l.request_id=c.request_element_id

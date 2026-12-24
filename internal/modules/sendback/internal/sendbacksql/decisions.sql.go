@@ -189,23 +189,36 @@ func (q *Queries) RaiseEstimate(ctx context.Context, arg RaiseEstimateParams) (i
 	return before, err
 }
 
-const requestIDsOfProject = `-- name: RequestIDsOfProject :many
-select request_id::text from project_requests where project_id::text = $1::text order by created_at
+const requestsOfProject = `-- name: RequestsOfProject :many
+select pr.request_id::text as request_id, pr.carries_request_scope,
+	exists (select 1 from project_requests x
+		join elements p on p.tenant_id = x.tenant_id and p.id = x.project_id and p.deleted_at is null
+		left join options o on o.tenant_id = p.tenant_id and o.id = p.state_id
+		where x.tenant_id = pr.tenant_id and x.request_id = pr.request_id and x.project_id <> pr.project_id
+			and coalesce(o.category, '') not in ('done', 'cancelled'))::boolean as others_open
+from project_requests pr where pr.project_id::text = $1::text order by pr.created_at
 `
 
-func (q *Queries) RequestIDsOfProject(ctx context.Context, projectID string) ([]string, error) {
-	rows, err := q.db.Query(ctx, requestIDsOfProject, projectID)
+type RequestsOfProjectRow struct {
+	RequestID           string
+	CarriesRequestScope bool
+	OthersOpen          bool
+}
+
+// others_open: la richiesta ha un altro progetto ancora in lavorazione.
+func (q *Queries) RequestsOfProject(ctx context.Context, projectID string) ([]RequestsOfProjectRow, error) {
+	rows, err := q.db.Query(ctx, requestsOfProject, projectID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []string{}
+	items := []RequestsOfProjectRow{}
 	for rows.Next() {
-		var request_id string
-		if err := rows.Scan(&request_id); err != nil {
+		var i RequestsOfProjectRow
+		if err := rows.Scan(&i.RequestID, &i.CarriesRequestScope, &i.OthersOpen); err != nil {
 			return nil, err
 		}
-		items = append(items, request_id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

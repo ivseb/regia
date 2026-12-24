@@ -16,7 +16,7 @@ La richiesta dice perché e quanto, il progetto come, quando e chi, l'epic cosa 
 | tabella | cosa |
 | --- | --- |
 | `ext_project` | modello (`agile`, `waterfall`, `mixed`, `contract`), programma, tolleranze del progetto (facoltative: `null` = quelle del tenant) |
-| `project_requests` | richieste confluite: una richiesta sta in un solo progetto, un progetto ne raccoglie più d'una |
+| `project_requests` | legami tra richieste e progetti, molti a molti. `carries_request_scope`: il progetto porta budget e interventi della richiesta, e per ogni richiesta è uno solo. `creation_key`: la chiave con cui è nato un progetto aggiuntivo |
 | `plan_phases` | fasi del piano con `gate_enabled`, `gate_status` (`open`, `pending`, `approved`, `rejected`) e la richiesta di approvazione |
 | `ext_work_package` | progetto, fase, `delivery_mode` (`agile`, `waterfall`, `supplier`), applicazione, team, fornitore (`ict_provider`), stima, peso manuale, impatto d'origine; passo 4: `supplier_updates` (il contatto del fornitore dichiara da sé), contratto (`contract_ref`, `contract_amount_cents`, `contract_currency`); passo 6: `contract_id`, il contratto del registro ICT (`ict_contracts`), facoltativo |
 | `project_dependencies` | passo 6: il progetto (`project_id`) o una sua voce (`item_id`) ha bisogno della milestone di un altro progetto (`milestone_id`) entro `need_by` (senza: l'inizio della voce); nota; `alerted_end` è la data della milestone già segnalata al PM |
@@ -63,6 +63,10 @@ La migrazione `0418_perimetro_impatti.sql` distingue tre insiemi. Usa lo stesso 
   - «Approvata» vuol dire un'approvazione dello stage-gate concessa, oppure una fase del percorso principale uguale o successiva all'esito `approve` della politica (predefinito «Pianificazione»).
   - Passano titolo, descrizione, finestra, i ruoli con `inherit_from_request`, le fasi del modello predefinito e gli interventi operativi come work package, nella fase «di realizzazione» del modello.
   - `POST /api/v1/demand/requests/{ref}/project` fa lo stesso a mano, ed è idempotente. `POST /api/v1/projects/{ref}/requests` fa confluire un'altra richiesta approvata in un progetto esistente.
+  - **Altri progetti della stessa richiesta:** lo stesso `POST` con `additional_project_key` (un UUID scelto da chi chiama) e `title` crea un progetto in più, con testo, finestra, fasi e ruoli ereditati ma senza work package e senza budget della richiesta. Ripetere la chiamata con la stessa chiave restituisce lo stesso progetto. Si rifiuta (`conflict`) se la richiesta è conclusa o non ha un progetto vivo.
+  - Il `GET` sullo stesso percorso elenca in `projects` i progetti che chi chiama può leggere (`project` è il primo: non annullato, e tra questi quello che porta budget e interventi) e dice se può crearne (`can_create`, `can_add`).
+  - Budget e interventi passano a un altro progetto solo se quello che li portava è annullato, eliminato o scollegato: con `POST /projects/{ref}/requests`, oppure facendo rinascere il progetto della richiesta.
+  - Chi deve sapere *quale* progetto conta per importi, interventi, change e autorizzazioni filtra su `carries_request_scope`; chi deve risalire alla richiesta (portale, documenti, requisiti, rischi) usa tutti i legami.
 - **Da zero:** `POST /api/v1/projects {title, template, start?, end?, no_phases?}`. Chi lo crea ne è il PM.
 
 | modello | fasi di partenza (cancello) |
@@ -201,9 +205,9 @@ Per distinguere una fase ancora da autorizzare da una carenza di firmatari, conf
 
 ## Budget del progetto (passo 5)
 
-- Il budget del progetto è costruito sulla finanza: i budget con `element_id` del progetto (si creano in Finanza con la chiave del progetto, «Attinge da» compreso) più quelli delle richieste confluite; consuntivo e impegnato vengono da `cost_rollups` sull'unione delle famiglie (`finance_family`) di progetto e richieste, contati una volta sola. Lo calcola `finance.ProjectTotals`, che il server passa al modulo come `BudgetFunc(ctx, tx, actor, projectID, requestIDs)`.
+- Il budget del progetto è costruito sulla finanza: i budget con `element_id` del progetto (si creano in Finanza con la chiave del progetto, «Attinge da» compreso) più quelli delle richieste di cui porta il budget (`carries_request_scope`); consuntivo e impegnato vengono da `cost_rollups` sull'unione delle famiglie (`finance_family`) di progetto e richieste, contati una volta sola. Lo calcola `finance.ProjectTotals`, che il server passa al modulo come `BudgetFunc(ctx, tx, actor, projectID, requestIDs)`.
 - `Numbers.budget`: previsto (`approved_cents`), in approvazione (`pending_cents`), impegnato, speso, previsione a finire, consumo, e l'elenco delle versioni in vigore (`budgets`, con la chiave dell'elemento). `budget_visible` dice se l'attore vede il budget anche quando non c'è ancora.
-- **Chi lo vede:** `finance.read`, chi pianifica il progetto, chi ha sul progetto un ruolo tra sponsor, business owner, PMO, program manager e responsabile operations, il program manager o lo sponsor del programma, chi legge una delle richieste confluite (lo stesso criterio di prima). Il team e il contatto del fornitore no.
+- **Chi lo vede:** `finance.read`, chi pianifica il progetto, chi ha sul progetto un ruolo tra sponsor, business owner, PMO, program manager e responsabile operations, il program manager o lo sponsor del programma, chi legge una delle richieste di cui il progetto porta il budget. Il team e il contatto del fornitore no.
 - **Panoramica:** blocco «Budget e costi» con i numeri, le versioni, «Apri in Finanza» e, per chi ha `finance.read`, il campo «Attinge da» di ogni budget (`RequestBudgetSource` sull'elemento del progetto).
 - **Programma:** il budget di ogni progetto nella tabella (`ProgramProject.budget`, solo a chi lo vede) e la somma nei numeri del programma, come prima.
 - La baseline fotografa il budget del progetto così calcolato (prima solo quello delle richieste).

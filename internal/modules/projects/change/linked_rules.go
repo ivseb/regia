@@ -178,7 +178,7 @@ func (s *Service) actionCreateProject(ctx context.Context, tx pgx.Tx, actor engi
 	if err != nil {
 		return "", err
 	}
-	proj, _, err := s.FromRequestElement(ctx, sp, core.SysActor(actor), el, "")
+	proj, created, err := s.FromRequestElement(ctx, sp, core.SysActor(actor), el, "")
 	if err != nil {
 		_ = sp.Rollback(ctx)
 		var ve *engine.ValidationError
@@ -189,6 +189,9 @@ func (s *Service) actionCreateProject(ctx context.Context, tx pgx.Tx, actor engi
 	}
 	if err := sp.Commit(ctx); err != nil {
 		return "", err
+	}
+	if !created {
+		return "", engine.ErrNoEffect
 	}
 	return "creato il progetto " + proj.Key, nil
 }

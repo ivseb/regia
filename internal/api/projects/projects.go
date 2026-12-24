@@ -319,21 +319,16 @@ func (s *Server) attachRequest(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
-// requestProject restituisce il progetto in cui è confluita una richiesta, se c'è, e se la richiesta è approvata; un progetto annullato è segnalato come tale.
+// requestProject restituisce i progetti della richiesta che chi chiama può leggere, il primo a parte, se la richiesta è approvata e se chi chiama può creare il primo progetto o aggiungerne un altro; un progetto annullato è segnalato come tale.
 func (s *Server) requestProject(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		ref, approved, err := s.Projects.ProjectOfRequest(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
-		if err != nil || ref == nil {
-			return requestProjectOut{Project: ref, Approved: approved}, err
-		}
-		// Annullato: la richiesta non lo presenta più come il progetto che la porta avanti.
-		_, cat, err := s.Engine.MeaningOfElement(r.Context(), tx, ref.ID)
-		return requestProjectOut{Project: ref, Approved: approved, Cancelled: cat == "cancelled"}, err
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*projects.RequestProjects, error) {
+		return s.Projects.ProjectsOfRequest(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
 // projectFromRequest fa della richiesta approvata il suo progetto; se la richiesta ne ha già uno lo restituisce senza crearne un altro.
 // Il corpo è facoltativo e indica il PM e il referente di business: senza scelta il PM resta quello della richiesta o, se manca, diventa chi crea il progetto. Se il progetto c'era già, i ruoli non si toccano.
+// Con additional_project_key (un UUID scelto da chi chiama) crea un altro progetto della stessa richiesta, con piano e conti propri e, se indicato, un titolo suo: ripetere la chiamata con la stessa chiave restituisce il progetto già creato.
 func (s *Server) projectFromRequest(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	// Il corpo è facoltativo: il PM e il referente di business scelti in «Crea il progetto».
 	var roles projects.RequestRoles

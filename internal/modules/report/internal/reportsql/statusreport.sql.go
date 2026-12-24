@@ -289,7 +289,9 @@ func (q *Queries) LockReport(ctx context.Context, id string) error {
 const projectOfRequest = `-- name: ProjectOfRequest :one
 select pr.project_id::text from project_requests pr
 join elements p on p.tenant_id = pr.tenant_id and p.id = pr.project_id and p.deleted_at is null and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id))
+left join options o on o.tenant_id = p.tenant_id and o.id = p.state_id
 where pr.request_id = $1
+order by (coalesce(o.category, '') = 'cancelled'), pr.carries_request_scope desc, pr.created_at, pr.project_id limit 1
 `
 
 func (q *Queries) ProjectOfRequest(ctx context.Context, requestID string) (string, error) {

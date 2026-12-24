@@ -14,6 +14,9 @@ join elements e on e.tenant_id = w.tenant_id and e.id = w.element_id and e.delet
 left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 where w.project_id = $1 and coalesce(o.category, '') in ('in_progress', 'done');
 
+-- name: LockRequest :exec
+select id from elements where id = $1 for update;
+
 -- name: DetachRequest :exec
 delete from project_requests where project_id = $1 and request_id = $2;
 

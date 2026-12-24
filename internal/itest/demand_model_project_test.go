@@ -437,7 +437,28 @@ func TestDemandProjectModel(t *testing.T) {
 			move(admin, ref, s, http.StatusOK)
 		}
 	}
+	// Con un altro progetto in corso, né l'annullamento di uno né la chiusura del primo muovono la richiesta.
+	extraKey, extraID := extraProject(t, admin, key, "fe731f24-876a-486f-a2ec-b44c02eaaf3f", "Intervento complementare")
+	if n := admin.do("GET", "/api/v1/projects/"+extraKey+"/overview", nil, http.StatusOK)["numbers"].(map[string]any); n["work_packages"] != float64(0) || n["budget"] != nil {
+		t.Fatalf("il progetto aggiuntivo ha copiato interventi o budget: %v", n)
+	}
+	size(extraID)
+	admin.do("PUT", "/api/v1/elements/"+extraKey+"/stakeholders/business_owner", map[string]any{"member_id": sponsor.member, "reason": "prova"}, http.StatusOK)
+	go2(extraID, "In pianificazione", waitBusiness)
+	move(sponsor, extraID, "In esecuzione", http.StatusOK)
+	_, discarded := extraProject(t, admin, key, "0392f3be-93c0-4b9d-868e-c5c2f811b6c4", "Intervento poi annullato")
+	admin.do("POST", "/api/v1/elements/"+discarded+"/transitions", map[string]any{"to": "Annullato", "comment": "Non serve più"}, http.StatusOK)
+	if s := state(t, admin, key); s != "In esecuzione" {
+		t.Fatalf("un progetto annullato fra tanti non muove la richiesta: %s", s)
+	}
 	go2(pid, "In chiusura", "Chiuso")
+	if s := state(t, admin, key); s != "In esecuzione" {
+		t.Fatalf("il progetto aggiuntivo tiene aperta la richiesta: %s", s)
+	}
+	if ov := jsonString(admin.do("GET", "/api/v1/projects/"+pk+"/overview", nil, http.StatusOK)["numbers"].(map[string]any)["coherence"]); strings.Contains(ov, "request_open_project_closed") {
+		t.Fatalf("la richiesta aperta per un altro progetto non è un'incoerenza: %s", ov)
+	}
+	go2(extraID, "In chiusura", "Chiuso")
 	if s := state(t, admin, key); s != "Chiusa" {
 		t.Fatalf("la richiesta deve chiudersi con il progetto: %s", s)
 	}

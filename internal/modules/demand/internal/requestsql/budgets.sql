@@ -2,7 +2,7 @@
 with els as (
     select sqlc.arg(element_id)::uuid as id
     union
-    select pr.request_id from project_requests pr where pr.project_id = sqlc.arg(element_id)
+    select pr.request_id from project_requests pr where pr.project_id = sqlc.arg(element_id) and pr.carries_request_scope
 ),
 fy as (
     select bp.fiscal_year_id from ext_demand d join budget_periods bp on bp.tenant_id = d.tenant_id and bp.id = d.budget_period_id
@@ -24,7 +24,7 @@ select exists (select 1 from scope where status = 'approved') as approved,
 with els as (
     select sqlc.arg(element_id)::uuid as id
     union
-    select pr.request_id from project_requests pr where pr.project_id = sqlc.arg(element_id)
+    select pr.request_id from project_requests pr where pr.project_id = sqlc.arg(element_id) and pr.carries_request_scope
 )
 select coalesce(fy.name, '') as fiscal_year, b.status,
        coalesce((select sum(l.amount_cents) from budget_lines l where l.budget_id = b.id), 0)::bigint as total_cents

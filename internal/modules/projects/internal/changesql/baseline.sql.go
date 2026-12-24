@@ -174,6 +174,36 @@ func (q *Queries) Baselines(ctx context.Context, projectID string) ([]string, er
 	return items, nil
 }
 
+const budgetRequests = `-- name: BudgetRequests :many
+select project_id::text as project_id, request_id::text as request_id from project_requests where project_id = any($1::uuid[]) and carries_request_scope
+`
+
+type BudgetRequestsRow struct {
+	ProjectID string
+	RequestID string
+}
+
+// Le richieste di cui il progetto porta il budget.
+func (q *Queries) BudgetRequests(ctx context.Context, projectIds []string) ([]BudgetRequestsRow, error) {
+	rows, err := q.db.Query(ctx, budgetRequests, projectIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []BudgetRequestsRow{}
+	for rows.Next() {
+		var i BudgetRequestsRow
+		if err := rows.Scan(&i.ProjectID, &i.RequestID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const createBaseline = `-- name: CreateBaseline :one
 insert into plan_baselines (tenant_id, project_id, number, note, change_request_id, start_date, end_date,
     currency, approved_cents, forecast_cents, created_by)
@@ -385,35 +415,6 @@ func (q *Queries) ProjectPrograms(ctx context.Context, projectIds []string) ([]P
 	for rows.Next() {
 		var i ProjectProgramsRow
 		if err := rows.Scan(&i.ProjectID, &i.ProgramID); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const projectRequests = `-- name: ProjectRequests :many
-select project_id::text as project_id, request_id::text as request_id from project_requests where project_id = any($1::uuid[])
-`
-
-type ProjectRequestsRow struct {
-	ProjectID string
-	RequestID string
-}
-
-func (q *Queries) ProjectRequests(ctx context.Context, projectIds []string) ([]ProjectRequestsRow, error) {
-	rows, err := q.db.Query(ctx, projectRequests, projectIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ProjectRequestsRow{}
-	for rows.Next() {
-		var i ProjectRequestsRow
-		if err := rows.Scan(&i.ProjectID, &i.RequestID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

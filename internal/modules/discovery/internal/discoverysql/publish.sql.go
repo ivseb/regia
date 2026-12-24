@@ -189,7 +189,7 @@ func (q *Queries) LockProjectBriefs(ctx context.Context) error {
 }
 
 const projectIDOfRequest = `-- name: ProjectIDOfRequest :one
-select project_id::text from project_requests where request_id=$1::uuid
+select project_id::text from project_requests where request_id=$1::uuid and carries_request_scope
 `
 
 func (q *Queries) ProjectIDOfRequest(ctx context.Context, request string) (string, error) {

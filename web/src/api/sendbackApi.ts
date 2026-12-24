@@ -70,7 +70,14 @@ export type ReturnProposal = {
   note: string;
   work_package: boolean;
 };
-export type ReturnRequestRef = { id: string; key: string; title: string; phase: string; open: boolean };
+export type ReturnRequestRef = {
+  id: string;
+  key: string;
+  title: string;
+  phase: string;
+  open: boolean;
+  stays_open: boolean;
+};
 
 export type ReturnProject = {
   project_id: string;

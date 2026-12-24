@@ -1,6 +1,6 @@
 # Dal demand al progetto (modello di avvio)
 
-Il pacchetto non ha tabelle né rotte proprie. È un **modello di avvio**: una funzione, `Apply`, che porta in un'organizzazione il percorso «richiesta → candidata → messa a punto → verifica del budget → portafoglio → progetto → esecuzione». La richiesta diventa un progetto, che parte solo se il costo pianificato sta nel budget approvato. Lo applica chi amministra dall'avvio guidato. Per chi sviluppa: serve a capire quali processi, ruoli, campi e politiche il modello scrive, e cosa fare quando si cambiano. Contesto: [demand.md](demand.md), [projects.md](projects.md), [budget-link.md](budget-link.md), [first-setup.md](first-setup.md).
+Il pacchetto non ha tabelle né rotte proprie. È un **modello di avvio**: una funzione, `Apply`, che porta in un'organizzazione il percorso «richiesta → candidata → messa a punto → verifica del budget → portafoglio → progetto → esecuzione». La richiesta diventa un progetto (e può averne altri), che parte solo se il costo pianificato sta nel budget approvato. Lo applica chi amministra dall'avvio guidato. Per chi sviluppa: serve a capire quali processi, ruoli, campi e politiche il modello scrive, e cosa fare quando si cambiano. Contesto: [demand.md](demand.md), [projects.md](projects.md), [budget-link.md](budget-link.md), [first-setup.md](first-setup.md).
 
 ## Codice
 - Pacchetto `internal/modules/demandproject`:
@@ -43,7 +43,8 @@ I passi 8 e 9 sono impostazioni: se l'organizzazione non le ha mai scelte si acc
 - **Riapplicazione:** si riconosce dalla fase marcatore («In portafoglio» per la richiesta, «Disegno» per il progetto). Si aggiungono solo i cancelli e i passi che il modello ha preso dopo, e chi è ancora in corsa passa alla versione corretta; chi ha finito resta dov'è.
 - **Bozza aperta:** se il processo ha una bozza non pubblicata non si tocca (`Skipped`).
 - **Cancelli e passi** si aggiungono una volta sola: se l'organizzazione li ha già, restano come li ha lasciati.
-- **Progetto annullato:** la richiesta va nella fase fuori percorso «Progetto annullato»; da lì si chiude oppure torna in portafoglio, e rientrando nasce un progetto nuovo (l'annullato resta tra i collegamenti). Chi può farlo è scritto nel processo e si cambia dall'editor.
+- **Più progetti:** il primo nasce entrando in portafoglio e porta budget e interventi della richiesta; altri si aggiungono a mano dalla Sintesi o dal Piano della richiesta, con piano e conti propri. La richiesta si chiude, o torna a chi governa la domanda, solo quando nessun progetto è più aperto.
+- **Progetto annullato:** se la richiesta non ha altri progetti aperti va nella fase fuori percorso «Progetto annullato»; da lì si chiude oppure torna in portafoglio, e rientrando, se nessun progetto è rimasto vivo, ne nasce uno nuovo (l'annullato resta tra i collegamenti). Chi può farlo è scritto nel processo e si cambia dall'editor.
 - **Costo nel budget:** il cancello `costo_nel_budget` blocca il passaggio da pianificazione a esecuzione. Il messaggio dice di stimare le parti, ridurre il perimetro o chiedere una nuova versione del budget.
 - **Lingua:** i nomi creati dal modello dipendono dalla lingua dell'organizzazione (`pick`).
 - **Risposta:** `Result.Items` elenca ciò che è nuovo e ciò che c'era già; è l'anteprima mostrata a chi amministra.

@@ -2,7 +2,6 @@ package plan
 
 import (
 	"context"
-	"errors"
 	"slices"
 	"strings"
 	"time"
@@ -230,6 +229,10 @@ func RequestApproved(ctx context.Context, tx pgx.Tx, req *engine.Element) (bool,
 // esistente, se projectRef è indicato): dati, ruoli ereditati, date, fasi del modello e gli
 // impatti come work package agili. Se la richiesta ha già un progetto lo restituisce.
 func (s *Service) FromRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestRef, projectRef string) (*engine.Element, bool, error) {
+	return s.fromRequestAs(ctx, tx, actor, requestRef, projectRef, RequestRoles{})
+}
+
+func (s *Service) fromRequestAs(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestRef, projectRef string, roles RequestRoles) (*engine.Element, bool, error) {
 	req, err := s.Eng.Get(ctx, tx, actor, requestRef)
 	if err != nil {
 		return nil, false, err
@@ -237,11 +240,8 @@ func (s *Service) FromRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if req.TypeKey != core.RequestType {
 		return nil, false, engine.ErrNotFound
 	}
-	if !engine.WritesOn(actor, req.UnitID, req.SharedWrite) {
-		ok, err := engine.HasRoleWith(ctx, tx, req.ID, actor.MemberID, engine.CapCreatesProject)
-		if err != nil || !ok {
-			return nil, false, core.FirstErr(err, engine.ErrForbidden)
-		}
+	if ok, err := CanCreateFromRequest(ctx, tx, actor, req); err != nil || !ok {
+		return nil, false, core.FirstErr(err, engine.ErrForbidden)
 	}
 	targetID := ""
 	if projectRef != "" {
@@ -257,14 +257,22 @@ func (s *Service) FromRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		}
 		targetID = p.ID
 	}
-	return s.FromRequestElement(ctx, tx, core.SysActor(actor), req, targetID)
+	proj, created, err := s.provisionFromRequest(ctx, tx, core.SysActor(actor), req, targetID, roles)
+	if err == nil && !created {
+		// Un progetto che c'era già si restituisce solo a chi lo può leggere.
+		proj, err = s.Eng.Get(ctx, tx, actor, proj.ID)
+	}
+	return proj, created, err
 }
 
 // RequestRoles sono i ruoli che chi crea il progetto dalla richiesta sceglie nel modulo «Crea il
-// progetto»: il PM e, se la richiesta non lo ha, il referente di business.
+// progetto»: il PM e, se la richiesta non lo ha, il referente di business. Per un progetto aggiuntivo anche la
+// chiave, scelta da chi chiede e ripetuta a ogni nuovo tentativo, e il titolo (senza, quello della richiesta).
 type RequestRoles struct {
 	ManagerID       string `json:"manager_id"`
 	BusinessOwnerID string `json:"business_owner_id"`
+	AdditionalKey   string `json:"additional_project_key"`
+	Title           string `json:"title"`
 }
 
 // FromRequestWithRoles crea il progetto dalla richiesta approvata come FromRequest e poi assegna i
@@ -272,7 +280,10 @@ type RequestRoles struct {
 // richiesta non lo ha, diventa chi crea il progetto. Il referente di business si eredita se c'è;
 // altrimenti vale quello scelto (facoltativo). Se il progetto c'era già, i ruoli non si toccano.
 func (s *Service) FromRequestWithRoles(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestRef string, roles RequestRoles) (*engine.Element, bool, error) {
-	proj, created, err := s.FromRequest(ctx, tx, actor, requestRef, "")
+	if err := roles.normalizeAdditional(); err != nil {
+		return nil, false, err
+	}
+	proj, created, err := s.fromRequestAs(ctx, tx, actor, requestRef, "", roles)
 	if err != nil || !created {
 		return proj, created, err
 	}
@@ -294,7 +305,7 @@ func (s *Service) FromRequestWithRoles(ctx context.Context, tx pgx.Tx, actor eng
 			return nil, false, err
 		}
 		if !same {
-			if proj, err = s.SetManager(ctx, tx, sys, proj.ID, pm, 0); err != nil {
+			if proj, err = core.AssignManager(ctx, tx, sys, proj, pm); err != nil {
 				return nil, false, err
 			}
 		}
@@ -332,103 +343,7 @@ func hasAnyHolder(ctx context.Context, tx pgx.Tx, elementID, roleKey string) (bo
 	return changesql.New(tx).HasHolder(ctx, changesql.HasHolderParams{ElementID: &elementID, RoleKey: roleKey})
 }
 
-// restartFromCancelled gestisce la richiesta che aveva già un progetto: stop dice che non si crea né si collega nulla
-// (progetto non annullato o destinazione indicata); altrimenti scollega il progetto annullato e lo lascia tra i collegamenti.
-func (s *Service) restartFromCancelled(ctx context.Context, tx pgx.Tx, q *changesql.Queries, actor, sys engine.Actor, req *engine.Element, existing, targetID string) (*engine.Element, bool, error) {
-	el, err := s.Eng.Get(ctx, tx, sys, existing)
-	if err != nil || el.StateCategory != "cancelled" || targetID != "" {
-		return el, true, err
-	}
-	// Il progetto di prima è stato annullato e la richiesta è tornata in portafoglio: ne nasce uno nuovo. La
-	// richiesta ha un progetto solo: il legame passa al nuovo e quello annullato resta tra i suoi collegamenti.
-	if err := q.UnlinkRequest(ctx, changesql.UnlinkRequestParams{RequestID: req.ID, ProjectID: el.ID}); err != nil {
-		return nil, false, err
-	}
-	if _, err := s.Eng.AddLink(ctx, tx, core.SysActor(actor), req.ID, "relates", "", el.ID); err != nil {
-		return nil, false, err
-	}
-	return el, false, nil
-}
-
-// projectForRequest dà il progetto a cui collegare la richiesta: quello indicato o uno nuovo con titolo e testo della richiesta.
-func (s *Service) projectForRequest(ctx context.Context, tx pgx.Tx, q *changesql.Queries, actor, sys engine.Actor, req *engine.Element, targetID string) (*engine.Element, error) {
-	var proj *engine.Element
-	var err error
-	created := targetID == ""
-	if created {
-		in := ProjectInput{Title: req.Title, BodyText: req.BodyText}
-		// Copiamo titolo e testo. Il legame in project_requests da solo non propaga
-		// la riservatezza al progetto e ai suoi figli (WP, attività e milestone).
-		if req.Confidential {
-			in.confidentialParent = req.ID
-		}
-		if proj, err = s.createProject(ctx, tx, actor, in); err != nil {
-			return nil, err
-		}
-		if req.StartAt != nil && req.DueAt != nil {
-			if err := q.SetDates(ctx, changesql.SetDatesParams{ID: proj.ID, StartAt: req.StartAt, DueAt: req.DueAt}); err != nil {
-				return nil, err
-			}
-		}
-	} else if proj, err = s.Eng.Get(ctx, tx, sys, targetID); err != nil {
-		return nil, err
-	}
-	return proj, nil
-}
-
-// FromRequestElement crea il progetto di una richiesta approvata, o restituisce quello già nato; il secondo valore dice se è nuovo.
-func (s *Service) FromRequestElement(ctx context.Context, tx pgx.Tx, actor engine.Actor, req *engine.Element, targetID string) (*engine.Element, bool, error) {
-	sys := engine.Actor{MemberID: actor.MemberID, AccountID: actor.AccountID, IP: actor.IP, Permissions: []string{"element.read"}}
-	q := changesql.New(tx)
-	existing, err := q.RequestProject(ctx, req.ID)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return nil, false, err
-	}
-	restart := err == nil
-	if restart {
-		el, stop, err := s.restartFromCancelled(ctx, tx, q, actor, sys, req, existing, targetID)
-		if stop || err != nil {
-			return el, false, err
-		}
-	}
-	ok, err := RequestApproved(ctx, tx, req)
-	if err != nil {
-		return nil, false, err
-	}
-	if !ok {
-		return nil, false, engine.InvalidCode("validation.projects.request_not_approved", "request", "la richiesta non è ancora approvata: diventa un progetto dopo l'approvazione")
-	}
-	created := targetID == ""
-	proj, err := s.projectForRequest(ctx, tx, q, actor, sys, req, targetID)
-	if err != nil {
-		return nil, false, err
-	}
-	if err := q.LinkRequest(ctx, changesql.LinkRequestParams{ProjectID: proj.ID, RequestID: req.ID}); err != nil {
-		return nil, false, err
-	}
-	if err := inheritProjectRoles(ctx, tx, actor, req.ID, proj.ID); err != nil {
-		return nil, false, err
-	}
-	if err := s.impactsToWorkPackages(ctx, tx, actor, proj.ID, req.ID, restart); err != nil {
-		return nil, false, err
-	}
-	if created {
-		if proj, err = s.Eng.StartProcess(ctx, tx, actor, proj); err != nil {
-			return nil, false, err
-		}
-		if s.AfterCreate != nil {
-			if err := s.AfterCreate(ctx, tx, actor, proj); err != nil {
-				return nil, false, err
-			}
-		}
-	}
-	if err := recordProjectTransfer(ctx, tx, actor, req, proj, created); err != nil {
-		return nil, false, err
-	}
-	return proj, created, nil
-}
-
-func recordProjectTransfer(ctx context.Context, tx pgx.Tx, actor engine.Actor, req, proj *engine.Element, created bool) error {
+func recordProjectTransfer(ctx context.Context, tx pgx.Tx, actor engine.Actor, req, proj *engine.Element, created, additional bool) error {
 	project := struct {
 		Project string `json:"project"`
 	}{Project: proj.Key}
@@ -444,7 +359,8 @@ func recordProjectTransfer(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	payload := struct {
 		Request    string `json:"request"`
 		NewProject bool   `json:"new_project"`
-	}{Request: req.Key, NewProject: created}
+		Additional bool   `json:"additional"`
+	}{Request: req.Key, NewProject: created, Additional: additional}
 	return audit.AppendPayload(ctx, tx, audit.Event{Action: "project.from_request", EntityType: core.TypeProject, EntityID: proj.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload)
 }

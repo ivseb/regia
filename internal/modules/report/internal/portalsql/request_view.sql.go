@@ -39,7 +39,9 @@ const deliveredProject = `-- name: DeliveredProject :one
 select coalesce(pj.ref, '')::text as key, pj.title from project_requests pr
 join elements pj on pj.tenant_id = pr.tenant_id and pj.id = pr.project_id and pj.deleted_at is null
   and (pj.confidential_root_id is null or conf_viewer_ok(pj.confidential_root_id))
+left join options o on o.tenant_id = pj.tenant_id and o.id = pj.state_id
 where pr.request_id = $1
+order by (coalesce(o.category, '') = 'cancelled'), pr.carries_request_scope desc, pr.created_at, pr.project_id limit 1
 `
 
 type DeliveredProjectRow struct {

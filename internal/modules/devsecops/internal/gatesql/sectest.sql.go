@@ -53,7 +53,7 @@ func (q *Queries) LatestConcludedSecurityTest(ctx context.Context, arg LatestCon
 }
 
 const requestProject = `-- name: RequestProject :one
-select project_id from project_requests where request_id = $1
+select project_id from project_requests where request_id = $1 and carries_request_scope
 `
 
 func (q *Queries) RequestProject(ctx context.Context, requestID string) (string, error) {

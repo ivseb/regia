@@ -36,7 +36,7 @@ group by r.key, r.name order by r.name;
 select coalesce(sum(l.amount_cents)::bigint,null) as approved from budgets b
 join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
 where b.status = 'approved' and b.kind <> 'forecast'
-  and (b.element_id = $1 or b.element_id in (select request_id from project_requests where project_id = $1));
+  and (b.element_id = $1 or b.element_id in (select request_id from project_requests where project_id = $1 and carries_request_scope));
 
 -- name: Others :one
 select coalesce(sum(w.budget_cents), 0)::bigint from ext_work_package w

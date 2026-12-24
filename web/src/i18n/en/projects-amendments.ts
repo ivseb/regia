@@ -48,6 +48,7 @@ export default {
 
   "projects.richieste.title": "Project requests",
   "projects.richieste.none": "No requests: the project was started from scratch.",
+  "projects.richieste.additional": "The budget and impacts of this request are not in this project.",
   "projects.richieste.choose": "Choose an approved request…",
   "projects.richieste.attach": "Link a request",
   "projects.richieste.noCandidates": "No approved request without a project to link.",

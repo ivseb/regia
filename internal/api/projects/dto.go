@@ -88,12 +88,6 @@ type scheduleOut struct {
 	Changes []planning.Change `json:"changes"`
 }
 
-type requestProjectOut struct {
-	Project   *projects.Ref `json:"project"`
-	Approved  bool          `json:"approved"`
-	Cancelled bool          `json:"cancelled"`
-}
-
 type createdOut struct {
 	Project *engine.Element `json:"project"`
 	Created bool            `json:"created"`

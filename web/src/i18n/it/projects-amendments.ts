@@ -49,6 +49,7 @@ export default {
 
   "projects.richieste.title": "Richieste del progetto",
   "projects.richieste.none": "Nessuna richiesta: il progetto è nato da zero.",
+  "projects.richieste.additional": "Budget e interventi di questa richiesta non sono in questo progetto.",
   "projects.richieste.choose": "Scegli una richiesta approvata…",
   "projects.richieste.attach": "Collega una richiesta",
   "projects.richieste.noCandidates": "Nessuna richiesta approvata senza progetto da collegare.",

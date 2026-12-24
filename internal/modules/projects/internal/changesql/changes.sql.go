@@ -13,7 +13,7 @@ import (
 const affectedProjects = `-- name: AffectedProjects :many
 select e.id::text from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
     where e.id = $1 and t.key = $2 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-    union select project_id::text from project_requests where request_id = $1
+    union select project_id::text from project_requests where request_id = $1 and carries_request_scope
 `
 
 type AffectedProjectsParams struct {

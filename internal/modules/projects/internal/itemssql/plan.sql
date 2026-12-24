@@ -54,7 +54,7 @@ left join spaces ps on ps.tenant_id = pg.tenant_id and ps.id = pg.space_id
 where x.element_id = any(sqlc.arg(project_ids)::uuid[]);
 
 -- name: ProjectRequests :many
-select pr.project_id, r.id, r.ref::text as ref, r.title, coalesce(o.name, '') as state
+select pr.project_id, r.id, r.ref::text as ref, r.title, coalesce(o.name, '') as state, pr.carries_request_scope
 from project_requests pr
 join elements r on r.tenant_id = pr.tenant_id and r.id = pr.request_id and r.deleted_at is null and (r.confidential_root_id is null or conf_viewer_ok(r.confidential_root_id))
 join spaces s on s.tenant_id = r.tenant_id and s.id = r.space_id

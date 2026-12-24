@@ -46,7 +46,7 @@ export function AreasWork({ refKey }: { refKey: string }) {
           {all ? t("ux.less") : t("ux.rest", { n: parts.length - limit })}
         </button>
       )}
-      {demand && data?.can_edit && requests.length > 0 && (
+      {demand && data?.can_edit && requests.some((r) => r.carries_scope) && (
         <ImpactsTrace project={refKey} parts={parts.filter((p) => p.state_category !== "cancelled")} />
       )}
       {demand && requests.length === 1 && <GuidedEntry source={requests[0].key} />}

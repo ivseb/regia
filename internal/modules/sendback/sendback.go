@@ -356,22 +356,35 @@ func (s *Service) project(ctx context.Context, tx pgx.Tx, a engine.Actor, ref st
 	return el, nil
 }
 
-// requestsOf: le richieste del progetto, come elementi letti dal sistema.
-func (s *Service) requestsOf(ctx context.Context, tx pgx.Tx, projectID string) ([]*engine.Element, error) {
-	ids, err := sendbacksql.New(tx).RequestIDsOfProject(ctx, projectID)
+// projectRequest: una richiesta del progetto, come elemento letto dal sistema.
+type projectRequest struct {
+	*engine.Element
+	// carries: il progetto porta budget e interventi della richiesta (un progetto aggiuntivo no).
+	carries bool
+	// othersOpen: la richiesta ha un altro progetto in lavorazione, quindi non finisce con questo.
+	othersOpen bool
+}
+
+func (r projectRequest) ref() RequestRef {
+	return RequestRef{ID: r.ID, Key: r.Key, Title: r.Title, Phase: r.State, Open: open(r.Element), StaysOpen: open(r.Element) && r.othersOpen}
+}
+
+// requestsOf: le richieste del progetto.
+func (s *Service) requestsOf(ctx context.Context, tx pgx.Tx, projectID string) ([]projectRequest, error) {
+	rows, err := sendbacksql.New(tx).RequestsOfProject(ctx, projectID)
 	if err != nil {
 		return nil, err
 	}
-	out := []*engine.Element{}
-	for _, id := range ids {
-		el, err := s.eng.Get(ctx, tx, engine.SystemReader, id)
+	out := []projectRequest{}
+	for _, row := range rows {
+		el, err := s.eng.Get(ctx, tx, engine.SystemReader, row.RequestID)
 		if errors.Is(err, engine.ErrNotFound) {
 			continue
 		}
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, el)
+		out = append(out, projectRequest{Element: el, carries: row.CarriesRequestScope, othersOpen: row.OthersOpen})
 	}
 	return out, nil
 }
@@ -400,6 +413,8 @@ type RequestRef struct {
 	Title string `json:"title"`
 	Phase string `json:"phase"`
 	Open  bool   `json:"open"`
+	// StaysOpen: chiuso il progetto, la richiesta va avanti con gli altri suoi progetti.
+	StaysOpen bool `json:"stays_open"`
 }
 
 // ProjectState è ciò che la scheda del progetto mostra.
@@ -442,7 +457,7 @@ func (s *Service) State(ctx context.Context, tx pgx.Tx, a engine.Actor, ref stri
 		return nil, err
 	}
 	for _, r := range reqs {
-		st.Requests = append(st.Requests, RequestRef{ID: r.ID, Key: r.Key, Title: r.Title, Phase: r.State, Open: open(r)})
+		st.Requests = append(st.Requests, r.ref())
 	}
 	set, err := s.GetSettings(ctx, tx)
 	if err != nil {

@@ -151,7 +151,7 @@ The business (who opened the request, the sponsor, whoever holds the business ow
 
 - **Go on with an alternative**: the request goes back where it was and the project continues.
 - **Ask for a variation**: more budget or more time; the request goes back to Approval with the variation.
-- **Close**: the project is cancelled, the request is closed and the uncommitted budget is returned (see the budget chapter). The note is mandatory.
+- **Close**: the project is cancelled, the request is closed and the uncommitted budget is returned (see the budget chapter). The note is mandatory. If the request has other projects in progress it is not closed: it resumes from where it was.
 
 Decision, note and author stay in the history. The administrator can decide ex officio, with a reason. Organizations that already exist do not have the return phase: the administrator picks it in the portal settings ("When the project says this cannot be done"); until it is picked, the action says so plainly.
 
@@ -161,7 +161,9 @@ When a project is born from the request, who opened it (and the sponsor, and who
 
 A project that is closed or cancelled asks for nothing more: the documents still to be written leave the portal (those already written stay readable), and its reviews and change requests no longer wait for anyone. If the project is reopened, they come back.
 
-If the project is cancelled, the request is not left hanging: it moves to the **Progetto annullato** phase and goes back to whoever governs demand, who picks one of two transitions, both with a reason. **Chiudi la richiesta**, if the need is gone. **Rimetti in portafoglio**, to start again: a new project is born, and the cancelled one stays among the links of the request. This applies in the "From demand to project" model.
+If the request has several projects, the box shows the first one. The request closes with the last of its projects: cancelling or closing just one does not move it.
+
+If the project is cancelled, and no other is in progress, the request is not left hanging: it moves to the **Progetto annullato** phase and goes back to whoever governs demand, who picks one of two transitions, both with a reason. **Chiudi la richiesta**, if the need is gone. **Rimetti in portafoglio**, to start again: a new project is born, and the cancelled one stays among the links of the request. This applies in the "From demand to project" model.
 
 ### 7. Signing from a project link
 

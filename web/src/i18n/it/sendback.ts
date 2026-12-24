@@ -51,7 +51,7 @@ export default {
   "sendback.form.cancel": "Annulla",
   "sendback.close.title": "Chiudi e restituisci il budget non impegnato",
   "sendback.close.intro":
-    "Il progetto si annulla, la richiesta si chiude e ciò che non è ancora impegnato torna a chi l'aveva stanziato. Prima di confermare vedi quanto e a chi.",
+    "Il progetto si annulla e ciò che non è ancora impegnato torna a chi l'aveva stanziato. Se la richiesta non ha altri progetti in corso si chiude anche lei. Prima di confermare vedi quanto e a chi.",
   "sendback.close.waiting": "La richiesta aspetta la decisione del business: la chiusura la decide lui dal portale.",
   "sendback.close.waitingAdmin":
     "La richiesta aspetta la decisione del business. Chiudendo d'ufficio scavalchi la sua decisione: resta nella storia, con la tua motivazione.",
@@ -63,12 +63,13 @@ export default {
   "sendback.close.col.returns": "Torna",
   "sendback.close.committedNote":
     "«Già impegnato» è ciò che è stato ordinato o speso (il maggiore dei due): non torna.",
-  "sendback.close.nothing": "Non c'è niente da restituire: tutto lo stanziato è già impegnato.",
+  "sendback.close.nothing": "Non c'è budget da restituire: non è stato stanziato niente, o è già tutto impegnato.",
   "sendback.close.unlink": {
     one: "{count} budget si scollega dallo stanziamento.",
     other: "{count} budget si scollegano dagli stanziamenti.",
   },
   "sendback.close.requests": "Si chiude anche la richiesta: {keys}.",
+  "sendback.close.requestsStay": "La richiesta resta aperta, perché ha altri progetti in corso: {keys}.",
   "sendback.close.reason": "Perché si chiude",
   "sendback.close.confirm": "Chiudi e restituisci",
   "sendback.portal.title": "Così non si può fare: tocca a te decidere",
@@ -82,7 +83,7 @@ export default {
   "sendback.portal.decided.proceed": "Hai deciso di proseguire con un'alternativa ({who}, {day}).",
   "sendback.portal.decided.variation":
     "È stata chiesta una variazione ({who}, {day}): la richiesta è tornata in approvazione.",
-  "sendback.portal.decided.closed": "La richiesta è stata chiusa ({who}, {day}).",
+  "sendback.portal.decided.closed": "Il business ha scelto di chiudere ({who}, {day}).",
   "sendback.portal.choose": "Come vuoi andare avanti?",
   "sendback.portal.choice.proceed": "Prosegui con un'alternativa",
   "sendback.portal.choice.variation": "Chiedi una variazione",
@@ -92,7 +93,7 @@ export default {
   "sendback.portal.choiceHint.variation":
     "Serve più budget o più tempo: la richiesta torna in approvazione con la variazione.",
   "sendback.portal.choiceHint.close":
-    "Il progetto si annulla, la richiesta si chiude e il budget non ancora impegnato torna a chi l'aveva stanziato.",
+    "Il progetto si annulla e il budget non ancora impegnato torna a chi l'aveva stanziato. La richiesta si chiude, a meno che abbia altri progetti in corso.",
   "sendback.portal.alternatives": "Con quale alternativa?",
   "sendback.portal.extraBudget": "Budget in più (€)",
   "sendback.portal.extraDays": "Giorni in più",

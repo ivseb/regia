@@ -528,17 +528,21 @@ var ProjectImpactLinks = struct {
 
 // ProjectRequests descrive public.project_requests.
 var ProjectRequests = struct {
-	TableName string
-	TenantID  Column
-	ProjectID Column
-	RequestID Column
-	CreatedAt Column
+	TableName           string
+	TenantID            Column
+	ProjectID           Column
+	RequestID           Column
+	CreatedAt           Column
+	CarriesRequestScope Column
+	CreationKey         Column
 }{
-	TableName: "project_requests",
-	TenantID:  Column{"tenant_id", "uuid", false},
-	ProjectID: Column{"project_id", "uuid", false},
-	RequestID: Column{"request_id", "uuid", false},
-	CreatedAt: Column{"created_at", "timestamp with time zone", false},
+	TableName:           "project_requests",
+	TenantID:            Column{"tenant_id", "uuid", false},
+	ProjectID:           Column{"project_id", "uuid", false},
+	RequestID:           Column{"request_id", "uuid", false},
+	CreatedAt:           Column{"created_at", "timestamp with time zone", false},
+	CarriesRequestScope: Column{"carries_request_scope", "boolean", false},
+	CreationKey:         Column{"creation_key", "uuid", true},
 }
 
 // ProjectRoles descrive public.project_roles.

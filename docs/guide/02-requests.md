@@ -151,7 +151,7 @@ Il business (chi ha aperto la richiesta, lo sponsor, chi ha il ruolo di responsa
 
 - **Prosegui con un'alternativa**: la richiesta torna dov'era e il progetto continua.
 - **Chiedi una variazione**: più budget o più tempo; la richiesta torna in Approvazione con la variazione.
-- **Chiudi**: il progetto si annulla, la richiesta si chiude e il budget non impegnato torna indietro (vedi il capitolo sul budget). La nota è obbligatoria.
+- **Chiudi**: il progetto si annulla, la richiesta si chiude e il budget non impegnato torna indietro (vedi il capitolo sul budget). La nota è obbligatoria. Se la richiesta ha altri progetti in corso non si chiude: riprende da dov'era.
 
 Decisione, nota e autore restano nella storia. L'amministratore può decidere d'ufficio, con la motivazione. Per le organizzazioni che già esistono la fase di ritorno non c'è: chi amministra la sceglie nelle impostazioni del portale («Quando il progetto dice così non si può»); finché non è scelta, l'azione lo dice chiaramente.
 
@@ -161,7 +161,9 @@ Quando dalla richiesta nasce un progetto, chi l'ha aperta (e lo sponsor, e chi h
 
 Un progetto chiuso o annullato non chiede più niente: i documenti ancora da scrivere escono dal portale (quelli già scritti restano leggibili), e le sue valutazioni e le sue change request non aspettano più nessuno. Se il progetto si riapre, tornano.
 
-Se il progetto viene annullato, la richiesta non resta appesa: passa nella fase **Progetto annullato** e torna a chi governa la domanda, che sceglie tra due passaggi, tutti e due con la motivazione. **Chiudi la richiesta**, se il bisogno non c'è più. **Rimetti in portafoglio**, se si riparte: nasce un progetto nuovo, e quello annullato resta tra i collegamenti della richiesta. Vale nel modello «Dal demand al progetto».
+Se la richiesta ha più progetti, il riquadro mostra il primo. La richiesta si chiude con l'ultimo dei suoi progetti: annullarne o chiuderne uno solo non la muove.
+
+Se il progetto viene annullato, e non ce ne sono altri in corso, la richiesta non resta appesa: passa nella fase **Progetto annullato** e torna a chi governa la domanda, che sceglie tra due passaggi, tutti e due con la motivazione. **Chiudi la richiesta**, se il bisogno non c'è più. **Rimetti in portafoglio**, se si riparte: nasce un progetto nuovo, e quello annullato resta tra i collegamenti della richiesta. Vale nel modello «Dal demand al progetto».
 
 ### 7. Firmare da un collegamento al progetto
 

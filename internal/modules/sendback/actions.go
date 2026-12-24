@@ -170,8 +170,8 @@ func (s *Service) returnableRequest(ctx context.Context, tx pgx.Tx, projectID, r
 	}
 	var req *engine.Element
 	for _, r := range reqs {
-		if (requestID == "" && open(r)) || (requestID != "" && (r.ID == requestID || r.Key == requestID)) {
-			req = r
+		if (requestID == "" && open(r.Element)) || (requestID != "" && (r.ID == requestID || r.Key == requestID)) {
+			req = r.Element
 			break
 		}
 	}

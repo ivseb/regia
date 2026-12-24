@@ -73,6 +73,15 @@ func (q *Queries) HasRequest(ctx context.Context, arg HasRequestParams) (bool, e
 	return exists, err
 }
 
+const lockRequest = `-- name: LockRequest :exec
+select id from elements where id = $1 for update
+`
+
+func (q *Queries) LockRequest(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, lockRequest, id)
+	return err
+}
+
 const originRequest = `-- name: OriginRequest :one
 select request_id::text from project_requests where project_id = $1 order by created_at, request_id limit 1
 `

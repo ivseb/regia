@@ -11,7 +11,6 @@ import (
 	"regia/internal/modules/projects/core"
 	"regia/internal/modules/projects/internal/projectsql"
 	"regia/internal/modules/projects/plan"
-	"regia/internal/platform/sqlval"
 )
 
 // Summary è un progetto nell'elenco, con i numeri principali (gli stessi della Panoramica).
@@ -166,24 +165,80 @@ func addLeads(ctx context.Context, tx pgx.Tx, list []Summary, roles []string) er
 	return nil
 }
 
-// ProjectOfRequest restituisce il progetto in cui è confluita la richiesta (nil se non c'è).
-func (s *Service) ProjectOfRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestRef string) (*core.Ref, bool, error) {
+// RequestProjectRef è un progetto della richiesta.
+type RequestProjectRef struct {
+	core.Ref
+	// Cancelled: la richiesta non lo presenta più come un progetto che la porta avanti.
+	Cancelled bool `json:"cancelled"`
+}
+
+// RequestProjects sono i progetti della richiesta che chi guarda può leggere, con le azioni che può fare.
+type RequestProjects struct {
+	// Project: il primo dell'elenco, per chi lavora su un progetto solo.
+	Project   *RequestProjectRef  `json:"project"`
+	Projects  []RequestProjectRef `json:"projects"`
+	Approved  bool                `json:"approved"`
+	Cancelled bool                `json:"cancelled"`
+	CanCreate bool                `json:"can_create"`
+	CanAdd    bool                `json:"can_add"`
+
+	// linked: la richiesta ha un progetto, anche se chi guarda non lo legge.
+	linked bool
+}
+
+// ProjectsOfRequest elenca i progetti della richiesta: prima quelli non annullati, a partire da quello che ne porta
+// budget e interventi.
+func (s *Service) ProjectsOfRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestRef string) (*RequestProjects, error) {
 	req, err := s.Eng.Get(ctx, tx, actor, requestRef)
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
-	r, err := projectsql.New(tx).ProjectOfRequest(ctx, req.ID)
-	if err == pgx.ErrNoRows {
-		ok := false
-		if req.TypeKey == core.RequestType {
-			if ok, err = plan.RequestApproved(ctx, tx, req); err != nil {
-				return nil, false, err
-			}
+	out := &RequestProjects{Projects: []RequestProjectRef{}}
+	if req.TypeKey != core.RequestType {
+		return out, nil
+	}
+	if out.Approved, err = plan.RequestApproved(ctx, tx, req); err != nil {
+		return nil, err
+	}
+	rows, err := projectsql.New(tx).ProjectsOfRequest(ctx, req.ID)
+	if err != nil {
+		return nil, err
+	}
+	out.linked = len(rows) > 0
+	for _, r := range rows {
+		ok, err := s.Eng.CanRead(ctx, tx, actor, r.ID)
+		if err != nil {
+			return nil, err
 		}
-		return nil, ok, nil
+		if ok {
+			out.Projects = append(out.Projects, RequestProjectRef{Ref: core.Ref{ID: r.ID, Key: r.Ref, Title: r.Title}, Cancelled: r.Cancelled})
+		}
 	}
+	if len(out.Projects) > 0 {
+		out.Project = &out.Projects[0]
+		out.Cancelled = out.Project.Cancelled
+	}
+	if !out.Approved || req.StateCategory == "done" {
+		return out, nil
+	}
+	can, err := plan.CanCreateFromRequest(ctx, tx, actor, req)
+	if err != nil {
+		return nil, err
+	}
+	out.CanCreate = can && !out.linked
+	out.CanAdd = can && out.Project != nil && !out.Cancelled
+	return out, nil
+}
+
+// ProjectOfRequest restituisce il primo progetto della richiesta (nil se non c'è o se non si può leggere) e se la
+// richiesta è già diventata, o può diventare, un progetto.
+func (s *Service) ProjectOfRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestRef string) (*core.Ref, bool, error) {
+	out, err := s.ProjectsOfRequest(ctx, tx, actor, requestRef)
 	if err != nil {
 		return nil, false, err
 	}
-	return &core.Ref{ID: r.PID, Key: sqlval.Deref(r.Ref), Title: r.Title}, true, nil
+	if out.Project == nil {
+		return nil, out.Approved || out.linked, nil
+	}
+	return &out.Project.Ref, true, nil
 }
