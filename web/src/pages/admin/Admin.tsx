@@ -6,11 +6,11 @@ import { MemberUnits } from "../organization/MemberUnits";
 // reimpostazione di password e MFA, ruoli personalizzati, gruppi, ruoli sugli oggetti e
 // politica di sicurezza. Serve tenant.admin. Le regole stanno nel backend
 // (internal/platform/admin): qui si mostrano le conseguenze prima di agire.
-import { EntitySelect, OptionSelect, Select } from "../../components/select";
+import { EntitySelect, Select } from "../../components/select";
 import { Fragment, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ApiError } from "../../api";
+import { ApiError, orgApi } from "../../api";
 import {
   absoluteLink,
   adminApi,
@@ -77,6 +77,7 @@ function invalidateAll(qc: ReturnType<typeof useQueryClient>) {
     "org",
     "admin-members",
     "admin-member",
+    "admin-member-access",
     "admin-roles",
     "admin-groups",
     "admin-stakeholder",
@@ -211,7 +212,7 @@ export function MembersTab({ selected, onSelect }: { selected?: string; onSelect
                   {t("settings.common.persona")}
                 </th>
                 <th scope="col" className="hidden border-b-2 border-rule px-3 lg:table-cell">
-                  {t("settings.admin.ruoli")}
+                  {t("settings.adminAccess.organizationRoles")}
                 </th>
                 <th scope="col" className="hidden border-b-2 border-rule px-3 sm:table-cell">
                   {t("settings.admin.accesso")}
@@ -290,7 +291,7 @@ function MemberRow({ m, on, me, onSelect }: { m: AdminMember; on: boolean; me?: 
       </td>
       <td className="hidden px-3 py-2.5 text-[12.5px] lg:table-cell">
         {m.roles.length === 0 ? (
-          <span className="text-muted">{t("settings.admin.noRole")}</span>
+          <span className="text-muted">{t("settings.adminAccess.noOrganizationRoles")}</span>
         ) : (
           m.roles.map((r) => (
             <span key={r.assignment_id} className="block">
@@ -359,6 +360,11 @@ function AddMember({
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [type, setType] = useState("standard");
+  const companies = useQuery({
+    queryKey: ["org", "units", "invitation"],
+    queryFn: () => orgApi.units({ limit: 500 }),
+    enabled: type === "standard",
+  });
   const [mode, setMode] = useState<"invite" | "create">("invite");
   const [roleIDs, setRoleIDs] = useState<string[]>([]);
   const [groupIDs, setGroupIDs] = useState<string[]>([]);
@@ -403,9 +409,15 @@ function AddMember({
       </div>
     );
   }
-  const assignable = (roles.data?.items ?? []).filter((r) =>
-    type === "requester" ? r.key === "requester" || !r.system : true,
+  const assignable = (roles.data?.items ?? []).filter(
+    (r) =>
+      r.scopes.includes("org") &&
+      r.expiry_max_days == null &&
+      (type !== "requester" || r.key === "requester" || !r.system),
   );
+  const defaults =
+    companies.data?.items.filter((u) => u.kind === "company" && !u.parent_id && !u.archived && u.member_role_name) ??
+    [];
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
       <SectionTitle>{t("settings.admin.newPerson")}</SectionTitle>
@@ -496,12 +508,22 @@ function AddMember({
         </label>
       </fieldset>
       <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
-        <legend className="label mb-1.5 p-0">{t("settings.admin.ruoli")}</legend>
+        <legend className="label mb-1.5 p-0">{t("settings.adminAccess.organizationRoles")}</legend>
         <span className="text-[12px] text-muted">
           {type === "requester"
             ? t("settings.admin.noChoice", { role: t("settings.admin.richiedentePortale") })
-            : t("identity.noChoiceNone")}
+            : t("settings.adminAccess.inviteOrganizationHelp")}
         </span>
+        {type === "standard" && defaults.length > 0 && (
+          <ul className="m-0 list-none p-0 text-[12px] text-muted">
+            {defaults.map((u) => (
+              <li key={u.id}>
+                {t("settings.adminAccess.inviteMembership", { unit: u.name, role: u.member_role_name ?? "" })}
+              </li>
+            ))}
+          </ul>
+        )}
+        <span className="text-[12px] text-muted">{t("settings.adminAccess.inviteUnitHelp")}</span>
         {/* Una riga per ruolo dice a cosa serve; i ruoli per le macchine stanno chiusi in fondo. */}
         <div className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2" data-testid="ruoli-persone">
           {assignable
@@ -540,7 +562,7 @@ function AddMember({
         <legend className="label mb-1.5 p-0">{t("settings.admin.gruppi")}</legend>
         <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
           {(groups.data?.items ?? [])
-            .filter((g) => !g.system)
+            .filter((g) => !g.system && !g.idp_managed)
             .map((g) => (
               <label key={g.id} className="flex items-start gap-2">
                 <input
@@ -630,11 +652,9 @@ function MemberPanel({ id, me, ssoOnly }: { id: string; me?: string; ssoOnly: bo
   const t = useT();
   const qc = useQueryClient();
   const m = useQuery({ queryKey: ["admin-member", id], queryFn: () => adminApi.member(id) });
-  const roles = useQuery({ queryKey: ["admin-roles"], queryFn: adminApi.roles });
   const groups = useQuery({ queryKey: ["admin-groups"], queryFn: adminApi.groups });
   const [link, setLink] = useState<{ link: OneTimeLink; emailed: boolean } | null>(null);
   const [name, setName] = useState<string | null>(null);
-  const [addRole, setAddRole] = useState("");
   const [addGroup, setAddGroup] = useState("");
   const done = { onSuccess: () => invalidateAll(qc) };
   const suspend = useMutation({ mutationFn: () => adminApi.suspend(id), ...done });
@@ -656,14 +676,6 @@ function MemberPanel({ id, me, ssoOnly }: { id: string; me?: string; ssoOnly: bo
   });
   const pwLink = useMutation({ mutationFn: () => adminApi.passwordLink(id), onSuccess: (r) => setLink(r) });
   const mfaReset = useMutation({ mutationFn: () => adminApi.resetMfa(id), ...done });
-  const assign = useMutation({
-    mutationFn: (roleID: string) => adminApi.assign(roleID, { member_id: id }),
-    onSuccess: () => {
-      setAddRole("");
-      invalidateAll(qc);
-    },
-  });
-  const unassign = useMutation({ mutationFn: adminApi.unassign, ...done });
   const join = useMutation({
     mutationFn: (g: string) => adminApi.addToGroup(g, id),
     onSuccess: () => {
@@ -677,8 +689,6 @@ function MemberPanel({ id, me, ssoOnly }: { id: string; me?: string; ssoOnly: bo
   if (!m.data) return null;
   const x = m.data;
   const self = x.id === me;
-  const direct = x.roles.filter((r) => !r.via_group);
-  const viaGroup = x.roles.filter((r) => r.via_group);
   const errors = [
     suspend.error,
     reactivate.error,
@@ -687,8 +697,6 @@ function MemberPanel({ id, me, ssoOnly }: { id: string; me?: string; ssoOnly: bo
     invite.error,
     pwLink.error,
     mfaReset.error,
-    assign.error,
-    unassign.error,
     join.error,
     leave.error,
   ];
@@ -821,92 +829,42 @@ function MemberPanel({ id, me, ssoOnly }: { id: string; me?: string; ssoOnly: bo
         </div>
       </section>
 
-      <section className="flex flex-col gap-2">
-        <SectionTitle>{t("settings.admin.ruoli")}</SectionTitle>
-        <ul className="m-0 flex list-none flex-col p-0">
-          {direct.map((r) => (
-            <li key={r.assignment_id} className="flex items-center gap-2 border-b border-hair py-1.5">
-              <span className="flex-1">
-                {r.name}
-                {r.admin && <span className="text-flag"> {t("settings.admin.administration")}</span>}
-              </span>
-              <InlineExpiry at={r.expires_at} assignment={r.assignment_id} />
-              <button
-                type="button"
-                className="text-[12px] text-muted underline hover:text-danger"
-                onClick={() => unassign.mutate(r.assignment_id)}
-              >
-                {t("settings.common.drop2")}
-              </button>
-            </li>
-          ))}
-          {viaGroup.map((r) => (
-            <li key={r.assignment_id + r.via_group} className="flex items-center gap-2 border-b border-hair py-1.5">
-              <span className="flex-1">
-                {r.name}{" "}
-                <span className="text-muted">{t("settings.admin.fromGroup", { group: r.via_group ?? "" })}</span>
-              </span>
-            </li>
-          ))}
-          {x.roles.length === 0 && <li className="py-1.5 text-muted">{t("settings.admin.noRoleSeesOnly")}</li>}
-        </ul>
-        <form
-          className="flex flex-wrap gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (addRole) assign.mutate(addRole);
-          }}
-        >
-          {/* Ogni ruolo con la riga che dice a cosa serve; quelli per le macchine in un gruppo a parte. */}
-          <OptionSelect
-            className="field min-w-0 flex-1"
-            aria-label={t("settings.admin.roleToAssign")}
-            placeholder={t("settings.admin.assignARole")}
-            value={addRole}
-            onChange={setAddRole}
-            options={(roles.data?.items ?? [])
-              .filter((r) => !direct.some((d) => d.id === r.id))
-              .sort((a, b) => Number(isMachineRole(a)) - Number(isMachineRole(b)))
-              .map((r) => ({
-                value: r.id,
-                label: r.name,
-                detail: roleDescription(r) || undefined,
-                group: isMachineRole(r) ? t("roles.guide.machines") : t("roles.guide.persone"),
-              }))}
-          />
-          {addRole && (
-            <span className="basis-full text-[12px] text-muted">
-              {roleDescription(
-                (roles.data?.items ?? []).find((r) => r.id === addRole) ?? { key: null, description: "" },
-              )}
-            </span>
-          )}
-          <button className="btn py-1.5" disabled={!addRole || assign.isPending}>
-            {t("settings.admin.assegna")}
-          </button>
-        </form>
-      </section>
+      <AccessExplainSection member={x} />
+      <MemberUnits units={x.units} />
 
       <section className="flex flex-col gap-2">
         <SectionTitle>{t("settings.admin.gruppi")}</SectionTitle>
         <ul className="m-0 flex list-none flex-col p-0">
-          {x.groups.map((g) => (
-            <li key={g.id} className="flex items-center gap-2 border-b border-hair py-1.5">
-              <span className="flex-1">{g.name}</span>
-              {!g.system && !groups.data?.items.find((y) => y.id === g.id)?.idp_managed && (
-                <InlineExpiry at={g.expires_at} group={g.id} member={x.id} />
-              )}
-              {!g.system && (
-                <button
-                  type="button"
-                  className="text-[12px] text-muted underline hover:text-danger"
-                  onClick={() => leave.mutate(g.id)}
-                >
-                  {t("settings.common.drop2")}
-                </button>
-              )}
-            </li>
-          ))}
+          {x.groups.map((g) => {
+            const managed = groups.data?.items.find((y) => y.id === g.id)?.idp_managed;
+            return (
+              <li key={g.id} className="flex items-center gap-2 border-b border-hair py-1.5">
+                <span className="flex-1">{g.name}</span>
+                {managed ? (
+                  <Link
+                    to="/settings/people"
+                    search={{ tab: "identity" }}
+                    className="text-[12px] text-accent underline"
+                  >
+                    {t("settings.adminAccess.manageIdentity")}
+                  </Link>
+                ) : (
+                  !g.system && (
+                    <>
+                      <InlineExpiry at={g.expires_at} group={g.id} member={x.id} />
+                      <button
+                        type="button"
+                        className="text-[12px] text-muted underline hover:text-danger"
+                        onClick={() => leave.mutate(g.id)}
+                      >
+                        {t("settings.common.drop2")}
+                      </button>
+                    </>
+                  )
+                )}
+              </li>
+            );
+          })}
         </ul>
         <form
           className="flex flex-wrap gap-2"
@@ -923,7 +881,7 @@ function MemberPanel({ id, me, ssoOnly }: { id: string; me?: string; ssoOnly: bo
           >
             <option value="">{t("settings.admin.addToGroup")}</option>
             {(groups.data?.items ?? [])
-              .filter((g) => !g.system && !x.groups.some((y) => y.id === g.id))
+              .filter((g) => !g.system && !g.idp_managed && !x.groups.some((y) => y.id === g.id))
               .map((g) => (
                 <option key={g.id} value={g.id}>
                   {g.name}
@@ -936,10 +894,7 @@ function MemberPanel({ id, me, ssoOnly }: { id: string; me?: string; ssoOnly: bo
         </form>
       </section>
 
-      <AccessExplainSection id={x.id} />
       <ObjectAccess key={x.id} member={x.id} />
-
-      <MemberUnits units={x.units} memberId={x.id} />
 
       {x.member_type !== "requester" && <SubstitutesSection memberId={x.id} memberName={x.display_name} />}
 
@@ -1413,57 +1368,59 @@ function RolePanel({
           pending={assign.isPending}
           onOverride={(reason) => assign.mutate(reason)}
         />
-        <form
-          className="flex flex-wrap gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (who) assign.mutate(undefined);
-          }}
-        >
-          <Select
-            className="field min-w-0 flex-1"
-            aria-label={t("settings.admin.personOrGroup")}
-            value={who}
-            onChange={(e) => setWho(e.target.value)}
+        {role.scopes.includes("org") && (
+          <form
+            className="flex flex-wrap gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (who) assign.mutate(undefined);
+            }}
           >
-            <option value="">{t("settings.admin.assignTo")}</option>
-            <optgroup label={t("settings.admin.gruppi")}>
-              {(groups.data?.items ?? [])
-                .filter((g) => !role.groups.some((h) => h.id === g.id))
-                .map((g) => (
-                  <option key={g.id} value={`g:${g.id}`}>
-                    {g.name}
-                  </option>
-                ))}
-            </optgroup>
-            <optgroup label={t("settings.admin.persone")}>
-              {(members.data?.items ?? [])
-                .filter((m) => !role.members.some((h) => h.id === m.id))
-                .map((m) => (
-                  <option key={m.id} value={`m:${m.id}`}>
-                    {m.display_name}
-                  </option>
-                ))}
-            </optgroup>
-          </Select>
-          {role.expiry_max_days != null && (
-            <input
-              type="date"
-              className="field"
-              aria-label={t("access.role.until", { days: role.expiry_max_days })}
-              title={t("access.role.until", { days: role.expiry_max_days })}
-              value={until}
-              required
-              onChange={(e) => setUntil(e.target.value)}
-            />
-          )}
-          <button
-            className="btn py-1.5"
-            disabled={!who || assign.isPending || (role.expiry_max_days != null && !until)}
-          >
-            {t("settings.admin.assegna")}
-          </button>
-        </form>
+            <Select
+              className="field min-w-0 flex-1"
+              aria-label={t("settings.admin.personOrGroup")}
+              value={who}
+              onChange={(e) => setWho(e.target.value)}
+            >
+              <option value="">{t("settings.admin.assignTo")}</option>
+              <optgroup label={t("settings.admin.gruppi")}>
+                {(groups.data?.items ?? [])
+                  .filter((g) => !role.groups.some((h) => h.id === g.id))
+                  .map((g) => (
+                    <option key={g.id} value={`g:${g.id}`}>
+                      {g.name}
+                    </option>
+                  ))}
+              </optgroup>
+              <optgroup label={t("settings.admin.persone")}>
+                {(members.data?.items ?? [])
+                  .filter((m) => !role.members.some((h) => h.id === m.id))
+                  .map((m) => (
+                    <option key={m.id} value={`m:${m.id}`}>
+                      {m.display_name}
+                    </option>
+                  ))}
+              </optgroup>
+            </Select>
+            {role.expiry_max_days != null && (
+              <input
+                type="date"
+                className="field"
+                aria-label={t("access.role.until", { days: role.expiry_max_days })}
+                title={t("access.role.until", { days: role.expiry_max_days })}
+                value={until}
+                required
+                onChange={(e) => setUntil(e.target.value)}
+              />
+            )}
+            <button
+              className="btn py-1.5"
+              disabled={!who || assign.isPending || (role.expiry_max_days != null && !until)}
+            >
+              {t("settings.admin.assegna")}
+            </button>
+          </form>
+        )}
       </section>
     </div>
   );
@@ -1699,7 +1656,7 @@ function GroupPanel({ group, onDeleted }: { group: AdminGroup; onDeleted: () => 
           >
             <option value="">{t("settings.admin.fromARoleTo")}</option>
             {(roles.data?.items ?? [])
-              .filter((r) => !group.roles.some((x) => x.id === r.id))
+              .filter((r) => r.scopes.includes("org") && !group.roles.some((x) => x.id === r.id))
               .map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.name}

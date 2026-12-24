@@ -35,8 +35,10 @@ type Role struct {
 	Name        string   `json:"name"`
 	Description string   `json:"description"`
 	Permissions []string `json:"permissions"`
-	System      bool     `json:"system"`
-	Admin       bool     `json:"admin"`
+	// Scopes: dove si assegna il ruolo («org», «unit»…).
+	Scopes []string `json:"scopes"`
+	System bool     `json:"system"`
+	Admin  bool     `json:"admin"`
 	// Emergency: chi lo ha può chiedere l'accesso d'emergenza con questo ruolo. ExternalOrg: lo può avere una persona
 	// esterna sull'organizzazione. ExpiryMaxDays: l'incarico deve scadere entro tanti giorni (nullo: nessun obbligo).
 	Emergency     bool      `json:"emergency"`
@@ -65,7 +67,7 @@ func (s *Service) ListRoles(ctx context.Context, tenantID string) ([]Role, error
 		for _, row := range rows {
 			r := Role{ID: row.ID, Key: row.Key, Name: row.Name, Description: row.Description, Permissions: row.Permissions,
 				CreatedAt: row.CreatedAt, Emergency: row.Emergency, ExternalOrg: row.ExternalOrg, ExpiryMaxDays: optionalDays(row.ExpiryMaxDays),
-				Notices: row.Notices, ScopedCount: int(row.ScopedCount)}
+				Scopes: row.Scopes, Notices: row.Notices, ScopedCount: int(row.ScopedCount)}
 			_ = json.Unmarshal(row.Members, &r.Members)
 			_ = json.Unmarshal(row.Groups, &r.Groups)
 			r.System = r.Key != nil

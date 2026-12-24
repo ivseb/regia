@@ -16,6 +16,7 @@ export default {
   "errors.validation.emergency.note": "Write the review note (at most 2000 characters).",
   "errors.validation.emergency.reviewed": "The review is already closed.",
   "errors.validation.emergency.scope": "Invalid list.",
+  "errors.validation.role.organization_scope": "Choose a role that can be assigned across the organization.",
   "errors.validation.role.expiry_required": "This role can only be given with an expiry date.",
   "errors.validation.role.expiry_too_long": "The expiry date is beyond this role's limit.",
   "errors.perimeter.read_only": "Your access is read-only.",

@@ -10,7 +10,7 @@ import (
 )
 
 // Impact dice, prima di salvare, cosa cambia con l'incarico: quanti oggetti stanno nell'ambito, quanti di questi
-// la persona potrà leggere o modificare e oggi no, e quante persone riguarda un incarico dato a un gruppo o a
+// rientrano per la prima volta nel perimetro di almeno un titolare e quante persone riguarda un gruppo o
 // un'unità. I conteggi seguono la visibilità di chi assegna: non rivelano oggetti che non vede.
 type Impact struct {
 	Elements int `json:"elements"`
@@ -20,15 +20,8 @@ type Impact struct {
 }
 
 func impactOf(ctx context.Context, tx pgx.Tx, unitID string, in Input) (Impact, error) {
-	q := assignmentssql.New(tx)
-	member := sqlval.OptionalString(in.MemberID)
-	scope, err := q.ImpactScope(ctx, assignmentssql.ImpactScopeParams{UnitID: unitID, OnlyThisUnit: in.OnlyThisUnit, RoleID: in.RoleID, MemberID: member})
-	if err != nil {
-		return Impact{}, err
-	}
-	out := Impact{Elements: int(scope.Elements), NewRead: int(scope.NewRead), NewWrite: int(scope.NewWrite)}
-	people, err := q.ImpactPeople(ctx, assignmentssql.ImpactPeopleParams{MemberID: member, GroupID: sqlval.OptionalString(in.GroupID),
+	row, err := assignmentssql.New(tx).Impact(ctx, assignmentssql.ImpactParams{UnitID: unitID, OnlyThisUnit: in.OnlyThisUnit, RoleID: in.RoleID,
+		MemberID: sqlval.OptionalString(in.MemberID), GroupID: sqlval.OptionalString(in.GroupID),
 		HolderUnitID: sqlval.OptionalString(in.HolderUnitID), IncludeSub: in.HolderIncludeSub})
-	out.People = int(people)
-	return out, err
+	return Impact{Elements: int(row.Elements), NewRead: int(row.NewRead), NewWrite: int(row.NewWrite), People: int(row.People)}, err
 }

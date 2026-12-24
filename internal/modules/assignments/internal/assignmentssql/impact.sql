@@ -1,24 +1,24 @@
--- name: ImpactScope :one
+-- name: Impact :one
+-- Un oggetto si conta una volta sola anche se più titolari guadagnano lo stesso perimetro. La stima riguarda la
+-- copertura per unità, non le eccezioni su singole schede o spazi.
 with scope as (
 	select sqlc.arg(unit_id)::uuid as id where sqlc.arg(only_this_unit)::boolean
 	union select s from org_subtree(sqlc.arg(unit_id)::uuid) s where not sqlc.arg(only_this_unit)::boolean
+), people as materialized (
+	select m.id, org_holds(m.id, 'element.read') as reads, org_holds(m.id, 'element.write') as writes,
+	       perimeter_units(m.id, 'element.read') as readable, perimeter_units(m.id, 'element.write') as writable
+	from members m where m.member_type = 'standard' and m.status = 'active' and (m.access_until is null or m.access_until > now())
+	  and (assignment_held(sqlc.narg(member_id)::uuid, sqlc.narg(group_id)::uuid, sqlc.narg(holder_unit_id)::uuid, m.id)
+	    or (sqlc.arg(include_sub)::boolean and sqlc.narg(holder_unit_id)::uuid in (select member_unit_tree_ids(m.id))))
 ), role as (
-	select coalesce(permissions && array['*', 'element.read', 'element.write'], false) as reads,
-	       coalesce(permissions && array['*', 'element.write'], false) as writes
+	select permissions && array['*', 'element.read', 'element.write'] as reads, permissions && array['*', 'element.write'] as writes
 	from roles where id = sqlc.arg(role_id)::uuid
+), coverage as materialized (
+	select u.id,
+	       r.reads and u.visibility <> 'open' and exists (select from people p where not p.reads and not u.id = any(p.readable)) as new_read,
+	       r.writes and exists (select from people p where not p.writes and not u.id = any(p.writable)) as new_write
+	from org_units u cross join role r where u.id in (select id from scope) and not u.archived
 )
-select count(*) as elements,
-       count(*) filter (where sqlc.narg(member_id)::uuid is not null and (select reads from role)
-         and not (e.unit_id = any(perimeter_units(sqlc.narg(member_id)::uuid, 'element.read')))) as new_read,
-       count(*) filter (where sqlc.narg(member_id)::uuid is not null and (select writes from role)
-         and not (e.unit_id = any(perimeter_units(sqlc.narg(member_id)::uuid, 'element.write')))) as new_write
-from elements e where e.deleted_at is null and e.unit_id in (select id from scope);
-
--- name: ImpactPeople :one
-select (case
-	when sqlc.narg(member_id)::uuid is not null then 1
-	when sqlc.narg(group_id)::uuid is not null then (select count(*) from members m where m.status = 'active' and sqlc.narg(group_id)::uuid in (select member_groups(m.id)))
-	else (select count(distinct um.member_id) from unit_members um
-	      where (um.unit_id = sqlc.narg(holder_unit_id)::uuid or (sqlc.arg(include_sub)::boolean and um.unit_id in (select org_subtree(sqlc.narg(holder_unit_id)::uuid))))
-	        and (um.valid_to is null or um.valid_to > now()))
-end)::bigint as people;
+select count(*) as elements, count(*) filter (where c.new_read) as new_read, count(*) filter (where c.new_write) as new_write,
+       (select count(*) from people)::bigint as people
+from elements e join coverage c on c.id = e.unit_id where e.deleted_at is null;

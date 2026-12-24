@@ -42,7 +42,8 @@ Nello stesso giorno Giulia Bassi, della Finanza, chiede una regola in più: sopr
 
 **Passo 4. Ruolo e gruppo.**
 - Nello stesso pannello si spunta **Editor** (il ruolo di tutti i giorni: lavora su richieste, work package e commenti) e si entra nel gruppo **Tecnologia**.
-- Se non scegli nessun ruolo, la persona non ha permessi.
+- Anche senza un ruolo assegnato direttamente, una persona può ricevere permessi dai gruppi e dalle unità di cui fa parte. Nella scheda della persona puoi controllare quali permessi ha, dove valgono e fino a quando.
+- Se il collaboratore lavora soltanto in un reparto, assegna l'incarico su quel reparto. L'appartenenza alla società da sola non estende i permessi a tutte le divisioni.
 
 **Passo 5. Verifica prima di invitare.**
 

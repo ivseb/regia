@@ -43,6 +43,13 @@ func TestStaticSeparation(t *testing.T) {
 		t.Fatalf("regola di partenza: %v", sep)
 	}
 
+	// Anche il titolare per appartenenza a una sotto-unità compare nell'anteprima.
+	adm.do("PUT", "/api/v1/org/units/"+subA+"/members/"+mario.member, map[string]any{"role": "member"}, http.StatusOK)
+	holder := map[string]any{"role_id": tester, "holder_unit_id": teamA, "holder_include_sub": true}
+	if w := warnings(adm.do("POST", "/api/v1/org/units/"+teamA+"/assignments/preview", holder, http.StatusOK)); len(w) != 1 {
+		t.Fatalf("manca l'incompatibilità della sotto-unità titolare: %v", w)
+	}
+
 	// Avviso di partenza: anteprima e incarico con l'avviso; il registro lo riporta.
 	in := map[string]any{"role_id": tester, "member_id": mario.member, "reason": "Collauda il core"}
 	pv := adm.do("POST", "/api/v1/org/units/"+teamA+"/assignments/preview", in, http.StatusOK)

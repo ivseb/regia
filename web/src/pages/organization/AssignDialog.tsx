@@ -17,13 +17,14 @@ type Props = {
   /** La persona già scelta come titolare. */
   member?: string;
   admin: boolean;
+  onOrganization?: () => void;
   queryKey: string[];
   onClose: () => void;
 };
 
 // «Assegna incarico», uguale dalla scheda dell'unità e da quella della persona: ruolo, titolare, ambito, periodo e
 // motivo, con l'anteprima di cosa cambia. Il server ricontrolla tutto.
-export function AssignDialog({ unit, roles, member, admin, queryKey, onClose }: Props) {
+export function AssignDialog({ unit, roles, member, admin, queryKey, onOrganization, onClose }: Props) {
   const t = useT();
   const qc = useQueryClient();
   const [scope, setScope] = useState(unit?.id ?? "");
@@ -55,7 +56,7 @@ export function AssignDialog({ unit, roles, member, admin, queryKey, onClose }: 
   };
   // Ruoli incompatibili: il server dice prima di salvare se l'incarico ne mette insieme due.
   const check = useQuery({
-    queryKey: ["assignment-check", scope, role, kind, holder, holderSub, onlyHere],
+    queryKey: ["assignment-check", scope, role, kind, holder, holderSub, onlyHere, from, until],
     queryFn: () => separationApi.preview(scope, input),
     enabled: !!scope && !!role && !!holder,
   });
@@ -64,6 +65,9 @@ export function AssignDialog({ unit, roles, member, admin, queryKey, onClose }: 
     mutationFn: () => assignmentsApi.assign(scope, input, blocked ? override.trim() : undefined),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey });
+      qc.invalidateQueries({ queryKey: ["assignments", "unit", scope] });
+      qc.invalidateQueries({ queryKey: ["admin-member-access"] });
+      qc.invalidateQueries({ queryKey: ["assignment-check", scope] });
       onClose();
     },
   });
@@ -75,9 +79,14 @@ export function AssignDialog({ unit, roles, member, admin, queryKey, onClose }: 
         className="grid gap-3 sm:grid-cols-2"
         onSubmit={(e) => {
           e.preventDefault();
-          save.mutate();
+          if (check.data && !check.isFetching) save.mutate();
         }}
       >
+        {onOrganization && (
+          <button type="button" className="btn justify-self-start sm:col-span-2" onClick={onOrganization}>
+            {t("settings.adminAccess.assignOrganization")}
+          </button>
+        )}
         {!unit && (
           <label className="grid gap-1 text-sm sm:col-span-2">
             {t("assignments.scopeUnit")}
@@ -101,32 +110,34 @@ export function AssignDialog({ unit, roles, member, admin, queryKey, onClose }: 
           />
           {described && <span className="text-xs text-muted">{described}</span>}
         </label>
-        <fieldset className="grid gap-1 text-sm sm:col-span-2">
-          <legend>{t("assignments.holderKind")}</legend>
-          <div className="flex flex-wrap gap-4">
-            {kinds.map((k) => (
-              <label key={k} className="flex min-h-11 items-center gap-2">
-                <input
-                  type="radio"
-                  name="holder-kind"
-                  checked={kind === k}
-                  onChange={() => {
-                    setKind(k);
-                    setHolder("");
-                  }}
-                />
-                {t(`assignments.holder.${k}`)}
-              </label>
-            ))}
-          </div>
-          <EntitySelect
-            key={kind}
-            kind={kind}
-            value={holder}
-            onChange={setHolder}
-            aria-label={t(`assignments.holder.${kind}`)}
-          />
-        </fieldset>
+        {!member && (
+          <fieldset className="grid gap-1 text-sm sm:col-span-2">
+            <legend>{t("assignments.holderKind")}</legend>
+            <div className="flex flex-wrap gap-4">
+              {kinds.map((k) => (
+                <label key={k} className="flex min-h-11 items-center gap-2">
+                  <input
+                    type="radio"
+                    name="holder-kind"
+                    checked={kind === k}
+                    onChange={() => {
+                      setKind(k);
+                      setHolder("");
+                    }}
+                  />
+                  {t(`assignments.holder.${k}`)}
+                </label>
+              ))}
+            </div>
+            <EntitySelect
+              key={kind}
+              kind={kind}
+              value={holder}
+              onChange={setHolder}
+              aria-label={t(`assignments.holder.${kind}`)}
+            />
+          </fieldset>
+        )}
         {kind === "unit" && (
           <label className="flex min-h-11 items-center gap-2 text-sm sm:col-span-2">
             <input type="checkbox" checked={holderSub} onChange={(e) => setHolderSub(e.target.checked)} />
@@ -158,8 +169,13 @@ export function AssignDialog({ unit, roles, member, admin, queryKey, onClose }: 
           <textarea className="field min-h-20" value={reason} onChange={(e) => setReason(e.target.value)} />
           <span className="text-xs text-muted">{t("assignments.reasonHint")}</span>
         </label>
+        <ErrorNote error={check.error} />
         {check.data && (
-          <AssignImpact impact={check.data.impact} unit={unit?.name ?? t("assignments.impact.chosenUnit")} />
+          <AssignImpact
+            onlyHere={onlyHere}
+            impact={check.data.impact}
+            unit={unit?.name ?? t("assignments.impact.chosenUnit")}
+          />
         )}
         {check.data && check.data.warnings.length > 0 && (
           <div className="grid gap-2 sm:col-span-2">
@@ -186,6 +202,8 @@ export function AssignDialog({ unit, roles, member, admin, queryKey, onClose }: 
               !role ||
               !holder ||
               !reason.trim() ||
+              !check.data ||
+              check.isFetching ||
               (blocked && (!check.data?.can_override || !override.trim()))
             }
           >

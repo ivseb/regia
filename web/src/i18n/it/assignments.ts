@@ -28,7 +28,7 @@ export default {
   "assignments.impact.newRead": { one: "{count} in più da leggere", other: "{count} in più da leggere" },
   "assignments.impact.newWrite": { one: "{count} in più da modificare", other: "{count} in più da modificare" },
   "assignments.impact.people": { one: "riguarda {count} persona", other: "riguarda {count} persone" },
-  "assignments.impact.nothingNew": "non apre nulla che oggi non veda già",
+  "assignments.impact.nothingNew": "nessuna estensione del perimetro di lettura o modifica",
   "assignments.save": "Assegna",
   "assignments.revoke": "Revoca",
   "assignments.revokeTitle": "Revoca dell'incarico",
@@ -53,6 +53,15 @@ export default {
     "Gli altri interni vedono la sintesi pubblicata dei progetti dell'unità, non le story né le richieste riservate.",
   "assignments.visibility.openHint":
     "Tutti gli interni leggono il lavoro dell'unità; per modificarlo serve un incarico.",
+  "assignments.companyRoleHint":
+    "Il ruolo di chi appartiene alla società vale solo nella società. Per includere i reparti, assegna un incarico esplicito.",
+  "assignments.impact.here": {
+    zero: "Nessun oggetto in {unit}",
+    one: "{count} oggetto in {unit}",
+    other: "{count} oggetti in {unit}",
+  },
+  "assignments.impact.estimate":
+    "Stima sul perimetro di oggi. Ogni oggetto conta una volta se cambia la copertura di almeno una persona. Accessi individuali e riservatezza restano da verificare sulla scheda.",
   "assignments.memberRole": "Ruolo di chi ne fa parte",
   "assignments.memberRoleNone": "Nessuno",
   "assignments.delegableOnly": "Puoi assegnare i ruoli delegabili, su quest'unità e su quelle sotto, mai a te stesso.",

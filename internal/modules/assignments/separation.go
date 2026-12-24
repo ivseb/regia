@@ -26,7 +26,7 @@ type Check struct {
 
 func conflictsFor(ctx context.Context, tx pgx.Tx, unitID string, in Input) ([]separation.Conflict, error) {
 	return separation.Check(ctx, tx, in.RoleID,
-		separation.Holder{MemberID: in.MemberID, GroupID: in.GroupID, UnitID: in.HolderUnitID},
+		separation.Holder{MemberID: in.MemberID, GroupID: in.GroupID, UnitID: in.HolderUnitID, IncludeSub: in.HolderIncludeSub},
 		separation.Scope{UnitID: unitID, IncludeSub: !in.OnlyThisUnit})
 }
 

@@ -12,16 +12,15 @@ import (
 const conflicts = `-- name: Conflicts :many
 with who as (
   select m.id, m.display_name from members m where m.status = 'active' and (
-    m.id = $5::uuid
-    or m.id in (select group_effective_members($6::uuid))
-    or m.id in (select um.member_id from unit_members um where um.unit_id = $7::uuid
-        and (um.valid_to is null or um.valid_to >= current_date)))
+    assignment_held($5::uuid, $6::uuid, $7::uuid, m.id)
+    or ($8::boolean and $7::uuid in (select member_unit_tree_ids(m.id))))
 )
 select distinct w.id::text as member_id, w.display_name, r1.id::text as role_id, r1.name as role_name, r2.id::text as other_role_id, r2.name as other_role_name
 from who w
 join roles r1 on r1.id = $1::uuid
 join role_assignments ra on assignment_active(ra.valid_from, ra.expires_at)
-  and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, w.id)
+  and (assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, w.id)
+    or (ra.holder_include_sub and ra.holder_unit_id in (select member_unit_tree_ids(w.id))))
 join role_incompatibilities ri on (ri.role_a = r1.id and ri.role_b = ra.role_id) or (ri.role_b = r1.id and ri.role_a = ra.role_id)
 join roles r2 on r2.id = ra.role_id
 where assignment_scopes_overlap(ra.unit_id, ra.include_sub, ra.element_id, $2::uuid, $3::boolean, $4::uuid)
@@ -29,13 +28,14 @@ order by 2, 6
 `
 
 type ConflictsParams struct {
-	RoleID         string
-	ScopeUnitID    *string
-	IncludeSub     bool
-	ScopeElementID *string
-	MemberID       *string
-	GroupID        *string
-	UnitID         *string
+	RoleID           string
+	ScopeUnitID      *string
+	IncludeSub       bool
+	ScopeElementID   *string
+	MemberID         *string
+	GroupID          *string
+	UnitID           *string
+	HolderIncludeSub bool
 }
 
 type ConflictsRow struct {
@@ -56,6 +56,7 @@ func (q *Queries) Conflicts(ctx context.Context, arg ConflictsParams) ([]Conflic
 		arg.MemberID,
 		arg.GroupID,
 		arg.UnitID,
+		arg.HolderIncludeSub,
 	)
 	if err != nil {
 		return nil, err

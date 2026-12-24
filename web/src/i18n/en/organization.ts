@@ -10,7 +10,4 @@ export default {
   "organization.nav.idp": "IdP connection",
   "organization.person.units": "Units",
   "organization.person.primary": "primary",
-  "organization.person.assignments": "Assignments on units",
-  "organization.person.through": "through {name}",
-  "organization.person.manageOnUnit": "An assignment is removed from the unit's card, under Structure",
 } satisfies Source;

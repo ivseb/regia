@@ -393,14 +393,14 @@ func grantNewMemberRoles(ctx context.Context, tx pgx.Tx, a Actor, memberID strin
 	q := membersql.New(tx)
 	roleIDs := v.roleIDs
 	if len(roleIDs) == 0 && v.typ == "requester" {
-		// Senza scelta il richiedente del portale ha il suo ruolo. Un membro standard non
-		// riceve nulla: vede solo ciò su cui ha un ruolo (esterni sicuri per default).
+		// Senza scelta il richiedente del portale ha il suo ruolo. Un membro standard riceve solo gli
+		// accessi che vengono da gruppi e appartenenze.
 		var err error
 		if roleIDs, err = q.RequesterRoleIDs(ctx); err != nil {
 			return nil, err
 		}
 	}
-	perms, err := rolePerms(ctx, tx, roleIDs)
+	perms, err := invitationRolePermissions(ctx, tx, roleIDs)
 	if err != nil {
 		return nil, err
 	}

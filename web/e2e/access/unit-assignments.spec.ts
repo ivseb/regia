@@ -145,11 +145,35 @@ test("an administrator assigns a role from the person's card, choosing the unit"
   await scegli(dialog.getByRole("combobox", { name: "Unità dell'incarico" }), name, { cerca: name });
   await scegli(dialog.getByRole("combobox").nth(1), "Editor");
   await expect(dialog.getByTestId("incarico-impatto")).toContainText("e sotto");
+  await dialog.getByLabel("Fino al (compreso)").fill("2030-03-31");
   await dialog.getByLabel("Motivo").fill("Segue gli incassi");
   await dialog.getByRole("button", { name: "Assegna", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   const assigned = page.getByRole("listitem").filter({ hasText: name });
   await expect(assigned).toContainText("Editor");
+  // La scheda dice dove vale l'incarico, da dove arriva e dove si cambia.
+  await expect(assigned).toContainText(`${name} e le sotto-unità`);
+  await expect(assigned).toContainText("Assegnazione diretta");
+  await expect(assigned).toContainText("fino al 31/03/2030");
+  await expect(assigned.getByRole("link", { name: "Gestisci l’incarico nell’unità" })).toBeVisible();
+
+  // Dalla stessa finestra si passa ai ruoli sull'organizzazione: i ruoli che valgono solo su un'unità non ci sono.
+  await page.getByRole("button", { name: "Assegna un incarico" }).click();
+  await page.getByRole("button", { name: "Assegna sull’organizzazione" }).click();
+  const org = page.getByRole("dialog", { name: "Assegna sull’organizzazione" });
+  await org.getByRole("combobox", { name: "Ruolo da assegnare" }).click();
+  await expect(page.getByRole("option", { name: /^Architetto/ })).toBeVisible();
+  await expect(page.getByRole("option", { name: /^Lettura/ })).toHaveCount(0);
+  await page.getByRole("option", { name: /^Architetto/ }).click();
+  await org.getByRole("button", { name: "Assegna", exact: true }).click();
+  await expect(org).toHaveCount(0);
+  const wide = page
+    .getByRole("listitem")
+    .filter({ hasText: "Architetto" })
+    .filter({ hasText: "Tutta l’organizzazione" });
+  await expect(wide).toBeVisible();
   await page.setViewportSize({ width: 375, height: 812 });
   await expectNoHorizontalScroll(page);
+  await wide.getByRole("button", { name: "Revoca" }).click();
+  await expect(wide).toHaveCount(0);
 });

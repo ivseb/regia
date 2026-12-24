@@ -34,6 +34,12 @@
           "id": {
             "type": "string"
           },
+          "last_day": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "only_this_unit": {
             "type": "boolean"
           },
@@ -76,6 +82,7 @@
           "holder_kind",
           "holder_name",
           "id",
+          "last_day",
           "only_this_unit",
           "origin",
           "reason",

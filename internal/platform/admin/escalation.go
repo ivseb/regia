@@ -66,9 +66,28 @@ func (a Actor) canGrant(ctx context.Context, tx pgx.Tx, want []string) error {
 	return nil
 }
 
-// rolePerms: unione dei permessi dei ruoli indicati.
-func rolePerms(ctx context.Context, tx pgx.Tx, roleIDs []string) ([]string, error) {
-	return membersql.New(tx).RolePermissions(ctx, roleIDs)
+// invitationRolePermissions controlla i ruoli dati con l'invito e ne unisce i permessi. L'invito non chiede una
+// scadenza: un ruolo che la vuole si dà dopo, dalla scheda della persona.
+func invitationRolePermissions(ctx context.Context, tx pgx.Tx, roleIDs []string) ([]string, error) {
+	roles, err := membersql.New(tx).InviteRoles(ctx, roleIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := []string{}
+	for _, id := range roleIDs {
+		i := slices.IndexFunc(roles, func(r membersql.InviteRolesRow) bool { return strings.EqualFold(r.ID, id) })
+		if i < 0 {
+			return nil, invalid("role_ids", "ruolo inesistente")
+		}
+		if !roles[i].OrgScope {
+			return nil, organizationRoleRequired("role_ids")
+		}
+		if err := roleExpiryRule(optionalDays(roles[i].ExpiryMaxDays), nil); err != nil {
+			return nil, err
+		}
+		out = append(out, roles[i].Permissions...)
+	}
+	return out, nil
 }
 
 // groupPerms: permessi di tenant che porta l'appartenenza ai gruppi: i ruoli dati

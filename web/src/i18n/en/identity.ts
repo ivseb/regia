@@ -86,6 +86,5 @@ export default {
   "identity.badge.suspendedIdp": "suspended by IdP",
   "identity.badge.onlyViewer": "Reader only",
   "identity.groupManaged": "Group governed by the IdP: membership is changed in the IdP, not here.",
-  "identity.noChoiceNone": "If none is chosen: no roles. The person sees only what they have a role on.",
   "identity.confirmToMember": "Confirm: the “Requester” role is removed",
 } satisfies Translation<typeof it>;

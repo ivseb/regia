@@ -46,10 +46,12 @@ type Assignment struct {
 	OnlyThisUnit bool       `json:"only_this_unit"`
 	From         time.Time  `json:"from"`
 	Until        *time.Time `json:"until"`
-	Origin       string     `json:"origin"`
-	Reason       string     `json:"reason"`
-	Active       bool       `json:"active"`
-	CanRevoke    bool       `json:"can_revoke"`
+	// LastDay: l'ultimo giorno compreso, da mostrare; Until è la mezzanotte del giorno dopo.
+	LastDay   *string `json:"last_day"`
+	Origin    string  `json:"origin"`
+	Reason    string  `json:"reason"`
+	Active    bool    `json:"active"`
+	CanRevoke bool    `json:"can_revoke"`
 	// ConfirmBy: l'incarico manuale di chi ha cambiato unità decade a questa data se nessuno lo conferma.
 	ConfirmBy  *string `json:"confirm_by"`
 	CanConfirm bool    `json:"can_confirm"`

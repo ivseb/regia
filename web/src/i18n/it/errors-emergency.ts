@@ -15,6 +15,7 @@ export default {
   "errors.validation.emergency.note": "Scrivi la nota del riesame (al massimo 2000 caratteri).",
   "errors.validation.emergency.reviewed": "Il riesame è già chiuso.",
   "errors.validation.emergency.scope": "Elenco non valido.",
+  "errors.validation.role.organization_scope": "Scegli un ruolo assegnabile su tutta l’organizzazione.",
   "errors.validation.role.expiry_required": "Questo ruolo si assegna solo con una scadenza.",
   "errors.validation.role.expiry_too_long": "La scadenza supera il limite di questo ruolo.",
   "errors.perimeter.read_only": "Il tuo accesso è di sola lettura.",

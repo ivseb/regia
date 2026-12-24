@@ -35,9 +35,8 @@ func TestPermissionsGroupsAndGovernance(t *testing.T) {
 	var found bool
 	for _, g := range eaList(ex["grants"]) {
 		if g["source"] == "group" && g["role"] == "Architetto" {
-			chain := g["chain"].([]any)
-			if len(chain) != 1 || chain[0] != "Squadra canali" {
-				t.Fatalf("gruppo: %v", chain)
+			if g["holder_name"] != "Squadra canali" {
+				t.Fatalf("gruppo: %v", g["holder_name"])
 			}
 			found = true
 		}

@@ -42,7 +42,8 @@ Under **Configuration**, open **People, roles and groups**. The **People and acc
 
 **Step 4. Role and group.**
 - In the same panel tick **Editor** (the everyday role: works on requests, work packages and comments) and join the **Tecnologia** group.
-- If you choose no role, the person has no permissions.
+- Even without a directly assigned role, a person can receive permissions from their groups and units. The person's profile shows which permissions they have, where they apply and until when.
+- If the person works in one department only, give the assignment on that department. Company membership alone does not extend permissions to every division.
 
 **Step 5. Check before inviting.**
 

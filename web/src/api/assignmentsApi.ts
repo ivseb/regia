@@ -17,6 +17,7 @@ export type Assignment = {
   only_this_unit: boolean;
   from: string;
   until: string | null;
+  /** L’ultimo giorno compreso: `until` è la mezzanotte del giorno dopo. */ last_day: string | null;
   origin: "manual" | "idp" | "manager" | "system" | "idp_rule" | "emergency";
   reason: string;
   active: boolean;
@@ -57,7 +58,6 @@ export const assignmentsApi = {
     call<{ id: string; warnings: SeparationWarning[] }>("POST", `/org/units/${q(unit)}/assignments`, input, override),
   revoke: (id: string, reason: string) => call<void>("POST", `/assignments/${q(id)}/revoke`, { reason }),
   confirm: (id: string) => call<void>("POST", `/assignments/${q(id)}/confirm`),
-  ofMember: (member: string) => call<{ items: Assignment[] }>("GET", `/members/${q(member)}/assignments`),
   sharing: (ref: string) => call<Sharing>("GET", `/elements/${q(ref)}/sharing`),
   share: (ref: string, unit: string, level: ShareLevel, reason: string) =>
     call<void>("PUT", `/elements/${q(ref)}/shares/${q(unit)}`, { level, reason }),

@@ -9,73 +9,65 @@ import (
 	"context"
 )
 
-const impactPeople = `-- name: ImpactPeople :one
-select (case
-	when $1::uuid is not null then 1
-	when $2::uuid is not null then (select count(*) from members m where m.status = 'active' and $2::uuid in (select member_groups(m.id)))
-	else (select count(distinct um.member_id) from unit_members um
-	      where (um.unit_id = $3::uuid or ($4::boolean and um.unit_id in (select org_subtree($3::uuid))))
-	        and (um.valid_to is null or um.valid_to > now()))
-end)::bigint as people
+const impact = `-- name: Impact :one
+with scope as (
+	select $1::uuid as id where $2::boolean
+	union select s from org_subtree($1::uuid) s where not $2::boolean
+), people as materialized (
+	select m.id, org_holds(m.id, 'element.read') as reads, org_holds(m.id, 'element.write') as writes,
+	       perimeter_units(m.id, 'element.read') as readable, perimeter_units(m.id, 'element.write') as writable
+	from members m where m.member_type = 'standard' and m.status = 'active' and (m.access_until is null or m.access_until > now())
+	  and (assignment_held($3::uuid, $4::uuid, $5::uuid, m.id)
+	    or ($6::boolean and $5::uuid in (select member_unit_tree_ids(m.id))))
+), role as (
+	select permissions && array['*', 'element.read', 'element.write'] as reads, permissions && array['*', 'element.write'] as writes
+	from roles where id = $7::uuid
+), coverage as materialized (
+	select u.id,
+	       r.reads and u.visibility <> 'open' and exists (select from people p where not p.reads and not u.id = any(p.readable)) as new_read,
+	       r.writes and exists (select from people p where not p.writes and not u.id = any(p.writable)) as new_write
+	from org_units u cross join role r where u.id in (select id from scope) and not u.archived
+)
+select count(*) as elements, count(*) filter (where c.new_read) as new_read, count(*) filter (where c.new_write) as new_write,
+       (select count(*) from people)::bigint as people
+from elements e join coverage c on c.id = e.unit_id where e.deleted_at is null
 `
 
-type ImpactPeopleParams struct {
+type ImpactParams struct {
+	UnitID       string
+	OnlyThisUnit bool
 	MemberID     *string
 	GroupID      *string
 	HolderUnitID *string
 	IncludeSub   bool
+	RoleID       string
 }
 
-func (q *Queries) ImpactPeople(ctx context.Context, arg ImpactPeopleParams) (int64, error) {
-	row := q.db.QueryRow(ctx, impactPeople,
+type ImpactRow struct {
+	Elements int64
+	NewRead  int64
+	NewWrite int64
+	People   int64
+}
+
+// Un oggetto si conta una volta sola anche se più titolari guadagnano lo stesso perimetro. La stima riguarda la
+// copertura per unità, non le eccezioni su singole schede o spazi.
+func (q *Queries) Impact(ctx context.Context, arg ImpactParams) (ImpactRow, error) {
+	row := q.db.QueryRow(ctx, impact,
+		arg.UnitID,
+		arg.OnlyThisUnit,
 		arg.MemberID,
 		arg.GroupID,
 		arg.HolderUnitID,
 		arg.IncludeSub,
-	)
-	var people int64
-	err := row.Scan(&people)
-	return people, err
-}
-
-const impactScope = `-- name: ImpactScope :one
-with scope as (
-	select $2::uuid as id where $3::boolean
-	union select s from org_subtree($2::uuid) s where not $3::boolean
-), role as (
-	select coalesce(permissions && array['*', 'element.read', 'element.write'], false) as reads,
-	       coalesce(permissions && array['*', 'element.write'], false) as writes
-	from roles where id = $4::uuid
-)
-select count(*) as elements,
-       count(*) filter (where $1::uuid is not null and (select reads from role)
-         and not (e.unit_id = any(perimeter_units($1::uuid, 'element.read')))) as new_read,
-       count(*) filter (where $1::uuid is not null and (select writes from role)
-         and not (e.unit_id = any(perimeter_units($1::uuid, 'element.write')))) as new_write
-from elements e where e.deleted_at is null and e.unit_id in (select id from scope)
-`
-
-type ImpactScopeParams struct {
-	MemberID     *string
-	UnitID       string
-	OnlyThisUnit bool
-	RoleID       string
-}
-
-type ImpactScopeRow struct {
-	Elements int64
-	NewRead  int64
-	NewWrite int64
-}
-
-func (q *Queries) ImpactScope(ctx context.Context, arg ImpactScopeParams) (ImpactScopeRow, error) {
-	row := q.db.QueryRow(ctx, impactScope,
-		arg.MemberID,
-		arg.UnitID,
-		arg.OnlyThisUnit,
 		arg.RoleID,
 	)
-	var i ImpactScopeRow
-	err := row.Scan(&i.Elements, &i.NewRead, &i.NewWrite)
+	var i ImpactRow
+	err := row.Scan(
+		&i.Elements,
+		&i.NewRead,
+		&i.NewWrite,
+		&i.People,
+	)
 	return i, err
 }

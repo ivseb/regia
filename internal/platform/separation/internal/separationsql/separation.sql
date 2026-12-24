@@ -9,16 +9,15 @@ updated_by = excluded.updated_by, updated_at = now();
 -- name: Conflicts :many
 with who as (
   select m.id, m.display_name from members m where m.status = 'active' and (
-    m.id = sqlc.narg(member_id)::uuid
-    or m.id in (select group_effective_members(sqlc.narg(group_id)::uuid))
-    or m.id in (select um.member_id from unit_members um where um.unit_id = sqlc.narg(unit_id)::uuid
-        and (um.valid_to is null or um.valid_to >= current_date)))
+    assignment_held(sqlc.narg(member_id)::uuid, sqlc.narg(group_id)::uuid, sqlc.narg(unit_id)::uuid, m.id)
+    or (sqlc.arg(holder_include_sub)::boolean and sqlc.narg(unit_id)::uuid in (select member_unit_tree_ids(m.id))))
 )
 select distinct w.id::text as member_id, w.display_name, r1.id::text as role_id, r1.name as role_name, r2.id::text as other_role_id, r2.name as other_role_name
 from who w
 join roles r1 on r1.id = sqlc.arg(role_id)::uuid
 join role_assignments ra on assignment_active(ra.valid_from, ra.expires_at)
-  and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, w.id)
+  and (assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, w.id)
+    or (ra.holder_include_sub and ra.holder_unit_id in (select member_unit_tree_ids(w.id))))
 join role_incompatibilities ri on (ri.role_a = r1.id and ri.role_b = ra.role_id) or (ri.role_b = r1.id and ri.role_a = ra.role_id)
 join roles r2 on r2.id = ra.role_id
 where assignment_scopes_overlap(ra.unit_id, ra.include_sub, ra.element_id, sqlc.narg(scope_unit_id)::uuid, sqlc.arg(include_sub)::boolean, sqlc.narg(scope_element_id)::uuid)

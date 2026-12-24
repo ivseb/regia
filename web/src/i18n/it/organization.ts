@@ -11,7 +11,4 @@ export default {
   "organization.nav.idp": "Collegamento all'IdP",
   "organization.person.units": "Unità",
   "organization.person.primary": "principale",
-  "organization.person.assignments": "Incarichi sulle unità",
-  "organization.person.through": "tramite {name}",
-  "organization.person.manageOnUnit": "Un incarico si toglie dalla scheda dell'unità, in Struttura",
 } satisfies Source;

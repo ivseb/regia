@@ -30,8 +30,11 @@ type Scope struct {
 	IncludeSub bool
 }
 
-// Holder è il titolare dell'incarico: una persona, un gruppo o un'unità.
-type Holder struct{ MemberID, GroupID, UnitID string }
+// Holder è il titolare dell'incarico: una persona, un gruppo o un'unità (IncludeSub: con le sue sotto-unità).
+type Holder struct {
+	MemberID, GroupID, UnitID string
+	IncludeSub                bool
+}
 
 // Conflict è una persona che avrebbe due ruoli incompatibili.
 type Conflict struct {
@@ -109,7 +112,7 @@ func SetMode(ctx context.Context, tx pgx.Tx, ev audit.Event, mode string) error 
 // un'unità, e per un gruppo o un'unità titolare ogni suo membro attivo.
 func Check(ctx context.Context, tx pgx.Tx, roleID string, h Holder, sc Scope) ([]Conflict, error) {
 	rows, err := separationsql.New(tx).Conflicts(ctx, separationsql.ConflictsParams{RoleID: roleID,
-		MemberID: sqlval.OptionalString(h.MemberID), GroupID: sqlval.OptionalString(h.GroupID), UnitID: sqlval.OptionalString(h.UnitID),
+		MemberID: sqlval.OptionalString(h.MemberID), GroupID: sqlval.OptionalString(h.GroupID), UnitID: sqlval.OptionalString(h.UnitID), HolderIncludeSub: h.IncludeSub,
 		ScopeUnitID: sqlval.OptionalString(sc.UnitID), IncludeSub: sc.IncludeSub, ScopeElementID: sqlval.OptionalString(sc.ElementID)})
 	if err != nil {
 		return nil, err

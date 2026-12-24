@@ -25,6 +25,10 @@ func TestAssignmentPreviewImpact(t *testing.T) {
 		in["role_id"], in["reason"] = reader, "Segue i pagamenti"
 		return asObj(e.admin.do("POST", "/api/v1/org/units/"+unit+"/assignments/preview", in, http.StatusOK)["impact"])
 	}
+	global := impact(dept, map[string]any{"member_id": e.admin.member})
+	if global["new_read"].(float64) != 0 {
+		t.Fatalf("un amministratore legge già tutto: %v", global)
+	}
 	first := impact(dept, map[string]any{"member_id": lucia.member})
 	total := first["elements"].(float64)
 	if total < 2 || first["new_write"].(float64) != 0 || first["people"].(float64) != 1 {
@@ -37,7 +41,7 @@ func TestAssignmentPreviewImpact(t *testing.T) {
 	if only := impact(dept, map[string]any{"member_id": lucia.member, "only_this_unit": true}); only["elements"].(float64) != 0 {
 		t.Fatalf("solo il reparto, senza i team: %v", only)
 	}
-	if byUnit := impact(dept, map[string]any{"holder_unit_id": team}); byUnit["people"].(float64) != 1 || byUnit["new_read"].(float64) != 0 {
+	if byUnit := impact(dept, map[string]any{"holder_unit_id": team}); byUnit["people"].(float64) != 1 || byUnit["new_read"] != first["new_read"] {
 		t.Fatalf("incarico dato al team: %v", byUnit)
 	}
 	e.admin.do("POST", "/api/v1/org/units/"+dept+"/assignments", map[string]any{"role_id": reader, "member_id": lucia.member, "reason": "Segue i pagamenti"}, http.StatusCreated)

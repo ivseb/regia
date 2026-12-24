@@ -74,6 +74,7 @@ export type AdminRole = {
   name: string;
   description: string;
   permissions: string[];
+  scopes: string[];
   system: boolean;
   admin: boolean;
   /** Chi lo ha può chiedere l'accesso d'emergenza; lo può avere una persona esterna sull'organizzazione; scadenza obbligatoria entro tanti giorni. */
@@ -132,19 +133,33 @@ export type Security = {
   updated_at: string | null;
   pending_mfa: number;
 };
-export type AccessGrant = {
+type AccessScope = {
+  scope: "tenant" | "space" | "unit";
+  scope_id: string;
+  scope_name: string;
+  include_sub: boolean;
+};
+export type AccessGrant = AccessScope & {
+  unit_kind: string;
   role_id: string;
   role: string;
   permissions: string[];
-  scope: "tenant" | "space";
-  space: string | null;
-  source: "direct" | "group";
-  chain: string[];
+  source: "direct" | "group" | "unit" | "substitute" | "manager" | "membership";
+  holder_id: string;
+  holder_name: string;
+  assignment_id: string;
+  origin: "manual" | "idp" | "idp_rule" | "manager" | "system" | "emergency";
+  state: "active" | "expired" | "scheduled" | "inactive" | "revoked";
+  starts_at: string | null;
+  expires_at: string | null;
+  holder_expiry: string | null;
+  last_day: string | null;
+  holder_last_day: string | null;
 };
 export type AccessExplain = {
-  groups: { id: string; name: string }[];
+  enabled: boolean;
   grants: AccessGrant[];
-  permissions: { permission: string; space: string | null; from: number[] }[];
+  permissions: (AccessScope & { permission: string; from: number[] })[];
 };
 
 export type AuditItem = {

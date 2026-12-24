@@ -3,7 +3,8 @@ select ra.id::text as id, r.id::text as role_id, r.name as role_name,
 	(case when ra.member_id is not null then 'member' when ra.group_id is not null then 'group' else 'unit' end)::text as holder_kind,
 	coalesce(ra.member_id, ra.group_id, ra.holder_unit_id)::text as holder_id,
 	coalesce(m.display_name, g.name, hu.name, '')::text as holder_name,
-	case when true then ra.unit_id::text end as unit_id, coalesce(u.name, '')::text as unit_name, (not ra.include_sub)::boolean as only_this_unit, ra.valid_from, ra.expires_at, ra.origin, coalesce(ra.reason, '')::text as reason,
+	case when true then ra.unit_id::text end as unit_id, coalesce(u.name, '')::text as unit_name, (not ra.include_sub)::boolean as only_this_unit, ra.valid_from, ra.expires_at,
+	case when ra.expires_at is null then null else to_char(ra.expires_at - interval '1 second', 'YYYY-MM-DD') end as last_day, ra.origin, coalesce(ra.reason, '')::text as reason,
 	assignment_active(ra.valid_from, ra.expires_at)::boolean as active,
 	(ra.unit_id is not null and assignment_active(ra.valid_from, ra.expires_at) and ra.origin <> 'idp_rule'
 	  and not r.permissions && array['*', 'tenant.admin', 'access.review', 'access.import'] and 'unit' = any(r.scopes)
@@ -27,7 +28,8 @@ select ra.id::text as id, r.id::text as role_id, r.name as role_name,
 	(case when ra.member_id is not null then 'member' when ra.group_id is not null then 'group' else 'unit' end)::text as holder_kind,
 	coalesce(ra.member_id, ra.group_id, ra.holder_unit_id)::text as holder_id,
 	coalesce(m.display_name, g.name, hu.name, '')::text as holder_name,
-	case when true then ra.unit_id::text end as unit_id, coalesce(u.name, '')::text as unit_name, (not ra.include_sub)::boolean as only_this_unit, ra.valid_from, ra.expires_at, ra.origin, coalesce(ra.reason, '')::text as reason,
+	case when true then ra.unit_id::text end as unit_id, coalesce(u.name, '')::text as unit_name, (not ra.include_sub)::boolean as only_this_unit, ra.valid_from, ra.expires_at,
+	case when ra.expires_at is null then null else to_char(ra.expires_at - interval '1 second', 'YYYY-MM-DD') end as last_day, ra.origin, coalesce(ra.reason, '')::text as reason,
 	assignment_active(ra.valid_from, ra.expires_at)::boolean as active,
 	(ra.unit_id is not null and assignment_active(ra.valid_from, ra.expires_at) and ra.origin <> 'idp_rule'
 	  and not r.permissions && array['*', 'tenant.admin', 'access.review', 'access.import'] and 'unit' = any(r.scopes)

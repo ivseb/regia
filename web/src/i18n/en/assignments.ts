@@ -29,7 +29,7 @@ export default {
   "assignments.impact.newRead": { one: "{count} more to read", other: "{count} more to read" },
   "assignments.impact.newWrite": { one: "{count} more to edit", other: "{count} more to edit" },
   "assignments.impact.people": { one: "affects {count} person", other: "affects {count} people" },
-  "assignments.impact.nothingNew": "opens nothing they can't already see",
+  "assignments.impact.nothingNew": "no additional unit coverage for reading or editing",
   "assignments.save": "Assign",
   "assignments.revoke": "Revoke",
   "assignments.revokeTitle": "Revoke the assignment",
@@ -53,6 +53,15 @@ export default {
   "assignments.visibility.summaryHint":
     "Other internal people see the published summary of the unit's projects, not its stories or confidential requests.",
   "assignments.visibility.openHint": "All internal people read the unit's work; changing it takes an assignment.",
+  "assignments.companyRoleHint":
+    "Company membership grants its role only at company level. Use an explicit assignment to include departments.",
+  "assignments.impact.here": {
+    zero: "No items in {unit}",
+    one: "{count} item in {unit}",
+    other: "{count} items in {unit}",
+  },
+  "assignments.impact.estimate":
+    "Estimated from current unit permissions. Each item counts once if coverage changes for anyone. Individual access and confidentiality still apply.",
   "assignments.memberRole": "Role of its members",
   "assignments.memberRoleNone": "None",
   "assignments.delegableOnly": "You can assign delegable roles, on this unit and the ones below it, never to yourself.",

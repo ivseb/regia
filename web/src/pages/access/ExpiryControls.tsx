@@ -9,7 +9,8 @@ import { fmtDate } from "../../i18n/format";
 import { accessApi } from "../../api/accessApi";
 
 function refresh(qc: ReturnType<typeof useQueryClient>) {
-  for (const k of ["admin-members", "admin-member", "access"]) void qc.invalidateQueries({ queryKey: [k] });
+  for (const k of ["admin-members", "admin-member", "admin-member-access", "access"])
+    void qc.invalidateQueries({ queryKey: [k] });
 }
 
 function isPast(iso: string): boolean {

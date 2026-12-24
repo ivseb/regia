@@ -67,7 +67,7 @@ func (q *Queries) InsertStakeholderRole(ctx context.Context, arg InsertStakehold
 }
 
 const listRoles = `-- name: ListRoles :many
-select r.id, r.key, r.name, r.description, r.permissions, r.created_at, r.emergency, r.external_org, r.expiry_max_days,
+select r.id, r.key, r.name, r.description, r.permissions, r.created_at, r.emergency, r.external_org, r.expiry_max_days, r.scopes,
   coalesce((select jsonb_agg(jsonb_build_object('assignment_id', ra.id, 'id', m.id, 'name', m.display_name, 'status', m.status) order by lower(m.display_name))
             from role_assignments ra join members m on m.tenant_id = ra.tenant_id and m.id = ra.member_id
             where ra.role_id = r.id and ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and m.status <> 'anonymized'), '[]') as members,
@@ -92,6 +92,7 @@ type ListRolesRow struct {
 	Emergency     bool
 	ExternalOrg   bool
 	ExpiryMaxDays *int32
+	Scopes        []string
 	Members       []byte
 	Groups        []byte
 	Notices       []string
@@ -117,6 +118,7 @@ func (q *Queries) ListRoles(ctx context.Context) ([]ListRolesRow, error) {
 			&i.Emergency,
 			&i.ExternalOrg,
 			&i.ExpiryMaxDays,
+			&i.Scopes,
 			&i.Members,
 			&i.Groups,
 			&i.Notices,

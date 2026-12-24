@@ -41,6 +41,7 @@ export function UnitAccessFields({
       </Field>
       <p className="m-0 text-sm text-muted sm:col-span-2 lg:col-span-4">
         {t(`assignments.visibility.${value.visibility}Hint`)}
+        {unit.kind === "company" && <> {t("assignments.companyRoleHint")}</>}
       </p>
     </>
   );

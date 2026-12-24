@@ -54,7 +54,7 @@ export function UnitAssignments({ unit, admin }: { unit: OrgUnitNode; admin: boo
               </span>
               <span className="text-xs text-muted">
                 {a.active ? t("assignments.since", { date: dayText(a.from.slice(0, 10)) }) : t("assignments.ended")}
-                {a.active && a.until && " · " + t("assignments.untilDate", { date: dayText(a.until.slice(0, 10)) })}
+                {a.active && a.last_day && " · " + t("assignments.untilDate", { date: dayText(a.last_day) })}
                 {" · " + (a.origin === "idp_rule" ? t("identity.origin.idpRule") : t(`assignments.origin.${a.origin}`))}
                 {a.reason && " · " + a.reason}
               </span>

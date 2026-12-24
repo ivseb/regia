@@ -8,6 +8,7 @@ import (
 
 	"regia/internal/platform/admin/internal/membersql"
 	"regia/internal/platform/db"
+	"regia/internal/platform/i18n"
 	"regia/internal/platform/separation"
 )
 
@@ -96,6 +97,9 @@ func checkAssignable(ctx context.Context, tx pgx.Tx, a Actor, roleID, memberID s
 	if err != nil {
 		return invalid("role_id", "ruolo inesistente")
 	}
+	if !role.OrgScope {
+		return organizationRoleRequired("role_id")
+	}
 	if err := a.canGrant(ctx, tx, role.Permissions); err != nil {
 		return err
 	}
@@ -113,4 +117,10 @@ func checkAssignable(ctx context.Context, tx pgx.Tx, a Actor, roleID, memberID s
 		return supplierNoRoles()
 	}
 	return nil
+}
+
+// organizationRoleRequired: il ruolo vale solo su un'unità o su un oggetto, non su tutta l'organizzazione.
+func organizationRoleRequired(field string) error {
+	const code = "validation.role.organization_scope"
+	return &Error{Status: 422, Code: code, Field: field, Msg: i18n.T(i18n.Default, code)}
 }

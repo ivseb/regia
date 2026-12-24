@@ -13,7 +13,7 @@ import (
 // assignmentOf converte una riga di lettura nell'incarico che la scheda mostra.
 func assignmentOf(r assignmentssql.ListForUnitRow) Assignment {
 	return Assignment{ID: r.ID, RoleID: r.RoleID, RoleName: r.RoleName, HolderKind: r.HolderKind, HolderID: r.HolderID, HolderName: r.HolderName,
-		UnitID: r.UnitID, UnitName: r.UnitName, OnlyThisUnit: r.OnlyThisUnit, From: r.ValidFrom, Until: r.ExpiresAt, Origin: r.Origin,
+		UnitID: r.UnitID, UnitName: r.UnitName, OnlyThisUnit: r.OnlyThisUnit, From: r.ValidFrom, Until: r.ExpiresAt, LastDay: r.LastDay, Origin: r.Origin,
 		Reason: r.Reason, Active: r.Active, CanRevoke: r.CanRevoke, ConfirmBy: r.ConfirmBy, CanConfirm: r.CanConfirm}
 }
 

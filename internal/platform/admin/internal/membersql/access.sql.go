@@ -11,25 +11,115 @@ import (
 )
 
 const accessGrants = `-- name: AccessGrants :many
-select r.id, r.name, r.permissions, ra.group_id, (ra.member_id is not null)::bool as is_member, sp.name as space
-from role_assignments ra
-join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-left join spaces sp on sp.tenant_id = ra.tenant_id and sp.id = ra.space_id
-where ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and (ra.member_id = $1::uuid or ra.group_id is not null)
-order by r.name
+with person as materialized (select $1::uuid as id, $2::text as kind),
+unit_sources as materialized (
+  select s.unit_id, s.include_sub, s.permissions, s.assignment_id, s.source, s.role_id from unit_grant_sources((select id from person)) s
+),
+substitutes as materialized (
+  select d.from_member_id as id, max(d.valid_to) as valid_to
+  from delegations d
+  where d.to_member_id = (select id from person) and d.scope = 'all' and assignment_active(d.valid_from, d.valid_to)
+    and d.from_member_id in (select substituted_members((select id from person)))
+  group by d.from_member_id
+),
+explicit_grants as (
+  select r.id as role_id, r.name as role,
+    case when ra.unit_id is not null then array(select p from unnest(us.permissions) p where unit_scoped_permission(p))
+      else r.permissions end as permissions,
+    case when ra.unit_id is not null then 'unit' when ra.space_id is not null then 'space' else 'tenant' end as scope,
+    coalesce(ra.unit_id, ra.space_id)::text as scope_id, coalesce(u.name, sp.name, '') as scope_name, coalesce(u.kind, '') as unit_kind,
+    coalesce(us.include_sub, ra.unit_id is not null and ra.include_sub) as include_sub,
+    case when ra.member_id = (select id from person) then 'direct' when g.id is not null then 'group'
+      when hu.id is not null then 'unit' else 'substitute' end as source,
+    coalesce(ra.member_id, ra.group_id, ra.holder_unit_id)::text as holder_id,
+    coalesce(g.name, hu.name, m.display_name, '') as holder_name,
+    ra.id::text as assignment_id, ra.origin as origin,
+    case when ra.revoked_at is not null then 'revoked'
+      when ra.expires_at <= now() or gm.expires_at <= now() then 'expired'
+      when ra.valid_from > now() then 'scheduled'
+      when ra.unit_id is not null then case when us.assignment_id is null then 'inactive' else 'active' end
+      when ra.space_id is not null then
+        case when assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, (select id from person)) then 'active' else 'inactive' end
+      when (select kind from person) = 'supplier' then
+        case when r.external_org and ra.member_id = (select id from person) and ra.expires_at is not null
+          and (r.expiry_max_days is null or ra.expires_at <= ra.valid_from + make_interval(days => r.expiry_max_days + 1))
+          then 'active' else 'inactive' end
+      when assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, (select id from person))
+        or (su.id is not null and not r.permissions && array['*', 'tenant.admin', 'access.review', 'access.import']) then 'active'
+      else 'inactive' end as state,
+    ra.valid_from as starts_at, ra.expires_at, coalesce(gm.expires_at, su.valid_to) as holder_expiry
+  from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
+  left join unit_sources us on us.assignment_id = ra.id
+  left join org_units u on u.tenant_id = ra.tenant_id and u.id = ra.unit_id
+  left join org_units hu on hu.tenant_id = ra.tenant_id and hu.id = ra.holder_unit_id
+  left join spaces sp on sp.tenant_id = ra.tenant_id and sp.id = ra.space_id
+  left join groups g on g.tenant_id = ra.tenant_id and g.id = ra.group_id
+  left join group_members gm on gm.tenant_id = ra.tenant_id and gm.group_id = ra.group_id and gm.member_id = (select id from person)
+  left join members m on m.tenant_id = ra.tenant_id and m.id = ra.member_id
+  left join substitutes su on su.id = ra.member_id and ra.space_id is null and ra.member_id <> (select id from person)
+  where ra.element_id is null and ra.discovery_id is null and ra.config_kind is null
+    and (ra.member_id = (select id from person) or gm.group_id is not null or su.id is not null or us.assignment_id is not null
+      or (ra.unit_id is not null and ra.holder_include_sub and ra.holder_unit_id in (select member_unit_tree_ids((select id from person))))
+      or ra.holder_unit_id in (select member_unit_ids((select id from person))))
+), implicit_grants (role_id, role, permissions, scope, scope_id, scope_name, unit_kind, include_sub, source, holder_id, holder_name, assignment_id, origin, state, starts_at, expires_at, holder_expiry) as (
+  select r.id, r.name, array(select p from unnest(us.permissions) p where unit_scoped_permission(p)),
+    'unit', u.id::text, u.name, u.kind, us.include_sub, us.source, u.id::text, u.name, '', 'system', 'active',
+    null::timestamptz, null::timestamptz, (um.valid_to + time '23:59:59') at time zone current_setting('TimeZone')
+  from unit_sources us
+  join org_units u on u.id = us.unit_id
+  join roles r on r.tenant_id = u.tenant_id and r.id = us.role_id
+  left join unit_members um on um.tenant_id = u.tenant_id and um.unit_id = u.id and um.member_id = (select id from person) and us.source = 'membership'
+  where us.assignment_id is null
+  union all
+  select r.id, r.name, '{}'::text[], 'unit', u.id::text, u.name, u.kind, u.kind <> 'company', 'membership', u.id::text, u.name, '', 'system',
+    case when um.valid_to < current_date then 'expired' else 'inactive' end,
+    null::timestamptz, null::timestamptz, (um.valid_to + time '23:59:59') at time zone current_setting('TimeZone')
+  from unit_members um
+  join org_units u on u.tenant_id = um.tenant_id and u.id = um.unit_id
+  join roles r on r.tenant_id = u.tenant_id and r.id = u.member_role_id
+  where um.member_id = (select id from person)
+    and not exists (select 1 from unit_sources us where us.source = 'membership' and us.unit_id = u.id)
+)
+select distinct x.role_id::text as role_id, x.role::text as role, x.permissions::text[] as permissions, x.scope::text as scope,
+  x.scope_id::text as scope_id, x.scope_name::text as scope_name, x.unit_kind::text as unit_kind, x.include_sub::boolean as include_sub,
+  x.source::text as source, x.holder_id::text as holder_id, x.holder_name::text as holder_name, x.assignment_id::text as assignment_id,
+  x.origin::text as origin, x.state::text as state, x.starts_at, x.expires_at, x.holder_expiry,
+  to_char(x.expires_at - interval '1 second', 'YYYY-MM-DD') as last_day, to_char(x.holder_expiry - interval '1 second', 'YYYY-MM-DD') as holder_last_day
+from (select e.role_id, e.role, e.permissions, e.scope, e.scope_id, e.scope_name, e.unit_kind, e.include_sub, e.source, e.holder_id, e.holder_name, e.assignment_id, e.origin, e.state, e.starts_at, e.expires_at, e.holder_expiry from explicit_grants e union all select i.role_id, i.role, i.permissions, i.scope, i.scope_id, i.scope_name, i.unit_kind, i.include_sub, i.source, i.holder_id, i.holder_name, i.assignment_id, i.origin, i.state, i.starts_at, i.expires_at, i.holder_expiry from implicit_grants i) x
+order by scope, scope_name, role, source, holder_id, assignment_id
 `
 
-type AccessGrantsRow struct {
-	ID          string
-	Name        string
-	Permissions []string
-	GroupID     *string
-	IsMember    bool
-	Space       *string
+type AccessGrantsParams struct {
+	MemberID   string
+	MemberType string
 }
 
-func (q *Queries) AccessGrants(ctx context.Context, memberID string) ([]AccessGrantsRow, error) {
-	rows, err := q.db.Query(ctx, accessGrants, memberID)
+type AccessGrantsRow struct {
+	RoleID        *string
+	Role          *string
+	Permissions   []string
+	Scope         *string
+	ScopeID       *string
+	ScopeName     *string
+	UnitKind      *string
+	IncludeSub    *bool
+	Source        *string
+	HolderID      *string
+	HolderName    *string
+	AssignmentID  *string
+	Origin        *string
+	State         *string
+	StartsAt      *time.Time
+	ExpiresAt     *time.Time
+	HolderExpiry  *time.Time
+	LastDay       *string
+	HolderLastDay *string
+}
+
+// Gli incarichi non più validi restano leggibili. Per le unità la sorgente è la stessa del controllo dei permessi
+// (unit_grant_sources): decide lei quali valgono e che cosa danno.
+func (q *Queries) AccessGrants(ctx context.Context, arg AccessGrantsParams) ([]AccessGrantsRow, error) {
+	rows, err := q.db.Query(ctx, accessGrants, arg.MemberID, arg.MemberType)
 	if err != nil {
 		return nil, err
 	}
@@ -38,12 +128,25 @@ func (q *Queries) AccessGrants(ctx context.Context, memberID string) ([]AccessGr
 	for rows.Next() {
 		var i AccessGrantsRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.Name,
+			&i.RoleID,
+			&i.Role,
 			&i.Permissions,
-			&i.GroupID,
-			&i.IsMember,
-			&i.Space,
+			&i.Scope,
+			&i.ScopeID,
+			&i.ScopeName,
+			&i.UnitKind,
+			&i.IncludeSub,
+			&i.Source,
+			&i.HolderID,
+			&i.HolderName,
+			&i.AssignmentID,
+			&i.Origin,
+			&i.State,
+			&i.StartsAt,
+			&i.ExpiresAt,
+			&i.HolderExpiry,
+			&i.LastDay,
+			&i.HolderLastDay,
 		); err != nil {
 			return nil, err
 		}
@@ -176,6 +279,59 @@ func (q *Queries) InsertRoleAssignment(ctx context.Context, arg InsertRoleAssign
 	return err
 }
 
+const inviteRoles = `-- name: InviteRoles :many
+select id, permissions, ('org' = any(scopes))::boolean as org_scope, expiry_max_days from roles where id = any($1::uuid[])
+`
+
+type InviteRolesRow struct {
+	ID            string
+	Permissions   []string
+	OrgScope      bool
+	ExpiryMaxDays *int32
+}
+
+func (q *Queries) InviteRoles(ctx context.Context, roleIds []string) ([]InviteRolesRow, error) {
+	rows, err := q.db.Query(ctx, inviteRoles, roleIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []InviteRolesRow{}
+	for rows.Next() {
+		var i InviteRolesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Permissions,
+			&i.OrgScope,
+			&i.ExpiryMaxDays,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const memberAccess = `-- name: MemberAccess :one
+select member_type, (status = 'active' and (access_until is null or access_until > now()))::boolean as enabled
+from members where id = $1
+`
+
+type MemberAccessRow struct {
+	MemberType string
+	Enabled    bool
+}
+
+func (q *Queries) MemberAccess(ctx context.Context, id string) (MemberAccessRow, error) {
+	row := q.db.QueryRow(ctx, memberAccess, id)
+	var i MemberAccessRow
+	err := row.Scan(&i.MemberType, &i.Enabled)
+	return i, err
+}
+
 const memberGroups = `-- name: MemberGroups :many
 select g.id, g.name from groups g
 where g.id in (select group_id from group_members where member_id = $1) order by g.name
@@ -252,30 +408,24 @@ func (q *Queries) RoleAssignmentExists(ctx context.Context, arg RoleAssignmentEx
 }
 
 const roleForAssignment = `-- name: RoleForAssignment :one
-select permissions, external_org, expiry_max_days from roles where id = $1
+select permissions, external_org, expiry_max_days, ('org' = any(scopes))::boolean as org_scope from roles where id = $1
 `
 
 type RoleForAssignmentRow struct {
 	Permissions   []string
 	ExternalOrg   bool
 	ExpiryMaxDays *int32
+	OrgScope      bool
 }
 
 func (q *Queries) RoleForAssignment(ctx context.Context, id string) (RoleForAssignmentRow, error) {
 	row := q.db.QueryRow(ctx, roleForAssignment, id)
 	var i RoleForAssignmentRow
-	err := row.Scan(&i.Permissions, &i.ExternalOrg, &i.ExpiryMaxDays)
+	err := row.Scan(
+		&i.Permissions,
+		&i.ExternalOrg,
+		&i.ExpiryMaxDays,
+		&i.OrgScope,
+	)
 	return i, err
-}
-
-const rolePermissions = `-- name: RolePermissions :one
-select coalesce(array_agg(distinct p), '{}')::text[] from (
-	select unnest(permissions) p from roles where id = any($1::uuid[])) x
-`
-
-func (q *Queries) RolePermissions(ctx context.Context, roleIds []string) ([]string, error) {
-	row := q.db.QueryRow(ctx, rolePermissions, roleIds)
-	var column_1 []string
-	err := row.Scan(&column_1)
-	return column_1, err
 }

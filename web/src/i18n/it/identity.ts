@@ -85,6 +85,5 @@ export default {
   "identity.badge.suspendedIdp": "sospeso dall'IdP",
   "identity.badge.onlyViewer": "solo Lettore",
   "identity.groupManaged": "Gruppo governato dall'IdP: l'appartenenza si cambia nell'IdP, non qui.",
-  "identity.noChoiceNone": "Senza scelta: nessun ruolo. La persona vede solo ciò su cui ha un ruolo.",
   "identity.confirmToMember": "Conferma: il ruolo «Richiedente» si toglie",
 } satisfies Source;

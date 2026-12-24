@@ -3,6 +3,9 @@
     "schemas": {
       "AccessExplain": {
         "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
           "grants": {
             "items": {
               "$ref": "#/components/schemas/AccessGrant"
@@ -23,6 +26,7 @@
           }
         },
         "required": [
+          "enabled",
           "grants",
           "groups",
           "permissions"
@@ -31,11 +35,46 @@
       },
       "AccessGrant": {
         "properties": {
-          "chain": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
+          "assignment_id": {
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "holder_expiry": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "holder_id": {
+            "type": "string"
+          },
+          "holder_last_day": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "holder_name": {
+            "type": "string"
+          },
+          "include_sub": {
+            "type": "boolean"
+          },
+          "last_day": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "origin": {
+            "type": "string"
           },
           "permissions": {
             "items": {
@@ -52,6 +91,12 @@
           "scope": {
             "type": "string"
           },
+          "scope_id": {
+            "type": "string"
+          },
+          "scope_name": {
+            "type": "string"
+          },
           "source": {
             "type": "string"
           },
@@ -60,16 +105,42 @@
               "string",
               "null"
             ]
+          },
+          "starts_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string"
+          },
+          "unit_kind": {
+            "type": "string"
           }
         },
         "required": [
-          "chain",
+          "assignment_id",
+          "expires_at",
+          "holder_expiry",
+          "holder_id",
+          "holder_last_day",
+          "holder_name",
+          "include_sub",
+          "last_day",
+          "origin",
           "permissions",
           "role",
           "role_id",
           "scope",
+          "scope_id",
+          "scope_name",
           "source",
-          "space"
+          "space",
+          "starts_at",
+          "state",
+          "unit_kind"
         ],
         "type": "object"
       },
@@ -97,7 +168,19 @@
             },
             "type": "array"
           },
+          "include_sub": {
+            "type": "boolean"
+          },
           "permission": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "scope_id": {
+            "type": "string"
+          },
+          "scope_name": {
             "type": "string"
           },
           "space": {
@@ -109,7 +192,11 @@
         },
         "required": [
           "from",
+          "include_sub",
           "permission",
+          "scope",
+          "scope_id",
+          "scope_name",
           "space"
         ],
         "type": "object"
@@ -841,6 +928,12 @@
             "format": "int64",
             "type": "integer"
           },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "system": {
             "type": "boolean"
           }
@@ -860,6 +953,7 @@
           "notices",
           "permissions",
           "scoped_count",
+          "scopes",
           "system"
         ],
         "type": "object"
