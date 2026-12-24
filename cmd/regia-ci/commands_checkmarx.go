@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"regia/internal/modules/devsecops/checkmarx"
-	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/devsecops/contract/result"
 )
 
 // cmdCheckmarx invia i risultati di una scansione di Checkmarx One, letti dal file JSON che scrive il suo programma.
@@ -64,7 +64,7 @@ func (a *app) sendDelivery(d *checkmarx.Delivery, branch string) int {
 		}
 	}
 	for _, s := range d.Scans() {
-		if u := a.sendFindings(s.Category, s.Scanner, branch, "findings", append([]contract.CodeFinding{}, s.Findings...)); u != 0 {
+		if u := a.sendFindings(s.Category, s.Scanner, branch, "findings", append([]result.CodeFinding{}, s.Findings...)); u != 0 {
 			code = u
 		}
 	}

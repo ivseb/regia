@@ -1180,6 +1180,8 @@ POST /api/v1/devsecops/vuln/fixes/{id}/withdraw	devsecops	inTenant	tenant-actor
 POST /api/v1/devsecops/vuln/manual	devsecops	inTenant	tenant-actor
 POST /api/v1/devsecops/vuln/plan-steps/{id}/done	devsecops	inTenant	tenant-actor
 POST /api/v1/devsecops/vuln/recipes	devsecops	inTenant	tenant-actor
+POST /api/v1/devsecops/vuln/results	devsecops	inTenant	tenant-actor
+POST /api/v1/devsecops/vuln/results/preview	devsecops	inTenant	tenant-actor
 POST /api/v1/devsecops/vuln/statements	devsecops	inTenant	tenant-actor
 POST /api/v1/devsecops/vuln/statements/{id}/revoke	devsecops	inTenant	tenant-actor
 POST /api/v1/discovery	discovery	inTenant	tenant-actor

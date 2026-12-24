@@ -223,7 +223,7 @@ func readRows(f *zip.File, shared []string, cells *int) ([][]string, error) {
 		}
 		line, filled := []string{}, false
 		for _, c := range row.Cells {
-			// Le celle vuote non ci sono: la posizione la dice il riferimento (C7).
+			// Le celle vuote non ci sono: la posizione la dice il riferimento.
 			at := column(c.Ref)
 			if at < 0 {
 				at = len(line)
@@ -259,7 +259,7 @@ func readRows(f *zip.File, shared []string, cells *int) ([][]string, error) {
 	return out, err
 }
 
-// column dà la posizione della colonna di un riferimento: A1 è 0, AB3 è 27. Negativa se manca.
+// column dà la posizione della colonna di un riferimento: la colonna A è 0, la AB è 27. Negativa se manca.
 func column(ref string) int {
 	n := 0
 	for _, r := range ref {

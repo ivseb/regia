@@ -11,6 +11,9 @@ on:
     paths:
       - "cmd/regia-ci/**"
       - "internal/platform/config/env/**"
+      - "internal/platform/xlsx/**"
+      - "internal/modules/devsecops/contract/result/**"
+      - "internal/modules/devsecops/checkmarx/**"
       - "deploy/Dockerfile.ci"
     tags: ["v*.*.*"]
   workflow_dispatch:

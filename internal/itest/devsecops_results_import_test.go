@@ -73,7 +73,7 @@ func uploadSheets(t *testing.T, who *user, path string, fields map[string]string
 }
 
 // TestImportResults importa i fogli di un altro strumento: l'anteprima non scrive, la conferma apre i problemi nella
-// parte giusta, un foglio nuovo chiude ciò che non c'è più, e il collegamento della pipeline non risulta sano per questo.
+// parte giusta (a chi ha il permesso, nella sua organizzazione), un foglio nuovo chiude ciò che non c'è più, e il collegamento della pipeline non risulta sano per questo.
 func TestImportResults(t *testing.T) {
 	p := newPostureEnv(t)
 	dso := p.e.a.dso
@@ -145,6 +145,17 @@ func TestImportResults(t *testing.T) {
 	if open("nuova-zeta") != 2 {
 		t.Errorf("un foglio vecchio ha cambiato lo stato: %d", open("nuova-zeta"))
 	}
+	// Un'altra organizzazione non vede le parti di questa e non ci scrive.
+	other := p.e.b.dso
+	for _, x := range postureList(send(other, "/preview", nil, http.StatusOK, first), "parts") {
+		if x["known"] != false || x["application"] != "" {
+			t.Errorf("l'altra organizzazione vede una parte non sua: %v", x)
+		}
+	}
+	if r := send(other, "", []any{fresh}, http.StatusUnprocessableEntity, first); r["parts"] != nil || open("nuova-zeta") != 2 {
+		t.Errorf("l'altra organizzazione ha scritto: %v", r)
+	}
+	send(p.e.a.outsider, "", []any{web}, http.StatusForbidden, first)
 	if r := send(dso, "/preview", nil, http.StatusUnprocessableEntity, []byte("non è un foglio")); r["code"] != "validation.devsecops.import_unreadable" {
 		t.Errorf("file illeggibile: %v", r)
 	}

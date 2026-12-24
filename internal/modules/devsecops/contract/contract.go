@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/contract/result"
 )
 
 // Version identifica il formato dei payload JSON dell'API di push.
@@ -156,29 +157,8 @@ type SBOM struct {
 	Document json.RawMessage `json:"document"`
 }
 
-// Vulnerability è una vulnerabilità trovata in un artefatto.
-type Vulnerability struct {
-	ID       string   `json:"id"` // CVE-… o GHSA-…
-	Aliases  []string `json:"aliases,omitempty"`
-	Package  string   `json:"package"`
-	PURL     string   `json:"purl,omitempty"`
-	Version  string   `json:"version,omitempty"`
-	FixedIn  string   `json:"fixed_in,omitempty"`
-	Severity string   `json:"severity"`        // critical | high | medium | low | unknown
-	Layer    string   `json:"layer,omitempty"` // image (base e runtime) | app (dipendenze del codice)
-	URL      string   `json:"url,omitempty"`
-	// Summary: il titolo o il riassunto dell'avviso, se lo scanner lo riporta (facoltativo).
-	Summary string `json:"summary,omitempty"`
-	// Exploited: la vulnerabilità è nel catalogo KEV (usata in attacchi nel mondo). EPSS: probabilità di
-	// sfruttamento nei prossimi 30 giorni, da 0 a 1. Facoltativi: li danno alcuni scanner (grype).
-	Exploited bool     `json:"exploited,omitempty"`
-	EPSS      *float64 `json:"epss,omitempty"`
-	// Image: l'immagine di base che porta il pacchetto (node:24-alpine), se viene da lì; ImageFile, il Dockerfile che la usa.
-	Image     string `json:"image,omitempty"`
-	ImageFile string `json:"image_file,omitempty"`
-	// ToolState: che cosa ne ha deciso chi usa lo strumento (not_exploitable, confirmed…). Regia lo mostra e basta.
-	ToolState string `json:"tool_state,omitempty"`
-}
+// Vulnerability è definito in result, che non dipende da niente: lo usa anche il comando delle pipeline.
+type Vulnerability = result.Vulnerability
 
 // BaseImage è l'analisi di un'immagine di partenza, fatta a parte: Report è l'output di grype o di trivy così com'è.
 type BaseImage struct {

@@ -12,7 +12,10 @@ import (
 )
 
 // dsoVulnRegressionExceptions elenca le rotte che scrivono e che non stanno nella tabella dei casi, con il motivo.
-var dsoVulnRegressionExceptions = map[string]string{}
+var dsoVulnRegressionExceptions = map[string]string{
+	"POST /api/v1/devsecops/vuln/results":         "riceve file: permesso, diniego e isolamento sono in TestImportResults",
+	"POST /api/v1/devsecops/vuln/results/preview": "riceve file: permesso, diniego e isolamento sono in TestImportResults",
+}
 
 // Ogni rotta che scrive e che i tre gestori registrano deve avere nella tabella le sue tre prove (o un motivo
 // scritto per l'assenza): una rotta nuova senza prove fa fallire questa prova.

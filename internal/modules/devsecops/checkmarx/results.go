@@ -7,14 +7,14 @@ import (
 	"strings"
 	"time"
 
-	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/devsecops/contract/result"
 )
 
 // ErrFormat: il file non è quello dei risultati di Checkmarx One.
 var ErrFormat = errors.New("il file non è il JSON dei risultati di Checkmarx One (manca «results»)")
 
-// result è un risultato del file JSON. I pezzi di codice (snippet) non si leggono: per un segreto sono il segreto.
-type result struct {
+// entry è un risultato del file JSON. I pezzi di codice (snippet) non si leggono: per un segreto sono il segreto.
+type entry struct {
 	Type         string `json:"type"`
 	ID           string `json:"id"`
 	SimilarityID string `json:"similarityId"`
@@ -82,7 +82,7 @@ func Parse(b []byte, kinds []string, at time.Time) (d *Delivery, ignored int, er
 		d.Covers(k)
 	}
 	for i, raw := range file.Results {
-		var r result
+		var r entry
 		if err := json.Unmarshal(raw, &r); err != nil {
 			return nil, 0, fmt.Errorf("il risultato %d non si legge: %w", i+1, err)
 		}
@@ -99,7 +99,7 @@ func Parse(b []byte, kinds []string, at time.Time) (d *Delivery, ignored int, er
 	return d, ignored, nil
 }
 
-func (r result) addTo(d *Delivery, kind string) {
+func (r entry) addTo(d *Delivery, kind string) {
 	x := r.Data
 	switch kind {
 	case Libraries:
@@ -110,16 +110,16 @@ func (r result) addTo(d *Delivery, kind string) {
 		}
 		d.addVulnerability(kind, v)
 	case Containers:
-		d.addVulnerability(kind, contract.Vulnerability{ID: first(r.Vulnerability.CVE, r.ID), Package: x.PackageName, Version: x.PackageVersion, Severity: r.Severity,
+		d.addVulnerability(kind, result.Vulnerability{ID: first(r.Vulnerability.CVE, r.ID), Package: x.PackageName, Version: x.PackageVersion, Severity: r.Severity,
 			Summary: clean(r.Description), Layer: "image", Image: imageName(x.ImageName, x.ImageTag), ImageFile: x.ImageFile, ToolState: state(r.State)})
 	case Config:
-		d.addFinding(kind, contract.CodeFinding{Rule: x.QueryName, Severity: r.Severity, File: x.Filename, Line: x.Line, Summary: clean(r.Description),
+		d.addFinding(kind, result.CodeFinding{Rule: x.QueryName, Severity: r.Severity, File: x.Filename, Line: x.Line, Summary: clean(r.Description),
 			Expected: x.Expected, Actual: x.Value, Platform: x.Platform, Group: x.Group, ToolState: state(r.State), Fingerprint: first(r.SimilarityID, r.ID)})
 	case Secrets:
-		d.addFinding(kind, contract.CodeFinding{Rule: x.RuleName, Severity: r.Severity, File: x.Filename, Line: x.Line, Summary: clean(x.RuleDescription),
+		d.addFinding(kind, result.CodeFinding{Rule: x.RuleName, Severity: r.Severity, File: x.Filename, Line: x.Line, Summary: clean(x.RuleDescription),
 			Validity: x.Validity, ToolState: state(r.State), Fingerprint: first(r.SimilarityID, r.ID)})
 	default:
-		f := contract.CodeFinding{Rule: x.QueryName, Severity: r.Severity, Summary: strings.ReplaceAll(x.QueryName, "_", " "), Group: x.Group,
+		f := result.CodeFinding{Rule: x.QueryName, Severity: r.Severity, Summary: strings.ReplaceAll(x.QueryName, "_", " "), Group: x.Group,
 			ToolState: state(r.State), Fingerprint: first(r.SimilarityID, r.ID)}
 		if len(x.Nodes) > 0 { // il primo nodo è dove entra il dato: da lì si comincia a correggere
 			f.File, f.Line = x.Nodes[0].File, x.Nodes[0].Line

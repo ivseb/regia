@@ -194,7 +194,7 @@ function Part(props: {
           </span>
         </span>
       </label>
-      <div className="pl-7">
+      <div className="pl-[34px]">
         {belongs(p) && <span>{t("findings.import.goesTo", { application: p.application, service: p.service })}</span>}
         {!belongs(p) && disabled && <span className="text-muted">{t("findings.import.cannotCreate")}</span>}
         {!belongs(p) && !disabled && checked && (

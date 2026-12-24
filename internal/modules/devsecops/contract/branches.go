@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/contract/result"
 )
 
 // Branch è un ramo, o la pull request aperta su quel ramo. Niente autore: si seguono i rami, non le
@@ -43,27 +44,8 @@ type BranchIngestor interface {
 	IngestBranches(ctx context.Context, tx pgx.Tx, actor engine.Actor, in BranchSet) error
 }
 
-// CodeFinding è un rilievo che non riguarda una libreria: un segreto, un errore nel codice o nella
-// configurazione, una licenza. Il valore di un segreto non si manda e non si conserva mai.
-type CodeFinding struct {
-	Rule     string `json:"rule"`
-	Severity string `json:"severity,omitempty"` // critical | high | medium | low
-	File     string `json:"file,omitempty"`
-	Line     int    `json:"line,omitempty"`
-	Summary  string `json:"summary,omitempty"`
-	URL      string `json:"url,omitempty"`
-	// Validity: per un segreto, se funziona ancora (valid, invalid, unknown). Il valore non si manda mai.
-	Validity string `json:"validity,omitempty"`
-	// Expected e Actual: per una configurazione, che cosa ci dovrebbe essere e che cosa c'è.
-	Expected string `json:"expected,omitempty"`
-	Actual   string `json:"actual,omitempty"`
-	Platform string `json:"platform,omitempty"` // Dockerfile, Terraform, Kubernetes…
-	Group    string `json:"group,omitempty"`    // l'argomento della regola
-	// ToolState: che cosa ne ha deciso chi usa lo strumento (not_exploitable, confirmed…). Regia lo mostra e basta.
-	ToolState string `json:"tool_state,omitempty"`
-	// Fingerprint: un identificativo che resta lo stesso se la riga si sposta. Facoltativo.
-	Fingerprint string `json:"fingerprint,omitempty"`
-}
+// CodeFinding è definito in result, che non dipende da niente: lo usa anche il comando delle pipeline.
+type CodeFinding = result.CodeFinding
 
 // CodeScan è il risultato di un'analisi di una categoria. Report è un file SARIF 2.1.0; in alternativa
 // Findings ha l'elenco già semplice.

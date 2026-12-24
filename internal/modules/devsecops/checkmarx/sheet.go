@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/devsecops/contract/result"
 	"regia/internal/platform/xlsx"
 )
 
@@ -187,7 +187,7 @@ func (l line) addTo(d *Delivery, kind string) bool {
 		}
 		d.addVulnerability(kind, v)
 	case Containers:
-		v := contract.Vulnerability{ID: l.get("cve"), Package: l.get("package"), Version: l.get("version"), Severity: severity, Summary: clean(l.get("description")),
+		v := result.Vulnerability{ID: l.get("cve"), Package: l.get("package"), Version: l.get("version"), Severity: severity, Summary: clean(l.get("description")),
 			Layer: "image", Image: imageName(l.get("image"), l.get("tag")), ImageFile: l.get("imageFile"), ToolState: tool}
 		if v.ID == "" || v.Package == "" {
 			return false
@@ -197,13 +197,13 @@ func (l line) addTo(d *Delivery, kind string) bool {
 		if l.get("rule") == "" {
 			return false
 		}
-		d.addFinding(kind, contract.CodeFinding{Rule: l.get("rule"), Severity: severity, File: l.get("file"), Line: l.number("line"), Summary: clean(l.get("ruleText")),
+		d.addFinding(kind, result.CodeFinding{Rule: l.get("rule"), Severity: severity, File: l.get("file"), Line: l.number("line"), Summary: clean(l.get("ruleText")),
 			Validity: l.get("validity"), ToolState: tool, Fingerprint: l.get("id")})
 	default:
 		if l.get("query") == "" {
 			return false
 		}
-		d.addFinding(kind, contract.CodeFinding{Rule: l.get("query"), Severity: severity, File: l.get("file"), Line: l.number("line"), Summary: clean(l.get("description")),
+		d.addFinding(kind, result.CodeFinding{Rule: l.get("query"), Severity: severity, File: l.get("file"), Line: l.number("line"), Summary: clean(l.get("description")),
 			Expected: l.get("expected"), Actual: l.get("actual"), Platform: l.get("platform"), Group: l.get("group"), URL: webAddress(l.get("docs")), ToolState: tool, Fingerprint: l.get("id")})
 	}
 	return true

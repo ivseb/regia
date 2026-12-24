@@ -257,14 +257,14 @@ func (s *Service) importDelivery(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil
 	}
 	for _, r := range d.Reports() {
-		r.Service, r.Version, r.Imported = svc, version, true
-		if err := keep(s.ReceiveVulnReport(ctx, tx, actor, r)); err != nil {
+		in := contract.VulnReport{Service: svc, Version: version, Scanner: r.Scanner, ScannedAt: d.ScannedAt, Vulnerabilities: r.Vulnerabilities, Imported: true}
+		if err := keep(s.ReceiveVulnReport(ctx, tx, actor, in)); err != nil {
 			return err
 		}
 	}
 	for _, c := range d.Scans() {
-		c.Service, c.Version, c.Imported = svc, version, true
-		if err := keep(s.PushCodeScan(ctx, tx, actor, c)); err != nil {
+		in := contract.CodeScan{Service: svc, Version: version, Category: c.Category, Scanner: c.Scanner, ScannedAt: d.ScannedAt, Findings: c.Findings, Imported: true}
+		if err := keep(s.PushCodeScan(ctx, tx, actor, in)); err != nil {
 			return err
 		}
 	}

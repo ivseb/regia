@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/devsecops/contract/result"
 )
 
 // I tipi di analisi. Il nome è anche quello che si scrive nei comandi.
@@ -46,12 +46,12 @@ type Delivery struct {
 	ScannedAt time.Time
 	// Kinds: i tipi analizzati, anche se senza risultati.
 	Kinds           []string
-	Vulnerabilities map[string][]contract.Vulnerability // per tipo: librerie, immagini
-	Findings        map[string][]contract.CodeFinding   // per tipo: configurazioni, segreti, codice
+	Vulnerabilities map[string][]result.Vulnerability // per tipo: librerie, immagini
+	Findings        map[string][]result.CodeFinding   // per tipo: configurazioni, segreti, codice
 }
 
 func newDelivery(project, branch string) *Delivery {
-	return &Delivery{Project: project, Branch: branch, Vulnerabilities: map[string][]contract.Vulnerability{}, Findings: map[string][]contract.CodeFinding{}}
+	return &Delivery{Project: project, Branch: branch, Vulnerabilities: map[string][]result.Vulnerability{}, Findings: map[string][]result.CodeFinding{}}
 }
 
 // Covers segna un tipo come analizzato: se non ha risultati, vuol dire che non c'è niente.
@@ -67,34 +67,47 @@ func (d *Delivery) Count(kind string) int {
 	return len(d.Vulnerabilities[kind]) + len(d.Findings[kind])
 }
 
+// Report sono le vulnerabilità di un'analisi: librerie o immagini.
+type Report struct {
+	Scanner         string
+	Vulnerabilities []result.Vulnerability
+}
+
+// Scan sono i rilievi di un'analisi: configurazioni, segreti o errori nel codice.
+type Scan struct {
+	Category string
+	Scanner  string
+	Findings []result.CodeFinding
+}
+
 // Reports sono le consegne di librerie e immagini, senza servizio né versione: li mette chi le invia.
-func (d *Delivery) Reports() []contract.VulnReport {
-	out := []contract.VulnReport{}
+func (d *Delivery) Reports() []Report {
+	out := []Report{}
 	for _, k := range d.Kinds {
 		if k == Libraries || k == Containers {
-			out = append(out, contract.VulnReport{Scanner: Scanner(k), ScannedAt: d.ScannedAt, Vulnerabilities: d.Vulnerabilities[k]})
+			out = append(out, Report{Scanner: Scanner(k), Vulnerabilities: d.Vulnerabilities[k]})
 		}
 	}
 	return out
 }
 
 // Scans sono le consegne di configurazioni, segreti ed errori nel codice, come in Reports.
-func (d *Delivery) Scans() []contract.CodeScan {
-	out := []contract.CodeScan{}
+func (d *Delivery) Scans() []Scan {
+	out := []Scan{}
 	for _, k := range d.Kinds {
 		if c := categories[k]; c != "" {
-			out = append(out, contract.CodeScan{Category: c, Scanner: Scanner(k), ScannedAt: d.ScannedAt, Findings: d.Findings[k]})
+			out = append(out, Scan{Category: c, Scanner: Scanner(k), Findings: d.Findings[k]})
 		}
 	}
 	return out
 }
 
-func (d *Delivery) addVulnerability(kind string, v contract.Vulnerability) {
+func (d *Delivery) addVulnerability(kind string, v result.Vulnerability) {
 	d.Covers(kind)
 	d.Vulnerabilities[kind] = append(d.Vulnerabilities[kind], v)
 }
 
-func (d *Delivery) addFinding(kind string, f contract.CodeFinding) {
+func (d *Delivery) addFinding(kind string, f result.CodeFinding) {
 	d.Covers(kind)
 	f.File = strings.TrimPrefix(strings.TrimSpace(f.File), "/")
 	switch {
@@ -121,13 +134,13 @@ func (d *Delivery) addFinding(kind string, f contract.CodeFinding) {
 var mentionsSecret = regexp.MustCompile(`(?i)password|secret|token|credential|api.?key`)
 
 // library costruisce una libreria vulnerabile dal suo identificativo («Npm-lodash-4.17.20»).
-func library(identifier string) contract.Vulnerability {
+func library(identifier string) result.Vulnerability {
 	kind, rest, ok := strings.Cut(strings.TrimSpace(identifier), "-")
 	if !ok {
-		return contract.Vulnerability{Package: identifier, Layer: "app"}
+		return result.Vulnerability{Package: identifier, Layer: "app"}
 	}
 	name, version := splitVersion(rest)
-	return contract.Vulnerability{Package: name, Version: version, PURL: purl(strings.ToLower(kind), name, version), Layer: "app"}
+	return result.Vulnerability{Package: name, Version: version, PURL: purl(strings.ToLower(kind), name, version), Layer: "app"}
 }
 
 // Il primo trattino seguito da un numero con un punto apre la versione: «es6-promise-4.2.8», «core-2.0.0-beta.1».

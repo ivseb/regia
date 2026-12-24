@@ -214,7 +214,7 @@ Regia non si collega a Checkmarx: riceve i suoi risultati e li tratta come quell
 
 Da sapere:
 
-- **Un foglio nuovo prende il posto di quello prima**, progetto per progetto e tipo per tipo: ciò che non c'è più risulta corretto. Per questo il foglio va scaricato intero, senza filtri. Un progetto che non è nel foglio resta com'è, e un foglio più vecchio non riapre niente.
+- **Un foglio nuovo prende il posto di quello prima**, progetto per progetto e tipo per tipo: ciò che non c'è più risulta corretto. Per questo il foglio va scaricato intero, senza filtri. Un progetto che non è nel foglio resta com'è, e un foglio più vecchio non riapre niente. Se un progetto risolve tutti i segreti, nel foglio dei segreti non compare più: Regia non può sapere se è a posto o se non è stato analizzato, quindi gli ultimi si chiudono a mano dal dettaglio.
 - **Le scadenze partono dalla data della scansione** scritta nel foglio, non da quando lo importi.
 - **Decide Regia.** «Non sfruttabile» in Checkmarx si vede nel dettaglio, ma non chiude il problema: qui serve la conferma di una persona.
 - **Il valore dei segreti non entra mai**, nemmeno quando una configurazione contiene una password.

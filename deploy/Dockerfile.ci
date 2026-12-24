@@ -11,7 +11,8 @@
 # Gli strumenti hanno versione e impronta fisse: leggono tutto il codice, e un'etichetta come «latest» può cambiare
 # contenuto senza che nessuno se ne accorga. Per aggiornarne uno si cambiano insieme versione e impronta.
 #
-# Il comando usa solo la libreria standard: servono soltanto go.mod e i due pacchetti locali.
+# Il comando usa solo la libreria standard: servono soltanto go.mod e i pacchetti locali copiati qui sotto
+# (una prova di cmd/regia-ci controlla che ci siano tutti).
 
 FROM golang:1.26-alpine AS build
 ARG VERSION=dev
@@ -19,6 +20,9 @@ WORKDIR /src
 COPY go.mod ./
 COPY cmd/regia-ci ./cmd/regia-ci
 COPY internal/platform/config/env ./internal/platform/config/env
+COPY internal/platform/xlsx ./internal/platform/xlsx
+COPY internal/modules/devsecops/contract/result ./internal/modules/devsecops/contract/result
+COPY internal/modules/devsecops/checkmarx ./internal/modules/devsecops/checkmarx
 RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/regia-ci ./cmd/regia-ci
 # Punto d'ingresso: «docker run immagine deploy --environment prod» lancia regia-ci con quegli
 # argomenti; se invece il primo argomento è un programma (sh, regia-ci…), come fanno GitLab,
@@ -26,7 +30,7 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}"
 COPY --chmod=755 <<'SH' /out/regia-ci-avvio
 #!/bin/sh
 case "${1:-help}" in
-  info|scan|analyze|sbom|vuln|check|release|deploy|gate|junit|commits|op-status|version|help|-*) exec regia-ci "$@" ;;
+  info|scan|analyze|checkmarx|sbom|vuln|check|release|deploy|gate|junit|commits|op-status|version|help|-*) exec regia-ci "$@" ;;
 esac
 if command -v "$1" >/dev/null 2>&1; then exec "$@"; fi
 exec regia-ci "$@"

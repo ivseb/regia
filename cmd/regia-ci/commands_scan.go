@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/devsecops/contract/result"
 )
 
 // --- sbom e vuln -------------------------------------------------------------------------
@@ -61,7 +61,7 @@ func (a *app) cmdVuln(args []string) int {
 // vulnData sono i risultati da inviare: il file di uno strumento così com'è (report), oppure un elenco già tradotto.
 type vulnData struct {
 	report json.RawMessage
-	list   []contract.Vulnerability
+	list   []result.Vulnerability
 	base   []scannedImage
 	// includesImage: l'immagine costruita è già nell'analisi, e ciò che la costruzione ha aggiornato non si conta.
 	includesImage bool
@@ -81,7 +81,7 @@ func (a *app) sendVuln(data vulnData, scanner, ramo, digest string) int {
 	if data.report != nil {
 		corpo["report"] = data.report
 	} else {
-		corpo["vulnerabilities"] = append([]contract.Vulnerability{}, data.list...)
+		corpo["vulnerabilities"] = append([]result.Vulnerability{}, data.list...)
 	}
 	if len(data.base) > 0 {
 		corpo["base_images"], corpo["includes_image"] = data.base, data.includesImage
