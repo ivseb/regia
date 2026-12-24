@@ -16,6 +16,8 @@ export default {
   "errors.validation.setup.restore_invalid":
     "Il processo di partenza non è compatibile con i dati attuali: correggi prima i riferimenti mancanti.",
   "errors.validation.setup.step_invalid": "Questo passo non si può mettere da parte.",
+  "errors.validation.setup.copy_not_empty":
+    "La copia si fa solo in un'organizzazione nuova: qui ci sono gi\u00e0 persone, lavoro o budget.",
   "errors.validation.setup.start_invalid": "Scegli come volete lavorare.",
 
   "errors.validation.org_notices.event": "Scegli quando deve partire l'avviso.",

@@ -16,6 +16,8 @@ export default {
   "errors.validation.setup.restore_invalid":
     "The starting process is not compatible with the current data: fix the missing references first.",
   "errors.validation.setup.step_invalid": "This step cannot be set aside.",
+  "errors.validation.setup.copy_not_empty":
+    "You can only copy into a new organization: this one already has people, work or budgets.",
   "errors.validation.setup.start_invalid": "Choose how you want to work.",
 
   "errors.validation.org_notices.event": "Choose when the notice should go out.",

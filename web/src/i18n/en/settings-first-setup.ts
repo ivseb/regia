@@ -20,6 +20,17 @@ export default {
     "A request is approved with its budget and becomes a project. Add controls when you need them.",
   "settings.avvio.start.team.title": "Just one team's work",
   "settings.avvio.start.team.text": "A board with To do, In progress and Done. No requests, budgets or regulations.",
+  "settings.avvio.start.copy.title": "Like another organization of mine",
+  "settings.avvio.start.copy.text": "Brings in the configuration of an organization you already administer.",
+  "settings.avvio.copy.from": "Organization to copy from",
+  "settings.avvio.copy.left":
+    "Divisions, teams, processes, fields, committees, rules and regulations are copied. People, permissions, requests and projects, budgets, AI and external connections are not.",
+  "settings.avvio.copy.previewText":
+    "This organization's starting settings are replaced with those of {org}, which stays as it is. People, permissions, work, budgets and external connections are not copied.",
+  "settings.avvio.copy.willCopy": { one: "{count} item will be copied.", other: "{count} items will be copied." },
+  "settings.avvio.copy.done": { one: "Done: {count} item copied.", other: "Done: {count} items copied." },
+  "settings.avvio.kind.unit": "Divisions and teams",
+  "settings.avvio.kind.work_space": "Work and document spaces",
   "settings.avvio.start.finance": "We are a bank or an insurer",
   "settings.avvio.start.financeText": "Adds DORA and NIS2, with texts to be verified.",
   "settings.avvio.start.preview": "See what gets set up",
@@ -62,7 +73,7 @@ export default {
   "settings.setup.step.modules.review": "Change",
   "settings.setup.step.people.title": "Add people",
   "settings.setup.step.people.why":
-    "Without people nobody can make requests or approve them. Invite them one by one or upload a list.",
+    "Without people nobody can make requests or approve them. Add them one by one, or let them come in from the company sign-in.",
   "settings.setup.step.people.todo": "For now it is just you.",
   "settings.setup.step.people.done": { one: "{count} person besides you.", other: "{count} people besides you." },
   "settings.setup.step.people.action": "Add people",

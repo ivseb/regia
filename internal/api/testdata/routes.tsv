@@ -706,6 +706,8 @@ GET /api/v1/setup	core	can(rbac.TenantAdmin)	tenant-admin
 GET /api/v1/setup/applied	core	can(rbac.TenantAdmin)	tenant-admin
 GET /api/v1/setup/applied/processes/{key}	core	can(rbac.TenantAdmin)	tenant-admin
 GET /api/v1/setup/assignments	core	sessionTenant+internalOnly	tenant-internal
+GET /api/v1/setup/copy	core	can(rbac.TenantAdmin)	tenant-admin
+GET /api/v1/setup/copy/{tenant}	core	can(rbac.TenantAdmin)	tenant-admin
 GET /api/v1/setup/models	core	can(rbac.TenantAdmin)	tenant-admin
 GET /api/v1/setup/models/{key}	core	can(rbac.TenantAdmin)	tenant-admin
 GET /api/v1/setup/path	core	can(rbac.TenantAdmin)	tenant-admin
@@ -1460,6 +1462,7 @@ POST /api/v1/setup/applied/catalogs/{key}/verify	core	can(rbac.TenantAdmin)	tena
 POST /api/v1/setup/applied/processes/{key}/restore	core	can(rbac.TenantAdmin)	tenant-admin
 POST /api/v1/setup/assignments	core	sessionTenant+internalOnly	tenant-internal
 POST /api/v1/setup/close	core	can(rbac.TenantAdmin)	tenant-admin
+POST /api/v1/setup/copy/{tenant}	core	can(rbac.TenantAdmin)	tenant-admin
 POST /api/v1/setup/models/{key}	core	can(rbac.TenantAdmin)	tenant-admin
 POST /api/v1/setup/start	core	can(rbac.TenantAdmin)	tenant-admin
 POST /api/v1/setup/steps/{key}/reviewed	core	can(rbac.TenantAdmin)	tenant-admin

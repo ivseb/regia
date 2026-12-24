@@ -76,6 +76,53 @@ func (q *Queries) HasScorecardConflict(ctx context.Context, mainRows []byte) (bo
 	return conflict, err
 }
 
+const insertMissingScorecards = `-- name: InsertMissingScorecards :exec
+insert into scorecards (tenant_id, id, name, method, criteria, active, key, version, status, description, type_id, scorer_roles, notes,
+  created_by, created_at, published_by, published_at)
+select m.tenant_id, m.id, m.name, m.method, m.criteria, m.active, m.key,
+  coalesce((select max(x.version) from scorecards x where x.key = m.key), 0) + 1,
+  m.status, m.description, m.type_id, m.scorer_roles, m.notes, m.created_by, m.created_at, m.published_by, m.published_at
+from jsonb_populate_recordset(null::scorecards, $1::jsonb) m
+where not exists (select from scorecards s where s.key = m.key and s.status = 'published')
+`
+
+func (q *Queries) InsertMissingScorecards(ctx context.Context, rows []byte) error {
+	_, err := q.db.Exec(ctx, insertMissingScorecards, rows)
+	return err
+}
+
+const listKeptRows = `-- name: ListKeptRows :many
+select 'role'::text as kind, key::text as key, id::text as id from roles where key is not null
+union all select 'type', key, id::text from element_types
+union all select 'company', 'company', id::text from org_units where kind = 'company' and parent_id is null
+`
+
+type ListKeptRowsRow struct {
+	Kind string
+	Key  string
+	ID   string
+}
+
+func (q *Queries) ListKeptRows(ctx context.Context) ([]ListKeptRowsRow, error) {
+	rows, err := q.db.Query(ctx, listKeptRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListKeptRowsRow{}
+	for rows.Next() {
+		var i ListKeptRowsRow
+		if err := rows.Scan(&i.Kind, &i.Key, &i.ID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listMemberIDs = `-- name: ListMemberIDs :many
 select id::text as id from members
 `
@@ -132,6 +179,19 @@ update spaces s set
 
 func (q *Queries) ResetSpaceCounters(ctx context.Context, auxBase int64) error {
 	_, err := q.db.Exec(ctx, resetSpaceCounters, auxBase)
+	return err
+}
+
+const supersedeReplacedScorecards = `-- name: SupersedeReplacedScorecards :exec
+update scorecards s set status = 'superseded'
+from jsonb_populate_recordset(null::scorecards, $1::jsonb) m
+where s.status = 'published' and m.key = s.key
+  and (m.name,m.method,m.criteria,m.scorer_roles,m.description,m.type_id)
+  is distinct from (s.name,s.method,s.criteria,s.scorer_roles,s.description,s.type_id)
+`
+
+func (q *Queries) SupersedeReplacedScorecards(ctx context.Context, rows []byte) error {
+	_, err := q.db.Exec(ctx, supersedeReplacedScorecards, rows)
 	return err
 }
 

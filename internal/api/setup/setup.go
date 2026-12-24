@@ -37,6 +37,7 @@ func (s *Server) setupRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/setup/assignments", shared.SessionTenant(shared.InternalOnly(s.launchTasks)))
 	mux.HandleFunc("POST /api/v1/setup/test-run", shared.Can(rbac.TenantAdmin, s.launchTest))
 	s.startRoutes(mux)
+	s.copyRoutes(mux)
 	mux.HandleFunc("GET /api/v1/setup", shared.Can(rbac.TenantAdmin, s.setupSteps))
 	mux.HandleFunc("POST /api/v1/setup/steps/{key}/reviewed", shared.Can(rbac.TenantAdmin, s.setupReviewed(true)))
 	mux.HandleFunc("DELETE /api/v1/setup/steps/{key}/reviewed", shared.Can(rbac.TenantAdmin, s.setupReviewed(false)))

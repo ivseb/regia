@@ -106,3 +106,23 @@ delete from setup_reviewed_steps where step = sqlc.arg(step);
 
 -- name: RequestReviewTypeKeys :many
 select key from review_types where not archived and scope in ('request', 'impact');
+
+-- name: IsUnused :one
+select (not exists (select from elements)
+  and not exists (select from fiscal_years)
+  and (select count(*) from members) + (select count(*) from invitations) <= 1)::boolean as unused;
+
+-- name: CopiedConfiguration :many
+select 'type'::text as kind, key::text as key, name::text as name, false as unverified from element_types where archived_at is null
+union all select 'field', key, name, false from field_defs where not archived
+union all select 'process', key, name, false from process_definitions where not archived
+union all select 'unit', id::text, name, false from org_units where not archived and kind <> 'company'
+union all select 'work_space', key, name, false from spaces where not archived
+union all select 'body', id::text, name, false from governance_bodies where not archived
+union all select 'review_type', key, name, false from review_types where not archived
+union all select 'catalog', key, name, starter is not null from frameworks where owner_tenant_id = app_tenant()
+union all select 'approval_policy', id::text, name, false from approval_policies where active
+union all select 'plan_template', key, name, false from plan_templates where not archived
+union all select 'document_plan', key, name, false from document_plan_rows where not archived
+union all select 'gate_rule', environment, environment, false from gate_policies
+union all select 'waiver_class', key, name, false from waiver_classes where not archived;

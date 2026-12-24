@@ -33,6 +33,9 @@ export type SetupState = {
 export type StartChoice = "regulated" | "standard" | "team" | "empty";
 export type StartInput = { choice: StartChoice; finance?: boolean; board_key?: string; team_name?: string };
 
+/** Un'altra organizzazione di chi amministra, da cui copiare la configurazione. */
+export type CopySource = { tenant_id: string; name: string };
+
 export type TrialCheck = { key: string; status: "ok" | "blocked" | "warning"; detail?: string; amount?: number };
 export type TrialResult = { ready: boolean; checks: TrialCheck[] };
 
@@ -54,6 +57,8 @@ export type ItemKind =
   | "review_type"
   | "version"
   | "team"
+  | "unit"
+  | "work_space"
   | "board"
   | "body"
   | "catalog"
@@ -178,6 +183,9 @@ export const setupApi = {
   reopen: () => call<SetupState>("DELETE", "/setup/close"),
   startPreview: (v: StartInput) => call<SetupPreview>("GET", `/setup/start${queryString(v)}`),
   startApply: (v: StartInput) => call<SetupPreview>("POST", "/setup/start", v),
+  copySources: () => call<{ items: CopySource[] }>("GET", "/setup/copy"),
+  copyPreview: (tenant: string) => call<SetupPreview>("GET", `/setup/copy/${encodeURIComponent(tenant)}`),
+  copyApply: (tenant: string) => call<SetupPreview>("POST", `/setup/copy/${encodeURIComponent(tenant)}`),
   trial: (v: { requester: string; sponsor: string; unit: string }) => call<TrialResult>("POST", "/setup/test-run", v),
   applied: () => call<Applied>("GET", "/setup/applied"),
   restorePreview: (key: string) => call<RestorePreview>("GET", `/setup/applied/processes/${encodeURIComponent(key)}`),

@@ -73,3 +73,15 @@ type modelRow struct {
 type modelList struct {
 	Items []modelRow `json:"items"`
 }
+
+// copyPayload resta nel registro dell'organizzazione che riceve la configurazione.
+type copyPayload struct {
+	SourceTenantID string `json:"source_tenant_id"`
+	Objects        int    `json:"objects"`
+}
+
+// copySourcePayload resta nel registro dell'organizzazione da cui si copia.
+type copySourcePayload struct {
+	TargetTenantID string `json:"target_tenant_id"`
+	Objects        int    `json:"objects"`
+}

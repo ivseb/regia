@@ -17,7 +17,7 @@ const risoluzioni = [
   [350, 700],
 ];
 const viste = [
-  "/settings/setup",
+  "/settings/setup?tab=list",
   "/change/calendar?view=log",
   "/change/calendar?view=log&filter=decisions",
   "/releases?view=planning",
@@ -111,7 +111,7 @@ async function apri(page: Page, path: string) {
   );
   if (path === "/discovery")
     await expect(page.getByTestId("discovery").getByRole("button", { name: /Nuova Discovery/ })).toBeVisible();
-  if (path === "/settings/setup") await expect(page.getByTestId("avvio-progress")).toBeVisible();
+  if (path === "/settings/setup?tab=list") await expect(page.getByTestId("avvio-progress")).toBeVisible();
   expect(new URL(page.url()).pathname).toBe(path.split("?")[0]);
 }
 

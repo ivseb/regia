@@ -12,6 +12,9 @@ Con «campione» si copiano fino a 6 elementi per tipo, solo dei tipi senza este
 
 **Non si copia**: persone, ruoli e permessi, elementi e documenti veri (salvo il campione), importi e budget, regole di applicabilità e di efficacia dei controlli (modulo GRC), integrazioni e token.
 
+## Copia tra organizzazioni
+`CopyOrganization` (`internal/modules/sandbox/organization.go`) usa la stessa copia per «Inizia da qui», tra due organizzazioni che restano indipendenti: nessun collegamento, nessuna promozione. In più porta le divisioni e i team; ruoli, tipi e società di sistema si abbinano per chiave, perché nelle due organizzazioni hanno id diversi. Le norme di partenza si reimportano dallo starter. Non passano i modelli di change standard e i cataloghi di norme scritti a mano.
+
 ## Confronto e promozione
 `snapshot` legge sei tipi di oggetto (campi con opzioni, tipi con i loro campi, processi, gate, organi, cataloghi) e ne fa un'impronta. Alla creazione e dopo ogni promozione la **baseline** (impronte, in `sandbox_links.baseline` della prova) ricorda lo stato di partenza: si propone ciò che la prova ha cambiato rispetto a lei. Se anche il principale è cambiato dopo la copia l'oggetto è «conflitto» (non preselezionato). Ogni voce è aggiunta, modificata o tolta (i tolti diventano archiviati) con «Cosa cambia»; per i processi si confrontano fasi, passaggi, gate e regole.
 

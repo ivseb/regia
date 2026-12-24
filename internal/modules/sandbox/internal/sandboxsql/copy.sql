@@ -57,3 +57,24 @@ select exists (
 update scorecards s set status = 'superseded'
 from jsonb_populate_recordset(null::scorecards, sqlc.arg(main_rows)::jsonb) m
 where s.id = m.id and s.status = 'published' and m.status = 'superseded';
+
+-- name: ListKeptRows :many
+select 'role'::text as kind, key::text as key, id::text as id from roles where key is not null
+union all select 'type', key, id::text from element_types
+union all select 'company', 'company', id::text from org_units where kind = 'company' and parent_id is null;
+
+-- name: SupersedeReplacedScorecards :exec
+update scorecards s set status = 'superseded'
+from jsonb_populate_recordset(null::scorecards, sqlc.arg(rows)::jsonb) m
+where s.status = 'published' and m.key = s.key
+  and (m.name,m.method,m.criteria,m.scorer_roles,m.description,m.type_id)
+  is distinct from (s.name,s.method,s.criteria,s.scorer_roles,s.description,s.type_id);
+
+-- name: InsertMissingScorecards :exec
+insert into scorecards (tenant_id, id, name, method, criteria, active, key, version, status, description, type_id, scorer_roles, notes,
+  created_by, created_at, published_by, published_at)
+select m.tenant_id, m.id, m.name, m.method, m.criteria, m.active, m.key,
+  coalesce((select max(x.version) from scorecards x where x.key = m.key), 0) + 1,
+  m.status, m.description, m.type_id, m.scorer_roles, m.notes, m.created_by, m.created_at, m.published_by, m.published_at
+from jsonb_populate_recordset(null::scorecards, sqlc.arg(rows)::jsonb) m
+where not exists (select from scorecards s where s.key = m.key and s.status = 'published');

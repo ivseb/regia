@@ -296,10 +296,16 @@ func ClearConfig(ctx context.Context, tx pgx.Tx, mainID, sbxID string) error {
 	if err := q.DeleteElementRefCounters(ctx); err != nil {
 		return fmt.Errorf("pulizia dei contatori delle chiavi: %w", err)
 	}
-	for i := len(copyTables) - 1; i >= 0; i-- {
-		spec := copyTables[i]
+	return clearTables(ctx, tx, copyTables)
+}
+
+// clearTables svuota le tabelle della configurazione dell'organizzazione legata alla transazione, in ordine inverso alle
+// chiavi esterne. Le versioni pubblicate non si cancellano: spariscono con il loro oggetto (cascata) o le supera la copia.
+func clearTables(ctx context.Context, tx pgx.Tx, specs []copySpec) error {
+	for i := len(specs) - 1; i >= 0; i-- {
+		spec := specs[i]
 		if spec.table == "process_versions" {
-			continue // le versioni pubblicate non si cancellano: spariscono con il loro processo (cascata)
+			continue
 		}
 		where := spec.where
 		if spec.clearWhere != "" {
@@ -308,8 +314,7 @@ func ClearConfig(ctx context.Context, tx pgx.Tx, mainID, sbxID string) error {
 		if appendOnlyTables[spec.table] {
 			where = "status = 'draft'"
 		}
-		// Tabelle e filtri vengono da copyTables e si compongono a runtime, a cascata e in ordine inverso
-		// alle chiavi esterne: l'istruzione resta testuale.
+		// Tabelle e filtri vengono dagli elenchi di questo pacchetto e si compongono a runtime: l'istruzione resta testuale.
 		if _, err := tx.Exec(ctx, fmt.Sprintf("delete from %s where %s", spec.table, where)); err != nil {
 			return fmt.Errorf("pulizia di %s: %w", spec.table, err)
 		}

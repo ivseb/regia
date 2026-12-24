@@ -20,6 +20,7 @@ Apri **Configurazione → Inizia da qui**. È una pagina sola: ci arrivi anche a
 - **Richieste, progetti e rilasci con controlli**: valutazioni, documenti, comitati e gate di rilascio, più severi dove l'applicazione conta di più. Vedi [il processo regolato](regulated-sdlc.md).
 - **Richieste e progetti, in modo semplice**: la richiesta si approva con il suo budget e diventa un progetto.
 - **Solo il lavoro di un team**: una board, senza richieste, budget o norme.
+- **Come un'altra mia organizzazione**: compare se ne amministri già un'altra. Porta qui divisioni, team, tipi, campi, processi, comitati, regole, norme e parti del prodotto accese, al posto delle impostazioni di partenza. Non porta persone, permessi, richieste e progetti, budget, intelligenza artificiale e collegamenti esterni: quelli si impostano qui. I comitati e i team arrivano quindi senza le loro persone. L'organizzazione da cui copi non cambia. Si può fare solo finché qui non ci sono altre persone, lavoro o budget.
 
 Se siete una banca o un'assicurazione, spunta la casella: si aggiungono DORA e NIS2. **Vedi che cosa si prepara** elenca tutto prima di scrivere qualcosa; **Prepara l'organizzazione** conferma. Con **Parto da vuoto** non si crea niente e fai tutto tu.
 

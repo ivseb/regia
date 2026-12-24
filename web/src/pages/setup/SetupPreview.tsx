@@ -10,7 +10,9 @@ const KIND_ORDER: ItemKind[] = [
   "process",
   "review_type",
   "version",
+  "unit",
   "team",
+  "work_space",
   "board",
   "body",
   "catalog",
@@ -31,9 +33,11 @@ export function PreviewList({ data, done = false }: { data: SetupPreview; done?:
   return (
     <div className="flex flex-col gap-3" data-testid={done ? "modello-applicato" : "modello-anteprima"}>
       <p className="m-0 font-semibold" role="status">
-        {done
-          ? t("settings.avvio.fatto", { new: data.new, present: data.present })
-          : t("settings.avvio.willCreate", { new: data.new, present: data.present })}
+        {data.key === "copy"
+          ? t(done ? "settings.avvio.copy.done" : "settings.avvio.copy.willCopy", { count: data.new })
+          : done
+            ? t("settings.avvio.fatto", { new: data.new, present: data.present })
+            : t("settings.avvio.willCreate", { new: data.new, present: data.present })}
       </p>
       {unverified && (
         <p role="note" className="m-0 border border-danger p-3 text-[13px]" data-testid="nota-da-verificare">
@@ -51,9 +55,11 @@ export function PreviewList({ data, done = false }: { data: SetupPreview; done?:
               <h3 id={`k-${kind}`} className="label m-0 inline">
                 {t(`settings.avvio.kind.${kind}` as Key)} <span className="font-mono tabular">{items.length}</span>
               </h3>
-              <span className="text-[12px] text-muted">
-                {t("settings.avvio.groupCount", { new: nuovi, present: items.length - nuovi })}
-              </span>
+              {data.key !== "copy" && (
+                <span className="text-[12px] text-muted">
+                  {t("settings.avvio.groupCount", { new: nuovi, present: items.length - nuovi })}
+                </span>
+              )}
             </summary>
             <ul className="m-0 list-none p-0">
               {items.map((it) => (

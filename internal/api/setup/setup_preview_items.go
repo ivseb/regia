@@ -128,7 +128,7 @@ func snapState(was bool) string {
 // sortPreviewItems ordina gli elementi dell'anteprima per genere e poi per nome.
 func sortPreviewItems(items []setupItem) {
 	order := map[string]int{"module": 0, "type": 1, "field": 2, "process": 3, "body": 4, "catalog": 5, "review_type": 6, "setting": 7, "plan_template": 8,
-		"document_plan": 9, "approval_policy": 10, "gate_rule": 11, "waiver_class": 12, "change_model": 13, "agenda": 14}
+		"document_plan": 9, "approval_policy": 10, "gate_rule": 11, "waiver_class": 12, "change_model": 13, "agenda": 14, "unit": 15, "work_space": 16}
 	slices.SortStableFunc(items, func(a, b setupItem) int {
 		if a.Kind != b.Kind {
 			return order[a.Kind] - order[b.Kind]

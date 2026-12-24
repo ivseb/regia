@@ -194,3 +194,27 @@ func ReviewTeamsWithoutMembers(ctx context.Context, tx pgx.Tx) (int, error) {
 func RequestReviewTypeKeys(ctx context.Context, tx pgx.Tx) ([]string, error) {
 	return setupsql.New(tx).RequestReviewTypeKeys(ctx)
 }
+
+// IsUnused dice se l'organizzazione non ha ancora niente di suo: solo chi l'ha creata, nessun elemento e nessun esercizio.
+func IsUnused(ctx context.Context, tx pgx.Tx) (bool, error) {
+	return setupsql.New(tx).IsUnused(ctx)
+}
+
+// ConfigurationItem è una voce di configurazione con il suo genere, per dire che cosa ha portato una copia.
+type ConfigurationItem struct {
+	Kind, Key, Name string
+	Unverified      bool
+}
+
+// CopiedConfiguration elenca le voci di configurazione attive dell'organizzazione.
+func CopiedConfiguration(ctx context.Context, tx pgx.Tx) ([]ConfigurationItem, error) {
+	rows, err := setupsql.New(tx).CopiedConfiguration(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ConfigurationItem, len(rows))
+	for i, r := range rows {
+		out[i] = ConfigurationItem{Kind: r.Kind, Key: r.Key, Name: r.Name, Unverified: r.Unverified}
+	}
+	return out, nil
+}

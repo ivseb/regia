@@ -20,6 +20,17 @@ export default {
     "La richiesta si approva con il suo budget e diventa un progetto. I controlli li aggiungi quando servono.",
   "settings.avvio.start.team.title": "Solo il lavoro di un team",
   "settings.avvio.start.team.text": "Una board con Da fare, In corso e Fatto. Niente richieste, budget o norme.",
+  "settings.avvio.start.copy.title": "Come un'altra mia organizzazione",
+  "settings.avvio.start.copy.text": "Porta qui la configurazione di un'organizzazione che amministri già.",
+  "settings.avvio.copy.from": "Organizzazione da cui copiare",
+  "settings.avvio.copy.left":
+    "Arrivano divisioni, team, processi, campi, comitati, regole e norme. Non arrivano persone, permessi, richieste e progetti, budget, intelligenza artificiale e collegamenti esterni.",
+  "settings.avvio.copy.previewText":
+    "Le impostazioni di partenza di questa organizzazione vengono sostituite con quelle di {org}, che resta com'è. Non arrivano persone, permessi, lavoro, budget e collegamenti esterni.",
+  "settings.avvio.copy.willCopy": { one: "Arriva {count} voce.", other: "Arrivano {count} voci." },
+  "settings.avvio.copy.done": { one: "Fatto: è arrivata {count} voce.", other: "Fatto: sono arrivate {count} voci." },
+  "settings.avvio.kind.unit": "Divisioni e team",
+  "settings.avvio.kind.work_space": "Spazi di lavoro e documenti",
   "settings.avvio.start.finance": "Siamo una banca o un'assicurazione",
   "settings.avvio.start.financeText": "Aggiunge DORA e NIS2, con i testi da verificare.",
   "settings.avvio.start.preview": "Vedi che cosa si prepara",
@@ -62,7 +73,7 @@ export default {
   "settings.setup.step.modules.review": "Cambia",
   "settings.setup.step.people.title": "Aggiungi le persone",
   "settings.setup.step.people.why":
-    "Senza persone nessuno può fare richieste né approvarle. Le inviti una a una o carichi un elenco.",
+    "Senza persone nessuno può fare richieste né approvarle. Le aggiungi una a una, o arrivano da sole con l'accesso aziendale.",
   "settings.setup.step.people.todo": "Per ora ci sei solo tu.",
   "settings.setup.step.people.done": { one: "{count} persona oltre a te.", other: "{count} persone oltre a te." },
   "settings.setup.step.people.action": "Aggiungi persone",

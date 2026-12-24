@@ -51,3 +51,23 @@ func copyTypes(ctx context.Context, tx pgx.Tx, rows string) error {
 		ref_prefix=excluded.ref_prefix`, rows)
 	return err
 }
+
+// copyPublishedScorecards porta le schede pubblicate dell'origine: se l'arrivo ne ha già una uguale resta la sua, altrimenti
+// viene superata e l'altra entra come versione successiva.
+func copyPublishedScorecards(ctx context.Context, tx pgx.Tx, from, to string, remap Remapper) error {
+	if err := BindTo(ctx, tx, from); err != nil {
+		return err
+	}
+	rows, err := readRows(ctx, tx, "scorecards", "status = 'published'")
+	if err != nil {
+		return err
+	}
+	if err := BindTo(ctx, tx, to); err != nil {
+		return err
+	}
+	q, raw := sandboxsql.New(tx), []byte(remap.apply(rows))
+	if err := q.SupersedeReplacedScorecards(ctx, raw); err != nil {
+		return err
+	}
+	return q.InsertMissingScorecards(ctx, raw)
+}

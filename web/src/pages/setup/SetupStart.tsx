@@ -7,9 +7,12 @@ import { setupApi, type SetupPreview, type StartChoice, type StartInput } from "
 import { ErrorNote, Loading } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { useMe } from "../../shell";
+import { CopyFields } from "./SetupCopy";
 import { PreviewList } from "./SetupPreview";
 
 const CHOICES = ["regulated", "standard", "team"] as const satisfies readonly StartChoice[];
+/** Una scelta di partenza, oppure la copia da un'altra organizzazione. */
+type Asked = StartInput | { copy: string };
 
 export function SetupStart({
   fresh,
@@ -24,25 +27,33 @@ export function SetupStart({
   const qc = useQueryClient();
   const me = useMe().data;
   const org = me?.tenants.find((o) => o.tenant_id === me.active_tenant?.tenant_id)?.name ?? "";
-  const [choice, setChoice] = useState<(typeof CHOICES)[number]>("regulated");
+  const [choice, setChoice] = useState<(typeof CHOICES)[number] | "copy">("regulated");
   const [finance, setFinance] = useState(false);
   const [persona, setPersona] = useState({ board_key: "HL", team_name: t("settings.persona.defaultTeam") });
   // La scelta di cui si guarda l'anteprima: cambiando le risposte si torna alla domanda.
-  const [asked, setAsked] = useState<StartInput | null>(null);
-  const input: StartInput =
-    choice === "team"
-      ? { choice, board_key: persona.board_key.trim().toUpperCase(), team_name: persona.team_name.trim() }
-      : { choice, finance };
+  const [asked, setAsked] = useState<Asked | null>(null);
+  const [source, setSource] = useState("");
+  const sources = useQuery({ queryKey: ["avvio", "copia"], queryFn: setupApi.copySources }).data?.items ?? [];
+  const from = source || (sources[0]?.tenant_id ?? "");
+  const copying = !!asked && "copy" in asked;
+  const input: Asked =
+    choice === "copy"
+      ? { copy: from }
+      : choice === "team"
+        ? { choice, board_key: persona.board_key.trim().toUpperCase(), team_name: persona.team_name.trim() }
+        : { choice, finance };
   const preview = useQuery({
     queryKey: ["avvio", "partenza", asked],
-    queryFn: () => setupApi.startPreview(asked!),
+    queryFn: () => (copying ? setupApi.copyPreview(asked.copy) : setupApi.startPreview(asked as StartInput)),
     enabled: !!asked && !result,
     retry: false,
   });
   const apply = useMutation({
-    mutationFn: (v: StartInput) => setupApi.startApply(v),
+    mutationFn: (v: Asked) => ("copy" in v ? setupApi.copyApply(v.copy) : setupApi.startApply(v)),
     onSuccess: (data, v) => {
-      if (v.choice !== "empty") onApplied(data);
+      if ("copy" in v || v.choice !== "empty") onApplied(data);
+      // La copia cambia tipi, campi e processi: ciò che si era già letto non vale più.
+      if ("copy" in v) return qc.invalidateQueries();
       for (const k of ["avvio", "me", "tenant-modules"]) qc.invalidateQueries({ queryKey: [k] });
     },
   });
@@ -51,7 +62,11 @@ export function SetupStart({
     return (
       <section className="flex flex-col gap-4" data-testid="avvio-anteprima">
         <h2 className="m-0 text-[20px] font-bold">{t("settings.avvio.start.previewTitle")}</h2>
-        <p className="m-0 max-w-3xl text-muted">{t("settings.avvio.start.previewText")}</p>
+        <p className="m-0 max-w-3xl text-muted">
+          {copying
+            ? t("settings.avvio.copy.previewText", { org: sources.find((o) => o.tenant_id === from)?.name ?? "" })
+            : t("settings.avvio.start.previewText")}
+        </p>
         {preview.isPending && <Loading />}
         <ErrorNote error={preview.error ?? apply.error} />
         <div className="flex flex-wrap gap-3">
@@ -84,7 +99,7 @@ export function SetupStart({
       </h2>
       <p className="m-0 max-w-3xl text-muted">{t("settings.avvio.start.hint")}</p>
       <div role="radiogroup" aria-labelledby="avvio-domanda" className="flex flex-col">
-        {CHOICES.map((k) => (
+        {[...CHOICES, ...(sources.length > 0 ? (["copy"] as const) : [])].map((k) => (
           <label key={k} className="flex cursor-pointer items-start gap-3 border-b border-hair py-3">
             <input
               type="radio"
@@ -101,9 +116,9 @@ export function SetupStart({
           </label>
         ))}
       </div>
-      {choice === "team" ? (
-        <PersonaFields value={persona} onChange={setPersona} />
-      ) : (
+      {choice === "team" && <PersonaFields value={persona} onChange={setPersona} />}
+      {choice === "copy" && <CopyFields sources={sources} value={from} onChange={setSource} />}
+      {(choice === "regulated" || choice === "standard") && (
         <label className="flex min-h-11 cursor-pointer items-start gap-3">
           <input
             type="checkbox"
