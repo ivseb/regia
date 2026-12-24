@@ -2,7 +2,7 @@
   "format": "regia.process/v1",
   "key": "impact_standard",
   "name": "Ciclo di vita dell'impatto",
-  "description": "Pacchetto di partenza: analisi tecnica di una business request su una applicazione, fino al rilascio (sdlc.md §4).",
+  "description": "Che cosa cambia in un'applicazione per una richiesta, dall'analisi tecnica al rilascio.",
   "type": "impact",
   "priority": 100,
   "notes": "Pacchetto di partenza",

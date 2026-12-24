@@ -2,7 +2,7 @@
   "format": "regia.process/v1",
   "key": "demand_standard",
   "name": "Ciclo di vita della domanda",
-  "description": "Pacchetto di partenza: stage-gate della business request (demand.md §4). Si modifica dalla configurazione dei processi.",
+  "description": "Il percorso di una richiesta, dalla bozza alla chiusura. Lo potete cambiare.",
   "type": "business_request",
   "priority": 100,
   "notes": "Pacchetto di partenza",
