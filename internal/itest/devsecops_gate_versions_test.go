@@ -123,6 +123,10 @@ func TestGateVersionsAndReleasePages(t *testing.T) {
 	if len(gs) != 1 || obj(gs[0])["blocked"] == true || len(list(obj(gs[0])["reasons"])) != 0 || obj(obj(gs[0])["accepted"])["how"] != "no_decision" || obj(gs[0])["recorded"] != nil {
 		t.Fatalf("versione già installata valutata come adesso: %v", out)
 	}
+	// Le regole di oggi la fermerebbero: la risposta non ne porta traccia.
+	if obj(gs[0])["result"] != "warn" || obj(gs[0])["mode"] != "block" || obj(gs[0])["summary"] != "" {
+		t.Fatalf("una versione già installata non si valuta con le regole di oggi: %v", gs[0])
+	}
 	// Senza ambiente indicato si sceglie la produzione con regole; un'applicazione sconosciuta si salta.
 	out = admin.do("POST", "/api/v1/devsecops/gate/release", map[string]any{"items": []any{map[string]any{"application": "BOT", "version": "1.2.0"}, map[string]any{"application": "NESSUNA", "version": "1"}}}, http.StatusOK)
 	if len(list(out["items"])) != 0 && len(list(out["items"])) != 1 {

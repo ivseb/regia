@@ -186,26 +186,16 @@ func (s *Service) releaseItemGate(ctx context.Context, tx pgx.Tx, actor engine.A
 	if env == "" || (noPolicy && (!it.Installed || it.CheckID == "")) {
 		return nil, "no_policy", nil
 	}
+	if it.Installed {
+		return s.installedReleaseGate(ctx, tx, actor, it, env, rc)
+	}
 	o, skipStatus, err := s.evaluateReleaseItem(ctx, tx, actor, it, env, rc)
 	if err != nil || skipStatus != "" {
 		return nil, skipStatus, err
 	}
 	g = newReleaseGate(o, it, rc.production(env))
-	if it.Installed {
-		// Già in produzione: non si valuta «adesso» (la finestra di oggi non dice nulla su ciò che è già uscito).
-		// Vale la decisione registrata quando è stata installata; se non c'è, lo dice «accepted».
-		g.Blocked, g.Reasons = false, []GateReason{}
-		if g.Recorded, err = s.recordedReleaseDecision(ctx, tx, o.Application.ID, o.Environment, it); err != nil {
-			return nil, "", err
-		}
-		if g.Recorded != nil {
-			g.Result = g.Recorded.Outcome
-		} else if noPolicy {
-			return nil, "no_policy", nil
-		}
-	}
-	g.Accepted = AcceptedBy(o, it.Installed, g.Recorded)
-	if g.Blocked && !it.Installed {
+	g.Accepted = AcceptedBy(o, false, nil)
+	if g.Blocked {
 		ab, err := s.abilityOf(ctx, tx, actor, rc.policies, o.Application.ID, o)
 		if err != nil {
 			return nil, "", err
@@ -215,22 +205,66 @@ func (s *Service) releaseItemGate(ctx context.Context, tx pgx.Tx, actor engine.A
 	return g, "", nil
 }
 
-// evaluateReleaseItem simula il cancello per una verifica; una domanda che non
-// si può risolvere o valutare (parametri non validi, elemento mancante) diventa
-// lo stato "unavailable".
+// installedReleaseGate risponde per una versione già installata: non si valuta «adesso» (la finestra di oggi non dice
+// nulla su ciò che è già uscito), vale la decisione registrata quando è stata installata. Le regole si rileggono solo
+// se la decisione era stata superata, per dire chi ha accettato: con centinaia di componenti costerebbero decine di secondi.
+func (s *Service) installedReleaseGate(ctx context.Context, tx pgx.Tx, actor engine.Actor, it ReleaseGateItem, env string, rc releaseContext) (*ReleaseGate, string, error) {
+	target, err := s.resolveTarget(ctx, tx, actor, it.input(env))
+	if err != nil {
+		return skipped(err)
+	}
+	rec, err := s.recordedReleaseDecision(ctx, tx, target.AppID, target.env, it)
+	if err != nil {
+		return nil, "", err
+	}
+	policy := policyFor(rc.policies, target.env)
+	if rec == nil && (policy == nil || it.CheckID != "" && !activePolicy(policy)) {
+		return nil, "no_policy", nil
+	}
+	o := &GateOutcome{Application: target.app, Environment: target.env, Mode: "none", Result: "warn"}
+	if policy != nil {
+		o.Mode = policy.Mode
+	}
+	if rec != nil {
+		if rec.Overridden {
+			var skip string
+			if o, skip, err = s.evaluateReleaseItem(ctx, tx, actor, it, env, rc); err != nil || skip != "" {
+				return nil, skip, err
+			}
+			o.Reasons = nil
+		}
+		o.Result = rec.Outcome
+	}
+	g := newReleaseGate(o, it, rc.production(env))
+	g.Blocked, g.Recorded, g.Accepted = false, rec, AcceptedBy(o, true, rec)
+	return g, "", nil
+}
+
+// input è la domanda al gate per la verifica: una simulazione, non registra niente.
+func (it ReleaseGateItem) input(env string) GateInput {
+	return GateInput{Application: it.Application, Service: it.Service, Environment: env, Version: it.Version, Change: it.Change, Prova: true}
+}
+
+// skipped trasforma una domanda che non si può risolvere o valutare (parametri non validi, elemento mancante) nello
+// stato "unavailable"; gli altri errori restano errori.
+func skipped(err error) (*ReleaseGate, string, error) {
+	var ve *engine.ValidationError
+	if errors.As(err, &ve) || errors.Is(err, engine.ErrNotFound) {
+		return nil, "unavailable", nil
+	}
+	return nil, "", err
+}
+
+// evaluateReleaseItem simula il cancello per una verifica.
 func (s *Service) evaluateReleaseItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, it ReleaseGateItem, env string, rc releaseContext) (o *GateOutcome, skipStatus string, err error) {
 	// Stessa simulazione di Evaluate, con le regole lette una volta per il lotto.
-	input := GateInput{Application: it.Application, Service: it.Service, Environment: env, Version: it.Version, Change: it.Change, Prova: true}
-	gate, err := s.resolve(ctx, tx, actor, input, rc.policies)
+	gate, err := s.resolve(ctx, tx, actor, it.input(env), rc.policies)
 	if err == nil {
 		o, err = s.evaluate(ctx, tx, actor, gate)
 	}
 	if err != nil {
-		var ve *engine.ValidationError
-		if errors.As(err, &ve) || errors.Is(err, engine.ErrNotFound) {
-			return nil, "unavailable", nil
-		}
-		return nil, "", err
+		_, skipStatus, err = skipped(err)
+		return nil, skipStatus, err
 	}
 	return o, "", nil
 }

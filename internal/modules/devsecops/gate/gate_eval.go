@@ -143,8 +143,8 @@ func (s *Service) elementRefByID(ctx context.Context, tx pgx.Tx, id string) (Gat
 	return g, nil
 }
 
-// resolve risolve applicazione, richiesta e servizi della domanda.
-func (s *Service) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, in GateInput, policies []GatePolicy) (*GateCtx, error) {
+// resolveTarget trova applicazione e servizio della domanda, senza cercare la richiesta né le regole.
+func (s *Service) resolveTarget(ctx context.Context, tx pgx.Tx, actor engine.Actor, in GateInput) (*GateCtx, error) {
 	g := &GateCtx{in: in, now: s.NowUTC(), svcName: map[string]string{}}
 	if in.At != nil {
 		g.now = in.At.UTC()
@@ -159,11 +159,22 @@ func (s *Service) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, in
 	if err := s.resolveApplication(ctx, tx, actor, g, svcApp); err != nil {
 		return nil, err
 	}
-	sys := engine.Actor{MemberID: actor.MemberID, Permissions: []string{"element.read"}}
-	if g.appEl, err = s.Eng.Get(ctx, tx, sys, g.AppID); err != nil {
+	if g.appEl, err = s.Eng.Get(ctx, tx, readerOnly(actor), g.AppID); err != nil {
 		return nil, err
 	}
-	if g.app, err = s.elementRefByID(ctx, tx, g.AppID); err != nil {
+	g.app, err = s.elementRefByID(ctx, tx, g.AppID)
+	return g, err
+}
+
+// readerOnly è chi chiede, con la sola lettura: la visibilità resta la sua.
+func readerOnly(actor engine.Actor) engine.Actor {
+	return engine.Actor{MemberID: actor.MemberID, Permissions: []string{"element.read"}}
+}
+
+// resolve risolve applicazione, richiesta e servizi della domanda.
+func (s *Service) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, in GateInput, policies []GatePolicy) (*GateCtx, error) {
+	g, err := s.resolveTarget(ctx, tx, actor, in)
+	if err != nil {
 		return nil, err
 	}
 	if err := s.resolvePipelineServices(ctx, tx, g); err != nil {
@@ -181,7 +192,7 @@ func (s *Service) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, in
 			ref.Title = ""
 		}
 		g.req = &ref
-		if g.reqEl, err = s.Eng.Get(ctx, tx, sys, g.reqID); err != nil {
+		if g.reqEl, err = s.Eng.Get(ctx, tx, readerOnly(actor), g.reqID); err != nil {
 			return nil, err
 		}
 	}
