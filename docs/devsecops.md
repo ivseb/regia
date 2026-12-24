@@ -24,7 +24,7 @@ Ogni riquadro è un'applicazione e si legge da solo: nome, area e asset logico, 
 
 - **Raggruppa per** area o asset logico: un'applicazione in due asset si vede in tutti e due.
 - **Mostra** quanto è importante, invece di che cosa correggere.
-- **Ambiente** guarda solo ciò che gira lì. «Non ancora pubblicate» sono le applicazioni di cui arrivano i controlli ma che non girano da nessuna parte: vanno corrette prima di uscire.
+- **Ambiente** guarda solo ciò che gira lì. «Non ancora pubblicate» sono le applicazioni che una pipeline costruisce ma che non girano da nessuna parte: vanno controllate e corrette prima di uscire.
 - **Mai controllate** non vuol dire a posto: nessuna pipeline ha mai mandato niente.
 
 ### Applicazioni

@@ -51,7 +51,7 @@ export default {
   "fleet.z.restrictedNote": "serve una VPN o un accesso",
   "fleet.z.unknownNote": "lo dice il prossimo rilascio, o si completa a mano",
   "fleet.z.internalNote": "da fuori non ci si arriva",
-  "fleet.z.developmentNote": "arrivano i controlli, non girano ancora",
+  "fleet.z.developmentNote": "non girano ancora in nessun ambiente",
   "fleet.z1.internet": "Aperta a Internet",
   "fleet.z1.reached": "Si raggiunge da un'altra",
   "fleet.z1.via": "Si raggiunge da {name}",
