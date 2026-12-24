@@ -13,6 +13,7 @@ import { WhoApproves } from "../whoApproves/WhoApproves";
 import { LatestChanges } from "../../configHub/LatestChanges";
 import { GateOverview } from "./GateOverview";
 import { GateSentences } from "./GateSentences";
+import { GateUncovered } from "./GateUncovered";
 import type { AskedRule } from "./GateRuleEditor";
 import { needsProductionLabel } from "../../components/environments";
 import { blockingEnv, envLabel, isProductionEnv, modeName, recordDataNames } from "./gateConfigModel";
@@ -75,6 +76,10 @@ function Environments({ cfg }: { cfg: GateConfig }) {
   const current = sel && all.includes(sel) ? sel : blockingEnv(cfg, all);
   const free = cfg.environments.map((e) => e.name).filter((n) => !all.includes(n));
   const saved = cfg.policies.find((p) => p.environment === current);
+  const open = (n: string) => {
+    if (!all.includes(n)) setAdded([...added, n]);
+    setSel(n);
+  };
   // «Cambia» accanto a una frase apre quella regola nella modifica.
   const [asked, setAsked] = useState<AskedRule | null>(null);
   return (
@@ -97,6 +102,7 @@ function Environments({ cfg }: { cfg: GateConfig }) {
                 onClick={() => setSel(n)}
               >
                 {envLabel(n)}
+                {all.some((x) => x !== n && envLabel(x) === envLabel(n)) && <span className="font-mono"> ({n})</span>}
                 <span className="ml-1.5 text-[11px] text-muted">
                   {isProductionEnv(cfg, n) && n !== "*" && needsProductionLabel(n, true)
                     ? `${t("settings.gatevers.produzione")} · `
@@ -113,8 +119,7 @@ function Environments({ cfg }: { cfg: GateConfig }) {
                 e.preventDefault();
                 const n = name.trim().toLowerCase();
                 if (!n) return;
-                if (!all.includes(n)) setAdded([...added, n]);
-                setSel(n);
+                open(n);
                 setName("");
               }}
             >
@@ -138,6 +143,7 @@ function Environments({ cfg }: { cfg: GateConfig }) {
             </form>
           )}
         </div>
+        <GateUncovered cfg={cfg} onWrite={cfg.can_edit ? open : undefined} />
         {current === null && (
           <p className="m-0 text-muted">
             <Trans

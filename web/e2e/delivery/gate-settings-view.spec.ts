@@ -138,6 +138,29 @@ test("ogni regola è una frase che dice tutto ciò che controlla; le spente sono
   }
 });
 
+test("un ambiente con applicazioni installate e senza regole si vede, e da lì si scrivono", async ({ page }) => {
+  await page.route("**/api/v1/devsecops/gate/config", async (route) => {
+    const res = await route.fetch();
+    const cfg = await res.json();
+    await route.fulfill({
+      response: res,
+      json: {
+        ...cfg,
+        policies: cfg.policies.filter((p: { environment: string }) => p.environment !== "*"),
+        apps_by_env: { "production-e2e": ["a", "b"], prod: ["a"] },
+      },
+    });
+  });
+  await login(page, "admin");
+  await page.goto("/settings/gate");
+  const open = page.getByTestId("gate-scoperti");
+  await expect(open.getByRole("listitem")).toHaveCount(1);
+  await expect(open).toContainText("production-e2e");
+  await expect(open).toContainText("produzione · 2 applicazioni installate");
+  await open.getByRole("button", { name: "Scrivi le regole di «production-e2e»" }).click();
+  await expect(page.getByRole("tab", { selected: true })).toContainText("Production-e2e");
+});
+
 test("a 375 px la pagina del gate non scorre in orizzontale", async ({ page, playwright, baseURL }) => {
   const admin = await apiAs(playwright, baseURL!, "admin");
   try {

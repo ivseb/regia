@@ -159,6 +159,8 @@ Una versione senza change si può certificare da sola. Le certificazioni firmate
 
 Le regole si leggono e si cambiano in **Configurazione → Gate di rilascio**. In alto, per ogni ambiente, sono frasi: «In Produzione non si va se…» e «si va, ma con un avviso, se…». **Cambia** apre quella regola.
 
+Se in un ambiente girano applicazioni ma nessuno ha scritto regole, la pagina lo dice in cima: lì il gate lascia passare tutto. Succede spesso quando lo stesso ambiente ha due nomi, per esempio «prod» nelle regole e «production» nelle pipeline.
+
 ## Ambienti
 
 Una riga per prodotto e una colonna per ambiente. In ogni casella le vulnerabilità gravi, la versione, chi lo dice (la pipeline, chi installa, una persona) e da quando. Una versione approvata e non ancora installata si legge nella casella dell'ambiente che la aspetta.
