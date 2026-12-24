@@ -57,7 +57,7 @@ export function DecisioniGatePage() {
                 {(search || page.total > 0) && (
                   <input
                     type="search"
-                    className="field w-full sm:w-80"
+                    className="field w-full sm:w-96"
                     aria-label={t("gate.decisioni.search")}
                     placeholder={t("gate.decisioni.search")}
                     value={typed}

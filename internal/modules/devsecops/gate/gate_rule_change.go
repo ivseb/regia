@@ -200,7 +200,7 @@ func (c *changeRuleRun) requestPhaseOutcome() []GateReason {
 			// Nessuna fase della richiesta vale: serve l'autorizzazione del change.
 			msg := "Nessun change indicato: la richiesta da sola non basta, serve un change autorizzato."
 			if ca != nil {
-				msg = fmt.Sprintf("Il change %s non è ancora autorizzato.", ca.Number)
+				msg = changeOfRequest(ca.Number, g.req.Key, "Il change collegato non è ancora autorizzato.", "Il change %s non è ancora autorizzato.")
 			}
 			return []GateReason{g.Reason(r, "fail", msg, g.req.URL)}
 		}
@@ -208,12 +208,21 @@ func (c *changeRuleRun) requestPhaseOutcome() []GateReason {
 	}
 	msg := fmt.Sprintf("La richiesta %s è in fase «%s»: serve una tra %s.", g.req.Key, state, quoted(p.Phases))
 	if ca != nil {
-		msg += fmt.Sprintf(" In alternativa il change %s deve essere autorizzato.", ca.Number)
+		msg += changeOfRequest(ca.Number, g.req.Key, " In alternativa il change collegato deve essere autorizzato.", " In alternativa il change %s deve essere autorizzato.")
 	}
 	if p.ServiceNow == SNApprovalAccept {
 		msg += " " + sn.why(g.in.Change)
 	}
 	return []GateReason{g.Reason(r, "fail", msg, g.req.URL)}
+}
+
+// changeOfRequest nomina il change di una richiesta. Finché non ha un numero suo porta la chiave della richiesta: scriverla
+// come numero farebbe sembrare un change ciò che è una richiesta.
+func changeOfRequest(number, request, unnamed, named string) string {
+	if number == request {
+		return unnamed
+	}
+	return fmt.Sprintf(named, number)
 }
 
 // snChange è la change request di ServiceNow del rilascio (connettore in sola lettura).

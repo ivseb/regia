@@ -145,6 +145,8 @@ func phrasesGateChange() [][2]string {
 		{"In alternativa serve una richiesta collegata in fase {list}.", "Alternatively it needs a linked request in stage {list}."},
 		{"Il change {x} non è noto a Regia e non è collegato a nessuna richiesta.", "Change {x} is not known to Regia and is not linked to any request."},
 		{"Nessun change indicato: la richiesta da sola non basta, serve un change autorizzato.", "No change given: the request alone is not enough, an authorized change is needed."},
+		{"In alternativa il change collegato deve essere autorizzato.", "Alternatively the linked change must be authorized."},
+		{"Il change collegato non è ancora autorizzato.", "The linked change is not authorized yet."},
 		{"In alternativa il change {x} deve essere autorizzato.", "Alternatively change {x} must be authorized."},
 		{"La richiesta {key} è in fase «{st}»: serve una tra {list}.", "Request {key} is in stage “{st}”: it needs one of {list}."},
 		{"La richiesta {key} è in fase «{st}».", "Request {key} is in stage “{st}”."},
