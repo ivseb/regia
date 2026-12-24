@@ -88,57 +88,62 @@ async function admin(playwright: PlaywrightWorkerArgs["playwright"], baseURL: st
   return (await apiAs(playwright, baseURL, "admin")).req;
 }
 
-test("organizzazione: crea un'area e un reparto, sposta, e nomina una persona responsabile", async ({ page }) => {
+test("organigramma: crea una divisione e un reparto, sposta, e nomina una persona responsabile", async ({ page }) => {
   await login(page, "admin");
   const area = uniq("Area");
   const area2 = uniq("Area");
   const rep = uniq("Reparto");
+  const card = (name: string) => page.locator(`[data-unit="${name}"]`);
+  const panel = (name: string) => page.getByRole("region", { name, exact: true });
   await page.goto("/settings/organization");
-  await expect(page.getByRole("heading", { name: "Organizzazione", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Organigramma", level: 1 })).toBeVisible();
 
-  // Due aree in cima.
+  // Due divisioni: dopo averle create si apre la loro scheda.
   for (const name of [area, area2]) {
-    await page.getByRole("button", { name: "Aggiungi un'unità in cima" }).click();
-    await page.getByLabel("Nome", { exact: true }).fill(name);
-    await page.getByLabel("Codice centro di costo").fill(`CC-${Math.floor(Math.random() * 1e7)}`);
-    await page.getByRole("button", { name: "Crea l'unità" }).click();
-    await expect(page.locator(`[data-unit="${name}"]`)).toBeVisible();
+    await page.getByRole("button", { name: "Aggiungi reparto" }).click();
+    const form = page.getByRole("region", { name: "Aggiungi reparto" });
+    await form.getByLabel("Nome", { exact: true }).fill(name);
+    await form.getByLabel("Codice centro di costo").fill(`CC-${Math.floor(Math.random() * 1e7)}`);
+    await form.getByRole("button", { name: "Aggiungi", exact: true }).click();
+    await expect(panel(name)).toBeVisible();
+    await panel(name).getByRole("button", { name: "Chiudi" }).click();
+    await expect(card(name)).toContainText("Responsabile da assegnare");
   }
+
   // Il reparto sotto la prima.
-  await page.getByRole("button", { name: `Aggiungi un'unità sotto ${area}` }).click();
-  await page.getByLabel("Nome", { exact: true }).fill(rep);
-  await page.getByRole("button", { name: "Crea l'unità" }).click();
-  await expect(page.locator(`[data-unit="${rep}"]`)).toBeVisible();
+  await card(area).click();
+  await panel(area).getByRole("button", { name: "Aggiungi sotto" }).click();
+  await panel(area).getByLabel("Nome", { exact: true }).fill(rep);
+  await panel(area).getByRole("button", { name: "Aggiungi", exact: true }).click();
+  await expect(panel(rep).getByRole("navigation", { name: "Sotto a" })).toContainText(area);
 
-  // Una persona responsabile del reparto.
-  await page.getByRole("button", { name: `Persone di ${rep}` }).click();
-  const panel = page.getByRole("region", { name: `Persone di ${rep}` });
-  await scegli(panel.getByRole("combobox", { name: "Persona", exact: true }), "Paolo Riva", { cerca: "Paolo" });
-  await scegli(panel.getByRole("combobox", { name: "Ruolo", exact: true }), "Responsabile");
-  await panel.getByRole("button", { name: "Aggiungi la persona" }).click();
-  await expect(panel.getByText("Paolo Riva")).toBeVisible();
-  await expect(page.locator(`[data-unit="${rep}"]`)).toContainText("1 persona");
+  // Una persona responsabile del reparto: il riquadro dice subito chi lo guida.
+  await scegli(panel(rep).getByRole("combobox", { name: "Persona", exact: true }), "Paolo Riva", { cerca: "Paolo" });
+  await scegli(panel(rep).getByRole("combobox", { name: "Ruolo", exact: true }), "Responsabile");
+  await panel(rep).getByRole("button", { name: "Aggiungi la persona" }).click();
+  await expect(card(rep)).toContainText("Paolo Riva");
 
-  // La ricerca di una persona mostra le sue unità.
-  await page.getByLabel("Nome o email").fill("Paolo Riva");
-  await expect(
-    page.getByRole("region", { name: "Cerca una persona" }).getByText(new RegExp(`${area}.*${rep}`)),
-  ).toBeVisible();
+  // «Sposta in…»: il reparto passa alla seconda divisione.
+  await panel(rep).getByRole("button", { name: "Sposta in…" }).click();
+  await scegli(panel(rep).getByRole("combobox", { name: `Sposta ${rep} sotto a` }), new RegExp(area2), {
+    cerca: area2,
+  });
+  await panel(rep).getByRole("button", { name: "Sposta", exact: true }).click();
+  await expect(panel(rep).getByRole("navigation", { name: "Sotto a" })).toContainText(area2);
+  await panel(rep).getByRole("button", { name: "Chiudi" }).click();
 
-  // «Sposta in…»: il reparto passa alla seconda area.
-  await page.getByRole("button", { name: `Sposta ${rep} in un'altra unità` }).click();
-  await scegli(page.getByLabel("Nuova unità madre"), new RegExp(area2), { cerca: area2 });
-  await page.getByRole("button", { name: "Sposta", exact: true }).click();
-  await expect(
-    page.getByRole("region", { name: "Cerca una persona" }).getByText(new RegExp(`${area2}.*${rep}`)),
-  ).toBeVisible();
+  // La ricerca di una persona porta al suo reparto.
+  await page.getByRole("searchbox", { name: "Cerca un reparto o una persona" }).fill("Paolo Riva");
+  await page.getByRole("list", { name: "Persone" }).getByRole("button", { name: rep }).click();
+  await expect(panel(rep)).toBeVisible();
 });
 
-test("organizzazione: l'import CSV mostra l'anteprima e si conferma", async ({ page }) => {
+test("organigramma: l'import CSV mostra l'anteprima e si conferma", async ({ page }) => {
   await login(page, "admin");
   const a = uniq("Imp");
   const code = `IMP-${Math.floor(Math.random() * 1e7)}`;
   await page.goto("/settings/organization");
+  await page.getByRole("button", { name: "Importa", exact: true }).click();
   await page.getByLabel("Contenuto del file CSV").fill(`nome;codice;tipo\n${a};${code};area\n`);
   await page.getByRole("button", { name: "Anteprima" }).click();
   await expect(page.getByText("1 da creare")).toBeVisible();
@@ -312,7 +317,7 @@ test("a 375 px l'albero è a carte, con discesa nei figli, senza scorrimento ori
   await expect(page.locator(`[data-node="${s.rep.name}"]`)).toBeVisible();
   await expectNoHorizontalScroll(page);
   await page.goto("/settings/organization");
-  await expect(page.getByRole("heading", { name: "Organizzazione", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Organigramma", level: 1 })).toBeVisible();
   await expectNoHorizontalScroll(page);
 });
 
@@ -337,7 +342,7 @@ test.describe("in inglese", () => {
 
     await login(page, "admin");
     await page.goto("/settings/organization");
-    await expect(page.getByRole("heading", { name: "Organization", level: 1 })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Add a top-level unit" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Organization chart", level: 1 })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add department" })).toBeVisible();
   });
 });

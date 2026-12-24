@@ -18,7 +18,7 @@ Dopo il rilascio dell'App mobile 3.2.0, i bonifici istantanei di Demo S.p.A. si 
 - Rischi, incidenti e conformità sono moduli dell'organizzazione e devono essere accesi. Il menu mostra allora **Rischi e incidenti** e **Conformità**.
 - I ruoli: **Incident manager** per gestire gli incidenti, **Risk manager** per il registro dei rischi, **Compliance officer** per i controlli. L'**Auditor** legge tutto senza cambiare nulla.
 - Devono esistere le applicazioni nel catalogo (qui «App mobile clienti» e «Modulo pagamenti») e almeno un controllo in Conformità.
-- Per la revisione degli accessi serve una campagna già chiusa: chi la gestisce la crea in **Configurazione → Persone e accessi → Revisione degli accessi**.
+- Per la revisione degli accessi serve una campagna già chiusa: chi la gestisce la crea in **Configurazione → Accesso e sicurezza → Revisione degli accessi**.
 - Il regime **DORA** si accende in **Rischi e incidenti → Configurazione**. Nell'organizzazione di esempio è attivo, ed è quello che vedi nel video. Se lo schema di un regime non è attivo, la classificazione non crea le sue notifiche obbligatorie.
 
 ## Il caso
@@ -53,7 +53,7 @@ Per una banca soggetta a DORA un fermo così non è solo un problema tecnico. Le
 
 15. **Laura apre «Conformità», scheda «Controlli».** Il controllo GRC-6 ora risponde a un rischio e a DORA.
 16. **Apre il controllo.** Vede responsabile, frequenza di verifica ed evidenze valide che lo sostengono.
-17. **Franco apre «Configurazione → Persone e accessi → Revisione degli accessi».** Legge ogni campagna senza poter cambiare nulla.
+17. **Franco apre «Configurazione → Accesso e sicurezza → Revisione degli accessi».** Legge ogni campagna senza poter cambiare nulla.
 18. **Apre la campagna «Revisione accessi Q4: squadra canali».** Ogni voce è stata confermata o revocata, e non resta nulla da decidere.
 19. **Segue l'evidenza.** Alla chiusura l'esito è diventato un'evidenza di conformità: il suo codice, per esempio EVI-12, è un link. *Perché:* l'auditor può seguire ogni esito fino alla traccia che lo prova.
 
@@ -108,7 +108,7 @@ L'incidente, il rischio e la revisione mostrati sono **quelli dell'esempio**. In
 - **I processi.** Rischio e incidente hanno un processo come ogni elemento: fasi, passaggi e regole si cambiano in **Processi** ([Automazioni](../automations.md)). Le regole possono reagire a eventi come l'accettazione di un rischio o l'avanzare di un incidente.
 - **Conformità → Cataloghi, Applicabilità, Mappatura.** I cataloghi delle norme sono dell'organizzazione: si importano (anche in formato OSCAL o CSV), si modificano e si pubblicano. L'**Applicabilità** dice a quali applicazioni e perimetri si applica ogni requisito. La **Mappatura** lega i requisiti ai controlli.
 - **I controlli.** Responsabile, frequenza di verifica (da cui dipende la validità delle evidenze) ed efficacia sono del controllo. Per l'efficacia, una **regola** dice quando proporre «efficace» o «a rischio»: la proposta del sistema la conferma una persona.
-- **La revisione degli accessi.** Ogni campagna sceglie che cosa rivedere (ruoli alle persone, appartenenze ai gruppi, ruoli ai gruppi, esterni, o gli accessi alle applicazioni), **scadenza**, **frequenza del promemoria** (ogni 7 giorni se non cambi), **revisore predefinito**, un revisore per gruppo e che cosa succede alle voci non decise alla chiusura: si mantengono o si revocano. Non c'è una ripetizione automatica: la cadenza (per esempio ogni trimestre) è quella con cui l'organizzazione lancia le campagne. Chi le gestisce ha il ruolo **Responsabile degli accessi**, che si può dare in **Persone e accessi → Ruoli**.
+- **La revisione degli accessi.** Ogni campagna sceglie che cosa rivedere (ruoli alle persone, appartenenze ai gruppi, ruoli ai gruppi, esterni, o gli accessi alle applicazioni), **scadenza**, **frequenza del promemoria** (ogni 7 giorni se non cambi), **revisore predefinito**, un revisore per gruppo e che cosa succede alle voci non decise alla chiusura: si mantengono o si revocano. Non c'è una ripetizione automatica: la cadenza (per esempio ogni trimestre) è quella con cui l'organizzazione lancia le campagne. Chi le gestisce ha il ruolo **Responsabile degli accessi**, che si può dare in **Organizzazione → Chi può fare che cosa → Ruoli**.
 - **Chi cambia queste regole.** Le modifiche alla matrice dei rischi, all'applicabilità e a chi accetta i rischi possono richiedere l'approvazione di un'altra persona ([Quattro occhi](../four-eyes.md)). Si torna a una versione precedente come in [Tornare a una versione precedente](../restore-version.md).
 
 Non si configurano: le norme stesse (i testi vanno confrontati con quelli vigenti) e il fatto che Regia non invii mai le notifiche alle autorità.

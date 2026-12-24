@@ -50,7 +50,7 @@ const pages: { who: string; path: string; ready: RegExp }[] = [
   { who: "admin", path: "/settings/fields", ready: /Campi personalizzati/ },
   { who: "admin", path: "/settings/types", ready: /Tipi di elemento/ },
   { who: "admin", path: "/processes/demand_standard", ready: /Ciclo di vita della domanda/ },
-  { who: "admin", path: "/settings/people", ready: /Persone e accessi/ },
+  { who: "admin", path: "/settings/people", ready: /Persone/ },
   { who: "dm", path: "/notifications", ready: /Attività/ },
   { who: "dm", path: "/profile", ready: /Sara Villa/ },
   { who: "richiedente", path: "/portal", ready: /^Ciao / },

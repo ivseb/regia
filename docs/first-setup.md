@@ -28,17 +28,18 @@ Se siete una banca o un'assicurazione, spunta la casella: si aggiungono DORA e N
 
 1. **Punto di partenza**. **Che cosa ha portato** mostra processi, comitati e norme arrivati con la scelta; un processo modificato si può riportare all'originale. Da lì si aggiunge anche un altro punto di partenza.
 2. **Parti del prodotto accese**. Quelle spente spariscono da menu e ricerche.
-3. **Aggiungi le persone**. È fatto quando c'è qualcuno oltre a te e nessun compito che ferma il lavoro è scoperto: vedi [Chi fa cosa](who-does-what.md).
-4. **Divisioni e team**.
-5. **Chi approva e comitati**. Ogni comitato ha bisogno di almeno due persone.
-6. **Budget dell'anno**. Serve un esercizio aperto.
-7. **Norme**. I testi di partenza sono sintesi: il passo è fatto quando qualcuno li ha verificati.
-8. **Codice e vulnerabilità**, se DevSecOps è acceso.
-9. **Prova con una richiesta finta**, da fare per ultima.
+3. **Aggiungi le persone**. È fatto quando c'è qualcuno oltre a te e nessun compito che ferma il lavoro è scoperto: vedi [Chi può fare che cosa](who-does-what.md).
+4. **Reparti e team**: l'[organigramma](organization-chart.md), a mano o da un file.
+5. **Chi dà i pareri**. Per privacy, sicurezza e gli altri pareri scegli il reparto che li dà, oppure **Da noi non serve**. Nessuno è nominato d'ufficio, nemmeno chi amministra.
+6. **Chi approva e comitati**. Ogni comitato ha bisogno di almeno due persone.
+7. **Budget dell'anno**. Serve un esercizio aperto.
+8. **Norme**. I testi di partenza sono sintesi: il passo è fatto quando qualcuno li ha verificati.
+9. **Codice e vulnerabilità**, se DevSecOps è acceso.
+10. **Prova con una richiesta finta**, da fare per ultima.
 
 Ciò che non vi serve si mette da parte con **Per ora va bene così** e si riprende quando volete. Se nei dati c'è qualcosa che non torna, per esempio un team senza persone, compare sotto il passo che lo riguarda con il collegamento per sistemarlo.
 
-**Farsi aiutare.** In **Persone e accessi → Ruoli → Deleghe** scegli un responsabile per un'area o per un singolo oggetto, poi premi **Assegna verifica**. Il referente trova l'incarico in Configurazione, apre l'area e invia per conferma; chi amministra lo conferma, lo riapre o lo ritira. Ritirare l'incarico lascia la delega in vigore; revocare la delega elimina l'incarico.
+**Farsi aiutare.** In **Organizzazione → Chi può fare che cosa → Chi cura la configurazione** scegli un responsabile per un'area o per un singolo oggetto, poi premi **Assegna verifica**. Il referente trova l'incarico in Configurazione, apre l'area e invia per conferma; chi amministra lo conferma, lo riapre o lo ritira. Ritirare l'incarico lascia la delega in vigore; revocare la delega elimina l'incarico.
 
 ## Esempio di prova con una richiesta
 

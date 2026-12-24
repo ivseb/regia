@@ -15,7 +15,7 @@ export default {
   "impersonate.filter.all": "All profiles",
   "impersonate.list": "People you can view as",
   "impersonate.empty": "No one matches the search.",
-  "impersonate.none": "There are no other active people with access. Add them in People and access.",
+  "impersonate.none": "There are no other active people with access. Add them in People.",
   "impersonate.enter": "Act as {name}",
   "impersonate.current": "You are already viewing as them",
   "impersonate.current.short": "you are here now",

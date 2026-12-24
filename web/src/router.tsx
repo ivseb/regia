@@ -305,7 +305,6 @@ export const financeRoute = createRoute({
 });
 // Budget gerarchico: albero dei budget e organizzazione, caricati alla prima visita.
 const BudgetTreePage = lazyRouteComponent(() => import("./pages/budget/BudgetTree"), "BudgetTreePage");
-const OrgConfig = lazyRouteComponent(() => import("./pages/budget/OrgConfig"), "OrgConfig");
 const budgetRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/budget",
@@ -317,10 +316,17 @@ const budgetRoute = createRoute({
     return <BudgetTreePage period={periodo} />;
   },
 });
+const OrganizationPage = lazyRouteComponent(() => import("./pages/organization/OrganizationPage"), "OrganizationPage");
 const orgConfigRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/organization",
-  component: OrgConfig,
+  validateSearch: (s: Record<string, unknown>): { unit?: string; show?: "advice" | "import" | "add" } => ({
+    unit: searchText(s.unit),
+    show: s.show === "advice" || s.show === "import" || s.show === "add" ? s.show : undefined,
+  }),
+  component: function OrganizationRoute() {
+    return <OrganizationPage {...orgConfigRoute.useSearch()} />;
+  },
 });
 const Reorgs = lazyRouteComponent(() => import("./pages/organization/Reorgs"), "Reorgs");
 const reorgsRoute = createRoute({
@@ -1356,28 +1362,44 @@ const AuditLog = lazyRouteComponent(() => import("./pages/audit/AuditLog"), "Aud
 const WebhooksPage = lazyRouteComponent(() => withTexts("integrations", import("./pages/admin/Webhooks")), "Webhooks");
 const InvitePage = lazyRouteComponent(() => import("./pages/auth/PublicLinks"), "InvitePage");
 const PasswordPage = lazyRouteComponent(() => import("./pages/auth/PublicLinks"), "PasswordPage");
-type AdminTabKey = "members" | "roles" | "duties" | "groups" | "objects" | "owners" | "identity" | "security";
-const ADMIN_TAB_KEYS: AdminTabKey[] = [
-  "members",
-  "roles",
-  "duties",
-  "groups",
-  "objects",
-  "owners",
-  "identity",
-  "security",
-];
+const AccessSettings = lazyRouteComponent(() => import("./pages/admin/AccessSettings"), "AccessSettings");
+const ObjectRolesPage = lazyRouteComponent(() => import("./pages/admin/ObjectRolesPage"), "ObjectRolesPage");
+type AdminTabKey = "members" | "groups" | "duties" | "roles" | "owners";
+/** Schede che hanno cambiato casa: i collegamenti salvati portano alla pagina nuova. */
+type MovedTabKey = "identity" | "security" | "objects";
+const MOVED_TAB_KEYS: MovedTabKey[] = ["identity", "security", "objects"];
+const ADMIN_TAB_KEYS: AdminTabKey[] = ["members", "groups", "duties", "roles", "owners"];
 export const adminRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/people",
-  validateSearch: (s: Record<string, unknown>): { tab?: AdminTabKey; sel?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { tab?: AdminTabKey; moved?: MovedTabKey; sel?: string } => ({
     tab: ADMIN_TAB_KEYS.includes(s.tab as AdminTabKey) ? (s.tab as AdminTabKey) : undefined,
+    moved: MOVED_TAB_KEYS.find((k) => k === s.tab || k === s.moved),
     sel: typeof s.sel === "string" && s.sel ? s.sel : undefined,
   }),
+  beforeLoad: ({ search: { moved } }) => {
+    if (moved === "objects") throw redirect({ to: "/settings/element-roles" });
+    if (moved) throw redirect({ to: "/settings/access", search: { tab: moved } });
+  },
   component: function AdminRoute() {
     const { tab, sel } = adminRoute.useSearch();
     return <AdminPage tab={tab ?? "members"} selected={sel} />;
   },
+});
+const accessSettingsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/access",
+  validateSearch: (s: Record<string, unknown>): { tab?: "identity" | "security" } => ({
+    tab: s.tab === "security" ? "security" : s.tab === "identity" ? "identity" : undefined,
+  }),
+  component: function AccessSettingsRoute() {
+    return <AccessSettings tab={accessSettingsRoute.useSearch().tab ?? "identity"} />;
+  },
+});
+const objectRolesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/element-roles",
+  component: ObjectRolesPage,
 });
 // ?area= e ?entity_id= arrivano dal riquadro «Ultime modifiche qui» delle pagine di configurazione.
 const auditRoute = createRoute({
@@ -1532,6 +1554,8 @@ const accessReviewRoutes = [accessReviewsRoute, accessCampaignRoute, accessAppRo
 const accessRoutes = [
   organizationsRoute,
   adminRoute,
+  accessSettingsRoute,
+  objectRolesRoute,
   auditRoute,
   modulesRoute,
   setupRoute,

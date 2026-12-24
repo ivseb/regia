@@ -2,6 +2,12 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 24 dicembre 2026 · L'organizzazione in tre pagine
+
+**Configurazione → Organizzazione** ha tre schede. **Organigramma** mostra tutta la struttura in una vista sola: si cerca un reparto o una persona, si tocca un riquadro per cambiarlo, e in alto c'è scritto che cosa manca. **Persone** dice in parole che cosa può fare ciascuno. **Chi può fare che cosa** elenca le attività e chi le fa.
+
+Nessuno è nominato d'ufficio: comitati, gruppi e pareri di un'organizzazione nuova nascono vuoti, anche per chi amministra. Un parere si affida a un reparto oppure si segna **Da noi non serve**; se nessuno lo può dare, Regia lo dice e avvisa chi amministra. Un gruppo si riempie a mano o da un gruppo aziendale. L'accesso aziendale e la verifica in due passaggi stanno in **Accesso e sicurezza**, i programmi nel **Portafoglio**. Leggi [L'organigramma](organization-chart.md).
+
 ## 24 dicembre 2026 · I risultati di Checkmarx entrano in Regia
 
 Librerie, immagini, configurazioni, segreti ed errori nel codice trovati da Checkmarx One si portano in Regia da un foglio Excel, con un'anteprima prima di scrivere, oppure dalla pipeline con `regia-ci checkmarx`. Seguono scadenze, gate, eccezioni e report come tutti gli altri. Leggi [I risultati di Checkmarx](devsecops.md#i-risultati-di-checkmarx).

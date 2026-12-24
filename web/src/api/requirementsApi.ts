@@ -96,6 +96,8 @@ export type RequirementInfo = {
   verification_check: string | null;
   verification_criterion: string;
   verifier_team: string | null;
+  /** Chi verifica è una competenza (verifier_team) che nessun reparto segue ancora. */
+  verifier_unassigned: boolean;
   verifier_team_key: string | null;
   verifier_role: string | null;
   verifier_role_name: string | null;

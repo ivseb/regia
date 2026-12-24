@@ -124,13 +124,13 @@ test("⌘K: persone, unità, pagine della configurazione ed elementi con «Asseg
 
   // Una pagina della configurazione.
   await page.keyboard.press("ControlOrMeta+k");
-  await input.fill("persone e accessi");
+  await input.fill("accesso e sicurezza");
   const cfg = palette(page)
     .getByRole("group", { name: "Configurazione" })
-    .getByRole("option", { name: /Persone e accessi/ });
+    .getByRole("option", { name: /Accesso e sicurezza/ });
   await expect(cfg).toBeVisible();
   await cfg.click();
-  await expect(page).toHaveURL(/\/settings\/people/);
+  await expect(page).toHaveURL(/\/settings\/access/);
 
   // Un elemento di un altro modulo (lavoro): il tipo accanto alla chiave e «Assegna a me» con Tab + Invio.
   await page.keyboard.press("ControlOrMeta+k");

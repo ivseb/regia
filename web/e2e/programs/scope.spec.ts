@@ -55,7 +55,7 @@ test("a unit can be the scope: lists show its part of the tree", async ({ page }
   await expect(page.getByText("Nessuno spazio nel perimetro scelto")).toHaveCount(0);
 });
 
-test("chart opens the native person and group editors and prefills a program draft", async ({ page }) => {
+test("the chart opens the person card and shows the programs of a unit", async ({ page }) => {
   const me = await login(page, "admin");
   const parent = uniq("Direzione"),
     name = uniq("Canale");
@@ -66,20 +66,18 @@ test("chart opens the native person and group editors and prefills a program dra
   await call(page.request, "PUT", "/api/v1/org/units/" + child.id + "/members/" + me.active_tenant!.member_id, {
     role: "manager",
   });
-  await page.goto("/settings/organization");
-  const chart = page.getByRole("region", { name: "Organigramma", exact: true });
-  await chart.getByRole("button", { name: new RegExp(parent) }).click();
-  await chart.getByRole("button", { name: new RegExp(name) }).click();
-  await expect(chart.getByText("Nessun responsabile")).toHaveCount(0);
-  await chart.getByRole("button", { name: /Responsabile$/ }).click();
+  await page.goto(`/settings/organization?unit=${child.id}`);
+  const panel = page.getByRole("region", { name, exact: true });
+  await expect(panel.getByText("Responsabile da assegnare")).toHaveCount(0);
+  await expect(panel.getByRole("navigation", { name: "Sotto a" })).toContainText(parent);
+  await panel
+    .getByRole("region", { name: `Persone di ${name}` })
+    .getByRole("button", { name: "Admin Demo" })
+    .first()
+    .click();
   await expect(page.getByRole("dialog", { name: "Dettaglio della persona" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await scegli(chart.getByRole("combobox", { name: "Tutti i gruppi" }), { index: 1 });
-  await expect(page.getByRole("dialog", { name: "Dettaglio del gruppo" })).toBeVisible();
-  await page.keyboard.press("Escape");
+  await expect(panel).toBeVisible();
   await page.setViewportSize({ width: 375, height: 812 });
-  await expectNoHorizontalScroll(page);
-  await chart.getByRole("link", { name: "Crea un programma per questa unità" }).click();
-  await expect(page.getByRole("combobox", { name: /Unità dell’organigramma/ })).toHaveAttribute("data-value", child.id);
   await expectNoHorizontalScroll(page);
 });

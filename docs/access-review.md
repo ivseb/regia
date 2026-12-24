@@ -8,7 +8,7 @@ A intervalli regolari chi è responsabile conferma o revoca gli accessi:
 
 Alla chiusura l'esito diventa un'evidenza della conformità, e la campagna resta nello storico per l'auditor.
 
-Si trova in **Configurazione → Persone e accessi → Revisione degli accessi**. I revisori trovano le loro voci in **Da fare** e in **Le mie revisioni**.
+Si trova in **Configurazione → Accesso e sicurezza → Revisione degli accessi**. I revisori trovano le loro voci in **Da fare** e in **Le mie revisioni**.
 
 ![Una campagna di revisione degli accessi: scadenza, avanzamento, decisioni e le voci da confermare o revocare](img/access-review.webp)
 
@@ -90,7 +90,7 @@ Lo stesso indirizzo accetta anche un CSV, nel corpo (`Content-Type: text/csv`) o
 
 ## Scadenze degli accessi
 
-Nella scheda del membro (Persone e accessi → Membri) si imposta la scadenza:
+Nella scheda del membro (Organizzazione → Persone) si imposta la scadenza:
 - **dell'accesso all'organizzazione**: dopo la data la persona non entra più e i suoi token API smettono di valere. La si può mettere anche nell'invito, per un consulente o un fornitore;
 - **di un ruolo** dato direttamente (link «scadenza» accanto al ruolo);
 - **di un'appartenenza manuale a un gruppo.** Nei gruppi governati dall'IdP no: lì decide l'IdP.

@@ -3,7 +3,7 @@ import type { Translation } from "../types";
 import type it from "../it/access";
 
 export default {
-  "access.path": "Configuration · People and access",
+  "access.path": "Configuration · Access and security",
   "access.title": "Access review",
   "access.intro":
     "The people in charge confirm or revoke, at regular intervals, access to Regia and to the catalog applications. Revocations follow the usual rules: nobody removes what they could not grant. At closing the outcome becomes compliance evidence.",

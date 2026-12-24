@@ -1075,6 +1075,7 @@ export default {
     "It verifies itself when a pipeline submits a release of the application with this control passed in block mode (DevSecOps); otherwise the designated person verifies, with the evidence.",
   "governance.requirements.solo": "Only {application} ({impact_key})",
   "governance.requirements.team": "Team",
+  "governance.requirements.unassigned": "{area}: to be assigned to a department",
   "governance.requirements.team_2": "Team {verifier_team}",
   "governance.requirements.verifying_team": "Team that verifies",
   "governance.requirements.testo": "Text",

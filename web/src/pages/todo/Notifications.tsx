@@ -209,7 +209,7 @@ export function Describe({ n }: { n: Notification }) {
       if (n.title) return <Rich k="portal.notif.firma" params={{ title: n.title }} slots={{ key }} />;
       if (!n.element_key && p.title)
         return <Rich k="portal.notif.firma" params={{ title: str(p.title) }} slots={{ key: str(p.stage) }} />;
-      return R("approval", { stage: str(p.stage) });
+      return R(ev === "nobody" ? "approval.nobody" : "approval", { stage: str(p.stage) });
     case "referent":
       if (ev === "estimate_nudge") return <Rich k="notifications.messages.estimateNudge" slots={{ actor, key }} />;
       if (ev === "doc_nudge")
@@ -254,6 +254,8 @@ export function Describe({ n }: { n: Notification }) {
           return R(`review.${ev}`, { team: str(p.team) });
         case "section":
           return R("review.section", { section: str(p.section) });
+        case "unassigned":
+          return R("review.unassigned", { team: str(p.team) });
         case "decided":
           return R("review.decided", { outcome: str(p.outcome) });
         case "dispute":

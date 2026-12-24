@@ -72,16 +72,16 @@ export function DerivedAccess({ permissions: p }: { permissions: string[] }) {
   );
 }
 
-export function Responsibilities({ groups }: { groups: boolean }) {
+export function Responsibilities() {
   const { key, state } = useStateOfDuties();
   if (state.error) return <ErrorNote error={state.error} />;
   if (!state.data) return null;
-  return <Panel key={key.join("-")} data={state.data} cache={key} groups={groups} />;
+  return <Panel key={key.join("-")} data={state.data} cache={key} />;
 }
-function Panel({ data: d, cache, groups }: { data: State; cache: (string | undefined)[]; groups: boolean }) {
+function Panel({ data: d, cache }: { data: State; cache: (string | undefined)[] }) {
   const t = useT(),
     qc = useQueryClient();
-  const [chosen, select] = useState<string>(groups ? "teams" : "");
+  const [chosen, select] = useState<string>("");
   const [note, setNote] = useState("");
   const [draft, setDraft] = useState<{ rules: Rules; revision: number }>();
   const rules = draft?.rules ?? d.rules;

@@ -1,15 +1,15 @@
-# Chi fa cosa
+# Chi può fare che cosa
 
 Guida per chi amministra l'organizzazione.
 
 Quando accendi un modulo, qualcuno deve poterci lavorare. Se nessuno ha il ruolo giusto, il lavoro si ferma: per
 esempio nessuno può scrivere i casi di test, o le BIA restano in bozza perché nessuno le può approvare.
 
-Tu che amministri puoi fare tutto, ma il lavoro non deve dipendere da te. **Chi fa cosa** ti dice dove manca qualcuno.
+Tu che amministri puoi fare tutto, ma il lavoro non deve dipendere da te. **Chi può fare che cosa** ti dice dove manca qualcuno.
 
 ## Dove si trova
 
-Da **Configurazione** apri **Persone, ruoli e gruppi**, quindi la scheda **Chi fa cosa** in **Persone e accessi**.
+Da **Configurazione** apri **Organizzazione**, quindi la scheda **Chi può fare che cosa**.
 
 Per ogni modulo acceso vedi le azioni di tutti i giorni. Per ogni azione:
 

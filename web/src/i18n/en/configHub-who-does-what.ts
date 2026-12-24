@@ -56,23 +56,23 @@ export default {
   "configHub.accessObject.reason.delegation": "On behalf of",
   "configHub.accessObject.reason.independent": "Independent signature required",
   "configHub.accessObject.reason.matrix": "Matrix available",
-  "configHub.indice.e.people.short": "People",
   "configHub.indice.e.roles.t": "Roles",
   "configHub.indice.e.roles.d": "Compare permissions and configure organization roles.",
   "configHub.indice.e.roles.alias": "role, permissions, authorization, profiles, privileges",
   "configHub.indice.e.groups.t": "Groups",
-  "configHub.indice.e.groups.d": "Manage memberships, group hierarchy and inherited roles.",
+  "configHub.indice.e.groups.d": "People who do the same work, chosen by hand or from a corporate group.",
   "configHub.indice.e.groups.alias": "group, memberships, empty groups, hierarchy",
-  "configHub.indice.e.objectAccess.t": "Access to an item",
-  "configHub.indice.e.objectAccess.d": "Check item visibility and roles assigned on individual items.",
+  "configHub.indice.e.objectAccess.t": "Roles on single elements",
+  "configHub.indice.e.objectAccess.d":
+    "Sponsor, contact and the other duties given on a request or a project. Check who sees an element.",
   "configHub.indice.e.objectAccess.alias":
     "visibility, who sees what, who can view, effective permissions, item access, object roles",
   "configHub.indice.e.chiFaCosa.alias": "who can approve, who approves, who can sign, approvers, assignments",
   "configHub.indice.e.collegamenti.alias":
     "GitHub Actions, workflow, CLI, connect pipeline, connect a pipeline, regia-ci",
-  "configHub.indice.e.chiFaCosa.t": "Who does what",
+  "configHub.indice.e.chiFaCosa.t": "Who can do what",
   "configHub.indice.e.chiFaCosa.d":
-    "For each module that is on, the everyday actions and who does them: where nobody but you is there, assign the role from there.",
+    "The everyday activities and who can do them. Where there is nobody, you choose from there.",
   "configHub.indice.e.chiFaCosa.k":
     "role coverage uncovered roles gaps nobody tester owner who can assign permissions duties",
 } satisfies Translation<typeof it>;

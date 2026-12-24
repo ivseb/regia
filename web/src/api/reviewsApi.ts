@@ -28,6 +28,20 @@ export type AIProposeResult = {
 };
 export type AIDecision = { id: string; accept: boolean; value?: unknown };
 
+/** Una competenza su cui l'organizzazione chiede pareri; unit_id vuoto = da assegnare. */
+export type AdviceArea = {
+  key: string;
+  name: string;
+  unit_id: string;
+  unit: string;
+  lead: string;
+  members: number;
+  needed: boolean;
+  types: string[];
+  /** Valutazioni aperte che aspettano di sapere chi le esamina. */
+  waiting: number;
+};
+
 const rv = (ref: string) => `/reviews/${q(ref)}`;
 const rc = "/review-config";
 
@@ -66,6 +80,9 @@ export const reviewsApi = {
     call<{ view: ReviewView }>("POST", `${rv(ref)}/ai-proposals/decide`, { decisions }),
 
   config: () => call<ReviewConfig>("GET", rc),
+  areas: () => call<{ items: AdviceArea[] }>("GET", `${rc}/areas`),
+  updateArea: (key: string, a: { name?: string; unit_id?: string; needed?: boolean }) =>
+    call<AdviceArea>("PATCH", `${rc}/areas/${q(key)}`, a),
   exportUrl: () => `/api/v1${rc}/export`,
   createType: (t: ReviewTypeInput) => call<ReviewType>("POST", `${rc}/types`, t),
   updateType: (id: string, t: ReviewTypeInput) => call<ReviewType>("PATCH", `${rc}/types/${q(id)}`, t),

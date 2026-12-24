@@ -32,9 +32,9 @@ The same day Giulia Bassi, from Finance, asks for one more rule: above a certain
 - Where: **Configuration**, at the bottom left of the menu. The page gathers every setting by goal («What do you want to do?») and by name search.
 - Why: you look for what you want to achieve, not for the technical name of a page.
 
-**Step 2. People and access.**
+**Step 2. Organization.**
 
-Under **Configuration**, open **People, roles and groups**. The **People and access** page shows the tabs available in your organisation. Check each person’s roles, access method and status.
+Under **Configuration**, open **Organization**: **Organization chart**, **People** and **Who can do what**. The **People** list shows each person’s department, what they can do and which group it comes from.
 
 **Step 3. Add a person.**
 - Where: **Add person** on the right, above the list. Type the email (`matteo.rinaldi…@demo.test`) and the name, Matteo Rinaldi.
@@ -49,11 +49,11 @@ Under **Configuration**, open **People, roles and groups**. The **People and acc
 
 Check the address, group and role. The video stops at **Invite** and closes the form without creating a link. For an actual invitation, give the single-use link only to its recipient.
 
-**Step 6. The Roles tab.**
+**Step 6. Who can do what.**
 - System roles (Editor, Auditor, Process administrator, Finanza…) cannot be edited: duplicate them and change the copy. A role applies to a person or to a whole group.
 - Example: **Finanza** prepares budgets and sees rates. (Role names are organisation data and stay in Italian.)
 
-Use **Who does what** to check who can act in each module. If only Admin appears, check roles, groups and assignments before handing over the task.
+Use **Activities** to check who can act in each module. Where there is nobody, choose a person or a group with **Choose who does it**.
 
 In **Roles** or **Groups**, open **Coverage and responsibilities** and check for signers without cover, empty groups and voting bodies that would lose quorum after one absence. Each organisation chooses its own separation of duties rules. A different administrator reviews flagged interventions after the action. Admin retains full authority.
 
@@ -141,7 +141,8 @@ This is the map. Everything is under **Configuration**; the search at the top al
 
 | What | Where | Notes |
 |---|---|---|
-| People, invitations, roles, groups | **People and access** | System roles cannot be edited: duplicate them. Roles on items and Owners are separate tabs ([Configuration owners](../../config-owners.md), in Italian). |
+| Departments, people, groups, roles | **Organization** | System roles cannot be edited: duplicate them. Roles on single items have their own page ([Configuration owners](../../config-owners.md), in Italian). |
+| Corporate sign-in and two-step verification | **Access and security** | The link with corporate groups is chosen inside each group ([Corporate identity](../../corporate-identity.md), in Italian). |
 | Who approves | **Who approves** | Requests, projects, budgets and transfers, risks, requirement waivers, vulnerability exceptions, DevSecOps gates: thresholds, sequential steps, joint signers, deadline in business days ([Approvals](../../approvals.md), in Italian). |
 | Versions of a rule | **Who approves** → Previous versions | «Go back to this version» ([Going back to a version](../../restore-version.md), in Italian). |
 | Phases, transitions, checks, notices | **Processes** | One process per kind of item; draft and publish; «Put vN back in draft». |

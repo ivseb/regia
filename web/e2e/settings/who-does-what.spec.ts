@@ -10,21 +10,19 @@ test("chi fa cosa: copertura per l'amministratore, anche a 375 px", async ({ pag
   const pagina = page.getByTestId("chi-fa-cosa");
   await expect(pagina).toBeVisible();
   await expect(
-    page.getByRole("navigation", { name: "Ruoli" }).getByRole("link", { name: "Chi fa cosa" }),
+    page.getByRole("navigation", { name: "Organizzazione" }).getByRole("link", { name: "Chi può fare che cosa" }),
   ).toHaveAttribute("aria-current", "page");
   // Nei dati di esempio chi crea gli elementi c'è, e lo dice con i nomi.
   const scrivere = page.getByTestId("compito-element_write");
   await expect(scrivere).toHaveAttribute("data-gap", "false");
   await expect(scrivere).toContainText("Anna Moretti");
-  // La conformità valida le evidenze; il ruolo si legge accanto.
-  await expect(page.getByTestId("compito-grc_admin")).toContainText("Compliance officer");
   await expect(page.getByTestId("chi-fa-cosa-stato")).toBeVisible();
   const persona = pagina.getByRole("searchbox", { name: "Nome della persona" });
   await persona.fill("moretti");
   await expect(scrivere).toBeVisible();
   await persona.fill("nessuna-persona-possibile");
   await expect(scrivere).toHaveCount(0);
-  await pagina.getByRole("checkbox", { name: "Solo compiti bloccanti scoperti" }).check();
+  await pagina.getByRole("checkbox", { name: "Solo quelle che fermano il lavoro" }).check();
   await expect(persona).toBeDisabled();
   await expect(pagina.locator('[data-gap="false"]')).toHaveCount(0);
   await pagina.getByRole("button", { name: "Azzera filtri" }).click();

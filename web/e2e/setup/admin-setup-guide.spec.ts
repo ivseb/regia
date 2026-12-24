@@ -25,6 +25,7 @@ test("guida unica «Inizia da qui»: i passi dell'ex percorso ci sono, il vecchi
     "modules",
     "people",
     "team",
+    "advice",
     "bodies",
     "budget",
     "regulations",

@@ -81,8 +81,8 @@ test("indice Configurazione: per obiettivo, con ricerca e pagine sparse", async 
   await page.goto("/settings");
   await expect(page.getByRole("heading", { name: "Configurazione", level: 1 })).toBeVisible();
   for (const g of [
-    "people",
     "organization",
+    "access",
     "types",
     "processes",
     "governance",
@@ -104,7 +104,7 @@ test("indice Configurazione: per obiettivo, con ricerca e pagine sparse", async 
   // Ricerca per nome o per obiettivo, senza maiuscole e accenti.
   await page.getByLabel("Cerca una impostazione").fill("webhook");
   await expect(page.getByTestId("obiettivo-integrations")).toBeVisible();
-  await expect(page.getByTestId("obiettivo-people")).toHaveCount(0);
+  await expect(page.getByTestId("obiettivo-access")).toHaveCount(0);
   await page.getByLabel("Cerca una impostazione").fill("conformita norme");
   await expect(page.getByRole("link", { name: "Apri Applicabilità delle norme" })).toBeVisible();
   await page.getByLabel("Cerca una impostazione").fill("xyzxyz");
@@ -280,7 +280,7 @@ test.describe("in inglese", () => {
     await page.goto("/settings");
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     await expect(page.getByRole("heading", { name: "Configuration", level: 1 })).toBeVisible();
-    await expect(page.getByTestId("obiettivo-people")).toContainText("People and access");
+    await expect(page.getByTestId("obiettivo-access")).toContainText("Access and security");
     await expect(page.getByLabel("Search a setting")).toBeVisible();
     await page.getByLabel("Search a setting").fill("thresholds");
     await expect(page.getByRole("link", { name: "Open DORA thresholds" })).toBeVisible();

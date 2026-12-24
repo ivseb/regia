@@ -179,6 +179,10 @@ export default {
   "work.notifications.phase": "{key} moved from {from} to <b>{to}</b>{by}",
   "work.notifications.approval": "<b>Approval waiting for your decision:</b> {key}, stage {stage}",
   "work.notifications.referent": "You are the team contact for impact {key}{by}",
+  "work.notifications.approval.nobody":
+    "<b>No one can decide</b> the approval of {key}, stage {stage}: say who decides, or decide as administrator",
+  "work.notifications.review.unassigned":
+    "No department gives the “{team}” opinion yet, needed for {key}: <b>say who gives it</b>",
   "work.notifications.review.opened": "New review for team {team}: {key}",
   "work.notifications.review.section": "{actor} assigned you the section “{section}” of {key}",
   "work.notifications.review.submitted": "{key} was sent to team {team}",

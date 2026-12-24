@@ -128,7 +128,7 @@ Le ore seguono le regole del report ore: ognuno vede le proprie, chi guida un te
 Quello che hai visto è **la configurazione di questo esempio**. Ogni organizzazione la adatta senza programmare:
 
 - **Moduli accesi**: chi amministra decide quali aree esistono (Demand, Progetti, Delivery, DevSecOps, Rischi, Architettura…). Un modulo spento sparisce dal menu; i suoi dati si conservano. Dove: **Configurazione** → **Moduli**.
-- **Menu e profili**: il menu e il riquadro «Per Regia sei» seguono i ruoli veri della persona. I ruoli si assegnano e si creano in **Configurazione** → **Persone e accessi** → **Ruoli** ([Responsabili della configurazione](../config-owners.md)).
+- **Menu e profili**: il menu e il riquadro «Per Regia sei» seguono i ruoli veri della persona. I ruoli si assegnano e si creano in **Configurazione** → **Organizzazione** → **Chi può fare che cosa** → **Ruoli** ([Responsabili della configurazione](../config-owners.md)).
 - **Nomi delle fasi e passaggi**: le fasi che vedi nel «Percorso» (Bozza, Triage, Pianificazione…) sono dati del processo e si rinominano o si riordinano in **Configurazione** → **Processi**. Per questo restano in italiano anche con l'interfaccia in inglese.
 - **Avvisi**: chi deve essere avvisato quando una richiesta cambia fase si sceglie nel processo ([Avvisi dell'organizzazione](../org-notices.md)).
 - **Portale**: ciò che chi chiede vede nel portale delle richieste si decide in **Configurazione** → **Portale**.

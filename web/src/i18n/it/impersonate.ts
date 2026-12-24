@@ -15,7 +15,7 @@ export default {
   "impersonate.filter.all": "Tutti i profili",
   "impersonate.list": "Persone che puoi simulare",
   "impersonate.empty": "Nessuna persona corrisponde alla ricerca.",
-  "impersonate.none": "Non ci sono altre persone attive con un accesso. Le aggiungi da Persone e accessi.",
+  "impersonate.none": "Non ci sono altre persone attive con un accesso. Le aggiungi da Persone.",
   "impersonate.enter": "Opera come {name}",
   "impersonate.current": "La stai già simulando",
   "impersonate.current.short": "ci sei ora",

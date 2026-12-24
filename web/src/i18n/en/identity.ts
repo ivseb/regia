@@ -23,7 +23,6 @@ export default {
   "identity.sim.remaining": "Remaining roles including local assignments",
   "identity.sim.beforeRoles": "Item assignments before the change",
   "identity.sim.afterRoles": "Item assignments after the change",
-  "identity.tab": "Company identity",
   "identity.intro":
     "The company IdP (Entra ID, Okta, Kanidm) governs who gets in and which groups they belong to. People who come in this way get no roles, only those of the mapped groups, and see only what they have a role on.",
   "identity.oidcOff":
@@ -47,9 +46,9 @@ export default {
   "identity.claimHelp":
     "The name of the ID token claim with the groups (usually groups). If the IdP sends it only with a dedicated scope, add it to REGIA_OIDC_SCOPES.",
   "identity.saved": "Settings saved.",
-  "identity.groups": "IdP groups",
+  "identity.groups": "Corporate groups",
   "identity.groupsHelp":
-    "An IdP group counts only if it is mapped to a Regia group. The mapped Regia group becomes governed by the IdP: membership can no longer be changed by hand, roles can.",
+    "The groups that arrive from corporate sign-in. One counts only when a Regia group uses it: choose it in the group's page, under People → Groups.",
   "identity.sourceScim": "Source of groups: SCIM (there is an active token). The claim at sign-in is not used.",
   "identity.sourceClaim":
     "Source of groups: the “{claim}” claim at every sign-in. If the claim is missing, groups are left as they are.",
@@ -57,11 +56,9 @@ export default {
   "identity.source.oidc": "seen at sign-in",
   "identity.source.manual": "added by hand",
   "identity.people": { one: "{count} person", other: "{count} people" },
-  "identity.unmapped": "Not mapped: grants nothing.",
-  "identity.mapTo": "Map {group} to a Regia group",
-  "identity.mapToPlaceholder": "Map to a Regia group…",
+  "identity.unmapped": "No Regia group uses it.",
   "identity.forget": "Forget",
-  "identity.forgetConfirm": "Confirm: its mappings are removed",
+  "identity.forgetConfirm": "Confirm: linked groups go back to manual",
   "identity.noGroups":
     "No groups yet: they appear at the first sign-in or the first SCIM sync, or you can add them here.",
   "identity.externalId": "Identifier in the IdP (name or object ID)",
@@ -85,6 +82,5 @@ export default {
   "identity.badge.scim": "from SCIM",
   "identity.badge.suspendedIdp": "suspended by IdP",
   "identity.badge.onlyViewer": "Reader only",
-  "identity.groupManaged": "Group governed by the IdP: membership is changed in the IdP, not here.",
   "identity.confirmToMember": "Confirm: the “Requester” role is removed",
 } satisfies Translation<typeof it>;

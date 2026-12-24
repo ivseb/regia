@@ -18,7 +18,7 @@ After the Mobile app 3.2.0 release, instant payments at Demo S.p.A. stopped for 
 - Risks, incidents and compliance are organization modules and must be switched on. The menu then shows **Risks and incidents** and **Compliance**.
 - Roles: **Incident manager** to manage incidents, **Risk manager** for the risk register, **Compliance officer** for controls. The **Auditor** reads everything and changes nothing.
 - The applications must exist in the catalogue (here "App mobile clienti" and "Modulo pagamenti"), and so must at least one control in Compliance.
-- For the access review you need a closed campaign: whoever manages it creates it under **Configuration → People and access → Access review**.
+- For the access review you need a closed campaign: whoever manages it creates it under **Configuration → Access and security → Access review**.
 - The **DORA** regime is switched on in **Risks and incidents → Configuration**. In the sample organization it is active, which is what you see in the video. If a regime's scheme is not active, classification creates none of its mandatory notifications.
 
 ## The case
@@ -53,7 +53,7 @@ For a bank subject to DORA, an outage like this is not just a technical problem.
 
 15. **Laura opens "Compliance", Controls tab.** Control GRC-6 now answers to a risk and to DORA.
 16. **She opens the control.** She sees its owner, how often it is checked and the valid evidence that supports it.
-17. **Franco opens "Configuration → People and access → Access review".** He reads every campaign without being able to change anything.
+17. **Franco opens "Configuration → Access and security → Access review".** He reads every campaign without being able to change anything.
 18. **He opens the campaign "Q4 access review: channels team".** Every entry was confirmed or revoked, and nothing is left to decide.
 19. **He follows the evidence.** On closing, the outcome became compliance evidence: its code, for example EVI-12, is a link. *Why:* the auditor can follow every result to the record that proves it.
 
@@ -108,7 +108,7 @@ The incident, risk and review shown are **the example's own**. In Regia regimes,
 - **Processes.** Risks and incidents have a process like any element: phases, transitions and rules are changed under **Processes** ([Automations](../../automations.md), in Italian). Rules can react to events such as a risk being accepted or an incident moving on.
 - **Compliance → Catalogs, Applicability, Mapping.** The regulation catalogs are the organization's own: you import them (OSCAL or CSV too), edit and publish them. **Applicability** says which applications and scopes each requirement applies to. **Mapping** ties requirements to controls.
 - **Controls.** Owner, check frequency (on which the validity of evidence depends) and effectiveness belong to the control. For effectiveness, a **rule** says when to propose "effective" or "at risk": a person confirms the system's proposal.
-- **Access review.** Each campaign chooses what to review (roles given to people, group memberships, roles given to groups, external people, or access to applications), the **deadline**, the **reminder frequency** (every 7 days if you leave it), the **default reviewer**, a reviewer per group and what happens to undecided entries at closing: they are kept or revoked. There is no automatic repeat: the cadence (for example every quarter) is the one at which the organization launches campaigns. Whoever manages them holds the **Access manager** role, which you grant under **People and access → Roles**.
+- **Access review.** Each campaign chooses what to review (roles given to people, group memberships, roles given to groups, external people, or access to applications), the **deadline**, the **reminder frequency** (every 7 days if you leave it), the **default reviewer**, a reviewer per group and what happens to undecided entries at closing: they are kept or revoked. There is no automatic repeat: the cadence (for example every quarter) is the one at which the organization launches campaigns. Whoever manages them holds the **Access manager** role, which you grant under **Organization → Who can do what → Roles**.
 - **Who changes these rules.** Changes to the risk matrix, to applicability and to who accepts risks may need another person's approval ([Four eyes](../../four-eyes.md), in Italian). You go back to an earlier version as in [Going back to an earlier version](../../restore-version.md) (in Italian).
 
 Not configurable: the regulations themselves (their texts must be checked against the current ones) and the fact that Regia never sends notifications to the authorities.

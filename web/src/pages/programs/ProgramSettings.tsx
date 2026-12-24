@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { OrganizationNav } from "../organization/OrganizationNav";
+import { PageHeader } from "../../shell";
 import { ProgramSpaces } from "./ProgramSpaces";
 import { Link, useSearch } from "@tanstack/react-router";
 import { programsApi, type Config, type Settings, type Audience } from "../../api/programsApi";
 import { ErrorNote, Loading } from "../../components/ui";
+import { useT } from "../../i18n/react";
 import { Choice, Field, useLabels, grid, panel } from "./Fields";
 import { Assignments } from "./Assignments";
 import { Publication } from "./Publication";
@@ -30,6 +31,7 @@ export function ProgramSettings() {
 function SettingsForm({ params }: { params: { unit?: string; id?: string } }) {
   const q = useQuery({ queryKey: ["programs", "settings"], queryFn: programsApi.settings });
   const l = useLabels();
+  const t = useT();
   const [id, setId] = useState(params.id ?? "");
   const [unit, setUnit] = useState(params.unit);
   const select = (next: string) => {
@@ -40,31 +42,31 @@ function SettingsForm({ params }: { params: { unit?: string; id?: string } }) {
   if (!q.data) return <ErrorNote error={q.error} />;
   const c = q.data.programs.find((x) => x.id === id) ?? empty;
   return (
-    <div className="mx-auto grid max-w-4xl gap-5 px-4 py-6">
-      <OrganizationNav current="programs" />
-      <Link className="text-sm text-accent underline" to="/portal/programs">
-        {l("title")}
-      </Link>
-      <h1 className="m-0 text-2xl font-bold">{l("manage")}</h1>
-      <p className="m-0 text-muted">{l("settingsHelp")}</p>
-      {!!q.data.programs.length && (
-        <Choice
-          optional
-          empty="newProgram"
-          label="program"
-          value={id}
-          set={select}
-          items={q.data.programs.map((x) => ({ ...x, name: x.archived ? x.name + " · " + l("archived") : x.name }))}
+    <>
+      <PageHeader path={t("programs.path")} title={t("programs.manage")} aiuto={t("programs.settingsHelp")} />
+      <div className="grid max-w-4xl gap-5 px-4 pb-10 md:px-7">
+        <Link className="text-sm text-accent underline" to="/portal/programs">
+          {l("title")}
+        </Link>
+        {!!q.data.programs.length && (
+          <Choice
+            optional
+            empty="newProgram"
+            label="program"
+            value={id}
+            set={select}
+            items={q.data.programs.map((x) => ({ ...x, name: x.archived ? x.name + " · " + l("archived") : x.name }))}
+          />
+        )}
+        <Editor
+          key={id + c.revision}
+          c={unit && !c.unit && q.data.units.some((u) => u.id === unit) ? { ...c, unit } : c}
+          settings={q.data}
+          select={select}
         />
-      )}
-      <Editor
-        key={id + c.revision}
-        c={unit && !c.unit && q.data.units.some((u) => u.id === unit) ? { ...c, unit } : c}
-        settings={q.data}
-        select={select}
-      />
-      {id && !c.archived && <Publication key={id} program={c} settings={q.data} />}
-    </div>
+        {id && !c.archived && <Publication key={id} program={c} settings={q.data} />}
+      </div>
+    </>
   );
 }
 

@@ -1,147 +1,77 @@
-// Navigazione dell'area Organizzazione, uguale in tutte le sue pagine: quattro voci (struttura, persone, ruoli,
-// identità aziendale) e, sotto, le schede della voce aperta. Si mostra solo a chi amministra l'organizzazione.
+// Navigazione dell'area Organizzazione, uguale in tutte le sue pagine: organigramma, persone e «Chi può fare che
+// cosa». Sotto la voce aperta stanno le pagine di secondo livello, come i gruppi e il catalogo dei ruoli. Si mostra solo
+// a chi amministra l'organizzazione.
 import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import type { Key } from "../../i18n/core";
 import { useT } from "../../i18n/react";
 import { useMe } from "../../shell";
-import { moduleOn } from "../../modules";
-import { useLabels } from "../programs/Fields";
 import type { AdminTab } from "../admin/Admin";
 
-export type OrgPage = "chart" | "programs" | "reorgs" | AdminTab;
-type Section = "structure" | "people" | "roles" | "identity";
+export type OrgPage = "chart" | AdminTab;
+type Section = "chart" | "people" | "duties";
 
-const SECTION_OF: Record<OrgPage, Section> = {
-  chart: "structure",
-  programs: "structure",
-  reorgs: "structure",
-  members: "people",
-  groups: "people",
-  roles: "roles",
-  duties: "roles",
-  objects: "roles",
-  owners: "roles",
-  identity: "identity",
-  security: "identity",
+const PAGES: Record<Exclude<Section, "chart">, { tab: AdminTab; label: Key }[]> = {
+  people: [
+    { tab: "members", label: "organization.nav.people" },
+    { tab: "groups", label: "settings.admin.tab.gruppi" },
+  ],
+  duties: [
+    { tab: "duties", label: "organization.nav.activities" },
+    { tab: "roles", label: "settings.admin.tab.ruoli" },
+    { tab: "owners", label: "organization.nav.owners" },
+  ],
 };
 
-const mainClass = (on: boolean) =>
-  `shrink-0 pb-2.5 no-underline max-md:pt-3 ${on ? "border-b-2 border-fg font-semibold text-fg" : "text-muted hover:text-fg"}`;
+const mainClass =
+  "shrink-0 pb-2.5 text-muted no-underline hover:text-fg max-md:pt-3 aria-[current=page]:border-b-2 aria-[current=page]:border-fg aria-[current=page]:font-semibold aria-[current=page]:text-fg";
 const subClass =
-  "rounded-lg px-3 py-1.5 no-underline hover:bg-sel aria-[current=page]:bg-sel aria-[current=page]:font-semibold";
-
-function People({ tab, current, children }: { tab: AdminTab; current: OrgPage; children: ReactNode }) {
-  return (
-    <Link
-      className={subClass}
-      to="/settings/people"
-      search={{ tab }}
-      aria-current={current === tab ? "page" : undefined}
-    >
-      {children}
-    </Link>
-  );
-}
+  "rounded-lg px-3 py-1.5 no-underline hover:bg-sel max-md:py-2.5 aria-[current=page]:bg-sel aria-[current=page]:font-semibold";
 
 export function OrganizationNav({ current }: { current: OrgPage }) {
   const t = useT();
-  const me = useMe().data;
-  const l = useLabels();
-  const perms = me?.active_tenant?.permissions ?? [];
-  if (!me || !(perms.includes("*") || perms.includes("tenant.admin"))) return null;
-  const section = SECTION_OF[current];
-  const page = (p: OrgPage) => (current === p ? "page" : undefined);
+  const perms = useMe().data?.active_tenant?.permissions ?? [];
+  if (!perms.includes("*") && !perms.includes("tenant.admin")) return null;
+  const section: Section =
+    current === "chart" ? "chart" : PAGES.people.some((p) => p.tab === current) ? "people" : "duties";
+  const here = (on: boolean) => (on ? "page" : undefined);
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <nav aria-label={t("organization.nav.label")} className="flex flex-wrap gap-x-6 border-b border-hair">
-        <Link
-          to="/settings/organization"
-          className={mainClass(section === "structure")}
-          aria-current={section === "structure" ? "page" : undefined}
-        >
-          {t("organization.nav.structure")}
+        <Link to="/settings/organization" className={mainClass} aria-current={here(section === "chart")}>
+          {t("organization.nav.chart")}
         </Link>
         <Link
           to="/settings/people"
           search={{ tab: "members" }}
-          className={mainClass(section === "people")}
-          aria-current={section === "people" ? "page" : undefined}
+          className={mainClass}
+          aria-current={here(section === "people")}
         >
           {t("organization.nav.people")}
         </Link>
         <Link
           to="/settings/people"
-          search={{ tab: "roles" }}
-          className={mainClass(section === "roles")}
-          aria-current={section === "roles" ? "page" : undefined}
+          search={{ tab: "duties" }}
+          className={mainClass}
+          aria-current={here(section === "duties")}
         >
-          {t("organization.nav.roles")}
-        </Link>
-        <Link
-          to="/settings/people"
-          search={{ tab: "identity" }}
-          className={mainClass(section === "identity")}
-          aria-current={section === "identity" ? "page" : undefined}
-        >
-          {t("organization.nav.identity")}
+          {t("organization.nav.duties")}
         </Link>
       </nav>
-      <nav aria-label={t(`organization.nav.${section}`)} className="flex flex-wrap gap-1 text-sm">
-        {section === "structure" && (
-          <>
-            <Link className={subClass} to="/settings/organization" aria-current={page("chart")}>
-              {l("orgChart")}
+      {section !== "chart" && (
+        <nav aria-label={t(`organization.nav.${section}`)} className="flex flex-wrap gap-1 text-sm">
+          {PAGES[section].map((p) => (
+            <Link
+              key={p.tab}
+              className={subClass}
+              to="/settings/people"
+              search={{ tab: p.tab }}
+              aria-current={here(current === p.tab)}
+            >
+              {t(p.label)}
             </Link>
-            <Link className={subClass} to="/settings/programs" aria-current={page("programs")}>
-              {l("title")}
-            </Link>
-            <Link className={subClass} to="/settings/organization/reorgs" aria-current={page("reorgs")}>
-              {t("reorg.title")}
-            </Link>
-            {moduleOn(me, "architecture") && (
-              <Link className={subClass} to="/architecture" search={{ tab: "team" }}>
-                {l("team")}
-              </Link>
-            )}
-          </>
-        )}
-        {section === "people" && (
-          <>
-            <People tab="members" current={current}>
-              {t("settings.admin.tab.membri")}
-            </People>
-            <People tab="groups" current={current}>
-              {t("settings.admin.tab.gruppi")}
-            </People>
-          </>
-        )}
-        {section === "roles" && (
-          <>
-            <People tab="roles" current={current}>
-              {t("organization.nav.catalog")}
-            </People>
-            <People tab="duties" current={current}>
-              {t("whoDoesWhat.tab")}
-            </People>
-            <People tab="objects" current={current}>
-              {t("settings.admin.tab.objects")}
-            </People>
-            <People tab="owners" current={current}>
-              {t("settings.admin.tab.owners")}
-            </People>
-          </>
-        )}
-        {section === "identity" && (
-          <>
-            <People tab="identity" current={current}>
-              {t("organization.nav.idp")}
-            </People>
-            <People tab="security" current={current}>
-              {t("settings.admin.tab.sicurezza")}
-            </People>
-          </>
-        )}
-      </nav>
+          ))}
+        </nav>
+      )}
     </div>
   );
 }

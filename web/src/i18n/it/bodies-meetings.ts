@@ -60,7 +60,7 @@ export default {
   "bodies.form.typeChoose": "Scegli il tipo",
   "bodies.form.typeMissing": "Scegli il tipo dell'organo: se nessuno va bene, «Altro organo».",
   "bodies.form.nameMissing": "Scrivi il nome dell'organo.",
-  "bodies.form.chairMissing": "Scegli il presidente: ogni organo ne ha uno.",
+  "bodies.form.assignLater": "Da assegnare",
 
   // Assenza di chi ha un ruolo nell'organo
   "bodies.assente.presidente":

@@ -63,17 +63,17 @@ export default {
   "settings.story.rules.item": { one: "{name}: {count} requisito", other: "{name}: {count} requisiti" },
   "settings.story.todo.title": "Che cosa dovrai completare tu",
   "settings.story.todo.text":
-    "Nomi, comitati e uffici sono una proposta: si rinominano, si cambiano e si tolgono. Ti guidiamo nei prossimi passi.",
+    "Nomi, comitati e pareri sono una proposta: si rinominano, si cambiano e si tolgono. Ti guidiamo nei prossimi passi.",
   "settings.story.todo.simple": "Ti guidiamo nei prossimi passi. Puoi anche fermarti qui.",
   "settings.story.todo.bodies": {
-    one: "{count} comitato, dove per ora ci sei solo tu: {names}",
-    other: "{count} comitati, dove per ora ci sei solo tu: {names}",
+    one: "{count} comitato, ancora senza persone: {names}",
+    other: "{count} comitati, ancora senza persone: {names}",
   },
   "settings.story.todo.offices": {
-    one: "{count} ufficio che dà pareri, per ora vuoto: {names}",
-    other: "{count} uffici che danno pareri, per ora vuoti: {names}",
+    one: "{count} parere, da affidare a un tuo reparto: {names}",
+    other: "{count} pareri, da affidare ai tuoi reparti: {names}",
   },
-  "settings.story.todo.noBodies": "Nessun comitato e nessun ufficio: li aggiungi solo se ti servono",
+  "settings.story.todo.noBodies": "Nessun comitato e nessun parere: li aggiungi solo se ti servono",
   "settings.story.todo.people": "Le persone, i reparti e il budget",
   "settings.story.todo.alone": "Le altre persone, solo se non lavori per conto tuo",
   "settings.story.all": "Vedi l'elenco completo, per argomento",

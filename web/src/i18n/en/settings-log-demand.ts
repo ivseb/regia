@@ -72,6 +72,7 @@ export default {
   "settings.audit.action.review_team.create": "Review team created",
   "settings.audit.action.review_team.update": "Review team changed",
   "settings.audit.action.review_type.create": "Review type created",
+  "settings.audit.action.advice_area.update": "Who gives an opinion changed",
   "settings.audit.action.review_type.update": "Review type changed",
   "settings.audit.action.questionnaire.draft": "Questionnaire draft saved",
   "settings.audit.action.questionnaire.discard": "Questionnaire draft discarded",

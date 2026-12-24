@@ -52,7 +52,7 @@ export default {
   "bodies.form.typeChoose": "Choose the type",
   "bodies.form.typeMissing": "Choose the body's type: if none fits, “Other body”.",
   "bodies.form.nameMissing": "Write the name of the board.",
-  "bodies.form.chairMissing": "Choose the chair: every board has one.",
+  "bodies.form.assignLater": "To be assigned",
 
   "bodies.assente.presidente": "away until {date}: {name} covers their approvals, but does not chair the meetings",
   "bodies.assente.secretary": "away until {date}: {name} covers their approvals, but does not take the minutes",

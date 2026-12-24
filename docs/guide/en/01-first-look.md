@@ -128,7 +128,7 @@ Hours follow the rules of the hours report: everyone sees their own, team leads 
 What you saw is **this example's configuration**. Every organisation adapts it, without programming:
 
 - **Modules on**: administrators decide which areas exist (Demand, Projects, Delivery, DevSecOps, Risks, Architecture…). A module that is off disappears from the menu; its data is kept. Where: **Configuration** → **Modules**.
-- **Menu and profiles**: the menu and the «In Regia you are» box follow the person's real roles. Roles are assigned and created in **Configuration** → **People and access** → **Roles** ([Configuration owners](../../config-owners.md), in Italian).
+- **Menu and profiles**: the menu and the «In Regia you are» box follow the person's real roles. Roles are assigned and created in **Configuration** → **Organization** → **Who can do what** → **Roles** ([Configuration owners](../../config-owners.md), in Italian).
 - **Phase names and transitions**: the phases you see in the «Path» (Bozza, Triage, Pianificazione…) are process data, renamed or reordered in **Configuration** → **Processes**. That is why they stay in Italian even with the English interface.
 - **Notices**: who is told when a request changes phase is chosen in the process ([Organisation notices](../../org-notices.md), in Italian).
 - **Portal**: what requesters see in the request portal is decided in **Configuration** → **Portal**.

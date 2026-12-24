@@ -181,7 +181,8 @@ export function Governance() {
                 <OwnerLine area="governance" kind="governance_body" objectKey={b.id} />
                 <div className="flex flex-wrap gap-x-5 gap-y-0.5 text-[12.5px]">
                   <span>
-                    <span className="text-muted">{t("work.governance.chair")}</span> {b.chair ?? "—"}
+                    <span className="text-muted">{t("work.governance.chair")}</span>{" "}
+                    {b.chair ?? <span className="text-flag">{t("bodies.form.assignLater")}</span>}
                     <Assenza away={b.chair_away} role="chair" />
                   </span>
                   <span>
@@ -523,7 +524,7 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
   // il tipo di un organo nuovo parte vuoto e si sceglie (salvare lo chiede): «Altro organo» è un tipo come gli altri,
   // non il valore che resta quando nessuno ha guardato il campo.
   const [kind, setKind] = useState(body?.kind ?? "");
-  const [missing, setMissing] = useState<"name" | "chair" | "kind" | null>(null);
+  const [missing, setMissing] = useState<"name" | "kind" | null>(null);
   const [chair, setChair] = useState(body?.chair_id ?? "");
   const [secretary, setSecretary] = useState(body?.secretary_id ?? "");
   const [quorum, setQuorum] = useState(body?.quorum != null ? String(body.quorum) : "");
@@ -574,12 +575,10 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
       onSubmit={(e) => {
         e.preventDefault();
         // L'errore sta sotto il campo (non nel fumetto del browser, che compare lontano dal pulsante).
-        const manca = !name.trim() ? "name" : !chair ? "chair" : !kind ? "kind" : null;
+        const manca = !name.trim() ? "name" : !kind ? "kind" : null;
         setMissing(manca);
         if (manca) {
-          document
-            .getElementById(manca === "name" ? "organo-nome" : manca === "chair" ? "organo-presidente" : "organo-tipo")
-            ?.focus();
+          document.getElementById(manca === "name" ? "organo-nome" : "organo-tipo")?.focus();
           return;
         }
         save.mutate();
@@ -643,27 +642,16 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
           />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">
-            {t("work.governance.chair")}{" "}
-            <span className="font-normal normal-case text-muted">· {t("bodies.form.obbligatorio")}</span>
-          </span>
+          <span className="label">{t("work.governance.chair")}</span>
           <EntitySelect
             id="organo-presidente"
             kind="member"
             filter={(o) => !o.requester}
-            noneLabel="—"
+            noneLabel={t("bodies.form.assignLater")}
             className="field"
-            required
-            aria-invalid={missing === "chair" || undefined}
-            aria-describedby={missing === "chair" ? "organo-presidente-err" : undefined}
             value={chair}
-            onChange={(v) => (setChair(v), setMissing(null))}
+            onChange={setChair}
           />
-          {missing === "chair" && (
-            <span id="organo-presidente-err" role="alert" className="text-[12.5px] text-danger">
-              {t("bodies.form.chairMissing")}
-            </span>
-          )}
         </label>
         <label className="flex flex-col gap-1">
           <span className="label">{t("work.governance.secretary")}</span>

@@ -29,7 +29,7 @@ export default {
   "shell.nav.gate": "Release gates",
   "shell.nav.vulnCfg": "Vulnerability rules",
   "shell.nav.policy": "Pipeline policy",
-  "shell.nav.people": "People and access",
+  "shell.nav.people": "People",
   "shell.nav.modules": "Modules",
   "shell.nav.webhook": "Webhooks",
   "shell.nav.audit": "Audit log",

@@ -5,7 +5,8 @@ import { queryString } from "../http";
 import { call, type Definition, type FactInfo } from "./";
 import type { PolicyDetail } from "./whoApprovesApi";
 
-export type StepKey = "start" | "modules" | "people" | "team" | "bodies" | "budget" | "regulations" | "code" | "trial";
+export type StepKey =
+  "start" | "modules" | "people" | "team" | "advice" | "bodies" | "budget" | "regulations" | "code" | "trial";
 
 export type SetupStep = {
   key: StepKey;

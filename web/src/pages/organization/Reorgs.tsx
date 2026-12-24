@@ -5,7 +5,7 @@ import { ErrorNote } from "../../components/ui";
 import { PageHeader } from "../../shell";
 import { useT } from "../../i18n/react";
 import { fmtDate } from "../../i18n/format";
-import { OrganizationNav } from "./OrganizationNav";
+import { Link } from "@tanstack/react-router";
 import { ReorgEditor } from "./ReorgEditor";
 import { ReorgPreview } from "./ReorgPreview";
 
@@ -30,7 +30,9 @@ export function Reorgs() {
         }
       />
       <div className="flex max-w-[1100px] flex-col gap-4 px-4 pb-10 md:px-7">
-        <OrganizationNav current="reorgs" />
+        <Link to="/settings/organization" className="self-start text-sm text-accent underline max-md:py-2.5">
+          {t("organization.nav.back")}
+        </Link>
         <ErrorNote error={list.error} />
         {items.length === 0 && !list.isLoading && <p className="text-sm text-muted">{t("reorg.none")}</p>}
         <ul className="grid gap-2">

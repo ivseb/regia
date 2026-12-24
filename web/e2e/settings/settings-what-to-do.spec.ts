@@ -18,7 +18,7 @@ test("l'amministratore trova «Cosa vuoi fare?» e la ricerca capisce i sinonimi
   await expect(cosa.getByTestId("domanda-riprendi")).toContainText("Riprendi");
   // Viene prima dell'elenco per obiettivo.
   const above = await cosa.boundingBox();
-  const persone = await page.getByTestId("obiettivo-people").boundingBox();
+  const persone = await page.getByTestId("obiettivo-organization").boundingBox();
   expect(above!.y).toBeLessThan(persone!.y);
   // Nessuna voce in sola lettura per chi ha tutti i permessi.
   await expect(page.getByText("sola lettura", { exact: true })).toHaveCount(0);
@@ -123,14 +123,14 @@ test("sul telefono (375 px) i gruppi dell'indice partono chiusi e la ricerca li 
   await page.goto("/settings");
   // Sei domande e «Altre N domande»; i gruppi sono intestazioni con il numero di voci.
   await expect(page.getByRole("region", { name: "Cosa vuoi fare?" }).getByRole("listitem")).toHaveCount(6);
-  const persone = page.getByTestId("obiettivo-people").getByRole("button", { expanded: false });
+  const persone = page.getByTestId("obiettivo-organization").getByRole("button", { expanded: false });
   await expect(persone).toBeVisible();
   await expect(persone).toContainText(/\d+ impostazion/);
-  await expect(page.getByRole("link", { name: /^Apri Persone, ruoli e gruppi/ })).toBeHidden();
+  await expect(page.getByRole("link", { name: /^Apri Persone/ })).toBeHidden();
   await expectNoHorizontalScroll(page);
   // Toccandolo si apre.
   await persone.click();
-  await expect(page.getByRole("link", { name: /^Apri Persone, ruoli e gruppi/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Apri Persone/ })).toBeVisible();
   // Cercando si aprono da soli i gruppi con risultati.
   await page.getByLabel("Cerca una impostazione").fill("webhook");
   await expect(page.getByRole("link", { name: "Apri Webhook" })).toBeVisible();

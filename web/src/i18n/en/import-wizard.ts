@@ -200,7 +200,7 @@ export default {
   "import.role.custom": "field: ",
   "import.people": "People",
   "import.peopleNote":
-    "They're matched by email, name, or username. {missing}invite them (People and access) or assign the work to the “imported” member; comments and hours from people without a member keep the “imported from” note.",
+    "They're matched by email, name, or username. {missing}invite them (People) or assign the work to the “imported” member; comments and hours from people without a member keep the “imported from” note.",
   "import.peopleMissing": "{count} without a match: ",
   "import.personSource": "Source person",
   "import.member": "Member",
@@ -213,7 +213,7 @@ export default {
   "import.inviteEmailPh": "email",
   "import.invite": "Invite",
   "import.cancel": "Cancel",
-  "import.inviteNote": "Gets the “editor” role; the invitation link is in People and access.",
+  "import.inviteNote": "Gets the “editor” role; the invitation link is in People.",
   "import.newField": "new field…",
   "import.existingFields": "Existing fields",
   "import.multiple": ", multiple",

@@ -11,7 +11,7 @@ import { ErrorNote, Loading, SectionTitle } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { Trans } from "../../i18n/Trans";
 import { ImportPage } from "./Import";
-import { ImportCsv as OrgImport } from "../budget/OrgConfig";
+import { OrgImport } from "../organization/OrgImport";
 import { ImportTab as CostsImport } from "../finance/Finance";
 import { csvModel, downloadCsv, type CsvKind } from "../../configHub/csvModels";
 

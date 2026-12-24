@@ -47,7 +47,7 @@ export default {
   "projects.mandati.close": "Hide checks",
   "projects.mandati.rules": "Organization rules",
   "projects.mandati.guidance":
-    "Resolve staffing gaps before enabling restrictions. Rules apply to new actions. Check assignments in People and access.",
+    "Resolve staffing gaps before enabling restrictions. Rules apply to new actions. Check assignments in People.",
   "projects.mandati.mandates":
     "Require explicit grants for global planning, DevSecOps settings and requirements administration",
   "projects.mandati.coverage":

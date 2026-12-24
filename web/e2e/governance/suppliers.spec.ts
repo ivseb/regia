@@ -320,16 +320,14 @@ test("incarico personale a termine, riconsegna e rapporto approvato sul change",
   }
 });
 
-test("il fornitore compare nella struttura e si gestisce nella sua scheda", async ({ page }) => {
+test("i fornitori non stanno nell'organigramma: un collegamento porta al loro elenco", async ({ page }) => {
   await login(page, "admin");
   const name = uniq("Fornitore in struttura");
-  const supplier = await call<{ id: string }>(page.request, "POST", "/api/v1/suppliers", { name });
+  await call(page.request, "POST", "/api/v1/suppliers", { name });
   await page.goto("/settings/organization");
-  const link = page.getByRole("link", { name: `Apri la scheda del fornitore ${name}: persone e affidamenti` });
-  await expect(link).toBeVisible();
-  // Dall'organigramma il fornitore non si modifica né si sposta: c'è solo il collegamento alla sua scheda.
-  await expect(page.getByRole("button", { name: new RegExp(`${name}$`) })).toHaveCount(0);
-  await link.click();
-  await expect(page).toHaveURL(new RegExp(`/settings/suppliers\\?sel=${supplier.id}`));
-  await expect(page.getByTestId("pannello-fornitore").getByRole("heading", { name })).toBeVisible();
+  await expect(page.locator("[data-unit]").first()).toBeVisible();
+  await expect(page.locator(`[data-unit="${name}"]`)).toHaveCount(0);
+  await page.getByRole("link", { name: /^\d+ fornitor/ }).click();
+  await expect(page).toHaveURL(/\/settings\/suppliers/);
+  await expect(page.getByText(name).first()).toBeVisible();
 });

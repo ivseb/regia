@@ -1,4 +1,4 @@
-// Identità aziendale: Configurazione → Persone e accessi → Identità aziendale (OIDC, gruppi dell'IdP, SCIM).
+// Identità aziendale: Configurazione → Accesso e sicurezza → Accesso aziendale (OIDC, gruppi dell'IdP, SCIM).
 import type { Source } from "../types";
 
 export default {
@@ -22,7 +22,6 @@ export default {
   "identity.sim.remaining": "Ruoli che rimangono, anche se assegnati localmente",
   "identity.sim.beforeRoles": "Incarichi sugli oggetti prima della variazione",
   "identity.sim.afterRoles": "Incarichi sugli oggetti dopo la variazione",
-  "identity.tab": "Identità aziendale",
   "identity.intro":
     "Gli ingressi e i gruppi li governa l'IdP aziendale (Entra ID, Okta, Kanidm). Chi entra da qui non riceve ruoli: solo quelli dei gruppi mappati, e vede soltanto ciò su cui ha un ruolo.",
   "identity.oidcOff":
@@ -46,9 +45,9 @@ export default {
   "identity.claimHelp":
     "Il nome del claim dell'ID token con i gruppi (di solito groups). Se l'IdP lo manda solo con uno scope dedicato, aggiungilo a REGIA_OIDC_SCOPES.",
   "identity.saved": "Impostazioni salvate.",
-  "identity.groups": "Gruppi dell'IdP",
+  "identity.groups": "Gruppi aziendali",
   "identity.groupsHelp":
-    "Un gruppo dell'IdP conta solo se è mappato su un gruppo di Regia. Il gruppo di Regia mappato diventa governato dall'IdP: l'appartenenza non si cambia più a mano, i ruoli sì.",
+    "I gruppi che arrivano dall'accesso aziendale. Uno conta solo quando un gruppo di Regia lo usa: lo si sceglie nella scheda del gruppo, in Persone → Gruppi.",
   "identity.sourceScim": "Fonte dei gruppi: SCIM (c'è un token attivo). Il claim al login non si usa.",
   "identity.sourceClaim":
     "Fonte dei gruppi: il claim «{claim}» a ogni accesso. Se il claim manca, i gruppi non si toccano.",
@@ -56,11 +55,9 @@ export default {
   "identity.source.oidc": "visto al login",
   "identity.source.manual": "scritto a mano",
   "identity.people": { one: "{count} persona", other: "{count} persone" },
-  "identity.unmapped": "Non mappato: non dà nulla.",
-  "identity.mapTo": "Mappa {group} su un gruppo di Regia",
-  "identity.mapToPlaceholder": "Mappa su un gruppo di Regia…",
+  "identity.unmapped": "Nessun gruppo di Regia lo usa.",
   "identity.forget": "Dimentica",
-  "identity.forgetConfirm": "Conferma: le mappature cadono",
+  "identity.forgetConfirm": "Conferma: i gruppi collegati tornano a mano",
   "identity.noGroups":
     "Nessun gruppo ancora: compaiono al primo accesso o dalla prima sincronizzazione SCIM, oppure scrivili qui.",
   "identity.externalId": "Identificativo nell'IdP (nome o object ID)",
@@ -84,6 +81,5 @@ export default {
   "identity.badge.scim": "da SCIM",
   "identity.badge.suspendedIdp": "sospeso dall'IdP",
   "identity.badge.onlyViewer": "solo Lettore",
-  "identity.groupManaged": "Gruppo governato dall'IdP: l'appartenenza si cambia nell'IdP, non qui.",
   "identity.confirmToMember": "Conferma: il ruolo «Richiedente» si toglie",
 } satisfies Source;

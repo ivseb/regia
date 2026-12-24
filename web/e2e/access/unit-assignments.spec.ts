@@ -13,8 +13,8 @@ test("an administrator assigns a role on a unit with a reason and revokes it", a
   const person = items.find((m) => m.id !== me.active_tenant!.member_id)!;
 
   await page.goto("/settings/organization");
-  const chart = page.getByRole("region", { name: "Organigramma", exact: true });
-  await chart.getByRole("button", { name: new RegExp(name) }).click();
+  await page.locator(`[data-unit="${name}"]`).click();
+  const chart = page.getByRole("region", { name, exact: true });
   const section = chart.getByRole("region", { name: "Incarichi" });
   await expect(section.getByText("Nessun incarico su quest'unità.")).toBeVisible();
   await section.getByRole("button", { name: "Assegna un incarico" }).click();
@@ -51,7 +51,8 @@ test("the unit form sets who sees its work and the role of its members", async (
   const name = uniq("Reparto canali");
   const unit = await call<{ id: string }>(page.request, "POST", "/api/v1/org/units", { name, kind: "department" });
   await page.goto("/settings/organization");
-  await page.getByRole("button", { name: `Modifica ${name}` }).click();
+  await page.locator(`[data-unit="${name}"]`).click();
+  await page.getByRole("button", { name: "Modifica", exact: true }).click();
   const form = page.getByRole("form", { name: `Modifica ${name}` });
   await scegli(form.getByRole("combobox", { name: "Chi non ha incarichi vede" }), "Tutto, in lettura");
   await expect(form).toContainText("Tutti gli interni leggono il lavoro dell'unità");
@@ -82,10 +83,10 @@ test("a unit manager without administration finds Organization and gives a deleg
 
   await login(page, "lead");
   await page.goto("/settings");
-  await page.getByText("Organigramma e persone", { exact: true }).click();
+  await page.getByRole("link", { name: "Apri Organigramma" }).click();
   await expect(page).toHaveURL(/\/settings\/organization/);
-  const chart = page.getByRole("region", { name: "Organigramma", exact: true });
-  await chart.getByRole("button", { name: new RegExp(name) }).click();
+  await page.locator(`[data-unit="${name}"]`).click();
+  const chart = page.getByRole("region", { name, exact: true });
   await expect(chart.getByRole("button", { name: "Modifica" })).toHaveCount(0);
   const section = chart.getByRole("region", { name: "Incarichi" });
   await expect(section).toContainText("Puoi assegnare i ruoli delegabili");

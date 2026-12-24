@@ -46,8 +46,8 @@ test("nelle impostazioni si può saltare a un gruppo e annullare la ricerca da t
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/settings");
   await page.getByRole("combobox", { name: "Vai alla sezione" }).click();
-  await page.getByRole("option", { name: /Persone e accessi/ }).click();
-  const button = page.getByTestId("obiettivo-people").getByRole("heading").getByRole("button");
+  await page.getByRole("option", { name: /Accesso e sicurezza/ }).click();
+  const button = page.getByTestId("obiettivo-access").getByRole("heading").getByRole("button");
   await expect(button).toHaveAttribute("aria-expanded", "true");
   await expect(button).toBeFocused();
   const search = page.locator(".ux-finder").getByRole("searchbox");

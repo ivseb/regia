@@ -3,16 +3,14 @@ import type { Translation } from "../types";
 import type it from "../it/whoDoesWhat";
 
 export default {
-  "whoDoesWhat.question": "Who can perform a task? What tasks does a person handle?",
-  "whoDoesWhat.explore": "Search by task or person",
-  "whoDoesWhat.findTask": "Task, module or role",
+  "whoDoesWhat.findTask": "Activity",
   "whoDoesWhat.findPerson": "Person’s name",
-  "whoDoesWhat.onlyGaps": "Only unassigned blocking tasks",
-  "whoDoesWhat.results": "Matching tasks · {n}",
+  "whoDoesWhat.onlyGaps": "Only those that stop the work",
+  "whoDoesWhat.results": "Activities found · {n}",
   "whoDoesWhat.clear": "Clear filters",
-  "whoDoesWhat.tab": "Who does what",
+  "whoDoesWhat.tab": "Who can do what",
   "whoDoesWhat.intro":
-    "For each module that is on, the everyday actions and who does them today with a role of their own. As an administrator you can do anything on your authority, but the work must not depend on you: where nobody is there, assign the role to a person or a group.",
+    "For each activity, who can do it today. Where there is nobody it stays with you, the administrator: choose a person or a group.",
   "whoDoesWhat.gaps": {
     one: "{count} action that stops the work has nobody but the administrators.",
     other: "{count} actions that stop the work have nobody but the administrators.",
@@ -22,7 +20,7 @@ export default {
   "whoDoesWhat.modulesLink": "Modules",
   "whoDoesWhat.moduleTitle": "Who will work in “{name}”?",
   "whoDoesWhat.moduleHint":
-    "The module is on. Nobody has the role for these actions yet: assign it now or later from People → Who does what.",
+    "The module is on. Nobody has the role for these actions yet: assign it now or later from Organization → Who can do what.",
   "whoDoesWhat.nobodyBlocking": "Nobody: the work stops",
   "whoDoesWhat.nobodyAdvised": "Nobody: left to the administrators",
   "whoDoesWhat.people": { one: "{count} person", other: "{count} people" },
@@ -33,11 +31,10 @@ export default {
   "whoDoesWhat.pm.how":
     'The project manager is not an organization role: you choose it in each project. To work on one, a person needs the "Editor" role (or another that lets them edit items).',
   "whoDoesWhat.pm.link": "Go to projects",
-  "whoDoesWhat.roles": "With the role {roles}.",
   "whoDoesWhat.noRoles": "No role grants this permission.",
   "whoDoesWhat.createRole": "Create a role",
-  "whoDoesWhat.assign": "Assign the role",
-  "whoDoesWhat.assignMore": "Assign it to someone else",
+  "whoDoesWhat.assign": "Choose who does it",
+  "whoDoesWhat.assignMore": "Add someone",
   "whoDoesWhat.form.role": "Role",
   "whoDoesWhat.form.who": "To whom",
   "whoDoesWhat.form.whoRole": "Who gets the role “{role}”",

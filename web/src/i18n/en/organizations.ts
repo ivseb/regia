@@ -31,19 +31,19 @@ export default {
 
   "organizations.persone.title": "How to bring people in",
   "organizations.persone.passo1": "Enter the organization with “Enter”.",
-  "organizations.persone.passo2": "Open Configuration → People and access.",
+  "organizations.persone.passo2": "Open Configuration → Organization → People.",
   "organizations.persone.passo3":
     "Press “Add person”, choose “Invite”, write the email and the role: the person receives a link to sign in.",
   "organizations.persone.nota":
     "Anyone who already has an account on this instance keeps it: with the same email they also join the new organization and switch between them from the menu at the top.",
-  "organizations.persone.vai": "Enter and open People and access",
+  "organizations.persone.vai": "Enter and open People",
 
   "organizations.invitation.inviato": "Invitation emailed to {email}.",
   "organizations.invitation.copy":
     "Invitation ready for {email}: this instance does not send email, so copy the link and hand it over yourself.",
   "organizations.invitation.link": "Invitation link",
   "organizations.invitation.errore":
-    "The organization was created, but inviting the other administrator failed: you can retry from People and access.",
+    "The organization was created, but inviting the other administrator failed: you can retry from People.",
 
   "organizations.elenco.title": "Organizations on this instance",
   "organizations.elenco.persone": { one: "{count} person", other: "{count} people" },
@@ -95,6 +95,6 @@ export default {
   "organizations.elenco.nonMember": "You are not a member",
   "organizations.enterExOfficio": "Enter as administrator",
   "organizations.automatically.effect":
-    "Entering makes you a member with the administrator role: you will appear in People and access and in the organization's audit log.",
+    "Entering makes you a member with the administrator role: you will appear in People and in the organization's audit log.",
   "organizations.altre": "Others (you join as administrator)",
 } satisfies Translation<typeof it>;

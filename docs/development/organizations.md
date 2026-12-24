@@ -48,7 +48,7 @@ La sospensione non cancella niente: i dati restano, ma nessuno entra finché non
 - Link «Gestisci organizzazioni» sotto il selettore dell'organizzazione nella shell, solo per il superamministratore. Il selettore resta com'è (compare con più di un tenant).
 - Pagina «Organizzazioni» (`web/src/pages/admin/Organizations.tsx`, `web/src/api/organizationsApi.ts`): modulo (nome, identificativo proposto dal nome, lingua con il selettore comune, valuta base, altro amministratore facoltativo) ed elenco.
 - Ogni riga mostra lo stato (Attiva/Sospesa) e le azioni «Rinomina» (modifica in linea), «Sospendi» (con conferma che spiega l'effetto) e «Riattiva». Una sospesa ha anche «Elimina» (`OrganizationDelete.tsx`): spiega che cosa va via e che cosa resta e chiede di riscrivere l'identificativo. Sotto l'elenco, se ce ne sono, le organizzazioni eliminate. «Entra» non compare per una sospesa; per l'organizzazione in cui si sta lavorando «Sospendi» è sostituito da una nota.
-- Dopo la creazione: «Entra» cambia organizzazione e porta a «Inizia da qui» (nella lingua scelta); un riquadro spiega i tre passi per mettere dentro le persone (Configurazione → Persone e accessi → «Aggiungi persona» → «Invita») con il pulsante «Entra e apri Persone e accessi».
+- Dopo la creazione: «Entra» cambia organizzazione e porta a «Inizia da qui» (nella lingua scelta); un riquadro spiega i tre passi per mettere dentro le persone (Configurazione → Organizzazione → Persone → «Aggiungi persona» → «Invita») con il pulsante «Entra e apri Persone e accessi».
 
 ## Il superamministratore entra in ogni organizzazione
 

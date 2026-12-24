@@ -93,7 +93,7 @@ const { docs, assets: docAssets } = loadDocs();
 // nuova che non è in nessun gruppo finisce in «Altre guide», in fondo: va aggiunta qui.
 const GUIDE_GROUPS = [
   ["start", ["how-it-works", "whats-new", "operations", "import"]],
-  ["access", ["corporate-identity", "access-review", "config-owners", "four-eyes", "admin-ex-officio", "impersonate-user", "changelog", "confidentiality"]],
+  ["access", ["organization-chart", "corporate-identity", "access-review", "config-owners", "four-eyes", "admin-ex-officio", "impersonate-user", "changelog", "confidentiality"]],
   ["ai", ["ai", "ai-mcp"]],
   ["process", ["approvals", "assessments", "automations", "ready-actions", "restore-version", "org-notices", "company-calendar"]],
   ["devsecops", ["devsecops", "security-posture", "releases", "test-management", "vulnerabilities", "vulnerability-prep", "pipeline-integration", "renovate-integration", "devsecops-api"]],
@@ -109,6 +109,7 @@ const GUIDE_BLURB = {
   novita: "Che cosa è cambiato, dal più recente.",
   operativo: "Backup, ripristino, aggiornamenti, chiavi e controlli di salute.",
   import: "Portare in Regia progetti da Jira, YouTrack o un foglio di calcolo.",
+  "organization-chart": "Reparti, responsabili e chi dà i pareri: a mano o da un file.",
   "corporate-identity": "Accesso con il login aziendale, gruppi dell'IdP e SCIM.",
   "access-review": "Campagne di revisione, scadenze e accessi alle applicazioni.",
   "config-owners": "Chi configura cosa: responsabili per area e per oggetto, permessi dei requisiti e di DevSecOps.",

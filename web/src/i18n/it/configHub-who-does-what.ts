@@ -56,23 +56,23 @@ export default {
   "configHub.accessObject.reason.delegation": "In sostituzione di",
   "configHub.accessObject.reason.independent": "Serve una firma indipendente",
   "configHub.accessObject.reason.matrix": "Matrice accessibile",
-  "configHub.indice.e.people.short": "Persone",
   "configHub.indice.e.roles.t": "Ruoli",
   "configHub.indice.e.roles.d": "Confronta i permessi e configura i ruoli dell’organizzazione.",
   "configHub.indice.e.roles.alias": "ruolo, permessi, autorizzazioni, profili, privilegi",
   "configHub.indice.e.groups.t": "Gruppi",
-  "configHub.indice.e.groups.d": "Gestisci appartenenze, gerarchie e ruoli ereditati.",
+  "configHub.indice.e.groups.d": "Chi fa lo stesso lavoro, scelto a mano o da un gruppo aziendale.",
   "configHub.indice.e.groups.alias": "gruppo, appartenenze, gruppi vuoti, gerarchia",
-  "configHub.indice.e.objectAccess.t": "Accesso a un oggetto",
-  "configHub.indice.e.objectAccess.d": "Verifica la visibilità di un elemento e i ruoli assegnati sugli oggetti.",
+  "configHub.indice.e.objectAccess.t": "Ruoli sui singoli elementi",
+  "configHub.indice.e.objectAccess.d":
+    "Sponsor, referente e gli altri incarichi che si danno su una richiesta o un progetto. Verifica chi vede un elemento.",
   "configHub.indice.e.objectAccess.alias":
     "visibilità, chi vede cosa, chi può vedere, diritti effettivi, accesso oggetto, ruoli sugli oggetti",
   "configHub.indice.e.chiFaCosa.alias": "chi può approvare, chi approva, chi può firmare, approvatori, incarichi",
   "configHub.indice.e.collegamenti.alias":
     "GitHub Actions, workflow, CLI, collegare pipeline, collegare una pipeline, regia-ci",
-  "configHub.indice.e.chiFaCosa.t": "Chi fa cosa",
+  "configHub.indice.e.chiFaCosa.t": "Chi può fare che cosa",
   "configHub.indice.e.chiFaCosa.d":
-    "Per ogni modulo acceso, le azioni di tutti i giorni e chi le fa: dove non c'è nessuno a parte te, assegni il ruolo da lì.",
+    "Le attività di tutti i giorni e chi le può fare. Dove non c'è nessuno, lo scegli da lì.",
   "configHub.indice.e.chiFaCosa.k":
     "copertura ruoli ruolo scoperto vuoti nessuno tester responsabile chi può assegnare permessi compiti",
 } satisfies Source;

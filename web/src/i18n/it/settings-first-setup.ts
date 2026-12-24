@@ -48,6 +48,11 @@ export default {
     other: "{count} persone oltre a te, ma {gaps} compiti non hanno ancora nessuno.",
   },
   "settings.setup.reason.uncovered_roles.action": "Assegna i compiti",
+  "settings.setup.reason.unassigned": {
+    one: "{count} parere non ha ancora chi lo dà.",
+    other: "{count} pareri non hanno ancora chi li dà.",
+  },
+  "settings.setup.reason.unassigned.action": "Scegli chi li dà",
   "settings.setup.reason.unstaffed": {
     one: "{count} comitato ha meno di due persone.",
     other: "{count} comitati hanno meno di due persone.",
@@ -84,6 +89,13 @@ export default {
   "settings.setup.step.team.done": { one: "{count} team.", other: "{count} team." },
   "settings.setup.step.team.action": "Disegna l'organigramma",
   "settings.setup.step.team.review": "Vedi l'organigramma",
+  "settings.setup.step.advice.title": "Chi dà i pareri",
+  "settings.setup.step.advice.why":
+    "Sicurezza, architettura, privacy e gli altri pareri che una richiesta può chiedere: li dà un tuo reparto, oppure non ti servono.",
+  "settings.setup.step.advice.todo": "Nessun parere.",
+  "settings.setup.step.advice.done": { one: "{count} parere, con chi lo dà.", other: "{count} pareri, con chi li dà." },
+  "settings.setup.step.advice.action": "Scegli chi li dà",
+  "settings.setup.step.advice.review": "Vedi chi li dà",
   "settings.setup.step.bodies.title": "Chi approva e comitati",
   "settings.setup.step.bodies.why":
     "Chi decide sulle richieste, sui rischi e sulle modifiche, e chi siede in ogni comitato.",

@@ -1082,6 +1082,7 @@ export default {
     "Si verifica da solo quando una pipeline invia un rilascio dell'applicazione con questo controllo superato in modalità block (DevSecOps); altrimenti verifica chi è indicato, con l'evidenza.",
   "governance.requirements.solo": "Solo {application} ({impact_key})",
   "governance.requirements.team": "Team",
+  "governance.requirements.unassigned": "{area}: da assegnare a un reparto",
   "governance.requirements.team_2": "Team {verifier_team}",
   "governance.requirements.verifying_team": "Team che verifica",
   "governance.requirements.testo": "Testo",

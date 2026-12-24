@@ -2,7 +2,7 @@
 
 Guida per chi amministra un'organizzazione in Regia. In questa configurazione è l'IdP aziendale (Entra ID, Okta, Kanidm o un altro provider OIDC) a decidere chi entra e in quali gruppi sta. Regia decide cosa può fare ogni gruppo.
 
-Si configura in **Configurazione → Persone e accessi → Identità aziendale**. Serve il permesso «Amministrare l'organizzazione».
+Si configura in **Configurazione → Accesso e sicurezza → Accesso aziendale**. Serve il permesso «Amministrare l'organizzazione».
 
 ## Simulare ingresso, trasferimento e uscita
 
@@ -49,7 +49,7 @@ I gruppi arrivano da una sola fonte per volta.
   - Il claim **assente**, o spostato altrove dall'IdP perché troppo grande (l'«overage» di Entra ID), non cambia nulla.
   - Senza SCIM la revoca arriva **all'accesso successivo**. Per le uscite immediate serve SCIM.
 
-I gruppi visti nel claim o arrivati da SCIM compaiono nella scheda, con il numero di persone, pronti da mappare. Se ne può anche scrivere uno a mano, con l'identificativo esatto che usa l'IdP, per mapparlo prima del primo accesso. Quando poi arriva da SCIM, il gruppo scritto a mano si adotta, e le mappature restano.
+I gruppi visti nel claim o arrivati da SCIM compaiono nella scheda, con il numero di persone e il gruppo di Regia che li usa. Il collegamento si fa nel gruppo di Regia: in **Organizzazione → Persone → Gruppi** aprilo e scegli **Arrivano da un gruppo aziendale**. Puoi scrivere l'identificativo esatto che usa l'IdP anche prima del primo accesso. Quando poi arriva da SCIM, il gruppo scritto a mano si adotta, e le mappature restano.
 
 La regola dell'ultimo amministratore vale anche per l'IdP. Se un riallineamento lascerebbe l'organizzazione senza amministratori attivi, non si applica: SCIM risponde 409, il login prosegue.
 
@@ -94,7 +94,7 @@ Sono supportati i filtri `eq` su `userName`, `externalId`, `emails.value` e `id`
 
 ## Domande dell'auditor
 
-- **Chi ha accesso a cosa:** in Persone e accessi, per ogni membro, «Accessi e incarichi» mostra la catena completa, per esempio: gruppo dell'IdP → gruppo di Regia → ruolo → permesso.
+- **Chi ha accesso a cosa:** in Organizzazione → Persone, per ognuno, «Accessi e incarichi» mostra la catena completa, per esempio: gruppo dell'IdP → gruppo di Regia → ruolo → permesso.
 - **Chi l'ha deciso:** il registro di audit riporta per ogni evento chi l'ha fatto e da dove:
   - creazioni: `member.provision`, `scim.user.create`;
   - sospensioni: `member.suspend` con la fonte, `scim.user.suspend`;

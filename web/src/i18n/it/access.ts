@@ -3,7 +3,7 @@
 import type { Source } from "../types";
 
 export default {
-  "access.path": "Configurazione · Persone e accessi",
+  "access.path": "Configurazione · Accesso e sicurezza",
   "access.title": "Revisione degli accessi",
   "access.intro":
     "Chi è responsabile conferma o revoca, a intervalli regolari, gli accessi a Regia e alle applicazioni del catalogo. Le revoche seguono le regole di sempre: nessuno toglie ciò che non potrebbe dare. Alla chiusura l'esito diventa un'evidenza della conformità.",

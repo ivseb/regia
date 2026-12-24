@@ -6,7 +6,7 @@ Due API per chi tiene allineate le persone e i loro accessi da fuori: **SCIM 2.0
 
 Per l'IdP (Entra ID, Okta e gli altri che fanno provisioning SCIM). Come si configura passo passo: [Identità aziendale](corporate-identity.md#scim-20).
 
-**Token.** Non è un token API: è un token `scim_…` che vale solo qui. Si crea in **Configurazione → Persone e accessi → Identità aziendale → Crea token** e si mostra una volta sola. Al massimo 5 token attivi per organizzazione. Un token SCIM non apre nessun'altra API, e un token API non apre SCIM.
+**Token.** Non è un token API: è un token `scim_…` che vale solo qui. Si crea in **Configurazione → Accesso e sicurezza → Accesso aziendale → Crea token** e si mostra una volta sola. Al massimo 5 token attivi per organizzazione. Un token SCIM non apre nessun'altra API, e un token API non apre SCIM.
 
 ```
 Authorization: Bearer scim_…

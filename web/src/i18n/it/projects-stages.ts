@@ -46,7 +46,7 @@ export default {
   "projects.mandati.close": "Nascondi controlli",
   "projects.mandati.rules": "Regole dell’organizzazione",
   "projects.mandati.guidance":
-    "Risolvi le carenze di copertura prima di attivare i vincoli. Le regole si applicano alle nuove operazioni. Verifica gli incarichi delle persone in Persone e accessi.",
+    "Risolvi le carenze di copertura prima di attivare i vincoli. Le regole si applicano alle nuove operazioni. Verifica gli incarichi delle persone in Persone.",
   "projects.mandati.mandates":
     "Richiedi permessi espliciti per pianificazione globale, configurazione DevSecOps e amministrazione requisiti",
   "projects.mandati.coverage":

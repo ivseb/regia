@@ -7,8 +7,8 @@ import { pathVisible } from "../modules";
 import { managesAny, type ConfigArea } from "../pages/configuration/ownersModel";
 
 export type GoalKey =
-  | "people"
   | "organization"
+  | "access"
   | "types"
   | "processes"
   | "governance"
@@ -20,8 +20,8 @@ export type GoalKey =
 
 /** Gli obiettivi, nell'ordine in cui compaiono nell'indice. */
 export const GOALS: GoalKey[] = [
-  "people",
   "organization",
+  "access",
   "types",
   "processes",
   "governance",
@@ -60,76 +60,90 @@ type Def = {
 
 const DEFS: Def[] = [
   {
+    id: "org",
+    goal: "organization",
+    to: "/settings/organization",
+    perms: ["tenant.admin", "finance.write"],
+    unitManagers: true,
+  },
+  {
     id: "people",
-    goal: "people",
+    goal: "organization",
     to: "/settings/people",
     perms: ["tenant.admin"],
     keywords: "configHub.indice.e.people.k",
   },
   {
-    id: "roles",
-    goal: "people",
-    to: "/settings/people",
-    search: { tab: "roles" },
-    perms: ["tenant.admin"],
-    aliases: "configHub.indice.e.roles.alias",
-  },
-  {
     id: "groups",
-    goal: "people",
+    goal: "organization",
     to: "/settings/people",
     search: { tab: "groups" },
     perms: ["tenant.admin"],
     aliases: "configHub.indice.e.groups.alias",
   },
   {
-    id: "objectAccess",
-    goal: "people",
-    to: "/settings/people",
-    search: { tab: "objects" },
-    perms: ["tenant.admin"],
-    aliases: "configHub.indice.e.objectAccess.alias",
-  },
-  {
-    id: "responsabili",
-    goal: "people",
-    to: "/settings/people",
-    search: { tab: "owners" },
-    perms: ["tenant.admin"],
-    keywords: "configHub.indice.e.responsabili.k",
-  },
-  { id: "audit", goal: "people", to: "/settings/audit", perms: ["tenant.admin", "audit.read"] },
-  {
     id: "chiFaCosa",
-    goal: "people",
+    goal: "organization",
     to: "/settings/people",
     search: { tab: "duties" },
     perms: ["tenant.admin"],
     keywords: "configHub.indice.e.chiFaCosa.k",
     aliases: "configHub.indice.e.chiFaCosa.alias",
   },
+  {
+    id: "roles",
+    goal: "organization",
+    to: "/settings/people",
+    search: { tab: "roles" },
+    perms: ["tenant.admin"],
+    aliases: "configHub.indice.e.roles.alias",
+  },
+  {
+    id: "responsabili",
+    goal: "organization",
+    to: "/settings/people",
+    search: { tab: "owners" },
+    perms: ["tenant.admin"],
+    keywords: "configHub.indice.e.responsabili.k",
+  },
+  {
+    id: "identity",
+    goal: "access",
+    to: "/settings/access",
+    perms: ["tenant.admin"],
+    keywords: "configHub.indice.e.identity.k",
+  },
+  {
+    id: "signInSecurity",
+    goal: "access",
+    to: "/settings/access",
+    search: { tab: "security" },
+    perms: ["tenant.admin"],
+    keywords: "configHub.indice.e.signInSecurity.k",
+  },
   // La conformità vede le campagne in sola lettura: l'esito diventa un'evidenza dei suoi controlli.
   {
     id: "accessReviews",
-    goal: "people",
+    goal: "access",
     to: "/settings/access-reviews",
     perms: ["access.review", "audit.read", "grc.read", "grc.admin", "tenant.admin"],
     editPerms: ["access.review"],
   },
+  { id: "audit", goal: "access", to: "/settings/audit", perms: ["tenant.admin", "audit.read"] },
+  {
+    id: "objectAccess",
+    goal: "types",
+    to: "/settings/element-roles",
+    perms: ["tenant.admin"],
+    aliases: "configHub.indice.e.objectAccess.alias",
+  },
   {
     id: "workAreas",
-    goal: "organization",
+    goal: "governance",
     to: "/settings/programs",
     perms: ["tenant.admin"],
     title: "programs.title",
     description: "programs.workSettings",
-  },
-  {
-    id: "org",
-    goal: "organization",
-    to: "/settings/organization",
-    perms: ["tenant.admin", "finance.write"],
-    unitManagers: true,
   },
   {
     id: "calendari",

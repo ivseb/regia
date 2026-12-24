@@ -10,6 +10,7 @@ export const STEP_LINK: Record<StepKey, Destination> = {
   modules: { to: "/settings/modules" },
   people: { to: "/settings/people" },
   team: { to: "/settings/organization" },
+  advice: { to: "/settings/organization", search: { show: "advice" } },
   bodies: { to: "/governance" },
   budget: { to: "/finance" },
   regulations: { to: "/compliance", search: { tab: "catalogs" } },
@@ -26,7 +27,7 @@ export function stepLink(st: SetupStep, start: string): Destination {
 }
 
 /** Passi che si possono mettere da parte con «Per ora va bene così» (l'elenco lo controlla il server). */
-export const SKIPPABLE: StepKey[] = ["modules", "team", "bodies", "budget", "regulations", "code"];
+export const SKIPPABLE: StepKey[] = ["modules", "team", "advice", "bodies", "budget", "regulations", "code"];
 
 /** Passo sotto cui si mostrano le incoerenze di ogni area. */
 export const AREA_STEP: Record<TappaKey, StepKey | null> = {
@@ -44,7 +45,7 @@ export const ISSUE_LINK: Record<IssueCode, Destination> = {
   team_without_space: { to: "/time/team" },
   process_not_published: { to: "/processes" },
   starter_process: { to: "/processes" },
-  assessment_team_without_members: { to: "/settings/organization" },
+  assessment_team_without_members: { to: "/settings/organization", search: { show: "advice" } },
   assessment_without_rule: { to: "/settings/assessments", search: { tab: "types" } },
   missing_assessment_rule: { to: "/processes" },
   approval_without_policy: { to: "/processes" },

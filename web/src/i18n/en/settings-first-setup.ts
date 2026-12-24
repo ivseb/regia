@@ -48,6 +48,11 @@ export default {
     other: "{count} people besides you, but {gaps} tasks still have nobody.",
   },
   "settings.setup.reason.uncovered_roles.action": "Assign the tasks",
+  "settings.setup.reason.unassigned": {
+    one: "{count} opinion has no one to give it yet.",
+    other: "{count} opinions have no one to give them yet.",
+  },
+  "settings.setup.reason.unassigned.action": "Choose who gives them",
   "settings.setup.reason.unstaffed": {
     one: "{count} committee has fewer than two people.",
     other: "{count} committees have fewer than two people.",
@@ -84,6 +89,16 @@ export default {
   "settings.setup.step.team.done": { one: "{count} team.", other: "{count} teams." },
   "settings.setup.step.team.action": "Draw the org chart",
   "settings.setup.step.team.review": "See the org chart",
+  "settings.setup.step.advice.title": "Who gives opinions",
+  "settings.setup.step.advice.why":
+    "Security, architecture, privacy and the other opinions a request may need: one of your departments gives them, or you do not need them.",
+  "settings.setup.step.advice.todo": "No opinions.",
+  "settings.setup.step.advice.done": {
+    one: "{count} opinion, with who gives it.",
+    other: "{count} opinions, with who gives them.",
+  },
+  "settings.setup.step.advice.action": "Choose who gives them",
+  "settings.setup.step.advice.review": "See who gives them",
   "settings.setup.step.bodies.title": "Approvers and committees",
   "settings.setup.step.bodies.why": "Who decides on requests, risks and changes, and who sits on each committee.",
   "settings.setup.step.bodies.todo": "No committee.",

@@ -26,7 +26,8 @@ test("l'amministratore ha un menu corto: indici, schede e azioni fuori dal menu"
     "Indicatori",
     "Graduatoria",
     "Cabina di portafoglio",
-    "Persone e accessi",
+    "Persone",
+    "Programmi",
     "Webhook",
     "Nuova richiesta",
     "Nuovo progetto",
@@ -49,10 +50,10 @@ test("l'amministratore ha un menu corto: indici, schede e azioni fuori dal menu"
   await page.goto("/projects");
   await expect(main.getByRole("link", { name: "Nuovo progetto" })).toBeVisible();
 
-  // Portafoglio: tre schede (Portafoglio, Campagne e Comitati); la voce resta attiva su ognuna e il titolo è quello della scheda.
+  // Portafoglio: quattro schede (Portafoglio, Campagne, Programmi e Comitati); la voce resta attiva su ognuna e il titolo è quello della scheda.
   await nav.getByRole("link", { name: "Portafoglio", exact: true }).click();
   const tabs = page.getByRole("navigation", { name: "Portafoglio" });
-  await expect(tabs.getByRole("link")).toHaveText(["Portafoglio", "Campagne", "Organi e sedute"]);
+  await expect(tabs.getByRole("link")).toHaveText(["Portafoglio", "Campagne", "Programmi", "Organi e sedute"]);
   await tabs.getByRole("link", { name: "Campagne", exact: true }).click();
   await expect(page).toHaveURL(/\/campaigns$/);
   await expect(nav.getByRole("link", { name: "Portafoglio", exact: true })).toHaveAttribute("aria-current", "page");
@@ -170,8 +171,8 @@ test("«g» + lettera e ⌘K raggiungono anche le pagine fuori dal menu", async 
   const input = dialog.getByRole("combobox");
   await input.fill("nuovo progetto");
   await expect(dialog.getByRole("option", { name: /Nuovo progetto/ })).toBeVisible();
-  await input.fill("persone e accessi");
-  await expect(dialog.getByRole("option", { name: /Persone e accessi/ })).toBeVisible();
+  await input.fill("accesso e sicurezza");
+  await expect(dialog.getByRole("option", { name: /Accesso e sicurezza/ })).toBeVisible();
   await input.fill("elenchi");
   await dialog
     .getByRole("option", { name: /Elenchi/ })

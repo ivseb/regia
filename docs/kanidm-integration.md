@@ -52,7 +52,7 @@ REGIA_OIDC_SCOPES="openid email profile groups"
 
 ## 3. In Regia: l'organizzazione
 
-**Configurazione → Persone e accessi → Identità aziendale**, con il permesso «Amministrare l'organizzazione»:
+**Configurazione → Accesso e sicurezza → Accesso aziendale**, con il permesso «Amministrare l'organizzazione»:
 
 1. **Claim dei gruppi:** `groups`.
 2. **Primo accesso:** se vuoi che chi entra da Kanidm diventi membro da solo, accendi «Crea il membro al primo accesso con l'IdP» e scrivi i **domini email ammessi**. Altrimenti l'account va creato prima, con la stessa email che la persona ha in Kanidm.
@@ -78,7 +78,7 @@ Poi:
 1. La pagina di accesso mostra «Accedi con Kanidm». Entra con una persona di `regia_utenti`.
 2. In **Profilo** si vede l'identità collegata.
 3. In **Identità aziendale** i gruppi della persona compaiono tra i gruppi dell'IdP, con il numero di persone.
-4. In **Persone e accessi**, per quella persona, «Accessi e incarichi» mostra la catena: gruppo di Kanidm → gruppo di Regia → ruolo.
+4. In **Organizzazione → Persone**, per quella persona, «Accessi e incarichi» mostra la catena: gruppo di Kanidm → gruppo di Regia → ruolo.
 
 ## Errori tipici
 

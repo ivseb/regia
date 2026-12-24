@@ -1,11 +1,11 @@
 // Persone e ruoli: chi si aggiunge sa che il project
-// manager si sceglie nel progetto; «Chi fa cosa» e «Ruoli sugli oggetti» dicono come si guida un progetto; il catalogo
+// manager si sceglie nel progetto; «Chi può fare che cosa» e «Ruoli sui singoli elementi» dicono come si guida un progetto; il catalogo
 // del portale crea il campo nuovo senza uscire; cambiando organizzazione le conferme non restano e un indirizzo
 // dell'altra organizzazione dice dov'è; sul telefono «+ Crea» non copre Configurazione né le decisioni di una seduta.
 import { test, expect } from "@playwright/test";
 import { apiAs, call, createTenant, expectNoHorizontalScroll, login, newRequest, scegli, uniq } from "../fixtures";
 
-test("project manager: «Aggiungi persona», «Chi fa cosa» e «Ruoli sugli oggetti» dicono come si dà", async ({
+test("project manager: «Aggiungi persona», «Chi può fare che cosa» e «Ruoli sui singoli elementi» dicono come si dà", async ({
   page,
 }) => {
   await login(page, "admin");
@@ -22,7 +22,7 @@ test("project manager: «Aggiungi persona», «Chi fa cosa» e «Ruoli sugli ogg
   await expect(guida).toContainText("si sceglie in ogni progetto");
   await expect(guida.getByRole("link", { name: "Vai ai progetti" })).toBeVisible();
 
-  await page.goto("/settings/people?tab=objects");
+  await page.goto("/settings/element-roles");
   await expect(page.getByTestId("ruoli-oggetto-come")).toContainText("«Persone»");
 });
 

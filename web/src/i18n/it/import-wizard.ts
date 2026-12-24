@@ -199,7 +199,7 @@ export default {
   "import.role.custom": "campo: ",
   "import.people": "Persone",
   "import.peopleNote":
-    "Si riconoscono per email, nome o nome utente. {missing}invitale (Persone e accessi) oppure assegna il lavoro al membro «importato»; i commenti e le ore di chi non ha un membro restano con la nota «importato da».",
+    "Si riconoscono per email, nome o nome utente. {missing}invitale (Persone) oppure assegna il lavoro al membro «importato»; i commenti e le ore di chi non ha un membro restano con la nota «importato da».",
   "import.peopleMissing": "{count} senza corrispondenza: ",
   "import.personSource": "Persona d'origine",
   "import.member": "Membro",
@@ -212,7 +212,7 @@ export default {
   "import.inviteEmailPh": "email",
   "import.invite": "Invita",
   "import.cancel": "Annulla",
-  "import.inviteNote": "Riceve il ruolo «editor»; il link d'invito è in Persone e accessi.",
+  "import.inviteNote": "Riceve il ruolo «editor»; il link d'invito è in Persone.",
   "import.newField": "nuovo campo…",
   "import.existingFields": "Campi esistenti",
   "import.multiple": ", multiplo",

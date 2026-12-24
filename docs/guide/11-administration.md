@@ -32,9 +32,9 @@ Nello stesso giorno Giulia Bassi, della Finanza, chiede una regola in più: sopr
 - Dove: **Configurazione**, in basso a sinistra del menu. La pagina riunisce ogni impostazione, per obiettivo («Cosa vuoi fare?») e con la ricerca per nome.
 - Perché: si cerca ciò che si vuole ottenere, non il nome tecnico della pagina.
 
-**Passo 2. Persone e accessi.**
-- In **Configurazione** segui **Persone, ruoli e gruppi**. In **Persone e accessi** trovi le schede disponibili nella tua organizzazione.
-- L'elenco mostra per ciascuno ruoli, tipo di accesso e stato.
+**Passo 2. Organizzazione.**
+- In **Configurazione** apri **Organizzazione**: **Organigramma**, **Persone** e **Chi può fare che cosa** ([L'organigramma](../organization-chart.md)).
+- In **Persone** l'elenco dice per ciascuno il reparto, che cosa può fare e da quale gruppo gli arriva. Si filtra per reparto e per gruppo.
 
 **Passo 3. Aggiungere una persona.**
 - Dove: **Aggiungi persona** a destra, sopra l'elenco. Si scrive l'email (`matteo.rinaldi…@demo.test`) e il nome, Matteo Rinaldi.
@@ -49,13 +49,13 @@ Nello stesso giorno Giulia Bassi, della Finanza, chiede una regola in più: sopr
 
 Controlla indirizzo, gruppo e ruolo. Il video si ferma su **Invita** e chiude il modulo senza generare un collegamento. Se devi davvero invitare una persona, consegna il collegamento monouso solo al destinatario.
 
-Per controllare un singolo elemento, cerca la sua chiave in [Accesso a un oggetto](../impersonate-user.md). Apri **Allegati, export e campi** per i dettagli. Prima di spostare una persona, prova il trasferimento in [Identità aziendale](../corporate-identity.md#simulare-ingresso-trasferimento-e-uscita).
+Per controllare un singolo elemento, cerca la sua chiave in [Ruoli sui singoli elementi](../impersonate-user.md). Apri **Allegati, export e campi** per i dettagli. Prima di spostare una persona, prova il trasferimento in [Identità aziendale](../corporate-identity.md#simulare-ingresso-trasferimento-e-uscita).
 
-**Passo 6. La scheda Ruoli.**
+**Passo 6. Chi può fare che cosa.**
 - I ruoli di sistema (Editor, Auditor, Amministratore di processo, Finanza…) non si modificano: si duplicano e si cambia la copia. Il ruolo vale per una persona o per un intero gruppo.
 - Esempio: **Finanza** prepara i budget e vede le tariffe.
 
-In **Chi fa cosa** verifica per ciascun modulo chi può intervenire. Se vedi solo Admin, controlla ruoli, gruppi e incarichi prima di affidare il compito.
+In **Attività** verifica per ciascun modulo chi può intervenire. Dove non c'è nessuno, scegli una persona o un gruppo con **Scegli chi la fa**.
 
 In **Ruoli** o **Gruppi** apri [Copertura e responsabilità](../who-does-what.md). Controlla firme senza supplenza, gruppi vuoti e margine sul quorum. Le regole di separazione dei compiti possono cambiare per organizzazione. In **Interventi da riesaminare** un altro amministratore registra l’esito dopo l’operazione. Admin mantiene tutti i poteri.
 
@@ -143,7 +143,8 @@ Questa è la mappa. Tutto si trova in **Configurazione**; la ricerca in cima tro
 
 | Che cosa | Dove | Note |
 |---|---|---|
-| Persone, inviti, ruoli, gruppi | **Persone e accessi** | Ruoli di sistema non modificabili: si duplicano. Ruoli sugli elementi e Responsabili sono schede a parte ([Responsabili della configurazione](../config-owners.md)). |
+| Reparti, persone, gruppi, ruoli | **Organizzazione** | Ruoli di sistema non modificabili: si duplicano. I ruoli sui singoli elementi hanno una pagina loro ([Responsabili della configurazione](../config-owners.md)). |
+| Accesso aziendale e verifica in due passaggi | **Accesso e sicurezza** | Il collegamento con i gruppi aziendali si sceglie dentro ogni gruppo ([Identità aziendale](../corporate-identity.md)). |
 | Chi approva | **Chi approva** | Richieste, progetti, budget e trasferimenti, rischi, deroghe ai requisiti, eccezioni di vulnerabilità, gate DevSecOps: soglie, passaggi in serie, firmatari insieme, termine in giorni lavorativi ([Approvazioni](../approvals.md)). |
 | Versioni di una regola | **Chi approva** → Versioni precedenti | «Torna a questa versione» ([Torna a una versione precedente](../restore-version.md)). |
 | Fasi, passaggi, controlli, avvisi | **Processi** | Un processo per tipo di elemento; bozza e pubblicazione; «Riporta la vN in bozza». |

@@ -91,4 +91,4 @@ regia doctor                                        # controlli prima di avvio, 
 Backup, ripristino, aggiornamenti e chiavi: [operations.md](../operations.md).
 Le password non passano mai dalla riga di comando: `REGIA_ADMIN_PASSWORD` / `REGIA_MEMBER_PASSWORD`, oppure richiesta a terminale.
 Queste operazioni usano il ruolo proprietario, ma appena individuato il tenant la transazione passa a `mytrack_app` (`bindTenant`). Così anche l'amministrazione è soggetta alla RLS.
-Membri, ruoli e gruppi si gestiscono anche dall'interfaccia: Configurazione → Persone e accessi (vedi "Persone e accessi, MFA e webhook" più sotto). La riga di comando resta per il primo amministratore e per gli script.
+Membri, ruoli e gruppi si gestiscono anche dall'interfaccia: Configurazione → Organizzazione → Persone (vedi "Persone e accessi, MFA e webhook" più sotto). La riga di comando resta per il primo amministratore e per gli script.

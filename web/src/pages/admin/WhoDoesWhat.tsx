@@ -1,4 +1,4 @@
-// Configurazione → Persone → Chi fa cosa (internal/api/who_does_what.go): per ogni modulo acceso le
+// Configurazione → Organizzazione → Chi può fare che cosa (internal/api/who_does_what.go): per ogni modulo acceso le
 // azioni del lavoro di tutti i giorni, chi le fa oggi e con quale ruolo. Un'azione che nessuno, a parte
 // l'amministratore, può fare è evidenziata, con il ruolo da assegnare lì accanto. Il blocco di un modulo
 // (ModuloCompiti) compare anche quando si accende il modulo (ModulesConfig.tsx).
@@ -213,9 +213,7 @@ function DutyRow({ d }: { d: DutyCoverage }) {
       )}
       {gap && dutyHint(d.key) && <span className="text-[12.5px] text-muted">{dutyHint(d.key)}</span>}
       <span className="text-[12.5px] text-muted">
-        {d.roles.length > 0
-          ? t("whoDoesWhat.roles", { roles: d.roles.map((r) => `«${r.name}»`).join(", ") })
-          : t("whoDoesWhat.noRoles")}{" "}
+        {d.roles.length === 0 && <>{t("whoDoesWhat.noRoles")} </>}
         {d.roles.length > 0 && !open && (
           <button
             type="button"

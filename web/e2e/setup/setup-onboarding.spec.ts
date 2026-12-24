@@ -54,7 +54,7 @@ test("Inizia da qui: la prima volta chiede come si vuole lavorare, con l'antepri
   await page.goto("/todo");
   await showAllTodo(page);
   const strip = page.getByTestId("avvio-striscia");
-  await expect(strip).toContainText(/di 9 passi fatti/);
+  await expect(strip).toContainText(/di 10 passi fatti/);
   await strip.getByRole("link", { name: "Apri" }).click();
 
   await expect(page).toHaveURL(/\/settings\/setup/);
@@ -73,7 +73,7 @@ test("Inizia da qui: la prima volta chiede come si vuole lavorare, con l'antepri
   await expect(richiesta).toContainText(/Oltre .+: Sponsor, poi PMO, poi Comitato investimenti/);
   await expect(anteprima.getByTestId("racconto-project")).toContainText("se Tratta dati personali è sì");
   await expect(anteprima.getByTestId("racconto-rules")).toContainText(/DORA.+: \d+ requisiti/);
-  await expect(anteprima.getByTestId("racconto-todo")).toContainText("5 comitati, dove per ora ci sei solo tu");
+  await expect(anteprima.getByTestId("racconto-todo")).toContainText("5 comitati, ancora senza persone");
   // L'elenco completo è chiuso, e dentro sono chiusi gli argomenti: si aprono quelli che interessano.
   await expect(anteprima.getByTestId("nota-da-verificare")).toBeHidden();
   await anteprima.locator("summary").filter({ hasText: "Vedi l'elenco completo" }).click();
@@ -103,7 +103,7 @@ test("un solo elenco: il prossimo passo in evidenza, il motivo e il pulsante; ci
 }) => {
   await login(page, "avvio", "avvio");
   await page.goto("/settings/setup");
-  await expect(page.locator("[data-testid^='passo-'][data-done]")).toHaveCount(9);
+  await expect(page.locator("[data-testid^='passo-'][data-done]")).toHaveCount(10);
   for (const k of ["start", "modules"])
     await expect(page.getByTestId(`passo-${k}`)).toHaveAttribute("data-done", "true");
   // Il sistema calcola lo stato: niente da spuntare, e non si chiude finché resta qualcosa.

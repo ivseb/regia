@@ -99,6 +99,7 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
       ? [
           { to: "/control-room", label: tr("shell.menu.portfolio") },
           { to: "/campaigns", label: tr("campaign.title") },
+          { to: "/portal/programs", label: tr("programs.title") },
         ]
       : []),
     // Chi siede in un organo (presidente, segretario o membro) trova le sedute come voce propria,
@@ -332,6 +333,8 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
           { to: "/settings/setup", label: tr("settings.avvio.nav") },
           { to: "/settings/sandbox", label: tr("settings.prova.nav") },
           { to: "/settings/people", label: tr("shell.nav.people") },
+          { to: "/settings/access", label: tr("organization.access.title") },
+          { to: "/settings/element-roles", label: tr("organization.objects.title") },
           { to: "/settings/modules", label: tr("shell.nav.modules") },
           { to: "/settings/webhooks", label: tr("shell.nav.webhook") },
         ]
@@ -403,7 +406,7 @@ const under = (path: string, base: string) => path === base || path.startsWith(b
 
 /** Pagine che escono dal menu: si raggiungono dalle testate delle pagine e da ⌘K. */
 const MENU_OUT = new Set(["/requests/new", "/portal", "/projects/new", "/devsecops/metrics"]);
-const PORTFOLIO = ["/control-room", "/campaigns", "/governance"];
+const PORTFOLIO = ["/control-room", "/campaigns", "/portal/programs", "/governance"];
 const FINANCE = ["/finance", "/budget"];
 const CONFIG = ["/settings", "/processes"];
 /** I pannelli per servizio, ambiente e segnalazione: una voce sola, «Dettagli tecnici», con le schede (portfolio-ui.tsx). */

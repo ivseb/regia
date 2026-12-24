@@ -127,12 +127,12 @@ test("accessi e collegamenti hanno una destinazione diretta per gli amministrato
     ["ruoli", "roles", "roles"],
     ["permessi", "roles", "roles"],
     ["gruppi", "groups", "groups"],
-    ["VISIBILITA", "objectAccess", "objects"],
+    ["VISIBILITA", "objectAccess", undefined],
     ["chi può approvare", "chiFaCosa", "duties"],
   ]) {
     const first = searchEntries(all, q)[0];
     assert.equal(first.id, id, q);
-    assert.deepEqual(first.search, { tab });
+    assert.deepEqual(first.search, tab && { tab });
   }
   for (const q of ["GitHub Actions", "workflow", "CLI", "collegare pipeline"]) {
     assert.equal(searchEntries(all, q)[0].to, "/settings/links", q);

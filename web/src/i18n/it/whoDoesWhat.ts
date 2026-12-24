@@ -3,16 +3,14 @@
 import type { Source } from "../types";
 
 export default {
-  "whoDoesWhat.question": "Chi può svolgere un compito? Di cosa si occupa una persona?",
-  "whoDoesWhat.explore": "Cerca per compito o persona",
-  "whoDoesWhat.findTask": "Compito, modulo o ruolo",
+  "whoDoesWhat.findTask": "Attività",
   "whoDoesWhat.findPerson": "Nome della persona",
-  "whoDoesWhat.onlyGaps": "Solo compiti bloccanti scoperti",
-  "whoDoesWhat.results": "Compiti trovati · {n}",
+  "whoDoesWhat.onlyGaps": "Solo quelle che fermano il lavoro",
+  "whoDoesWhat.results": "Attività trovate · {n}",
   "whoDoesWhat.clear": "Azzera filtri",
-  "whoDoesWhat.tab": "Chi fa cosa",
+  "whoDoesWhat.tab": "Chi può fare che cosa",
   "whoDoesWhat.intro":
-    "Per ogni modulo acceso, le azioni del lavoro di tutti i giorni e chi le fa oggi con un ruolo suo. Tu, che amministri, puoi fare tutto d'ufficio, ma il lavoro non deve dipendere da te: dove non c'è nessuno, assegna il ruolo a una persona o a un gruppo.",
+    "Per ogni attività, chi la può fare oggi. Dove non c'è nessuno resta a te che amministri: scegli una persona o un gruppo.",
   "whoDoesWhat.gaps": {
     one: "{count} azione che ferma il lavoro non ha nessuno, a parte chi amministra.",
     other: "{count} azioni che fermano il lavoro non hanno nessuno, a parte chi amministra.",
@@ -22,7 +20,7 @@ export default {
   "whoDoesWhat.modulesLink": "Moduli",
   "whoDoesWhat.moduleTitle": "Chi lavorerà in «{name}»?",
   "whoDoesWhat.moduleHint":
-    "Il modulo è acceso. Per queste azioni nessuno ha ancora il ruolo: assegnalo adesso o più tardi da Persone → Chi fa cosa.",
+    "Il modulo è acceso. Per queste azioni nessuno ha ancora il ruolo: assegnalo adesso o più tardi da Organizzazione → Chi può fare che cosa.",
   "whoDoesWhat.nobodyBlocking": "Nessuno: il lavoro si ferma",
   "whoDoesWhat.nobodyAdvised": "Nessuno: resta a chi amministra",
   "whoDoesWhat.people": { one: "{count} persona", other: "{count} persone" },
@@ -36,11 +34,10 @@ export default {
   "whoDoesWhat.pm.how":
     "Il project manager non è un ruolo dell'organizzazione: si sceglie in ogni progetto. Per lavorarci serve il ruolo «Editor» (o un altro che permetta di modificare elementi).",
   "whoDoesWhat.pm.link": "Vai ai progetti",
-  "whoDoesWhat.roles": "Con il ruolo {roles}.",
   "whoDoesWhat.noRoles": "Nessun ruolo dà questo permesso.",
   "whoDoesWhat.createRole": "Crea un ruolo",
-  "whoDoesWhat.assign": "Assegna il ruolo",
-  "whoDoesWhat.assignMore": "Assegnalo a qualcun altro",
+  "whoDoesWhat.assign": "Scegli chi la fa",
+  "whoDoesWhat.assignMore": "Aggiungi qualcuno",
   "whoDoesWhat.form.role": "Ruolo",
   "whoDoesWhat.form.who": "A chi",
   "whoDoesWhat.form.whoRole": "A chi dare il ruolo «{role}»",

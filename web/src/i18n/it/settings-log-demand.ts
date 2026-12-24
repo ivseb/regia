@@ -86,6 +86,7 @@ export default {
   "settings.audit.action.review_team.create": "Team valutatore creato",
   "settings.audit.action.review_team.update": "Team valutatore modificato",
   "settings.audit.action.review_type.create": "Tipo di valutazione creato",
+  "settings.audit.action.advice_area.update": "Chi dà un parere modificato",
   "settings.audit.action.review_type.update": "Tipo di valutazione modificato",
   "settings.audit.action.questionnaire.draft": "Bozza del questionario salvata",
   "settings.audit.action.questionnaire.discard": "Bozza del questionario scartata",

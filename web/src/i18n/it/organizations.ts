@@ -30,19 +30,19 @@ export default {
 
   "organizations.persone.title": "Come metterci dentro le persone",
   "organizations.persone.passo1": "Entra nell'organizzazione con «Entra».",
-  "organizations.persone.passo2": "Apri Configurazione → Persone e accessi.",
+  "organizations.persone.passo2": "Apri Configurazione → Organizzazione → Persone.",
   "organizations.persone.passo3":
     "Premi «Aggiungi persona», scegli «Invita», scrivi l'email e il ruolo: la persona riceve un link per accedere.",
   "organizations.persone.nota":
     "Chi ha già un account su questa istanza lo riusa: con la stessa email entra anche nella nuova organizzazione e le cambia dal menu in alto.",
-  "organizations.persone.vai": "Entra e apri Persone e accessi",
+  "organizations.persone.vai": "Entra e apri Persone",
 
   "organizations.invitation.inviato": "Invito inviato per email a {email}.",
   "organizations.invitation.copy":
     "Invito pronto per {email}: l'istanza non invia email, copia il link e consegnalo tu.",
   "organizations.invitation.link": "Link di invito",
   "organizations.invitation.errore":
-    "L'organizzazione è stata creata, ma l'invito all'altro amministratore non è riuscito: puoi rifarlo da Persone e accessi.",
+    "L'organizzazione è stata creata, ma l'invito all'altro amministratore non è riuscito: puoi rifarlo da Persone.",
 
   "organizations.elenco.title": "Organizzazioni dell'istanza",
   "organizations.elenco.persone": { one: "{count} persona", other: "{count} persone" },
@@ -50,7 +50,7 @@ export default {
   "organizations.elenco.nonMember": "Non ne fai parte",
   "organizations.enterExOfficio": "Entra d'ufficio",
   "organizations.automatically.effect":
-    "Entrando diventi membro con il ruolo di amministratore: lo trovi in Persone e accessi e nel registro dell'organizzazione.",
+    "Entrando diventi membro con il ruolo di amministratore: lo trovi in Persone e nel registro dell'organizzazione.",
   "organizations.altre": "Altre (entri d'ufficio)",
 
   "organizations.stato.attiva": "Attiva",

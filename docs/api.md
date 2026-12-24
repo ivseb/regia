@@ -42,7 +42,7 @@ Authorization: Bearer myt_…
 
 Per una pipeline non usare il token di una persona: se la persona cambia ruolo o lascia l'azienda, la pipeline si ferma. Meglio un **membro tecnico**:
 
-1. **Configurazione → Persone e accessi → Aggiungi persona**: un indirizzo come `ci-pagamenti@azienda.it`, con il ruolo macchina giusto (tabella sotto) e nessun altro.
+1. **Configurazione → Organizzazione → Persone → Aggiungi persona**: un indirizzo come `ci-pagamenti@azienda.it`, con il ruolo macchina giusto (tabella sotto) e nessun altro.
 2. Chi gestisce quella casella accetta l'invito e imposta la password.
 3. Entra in Regia con quel membro e crea il token da **Profilo → Token API**, con i soli permessi che servono.
 4. Salva il token nei segreti della piattaforma di CI (per esempio `REGIA_TOKEN`), insieme all'indirizzo di Regia (`REGIA_URL`).
@@ -69,7 +69,7 @@ I permessi che contano per le integrazioni:
 | `testing.execute` | Eseguire i test | i risultati JUnit, in alternativa a `devsecops.write` |
 | `element.read` | Leggere gli elementi | le letture per il CI: `GET /api/v1/devsecops/fix-locks`, `GET /api/v1/devsecops/renovate-config` |
 
-`access.import` non è in nessun ruolo di partenza: per un connettore dei conti crea un ruolo personalizzato con quel solo permesso (**Configurazione → Persone e accessi → Ruoli**).
+`access.import` non è in nessun ruolo di partenza: per un connettore dei conti crea un ruolo personalizzato con quel solo permesso (**Configurazione → Organizzazione → Chi può fare che cosa → Ruoli**).
 
 I token SCIM (`scim_…`) sono un'altra cosa: valgono solo per `/scim/v2` e si creano nella scheda dell'identità aziendale. Vedi [API di identità e accessi](api-access.md).
 

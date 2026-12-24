@@ -813,6 +813,8 @@ export function RequirementDetail({ refKey }: { refKey: string }) {
                   </span>
                 )}
               </span>
+            ) : r.verifier_unassigned ? (
+              tr("governance.requirements.unassigned", { area: r.verifier_team ?? "" })
             ) : r.verifier_team ? (
               tr("governance.requirements.team_2", { verifier_team: r.verifier_team })
             ) : r.verifier_role_name ? (

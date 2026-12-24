@@ -185,7 +185,7 @@ function GrantManagement({ grant }: { grant: AccessGrant }) {
   const cls = "justify-self-start text-[12px] text-accent underline";
   if (g.origin === "idp" || g.origin === "idp_rule") {
     return (
-      <Link className={cls} to="/settings/people" search={{ tab: "identity" }}>
+      <Link className={cls} to="/settings/access" search={{ tab: "identity" }}>
         {t("settings.adminAccess.manageIdentity")}
       </Link>
     );

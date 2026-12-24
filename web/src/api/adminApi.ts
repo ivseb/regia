@@ -93,7 +93,8 @@ export type Permission = { key: string; name: string; description: string; area:
 
 export type GroupUsage = {
   processes: string[];
-  bodies: string[];
+  /** Documenti del progetto che il gruppo scrive o firma. */
+  documents: string[];
   elements: number;
   approvals: number;
 };

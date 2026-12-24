@@ -161,13 +161,13 @@ export function ConfigHome() {
                 </Link>
               </div>
               {admin && (
-                <nav aria-label={t("settings.admin.peopleAndAccess")} data-testid="config-accessi">
+                <nav aria-label={t("configHub.indice.goal.organization")} data-testid="config-accessi">
                   <h2 className="m-0 border-b-2 border-rule pb-1.5 text-[18px] font-bold">
-                    {t("settings.admin.peopleAndAccess")}
+                    {t("configHub.indice.goal.organization")}
                   </h2>
                   <div className="flex flex-wrap gap-x-4">
                     {all
-                      .filter((e) => ["people", "roles", "groups", "chiFaCosa", "objectAccess"].includes(e.id))
+                      .filter((e) => ["org", "people", "groups", "chiFaCosa", "roles"].includes(e.id))
                       .map((e) => (
                         <Link
                           key={e.id}
@@ -175,7 +175,7 @@ export function ConfigHome() {
                           search={e.search as never}
                           className="inline-flex min-h-11 items-center font-semibold text-accent underline"
                         >
-                          {e.id === "people" ? t("configHub.indice.e.people.short") : e.title}
+                          {e.title}
                         </Link>
                       ))}
                   </div>

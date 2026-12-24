@@ -107,7 +107,7 @@ export default {
   "palette.page.fields": "Campi personalizzati",
   "palette.page.types": "Tipi di elemento",
   "palette.page.progressCfg": "Configurazione dell'avanzamento",
-  "palette.page.people": "Persone e accessi",
+  "palette.page.people": "Persone",
   "palette.page.webhook": "Webhook",
   "palette.page.audit": "Registro di audit",
 } satisfies Source;

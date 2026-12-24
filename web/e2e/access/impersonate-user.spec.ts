@@ -178,7 +178,9 @@ test("accesso a un oggetto da configurazione e dalla persona", async ({ page }) 
   await page.goto("/settings");
   const links = page.getByTestId("config-accessi");
   await expect(links.getByRole("link")).toHaveCount(5);
-  await links.getByRole("link", { name: "Accesso a un oggetto" }).click();
+  await expect(links.getByRole("link", { name: "Chi può fare che cosa" })).toBeVisible();
+  await page.goto("/settings/people?tab=objects");
+  await expect(page).toHaveURL(/\/settings\/element-roles/);
   const panel = page.getByTestId("object-access");
   await panel.getByTestId("object-access-ref").fill(key);
   await panel.getByRole("button", { name: "Verifica accessi" }).click();
@@ -209,7 +211,7 @@ test("anteprima di ingresso in un gruppo locale senza cambiare la persona", asyn
     const roles = await call(page.request, "GET", "/api/v1/admin/roles");
     const role = roles.items.find((r: { key: string }) => r.key === "finance");
     grant = (await call(page.request, "POST", `/api/v1/admin/roles/${role.id}/assignments`, { group_id: group.id })).id;
-    await page.goto("/settings/people?tab=identity");
+    await page.goto("/settings/access");
     const panel = page.getByTestId("idp-preview");
     const query = page.waitForResponse(
       (response) =>

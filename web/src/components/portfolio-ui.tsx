@@ -1,6 +1,6 @@
 import { TabRail } from "./TabRail";
 // Schede delle voci di menu che riuniscono più pagine (menu snello, nav.ts): «Portafoglio» con
-// Portafoglio, Campagne e Comitati; «Cruscotto» con Monitoraggio e Indicatori; «Finanza» con il budget delle richieste e quello per area; «DevSecOps» con i suoi cinque
+// Portafoglio, Campagne, Programmi e Comitati; «Cruscotto» con Monitoraggio e Indicatori; «Finanza» con il budget delle richieste e quello per area; «DevSecOps» con i suoi cinque
 // pannelli; «Rischi e conformità» con Rischi, Conformità, Privacy e lo Spazio
 // dell'auditor. Le schede sono le stesse
 // pagine del menu completo (navPages), con gli stessi permessi e moduli: una pagina che il menu non
@@ -135,12 +135,12 @@ function PageTabs({
   );
 }
 
-/** Schede del portafoglio: Portafoglio, Campagne (la campagna annuale di demand) e Comitati. */
+/** Schede del portafoglio: Portafoglio, Campagne (la campagna annuale di demand), Programmi e Comitati. */
 export function PortfolioTabs() {
   const t = useT();
   return (
     <PageTabs
-      paths={["/control-room", "/campaigns", "/governance"]}
+      paths={["/control-room", "/campaigns", "/portal/programs", "/governance"]}
       label={t("shell.menu.portfolio")}
       labels={{ "/control-room": t("shell.menu.portfolio"), "/governance": t("portfolio.tab.committees") }}
     />

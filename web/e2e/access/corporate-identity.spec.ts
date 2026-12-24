@@ -1,7 +1,7 @@
 // Identità aziendale: mappatura di un gruppo dell'IdP, token SCIM mostrato una volta,
 // utente creato da SCIM senza ruoli, gruppo governato dall'IdP, revoca del token.
 import { expect, test } from "@playwright/test";
-import { call, login, scegli } from "../fixtures";
+import { call, login } from "../fixtures";
 
 test("identità aziendale: mappatura, SCIM e gruppo governato", async ({ page }) => {
   await login(page, "admin");
@@ -11,22 +11,21 @@ test("identità aziendale: mappatura, SCIM e gruppo governato", async ({ page })
     name: groupName,
   });
 
-  await page.goto("/settings/people?tab=identity");
-  await expect(
-    page.getByRole("navigation", { name: "Organizzazione" }).getByRole("link", { name: "Identità aziendale" }),
-  ).toHaveAttribute("aria-current", "page");
+  // Nel gruppo si sceglie che le persone arrivano da un gruppo aziendale, anche prima di averlo mai visto.
+  await page.goto(`/settings/people?tab=groups&sel=${group.id}`);
+  await page.getByRole("radio", { name: "Arrivano da un gruppo aziendale" }).check();
+  await expect(page.getByRole("combobox", { name: "Persona", exact: true })).toHaveCount(0);
+  await page.getByLabel("Nome del gruppo aziendale").fill(`grp-${tag}`);
+  await page.getByRole("button", { name: "Collega", exact: true }).click();
+  const linked = page.getByText(`Chi è nel gruppo aziendale «grp-${tag}» è anche qui.`, { exact: false });
+  await expect(linked).toBeVisible();
 
-  // Gruppo dell'IdP scritto a mano e mappato su quello di Regia.
-  await page.getByLabel("Identificativo nell'IdP (nome o object ID)").fill(`grp-${tag}`);
-  await page.getByLabel("Nome da mostrare").fill(`Editori ${tag}`);
-  await page.getByRole("button", { name: "Aggiungi gruppo" }).click();
-  const row = page
-    .getByRole("listitem")
-    .filter({ hasText: `Editori ${tag}` })
-    .first();
-  await expect(row.getByText("Non mappato: non dà nulla.")).toBeVisible();
-  await scegli(row.getByLabel(`Mappa Editori ${tag} su un gruppo di Regia`), groupName);
-  await expect(row.getByText(groupName)).toBeVisible();
+  // Il vecchio indirizzo della scheda porta ad «Accesso e sicurezza», che dice chi usa il gruppo aziendale.
+  await page.goto("/settings/people?tab=identity");
+  await expect(page).toHaveURL(/\/settings\/access\?tab=identity/);
+  await expect(page.getByRole("heading", { name: "Accesso e sicurezza", level: 1 })).toBeVisible();
+  const row = page.getByRole("listitem").filter({ hasText: `grp-${tag}` });
+  await expect(row.getByRole("link", { name: groupName })).toBeVisible();
 
   // Token SCIM: si vede una volta sola.
   await page.getByLabel("Nome del token (per esempio Entra ID)").fill(`e2e ${tag}`);
@@ -57,11 +56,12 @@ test("identità aziendale: mappatura, SCIM e gruppo governato", async ({ page })
 
   // Il gruppo di Regia è governato dall'IdP: niente aggiunte a mano.
   await page.goto(`/settings/people?tab=groups&sel=${group.id}`);
-  await expect(page.getByText("Gruppo governato dall'IdP: l'appartenenza si cambia nell'IdP, non qui.")).toBeVisible();
+  await expect(page.getByText(/Chi è nel gruppo aziendale .* è anche qui/)).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Persona", exact: true })).toHaveCount(0);
   await expect(page.getByText(`Persona SCIM ${tag}`)).toBeVisible();
 
   // Revoca dall'interfaccia: il token non vale più.
-  await page.goto("/settings/people?tab=identity");
+  await page.goto("/settings/access");
   const tok = page.getByRole("listitem").filter({ hasText: `e2e ${tag}` });
   await tok.getByRole("button", { name: "Revoca" }).click();
   await tok.getByRole("button", { name: "Conferma la revoca" }).click();

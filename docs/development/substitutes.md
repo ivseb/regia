@@ -34,7 +34,7 @@ In `approval.go` la sostituzione aggiunge solo due campi: `InboxItem.OnBehalfOf`
 ## Regole della nomina
 
 `CreateDelegation`:
-- **Permessi:** ognuno per sé; per gli altri `tenant.admin`, lo stesso permesso di Configurazione → Persone e accessi. Per un'altra persona le modifiche vogliono una sessione con cookie, non un token API (come `adminSession`).
+- **Permessi:** ognuno per sé; per gli altri `tenant.admin`, lo stesso permesso di Configurazione → Organizzazione → Persone. Per un'altra persona le modifiche vogliono una sessione con cookie, non un token API (come `adminSession`).
 - **Persone:** chi si assenta e il sostituto sono attivi; il sostituto non è un richiedente del portale, un revisore o un servizio; niente deleghe a se stessi.
 - **Date:** giorni interi nel fuso dell'organizzazione (`engine.TenantLocation`), dal primo all'ultimo compreso. `valid_to` è la fine dell'ultimo giorno. L'ultimo giorno non è prima del primo e non è passato; al massimo 366 giorni. Se il primo giorno è oggi, `valid_from` è adesso (`greatest(primo giorno, now())`): così, dopo una revoca, si nomina subito un altro sostituto senza sovrapposizioni.
 - **Sovrapposizione:** la stessa persona non ha due sostituti nello stesso periodo.

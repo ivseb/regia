@@ -15,64 +15,51 @@ import {
   absoluteLink,
   adminApi,
   type AdminGroup,
-  type AdminMember,
   type AdminRole,
   type OneTimeLink,
   type Permission,
   type Security,
 } from "../../api/adminApi";
 import { PageHeader } from "../../shell";
-import { Loading, ErrorNote, SectionTitle, ago } from "../../components/ui";
+import { Loading, ErrorNote, SectionTitle } from "../../components/ui";
 import { RoleCapacity } from "./RolesCapacity";
 import { ConfirmButton, CopyBox, KV, MutError, SidePanel, Tag, dateTime } from "../../components/adminUi";
 import { ObjectAccess } from "./AdminObjectAccess";
 import { AccessExplainSection } from "./AdminAccess";
 import { RoleMarks } from "./RoleMarks";
 import { EmergencySetting } from "../access/EmergencySetting";
-import { IdentityTab } from "./AdminIdentity";
 import { OwnersTab } from "../configuration/OwnersConfig";
 import { LaunchTasks } from "../setup/LaunchTasks";
 import { WhoDoesWhatTab } from "./WhoDoesWhat";
 import { InlineExpiry, MemberExpiry } from "../access/ExpiryControls";
 import { SubstitutesSection } from "../approvals/Substitutes";
 import { openSimulate } from "./impersonate";
+import { useDebounced } from "../../lib/useDebounced";
 import { useT } from "../../i18n/react";
 import { Trans } from "../../i18n/Trans";
-import { tr } from "../../i18n/core";
+import { tr, type Key } from "../../i18n/core";
 import { SuspensionWithDeliveries } from "./Handover";
 import { RoleIncompatibility, SeparationRule } from "./RoleSeparation";
 import { SeparationWarnings } from "./SeparationWarnings";
 import type { SeparationWarning } from "../../api/separationApi";
 import { SeparationOverride } from "./SeparationOverride";
+import { STATUS_LABELS, StatusTag, TYPE_LABELS, accessLabel } from "./memberLabels";
+import { PeopleTable } from "./PeopleTable";
+import { EMPTY_SEARCH, PeopleFilters, usePeopleFilterData } from "./PeopleFilters";
+import { matchesFilter } from "./peopleModel";
+import { GroupSource } from "./GroupSource";
+import { subtreeIds } from "../organization/orgTree";
 import { isMachineRole, roleDescription } from "./systemRoles";
 
-export type AdminTab = "members" | "roles" | "duties" | "groups" | "objects" | "owners" | "identity" | "security";
-const TYPE_LABELS: Record<string, string> = {
-  get standard() {
-    return tr("settings.admin.memberType.standard");
-  },
-  get requester() {
-    return tr("settings.admin.memberType.requester");
-  },
-  get service() {
-    return tr("settings.admin.memberType.service");
-  },
-  get supplier() {
-    return tr("suppliers.memberType");
-  },
-};
-const STATUS_LABELS: Record<string, string> = {
-  get invited() {
-    return tr("settings.admin.status.invited");
-  },
-  get active() {
-    return tr("settings.admin.status.active");
-  },
-  get suspended() {
-    return tr("settings.admin.status.suspended");
-  },
-};
+export type AdminTab = "members" | "groups" | "duties" | "roles" | "owners";
 
+const TITLES: Record<AdminTab, Key> = {
+  members: "organization.nav.people",
+  groups: "settings.admin.tab.gruppi",
+  duties: "organization.nav.duties",
+  roles: "settings.admin.tab.ruoli",
+  owners: "organization.nav.owners",
+};
 function invalidateAll(qc: ReturnType<typeof useQueryClient>) {
   for (const k of [
     "areas",
@@ -96,34 +83,26 @@ export function AdminPage({ tab, selected }: { tab: AdminTab; selected?: string 
   const go = (s: { tab?: AdminTab; sel?: string }) =>
     navigate({ to: "/settings/people", search: { tab: s.tab ?? tab, sel: s.sel } });
   const probe = useQuery({ queryKey: ["admin-security"], queryFn: adminApi.security });
+  const title = t(TITLES[tab]);
   if (probe.error instanceof ApiError && probe.error.status === 403) {
     return (
       <>
-        <PageHeader path={t("settings.path.people")} title={t("settings.admin.peopleAndAccess")} />
+        <PageHeader path={t("settings.path.people")} title={title} />
         <p className="px-4 text-muted md:px-7">{t("settings.common.needAdminPermission")}</p>
       </>
     );
   }
   return (
     <>
-      <PageHeader path={t("settings.path.people")} title={t("settings.admin.peopleAndAccess")} />
+      <PageHeader path={t("settings.path.people")} title={title} />
       <div className="px-4 md:px-7">
         <OrganizationNav current={tab} />
       </div>
-      {tab === "members" && !selected && (
-        <div className="flex flex-wrap items-baseline gap-x-2 px-4 pt-3 text-[13px] md:px-7">
-          <span>{t("whoDoesWhat.question")}</span>
-          <Link to="/settings/people" search={{ tab: "duties" }} className="text-accent underline max-md:py-2.5">
-            {t("whoDoesWhat.explore")}
-          </Link>
-        </div>
-      )}
       {tab === "members" && <MembersTab selected={selected} onSelect={(sel) => go({ sel })} />}
-      {(tab === "roles" || tab === "groups") && !selected && <Responsibilities groups={tab === "groups"} />}
-      {tab === "roles" && <RolesTab selected={selected} onSelect={(sel) => go({ sel })} />}
       {tab === "duties" && <WhoDoesWhatTab />}
       {tab === "groups" && <GroupsTab selected={selected} onSelect={(sel) => go({ sel })} />}
-      {tab === "objects" && <StakeholderTab />}
+      {tab === "roles" && !selected && <Responsibilities />}
+      {tab === "roles" && <RolesTab selected={selected} onSelect={(sel) => go({ sel })} />}
       {tab === "owners" && (
         <>
           <OwnersTab />
@@ -132,8 +111,6 @@ export function AdminPage({ tab, selected }: { tab: AdminTab; selected?: string 
           </div>
         </>
       )}
-      {tab === "identity" && <IdentityTab />}
-      {tab === "security" && <SecurityTab />}
     </>
   );
 }
@@ -169,18 +146,21 @@ const PANEL_WRAP = "flex min-w-0 scroll-mt-14 md:sticky md:top-0 md:max-h-screen
 
 export function MembersTab({ selected, onSelect }: { selected?: string; onSelect: (id?: string) => void }) {
   const t = useT();
-  const [text, setText] = useState("");
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
-  useEffect(() => {
-    const t = setTimeout(() => setSearch(text.trim()), 250);
-    return () => clearTimeout(t);
-  }, [text]);
+  const [filter, setFilter] = useState(EMPTY_SEARCH);
+  const search = useDebounced(filter.text.trim(), 250);
+  const data = usePeopleFilterData();
   const list = useQuery({ queryKey: ["admin-members", search], queryFn: () => adminApi.members(search) });
-  const items = (list.data?.items ?? []).filter((m) => !status || m.status === status);
+  const system = new Set(data.groups.filter((g) => g.system).map((g) => g.id));
+  const wanted = {
+    status: filter.status,
+    group: filter.group,
+    units: filter.unit ? subtreeIds(data.units, filter.unit) : null,
+    system,
+  };
+  const items = (list.data?.items ?? []).filter((m) => matchesFilter(m, wanted));
   const slice = usePages(
     items,
-    JSON.stringify([search, status, selected]),
+    JSON.stringify([search, filter.status, filter.unit, filter.group, selected]),
     25,
     items.findIndex((i) => i.id === selected),
   );
@@ -188,24 +168,7 @@ export function MembersTab({ selected, onSelect }: { selected?: string; onSelect
   return (
     <>
       <div className="flex flex-wrap items-center gap-3 border-b border-hair px-4 py-3 md:px-7">
-        <label className="flex min-w-[200px] flex-1 sm:max-w-xs">
-          <span className="sr-only">{t("settings.common.cerca")}</span>
-          <input
-            className="field"
-            placeholder={t("settings.admin.searchByNameOr")}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-          />
-        </label>
-        <label className="flex items-center gap-2">
-          <span className="label">{t("settings.admin.stato")}</span>
-          <Select className="field w-auto" value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="">{t("settings.admin.tutti")}</option>
-            <option value="active">{t("settings.admin.active_pl")}</option>
-            <option value="invited">{t("settings.admin.invitees")}</option>
-            <option value="suspended">{t("settings.admin.suspended")}</option>
-          </Select>
-        </label>
+        <PeopleFilters value={filter} onChange={setFilter} {...data} />
         <span className="font-mono text-[11.5px] text-muted tabular">{items.length}</span>
         <button className="btn btn-primary ml-auto" onClick={() => onSelect(NEW)}>
           {t("settings.admin.addPerson")}
@@ -215,36 +178,13 @@ export function MembersTab({ selected, onSelect }: { selected?: string; onSelect
         <div className="min-w-0 flex-[999_1_560px] px-4 md:px-7">
           <ErrorNote error={list.error} />
           {slice.controls}
-          <table className="w-full border-collapse tabular">
-            <thead>
-              <tr className="label h-9 text-left">
-                <th scope="col" className="border-b-2 border-rule pr-3">
-                  {t("settings.common.persona")}
-                </th>
-                <th scope="col" className="hidden border-b-2 border-rule px-3 lg:table-cell">
-                  {t("settings.adminAccess.organizationRoles")}
-                </th>
-                <th scope="col" className="hidden border-b-2 border-rule px-3 sm:table-cell">
-                  {t("settings.admin.accesso")}
-                </th>
-                <th scope="col" className="border-b-2 border-rule pl-3">
-                  {t("settings.admin.stato")}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {slice.items.map((m) => (
-                <MemberRow key={m.id} m={m} on={selected === m.id} me={list.data?.me} onSelect={() => onSelect(m.id)} />
-              ))}
-              {!list.isPending && items.length === 0 && (
-                <tr>
-                  <td colSpan={4} className="py-8 text-muted">
-                    {t("settings.admin.noPersonFound")}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+          <PeopleTable
+            people={slice.items}
+            selected={selected}
+            me={list.data?.me}
+            onSelect={onSelect}
+            empty={!list.isPending && items.length === 0}
+          />
         </div>
         {selected && (
           <div ref={panel} className={`${PANEL_WRAP} flex-[1_1_400px]`} data-testid="pannello-dettaglio">
@@ -264,74 +204,6 @@ export function MembersTab({ selected, onSelect }: { selected?: string; onSelect
       </div>
     </>
   );
-}
-
-function accessLabel(m: AdminMember): string {
-  if (!m.has_account) return tr("settings.admin.noAccount");
-  const parts = [];
-  if (m.has_password) parts.push("password");
-  if (m.sso) parts.push("SSO");
-  return parts.length ? parts.join(tr("settings.admin.and")) : tr("settings.admin.toActivate");
-}
-
-function MemberRow({ m, on, me, onSelect }: { m: AdminMember; on: boolean; me?: string; onSelect: () => void }) {
-  const t = useT();
-  return (
-    <tr className={`border-b border-hair align-top ${on ? "bg-sel" : "hover:bg-sel/50"}`}>
-      <td className="py-2.5 pr-3">
-        <button
-          className="touch-44 text-left font-medium text-fg hover:underline"
-          aria-current={on ? "true" : undefined}
-          onClick={onSelect}
-        >
-          {m.display_name}
-        </button>
-        {m.id === me && <span className="text-muted"> {t("settings.admin.tu")}</span>}
-        <span className="block break-all text-[12px] text-muted">{m.email}</span>
-        <span className="mt-1 flex flex-wrap gap-1">
-          {m.admin && <Tag tone="accent">{t("settings.admin.amministratore")}</Tag>}
-          {m.member_type !== "standard" && <Tag>{TYPE_LABELS[m.member_type] ?? m.member_type}</Tag>}
-          {m.origin === "oidc" && <Tag>{t("identity.badge.oidc")}</Tag>}
-          {m.origin === "scim" && <Tag>{t("identity.badge.scim")}</Tag>}
-          {m.status === "suspended" && m.suspended_source === "idp" && (
-            <Tag tone="danger">{t("identity.badge.suspendedIdp")}</Tag>
-          )}
-          {m.only_viewer && <Tag tone="flag">{t("identity.badge.onlyViewer")}</Tag>}
-        </span>
-      </td>
-      <td className="hidden px-3 py-2.5 text-[12.5px] lg:table-cell">
-        {m.roles.length === 0 ? (
-          <span className="text-muted">{t("settings.adminAccess.noOrganizationRoles")}</span>
-        ) : (
-          m.roles.map((r) => (
-            <span key={r.assignment_id} className="block">
-              {r.name}
-              {r.via_group && (
-                <span className="text-muted">{t("settings.admin.viaGroup", { group: r.via_group })}</span>
-              )}
-            </span>
-          ))
-        )}
-      </td>
-      <td className="hidden px-3 py-2.5 text-[12.5px] sm:table-cell">
-        {accessLabel(m)}
-        {m.mfa && <span className="text-ok"> · MFA</span>}
-        <span className="block text-muted">
-          {m.last_login_at
-            ? t("settings.admin.lastLoginAt", { when: ago(m.last_login_at) })
-            : t("settings.admin.neverEntered")}
-        </span>
-      </td>
-      <td className="py-2.5 pl-3 text-[12.5px]">
-        <StatusTag status={m.status} />
-      </td>
-    </tr>
-  );
-}
-
-function StatusTag({ status }: { status: string }) {
-  const tone = status === "active" ? "ok" : status === "suspended" ? "danger" : "flag";
-  return <Tag tone={tone}>{STATUS_LABELS[status] ?? status}</Tag>;
 }
 
 function LinkResult({ link, emailed, onDone }: { link: OneTimeLink; emailed: boolean; onDone: () => void }) {
@@ -853,7 +725,7 @@ function MemberPanel({ id, me, ssoOnly }: { id: string; me?: string; ssoOnly: bo
                 {managed ? (
                   <Link
                     to="/settings/people"
-                    search={{ tab: "identity" }}
+                    search={{ tab: "groups", sel: g.id }}
                     className="text-[12px] text-accent underline"
                   >
                     {t("settings.adminAccess.manageIdentity")}
@@ -1443,7 +1315,7 @@ function RolePanel({
 function usageText(u: AdminGroup["usage"]): string[] {
   const out: string[] = [];
   if (u.processes.length) out.push(tr("settings.admin.usageProcesses", { count: u.processes.length }));
-  if (u.bodies.length) out.push(tr("settings.admin.usageBodies"));
+  if (u.documents.length) out.push(tr("settings.admin.usageDocuments", { count: u.documents.length }));
   if (u.elements) out.push(tr("settings.admin.usageElements", { count: u.elements }));
   if (u.approvals) out.push(tr("settings.admin.usageApprovals", { count: u.approvals }));
   return out;
@@ -1479,7 +1351,11 @@ export function GroupsTab({ selected, onSelect }: { selected?: string; onSelect:
                     <span className="font-medium hover:underline">{g.name}</span>
                     {g.system && <Tag>{t("settings.common.system")}</Tag>}
                     <span className="ml-auto font-mono text-[11.5px] text-muted tabular">
-                      {t("settings.admin.memberCount", { count: g.members.length })}
+                      {g.members.length > 0 ? (
+                        t("settings.admin.memberCount", { count: g.members.length })
+                      ) : (
+                        <span className="text-flag">{t("organization.people.emptyGroup")}</span>
+                      )}
                     </span>
                   </button>
                   {(g.roles.length > 0 || used.length > 0) && (
@@ -1610,29 +1486,78 @@ function GroupPanel({ group, onDeleted }: { group: AdminGroup; onDeleted: () => 
     },
   });
   const u = group.usage;
-  const inUse = u.processes.length + u.bodies.length + u.elements + u.approvals > 0;
+  const inUse = u.processes.length + u.documents.length + u.elements + u.approvals > 0;
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-1">
         <h2 className="m-0 text-[22px] font-bold">{group.name}</h2>
         {group.system && <span className="text-muted">{t("settings.admin.systemGroupIncludes")}</span>}
       </div>
-      {!group.system && <GroupForm key={group.name} group={group} onSaved={() => undefined} />}
-      {u.processes.length > 0 && (
-        <p className="m-0 border-l-2 border-flag pl-3 text-[12.5px]">{t("settings.admin.leRegoleDeiProcessi")}</p>
-      )}
-
-      <section className="flex flex-col">
-        <SectionTitle>{t("settings.admin.whereUsed")}</SectionTitle>
-        <dl className="m-0">
-          <KV label={t("settings.admin.regoleDeiProcessi")}>{u.processes.length ? u.processes.join(", ") : "—"}</KV>
-          <KV label={t("settings.admin.organi")}>{u.bodies.length ? u.bodies.join(", ") : "—"}</KV>
-          <KV label={t("settings.admin.elementRoles")}>
-            {u.elements ? t("settings.admin.itemCount", { count: u.elements }) : "—"}
-          </KV>
-          <KV label={t("settings.admin.approvalsInProgress")}>{u.approvals || "—"}</KV>
-        </dl>
+      <section className="flex flex-col gap-2">
+        <SectionTitle
+          aside={<span className="font-mono text-[11.5px] text-muted tabular">{group.members.length}</span>}
+        >
+          {t("settings.admin.membri")}
+        </SectionTitle>
+        {!group.system && (
+          <GroupSource key={String(group.idp_managed)} group={group}>
+            <form
+              className="flex flex-wrap gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (who) add.mutate();
+              }}
+            >
+              <EntitySelect
+                kind="member"
+                className="field min-w-0 flex-1"
+                aria-label={t("settings.common.persona")}
+                noneLabel={t("settings.admin.addAPerson")}
+                filter={(o) => !group.members.some((x) => x.id === o.value)}
+                value={who}
+                onChange={setWho}
+              />
+              <button className="btn py-1.5" disabled={!who || add.isPending}>
+                {t("settings.common.add")}
+              </button>
+            </form>
+          </GroupSource>
+        )}
+        <ul className="m-0 flex max-h-[360px] list-none flex-col overflow-y-auto p-0">
+          {group.members.map((m) => (
+            <li key={m.id} className="flex items-center gap-2 border-b border-hair py-1.5">
+              <span className="flex-1">
+                {m.name}
+                {m.status && m.status !== "active" && (
+                  <span className="text-muted"> · {STATUS_LABELS[m.status] ?? m.status}</span>
+                )}
+              </span>
+              {!group.system && !group.idp_managed && (
+                <button
+                  type="button"
+                  className="text-[12px] text-muted underline hover:text-danger"
+                  onClick={() => remove.mutate(m.id)}
+                >
+                  {t("settings.common.drop2")}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
       </section>
+      {inUse && (
+        <section className="flex flex-col">
+          <SectionTitle>{t("settings.admin.whereUsed")}</SectionTitle>
+          <dl className="m-0">
+            {u.processes.length > 0 && <KV label={t("settings.admin.regoleDeiProcessi")}>{u.processes.join(", ")}</KV>}
+            {u.documents.length > 0 && <KV label={t("settings.admin.documentsOf")}>{u.documents.join(", ")}</KV>}
+            {u.elements > 0 && (
+              <KV label={t("settings.admin.elementRoles")}>{t("settings.admin.itemCount", { count: u.elements })}</KV>
+            )}
+            {u.approvals > 0 && <KV label={t("settings.admin.approvalsInProgress")}>{u.approvals}</KV>}
+          </dl>
+        </section>
+      )}
 
       <section className="flex flex-col gap-2">
         <SectionTitle>{t("settings.admin.groupRoles")}</SectionTitle>
@@ -1678,60 +1603,11 @@ function GroupPanel({ group, onDeleted }: { group: AdminGroup; onDeleted: () => 
           </button>
         </form>
       </section>
+      {!group.system && <GroupForm key={group.name} group={group} onSaved={() => undefined} />}
+      {u.processes.length > 0 && (
+        <p className="m-0 border-l-2 border-flag pl-3 text-[12.5px]">{t("settings.admin.leRegoleDeiProcessi")}</p>
+      )}
 
-      <section className="flex flex-col gap-2">
-        <SectionTitle
-          aside={<span className="font-mono text-[11.5px] text-muted tabular">{group.members.length}</span>}
-        >
-          {t("settings.admin.membri")}
-        </SectionTitle>
-        <ul className="m-0 flex max-h-[360px] list-none flex-col overflow-y-auto p-0">
-          {group.members.map((m) => (
-            <li key={m.id} className="flex items-center gap-2 border-b border-hair py-1.5">
-              <span className="flex-1">
-                {m.name}
-                {m.status && m.status !== "active" && (
-                  <span className="text-muted"> · {STATUS_LABELS[m.status] ?? m.status}</span>
-                )}
-              </span>
-              {!group.system && !group.idp_managed && (
-                <button
-                  type="button"
-                  className="text-[12px] text-muted underline hover:text-danger"
-                  onClick={() => remove.mutate(m.id)}
-                >
-                  {t("settings.common.drop2")}
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-        {group.idp_managed && (
-          <p className="m-0 border-l-2 border-accent pl-3 text-[12.5px]">{t("identity.groupManaged")}</p>
-        )}
-        {!group.system && !group.idp_managed && (
-          <form
-            className="flex flex-wrap gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (who) add.mutate();
-            }}
-          >
-            <EntitySelect
-              kind="member"
-              className="field min-w-0 flex-1"
-              aria-label={t("settings.common.persona")}
-              noneLabel={t("settings.admin.addAPerson")}
-              filter={(o) => !group.members.some((x) => x.id === o.value)}
-              value={who}
-              onChange={setWho}
-            />
-            <button className="btn py-1.5" disabled={!who || add.isPending}>
-              {t("settings.common.add")}
-            </button>
-          </form>
-        )}
-      </section>
       <MutError errors={[add.error, remove.error, assign.error, unassign.error, del.error]} />
       {!group.system && (
         <div>
@@ -1754,7 +1630,7 @@ function GroupPanel({ group, onDeleted }: { group: AdminGroup; onDeleted: () => 
 // Ruoli sugli oggetti
 // ---------------------------------------------------------------------------
 
-function StakeholderTab() {
+export function StakeholderTab() {
   const t = useT();
   const qc = useQueryClient();
   const list = useQuery({ queryKey: ["admin-stakeholder"], queryFn: adminApi.stakeholderRoles });

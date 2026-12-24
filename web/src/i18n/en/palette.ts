@@ -107,7 +107,7 @@ export default {
   "palette.page.fields": "Custom fields",
   "palette.page.types": "Item types",
   "palette.page.progressCfg": "Progress configuration",
-  "palette.page.people": "People and access",
+  "palette.page.people": "People",
   "palette.page.webhook": "Webhook",
   "palette.page.audit": "Audit log",
 } satisfies Translation<typeof it>;

@@ -65,17 +65,17 @@ export default {
   "settings.story.rules.item": { one: "{name}: {count} requirement", other: "{name}: {count} requirements" },
   "settings.story.todo.title": "What you will need to complete",
   "settings.story.todo.text":
-    "Names, committees and offices are a proposal: you can rename, change and remove them. The next steps guide you.",
+    "Names, committees and opinions are a proposal: you can rename, change and remove them. The next steps guide you.",
   "settings.story.todo.simple": "The next steps guide you. You can also stop here.",
   "settings.story.todo.bodies": {
-    one: "{count} committee, with only you in it for now: {names}",
-    other: "{count} committees, with only you in them for now: {names}",
+    one: "{count} committee, with no people yet: {names}",
+    other: "{count} committees, with no people yet: {names}",
   },
   "settings.story.todo.offices": {
-    one: "{count} office that gives opinions, empty for now: {names}",
-    other: "{count} offices that give opinions, empty for now: {names}",
+    one: "{count} opinion, to give to one of your departments: {names}",
+    other: "{count} opinions, to give to your departments: {names}",
   },
-  "settings.story.todo.noBodies": "No committees and no offices: add them only if you need them",
+  "settings.story.todo.noBodies": "No committees and no opinions: add them only if you need them",
   "settings.story.todo.people": "People, departments and budget",
   "settings.story.todo.alone": "Other people, only if you do not work on your own",
   "settings.story.all": "See the full list, by topic",

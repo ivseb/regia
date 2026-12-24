@@ -8,9 +8,8 @@ import { UnplacedSection } from "./IdentityUnplaced";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { adminApi, idpApi, type IdPGroup, type IdPSettings } from "../../api/adminApi";
+import { idpApi, type IdPGroup, type IdPSettings } from "../../api/adminApi";
 import { ErrorNote, SectionTitle, ago, useSingleSubmission } from "../../components/ui";
-import { Select } from "../../components/select";
 import { ConfirmButton, CopyBox, MutError, Tag } from "../../components/adminUi";
 import { useT } from "../../i18n/react";
 import { tr } from "../../i18n/core";
@@ -46,7 +45,6 @@ export function IdentityTab() {
   return (
     <div className="flex max-w-[860px] flex-col gap-7 px-4 py-4 md:px-7">
       <p className="m-0 text-muted">{t("identity.intro")}</p>
-      <AdminGroupPreview mappings={x.groups} />
       {!x.oidc.enabled && <p className="m-0 border-l-2 border-flag pl-3 text-[12.5px]">{t("identity.oidcOff")}</p>}
       {x.all_members_roles.length > 0 && (
         <p className="m-0 border-l-2 border-danger pl-3 text-[12.5px]" role="note">
@@ -66,6 +64,7 @@ export function IdentityTab() {
       <RulesSection groups={x.groups} />
       <UnplacedSection />
       <ScimSection baseURL={x.scim_base_url} tokens={x.scim_tokens} onChange={refresh} />
+      <AdminGroupPreview mappings={x.groups} />
     </div>
   );
 }
@@ -160,7 +159,6 @@ function GroupsSection({
   onChange: () => void;
 }) {
   const t = useT();
-  const regia = useQuery({ queryKey: ["admin-groups"], queryFn: adminApi.groups });
   const [ext, setExt] = useState("");
   const [name, setName] = useState("");
   const add = useSingleSubmission({
@@ -171,13 +169,7 @@ function GroupsSection({
       onChange();
     },
   });
-  const map = useMutation({
-    mutationFn: (v: { idp: string; group: string }) => idpApi.map(v.idp, v.group),
-    onSuccess: onChange,
-  });
-  const unmap = useMutation({ mutationFn: (id: string) => idpApi.unmap(id), onSuccess: onChange });
   const del = useMutation({ mutationFn: (id: string) => idpApi.deleteGroup(id), onSuccess: onChange });
-  const options = (regia.data?.items ?? []).filter((g) => !g.system);
   return (
     <section className="flex flex-col gap-3">
       <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{groups.length}</span>}>
@@ -203,38 +195,15 @@ function GroupsSection({
             <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
               {g.mappings.length === 0 && <span className="text-muted">{t("identity.unmapped")}</span>}
               {g.mappings.map((m) => (
-                <span key={m.id} className="inline-flex items-center gap-1.5">
-                  <span aria-hidden="true" className="text-muted">
-                    →
-                  </span>
-                  <span className="font-medium">{m.group_name}</span>
-                  <button
-                    type="button"
-                    className="text-[12px] text-muted underline hover:text-danger"
-                    disabled={unmap.isPending}
-                    onClick={() => unmap.mutate(m.id)}
-                  >
-                    {t("settings.common.drop2")}
-                  </button>
-                </span>
+                <Link
+                  key={m.id}
+                  to="/settings/people"
+                  search={{ tab: "groups", sel: m.group_id }}
+                  className="text-accent underline"
+                >
+                  {m.group_name}
+                </Link>
               ))}
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Select
-                className="field min-w-0 flex-1 py-1 text-[12.5px] sm:max-w-xs"
-                aria-label={t("identity.mapTo", { group: g.display_name || g.external_id })}
-                value=""
-                onChange={(e) => e.target.value && map.mutate({ idp: g.id, group: e.target.value })}
-              >
-                <option value="">{t("identity.mapToPlaceholder")}</option>
-                {options
-                  .filter((o) => !g.mappings.some((m) => m.group_id === o.id))
-                  .map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.name}
-                    </option>
-                  ))}
-              </Select>
               {g.source !== "scim" && (
                 <ConfirmButton
                   label={t("identity.forget")}
@@ -274,7 +243,7 @@ function GroupsSection({
           {t("identity.addGroup")}
         </button>
       </form>
-      <MutError errors={[add.error, map.error, unmap.error, del.error]} />
+      <MutError errors={[add.error, del.error]} />
     </section>
   );
 }

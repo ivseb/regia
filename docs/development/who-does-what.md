@@ -32,7 +32,7 @@ intera (incarichi «Gestore …», `rbac.AreaPermission`). Le implicazioni valgo
 ## Dove si vede
 
 - `GET /api/v1/admin/who-does-what` (`tenant.admin`): tutte le azioni con i ruoli che le danno, le persone e
-  `blocking_gaps`. Interfaccia: **Configurazione → Persone → Chi fa cosa** (`web/src/pages/admin/WhoDoesWhat.tsx`), con
+  `blocking_gaps`. Interfaccia: **Configurazione → Organizzazione → Chi può fare che cosa** (`web/src/pages/admin/WhoDoesWhat.tsx`), con
   «Assegna il ruolo» accanto a ogni azione (riusa `POST /admin/roles/{id}/assignments`). Voce dell'indice e di ⌘K.
 - **Moduli**: accendendo un modulo, sotto compare «Chi lavorerà in …?» con le azioni del modulo senza nessuno
   (`ModuloCompiti`). Non obbliga a niente: il modulo è già acceso.
