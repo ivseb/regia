@@ -61,10 +61,10 @@ func structureOf(t *testing.T, tenantID string) map[string][]string {
 	return out
 }
 
-// Un'organizzazione creata dall'interfaccia non ha gruppi, uffici, comitati né firme di chi non esiste, e resta così sia
-// partendo da vuoto sia per chi lavora da solo.
+// Un'organizzazione creata dall'interfaccia non ha gruppi, uffici, comitati né firme di chi non esiste, e resta così
+// partendo da vuoto, per chi lavora da solo e per chi sceglie richieste e progetti in modo semplice.
 func TestOrganizationIsBornWithoutStructure(t *testing.T) {
-	for _, choice := range []string{"empty", "team"} {
+	for _, choice := range []string{"empty", "team", "standard"} {
 		t.Run(choice, func(t *testing.T) {
 			a := newBareEnv(t)
 			assertNone := func(when string) {
@@ -104,6 +104,24 @@ func TestChosenModelBringsTheStructure(t *testing.T) {
 	}
 	if again := bare.admin.do("POST", startPath, body, 201); again["new"] != float64(0) {
 		t.Fatalf("la seconda volta crea ancora: %v", again["new"])
+	}
+}
+
+// Chi parte in modo semplice e poi vuole i controlli trova comitati, uffici e firme, anche sulla verifica del budget.
+func TestControlsAddedLaterBringTheStructure(t *testing.T) {
+	a := newBareEnv(t)
+	a.admin.do("POST", startPath, map[string]any{"choice": "standard"}, 201)
+	a.admin.do("POST", startPath, map[string]any{"choice": "regulated"}, 201)
+	got := structureOf(t, a.ten.TenantID)
+	for _, name := range []string{"groups", "units", "bodies", "review types", "group rules"} {
+		if len(got[name]) == 0 {
+			t.Errorf("manca: %s", name)
+		}
+	}
+	for _, stage := range []string{"Verifica del budget", "In autorizzazione", "@budget"} {
+		if !slices.ContainsFunc(got["committee signatures"], func(s string) bool { return strings.HasPrefix(s, stage+" ") }) {
+			t.Errorf("nessun comitato firma «%s»: %v", stage, got["committee signatures"])
+		}
 	}
 }
 

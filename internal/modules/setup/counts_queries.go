@@ -218,3 +218,8 @@ func CopiedConfiguration(ctx context.Context, tx pgx.Tx) ([]ConfigurationItem, e
 	}
 	return out, nil
 }
+
+// UnstaffedBodies elenca i comitati dove siede al più una persona.
+func UnstaffedBodies(ctx context.Context, tx pgx.Tx) ([]string, error) {
+	return setupsql.New(tx).UnstaffedBodies(ctx)
+}

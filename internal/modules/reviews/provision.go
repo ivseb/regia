@@ -393,7 +393,7 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 	if err := ProvisionBase(ctx, tx, adminMemberID); err != nil {
 		return err
 	}
-	return ProvisionStructure(ctx, tx, adminMemberID)
+	return Register(engine.New()).ProvisionStructure(ctx, tx, adminMemberID)
 }
 
 // ProvisionBase prepara il tipo di elemento, i ruoli e il processo delle valutazioni, senza decidere chi valuta: gli
@@ -425,11 +425,15 @@ func ProvisionBase(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 	return importStarterProcess(ctx, tx, eng, engine.Actor{MemberID: adminMemberID, Permissions: []string{"*"}})
 }
 
+// Configured dice se l'organizzazione ha già delle valutazioni, e quindi gli uffici che le fanno.
+func Configured(ctx context.Context, tx pgx.Tx) (bool, error) {
+	return reviewsql.New(tx).AnyReviewType(ctx)
+}
+
 // ProvisionStructure porta il pacchetto di partenza: gli uffici che valutano, i questionari, i tipi di valutazione e le
 // regole che li attivano. Non fa nulla se l'organizzazione ha già le sue valutazioni.
-func ProvisionStructure(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
+func (s *Service) ProvisionStructure(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 	q := reviewsql.New(tx)
-	s := Register(engine.New())
 	actor := engine.Actor{MemberID: adminMemberID, Permissions: []string{"*"}}
 	configured, err := q.AnyReviewType(ctx)
 	if err != nil || configured {

@@ -465,3 +465,28 @@ func (q *Queries) UnreviewStep(ctx context.Context, step string) error {
 	_, err := q.db.Exec(ctx, unreviewStep, step)
 	return err
 }
+
+const unstaffedBodies = `-- name: UnstaffedBodies :many
+select b.name from governance_bodies b where not b.archived
+and (select count(*) from governance_body_members m where m.tenant_id = b.tenant_id and m.body_id = b.id) < 2 order by lower(b.name)
+`
+
+func (q *Queries) UnstaffedBodies(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, unstaffedBodies)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

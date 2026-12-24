@@ -130,6 +130,9 @@ func (s *Server) runCopy(ctx context.Context, tx pgx.Tx, p *auth.Principal, acto
 	}
 	out.New = len(out.Items)
 	sortPreviewItems(out.Items)
+	if out.Story, err = s.story(ctx, tx, actor); err != nil {
+		return nil, nil, err
+	}
 	return out, from, nil
 }
 

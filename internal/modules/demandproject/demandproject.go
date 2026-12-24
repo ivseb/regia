@@ -22,6 +22,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/approval"
 	"regia/internal/modules/demand"
 	"regia/internal/modules/demandproject/internal/demandprojectsql"
 	"regia/internal/modules/docplan"
@@ -268,10 +269,10 @@ func applyBudgetPolicy(ctx context.Context, tx pgx.Tx, res *Result) error {
 		return err
 	}
 	res.add("approval_policy", "budget_check", policyName, !ok)
-	if ok {
-		return nil
-	}
 	outcomes := fmt.Sprintf(`{"approve": %q, "reject": "Respinta", "defer": %q}`, phasePortfolio, phaseTuning)
+	if ok {
+		return completeBudgetPolicy(ctx, tx, []byte(outcomes))
+	}
 	// La gemella di quella attiva della fase di approvazione corrente; se manca, la politica di partenza: lo sponsor decide.
 	cloned, err := q.CloneBudgetPolicy(ctx, demandprojectsql.CloneBudgetPolicyParams{TypeKey: demand.TypeKey, SourceStage: demand.ApprovalStage,
 		Name: policyName, NewStage: phaseBudget, Outcomes: []byte(outcomes)})
@@ -284,6 +285,20 @@ func applyBudgetPolicy(ctx context.Context, tx pgx.Tx, res *Result) error {
 	rules := fmt.Sprintf(`{"outcomes": %s, "rules": [{"when": {}, "steps": [{"approvers": [{"role": "sponsor"}]}]}]}`, outcomes)
 	return q.InsertDefaultBudgetPolicy(ctx, demandprojectsql.InsertDefaultBudgetPolicyParams{Rules: []byte(rules), TypeKey: demand.TypeKey,
 		ID: db.NewID(), Name: policyName, Stage: phaseBudget})
+}
+
+// completeBudgetPolicy segue la fase di approvazione quando questa ha avuto le firme di uffici e comitati dopo la prima
+// applicazione del modello; una politica cambiata dall'organizzazione resta com'è.
+func completeBudgetPolicy(ctx context.Context, tx pgx.Tx, outcomes []byte) error {
+	twin, err := demandprojectsql.New(tx).TwinBudgetRules(ctx, demandprojectsql.TwinBudgetRulesParams{TypeKey: demand.TypeKey, SourceStage: demand.ApprovalStage, Outcomes: outcomes})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	_, err = approval.ApplyStarterPolicy(ctx, tx, phaseBudget, twin, approval.Approver{Role: "sponsor"})
+	return err
 }
 
 // ---------------------------------------------------------------------

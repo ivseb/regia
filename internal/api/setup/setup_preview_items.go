@@ -37,6 +37,8 @@ type setupPreview struct {
 	New       int         `json:"new"`
 	Present   int         `json:"present"`
 	Applied   bool        `json:"applied"`
+	// Story: come si lavorerà, dalla configurazione preparata; manca se si parte da vuoto.
+	Story *setupStory `json:"story,omitempty"`
 }
 
 func (s *Server) buildItems(ctx context.Context, tx pgx.Tx, actor engine.Actor, m setupModel, lang string, before, after *setupSnap) ([]setupItem, error) {

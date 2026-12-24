@@ -61,9 +61,7 @@ type LeanResult struct {
 
 // ApplyLean porta nel tenant il modello snello. È idempotente: applicato due volte non crea
 // doppioni né nuove versioni. Va eseguito dopo le Provision di demand, projects e reviews.
-func ApplyLean(ctx context.Context, tx pgx.Tx, adminMemberID string) (*LeanResult, error) {
-	eng := engine.New()
-	s := Register(eng)
+func (s *Service) ApplyLean(ctx context.Context, tx pgx.Tx, adminMemberID string) (*LeanResult, error) {
 	actor := engine.Actor{MemberID: adminMemberID, Permissions: []string{"*"}}
 	raw, err := starters.ReadFile("starter/assessments_project.json")
 	if err != nil {

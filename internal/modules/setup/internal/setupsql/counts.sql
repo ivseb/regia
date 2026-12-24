@@ -126,3 +126,7 @@ union all select 'plan_template', key, name, false from plan_templates where not
 union all select 'document_plan', key, name, false from document_plan_rows where not archived
 union all select 'gate_rule', environment, environment, false from gate_policies
 union all select 'waiver_class', key, name, false from waiver_classes where not archived;
+
+-- name: UnstaffedBodies :many
+select b.name from governance_bodies b where not b.archived
+and (select count(*) from governance_body_members m where m.tenant_id = b.tenant_id and m.body_id = b.id) < 2 order by lower(b.name);

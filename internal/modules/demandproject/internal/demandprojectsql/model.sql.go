@@ -273,6 +273,25 @@ func (q *Queries) PageTemplateBody(ctx context.Context, key string) (string, err
 	return body, err
 }
 
+const twinBudgetRules = `-- name: TwinBudgetRules :one
+select jsonb_set(p.rules, '{outcomes}', $1::jsonb)::jsonb as rules
+from approval_policies p join element_types t on t.tenant_id = p.tenant_id and t.id = p.type_id
+where t.key = $2::text and p.stage = $3::text and p.active order by p.name limit 1
+`
+
+type TwinBudgetRulesParams struct {
+	Outcomes    []byte
+	TypeKey     string
+	SourceStage string
+}
+
+func (q *Queries) TwinBudgetRules(ctx context.Context, arg TwinBudgetRulesParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, twinBudgetRules, arg.Outcomes, arg.TypeKey, arg.SourceStage)
+	var rules []byte
+	err := row.Scan(&rules)
+	return rules, err
+}
+
 const workPackageReviewTypes = `-- name: WorkPackageReviewTypes :many
 select key from review_types where scope = 'work_package' and not archived
 `

@@ -66,6 +66,7 @@ func startModels(in startInput) (models []setupModel, ok bool) {
 		if !found {
 			return nil, false
 		}
+		m.Light = in.Choice == startStandard // «in modo semplice»: decide lo sponsor, comitati e uffici si aggiungono dopo
 		if in.Finance {
 			m.Catalogs = append(slices.Clone(m.Catalogs), financeCatalogs...)
 			if !slices.Contains(m.ModulesOn, "grc") {
@@ -117,6 +118,11 @@ func (s *Server) runStart(ctx context.Context, tx pgx.Tx, p *auth.Principal, act
 	}
 	out := &setupPreview{Key: in.Choice, Available: true, Items: all, Applied: record}
 	out.New, out.Present = countItems(all)
+	if len(models) > 0 {
+		if out.Story, err = s.story(ctx, tx, actor); err != nil {
+			return nil, err
+		}
+	}
 	return out, nil
 }
 

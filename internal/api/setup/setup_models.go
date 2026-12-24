@@ -53,6 +53,8 @@ type setupModel struct {
 	// Lean: modello «Demand snello, valutazioni nel progetto» (reviews.ApplyLean): dopo le Provision
 	// sposta le valutazioni dalla richiesta al progetto e ai work package, con nuove versioni dei processi.
 	Lean bool
+	// Light: il modello non propone uffici, gruppi né comitati. Chi li ha già li tiene, con le valutazioni sul progetto.
+	Light bool
 	// Regulated: modello «SDLC regolato» (regulated.Apply): parte dal modello snello e porta campi, requisiti,
 	// questionari, processi, piano documentale e il resto del processo regolato con contenuti d'esempio.
 	Regulated bool
@@ -124,8 +126,8 @@ func baseProvisioners() []provisionFn {
 
 // structureProvisioners aggiungono la struttura che i modelli aziendali propongono: gruppi, uffici che valutano, comitato
 // investimenti, e le regole e le firme che li citano. Vanno dopo baseProvisioners.
-func structureProvisioners() []provisionFn {
-	return []provisionFn{demand.ProvisionStructure, architecture.ProvisionStructure, finance.ProvisionStructure, reviews.ProvisionStructure,
+func structureProvisioners(rv *reviews.Service) []provisionFn {
+	return []provisionFn{demand.ProvisionStructure, architecture.ProvisionStructure, finance.ProvisionStructure, rv.ProvisionStructure,
 		requirements.ProvisionStructure, risk.ProvisionStructure, grc.ProvisionStructure, change.ProvisionStructure, changemodel.ProvisionStructure}
 }
 
@@ -283,18 +285,37 @@ func ApplyModelFull(ctx context.Context, tx pgx.Tx, adminMemberID, key string, b
 	return res, nil
 }
 
+// prepareModel prepara i moduli e la struttura che il modello propone; structured dice se l'organizzazione ha uffici che
+// valutano.
+func prepareModel(ctx context.Context, tx pgx.Tx, memberID string, m setupModel, rv *reviews.Service) (structured bool, err error) {
+	run := func(steps []provisionFn) error {
+		for _, prov := range steps {
+			if err := prov(ctx, tx, memberID); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if err := run(baseProvisioners()); err != nil {
+		return false, err
+	}
+	if m.Light {
+		return reviews.Configured(ctx, tx)
+	}
+	return true, run(structureProvisioners(rv))
+}
+
 type importStarterFn = func(ctx context.Context, tx pgx.Tx, actor engine.Actor, key string, publish bool) (*grc.StarterResult, error)
 
 func runModelAs(ctx context.Context, tx pgx.Tx, memberID, actorID string, m setupModel, lang string, importStarter importStarterFn, actor engine.Actor, reg regulated.Deps, dp demandproject.Deps) (*ModelResult, error) {
-	for _, prov := range append(baseProvisioners(), structureProvisioners()...) {
-		if err := prov(ctx, tx, memberID); err != nil {
-			return nil, err
-		}
+	structured, err := prepareModel(ctx, tx, memberID, m, reg.Reviews)
+	if err != nil {
+		return nil, err
 	}
 	out := &ModelResult{}
-	if m.Lean {
+	if m.Lean && structured {
 		var err error
-		if out.Lean, err = reviews.ApplyLean(ctx, tx, actorID); err != nil {
+		if out.Lean, err = reg.Reviews.ApplyLean(ctx, tx, actorID); err != nil {
 			return nil, err
 		}
 	}

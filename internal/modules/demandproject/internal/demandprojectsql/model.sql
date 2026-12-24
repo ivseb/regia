@@ -43,6 +43,11 @@ select p.tenant_id, gen_random_uuid(), sqlc.arg(name)::text, p.type_id, sqlc.arg
 from approval_policies p join element_types t on t.tenant_id = p.tenant_id and t.id = p.type_id
 where t.key = sqlc.arg(type_key)::text and p.stage = sqlc.arg(source_stage)::text and p.active order by p.name limit 1;
 
+-- name: TwinBudgetRules :one
+select jsonb_set(p.rules, '{outcomes}', sqlc.arg(outcomes)::jsonb)::jsonb as rules
+from approval_policies p join element_types t on t.tenant_id = p.tenant_id and t.id = p.type_id
+where t.key = sqlc.arg(type_key)::text and p.stage = sqlc.arg(source_stage)::text and p.active order by p.name limit 1;
+
 -- name: InsertDefaultBudgetPolicy :exec
 insert into approval_policies (tenant_id, id, name, type_id, stage, rules)
 select app_tenant(), sqlc.arg(id)::uuid, sqlc.arg(name)::text, id, sqlc.arg(stage)::text, sqlc.arg(rules)::jsonb from element_types where key = sqlc.arg(type_key)::text;
