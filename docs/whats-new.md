@@ -2,6 +2,10 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 24 dicembre 2026 · Le pipeline cercano anche segreti, configurazioni ed errori nel codice
+
+Un comando solo, `regia-ci analyze`, lancia tre strumenti aperti e manda a Regia ciò che trovano. Il valore dei segreti non esce dalla pipeline. `regia-ci scan --dockerfile Dockerfile` dice quali vulnerabilità arrivano dall'immagine di partenza. Le righe da copiare sono in **Collega un'applicazione**, sotto **Controllare anche segreti, configurazioni e codice**. Leggi [Segreti, configurazioni e codice](pipeline-integration.md#segreti-configurazioni-e-codice).
+
 ## 24 dicembre 2026 · Segreti, configurazioni e immagini di base, non solo librerie
 
 **DevSecOps → Vulnerabilità** tratta allo stesso modo tutti i tipi di problema: librerie, immagini, segreti nel codice, errori, configurazioni e licenze. Ogni tipo mostra ciò che serve per correggerlo: per un segreto se funziona ancora, per una configurazione che cosa c'è e che cosa serve, per un'immagine di base quante vulnerabilità chiude aggiornarla. Scadenze, richieste di correzione, eccezioni, gate, avvisi, grafici e Conformità sono gli stessi. Un segreto che funziona ancora è urgente a ogni gravità e, di partenza, non si può accettare come rischio. Leggi [Non solo librerie](devsecops.md#non-solo-librerie).

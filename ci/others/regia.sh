@@ -20,7 +20,10 @@ set -eu
 : "${REGIA_URL:?manca REGIA_URL}"
 : "${REGIA_TOKEN:?manca REGIA_TOKEN}"
 
-immagine="${REGIA_IMMAGINE:-ghcr.io/ivseb/regia-ci:latest}"
+# «analyze» vuole l'immagine con gli strumenti per il codice.
+predefinita=ghcr.io/ivseb/regia-ci:latest
+[ "${1:-}" = analyze ] && predefinita=ghcr.io/ivseb/regia-ci:analyze
+immagine="${REGIA_IMMAGINE:-$predefinita}"
 
 # Passa tutte le variabili REGIA_* presenti (il valore non compare nella riga di comando).
 envs=""

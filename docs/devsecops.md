@@ -197,6 +197,7 @@ Le librerie vulnerabili sono uno dei tipi di problema. Gli altri stanno nelle st
 - **I segreti nei file di prova** stanno in una riga sola per servizio, perché di solito sono finti. Se lo sono, **Falso positivo** li toglie e non tornano più.
 - **Nel gate** la regola sui problemi del codice può contare solo i segreti che funzionano ancora.
 - **Nei grafici** «Tipo di problema» divide le vulnerabilità per tipo.
+- **Li trovano le pipeline**, con un comando solo e strumenti aperti: vedi [Segreti, configurazioni e codice](pipeline-integration.md#segreti-configurazioni-e-codice).
 
 ## I pulsanti: Regia coordina, il repository esegue
 

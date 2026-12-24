@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ExposureBlock } from "../../components/environments";
 import { Select } from "../../components/select";
 import {
+  analyzePiece,
   deployPiece,
   piece,
   plainAddress,
@@ -102,6 +103,7 @@ export function Lines({
   const t = useT();
   const url = window.location.origin;
   const name = writtenService(system, service);
+  const analyze = analyzePiece(system, url, name);
   return (
     <>
       <Code
@@ -117,6 +119,19 @@ export function Lines({
         code={deployPiece(system, url, name, where)}
         testid="righe-rilascio"
       />
+      {analyze && (
+        <details>
+          <summary className="cursor-pointer">{t("connections.lines.more")}</summary>
+          <div className="mt-3">
+            <Code
+              title={t("connections.lines.analyze")}
+              note={t("connections.lines.analyzeNote")}
+              code={analyze}
+              testid="righe-codice"
+            />
+          </div>
+        </details>
+      )}
       <p className="m-0 text-[13px] text-muted">
         {t("connections.lines.safe")}{" "}
         <a href={PIPELINE_DOCS} target="_blank" rel="noreferrer noopener" className="text-accent underline">

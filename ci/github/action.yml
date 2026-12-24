@@ -49,9 +49,9 @@ inputs:
     required: false
     default: ""
   immagine:
-    description: L'immagine di regia-ci da usare
+    description: "L'immagine di regia-ci da usare. Senza, si sceglie dal comando: analyze vuole quella con gli strumenti per il codice."
     required: false
-    default: ghcr.io/ivseb/regia-ci:latest
+    default: ""
   docker-socket:
     description: "Non serve più: regia-ci gira nel job e vede già Docker. Resta per non rompere chi lo passa."
     required: false
@@ -80,7 +80,14 @@ runs:
         # I programmi (regia-ci, syft, grype) si copiano fuori dall'immagine e girano nel job, dove
         # c'è la cartella del progetto: montarla con «docker run -v» non funziona quando il runner
         # esegue i job in un contenitore.
-        bin="${RUNNER_TEMP:-/tmp}/regia-ci"
+        if [ -z "$IN_IMMAGINE" ]; then
+          case "$IN_COMANDO" in
+            analyze*) IN_IMMAGINE=ghcr.io/ivseb/regia-ci:analyze ;;
+            *) IN_IMMAGINE=ghcr.io/ivseb/regia-ci:latest ;;
+          esac
+        fi
+        # Una cartella per immagine: i passi dello stesso job possono usarne due.
+        bin="${RUNNER_TEMP:-/tmp}/regia-ci-$(printf '%s' "$IN_IMMAGINE" | tr -c 'A-Za-z0-9' '-')"
         if [ ! -x "$bin/regia-ci" ]; then
           mkdir -p "$bin"
           id=$(docker create "$IN_IMMAGINE")

@@ -83,7 +83,7 @@ const EVENTI: Event[] = [
     turnsOn: "panels.vulnerabilita",
     nota: "panels.col.ev.findings.nota",
     path: "findings",
-    command: "regia-ci findings --category secret --file risultati.sarif",
+    command: "regia-ci analyze --dir .",
     corpo: {
       service: svc("app-corrieri"),
       category: "secret",

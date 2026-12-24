@@ -139,6 +139,17 @@ ${SCAN_CURL}`
   }
 }
 
+/** Le righe che cercano segreti, configurazioni sbagliate ed errori nel codice; per curl non ci sono: serve l'immagine. */
+export function analyzePiece(k: System, url: string, service: string): string {
+  if (k === "curl") return "";
+  return piece(k, url, service)
+    .replaceAll("scan --dir .", "analyze --dir .") // i18n-ok: comandi
+    .replaceAll("regia-ci:latest", "regia-ci:analyze")
+    .replaceAll("Regia, analisi", "Regia, codice")
+    .replace(".regia-scan", ".regia-analyze")
+    .replace(/^(regia-)?analisi:/m, "$1codice:");
+}
+
 /** Dove va la versione: ciò che il rilascio racconta oltre al numero. */
 export type Where = { environment: string; platform: string; exposure: string; address: string };
 

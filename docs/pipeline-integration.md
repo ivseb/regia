@@ -34,18 +34,19 @@ Su GitHub: **Settings → Secrets and variables → Actions** del repository, op
 
 ## 3. `regia-ci` e l'involucro del tuo sistema
 
-`regia-ci` è un'immagine (`ghcr.io/ivseb/regia-ci:latest`, con `syft`, `grype` e `git` dentro) e, dal prossimo rilascio, anche un binario. L'involucro del sistema fa solo una cosa: lancia l'immagine passando le variabili del CI. Il token arriva sempre da un segreto.
+`regia-ci` è un'immagine (`ghcr.io/ivseb/regia-ci:latest`, con `syft`, `grype` e `git` dentro; `:analyze`, più grande, ha anche gli strumenti per il codice sorgente) e, dal prossimo rilascio, anche un binario. L'involucro del sistema fa solo una cosa: lancia l'immagine passando le variabili del CI. Il token arriva sempre da un segreto.
 
 I comandi:
 
 | Comando | Cosa fa |
 |---|---|
 | `regia-ci info` | stampa che cosa ha riconosciuto, senza rete |
-| `regia-ci scan (--image IMG \| --dir DIR \| --file F)` | SBOM con syft, analisi con grype, e invio di entrambi. Facoltativi `--environment` e `--branch` |
+| `regia-ci scan (--image IMG \| --dir DIR \| --file F)` | SBOM con syft, analisi con grype, e invio di entrambi. Facoltativi `--environment` e `--branch`. Con `--dockerfile Dockerfile` analizza anche l'immagine di partenza e dice quali problemi arrivano da lì |
+| `regia-ci analyze [--dir .] [--only secrets,config,code] [--rules REGOLE]` | cerca segreti, configurazioni sbagliate ed errori nel codice, e li invia. Vuole l'immagine `:analyze`: vedi [Segreti, configurazioni e codice](#segreti-configurazioni-e-codice) |
 | `regia-ci sbom --file sbom.cdx.json`, `regia-ci vuln --file grype.json` | per chi ha già i file |
 | `regia-ci branch` | racconta il ramo o la pull request in cui gira la pipeline: numero, titolo e destinazione li ricava dal CI. A mano: `--ref`, `--target`, `--title`, `--number`, `--state`, `--default` (il ramo principale), `--feeds AMBIENTE` |
 | `regia-ci check --name NOME --outcome passed\|failed\|skipped\|running [--stage FASE] [--url U]` | l'esito di un controllo, anche mentre gira; `--stage` è il nome della fase come la chiami tu |
-| `regia-ci findings --category secret\|code\|config\|license --file risultati.sarif` | segreti, errori nel codice, configurazioni e licenze, da un file SARIF. I pezzi di codice si tolgono prima dell'invio |
+| `regia-ci findings --category secret\|code\|config\|license --file risultati.sarif` | segreti, errori nel codice, configurazioni e licenze, da un file SARIF o dal JSON di KICS, per chi ha già i file. I pezzi di codice si tolgono prima dell'invio |
 | `regia-ci release --environment prod`, `regia-ci commits` | il rilascio e i commit |
 | `regia-ci release --state candidate\|approved\|published\|withdrawn [--change CHG --provisional] [--planned-for DATA]` | una versione non ancora uscita. Quando arriva il numero definitivo: `--change CHG-2240 --change-alias TMP-318` |
 | `regia-ci deploy --environment prod --status waiting [--note TESTO]` | approvata e non ancora installata. `--status removed`: lì non gira più |
@@ -57,6 +58,26 @@ I comandi:
 | `regia-ci op-status --status running\|succeeded\|failed` | dice a Regia come va l'azione che ha avviato; non fa nulla se `REGIA_OPERATION` è vuoto |
 
 Le variabili: `REGIA_URL` e `REGIA_TOKEN` (segreto) servono sempre. Facoltative: `REGIA_SERVICE` (predefinito il nome del repository), `REGIA_APPLICATION`, `REGIA_VERSION` (predefinita il tag senza `v`, altrimenti `git-` e i primi sette caratteri dello sha), `REGIA_ENVIRONMENT`, `REGIA_OPERATION` (la richiesta avviata da Regia). Per `deploy`: `REGIA_PLATFORM`, `REGIA_EXPOSURE` e `REGIA_ADDRESS`. Piattaforma ed esposizione di solito sono le stesse per tutto ciò che si installa in un ambiente: conviene scriverle **una volta sola**, come variabili del gruppo, dell'organizzazione o del modello condiviso, e non in ogni progetto. `--dry-run` davanti a qualunque comando non invia nulla.
+
+### Segreti, configurazioni e codice
+
+`regia-ci analyze` lancia tre strumenti aperti sul codice sorgente e manda a Regia ciò che trovano:
+
+| Che cosa cerca | Strumento | Licenza |
+|---|---|---|
+| segreti nel codice | [2ms](https://github.com/Checkmarx/2ms) 5.5.0 | Apache 2.0 |
+| configurazioni (Dockerfile, Kubernetes, Terraform e altre) | [KICS](https://github.com/Checkmarx/kics) 2.2.3 | Apache 2.0 |
+| errori nel codice | [Opengrep](https://github.com/opengrep/opengrep) 2.2.0 | LGPL 2.1 |
+
+- **Trovare qualcosa non ferma la pipeline.** Lo decide il gate di Regia, con le sue regole e le sue eccezioni. Il comando esce con un errore solo se un'analisi non è riuscita: le altre arrivano lo stesso.
+- **Il valore di un segreto non esce dalla pipeline** e non finisce nel suo registro. Regia riceve regola, file e riga.
+- **Se un segreto funziona ancora** si sa solo chiedendolo a chi l'ha rilasciato. Di partenza non si chiede niente a nessuno; con `--validate-secrets` lo strumento prova ogni segreto trovato presso il suo fornitore, quindi serve la rete e quel fornitore vede la prova.
+- **Le regole per gli errori nel codice le scegli tu**, con `--rules`: un file, una cartella o un indirizzo. Senza, quell'analisi si salta e il comando lo dice. Regia non ne porta di sue perché quelle pubbliche più usate hanno una licenza che ne limita l'uso: leggila prima di adottarle.
+- **Si guarda il codice com'è adesso**, non la storia del repository. Un segreto tolto dal file può essere ancora nei commit di prima.
+- Le cartelle `.git`, `node_modules` e `vendor` si saltano.
+- Gli strumenti hanno versione e impronta fisse nell'immagine. Dopo la prima costruzione l'analisi di segreti e configurazioni funziona senza Internet.
+
+Con l'azione di GitHub, il modello di Azure DevOps, la libreria di Jenkins e `others/regia.sh` l'immagine giusta si sceglie da sola quando il comando è `analyze`. Su GitLab c'è `.regia-analyze`; su Bitbucket, CircleCI e Gitea si scrive `ghcr.io/ivseb/regia-ci:analyze`. Se i programmi si copiano fuori dall'immagine, come su GitHub e Gitea, Opengrep vuole una macchina con glibc: Debian e Ubuntu vanno bene, Alpine no.
 
 Ogni sottosezione qui sotto mostra il pezzo minimo; l'esempio completo (analisi, cancello, deploy, azioni di Regia) è nel file indicato. Lo stato di verifica di ogni file è nella tabella di [`ci/README.md`](../ci/README.md): GitHub e Gitea sono da provare nel Home lab, gli altri sono scritti seguendo la documentazione del sistema e non ancora provati su un'istanza vera.
 

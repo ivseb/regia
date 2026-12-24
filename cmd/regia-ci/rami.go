@@ -184,7 +184,7 @@ func (a *app) branchItem(testi map[string]*string, numero int, principale, bot b
 // --- findings ----------------------------------------------------------------------------
 
 // cmdFindings invia i rilievi che non riguardano una libreria (segreti, errori nel codice, configurazioni,
-// licenze) da un file SARIF. I valori dei segreti non partono: il testo trovato si toglie prima dell'invio.
+// licenze) da un file SARIF o dal JSON di KICS. I valori dei segreti non partono: il testo trovato si toglie prima dell'invio.
 func (a *app) cmdFindings(args []string) int {
 	fs := a.newFlagSet("findings", true)
 	file := fs.String("file", "", "")
@@ -204,43 +204,48 @@ func (a *app) cmdFindings(args []string) int {
 	if err != nil {
 		return 2
 	}
-	var rep map[string]any
-	if err := json.Unmarshal(b, &rep); err != nil || rep["runs"] == nil {
-		a.errore("%s deve essere un file SARIF (un JSON con «runs»).", *file)
+	rep, err := a.codeReport(*file, b)
+	if err != nil {
 		return 2
 	}
-	withoutText(rep)
+	return a.sendFindings(*categoria, *scanner, *ramo, rep)
+}
+
+// sendFindings invia il risultato di un'analisi del codice per il ramo o per la versione in cui gira la pipeline.
+func (a *app) sendFindings(category, scanner, branch string, rep any) int {
 	svc, err := a.servizio()
 	if err != nil {
 		return 2
 	}
-	corpo := map[string]any{"format": formato, "service": svc, "category": *categoria, "scanned_at": a.now(), "report": rep}
+	corpo := map[string]any{"format": formato, "service": svc, "category": category, "scanned_at": a.now(), "report": rep}
 	set := func(k, v string) {
 		if v != "" {
 			corpo[k] = v
 		}
 	}
-	set("scanner", *scanner)
+	set("scanner", scanner)
 	set("commit", a.amb.Commit)
 	// Su un tag, o con la versione indicata, l'analisi è di quella versione; altrimenti è del ramo.
-	if *ramo == "" && (a.g.versione != "" || a.amb.Tag != "") {
+	if branch == "" && (a.g.versione != "" || a.amb.Tag != "") {
 		v, err := a.chosenVersion()
 		if err != nil {
 			return 2
 		}
 		set("version", v)
 	} else {
-		set("branch", primo(*ramo, a.amb.Ramo))
+		set("branch", primo(branch, a.amb.Ramo))
 	}
 	return a.sends("/api/v1/devsecops/findings", corpo, true)
 }
 
-// withoutText toglie da un SARIF i pezzi di codice (snippet): per un segreto sono il segreto stesso.
+// withoutText toglie da un risultato i pezzi di codice (snippet, valori cercati): per un segreto sono il segreto stesso.
 func withoutText(v any) {
 	switch x := v.(type) {
 	case map[string]any:
 		delete(x, "snippet")
 		delete(x, "contextRegion")
+		delete(x, "search_value")
+		delete(x, "search_key")
 		for _, y := range x {
 			withoutText(y)
 		}

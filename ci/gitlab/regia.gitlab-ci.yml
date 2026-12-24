@@ -28,6 +28,16 @@
       regia-ci op-status --status "$([ "$CI_JOB_STATUS" = success ] && echo succeeded || echo failed)"
 
 # Cancello prima del deploy: il job fallisce se Regia blocca.
+# Segreti, configurazioni ed errori nel codice: gli strumenti stanno in un'immagine più grande.
+.regia-analyze:
+  image:
+    name: ghcr.io/ivseb/regia-ci:analyze
+    entrypoint: [""]
+  variables:
+    REGIA_ANALYZE_ARGS: "--dir ."
+  script:
+    - regia-ci analyze $REGIA_ANALYZE_ARGS
+
 .regia-gate:
   extends: .regia-immagine
   variables:

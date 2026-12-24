@@ -91,6 +91,10 @@ export default {
   "connections.lines.scanNote": "It says what the application contains and what problems it has.",
   "connections.lines.deploy": "After a successful release.",
   "connections.lines.deployNote": "It says which version runs, and where.",
+  "connections.lines.more": "Also check secrets, configurations and code",
+  "connections.lines.analyze": "A separate step, whenever you want.",
+  "connections.lines.analyzeNote":
+    "It looks for passwords and keys left in the code and for wrong configurations. For code errors add --rules with the rules you use.",
   "connections.lines.safe": "The key does not appear in the lines: it comes from the REGIA_TOKEN secret.",
   "connections.where.title": "Where does this release go? The lines below update as you type.",
   "connections.where.environment": "Environment",

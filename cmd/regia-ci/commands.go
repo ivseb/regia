@@ -14,7 +14,7 @@ func (a *app) comandi() map[string]func([]string) int {
 		"info": a.cmdInfo, "sbom": a.cmdSBOM, "vuln": a.cmdVuln, "scan": a.cmdScan, "check": a.cmdCheck,
 		"release": a.cmdRelease, "deploy": a.cmdDeploy, "gate": a.cmdGate, "junit": a.cmdJUnit,
 		"commits": a.cmdCommits, "op-status": a.cmdOpStatus, "inventory": a.cmdInventory, "updates": a.cmdUpdates,
-		"branch": a.cmdBranch, "findings": a.cmdFindings, "external": a.cmdExternal,
+		"branch": a.cmdBranch, "findings": a.cmdFindings, "analyze": a.cmdAnalyze, "external": a.cmdExternal,
 	}
 }
 

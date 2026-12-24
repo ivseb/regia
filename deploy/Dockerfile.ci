@@ -1,8 +1,15 @@
 # syntax=docker/dockerfile:1
-# Immagine per le pipeline di CI: regia-ci più syft e grype, per parlare con Regia senza curl e jq.
-# GitLab e Bitbucket vogliono una shell nell'immagine (c'è sh di alpine): il punto d'ingresso la lascia passare.
+# Immagini per le pipeline di CI: regia-ci più gli strumenti di analisi, per parlare con Regia senza curl e jq.
+# GitLab e Bitbucket vogliono una shell nell'immagine: il punto d'ingresso la lascia passare.
 #
 #   docker build -f deploy/Dockerfile.ci --build-arg VERSION=1.4.0 -t ghcr.io/ivseb/regia-ci .
+#   docker build -f deploy/Dockerfile.ci --target analyze -t ghcr.io/ivseb/regia-ci:analyze .
+#
+# La prima ha syft e grype (librerie e immagini). La seconda ha anche 2ms (segreti), KICS (configurazioni) e
+# Opengrep (errori nel codice), e pesa molto di più: serve solo al passo che analizza il codice sorgente.
+#
+# Gli strumenti hanno versione e impronta fisse: leggono tutto il codice, e un'etichetta come «latest» può cambiare
+# contenuto senza che nessuno se ne accorga. Per aggiornarne uno si cambiano insieme versione e impronta.
 #
 # Il comando usa solo la libreria standard: servono soltanto go.mod e i due pacchetti locali.
 
@@ -13,26 +20,59 @@ COPY go.mod ./
 COPY cmd/regia-ci ./cmd/regia-ci
 COPY internal/platform/config/env ./internal/platform/config/env
 RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/regia-ci ./cmd/regia-ci
-
-FROM alpine:3.24
-RUN apk upgrade --no-cache \
- && apk add --no-cache ca-certificates git \
- && git config --system --add safe.directory '*' \
- && adduser -D -u 10001 regia
-COPY --from=anchore/syft:latest /syft /usr/local/bin/syft
-COPY --from=anchore/grype:latest /grype /usr/local/bin/grype
-COPY --from=build /out/regia-ci /usr/local/bin/regia-ci
 # Punto d'ingresso: «docker run immagine deploy --environment prod» lancia regia-ci con quegli
 # argomenti; se invece il primo argomento è un programma (sh, regia-ci…), come fanno GitLab,
 # Bitbucket e CircleCI quando aprono la loro shell nell'immagine, si esegue quello.
-COPY --chmod=755 <<'SH' /usr/local/bin/regia-ci-avvio
+COPY --chmod=755 <<'SH' /out/regia-ci-avvio
 #!/bin/sh
 case "${1:-help}" in
-  info|scan|sbom|vuln|check|release|deploy|gate|junit|commits|op-status|version|help|-*) exec regia-ci "$@" ;;
+  info|scan|analyze|sbom|vuln|check|release|deploy|gate|junit|commits|op-status|version|help|-*) exec regia-ci "$@" ;;
 esac
 if command -v "$1" >/dev/null 2>&1; then exec "$@"; fi
 exec regia-ci "$@"
 SH
+
+FROM anchore/syft:v1.58.0@sha256:1be4f32a53fdf0e20751603b88a26853044648089a017cc5cad7f5778a9fda03 AS syft
+FROM anchore/grype:v0.124.0@sha256:4a04a5aa499cf7b31034a7a64adc098d642ab35b76535db878503dfacf8e9a77 AS grype
+FROM checkmarx/kics:v2.2.3@sha256:3a4b37f6dc3e76b0169130e670f439f6d58e3a297734ff9ce1ceac5430634120 AS kics
+
+FROM scratch AS source-tools-amd64
+ADD --checksum=sha256:68d435c447f7cb1b74b40251adf24fc5953e1b45537a0be9b8162f540c19a93b https://github.com/Checkmarx/2ms/releases/download/v5.5.0/linux-amd64.zip /2ms.zip
+ADD --checksum=sha256:c5c4eaa125fb86348107e90faedee4fb8dfcd69b02eede3d035a7dd798e73a74 https://github.com/opengrep/opengrep/releases/download/v2.2.0/opengrep_linux_x86 /opengrep
+FROM scratch AS source-tools-arm64
+ADD --checksum=sha256:049903900f3c9b38967686444a13040be6f04b95839a7aff00a2f1e70d82d277 https://github.com/Checkmarx/2ms/releases/download/v5.5.0/linux-arm64.zip /2ms.zip
+ADD --checksum=sha256:135a399a546e555f386dec49fd66ccd4a569245d0e304b0109974c98d97470ca https://github.com/opengrep/opengrep/releases/download/v2.2.0/opengrep_linux_aarch64 /opengrep
+
+FROM source-tools-${TARGETARCH} AS source-tools-download
+FROM alpine:3.24 AS source-tools
+COPY --from=source-tools-download / /in/
+RUN mkdir /out && unzip -q /in/2ms.zip -d /out && install -m 755 /in/opengrep /out/opengrep && chmod 755 /out/2ms
+
+# Opengrep vuole la libreria C di Debian: su Alpine non parte.
+FROM debian:13-slim AS analyze
+RUN apt-get update -qq && apt-get upgrade -y -qq \
+ && apt-get install -y -qq --no-install-recommends ca-certificates git \
+ && rm -rf /var/lib/apt/lists/* \
+ && git config --system --add safe.directory '*' \
+ && useradd --create-home --uid 10001 regia
+COPY --from=syft /syft /usr/local/bin/syft
+COPY --from=grype /grype /usr/local/bin/grype
+# KICS cerca le sue regole accanto a sé: stanno insieme, così restano insieme anche copiando la cartella fuori.
+COPY --from=kics /app/bin/ /usr/local/bin/
+COPY --from=source-tools /out/ /usr/local/bin/
+COPY --from=build /out/ /usr/local/bin/
+USER regia
+WORKDIR /home/regia
+ENTRYPOINT ["/usr/local/bin/regia-ci-avvio"]
+
+FROM alpine:3.24 AS ci
+RUN apk upgrade --no-cache \
+ && apk add --no-cache ca-certificates git \
+ && git config --system --add safe.directory '*' \
+ && adduser -D -u 10001 regia
+COPY --from=syft /syft /usr/local/bin/syft
+COPY --from=grype /grype /usr/local/bin/grype
+COPY --from=build /out/ /usr/local/bin/
 USER regia
 WORKDIR /home/regia
 ENTRYPOINT ["/usr/local/bin/regia-ci-avvio"]

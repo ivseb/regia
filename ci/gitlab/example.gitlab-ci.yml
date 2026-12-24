@@ -41,6 +41,15 @@ analisi:
       when: never
     - when: on_success
 
+# Segreti, configurazioni ed errori nel codice.
+codice:
+  extends: .regia-analyze
+  stage: analisi
+  rules:
+    - if: $REGIA_OPERATION
+      when: never
+    - when: on_success
+
 # 4. «Rilancia l'analisi» avviata da Regia: analizza il sorgente.
 rilancia-analisi:
   extends: .regia-scan

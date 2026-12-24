@@ -53,10 +53,10 @@ func (a *app) cmdVuln(args []string) int {
 	if err != nil {
 		return 2
 	}
-	return a.sendVuln(rep, *scanner, *ramo, *digest)
+	return a.sendVuln(rep, *scanner, *ramo, *digest, nil, false)
 }
 
-func (a *app) sendVuln(rep json.RawMessage, scanner, ramo, digest string) int {
+func (a *app) sendVuln(rep json.RawMessage, scanner, ramo, digest string, base []scannedImage, includesImage bool) int {
 	svc, err := a.servizio()
 	if err != nil {
 		return 2
@@ -67,6 +67,11 @@ func (a *app) sendVuln(rep json.RawMessage, scanner, ramo, digest string) int {
 	}
 	corpo := map[string]any{"format": formato, "service": svc, "version": v, "scanner": scanner,
 		"scanned_at": a.now(), "report": rep}
+	if len(base) > 0 {
+		corpo["base_images"] = base
+		// L'immagine costruita è già nell'analisi: ciò che la costruzione ha aggiornato non si conta.
+		corpo["includes_image"] = includesImage
+	}
 	if ramo != "" {
 		corpo["branch"] = ramo
 	}
@@ -90,6 +95,7 @@ func (a *app) cmdScan(args []string) int {
 	pronta := fs.String("sbom", "", "")
 	ramo := fs.String("branch", "", "")
 	vuoto := fs.Bool("allow-empty", false, "")
+	dockerfile := fs.String("dockerfile", "", "")
 	if ok, u := a.parse(fs, args); !ok {
 		return u
 	}
@@ -119,6 +125,9 @@ func (a *app) cmdScan(args []string) int {
 
 	if a.g.dry {
 		a.scanDryRun(*pronta != "", bersaglio, sbom, grype)
+		if _, err := a.baseImages(dockerfiles(*dockerfile)); err != nil {
+			return 2
+		}
 		return 0
 	}
 	if u := a.runScanTools(*pronta != "", bersaglio, sbom, grype); u != 0 {
@@ -145,7 +154,11 @@ func (a *app) cmdScan(args []string) int {
 	if err != nil {
 		return 2
 	}
-	return a.sendVuln(rep, "grype", *ramo, *digest)
+	base, err := a.baseImages(dockerfiles(*dockerfile))
+	if err != nil {
+		return 2
+	}
+	return a.sendVuln(rep, "grype", *ramo, *digest, base, *img != "")
 }
 
 // countSources conta le sorgenti indicate: scan ne vuole esattamente una.

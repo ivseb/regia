@@ -183,9 +183,12 @@ Comandi
   sbom        invia una SBOM CycloneDX o SPDX:  --file sbom.cdx.json
   vuln        invia il rapporto di grype o trivy:  --file grype.json [--scanner grype] [--environment e] [--branch b]
   scan        lancia syft e grype e invia SBOM e vulnerabilità:  (--image IMG | --dir DIR | --file F | --sbom SBOM) [--allow-empty]
+              con --dockerfile Dockerfile[,altro] dice quali problemi arrivano dall'immagine di base
+  analyze     cerca segreti, configurazioni sbagliate ed errori nel codice, e li invia:  [--dir .] [--only secrets,config,code] [--rules REGOLE] [--validate-secrets] [--branch b]
+              gli strumenti sono nell'immagine ghcr.io/ivseb/regia-ci:analyze; --rules serve solo per gli errori nel codice
   branch      racconta il ramo o la pull request in cui gira la pipeline:  [--ref R] [--target T] [--title T] [--number N] [--state open|draft|merged|closed|deleted] [--default] [--feeds AMBIENTE] [--bot] | --file rami.json [--complete]
   check       registra l'esito di un controllo:  --name NOME --outcome passed|failed|skipped|running [--stage FASE] [--url U]
-  findings    invia segreti, errori nel codice, configurazioni o licenze:  --category secret|code|config|license --file risultati.sarif [--branch b] [--scanner S]
+  findings    invia segreti, errori nel codice, configurazioni o licenze:  --category secret|code|config|license --file risultati.sarif|kics.json [--branch b] [--scanner S]
   external    dice quali servizi di altri usa l'applicazione:  (--address HOST | --file elenco.txt | --har prova.har)... [--own DOMINI_NOSTRI] [--environment e] [--complete]
   release     registra un rilascio:  --environment prod [--change CHG] [--notes-file F]
               o una versione non ancora uscita:  --state candidate|approved|published|withdrawn [--change CHG --provisional] [--change-title T] [--change-alias VECCHIO] [--planned-for DATA]

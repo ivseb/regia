@@ -6,6 +6,7 @@ import en from "../src/i18n/en/connections.ts";
 import { opened, progress, reasons, refused, serviceNameFrom, validateLinks } from "../src/lib/connections.ts";
 import {
   deployCommand,
+  analyzePiece,
   deployPiece,
   piece,
   plainAddress,
@@ -75,6 +76,13 @@ test("ogni sistema ha le due parti, con il segreto citato e mai scritto", () => 
     assert.match(deploy, /openshift-prod/, k);
     assert.match(deploy, /https:\/\/a\.it/, k);
     assert.doesNotMatch(scan + deploy, /myk_|myt_/, k);
+    const analyze = analyzePiece(k, "https://regia.test", "negozio-api");
+    if (k === "curl") assert.equal(analyze, "");
+    else {
+      assert.match(analyze, k === "gitlab" ? /extends: \.regia-analyze/ : /analyze --dir \./, k);
+      // L'immagine piccola non ha gli strumenti per il codice, e due passi con lo stesso nome si coprono.
+      assert.doesNotMatch(analyze, /regia-ci:latest|scan --dir|analisi:|\.regia-scan/, k);
+    }
   }
   // Il modello di Azure chiama il parametro «nome»: un altro nome fa fallire la pipeline.
   assert.match(piece("azure", "https://regia.test", "x"), /^ {6}nome: Regia/m);

@@ -1,6 +1,6 @@
 # Regia nella pipeline: gli involucri per ogni sistema di CI
 
-La logica sta nel comando `regia-ci` (immagine `ghcr.io/ivseb/regia-ci:latest`, con `syft`, `grype` e `git` dentro). Qui ci sono gli involucri sottili che lo lanciano nei vari sistemi, e per ognuno un esempio completo con quattro momenti:
+La logica sta nel comando `regia-ci` (immagine `ghcr.io/ivseb/regia-ci:latest`, con `syft`, `grype` e `git` dentro; `:analyze` ha anche `2ms`, `kics` e `opengrep`). Qui ci sono gli involucri sottili che lo lanciano nei vari sistemi, e per ognuno un esempio completo con quattro momenti:
 
 1. **analisi** dopo la build (SBOM e vulnerabilità);
 2. **cancello** prima del deploy in produzione;

@@ -11,7 +11,9 @@
 // Stato: scritto seguendo la documentazione di Jenkins, non ancora provato su un'istanza vera.
 
 def call(String comando, Map opzioni = [:]) {
-    String immagine = opzioni.immagine ?: 'ghcr.io/ivseb/regia-ci:latest'
+    // «analyze» vuole l'immagine con gli strumenti per il codice.
+    String predefinita = comando.startsWith('analyze') ? 'ghcr.io/ivseb/regia-ci:analyze' : 'ghcr.io/ivseb/regia-ci:latest'
+    String immagine = opzioni.immagine ?: predefinita
     String credenziale = opzioni.credenziale ?: 'regia-token'
     String socket = opzioni.dockerSocket ? '-v /var/run/docker.sock:/var/run/docker.sock' : ''
     // Il comando passa per una variabile d'ambiente: non entra nel testo dello script.
