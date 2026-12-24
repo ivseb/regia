@@ -20,19 +20,29 @@ export function GateOverview({ cfg, env }: { cfg: GateConfig; env: string | null
     <div className="grid min-w-0 grid-cols-1 gap-x-8 gap-y-6 lg:grid-cols-3">
       <Block
         titolo={t("settings.gatevista.pipeline")}
-        link={<Link to="/settings/devsecops/policy">{t("settings.gatevista.editPipeline")}</Link>}
+        link={
+          <Link to="/settings/devsecops/policy">
+            {t(cfg.can_edit ? "settings.gatevista.editPipeline" : "settings.gatevista.open")}
+          </Link>
+        }
       >
         {pipeline.data ? <PipelineByClass state={pipeline.data} /> : <Vuoto query={pipeline} />}
       </Block>
       <Block
         titolo={t("settings.gatevista.vulnerabilita")}
-        link={<Link to="/settings/vulnerabilities">{t("settings.gatevista.editVuln")}</Link>}
+        link={
+          <Link to="/settings/vulnerabilities">
+            {t(cfg.can_edit ? "settings.gatevista.editVuln" : "settings.gatevista.open")}
+          </Link>
+        }
       >
         {vuln.data ? <VulnThresholds policy={vuln.data.policy} /> : <Vuoto query={vuln} />}
       </Block>
       <Block
         titolo={t("settings.gatevista.approva")}
-        link={<a href="#gate-approvatori">{t("settings.gatevista.change")}</a>}
+        link={
+          <a href="#gate-approvatori">{t(cfg.can_edit ? "settings.gatevista.change" : "settings.gatevista.open")}</a>
+        }
       >
         <WhoApproves cfg={cfg} policy={policy} />
       </Block>

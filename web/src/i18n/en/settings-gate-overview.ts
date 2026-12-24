@@ -18,6 +18,8 @@ export default {
   "settings.gatevista.changeOf": "Change the rule “{rule}”",
   "settings.gatevista.rowNo": "Says no if {when}.",
   "settings.gatevista.rowWarn": "Warns if {when}.",
+  "settings.gatevista.detail": "The rules of {env}, in detail",
+  "settings.gatevista.open": "Open",
   "settings.gatevista.edit": "Change the rules of {env}",
   "settings.gatevista.if.or": "; or ",
   "settings.gatevista.if.only": "only when {when}",

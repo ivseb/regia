@@ -165,9 +165,13 @@ function Environments({ cfg }: { cfg: GateConfig }) {
         <section
           id="gate-regole"
           className="flex min-w-0 scroll-mt-4 flex-col gap-4"
-          aria-label={t("settings.gatevista.edit", { env: envLabel(current) })}
+          aria-label={t(cfg.can_edit ? "settings.gatevista.edit" : "settings.gatevista.detail", {
+            env: envLabel(current),
+          })}
         >
-          <SectionTitle>{t("settings.gatevista.edit", { env: envLabel(current) })}</SectionTitle>
+          <SectionTitle>
+            {t(cfg.can_edit ? "settings.gatevista.edit" : "settings.gatevista.detail", { env: envLabel(current) })}
+          </SectionTitle>
           <PolicyEditor
             key={current}
             cfg={cfg}
