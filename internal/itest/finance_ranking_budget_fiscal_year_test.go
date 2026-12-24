@@ -88,3 +88,29 @@ func TestBudgetRankingFromCeiling(t *testing.T) {
 		t.Fatalf("dopo il collegamento: %v budget=%v", rk["budget_source"], rk["budget_cents"])
 	}
 }
+
+// Il residuo di una divisione è già al netto dei budget approvati nei suoi reparti: nella linea di taglio della
+// divisione quelle richieste non si contano una seconda volta.
+func TestDivisionRankingSkipsBudgetsApprovedInDepartments(t *testing.T) {
+	e := newBudgetEnv(t, "divrk")
+	e.baseTree()
+	cat := e.categories()["CONS"]
+	var keys []string
+	for _, title := range []string{"Rinnovo delle casse", "Nuovo listino"} {
+		r := e.admin.do("POST", "/api/v1/demand/requests", map[string]any{"title": title, "sponsor_id": e.sponsor.member,
+			"requesting_unit_id": e.dsv}, http.StatusCreated)
+		keys = append(keys, r["key"].(string))
+		e.forwardUntilPrioritization(r["id"].(string)) // stima massima: 12.000.000 ciascuna
+	}
+	b := e.newBudget(keys[0], cat, 1_000_000, nil)
+	e.fin.do("POST", "/api/v1/finance/budgets/"+b["id"].(string)+"/submit", nil, http.StatusOK)
+	e.decideInbox(e.sponsor, "Budget 2026 · v1", "approved")
+
+	period := e.admin.do("GET", "/api/v1/budget/periods", nil, http.StatusOK)["items"].([]any)[0].(map[string]any)["id"].(string)
+	for name, unit := range map[string]string{"reparto": e.dsv, "divisione": e.it} {
+		rk := e.admin.do("GET", "/api/v1/portfolio/ranking?unit="+unit+"&period="+period, nil, http.StatusOK)
+		if got := i64(rk["total_cents"]); got != 12_000_000 {
+			t.Errorf("%s: totale ancora da finanziare %d, atteso solo quello della richiesta aperta (12000000)", name, got)
+		}
+	}
+}

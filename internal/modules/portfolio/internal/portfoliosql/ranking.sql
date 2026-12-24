@@ -47,8 +47,12 @@ order by (case when sqlc.arg(mandatory_first)::boolean then not d.is_mandatory e
 limit sqlc.arg(row_limit)::bigint;
 
 -- name: ApprovedBudgetElementsByAllocation :many
-select distinct b.element_id::text as element_id from budgets b
-where b.allocation_id::text = sqlc.arg(allocation_id)::text and b.status = 'approved' and b.kind <> 'forecast';
+-- Il residuo di un nodo è già al netto dei budget approvati sui nodi che ha sotto: una divisione li conta come i suoi.
+with recursive node(id) as (
+	select a.id from budget_allocations a where a.id::text = sqlc.arg(allocation_id)::text
+	union select c.id from budget_allocations c join node n on c.parent_id = n.id)
+select distinct b.element_id::text as element_id from budgets b join node on node.id = b.allocation_id
+where b.status = 'approved' and b.kind <> 'forecast';
 
 -- name: ApprovedBudgetElementsByFiscalYear :many
 select distinct b.element_id::text as element_id from budgets b

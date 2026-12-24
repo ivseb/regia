@@ -11,10 +11,14 @@ import (
 )
 
 const approvedBudgetElementsByAllocation = `-- name: ApprovedBudgetElementsByAllocation :many
-select distinct b.element_id::text as element_id from budgets b
-where b.allocation_id::text = $1::text and b.status = 'approved' and b.kind <> 'forecast'
+with recursive node(id) as (
+	select a.id from budget_allocations a where a.id::text = $1::text
+	union select c.id from budget_allocations c join node n on c.parent_id = n.id)
+select distinct b.element_id::text as element_id from budgets b join node on node.id = b.allocation_id
+where b.status = 'approved' and b.kind <> 'forecast'
 `
 
+// Il residuo di un nodo è già al netto dei budget approvati sui nodi che ha sotto: una divisione li conta come i suoi.
 func (q *Queries) ApprovedBudgetElementsByAllocation(ctx context.Context, allocationID string) ([]string, error) {
 	rows, err := q.db.Query(ctx, approvedBudgetElementsByAllocation, allocationID)
 	if err != nil {
