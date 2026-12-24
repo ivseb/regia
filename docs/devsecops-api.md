@@ -429,6 +429,8 @@ Prima del deploy la pipeline chiede a Regia se può rilasciare. Regia valuta le 
  "decision_id": "01a2…", "url": "https://regia.azienda.it/e/ARC-5?scheda=gate", "checked_at": "2026-11-24T10:00:00Z"}
 ```
 
+Un motivo può avere anche `detail`: i nomi e i codici dietro la frase, per esempio quali requisiti mancano.
+
 I link sono assoluti se l'organizzazione ha un indirizzo pubblico (`REGIA_BASE_URL`), altrimenti percorsi (`/e/ARC-5?scheda=gate`).
 
 **Esiti.** Ogni regola dà `pass`, `warn` (regola con livello «avvisa» non soddisfatta) o `fail` (regola che blocca non soddisfatta). L'esito è il peggiore. Per l'ambiente la modalità può essere `warn` (un `fail` diventa `warn`: non blocca mai, ideale per cominciare), `block` oppure `off`; un ambiente senza regole passa con `mode: "none"`. `raw_result` è l'esito prima della modalità e dell'override.

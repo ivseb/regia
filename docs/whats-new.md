@@ -2,6 +2,12 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 24 dicembre 2026 · Un rilascio si può installare o no, e perché
+
+**Rilasci e certificazioni** si apre in un paio di secondi anche con migliaia di rilasci e li divide per chi deve muoversi: da finire, da approvare, da installare, da preparare. Ogni riga dice che cosa fare. La pagina di un rilascio comincia con una frase sola: si può installare, oppure no e per quale regola.
+
+**Decisioni del gate** dice che cosa manca in parole, per esempio «mancano 3 requisiti da accettare»; codici e nomi si aprono a richiesta, e c'è una ricerca. In **Configurazione → Gate di rilascio** le regole si leggono come frasi, «In Produzione non si va se…», con **Cambia** accanto a ognuna. Leggi [Rilasci e certificazioni](devsecops.md#rilasci-e-certificazioni).
+
 ## 24 dicembre 2026 · I servizi che usiamo e non sono nostri
 
 **Architettura → Servizi esterni** elenca i servizi in abbonamento, quelli che le applicazioni chiamano e il codice di altri nelle pagine dei siti, di qualunque fornitore. Per ognuno dice che dati vede, chi ne risponde, che accordo c'è e che cosa manca. Li aggiunge una persona, o li trovano le pipeline con `regia-ci external`. Con Architettura spenta la voce sta in DevSecOps. Leggi [Servizi esterni](devsecops.md#servizi-esterni).

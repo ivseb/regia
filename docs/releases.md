@@ -155,7 +155,7 @@ Un software di terze parti installato su più macchine è **un'applicazione con 
 - **Le eccezioni** seguono i servizi. **Le dichiarazioni «non ci riguarda»** delle applicazioni riunite no: valgono per un'applicazione intera, e nessuno le ha valutate per le altre copie. Quelle del prodotto che resta valgono anche per i servizi arrivati. L'anteprima dice quante sono.
 - **Per tornare indietro** riassocia il servizio in Configurazione → DevSecOps: l'applicazione torna in esercizio.
 
-La pagina **Rilasci e certificazioni** (`/releases`) mostra i rilasci in corso, uno per change, con che cosa manca: vedi [DevSecOps: i pannelli](devsecops.md#rilasci-e-certificazioni). Da **Tutti i rilasci, con i filtri** si apre l'elenco completo dei rilasci della pipeline e di quelli pianificati, che si filtrano per change o richiesta, per ambiente e per stato: pianificato, pubblicato, rilasciato, in produzione, annullato.
+La pagina **Rilasci e certificazioni** (`/releases`) mostra i rilasci in corso, uno per change, divisi per chi deve muoversi: vedi [DevSecOps: i pannelli](devsecops.md#rilasci-e-certificazioni). Da **Tutti i rilasci, con i filtri** si apre l'elenco completo dei rilasci della pipeline e di quelli pianificati, che si filtrano per change o richiesta, per ambiente e per stato: pianificato, pubblicato, rilasciato, in produzione, annullato.
 
 ## Il ruolo Release manager
 È un ruolo di sistema con tre permessi: leggere gli elementi, commentare e **Gestire i rilasci** (`release.manage`). Con questi può:
@@ -170,7 +170,8 @@ Non ha i permessi della pipeline: non dichiara rilasci, deploy o build con l'API
 ## La pagina del rilascio
 Si apre dalla pagina Rilasci e certificazioni o dal blocco «Codice» di un elemento.
 
-- **Da dove arriva:** l'ambiente e la data, l'esecuzione della pipeline e la pull request. Indica anche di chi era il token che l'ha inviato a Regia, le approvazioni dichiarate dalla pipeline e il link al change in ServiceNow, se il connettore è attivo. Se il rilascio era stato pianificato, dice anche da chi.
+- **La prima riga** dice se la versione si può installare e, se no, per quale regola del gate. Di una versione già installata dice dove gira, da quando e che cosa aveva risposto il gate. Se un'altra versione l'ha sostituita, dice quale.
+- **Da dove arriva**, in fondo: l'ambiente e la data, l'esecuzione della pipeline e la pull request. Indica anche di chi era il token che l'ha inviato a Regia, le approvazioni dichiarate dalla pipeline e il link al change in ServiceNow, se il connettore è attivo. Se il rilascio era stato pianificato, dice anche da chi.
 - **Elementi aggiunti a mano:** il release manager cerca l'elemento per nome e scrive perché entra nel rilascio. Accanto all'elemento resta scritto «aggiunto a mano da…», con la data e il motivo. Anche per toglierlo serve un motivo. Le due azioni finiscono nel registro di audit. Gli elementi aggiunti a mano entrano nella certificazione come quelli dei commit.
 
 ![La pagina di un rilascio: gli elementi contenuti divisi in novità e correzioni, e sotto le note di rilascio pronte da copiare](img/release.webp)

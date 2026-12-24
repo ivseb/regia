@@ -8818,6 +8818,9 @@
       },
       "GateReason": {
         "properties": {
+          "detail": {
+            "type": "string"
+          },
           "kind": {
             "type": "string"
           },
@@ -32384,6 +32387,14 @@
             "required": false,
             "schema": {
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           },
           {

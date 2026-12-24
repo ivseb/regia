@@ -145,11 +145,19 @@ Parte dalla produzione. I filtri (asset, area, ambiente, origine, periodo) valgo
 
 ## Rilasci e certificazioni
 
+I rilasci sono divisi per chi deve muoversi: installati solo in parte, da approvare, da installare, da preparare. Quelli usciti da poco stanno in fondo, chiusi. Ogni riga dice che cosa fare adesso, o quale regola del gate lo ferma. Aprendola si vedono i componenti, le prove e che cosa manca. La ricerca trova per nome, versione, change o componente.
+
 Un rilascio raccoglie i componenti che escono con lo stesso change, anche uno solo. **Preparato**, **approvato** e **installato** sono tre momenti diversi. Per ogni componente si vedono la versione di partenza e quella di arrivo, le vulnerabilità gravi prima e dopo, e le prove: analisi, prove automatiche, qualità, revisione. Accanto c'è che cosa manca.
 
 Il rilascio di un asset tiene insieme più applicazioni con un solo change: compare da quando lo pianifichi, con ciò che è pronto, ciò che è atteso dalla pipeline e ciò che resta fuori di proposito. Si veda [Più applicazioni con un solo change](releases.md#più-applicazioni-con-un-solo-change).
 
 Una versione senza change si può certificare da sola. Le certificazioni firmate restano in fondo alla pagina e non cambiano più. **Tutti i rilasci, con i filtri** apre l'elenco completo: vedi [Rilasci](releases.md).
+
+### Decisioni del gate
+
+**Dettagli tecnici → Decisioni del gate** elenca che cosa ha risposto Regia a ogni pipeline. In cima ci sono i blocchi ancora aperti: quale applicazione, quale versione, in quale ambiente, che cosa manca e quali altre regole dicono no. **Quali sono** apre nomi e codici dei requisiti. Da qui si chiede un override, una deroga o un'eccezione.
+
+Le regole si leggono e si cambiano in **Configurazione → Gate di rilascio**. In alto, per ogni ambiente, sono frasi: «In Produzione non si va se…» e «si va, ma con un avviso, se…». **Cambia** apre quella regola.
 
 ## Ambienti
 
