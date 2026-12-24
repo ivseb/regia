@@ -69,6 +69,7 @@ export default {
   "settings.catalogEditor.team": "Team",
   "settings.catalogEditor.role": "Ruolo",
   "settings.catalogEditor.none": "Nessuno",
+  "settings.catalogEditor.fixBeforePublishing": "Per pubblicare sistema prima i punti segnati in rosso.",
   "settings.catalogEditor.addBaseline": "+ Aggiungi una baseline",
   "settings.catalogEditor.scope": "Ambito",
   "settings.catalogEditor.appliesWhen": "Si applica quando",

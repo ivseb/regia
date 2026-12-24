@@ -274,7 +274,7 @@ export function CatalogEditor({
           <>
             <button
               className="btn btn-primary"
-              disabled={publish.isPending || dirty || (c.draft_problems ?? []).some((p) => p.level === "error")}
+              disabled={publish.isPending || dirty || problems.length > 0}
               onClick={() => publish.mutate()}
             >
               {t("settings.requirements.pubblica")}
@@ -285,6 +285,9 @@ export function CatalogEditor({
           </>
         )}
         {dirty && <span className="text-[12.5px] text-flag">{t("settings.common.unsavedChanges")}</span>}
+        {!dirty && c?.draft && problems.length > 0 && (
+          <span className="text-[12.5px] text-flag">{t("settings.catalogEditor.fixBeforePublishing")}</span>
+        )}
       </span>
       <ErrorNote error={save.error ?? publish.error ?? discard.error} />
     </section>

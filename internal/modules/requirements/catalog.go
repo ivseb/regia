@@ -112,7 +112,7 @@ func (v Verification) validate(path string, add func(path, msg string)) {
 		add(path+".check", "il controllo vale solo per la verifica da evidenza")
 	}
 	if (v.Team == "") == (v.Role == "") {
-		add(path, "indica chi verifica: un team valutatore (team) oppure un ruolo (role)")
+		add(path, "scegli chi verifica: un team oppure un ruolo")
 	}
 	if len(v.Criterion) > 2000 {
 		add(path+".criterion", "criterio troppo lungo (massimo 2000 caratteri)")

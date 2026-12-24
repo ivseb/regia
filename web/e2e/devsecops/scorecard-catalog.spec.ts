@@ -122,6 +122,12 @@ test("catalogo: voce, baseline, importazione CSV e pubblicazione senza JSON", as
   await page.keyboard.press("Escape");
   await expect(page.getByRole("listbox")).toHaveCount(0);
 
+  // Chi verifica non è già scelto: la bozza si salva, e dice che cosa manca per pubblicarla.
+  await editor.getByRole("button", { name: "Salva la bozza" }).click();
+  await expect(voci.nth(0).getByTestId("riga-problemi")).toHaveText(/^scegli chi verifica: un team oppure un ruolo$/);
+  await expect(editor.getByText("Per pubblicare sistema prima i punti segnati in rosso.")).toBeVisible();
+  await expect(editor.getByRole("button", { name: "Pubblica", exact: true })).toBeDisabled();
+  await scegli(voci.nth(0).getByLabel("Team", { exact: true }), unita, { cerca: unita });
   await editor.getByRole("button", { name: "Salva la bozza" }).click();
   await expect(editor.getByRole("button", { name: "Pubblica", exact: true })).toBeEnabled();
   await editor.getByRole("button", { name: "Pubblica", exact: true }).click();

@@ -14,6 +14,9 @@ export function problemsOutside(ps: Problem[], rowPrefixes: RegExp): Problem[] {
   return ps.filter((p) => !rowPrefixes.test(p.path));
 }
 
+/** Problemi il cui messaggio nomina già che cosa manca: il nome tecnico del campo davanti confonderebbe. */
+const SELF_EXPLAINED = new Set(["verification"]);
+
 /** Elenco dei problemi di una riga: il campo (in coda al percorso) e il messaggio. */
 export function RowProblems({ problems, prefix }: { problems: Problem[]; prefix: string }) {
   const mine = problemsUnder(problems, prefix);
@@ -23,11 +26,15 @@ export function RowProblems({ problems, prefix }: { problems: Problem[]; prefix:
       className="m-0 flex list-none flex-col gap-0.5 border-l-2 border-danger p-0 pl-2.5 text-[12.5px] text-danger"
       data-testid="riga-problemi"
     >
-      {mine.map((p, i) => (
-        <li key={i}>
-          <span className="font-mono">{p.path.slice(prefix.length).replace(/^\./, "") || "·"}</span> {p.message}
-        </li>
-      ))}
+      {mine.map((p, i) => {
+        const field = p.path.slice(prefix.length).replace(/^\./, "");
+        return (
+          <li key={i} className="first-letter:uppercase">
+            {!SELF_EXPLAINED.has(field) && <span className="font-mono">{field || "·"} </span>}
+            {p.message}
+          </li>
+        );
+      })}
     </ul>
   );
 }

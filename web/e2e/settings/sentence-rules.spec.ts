@@ -72,7 +72,7 @@ test("regola a frase: Quando entra in Valutazione, solo se criticità alta, allo
     .getByTestId("quando-si-apre-regola")
     .filter({ hasText: /solo se .*alta.*apri la valutazione «Security review»/ })
     .filter({ hasText: name })
-    .filter({ hasNotText: /solo per gli impatti/ });
+    .filter({ hasNotText: /solo per gli impatti/i });
   await expect(quando).toHaveCount(1);
   await quando.getByRole("link", { name: /Apri la regola/ }).click();
   await expect(page).toHaveURL(new RegExp(`/processes/${key}`));
