@@ -203,7 +203,10 @@ func independent(slots [][]string) bool {
 
 func destination(ctx context.Context, tx pgx.Tx, element, requester string, a Approver, excluded []string) (Destination, error) {
 	d := Destination{Names: []string{}, Substitutes: []string{}}
-	var err error
+	a, err := deciding(ctx, tx, a)
+	if err != nil {
+		return d, err
+	}
 	var ids []string
 	switch {
 	case a.Body != "":
@@ -332,6 +335,10 @@ func publicationCoverage(ctx context.Context, tx pgx.Tx, actor engine.Actor, p P
 	for _, r := range p.Rules {
 		for _, st := range r.Steps {
 			for _, a := range st.Approvers {
+				a, err := deciding(ctx, tx, a)
+				if err != nil {
+					return err
+				}
 				if a.Role != "" {
 					continue
 				} // Dipende dall'oggetto, si risolve all'invio.

@@ -9,6 +9,7 @@ package approval
 import (
 	"context"
 	"errors"
+	"sync"
 
 	"github.com/jackc/pgx/v5"
 
@@ -87,6 +88,9 @@ func (s *Service) FirstBody(ctx context.Context, tx pgx.Tx, el *engine.Element, 
 		return "", "", err
 	}
 	for _, a := range rule.Steps[0].Approvers {
+		if a, err = deciding(ctx, tx, a); err != nil {
+			return "", "", err
+		}
 		if a.Body == "" {
 			continue
 		}
@@ -97,4 +101,81 @@ func (s *Service) FirstBody(ctx context.Context, tx pgx.Tx, el *engine.Element, 
 		return id, name, err
 	}
 	return "", "", nil
+}
+
+// Chi decide al posto di un organo che l'organizzazione non ha.
+//
+// Le regole di partenza citano un organo per tipo, ma non tutti hanno quell'organo: senza un sostituto la
+// richiesta verrebbe rifiutata e nessuno potrebbe decidere. Il modulo che porta la regola dice, in ordine, chi
+// decide in quel caso. Vale solo per il tipo: un organo scelto per nome e poi archiviato resta un errore da
+// correggere in «Chi approva», e dove l'organo c'è decide sempre lui.
+
+var (
+	standInsMu sync.RWMutex
+	standIns   = map[string][]Approver{}
+)
+
+// RegisterBodyStandIns dice chi decide, in ordine, quando nessun organo attivo è del tipo kind. Un organo (per tipo)
+// vale se c'è; un ruolo, un gruppo o una persona valgono sempre e chiudono l'elenco.
+func RegisterBodyStandIns(kind string, who ...Approver) {
+	standInsMu.Lock()
+	defer standInsMu.Unlock()
+	standIns[kind] = who
+}
+
+// deciding è l'approvatore che decide davvero: a stesso, o il suo sostituto se a è un tipo di organo che manca.
+func deciding(ctx context.Context, tx pgx.Tx, a Approver) (Approver, error) {
+	if a.Body == "" || bodyByID(a.Body) {
+		return a, nil
+	}
+	standInsMu.RLock()
+	who := standIns[a.Body]
+	standInsMu.RUnlock()
+	if len(who) == 0 {
+		return a, nil
+	}
+	if id, err := resolveBody(ctx, tx, a.Body); err != nil || id != "" {
+		return a, err
+	}
+	for _, s := range who {
+		if s.Body == "" {
+			return s, nil
+		}
+		if id, err := resolveBody(ctx, tx, s.Body); err != nil {
+			return a, err
+		} else if id != "" {
+			return Approver{Body: id}, nil
+		}
+	}
+	return a, nil
+}
+
+// standInNames: per ogni tipo di organo citato che non c'è, il nome di chi decide al suo posto. Così «Chi approva»
+// mostra chi decide davvero e non un organo «non trovato».
+func standInNames(ctx context.Context, tx pgx.Tx, kinds []string, names map[string]string) error {
+	for _, k := range kinds {
+		if names["body:"+k] != "" {
+			continue
+		}
+		who, err := deciding(ctx, tx, Approver{Body: k})
+		if err != nil {
+			return err
+		}
+		var name string
+		switch {
+		case who.Body == k:
+			continue
+		case who.Body != "":
+			name, err = approvalsql.New(tx).BodyName(ctx, who.Body)
+		case who.Role != "":
+			name, err = roleDisplayName(ctx, tx, who.Role)
+		}
+		if err != nil {
+			return err
+		}
+		if name != "" {
+			names["body:"+k] = name
+		}
+	}
+	return nil
 }

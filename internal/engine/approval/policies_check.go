@@ -219,6 +219,12 @@ func checkRoleApprover(ctx context.Context, tx pgx.Tx, rule, step int, a Approve
 func checkBodyApprover(ctx context.Context, tx pgx.Tx, rule, step int, a Approver) error {
 	// Un organo preciso o un tipo; un tipo con più organi è ambiguo (bodies.go).
 	n, err := bodiesOf(ctx, tx, a.Body)
+	if err == nil && n == 0 && !bodyByID(a.Body) {
+		// Se un altro decide al suo posto la regola funziona: salvare il resto non deve fermarsi qui.
+		if who, err := deciding(ctx, tx, a); err != nil || who != a {
+			return err
+		}
+	}
 	if err == nil && n == 0 && bodyByID(a.Body) {
 		return engine.InvalidParams("validation.who_approves.body_gone", "rules", map[string]any{"rule": rule, "step": step},
 			"soglia %d, passo %d: l'organo scelto è archiviato o non c'è più", rule, step)

@@ -78,6 +78,9 @@ func approverNames(ctx context.Context, tx pgx.Tx, rules ...[]Rule) (map[string]
 		for _, r := range rows {
 			out["body:"+r.K] = r.N
 		}
+		if err := standInNames(ctx, tx, bodies, out); err != nil {
+			return nil, err
+		}
 	}
 	if len(members) > 0 {
 		rows, err := q.MemberNames(ctx, members)

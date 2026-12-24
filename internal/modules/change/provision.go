@@ -222,8 +222,7 @@ func starterPolicy() ([]byte, error) {
 		return []any{map[string]any{"approvers": []map[string]string{approver}}}
 	}
 	// Instradamento: l'emergenza la decide il CAB ristretto, un rischio alto il CAB, il resto il
-	// responsabile dell'applicazione. Se l'organizzazione non ha l'organo, il passo resta senza approvatori e si
-	// sistema in Configurazione, Chi approva.
+	// responsabile dell'applicazione. Dove il CAB ristretto manca decide chi indica Register.
 	return json.Marshal(map[string]any{
 		"outcomes": map[string]string{"approve": PhaseAuthorized, "reject": PhaseRejected, "defer": PhaseRegistered},
 		"rules": []map[string]any{

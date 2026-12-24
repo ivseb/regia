@@ -25,6 +25,10 @@ func roleGaps(ctx context.Context, tx pgx.Tx, typeID string, p Policy) ([]Change
 	for _, r := range p.Rules {
 		for _, st := range r.Steps {
 			for _, a := range st.Approvers {
+				a, err := deciding(ctx, tx, a)
+				if err != nil {
+					return nil, err
+				}
 				if a.Role != "" && !seen[a.Role] {
 					seen[a.Role] = true
 					roles = append(roles, a.Role)

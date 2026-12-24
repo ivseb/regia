@@ -223,6 +223,10 @@ func controlledDocumentRule(ctx context.Context, q *approvalsql.Queries, actor e
 func insertRuleSteps(ctx context.Context, tx pgx.Tx, q *approvalsql.Queries, el *engine.Element, reqID string, rule Rule) error {
 	for i, st := range rule.Steps {
 		for _, a := range st.Approvers {
+			a, err := deciding(ctx, tx, a)
+			if err != nil {
+				return err
+			}
 			bodyID, groupID, level, err := resolveApprover(ctx, tx, q, el, a)
 			if err != nil {
 				return err
@@ -254,7 +258,7 @@ func resolveApprover(ctx context.Context, tx pgx.Tx, q *approvalsql.Queries, el 
 			}
 			name := bodyKindName(a.Body)
 			return nil, nil, level, engine.InvalidParams("validation.approval.body_not_configured", "approval", map[string]any{"body": name, "body_key": a.Body},
-				"nessun organo «%s» configurato: crealo in Governance o cambia chi approva in «Chi approva»", name)
+				"nessun organo «%s» configurato: crealo in «Organi e sedute» o cambia chi approva in «Chi approva»", name)
 		}
 		bodyID = &id
 	}

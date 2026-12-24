@@ -5,7 +5,7 @@
       "key": "classe_change",
       "name": "Classe del change",
       "data_type": "enum",
-      "help": "Standard: modello già approvato dal CAB. Normale: passa dall'autorizzazione. Emergenza: urgente, autorizzata dal CAB ristretto.",
+      "help": "Standard: modello già approvato dal CAB. Normale: passa dall'autorizzazione. Emergenza: urgente, la decide il CAB ristretto, se l'avete.",
       "options": [
         {
           "name": "Standard",

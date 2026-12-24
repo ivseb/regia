@@ -13,7 +13,7 @@ export default {
   "change.nuovo.classe.Normale": "Normal",
   "change.nuovo.classe.Emergenza": "Emergency",
   "change.nuovo.classHelp":
-    "Standard: follows an already approved model. Normal: goes through authorization. Emergency: urgent, decided by the restricted CAB.",
+    "Standard: follows an already approved model. Normal: goes through authorization. Emergency: urgent, decided by the emergency CAB, if you have one.",
   "change.nuovo.applicazioni": "Applications touched",
   "change.nuovo.applicationsHelp": "Pick them from the catalog; you can change them later from the change page.",
   "change.nuovo.inizio": "Window start",

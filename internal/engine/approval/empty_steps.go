@@ -111,10 +111,16 @@ func approverKind(a Approver) string {
 
 // approverEmpty: la persona non è attiva, l'organo non ha membri votanti attivi, il gruppo non ha membri attivi.
 func approverEmpty(ctx context.Context, tx pgx.Tx, a Approver) (bool, error) {
+	a, err := deciding(ctx, tx, a)
+	if err != nil {
+		return false, err
+	}
 	q := approvalsql.New(tx)
 	var n int64
-	var err error
 	switch {
+	case a.Role != "":
+		// Chi sostituisce l'organo è un ruolo: dipende dall'elemento, non dal passo.
+		return false, nil
 	case a.Group != "":
 		n, err = q.ActiveGroupMembers(ctx, a.Group)
 	case a.Body != "":

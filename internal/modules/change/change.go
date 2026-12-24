@@ -130,6 +130,8 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 	if ap != nil {
 		ap.Guard = guardScope
 	}
+	// Senza il CAB ristretto un'emergenza la decide il CAB, e senza nemmeno quello il responsabile dell'applicazione.
+	approval.RegisterBodyStandIns("cab_emergency", approval.Approver{Body: "cab"}, applicationOwner)
 	eng.On(devsecops.EventChange, s.onNoted)
 	eng.On(devsecops.EventChangeInProduction, s.onInProduction)
 	eng.On(devsecops.EventChangePlanned, s.onPlanned)
