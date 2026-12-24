@@ -92,6 +92,48 @@ test("la pagina del gate si apre sulla produzione, con la vista d'insieme, le ve
   }
 });
 
+test("ogni regola è una frase che dice tutto ciò che controlla; le spente sono dette a parte", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const admin = await apiAs(playwright, baseURL!, "admin");
+  const r = (kind: string, params: object, level = "block", enabled = true) => ({ kind, level, enabled, params });
+  try {
+    await call(admin.req, "PUT", `/api/v1/devsecops/gate/policies/${PROD}`, {
+      mode: "block",
+      rules: [
+        r("vulnerabilities", {
+          severity: "critical",
+          only_fixable: false,
+          max: 0,
+          require_report: true,
+          max_age_days: 7,
+        }),
+        r("checks", { names: ["secrets", "test"] }),
+        r("window", { days: [1, 2, 3, 4, 5], from: "07:00", to: "20:00", tz: "Europe/Rome" }, "warn"),
+        r("requirements", {}, "block", false),
+      ],
+      override_enabled: true,
+      override_hours: 24,
+    });
+    await login(page, "admin");
+    await page.goto("/settings/gate");
+    await page.getByRole("tab", { name: /^Prod-e2e/ }).click();
+    const no = page.getByTestId("gate-frasi").getByRole("region", { name: "In Prod-e2e non si va se:" });
+    await expect(no.getByRole("listitem")).toHaveCount(2);
+    await expect(no).toContainText("gravità critica");
+    await expect(no).toContainText("7 giorni");
+    await expect(no).toContainText("Segreti nel codice, Test automatici");
+    const avvisi = page.getByTestId("gate-frasi").getByRole("region", { name: /si va, ma con un avviso/ });
+    await expect(avvisi.getByRole("listitem")).toHaveCount(1);
+    await expect(avvisi).toContainText("lunedì–venerdì, 07:00–20:00");
+    await expect(page.getByTestId("gate-frasi")).toContainText(/spent.*Requisiti di progetto/i);
+  } finally {
+    await admin.req.fetch(`/api/v1/devsecops/gate/policies/${PROD}`, { method: "DELETE" });
+  }
+});
+
 test("a 375 px la pagina del gate non scorre in orizzontale", async ({ page, playwright, baseURL }) => {
   const admin = await apiAs(playwright, baseURL!, "admin");
   try {
