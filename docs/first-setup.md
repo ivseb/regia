@@ -18,11 +18,11 @@ Apri **Configurazione → Inizia da qui**. È una pagina sola: ci arrivi anche a
 **La prima volta chiede come volete lavorare.** Scegli la frase che vi somiglia di più:
 
 - **Richieste, progetti e rilasci con controlli**: valutazioni, documenti, comitati e gate di rilascio, più severi dove l'applicazione conta di più. Vedi [il processo regolato](regulated-sdlc.md).
-- **Richieste e progetti, in modo semplice**: la richiesta si approva con il suo budget e diventa un progetto.
+- **Richieste e progetti, in modo semplice**: la richiesta si approva con il suo budget e diventa un progetto. Decide lo sponsor: nessun comitato e nessun ufficio finché non li aggiungi tu.
 - **Solo il lavoro di un team**: una board, senza richieste, budget o norme.
 - **Come un'altra mia organizzazione**: compare se ne amministri già un'altra. Porta qui divisioni, team, tipi, campi, processi, comitati, regole, norme e parti del prodotto accese, al posto delle impostazioni di partenza. Non porta persone, permessi, richieste e progetti, budget, intelligenza artificiale e collegamenti esterni: quelli si impostano qui. I comitati e i team arrivano quindi senza le loro persone. L'organizzazione da cui copi non cambia. Si può fare solo finché qui non ci sono altre persone, lavoro o budget.
 
-Se siete una banca o un'assicurazione, spunta la casella: si aggiungono DORA e NIS2. **Vedi che cosa si prepara** elenca tutto prima di scrivere qualcosa; **Prepara l'organizzazione** conferma. Con **Parto da vuoto** non si crea niente e fai tutto tu.
+Se siete una banca o un'assicurazione, spunta la casella: si aggiungono DORA e NIS2. **Vedi che cosa si prepara** racconta come lavorerete, prima di scrivere qualcosa: il percorso di una richiesta, di un progetto e di un rilascio, chi approva, chi dà un parere e che cosa resta da completare. In fondo c'è l'elenco completo, per argomento. **Prepara l'organizzazione** conferma. Comitati e uffici proposti si rinominano, si cambiano e si archiviano. Con **Parto da vuoto** non si crea niente e fai tutto tu. Prima della scelta Regia non dà per scontato nessun comitato né ufficio.
 
 **Da lì in poi c'è un solo elenco.** In alto, sotto **Adesso**, il prossimo passo, perché serve e il pulsante che ci porta. Sotto, tutti i passi con il loro stato, che Regia calcola da ciò che c'è davvero:
 
@@ -42,7 +42,7 @@ Ciò che non vi serve si mette da parte con **Per ora va bene così** e si ripre
 
 ## Esempio di prova con una richiesta
 
-Aggiungi un’unità richiedente e due colleghi distinti per la richiesta e la sponsorizzazione. Scegli persone già abilitate. Verifica i membri del gruppo PMO e il quorum del comitato investimenti. Con la politica standard, una richiesta da 40.000 richiede lo sponsor, a 80.000 serve anche il PMO e a 300.000 interviene anche il comitato. Gli importi sono nella valuta di base. Se modifichi le regole, cambiano i destinatari calcolati.
+Aggiungi un’unità richiedente e due colleghi distinti per la richiesta e la sponsorizzazione. Scegli persone già abilitate. Verifica i membri del gruppo PMO e il quorum del comitato investimenti. Se hai scelto «con controlli», una richiesta da 40.000 richiede lo sponsor, a 80.000 serve anche il PMO e a 300.000 interviene anche il comitato. Gli importi sono nella valuta di base. Se modifichi le regole, cambiano i destinatari calcolati.
 
 La prova crea una richiesta temporanea e prova il primo passaggio in avanti. Poi valuta le regole di firma per i tre importi. Gli amministratori non sono conteggiati per coprire i ruoli e le firme. Un processo personalizzato può richiedere campi o condizioni ulteriori. Controlla gli avvisi e riproduci il caso nell’ambiente di prova. Il registro conserva l’esito aggregato, senza creare una richiesta di produzione.
 

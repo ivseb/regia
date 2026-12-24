@@ -67,13 +67,23 @@ test("Inizia da qui: la prima volta chiede come si vuole lavorare, con l'antepri
   await page.getByRole("button", { name: "Vedi che cosa si prepara" }).click();
   const anteprima = page.getByTestId("modello-anteprima");
   await expect(anteprima).toBeVisible({ timeout: 20_000 });
+  // Prima il racconto: che cosa succede a una richiesta e chi la approva, con le soglie a parole.
+  const richiesta = anteprima.getByTestId("racconto-request");
+  await expect(richiesta).toContainText("Verifica del budget");
+  await expect(richiesta).toContainText(/Oltre .+: Sponsor, poi PMO, poi Comitato investimenti/);
+  await expect(anteprima.getByTestId("racconto-project")).toContainText("se Tratta dati personali è sì");
+  await expect(anteprima.getByTestId("racconto-rules")).toContainText(/DORA.+: \d+ requisiti/);
+  await expect(anteprima.getByTestId("racconto-todo")).toContainText("5 comitati, dove per ora ci sei solo tu");
+  // L'elenco completo è chiuso, e dentro sono chiusi gli argomenti: si aprono quelli che interessano.
+  await expect(anteprima.getByTestId("nota-da-verificare")).toBeHidden();
+  await anteprima.locator("summary").filter({ hasText: "Vedi l'elenco completo" }).click();
   await expect(anteprima.getByTestId("nota-da-verificare")).toContainText("non fanno fede");
-  // I gruppi dell'anteprima sono chiusi: si aprono quelli che interessano.
-  await anteprima.locator("summary").filter({ hasText: "Cataloghi normativi" }).click();
-  const dora = anteprima.getByRole("listitem").filter({ hasText: "DORA" });
+  await anteprima.locator("summary").filter({ hasText: "Norme e controlli" }).click();
+  const elenco = anteprima.getByTestId("elenco-completo");
+  const dora = elenco.getByRole("listitem").filter({ hasText: "DORA" });
   await expect(dora).toContainText("Da verificare");
   await expect(dora).toContainText("Nuovo");
-  await expect(anteprima.getByRole("listitem").filter({ hasText: "NIS2" })).toContainText("Da verificare");
+  await expect(elenco.getByRole("listitem").filter({ hasText: "NIS2" })).toContainText("Da verificare");
   await photo(page, "avvio-anteprima");
   await expect(call(page.request, "GET", "/api/v1/setup")).resolves.toMatchObject({ model: "", fresh: true });
 

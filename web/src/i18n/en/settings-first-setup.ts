@@ -11,13 +11,13 @@ export default {
 
   "settings.avvio.start.question": "How do you want to work in {org}?",
   "settings.avvio.start.hint":
-    "Choose what looks most like you: processes, committees and parts of the product set themselves up. You see what changes before confirming, and you can adapt everything afterwards.",
+    "Choose what looks most like you: Regia gets ready accordingly. You see what changes before confirming, and you can adapt everything afterwards.",
   "settings.avvio.start.regulated.title": "Requests, projects and releases with controls",
   "settings.avvio.start.regulated.text":
     "Reviews, documents, committees and release gates, stricter the more an application matters. For those who must account for how they work.",
   "settings.avvio.start.standard.title": "Requests and projects, the simple way",
   "settings.avvio.start.standard.text":
-    "A request is approved with its budget and becomes a project. Add controls when you need them.",
+    "A request is approved with its budget and becomes a project. The sponsor decides: add committees, offices and other controls when you need them.",
   "settings.avvio.start.team.title": "Just one team's work",
   "settings.avvio.start.team.text": "A board with To do, In progress and Done. No requests, budgets or regulations.",
   "settings.avvio.start.copy.title": "Like another organization of mine",
@@ -35,7 +35,6 @@ export default {
   "settings.avvio.start.financeText": "Adds DORA and NIS2, with texts to be verified.",
   "settings.avvio.start.preview": "See what gets set up",
   "settings.avvio.start.empty": "Start from scratch",
-  "settings.avvio.start.previewTitle": "Here is what gets set up",
   "settings.avvio.start.previewText":
     "Nothing already there is deleted or overwritten. What gets created stays: there is no “Undo” button, but you can edit or archive it.",
   "settings.avvio.start.apply": "Set up the organization",

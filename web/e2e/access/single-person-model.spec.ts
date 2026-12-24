@@ -26,6 +26,11 @@ test("persona sola: un passo da «Inizia da qui» alla board con Attività e Ide
   await campi.getByRole("textbox", { name: "Chiave della board" }).fill(chiave);
   await page.getByRole("button", { name: "Vedi che cosa si prepara" }).click();
   const anteprima = page.getByTestId("modello-anteprima");
+  // Chi lavora da solo vede solo il lavoro: niente comitati, uffici o approvazioni.
+  await expect(anteprima.getByTestId("racconto-work")).toContainText("Fatto");
+  await expect(anteprima.getByTestId("racconto-request")).toHaveCount(0);
+  await expect(anteprima.getByTestId("racconto-todo")).not.toContainText("comitat");
+  await expect(page.getByRole("combobox", { name: "Mostra il lavoro di" })).toHaveCount(0);
   await expect(anteprima).toContainText("Attività");
   await expect(anteprima).toContainText("Idea");
   await expect(anteprima).toContainText("Home lab");

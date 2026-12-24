@@ -36,6 +36,7 @@ export function SetupStart({
   const sources = useQuery({ queryKey: ["avvio", "copia"], queryFn: setupApi.copySources }).data?.items ?? [];
   const from = source || (sources[0]?.tenant_id ?? "");
   const copying = !!asked && "copy" in asked;
+  const copied = sources.find((o) => o.tenant_id === from)?.name ?? "";
   const input: Asked =
     choice === "copy"
       ? { copy: from }
@@ -61,14 +62,16 @@ export function SetupStart({
   if (asked)
     return (
       <section className="flex flex-col gap-4" data-testid="avvio-anteprima">
-        <h2 className="m-0 text-[20px] font-bold">{t("settings.avvio.start.previewTitle")}</h2>
+        <h2 className="m-0 text-[20px] font-bold">
+          {copying ? t("settings.story.copyTitle", { org: copied }) : t("settings.story.title")}
+        </h2>
         <p className="m-0 max-w-3xl text-muted">
-          {copying
-            ? t("settings.avvio.copy.previewText", { org: sources.find((o) => o.tenant_id === from)?.name ?? "" })
-            : t("settings.avvio.start.previewText")}
+          {copying ? t("settings.avvio.copy.previewText", { org: copied }) : <Answers v={asked as StartInput} />}
         </p>
         {preview.isPending && <Loading />}
         <ErrorNote error={preview.error ?? apply.error} />
+        {preview.data && <PreviewList data={preview.data} />}
+        {!copying && <p className="m-0 max-w-3xl text-[13px] text-muted">{t("settings.avvio.start.previewText")}</p>}
         <div className="flex flex-wrap gap-3">
           <button
             className="btn btn-primary"
@@ -82,7 +85,6 @@ export function SetupStart({
             {t("settings.avvio.start.back")}
           </button>
         </div>
-        {preview.data && <PreviewList data={preview.data} />}
       </section>
     );
   return (
@@ -158,11 +160,20 @@ export function SetupStart({
   );
 }
 
+/** Le risposte date, per ricordare da che cosa nasce ciò che si legge sotto. */
+function Answers({ v }: { v: StartInput }) {
+  const t = useT();
+  if (v.choice === "empty") return null;
+  const given = [t(`settings.avvio.start.${v.choice}.title`), v.finance ? t("settings.story.finance") : ""];
+  return `${given.filter(Boolean).join(" · ")}. ${t("settings.story.later")}`;
+}
+
 function Applied({ result }: { result: SetupPreview }) {
   const t = useT();
   const board = result.items.find((i) => i.kind === "board");
   return (
     <section className="flex flex-col gap-4" data-testid="avvio-applicato">
+      <h2 className="m-0 text-[20px] font-bold">{t("settings.story.title")}</h2>
       <div className="flex flex-wrap gap-3">
         <Link to="/settings/setup" search={{ tab: "list" }} className="btn btn-primary no-underline">
           {t("settings.avvio.start.next")}

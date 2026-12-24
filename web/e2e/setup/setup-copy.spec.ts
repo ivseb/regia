@@ -28,6 +28,8 @@ test("un'organizzazione nuova parte dalla configurazione di un'altra che si ammi
   const preview = page.getByTestId("modello-anteprima");
   await expect(preview).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId("avvio-anteprima")).toContainText("quelle di Esempio regolato, che resta com'è");
+  await preview.locator("summary").filter({ hasText: "Vedi l'elenco completo" }).click();
+  await preview.locator("summary").filter({ hasText: "Comitati e gruppi di persone" }).click();
   await expect(preview.locator("[data-kind='body']")).toBeVisible();
   await page.screenshot({ path: "test-results/copia-anteprima.png", fullPage: true });
   // Guardare non scrive.

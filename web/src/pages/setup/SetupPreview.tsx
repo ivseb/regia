@@ -1,7 +1,9 @@
-// L'elenco di ciò che la scelta di partenza crea o ha creato, raggruppato per tipo.
+// Che cosa prepara la scelta di partenza, o ha preparato: prima il racconto, poi l'elenco completo per argomento.
 import type { ItemKind, SetupItem, SetupPreview } from "../../api/setupApi";
 import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
+import { SetupStory } from "./SetupStory";
+import { TOPICS, topicOf, type Topic } from "./storyModel";
 
 const KIND_ORDER: ItemKind[] = [
   "module",
@@ -27,49 +29,74 @@ const KIND_ORDER: ItemKind[] = [
   "agenda",
 ];
 
+/** Il racconto e, chiuso, l'elenco completo di ciò che la scelta crea, per argomento. */
 export function PreviewList({ data, done = false }: { data: SetupPreview; done?: boolean }) {
   const t = useT();
   const unverified = data.items.some((i) => i.unverified);
+  const fields = Object.fromEntries((data.story?.chapters ?? []).map((c) => [c.key, c.fields]));
+  const topics = TOPICS.map((topic) => ({ topic, items: data.items.filter((i) => topicOf(i, fields) === topic) }));
   return (
     <div className="flex flex-col gap-3" data-testid={done ? "modello-applicato" : "modello-anteprima"}>
-      <p className="m-0 font-semibold" role="status">
-        {data.key === "copy"
-          ? t(done ? "settings.avvio.copy.done" : "settings.avvio.copy.willCopy", { count: data.new })
-          : done
-            ? t("settings.avvio.fatto", { new: data.new, present: data.present })
-            : t("settings.avvio.willCreate", { new: data.new, present: data.present })}
-      </p>
-      {unverified && (
-        <p role="note" className="m-0 border border-danger p-3 text-[13px]" data-testid="nota-da-verificare">
-          <span className="font-semibold">{t("settings.avvio.toVerify")}. </span>
-          {t("settings.avvio.regulationNote")}
+      {done && (
+        <p className="m-0 font-semibold" role="status">
+          {t("settings.story.ready")}
         </p>
       )}
+      <SetupStory data={data} />
+      <details className="border-t border-hair pt-3" data-testid="elenco-completo">
+        <summary className="touch-44 cursor-pointer text-accent">{t("settings.story.all")}</summary>
+        <div className="mt-2 flex flex-col gap-3">
+          <p className="m-0 text-muted">
+            <Counts data={data} done={done} />
+          </p>
+          {unverified && (
+            <p role="note" className="m-0 border border-danger p-3 text-[13px]" data-testid="nota-da-verificare">
+              <span className="font-semibold">{t("settings.avvio.toVerify")}. </span>
+              {t("settings.avvio.regulationNote")}
+            </p>
+          )}
+          {topics.map(
+            ({ topic, items }) =>
+              items.length > 0 && <TopicItems key={topic} topic={topic} items={items} done={done} />,
+          )}
+        </div>
+      </details>
+    </div>
+  );
+}
+
+function Counts({ data, done }: { data: SetupPreview; done: boolean }) {
+  const t = useT();
+  if (data.key === "copy")
+    return t(done ? "settings.avvio.copy.done" : "settings.avvio.copy.willCopy", { count: data.new });
+  return t(done ? "settings.avvio.fatto" : "settings.avvio.willCreate", { new: data.new, present: data.present });
+}
+
+function TopicItems({ topic, items, done }: { topic: Topic; items: SetupItem[]; done: boolean }) {
+  const t = useT();
+  return (
+    <details className="border-b border-hair" data-topic={topic}>
+      <summary className="flex min-h-11 cursor-pointer flex-wrap items-center gap-x-3 py-1.5">
+        <h3 className="m-0 inline text-[15px] font-semibold">
+          {t(`settings.story.topic.${topic}`)} <span className="font-mono text-muted tabular">{items.length}</span>
+        </h3>
+      </summary>
       {KIND_ORDER.map((kind) => {
-        const items = data.items.filter((i) => i.kind === kind);
-        if (items.length === 0) return null;
-        const nuovi = items.filter((i) => i.state === "new").length;
+        const own = items.filter((i) => i.kind === kind);
         return (
-          <details key={kind} className="group border-b border-hair" data-kind={kind}>
-            <summary className="flex min-h-11 cursor-pointer flex-wrap items-center gap-x-3 py-1.5">
-              <h3 id={`k-${kind}`} className="label m-0 inline">
-                {t(`settings.avvio.kind.${kind}` as Key)} <span className="font-mono tabular">{items.length}</span>
-              </h3>
-              {data.key !== "copy" && (
-                <span className="text-[12px] text-muted">
-                  {t("settings.avvio.groupCount", { new: nuovi, present: items.length - nuovi })}
-                </span>
-              )}
-            </summary>
-            <ul className="m-0 list-none p-0">
-              {items.map((it) => (
-                <PreviewRow key={`${it.kind}:${it.key}`} item={it} done={done} />
-              ))}
-            </ul>
-          </details>
+          own.length > 0 && (
+            <div key={kind} className="pb-3 pl-4" data-kind={kind}>
+              <h4 className="label m-0">{t(`settings.avvio.kind.${kind}` as Key)}</h4>
+              <ul className="m-0 list-none p-0">
+                {own.map((it) => (
+                  <PreviewRow key={it.key} item={it} done={done} />
+                ))}
+              </ul>
+            </div>
+          )
         );
       })}
-    </div>
+    </details>
   );
 }
 

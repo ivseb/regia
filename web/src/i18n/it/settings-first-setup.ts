@@ -11,13 +11,13 @@ export default {
 
   "settings.avvio.start.question": "Come volete lavorare in {org}?",
   "settings.avvio.start.hint":
-    "Scegli ciò che vi somiglia di più: processi, comitati e parti del prodotto si preparano da soli. Prima di confermare vedi che cosa cambia, e dopo si può adattare tutto.",
+    "Scegli ciò che vi somiglia di più: Regia si prepara di conseguenza. Prima di confermare vedi che cosa cambia, e dopo si può adattare tutto.",
   "settings.avvio.start.regulated.title": "Richieste, progetti e rilasci con controlli",
   "settings.avvio.start.regulated.text":
     "Valutazioni, documenti, comitati e gate di rilascio, tanto più severi quanto più conta l'applicazione. Per chi deve rendere conto di come lavora.",
   "settings.avvio.start.standard.title": "Richieste e progetti, in modo semplice",
   "settings.avvio.start.standard.text":
-    "La richiesta si approva con il suo budget e diventa un progetto. I controlli li aggiungi quando servono.",
+    "La richiesta si approva con il suo budget e diventa un progetto. Decide lo sponsor: comitati, uffici e altri controlli li aggiungi quando servono.",
   "settings.avvio.start.team.title": "Solo il lavoro di un team",
   "settings.avvio.start.team.text": "Una board con Da fare, In corso e Fatto. Niente richieste, budget o norme.",
   "settings.avvio.start.copy.title": "Come un'altra mia organizzazione",
@@ -35,7 +35,6 @@ export default {
   "settings.avvio.start.financeText": "Aggiunge DORA e NIS2, con i testi da verificare.",
   "settings.avvio.start.preview": "Vedi che cosa si prepara",
   "settings.avvio.start.empty": "Parto da vuoto",
-  "settings.avvio.start.previewTitle": "Ecco che cosa si prepara",
   "settings.avvio.start.previewText":
     "Non si cancella e non si sovrascrive niente di ciò che c'è già. Ciò che si crea resta: non c'è un pulsante «Annulla», ma si può modificare o archiviare.",
   "settings.avvio.start.apply": "Prepara l'organizzazione",

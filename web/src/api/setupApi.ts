@@ -2,7 +2,8 @@
 // partenza e ripristino dei processi. Vedi internal/api/setup.
 import type { Key } from "../i18n/core";
 import { queryString } from "../http";
-import { call, type Definition } from "./";
+import { call, type Definition, type FactInfo } from "./";
+import type { PolicyDetail } from "./whoApprovesApi";
 
 export type StepKey = "start" | "modules" | "people" | "team" | "bodies" | "budget" | "regulations" | "code" | "trial";
 
@@ -89,7 +90,27 @@ export type SetupPreview = {
   new: number;
   present: number;
   applied: boolean;
+  story?: SetupStory;
 };
+
+/** Un nome con la condizione per cui serve; condizione vuota = sempre. */
+export type Conditioned = { name: string; when: string };
+export type ChapterKey = "request" | "project" | "release" | "incident" | "risk" | "work";
+/** Come si lavora su una cosa: letto dal server nella configurazione vera (internal/api/setup/setup_story.go). */
+export type StoryChapter = {
+  key: ChapterKey;
+  path: { name: string; approval?: boolean }[];
+  side: string[];
+  stages: string[];
+  approval?: PolicyDetail;
+  opinions: { unit: string; reviews: Conditioned[] }[];
+  fields: string[];
+  documents: Conditioned[];
+  variants: { name: string; when: string; path: string[] }[];
+  gates: { environment: string; mode: "block" | "warn"; rules: number }[];
+  facts: FactInfo[];
+};
+export type SetupStory = { chapters: StoryChapter[]; bodies: string[]; offices: string[] };
 
 export type AppliedProcess = {
   key: string;

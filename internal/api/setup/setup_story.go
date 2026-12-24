@@ -12,6 +12,7 @@ import (
 	"regia/internal/engine/approval"
 	"regia/internal/modules/projects"
 	"regia/internal/modules/setup"
+	"regia/internal/platform/i18n"
 )
 
 // Il racconto di come si lavorerà, accanto all'elenco delle voci: per ogni lavoro il percorso, chi approva, chi dà un
@@ -44,7 +45,8 @@ type storyChapter struct {
 type storyPhase struct {
 	Name string `json:"name"`
 	// Approval: in questa fase qualcuno deve approvare.
-	Approval bool `json:"approval,omitempty"`
+	Approval bool   `json:"approval,omitempty"`
+	stage    string // il nome con cui la citano le politiche
 }
 
 type storyConditioned struct {
@@ -91,6 +93,7 @@ type storyteller struct {
 	tx      pgx.Tx
 	actor   engine.Actor
 	procs   []engine.ProcessInfo
+	lang    string                 // lingua in cui si leggono le fasi
 	offices map[string]storyOffice // tipo di valutazione → ufficio
 }
 
@@ -104,7 +107,7 @@ func (s *Server) story(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*set
 	if err != nil {
 		return nil, err
 	}
-	t := &storyteller{s: s, tx: tx, actor: actor, offices: map[string]storyOffice{}}
+	t := &storyteller{s: s, tx: tx, actor: actor, lang: i18n.Lang(ctx), offices: map[string]storyOffice{}}
 	if t.procs, err = s.Engine.ListProcesses(ctx, tx, actor); err != nil {
 		return nil, err
 	}
@@ -182,7 +185,7 @@ func (t *storyteller) chapter(ctx context.Context, topic storyTopic) (*storyChap
 	}
 	c := &storyChapter{Key: topic.key, Path: []storyPhase{}, Side: []string{}, Stages: []string{}, Opinions: t.opinions(p.Current),
 		Fields: []string{}, Documents: []storyConditioned{}, Variants: []storyVariant{}, Gates: []storyGate{}, Facts: []engine.FactInfo{}}
-	c.addPhases(p.Current)
+	c.addPhases(p.Current, t.lang)
 	for _, o := range others {
 		if err := t.addVariant(ctx, c, o); err != nil {
 			return nil, err
@@ -211,7 +214,15 @@ func (t *storyteller) chapter(ctx context.Context, topic storyTopic) (*storyChap
 	return c, t.addFacts(ctx, c, topic.typeKey)
 }
 
-func (c *storyChapter) addPhases(w *engine.Workflow) {
+// phaseLabel è il nome della fase nella lingua di chi legge.
+func phaseLabel(ph engine.Phase, lang string) string {
+	if name := ph.Labels[lang]; name != "" {
+		return name
+	}
+	return ph.Name
+}
+
+func (c *storyChapter) addPhases(w *engine.Workflow, lang string) {
 	approved := map[string]bool{}
 	for _, tr := range w.Transitions {
 		if tr.Approval != "" {
@@ -220,9 +231,9 @@ func (c *storyChapter) addPhases(w *engine.Workflow) {
 	}
 	for _, ph := range w.Phases {
 		if ph.OffPath {
-			c.Side = append(c.Side, ph.Name)
+			c.Side = append(c.Side, phaseLabel(ph, lang))
 		} else {
-			c.Path = append(c.Path, storyPhase{Name: ph.Name, Approval: approved[ph.Name]})
+			c.Path = append(c.Path, storyPhase{Name: phaseLabel(ph, lang), Approval: approved[ph.Name], stage: ph.Name})
 		}
 	}
 }
@@ -235,7 +246,7 @@ func (t *storyteller) addVariant(ctx context.Context, c *storyChapter, p engine.
 	v := storyVariant{Name: p.Name, When: p.AppliesWhen, Path: []string{}}
 	for _, ph := range full.Current.Phases {
 		if !ph.OffPath {
-			v.Path = append(v.Path, ph.Name)
+			v.Path = append(v.Path, phaseLabel(ph, t.lang))
 		}
 	}
 	c.Variants = append(c.Variants, v)
@@ -321,13 +332,16 @@ func (t *storyteller) addGates(ctx context.Context, c *storyChapter) error {
 
 // addApproval aggiunge chi approva: la politica dell'area, oppure quella della fase del percorso che chiede approvazione.
 func (t *storyteller) addApproval(ctx context.Context, c *storyChapter, topic storyTopic) error {
+	if topic.key == "project" && !slices.ContainsFunc(c.Path, func(ph storyPhase) bool { return ph.Approval }) {
+		return nil // un piano senza cancelli non chiede firme
+	}
 	list, err := t.s.Approvals.Policies(ctx, t.tx, t.actor, approval.PolicyFilter{Area: topic.area})
 	if err != nil {
 		return err
 	}
 	gated := func(p approval.PolicySummary) bool {
 		return p.Type == topic.typeKey && slices.ContainsFunc(c.Path, func(ph storyPhase) bool {
-			return ph.Approval && strings.EqualFold(ph.Name, p.Stage)
+			return ph.Approval && strings.EqualFold(ph.stage, p.Stage)
 		})
 	}
 	for _, p := range list {
@@ -340,8 +354,8 @@ func (t *storyteller) addApproval(ctx context.Context, c *storyChapter, topic st
 	return nil
 }
 
-// addFacts porta i nomi dei soli dati citati dalle condizioni del capitolo.
-func (t *storyteller) addFacts(ctx context.Context, c *storyChapter, typeKey string) error {
+// conditions elenca le condizioni scritte nel capitolo.
+func (c *storyChapter) conditions() []string {
 	var used []string
 	for _, v := range c.Variants {
 		used = append(used, v.When)
@@ -359,17 +373,26 @@ func (t *storyteller) addFacts(ctx context.Context, c *storyChapter, typeKey str
 			used = append(used, r.When.If)
 		}
 	}
-	all := strings.Join(used, " ")
+	return used
+}
+
+// addFacts porta i nomi dei soli dati citati dalle condizioni del capitolo. Alcune valutazioni si aprono sulle
+// applicazioni toccate: i dati che il tipo del capitolo non ha si cercano lì.
+func (t *storyteller) addFacts(ctx context.Context, c *storyChapter, typeKey string) error {
+	all := strings.Join(c.conditions(), " ")
 	if strings.TrimSpace(all) == "" {
 		return nil
 	}
-	facts, err := t.s.Engine.FactsOfType(ctx, t.tx, t.actor, typeKey)
-	if err != nil {
-		return err
-	}
-	for _, f := range facts {
-		if strings.Contains(all, f.Key+":") {
-			c.Facts = append(c.Facts, engine.FactInfo{Key: f.Key, Name: f.Name, Kind: f.Kind, ValueNames: f.ValueNames})
+	for _, key := range []string{typeKey, "application"} {
+		facts, err := t.s.Engine.FactsOfType(ctx, t.tx, t.actor, key)
+		if err != nil {
+			return err
+		}
+		for _, f := range facts {
+			known := slices.ContainsFunc(c.Facts, func(o engine.FactInfo) bool { return o.Key == f.Key })
+			if !known && strings.Contains(all, f.Key+":") {
+				c.Facts = append(c.Facts, engine.FactInfo{Key: f.Key, Name: f.Name, Kind: f.Kind, ValueNames: f.ValueNames})
+			}
 		}
 	}
 	return nil

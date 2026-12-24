@@ -4,6 +4,7 @@ package itest
 
 import (
 	"encoding/json"
+	"regexp"
 	"slices"
 	"testing"
 )
@@ -24,7 +25,9 @@ type storyOut struct {
 		Fields    []any `json:"fields"`
 		Documents []any `json:"documents"`
 		Gates     []any `json:"gates"`
-		Facts     []any `json:"facts"`
+		Facts     []struct {
+			Key string `json:"key"`
+		} `json:"facts"`
 	} `json:"chapters"`
 	Bodies  []string `json:"bodies"`
 	Offices []string `json:"offices"`
@@ -87,6 +90,7 @@ func TestSetupStoryFollowsTheChoice(t *testing.T) {
 					t.Error("nessuna fase con approvazione")
 				}
 			}
+			namedConditions(t, st)
 			body := map[string]any{"choice": c.choice, "finance": c.choice == "regulated"}
 			if c.choice == "team" {
 				body["board_key"], body["team_name"] = "HL", "Home lab"
@@ -98,6 +102,25 @@ func TestSetupStoryFollowsTheChoice(t *testing.T) {
 				t.Errorf("il racconto cambia dopo la conferma:\n%s\n%s", b1, b2)
 			}
 		})
+	}
+}
+
+var conditionKey = regexp.MustCompile(`([a-z][a-z_]*): `)
+
+// namedConditions controlla che ogni dato citato da una condizione abbia un nome: senza, a schermo resta la chiave.
+func namedConditions(t *testing.T, st storyOut) {
+	t.Helper()
+	for _, c := range st.Chapters {
+		raw, _ := json.Marshal([]any{c.Opinions, c.Documents, c.Approval})
+		for _, m := range conditionKey.FindAllStringSubmatch(string(raw), -1) {
+			if !slices.ContainsFunc(c.Facts, func(f struct {
+				Key string `json:"key"`
+			}) bool {
+				return f.Key == m[1]
+			}) {
+				t.Errorf("%s: il dato %q di una condizione non ha nome", c.Key, m[1])
+			}
+		}
 	}
 }
 

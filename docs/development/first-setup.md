@@ -23,6 +23,10 @@ Pagina `/settings/setup` («Inizia da qui»), solo per `tenant.admin`. Una pagin
 
 `finance` aggiunge i cataloghi DORA e NIS2 ai modelli e accende il modulo che li contiene. Tutto avviene in una transazione; l'anteprima è la stessa esecuzione, annullata. Un modello che non porta DORA la spegne solo se nessuno l'ha scelta prima (`risk.DoraChosen`): applicarne un secondo non toglie una norma a cui l'organizzazione è soggetta.
 
+Un'organizzazione nasce **senza struttura presupposta**: nessun comitato, nessun ufficio che valuta, nessuna firma di gruppi che potrebbero non esistere. Ogni modulo separa `ProvisionBase` (tipi, processi, firme dello sponsor o del responsabile) da `ProvisionStructure` (comitati, uffici, regole che li citano); la seconda parte solo con `regulated` e con i modelli che la dichiarano. `standard` resta alla base (`setupModel.Light`): chi passa dopo a `regulated` riceve la struttura, e ciò che ha già cambiato resta com'è.
+
+L'anteprima e il risultato portano anche `story` (`internal/api/setup/setup_story.go`): il racconto per capitoli (richiesta, progetto, rilascio, incidente, rischio, oppure il solo lavoro del team) letto dalla configurazione vera nella stessa transazione. Lo disegna `web/src/pages/setup/SetupStory.tsx`; l'elenco completo delle voci sta sotto, chiuso e diviso per argomento (`topicOf` in `storyModel.ts`).
+
 La domanda compare da sola solo in un'organizzazione nuova (`fresh`: una persona, nessun team, nessun elemento, nessuna scelta). Le altre vedono subito l'elenco.
 
 ### Copia da un'altra organizzazione
