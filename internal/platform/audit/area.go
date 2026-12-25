@@ -55,7 +55,7 @@ var prefissiArea = map[string][]string{
 	AreaDevSecOps:    {"devsecops", "release_gate", "ready_action.sla", "supplier", "sectest"},
 	AreaApprovals:    {"approval"},
 	AreaPortal:       {"portal"},
-	AreaGovernance:   {"governance", "change_model"},
+	AreaGovernance:   {"governance", "change_model", "calendar_feed"},
 	AreaRisks:        {"risk", "risk_matrix", "risk_policy", "risk_settings", "risk_config"},
 	AreaGRC: {"grc", "ready_action.regulation", "privacy", "incident", "incident_scheme", "regulatory_notification", "continuity", "impact",
 		"ict_contract", "ict_entity", "ict_provider", "ict_register"},
