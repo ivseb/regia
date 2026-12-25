@@ -23,7 +23,6 @@ import (
 	"regia/internal/modules/changemodel"
 	"regia/internal/modules/devsecops"
 	"regia/internal/modules/docplan"
-	"regia/internal/modules/governance"
 	"regia/internal/modules/projects"
 	"regia/internal/modules/regulated/internal/regulatedsql"
 	"regia/internal/modules/requirements"
@@ -63,7 +62,6 @@ type Deps struct {
 	Tm        *testmgmt.Service
 	Sec       *sectest.Service
 	Cab       *changemodel.Service
-	Gov       *governance.Service
 }
 
 // Item è una voce dell'anteprima: ciò che il modello ha creato (New) o trovato già presente.
@@ -110,7 +108,6 @@ func Apply(ctx context.Context, tx pgx.Tx, d Deps, adminMemberID string) (*Resul
 		func() error { return applyTests(ctx, tx, d, actor, res) },
 		func() error { return applyWaiverClasses(ctx, tx, actor, res) },
 		func() error { return applyChangeModels(ctx, tx, d, actor, res) },
-		func() error { return applyAgenda(ctx, tx, d, actor, res) },
 	}
 	for _, step := range steps {
 		if err := step(); err != nil {

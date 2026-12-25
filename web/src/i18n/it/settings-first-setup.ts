@@ -187,7 +187,6 @@ export default {
   "settings.avvio.kind.gate_rule": "Gate di rilascio",
   "settings.avvio.kind.waiver_class": "Classi di deroga",
   "settings.avvio.kind.change_model": "Modelli di change standard",
-  "settings.avvio.kind.agenda": "Finestre dell'agenda",
   "settings.avvio.modello.regulated_sdlc.nome": "SDLC regolato",
 
   "settings.avvio.applicato.intro":

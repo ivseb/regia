@@ -31,23 +31,6 @@ func (q *Queries) CriticalityLabelsExist(ctx context.Context) (bool, error) {
 	return found, err
 }
 
-const designAuthority = `-- name: DesignAuthority :one
-select id::text as id, name from governance_bodies where kind = 'architecture_board' and bookable and not archived
-order by id limit 1
-`
-
-type DesignAuthorityRow struct {
-	ID   string
-	Name string
-}
-
-func (q *Queries) DesignAuthority(ctx context.Context) (DesignAuthorityRow, error) {
-	row := q.db.QueryRow(ctx, designAuthority)
-	var i DesignAuthorityRow
-	err := row.Scan(&i.ID, &i.Name)
-	return i, err
-}
-
 const documentsReviewPolicy = `-- name: DocumentsReviewPolicy :one
 select p.id::text as id, p.version, p.rules from approval_policies p
 join element_types t on t.tenant_id = p.tenant_id and t.id = p.type_id

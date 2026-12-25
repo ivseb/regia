@@ -109,6 +109,10 @@ func TestChosenModelBringsTheStructure(t *testing.T) {
 			t.Errorf("%s:\n avuti  %s\n attesi %s", name, strings.Join(got, "; "), strings.Join(want[name], "; "))
 		}
 	}
+	// Le sedute le pubblica chi gestisce l'organo: un'organizzazione appena preparata non ne ha.
+	if got := textRows(t, bare.ten.TenantID, `select title || ' ' || scheduled_at::text from meetings where tenant_id=$1`); len(got) > 0 {
+		t.Errorf("sedute create senza chiederlo: %v", got)
+	}
 	if again := bare.admin.do("POST", startPath, body, 201); again["new"] != float64(0) {
 		t.Fatalf("la seconda volta crea ancora: %v", again["new"])
 	}

@@ -1,9 +1,9 @@
 package regulated
 
 // Passi del modello che usano i servizi dei moduli invece di un formato importabile: chi approva, tempi di
-// correzione delle vulnerabilità, gate di rilascio, test, classi di deroga, modelli di change standard,
-// finestra della Design Authority. Tutti «creano se manca»: ciò che l'organizzazione ha già scritto non si
-// tocca (nell'anteprima è «già presente»).
+// correzione delle vulnerabilità, gate di rilascio, test, classi di deroga, modelli di change standard. Le
+// sedute degli organi non si creano: le pubblica chi li gestisce. Tutti «creano se manca»: ciò che
+// l'organizzazione ha già scritto non si tocca (nell'anteprima è «già presente»).
 
 import (
 	"context"
@@ -19,7 +19,6 @@ import (
 	"regia/internal/modules/changemodel"
 	"regia/internal/modules/deadlines"
 	"regia/internal/modules/devsecops"
-	"regia/internal/modules/governance"
 	"regia/internal/modules/projects"
 	"regia/internal/modules/regulated/internal/regulatedsql"
 	"regia/internal/modules/sectest"
@@ -335,29 +334,6 @@ func applyChangeModels(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Acto
 }
 
 func strp(s string) *string { return &s }
-
-// applyAgenda: la finestra della Design Authority, prenotabile, nel mese successivo (ogni mercoledì).
-func applyAgenda(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res *Result) error {
-	if d.Gov == nil {
-		return nil
-	}
-	board, err := regulatedsql.New(tx).DesignAuthority(ctx)
-	if err == pgx.ErrNoRows {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	id, name := board.ID, board.Name
-	now := time.Now().UTC()
-	from := time.Date(now.Year(), now.Month()+1, 1, 0, 0, 0, 0, time.UTC).Format(time.DateOnly)
-	r, err := d.Gov.PublishSlots(ctx, tx, actor, id, governance.SlotsInput{From: from, Weeks: 4, Weekday: 3, Time: "10:00", Duration: 180, Capacity: 3})
-	if err != nil {
-		return fmt.Errorf("finestre della Design Authority: %w", err)
-	}
-	res.add("agenda", "design_authority_window", name, len(r.Created) > 0, len(r.Created)+r.Existing)
-	return nil
-}
 
 // applyDocumentSignature: un documento del piano ha un autore e un approvatore, quindi una firma. La politica di
 // partenza dei documenti controllati chiede revisore e approvatore in due passi; senza un revisore il piano mette

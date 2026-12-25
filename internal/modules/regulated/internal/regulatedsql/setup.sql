@@ -46,10 +46,6 @@ where f.key = 'tipo_intervento' and o.option_set_id = f.option_set_id and o.name
 insert into criticality_labels (tenant_id, system_value, label, ordinal) values (app_tenant(), sqlc.arg(system_value)::text, sqlc.arg(label)::text, sqlc.arg(ordinal)::int)
 on conflict (tenant_id, system_value) do nothing;
 
--- name: DesignAuthority :one
-select id::text as id, name from governance_bodies where kind = 'architecture_board' and bookable and not archived
-order by id limit 1;
-
 -- name: DocumentsReviewPolicy :one
 select p.id::text as id, p.version, p.rules from approval_policies p
 join element_types t on t.tenant_id = p.tenant_id and t.id = p.type_id

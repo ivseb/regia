@@ -48,7 +48,7 @@ Parte del modello snello e aggiunge `regolato.Apply` (`internal/modules/regulate
 - **Etichette di criticità**, **catalogo d'esempio** dei requisiti (con `owner_from: catalog_team`, vedi N2), **sei questionari** con i loro tipi di valutazione e le regole di apertura sul processo del progetto, **modelli di piano** (cascata a sette fasi, predefinito se ancora «mixed»; correttiva) e processo variante `project_corrective`, **piano documentale** per dimensione.
 - **Chi approva**: cancello di fase per dimensione (grande a due firme, con la Design Authority se coinvolta), change request del progetto, budget oltre 50.000 euro al comitato investimenti; l'autorizzazione del change per classe e l'accettazione UAT sono già quelle di partenza dei moduli.
 - **Vulnerabilità e test**: tempi 30/60/90 giorni uguali per tutte le criticità, eccezioni fino a 365 giorni, gate di produzione (blocca) e di collaudo (avvisa), criteri di uscita dei cicli, cadenza dei test di sicurezza 12/24/36 mesi.
-- **Deroghe, change, agenda**: tre classi di deroga, due modelli di change standard in bozza (non approvati), finestra della Design Authority nel mese successivo.
+- **Deroghe e change**: tre classi di deroga, due modelli di change standard in bozza (non approvati). Le sedute degli organi non si creano.
 - Il parere di conformità (N5) si apre una volta sola per progetto: `open_review` con regola deduplica per tipo e bersaglio.
 Non fa: DORA (`Catalogs` vuoto), campagna d'esempio, import CSV del catalogo.
 

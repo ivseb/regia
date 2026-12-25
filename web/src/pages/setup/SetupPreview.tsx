@@ -26,7 +26,6 @@ const KIND_ORDER: ItemKind[] = [
   "gate_rule",
   "waiver_class",
   "change_model",
-  "agenda",
 ];
 
 /** Il racconto e, chiuso, l'elenco completo di ciò che la scelta crea, per argomento. */

@@ -2,6 +2,10 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 25 dicembre 2026 · Un'organizzazione nuova nasce senza sedute già fissate
+
+Preparando un'organizzazione con i controlli, Regia non fissa più da sola quattro incontri della Design Authority. Le sedute si pubblicano in **Organi e sedute**, nei giorni scelti da chi gestisce l'organo. Quelle già create restano e si annullano una per una. Leggi [Agenda degli organi](body-agenda.md).
+
 ## 25 dicembre 2026 · I gruppi dicono che cosa si può fare e da dove arrivano le persone
 
 In **Organizzazione → Persone → Gruppi** ogni ruolo ha la sua spiegazione accanto. Per i gruppi più comuni Regia propone i ruoli che di solito servono: si aggiungono uno per uno, oppure si ignorano. L'elenco segnala i gruppi senza ruoli, dove chi entra non riceve permessi.

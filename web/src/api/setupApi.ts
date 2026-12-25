@@ -72,8 +72,7 @@ export type ItemKind =
   | "approval_policy"
   | "gate_rule"
   | "waiver_class"
-  | "change_model"
-  | "agenda";
+  | "change_model";
 export type SetupItem = {
   kind: ItemKind;
   key: string;

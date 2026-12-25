@@ -222,7 +222,7 @@ type ModelResult struct {
 // regulatedDeps sono i servizi che il modello «SDLC regolato» chiama.
 func (s *Server) regulatedDeps() regulated.Deps {
 	return regulated.Deps{Eng: s.Engine, Reviews: s.Reviews, Req: s.Requirements, Proj: s.Projects, Pdoc: s.DocumentPlan,
-		Approvals: s.Approvals, Dso: s.DevSecOps, Tm: s.TestManagement, Sec: s.SecurityTests, Cab: s.ChangeModel, Gov: s.GovernanceService}
+		Approvals: s.Approvals, Dso: s.DevSecOps, Tm: s.TestManagement, Sec: s.SecurityTests, Cab: s.ChangeModel}
 }
 
 // demandProjectDeps sono i servizi che il modello «Dal demand al progetto» chiama.

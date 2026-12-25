@@ -35,7 +35,6 @@ const BY_KIND: Partial<Record<ItemKind, Topic>> = {
   body: "people",
   unit: "people",
   team: "people",
-  agenda: "people",
   catalog: "rules",
   waiver_class: "rules",
   gate_rule: "release",

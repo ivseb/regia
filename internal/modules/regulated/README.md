@@ -19,7 +19,7 @@ I contenuti d'esempio sono in `starter/`: `fields.json`, `requirements.json`, `a
 
 - **Anteprima e applicazione dall'interfaccia:** `internal/api/setup/setup.go` (rotte `/api/v1/setup/models/{key}`) → `internal/api/setup/setup_models.go` (`runModelAs`, `regulatedDeps`) → `regulated.go` (`Apply`).
 - **Da riga di comando:** `cmd/regia/tenant.go` (`cmdTenantApplyModel`) → `internal/api/setup/setup_models.go` (`ApplyModelFull`) → `regulated.go`.
-- **Un passo del modello:** `regulated.go` (`applyFields`, `applyRequirements`, `applyReviews`, `applyPlans`, `applyProcesses`, `applyDocumentPlan`) o `governance.go` (`applyApprovals`, `applyVulnerabilities`, `applyGates`, `applyTests`, `applyWaiverClasses`, `applyChangeModels`, `applyAgenda`) → servizio del modulo interessato.
+- **Un passo del modello:** `regulated.go` (`applyFields`, `applyRequirements`, `applyReviews`, `applyPlans`, `applyProcesses`, `applyDocumentPlan`) o `governance.go` (`applyApprovals`, `applyVulnerabilities`, `applyGates`, `applyTests`, `applyWaiverClasses`, `applyChangeModels`) → servizio del modulo interessato.
 - **Campo «dimensione» condiviso con altri modelli:** `size_field.go` (`SizeField`).
 
 ## Punti d'ingresso

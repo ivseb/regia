@@ -16,7 +16,7 @@ Da riga di comando: `regia tenant apply-model --slug <organizzazione> --model re
 
 **Moduli.** Demand e portafoglio, lavoro, knowledge, DevSecOps, rischi e conformità, architettura, continuità e gestione dei test.
 
-**Organi di governo.** Comitato investimenti, Design Authority (prenotabile, con una finestra d'esempio ogni mercoledì del mese successivo), CAB, CAB ristretto per le emergenze, comitato rischi. Ognuno ha come unico membro chi ha applicato il modello: aggiungete le persone vere.
+**Organi di governo.** Comitato investimenti, Design Authority (prenotabile), CAB, CAB ristretto per le emergenze, comitato rischi. Nascono vuoti e senza sedute: in **Organi e sedute** aggiungete i membri, e chi gestisce l'organo pubblica le sue finestre ([Agenda degli organi](body-agenda.md)).
 
 **Campi del progetto.**
 - Dimensione del progetto (grande, media, piccola), scritta dal questionario di dimensione. Si può cambiare a mano scrivendo il motivo.

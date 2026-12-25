@@ -189,7 +189,6 @@ export default {
   "settings.avvio.kind.gate_rule": "Release gates",
   "settings.avvio.kind.waiver_class": "Waiver classes",
   "settings.avvio.kind.change_model": "Standard change models",
-  "settings.avvio.kind.agenda": "Agenda windows",
   "settings.avvio.modello.regulated_sdlc.nome": "Regulated SDLC",
 
   "settings.avvio.applicato.intro":
