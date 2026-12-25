@@ -69,6 +69,8 @@ test("richiesta approvata: il progetto, la Panoramica e i work package agili", a
   playwright,
   baseURL,
 }) => {
+  // Segue la richiesta dal progetto alla chiusura del secondo: sui runner condivisi sfiora il minuto.
+  test.setTimeout(150_000);
   const { key } = await approvedRequestWithImpacts(playwright, baseURL!, "MFA sui canali digitali");
   await login(page, "dm");
   // La Sintesi della richiesta approvata nomina il progetto nato da lei.
