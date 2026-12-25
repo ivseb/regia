@@ -21,27 +21,8 @@ export default {
   "agenda.organo.daysHelp":
     "After the meeting Regia proposes this date, in working days, for the promised outcome. The body can change it.",
 
-  "agenda.finestre.titolo": "Windows of {body}",
-  "agenda.finestre.freeOnes": { one: "{count} free window", other: "{count} free windows" },
-  "agenda.finestre.nessuna": "No windows scheduled: publish some above.",
   "agenda.finestre.seats": "{free} free places out of {capacity}",
-  "agenda.finestre.annulla": "Cancel the window",
-  "agenda.finestre.why": "Why are you cancelling the window? Participants and whoever booked will read it.",
   "agenda.finestre.fall": { one: "{count} booking falls.", other: "{count} bookings fall." },
-  "agenda.finestre.confirmCancel": "Cancel the window",
-
-  "agenda.pubblica.titolo": "Publish windows",
-  "agenda.pubblica.aiuto":
-    "One window per week, on the same day and at the same time. Each item gets {minutes} minutes. Publishing the same dates again creates no duplicates.",
-  "agenda.pubblica.dal": "Starting from",
-  "agenda.pubblica.giorno": "Day of the week",
-  "agenda.pubblica.ora": "Start time",
-  "agenda.pubblica.settimane": "For how many weeks",
-  "agenda.pubblica.durata": "Window length (minutes)",
-  "agenda.pubblica.seats": "Items per window",
-  "agenda.pubblica.place": "Place or link",
-  "agenda.pubblica.send": "Publish the windows",
-  "agenda.pubblica.fatto": "Windows published: {created}. Already there: {existing}.",
 
   "agenda.elemento.titolo": "Body agendas",
   "agenda.elemento.aiuto":

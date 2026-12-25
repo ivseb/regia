@@ -25,7 +25,7 @@
 - **Permessi:**
   - `portfolio.admin` (ruolo `portfolio_manager` "Governo del portafoglio", o l'amministratore): scorecard, impostazioni della graduatoria, organi;
   - votano i ruoli sulla richiesta indicati dalla scorecard (default `demand_manager`, `pmo`); forzano l'ordine i ruoli di `rank_roles` (default `pmo`);
-  - sedute: le gestiscono presidente, segretario o `portfolio.admin`; le decisioni le registrano presidente o segretario; il verbale lo approva il presidente.
+  - sedute: le gestiscono presidente, segretario o `portfolio.admin`; il calendario anche i membri (vedi [Organi, sedute e agenda](governance-bodies.md)); le decisioni le registrano presidente o segretario; il verbale lo approva il presidente.
 - **Pacchetto di partenza:** `internal/modules/portfolio/starter/scorecard_portfolio.json` (`portfolio.Provision`, anche con `regia tenant provision`).
 - **Dati di esempio:** `scripts/dev-demo-governance.sh [url]`, richiamato da `dev-demo-data.sh`.
 

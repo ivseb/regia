@@ -382,6 +382,8 @@ func routePerimeter(path, guard string) string {
 		return "one-time-token"
 	case "s.login":
 		return "credentials"
+	case "s.readCalendarFeed": // l'indirizzo personale del calendario è esso stesso il segreto
+		return "secret-address"
 	case "public", "oauthPreflight", "s.spa", "s.health", "s.ready", "s.oidcConfig", "s.oidcStart", "s.oauthResourceMeta", "s.oauthServerMeta":
 		return "public"
 	default:

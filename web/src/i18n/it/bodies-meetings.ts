@@ -5,55 +5,21 @@ import type { Source } from "../types";
 
 export default {
   // Finestre: prossime date a elenco chiuso
-  "bodies.finestre.upcoming": "Prossime: {dates}",
-  "bodies.finestre.altre": " e altre {count}",
   "bodies.finestre.da": "prenotata da {name}",
-  "bodies.finestre.moveInstead":
-    "Se serve solo un altro giorno o un'altra ora, sposta la finestra: le prenotazioni restano valide e chi le ha fatte riceve l'avviso.",
-  "bodies.finestre.moveThis": "Sposta questa finestra",
 
   // «Cambia giorno o ora»
-  "bodies.sposta.open": "Cambia giorno o ora",
-  "bodies.sposta.aiuto":
-    "Scegli la serie e il nuovo giorno o la nuova ora. Le finestre restano le stesse, con le loro prenotazioni: cambia solo il quando. Prima di confermare vedi cosa si sposta e chi viene avvisato.",
-  "bodies.sposta.helpA": "Cambia il giorno o l'ora di questa finestra. Le prenotazioni restano valide.",
-  "bodies.sposta.quale": "Quale serie",
-  "bodies.sposta.serie": {
-    one: "Ogni {day} alle {time} ({count} finestra)",
-    other: "Ogni {day} alle {time} ({count} finestre)",
-  },
-  "bodies.sposta.newDay": "Nuovo giorno della settimana",
-  "bodies.sposta.newTime": "Nuova ora di inizio",
-  "bodies.sposta.calcolo": "Controllo cosa cambia…",
-  "bodies.sposta.anteprima": {
-    one: "Si sposta {count} finestra, dal {from} al {to}.",
-    other: "Si spostano {count} finestre: la prima dal {from} al {to}, l'ultima al {last}.",
-  },
   "bodies.sposta.bookings": {
     one: "{count} prenotazione resta valida.",
     other: "{count} prenotazioni restano valide.",
   },
-  "bodies.sposta.noBooking": "Nessuna prenotazione da spostare.",
   "bodies.sposta.notified": {
     zero: "Non c'è nessuno da avvisare.",
     one: "Riceve l'avviso {count} persona.",
     other: "Ricevono l'avviso {count} persone.",
   },
-  "bodies.sposta.feste": "Attenzione: queste nuove date cadono in un giorno di festa o di chiusura: {dates}.",
-  "bodies.sposta.conferma": { one: "Sposta la finestra", other: "Sposta le {count} finestre" },
-  "bodies.sposta.fatto": {
-    one: "Fatto: spostata {count} finestra. Avvisate {notified} persone.",
-    other: "Fatto: spostate {count} finestre. Avvisate {notified} persone.",
-  },
-  "bodies.sposta.close": "Chiudi",
 
   // Pubblicare nei giorni di festa
-  "bodies.pubblica.feste": {
-    one: "Attenzione: una data cade in un giorno di festa o di chiusura: {dates}.",
-    other: "Attenzione: {count} date cadono in un giorno di festa o di chiusura: {dates}.",
-  },
   "bodies.pubblica.salta": "Salta i giorni di festa e di chiusura",
-  "bodies.pubblica.saltate": { one: "Saltata {count} data di festa.", other: "Saltate {count} date di festa." },
 
   // Campi obbligatori del nuovo organo
   "bodies.form.obbligatorio": "obbligatorio",
@@ -85,7 +51,6 @@ export default {
     "Presidente e segretario passano alla persona scelta; i membri passano con lo stesso diritto di voto. Le sedute già fissate restano: la presenza si aggiorna alla convocazione.",
 
   // Calendario
-  "bodies.calendario.alreadyAbove": "Le sedute del mese sono quelle dell'elenco «Prossime sedute», qui sopra.",
 
   // Dove interviene l'organo
   "bodies.dove.titolo": "Dove interviene questo organo",

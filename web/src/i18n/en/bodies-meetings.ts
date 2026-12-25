@@ -3,50 +3,16 @@ import type { Translation } from "../types";
 import type it from "../it/bodies-meetings";
 
 export default {
-  "bodies.finestre.upcoming": "Next: {dates}",
-  "bodies.finestre.altre": " and {count} more",
   "bodies.finestre.da": "booked by {name}",
-  "bodies.finestre.moveInstead":
-    "If you only need another day or time, move the window: the bookings stay valid and whoever made them is told.",
-  "bodies.finestre.moveThis": "Move this window",
 
-  "bodies.sposta.open": "Change day or time",
-  "bodies.sposta.aiuto":
-    "Choose the series and the new day or time. The windows stay the same, with their bookings: only the when changes. Before confirming you see what moves and who is told.",
-  "bodies.sposta.helpA": "Change the day or time of this window. The bookings stay valid.",
-  "bodies.sposta.quale": "Which series",
-  "bodies.sposta.serie": {
-    one: "Every {day} at {time} ({count} window)",
-    other: "Every {day} at {time} ({count} windows)",
-  },
-  "bodies.sposta.newDay": "New day of the week",
-  "bodies.sposta.newTime": "New start time",
-  "bodies.sposta.calcolo": "Checking what changes…",
-  "bodies.sposta.anteprima": {
-    one: "{count} window moves, from {from} to {to}.",
-    other: "{count} windows move: the first from {from} to {to}, the last to {last}.",
-  },
   "bodies.sposta.bookings": { one: "{count} booking stays valid.", other: "{count} bookings stay valid." },
-  "bodies.sposta.noBooking": "No bookings to move.",
   "bodies.sposta.notified": {
     zero: "There is nobody to tell.",
     one: "{count} person is told.",
     other: "{count} people are told.",
   },
-  "bodies.sposta.feste": "Careful: these new dates fall on a holiday or closure day: {dates}.",
-  "bodies.sposta.conferma": { one: "Move the window", other: "Move the {count} windows" },
-  "bodies.sposta.fatto": {
-    one: "Done: {count} window moved. {notified} people told.",
-    other: "Done: {count} windows moved. {notified} people told.",
-  },
-  "bodies.sposta.close": "Close",
 
-  "bodies.pubblica.feste": {
-    one: "Careful: one date falls on a holiday or closure day: {dates}.",
-    other: "Careful: {count} dates fall on a holiday or closure day: {dates}.",
-  },
   "bodies.pubblica.salta": "Skip holidays and closure days",
-  "bodies.pubblica.saltate": { one: "{count} holiday date skipped.", other: "{count} holiday dates skipped." },
 
   "bodies.form.obbligatorio": "required",
   "bodies.form.typeChoose": "Choose the type",
@@ -71,8 +37,6 @@ export default {
   "bodies.consegne.memberWithoutVote": "Non-voting member of “{title}”",
   "bodies.consegne.nota":
     "Chair and secretary pass to the chosen person; members pass with the same voting right. Meetings already set stay: attendance is refreshed when the meeting is convened.",
-
-  "bodies.calendario.alreadyAbove": "This month's meetings are the ones in the “Upcoming meetings” list above.",
 
   "bodies.dove.titolo": "Where this board takes part",
   "bodies.dove.nessuna":

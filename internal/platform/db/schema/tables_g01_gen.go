@@ -188,6 +188,7 @@ var GovernanceBodies = struct {
 	Bookable             Column
 	SlotMinutes          Column
 	OutcomeDays          Column
+	CalendarBy           Column
 }{
 	TableName:            "governance_bodies",
 	TenantID:             Column{"tenant_id", "uuid", false},
@@ -208,6 +209,7 @@ var GovernanceBodies = struct {
 	Bookable:             Column{"bookable", "boolean", false},
 	SlotMinutes:          Column{"slot_minutes", "integer", false},
 	OutcomeDays:          Column{"outcome_days", "integer", false},
+	CalendarBy:           Column{"calendar_by", "text", false},
 }
 
 // GovernanceBodyGroups descrive public.governance_body_groups.

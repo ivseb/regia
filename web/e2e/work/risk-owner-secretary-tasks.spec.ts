@@ -96,7 +96,7 @@ test("segretario: il suo organo in «Nuova seduta», l'inizio fuori data chiesto
   await login(page, "pmo");
   // «Nuova seduta» propone l'organo di cui è segretario, non il primo dell'elenco.
   await page.goto("/governance");
-  await page.getByRole("button", { name: "Nuova seduta" }).click();
+  await page.getByRole("button", { name: "Nuova seduta", exact: true }).click();
   const chosen = await chosenValue(page.getByRole("combobox", { name: "Organo" }));
   const organo = (await call<{ items: Body[] }>(pmo.req, "GET", "/api/v1/governance/bodies")).items.find(
     (b) => b.id === chosen,

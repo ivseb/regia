@@ -344,8 +344,8 @@ func TestGovernanceMeetings(t *testing.T) {
 		t.Fatalf("proposte: %v", props)
 	}
 
-	// Permessi: solo presidente, segretario o governo del portafoglio pianificano sedute.
-	mem.do("POST", "/api/v1/governance/meetings", map[string]any{"body_id": bodyID, "scheduled_at": "2027-01-19T15:00:00+01:00"}, http.StatusForbidden)
+	// Permessi: chi non siede nell'organo non pianifica sedute.
+	pmo.do("POST", "/api/v1/governance/meetings", map[string]any{"body_id": bodyID, "scheduled_at": "2027-01-19T15:00:00+01:00"}, http.StatusForbidden)
 	// Annullare vuole la motivazione.
 	seg.do("POST", "/api/v1/governance/meetings/"+early["id"].(string)+"/status", map[string]any{"status": "cancelled"}, http.StatusUnprocessableEntity)
 	seg.do("POST", "/api/v1/governance/meetings/"+early["id"].(string)+"/status", map[string]any{"status": "cancelled", "reason": "Spostata a fine mese"}, http.StatusOK)

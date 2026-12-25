@@ -2,6 +2,14 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 25 dicembre 2026 · Il calendario degli organi lo gestisce chi ne fa parte
+
+In **Organi e sedute** il calendario si usa come quello di Outlook: un clic su un giorno aggiunge una seduta, trascinarla la sposta, nella settimana se ne cambia la durata. Una seduta si ripete ogni settimana, ogni due settimane o ogni mese, e si cambia da sola o con tutta la serie.
+
+Lo fanno tutti i membri dell'organo, non più solo presidente e segretario; chi preferisce lo riserva a loro due nelle impostazioni dell'organo. Ordine del giorno, decisioni e verbale non cambiano. Chi siede nell'organo riceve un avviso anche quando una seduta viene fissata.
+
+**Aggiungi a Outlook o Google** crea un indirizzo personale: le sedute compaiono nel proprio calendario e si aggiornano da sole. Leggi [Calendario e agenda degli organi](body-agenda.md).
+
 ## 25 dicembre 2026 · Un'organizzazione nuova nasce senza sedute già fissate
 
 Preparando un'organizzazione con i controlli, Regia non fissa più da sola quattro incontri della Design Authority. Le sedute si pubblicano in **Organi e sedute**, nei giorni scelti da chi gestisce l'organo. Quelle già create restano e si annullano una per una. Leggi [Agenda degli organi](body-agenda.md).

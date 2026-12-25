@@ -27,12 +27,20 @@ export default {
   "notifications.messages.docNudge": "{actor} is waiting for the document “{document}” of project {project}",
 
   "notifications.meeting.notif.label": "Committee meetings",
-  "notifications.meeting.notif.hint": "A meeting you take part in was moved, changed place or was cancelled.",
+  "notifications.meeting.notif.hint":
+    "A meeting of one of your bodies was scheduled, moved, changed place or was cancelled.",
+  "notifications.meeting.notif.scheduled": "{actor} scheduled a meeting of {body} on <b>{date} at {time}</b>",
+  "notifications.meeting.notif.series_scheduled":
+    "{actor} scheduled <b>{count} meetings</b> of {body}: the first is on <b>{date} at {time}</b>",
   "notifications.meeting.notif.moved":
     "{actor} moved the meeting <b>{title}</b> ({body}) from {before_date} at {before_time} to <b>{date} at {time}</b>",
   "notifications.meeting.notif.relocated":
     "{actor} changed the place or link of the meeting <b>{title}</b> ({body}) on {date} at {time}",
   "notifications.meeting.notif.cancelled":
     "{actor} <d>cancelled</d> the meeting <b>{title}</b> ({body}) on {date} at {time}: {reason}",
+  "notifications.meeting.notif.series_moved":
+    "{actor} changed <b>{count} meetings</b> of {body}: the first is on <b>{date} at {time}</b>",
+  "notifications.meeting.notif.series_cancelled":
+    "{actor} <d>cancelled</d> <b>{count} meetings</b> of {body}, from {date}: {reason}",
   "notifications.meeting.notif.plain": "News about the meeting <b>{title}</b> ({body}) on {date}",
 } satisfies Translation<typeof it>;

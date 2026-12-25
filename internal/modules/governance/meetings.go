@@ -11,10 +11,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/governance/internal/govsql"
-	"regia/internal/platform/audit"
-	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
-	"regia/internal/platform/sqlval"
 )
 
 // Stati della seduta.
@@ -51,6 +48,11 @@ type Summary struct {
 	Status      string    `json:"status"`
 	Items       int       `json:"items"`
 	Decided     int       `json:"decided"`
+	// Durata, posti (se la seduta si prenota) con quelli presi, e la serie di cui fa parte.
+	DurationMinutes *int   `json:"duration_minutes"`
+	Capacity        *int   `json:"capacity"`
+	Booked          int    `json:"booked"`
+	SeriesID        string `json:"series_id"`
 }
 
 // Meetings elenca le sedute tra from e to (estremi facoltativi), eventualmente di un organo.
@@ -65,7 +67,8 @@ func (s *Service) Meetings(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 	out := make([]Summary, len(rows))
 	for i, r := range rows {
 		out[i] = Summary{ID: r.ID, BodyID: r.BodyID, Body: r.Body, BodyKind: r.BodyKind, Title: r.Title, ScheduledAt: r.ScheduledAt, Location: r.Location,
-			Link: r.Link, Status: r.Status, Items: int(r.Items), Decided: int(r.Decided)}
+			Link: r.Link, Status: r.Status, Items: int(r.Items), Decided: int(r.Decided),
+			DurationMinutes: intOf(r.DurationMinutes), Capacity: intOf(r.Capacity), Booked: int(r.Booked), SeriesID: r.SeriesID}
 	}
 	return out, nil
 }
@@ -177,10 +180,12 @@ type Meeting struct {
 	MinutesApprovedBy *string    `json:"minutes_approved_by"`
 	MinutesHash       *string    `json:"minutes_hash"`
 	// Notified: quante persone sono state avvisate dall'ultimo punto aggiunto (solo a seduta convocata).
-	Notified   int  `json:"notified,omitempty"`
-	CanManage  bool `json:"can_manage"`  // presidente, segretario o governo del portafoglio
-	CanDecide  bool `json:"can_decide"`  // presidente o segretario
-	CanApprove bool `json:"can_approve"` // presidente: approva il verbale
+	Notified  int  `json:"notified,omitempty"`
+	CanManage bool `json:"can_manage"` // presidente, segretario o governo del portafoglio
+	// CanSchedule: chi guarda sposta o annulla la seduta; anche i membri, se l'organo affida loro il calendario.
+	CanSchedule bool `json:"can_schedule"`
+	CanDecide   bool `json:"can_decide"`  // presidente o segretario
+	CanApprove  bool `json:"can_approve"` // presidente: approva il verbale
 	// CanCorrect: chi guarda può correggere una decisione: presidente o segretario a seduta
 	// svolta, il solo presidente con una rettifica dopo il verbale.
 	CanCorrect bool `json:"can_correct"`
@@ -189,12 +194,15 @@ type Meeting struct {
 	ByAdmin  bool   `json:"by_admin,omitempty"`
 	Officers string `json:"officers,omitempty"`
 	// Annullamento: perché, chi e quando.
-	CancelReason  *string    `json:"cancel_reason"`
-	CancelledAt   *time.Time `json:"cancelled_at"`
-	CancelledBy   *string    `json:"cancelled_by"`
-	quorumSetting *int
-	localTime     time.Time
-	actor         engine.Actor
+	CancelReason    *string    `json:"cancel_reason"`
+	CancelledAt     *time.Time `json:"cancelled_at"`
+	CancelledBy     *string    `json:"cancelled_by"`
+	DurationMinutes *int       `json:"duration_minutes"`
+	Capacity        *int       `json:"capacity"`
+	SeriesID        string     `json:"series_id"`
+	quorumSetting   *int
+	localTime       time.Time
+	actor           engine.Actor
 }
 
 // head legge la seduta con l'organo e i ruoli dell'attore.
@@ -216,7 +224,8 @@ func (s *Service) head(ctx context.Context, tx pgx.Tx, actor engine.Actor, id st
 	m := &Meeting{actor: actor, ID: r.ID, BodyID: r.BodyID, Body: r.Body, BodyKind: r.BodyKind, Title: r.Title, ScheduledAt: r.ScheduledAt, Location: r.Location,
 		Link: r.Link, Status: r.Status, ConvenedAt: r.ConvenedAt, HeldAt: r.HeldAt, ChairID: r.ChairID, Chair: r.Chair, SecretaryID: r.SecretaryID,
 		Secretary: r.Secretary, Minutes: r.MinutesText, MinutesApprovedAt: r.MinutesApprovedAt, MinutesApprovedBy: r.MinutesApprovedBy,
-		MinutesHash: r.MinutesHash, localTime: r.LocalTime.Time, CancelReason: r.CancelReason, CancelledAt: r.CancelledAt, CancelledBy: r.CancelledBy}
+		MinutesHash: r.MinutesHash, localTime: r.LocalTime.Time, CancelReason: r.CancelReason, CancelledAt: r.CancelledAt, CancelledBy: r.CancelledBy,
+		DurationMinutes: intOf(r.DurationMinutes), Capacity: intOf(r.Capacity), SeriesID: r.SeriesID}
 	if r.Quorum != nil {
 		quorum := int(*r.Quorum)
 		m.quorumSetting = &quorum
@@ -226,6 +235,11 @@ func (s *Service) head(ctx context.Context, tx pgx.Tx, actor engine.Actor, id st
 	admin := engine.ActsAsAdmin(actor)
 	m.CanDecide = officer || admin
 	m.CanManage = officer || actor.Has(rbac.PortfolioAdmin)
+	if m.CanSchedule = m.CanManage; !m.CanSchedule {
+		if m.CanSchedule, err = memberSchedules(ctx, tx, actor, m.BodyID); err != nil {
+			return nil, err
+		}
+	}
 	m.CanApprove = chair || admin
 	m.CanCorrect = (m.Status == Held && m.CanDecide) || (m.Status == Minuted && m.CanApprove)
 	m.ByAdmin = admin && !officer
@@ -422,6 +436,8 @@ type MeetingInput struct {
 	// Propose (default sì): alla creazione l'ordine del giorno parte dalle richieste in
 	// attesa di una decisione dell'organo.
 	Propose *bool `json:"propose"`
+	// DurationMinutes: assente = invariata in modifica, non indicata alla creazione.
+	DurationMinutes *int `json:"duration_minutes"`
 }
 
 func (in *MeetingInput) parse() (time.Time, error) {
@@ -429,6 +445,11 @@ func (in *MeetingInput) parse() (time.Time, error) {
 	t, err := time.Parse(time.RFC3339, in.ScheduledAt)
 	if err != nil {
 		return t, engine.InvalidCode("validation.governance.datetime_invalid", "scheduled_at", "data e ora non valide (RFC 3339, es. 2027-01-12T15:00:00+01:00)")
+	}
+	if in.DurationMinutes != nil {
+		if err := checkDuration(*in.DurationMinutes); err != nil {
+			return t, err
+		}
 	}
 	if in.Link != "" && !strings.HasPrefix(in.Link, "https://") && !strings.HasPrefix(in.Link, "http://") {
 		return t, engine.InvalidCode("validation.governance.link_https", "link", "il collegamento deve iniziare con https://")
@@ -439,109 +460,59 @@ func (in *MeetingInput) parse() (time.Time, error) {
 	return t, nil
 }
 
-// CreateMeeting pianifica una seduta (presidente, segretario o governo del portafoglio)
-// con la fotografia dei membri per le presenze e, di default, l'ordine del giorno proposto.
+// CreateMeeting pianifica una seduta (chi gestisce il calendario dell'organo) con la fotografia dei membri per le
+// presenze e, di default, l'ordine del giorno proposto.
 func (s *Service) CreateMeeting(ctx context.Context, tx pgx.Tx, actor engine.Actor, in MeetingInput) (*Meeting, error) {
 	at, err := in.parse()
 	if err != nil {
 		return nil, err
 	}
-	b, err := s.body(ctx, tx, actor, in.BodyID)
+	b, err := s.schedulableBody(ctx, tx, actor, in.BodyID)
 	if err != nil {
-		if errors.Is(err, engine.ErrNotFound) {
-			return nil, engine.NotFound("body_id", "body", "organo inesistente")
-		}
 		return nil, err
 	}
-	if !b.CanManage {
-		return nil, engine.ErrForbidden
-	}
-	if b.Archived {
-		return nil, engine.InvalidCode("validation.governance.body_archived", "body_id", "l'organo è archiviato")
-	}
-	if in.Title == "" {
-		in.Title = "Seduta del " + b.Name
-	}
-	id := db.NewID()
-	q := govsql.New(tx)
-	if err := q.InsertMeeting(ctx, govsql.InsertMeetingParams{ID: id, BodyID: b.ID, ScheduledAt: at, Title: in.Title, Location: in.Location,
-		Link: in.Link, CreatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
+	id, added, err := s.insertSession(ctx, tx, actor, b, newSession{at: at, title: in.Title, location: in.Location, link: in.Link,
+		duration: in.DurationMinutes, propose: in.Propose == nil || *in.Propose})
+	if err != nil {
 		return nil, err
 	}
-	if err := q.SeedAttendance(ctx, govsql.SeedAttendanceParams{MeetingID: id, BodyID: b.ID}); err != nil {
-		return nil, err
-	}
-	added := 0
-	if in.Propose == nil || *in.Propose {
-		ps, err := proposals(ctx, tx, b.ID, id)
-		if err != nil {
-			return nil, err
-		}
-		for _, p := range ps {
-			if err := s.addItem(ctx, tx, actor, id, b.Name, at, p.ElementID, true, PurposeDecision); err != nil {
-				return nil, err
-			}
-			added++
-		}
-	}
-	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "governance.meeting.create", EntityType: "meeting", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
-		struct {
-			BodyID        string    `json:"body_id"`
-			ScheduledAt   time.Time `json:"scheduled_at"`
-			ProposedItems int       `json:"proposed_items"`
-		}{b.ID, at, added}); err != nil {
+	if err := s.auditCreated(ctx, tx, actor, b.ID, id, at, added); err != nil {
 		return nil, err
 	}
 	return s.Meeting(ctx, tx, actor, id)
 }
 
-// UpdateMeeting modifica titolo, data, luogo e collegamento finché la seduta non è svolta.
+// stillOpen rifiuta una seduta già tenuta o annullata: data e luogo non cambiano più.
+func (m *Meeting) stillOpen() error {
+	if m.Status == Planned || m.Status == Convened {
+		return nil
+	}
+	return engine.InvalidParams("validation.governance.meeting_status_locked", "status", map[string]any{"status": StatusNames[m.Status]},
+		"la seduta è %s: data e luogo non si cambiano più", StatusNames[m.Status])
+}
+
+// UpdateMeeting modifica titolo, data, durata, luogo e collegamento finché la seduta non è svolta. L'ordine del giorno
+// e le presenze restano; chi partecipa riceve l'avviso.
 func (s *Service) UpdateMeeting(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in MeetingInput) (*Meeting, error) {
 	m, err := s.head(ctx, tx, actor, id, true)
 	if err != nil {
 		return nil, err
 	}
-	if !m.CanManage {
+	if !m.CanSchedule {
 		return nil, engine.ErrForbidden
 	}
-	if m.Status != Planned && m.Status != Convened {
-		return nil, engine.InvalidParams("validation.governance.meeting_status_locked", "status", map[string]any{"status": StatusNames[m.Status]}, "la seduta è %s: data e luogo non si cambiano più", StatusNames[m.Status])
+	if err := m.stillOpen(); err != nil {
+		return nil, err
 	}
 	at, err := in.parse()
 	if err != nil {
 		return nil, err
 	}
-	if in.Title == "" {
-		in.Title = m.Title
+	c := sessionChange{m: m, at: at, title: in.Title, location: in.Location, link: in.Link, duration: in.DurationMinutes}
+	if c.title == "" {
+		c.title = m.Title
 	}
-	if err := govsql.New(tx).UpdateMeeting(ctx, govsql.UpdateMeetingParams{ID: id, ScheduledAt: at, Title: in.Title, Location: in.Location, Link: in.Link}); err != nil {
-		return nil, err
-	}
-	// Una seduta spostata: l'ordine del giorno e le presenze restano; la storia delle richieste lo dice
-	// e i partecipanti ricevono l'avviso, anche se cambiano solo il luogo o il collegamento (notices.go).
-	moved := !at.Equal(m.ScheduledAt)
-	if moved {
-		if err := s.agendaMoved(ctx, tx, actor, m, at); err != nil {
-			return nil, err
-		}
-		if err := s.notifyParticipants(ctx, tx, actor, m, "moved", at, m.ScheduledAt, in.Title, in.Location, in.Link, ""); err != nil {
-			return nil, err
-		}
-	} else if in.Location != m.Location || in.Link != m.Link {
-		if err := s.notifyParticipants(ctx, tx, actor, m, "relocated", at, at, in.Title, in.Location, in.Link, ""); err != nil {
-			return nil, err
-		}
-	}
-	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "governance.meeting.update", EntityType: "meeting", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
-		struct {
-			ScheduledAt     time.Time `json:"scheduled_at"`
-			ScheduledBefore time.Time `json:"scheduled_before"`
-			Location        string    `json:"location"`
-			LocationBefore  string    `json:"location_before"`
-			Moved           bool      `json:"moved"`
-		}{at, m.ScheduledAt, in.Location, m.Location, moved}); err != nil {
+	if err := s.applyChange(ctx, tx, actor, c, false); err != nil {
 		return nil, err
 	}
 	return s.Meeting(ctx, tx, actor, id)

@@ -25,6 +25,23 @@ var CabReviews = struct {
 	ReviewedAt: Column{"reviewed_at", "timestamp with time zone", false},
 }
 
+// CalendarFeeds descrive public.calendar_feeds.
+var CalendarFeeds = struct {
+	TableName  string
+	TenantID   Column
+	MemberID   Column
+	TokenHash  Column
+	CreatedAt  Column
+	LastUsedAt Column
+}{
+	TableName:  "calendar_feeds",
+	TenantID:   Column{"tenant_id", "uuid", false},
+	MemberID:   Column{"member_id", "uuid", false},
+	TokenHash:  Column{"token_hash", "bytea", false},
+	CreatedAt:  Column{"created_at", "timestamp with time zone", false},
+	LastUsedAt: Column{"last_used_at", "timestamp with time zone", true},
+}
+
 // ChangeArtifacts descrive public.change_artifacts.
 var ChangeArtifacts = struct {
 	TableName string
@@ -557,31 +574,4 @@ var ConnectorRepositories = struct {
 	UpdatedAt:            Column{"updated_at", "timestamp with time zone", false},
 	RepositoryRole:       Column{"repository_role", "text", false},
 	DocumentationChecks:  Column{"documentation_checks", "boolean", false},
-}
-
-// ConnectorSyncRuns descrive public.connector_sync_runs.
-var ConnectorSyncRuns = struct {
-	TableName     string
-	TenantID      Column
-	ID            Column
-	IntegrationID Column
-	Trigger       Column
-	Scope         Column
-	Status        Column
-	Stats         Column
-	Error         Column
-	StartedAt     Column
-	FinishedAt    Column
-}{
-	TableName:     "connector_sync_runs",
-	TenantID:      Column{"tenant_id", "uuid", false},
-	ID:            Column{"id", "uuid", false},
-	IntegrationID: Column{"integration_id", "uuid", false},
-	Trigger:       Column{"trigger", "text", false},
-	Scope:         Column{"scope", "text", false},
-	Status:        Column{"status", "text", false},
-	Stats:         Column{"stats", "jsonb", false},
-	Error:         Column{"error", "text", true},
-	StartedAt:     Column{"started_at", "timestamp with time zone", false},
-	FinishedAt:    Column{"finished_at", "timestamp with time zone", true},
 }

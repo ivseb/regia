@@ -1,6 +1,7 @@
 -- name: InsertMeeting :exec
-insert into meetings (tenant_id, id, body_id, scheduled_at, status, title, location, link, created_by)
-values (app_tenant(), sqlc.arg(id), sqlc.arg(body_id), sqlc.arg(scheduled_at), 'planned', sqlc.arg(title), sqlc.arg(location), sqlc.arg(link), sqlc.narg(created_by)::uuid);
+insert into meetings (tenant_id, id, body_id, scheduled_at, status, title, location, link, created_by, duration_minutes, capacity, series_id)
+values (app_tenant(), sqlc.arg(id), sqlc.arg(body_id), sqlc.arg(scheduled_at), 'planned', sqlc.arg(title), sqlc.arg(location), sqlc.arg(link), sqlc.narg(created_by)::uuid,
+    sqlc.narg(duration_minutes), sqlc.narg(capacity), sqlc.narg(series_id)::uuid);
 
 -- name: UpdateMeeting :exec
 update meetings set scheduled_at = sqlc.arg(scheduled_at), title = sqlc.arg(title), location = sqlc.arg(location), link = sqlc.arg(link) where id = sqlc.arg(id);

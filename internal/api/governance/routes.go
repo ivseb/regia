@@ -26,6 +26,7 @@ func RegisterSessions(mux *http.ServeMux, state *shared.State) {
 // RegisterMeetings collega le operazioni sugli organi e sulle sedute.
 func RegisterMeetings(mux *http.ServeMux, state *shared.State) {
 	s := &Server{state}
+	s.calendarRoutes(mux)
 	mux.HandleFunc("GET /api/v1/governance/bodies", shared.InTenant(s.listBodies))
 	mux.HandleFunc("POST /api/v1/governance/bodies", shared.InTenant(s.createBody))
 	mux.HandleFunc("PATCH /api/v1/governance/bodies/{id}", shared.InTenant(s.updateBody))

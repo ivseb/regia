@@ -19,7 +19,7 @@ test("organizzazione nuova: organi e campagne dicono da dove si comincia", async
   await page.goto("/governance");
   const empty = page.getByTestId("stato-vuoto");
   await expect(empty.getByText("Nessun organo: serve solo se da voi si decide insieme")).toBeVisible();
-  await expect(page.getByText("Prossime sedute")).toHaveCount(0);
+  await expect(page.getByTestId("calendario-organi")).toHaveCount(0);
   await expect(empty.getByRole("link", { name: "Scegli chi decide in «Chi approva»" })).toHaveAttribute(
     "href",
     "/settings/who-approves",
@@ -177,7 +177,9 @@ test("da telefono il titolo di una seduta non finisce sotto il conto delle decis
     propose: false,
   });
   await page.goto("/governance");
-  const row = page.locator(`a[href="/governance/meetings/${m.id}"]`).first();
+  const row = page
+    .getByTestId("calendario-elenco")
+    .locator("li", { has: page.locator(`a[href="/governance/meetings/${m.id}"]`) });
   await expect(row).toBeVisible();
   const title = (await row.getByText(/Comitato straordinario/).boundingBox())!;
   const count = (await row.getByText(/decisi/).boundingBox())!;

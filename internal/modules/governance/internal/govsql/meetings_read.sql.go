@@ -81,7 +81,8 @@ func (q *Queries) BodyProposals(ctx context.Context, arg BodyProposalsParams) ([
 }
 
 const listMeetings = `-- name: ListMeetings :many
-select m.id, b.id as body_id, b.name as body, b.kind as body_kind, m.title, m.scheduled_at, m.location, m.link, m.status,
+select m.id, b.id as body_id, b.name as body, b.kind as body_kind, m.title, m.scheduled_at, m.location, m.link, m.status, m.duration_minutes, m.capacity, coalesce(m.series_id::text, '')::text as series_id,
+       (select count(*) from meeting_bookings k where k.tenant_id = m.tenant_id and k.meeting_id = m.id and k.status <> 'cancelled')::int as booked,
        (select count(*) from meeting_items i where i.tenant_id = m.tenant_id and i.meeting_id = m.id)::bigint as items,
        (select count(*) from meeting_items i where i.tenant_id = m.tenant_id and i.meeting_id = m.id and i.outcome is not null)::bigint as decided
 from meetings m join governance_bodies b on b.tenant_id = m.tenant_id and b.id = m.body_id
@@ -98,17 +99,21 @@ type ListMeetingsParams struct {
 }
 
 type ListMeetingsRow struct {
-	ID          string
-	BodyID      string
-	Body        string
-	BodyKind    string
-	Title       string
-	ScheduledAt time.Time
-	Location    string
-	Link        string
-	Status      string
-	Items       int64
-	Decided     int64
+	ID              string
+	BodyID          string
+	Body            string
+	BodyKind        string
+	Title           string
+	ScheduledAt     time.Time
+	Location        string
+	Link            string
+	Status          string
+	DurationMinutes *int32
+	Capacity        *int32
+	SeriesID        string
+	Booked          int32
+	Items           int64
+	Decided         int64
 }
 
 func (q *Queries) ListMeetings(ctx context.Context, arg ListMeetingsParams) ([]ListMeetingsRow, error) {
@@ -130,6 +135,10 @@ func (q *Queries) ListMeetings(ctx context.Context, arg ListMeetingsParams) ([]L
 			&i.Location,
 			&i.Link,
 			&i.Status,
+			&i.DurationMinutes,
+			&i.Capacity,
+			&i.SeriesID,
+			&i.Booked,
 			&i.Items,
 			&i.Decided,
 		); err != nil {
@@ -185,7 +194,7 @@ const meetingHead = `-- name: MeetingHead :one
 select m.id, b.id as body_id, b.name as body, b.kind as body_kind, m.title, m.scheduled_at, m.location, m.link, m.status, m.convened_at, m.held_at,
        b.chair_id, c.display_name as chair, b.secretary_id, sec.display_name as secretary, m.minutes_text, m.minutes_approved_at, ma.display_name as minutes_approved_by,
        m.minutes_hash, b.quorum, (m.scheduled_at at time zone coalesce((select t.default_timezone from tenants t where t.id = m.tenant_id), 'Europe/Rome')) as local_time,
-       m.cancel_reason, m.cancelled_at, cb.display_name as cancelled_by
+       m.cancel_reason, m.cancelled_at, cb.display_name as cancelled_by, m.duration_minutes, m.capacity, coalesce(m.series_id::text, '')::text as series_id
 from meetings m join governance_bodies b on b.tenant_id = m.tenant_id and b.id = m.body_id
 left join members c on c.tenant_id = b.tenant_id and c.id = b.chair_id
 left join members sec on sec.tenant_id = b.tenant_id and sec.id = b.secretary_id
@@ -219,6 +228,9 @@ type MeetingHeadRow struct {
 	CancelReason      *string
 	CancelledAt       *time.Time
 	CancelledBy       *string
+	DurationMinutes   *int32
+	Capacity          *int32
+	SeriesID          string
 }
 
 func (q *Queries) MeetingHead(ctx context.Context, id string) (MeetingHeadRow, error) {
@@ -249,6 +261,9 @@ func (q *Queries) MeetingHead(ctx context.Context, id string) (MeetingHeadRow, e
 		&i.CancelReason,
 		&i.CancelledAt,
 		&i.CancelledBy,
+		&i.DurationMinutes,
+		&i.Capacity,
+		&i.SeriesID,
 	)
 	return i, err
 }
@@ -257,7 +272,7 @@ const meetingHeadLocked = `-- name: MeetingHeadLocked :one
 select m.id, b.id as body_id, b.name as body, b.kind as body_kind, m.title, m.scheduled_at, m.location, m.link, m.status, m.convened_at, m.held_at,
        b.chair_id, c.display_name as chair, b.secretary_id, sec.display_name as secretary, m.minutes_text, m.minutes_approved_at, ma.display_name as minutes_approved_by,
        m.minutes_hash, b.quorum, (m.scheduled_at at time zone coalesce((select t.default_timezone from tenants t where t.id = m.tenant_id), 'Europe/Rome')) as local_time,
-       m.cancel_reason, m.cancelled_at, cb.display_name as cancelled_by
+       m.cancel_reason, m.cancelled_at, cb.display_name as cancelled_by, m.duration_minutes, m.capacity, coalesce(m.series_id::text, '')::text as series_id
 from meetings m join governance_bodies b on b.tenant_id = m.tenant_id and b.id = m.body_id
 left join members c on c.tenant_id = b.tenant_id and c.id = b.chair_id
 left join members sec on sec.tenant_id = b.tenant_id and sec.id = b.secretary_id
@@ -291,6 +306,9 @@ type MeetingHeadLockedRow struct {
 	CancelReason      *string
 	CancelledAt       *time.Time
 	CancelledBy       *string
+	DurationMinutes   *int32
+	Capacity          *int32
+	SeriesID          string
 }
 
 func (q *Queries) MeetingHeadLocked(ctx context.Context, id string) (MeetingHeadLockedRow, error) {
@@ -321,6 +339,9 @@ func (q *Queries) MeetingHeadLocked(ctx context.Context, id string) (MeetingHead
 		&i.CancelReason,
 		&i.CancelledAt,
 		&i.CancelledBy,
+		&i.DurationMinutes,
+		&i.Capacity,
+		&i.SeriesID,
 	)
 	return i, err
 }

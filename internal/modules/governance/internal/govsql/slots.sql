@@ -8,8 +8,8 @@ select exists (select 1 from meetings where body_id = sqlc.arg(body_id) and sche
 select exists (select 1 from meetings where body_id = sqlc.arg(body_id) and scheduled_at = sqlc.arg(at) and capacity is not null and status <> 'cancelled' and id <> sqlc.arg(meeting_id));
 
 -- name: CreateWindow :one
-insert into meetings (tenant_id, body_id, scheduled_at, status, title, location, link, created_by, capacity, duration_minutes)
-values (app_tenant(), sqlc.arg(body_id), sqlc.arg(at), 'planned', sqlc.arg(title), sqlc.arg(location), sqlc.arg(link), sqlc.narg(created_by)::uuid, sqlc.arg(capacity), sqlc.arg(duration_minutes)) returning id::text;
+insert into meetings (tenant_id, body_id, scheduled_at, status, title, location, link, created_by, capacity, duration_minutes, series_id)
+values (app_tenant(), sqlc.arg(body_id), sqlc.arg(at), 'planned', sqlc.arg(title), sqlc.arg(location), sqlc.arg(link), sqlc.narg(created_by)::uuid, sqlc.arg(capacity), sqlc.arg(duration_minutes), sqlc.narg(series_id)::uuid) returning id::text;
 
 -- name: SeedAttendance :exec
 insert into meeting_attendance (tenant_id, meeting_id, member_id, voting, present)
@@ -74,6 +74,8 @@ select count(*)::int from meeting_bookings where meeting_id = sqlc.arg(meeting_i
 select count(distinct x)::int as people from (
     select b.booked_by as x from meeting_bookings b where b.meeting_id = any(sqlc.arg(ids)::uuid[]) and b.status = 'booked'
     union select a.member_id from meeting_attendance a where a.meeting_id = any(sqlc.arg(ids)::uuid[])
+    union select e.member_id from meetings m join body_effective_members(m.body_id) e on true join members p on p.id = e.member_id and p.status = 'active'
+      where m.id = any(sqlc.arg(ids)::uuid[]) and m.status = 'planned'
     union select g.chair_id from meetings m join governance_bodies g on g.id = m.body_id where m.id = any(sqlc.arg(ids)::uuid[])
     union select g.secretary_id from meetings m join governance_bodies g on g.id = m.body_id where m.id = any(sqlc.arg(ids)::uuid[])) s
 where x is not null and x::text <> sqlc.arg(actor_id)::text;

@@ -67,6 +67,17 @@ export const KIND_LABELS: Record<NotificationKind, { label: Key; hint: Key }> = 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 
 /** Chi ha solo il portale (membri «requester», shell.tsx): niente menu interni, frasi da richiedente. */
+/** Che cosa è successo a una seduta (notify/meetings.go): ogni evento ha la sua frase. */
+const MEETING_EVENTS = [
+  "scheduled",
+  "series_scheduled",
+  "moved",
+  "relocated",
+  "cancelled",
+  "series_moved",
+  "series_cancelled",
+];
+
 function usePortalOnly(): boolean {
   return useMe().data?.active_tenant?.member_type === "requester";
 }
@@ -469,6 +480,7 @@ export function Describe({ n }: { n: Notification }) {
         before_date: dayText(str(p.before_date)),
         before_time: str(p.before_time),
         reason: str(p.reason),
+        count: Number(p.count) || 0,
       };
       // Proposta al comitato e punto aggiunto.
       if (ev === "proposal")
@@ -482,7 +494,7 @@ export function Describe({ n }: { n: Notification }) {
         return <Rich k="committee.notif.proposalDeclined" params={params} slots={{ key }} />;
       if (ev === "agenda_added")
         return <Rich k="committee.notif.agendaAdded" params={{ ...params, item: str(p.item) }} slots={{ actor }} />;
-      const k = ev === "moved" || ev === "relocated" || ev === "cancelled" ? ev : "plain";
+      const k = MEETING_EVENTS.includes(ev) ? ev : "plain";
       return <Rich k={`notifications.meeting.notif.${k}` as Key} params={params} slots={{ actor }} />;
     }
     case "org": {

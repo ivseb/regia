@@ -25,6 +25,8 @@ const countSlotPeople = `-- name: CountSlotPeople :one
 select count(distinct x)::int as people from (
     select b.booked_by as x from meeting_bookings b where b.meeting_id = any($1::uuid[]) and b.status = 'booked'
     union select a.member_id from meeting_attendance a where a.meeting_id = any($1::uuid[])
+    union select e.member_id from meetings m join body_effective_members(m.body_id) e on true join members p on p.id = e.member_id and p.status = 'active'
+      where m.id = any($1::uuid[]) and m.status = 'planned'
     union select g.chair_id from meetings m join governance_bodies g on g.id = m.body_id where m.id = any($1::uuid[])
     union select g.secretary_id from meetings m join governance_bodies g on g.id = m.body_id where m.id = any($1::uuid[])) s
 where x is not null and x::text <> $2::text
@@ -43,8 +45,8 @@ func (q *Queries) CountSlotPeople(ctx context.Context, arg CountSlotPeopleParams
 }
 
 const createWindow = `-- name: CreateWindow :one
-insert into meetings (tenant_id, body_id, scheduled_at, status, title, location, link, created_by, capacity, duration_minutes)
-values (app_tenant(), $1, $2, 'planned', $3, $4, $5, $6::uuid, $7, $8) returning id::text
+insert into meetings (tenant_id, body_id, scheduled_at, status, title, location, link, created_by, capacity, duration_minutes, series_id)
+values (app_tenant(), $1, $2, 'planned', $3, $4, $5, $6::uuid, $7, $8, $9::uuid) returning id::text
 `
 
 type CreateWindowParams struct {
@@ -56,6 +58,7 @@ type CreateWindowParams struct {
 	CreatedBy       *string
 	Capacity        *int32
 	DurationMinutes *int32
+	SeriesID        *string
 }
 
 func (q *Queries) CreateWindow(ctx context.Context, arg CreateWindowParams) (string, error) {
@@ -68,6 +71,7 @@ func (q *Queries) CreateWindow(ctx context.Context, arg CreateWindowParams) (str
 		arg.CreatedBy,
 		arg.Capacity,
 		arg.DurationMinutes,
+		arg.SeriesID,
 	)
 	var id string
 	err := row.Scan(&id)

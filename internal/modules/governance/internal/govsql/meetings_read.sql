@@ -1,5 +1,6 @@
 -- name: ListMeetings :many
-select m.id, b.id as body_id, b.name as body, b.kind as body_kind, m.title, m.scheduled_at, m.location, m.link, m.status,
+select m.id, b.id as body_id, b.name as body, b.kind as body_kind, m.title, m.scheduled_at, m.location, m.link, m.status, m.duration_minutes, m.capacity, coalesce(m.series_id::text, '')::text as series_id,
+       (select count(*) from meeting_bookings k where k.tenant_id = m.tenant_id and k.meeting_id = m.id and k.status <> 'cancelled')::int as booked,
        (select count(*) from meeting_items i where i.tenant_id = m.tenant_id and i.meeting_id = m.id)::bigint as items,
        (select count(*) from meeting_items i where i.tenant_id = m.tenant_id and i.meeting_id = m.id and i.outcome is not null)::bigint as decided
 from meetings m join governance_bodies b on b.tenant_id = m.tenant_id and b.id = m.body_id
@@ -12,7 +13,7 @@ order by m.scheduled_at, m.id limit 500;
 select m.id, b.id as body_id, b.name as body, b.kind as body_kind, m.title, m.scheduled_at, m.location, m.link, m.status, m.convened_at, m.held_at,
        b.chair_id, c.display_name as chair, b.secretary_id, sec.display_name as secretary, m.minutes_text, m.minutes_approved_at, ma.display_name as minutes_approved_by,
        m.minutes_hash, b.quorum, (m.scheduled_at at time zone coalesce((select t.default_timezone from tenants t where t.id = m.tenant_id), 'Europe/Rome')) as local_time,
-       m.cancel_reason, m.cancelled_at, cb.display_name as cancelled_by
+       m.cancel_reason, m.cancelled_at, cb.display_name as cancelled_by, m.duration_minutes, m.capacity, coalesce(m.series_id::text, '')::text as series_id
 from meetings m join governance_bodies b on b.tenant_id = m.tenant_id and b.id = m.body_id
 left join members c on c.tenant_id = b.tenant_id and c.id = b.chair_id
 left join members sec on sec.tenant_id = b.tenant_id and sec.id = b.secretary_id
@@ -24,7 +25,7 @@ where m.id = sqlc.arg(id);
 select m.id, b.id as body_id, b.name as body, b.kind as body_kind, m.title, m.scheduled_at, m.location, m.link, m.status, m.convened_at, m.held_at,
        b.chair_id, c.display_name as chair, b.secretary_id, sec.display_name as secretary, m.minutes_text, m.minutes_approved_at, ma.display_name as minutes_approved_by,
        m.minutes_hash, b.quorum, (m.scheduled_at at time zone coalesce((select t.default_timezone from tenants t where t.id = m.tenant_id), 'Europe/Rome')) as local_time,
-       m.cancel_reason, m.cancelled_at, cb.display_name as cancelled_by
+       m.cancel_reason, m.cancelled_at, cb.display_name as cancelled_by, m.duration_minutes, m.capacity, coalesce(m.series_id::text, '')::text as series_id
 from meetings m join governance_bodies b on b.tenant_id = m.tenant_id and b.id = m.body_id
 left join members c on c.tenant_id = b.tenant_id and c.id = b.chair_id
 left join members sec on sec.tenant_id = b.tenant_id and sec.id = b.secretary_id

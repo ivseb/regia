@@ -1,6 +1,6 @@
 // Organi e sedute: nuovo organo con i campi obbligatori segnati e l'errore
-// sotto il campo, «Dove interviene questo organo» a organo salvato, «Cambia giorno o ora» su una serie di
-// finestre e «Riunisci questi organi» per chi ne ha due dello stesso tipo.
+// sotto il campo, «Dove interviene questo organo» a organo salvato, una serie di finestre
+// spostata dal calendario e «Riunisci questi organi» per chi ne ha due dello stesso tipo.
 import { test, expect } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, scegli, uniq } from "../fixtures";
 
@@ -35,7 +35,7 @@ test("nuovo organo: obbligatori segnati, errore sotto il campo e «Dove intervie
   await expectNoHorizontalScroll(page);
 });
 
-test("finestre: si cambia giorno a una serie, con le prenotazioni, e si vede cosa cambia", async ({
+test("finestre: dal calendario si cambia giorno a tutta la serie e si vede cosa cambia", async ({
   page,
   playwright,
   baseURL,
@@ -65,19 +65,24 @@ test("finestre: si cambia giorno a una serie, con le prenotazioni, e si vede cos
   });
   await login(page, "admin");
   await page.goto("/governance");
-  const sezione = page.locator("li", { hasText: nome }).getByTestId("finestre-organo");
-  // Le prossime date si leggono senza aprire niente.
-  await expect(sezione.getByTestId("finestre-prossime")).toBeVisible();
-  await sezione.getByRole("button", { name: `Finestre di ${nome}` }).click();
-  // Il luogo della serie precedente è già proposto.
-  await expect(sezione.getByTestId("pubblica-finestre").getByLabel("Luogo o collegamento")).toHaveValue("Sala Verdi");
-  await sezione.getByTestId("cambia-serie").click();
-  const sposta = sezione.getByTestId("sposta-serie");
-  await scegli(sposta.getByLabel("Nuovo giorno della settimana"), /giovedì/i);
-  await expect(sposta.getByTestId("sposta-anteprima")).toContainText("Si spostano 3 finestre");
+  const calendario = page.getByTestId("calendario-organi");
+  await scegli(calendario.getByLabel("Quali organi"), nome);
+  await calendario.getByRole("button", { name: "Elenco" }).click();
+  await calendario
+    .getByRole("button", { name: /Sposta o annulla/ })
+    .first()
+    .click();
+  await page.getByTestId("seduta-aperta").getByRole("button", { name: "Modifica" }).click();
+  const modifica = page.getByTestId("modifica-seduta");
+  await modifica.getByLabel("Tutta la serie ancora da tenere").check();
+  // Dal martedì al giovedì: basta spostare la prima.
+  const primo = new Date((await modifica.getByLabel("Giorno").inputValue()) + "T12:00:00");
+  primo.setDate(primo.getDate() + 2);
+  await modifica.getByLabel("Giorno").fill(ymd(primo));
+  await expect(modifica.getByTestId("calendario-anteprima")).toContainText("Cambiano 3 sedute");
   await page.screenshot({ path: test.info().outputPath("sposta-serie-1440.png"), fullPage: true });
-  await sposta.getByTestId("sposta-conferma").click();
-  await expect(sezione.getByTestId("serie-spostata")).toContainText("spostate 3 finestre");
+  await modifica.getByRole("button", { name: "Salva" }).click();
+  await expect(calendario.getByTestId("calendario-esito")).toContainText("Aggiornate 3 sedute");
   const lista = await call<{ items: { scheduled_at: string }[] }>(
     admin.req,
     "GET",

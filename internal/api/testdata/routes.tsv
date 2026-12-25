@@ -64,6 +64,7 @@ DELETE /api/v1/finance/exchange-rates/{currency}/{valid_on}	demand	fr	tenant-act
 DELETE /api/v1/finance/import-profiles/{id}	demand	fr	tenant-actor
 DELETE /api/v1/finance/rates/{id}	demand	fr	tenant-actor
 DELETE /api/v1/finance/work-logs/{id}	demand	fr	tenant-actor
+DELETE /api/v1/governance/calendar-feed	demand	personalTenant	tenant-actor
 DELETE /api/v1/governance/meetings/{id}/items/{element}	demand	inTenant	tenant-actor
 DELETE /api/v1/grc/controls/{ref}/proposal/rule	grc	inTenant	tenant-actor
 DELETE /api/v1/grc/frameworks/{key}/draft	grc	inTenant	tenant-actor
@@ -217,6 +218,7 @@ GET /api/v1/budget/periods/{id}/closures	core	inTenant	tenant-actor
 GET /api/v1/budget/settings	core	inTenant	tenant-actor
 GET /api/v1/budget/transfers	core	inTenant	tenant-actor
 GET /api/v1/budget/tree	core	inTenant+internalOnly	tenant-internal
+GET /api/v1/calendar-feeds/{file}	core	s.readCalendarFeed	secret-address
 GET /api/v1/calendars	core	inTenant	tenant-actor
 GET /api/v1/change-blackouts	devsecops	inTenant	tenant-actor
 GET /api/v1/change-models	devsecops	inTenant	tenant-actor
@@ -472,9 +474,11 @@ GET /api/v1/governance/bodies/{id}/slots	demand	inTenant	tenant-actor
 GET /api/v1/governance/bodies/{id}/to-ratify	demand	inTenant	tenant-actor
 GET /api/v1/governance/bodies/{id}/usage	demand	inTenant	tenant-actor
 GET /api/v1/governance/bookings	demand	inTenant	tenant-actor
+GET /api/v1/governance/calendar-feed	demand	personalTenant	tenant-actor
 GET /api/v1/governance/meetings	demand	inTenant	tenant-actor
 GET /api/v1/governance/meetings/{id}	demand	inTenant	tenant-actor
 GET /api/v1/governance/meetings/{id}/bookings	demand	inTenant	tenant-actor
+GET /api/v1/governance/meetings/{id}/calendar.ics	demand	inTenant	tenant-actor
 GET /api/v1/governance/requests/{ref}/proposals	demand	inTenant	tenant-actor
 GET /api/v1/governance/slots	demand	inTenant	tenant-actor
 GET /api/v1/grantors	core	inTenant	tenant-actor
@@ -1235,6 +1239,10 @@ POST /api/v1/finance/work-logs/recompute	demand	fr	tenant-actor
 POST /api/v1/governance/bodies	demand	inTenant	tenant-actor
 POST /api/v1/governance/bodies/{id}/merge	demand	inTenant	tenant-actor
 POST /api/v1/governance/bodies/{id}/slots	demand	inTenant	tenant-actor
+POST /api/v1/governance/calendar	demand	inTenant	tenant-actor
+POST /api/v1/governance/calendar-feed	demand	personalTenant	tenant-actor
+POST /api/v1/governance/calendar/{id}/cancel	demand	inTenant	tenant-actor
+POST /api/v1/governance/calendar/{id}/change	demand	inTenant	tenant-actor
 POST /api/v1/governance/meetings	demand	inTenant	tenant-actor
 POST /api/v1/governance/meetings/{id}/bookings	demand	inTenant	tenant-actor
 POST /api/v1/governance/meetings/{id}/bookings/{booking}/cancel	demand	inTenant	tenant-actor

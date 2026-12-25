@@ -16,7 +16,7 @@ export function CabDesk() {
   const me = useMe();
   const bodies = useQuery({ queryKey: ["bodies", "cab"], queryFn: cabSession.bodies });
   const meetings = useQuery({ queryKey: ["meetings", "cab"], queryFn: cabSession.meetings });
-  const manageable = (bodies.data?.items ?? []).filter((b) => b.can_manage && !b.archived);
+  const manageable = (bodies.data?.items ?? []).filter((b) => b.can_schedule && !b.archived);
   const canCreate =
     me.data?.active_tenant?.permissions.some((p) => p === "*" || p === "portfolio.admin") ||
     managesAll(me.data, "governance");

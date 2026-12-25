@@ -43,6 +43,8 @@ type BodyOptions struct {
 	Bookable    *bool `json:"bookable"`
 	SlotMinutes *int  `json:"slot_minutes"`
 	OutcomeDays *int  `json:"outcome_days"`
+	// CalendarBy: «members» o «officers»; assente = invariato in modifica, «members» alla creazione.
+	CalendarBy *string `json:"calendar_by"`
 	// Groups sostituisce i gruppi dell'organo; assente = invariati.
 	Groups *[]GroupInput `json:"groups"`
 }
@@ -190,8 +192,11 @@ func (in *BodyInput) normalizeMembers() int {
 	return voting
 }
 
-// checkRanges controlla i limiti numerici facoltativi dell'organo.
+// checkRanges controlla le opzioni facoltative dell'organo.
 func (in *BodyInput) checkRanges() error {
+	if in.CalendarBy != nil && *in.CalendarBy != CalendarByMembers && *in.CalendarBy != CalendarByOfficers {
+		return engine.InvalidValue("calendar_by", "scegli chi gestisce il calendario: tutti i membri o solo presidente e segretario")
+	}
 	if in.SampleSize != nil && (*in.SampleSize < 0 || *in.SampleSize > 50) {
 		return engine.OutOfRange("sample_size", 0, 50, "il campione va da 0 a 50 elementi")
 	}
@@ -283,13 +288,14 @@ func (s *Service) UpdateBody(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "governance.body.update", EntityType: "governance_body", EntityID: id,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
 		struct {
-			Kind           string `json:"kind"`
-			Members        int    `json:"members"`
-			Quorum         *int   `json:"quorum"`
-			Archived       bool   `json:"archived"`
-			InlineDecision *bool  `json:"inline_decision"`
-			Bookable       *bool  `json:"bookable"`
-		}{in.Kind, len(in.Members), in.Quorum, in.Archived, in.InlineDecision, in.Bookable}); err != nil {
+			Kind           string  `json:"kind"`
+			Members        int     `json:"members"`
+			Quorum         *int    `json:"quorum"`
+			Archived       bool    `json:"archived"`
+			InlineDecision *bool   `json:"inline_decision"`
+			Bookable       *bool   `json:"bookable"`
+			CalendarBy     *string `json:"calendar_by"`
+		}{in.Kind, len(in.Members), in.Quorum, in.Archived, in.InlineDecision, in.Bookable, in.CalendarBy}); err != nil {
 		return nil, err
 	}
 	return s.body(ctx, tx, actor, id)
@@ -365,10 +371,10 @@ func writeBodyRow(ctx context.Context, q *govsql.Queries, id string, in BodyInpu
 		return q.InsertBody(ctx, govsql.InsertBodyParams{ID: id, Name: in.Name, Kind: in.Kind, Description: in.Description, ChairID: sqlval.OptionalString(in.ChairID),
 			SecretaryID: sqlval.OptionalString(in.SecretaryID), Quorum: quorum, ApprovalLimitCents: in.ApprovalLimitCents, Archived: in.Archived,
 			InlineDecision: in.InlineDecision, AutoAgenda: in.AutoAgenda, SampleSize: opt(in.SampleSize), RatifyOffsession: in.RatifyOffsession,
-			Bookable: in.Bookable, SlotMinutes: opt(in.SlotMinutes), OutcomeDays: opt(in.OutcomeDays)})
+			Bookable: in.Bookable, SlotMinutes: opt(in.SlotMinutes), OutcomeDays: opt(in.OutcomeDays), CalendarBy: in.CalendarBy})
 	}
 	return q.UpdateBody(ctx, govsql.UpdateBodyParams{ID: id, Name: in.Name, Kind: in.Kind, Description: in.Description, ChairID: sqlval.OptionalString(in.ChairID),
 		SecretaryID: sqlval.OptionalString(in.SecretaryID), Quorum: quorum, ApprovalLimitCents: in.ApprovalLimitCents, Archived: in.Archived,
 		InlineDecision: in.InlineDecision, AutoAgenda: in.AutoAgenda, SampleSize: opt(in.SampleSize), RatifyOffsession: in.RatifyOffsession,
-		Bookable: in.Bookable, SlotMinutes: opt(in.SlotMinutes), OutcomeDays: opt(in.OutcomeDays)})
+		Bookable: in.Bookable, SlotMinutes: opt(in.SlotMinutes), OutcomeDays: opt(in.OutcomeDays), CalendarBy: in.CalendarBy})
 }

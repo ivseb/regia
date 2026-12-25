@@ -30,12 +30,19 @@ export default {
   // Avviso ai partecipanti di una seduta (Notifications.tsx, notify/meetings.go).
   "notifications.meeting.notif.label": "Sedute dei comitati",
   "notifications.meeting.notif.hint":
-    "Una seduta a cui partecipi è stata spostata, ha un altro luogo o è stata annullata.",
+    "Una seduta di un tuo organo è stata fissata, spostata, ha un altro luogo o è stata annullata.",
+  "notifications.meeting.notif.scheduled": "{actor} ha fissato una seduta di {body} il <b>{date} alle {time}</b>",
+  "notifications.meeting.notif.series_scheduled":
+    "{actor} ha fissato <b>{count} sedute</b> di {body}: la prima è il <b>{date} alle {time}</b>",
   "notifications.meeting.notif.moved":
     "{actor} ha spostato la seduta <b>{title}</b> ({body}) dal {before_date} alle {before_time} al <b>{date} alle {time}</b>",
   "notifications.meeting.notif.relocated":
     "{actor} ha cambiato luogo o collegamento della seduta <b>{title}</b> ({body}) del {date} alle {time}",
   "notifications.meeting.notif.cancelled":
     "{actor} ha <d>annullato</d> la seduta <b>{title}</b> ({body}) del {date} alle {time}: {reason}",
+  "notifications.meeting.notif.series_moved":
+    "{actor} ha cambiato <b>{count} sedute</b> di {body}: la prima è il <b>{date} alle {time}</b>",
+  "notifications.meeting.notif.series_cancelled":
+    "{actor} ha <d>annullato</d> <b>{count} sedute</b> di {body}, dal {date}: {reason}",
   "notifications.meeting.notif.plain": "Novità sulla seduta <b>{title}</b> ({body}) del {date}",
 } satisfies Source;

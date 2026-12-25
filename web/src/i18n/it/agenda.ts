@@ -21,27 +21,8 @@ export default {
   "agenda.organo.daysHelp":
     "Dopo la seduta Regia propone questa data, in giorni lavorativi, per l'esito promesso. L'organo la può cambiare.",
 
-  "agenda.finestre.titolo": "Finestre di {body}",
-  "agenda.finestre.freeOnes": { one: "{count} finestra libera", other: "{count} finestre libere" },
-  "agenda.finestre.nessuna": "Nessuna finestra in programma: pubblicale qui sopra.",
   "agenda.finestre.seats": "{free} posti liberi su {capacity}",
-  "agenda.finestre.annulla": "Annulla la finestra",
-  "agenda.finestre.why": "Perché annulli la finestra? Lo leggono i partecipanti e chi aveva prenotato.",
   "agenda.finestre.fall": { one: "Cade {count} prenotazione.", other: "Cadono {count} prenotazioni." },
-  "agenda.finestre.confirmCancel": "Annulla la finestra",
-
-  "agenda.pubblica.titolo": "Pubblica finestre",
-  "agenda.pubblica.aiuto":
-    "Una finestra per settimana, sullo stesso giorno e alla stessa ora. Ogni iniziativa ha {minutes} minuti. Ripubblicare le stesse date non duplica niente.",
-  "agenda.pubblica.dal": "A partire dal",
-  "agenda.pubblica.giorno": "Giorno della settimana",
-  "agenda.pubblica.ora": "Ora di inizio",
-  "agenda.pubblica.settimane": "Per quante settimane",
-  "agenda.pubblica.durata": "Durata della finestra (minuti)",
-  "agenda.pubblica.seats": "Iniziative per finestra",
-  "agenda.pubblica.place": "Luogo o collegamento",
-  "agenda.pubblica.send": "Pubblica le finestre",
-  "agenda.pubblica.fatto": "Finestre pubblicate: {created}. Già presenti: {existing}.",
 
   "agenda.elemento.titolo": "Agenda degli organi",
   "agenda.elemento.aiuto":

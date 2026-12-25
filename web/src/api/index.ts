@@ -1169,6 +1169,7 @@ export type RankScope = {
 /** Assente adesso: fino a quando e chi lo sostituisce nelle approvazioni (non presiede e non vota per lui). */
 export type BodyAway = { until: string; substitute: string };
 export type BodyMember = { member_id: string; name: string; voting: boolean; away?: BodyAway };
+export type CalendarBy = "members" | "officers";
 export type GovBody = {
   id: string;
   name: string;
@@ -1200,6 +1201,8 @@ export type GovBody = {
   bookable?: boolean;
   slot_minutes?: number;
   outcome_days?: number;
+  /** Chi gestisce il calendario delle sedute: tutti i membri o solo presidente e segretario. */
+  calendar_by?: CalendarBy;
   archived: boolean;
   members: BodyMember[];
   groups: { group_id: string; name: string; voting: boolean; members: number }[];
@@ -1207,6 +1210,8 @@ export type GovBody = {
   pending: number;
   next_meeting: string | null;
   can_manage: boolean;
+  /** Chi guarda crea, sposta e annulla le sedute (bodyCalendarApi.ts). */
+  can_schedule?: boolean;
 };
 export type BodyMerge = {
   from: string;
@@ -1249,6 +1254,7 @@ export type BodyInput = {
   bookable?: boolean;
   slot_minutes?: number;
   outcome_days?: number;
+  calendar_by?: CalendarBy;
   approval_limit_cents?: number | null;
   archived?: boolean;
   members: { member_id: string; voting?: boolean }[];
@@ -1267,6 +1273,11 @@ export type MeetingSummary = {
   status: MeetingStatus;
   items: number;
   decided: number;
+  /** Durata, posti prenotabili con quelli presi e la serie di cui la seduta fa parte (vuota se è singola). */
+  duration_minutes: number | null;
+  capacity: number | null;
+  booked: number;
+  series_id: string;
 };
 export type AgendaItem = {
   ordinal: number;
@@ -1361,6 +1372,7 @@ export type MeetingInput = {
   location?: string;
   link?: string;
   propose?: boolean;
+  duration_minutes?: number;
 };
 
 const mp = (id: string) => `/governance/meetings/${q(id)}`;

@@ -3,6 +3,13 @@ import type { Translation } from "../types";
 import type it from "../it/errors-projects";
 
 export default {
+  "errors.validation.calendar.nothing_to_create":
+    "There is no meeting to create: the dates fall on holidays or the body already has a meeting at that time.",
+  "errors.validation.calendar.past": "The date has already passed: choose a future day.",
+  "errors.validation.calendar.seats_booked": "There cannot be fewer places than the bookings already made.",
+  "errors.validation.calendar.series_too_long": "A series has at most 60 meetings: choose a closer date.",
+  "errors.validation.calendar.taken": "The body already has a meeting at that time: choose another day or time.",
+  "errors.validation.calendar.until_before_start": "The series must end after the first meeting.",
   "errors.validation.agenda.not_bookable": "This body has no bookable agenda: switch it on in the body's settings.",
   "errors.validation.agenda.not_a_window": "This meeting is not a bookable window.",
   "errors.validation.agenda.window_closed": "The window is {status}: it can no longer be booked.",

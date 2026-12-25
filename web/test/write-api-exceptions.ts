@@ -2,11 +2,15 @@
 // Una riga in più qui è una cosa che a schermo non si può fare: si aggiunge solo sapendo perché.
 
 const PIPELINE = "la chiama la pipeline o un sistema collegato, non una persona";
+const SEDUTE = "a schermo le sedute si gestiscono dal calendario degli organi; il comando resta per gli script";
 const APPROVA = "chi approva si decide in Configurazione, pagina «Chi approva»";
 
 export const ECCEZIONI: Record<string, string> = {
   "POST /setup/models/*":
     "a schermo si sceglie come lavorare (POST /setup/start) e i modelli li combina il server; il modello singolo resta per script e riga di comando",
+  "POST /governance/bodies/*/slots": SEDUTE,
+  "POST /governance/slots/move": SEDUTE,
+  "POST /governance/meetings/*/slot/cancel": SEDUTE,
   // Dati che arrivano da pipeline, scanner e sistemi collegati.
   "POST /devsecops/branches": PIPELINE,
   "POST /devsecops/check-runs": PIPELINE,

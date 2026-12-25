@@ -2,6 +2,14 @@ import type { Source } from "../types";
 
 export default {
   // Errori dell'agenda prenotabile degli organi (internal/modules/governance/booking.go e slots.go).
+  "errors.validation.calendar.nothing_to_create":
+    "Non c'è nessuna seduta da creare: le date cadono in giorni di festa o l'organo ha già una seduta in quel momento.",
+  "errors.validation.calendar.past": "La data è già passata: scegli un giorno futuro.",
+  "errors.validation.calendar.seats_booked": "I posti non possono essere meno delle prenotazioni già fatte.",
+  "errors.validation.calendar.series_too_long": "Una serie ha al massimo 60 sedute: scegli una data più vicina.",
+  "errors.validation.calendar.taken":
+    "L'organo ha già una seduta in quel momento: scegli un altro giorno o un'altra ora.",
+  "errors.validation.calendar.until_before_start": "La serie deve finire dopo la prima seduta.",
   "errors.validation.agenda.not_bookable":
     "Questo organo non ha un'agenda prenotabile: si attiva nelle impostazioni dell'organo.",
   "errors.validation.agenda.not_a_window": "Questa seduta non è una finestra prenotabile.",

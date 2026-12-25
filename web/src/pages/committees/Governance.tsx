@@ -10,10 +10,10 @@ import {
   call,
   portfolioApi,
   type BodyInput,
+  type CalendarBy,
   type GovBody,
   type MeetingDetail,
   type MeetingStatus,
-  type MeetingSummary,
 } from "../../api";
 import { PageHeader, useMe } from "../../shell";
 import { managesAll } from "../../api/ownersApi";
@@ -46,21 +46,15 @@ import { Markdown } from "../../components/markdown";
 import { PageMarkdown } from "../../components/kbMarkdown";
 import { waiversApi, type RatifyItem } from "../../api/waiversApi";
 import { BookableFields, agendaFieldsOf, agendaFieldsInput } from "../agenda/BookableFields";
-import { BodyWindows } from "../agenda/BodyWindows";
 import { MeetingBookingsList } from "../agenda/MeetingBookingsList";
+import { BodyCalendar } from "./calendar/BodyCalendar";
+import { MEETING_STATUS } from "./calendar/calendarParts";
 import { ArchiveBody, Assenza, DoveInterviene, AbsentMembers, DuplicateBodies } from "./BodyExtras";
 
 // Governance (demand.md §7): organi con presidente, segretario, membri e quorum;
 // calendario delle sedute; dettaglio della seduta con ordine del giorno proposto dalle
 // approvazioni attive dell'organo, presenze, decisioni e verbale.
 
-const MEETING_STATUS: Record<MeetingStatus, Key> = {
-  planned: "work.governance.status.planned",
-  convened: "work.governance.status.convened",
-  held: "work.governance.status.held",
-  minuted: "work.governance.status.minuted",
-  cancelled: "work.governance.status.cancelled",
-};
 const STEPS: MeetingStatus[] = ["planned", "convened", "held", "minuted"];
 
 const OUTCOMES: Record<string, Key> = {
@@ -72,7 +66,6 @@ const OUTCOMES: Record<string, Key> = {
 };
 
 const pad = (n: number) => String(n).padStart(2, "0");
-const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 export function dayTime(iso: string): string {
   const d = new Date(iso);
@@ -83,67 +76,25 @@ export function Governance() {
   const t = useT();
   const bodies = useQuery({ queryKey: ["bodies", "all"], queryFn: portfolioApi.bodiesAll });
   const [showArchived, setShowArchived] = useState(false);
-  const [month, setMonth] = useState(() => {
-    const d = new Date();
-    return new Date(d.getFullYear(), d.getMonth(), 1);
-  });
-  const next = new Date(month.getFullYear(), month.getMonth() + 1, 1);
-  const meetings = useQuery({
-    queryKey: ["meetings", ymd(month)],
-    queryFn: () => portfolioApi.meetings(ymd(month), ymd(next)),
-  });
-  const upcoming = useQuery({
-    queryKey: ["meetings", "upcoming"],
-    queryFn: () => portfolioApi.meetings(ymd(new Date())),
-  });
-  // Il calendario si apre sul mese corrente; se è vuoto e c'è una seduta in programma più avanti,
-  // si apre sul mese di quella (finché la persona non sceglie un mese da sé).
-  const [touched, setTouched] = useState(false);
-  const nextMeeting = (upcoming.data?.items ?? []).find((m) => m.status !== "cancelled");
-  // «Prossime sedute» e calendario non ripetono lo stesso elenco: sotto il calendario restano le sedute del mese che
-  // l'elenco in alto non mostra.
-  const upcomingShown = (upcoming.data?.items ?? []).filter((m) => m.status !== "cancelled").slice(0, 8);
-  const shownIds = new Set(upcomingShown.map((m) => m.id));
-  const monthRest = (meetings.data?.items ?? []).filter((m) => !shownIds.has(m.id));
-  useEffect(() => {
-    if (touched || !nextMeeting || !meetings.data || meetings.data.items.length > 0) return;
-    const d = new Date(nextMeeting.scheduled_at);
-    const target = new Date(d.getFullYear(), d.getMonth(), 1);
-    if (target.getTime() > month.getTime()) setMonth(target);
-  }, [touched, nextMeeting, meetings.data, month]);
-  const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<GovBody | "new" | null>(null);
   const [savedBody, setSavedBody] = useState<string | null>(null);
-  const manageable = (bodies.data?.items ?? []).filter((b) => b.can_manage && !b.archived);
   const me = useQuery({ queryKey: ["ranking"], queryFn: portfolioApi.ranking }); // can_admin
   const canAdmin = !!me.data?.can_admin;
   // Gli organi archiviati si vedono solo a chi li può ripristinare, e solo se ce n'è almeno uno.
   const archivedCount = (bodies.data?.items ?? []).filter((b) => b.archived && (canAdmin || b.can_edit)).length;
   const shown = (bodies.data?.items ?? []).filter((b) => !b.archived || (showArchived && (canAdmin || b.can_edit)));
-  // Senza organi e senza sedute passate o future, elenco delle prossime e calendario sarebbero due riquadri vuoti.
   const noBodies = !!bodies.data && !bodies.data.items.some((b) => !b.archived);
-  const showMeetings = !noBodies || upcomingShown.length > 0 || (meetings.data?.items.length ?? 0) > 0;
   const meUser = useMe();
   // Creare un organo: chi gestisce tutta la governance. Modificarne uno: anche il suo responsabile (can_edit).
   const canNew = canAdmin || managesAll(meUser.data, "governance");
 
   return (
     <>
-      <PageHeader
-        path={t("work.governance.path")}
-        title={t("work.governance.title")}
-        actions={
-          manageable.length > 0 && (
-            <button className="btn btn-primary" onClick={() => setCreating((c) => !c)}>
-              {creating ? t("work.governance.close") : t("work.governance.newMeeting")}
-            </button>
-          )
-        }
-      />
+      <PageHeader path={t("work.governance.path")} title={t("work.governance.title")} />
       <PortfolioTabs />
-      <div className="flex flex-col gap-7 px-4 pb-10 md:px-7">
-        <ErrorNote error={bodies.error ?? meetings.error} />
-        {creating && <NewMeeting bodies={manageable} onDone={() => setCreating(false)} />}
+      <div className="flex flex-col gap-7 px-4 pt-4 pb-10 md:px-7">
+        <ErrorNote error={bodies.error} />
+        {bodies.data && !noBodies && <BodyCalendar bodies={bodies.data.items} />}
 
         <section className="flex flex-col gap-2">
           <SectionTitle
@@ -265,9 +216,6 @@ export function Governance() {
                 {editing === b && <BodyForm body={b} onDone={(id) => (setEditing(null), setSavedBody(id ?? null))} />}
                 {/* Dove interviene si legge a organo salvato e ogni volta che lo si riapre. */}
                 {(savedBody === b.id || editing === b) && <DoveInterviene body={b} />}
-                {b.bookable && !b.archived && (
-                  <BodyWindows key={`${b.id}:${savedBody === b.id}`} body={b} defaultOpen={savedBody === b.id} />
-                )}
                 {(canAdmin || b.can_edit) && editing !== b && <ArchiveBody body={b} />}
                 {editing === b && <LatestChanges area="governance" kind="governance_body" objectKey={b.id} />}
               </li>
@@ -286,152 +234,10 @@ export function Governance() {
           )}
         </section>
 
-        {showMeetings && (
-          <>
-            <section className="flex flex-col gap-2">
-              <SectionTitle>{t("work.governance.upcoming")}</SectionTitle>
-              <MeetingList items={upcomingShown} empty={t("work.governance.noUpcoming")} />
-            </section>
-
-            <section className="flex flex-col gap-3">
-              <SectionTitle
-                aside={
-                  <span className="flex items-center gap-1">
-                    <button
-                      className="btn px-2 py-0.5"
-                      aria-label={t("work.governance.prevMonth")}
-                      onClick={() => {
-                        setTouched(true);
-                        setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1));
-                      }}
-                    >
-                      ←
-                    </button>
-                    <span className="w-32 text-center text-[13px] font-semibold capitalize">
-                      {fmtDate(month, { month: "long", year: "numeric" })}
-                    </span>
-                    <button
-                      className="btn px-2 py-0.5"
-                      aria-label={t("work.governance.nextMonth")}
-                      onClick={() => {
-                        setTouched(true);
-                        setMonth(next);
-                      }}
-                    >
-                      →
-                    </button>
-                  </span>
-                }
-              >
-                {t("work.governance.calendar")}
-              </SectionTitle>
-              <MonthGrid month={month} items={meetings.data?.items ?? []} />
-              {monthRest.length === 0 && (meetings.data?.items.length ?? 0) > 0 ? (
-                <p className="m-0 text-[12.5px] text-muted" data-testid="calendario-gia-sopra">
-                  {t("bodies.calendario.alreadyAbove")}
-                </p>
-              ) : (
-                <MeetingList
-                  items={monthRest}
-                  empty={
-                    nextMeeting
-                      ? t("work.governance.noMeetingsNext", { when: dayTime(nextMeeting.scheduled_at) })
-                      : t("work.governance.noMeetings")
-                  }
-                />
-              )}
-            </section>
-          </>
-        )}
-
         {/* Il registro viene dopo le sedute: prima ciò che sta per succedere, poi ciò che è cambiato. */}
         <LatestChanges area="governance" enabled={canNew} />
       </div>
     </>
-  );
-}
-
-/** Griglia del mese (da tablet in su): una cella per giorno, le sedute come righe brevi. */
-function MonthGrid({ month, items }: { month: Date; items: MeetingSummary[] }) {
-  const t = useT();
-  const first = (month.getDay() + 6) % 7; // lunedì = 0
-  const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
-  const today = ymd(new Date());
-  const cells: (number | null)[] = [...Array(first).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
-  while (cells.length % 7) cells.push(null);
-  const byDay = new Map<number, MeetingSummary[]>();
-  for (const m of items) {
-    const d = new Date(m.scheduled_at).getDate();
-    byDay.set(d, [...(byDay.get(d) ?? []), m]);
-  }
-  return (
-    <div className="hidden grid-cols-7 border-t border-l border-hair md:grid">
-      {Array.from({ length: 7 }, (_, i) => fmtDate(new Date(2024, 0, 1 + i), { weekday: "short" })).map((d) => (
-        <span key={d} className="label border-r border-b border-hair px-2 py-1 text-muted">
-          {d}
-        </span>
-      ))}
-      {cells.map((d, i) => {
-        const iso = d ? ymd(new Date(month.getFullYear(), month.getMonth(), d)) : "";
-        return (
-          <div key={i} className={`min-h-16 border-r border-b border-hair p-1.5 ${i % 7 >= 5 ? "bg-hair/25" : ""}`}>
-            {d && (
-              <span
-                className={`font-mono text-[11.5px] tabular ${iso === today ? "bg-accent px-1 font-semibold text-accent-fg" : "text-muted"}`}
-              >
-                {d}
-              </span>
-            )}
-            {(d ? (byDay.get(d) ?? []) : []).map((m) => (
-              <Link
-                key={m.id}
-                to="/governance/meetings/$id"
-                params={{ id: m.id }}
-                className={`mt-1 block truncate border-l-2 pl-1 text-[11.5px] no-underline hover:underline ${
-                  m.status === "cancelled" ? "border-muted text-muted line-through" : "border-accent text-fg"
-                }`}
-                title={`${m.title.trim() || m.body} · ${t(MEETING_STATUS[m.status])}`}
-              >
-                <span className="font-mono tabular">{dayTime(m.scheduled_at).split(" · ")[1]}</span> {m.body}
-              </Link>
-            ))}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-function MeetingList({ items, empty }: { items: MeetingSummary[]; empty: string }) {
-  const t = useT();
-  if (items.length === 0) return <p className="m-0 text-muted">{empty}</p>;
-  return (
-    <ul className="m-0 flex list-none flex-col p-0">
-      {items.map((m) => (
-        <li key={m.id} className="border-b border-hair">
-          <Link
-            to="/governance/meetings/$id"
-            params={{ id: m.id }}
-            className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2 text-fg no-underline hover:bg-sel/50"
-          >
-            <span className="w-36 shrink-0 font-mono text-[12.5px] tabular">{dayTime(m.scheduled_at)}</span>
-            <span className="min-w-0 grow basis-full sm:basis-0">
-              {/* una seduta senza titolo si chiama come il suo organo (la data sta già accanto). */}
-              <span className="font-semibold">{m.title.trim() || m.body}</span>{" "}
-              {m.title.trim() && <span className="text-[12px] text-muted">{m.body}</span>}
-            </span>
-            <span className="font-mono text-[12px] text-muted tabular">
-              {t("work.governance.decidedCount", { decided: m.decided, total: m.items })}
-            </span>
-            <span
-              className={`w-24 text-right text-[12px] ${m.status === "minuted" ? "font-semibold" : m.status === "cancelled" ? "text-muted" : "text-accent"}`}
-            >
-              {t(MEETING_STATUS[m.status])}
-            </span>
-          </Link>
-        </li>
-      ))}
-    </ul>
   );
 }
 
@@ -562,6 +368,7 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
   const [sampleSize, setSampleSize] = useState(String(body?.sample_size ?? 0));
   const [ratify, setRatify] = useState(body?.ratify_offsession ?? false);
   const [agenda, setAgenda] = useState(() => agendaFieldsOf(body));
+  const [calendarBy, setCalendarBy] = useState<CalendarBy>(body?.calendar_by ?? "members");
   const [members, setMembers] = useState<Record<string, boolean>>(() =>
     Object.fromEntries((body?.members ?? []).map((m) => [m.member_id, m.voting])),
   );
@@ -578,6 +385,7 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
         sample_size: Number(sampleSize) || 0,
         ratify_offsession: ratify,
         ...agendaFieldsInput(agenda),
+        calendar_by: calendarBy,
         members: Object.entries(members).map(([member_id, voting]) => ({ member_id, voting })),
         groups: Object.entries(groups).map(([group_id, voting]) => ({ group_id, voting })),
         // Descrizione e limite si rimandano com'erano: il modulo non li mostra e salvare non deve cancellarli.
@@ -742,6 +550,19 @@ export function BodyForm({ body, onDone }: { body?: GovBody; onDone: (savedId?: 
         </span>
       </label>
       <BookableFields value={agenda} onChange={setAgenda} />
+      <label className="flex max-w-md flex-col gap-1">
+        <span className="label">{t("bodies.cal.by")}</span>
+        <Select
+          className="field"
+          value={calendarBy}
+          onChange={(e) => setCalendarBy(e.target.value as CalendarBy)}
+          data-testid="organo-calendario"
+        >
+          <option value="members">{t("bodies.cal.byMembers")}</option>
+          <option value="officers">{t("bodies.cal.byOfficers")}</option>
+        </Select>
+        <span className="text-[12.5px] text-muted">{t("bodies.cal.byHelp")}</span>
+      </label>
       <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
         <legend className="label pb-1">{t("work.governance.members")}</legend>
         <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-2 lg:grid-cols-3">

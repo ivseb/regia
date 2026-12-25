@@ -107,7 +107,7 @@ func TestCommitteesMeeting(t *testing.T) {
 	if len(c.list(mt["items"])) != 1 {
 		t.Fatalf("ordine del giorno: %v", mt["items"])
 	}
-	c.mem.do("PATCH", path, map[string]any{"scheduled_at": "2027-03-09T10:00:00+01:00"}, http.StatusForbidden)
+	c.dm.do("PATCH", path, map[string]any{"scheduled_at": "2027-03-09T10:00:00+01:00"}, http.StatusForbidden) // non siede nell'organo
 	moved := c.seg.do("PATCH", path, map[string]any{"title": mt["title"], "scheduled_at": "2027-03-09T10:00:00+01:00", "location": "Sala B"}, http.StatusOK)
 	if moved["location"] != "Sala B" || !strings.HasPrefix(moved["scheduled_at"].(string), "2027-03-09") || len(c.list(moved["items"])) != 1 || len(c.list(moved["attendance"])) == 0 {
 		t.Fatalf("seduta spostata: %v", moved)

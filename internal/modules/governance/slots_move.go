@@ -130,7 +130,7 @@ func (in *SlotsMoveInput) check() (string, error) {
 // planMove controlla che la finestra si possa spostare e calcola il nuovo istante.
 func (s *Service) planMove(ctx context.Context, tx pgx.Tx, m *Meeting, weekday int, hhmm string, cal *calendar.Calendar) (SlotMove, error) {
 	q := govsql.New(tx)
-	if !m.CanManage {
+	if !m.CanSchedule {
 		return SlotMove{}, engine.ErrForbidden
 	}
 	capacity, err := q.MeetingCapacity(ctx, m.ID)
@@ -194,35 +194,21 @@ func (s *Service) applyMove(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err := q.RescheduleMeeting(ctx, govsql.RescheduleMeetingParams{ID: p.m.ID, At: p.at}); err != nil {
 		return err
 	}
+	if err := s.refreshPlanned(ctx, tx, p.m); err != nil {
+		return err
+	}
 	if err := s.agendaMoved(ctx, tx, actor, p.m, p.at); err != nil {
 		return err
 	}
 	if err := s.notifyParticipants(ctx, tx, actor, p.m, "moved", p.at, p.m.ScheduledAt, p.m.Title, p.m.Location, p.m.Link, ""); err != nil {
 		return err
 	}
-	// Chi ha prenotato: la prenotazione resta, cambia il quando.
-	list, err := q.SlotBookings(ctx, p.m.ID)
+	booked, err := q.CountBookedSlots(ctx, p.m.ID)
 	if err != nil {
 		return err
 	}
-	day, hour, err := localDay(ctx, tx, p.at)
-	if err != nil {
+	if err := s.bookersMoved(ctx, tx, actor, p.m, p.at); err != nil {
 		return err
-	}
-	before, _, err := localDay(ctx, tx, p.m.ScheduledAt)
-	if err != nil {
-		return err
-	}
-	for _, b := range list {
-		if err := engine.AddActivity(ctx, tx, b.ElementID, actor.MemberID, "booking", "moved",
-			meetingMoved{MeetingID: p.m.ID, Body: p.m.Body, ScheduledAt: p.at, Before: p.m.ScheduledAt}, nil); err != nil {
-			return err
-		}
-		if b.BookedBy != nil && *b.BookedBy != actor.MemberID {
-			if err := notifyDate(ctx, tx, actor.MemberID, b.ElementID, "window_moved", []string{*b.BookedBy}, p.m.ID, p.m.Body, day, &hour, &before); err != nil {
-				return err
-			}
-		}
 	}
 	return audit.AppendPayload(ctx, tx, audit.Event{Action: "governance.slot.move", EntityType: "meeting", EntityID: p.m.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
@@ -231,7 +217,35 @@ func (s *Service) applyMove(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			To       time.Time `json:"to"`
 			Bookings int       `json:"bookings"`
 			Note     string    `json:"note"`
-		}{p.m.ScheduledAt, p.at, len(list), note})
+		}{p.m.ScheduledAt, p.at, int(booked), note})
+}
+
+// bookersMoved avvisa chi aveva prenotato una seduta spostata: la prenotazione resta, cambia il quando.
+func (s *Service) bookersMoved(ctx context.Context, tx pgx.Tx, actor engine.Actor, m *Meeting, at time.Time) error {
+	list, err := govsql.New(tx).SlotBookings(ctx, m.ID)
+	if err != nil || len(list) == 0 {
+		return err
+	}
+	day, hour, err := localDay(ctx, tx, at)
+	if err != nil {
+		return err
+	}
+	before, _, err := localDay(ctx, tx, m.ScheduledAt)
+	if err != nil {
+		return err
+	}
+	for _, b := range list {
+		if err := engine.AddActivity(ctx, tx, b.ElementID, actor.MemberID, "booking", "moved",
+			meetingMoved{MeetingID: m.ID, Body: m.Body, ScheduledAt: at, Before: m.ScheduledAt}, nil); err != nil {
+			return err
+		}
+		if b.BookedBy != nil && *b.BookedBy != actor.MemberID {
+			if err := notifyDate(ctx, tx, actor.MemberID, b.ElementID, "window_moved", []string{*b.BookedBy}, m.ID, m.Body, day, &hour, &before); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func init() {

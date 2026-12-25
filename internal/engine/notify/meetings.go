@@ -15,7 +15,9 @@ import (
 // partecipanti (le presenze della seduta, il presidente e il segretario) quando la seduta cambia:
 //   - moved: data o ora spostate ({before_date} {before_time} → {date} {time});
 //   - relocated: stessa data, cambiano luogo o collegamento;
-//   - cancelled: annullata, con la motivazione ({reason}).
+//   - cancelled: annullata, con la motivazione ({reason});
+//   - scheduled, series_scheduled: una seduta nuova o una serie di {count} sedute, create dal calendario;
+//   - series_moved, series_cancelled: cambiano insieme {count} sedute di una serie, con un avviso solo.
 //
 // Non è legata a un elemento (element_id nullo): apre la seduta. Le date nel payload sono AAAA-MM-GG e le
 // ore HH:MM, nel fuso dell'organizzazione; si scrivono nella lingua di chi riceve.
@@ -30,6 +32,14 @@ func init() {
 			En: "{actor} changed the place or link of the meeting “{title}” ({body}) on {date} at {time}"},
 		"notify.meeting.cancelled": {It: "{actor} ha annullato la seduta «{title}» ({body}) del {date} alle {time}: {reason}",
 			En: "{actor} cancelled the meeting “{title}” ({body}) on {date} at {time}: {reason}"},
+		"notify.meeting.scheduled": {It: "{actor} ha fissato una seduta di «{body}» il {date} alle {time}",
+			En: "{actor} scheduled a meeting of “{body}” on {date} at {time}"},
+		"notify.meeting.series_scheduled": {It: "{actor} ha fissato {count} sedute di «{body}»: la prima è il {date} alle {time}",
+			En: "{actor} scheduled {count} meetings of “{body}”: the first is on {date} at {time}"},
+		"notify.meeting.series_moved": {It: "{actor} ha cambiato {count} sedute di «{body}»: la prima è il {date} alle {time}",
+			En: "{actor} changed {count} meetings of “{body}”: the first is on {date} at {time}"},
+		"notify.meeting.series_cancelled": {It: "{actor} ha annullato {count} sedute di «{body}», dal {date}: {reason}",
+			En: "{actor} cancelled {count} meetings of “{body}”, from {date}: {reason}"},
 		"notify.meeting.agenda_added": {It: "{actor} ha aggiunto «{item}» all'ordine del giorno della seduta «{title}» ({body}) del {date} alle {time}",
 			En: "{actor} added “{item}” to the agenda of the meeting “{title}” ({body}) on {date} at {time}"},
 		// Proposta al comitato: evento «proposal» al segretario, «proposal_added» e «proposal_declined» a chi l'ha fatta.
@@ -59,6 +69,8 @@ type MeetingNotice struct {
 	Reason                 string
 	// Item: «DEM-9 Titolo», il punto aggiunto all'ordine del giorno (evento agenda_added).
 	Item string
+	// Count: quante sedute della serie cambiano insieme (eventi series_moved e series_cancelled).
+	Count int
 }
 
 // MeetingChanged avvisa i partecipanti della seduta: chi è nelle presenze, il presidente e il segretario

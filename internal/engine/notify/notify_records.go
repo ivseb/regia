@@ -73,6 +73,7 @@ type meetingPayload struct {
 	BeforeDate *string `json:"before_date,omitempty"`
 	BeforeTime *string `json:"before_time,omitempty"`
 	Body       string  `json:"body"`
+	Count      int     `json:"count,omitempty"`
 	Date       string  `json:"date"`
 	Event      string  `json:"event"`
 	Item       string  `json:"item,omitempty"`
@@ -86,7 +87,7 @@ type meetingPayload struct {
 
 func meetingPayloadOf(n MeetingNotice) meetingPayload {
 	p := meetingPayload{Event: n.Event, MeetingID: n.MeetingID, Body: n.Body, Title: n.Title, Date: n.Date, Time: n.Time,
-		Location: n.Location, Link: n.Link, Reason: n.Reason, Item: n.Item}
+		Location: n.Location, Link: n.Link, Reason: n.Reason, Item: n.Item, Count: n.Count}
 	if n.Event == "moved" {
 		p.BeforeDate, p.BeforeTime = &n.BeforeDate, &n.BeforeTime
 	}

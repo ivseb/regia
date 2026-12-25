@@ -34,17 +34,20 @@ export function MeetingActions({
   pending: boolean;
 }) {
   const t = useT();
-  if (!m.can_manage || (m.status !== "planned" && m.status !== "convened") || mode !== "") return null;
+  if (!(m.can_manage || m.can_schedule) || (m.status !== "planned" && m.status !== "convened") || mode !== "")
+    return null;
   return (
     <div className="flex flex-wrap gap-2">
-      {m.status === "planned" && (
+      {m.can_manage && m.status === "planned" && (
         <button className="btn btn-primary" disabled={pending} onClick={convene}>
           {t("work.governance.convene")}
         </button>
       )}
-      <button className={`btn ${m.status === "convened" ? "btn-primary" : ""}`} onClick={() => setMode("start")}>
-        {t("committees.seduta.start")}
-      </button>
+      {m.can_manage && (
+        <button className={`btn ${m.status === "convened" ? "btn-primary" : ""}`} onClick={() => setMode("start")}>
+          {t("committees.seduta.start")}
+        </button>
+      )}
       <button className="btn" onClick={() => setMode("edit")}>
         {t("committees.seduta.modifica")}
       </button>
@@ -71,6 +74,7 @@ export function MeetingPanel({
   const t = useT();
   const [title, setTitle] = useState(m.title);
   const [when, setWhen] = useState(localInput(m.scheduled_at));
+  const [minutes, setMinutes] = useState(m.duration_minutes ? String(m.duration_minutes) : "");
   const [location, setLocation] = useState(m.location);
   const [link, setLink] = useState(m.link);
   const [reason, setReason] = useState("");
@@ -88,6 +92,7 @@ export function MeetingPanel({
         scheduled_at: new Date(when).toISOString(),
         location,
         link,
+        ...(minutes ? { duration_minutes: Number(minutes) } : {}),
       }),
     onSuccess: done,
   });
@@ -112,6 +117,17 @@ export function MeetingPanel({
             required
             value={when}
             onChange={(e) => setWhen(e.target.value)}
+          />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="label">{t("bodies.cal.minutes")}</span>
+          <input
+            className="field font-mono"
+            type="number"
+            min={5}
+            max={720}
+            value={minutes}
+            onChange={(e) => setMinutes(e.target.value)}
           />
         </label>
         <label className="flex flex-col gap-1">

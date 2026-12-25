@@ -18,6 +18,7 @@ Schema in `migrations/0000_baseline.sql`; query in `internal/modules/governance/
 - **Seduta, decisione e verbale:** `internal/api/governance/routes.go` (`/governance/meetings…`), `internal/modules/governance/meetings.go` (`Decide`), `meetings_records.go`, `minutes.go`, `corrections.go`.
 - **Ordine del giorno composto e ratifica:** `internal/api/governance/cab.go` (`compose`), `internal/modules/governance/agenda.go` (`Compose`, `OnDecision`), `ratification.go`, `internal/api/governance/ratification.go`.
 - **Agenda prenotabile:** `internal/api/governance/governance_agenda.go`, `internal/modules/governance/slots.go`, `slots_move.go`, `booking.go`, `notices.go`.
+- **Calendario:** `internal/api/governance/calendar.go`, `calendar.go`, `calendar_repeat.go`, `calendar_change.go`; indirizzo per Outlook in `calendar_feed.go` e `ics.go`.
 - **Proposte al comitato:** `internal/api/governance/governance_proposals.go`, `internal/modules/governance/proposals.go`.
 
 ## Punti d'ingresso
@@ -26,6 +27,7 @@ Rotte in `internal/api/governance/`:
 
 - `routes.go`: `/api/v1/governance/bodies` (elenco, creazione, `PATCH`, `merge`, `usage`), `/api/v1/governance/meetings` (elenco, lettura, modifica, `status`, `items`, `decision`, `attendance`, `minutes`, `minutes/approve`); `GET /api/v1/portfolio/control-room`, `POST /api/v1/portfolio/scenarios`, `GET /api/v1/portfolio/meetings/{id}/pack`.
 - `governance_agenda.go`: `/api/v1/governance/slots`, `…/bodies/{id}/slots`, `…/slots/move`, `…/meetings/{id}/bookings` (con `cancel`, `promise`, `deliver`), `/api/v1/governance/bookings`.
+- `calendar.go`: `/api/v1/governance/calendar` (con `{id}/change`, `{id}/cancel`), `/api/v1/governance/calendar-feed`, `…/meetings/{id}/calendar.ics`, `/api/v1/calendar-feeds/{file}` senza sessione.
 - `governance_proposals.go`: `/api/v1/governance/requests/{ref}/proposals`, `/api/v1/governance/proposals/{id}/{add,decline,withdraw}`.
 - `committees.go`: `POST …/meetings/{id}/items/{element}/correction`, `/api/v1/approval-conditions/{id}` e `…/met`, `…/reopen`.
 - `cab.go`, `cab_scope.go`, `cab_file.go`: sedute e fascicoli del CAB sotto `/api/v1/devsecops/cab/…` e i modelli di change `/api/v1/change-models` (logica in `internal/modules/changemodel`).
@@ -36,7 +38,7 @@ Lavoro periodico: `Service.RunBookingReminders` (`slots.go`), avviato da `cmd/re
 ## Permessi
 
 - `element.read` per vedere organi, sedute e agenda.
-- `portfolio.admin` (`rbac.PortfolioAdmin`, ruolo «Governo del portafoglio»): gestire organi e sedute; presidente e segretario di un organo gestiscono le sue sedute anche senza.
+- `portfolio.admin` (`rbac.PortfolioAdmin`, ruolo «Governo del portafoglio»): gestire organi e sedute; presidente e segretario di un organo gestiscono le sue sedute anche senza, i membri ne gestiscono il calendario (`CanSchedule`).
 - `element.write` per prenotare un punto in agenda (`booking.go`).
 - Azioni nel registro, per esempio `governance.body.create`, `governance.meeting.create`, `governance.meeting.decision`, `governance.minutes.approve`, `governance.slot.publish`, `governance.proposal.create`, `meeting.decide`, `meeting.correct`.
 - `tenant.admin` ha `*` e passa ogni controllo (`engine.ActsAsAdmin`); in seduta la decisione resta comunque dell'organo ([docs/admin-ex-officio.md](../../../docs/admin-ex-officio.md)).

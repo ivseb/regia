@@ -2,6 +2,33 @@
 
 package schema
 
+// ConnectorSyncRuns descrive public.connector_sync_runs.
+var ConnectorSyncRuns = struct {
+	TableName     string
+	TenantID      Column
+	ID            Column
+	IntegrationID Column
+	Trigger       Column
+	Scope         Column
+	Status        Column
+	Stats         Column
+	Error         Column
+	StartedAt     Column
+	FinishedAt    Column
+}{
+	TableName:     "connector_sync_runs",
+	TenantID:      Column{"tenant_id", "uuid", false},
+	ID:            Column{"id", "uuid", false},
+	IntegrationID: Column{"integration_id", "uuid", false},
+	Trigger:       Column{"trigger", "text", false},
+	Scope:         Column{"scope", "text", false},
+	Status:        Column{"status", "text", false},
+	Stats:         Column{"stats", "jsonb", false},
+	Error:         Column{"error", "text", true},
+	StartedAt:     Column{"started_at", "timestamp with time zone", false},
+	FinishedAt:    Column{"finished_at", "timestamp with time zone", true},
+}
+
 // ConnectorSyncState descrive public.connector_sync_state.
 var ConnectorSyncState = struct {
 	TableName      string

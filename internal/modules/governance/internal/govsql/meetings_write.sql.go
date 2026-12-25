@@ -55,18 +55,22 @@ func (q *Queries) ApproveMinutesText(ctx context.Context, arg ApproveMinutesText
 }
 
 const insertMeeting = `-- name: InsertMeeting :exec
-insert into meetings (tenant_id, id, body_id, scheduled_at, status, title, location, link, created_by)
-values (app_tenant(), $1, $2, $3, 'planned', $4, $5, $6, $7::uuid)
+insert into meetings (tenant_id, id, body_id, scheduled_at, status, title, location, link, created_by, duration_minutes, capacity, series_id)
+values (app_tenant(), $1, $2, $3, 'planned', $4, $5, $6, $7::uuid,
+    $8, $9, $10::uuid)
 `
 
 type InsertMeetingParams struct {
-	ID          string
-	BodyID      string
-	ScheduledAt time.Time
-	Title       string
-	Location    string
-	Link        string
-	CreatedBy   *string
+	ID              string
+	BodyID          string
+	ScheduledAt     time.Time
+	Title           string
+	Location        string
+	Link            string
+	CreatedBy       *string
+	DurationMinutes *int32
+	Capacity        *int32
+	SeriesID        *string
 }
 
 func (q *Queries) InsertMeeting(ctx context.Context, arg InsertMeetingParams) error {
@@ -78,6 +82,9 @@ func (q *Queries) InsertMeeting(ctx context.Context, arg InsertMeetingParams) er
 		arg.Location,
 		arg.Link,
 		arg.CreatedBy,
+		arg.DurationMinutes,
+		arg.Capacity,
+		arg.SeriesID,
 	)
 	return err
 }

@@ -256,11 +256,11 @@ func (q *Queries) EffectiveMembers(ctx context.Context, bodyID string) ([]Effect
 
 const insertBody = `-- name: InsertBody :exec
 insert into governance_bodies (tenant_id, id, name, kind, description, chair_id, secretary_id, quorum, approval_limit_cents, archived, inline_decision,
-    auto_agenda, sample_size, ratify_offsession, ratify_offsession_from, bookable, slot_minutes, outcome_days)
+    auto_agenda, sample_size, ratify_offsession, ratify_offsession_from, bookable, slot_minutes, outcome_days, calendar_by)
 values (app_tenant(), $1, $2, $3, $4, $5::uuid, $6::uuid, $7,
     $8, $9, coalesce($10, true), coalesce($11, false), coalesce($12, 0),
     coalesce($13, false), case when $13::boolean is true then now() end, coalesce($14, false),
-    coalesce($15, 30), coalesce($16, 10))
+    coalesce($15, 30), coalesce($16, 10), coalesce($17, 'members'))
 `
 
 type InsertBodyParams struct {
@@ -280,6 +280,7 @@ type InsertBodyParams struct {
 	Bookable           *bool
 	SlotMinutes        *int32
 	OutcomeDays        *int32
+	CalendarBy         *string
 }
 
 func (q *Queries) InsertBody(ctx context.Context, arg InsertBodyParams) error {
@@ -300,6 +301,7 @@ func (q *Queries) InsertBody(ctx context.Context, arg InsertBodyParams) error {
 		arg.Bookable,
 		arg.SlotMinutes,
 		arg.OutcomeDays,
+		arg.CalendarBy,
 	)
 	return err
 }
@@ -307,7 +309,7 @@ func (q *Queries) InsertBody(ctx context.Context, arg InsertBodyParams) error {
 const listBodies = `-- name: ListBodies :many
 select b.id, b.name, b.kind, b.description, b.chair_id, c.display_name as chair, b.secretary_id, sec.display_name as secretary,
        b.quorum, b.approval_limit_cents, b.inline_decision, b.auto_agenda, b.sample_size, b.archived, b.ratify_offsession,
-       b.bookable, b.slot_minutes, b.outcome_days,
+       b.bookable, b.slot_minutes, b.outcome_days, b.calendar_by,
        (select count(distinct coalesce(rq.element_id, rq.id)) from approval_step_assignees a
           join approval_steps st on st.tenant_id = a.tenant_id and st.id = a.step_id and st.decision = 'pending'
           join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id and rq.status = 'pending'
@@ -340,6 +342,7 @@ type ListBodiesRow struct {
 	Bookable           bool
 	SlotMinutes        int32
 	OutcomeDays        int32
+	CalendarBy         string
 	Pending            int64
 	NextMeeting        *time.Time
 }
@@ -372,6 +375,7 @@ func (q *Queries) ListBodies(ctx context.Context, archived bool) ([]ListBodiesRo
 			&i.Bookable,
 			&i.SlotMinutes,
 			&i.OutcomeDays,
+			&i.CalendarBy,
 			&i.Pending,
 			&i.NextMeeting,
 		); err != nil {
@@ -436,8 +440,9 @@ update governance_bodies set name = $1, kind = $2, description = $3, chair_id = 
     ratify_offsession_from = case when $12::boolean is true and not ratify_offsession then now()
                                   when $12::boolean is false then null else ratify_offsession_from end,
     ratify_offsession = coalesce($12, ratify_offsession),
-    bookable = coalesce($13, bookable), slot_minutes = coalesce($14, slot_minutes), outcome_days = coalesce($15, outcome_days)
-where id = $16
+    bookable = coalesce($13, bookable), slot_minutes = coalesce($14, slot_minutes), outcome_days = coalesce($15, outcome_days),
+    calendar_by = coalesce($16, calendar_by)
+where id = $17
 `
 
 type UpdateBodyParams struct {
@@ -456,6 +461,7 @@ type UpdateBodyParams struct {
 	Bookable           *bool
 	SlotMinutes        *int32
 	OutcomeDays        *int32
+	CalendarBy         *string
 	ID                 string
 }
 
@@ -476,6 +482,7 @@ func (q *Queries) UpdateBody(ctx context.Context, arg UpdateBodyParams) error {
 		arg.Bookable,
 		arg.SlotMinutes,
 		arg.OutcomeDays,
+		arg.CalendarBy,
 		arg.ID,
 	)
 	return err

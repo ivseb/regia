@@ -1,7 +1,7 @@
 // Agenda prenotabile degli organi: l'organo pubblica le finestre, chi porta un progetto ne
 // prenota una con nota e allegato, a seduta svolta si promette la data dell'esito e poi lo si consegna.
 import { test, expect } from "@playwright/test";
-import { apiAs, call, expectNoHorizontalScroll, login, uniq } from "../fixtures";
+import { apiAs, call, expectNoHorizontalScroll, login, uniq, scegli } from "../fixtures";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -31,22 +31,20 @@ test("agenda prenotabile: pubblica, prenota con allegato, promette la data e con
     no_phases: true,
   });
 
-  // L'organo pubblica una finestra, dal modulo nell'elenco degli organi.
+  // L'organo apre una seduta prenotabile dal calendario.
   await login(page, "admin");
   await page.goto("/governance");
-  const sezione = page.locator("li", { hasText: nome }).getByTestId("finestre-organo");
-  await sezione.getByRole("button", { name: `Finestre di ${nome}` }).click();
+  const calendario = page.getByTestId("calendario-organi");
+  await scegli(calendario.getByLabel("Quali organi"), nome);
+  await calendario.getByRole("button", { name: "Nuova seduta", exact: true }).click();
   const tra7 = new Date(Date.now() + 7 * 86_400_000);
-  const form = sezione.getByTestId("pubblica-finestre");
-  await form
-    .getByLabel("A partire dal")
-    .fill(`${tra7.getFullYear()}-${pad(tra7.getMonth() + 1)}-${pad(tra7.getDate())}`);
-  await form.getByLabel("Per quante settimane").fill("1");
-  await form.getByLabel("Durata della finestra (minuti)").fill("60");
-  await form.getByLabel("Iniziative per finestra").fill("2");
-  await form.getByRole("button", { name: "Pubblica le finestre" }).click();
-  await expect(sezione.getByTestId("finestre-pubblicate")).toBeVisible();
-  await expect(sezione.getByTestId("finestra")).toHaveCount(1);
+  const form = page.getByTestId("nuova-seduta");
+  await form.getByLabel("Giorno").fill(`${tra7.getFullYear()}-${pad(tra7.getMonth() + 1)}-${pad(tra7.getDate())}`);
+  await expect(form.getByLabel("Si può prenotare")).toBeChecked();
+  await form.getByLabel("Iniziative al massimo").fill("2");
+  await form.getByRole("button", { name: "Crea la seduta" }).click();
+  await expect(calendario.getByTestId("calendario-esito")).toContainText("Seduta creata");
+  await expect(calendario.getByTestId("calendario-seduta")).toHaveCount(1);
   await expectNoHorizontalScroll(page);
 
   // Chi porta il progetto prenota la finestra, con una nota e un allegato.
@@ -56,8 +54,10 @@ test("agenda prenotabile: pubblica, prenota con allegato, promette la data e con
   await page.getByLabel("Altro: altre azioni").click();
   await page.getByTestId("porta-comitato-apri").click();
   const porta = page.getByTestId("porta-comitato");
-  if (await porta.getByLabel("Organo", { exact: true }).count())
-    await porta.getByLabel("Organo", { exact: true }).selectOption({ label: nome });
+  await expect(porta.getByTestId("prenota-pannello")).toBeVisible();
+  // Un altro organo prenotabile, lasciato da un'altra prova, fa comparire la scelta.
+  const organo = porta.getByRole("combobox", { name: "Organo" });
+  if (await organo.count()) await scegli(organo, nome);
   const panel = porta.getByTestId("prenota-pannello");
   await panel.getByLabel("Nota per l'organo").fill("Chiediamo il parere sull'architettura a eventi");
   await panel

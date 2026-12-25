@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 import { fmtDate } from "../i18n/format";
 
 // Griglia del mese generica (da tablet in su): una cella per giorno, con gli eventi che cadono quel giorno.
@@ -66,13 +66,17 @@ export function MonthCalendar({
   events,
   renderEvent,
   dayAction,
+  dayProps,
 }: {
   month: Date;
   events: CalendarEvent[];
   renderEvent?: (e: CalendarEvent, day: string) => ReactNode;
   dayAction?: (day: string) => ReactNode;
+  /** Clic e trascinamento sulla cella del giorno, per i calendari che si modificano. */
+  dayProps?: (day: string) => HTMLAttributes<HTMLDivElement>;
 }) {
-  const first = (month.getDay() + 6) % 7; // lunedì = 0
+  // Vale qualsiasi giorno del mese; lunedì = 0.
+  const first = (new Date(month.getFullYear(), month.getMonth(), 1).getDay() + 6) % 7;
   const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
   const today = ymd(new Date());
   const cells: (number | null)[] = [...Array(first).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
@@ -88,10 +92,12 @@ export function MonthCalendar({
         const iso = d ? ymd(new Date(month.getFullYear(), month.getMonth(), d)) : "";
         const here = d ? events.filter((e) => iso >= e.start && iso <= (e.end ?? e.start)) : [];
         const band = here.find((e) => e.band);
+        const { className = "", ...props } = d ? (dayProps?.(iso) ?? {}) : {};
         return (
           <div
             key={i}
-            className={`min-h-20 min-w-0 border-r border-b border-hair p-1.5 ${band ? TONE_BAND[band.tone ?? "flag"] : i % 7 >= 5 ? "bg-hair/25" : ""}`}
+            {...props}
+            className={`${className} min-h-20 min-w-0 border-r border-b border-hair p-1.5 ${band ? TONE_BAND[band.tone ?? "flag"] : i % 7 >= 5 ? "bg-hair/25" : ""}`}
           >
             {d && (
               <span className="flex items-start justify-between gap-1">

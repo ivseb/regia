@@ -3,6 +3,7 @@ package governance
 import (
 	"context"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -145,11 +146,15 @@ type Body struct {
 	Bookable    bool `json:"bookable"`
 	SlotMinutes int  `json:"slot_minutes"`
 	OutcomeDays int  `json:"outcome_days"`
+	// CalendarBy: chi gestisce il calendario delle sedute, tutti i membri o solo presidente e segretario (calendar.go).
+	CalendarBy string `json:"calendar_by"`
 	// Effective: membri effettivi, calcolati ora (diretti più gruppi); il quorum li usa.
 	Effective   []EffectiveMember `json:"effective"`
 	Pending     int               `json:"pending"` // richieste con un passo attivo assegnato all'organo
 	NextMeeting *time.Time        `json:"next_meeting"`
 	CanManage   bool              `json:"can_manage"`
+	// CanSchedule: chi guarda crea, sposta e annulla le sedute dal calendario.
+	CanSchedule bool `json:"can_schedule"`
 }
 
 // quorumRequired: il quorum configurato, altrimenti la maggioranza dei votanti.
@@ -219,6 +224,7 @@ func (s *Service) Bodies(ctx context.Context, tx pgx.Tx, actor engine.Actor, arc
 		out[i].ActiveVoting = voting
 		out[i].QuorumUnreachable = !out[i].Archived && voting < out[i].QuorumRequired
 		out[i].CanManage = actor.Has(rbac.PortfolioAdmin) || isOfficer(out[i], actor.MemberID)
+		out[i].CanSchedule = out[i].CanManage || (out[i].CalendarBy == CalendarByMembers && sits(out[i].Effective, actor.MemberID))
 	}
 	if out == nil {
 		out = []Body{}
@@ -231,7 +237,7 @@ func newBody(r govsql.ListBodiesRow) Body {
 	b := Body{ID: r.ID, Name: r.Name, Kind: r.Kind, KindName: KindName(r.Kind), Description: r.Description, ChairID: r.ChairID, Chair: r.Chair,
 		SecretaryID: r.SecretaryID, Secretary: r.Secretary, ApprovalLimitCents: r.ApprovalLimitCents, InlineDecision: r.InlineDecision,
 		AutoAgenda: r.AutoAgenda, SampleSize: int(r.SampleSize), Archived: r.Archived, RatifyOffsession: r.RatifyOffsession, Bookable: r.Bookable,
-		SlotMinutes: int(r.SlotMinutes), OutcomeDays: int(r.OutcomeDays), Pending: int(r.Pending), NextMeeting: r.NextMeeting}
+		SlotMinutes: int(r.SlotMinutes), OutcomeDays: int(r.OutcomeDays), CalendarBy: r.CalendarBy, Pending: int(r.Pending), NextMeeting: r.NextMeeting}
 	if r.Quorum != nil {
 		q := int(*r.Quorum)
 		b.Quorum = &q
@@ -250,6 +256,10 @@ func awayNow(ctx context.Context, tx pgx.Tx) (map[string]*Away, error) {
 		out[r.MemberID] = &Away{Until: r.Until, Substitute: r.Substitute}
 	}
 	return out, nil
+}
+
+func sits(members []EffectiveMember, memberID string) bool {
+	return memberID != "" && slices.ContainsFunc(members, func(m EffectiveMember) bool { return m.MemberID == memberID })
 }
 
 func isOfficer(b Body, memberID string) bool {

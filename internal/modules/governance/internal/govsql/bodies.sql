@@ -1,7 +1,7 @@
 -- name: ListBodies :many
 select b.id, b.name, b.kind, b.description, b.chair_id, c.display_name as chair, b.secretary_id, sec.display_name as secretary,
        b.quorum, b.approval_limit_cents, b.inline_decision, b.auto_agenda, b.sample_size, b.archived, b.ratify_offsession,
-       b.bookable, b.slot_minutes, b.outcome_days,
+       b.bookable, b.slot_minutes, b.outcome_days, b.calendar_by,
        (select count(distinct coalesce(rq.element_id, rq.id)) from approval_step_assignees a
           join approval_steps st on st.tenant_id = a.tenant_id and st.id = a.step_id and st.decision = 'pending'
           join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id and rq.status = 'pending'
@@ -75,13 +75,14 @@ update governance_bodies set name = sqlc.arg(name), kind = sqlc.arg(kind), descr
     ratify_offsession_from = case when sqlc.narg(ratify_offsession)::boolean is true and not ratify_offsession then now()
                                   when sqlc.narg(ratify_offsession)::boolean is false then null else ratify_offsession_from end,
     ratify_offsession = coalesce(sqlc.narg(ratify_offsession), ratify_offsession),
-    bookable = coalesce(sqlc.narg(bookable), bookable), slot_minutes = coalesce(sqlc.narg(slot_minutes), slot_minutes), outcome_days = coalesce(sqlc.narg(outcome_days), outcome_days)
+    bookable = coalesce(sqlc.narg(bookable), bookable), slot_minutes = coalesce(sqlc.narg(slot_minutes), slot_minutes), outcome_days = coalesce(sqlc.narg(outcome_days), outcome_days),
+    calendar_by = coalesce(sqlc.narg(calendar_by), calendar_by)
 where id = sqlc.arg(id);
 
 -- name: InsertBody :exec
 insert into governance_bodies (tenant_id, id, name, kind, description, chair_id, secretary_id, quorum, approval_limit_cents, archived, inline_decision,
-    auto_agenda, sample_size, ratify_offsession, ratify_offsession_from, bookable, slot_minutes, outcome_days)
+    auto_agenda, sample_size, ratify_offsession, ratify_offsession_from, bookable, slot_minutes, outcome_days, calendar_by)
 values (app_tenant(), sqlc.arg(id), sqlc.arg(name), sqlc.arg(kind), sqlc.arg(description), sqlc.narg(chair_id)::uuid, sqlc.narg(secretary_id)::uuid, sqlc.narg(quorum),
     sqlc.narg(approval_limit_cents), sqlc.arg(archived), coalesce(sqlc.narg(inline_decision), true), coalesce(sqlc.narg(auto_agenda), false), coalesce(sqlc.narg(sample_size), 0),
     coalesce(sqlc.narg(ratify_offsession), false), case when sqlc.narg(ratify_offsession)::boolean is true then now() end, coalesce(sqlc.narg(bookable), false),
-    coalesce(sqlc.narg(slot_minutes), 30), coalesce(sqlc.narg(outcome_days), 10));
+    coalesce(sqlc.narg(slot_minutes), 30), coalesce(sqlc.narg(outcome_days), 10), coalesce(sqlc.narg(calendar_by), 'members'));

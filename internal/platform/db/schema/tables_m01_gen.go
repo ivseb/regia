@@ -213,6 +213,7 @@ var Meetings = struct {
 	CancelledBy       Column
 	Capacity          Column
 	DurationMinutes   Column
+	SeriesID          Column
 }{
 	TableName:         "meetings",
 	TenantID:          Column{"tenant_id", "uuid", false},
@@ -237,6 +238,7 @@ var Meetings = struct {
 	CancelledBy:       Column{"cancelled_by", "uuid", true},
 	Capacity:          Column{"capacity", "integer", true},
 	DurationMinutes:   Column{"duration_minutes", "integer", true},
+	SeriesID:          Column{"series_id", "uuid", true},
 }
 
 // MemberAbsences descrive public.member_absences.

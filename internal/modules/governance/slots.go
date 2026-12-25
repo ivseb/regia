@@ -100,7 +100,7 @@ type SlotsBody struct {
 	CanManage   bool   `json:"can_manage"`
 }
 
-// PublishSlots crea le finestre dell'organo (presidente, segretario o governo del portafoglio).
+// PublishSlots crea le finestre dell'organo (chi ne gestisce il calendario): sono una serie.
 func (s *Service) PublishSlots(ctx context.Context, tx pgx.Tx, actor engine.Actor, bodyID string, in SlotsInput) (*SlotsResult, error) {
 	b, err := s.publishableBody(ctx, tx, actor, bodyID)
 	if err != nil {
@@ -148,7 +148,7 @@ func (s *Service) publishableBody(ctx context.Context, tx pgx.Tx, actor engine.A
 		}
 		return nil, err
 	}
-	if !b.CanManage {
+	if !b.CanSchedule {
 		return nil, engine.ErrForbidden
 	}
 	if b.Archived {
@@ -200,8 +200,9 @@ func (s *Service) publishWeeks(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	q := govsql.New(tx)
 	var ids []string
+	series := db.NewID()
 	for w := 0; w < in.Weeks; w++ {
-		id, err := s.publishWeek(ctx, q, actor, b, in, cal, first.AddDate(0, 0, 7*w), hhmm, res)
+		id, err := s.publishWeek(ctx, q, actor, b, in, series, cal, first.AddDate(0, 0, 7*w), hhmm, res)
 		if err != nil {
 			return nil, err
 		}
@@ -213,7 +214,7 @@ func (s *Service) publishWeeks(ctx context.Context, tx pgx.Tx, actor engine.Acto
 }
 
 // publishWeek tratta un giorno: restituisce l'id della finestra creata, vuoto se è saltato, già presente o solo in anteprima.
-func (s *Service) publishWeek(ctx context.Context, q *govsql.Queries, actor engine.Actor, b *Body, in SlotsInput, cal *calendar.Calendar, dayT time.Time, hhmm string, res *SlotsResult) (string, error) {
+func (s *Service) publishWeek(ctx context.Context, q *govsql.Queries, actor engine.Actor, b *Body, in SlotsInput, series string, cal *calendar.Calendar, dayT time.Time, hhmm string, res *SlotsResult) (string, error) {
 	day := dayT.Format(time.DateOnly)
 	at, err := q.WindowAt(ctx, govsql.WindowAtParams{Day: day, Hhmm: hhmm})
 	if err != nil {
@@ -244,7 +245,7 @@ func (s *Service) publishWeek(ctx context.Context, q *govsql.Queries, actor engi
 	}
 	capacity, duration := int32(in.Capacity), int32(in.Duration)
 	id, err := q.CreateWindow(ctx, govsql.CreateWindowParams{BodyID: b.ID, At: at, Title: "Finestra di " + b.Name, Location: in.Location,
-		Link: in.Link, CreatedBy: sqlval.OptionalString(actor.MemberID), Capacity: &capacity, DurationMinutes: &duration})
+		Link: in.Link, CreatedBy: sqlval.OptionalString(actor.MemberID), Capacity: &capacity, DurationMinutes: &duration, SeriesID: &series})
 	if err != nil {
 		return "", err
 	}
@@ -277,7 +278,7 @@ func (s *Service) Slots(ctx context.Context, tx pgx.Tx, actor engine.Actor, body
 	}
 	for _, b := range bodies {
 		if b.Bookable && (bodyID == "" || b.ID == bodyID) {
-			out.Bodies = append(out.Bodies, SlotsBody{ID: b.ID, Name: b.Name, SlotMinutes: b.SlotMinutes, OutcomeDays: b.OutcomeDays, CanManage: b.CanManage})
+			out.Bodies = append(out.Bodies, SlotsBody{ID: b.ID, Name: b.Name, SlotMinutes: b.SlotMinutes, OutcomeDays: b.OutcomeDays, CanManage: b.CanSchedule})
 		}
 	}
 	if bodyID != "" && len(out.Bodies) == 0 {

@@ -61,6 +61,9 @@ export type AgendaItemMore = AgendaItem & {
 export type MeetingMore = MeetingDetail & {
   items: AgendaItemMore[];
   can_correct?: boolean;
+  /** Può spostare e annullare la seduta anche chi è solo membro, se l'organo lo consente. */
+  can_schedule?: boolean;
+  duration_minutes?: number | null;
   cancel_reason?: string | null;
   cancelled_at?: string | null;
   cancelled_by?: string | null;
