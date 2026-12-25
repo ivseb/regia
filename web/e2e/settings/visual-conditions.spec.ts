@@ -231,10 +231,11 @@ test("tipo di valutazione: «Quando si apre» con le regole dei processi, esiti 
 test("import unificati: una pagina, modelli CSV scaricabili", async ({ page }) => {
   await login(page, "admin");
   await page.goto("/settings/import");
-  await expect(page.getByTestId("import-cosa").getByRole("link")).toHaveCount(4);
+  await expect(page.getByTestId("import-cosa").getByRole("link")).toHaveCount(5);
   for (const [cosa, file, colonne] of [
     ["applications", "modello-applicazioni.csv", "codice;nome;descrizione;criticita"],
     ["costs", "modello-costi.csv", "elemento;data;importo"],
+    ["groups", "modello-gruppi.csv", "gruppo;ruoli;gruppo aziendale;reparto"],
     ["organization", "modello-organizzazione.csv", "nome;codice;padre"],
     ["work", "modello-lavoro.csv", "chiave;titolo;tipo"],
   ] as const) {
