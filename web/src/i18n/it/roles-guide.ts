@@ -13,7 +13,7 @@ export default {
     "Presidente, segretario e membri di un comitato non sono ruoli: si scelgono nel comitato (Governance → Organi e sedute).",
   "roles.guide.desc.tenant_admin": "Gestisce persone, ruoli, gruppi, sicurezza e integrazioni; vede e fa tutto.",
   "roles.guide.desc.editor":
-    "Crea e modifica richieste, elementi di lavoro e documenti, e commenta: il ruolo di base di chi lavora.",
+    "Crea e modifica richieste, attività, progetti e documenti, e commenta: il ruolo di base di chi lavora.",
   "roles.guide.desc.viewer": "Legge gli elementi dell'organizzazione senza modificarli.",
   "roles.guide.desc.auditor": "Legge gli elementi e il registro di audit, per i controlli.",
   "roles.guide.desc.finance": "Prepara e rivede i budget, registra i costi e vede le tariffe.",
@@ -22,7 +22,7 @@ export default {
   "roles.guide.desc.architect": "Gestisce il catalogo di applicazioni, asset logici e team, e lavora sugli elementi.",
   "roles.guide.desc.portfolio_manager": "Configura scorecard, graduatoria e organi di governance.",
   "roles.guide.desc.assessor":
-    "Membro di un team valutatore: legge, chiede chiarimenti e decide le valutazioni del suo team.",
+    "Legge, chiede chiarimenti e registra i pareri. Quali pareri dà una persona dipende dal reparto in cui sta.",
   "roles.guide.desc.fields_admin": "Crea e modifica i campi personalizzati.",
   "roles.guide.desc.release_gate": "Per i token API delle pipeline: legge l'esito del gate di rilascio.",
   "roles.guide.desc.pipeline":

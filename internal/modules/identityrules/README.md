@@ -17,6 +17,7 @@ Schema in `migrations/0000_baseline.sql`; query in `internal/modules/identityrul
 - **Creare e vedere in anteprima una regola:** `internal/api/admin/idp_rules.go` (`idpRulePreview`, `idpRuleCreate`), `internal/modules/identityrules/rules.go` (`check`, `Create`, `PreviewRule`).
 - **Coda «da collocare»:** `internal/api/admin/idp_rules.go` (`idpUnplaced`, `idpLocate`), `internal/modules/identityrules/queue.go` (`UnplacedQueue`, `Locate`).
 - **Conferma o scadenza degli incarichi manuali:** `internal/api/admin/idp_rules.go` (`confirmAssignment`), `internal/modules/identityrules/move.go` (`Confirm`, `Lapse`).
+- **Gruppi illeggibili al login:** `internal/modules/identityrules/notice.go` (`WarnGroupsUnreadable`) avvisa chi amministra; lo chiama `internal/platform/admin/groups_notice.go`, registrato in `internal/api/admin/admin.go`.
 
 ## Punti d'ingresso
 

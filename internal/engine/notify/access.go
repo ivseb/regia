@@ -72,6 +72,8 @@ func AccessLink(payload map[string]any) string {
 		return "/access-reviews"
 	case "assignment_confirm", "assignment_lapsed":
 		return "/settings/organization"
+	case "groups_unreadable":
+		return "/settings/access?tab=identity"
 	}
 	if n, ok := payload["number"].(float64); ok {
 		return fmt.Sprintf("/settings/access-reviews/%d", int(n))

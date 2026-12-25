@@ -36,6 +36,9 @@ type Actor struct {
 	IP        netip.Addr
 }
 
+// ErrorParams sono i valori da mettere nel testo di un errore, tradotto da chi lo mostra.
+type ErrorParams map[string]any
+
 // Error è un errore da mostrare così com'è, con lo stato HTTP e un codice stabile.
 type Error struct {
 	Status int
@@ -43,7 +46,7 @@ type Error struct {
 	Field  string
 	Msg    string
 	// Params sono i valori variabili del messaggio, per la traduzione nel client.
-	Params map[string]any
+	Params ErrorParams
 }
 
 // Error restituisce il messaggio da mostrare così com'è; stato, codice e campo servono all'API per la risposta.

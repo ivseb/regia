@@ -168,6 +168,23 @@ var IdpGroupMembers = struct {
 	MemberID:   Column{"member_id", "uuid", false},
 }
 
+// IdpGroupTests descrive public.idp_group_tests.
+var IdpGroupTests = struct {
+	TableName string
+	TenantID  Column
+	MemberID  Column
+	At        Column
+	Problem   Column
+	Result    Column
+}{
+	TableName: "idp_group_tests",
+	TenantID:  Column{"tenant_id", "uuid", false},
+	MemberID:  Column{"member_id", "uuid", false},
+	At:        Column{"at", "timestamp with time zone", false},
+	Problem:   Column{"problem", "text", false},
+	Result:    Column{"result", "jsonb", false},
+}
+
 // IdpGroups descrive public.idp_groups.
 var IdpGroups = struct {
 	TableName   string

@@ -2,9 +2,9 @@ import type { Source } from "../types";
 
 export default {
   // Reparto dell'IdP, coda «da collocare», regole gruppo IdP → ruolo (Identità aziendale).
-  "identity.department.claim": "Claim del reparto",
+  "identity.department.claim": "Campo del reparto",
   "identity.department.claimHelp":
-    "Il claim OIDC con il reparto della persona, per collocarla nella sua unità principale. Vuoto: il reparto non si legge al login. Con SCIM arriva dall'estensione enterprise (department, altrimenti costCenter).",
+    "Il campo in cui l'accesso aziendale manda il reparto della persona, per collocarla nella sua unità principale. Vuoto: il reparto non si legge al login. Con SCIM arriva dall'estensione enterprise (department, altrimenti costCenter).",
   "identity.queue.title": "Persone da collocare",
   "identity.queue.intro":
     "L'IdP manda un reparto che non corrisponde a nessuna unità, per codice, alias o nome. Finché non lo colleghi a un'unità queste persone non ricevono incarichi da regola.",

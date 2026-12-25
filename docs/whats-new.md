@@ -2,6 +2,14 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 25 dicembre 2026 · I gruppi dicono che cosa si può fare e da dove arrivano le persone
+
+In **Organizzazione → Persone → Gruppi** ogni ruolo ha la sua spiegazione accanto. Per i gruppi più comuni Regia propone i ruoli che di solito servono: si aggiungono uno per uno, oppure si ignorano. L'elenco segnala i gruppi senza ruoli, dove chi entra non riceve permessi.
+
+Le persone di un gruppo si scelgono a mano, arrivano da un gruppo aziendale o sono quelle di un reparto. Un gruppo aziendale scritto prima del collegamento resta «in attesa» finché la rubrica non lo manda. Con **Importa da un file** se ne preparano molti insieme, con un'anteprima.
+
+L'accesso aziendale può mandare i gruppi anche dentro un altro campo o in un elenco di oggetti. **Prova** mostra quali gruppi Regia riconosce e propone il campo giusto. Se un giorno arrivano in una forma illeggibile, nessuno perde i suoi gruppi e chi amministra viene avvisato. Leggi [Identità aziendale](corporate-identity.md#dove-stanno-i-gruppi).
+
 ## 24 dicembre 2026 · La configurazione dice le cose come stanno
 
 Le pagine di **Configurazione** mostrano solo ciò che si può fare davvero. Quelle dei moduli spenti spariscono, chi non ha un permesso legge a chi chiederlo e le pagine ancora vuote spiegano a che cosa servono e da dove si comincia. **Chi approva** dice chi manca e che cosa succede intanto.
@@ -105,6 +113,7 @@ Da [Persone e accessi](impersonate-user.md) puoi verificare l’accesso a un ogg
 ## 10 dicembre 2026: modello di avvio «SDLC regolato»
 
 **Un processo regolato già pronto.** Nel primo avvio c'è un modello nuovo, **SDLC regolato**, per le organizzazioni che devono dimostrare di seguire un processo di sviluppo controllato. In un passo prepara:
+
 - i campi del progetto che decidono cosa serve: dimensione, metodologia, dati personali, uso di AI e di cloud, funzione critica;
 - le valutazioni che si aprono da sole: dimensione, Design Authority, sicurezza, privacy, rischi dell'AI, parere di conformità;
 - il piano documentale con lo spazio dei documenti, le fasi del piano e i documenti che bloccano i cancelli;
@@ -120,6 +129,7 @@ Un progetto che diventa «Correttivo» segue la sua variante più corta, con la 
 ## 9 dicembre 2026: campagna di demand, agenda degli organi e indicatori
 
 **La campagna di demand.** Il ciclo annuale del demand ha la sua pagina, una per esercizio. Contiene:
+
 - le fasi con le date;
 - le scadenze per programma o stream;
 - gli inviti al business, che vede la campagna nel portale;
@@ -197,7 +207,7 @@ Cinque passi sulle vulnerabilità, nella pagina **DevSecOps → Vulnerabilità**
 
 ## 4 dicembre 2026: GitHub App con un clic, Gitea alla pari, pull request dei robot
 
-**GitHub App con un clic.** In Configurazione → GitHub, **Crea la App su GitHub** prepara la App di lettura con il flusso *manifest*: si conferma su GitHub e si scelgono i repository, senza copiare chiavi. Una seconda App facoltativa, **«azioni»**, avvia le azioni consentite e apre le pull request di adozione e di Renovate senza token. Con una App i repository si elencano dall'installazione, anche i privati di un account personale. → [Connettore GitHub](devsecops-github.md)
+**GitHub App con un clic.** In Configurazione → GitHub, **Crea la App su GitHub** prepara la App di lettura con il flusso _manifest_: si conferma su GitHub e si scelgono i repository, senza copiare chiavi. Una seconda App facoltativa, **«azioni»**, avvia le azioni consentite e apre le pull request di adozione e di Renovate senza token. Con una App i repository si elencano dall'installazione, anche i privati di un account personale. → [Connettore GitHub](devsecops-github.md)
 
 **Gitea alla pari di GitHub.** Le azioni consentite partono anche su Gitea Actions (Gitea 1.23 o successivo), e la configurazione di Renovate si legge e si propone con una pull request anche su Gitea. → [Connettore Gitea](devsecops-gitea.md)
 
@@ -226,6 +236,7 @@ Le API per i sistemi esterni hanno un indice con i token, i ruoli macchina, gli 
 ## 3 dicembre 2026: meno fastidi
 
 **Schede e richieste.**
+
 - Il menu dei ruoli propone solo quelli che servono per quel tipo di elemento, senza doppioni.
 - Il motivo di un blocco si legge una volta sola, in testata.
 - Chi ha chiesto un'approvazione vede che può sollecitarla o ritirarla.
@@ -238,6 +249,7 @@ Le API per i sistemi esterni hanno un indice con i token, i ruoli macchina, gli 
 **Telefono.** Quando arrivi su una richiesta per decidere, il titolo resta in vista. Nelle schede il pulsante «+ Crea» non copre più i pulsanti della decisione.
 
 **Progetti e test.**
+
 - «Avvia» su un'attività dietro un cancello chiuso è bloccato prima del clic e porta a **Chiedi l'approvazione del cancello**.
 - Nel piano il cancello si legge «da chiedere».
 - Con un fornitore, l'avanzamento passa solo dai SAL.
@@ -251,6 +263,7 @@ Le API per i sistemi esterni hanno un indice con i token, i ruoli macchina, gli 
 **Quello che scrivi non si perde.** I moduli tengono quello che hai scritto quando cambi scheda: dati della domanda, nuovo budget, contratto e SAL del fornitore, scadenza del progetto, BIA, test di continuità. Se esci dalla pagina con modifiche non salvate, Regia te lo chiede prima. Le risposte dei questionari si salvano anche se esci subito.
 
 **Niente doppioni, niente salti.**
+
 - Un doppio clic su «Crea» non crea più due elementi.
 - Il menu a tendina segue il pulsante anche quando la pagina si sposta.
 - I filtri di rischi e incidenti restano quando torni indietro.
@@ -259,11 +272,13 @@ Le API per i sistemi esterni hanno un indice con i token, i ruoli macchina, gli 
 **Foglio ore.** Puoi scrivere «2 ore» o «1 ora e mezza». Un testo che non si capisce resta nella cella con l'errore, invece di sparire.
 
 **Richiesta ferma per il budget.**
+
 - Compare in «Da fare» con il motivo e il rimedio.
 - Chi non apre la Finanza usa **Chiedi il budget alla finanza**, e chi prepara i budget lo trova in «Da fare».
 - La vista breve distingue il budget approvato da quello in preparazione.
 
 **Approvazioni.**
+
 - La stessa persona non decide più due passi della stessa approvazione, né quella che ha chiesto. Nelle organizzazioni con una sola persona attiva questa regola non si applica.
 - Da «Da fare», «Avvia l'esecuzione» chiede la stessa conferma della scheda.
 - Le condizioni si danno una per una, con responsabile e scadenza.
@@ -271,11 +286,13 @@ Le API per i sistemi esterni hanno un indice con i token, i ruoli macchina, gli 
 - Il ruolo «Finanza e PMO» si chiama «Finanza».
 
 **Vulnerabilità, sprint, controlli.**
+
 - Le vulnerabilità critiche le chiude solo chi fa sicurezza: l'architetto configura le regole, ma non chiude.
 - Il referente del team riempie e annulla i suoi sprint.
 - Due esclusioni di perimetro di un controllo non si cancellano a vicenda, e chi approva legge nomi e motivi invece dei codici.
 
 **Dati e documenti.**
+
 - I dati finanziari e le credenziali contano come dati personali, a meno di indicare «solo dati aziendali».
 - I modelli comuni dei documenti si aprono dalle Impostazioni.
 - Requisiti, controlli e riferimenti normativi si scelgono da un elenco, invece di scrivere i codici.
@@ -289,6 +306,7 @@ Le API per i sistemi esterni hanno un indice con i token, i ruoli macchina, gli 
 **Un dato in una forma sola.** «Referente IT» diventa un ruolo della richiesta. «Data go-live richiesta» confluisce nella «Data desiderata di go-live». «Driver» si chiama «Motivazione principale». La barra della query resta chiusa per chi non la usa.
 
 **Altri ritocchi.**
+
 - Si può togliere un caso da un ciclo di test.
 - I parametri del gate di rilascio sono scritti a parole.
 - Gli avvisi della cabina portano dove si rimedia.
@@ -297,6 +315,7 @@ Le API per i sistemi esterni hanno un indice con i token, i ruoli macchina, gli 
 - Nell'elenco dei progetti il titolo apre il progetto.
 
 **Rifiniture.**
+
 - Sostituire o togliere qualcuno da un ruolo chiede il perché, che resta nella storia.
 - L'ambiente di prova copia anche i blocchi per fase.
 - I change recenti si collegano alla richiesta scegliendola per nome.
@@ -310,6 +329,7 @@ Cambiare scheda (in una richiesta, in un progetto, in Finanza e in tutte le pagi
 ## 2 dicembre 2026: campi bloccati dopo una fase, collegamenti per nome, GRC e persone (correzioni di usabilità, quarta ondata)
 
 **Campi bloccati dopo una fase.** Per ogni campo si sceglie fino a quale fase resta modificabile, dalla pagina dei campi o dalla scheda del processo. Dopo quella fase il campo diventa di sola lettura, con un lucchetto e il motivo. Per cambiarlo si riporta l'elemento indietro con **Correggi la fase**, anche se si è amministratori.
+
 - **Richieste:** dopo l'invio il richiedente può modificare solo quando la richiesta gli viene rimandata. Dall'Approvazione in poi sono bloccati stima, obbligo normativo, scadenza normativa, driver e unità richiedente.
 - **Progetti:** dopo la baseline, date e stime cambiano solo con una change request.
 - **Organizzazioni esistenti:** i blocchi arrivano come proposta a chi configura il processo, che la mette in vigore o la scarta.
@@ -319,6 +339,7 @@ Cambiare scheda (in una richiesta, in un progetto, in Finanza e in tutte le pagi
 **Change e budget dalla richiesta.** Demand manager, PM e PMO collegano il change alla richiesta dalla certificazione o dal rilascio. **Prepara il budget** apre il modulo già compilato con la richiesta e l'esercizio giusti, e **Crea e invia in approvazione** fa bozza e invio in un solo passo.
 
 **GRC, documenti e persone.**
+
 - Un controllo si dichiara **non applicabile** a un singolo perimetro, con la motivazione.
 - Prima di sospendere una persona, Regia mostra cosa resterebbe senza responsabile e permette di passare le consegne nello stesso passo.
 - Di un requisito si cambiano categoria, criterio di verifica e chi verifica.
@@ -329,32 +350,38 @@ Cambiare scheda (in una richiesta, in un progetto, in Finanza e in tutte le pagi
 ## 2 dicembre 2026: progetti, ore, vulnerabilità e comitati (correzioni di usabilità, terza ondata)
 
 **Chi pianifica un progetto.**
+
 - Il piano lo cambia chi ne è responsabile: PM, PMO, chi ha la delega sul processo, oppure chi ha il nuovo permesso «Pianificare tutti i progetti». Chi ha «Governare il portafoglio» lo ha già.
 - SAL e deliverable li decidono solo PM e PMO.
 - Se un'accettazione è sbagliata, si corregge con **Annulla l'accettazione**, indicando il motivo.
 - Il PM invita il contatto del fornitore direttamente dal pannello Fornitore.
 
 **Progetto e richiesta coerenti.**
+
 - Il progetto chiede la scadenza quando lo crei.
 - La richiesta segue il progetto: parte quando parte lui e si chiude quando si chiude lui.
 - La Panoramica ha il riquadro **Cose che non tornano** e permette di collegare una seconda richiesta scegliendola da un elenco.
 
 **Correggere le ore approvate.**
+
 - Su una settimana approvata usa **Chiedi una correzione** e scrivi il motivo.
 - Chi l'ha approvata, oppure il referente del team, riapre la settimana o la lascia chiusa spiegando perché.
 - Una settimana riaperta va approvata di nuovo.
 - Il foglio ore dice fino a quando il periodo è chiuso e a chi chiedere, e propone i work package e le attività dei tuoi progetti.
 
 **Sprint e team.**
+
 - Il referente del team crea, avvia, chiude e riapre gli sprint del suo team.
 - I team si gestiscono in un posto solo: **Tempo → Team**.
 
 **Vulnerabilità.**
+
 - C'è il nuovo ruolo **Sicurezza operativa**.
 - Una vulnerabilità critica, o un falso positivo, li chiude solo chi fa sicurezza o il referente del team proprietario dell'applicazione.
 - Una vulnerabilità chiusa si riapre, con il motivo.
 
 **Comitati.**
+
 - In **Chi approva** si sceglie l'organo preciso che decide. Se ci sono due organi dello stesso tipo, Regia lo segnala.
 - Una seduta si sposta con **Modifica**. Per annullarla serve il motivo.
 - Una decisione registrata per errore si corregge con **Correggi la decisione…**. Dopo il verbale, il presidente registra una **rettifica**, senza toccare il verbale.
@@ -369,6 +396,7 @@ Cambiare scheda (in una richiesta, in un progetto, in Finanza e in tutte le pagi
 **Riprendere dalla fase giusta.** Una richiesta sospesa riprende dalla fase da cui era stata sospesa, e possono farlo anche PMO e sponsor. Uno sprint chiuso si riapre, un progetto sospeso riprende dalla sua fase e un documento obsoleto torna indietro. Nelle organizzazioni esistenti questi passaggi arrivano come proposta a chi amministra il processo.
 
 **«Da fare» completo.** Ci sono sezioni nuove, ognuna con il pulsante per agire:
+
 - richieste da far avanzare, cioè da prendere in carico, pronte per l'approvazione, da avviare o rimandate al richiedente;
 - SAL e deliverable da accettare;
 - test assegnati;
@@ -487,6 +515,7 @@ Ogni sezione compare solo se ha qualcosa per te. La Panoramica del progetto most
 **Connettore SonarQube.** In Configurazione → Integrazioni → **SonarQube** colleghi SonarQube Server o SonarQube Cloud con il token di un utente tecnico che ha solo il permesso «Browse». Il token è cifrato e non si rivede. Regia legge l'elenco dei progetti e propone l'applicazione di ognuno: dalla chiave, se è il nome di un servizio della pipeline o di un repository già associato, altrimenti dal nome. Tu confermi. Poi legge, a intervallo, il quality gate con le condizioni e le metriche principali dei progetti associati. Non scrive mai su Sonar. → [Connettore SonarQube](devsecops-sonar.md)
 
 **Qualità del codice nella scheda dell'applicazione.** Nella scheda «Servizi e rilasci» di un'applicazione il riquadro **Qualità del codice** mostra, per ogni progetto Sonar:
+
 - lo stato del quality gate e le condizioni non superate, con valore e soglia;
 - bug, vulnerabilità, hotspot da rivedere, code smell, copertura, duplicazioni e rating;
 - la data dell'ultima analisi e il link al progetto in Sonar.
@@ -500,6 +529,7 @@ Ogni sezione compare solo se ha qualcosa per te. La Panoramica del progetto most
 ## 1 dicembre 2026: entità del registro DORA e notifiche NIS2 e volontarie
 
 **Entità del gruppo.** In Rischi e incidenti → **Entità del gruppo** il registro delle informazioni ha anche le entità:
+
 - quale entità lo tiene;
 - le entità finanziarie del gruppo nel perimetro, con LEI, paese, tipo, autorità competente, date di inclusione ed esclusione ed entità madre.
 
@@ -552,6 +582,7 @@ Nel contratto del fornitore scegli quali entità lo usano. L'export del registro
 ## 1 dicembre 2026: regressione per rischio
 
 **Proponi la regressione.** Nella pagina di un ciclo di test Regia propone i casi da rieseguire, ognuno con un punteggio di rischio e i motivi:
+
 - verifica qualcosa cambiato in questa versione;
 - verifica lavoro passato che ha toccato gli stessi file;
 - è fallito di recente, o verifica bug aperti;
@@ -566,6 +597,7 @@ Spunti i casi e **Aggiungi al ciclo**. Funziona senza AI; con l'AI accesa l'ordi
 ## 1 dicembre 2026: casi di test proposti dall'AI e resa delle proposte
 
 **Casi di test dalla story.** La story ha il campo **Criteri di accettazione**, in Markdown. Nella scheda **Test** di una story, con l'AI accesa, **Proponi casi di test** prepara fino a sei casi nuovi:
+
 - li ricava dalla story, dai criteri, dai requisiti e dai bug collegati;
 - non ripete i casi che la verificano già;
 - ognuno ha precondizioni, passi (azione, risultato atteso, dati), il motivo e la confidenza.
@@ -573,6 +605,7 @@ Spunti i casi e **Aggiungi al ciclo**. Funziona senza AI; con l'AI accesa l'ordi
 Spunti quelli che vuoi, cambi il titolo se serve e **Crea i casi selezionati**: nascono nello spazio della story con i passi e la relazione «verifica». Gli altri si scartano. → [Gestione dei test](test-management.md#casi-di-test-proposti-dallai)
 
 **Resa delle proposte dell'AI.** In Configurazione → Consumo dell'AI, per ogni funzione e per gli ultimi 30, 90 o 365 giorni:
+
 - quante proposte sono nate e quante sono state accettate, modificate, scartate, lasciate in attesa o non riuscite;
 - il tasso di accettazione;
 - il costo per proposta accettata.
@@ -582,6 +615,7 @@ Spunti quelli che vuoi, cambi il titolo se serve e **Crea i casi selezionati**: 
 ## 28 novembre 2026: gestione dei test
 
 **Gestione dei test in Regia.** Per chi vuole lasciare ALM:
+
 - il piano dei test con cartelle e casi, ognuno con le precondizioni e i passi (azione, risultato atteso, dati), salvati in versioni;
 - i cicli su applicazione, versione, ambiente e numero di change, con chi esegue cosa;
 - l'esecuzione passo per passo, comoda anche dal telefono, e il bug aperto da un passo fallito già compilato;
@@ -595,6 +629,7 @@ Un caso si collega alla story, all'epic o al requisito che verifica, e nella lor
 ## 28 novembre 2026: revisione degli accessi
 
 **Revisione periodica degli accessi.** Con una campagna chi è responsabile conferma o revoca gli accessi a Regia (ruoli, gruppi, esterni) e alle applicazioni del catalogo. I conti delle applicazioni si importano da CSV o dall'API.
+
 - Le revoche seguono le regole di sempre: nessuno toglie ciò che non potrebbe dare.
 - Sui gruppi governati dall'IdP la revoca diventa una segnalazione da fare nell'IdP.
 - Sulle applicazioni la revoca si verifica da sola al primo import in cui il conto non c'è più.
@@ -610,6 +645,7 @@ Un caso si collega alla story, all'epic o al requisito che verifica, e nella lor
 **Accessi aziendali senza lavoro manuale.** Regia si collega al login aziendale (OIDC) e ne legge i gruppi. Ogni gruppo aziendale si collega a mano a un gruppo di Regia, così è sempre chiaro chi dà quali permessi. Con SCIM 2.0 utenti e gruppi si sincronizzano da soli: chi lascia l'azienda perde l'accesso anche qui. Gli esterni entrano senza ruoli finché qualcuno non glieli dà, e nessuno può assegnare permessi che non ha. → [Identità aziendale](corporate-identity.md)
 
 **Rilasci che si raccontano da soli.**
+
 - Ogni rilascio ha la sua pagina, con le novità e le correzioni che contiene, e le note di rilascio pronte da copiare. Con l'AI le puoi riscrivere in linguaggio da business.
 - Su richieste, epic e story compare «In produzione dal…», con la percentuale del lavoro già uscito.
 - Un commit con `fixes HL-12` chiude l'elemento passando dal suo processo, se lo accendi.
@@ -617,18 +653,21 @@ Un caso si collega alla story, all'epic o al requisito che verifica, e nella lor
 → [Rilasci](releases.md)
 
 **Certificazione del rilascio.** Una pagina per ogni change, a un indirizzo fisso da incollare nella change. Raccoglie:
+
 - la change, gli elementi e i test;
 - Sonar, le vulnerabilità e la decisione del gate.
 
 Si genera in versioni numerate con impronta, e diventa un'evidenza per l'audit. → [Rilasci](releases.md#certificazione-del-rilascio)
 
 **ServiceNow e ALM/Quality Center, in lettura.**
+
 - Da ServiceNow, incidenti e change entrano nelle metriche DORA, nel gate di rilascio e nella certificazione, con stato e approvazione della change.
 - Da ALM/Quality Center arrivano i test set e i difetti aperti della change. Una regola del gate può fermare un rilascio con test non superati.
 
 → [ServiceNow](devsecops-servicenow.md), [ALM/Quality Center](devsecops-alm.md)
 
 **Automazioni.** Le regole dei processi scattano anche quando cambia un campo, qualche giorno prima o dopo una data, oppure ogni giorno o ogni settimana. Possono:
+
 - impostare campi;
 - mandare notifiche;
 - commentare;
@@ -642,6 +681,7 @@ Ogni regola si legge come una frase, con l'anteprima di quanti elementi toccher�
 **Questionari precompilati dall'AI.** Nelle valutazioni l'AI propone le risposte e dice da dove le ha prese e quanto è sicura. Tu confermi, correggi o scarti. → [AI](ai.md)
 
 **Assistente più rapido.**
+
 - Risponde in pochi secondi invece che in oltre un minuto.
 - Formatta le risposte in modo leggibile e mostra subito la tua domanda nella conversazione.
 - Quando gli chiedi di aggiornare un elemento, può proporre anche assegnatario, responsabile, campi e fase.
@@ -657,12 +697,14 @@ Ogni regola si legge come una frase, con l'anteprima di quanti elementi toccher�
 **Server MCP.** I client AI esterni, per esempio quelli degli sviluppatori, interrogano Regia con il token della persona. → [Collegare i client MCP](ai-mcp.md)
 
 **Assistente nella scheda.**
+
 - Riassunto dell'elemento, «Cosa manca per decidere» e bozze di testo.
 - Quando crei una richiesta, cerca i duplicati e propone i campi.
 
 **Wiki personale.** Le tue pagine di appunti su progetti, comitati e decisioni, aggiornate in background dall'AI con quello che segui. Ogni modifica si può annullare.
 
 **Conformità assistita.**
+
 - Proposte di collegamento fra evidenze e controlli.
 - Bozze di policy e runbook.
 - Bozza della notifica DORA di un incidente.
@@ -676,6 +718,7 @@ Ogni regola si legge come una frase, con l'anteprima di quanti elementi toccher�
 ## 26 novembre 2026: progetti e un'interfaccia più leggera
 
 **Progetti.**
+
 - Il progetto sta sopra le epiche, con un piano a fasi e un Gantt con percorso critico e baseline.
 - Il lavoro si consegna in modo agile, a cascata o dal fornitore, con SAL e deliverable.
 - Ci sono change request e tolleranze, e la Panoramica del project manager.
@@ -683,11 +726,13 @@ Ogni regola si legge come una frase, con l'anteprima di quanti elementi toccher�
 **Commit collegati agli elementi.** Da GitHub e Gitea, con il blocco «Codice» nella scheda e il lead time DORA dal primo commit.
 
 **Un'interfaccia più semplice.**
+
 - Il menu dell'amministratore passa da circa 59 a 24 voci.
 - Le pagine principali hanno i colori dei moduli.
 - Il tema scuro è più riposante.
 
 **Lavoro di ogni giorno.**
+
 - Timesheet da approvare direttamente da «Da fare».
 - Ore importabili da CSV.
 - Board e backlog per ogni tipo di lavoro.

@@ -118,23 +118,27 @@ var TenantFrameworks = struct {
 
 // TenantIdpSettings descrive public.tenant_idp_settings.
 var TenantIdpSettings = struct {
-	TableName       string
-	TenantID        Column
-	Provisioning    Column
-	AllowedDomains  Column
-	GroupsClaim     Column
-	UpdatedAt       Column
-	UpdatedBy       Column
-	DepartmentClaim Column
+	TableName          string
+	TenantID           Column
+	Provisioning       Column
+	AllowedDomains     Column
+	GroupsClaim        Column
+	UpdatedAt          Column
+	UpdatedBy          Column
+	DepartmentClaim    Column
+	GroupsSeparator    Column
+	GroupsUnreadableAt Column
 }{
-	TableName:       "tenant_idp_settings",
-	TenantID:        Column{"tenant_id", "uuid", false},
-	Provisioning:    Column{"provisioning", "boolean", false},
-	AllowedDomains:  Column{"allowed_domains", "text[]", false},
-	GroupsClaim:     Column{"groups_claim", "text", false},
-	UpdatedAt:       Column{"updated_at", "timestamp with time zone", false},
-	UpdatedBy:       Column{"updated_by", "uuid", true},
-	DepartmentClaim: Column{"department_claim", "text", false},
+	TableName:          "tenant_idp_settings",
+	TenantID:           Column{"tenant_id", "uuid", false},
+	Provisioning:       Column{"provisioning", "boolean", false},
+	AllowedDomains:     Column{"allowed_domains", "text[]", false},
+	GroupsClaim:        Column{"groups_claim", "text", false},
+	UpdatedAt:          Column{"updated_at", "timestamp with time zone", false},
+	UpdatedBy:          Column{"updated_by", "uuid", true},
+	DepartmentClaim:    Column{"department_claim", "text", false},
+	GroupsSeparator:    Column{"groups_separator", "text", false},
+	GroupsUnreadableAt: Column{"groups_unreadable_at", "timestamp with time zone", true},
 }
 
 // TenantLanguage descrive public.tenant_language.

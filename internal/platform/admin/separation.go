@@ -32,7 +32,7 @@ func checkSeparation(ctx context.Context, tx pgx.Tx, roleID, memberID, groupID, 
 			return nil, &Error{Status: 422, Code: "validation.separation.blocked", Field: "role_id",
 				Msg: "i ruoli " + roles + " sono incompatibili per " + members + ": l'organizzazione non consente di assegnarli insieme",
 				// Params è per definizione una mappa: i valori variabili del messaggio per la traduzione.
-				Params: map[string]any{"roles": roles, "members": members, "can_override": true}}
+				Params: ErrorParams{"roles": roles, "members": members, "can_override": true}}
 		}
 		payload.SeparationOverride = override
 	}

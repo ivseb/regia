@@ -39,6 +39,29 @@ export default {
   "organization.source.notConnected":
     "L'accesso aziendale non è ancora collegato: puoi preparare il gruppo adesso, varrà dal primo accesso.",
   "organization.source.connect": "Collega l'accesso aziendale",
+  "organization.source.unit": "Sono le persone di un reparto",
+  "organization.source.unlink": "Scollega",
+  "organization.source.unlinkHelp": "Chi c'è adesso resta nel gruppo, e da lì in poi le persone si scelgono a mano.",
+  "organization.source.waiting":
+    "In attesa: la rubrica aziendale non ha ancora mandato un gruppo che si chiama «{name}». Se resta così dopo il collegamento, controlla che il nome sia scritto giusto.",
+  "organization.source.pick": "Gruppo aziendale",
+  "organization.source.choose": "Quale gruppo?",
+  "organization.source.nameHelp": "Scrivilo come lo chiama la rubrica aziendale.",
+  "organization.source.fromList": "Scegli dall'elenco",
+  "organization.source.notInList": "Non è nell'elenco: scrivo il nome",
+  "organization.source.unitName": "Reparto",
+  "organization.source.unitSub": "Anche chi sta nei reparti sotto",
+  "organization.source.useUnit": "Usa questo reparto",
+  "organization.source.unitLinked":
+    "Chi è nel reparto «{unit}» è anche qui. Per aggiungere o togliere qualcuno si cambia il reparto.",
+  "organization.source.unitLinkedSub":
+    "Chi è nel reparto «{unit}» o in quelli sotto è anche qui. Per aggiungere o togliere qualcuno si cambia il reparto.",
+  "organization.source.openUnit": "Apri il reparto",
+  "organization.source.unitDecides": "Chi mette una persona nel reparto le dà anche quello che può fare questo gruppo.",
+  "organization.source.joining": "Entrano: {names}.",
+  "organization.source.leaving": "Escono: {names}.",
+  "organization.source.nobodyJoins": "Per ora non entra nessun altro.",
+  "organization.source.andMore": { one: "{names} e un'altra persona", other: "{names} e altre {count} persone" },
   "organization.access.path": "configurazione / accesso e sicurezza",
   "organization.access.title": "Accesso e sicurezza",
   "organization.access.help":

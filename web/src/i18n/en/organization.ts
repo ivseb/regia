@@ -37,6 +37,30 @@ export default {
   "organization.source.notConnected":
     "Corporate sign-in is not connected yet: you can prepare the group now, it takes effect from the first sign-in.",
   "organization.source.connect": "Connect corporate sign-in",
+  "organization.source.unit": "They are the people of a department",
+  "organization.source.unlink": "Unlink",
+  "organization.source.unlinkHelp":
+    "The people here now stay in the group, and from then on people are chosen by hand.",
+  "organization.source.waiting":
+    "Waiting: the company directory has not sent a group called “{name}” yet. If it stays like this after connecting, check that the name is spelled correctly.",
+  "organization.source.pick": "Corporate group",
+  "organization.source.choose": "Which group?",
+  "organization.source.nameHelp": "Write it as the company directory calls it.",
+  "organization.source.fromList": "Choose from the list",
+  "organization.source.notInList": "Not in the list: I'll write the name",
+  "organization.source.unitName": "Department",
+  "organization.source.unitSub": "Also people in the departments below",
+  "organization.source.useUnit": "Use this department",
+  "organization.source.unitLinked":
+    "Whoever is in the department “{unit}” is also here. To add or remove someone, change the department.",
+  "organization.source.unitLinkedSub":
+    "Whoever is in the department “{unit}” or in those below it is also here. To add or remove someone, change the department.",
+  "organization.source.openUnit": "Open the department",
+  "organization.source.unitDecides": "Whoever puts a person in the department also gives them what this group can do.",
+  "organization.source.joining": "Joining: {names}.",
+  "organization.source.leaving": "Leaving: {names}.",
+  "organization.source.nobodyJoins": "Nobody else joins for now.",
+  "organization.source.andMore": { one: "{names} and one more person", other: "{names} and {count} more people" },
   "organization.access.path": "settings / access and security",
   "organization.access.title": "Access and security",
   "organization.access.help":

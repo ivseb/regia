@@ -117,6 +117,9 @@ select exists (select 1 from idp_group_mappings where group_id = sqlc.arg(group_
 -- name: AnyGroupIdPManaged :one
 select exists (select 1 from idp_group_mappings where group_id = any(sqlc.arg(group_ids)::uuid[]));
 
+-- name: AnyGroupUnitManaged :one
+select exists (select 1 from groups where id = any(sqlc.arg(group_ids)::uuid[]) and source_unit_id is not null);
+
 -- name: RoleAssignmentExists :one
 select exists (select 1 from role_assignments where role_id = sqlc.arg(role_id) and space_id is null and element_id is null and unit_id is null and discovery_id is null and config_kind is null
 	and member_id is not distinct from sqlc.narg(member_id)::uuid and group_id is not distinct from sqlc.narg(group_id)::uuid);

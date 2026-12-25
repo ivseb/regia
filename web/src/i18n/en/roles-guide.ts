@@ -23,7 +23,7 @@ export default {
   "roles.guide.desc.architect": "Manages the catalogue of applications, logical assets and teams, and works on items.",
   "roles.guide.desc.portfolio_manager": "Configures scorecards, ranking and governance bodies.",
   "roles.guide.desc.assessor":
-    "Member of a review team: reads, asks for clarifications and decides the reviews of their team.",
+    "Reads, asks for clarifications and records opinions. Which opinions a person gives depends on their department.",
   "roles.guide.desc.fields_admin": "Creates and edits custom fields.",
   "roles.guide.desc.release_gate": "For pipeline API tokens: reads the outcome of the release gate.",
   "roles.guide.desc.pipeline":

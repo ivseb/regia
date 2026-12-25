@@ -36,3 +36,6 @@ where ra.confirm_by < current_date and ra.revoked_at is null and (ra.expires_at 
 -- name: RevokeNotConfirmed :exec
 update role_assignments set expires_at = greatest(now(), valid_from), revoked_at = now(),
 	revoke_reason = 'not_confirmed', confirm_by = null where id = sqlc.arg(id);
+
+-- name: AdminMembers :many
+select m.id from members m where m.status = 'active' and org_holds(m.id, 'tenant.admin');

@@ -8,5 +8,11 @@ export default {
   "configHub.import.who.applications": "whoever manages the application catalog",
   "configHub.import.who.costs": "whoever manages finance",
   "configHub.import.who.organization": "whoever manages finance",
+  "configHub.import.who.groups": "whoever administers the organization",
+  "configHub.import.kind.groups": "Groups",
+  "configHub.import.help.groups":
+    "One group per row. Write roles by name, separated by a comma. Fill in only one column between corporate group and department, or none if you choose people by hand.",
+  "configHub.import.sampleGroup": "Sample group",
+  "configHub.import.sampleGroupUnit": "Group of a department",
   "configHub.import.ask": "If you need it, ask whoever administers the organization for the permission.",
 } satisfies Translation<typeof it>;

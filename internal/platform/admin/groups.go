@@ -43,11 +43,25 @@ type Group struct {
 	Name   string `json:"name"`
 	System bool   `json:"system"`
 	// IdPManaged: destinazione di una mappatura dell'IdP, appartenenza in sola lettura.
-	IdPManaged bool       `json:"idp_managed"`
-	Members    []Holder   `json:"members"`
-	Roles      []Holder   `json:"roles"`
-	Usage      GroupUsage `json:"usage"`
-	Created    time.Time  `json:"created_at"`
+	IdPManaged bool `json:"idp_managed"`
+	// Corporate: i gruppi aziendali da cui arrivano le persone.
+	Corporate []CorporateSource `json:"corporate"`
+	// Unit: l'unità da cui arrivano le persone, se il gruppo le prende dall'organigramma.
+	Unit    *GroupUnit `json:"unit"`
+	Members []Holder   `json:"members"`
+	Roles   []Holder   `json:"roles"`
+	// Suggested: ruoli proposti per i gruppi di partenza, finché non li hanno.
+	Suggested []SuggestedRole `json:"suggested_roles"`
+	Usage     GroupUsage      `json:"usage"`
+	Created   time.Time       `json:"created_at"`
+}
+
+// CorporateSource è un gruppo aziendale collegato a un gruppo di Regia.
+type CorporateSource struct {
+	MappingID string `json:"mapping_id"`
+	Name      string `json:"name"`
+	// Waiting: scritto a mano e mai arrivato dalla rubrica aziendale. Se resta così, il nome può essere sbagliato.
+	Waiting bool `json:"waiting"`
 }
 
 func scanUsage(procs, docs []byte, u *GroupUsage) {
@@ -66,7 +80,12 @@ func scanUsage(procs, docs []byte, u *GroupUsage) {
 func (s *Service) ListGroups(ctx context.Context, tenantID string) ([]Group, error) {
 	out := []Group{}
 	err := s.read(ctx, tenantID, func(tx pgx.Tx) error {
-		rows, err := rolesql.New(tx).ListGroups(ctx)
+		q := rolesql.New(tx)
+		rows, err := q.ListGroups(ctx)
+		if err != nil {
+			return err
+		}
+		roles, err := q.OrganizationRoles(ctx)
 		if err != nil {
 			return err
 		}
@@ -75,6 +94,11 @@ func (s *Service) ListGroups(ctx context.Context, tenantID string) ([]Group, err
 			g.Usage.Elements, g.Usage.Approvals = int(r.Elements), int(r.Approvals)
 			_ = json.Unmarshal(r.Members, &g.Members)
 			_ = json.Unmarshal(r.Roles, &g.Roles)
+			_ = json.Unmarshal(r.Corporate, &g.Corporate)
+			if r.UnitID != "" {
+				g.Unit = &GroupUnit{ID: r.UnitID, Name: r.UnitName, IncludeSub: r.UnitSub}
+			}
+			g.Suggested = suggestedRoles(r.Name, g.Roles, roles)
 			scanUsage(r.Processes, r.Documents, &g.Usage)
 			out = append(out, g)
 		}
@@ -121,15 +145,19 @@ func (s *Service) CreateGroup(ctx context.Context, a Actor, in GroupInput) (stri
 	}
 	id := db.NewID()
 	err := s.tx(ctx, a, func(tx pgx.Tx) error {
-		if err := rolesql.New(tx).InsertGroup(ctx, rolesql.InsertGroupParams{ID: id, Name: in.Name}); err != nil {
-			if isUnique(err) {
-				return invalid("name", "esiste già un gruppo con questo nome")
-			}
-			return err
-		}
-		return a.audit(ctx, tx, "group.create", "group", id, struct{}{})
+		return insertGroup(ctx, tx, a, id, in.Name)
 	})
 	return id, err
+}
+
+func insertGroup(ctx context.Context, tx pgx.Tx, a Actor, id, name string) error {
+	if err := rolesql.New(tx).InsertGroup(ctx, rolesql.InsertGroupParams{ID: id, Name: name}); err != nil {
+		if isUnique(err) {
+			return invalid("name", "esiste già un gruppo con questo nome")
+		}
+		return err
+	}
+	return a.audit(ctx, tx, "group.create", "group", id, struct{}{})
 }
 
 // UpdateGroup rinomina un gruppo. Un gruppo citato per nome dalle regole dei
@@ -218,7 +246,7 @@ func (s *Service) AddGroupMember(ctx context.Context, a Actor, groupID, memberID
 		if system {
 			return conflict("group.system", "«Tutti i membri» comprende già ogni membro")
 		}
-		if err := checkNotIdPManaged(ctx, tx, []string{groupID}); err != nil {
+		if err := checkManualGroups(ctx, tx, []string{groupID}); err != nil {
 			return err
 		}
 		if err := a.canGrantGroups(ctx, tx, []string{groupID}); err != nil {
@@ -261,7 +289,7 @@ func (s *Service) RemoveGroupMember(ctx context.Context, a Actor, groupID, membe
 		if system {
 			return conflict("group.system", "da «Tutti i membri» non si toglie nessuno: si sospende il membro")
 		}
-		if err := checkNotIdPManaged(ctx, tx, []string{groupID}); err != nil {
+		if err := checkManualGroups(ctx, tx, []string{groupID}); err != nil {
 			return err
 		}
 		if err := a.canGrantGroups(ctx, tx, []string{groupID}); err != nil {
@@ -285,8 +313,8 @@ func (s *Service) RemoveGroupMember(ctx context.Context, a Actor, groupID, membe
 var ErrIdPManaged = &Error{Status: 409, Code: "group.idp_managed",
 	Msg: "il gruppo è governato dall'IdP aziendale: l'appartenenza si cambia nell'IdP, non in Regia"}
 
-// checkNotIdPManaged rifiuta i gruppi che sono destinazione di una mappatura dell'IdP.
-func checkNotIdPManaged(ctx context.Context, tx pgx.Tx, groupIDs []string) error {
+// checkManualGroups rifiuta i gruppi la cui appartenenza non si cambia a mano: quelli dell'IdP e quelli di un'unità.
+func checkManualGroups(ctx context.Context, tx pgx.Tx, groupIDs []string) error {
 	if len(groupIDs) == 0 {
 		return nil
 	}
@@ -297,5 +325,5 @@ func checkNotIdPManaged(ctx context.Context, tx pgx.Tx, groupIDs []string) error
 	if managed {
 		return ErrIdPManaged
 	}
-	return nil
+	return checkNotUnitManaged(ctx, tx, groupIDs)
 }

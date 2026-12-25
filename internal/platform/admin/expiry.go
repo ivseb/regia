@@ -165,7 +165,7 @@ func (s *Service) SetGroupMemberExpiry(ctx context.Context, a Actor, groupID, me
 		if system {
 			return conflict("group.system", "«Tutti i membri» comprende ogni membro: la scadenza si mette al membro")
 		}
-		if err := checkNotIdPManaged(ctx, tx, []string{groupID}); err != nil {
+		if err := checkManualGroups(ctx, tx, []string{groupID}); err != nil {
 			return err
 		}
 		if err := a.canGrantGroups(ctx, tx, []string{groupID}); err != nil {

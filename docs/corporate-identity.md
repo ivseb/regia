@@ -44,12 +44,36 @@ Sulla stessa istanza possono stare più organizzazioni con lo stesso IdP. Ognuna
 
 I gruppi arrivano da una sola fonte per volta.
 - **Con un token SCIM attivo fa fede SCIM.** L'IdP aggiorna i gruppi appena cambiano, e il claim al login si ignora.
-- **Senza SCIM vale il claim dei gruppi dell'ID token**, letto a ogni accesso. Il nome del claim si imposta nella scheda; di solito è `groups`.
+- **Senza SCIM vale il claim dei gruppi dell'ID token**, letto a ogni accesso. Il campo si imposta nella scheda, in **Campo dei gruppi**; di solito è `groups`. Gli altri formati sono in [Dove stanno i gruppi](#dove-stanno-i-gruppi).
   - Il claim **presente** (anche vuoto) riallinea l'appartenenza ai gruppi governati: chi non è più nel gruppo dell'IdP ne esce.
   - Il claim **assente**, o spostato altrove dall'IdP perché troppo grande (l'«overage» di Entra ID), non cambia nulla.
+  - Il claim **illeggibile**, cioè presente ma in una forma che Regia non riconosce come elenco di gruppi, non cambia nulla. Chi amministra riceve un avviso e lo trova scritto nella scheda.
   - Senza SCIM la revoca arriva **all'accesso successivo**. Per le uscite immediate serve SCIM.
 
 I gruppi visti nel claim o arrivati da SCIM compaiono nella scheda, con il numero di persone e il gruppo di Regia che li usa. Il collegamento si fa nel gruppo di Regia: in **Organizzazione → Persone → Gruppi** aprilo e scegli **Arrivano da un gruppo aziendale**. Puoi scrivere l'identificativo esatto che usa l'IdP anche prima del primo accesso. Quando poi arriva da SCIM, il gruppo scritto a mano si adotta, e le mappature restano.
+
+Un gruppo scritto a mano resta **in attesa** finché la rubrica non ne manda uno con quel nome: se dopo il collegamento è ancora così, il nome non coincide. **Scollega** interrompe il legame e lascia nel gruppo le persone che ci sono.
+
+### Dove stanno i gruppi
+
+Ogni accesso aziendale manda i gruppi a modo suo. Nel **Campo dei gruppi** si scrive un nome oppure un percorso:
+
+| Che cosa arriva | Che cosa si scrive |
+|---|---|
+| `"groups": ["pmo", "rischi"]` | `groups` |
+| `"realm_access": {"roles": ["pmo", "rischi"]}` | `realm_access.roles` |
+| `"groups": [{"id": 7, "name": "pmo"}]` | `groups[].name` |
+| `"groups": "pmo,rischi"` | `groups`, e in **Come sono separati i gruppi** la virgola |
+
+Per non andare a tentativi c'è **Prova**: entri con il tuo account aziendale e Regia mostra i gruppi che riconosce. Se il campo non è quello giusto elenca gli altri campi possibili, con i valori che contengono: premi **Usa questo**, poi **Salva**. La prova non cambia la tua sessione né i tuoi gruppi, e di quello che arriva conserva solo i campi che sembrano elenchi di gruppi.
+
+### Persone da un reparto
+
+Un gruppo di Regia può prendere le persone anche da un reparto dell'organigramma, con o senza quelli sotto: nel gruppo scegli **Sono le persone di un reparto**. Prima di confermare si vede chi entra e chi esce. Chi gestisce il reparto decide così anche chi ha i permessi del gruppo; per questo non si può fare con un gruppo che amministra l'organizzazione.
+
+### Molti gruppi insieme
+
+**Gruppi → Importa da un file** legge un CSV con le colonne `gruppo;ruoli;gruppo aziendale;reparto`. L'anteprima dice riga per riga che cosa succede; finché una riga ha un errore non si importa niente. I gruppi che ci sono già si riconoscono dal nome e tengono i ruoli che hanno.
 
 La regola dell'ultimo amministratore vale anche per l'IdP. Se un riallineamento lascerebbe l'organizzazione senza amministratori attivi, non si applica: SCIM risponde 409, il login prosegue.
 

@@ -12,6 +12,7 @@ import (
 func (s *Server) idpRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/admin/idp/preview", shared.AdminSession(s.adminPreviewGroups))
 	mux.HandleFunc("GET /api/v1/admin/idp", shared.AdminOnly(s.adminIdP))
+	mux.HandleFunc("GET /api/v1/admin/idp/test", shared.AdminOnly(s.adminLastGroupsTest))
 	mux.HandleFunc("PUT /api/v1/admin/idp/settings", shared.AdminSession(s.adminSetIdP))
 	mux.HandleFunc("POST /api/v1/admin/idp/groups", shared.AdminSession(s.adminCreateIdPGroup))
 	mux.HandleFunc("DELETE /api/v1/admin/idp/groups/{id}", shared.AdminSession(s.adminDeleteIdPGroup))
@@ -153,4 +154,15 @@ func (s *Server) adminPreviewGroups(w http.ResponseWriter, r *http.Request, p *a
 	}
 	w.Header().Set("Cache-Control", "private, no-store")
 	shared.WriteJSON(w, http.StatusOK, out)
+}
+
+// adminLastGroupsTest restituisce la prova dell'accesso aziendale fatta da chi chiama nell'ultima ora: i gruppi riconosciuti e gli altri campi che si potrebbero usare.
+func (s *Server) adminLastGroupsTest(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	out, err := s.Administration.Admin.LastGroupsTest(r.Context(), p.TenantID, p.MemberID)
+	if err != nil {
+		s.AdminError(w, r, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	shared.WriteJSON(w, http.StatusOK, groupsTestResponse{Test: out})
 }

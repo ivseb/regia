@@ -30,6 +30,31 @@ func (q *Queries) DeleteGroup(ctx context.Context, id string) error {
 	return err
 }
 
+const deleteGroupMappings = `-- name: DeleteGroupMappings :exec
+delete from idp_group_mappings where group_id = $1::uuid
+`
+
+func (q *Queries) DeleteGroupMappings(ctx context.Context, groupID string) error {
+	_, err := q.db.Exec(ctx, deleteGroupMappings, groupID)
+	return err
+}
+
+const groupIDByName = `-- name: GroupIDByName :one
+select id, (system_kind is not null)::bool as system from groups where lower(name) = lower($1::text)
+`
+
+type GroupIDByNameRow struct {
+	ID     string
+	System bool
+}
+
+func (q *Queries) GroupIDByName(ctx context.Context, name string) (GroupIDByNameRow, error) {
+	row := q.db.QueryRow(ctx, groupIDByName, name)
+	var i GroupIDByNameRow
+	err := row.Scan(&i.ID, &i.System)
+	return i, err
+}
+
 const groupMemberExists = `-- name: GroupMemberExists :one
 select exists (select 1 from group_members where group_id = $1 and member_id = $2)
 `
@@ -44,6 +69,96 @@ func (q *Queries) GroupMemberExists(ctx context.Context, arg GroupMemberExistsPa
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const groupMemberIDs = `-- name: GroupMemberIDs :many
+select member_id from group_members where group_id = $1::uuid
+`
+
+func (q *Queries) GroupMemberIDs(ctx context.Context, groupID string) ([]string, error) {
+	rows, err := q.db.Query(ctx, groupMemberIDs, groupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var member_id string
+		if err := rows.Scan(&member_id); err != nil {
+			return nil, err
+		}
+		items = append(items, member_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const groupSource = `-- name: GroupSource :one
+select (g.system_kind is not null)::bool as system, coalesce(g.source_unit_id::text, '')::text as unit_id, g.source_unit_sub as unit_sub,
+  exists (select 1 from idp_group_mappings mp where mp.group_id = g.id) as corporate
+from groups g where g.id = $1 for update of g
+`
+
+type GroupSourceRow struct {
+	System    bool
+	UnitID    string
+	UnitSub   bool
+	Corporate bool
+}
+
+func (q *Queries) GroupSource(ctx context.Context, id string) (GroupSourceRow, error) {
+	row := q.db.QueryRow(ctx, groupSource, id)
+	var i GroupSourceRow
+	err := row.Scan(
+		&i.System,
+		&i.UnitID,
+		&i.UnitSub,
+		&i.Corporate,
+	)
+	return i, err
+}
+
+const groupUnitDiff = `-- name: GroupUnitDiff :many
+with next as (select member_id from group_unit_people(app_tenant(), $1::uuid, $2::boolean)),
+now as (select member_id from group_members where group_id = $3::uuid)
+select m.display_name as name, (n.member_id is not null)::bool as joins
+from next n full join now c on c.member_id = n.member_id join members m on m.id = coalesce(n.member_id, c.member_id)
+where n.member_id is null or c.member_id is null
+order by lower(m.display_name)
+`
+
+type GroupUnitDiffParams struct {
+	UnitID  string
+	UnitSub bool
+	GroupID string
+}
+
+type GroupUnitDiffRow struct {
+	Name  string
+	Joins *bool
+}
+
+// Chi entrerebbe nel gruppo e chi ne uscirebbe prendendo le persone da un'unità.
+func (q *Queries) GroupUnitDiff(ctx context.Context, arg GroupUnitDiffParams) ([]GroupUnitDiffRow, error) {
+	rows, err := q.db.Query(ctx, groupUnitDiff, arg.UnitID, arg.UnitSub, arg.GroupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GroupUnitDiffRow{}
+	for rows.Next() {
+		var i GroupUnitDiffRow
+		if err := rows.Scan(&i.Name, &i.Joins); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const groupUsage = `-- name: GroupUsage :one
@@ -119,6 +234,13 @@ func (q *Queries) InsertGroupMember(ctx context.Context, arg InsertGroupMemberPa
 const listGroups = `-- name: ListGroups :many
 select g.id, g.name, (g.system_kind is not null)::bool as system, g.created_at,
   exists (select 1 from idp_group_mappings mp where mp.group_id = g.id) as idp_managed,
+  -- In attesa: scritto a mano e mai arrivato dalla rubrica aziendale.
+  coalesce((select jsonb_agg(jsonb_build_object('mapping_id', mp.id, 'name', coalesce(nullif(ig.display_name, ''), ig.external_id),
+              'waiting', ig.source = 'manual' and not exists (select 1 from idp_group_members im where im.idp_group_id = ig.id))
+              order by lower(ig.external_id))
+            from idp_group_mappings mp join idp_groups ig on ig.tenant_id = mp.tenant_id and ig.id = mp.idp_group_id
+            where mp.group_id = g.id), '[]') as corporate,
+  coalesce(g.source_unit_id::text, '')::text as unit_id, coalesce(su.name, '')::text as unit_name, g.source_unit_sub as unit_sub,
   coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'name', m.display_name, 'status', m.status, 'assignment_id', '') order by lower(m.display_name))
             from group_members gm join members m on m.tenant_id = gm.tenant_id and m.id = gm.member_id
             where gm.group_id = g.id and m.status <> 'anonymized'), '[]') as members,
@@ -134,7 +256,7 @@ select g.id, g.name, (g.system_kind is not null)::bool as system, g.created_at,
   (select count(distinct sh.element_id) from role_assignments sh where sh.group_id = g.id and sh.element_id is not null) as elements,
   (select count(*) from approval_step_assignees asg join approval_steps st on st.tenant_id = asg.tenant_id and st.id = asg.step_id
    where asg.group_id = g.id and st.decision = 'pending') as approvals
-from groups g
+from groups g left join org_units su on su.tenant_id = g.tenant_id and su.id = g.source_unit_id
 order by g.system_kind is null, lower(g.name)
 `
 
@@ -144,6 +266,10 @@ type ListGroupsRow struct {
 	System     bool
 	CreatedAt  time.Time
 	IdpManaged bool
+	Corporate  []byte
+	UnitID     string
+	UnitName   string
+	UnitSub    bool
 	Members    []byte
 	Roles      []byte
 	Processes  []byte
@@ -167,6 +293,10 @@ func (q *Queries) ListGroups(ctx context.Context) ([]ListGroupsRow, error) {
 			&i.System,
 			&i.CreatedAt,
 			&i.IdpManaged,
+			&i.Corporate,
+			&i.UnitID,
+			&i.UnitName,
+			&i.UnitSub,
 			&i.Members,
 			&i.Roles,
 			&i.Processes,
@@ -174,6 +304,36 @@ func (q *Queries) ListGroups(ctx context.Context) ([]ListGroupsRow, error) {
 			&i.Elements,
 			&i.Approvals,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const organizationRoles = `-- name: OrganizationRoles :many
+select id, name, coalesce(key, '')::text as key from roles where 'org' = any(scopes) order by lower(name)
+`
+
+type OrganizationRolesRow struct {
+	ID   string
+	Name string
+	Key  string
+}
+
+func (q *Queries) OrganizationRoles(ctx context.Context) ([]OrganizationRolesRow, error) {
+	rows, err := q.db.Query(ctx, organizationRoles)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OrganizationRolesRow{}
+	for rows.Next() {
+		var i OrganizationRolesRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.Key); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -198,6 +358,33 @@ func (q *Queries) RenameGroup(ctx context.Context, arg RenameGroupParams) error 
 	return err
 }
 
+const roleHeldByUnitGroup = `-- name: RoleHeldByUnitGroup :one
+select exists (select 1 from role_assignments ra join groups g on g.tenant_id = ra.tenant_id and g.id = ra.group_id
+  where ra.role_id = $1::uuid and g.source_unit_id is not null)
+`
+
+func (q *Queries) RoleHeldByUnitGroup(ctx context.Context, roleID string) (bool, error) {
+	row := q.db.QueryRow(ctx, roleHeldByUnitGroup, roleID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const setGroupUnit = `-- name: SetGroupUnit :exec
+update groups set source_unit_id = $1::uuid, source_unit_sub = $2 where id = $3
+`
+
+type SetGroupUnitParams struct {
+	UnitID  *string
+	UnitSub bool
+	ID      string
+}
+
+func (q *Queries) SetGroupUnit(ctx context.Context, arg SetGroupUnitParams) error {
+	_, err := q.db.Exec(ctx, setGroupUnit, arg.UnitID, arg.UnitSub, arg.ID)
+	return err
+}
+
 const supplierMemberExists = `-- name: SupplierMemberExists :one
 select exists (select 1 from members where id = $1 and member_type = 'supplier')
 `
@@ -207,4 +394,26 @@ func (q *Queries) SupplierMemberExists(ctx context.Context, id string) (bool, er
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const syncUnitGroup = `-- name: SyncUnitGroup :exec
+select sync_unit_groups(app_tenant(), $1::uuid, null)
+`
+
+func (q *Queries) SyncUnitGroup(ctx context.Context, groupID string) error {
+	_, err := q.db.Exec(ctx, syncUnitGroup, groupID)
+	return err
+}
+
+const unitForGroup = `-- name: UnitForGroup :one
+select id::text as id from org_units where kind <> 'supplier' and not archived
+  and (id::text = $1::text or lower(code) = lower($1::text) or lower(name) = lower($1::text))
+order by (id::text = $1::text) desc, (lower(code) = lower($1::text)) desc, id limit 1
+`
+
+func (q *Queries) UnitForGroup(ctx context.Context, ref string) (string, error) {
+	row := q.db.QueryRow(ctx, unitForGroup, ref)
+	var id string
+	err := row.Scan(&id)
+	return id, err
 }

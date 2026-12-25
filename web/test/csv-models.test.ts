@@ -14,7 +14,7 @@ test("l'esempio delle applicazioni usa tipi di dati che l'import accetta", () =>
 });
 
 test("ogni riga d'esempio ha tante colonne quante le intestazioni", () => {
-  for (const kind of ["work", "applications", "costs", "organization"] as const) {
+  for (const kind of ["work", "applications", "costs", "organization", "groups"] as const) {
     const { header, rows } = csvModel(kind);
     for (const row of rows) assert.equal(row.length, header.length, kind);
   }

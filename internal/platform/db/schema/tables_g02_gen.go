@@ -44,19 +44,23 @@ var GroupMembers = struct {
 
 // Groups descrive public.groups.
 var Groups = struct {
-	TableName  string
-	TenantID   Column
-	ID         Column
-	Name       Column
-	SystemKind Column
-	CreatedAt  Column
+	TableName     string
+	TenantID      Column
+	ID            Column
+	Name          Column
+	SystemKind    Column
+	CreatedAt     Column
+	SourceUnitID  Column
+	SourceUnitSub Column
 }{
-	TableName:  "groups",
-	TenantID:   Column{"tenant_id", "uuid", false},
-	ID:         Column{"id", "uuid", false},
-	Name:       Column{"name", "text", false},
-	SystemKind: Column{"system_kind", "text", true},
-	CreatedAt:  Column{"created_at", "timestamp with time zone", false},
+	TableName:     "groups",
+	TenantID:      Column{"tenant_id", "uuid", false},
+	ID:            Column{"id", "uuid", false},
+	Name:          Column{"name", "text", false},
+	SystemKind:    Column{"system_kind", "text", true},
+	CreatedAt:     Column{"created_at", "timestamp with time zone", false},
+	SourceUnitID:  Column{"source_unit_id", "uuid", true},
+	SourceUnitSub: Column{"source_unit_sub", "boolean", false},
 }
 
 // GuidedDrafts descrive public.guided_drafts.

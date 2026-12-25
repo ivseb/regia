@@ -141,8 +141,10 @@ GET /api/v1/access/applications/{app}/history	core	inTenant	tenant-actor
 GET /api/v1/admin/emergency-access	core	adminOnly	tenant-admin
 GET /api/v1/admin/expiring	core	adminOnly	tenant-admin
 GET /api/v1/admin/groups	core	adminOnly	tenant-admin
+GET /api/v1/admin/groups/{id}/unit-preview	core	adminOnly	tenant-admin
 GET /api/v1/admin/idp	core	adminOnly	tenant-admin
 GET /api/v1/admin/idp/rules	core	adminOnly	tenant-admin
+GET /api/v1/admin/idp/test	core	adminOnly	tenant-admin
 GET /api/v1/admin/idp/unplaced	core	adminOnly	tenant-admin
 GET /api/v1/admin/impersonation/people	core	canSimulate	tenant-actor
 GET /api/v1/admin/members	core	adminOnly	tenant-admin
@@ -202,6 +204,7 @@ GET /api/v1/auth/oauth/requests/{id}	core	session	account
 GET /api/v1/auth/oidc/callback	core	s.oidcCallback	oidc-flow
 GET /api/v1/auth/oidc/config	core	s.oidcConfig	public
 GET /api/v1/auth/oidc/start	core	s.oidcStart	public
+GET /api/v1/auth/oidc/test	core	adminSession	tenant-admin
 GET /api/v1/auth/password-reset/{token}	core	s.resetInfo	one-time-token
 GET /api/v1/automation/runs	core	pa	tenant-actor
 GET /api/v1/automation/settings	core	pa	tenant-actor
@@ -907,6 +910,8 @@ POST /api/v1/access-reviews/{ref}/reassign	core	sessionTenant	tenant-actor
 POST /api/v1/access-reviews/{ref}/resolve	core	sessionTenant	tenant-actor
 POST /api/v1/access/applications/{app}/accounts	core	inTenant	tenant-actor
 POST /api/v1/admin/groups	core	adminSession	tenant-admin
+POST /api/v1/admin/groups/import/confirm	core	adminSession	tenant-admin
+POST /api/v1/admin/groups/import/preview	core	adminSession	tenant-admin
 POST /api/v1/admin/groups/{id}/members	core	adminSession	tenant-admin
 POST /api/v1/admin/idp/groups	core	adminSession	tenant-admin
 POST /api/v1/admin/idp/mappings	core	adminSession	tenant-admin
@@ -1032,9 +1037,9 @@ POST /api/v1/demand/campaigns/{id}/invites	demand	inTenant	tenant-actor
 POST /api/v1/demand/campaigns/{id}/open	demand	inTenant	tenant-actor
 POST /api/v1/demand/campaigns/{id}/workshop	demand	inTenant	tenant-actor
 POST /api/v1/demand/guides	demand	inTenant	tenant-actor
+POST /api/v1/demand/guides/file	demand	inTenant	tenant-actor
 POST /api/v1/demand/guides/{id}/suggest	demand	inTenant	tenant-actor
 POST /api/v1/demand/guides/{id}/talk	demand	inTenant	tenant-actor
-POST /api/v1/demand/guides/file	demand	inTenant	tenant-actor
 POST /api/v1/demand/requests	demand	inTenant	tenant-actor
 POST /api/v1/demand/requests/{ref}/ai-impacts	demand	inTenant	tenant-actor
 POST /api/v1/demand/requests/{ref}/ai-impacts/decide	demand	inTenant	tenant-actor
@@ -1558,6 +1563,7 @@ POST /scim/v2/Groups	core	s.scimAuth	scim
 POST /scim/v2/Users	core	s.scimAuth	scim
 PUT /api/v1/admin/emergency-access	core	adminSession	tenant-admin
 PUT /api/v1/admin/groups/{id}/members/{member}/expiry	core	adminSession	tenant-admin
+PUT /api/v1/admin/groups/{id}/unit	core	adminSession	tenant-admin
 PUT /api/v1/admin/idp/settings	core	adminSession	tenant-admin
 PUT /api/v1/admin/members/{id}/expiry	core	adminSession	tenant-admin
 PUT /api/v1/admin/role-assignments/{id}/expiry	core	adminSession	tenant-admin

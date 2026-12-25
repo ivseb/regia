@@ -1,9 +1,9 @@
-// Modelli CSV scaricabili per gli import (applicazioni, costi, lavoro, organizzazione): le
+// Modelli CSV scaricabili per gli import (applicazioni, costi, lavoro, organizzazione, gruppi): le
 // intestazioni sono quelle che l'import riconosce, con una riga d'esempio. Punto e virgola e
 // BOM, così Excel lo apre bene. Funzioni pure per il testo; il download è nel browser.
 import { tr } from "../i18n/core.ts";
 
-export type CsvKind = "work" | "applications" | "costs" | "organization";
+export type CsvKind = "work" | "applications" | "costs" | "organization" | "groups";
 
 export type CsvModel = { file: string; header: string[]; rows: string[][] };
 
@@ -82,6 +82,16 @@ export function csvModel(kind: CsvKind): CsvModel {
         // i18n-ok: intestazioni del file
         header: ["nome", "codice", "padre", "tipo", "responsabile", "referente"],
         rows: [[tr("configHub.import.sampleUnit"), "AREA-1", "", "area", "", ""]],
+      };
+    case "groups":
+      return {
+        file: "modello-gruppi.csv",
+        // i18n-ok: intestazioni del file
+        header: ["gruppo", "ruoli", "gruppo aziendale", "reparto"],
+        rows: [
+          [tr("configHub.import.sampleGroup"), "Editor, Tester", "regia-test", ""],
+          [tr("configHub.import.sampleGroupUnit"), "Editor", "", tr("configHub.import.sampleUnit")],
+        ],
       };
     case "work":
       return {

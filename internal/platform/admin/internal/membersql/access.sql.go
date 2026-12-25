@@ -169,6 +169,17 @@ func (q *Queries) AnyGroupIdPManaged(ctx context.Context, groupIds []string) (bo
 	return exists, err
 }
 
+const anyGroupUnitManaged = `-- name: AnyGroupUnitManaged :one
+select exists (select 1 from groups where id = any($1::uuid[]) and source_unit_id is not null)
+`
+
+func (q *Queries) AnyGroupUnitManaged(ctx context.Context, groupIds []string) (bool, error) {
+	row := q.db.QueryRow(ctx, anyGroupUnitManaged, groupIds)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const assignmentToRevoke = `-- name: AssignmentToRevoke :one
 select ra.role_id, ra.member_id, ra.group_id, r.permissions from role_assignments ra
 join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id where ra.id = $1 and ra.element_id is null and ra.discovery_id is null and ra.config_kind is null for update of ra

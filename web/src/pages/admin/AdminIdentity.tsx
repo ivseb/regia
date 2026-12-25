@@ -4,15 +4,17 @@
 // internal/platform/admin/idp.go; guida in docs/corporate-identity.md.
 import { AdminGroupPreview } from "./AdminGroupPreview";
 import { RulesSection } from "./IdentityRules";
+import { IdentitySettings } from "./IdentitySettings";
 import { UnplacedSection } from "./IdentityUnplaced";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { idpApi, type IdPGroup, type IdPSettings } from "../../api/adminApi";
+import { idpApi, type IdPGroup } from "../../api/adminApi";
 import { ErrorNote, SectionTitle, ago, useSingleSubmission } from "../../components/ui";
 import { ConfirmButton, CopyBox, MutError, Tag } from "../../components/adminUi";
 import { useT } from "../../i18n/react";
 import { tr } from "../../i18n/core";
+import { fmtDate } from "../../i18n/format";
 
 const SOURCE: Record<IdPGroup["source"], string> = {
   get scim() {
@@ -46,6 +48,11 @@ export function IdentityTab() {
     <div className="flex max-w-[860px] flex-col gap-7 px-4 py-4 md:px-7">
       <p className="m-0 text-muted">{t("identity.intro")}</p>
       {!x.oidc.enabled && <p className="m-0 border-l-2 border-flag pl-3 text-[12.5px]">{t("identity.oidcOff")}</p>}
+      {x.settings.groups_unreadable_at && !x.scim_active && (
+        <p className="m-0 border-l-2 border-danger pl-3" role="alert">
+          {t("identity.trial.unreadableSince", { date: fmtDate(x.settings.groups_unreadable_at) })}
+        </p>
+      )}
       {x.all_members_roles.length > 0 && (
         <p className="m-0 border-l-2 border-danger pl-3 text-[12.5px]" role="note">
           {t("identity.allMembersWarning", { roles: x.all_members_roles.join(", ") })}
@@ -59,91 +66,13 @@ export function IdentityTab() {
           </Link>
         </p>
       )}
-      <SettingsSection settings={x.settings} onSaved={refresh} />
+      <IdentitySettings settings={x.settings} canTry={x.oidc.enabled && !x.scim_active} onSaved={refresh} />
       <GroupsSection groups={x.groups} scimActive={x.scim_active} claim={x.settings.groups_claim} onChange={refresh} />
       <RulesSection groups={x.groups} />
       <UnplacedSection />
       <ScimSection baseURL={x.scim_base_url} tokens={x.scim_tokens} onChange={refresh} />
       <AdminGroupPreview mappings={x.groups} />
     </div>
-  );
-}
-
-function SettingsSection({ settings, onSaved }: { settings: IdPSettings; onSaved: () => void }) {
-  const t = useT();
-  const [on, setOn] = useState(settings.provisioning);
-  const [domains, setDomains] = useState(settings.allowed_domains.join("\n"));
-  const [claim, setClaim] = useState(settings.groups_claim);
-  const [department, setDepartment] = useState(settings.department_claim);
-  useEffect(() => {
-    setDepartment(settings.department_claim);
-    setOn(settings.provisioning);
-    setDomains(settings.allowed_domains.join("\n"));
-    setClaim(settings.groups_claim);
-  }, [settings]);
-  const save = useMutation({
-    mutationFn: () =>
-      idpApi.setSettings({
-        provisioning: on,
-        groups_claim: claim.trim(),
-        department_claim: department.trim(),
-        allowed_domains: domains
-          .split(/[\s,;]+/)
-          .map((d) => d.trim())
-          .filter(Boolean),
-      }),
-    onSuccess: onSaved,
-  });
-  return (
-    <section className="flex flex-col gap-3">
-      <SectionTitle>{t("identity.firstLogin")}</SectionTitle>
-      <label className="flex items-start gap-2">
-        <input type="checkbox" className="mt-0.5" checked={on} onChange={(e) => setOn(e.target.checked)} />
-        <span>
-          <span className="font-medium">{t("identity.provisioning")}</span>
-          <span className="block text-[12.5px] text-muted">{t("identity.provisioningHelp")}</span>
-        </span>
-      </label>
-      <label className="flex flex-col gap-1">
-        <span className="label">{t("identity.domains")}</span>
-        <textarea
-          className="field min-h-[72px] font-mono text-[12.5px]"
-          value={domains}
-          onChange={(e) => setDomains(e.target.value)}
-          placeholder={t("identity.domainsPlaceholder")}
-        />
-        <span className="text-[12px] text-muted">{t("identity.domainsHelp")}</span>
-      </label>
-      <label className="flex flex-col gap-1">
-        <span className="label">{t("identity.claim")}</span>
-        <input
-          className="field max-w-xs font-mono text-[12.5px]"
-          value={claim}
-          onChange={(e) => setClaim(e.target.value)}
-        />
-        <span className="text-[12px] text-muted">{t("identity.claimHelp")}</span>
-      </label>
-      <label className="flex flex-col gap-1">
-        <span className="label">{t("identity.department.claim")}</span>
-        <input
-          className="field max-w-xs font-mono text-[12.5px]"
-          value={department}
-          onChange={(e) => setDepartment(e.target.value)}
-        />
-        <span className="text-[12px] text-muted">{t("identity.department.claimHelp")}</span>
-      </label>
-      <ErrorNote error={save.error} />
-      {save.isSuccess && (
-        <p className="m-0 text-ok" role="status">
-          {t("identity.saved")}
-        </p>
-      )}
-      <div>
-        <button className="btn btn-primary" disabled={save.isPending} onClick={() => save.mutate()}>
-          {t("settings.common.salva")}
-        </button>
-      </div>
-    </section>
   );
 }
 

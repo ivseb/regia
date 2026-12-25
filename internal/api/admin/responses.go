@@ -98,3 +98,8 @@ type unplacedResponse struct {
 type simulablePeopleResponse struct {
 	Items []simulatePerson `json:"items"`
 }
+
+// groupsTestResponse porta l'ultima prova dell'accesso aziendale; nullo se non ce n'è una recente.
+type groupsTestResponse struct {
+	Test *admin.GroupsTest `json:"test"`
+}

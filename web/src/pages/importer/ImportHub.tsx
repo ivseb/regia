@@ -1,6 +1,6 @@
 // Configurazione → Import (quasi vittoria «import unificati»): una sola
 // pagina per portare dati dentro Regia. Si sceglie che cosa si importa (lavoro da Jira,
-// YouTrack e CSV; applicazioni; costi; organizzazione) e ognuno ha il suo modello CSV da
+// YouTrack e CSV; applicazioni; costi; organizzazione; gruppi) e ognuno ha il suo modello CSV da
 // scaricare. Le procedure sono quelle già esistenti, qui raccolte.
 import { useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -11,6 +11,7 @@ import { ErrorNote, Loading, SectionTitle } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { Trans } from "../../i18n/Trans";
 import { ImportPage } from "./Import";
+import { GroupImport } from "../admin/GroupImport";
 import { OrgImport } from "../organization/OrgImport";
 import { ImportTab as CostsImport } from "../finance/Finance";
 import { csvModel, downloadCsv, type CsvKind } from "../../configHub/csvModels";
@@ -61,6 +62,11 @@ export function ImportHub({ cosa, runId }: { cosa?: ImportWhat; runId?: string }
       {current === "organization" && (
         <div className="px-4 pb-12 md:px-7">
           <OrgImport />
+        </div>
+      )}
+      {current === "groups" && (
+        <div className="px-4 pb-12 md:px-7">
+          <GroupImport />
         </div>
       )}
     </>

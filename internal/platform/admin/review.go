@@ -107,7 +107,7 @@ func RemoveFromGroup(ctx context.Context, tx pgx.Tx, a Actor, groupID, memberID 
 		if system {
 			return conflict("group.system", "da «Tutti i membri» non si toglie nessuno: si sospende il membro")
 		}
-		if err := checkNotIdPManaged(ctx, tx, []string{groupID}); err != nil {
+		if err := checkManualGroups(ctx, tx, []string{groupID}); err != nil {
 			return err
 		}
 		if err := a.canGrantGroups(ctx, tx, []string{groupID}); err != nil {

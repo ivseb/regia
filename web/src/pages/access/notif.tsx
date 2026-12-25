@@ -52,6 +52,8 @@ export function AccessDescribe({ p }: { p: Record<string, unknown> }) {
           })}
         </>
       );
+    case "groups_unreadable":
+      return <>{t("identity.trial.notif")}</>;
     case "assignment_lapsed":
       return <>{t("identity.notif.lapsed", { member: str(p.member), role: str(p.role), unit: str(p.unit) })}</>;
     case "expiry_soon":
@@ -95,6 +97,13 @@ export function AccessNotifLink({
         className={className}
         onClick={onClick}
       >
+        {children}
+      </Link>
+    );
+  }
+  if (ev === "groups_unreadable") {
+    return (
+      <Link to="/settings/access" search={{ tab: "identity" }} className={className} onClick={onClick}>
         {children}
       </Link>
     );

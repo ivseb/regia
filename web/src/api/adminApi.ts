@@ -1,6 +1,7 @@
 // API di Persone e accessi, Registro di audit, MFA, link monouso e webhook (piano, passo 15).
 // Rispecchia internal/api/admin.go, mfa.go, webhooks.go.
 import { call, q } from "./";
+import { queryString } from "../http";
 import type { SeparationWarning } from "./separationApi";
 
 type AccessDecision = { allowed: boolean; reason: string; detail?: string };
@@ -104,10 +105,38 @@ export type AdminGroup = {
   system: boolean;
   /** Destinazione di una mappatura dell'IdP: l'appartenenza la decide l'IdP. */
   idp_managed: boolean;
+  /** Gruppi aziendali da cui arrivano le persone; waiting: scritto a mano e mai arrivato dalla rubrica. */
+  corporate: { mapping_id: string; name: string; waiting: boolean }[];
+  /** Reparto (o altra unità) da cui arrivano le persone. */
+  unit: { id: string; name: string; include_sub: boolean } | null;
   members: Holder[];
   roles: Holder[];
+  /** Ruoli proposti per i gruppi di partenza, finché non li hanno. */
+  suggested_roles: { id: string; name: string; key: string }[];
   usage: GroupUsage;
   created_at: string;
+};
+export type GroupUnitChange = { joining: string[]; leaving: string[] };
+export type GroupImportRow = {
+  line: number;
+  group: string;
+  action: "create" | "update" | "unchanged" | "error";
+  /** Ruoli, gruppo aziendale e reparto: solo ciò che la riga aggiunge o cambia. */
+  roles: string[];
+  corporate: string;
+  unit: string;
+  /** Quante persone escono perché cambia la provenienza. */
+  leaving: number;
+  error: { code: string; message: string; params: Record<string, string | number> | null } | null;
+};
+export type GroupImportReport = {
+  sha256: string;
+  rows: GroupImportRow[];
+  create: number;
+  update: number;
+  unchanged: number;
+  errors: number;
+  applied: boolean;
 };
 /** Che cosa un ruolo sugli oggetti può fare e chi lo nomina (engine.RoleCaps). */
 export type RoleCapabilities = {
@@ -260,6 +289,15 @@ export const adminApi = {
   addToGroup: (id: string, member_id: string) => call<void>("POST", `/admin/groups/${q(id)}/members`, { member_id }),
   removeFromGroup: (id: string, member: string) => call<void>("DELETE", `/admin/groups/${q(id)}/members/${q(member)}`),
 
+  /** unit_id vuoto = di nuovo a mano: chi c'è resta. */
+  setGroupUnit: (id: string, unit_id: string, include_sub: boolean) =>
+    call<void>("PUT", `/admin/groups/${q(id)}/unit`, { unit_id, include_sub }),
+  previewGroupUnit: (id: string, unit_id: string, include_sub: boolean) =>
+    call<GroupUnitChange>("GET", `/admin/groups/${q(id)}/unit-preview${queryString({ unit_id, include_sub })}`),
+  groupImportPreview: (csv: string) => call<GroupImportReport>("POST", "/admin/groups/import/preview", { csv }),
+  groupImportConfirm: (csv: string, sha256: string) =>
+    call<GroupImportReport>("POST", "/admin/groups/import/confirm", { csv, sha256 }),
+
   stakeholderRoles: () => call<{ items: StakeholderRole[]; body_kinds: string[] }>("GET", "/admin/stakeholder-roles"),
   setStakeholderRoleCapabilities: (id: string, c: RoleCapabilities) =>
     call<void>("PUT", `/admin/stakeholder-roles/${q(id)}/capabilities`, c),
@@ -388,7 +426,12 @@ export function absoluteLink(l: OneTimeLink): string {
 export type IdPSettings = {
   provisioning: boolean;
   allowed_domains: string[];
+  /** Dove stanno i gruppi nell'ID token: nome o percorso («realm_access.roles», «groups[].name»). */
   groups_claim: string;
+  /** Divide i gruppi quando arrivano in un testo solo; vuoto = arrivano in un elenco. */
+  groups_separator: string;
+  /** Da quando i gruppi arrivano in una forma che Regia non sa leggere (lo scrive il server). */
+  groups_unreadable_at?: string | null;
   /** Claim OIDC con il reparto della persona; vuoto = spento. */
   department_claim: string;
   updated_at?: string | null;
@@ -415,6 +458,18 @@ export type IdPOverview = {
   only_viewer: number;
 };
 
+/** L'ultima prova dell'accesso aziendale: i gruppi letti con le impostazioni salvate e gli altri campi possibili. */
+export type GroupsTest = {
+  at: string;
+  /** Perché l'accesso non è riuscito; vuoto = riuscito. */
+  problem: "" | "denied" | "unavailable" | "invalid";
+  account: string;
+  claim: string;
+  separator: string;
+  status: "" | "read" | "absent" | "unreadable";
+  groups: string[];
+  candidates: { path: string; separator: string; values: string[] }[];
+};
 type GroupState = { memberships: string[]; permissions: string[]; sources: string[]; object_roles: string[] };
 export const idpApi = {
   preview: (member_id: string, from: string, to: string) =>
@@ -424,6 +479,7 @@ export const idpApi = {
       to,
     }),
   overview: () => call<IdPOverview>("GET", "/admin/idp"),
+  lastTest: () => call<{ test: GroupsTest | null }>("GET", "/admin/idp/test"),
   setSettings: (s: IdPSettings) => call<void>("PUT", "/admin/idp/settings", s),
   createGroup: (external_id: string, display_name: string) =>
     call<{ id: string }>("POST", "/admin/idp/groups", { external_id, display_name }),

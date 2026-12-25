@@ -1,4 +1,5 @@
 // Persone → Gruppi: l'elenco, con la scheda del gruppo scelto accanto.
+import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { adminApi, type AdminGroup } from "../../api/adminApi";
 import { SidePanel, Tag } from "../../components/adminUi";
@@ -17,6 +18,22 @@ function usageText(u: AdminGroup["usage"]): string[] {
   return out;
 }
 
+/** Da dove arrivano le persone, in poche parole. */
+function SourceText({ group }: { group: AdminGroup }) {
+  const t = useT();
+  if (group.unit)
+    return (
+      <>{t(group.unit.include_sub ? "groups.list.fromUnitSub" : "groups.list.fromUnit", { unit: group.unit.name })}</>
+    );
+  if (group.corporate.length === 0) return <>{t("groups.list.manual")}</>;
+  return (
+    <>
+      {t("groups.list.fromCorporate", { names: group.corporate.map((c) => c.name).join(", ") })}
+      {group.corporate.some((c) => c.waiting) && <span className="text-flag"> {t("groups.list.waiting")}</span>}
+    </>
+  );
+}
+
 export function GroupsTab({ selected, onSelect }: { selected?: string; onSelect: (id?: string) => void }) {
   const t = useT();
   const groups = useQuery({ queryKey: ["admin-groups"], queryFn: adminApi.groups });
@@ -26,7 +43,10 @@ export function GroupsTab({ selected, onSelect }: { selected?: string; onSelect:
   return (
     <>
       <div className="flex flex-wrap items-center gap-3 border-b border-hair px-4 py-3 md:px-7">
-        <p className="m-0 max-w-[620px] flex-1 text-muted">{t("settings.admin.groupsReceive")}</p>
+        <p className="m-0 max-w-[620px] flex-[1_1_320px] text-muted">{t("settings.admin.groupsReceive")}</p>
+        <Link to="/settings/import" search={{ what: "groups" }} className="btn no-underline">
+          {t("groups.list.import")}
+        </Link>
         <button className="btn btn-primary" onClick={() => onSelect(NEW)}>
           {t("settings.admin.newGroup")}
         </button>
@@ -54,12 +74,17 @@ export function GroupsTab({ selected, onSelect }: { selected?: string; onSelect:
                       )}
                     </span>
                   </button>
-                  {(g.roles.length > 0 || used.length > 0) && (
+                  <span className="block text-[12.5px]">
+                    {g.roles.length > 0 ? (
+                      t("settings.admin.rolesList", { list: g.roles.map((r) => r.name).join(", ") })
+                    ) : (
+                      <span className={g.system ? "text-muted" : "text-flag"}>{t("groups.list.noRoles")}</span>
+                    )}
+                  </span>
+                  {(!g.system || used.length > 0) && (
                     <span className="block text-[12px] text-muted">
-                      {g.roles.length > 0 && (
-                        <>{t("settings.admin.rolesList", { list: g.roles.map((r) => r.name).join(", ") })}</>
-                      )}
-                      {g.roles.length > 0 && used.length > 0 && " · "}
+                      {!g.system && <SourceText group={g} />}
+                      {!g.system && used.length > 0 && " · "}
                       {used.length > 0 && <>{t("settings.admin.usedInList", { list: used.join(", ") })}</>}
                     </span>
                   )}

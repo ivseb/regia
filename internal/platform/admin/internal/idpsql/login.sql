@@ -11,7 +11,7 @@ update scim_tokens set revoked_at = now() where id = sqlc.arg(id) and revoked_at
 select tenant_id::uuid as tenant_id, token_id::uuid as token_id from scim_token_use(sqlc.arg(token_hash)::bytea);
 
 -- name: ProvisioningTargets :many
-select tenant_id::uuid as tenant_id, allowed_domains, groups_claim::text as groups_claim, mapped_keys from idp_provisioning_targets();
+select tenant_id::uuid as tenant_id, allowed_domains, groups_claim::text as groups_claim, groups_separator::text as groups_separator, mapped_keys from idp_provisioning_targets();
 
 -- name: ActiveAccountMemberships :many
 select tenant_id::uuid as tenant_id, member_id::uuid as member_id from account_memberships(sqlc.arg(account_id)::uuid) where status = 'active';
@@ -32,8 +32,8 @@ update members set idp_department = nullif(sqlc.arg(department)::text, '') where
 
 -- name: InsertSeenIdPGroups :exec
 insert into idp_groups (tenant_id, external_id, display_name, source)
-select app_tenant(), v, v, 'oidc' from unnest(sqlc.arg(names)::text[]) v
-on conflict (tenant_id, lower(external_id)) do nothing;
+select distinct on (lower(v)) app_tenant(), v, v, 'oidc' from unnest(sqlc.arg(names)::text[]) v
+on conflict (tenant_id, lower(external_id)) do update set source = 'oidc', updated_at = now() where idp_groups.source = 'manual';
 
 -- name: DeleteStaleIdPMemberships :execrows
 delete from idp_group_members m using idp_groups g

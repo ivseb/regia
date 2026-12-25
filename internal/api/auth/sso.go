@@ -42,6 +42,9 @@ type oidcState struct {
 	Verifier string `json:"v"`
 	Next     string `json:"r"`
 	Expires  int64  `json:"e"`
+	// Tenant e Member: chi amministra sta provando l'accesso aziendale. Il giro non apre una sessione.
+	Tenant string `json:"t,omitempty"`
+	Member string `json:"m,omitempty"`
 }
 
 func (s *Server) sealState(st oidcState) (string, error) {
@@ -103,12 +106,17 @@ func (s *Server) oidcStart(w http.ResponseWriter, r *http.Request) {
 		shared.WriteProblem(w, r, http.StatusNotFound, "auth.oidc_disabled", "accesso unico non configurato")
 		return
 	}
-	st := oidcState{State: randomString(), Nonce: randomString(), Verifier: auth.NewPKCEVerifier(),
-		Next: safeNext(r.URL.Query().Get("next")), Expires: time.Now().Add(oidcFlowTTL).Unix()}
+	s.oidcRedirect(w, r, oidcState{Next: safeNext(r.URL.Query().Get("next"))}, func(code string) { s.oidcFail(w, r, code) })
+}
+
+// oidcRedirect completa lo stato del giro, lo firma nel cookie e manda al provider di identità.
+func (s *Server) oidcRedirect(w http.ResponseWriter, r *http.Request, st oidcState, fail func(code string)) {
+	st.State, st.Nonce, st.Verifier = randomString(), randomString(), auth.NewPKCEVerifier()
+	st.Expires = time.Now().Add(oidcFlowTTL).Unix()
 	target, err := s.OIDC.AuthURL(r.Context(), st.State, st.Nonce, st.Verifier)
 	if err != nil {
 		s.Log.Warn("oidc: avvio non riuscito", "error", err, "request_id", shared.RequestID(r.Context()))
-		s.oidcFail(w, r, "unavailable")
+		fail("unavailable")
 		return
 	}
 	v, err := s.sealState(st)
@@ -143,19 +151,13 @@ func (s *Server) oidcCallback(w http.ResponseWriter, r *http.Request) {
 		s.oidcFail(w, r, "state")
 		return
 	}
-	if e := q.Get("error"); e != "" {
-		s.Log.Info("oidc: accesso annullato dal provider", "error", e, "request_id", shared.RequestID(r.Context()))
-		s.oidcFail(w, r, "denied")
+	id, problem := s.oidcIdentity(r, st)
+	if st.Member != "" {
+		s.oidcTestDone(w, r, st, id, problem)
 		return
 	}
-	id, err := s.OIDC.Exchange(r.Context(), q.Get("code"), st.Verifier, st.Nonce)
-	if err != nil {
-		s.Log.Warn("oidc: risposta rifiutata", "error", err, "request_id", shared.RequestID(r.Context()))
-		if errors.Is(err, auth.ErrOIDCUnavailable) {
-			s.oidcFail(w, r, "unavailable")
-		} else {
-			s.oidcFail(w, r, "invalid")
-		}
+	if problem != "" {
+		s.oidcFail(w, r, problem)
 		return
 	}
 	token, err := s.Auth.LoginOIDC(r.Context(), id, shared.ClientIP(r), r.UserAgent())
@@ -183,6 +185,24 @@ func (s *Server) oidcCallback(w http.ResponseWriter, r *http.Request) {
 		MaxAge: int(s.SessionTTL.Seconds()),
 	})
 	http.Redirect(w, r, st.Next, http.StatusSeeOther)
+}
+
+// oidcIdentity legge la risposta del provider: l'identità, oppure il codice di ciò che non è andato.
+func (s *Server) oidcIdentity(r *http.Request, st oidcState) (*auth.Identity, string) {
+	q := r.URL.Query()
+	if e := q.Get("error"); e != "" {
+		s.Log.Info("oidc: accesso annullato dal provider", "error", e, "request_id", shared.RequestID(r.Context()))
+		return nil, "denied"
+	}
+	id, err := s.OIDC.Exchange(r.Context(), q.Get("code"), st.Verifier, st.Nonce)
+	if err != nil {
+		s.Log.Warn("oidc: risposta rifiutata", "error", err, "request_id", shared.RequestID(r.Context()))
+		if errors.Is(err, auth.ErrOIDCUnavailable) {
+			return nil, "unavailable"
+		}
+		return nil, "invalid"
+	}
+	return id, ""
 }
 
 // oidcFail torna alla pagina di accesso con un codice che l'interfaccia traduce in un messaggio.

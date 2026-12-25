@@ -62,6 +62,24 @@ func (q *Queries) AllMembersRoleNames(ctx context.Context) ([]string, error) {
 	return column_1, err
 }
 
+const clearGroupUnit = `-- name: ClearGroupUnit :exec
+update groups set source_unit_id = null, source_unit_sub = false where id = $1 and source_unit_id is not null
+`
+
+func (q *Queries) ClearGroupUnit(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, clearGroupUnit, id)
+	return err
+}
+
+const clearGroupsUnreadable = `-- name: ClearGroupsUnreadable :exec
+update tenant_idp_settings set groups_unreadable_at = null where groups_unreadable_at is not null
+`
+
+func (q *Queries) ClearGroupsUnreadable(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, clearGroupsUnreadable)
+	return err
+}
+
 const countOnlyViewers = `-- name: CountOnlyViewers :one
 select count(*) from members m where m.status in ('active', 'invited')
 and exists (select 1 from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
@@ -116,6 +134,34 @@ func (q *Queries) GroupIsSystem(ctx context.Context, id string) (bool, error) {
 	var system bool
 	err := row.Scan(&system)
 	return system, err
+}
+
+const groupMappedTo = `-- name: GroupMappedTo :one
+select exists (select 1 from idp_group_mappings where group_id = $1::uuid and idp_group_id = $2::uuid)
+`
+
+type GroupMappedToParams struct {
+	GroupID    string
+	IdpGroupID string
+}
+
+func (q *Queries) GroupMappedTo(ctx context.Context, arg GroupMappedToParams) (bool, error) {
+	row := q.db.QueryRow(ctx, groupMappedTo, arg.GroupID, arg.IdpGroupID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const idPGroupIDByName = `-- name: IdPGroupIDByName :one
+select id from idp_groups where lower(external_id) = lower($1::text) or lower(display_name) = lower($1::text)
+order by (lower(external_id) = lower($1::text)) desc, id limit 1
+`
+
+func (q *Queries) IdPGroupIDByName(ctx context.Context, name string) (string, error) {
+	row := q.db.QueryRow(ctx, idPGroupIDByName, name)
+	var id string
+	err := row.Scan(&id)
+	return id, err
 }
 
 const idPGroupMemberIDs = `-- name: IdPGroupMemberIDs :one
@@ -190,15 +236,17 @@ func (q *Queries) IdPGroups(ctx context.Context) ([]IdPGroupsRow, error) {
 }
 
 const idPSettings = `-- name: IdPSettings :one
-select provisioning, allowed_domains, groups_claim, department_claim, updated_at from tenant_idp_settings
+select provisioning, allowed_domains, groups_claim, groups_separator, department_claim, groups_unreadable_at, updated_at from tenant_idp_settings
 `
 
 type IdPSettingsRow struct {
-	Provisioning    bool
-	AllowedDomains  []string
-	GroupsClaim     string
-	DepartmentClaim string
-	UpdatedAt       time.Time
+	Provisioning       bool
+	AllowedDomains     []string
+	GroupsClaim        string
+	GroupsSeparator    string
+	DepartmentClaim    string
+	GroupsUnreadableAt *time.Time
+	UpdatedAt          time.Time
 }
 
 func (q *Queries) IdPSettings(ctx context.Context) (IdPSettingsRow, error) {
@@ -208,7 +256,9 @@ func (q *Queries) IdPSettings(ctx context.Context) (IdPSettingsRow, error) {
 		&i.Provisioning,
 		&i.AllowedDomains,
 		&i.GroupsClaim,
+		&i.GroupsSeparator,
 		&i.DepartmentClaim,
+		&i.GroupsUnreadableAt,
 		&i.UpdatedAt,
 	)
 	return i, err
@@ -248,6 +298,23 @@ func (q *Queries) InsertMapping(ctx context.Context, arg InsertMappingParams) er
 		arg.CreatedBy,
 	)
 	return err
+}
+
+const lastGroupsTest = `-- name: LastGroupsTest :one
+select t.at, t.problem, t.result from idp_group_tests t where t.member_id = $1::uuid and t.at > now() - interval '1 hour'
+`
+
+type LastGroupsTestRow struct {
+	At      time.Time
+	Problem string
+	Result  []byte
+}
+
+func (q *Queries) LastGroupsTest(ctx context.Context, memberID string) (LastGroupsTestRow, error) {
+	row := q.db.QueryRow(ctx, lastGroupsTest, memberID)
+	var i LastGroupsTestRow
+	err := row.Scan(&i.At, &i.Problem, &i.Result)
+	return i, err
 }
 
 const mappedGroupIDs = `-- name: MappedGroupIDs :one
@@ -293,6 +360,20 @@ func (q *Queries) MappingScopeMembers(ctx context.Context, arg MappingScopeMembe
 	var column_1 []string
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const markGroupsUnreadable = `-- name: MarkGroupsUnreadable :execrows
+insert into tenant_idp_settings as s (tenant_id, groups_unreadable_at) values (app_tenant(), now())
+on conflict (tenant_id) do update set groups_unreadable_at = now() where s.groups_unreadable_at is null
+`
+
+// Una riga scritta solo la prima volta: da lì parte un avviso solo, finché i gruppi non tornano leggibili.
+func (q *Queries) MarkGroupsUnreadable(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, markGroupsUnreadable)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const reconcileChanges = `-- name: ReconcileChanges :many
@@ -346,26 +427,48 @@ func (q *Queries) SCIMActive(ctx context.Context) (bool, error) {
 	return exists, err
 }
 
+const saveGroupsTest = `-- name: SaveGroupsTest :exec
+insert into idp_group_tests (tenant_id, member_id, problem, result)
+values (app_tenant(), $1::uuid, $2, $3)
+on conflict (tenant_id, member_id) do update set at = now(), problem = excluded.problem, result = excluded.result
+`
+
+type SaveGroupsTestParams struct {
+	MemberID string
+	Problem  string
+	Result   []byte
+}
+
+func (q *Queries) SaveGroupsTest(ctx context.Context, arg SaveGroupsTestParams) error {
+	_, err := q.db.Exec(ctx, saveGroupsTest, arg.MemberID, arg.Problem, arg.Result)
+	return err
+}
+
 const upsertIdPSettings = `-- name: UpsertIdPSettings :exec
-insert into tenant_idp_settings (tenant_id, provisioning, allowed_domains, groups_claim, department_claim, updated_at, updated_by)
-values (app_tenant(), $1, $2, $3, $4, now(), $5)
+insert into tenant_idp_settings as s (tenant_id, provisioning, allowed_domains, groups_claim, groups_separator, department_claim, updated_at, updated_by)
+values (app_tenant(), $1, $2, $3, $4, $5, now(), $6)
 on conflict (tenant_id) do update set provisioning = excluded.provisioning, allowed_domains = excluded.allowed_domains,
-  groups_claim = excluded.groups_claim, department_claim = excluded.department_claim, updated_at = now(), updated_by = excluded.updated_by
+  groups_claim = excluded.groups_claim, groups_separator = excluded.groups_separator, department_claim = excluded.department_claim,
+  groups_unreadable_at = case when (s.groups_claim, s.groups_separator) = (excluded.groups_claim, excluded.groups_separator) then s.groups_unreadable_at end,
+  updated_at = now(), updated_by = excluded.updated_by
 `
 
 type UpsertIdPSettingsParams struct {
 	Provisioning    bool
 	AllowedDomains  []string
 	GroupsClaim     string
+	GroupsSeparator string
 	DepartmentClaim string
 	UpdatedBy       *string
 }
 
+// L'avviso «gruppi non leggibili» riguarda il campo di prima: se cambia, si aspetta il prossimo accesso.
 func (q *Queries) UpsertIdPSettings(ctx context.Context, arg UpsertIdPSettingsParams) error {
 	_, err := q.db.Exec(ctx, upsertIdPSettings,
 		arg.Provisioning,
 		arg.AllowedDomains,
 		arg.GroupsClaim,
+		arg.GroupsSeparator,
 		arg.DepartmentClaim,
 		arg.UpdatedBy,
 	)

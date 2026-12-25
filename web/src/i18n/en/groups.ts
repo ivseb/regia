@@ -1,0 +1,48 @@
+// Persone → Gruppi: ruoli, provenienza delle persone e importazione da file.
+import type { Source } from "../types";
+
+export default {
+  "groups.roles.title": "What people in the group can do",
+  "groups.roles.none": "The group has no roles: people who join get no permissions.",
+  "groups.roles.suggested": "suggested",
+  "groups.roles.suggestedHelp":
+    "The suggested roles are the ones a group like this usually needs. Add only those you want.",
+  "groups.roles.addNamed": "Add the role “{role}”",
+  "groups.roles.remove": "Remove the role “{role}”",
+  "groups.roles.other": "Another role",
+  "groups.roles.first": "Choose a role",
+  "groups.roles.choose": "Which role?",
+  "groups.roles.give": "Give the role",
+  "groups.people.now": { one: "{count} person in the group", other: "{count} people in the group" },
+  "groups.list.import": "Import from a file",
+  "groups.list.noRoles": "No roles",
+  "groups.list.manual": "People chosen by hand",
+  "groups.list.fromCorporate": "From the corporate group {names}",
+  "groups.list.waiting": "(waiting)",
+  "groups.list.fromUnit": "From the department {unit}",
+  "groups.list.fromUnitSub": "From the department {unit} and those below it",
+  "groups.import.help": "Groups that already exist are recognised by name and keep the roles they have.",
+  "groups.import.file": "Groups CSV file",
+  "groups.import.pick": "Choose the CSV file…",
+  "groups.import.confirm": { one: "Import {count} group", other: "Import {count} groups" },
+  "groups.import.previewOnly": "This is a preview: nothing has changed yet.",
+  "groups.import.nothing": "Every group in the file is already like this: there is nothing to import.",
+  "groups.import.fix":
+    "Fix the rows with an error in the file and choose it again: while there is one, nothing is imported.",
+  "groups.import.applied": "Groups imported.",
+  "groups.import.open": "Open the groups",
+  "groups.import.create": { one: "{count} new", other: "{count} new" },
+  "groups.import.update": { one: "{count} to complete", other: "{count} to complete" },
+  "groups.import.unchanged": { one: "{count} already fine", other: "{count} already fine" },
+  "groups.import.errors": { one: "{count} with an error", other: "{count} with an error" },
+  "groups.import.line": "Row {line}",
+  "groups.import.act.create": "new",
+  "groups.import.act.update": "already there, will be completed",
+  "groups.import.act.unchanged": "already there, no change",
+  "groups.import.act.error": "cannot be imported",
+  "groups.import.roles": { one: "Role: {names}", other: "Roles: {names}" },
+  "groups.import.leaving": {
+    one: "{count} person leaves the group, because where people come from changes.",
+    other: "{count} people leave the group, because where they come from changes.",
+  },
+} satisfies Source;

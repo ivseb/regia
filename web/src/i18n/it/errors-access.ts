@@ -137,6 +137,21 @@ export default {
     "Operazione non consentita: servono permessi che non hai. Si possono dare (e togliere) solo ruoli che si hanno.",
   "errors.group.idp_managed":
     "Il gruppo è governato dall'IdP aziendale: l'appartenenza si cambia nell'IdP, non in Regia.",
+  "errors.group.unit_managed": "Le persone di questo gruppo arrivano da un reparto: si aggiungono e si tolgono lì.",
+  "errors.group.unit_admin":
+    "Un gruppo che amministra l'organizzazione non può prendere le persone da un reparto: chi gestisce il reparto deciderebbe chi amministra.",
+  "errors.validation.idp.claim":
+    "Nome o percorso del campo non valido. Esempi: groups, realm_access.roles, groups[].name.",
+  "errors.validation.groups.csv_empty": "Il file è vuoto o non si legge.",
+  "errors.validation.groups.csv_header": "Nella prima riga serve la colonna «gruppo».",
+  "errors.validation.groups.csv_row": "La riga {row} del file non si legge.",
+  "errors.validation.groups.csv_too_many": "Al massimo {max} gruppi per file.",
+  "errors.validation.groups.csv_changed": "Il file è diverso da quello visto in anteprima: sceglilo di nuovo.",
+  "errors.validation.groups.csv_errors": "Ci sono righe con errori: correggi il file e sceglilo di nuovo.",
+  "errors.validation.groups.name_missing": "Manca il nome del gruppo.",
+  "errors.validation.groups.two_sources": "Scegli una provenienza sola: gruppo aziendale o reparto.",
+  "errors.validation.groups.role_unknown": "Non c'è un ruolo che si chiama «{role}».",
+  "errors.validation.groups.unit_unknown": "Non c'è un reparto che si chiama «{unit}».",
   "errors.idp.group_scim": "Il gruppo arriva da SCIM: lo toglie l'IdP.",
   "errors.idp.mapping_exists": "La mappatura c'è già.",
   "errors.scim.too_many_tokens": "Al massimo 5 token SCIM attivi: revocane uno.",

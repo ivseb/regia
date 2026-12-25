@@ -32,7 +32,12 @@ import (
 type IdPSettings struct {
 	Provisioning   bool     `json:"provisioning"`
 	AllowedDomains []string `json:"allowed_domains"`
-	GroupsClaim    string   `json:"groups_claim"`
+	// GroupsClaim: dove stanno i gruppi nell'ID token, nome o percorso (auth.ClaimSpec).
+	GroupsClaim string `json:"groups_claim"`
+	// GroupsSeparator divide i gruppi quando arrivano in un testo unico; vuoto = arrivano in un elenco.
+	GroupsSeparator string `json:"groups_separator"`
+	// GroupsUnreadableAt: da quando i gruppi arrivano in una forma che Regia non sa leggere; vuoto = tutto a posto.
+	GroupsUnreadableAt *time.Time `json:"groups_unreadable_at"`
 	// DepartmentClaim: il claim OIDC con il reparto della persona; vuoto = l'unità principale non
 	// arriva dall'IdP al login (con SCIM arriva dall'estensione enterprise).
 	DepartmentClaim string     `json:"department_claim"`
@@ -79,10 +84,16 @@ type IdPOverview struct {
 	OnlyViewer int `json:"only_viewer"`
 }
 
-const defaultGroupsClaim = "groups"
+const (
+	defaultGroupsClaim = "groups"
+	maxClaimPath       = 200
+)
+
+// groupsSeparators sono i separatori ammessi per i gruppi in un testo unico.
+var groupsSeparators = []string{"", ",", ";", "|", " "}
 
 var (
-	claimRe  = regexp.MustCompile(`^[A-Za-z0-9_:./-]{1,100}$`)
+	claimRe  = regexp.MustCompile(`^[A-Za-z0-9_:./-]+(\[\])?(\.[A-Za-z0-9_:./-]+(\[\])?)*$`)
 	domainRe = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$`)
 )
 
@@ -96,7 +107,7 @@ func readSettings(ctx context.Context, tx pgx.Tx) (IdPSettings, error) {
 		return out, err
 	}
 	return IdPSettings{Provisioning: r.Provisioning, AllowedDomains: r.AllowedDomains, GroupsClaim: r.GroupsClaim,
-		DepartmentClaim: r.DepartmentClaim, UpdatedAt: &r.UpdatedAt}, nil
+		GroupsSeparator: r.GroupsSeparator, GroupsUnreadableAt: r.GroupsUnreadableAt, DepartmentClaim: r.DepartmentClaim, UpdatedAt: &r.UpdatedAt}, nil
 }
 
 func scimActive(ctx context.Context, tx pgx.Tx) (bool, error) {
@@ -162,18 +173,28 @@ type idpMappingPayload struct {
 	Group   string `json:"group"`
 }
 
+func validClaim(path string) bool { return len(path) <= maxClaimPath && claimRe.MatchString(path) }
+
+func invalidClaim(field string) error {
+	return &Error{Status: 422, Code: "validation.idp.claim", Field: field,
+		Msg: "Nome o percorso del campo non valido. Esempi: groups, realm_access.roles, groups[].name."}
+}
+
 // SetIdPSettings cambia le impostazioni dell'organizzazione.
 func (s *Service) SetIdPSettings(ctx context.Context, a Actor, in IdPSettings) error {
 	claim := strings.TrimSpace(in.GroupsClaim)
 	if claim == "" {
 		claim = defaultGroupsClaim
 	}
-	if !claimRe.MatchString(claim) {
-		return invalid("groups_claim", "nome del claim non valido: lettere, cifre e _ : . / -")
+	if !validClaim(claim) {
+		return invalidClaim("groups_claim")
+	}
+	if !slices.Contains(groupsSeparators, in.GroupsSeparator) {
+		return invalid("groups_separator", "separatore non previsto")
 	}
 	department := strings.TrimSpace(in.DepartmentClaim)
-	if department != "" && !claimRe.MatchString(department) {
-		return invalid("department_claim", "nome del claim non valido: lettere, cifre e _ : . / -")
+	if department != "" && !validClaim(department) {
+		return invalidClaim("department_claim")
 	}
 	domains := []string{}
 	for _, d := range in.AllowedDomains {
@@ -198,7 +219,7 @@ func (s *Service) SetIdPSettings(ctx context.Context, a Actor, in IdPSettings) e
 			return err
 		}
 		if err := idpsql.New(tx).UpsertIdPSettings(ctx, idpsql.UpsertIdPSettingsParams{Provisioning: in.Provisioning, AllowedDomains: domains,
-			GroupsClaim: claim, DepartmentClaim: department, UpdatedBy: optionalTrim(a.MemberID)}); err != nil {
+			GroupsClaim: claim, GroupsSeparator: in.GroupsSeparator, DepartmentClaim: department, UpdatedBy: optionalTrim(a.MemberID)}); err != nil {
 			return err
 		}
 		return a.audit(ctx, tx, "tenant.idp.update", "tenant", a.TenantID, idpSettingsPayload{
@@ -215,15 +236,19 @@ func (s *Service) CreateIdPGroup(ctx context.Context, a Actor, externalID, displ
 	}
 	id := db.NewID()
 	err := s.tx(ctx, a, func(tx pgx.Tx) error {
-		if err := idpsql.New(tx).InsertManualIdPGroup(ctx, idpsql.InsertManualIdPGroupParams{ID: id, ExternalID: externalID, DisplayName: displayName}); err != nil {
-			if isUnique(err) {
-				return invalid("external_id", "questo gruppo dell'IdP c'è già")
-			}
-			return err
-		}
-		return a.audit(ctx, tx, "idp.group.create", "idp_group", id, nil)
+		return insertIdPGroup(ctx, tx, a, id, externalID, displayName)
 	})
 	return id, err
+}
+
+func insertIdPGroup(ctx context.Context, tx pgx.Tx, a Actor, id, externalID, displayName string) error {
+	if err := idpsql.New(tx).InsertManualIdPGroup(ctx, idpsql.InsertManualIdPGroupParams{ID: id, ExternalID: externalID, DisplayName: displayName}); err != nil {
+		if isUnique(err) {
+			return invalid("external_id", "questo gruppo dell'IdP c'è già")
+		}
+		return err
+	}
+	return a.audit(ctx, tx, "idp.group.create", "idp_group", id, nil)
 }
 
 // DeleteIdPGroup toglie un gruppo dell'IdP scritto a mano o visto nel claim (quelli di
@@ -278,38 +303,44 @@ func (s *Service) CreateMapping(ctx context.Context, a Actor, idpGroupID, groupI
 		return "", invalid("group_id", "gruppo inesistente")
 	}
 	id := db.NewID()
-	err := s.tx(ctx, a, func(tx pgx.Tx) error {
-		q := idpsql.New(tx)
-		system, err := q.GroupIsSystem(ctx, groupID)
-		if err != nil {
-			return invalid("group_id", "gruppo di Regia inesistente")
-		}
-		if system {
-			return conflict("group.system", "«Tutti i membri» comprende già ogni membro: scegli un altro gruppo")
-		}
-		if err := a.canGrantGroups(ctx, tx, []string{groupID}); err != nil {
-			return err
-		}
-		if err := q.InsertMapping(ctx, idpsql.InsertMappingParams{ID: id, IdpGroupID: idpGroupID, GroupID: groupID, CreatedBy: optionalTrim(a.MemberID)}); err != nil {
-			if isUnique(err) {
-				return conflict("idp.mapping_exists", "la mappatura c'è già")
-			}
-			if isFK(err) {
-				return invalid("idp_group_id", "gruppo dell'IdP inesistente")
-			}
-			return err
-		}
-		// Il gruppo diventa governato: chi ci stava a mano e non è nel gruppo dell'IdP esce.
-		members, err := q.MappingScopeMembers(ctx, idpsql.MappingScopeMembersParams{GroupID: groupID, IdpGroupID: idpGroupID})
-		if err != nil {
-			return err
-		}
-		if err := reconcile(ctx, tx, members); err != nil {
-			return err
-		}
-		return a.audit(ctx, tx, "idp.mapping.create", "idp_group", idpGroupID, idpMappingPayload{Mapping: id, Group: groupID})
-	})
+	err := s.tx(ctx, a, func(tx pgx.Tx) error { return mapGroup(ctx, tx, a, id, idpGroupID, groupID) })
 	return id, err
+}
+
+func mapGroup(ctx context.Context, tx pgx.Tx, a Actor, id, idpGroupID, groupID string) error {
+	q := idpsql.New(tx)
+	system, err := q.GroupIsSystem(ctx, groupID)
+	if err != nil {
+		return invalid("group_id", "gruppo di Regia inesistente")
+	}
+	if system {
+		return conflict("group.system", "«Tutti i membri» comprende già ogni membro: scegli un altro gruppo")
+	}
+	if err := a.canGrantGroups(ctx, tx, []string{groupID}); err != nil {
+		return err
+	}
+	if err := q.InsertMapping(ctx, idpsql.InsertMappingParams{ID: id, IdpGroupID: idpGroupID, GroupID: groupID, CreatedBy: optionalTrim(a.MemberID)}); err != nil {
+		if isUnique(err) {
+			return conflict("idp.mapping_exists", "la mappatura c'è già")
+		}
+		if isFK(err) {
+			return invalid("idp_group_id", "gruppo dell'IdP inesistente")
+		}
+		return err
+	}
+	// Un gruppo ha una sola provenienza: quella dell'unità lascia il posto al gruppo aziendale.
+	if err := q.ClearGroupUnit(ctx, groupID); err != nil {
+		return err
+	}
+	// Il gruppo diventa governato: chi ci stava a mano e non è nel gruppo dell'IdP esce.
+	members, err := q.MappingScopeMembers(ctx, idpsql.MappingScopeMembersParams{GroupID: groupID, IdpGroupID: idpGroupID})
+	if err != nil {
+		return err
+	}
+	if err := reconcile(ctx, tx, members); err != nil {
+		return err
+	}
+	return a.audit(ctx, tx, "idp.mapping.create", "idp_group", idpGroupID, idpMappingPayload{Mapping: id, Group: groupID})
 }
 
 // DeleteMapping toglie una mappatura (chi la toglie deve poter dare i ruoli del gruppo).

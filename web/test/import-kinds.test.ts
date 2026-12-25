@@ -13,6 +13,8 @@ test("chi può importare apre quella chiesta, o la prima permessa", () => {
   assert.equal(openedImport(["finance.write"]), "costs");
   assert.equal(openedImport(["finance.write"], "organization"), "organization");
   assert.equal(openedImport(["finance.write"], "work"), "costs");
+  assert.equal(openedImport(["finance.write"], "groups"), "costs");
+  assert.equal(openedImport(["tenant.admin"], "groups"), "groups");
   assert.equal(openedImport(["*"]), "work");
   for (const perm of ["*", "tenant.admin", "finance.write", "architecture.write"])
     assert.ok(IMPORT_KINDS.includes(openedImport([perm])!));

@@ -17,8 +17,11 @@ test("identità aziendale: mappatura, SCIM e gruppo governato", async ({ page })
   await expect(page.getByRole("combobox", { name: "Persona", exact: true })).toHaveCount(0);
   await page.getByLabel("Nome del gruppo aziendale").fill(`grp-${tag}`);
   await page.getByRole("button", { name: "Collega", exact: true }).click();
-  const linked = page.getByText(`Chi è nel gruppo aziendale «grp-${tag}» è anche qui.`, { exact: false });
-  await expect(linked).toBeVisible();
+  // Finché la rubrica non lo manda, un nome scritto a mano resta in attesa.
+  const waiting = page.getByText(
+    `In attesa: la rubrica aziendale non ha ancora mandato un gruppo che si chiama «grp-${tag}»`,
+  );
+  await expect(waiting).toBeVisible();
 
   // Il vecchio indirizzo della scheda porta ad «Accesso e sicurezza», che dice chi usa il gruppo aziendale.
   await page.goto("/settings/people?tab=identity");
@@ -57,6 +60,7 @@ test("identità aziendale: mappatura, SCIM e gruppo governato", async ({ page })
   // Il gruppo di Regia è governato dall'IdP: niente aggiunte a mano.
   await page.goto(`/settings/people?tab=groups&sel=${group.id}`);
   await expect(page.getByText(/Chi è nel gruppo aziendale .* è anche qui/)).toBeVisible();
+  await expect(waiting).toHaveCount(0);
   await expect(page.getByRole("combobox", { name: "Persona", exact: true })).toHaveCount(0);
   await expect(page.getByText(`Persona SCIM ${tag}`)).toBeVisible();
 

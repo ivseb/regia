@@ -32,6 +32,7 @@ func (s *Server) AdminInit(o shared.Options) {
 	s.Administration.Admin = admin.New(o.DB, admin.Options{PasswordOff: off})
 	// Reparto e gruppi dell'IdP decidono unità principale e incarichi da regola.
 	admin.SetMemberSync(identityrules.Sync)
+	admin.SetGroupsNotice(identityrules.WarnGroupsUnreadable)
 	if o.Auth != nil {
 		// Login OIDC: creazione al primo accesso e gruppi dall'IdP (admin/idp.go).
 		o.Auth.SetOIDCHook(s.Administration.Admin)
@@ -74,6 +75,10 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/admin/groups", shared.AdminSession(s.adminCreateGroup))
 	mux.HandleFunc("PATCH /api/v1/admin/groups/{id}", shared.AdminSession(s.adminUpdateGroup))
 	mux.HandleFunc("DELETE /api/v1/admin/groups/{id}", shared.AdminSession(s.adminDeleteGroup))
+	mux.HandleFunc("PUT /api/v1/admin/groups/{id}/unit", shared.AdminSession(s.adminSetGroupUnit))
+	mux.HandleFunc("GET /api/v1/admin/groups/{id}/unit-preview", shared.AdminOnly(s.adminPreviewGroupUnit))
+	mux.HandleFunc("POST /api/v1/admin/groups/import/preview", shared.AdminSession(s.adminGroupImportPreview))
+	mux.HandleFunc("POST /api/v1/admin/groups/import/confirm", shared.AdminSession(s.adminGroupImportConfirm))
 	mux.HandleFunc("POST /api/v1/admin/groups/{id}/members", shared.AdminSession(s.adminAddGroupMember))
 	mux.HandleFunc("DELETE /api/v1/admin/groups/{id}/members/{member}", shared.AdminSession(s.adminRemoveGroupMember))
 

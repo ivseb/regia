@@ -174,9 +174,9 @@
     "internal/modules/work/sprint": 2,
     "internal/modules/work/teams": 2,
     "internal/modules/work/timesheet": 7,
-    "internal/platform/admin": 4,
+    "internal/platform/admin": 3,
     "internal/platform/audit": 8,
-    "internal/platform/auth": 3,
+    "internal/platform/auth": 1,
     "internal/platform/config": 1,
     "internal/platform/i18n": 1,
     "internal/platform/separation": 4

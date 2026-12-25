@@ -12,6 +12,7 @@ import (
 	"regia/internal/platform/admin/internal/idpsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
@@ -21,7 +22,7 @@ import (
 type provisionTarget struct {
 	tenantID   string
 	domains    []string
-	claim      string
+	groups     auth.ClaimSpec
 	mappedKeys []string
 }
 
@@ -37,10 +38,10 @@ func (s *Service) provisionTargets(ctx context.Context, id *auth.Identity) ([]pr
 			return err
 		}
 		for _, r := range rows {
-			t := provisionTarget{tenantID: sqlval.Deref(r.TenantID), domains: r.AllowedDomains, claim: sqlval.Deref(r.GroupsClaim), mappedKeys: r.MappedKeys}
+			t := provisionTarget{tenantID: sqlval.Deref(r.TenantID), domains: r.AllowedDomains, groups: auth.ClaimSpec{Path: sqlval.Deref(r.GroupsClaim), Separator: sqlval.Deref(r.GroupsSeparator)}, mappedKeys: r.MappedKeys}
 			ok := slices.Contains(t.domains, domain)
 			if !ok {
-				groups, _ := id.Groups(t.claim)
+				groups, _ := id.Groups(t.groups)
 				for _, g := range groups {
 					if slices.Contains(t.mappedKeys, strings.ToLower(g)) {
 						ok = true
@@ -150,21 +151,13 @@ func (s *Service) syncClaim(ctx context.Context, tenantID, memberID, accountID s
 	})
 }
 
-// syncDepartmentClaim salva il reparto dal claim configurato. Un claim assente non cambia nulla.
+// syncDepartmentClaim salva il reparto dal campo configurato. Un campo assente o non leggibile non cambia nulla.
 func syncDepartmentClaim(ctx context.Context, tx pgx.Tx, memberID, claim string, id *auth.Identity) error {
-	if claim == "" || id == nil || id.Claims == nil {
+	dept, status := id.Text(claim)
+	if status != auth.ClaimRead {
 		return nil
 	}
-	v, ok := id.Claims[claim]
-	if !ok {
-		return nil
-	}
-	dept, _ := v.(string)
-	dept = strings.TrimSpace(dept)
-	if len(dept) > 200 {
-		dept = dept[:200]
-	}
-	return idpsql.New(tx).SetMemberDepartment(ctx, idpsql.SetMemberDepartmentParams{ID: memberID, Department: dept})
+	return idpsql.New(tx).SetMemberDepartment(ctx, idpsql.SetMemberDepartmentParams{ID: memberID, Department: clip.Runes(dept, 200)})
 }
 
 // memberProvisionedPayload è il registro della creazione di un membro al primo accesso OIDC.
@@ -181,11 +174,20 @@ type idpSyncPayload struct {
 }
 
 func syncGroupsClaim(ctx context.Context, tx pgx.Tx, set IdPSettings, memberID, accountID string, id *auth.Identity, ip netip.Addr) error {
-	groups, present := id.Groups(set.GroupsClaim)
-	if !present {
+	q := idpsql.New(tx)
+	groups, status := id.Groups(set.groupsSpec())
+	if status == auth.ClaimUnreadable {
+		// Leggerlo come «nessun gruppo» toglierebbe alla persona i suoi permessi: resta tutto com'è e lo sa chi amministra.
+		return groupsUnreadable(ctx, tx)
+	}
+	if status != auth.ClaimRead {
 		return nil
 	}
-	q := idpsql.New(tx)
+	if set.GroupsUnreadableAt != nil {
+		if err := q.ClearGroupsUnreadable(ctx); err != nil {
+			return err
+		}
+	}
 	// I valori nuovi diventano gruppi «visti dall'IdP», da mappare.
 	if err := q.InsertSeenIdPGroups(ctx, groups); err != nil {
 		return err

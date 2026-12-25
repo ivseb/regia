@@ -25,7 +25,7 @@ export default {
   "identity.intro":
     "Gli ingressi e i gruppi li governa l'IdP aziendale (Entra ID, Okta, Kanidm). Chi entra da qui non riceve ruoli: solo quelli dei gruppi mappati, e vede soltanto ciò su cui ha un ruolo.",
   "identity.oidcOff":
-    "L'accesso unico OIDC non è configurato su questa istanza: la creazione al primo accesso e il claim dei gruppi non hanno effetto finché non si impostano le variabili REGIA_OIDC_*. SCIM funziona comunque.",
+    "L'accesso unico OIDC non è configurato su questa istanza: la creazione al primo accesso e il campo dei gruppi non hanno effetto finché non si impostano le variabili REGIA_OIDC_*. SCIM funziona comunque.",
   "identity.allMembersWarning":
     "Attenzione: il gruppo «Tutti i membri» ha questi ruoli: {roles}. Li riceve anche chi entra dall'IdP, esterni compresi.",
   "identity.onlyViewer": {
@@ -41,16 +41,16 @@ export default {
   "identity.domains": "Domini email ammessi",
   "identity.domainsPlaceholder": "esempio.it",
   "identity.domainsHelp": "Uno per riga. Chi ha un altro dominio entra solo se è in un gruppo mappato.",
-  "identity.claim": "Claim dei gruppi",
+  "identity.claim": "Campo dei gruppi",
   "identity.claimHelp":
-    "Il nome del claim dell'ID token con i gruppi (di solito groups). Se l'IdP lo manda solo con uno scope dedicato, aggiungilo a REGIA_OIDC_SCOPES.",
+    "Il campo in cui l'accesso aziendale manda i gruppi, di solito groups. Se sta dentro un altro si scrive il percorso, per esempio realm_access.roles; per un elenco di oggetti si aggiunge il campo con il nome, groups[].name. Se arriva solo con uno scope dedicato, aggiungilo a REGIA_OIDC_SCOPES.",
   "identity.saved": "Impostazioni salvate.",
   "identity.groups": "Gruppi aziendali",
   "identity.groupsHelp":
     "I gruppi che arrivano dall'accesso aziendale. Uno conta solo quando un gruppo di Regia lo usa: lo si sceglie nella scheda del gruppo, in Persone → Gruppi.",
-  "identity.sourceScim": "Fonte dei gruppi: SCIM (c'è un token attivo). Il claim al login non si usa.",
+  "identity.sourceScim": "Fonte dei gruppi: SCIM (c'è un token attivo). Il campo dei gruppi al login non si usa.",
   "identity.sourceClaim":
-    "Fonte dei gruppi: il claim «{claim}» a ogni accesso. Se il claim manca, i gruppi non si toccano.",
+    "Fonte dei gruppi: il campo «{claim}» a ogni accesso. Se manca o non si legge, i gruppi non si toccano.",
   "identity.source.scim": "SCIM",
   "identity.source.oidc": "visto al login",
   "identity.source.manual": "scritto a mano",

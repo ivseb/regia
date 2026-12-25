@@ -8,10 +8,12 @@ La guida per l'amministratore è in [docs/corporate-identity.md](../corporate-id
 - **Interfaccia:** `web/src/pages/admin/AdminIdentity.tsx`.
 
 ## Dati (0102, 0103)
-- **`tenant_idp_settings`**, una riga per organizzazione: `provisioning`, `allowed_domains`, `groups_claim` (predefinito `groups`). Nessuna riga vale «tutto spento».
+- **`tenant_idp_settings`**, una riga per organizzazione: `provisioning`, `allowed_domains`, `groups_claim` (nome o percorso, predefinito `groups`), `groups_separator`, `groups_unreadable_at` (da quando il claim non si legge). Nessuna riga vale «tutto spento».
 - **`idp_groups`**: i gruppi dell'IdP, con `external_id` unico senza distinzione di maiuscole e `source` scim | oidc | manual.
   - `idp_group_members` lega i gruppi dell'IdP ai membri.
   - `idp_group_mappings` lega un gruppo dell'IdP a un gruppo di Regia.
+  - `idp_group_tests`: l'ultima prova dei gruppi di ogni amministratore, con i soli campi che sembrano elenchi di gruppi.
+  - In alternativa un gruppo di Regia può prendere le persone da un'unità: `groups.source_unit_id` e `source_unit_sub`. Le allineano i trigger su `unit_members` e `org_units` con `sync_unit_groups`. Aggiungere o togliere a mano risponde 409 `group.unit_managed`; un gruppo con ruoli d'amministrazione è rifiutato con `group.unit_admin`.
   - Un gruppo di Regia che è destinazione di una mappatura è **governato**: `AddGroupMember`, `RemoveGroupMember` e `AddMember` con quel gruppo rispondono 409 `group.idp_managed`. `GET /admin/groups` porta `idp_managed`.
 - **`members`**, colonne nuove:
   - `origin`: admin | oidc | scim;
@@ -24,10 +26,11 @@ La guida per l'amministratore è in [docs/corporate-identity.md](../corporate-id
 - **`scim_tokens`**: solo lo sha256 e un suggerimento (`scim_xxxx`). Al massimo 5 token attivi. «SCIM attivo» vuol dire che esiste un token non revocato.
 
 ## Login OIDC
-`auth.Identity` porta `Name` e tutti i `Claims`. Il metodo `Groups(claim)` legge il claim dei gruppi:
-- accetta un elenco o una stringa singola;
+`auth.Identity` porta `Name` e tutti i `Claims`. Il metodo `Groups(ClaimSpec)` (`internal/platform/auth/oidc_claims.go`) legge il claim dei gruppi:
+- segue un percorso (`realm_access.roles`, `groups[].name`); un claim con quel nome esatto, punti compresi, ha la precedenza;
+- accetta un elenco o una stringa singola, che divide se c'è un separatore;
 - tiene al massimo 500 valori, lunghi al più 300 caratteri;
-- restituisce `present = false` se il claim manca, se è nullo, se ha un tipo inatteso o se `_claim_names` lo dichiara in overage.
+- distingue letto, assente (manca, è nullo o `_claim_names` lo dichiara in overage) e illeggibile (tipo inatteso). Solo il primo cambia i gruppi; l'illeggibile avvisa chi amministra (`groups_unreadable`) e registra `idp.groups_unreadable`.
 
 Il login segue questi passi:
 1. Si collega l'account, come prima.
@@ -78,7 +81,10 @@ Il gancio lo collega `api.New` con `Auth.SetOIDCHook`.
 ## API di amministrazione
 Letture con `tenant.admin`; modifiche con una sessione.
 - `GET /api/v1/admin/idp`: impostazioni, gruppi dell'IdP con le mappature, token, `scim_active`, `scim_base_url`, `oidc`, avvisi.
-- `PUT /api/v1/admin/idp/settings` `{"provisioning", "allowed_domains", "groups_claim"}`.
+- `PUT /api/v1/admin/idp/settings` `{"provisioning", "allowed_domains", "groups_claim", "groups_separator", "department_claim"}`.
+- `GET /api/v1/auth/oidc/test`: porta all'IdP e torna alla scheda senza cambiare la sessione. `GET /api/v1/admin/idp/test`: l'esito dell'ultima prova di chi chiede.
+- `PUT /api/v1/admin/groups/{id}/unit` `{"unit_id", "include_sub"}` (`unit_id` vuoto = di nuovo a mano); `GET /api/v1/admin/groups/{id}/unit-preview`: chi entra e chi esce.
+- `POST /api/v1/admin/groups/import/preview` e `/confirm` `{"csv", "sha256"}`: i gruppi da file.
 - `POST /api/v1/admin/idp/groups` `{"external_id", "display_name"}`, `DELETE /api/v1/admin/idp/groups/{id}`. I gruppi SCIM non si cancellano da qui: 409 `idp.group_scim`.
 - `POST /api/v1/admin/idp/mappings` `{"idp_group_id", "group_id"}`: riallinea subito, e chi stava a mano nel gruppo e non è nel gruppo dell'IdP esce.
 - `DELETE /api/v1/admin/idp/mappings/{id}`: se il gruppo resta governato si riallinea; altrimenti torna manuale con i membri che ha.
@@ -95,6 +101,7 @@ Letture con `tenant.admin`; modifiche con una sessione.
 - **Go:**
   - `internal/itest/auth_corporate_identity_test.go`: scalata, OIDC con l'IdP finto e i gruppi, SCIM con un client di prova e l'isolamento fra organizzazioni;
   - `TestIdPRulePrimaryUnit`, `TestIdPMoveConfirms`, `TestIdPUnplacedQueue`, `TestIdPDepartmentClaim`: reparto, regole, spostamenti e coda;
+  - `internal/itest/auth_group_sources_test.go`: persone da un'unità, claim annidati, prova dell'accesso, importazione e ruoli proposti;
   - `internal/platform/auth/oidc_groups_test.go`;
   - `internal/platform/admin/escalation_test.go`.
-- **e2e:** `web/e2e/access/corporate-identity.spec.ts` (`pnpm e2e e2e/access/corporate-identity.spec.ts --reporter=dot`).
+- **e2e:** `web/e2e/access/groups.spec.ts` e `web/e2e/access/corporate-identity.spec.ts` (`pnpm e2e e2e/access/corporate-identity.spec.ts --reporter=dot`).

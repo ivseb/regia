@@ -144,8 +144,8 @@ func (q *Queries) InsertSCIMToken(ctx context.Context, arg InsertSCIMTokenParams
 
 const insertSeenIdPGroups = `-- name: InsertSeenIdPGroups :exec
 insert into idp_groups (tenant_id, external_id, display_name, source)
-select app_tenant(), v, v, 'oidc' from unnest($1::text[]) v
-on conflict (tenant_id, lower(external_id)) do nothing
+select distinct on (lower(v)) app_tenant(), v, v, 'oidc' from unnest($1::text[]) v
+on conflict (tenant_id, lower(external_id)) do update set source = 'oidc', updated_at = now() where idp_groups.source = 'manual'
 `
 
 func (q *Queries) InsertSeenIdPGroups(ctx context.Context, names []string) error {
@@ -164,14 +164,15 @@ func (q *Queries) JoinAllMembersGroup(ctx context.Context, memberID string) erro
 }
 
 const provisioningTargets = `-- name: ProvisioningTargets :many
-select tenant_id::uuid as tenant_id, allowed_domains, groups_claim::text as groups_claim, mapped_keys from idp_provisioning_targets()
+select tenant_id::uuid as tenant_id, allowed_domains, groups_claim::text as groups_claim, groups_separator::text as groups_separator, mapped_keys from idp_provisioning_targets()
 `
 
 type ProvisioningTargetsRow struct {
-	TenantID       *string
-	AllowedDomains []string
-	GroupsClaim    *string
-	MappedKeys     []string
+	TenantID        *string
+	AllowedDomains  []string
+	GroupsClaim     *string
+	GroupsSeparator *string
+	MappedKeys      []string
 }
 
 func (q *Queries) ProvisioningTargets(ctx context.Context) ([]ProvisioningTargetsRow, error) {
@@ -187,6 +188,7 @@ func (q *Queries) ProvisioningTargets(ctx context.Context) ([]ProvisioningTarget
 			&i.TenantID,
 			&i.AllowedDomains,
 			&i.GroupsClaim,
+			&i.GroupsSeparator,
 			&i.MappedKeys,
 		); err != nil {
 			return nil, err

@@ -1,0 +1,48 @@
+// Persone → Gruppi: ruoli, provenienza delle persone e importazione da file.
+import type { Source } from "../types";
+
+export default {
+  "groups.roles.title": "Che cosa può fare chi è nel gruppo",
+  "groups.roles.none": "Il gruppo non ha ruoli: chi ci entra non riceve nessun permesso.",
+  "groups.roles.suggested": "proposto",
+  "groups.roles.suggestedHelp":
+    "I ruoli proposti sono quelli che di solito servono a un gruppo come questo. Aggiungi solo quelli che vuoi.",
+  "groups.roles.addNamed": "Aggiungi il ruolo «{role}»",
+  "groups.roles.remove": "Togli il ruolo «{role}»",
+  "groups.roles.other": "Altro ruolo",
+  "groups.roles.first": "Scegli un ruolo",
+  "groups.roles.choose": "Quale ruolo?",
+  "groups.roles.give": "Dai il ruolo",
+  "groups.people.now": { one: "{count} persona nel gruppo", other: "{count} persone nel gruppo" },
+  "groups.list.import": "Importa da un file",
+  "groups.list.noRoles": "Nessun ruolo",
+  "groups.list.manual": "Persone scelte a mano",
+  "groups.list.fromCorporate": "Dal gruppo aziendale {names}",
+  "groups.list.waiting": "(in attesa)",
+  "groups.list.fromUnit": "Dal reparto {unit}",
+  "groups.list.fromUnitSub": "Dal reparto {unit} e da quelli sotto",
+  "groups.import.help": "I gruppi che ci sono già si riconoscono dal nome e non perdono i ruoli che hanno.",
+  "groups.import.file": "File CSV dei gruppi",
+  "groups.import.pick": "Scegli il file CSV…",
+  "groups.import.confirm": { one: "Importa {count} gruppo", other: "Importa {count} gruppi" },
+  "groups.import.previewOnly": "Questa è un'anteprima: non è ancora cambiato niente.",
+  "groups.import.nothing": "Tutti i gruppi del file ci sono già così: non c'è niente da importare.",
+  "groups.import.fix":
+    "Correggi le righe con un errore nel file e sceglilo di nuovo: finché ce n'è una non si importa niente.",
+  "groups.import.applied": "Gruppi importati.",
+  "groups.import.open": "Apri i gruppi",
+  "groups.import.create": { one: "{count} nuovo", other: "{count} nuovi" },
+  "groups.import.update": { one: "{count} da completare", other: "{count} da completare" },
+  "groups.import.unchanged": { one: "{count} già a posto", other: "{count} già a posto" },
+  "groups.import.errors": { one: "{count} con un errore", other: "{count} con un errore" },
+  "groups.import.line": "Riga {line}",
+  "groups.import.act.create": "nuovo",
+  "groups.import.act.update": "c'è già, si completa",
+  "groups.import.act.unchanged": "c'è già, non cambia",
+  "groups.import.act.error": "non si può importare",
+  "groups.import.roles": { one: "Ruolo: {names}", other: "Ruoli: {names}" },
+  "groups.import.leaving": {
+    one: "{count} persona esce dal gruppo, perché cambia da dove arrivano le persone.",
+    other: "{count} persone escono dal gruppo, perché cambia da dove arrivano.",
+  },
+} satisfies Source;

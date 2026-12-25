@@ -1,5 +1,5 @@
 -- name: IdPSettings :one
-select provisioning, allowed_domains, groups_claim, department_claim, updated_at from tenant_idp_settings;
+select provisioning, allowed_domains, groups_claim, groups_separator, department_claim, groups_unreadable_at, updated_at from tenant_idp_settings;
 
 -- name: SCIMActive :one
 select exists (select 1 from scim_tokens where revoked_at is null);
@@ -32,10 +32,13 @@ and not exists (select 1 from role_assignments ra join roles r on r.tenant_id = 
                   and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id));
 
 -- name: UpsertIdPSettings :exec
-insert into tenant_idp_settings (tenant_id, provisioning, allowed_domains, groups_claim, department_claim, updated_at, updated_by)
-values (app_tenant(), sqlc.arg(provisioning), sqlc.arg(allowed_domains), sqlc.arg(groups_claim), sqlc.arg(department_claim), now(), sqlc.narg(updated_by))
+-- L'avviso «gruppi non leggibili» riguarda il campo di prima: se cambia, si aspetta il prossimo accesso.
+insert into tenant_idp_settings as s (tenant_id, provisioning, allowed_domains, groups_claim, groups_separator, department_claim, updated_at, updated_by)
+values (app_tenant(), sqlc.arg(provisioning), sqlc.arg(allowed_domains), sqlc.arg(groups_claim), sqlc.arg(groups_separator), sqlc.arg(department_claim), now(), sqlc.narg(updated_by))
 on conflict (tenant_id) do update set provisioning = excluded.provisioning, allowed_domains = excluded.allowed_domains,
-  groups_claim = excluded.groups_claim, department_claim = excluded.department_claim, updated_at = now(), updated_by = excluded.updated_by;
+  groups_claim = excluded.groups_claim, groups_separator = excluded.groups_separator, department_claim = excluded.department_claim,
+  groups_unreadable_at = case when (s.groups_claim, s.groups_separator) = (excluded.groups_claim, excluded.groups_separator) then s.groups_unreadable_at end,
+  updated_at = now(), updated_by = excluded.updated_by;
 
 -- name: InsertManualIdPGroup :exec
 insert into idp_groups (tenant_id, id, external_id, display_name, source) values (app_tenant(), sqlc.arg(id), sqlc.arg(external_id), sqlc.arg(display_name), 'manual');
@@ -77,3 +80,29 @@ select count(*) from idp_reconcile(sqlc.arg(member_id)::uuid);
 
 -- name: ReconcileChanges :many
 select group_id::uuid as group_id, added::bool as added from idp_reconcile(sqlc.arg(member_id)::uuid);
+
+-- name: IdPGroupIDByName :one
+select id from idp_groups where lower(external_id) = lower(sqlc.arg(name)::text) or lower(display_name) = lower(sqlc.arg(name)::text)
+order by (lower(external_id) = lower(sqlc.arg(name)::text)) desc, id limit 1;
+
+-- name: GroupMappedTo :one
+select exists (select 1 from idp_group_mappings where group_id = sqlc.arg(group_id)::uuid and idp_group_id = sqlc.arg(idp_group_id)::uuid);
+
+-- name: ClearGroupUnit :exec
+update groups set source_unit_id = null, source_unit_sub = false where id = sqlc.arg(id) and source_unit_id is not null;
+
+-- name: MarkGroupsUnreadable :execrows
+-- Una riga scritta solo la prima volta: da lì parte un avviso solo, finché i gruppi non tornano leggibili.
+insert into tenant_idp_settings as s (tenant_id, groups_unreadable_at) values (app_tenant(), now())
+on conflict (tenant_id) do update set groups_unreadable_at = now() where s.groups_unreadable_at is null;
+
+-- name: ClearGroupsUnreadable :exec
+update tenant_idp_settings set groups_unreadable_at = null where groups_unreadable_at is not null;
+
+-- name: SaveGroupsTest :exec
+insert into idp_group_tests (tenant_id, member_id, problem, result)
+values (app_tenant(), sqlc.arg(member_id)::uuid, sqlc.arg(problem), sqlc.arg(result))
+on conflict (tenant_id, member_id) do update set at = now(), problem = excluded.problem, result = excluded.result;
+
+-- name: LastGroupsTest :one
+select t.at, t.problem, t.result from idp_group_tests t where t.member_id = sqlc.arg(member_id)::uuid and t.at > now() - interval '1 hour';

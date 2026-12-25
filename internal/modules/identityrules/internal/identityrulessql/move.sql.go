@@ -9,6 +9,30 @@ import (
 	"context"
 )
 
+const adminMembers = `-- name: AdminMembers :many
+select m.id from members m where m.status = 'active' and org_holds(m.id, 'tenant.admin')
+`
+
+func (q *Queries) AdminMembers(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, adminMembers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const clearConfirmation = `-- name: ClearConfirmation :exec
 update role_assignments set confirm_by = null where id = $1
 `

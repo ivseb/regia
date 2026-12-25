@@ -2,9 +2,9 @@ import type { Source } from "../types";
 
 export default {
   // Reparto dell'IdP, coda «da collocare», regole gruppo IdP → ruolo (Identità aziendale).
-  "identity.department.claim": "Department claim",
+  "identity.department.claim": "Department field",
   "identity.department.claimHelp":
-    "The OIDC claim with the person's department, used to place them in their primary unit. Empty: the department is not read at sign-in. With SCIM it comes from the enterprise extension (department, otherwise costCenter).",
+    "The field where corporate sign-in sends the person's department, used to place them in their primary unit. Empty: the department is not read at sign-in. With SCIM it comes from the enterprise extension (department, otherwise costCenter).",
   "identity.queue.title": "People to place",
   "identity.queue.intro":
     "The IdP sends a department that matches no unit by code, alias or name. Until you link it to a unit, these people get no rule-based assignments.",

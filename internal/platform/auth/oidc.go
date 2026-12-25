@@ -113,51 +113,7 @@ type Identity struct {
 	Name          string
 	// Claims sono tutti i claim dell'ID token: il nome del claim dei gruppi lo sceglie
 	// ogni organizzazione.
-	Claims map[string]any
-}
-
-// maxClaimGroups: oltre questo numero i valori del claim dei gruppi si ignorano.
-const maxClaimGroups = 500
-
-// Groups legge il claim dei gruppi con il nome indicato. present è falso se il claim manca
-// o se l'IdP lo ha spostato altrove per le dimensioni (overage di Entra ID: _claim_names):
-// in quel caso i gruppi non si toccano. Un claim presente e vuoto vale «nessun gruppo».
-func (id *Identity) Groups(claim string) (groups []string, present bool) {
-	if id == nil || id.Claims == nil || claim == "" {
-		return nil, false
-	}
-	if names, ok := id.Claims["_claim_names"].(map[string]any); ok {
-		if _, over := names[claim]; over {
-			return nil, false
-		}
-	}
-	v, ok := id.Claims[claim]
-	if !ok || v == nil {
-		return nil, false
-	}
-	add := func(s string) {
-		s = strings.TrimSpace(s)
-		if s != "" && len(s) <= 300 && len(groups) < maxClaimGroups {
-			groups = append(groups, s)
-		}
-	}
-	switch t := v.(type) {
-	case string:
-		add(t)
-	case []any:
-		for _, x := range t {
-			if s, ok := x.(string); ok {
-				add(s)
-			}
-		}
-	case []string:
-		for _, s := range t {
-			add(s)
-		}
-	default:
-		return nil, false
-	}
-	return groups, true
+	Claims jsonObject
 }
 
 // OIDCHook collega il login OIDC alle organizzazioni: lo implementa admin.Service.
@@ -201,7 +157,7 @@ func (o *OIDC) Exchange(ctx context.Context, code, verifier, nonce string) (*Ide
 	if err := idt.Claims(&claims); err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrOIDCInvalidToken, err)
 	}
-	all := map[string]any{}
+	all := jsonObject{}
 	if err := idt.Claims(&all); err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrOIDCInvalidToken, err)
 	}

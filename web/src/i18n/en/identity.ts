@@ -26,7 +26,7 @@ export default {
   "identity.intro":
     "The company IdP (Entra ID, Okta, Kanidm) governs who gets in and which groups they belong to. People who come in this way get no roles, only those of the mapped groups, and see only what they have a role on.",
   "identity.oidcOff":
-    "OIDC single sign-on is not configured on this instance: creation at first sign-in and the groups claim have no effect until the REGIA_OIDC_* variables are set. SCIM works anyway.",
+    "OIDC single sign-on is not configured on this instance: creation at first sign-in and the groups field have no effect until the REGIA_OIDC_* variables are set. SCIM works anyway.",
   "identity.allMembersWarning":
     "Warning: the “All members” group has these roles: {roles}. Everyone who comes in from the IdP gets them too, external people included.",
   "identity.onlyViewer": {
@@ -42,16 +42,16 @@ export default {
   "identity.domains": "Allowed email domains",
   "identity.domainsPlaceholder": "example.com",
   "identity.domainsHelp": "One per line. People with another domain get in only if they are in a mapped group.",
-  "identity.claim": "Groups claim",
+  "identity.claim": "Groups field",
   "identity.claimHelp":
-    "The name of the ID token claim with the groups (usually groups). If the IdP sends it only with a dedicated scope, add it to REGIA_OIDC_SCOPES.",
+    "The field where corporate sign-in sends the groups, usually groups. If it is inside another one, write the path, for example realm_access.roles; for a list of objects add the field with the name, groups[].name. If it only comes with a dedicated scope, add it to REGIA_OIDC_SCOPES.",
   "identity.saved": "Settings saved.",
   "identity.groups": "Corporate groups",
   "identity.groupsHelp":
     "The groups that arrive from corporate sign-in. One counts only when a Regia group uses it: choose it in the group's page, under People → Groups.",
-  "identity.sourceScim": "Source of groups: SCIM (there is an active token). The claim at sign-in is not used.",
+  "identity.sourceScim": "Source of groups: SCIM (there is an active token). The groups field at sign-in is not used.",
   "identity.sourceClaim":
-    "Source of groups: the “{claim}” claim at every sign-in. If the claim is missing, groups are left as they are.",
+    "Source of groups: the “{claim}” field at every sign-in. If it is missing or cannot be read, groups are left as they are.",
   "identity.source.scim": "SCIM",
   "identity.source.oidc": "seen at sign-in",
   "identity.source.manual": "added by hand",

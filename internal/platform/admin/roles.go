@@ -205,6 +205,15 @@ func (s *Service) UpdateRole(ctx context.Context, a Actor, id string, in RoleInp
 		if err := a.canGrant(ctx, tx, append(append([]string{}, cur.Permissions...), in.Permissions...)); err != nil {
 			return err
 		}
+		if givesAdmin(in.Permissions) {
+			held, err := q.RoleHeldByUnitGroup(ctx, id)
+			if err != nil {
+				return err
+			}
+			if held {
+				return ErrUnitAdmin
+			}
+		}
 		if err := q.UpdateRole(ctx, rolesql.UpdateRoleParams{ID: id, Name: in.Name, Description: in.Description, Permissions: in.Permissions}); err != nil {
 			if isUnique(err) {
 				return invalid("name", "esiste già un ruolo con questo nome")

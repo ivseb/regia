@@ -2187,7 +2187,7 @@ export const privacyRoute = createRoute({
 const grcRoutes = [complianceRoute, auditSpaceRoute, privacyRoute];
 // Import di progetti da Jira, YouTrack e CSV (docs/import.md); si carica alla prima visita.
 const ImportHub = lazyRouteComponent(() => withTexts("imports", import("./pages/importer/ImportHub")), "ImportHub");
-const IMPORT_WHAT = ["work", "applications", "costs", "organization"] as const;
+const IMPORT_WHAT = ["work", "applications", "costs", "organization", "groups"] as const;
 export const importRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/import",

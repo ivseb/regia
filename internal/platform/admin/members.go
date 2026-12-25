@@ -410,7 +410,7 @@ func grantNewMemberRoles(ctx context.Context, tx pgx.Tx, a Actor, memberID strin
 	if err := a.canGrantGroups(ctx, tx, v.groupIDs); err != nil {
 		return nil, err
 	}
-	if err := checkNotIdPManaged(ctx, tx, v.groupIDs); err != nil {
+	if err := checkManualGroups(ctx, tx, v.groupIDs); err != nil {
 		return nil, err
 	}
 	for _, r := range roleIDs {

@@ -12,6 +12,9 @@ import (
 	"regia/internal/platform/separation"
 )
 
+// codeAlreadyAssigned: chi importa i gruppi lo tratta come «già fatto».
+const codeAlreadyAssigned = "role.already_assigned"
+
 // roleExpiryRule: un ruolo con scadenza obbligatoria (expiry_max_days) si assegna solo con una scadenza entro
 // quel limite, a chiunque. Vale anche quando la scadenza si cambia dopo.
 func roleExpiryRule(maxDays *int, at *time.Time) error {
@@ -63,35 +66,43 @@ func (s *Service) AssignUntil(ctx context.Context, a Actor, roleID, memberID, gr
 	id := db.NewID()
 	warnings := []separation.Warning{}
 	err := s.tx(ctx, a, func(tx pgx.Tx) error {
-		q := membersql.New(tx)
-		holderMember, holderGroup := optionalTrim(memberID), optionalTrim(groupID)
-		exists, err := q.RoleAssignmentExists(ctx, membersql.RoleAssignmentExistsParams{RoleID: roleID, MemberID: holderMember, GroupID: holderGroup})
-		if err != nil {
-			return err
-		}
-		if exists {
-			return conflict("role.already_assigned", "il ruolo è già assegnato")
-		}
-		if err := checkAssignable(ctx, tx, a, roleID, memberID, until); err != nil {
-			return err
-		}
-		payload := roleAssignedPayload{Assignment: id, Member: holderMember, Group: holderGroup, ExpiresAt: until}
-		if warnings, err = checkSeparation(ctx, tx, roleID, memberID, groupID, override, &payload); err != nil {
-			return err
-		}
-		if err := q.InsertRoleAssignment(ctx, membersql.InsertRoleAssignmentParams{ID: id, RoleID: roleID, MemberID: holderMember, GroupID: holderGroup, ExpiresAt: until}); err != nil {
-			if isFK(err) {
-				return invalid("role_id", "ruolo, membro o gruppo inesistente")
-			}
-			return err
-		}
-		return a.audit(ctx, tx, "role.assign", "role", roleID, payload)
+		var err error
+		warnings, err = assignRole(ctx, tx, a, id, roleID, memberID, groupID, until, override)
+		return err
 	})
 	return id, warnings, err
 }
 
+// assignRole crea l'incarico id dentro la transazione di chi chiama.
+func assignRole(ctx context.Context, tx pgx.Tx, a Actor, id, roleID, memberID, groupID string, until *time.Time, override string) ([]separation.Warning, error) {
+	q := membersql.New(tx)
+	holderMember, holderGroup := optionalTrim(memberID), optionalTrim(groupID)
+	exists, err := q.RoleAssignmentExists(ctx, membersql.RoleAssignmentExistsParams{RoleID: roleID, MemberID: holderMember, GroupID: holderGroup})
+	if err != nil {
+		return nil, err
+	}
+	if exists {
+		return nil, conflict(codeAlreadyAssigned, "il ruolo è già assegnato")
+	}
+	if err := checkAssignable(ctx, tx, a, roleID, memberID, groupID, until); err != nil {
+		return nil, err
+	}
+	payload := roleAssignedPayload{Assignment: id, Member: holderMember, Group: holderGroup, ExpiresAt: until}
+	warnings, err := checkSeparation(ctx, tx, roleID, memberID, groupID, override, &payload)
+	if err != nil {
+		return warnings, err
+	}
+	if err := q.InsertRoleAssignment(ctx, membersql.InsertRoleAssignmentParams{ID: id, RoleID: roleID, MemberID: holderMember, GroupID: holderGroup, ExpiresAt: until}); err != nil {
+		if isFK(err) {
+			return warnings, invalid("role_id", "ruolo, membro o gruppo inesistente")
+		}
+		return warnings, err
+	}
+	return warnings, a.audit(ctx, tx, "role.assign", "role", roleID, payload)
+}
+
 // checkAssignable: chi assegna può dare quei permessi, la scadenza rispetta il ruolo e la persona può riceverlo.
-func checkAssignable(ctx context.Context, tx pgx.Tx, a Actor, roleID, memberID string, until *time.Time) error {
+func checkAssignable(ctx context.Context, tx pgx.Tx, a Actor, roleID, memberID, groupID string, until *time.Time) error {
 	q := membersql.New(tx)
 	role, err := q.RoleForAssignment(ctx, roleID)
 	if err != nil {
@@ -107,7 +118,7 @@ func checkAssignable(ctx context.Context, tx pgx.Tx, a Actor, roleID, memberID s
 		return err
 	}
 	if memberID == "" {
-		return nil
+		return checkUnitGroupRole(ctx, tx, groupID, role.Permissions)
 	}
 	m, err := q.MemberKind(ctx, memberID)
 	if err != nil || m.Status == "anonymized" {
