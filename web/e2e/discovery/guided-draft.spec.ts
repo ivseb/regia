@@ -236,4 +236,6 @@ test("Bozza guidata · in delivery il suggerimento chiede il consenso e si ferma
   await expect(ai).toHaveCount(0);
   await shot(page, "credito", 375);
   expect(calls).toBe(2);
+  // Una rilettura della bozza può essere ancora in corso: senza questo, chiudere la pagina farebbe fallire la prova.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
 });
