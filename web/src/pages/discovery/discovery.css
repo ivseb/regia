@@ -432,7 +432,8 @@
 .ds .dn-month {
   margin-bottom: 6px;
 }
-.dn-month::first-letter {
+.dn-month::first-letter,
+.dn-item .dn-choices strong::first-letter {
   text-transform: uppercase;
 }
 .dn-choices {
@@ -555,4 +556,33 @@
 }
 .dn-line > .ds-end {
   align-self: end;
+}
+
+/* Il quadro: voci separate da una riga, niente riquadri dentro i riquadri. */
+.dn-item {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--hair);
+}
+.dn-item:last-child {
+  border-bottom: 0;
+}
+.ds .dn-plain {
+  padding: 0;
+  border: 0;
+  align-items: baseline;
+}
+.ds .dn-side {
+  flex: none;
+}
+.ds .dn-brief {
+  color: var(--fg);
+  font-size: 17px;
+  max-width: 76ch;
+}
+.dn-item .dn-choices strong {
+  display: block;
+}
+.ds .dn-item > summary small {
+  display: inline;
+  margin-left: 6px;
 }

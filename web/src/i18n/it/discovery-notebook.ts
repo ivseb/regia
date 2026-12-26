@@ -1,6 +1,6 @@
 import type { Source } from "../types";
 export default {
-  "discovery.notebook.tab.home": "Adesso",
+  "discovery.notebook.tab.home": "Il quadro",
   "discovery.notebook.tab.sources": "Incontri e materiale",
   "discovery.notebook.tab.document": "Documento",
   "discovery.notebook.add": "Aggiungi",
@@ -11,7 +11,7 @@ export default {
   "discovery.notebook.open": "Apri",
   "discovery.notebook.delete": "Elimina",
   "discovery.notebook.saved": "Salvato",
-  "discovery.notebook.back.home": "Torna ad Adesso",
+  "discovery.notebook.back.home": "Torna al quadro",
   "discovery.notebook.back.sources": "Torna all’elenco",
   "discovery.notebook.missing": "Questa voce non c’è più, oppure non la puoi vedere.",
   "discovery.notebook.note.write": "Scrivi una nota",

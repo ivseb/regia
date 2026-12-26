@@ -2,6 +2,7 @@ package discovery
 
 import (
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -60,4 +61,30 @@ func Topics(sources ...string) []string {
 		return score[out[i]] > score[out[j]]
 	})
 	return out[:min(12, len(out))]
+}
+
+// Passages tiene le righe che parlano della domanda con quella prima e quella dopo, fino a most caratteri.
+func Passages(body string, terms []string, most int) string {
+	lines := strings.Split(body, "\n")
+	keep := make([]bool, len(lines))
+	for i, line := range lines {
+		low := strings.ToLower(line)
+		if slices.ContainsFunc(terms, func(t string) bool { return strings.Contains(low, t) }) {
+			for j := max(0, i-1); j <= min(len(lines)-1, i+1); j++ {
+				keep[j] = true
+			}
+		}
+	}
+	var out []string
+	size := 0
+	for i, line := range lines {
+		if !keep[i] {
+			continue
+		}
+		if size += len([]rune(line)); size > most {
+			break
+		}
+		out = append(out, line)
+	}
+	return strings.Join(out, "\n")
 }

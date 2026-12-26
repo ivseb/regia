@@ -1,7 +1,9 @@
 package tools
 
 import (
+	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -57,5 +59,20 @@ func TestFieldsAsText(t *testing.T) {
 	var x updateIn
 	if err := decode([]byte(`{"fields":"priorità alta"}`), &x); err == nil || !strings.Contains(err.Error(), "oggetto") {
 		t.Errorf("testo non JSON: %v", err)
+	}
+}
+
+// Le Discovery sono materiale riservato a chi partecipa: lo strumento c'è solo nella chat di una persona entrata in Regia.
+// Un client esterno, la wiki e le altre funzioni non lo vedono, e chiamarlo per nome non basta.
+func TestDiscoveryToolIsOnlyForTheChat(t *testing.T) {
+	s := &Services{}
+	has := func(list []Tool) bool {
+		return slices.ContainsFunc(list, func(x Tool) bool { return x.Name == ToolDiscovery })
+	}
+	if has(s.List()) || has(s.ReadOnly()) || has(s.ForChat(Env{})) || !has(s.ForChat(Env{Discovery: true})) {
+		t.Fatal("lo strumento delle Discovery è offerto a chi non dovrebbe averlo, o manca alla chat")
+	}
+	if _, err := s.Prepare(context.Background(), Env{}, ToolDiscovery, nil); err == nil {
+		t.Fatal("lo strumento risponde anche fuori dalla chat")
 	}
 }

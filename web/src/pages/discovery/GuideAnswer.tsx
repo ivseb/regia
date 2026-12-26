@@ -16,7 +16,9 @@ function Cite({ d, cite, close }: { d: Desk; cite: ChatCite; close: () => void }
       ? () => d.go("sources", cite.source_id)
       : cite.kind === "topic"
         ? () => d.go("home", cite.ref)
-        : undefined;
+        : cite.kind === "picture"
+          ? () => d.go("home")
+          : undefined;
   const t = useA();
   const label = `[${cite.number}] ${cite.label}`;
   return (

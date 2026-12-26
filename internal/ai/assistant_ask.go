@@ -17,6 +17,7 @@ import (
 	"regia/internal/ai/wiki"
 	"regia/internal/engine"
 	"regia/internal/platform/db"
+	"regia/internal/platform/modules"
 )
 
 // AskEvent è un evento della risposta mentre arriva (streaming):
@@ -76,7 +77,8 @@ func (s *Service) AskStream(ctx context.Context, tenantID string, actor engine.A
 	if target.Mask {
 		masker = masking.New(ac.names)
 	}
-	system, specs := s.askSystemPrompt(target, masker, ac.catalog, lang)
+	env := tools.Env{TenantID: tenantID, Actor: actor, Discovery: ac.discovery}
+	system, specs := s.askSystemPrompt(target, masker, env, ac.catalog, lang)
 	msgs := s.askMessages(ctx, tenantID, actor, lang, ac, masker, in.Question)
 
 	// Conversazione nuova: si crea prima della prima chiamata, così il registro la cita. Se la
@@ -98,7 +100,7 @@ func (s *Service) AskStream(ctx context.Context, tenantID string, actor engine.A
 	}
 
 	turn := &askTurn{tenantID: tenantID, actor: actor, lang: lang, target: target, system: system, specs: specs,
-		masker: masker, convID: conv.ID, emit: emit, env: tools.Env{TenantID: tenantID, Actor: actor}, msgs: msgs}
+		masker: masker, convID: conv.ID, emit: emit, env: env, msgs: msgs}
 	var answer string
 	for step := 0; ; step++ {
 		a, done, err := s.runAskStep(ctx, turn, step)
@@ -134,6 +136,8 @@ type askContext struct {
 	names   []string
 	wctx    string
 	catalog string
+	// discovery: si possono leggere le Discovery visibili a chi chiede.
+	discovery bool
 }
 
 // loadAskContext legge in sola lettura fornitore, wiki personale, conversazione, catalogo e nomi da mascherare.
@@ -141,8 +145,17 @@ func (s *Service) loadAskContext(ctx context.Context, tenantID string, actor eng
 	ac := &askContext{}
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true, Member: actor.MemberID}, func(tx pgx.Tx) error {
 		var err error
-		if ac.target, _, err = s.Resolve(ctx, tx, FeatureAssistant); err != nil {
+		var settings Settings
+		if ac.target, settings, err = s.Resolve(ctx, tx, FeatureAssistant); err != nil {
 			return err
+		}
+		// Chi ha spento l'AI delle Discovery non vuole che il loro materiale arrivi al modello, nemmeno da qui.
+		if in.Session && !settings.Routes[FeatureDiscovery].Disabled {
+			off, err := modules.Off(ctx, tx)
+			if err != nil {
+				return err
+			}
+			ac.discovery = !off["discovery"]
 		}
 		// Le pagine pertinenti della wiki personale entrano come dato con la domanda.
 		if ac.wctx, err = wikiContext(ctx, tx, actor.MemberID, in.Question, wiki.Cited(in.Question)); err != nil {
@@ -177,11 +190,11 @@ func (s *Service) loadAskContext(ctx context.Context, tenantID string, actor eng
 
 // askSystemPrompt mette istruzioni, linguaggio di query e catalogo prima, identici fra le
 // domande dello stesso tenant: restano nella cache del prompt del fornitore.
-func (s *Service) askSystemPrompt(target *Target, masker *masking.Masker, catalog, lang string) (string, []ToolSpec) {
+func (s *Service) askSystemPrompt(target *Target, masker *masking.Masker, env tools.Env, catalog, lang string) (string, []ToolSpec) {
 	system := fmt.Sprintf(systemPrompt, langName(lang))
 	var specs []ToolSpec
 	if target.Tools && s.o.Tools != nil {
-		for _, t := range s.o.Tools.List() {
+		for _, t := range s.o.Tools.ForChat(env) {
 			specs = append(specs, ToolSpec{Name: t.Name, Description: t.Description, Schema: t.Schema})
 		}
 		system += "\n\n" + queryLanguage + "\n\n" + tools.Data("catalog", masker.Mask(catalog))
@@ -242,7 +255,10 @@ func (t *askTurn) addRefs(rs []tools.Ref) {
 	for _, r := range rs {
 		if r.Key != "" && !slices.ContainsFunc(t.refs, func(x tools.Ref) bool { return x.ID == r.ID }) {
 			t.refs = append(t.refs, r)
-			t.elemIDs = append(t.elemIDs, r.ID)
+			// Una Discovery non è un elemento: nel registro delle chiamate vanno solo gli elementi.
+			if r.Type != tools.ToolDiscovery {
+				t.elemIDs = append(t.elemIDs, r.ID)
+			}
 		}
 	}
 }

@@ -46,6 +46,8 @@ const (
 	ToolLink    = "link"
 	ToolComment = "comment"
 	ToolLogTime = "log_time"
+	// ToolDiscovery si usa solo dalla chat di Regia: vedi Tool.Session.
+	ToolDiscovery = "discovery"
 )
 
 // Services sono i servizi che gli strumenti usano.
@@ -63,6 +65,8 @@ type Services struct {
 type Env struct {
 	TenantID string
 	Actor    engine.Actor
+	// Discovery: chi chiede è entrato in Regia di persona e può far leggere all'AI il materiale delle Discovery.
+	Discovery bool
 }
 
 // Ref è un elemento citato da uno strumento (per i link nella risposta).
@@ -93,7 +97,10 @@ type Tool struct {
 	Description string
 	Schema      map[string]any
 	// Write: scrittura sui dati condivisi, solo come proposta da confermare.
-	Write   bool
+	Write bool
+	// Session: lo strumento legge materiale riservato alle persone entrate in Regia. Un client esterno con un token
+	// (MCP) e i lavori automatici non lo vedono.
+	Session bool
 	prepare func(ctx context.Context, s *Services, tx pgx.Tx, env Env, in json.RawMessage) (*Result, error)
 	apply   func(ctx context.Context, s *Services, env Env, in json.RawMessage) (*Result, error)
 }
@@ -106,13 +113,23 @@ func (e *InputError) Error() string { return e.Msg }
 
 func bad(format string, a ...any) error { return &InputError{Msg: fmt.Sprintf(format, a...)} }
 
-// List sono tutti gli strumenti, prima le letture.
-func (s *Services) List() []Tool { return all }
+// List sono gli strumenti per chiunque, prima le letture.
+func (s *Services) List() []Tool {
+	return slices.DeleteFunc(slices.Clone(all), func(t Tool) bool { return t.Session })
+}
+
+// ForChat sono gli strumenti della chat di Regia: a quelli per chiunque aggiunge le Discovery, se env lo consente.
+func (s *Services) ForChat(env Env) []Tool {
+	if env.Discovery {
+		return all
+	}
+	return s.List()
+}
 
 // ReadOnly sono gli strumenti di sola lettura.
 func (s *Services) ReadOnly() []Tool {
 	var out []Tool
-	for _, t := range all {
+	for _, t := range s.List() {
 		if !t.Write {
 			out = append(out, t)
 		}
@@ -132,7 +149,7 @@ func (s *Services) Get(name string) (Tool, bool) {
 // Prepare esegue una lettura, o prepara (senza scrivere) una proposta di scrittura.
 func (s *Services) Prepare(ctx context.Context, env Env, name string, in json.RawMessage) (*Result, error) {
 	t, ok := s.Get(name)
-	if !ok {
+	if !ok || t.Session && !env.Discovery {
 		return nil, bad("strumento sconosciuto: %s", name)
 	}
 	if len(in) == 0 {
@@ -369,12 +386,14 @@ func obj(props map[string]any, required ...string) map[string]any {
 
 func str(desc string) map[string]any { return map[string]any{"type": "string", "description": desc} }
 
+var maxResults = map[string]any{"type": "integer", "description": "numero massimo di risultati (1-25)"}
+
 var all = []Tool{
 	{Name: ToolSearch, Description: "Cerca elementi di Regia (richieste, progetti, applicazioni, attività, rischi, documenti...) con parole libere. Restituisce chiave, tipo, stato e titolo.",
-		Schema:  obj(map[string]any{"text": str("parole da cercare"), "limit": map[string]any{"type": "integer", "description": "numero massimo di risultati (1-25)"}}, "text"),
+		Schema:  obj(map[string]any{"text": str("parole da cercare"), "limit": maxResults}, "text"),
 		prepare: prepareSearch},
 	{Name: ToolQuery, Description: "Cerca elementi con il linguaggio di query di Regia, per esempio: «tipo: business_request fase: Triage,Valutazione urgenza: Alta aggiornata: -7g» oppure «-assegnatario: me ordina per: fase». Usa search per le parole libere.",
-		Schema:  obj(map[string]any{"query": str("query nel linguaggio di Regia"), "limit": map[string]any{"type": "integer", "description": "numero massimo di risultati (1-25)"}}, "query"),
+		Schema:  obj(map[string]any{"query": str("query nel linguaggio di Regia"), "limit": maxResults}, "query"),
 		prepare: prepareQuery},
 	{Name: ToolRead, Description: "Legge un elemento per chiave (DEM-12) o codice (APP-MOB): campi, descrizione, collegamenti e ultimi commenti.",
 		Schema:  obj(map[string]any{"element": str("chiave o codice dell'elemento")}, "element"),
@@ -382,6 +401,7 @@ var all = []Tool{
 	{Name: ToolWiki, Description: "Legge la wiki personale della persona (le sue pagine di appunti su progetti, comitati, priorità e decisioni). Senza input elenca le pagine; con «page» (titolo) ne legge il testo; con «text» cerca nelle pagine. Solo la wiki della persona, mai quella degli altri.",
 		Schema:  obj(map[string]any{"page": str("titolo della pagina da leggere"), "text": str("parole da cercare nelle pagine")}),
 		prepare: prepareWiki},
+	discoveryTool,
 	{Name: ToolCreate, Write: true, Description: "Propone di creare un elemento di lavoro (task, story, bug, epic) in uno spazio. La persona conferma prima che sia creato.",
 		Schema: obj(map[string]any{"space": str("chiave dello spazio di lavoro"), "type": str("task, story, bug o epic"), "title": str("titolo"),
 			"text": str("descrizione"), "parent": str("chiave dell'elemento genitore, facoltativa")}, "space", "title"),

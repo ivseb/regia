@@ -1,7 +1,7 @@
 import type { Translation } from "../types";
 import type it from "../it/discovery-document";
 export default {
-  "discovery.document.start": "The document grows from the things you want to understand. Write one in “Now”.",
+  "discovery.document.start": "The document grows from the things you want to understand. Write one in “The picture”.",
   "discovery.document.empty": "Nothing written yet.",
   "discovery.document.see": "See it in the document",
   "discovery.document.back": "Back to the document",

@@ -88,7 +88,7 @@
     "internal/api/todo": 14,
     "internal/api/work": 1,
     "internal/bench": 12,
-    "internal/devtools/fakeai": 30,
+    "internal/devtools/fakeai": 29,
     "internal/devtools/fakealm": 3,
     "internal/devtools/fakegithub": 88,
     "internal/devtools/fakegitlab": 38,
@@ -281,7 +281,7 @@
   },
   "packageSize": {
     "files": 43,
-    "lines": 11261
+    "lines": 11211
   },
   "reverseImports": {
     "internal/platform/admin/security.go -> internal/engine": 1,

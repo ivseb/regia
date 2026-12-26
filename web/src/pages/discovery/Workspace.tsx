@@ -27,6 +27,7 @@ import {
 import { useN } from "./notebook";
 import { seedNote } from "./NoteForm";
 import { NowPage } from "./NowPage";
+import { hasPicture } from "./PicturePanel";
 import { RequestPage } from "./RequestPage";
 import { SourcePage } from "./SourcePage";
 import { TopicPage } from "./TopicPage";
@@ -46,6 +47,9 @@ function useSeen(id: string, tenant: string, rev: number) {
     };
   }, [rev, id, tenant]);
 }
+
+/** L'AI sta leggendo, cercando o scrivendo il quadro. */
+const working = (v?: View) => !!v && [...v.readings, ...v.lookups, v.picture].some(isWorking);
 
 /** Registra la chat di questa Discovery nel pannello dell'assistente, e la toglie quando si esce. */
 function useGuidePanel(scope: string) {
@@ -122,8 +126,7 @@ export function Workspace({ tenant, member, id, page, item }: Session & { id: st
     queryFn: ({ signal }) => call<View>("GET", "/discovery/" + id, undefined, undefined, signal),
     retry: false,
     gcTime: 0,
-    refetchInterval: (q) =>
-      [...(q.state.data?.readings ?? []), ...(q.state.data?.lookups ?? [])].some(isWorking) ? 3000 : 10000,
+    refetchInterval: (q) => (working(q.state.data) ? 3000 : 10000),
     refetchOnWindowFocus: "always",
   });
   const mutation = useMutation({
@@ -163,10 +166,8 @@ export function Workspace({ tenant, member, id, page, item }: Session & { id: st
     window.scrollTo(0, 0);
   }
   function writeNote(text = "") {
-    if (text) {
-      seedNote(d, text);
-      renewNote(noteKey + 1);
-    }
+    if (text) seedNote(d, text);
+    renewNote(noteKey + 1);
     open("home");
     requestAnimationFrame(() => document.getElementById("discovery-note")?.focus());
   }
@@ -233,7 +234,7 @@ export function Workspace({ tenant, member, id, page, item }: Session & { id: st
               >
                 {n("add")}
               </button>
-              {(page !== "home" || item) && (
+              {(page !== "home" || item || hasPicture(d)) && (
                 <button type="button" className="btn" onClick={() => writeNote()}>
                   {n("note.write")}
                 </button>

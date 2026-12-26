@@ -22,11 +22,25 @@ In **Partecipanti**, in alto a destra, scegli la persona, il gruppo o l’unità
 | Titolare | Gestisce anche partecipanti e archiviazione. |
 | Amministratore | Può sempre creare una Discovery e decide chi altro può farlo in **Configurazione → Discovery**. Da lì, con il codice della Discovery e un motivo, può ottenere accesso straordinario per 15 minuti, registrato, anche alle fonti personali. |
 
-## Adesso: che cosa volete capire
+## Il quadro: a che punto siete
 
-La Discovery si apre su **Adesso**. La prima volta ti propone di cominciare da quello che hai già: premi **Carica i file** e scegli insieme documenti, trascrizioni, mail e appunti, anche in disordine. Se l’AI è attiva, **Leggili tutti per me** li legge uno dopo l’altro e dice quanti ne mancano; intanto puoi fare altro.
+La Discovery si apre su **Il quadro**. La prima volta ti propone di cominciare da quello che hai già: premi **Carica i file** e scegli insieme documenti, trascrizioni, mail e appunti, anche in disordine.
 
-In alto scrivi una nota in qualunque momento: basta il testo, la prima riga fa da titolo. Le parti sotto compaiono quando hanno qualcosa da dirti.
+Se l’AI è attiva, premi **Fammi il quadro**. Regia legge i testi comuni, li guarda tutti insieme e scrive una pagina sola. Con molto materiale servono alcuni minuti: intanto puoi fare altro, anche chiudere la pagina.
+
+1. **In breve** dice in poche righe che cosa volete ottenere e a che punto siete.
+2. **Dove non siete d’accordo** mette fianco a fianco le versioni diverse. Premi **Scrivi la decisione** quando avete scelto: finisce nel documento. Se manca una risposta usa **Chiedilo a qualcuno**.
+3. **Che cosa ne deduco** raccoglie ciò che nessuno ha detto ma che gli indizi fanno capire. Ad esempio, un ponte fra due sistemi che serve e che nessuno ha nominato. Apri gli indizi, leggi che cosa la smentirebbe, poi premi **Ha senso** oppure **No**. Una deduzione scartata non torna.
+4. **Che cosa manca e a chi chiederlo** elenca le domande senza risposta. **Chiedilo a qualcuno** prepara la domanda da incollare in una mail o in chat, e Regia la segna fra le piste in attesa.
+5. **Che cosa sappiamo** raccoglie i fatti per argomento. Con **Correggi** scrivi il testo giusto; con **Aggiungi al documento** porti un argomento nel documento.
+
+Sotto ogni frase c’è il nome della fonte: un clic mostra le parole esatte, e da lì si apre il testo. Le note personali non entrano mai nel quadro.
+
+Quando arriva materiale nuovo, premi **Aggiorna il quadro**. Correzioni, decisioni e scarti restano, e in cima leggi che cosa è cambiato. Se è acceso **Leggi in automatico il materiale nuovo**, il quadro si aggiorna da solo.
+
+### Argomenti, piste e note
+
+Senza AI il lavoro si fa qui a mano; quando c’è il quadro, questa parte si apre in fondo alla pagina. In alto scrivi una nota in qualunque momento: basta il testo, la prima riga fa da titolo.
 
 1. In **Che cosa volete capire** scrivi le domande a cui volete rispondere, una per volta. Ad esempio, «Chi decide che cosa è urgente?». Con **Cambia l’ordine** metti in cima le più importanti.
 2. Apri una domanda per scrivere **Quello che sappiamo** e indicare a che punto siete: *Ne sappiamo poco*, *Da decidere* o *Chiaro*.
@@ -47,7 +61,7 @@ Una nota con **La vedo solo io** resta tua. Tutto il resto è del gruppo, compre
 
 ## Il documento
 
-**Documento** è il risultato della Discovery: una pagina sola, che si legge dal primo giorno. Ogni cosa da capire è una parte, nell’ordine scelto in **Adesso**.
+**Documento** è il risultato della Discovery: una pagina sola, che si legge dal primo giorno. Ogni cosa da capire è una parte, nell’ordine scelto in **Il quadro**.
 
 1. Il testo è lo stesso di **Quello che sappiamo**: lo scrivi nel documento o nella scheda dell’argomento. Sotto, in **Da dove viene**, indichi le fonti. Il documento le cita con l’area e la data, ad esempio «Sinistri, 18 novembre», mai con il nome delle persone. L’area si scrive nell’incontro o nella fonte.
 2. Un’ipotesi ancora aperta fra le piste compare con la scritta **Ipotesi, da confermare**.
@@ -99,6 +113,8 @@ Serve almeno un’applicazione con il codice collegato e autorizzato: vedi [Codi
 - Puoi aggiungere le tue note personali, oppure ciò che Regia sa di applicazioni, documentazione e progetti, nei limiti di quello che puoi vedere. Lo scegli all’inizio della conversazione.
 - Con **Usa questa risposta** ne fai una nota, un’ipotesi o una frase di quello che si sa.
 - Le conversazioni restano salvate, le vedi solo tu e puoi eliminarle.
+
+Anche **Chiedi all’assistente**, nel menu, conosce le tue Discovery. Ad esempio, «Che cosa sappiamo dell’app per i clienti?». Risponde da quelle a cui partecipi, con il collegamento per aprirle; a chi non partecipa non dice nemmeno che esistono.
 
 ### Quanto si spende
 

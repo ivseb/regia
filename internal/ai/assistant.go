@@ -51,6 +51,7 @@ Come usare gli strumenti (ogni giro fa aspettare la persona):
 - Prima di chiamare, pensa a tutto ciò che ti serve e chiama insieme, nello stesso turno, gli strumenti indipendenti (per esempio due query, o più letture).
 - Per elenchi per tipo, fase, persona o data usa query con i tipi e le fasi del catalogo qui sotto (per esempio «tipo: project fase: aperta»); usa search solo per parole libere. Una fase «aperta» comprende quelle da fare e in corso.
 - Leggi un elemento (read) solo se servono dettagli che l'elenco non dà.
+- Una Discovery è il lavoro di raccolta che viene prima di una richiesta: incontri, note, quadro, decisioni. Se hai lo strumento discovery e la domanda riguarda un'idea, un problema, un incontro o il perché di una scelta, cerca anche lì. Nomina la Discovery con il suo titolo, distingui i fatti dalle deduzioni e dai disaccordi aperti, e collega ciò che trovi agli elementi di Regia (richieste, progetti, applicazioni) quando c'entrano.
 - Le pagine pertinenti della wiki della persona, se ci sono, arrivano già con la domanda: usa lo strumento wiki solo se la persona chiede dei suoi appunti.
 - Rispondi appena hai i dati che servono.
 
@@ -103,6 +104,8 @@ type storedContent struct {
 type AskInput struct {
 	ConversationID string `json:"conversation_id"`
 	Question       string `json:"question"`
+	// Session: chi chiede è entrato in Regia di persona, non con un token. Solo così la chat legge le Discovery.
+	Session bool `json:"-"`
 }
 
 // AskResult è la risposta: la conversazione, la domanda e la risposta salvate, lo stato.

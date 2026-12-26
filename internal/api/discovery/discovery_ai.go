@@ -15,6 +15,7 @@ import (
 	"regia/internal/engine"
 	dsc "regia/internal/modules/discovery"
 	"regia/internal/platform/auth"
+	"regia/internal/platform/i18n"
 )
 
 // assistRequest è una richiesta all'assistente: ask (una domanda), tidy (riscrivere un argomento) o prepare (le
@@ -208,6 +209,11 @@ func (a *assistRun) gather(tx pgx.Tx, h discoveryHead) (docs askDocs, page strin
 	if a.in.Item != "" {
 		page = pageTitle(book, sources, a.in.Item)
 	}
+	picture, err := dsc.LoadPicture(a.e.ctx, tx, a.id)
+	if err != nil {
+		return docs, "", err
+	}
+	docs.addPicture(picture, i18n.T(i18n.Lang(a.e.ctx), "discovery.picture.name"))
 	docs.addNotebook(book)
 	docs.addSources(sources, a.in.Item, dsc.Topics(a.in.Text))
 	if a.in.Company {

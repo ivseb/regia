@@ -35,7 +35,14 @@ func (a *askDocs) add(ref dsc.ChatCite, heading, body string) {
 	a.size += len([]rune(body))
 }
 
-// addNotebook mette per primo ciò che il gruppo ha già scritto: un testo per ogni cosa da capire.
+// addPicture mette per primo il quadro, se c'è: tiene insieme tutto il materiale, anche quello che non entra intero.
+func (a *askDocs) addPicture(p dsc.Picture, name string) {
+	if text := dsc.PictureText(p); text != "" {
+		a.add(dsc.ChatCite{Kind: "picture", Label: name}, "Il quadro: la sintesi di tutto il materiale", text)
+	}
+}
+
+// addNotebook aggiunge ciò che il gruppo ha già scritto: un testo per ogni cosa da capire.
 func (a *askDocs) addNotebook(book dsc.Notebook) {
 	for _, t := range book.Topics {
 		var b strings.Builder
@@ -95,7 +102,7 @@ func (a *askDocs) addSources(sources []dsc.AssistantSource, page string, terms [
 	for _, src := range list {
 		body, whole := src.Body, true
 		if a.size+len([]rune(body)) > askRunes {
-			body, whole = passages(src.Body, terms), false
+			body, whole = dsc.Passages(src.Body, terms, passageRunes), false
 		}
 		if body == "" || a.size+len([]rune(body)) > askRunes {
 			a.skipped++
@@ -125,32 +132,6 @@ func sourceScore(src dsc.AssistantSource, terms []string) int {
 		score += min(strings.Count(body, term), 4)
 	}
 	return score
-}
-
-// passages tiene le righe che parlano della domanda con quella prima e quella dopo.
-func passages(body string, terms []string) string {
-	lines := strings.Split(body, "\n")
-	keep := make([]bool, len(lines))
-	for i, line := range lines {
-		low := strings.ToLower(line)
-		if slices.ContainsFunc(terms, func(t string) bool { return strings.Contains(low, t) }) {
-			for j := max(0, i-1); j <= min(len(lines)-1, i+1); j++ {
-				keep[j] = true
-			}
-		}
-	}
-	var out []string
-	size := 0
-	for i, line := range lines {
-		if !keep[i] {
-			continue
-		}
-		if size += len([]rune(line)); size > passageRunes {
-			break
-		}
-		out = append(out, line)
-	}
-	return strings.Join(out, "\n")
 }
 
 func (a *askDocs) addCompany(docs []companyDoc) {

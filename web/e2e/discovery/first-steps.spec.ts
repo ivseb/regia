@@ -56,15 +56,19 @@ test("Discovery · dal problema ai file letti, senza configurare niente @readabi
   await all.getByRole("button", { name: "Va bene, procedi" }).click();
   await expect(all).toHaveCount(0, { timeout: 60000 });
 
-  await desk(page).getByRole("button", { name: "Adesso", exact: true }).click();
+  await desk(page).getByRole("button", { name: "Il quadro", exact: true }).click();
   await desk(page)
     .getByTestId("discovery-today")
     .getByRole("button", { name: /reclami estate/ })
     .click();
   await expect(desk(page).getByTestId("discovery-finding")).toHaveCount(1);
 
-  // Una domanda pronta apre la chat; chi ha già detto di sì non deve ripeterlo.
-  await desk(page).getByRole("button", { name: "Adesso", exact: true }).click();
+  // Il quadro mette insieme i due testi; chi ha già detto di sì non deve ripeterlo.
+  await desk(page).getByRole("button", { name: "Il quadro", exact: true }).click();
+  await expect(desk(page).getByTestId("discovery-quick")).toHaveCount(0);
+  await desk(page).getByRole("button", { name: "Fammi il quadro" }).click();
+  await expect(desk(page).getByTestId("discovery-picture")).toContainText("In breve", { timeout: 60000 });
+  // Sotto, le domande pronte aprono la chat.
   await desk(page)
     .getByTestId("discovery-quick")
     .getByRole("button", { name: /Che cosa ne esce, in breve/ })

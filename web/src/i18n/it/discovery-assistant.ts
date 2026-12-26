@@ -48,7 +48,7 @@ export default {
   },
   "discovery.assistant.all.keep": { one: "Tieni questa", other: "Tieni tutte e {count}" },
   "discovery.assistant.quick": "Chiedi a tutto il materiale",
-  "discovery.assistant.quick.hint": "Regia rilegge i testi e risponde in pochi secondi, con le fonti.",
+  "discovery.assistant.quick.hint": "Regia rilegge i testi e risponde con le fonti.",
   "discovery.assistant.finding.under": "Va in «{title}»",
   "discovery.assistant.quoted": "«{text}»",
   "discovery.assistant.read.checked": "Hai controllato tutto.",

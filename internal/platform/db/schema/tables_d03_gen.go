@@ -2,6 +2,81 @@
 
 package schema
 
+// DocumentPlanRows descrive public.document_plan_rows.
+var DocumentPlanRows = struct {
+	TableName       string
+	TenantID        Column
+	ID              Column
+	Key             Column
+	Name            Column
+	Condition       Column
+	PhaseName       Column
+	AuthorRole      Column
+	AuthorGroupID   Column
+	ReviewerRole    Column
+	ApproverRole    Column
+	ApproverGroupID Column
+	TemplateKey     Column
+	Source          Column
+	Ordinal         Column
+	Archived        Column
+	CreatedAt       Column
+	UpdatedAt       Column
+}{
+	TableName:       "document_plan_rows",
+	TenantID:        Column{"tenant_id", "uuid", false},
+	ID:              Column{"id", "uuid", false},
+	Key:             Column{"key", "text", false},
+	Name:            Column{"name", "text", false},
+	Condition:       Column{"condition", "text", false},
+	PhaseName:       Column{"phase_name", "text", false},
+	AuthorRole:      Column{"author_role", "text", false},
+	AuthorGroupID:   Column{"author_group_id", "uuid", true},
+	ReviewerRole:    Column{"reviewer_role", "text", false},
+	ApproverRole:    Column{"approver_role", "text", false},
+	ApproverGroupID: Column{"approver_group_id", "uuid", true},
+	TemplateKey:     Column{"template_key", "text", false},
+	Source:          Column{"source", "text", false},
+	Ordinal:         Column{"ordinal", "integer", false},
+	Archived:        Column{"archived", "boolean", false},
+	CreatedAt:       Column{"created_at", "timestamp with time zone", false},
+	UpdatedAt:       Column{"updated_at", "timestamp with time zone", false},
+}
+
+// DocumentPlanSettings descrive public.document_plan_settings.
+var DocumentPlanSettings = struct {
+	TableName string
+	TenantID  Column
+	SpaceKey  Column
+	GateMode  Column
+}{
+	TableName: "document_plan_settings",
+	TenantID:  Column{"tenant_id", "uuid", false},
+	SpaceKey:  Column{"space_key", "text", false},
+	GateMode:  Column{"gate_mode", "text", false},
+}
+
+// DocumentPlanVersions descrive public.document_plan_versions.
+var DocumentPlanVersions = struct {
+	TableName    string
+	TenantID     Column
+	Version      Column
+	Rows         Column
+	Settings     Column
+	CreatedBy    Column
+	CreatedAt    Column
+	RestoredFrom Column
+}{
+	TableName:    "document_plan_versions",
+	TenantID:     Column{"tenant_id", "uuid", false},
+	Version:      Column{"version", "integer", false},
+	Rows:         Column{"rows", "jsonb", false},
+	Settings:     Column{"settings", "jsonb", false},
+	CreatedBy:    Column{"created_by", "uuid", true},
+	CreatedAt:    Column{"created_at", "timestamp with time zone", true},
+	RestoredFrom: Column{"restored_from", "integer", true},
+}
+
 // DoraSettings descrive public.dora_settings.
 var DoraSettings = struct {
 	TableName          string

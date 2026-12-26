@@ -7,8 +7,9 @@ import { Begin } from "./Begin";
 import { LeadForm } from "./LeadForm";
 import { NoteForm } from "./NoteForm";
 import { topicChange, useN, useSaveEntry } from "./notebook";
+import { useP } from "./picture";
+import { hasPicture, PicturePanel } from "./PicturePanel";
 import { QuickAsk } from "./QuickAsk";
-import { ReadAll } from "./ReadAll";
 import { SaveError } from "./SaveError";
 import { useSourceTitle } from "./SourceLine";
 import { byState, isOpenLead, todayItems, type TodayItem } from "./today";
@@ -18,8 +19,8 @@ function Today({ d }: { d: Desk }) {
   const t = useN();
   const tr = useA();
   const title = useSourceTitle(d);
-  // Chi legge soltanto non ha niente da confermare.
-  const items = todayItems(d.edit ? d.view : { ...d.view, readings: [] }, d.now);
+  // Chi legge soltanto non ha niente da confermare; con il quadro le proposte di ogni testo restano nel materiale.
+  const items = todayItems(d.edit && !hasPicture(d) ? d.view : { ...d.view, readings: [] }, d.now);
   if (!items.length) return null;
   const say = (x: TodayItem): [string, string, () => void] => {
     if (x.kind === "waiting")
@@ -184,12 +185,11 @@ function News({ d }: { d: Desk }) {
   );
 }
 
-/** La pagina da cui si parte: scrivere, vedere che cosa fare e a che punto si è. */
-export function NowPage({ d, noteKey }: { d: Desk; noteKey: number }) {
+/** Argomenti, piste, note e novità: il lavoro scritto a mano dal gruppo. */
+function Work({ d, noteKey }: { d: Desk; noteKey: number }) {
   const t = useN();
-  const { topics, leads, sources } = d.view;
+  const { topics, leads } = d.view;
   const first = !topics.length;
-  const empty = first && !sources.length && d.edit;
   const note = d.edit && (
     <section className="ds-stack ds-focus">
       <h2>{t("note.write")}</h2>
@@ -197,11 +197,7 @@ export function NowPage({ d, noteKey }: { d: Desk; noteKey: number }) {
     </section>
   );
   return (
-    <div className="ds-stack dn-page">
-      {empty && !d.adding && <Begin d={d} />}
-      <ReadAll d={d} />
-      <QuickAsk d={d} />
-      <Today d={d} />
+    <>
       {!first && note}
       <Topics d={d} />
       {!first && !leads.length && d.edit && (
@@ -213,6 +209,44 @@ export function NowPage({ d, noteKey }: { d: Desk; noteKey: number }) {
       )}
       {first && note}
       <News d={d} />
+    </>
+  );
+}
+
+/** Lo stesso lavoro, chiuso sotto il quadro; chi ha appena chiesto di scrivere una nota lo trova aperto. */
+function WorkBelow({ d, noteKey }: { d: Desk; noteKey: number }) {
+  const t = useP();
+  const [open, show] = useState(noteKey > 0);
+  return (
+    <details open={open} onToggle={(ev) => show(ev.currentTarget.open)}>
+      <summary>{t("work")}</summary>
+      <div className="ds-stack dn-page ds-gap">
+        <Work d={d} noteKey={noteKey} />
+      </div>
+    </details>
+  );
+}
+
+/** La pagina da cui si parte: il quadro, che cosa fare oggi e, sotto, il lavoro scritto a mano. */
+export function NowPage({ d, noteKey }: { d: Desk; noteKey: number }) {
+  const empty = !d.view.topics.length && !d.view.sources.length && d.edit;
+  if (!hasPicture(d))
+    return (
+      <div className="ds-stack dn-page">
+        {empty && !d.adding && <Begin d={d} />}
+        <PicturePanel d={d} />
+        {/* Chi può farsi scrivere il quadro parte da lì: le stesse domande, due volte, confondono. */}
+        {!d.edit && <QuickAsk d={d} />}
+        <Today d={d} />
+        <Work d={d} noteKey={noteKey} />
+      </div>
+    );
+  return (
+    <div className="ds-stack dn-page">
+      <Today d={d} />
+      <PicturePanel d={d} />
+      <QuickAsk d={d} />
+      <WorkBelow key={noteKey} d={d} noteKey={noteKey} />
     </div>
   );
 }

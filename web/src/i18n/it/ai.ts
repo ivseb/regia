@@ -47,6 +47,7 @@ export default {
   "ai.tool.search": "cerca",
   "ai.tool.query": "query",
   "ai.tool.read": "leggi",
+  "ai.tool.discovery": "Discovery",
   "ai.tool.create": "crea",
   "ai.tool.update": "aggiorna",
   "ai.tool.link": "collega",
@@ -88,6 +89,7 @@ export default {
   "ai.panel.you": "Tu:",
   "ai.panel.assistant": "Assistente",
   "ai.panel.refs": "Elementi citati",
+  "ai.panel.discovery": "Discovery «{title}»",
   "ai.panel.usedTools": "Ha usato: {tools}",
 
   "ai.proposal.title": "Proposta da confermare",

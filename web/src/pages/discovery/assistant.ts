@@ -42,6 +42,13 @@ export function useAiConsent(d: Desk) {
 export const readingOf = (d: Desk, source: string): Reading | undefined =>
   d.view.readings.find((r) => r.source_id === source);
 export const isWorking = (x: { state: string }) => x.state === "asked" || x.state === "running";
+/** I testi comuni che nessuno ha ancora fatto leggere, o la cui lettura non è riuscita. */
+export const toRead = (d: Desk) =>
+  d.view.sources.filter((s) => {
+    const reading = readingOf(d, s.id);
+    if (s.private || s.kind === "code" || !s.excerpt?.trim()) return false;
+    return !reading || reading.state === "failed" || (reading.version < s.version && !isWorking(reading));
+  });
 /** In attesa che il servizio AI torni a rispondere: riparte da sola. */
 export const isPaused = (x: { state: string; error?: string }) => x.state === "asked" && !!x.error;
 /** Il materiale che la lettura automatica prenderà da sola tra poco. */

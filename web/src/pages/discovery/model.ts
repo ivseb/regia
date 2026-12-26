@@ -1,7 +1,7 @@
 import type it from "../../i18n/it/discovery";
 import { useT } from "../../i18n/react";
 import { call } from "../../api";
-import type { AssistantState, Lookup, Reading } from "../../api/discoveryAssistantApi";
+import type { AssistantState, Lookup, Picture, Reading } from "../../api/discoveryAssistantApi";
 import type { Decision, Lead, Material, Need, SourceKind, Topic } from "../../api/discoveryNotebookApi";
 
 type Key = keyof typeof it;
@@ -104,6 +104,7 @@ export type View = {
   readings: Reading[];
   assistant: AssistantState;
   lookups: Lookup[];
+  picture: Picture;
 };
 export type Change = { action: string; [k: string]: unknown };
 export type Result = { id: string; requests?: string[]; duplicate?: boolean; project?: string };

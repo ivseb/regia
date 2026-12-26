@@ -80,8 +80,8 @@ test("Discovery · il documento: testo con le fonti, scelte, che cosa serve, Wor
   await page.setViewportSize({ width: 1400, height: 900 });
   expect(await axeSevere(page)).toEqual([]);
 
-  // «Adesso» porta alla scelta da fare, dentro il documento.
-  await button(page, "Adesso").click();
+  // «Il quadro» porta alla scelta da fare, dentro il documento.
+  await button(page, "Il quadro").click();
   await desk(page)
     .getByTestId("discovery-today")
     .getByRole("button", { name: /Da decidere/ })

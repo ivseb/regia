@@ -116,7 +116,7 @@ func grcDraftRules(req ai.Request, bl map[string]string, last ai.Message) Step {
 	}
 	if len(req.Tools) > 0 && len(last.ToolResults) == 0 {
 		if w := words(title); len(w) > 0 {
-			return searchStep("text", w[0])
+			return callStep("search", "text", w[0])
 		}
 	}
 	var refs []string

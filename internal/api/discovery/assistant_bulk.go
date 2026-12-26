@@ -12,6 +12,15 @@ import (
 // askAllReadings mette in coda in una volta le fonti comuni con un testo che nessuno ha ancora fatto leggere, o la
 // cui lettura non è riuscita o è di una versione precedente.
 func askAllReadings(tx pgx.Tx, e *discoveryEnv, id string) (bool, error) {
+	asked, err := queueReadings(tx, e, id)
+	if err == nil && !asked {
+		err = engine.InvalidValue("source", "Non c’è ancora un testo da leggere.")
+	}
+	return asked, err
+}
+
+// queueReadings mette in coda le fonti comuni mai lette o cambiate dopo la lettura; false se non ce n'erano.
+func queueReadings(tx pgx.Tx, e *discoveryEnv, id string) (bool, error) {
 	readings, err := dsc.Readings(e.ctx, tx, id)
 	if err != nil {
 		return false, err
@@ -37,10 +46,7 @@ func askAllReadings(tx pgx.Tx, e *discoveryEnv, id string) (bool, error) {
 		}
 		asked = asked || ok
 	}
-	if !asked {
-		return false, engine.InvalidValue("source", "Non c’è ancora un testo da leggere.")
-	}
-	return true, nil
+	return asked, nil
 }
 
 // decideAll conferma in una volta fatti, opinioni, idee e piste ancora aperti di una fonte, ognuno sull'argomento

@@ -1,7 +1,7 @@
 import type { Translation } from "../types";
 import type it from "../it/discovery-notebook";
 export default {
-  "discovery.notebook.tab.home": "Now",
+  "discovery.notebook.tab.home": "The picture",
   "discovery.notebook.tab.sources": "Meetings and material",
   "discovery.notebook.tab.document": "Document",
   "discovery.notebook.add": "Add",
@@ -12,7 +12,7 @@ export default {
   "discovery.notebook.open": "Open",
   "discovery.notebook.delete": "Delete",
   "discovery.notebook.saved": "Saved",
-  "discovery.notebook.back.home": "Back to Now",
+  "discovery.notebook.back.home": "Back to the picture",
   "discovery.notebook.back.sources": "Back to the list",
   "discovery.notebook.missing": "This item no longer exists, or you cannot see it.",
   "discovery.notebook.note.write": "Write a note",

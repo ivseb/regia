@@ -87,6 +87,43 @@ export type Tidy = {
   missing: string[];
   rev: number;
 };
+export type PictureCite = { source_id: string; version: number; quote: string; moment?: string };
+export type PicturePart = { text: string; who?: string; cites: PictureCite[] };
+export type PictureKind = "known" | "conflict" | "insight" | "gap";
+/** Una voce del quadro; `mark` è ciò che ha deciso una persona. */
+export type PictureItem = {
+  id: string;
+  kind: PictureKind;
+  area: string;
+  text: string;
+  why?: string;
+  wrong_if?: string;
+  ask?: string;
+  who?: string;
+  cites: PictureCite[];
+  parts: PicturePart[];
+  mark?: "kept" | "fixed" | "asked" | "done" | "dropped";
+  marked_by?: string;
+  marked_at?: string;
+};
+export type Picture = {
+  /** Vuoto se nessuno l'ha ancora chiesto. */
+  state: "" | WorkState;
+  error?: string;
+  built: string | null;
+  read: number;
+  /** Quante fonti comuni sono arrivate o cambiate dopo. */
+  news: number;
+  rev: number;
+  brief: string;
+  changes: string[];
+  items: PictureItem[];
+  skipped: string[];
+  name: string;
+  /** Poggiava su una fonte che non è più comune: il riassunto non si mostra finché non si riscrive. */
+  gone: boolean;
+};
+export type PictureChoice = { items: string[]; mark?: string; text?: string; who?: string; side?: number };
 export type Prepared = { questions: { text: string; why: string }[] };
 
 const base = (id: string) => "/discovery/" + q(id);

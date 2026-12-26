@@ -46,7 +46,7 @@ export default {
   },
   "discovery.assistant.all.keep": { one: "Keep this one", other: "Keep all {count}" },
   "discovery.assistant.quick": "Ask all the material",
-  "discovery.assistant.quick.hint": "Regia rereads the texts and answers in a few seconds, with the sources.",
+  "discovery.assistant.quick.hint": "Regia rereads the texts and answers with the sources.",
   "discovery.assistant.finding.under": "Goes under “{title}”",
   "discovery.assistant.quoted": "“{text}”",
   "discovery.assistant.read.checked": "You have checked everything.",

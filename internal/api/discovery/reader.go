@@ -33,7 +33,7 @@ const (
 var readingSlots = make(chan struct{}, readersAtOnce)
 
 // RunReadings legge a intervalli il materiale in coda e quello nuovo delle Discovery con la lettura automatica, e
-// riprende le ricerche nel codice rimaste in coda.
+// riprende le ricerche nel codice e i quadri rimasti in coda.
 func RunReadings(state *shared.State) func(context.Context, time.Duration, *slog.Logger) {
 	s := &Server{state}
 	return func(ctx context.Context, interval time.Duration, log *slog.Logger) {
@@ -52,8 +52,9 @@ func RunReadings(state *shared.State) func(context.Context, time.Duration, *slog
 				} else if n > 0 {
 					log.Info("materiale delle Discovery letto", "count", n)
 				}
-				// Una ricerca nel codice può durare minuti: non deve fermare le letture.
+				// Una ricerca nel codice o un quadro possono durare minuti: non devono fermare le letture.
 				s.lookSoon(ctx)
+				s.pictureSoon(ctx)
 			}
 		}
 	}
@@ -65,6 +66,8 @@ func (s *Server) readSoon(ctx context.Context) {
 		if _, err := s.readDue(context.WithoutCancel(ctx)); err != nil {
 			s.Log.Warn("lettura del materiale delle Discovery", "error", err)
 		}
+		// Un quadro può aspettare proprio queste letture.
+		s.pictureSoon(ctx)
 	}()
 }
 

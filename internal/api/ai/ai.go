@@ -335,6 +335,7 @@ func (s *Server) aiAsk(w http.ResponseWriter, r *http.Request, p *auth.Principal
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
+	in.Session = p.MemberID != "" && p.TokenID == "" && p.AuthMethod != "oauth" && p.MemberType == "standard"
 	lang := s.MemberLang(r, p)
 	if strings.Contains(r.Header.Get("Accept"), "text/event-stream") {
 		s.aiAskStream(w, r, p, lang, in)

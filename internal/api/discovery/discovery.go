@@ -46,6 +46,7 @@ type discoveryRequest struct {
 	Assistant  assistantSettings `json:"assistant"`
 	Verdict    dsc.Verdict       `json:"verdict"`
 	Lookup     dsc.Lookup        `json:"lookup"`
+	Picture    pictureChoice     `json:"picture"`
 }
 
 type discoveryHead = dsc.Head
@@ -170,6 +171,8 @@ func (s *Server) discoveryHTTP(w http.ResponseWriter, r *http.Request, p *auth.P
 		s.readSoon(r.Context())
 	case "lookup":
 		s.lookSoon(r.Context())
+	case "picture":
+		s.pictureSoon(r.Context())
 	}
 	shared.WriteJSON(w, 200, out)
 }
@@ -316,6 +319,10 @@ func (s *Server) discoveryView(tx pgx.Tx, e *discoveryEnv, h discoveryHead) (any
 		return nil, err
 	}
 	assistant.CanRead = reason == "" && !routes[ai.FeatureDiscoveryRead].Disabled
+	picture, err := dsc.LoadPicture(e.ctx, tx, h.ID)
+	if err != nil {
+		return nil, err
+	}
 	links, err := s.discoveryLinks(tx, e, h.ID)
 	if err != nil {
 		return nil, err
@@ -325,7 +332,7 @@ func (s *Server) discoveryView(tx pgx.Tx, e *discoveryEnv, h discoveryHead) (any
 		return nil, err
 	}
 	return viewResponse{Production: live && producedBy(repos, targets, ""), Space: h, People: people, Sources: sources, Records: notes, Links: links,
-		Topics: notebook.Topics, Leads: notebook.Leads, Materials: notebook.Materials, Decisions: notebook.Decisions, Needs: notebook.Needs, Readings: readings, Assistant: assistant, Lookups: lookups,
+		Topics: notebook.Topics, Leads: notebook.Leads, Materials: notebook.Materials, Decisions: notebook.Decisions, Needs: notebook.Needs, Readings: readings, Assistant: assistant, Lookups: lookups, Picture: picture,
 		AI: reason == "", AIReason: reason, Configure: e.admin, Repositories: repos,
 		Demand: !e.off["demand"] && e.actor.Has("element.write"), Projects: !e.off["projects"] && e.actor.Has("projects.plan"),
 		Knowledge: !e.off["knowledge"], Architecture: !e.off["architecture"] && e.actor.Has("element.read"),

@@ -557,10 +557,13 @@ func toolRules(req ai.Request) Step {
 		return Step{Calls: []Call{{Name: "comment", Input: map[string]any{"element": m[1], "text": strings.TrimSpace(m[2])}}}}
 	}
 	if k := keyRe.FindString(q); k != "" {
-		return Step{Calls: []Call{{Name: "read", Input: map[string]any{"element": k}}}}
+		return callStep("read", "element", k)
+	}
+	if name, ok := strings.CutPrefix(q, "Che cosa sappiamo di "); ok && hasTool(req, "discovery") {
+		return callStep("discovery", "discovery", strings.Trim(name, "«»?. "))
 	}
 	words := strings.TrimSpace(strings.TrimPrefix(strings.TrimPrefix(q, "cerca "), "Cerca "))
-	return searchStep("text", words)
+	return callStep("search", "text", words)
 }
 
 // toolResultsReply riassume i risultati degli strumenti: proposta preparata, elementi trovati o errori.
@@ -572,6 +575,8 @@ func toolResultsReply(results []ai.ToolResult) Step {
 			errs = append(errs, r.Content)
 		case strings.HasPrefix(r.Content, "Proposta preparata"):
 			props = append(props, r.Content)
+		case strings.HasPrefix(r.Content, `<data source="discovery: `):
+			return Step{Text: discoverySummary(r.Content)}
 		default:
 			for _, m := range listRe.FindAllStringSubmatch(r.Content, -1) {
 				found = append(found, m[1]+" «"+strings.TrimSpace(m[2])+"»")

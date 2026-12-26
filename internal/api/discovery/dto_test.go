@@ -73,13 +73,13 @@ func TestViewResponseKeys(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, key := range []string{"production", "space", "people", "sources", "records", "links", "ai", "ai_reason",
-		"configure", "repositories", "demand", "projects", "knowledge", "architecture", "repository", "readings", "assistant", "lookups",
+		"configure", "repositories", "demand", "projects", "knowledge", "architecture", "repository", "readings", "assistant", "lookups", "picture",
 		"topics", "leads", "materials", "decisions", "needs"} {
 		if _, ok := out[key]; !ok {
 			t.Errorf("manca la chiave %s", key)
 		}
 	}
-	if len(out) != 23 {
-		t.Errorf("chiavi: %d, attese 23", len(out))
+	if len(out) != 24 {
+		t.Errorf("chiavi: %d, attese 24", len(out))
 	}
 }

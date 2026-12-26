@@ -1,17 +1,9 @@
 import { AiMark } from "../../components/AiMark";
 import { AskAi } from "./AskAi";
-import { isPaused, isWorking, readingOf, useA } from "./assistant";
+import { isPaused, isWorking, toRead, useA } from "./assistant";
 import type { Desk } from "./model";
 import { useSaveEntry } from "./notebook";
 import { SaveError } from "./SaveError";
-
-/** I testi comuni che nessuno ha ancora fatto leggere, o la cui lettura non è riuscita. */
-const toRead = (d: Desk) =>
-  d.view.sources.filter((s) => {
-    const reading = readingOf(d, s.id);
-    if (s.private || s.kind === "code" || !s.excerpt?.trim()) return false;
-    return !reading || reading.state === "failed" || (reading.version < s.version && !isWorking(reading));
-  });
 
 /** Un comando solo per far leggere tutto il materiale nuovo, con quanto manca mentre legge. */
 export function ReadAll({ d }: { d: Desk }) {

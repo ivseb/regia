@@ -46,6 +46,7 @@ export default {
   "ai.tool.search": "search",
   "ai.tool.query": "query",
   "ai.tool.read": "read",
+  "ai.tool.discovery": "Discovery",
   "ai.tool.create": "create",
   "ai.tool.update": "update",
   "ai.tool.link": "link",
@@ -86,6 +87,7 @@ export default {
   "ai.panel.you": "You:",
   "ai.panel.assistant": "Assistant",
   "ai.panel.refs": "Items cited",
+  "ai.panel.discovery": "Discovery “{title}”",
   "ai.panel.usedTools": "Used: {tools}",
 
   "ai.proposal.title": "Proposal to confirm",

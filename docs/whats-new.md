@@ -2,11 +2,17 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 26 dicembre 2026 · Discovery mette insieme tutto il materiale
+
+Una Discovery si apre su **Il quadro**: una pagina sola che dice che cosa volete ottenere, dove non siete d'accordo, che cosa se ne deduce, che cosa manca e a chi chiederlo. L'AI la scrive guardando insieme tutti i testi comuni, e ogni frase porta alle parole da cui viene. Correzioni, decisioni e deduzioni scartate restano anche quando il quadro si aggiorna.
+
+Anche **Chiedi all'assistente** conosce le Discovery a cui partecipi. Leggi [Discovery](guide/13-discovery.md#il-quadro-a-che-punto-siete).
+
 ## 26 dicembre 2026 · Discovery parte da quello che hai già
 
 Accesa Discovery, può crearne una chiunque possa aprire una richiesta: non c'è più nessuno da abilitare. Chi preferisce riservarla a gruppi, reparti o persone lo sceglie in **Configurazione → Discovery**. Dove le persone erano già state scelte non cambia niente.
 
-Una Discovery nuova propone di caricare insieme documenti, call, mail e appunti. Un solo comando li fa leggere tutti all'AI, un altro conferma insieme le proposte di un testo. In **Adesso** ci sono domande pronte da fare a tutto il materiale, per esempio su che cosa non sono d'accordo. Leggi [Discovery](guide/13-discovery.md).
+Una Discovery nuova propone di caricare insieme documenti, call, mail e appunti. Un solo comando li fa leggere tutti all'AI, un altro conferma insieme le proposte di un testo. In **Il quadro** ci sono domande pronte da fare a tutto il materiale, per esempio su che cosa non sono d'accordo. Leggi [Discovery](guide/13-discovery.md).
 
 ## 25 dicembre 2026 · Il calendario degli organi lo gestisce chi ne fa parte
 

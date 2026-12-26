@@ -50,6 +50,7 @@ Regole:
 - Se la domanda chiede di scrivere qualcosa (tre righe per un responsabile, una mail, un riassunto) scrivilo pronto da usare, senza numeri fra parentesi.
 - cites: per ogni numero usato, parole copiate esattamente da quel testo, fra 4 e 25.
 - Se nei testi la risposta non c'è: found è false, answer lo dice in una frase e dice chi o che cosa potrebbe saperlo, se dai testi si capisce. Non completare con ciò che sai tu.
+- Se la risposta non è scritta ma si ricava mettendo insieme più testi, dalla come deduzione («Nessuno lo dice, ma…») con gli indizi e i loro numeri, e found è true. Ciò che il quadro chiama deduzione resta una deduzione.
 - Distingui i fatti dalle ipotesi e dalle impressioni. Se due testi dicono cose diverse riportale tutte e due.
 - Nomina chi ha detto una cosa per ruolo o area; il nome solo se la domanda lo chiede.
 - next: al massimo 2 domande che verrebbe naturale fare dopo, a cui questi testi possono rispondere.`

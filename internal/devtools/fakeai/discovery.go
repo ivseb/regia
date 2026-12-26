@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"regia/internal/ai"
@@ -17,6 +18,8 @@ var (
 	topicLine    = regexp.MustCompile(`(?m)^T(\d+): (.+)$`)
 	tidyLine     = regexp.MustCompile(`(?m)^([KP]\d+)(?: \[[a-z]+(?:, ([^\]]*))?\])?:? (.+)$`)
 	codeHit      = regexp.MustCompile(`(?m)^(\S+?):(\d+): `)
+	pictureLine  = regexp.MustCompile(`(?m)^(\d+\.\d+): (.+)$`)
+	pictureOld   = regexp.MustCompile(`(?m)^(Q\d+) \[([a-z]+)\] (.+)$`)
 	askDocLine   = regexp.MustCompile(`(?m)^\[(\d+)\] (.+)$`)
 )
 
@@ -65,6 +68,27 @@ type (
 		Conflicts []conflict `json:"conflicts"`
 		Missing   []string   `json:"missing"`
 	}
+	pictureRow struct {
+		Was      string   `json:"was"`
+		Area     string   `json:"area"`
+		Text     string   `json:"text,omitempty"`
+		Question string   `json:"question,omitempty"`
+		Why      string   `json:"why,omitempty"`
+		WrongIf  string   `json:"wrong_if,omitempty"`
+		Ask      string   `json:"ask,omitempty"`
+		Who      string   `json:"who,omitempty"`
+		Refs     []string `json:"refs,omitempty"`
+		Sides    []row    `json:"sides,omitempty"`
+		Clues    []row    `json:"clues,omitempty"`
+	}
+	pictureReply struct {
+		Brief     string       `json:"brief"`
+		Changes   []string     `json:"changes"`
+		Known     []pictureRow `json:"known"`
+		Conflicts []pictureRow `json:"conflicts"`
+		Insights  []pictureRow `json:"insights"`
+		Gaps      []pictureRow `json:"gaps"`
+	}
 )
 
 // discoveryRules risponde alle richieste della Discovery; ok è falso se la richiesta non è una di queste.
@@ -73,6 +97,8 @@ func discoveryRules(req ai.Request) (step Step, ok bool) {
 	switch {
 	case strings.HasPrefix(req.System, dai.ReadMarker):
 		return discoveryRead(text), true
+	case strings.HasPrefix(req.System, dai.PictureMarker):
+		return discoveryPicture(text), true
 	case strings.HasPrefix(req.System, dai.TidyMarker):
 		return discoveryTidy(text), true
 	case strings.HasPrefix(req.System, dai.PrepareMarker):
@@ -99,7 +125,7 @@ func discoveryCode(text string, last ai.Message) Step {
 				word = w
 			}
 		}
-		return searchStep("pattern", word)
+		return callStep("search", "pattern", word)
 	}
 	m := codeHit.FindStringSubmatch(last.ToolResults[0].Content)
 	if m == nil {
@@ -109,9 +135,27 @@ func discoveryCode(text string, last ai.Message) Step {
 		Evidence: []proof{{File: m[1], Line: json.Number(m[2]), Shows: "La regola di oggi"}}, Unsure: []string{"Se vale anche per i fornitori."}})
 }
 
-// searchStep è una ricerca con un solo argomento.
-func searchStep(name, value string) Step {
-	return Step{Calls: []Call{{Name: "search", Input: map[string]any{name: value}}}}
+// callStep chiama uno strumento con un solo argomento.
+func callStep(tool, name, value string) Step {
+	return Step{Calls: []Call{{Name: tool, Input: map[string]any{name: value}}}}
+}
+
+// discoverySummary riporta la prima riga del quadro, o dice che non c'è.
+func discoverySummary(content string) string {
+	title, brief := "", "il quadro non c’è ancora."
+	for _, line := range strings.Split(content, "\n") {
+		if t, ok := strings.CutPrefix(line, "titolo: "); ok {
+			title = t
+		}
+		if t, ok := strings.CutPrefix(line, "In breve: "); ok {
+			brief = t
+		}
+	}
+	return "Nella Discovery «" + title + "»: " + brief
+}
+
+func hasTool(req ai.Request, name string) bool {
+	return slices.ContainsFunc(req.Tools, func(t ai.ToolSpec) bool { return t.Name == name })
 }
 
 func jsonStep(v any) Step {
@@ -157,6 +201,46 @@ func discoveryRead(text string) Step {
 		}
 	}
 	return jsonStep(readReply{Points: points, Leads: leads, Open: open})
+}
+
+// discoveryPicture mette insieme tutte le righe: «Secondo X: …» sono posizioni diverse sulla stessa scelta, una domanda
+// è una cosa che manca, il resto sono fatti. Con due fatti c'è anche una deduzione. Una voce di prima dello stesso tipo continua.
+func discoveryPicture(text string) Step {
+	old := map[string][]string{}
+	for _, m := range pictureOld.FindAllStringSubmatch(text, -1) {
+		old[m[2]] = append(old[m[2]], m[1])
+	}
+	was := func(kind string) string {
+		if len(old[kind]) == 0 {
+			return ""
+		}
+		code := old[kind][0]
+		old[kind] = old[kind][1:]
+		return code
+	}
+	reply := pictureReply{Brief: "Si lavora ancora a mano e non c’è accordo su quando partire.", Changes: []string{"È arrivato materiale nuovo."}}
+	var sides, clues []row
+	for _, m := range pictureLine.FindAllStringSubmatch(text, -1) {
+		refs := []string{m[1]}
+		who, said, two := strings.Cut(strings.TrimPrefix(m[2], "Secondo "), ": ")
+		switch {
+		case strings.HasPrefix(m[2], "Secondo ") && two:
+			sides = append(sides, row{Text: said, Who: who, Refs: refs})
+		case strings.HasSuffix(m[2], "?"):
+			reply.Gaps = append(reply.Gaps, pictureRow{Was: was("manca"), Area: "Che cosa resta da chiarire", Text: m[2], Who: "Chi segue il processo", Refs: refs})
+		default:
+			reply.Known = append(reply.Known, pictureRow{Was: was("fatto"), Area: "Come funziona oggi", Text: m[2], Refs: refs})
+			clues = append(clues, row{Text: m[2], Refs: refs})
+		}
+	}
+	if len(sides) > 1 {
+		reply.Conflicts = []pictureRow{{Was: was("disaccordo"), Area: "Tempi e costi", Question: "Quando si parte?", Sides: sides}}
+	}
+	if len(clues) > 1 {
+		reply.Insights = []pictureRow{{Was: was("deduzione"), Area: "Come funziona oggi", Text: "Serve un passaggio in più che oggi nessuno ha nominato.", Why: "Il lavoro è più grande di come è descritto.",
+			Clues: clues[:2], WrongIf: "Se quel passaggio c’è già.", Ask: "Esiste già un passaggio che fa questo?", Who: "I tecnici"}}
+	}
+	return jsonStep(reply)
 }
 
 // discoveryTidy riscrive ogni riga e mette a confronto i primi due punti che vengono da aree diverse.

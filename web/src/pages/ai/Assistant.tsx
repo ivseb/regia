@@ -122,14 +122,20 @@ function Message({ m, onProposal }: { m: ChatMessage; onProposal: (p: Proposal) 
   return (
     <div className="mr-4 flex flex-col gap-2" data-testid="risposta">
       <span className="label">{t("ai.panel.assistant")}</span>
-      <AnswerText text={m.text} refs={m.refs} />
+      <AnswerText text={m.text} refs={m.refs.filter((r) => r.type !== "discovery")} />
       {m.refs.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-1 p-0" aria-label={t("ai.panel.refs")}>
           {m.refs.map((r) => (
             <li key={r.id} className="text-[12.5px]">
-              <Link to="/e/$key" params={{ key: r.key }}>
-                <span className="font-mono">{r.key}</span> {r.title}
-              </Link>
+              {r.type === "discovery" ? (
+                <Link to="/discovery" search={{ id: r.id }}>
+                  {t("ai.panel.discovery", { title: r.title })}
+                </Link>
+              ) : (
+                <Link to="/e/$key" params={{ key: r.key }}>
+                  <span className="font-mono">{r.key}</span> {r.title}
+                </Link>
+              )}
             </li>
           ))}
         </ul>

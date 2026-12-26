@@ -115,7 +115,7 @@ test("Discovery · incontro con domande, note, trascrizione e ricerca @readabili
   await desk(page).getByRole("searchbox").fill("");
   await expect(button(page, /Incontro con Sara Villa/)).toBeVisible();
   await shot(page, "05-materiale");
-  await button(page, "Adesso").click();
+  await button(page, "Il quadro").click();
   await expect(desk(page).getByTestId("discovery-today")).toContainText("Domani alle");
 });
 

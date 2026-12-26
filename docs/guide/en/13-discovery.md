@@ -14,11 +14,25 @@ Anyone who can open a request can create one. If you cannot find the module, an 
 
 The owner controls invitations and archiving. In **Participants**, choose the person, group or unit, what they can do and why they take part, then select **Invite**. Readers see shared material. Editors add notes, meetings, files and leads, write the document, record choices and prepare request drafts. Publishers can also send drafts to Demand and projects within their permissions in the destination module. Under **Configuration → Discovery** an administrator can get logged access for 15 minutes by providing the Discovery code and a reason. This includes access to personal sources.
 
-## Now: what you want to understand
+## The picture: where you stand
 
-A discovery opens on **Now**. The first time it suggests starting from what you already have: select **Upload files** and pick documents, transcripts, emails and notes together, even untidy ones. If AI is on, **Read them all for me** reads them one after the other and tells you how many are left; you can carry on with something else meanwhile.
+A discovery opens on **The picture**. The first time it suggests starting from what you already have: select **Upload files** and pick documents, transcripts, emails and notes together, even untidy ones.
 
-Write a note at the top at any time: text is enough and the first line becomes the title. The sections below appear once they have something to tell you.
+If AI is on, select **Build the picture**. Regia reads the shared texts, looks at them all together and writes a single page. With a lot of material it takes a few minutes: you can do something else meanwhile, or close the page.
+
+1. **In short** says in a few lines what you want to achieve and how far you have got.
+2. **Where you disagree** puts the different versions side by side. Select **Write the decision** once you have chosen: it goes into the document. If an answer is missing, use **Ask someone**.
+3. **What I conclude from it** holds what nobody said but the clues suggest. For example, a bridge between two systems that is needed and nobody mentioned. Open the clues, read what would disprove it, then select **Makes sense** or **No**. A discarded conclusion does not come back.
+4. **What is missing and who to ask** lists the open questions. **Ask someone** prepares the question to paste into an email or a chat, and Regia keeps it among the leads waiting for an answer.
+5. **What we know** groups the facts by topic. Use **Correct** to write the right text and **Add to the document** to bring a topic into the document.
+
+Under every sentence there is the name of its source: one click shows the exact words, and from there you open the text. Personal notes never enter the picture.
+
+When new material arrives, select **Update the picture**. Corrections, decisions and discarded entries stay, and the top of the page says what changed. If **Read new material automatically** is on, the picture updates by itself.
+
+### Topics, leads and notes
+
+Without AI the work is done here by hand; once there is a picture, this part opens at the bottom of the page. Write a note at the top at any time: text is enough and the first line becomes the title.
 
 1. Under **What you want to understand** write the questions you need to answer, one at a time. For example, “Who decides what is urgent?”. Use **Change the order** to put the important ones first.
 2. Open a question to write **What we know** and say how far you have got.
@@ -39,7 +53,7 @@ A note marked as visible only to you stays yours. Everything else belongs to the
 
 ## The document
 
-**Document** is the outcome of the discovery: a single page you can read from day one. Each thing you want to understand is a part, in the order chosen under **Now**.
+**Document** is the outcome of the discovery: a single page you can read from day one. Each thing you want to understand is a part, in the order chosen under **The picture**.
 
 1. The text is the same as **What we know**: write it in the document or on the topic page. Use **Where it comes from** to choose the sources. The document names them by area and date, for example “Claims, 18 November”, never by person. Set the area on the meeting or source.
 2. A lead that is still an open hypothesis appears as **Hypothesis, to be confirmed**.
@@ -91,6 +105,8 @@ At least one application must have its code linked and authorised: see [Applicat
 - When you start, you can include your personal notes, or what Regia knows about applications, documentation and projects, within what you are allowed to see.
 - Any answer can become a note, a hypothesis or part of what is known.
 - Conversations are saved, only you can see them and you can delete them.
+
+**Ask the assistant**, in the menu, knows your discoveries too. For example, “What do we know about the customer app?”. It answers from the ones you take part in, with a link to open them; people who do not take part are not even told they exist.
 
 ### Spending
 
