@@ -1,223 +1,187 @@
-// Gli asset logici con la loro composizione: ciò che le richieste citano.
-import { EntitySelect, Select } from "../../components/select";
-import { useState, type FormEvent } from "react";
-import { Link } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+// Gli asset logici: ciò che l'azienda conosce e cita nelle richieste. Di ognuno che cos'è, chi ne risponde e le
+// applicazioni che lo compongono; la composizione si cambia nella sua pagina (AssetComposition.tsx).
+import { useState } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type Asset } from "../../api";
-import { CatalogId } from "./catalogId";
-import { Criticality, ErrorNote, SectionTitle, useSingleSubmission } from "../../components/ui";
-import { tr } from "../../i18n/core";
+import { canReadMap, eaApi } from "../../api/eaApi";
+import { Select } from "../../components/select";
+import { ErrorNote, useSingleSubmission } from "../../components/ui";
+import { useT } from "../../i18n/react";
+import { useMe } from "../../shell";
+import { ASSET_KINDS, assetKindName } from "./assetKinds";
+import { membership } from "./landscapeModel";
 
 export function Assets({ canWrite }: { canWrite: boolean }) {
-  const qc = useQueryClient();
+  const t = useT();
   const assets = useQuery({ queryKey: ["assets"], queryFn: api.assets });
-  const [name, setName] = useState("");
-  const [kind, setKind] = useState("product");
-  const create = useSingleSubmission({
-    mutationFn: () => api.createAsset({ name, kind }),
-    onSuccess: () => {
-      setName("");
-      qc.invalidateQueries({ queryKey: ["assets"] });
-    },
-  });
+  const items = assets.data?.items ?? [];
+  // In quanti asset sta ogni applicazione: quelle in più di uno si dicono in comune.
+  const uses = new Map<string, number>();
+  for (const a of items)
+    for (const c of a.components) uses.set(c.application_id, (uses.get(c.application_id) ?? 0) + 1);
   return (
     <>
-      <p className="m-0 max-w-3xl text-muted">{tr("governance.architecture.a_logical_asset_and_that")}</p>
-      {canWrite && (
-        <form
-          className="flex flex-wrap items-end gap-3"
-          onSubmit={(e: FormEvent) => {
-            e.preventDefault();
-            create.mutate();
-          }}
-        >
-          <label className="flex min-w-0 flex-[1_1_280px] flex-col gap-1">
-            <span className="label">{tr("governance.architecture.new_logical_asset")}</span>
-            <input
-              className="field"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={tr("governance.architecture.ex_private_area")}
-            />
-          </label>
-          <label className="flex w-40 flex-col gap-1">
-            <span className="label">{tr("governance.compliance.tipo")}</span>
-            <Select className="field" value={kind} onChange={(e) => setKind(e.target.value)}>
-              {Object.entries(KINDS).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </Select>
-          </label>
-          <button className="btn btn-primary" disabled={create.isPending}>
-            {tr("governance.compliance.add")}
-          </button>
-        </form>
-      )}
-      <ErrorNote error={create.error ?? assets.error} />
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <p className="m-0 max-w-3xl text-muted">{t("ea.catalog.assets.why")}</p>
+        {canWrite && <NewAsset />}
+      </div>
+      <ErrorNote error={assets.error} />
       {assets.data?.items.length === 0 && (
-        <p className="text-muted">{tr("governance.architecture.no_logical_asset_add_one")}</p>
+        <p className="m-0 text-muted">{t("governance.architecture.no_logical_asset_add_one")}</p>
       )}
-      {assets.data?.items.map((a) => (
-        <AssetBlock key={a.id} asset={a} canWrite={canWrite} />
-      ))}
+      {items.length > 0 && (
+        <ul className="m-0 flex list-none flex-col p-0" data-testid="asset-list">
+          {items.map((a) => (
+            <AssetRow key={a.id} asset={a} uses={uses} />
+          ))}
+        </ul>
+      )}
+      <WithoutAsset />
     </>
   );
 }
 
-const KINDS: Record<string, string> = {
-  get product() {
-    return tr("governance.architecture.prodotto");
-  },
-  get service() {
-    return tr("governance.architecture.servizio");
-  },
-  get channel() {
-    return tr("governance.architecture.canale");
-  },
-  get capability() {
-    return tr("governance.architecture.capacita");
-  },
-  get other() {
-    return tr("governance.architecture.altro");
-  },
-};
+function AssetRow({ asset, uses }: { asset: Asset; uses: Map<string, number> }) {
+  const t = useT();
+  const critical = asset.components.filter((c) => c.criticality === "critical").length;
+  return (
+    <li className="flex flex-col gap-1 border-b border-hair py-4 first:pt-0">
+      <div className="flex flex-wrap items-baseline gap-x-3">
+        <Link
+          to="/e/$key"
+          params={{ key: asset.key }}
+          className="touch-44 inline-flex items-center text-[18px] font-bold text-accent no-underline hover:underline"
+        >
+          {asset.name}
+        </Link>
+        <span className="text-[12.5px] text-muted">{assetKindName(asset.kind)}</span>
+        {asset.state !== "Attivo" && <span className="text-[12.5px] text-flag">{asset.state}</span>}
+      </div>
+      <p className={`m-0 max-w-3xl ${asset.description ? "" : "text-muted"}`}>
+        {asset.description || t("ea.catalog.assets.noDescription")}
+      </p>
+      <p className="m-0 text-[12.5px] text-muted">
+        {asset.answers ? (
+          t("ea.catalog.assets.answers", { name: asset.answers })
+        ) : (
+          <span className="text-flag">{t("ea.catalog.assets.nobody")}</span>
+        )}
+        {" · "}
+        {asset.components.length
+          ? t("ea.catalog.count", { count: asset.components.length })
+          : t("ea.catalog.assets.empty")}
+        {critical > 0 && `, ${t("ea.catalog.assets.critical", { count: critical })}`}
+      </p>
+      {asset.components.length > 0 && (
+        <p className="m-0 text-[13.5px]">
+          {asset.components.map((c, i) => (
+            <span key={c.application_id + c.relation}>
+              {i > 0 && <span className="text-muted"> · </span>}
+              <Link to="/e/$key" params={{ key: c.key }} className="text-accent no-underline hover:underline">
+                {c.name}
+              </Link>
+              {(uses.get(c.application_id) ?? 0) > 1 && (
+                <span className="text-[12.5px] text-muted"> ({t("ea.catalog.assets.shared")})</span>
+              )}
+            </span>
+          ))}
+        </p>
+      )}
+    </li>
+  );
+}
 
-function AssetBlock({ asset, canWrite }: { asset: Asset; canWrite: boolean }) {
+/** Chi non è ancora in nessun asset, per chi legge tutto il catalogo. */
+function WithoutAsset() {
+  const t = useT();
+  const all = canReadMap(useMe().data?.active_tenant?.permissions ?? []);
+  const graph = useQuery({ queryKey: ["ea", "graph"], queryFn: eaApi.graph, staleTime: 30_000, enabled: all });
+  if (!graph.data) return null;
+  const members = membership(graph.data);
+  const alone = graph.data.nodes.filter(
+    (n) => n.type === "application" && n.state_category !== "done" && !members.has(n.id),
+  );
+  if (alone.length === 0) return null;
+  return (
+    <p className="m-0 text-[13.5px]" data-testid="without-asset">
+      <span className="text-muted">{t("ea.catalog.assets.without")}</span>{" "}
+      {alone.map((n, i) => (
+        <span key={n.id}>
+          {i > 0 && ", "}
+          <Link to="/e/$key" params={{ key: n.key }} className="text-accent no-underline hover:underline">
+            {n.name}
+          </Link>
+        </span>
+      ))}
+    </p>
+  );
+}
+
+function NewAsset() {
+  const t = useT();
+  const nav = useNavigate();
   const qc = useQueryClient();
-  const [adding, setAdding] = useState(false);
-  const [appId, setAppId] = useState("");
-  const [rel, setRel] = useState("composed_of");
-  const done = () => {
-    qc.invalidateQueries({ queryKey: ["assets"] });
-    qc.invalidateQueries({ queryKey: ["applications"] });
-  };
-  const add = useSingleSubmission({
-    mutationFn: () => api.addComponent(asset.id, appId, rel),
-    onSuccess: () => {
-      setAppId("");
-      done();
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [kind, setKind] = useState("product");
+  const [description, setDescription] = useState("");
+  const create = useSingleSubmission({
+    mutationFn: () => api.createAsset({ name, kind, description }),
+    onSuccess: async (made) => {
+      qc.invalidateQueries({ queryKey: ["assets"] });
+      qc.invalidateQueries({ queryKey: ["ea"] });
+      // Un asset serve quando ha le sue applicazioni: si va dove si aggiungono.
+      nav({ to: "/e/$key", params: { key: made.id }, search: { tab: "details" } });
     },
   });
-  const remove = useMutation({ mutationFn: (app: string) => api.removeComponent(asset.id, app), onSuccess: done });
-  // Il tipo si cambia dove si legge: prodotto, servizio, canale...
-  const setKind = useMutation({ mutationFn: (kind: string) => api.setAssetKind(asset.id, kind), onSuccess: done });
-  const linked = new Set(asset.components.map((c) => c.application_id));
+  if (!open)
+    return (
+      <button className="btn btn-primary shrink-0" onClick={() => setOpen(true)}>
+        {t("ea.catalog.assets.new")}
+      </button>
+    );
   return (
-    <section className="flex flex-col gap-2">
-      <SectionTitle
-        aside={
-          <span className="flex items-center gap-3 text-[12px] text-muted">
-            <span className="font-mono">{asset.key}</span>
-            {canWrite ? (
-              <Select
-                aria-label={tr("governance.compliance.tipo")}
-                className="field touch-44 !w-auto !py-0.5 text-[12px]"
-                value={asset.kind}
-                disabled={setKind.isPending}
-                onChange={(e) => setKind.mutate(e.target.value)}
-              >
-                {Object.entries(KINDS).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v}
-                  </option>
-                ))}
-              </Select>
-            ) : (
-              <span>{KINDS[asset.kind] ?? asset.kind}</span>
-            )}
-            {asset.state !== "Attivo" && <span className="text-flag">{asset.state}</span>}
-            {canWrite && !adding && (
-              <button className="text-accent underline" onClick={() => setAdding(true)}>
-                {tr("governance.architecture.link_application")}
-              </button>
-            )}
-          </span>
-        }
-      >
-        {asset.name}
-      </SectionTitle>
-      {asset.components.length === 0 && (
-        <p className="m-0 text-[12.5px] text-muted">{tr("governance.riskdetail.no_application_linked")}</p>
-      )}
-      {asset.components.length > 0 && (
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse">
-            <tbody>
-              {asset.components.map((c) => (
-                <tr key={c.application_id} className="border-b border-hair">
-                  <td className="w-32 py-1.5 pr-3 font-mono text-[12px] text-accent">
-                    <Link to="/e/$key" params={{ key: c.code ?? c.key }} className="no-underline">
-                      <CatalogId code={c.code} itemKey={c.key} />
-                    </Link>
-                  </td>
-                  <td className="px-3 py-1.5 font-medium">{c.name}</td>
-                  <td className="px-3 py-1.5 text-[12.5px] text-muted">
-                    {c.relation === "uses"
-                      ? tr("governance.architecture.usa")
-                      : tr("governance.architecture.made_up_of")}
-                  </td>
-                  <td className="px-3 py-1.5">
-                    {c.team ?? <span className="text-flag">{tr("governance.vulnerabilities.no_team")}</span>}
-                  </td>
-                  <td className="px-3 py-1.5">
-                    <Criticality value={c.criticality} />
-                  </td>
-                  <td className="py-1.5 pl-3 text-right">
-                    {canWrite && (
-                      <button
-                        className="text-[12px] text-muted underline hover:text-danger"
-                        disabled={remove.isPending}
-                        onClick={() => remove.mutate(c.application_id)}
-                      >
-                        {tr("governance.riskui.unlink")}
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {adding && (
-        <form
-          className="flex flex-wrap items-end gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            add.mutate();
-          }}
-        >
-          <EntitySelect
-            kind="application"
-            aria-label={tr("governance.requirements.applicazione")}
-            className="field max-w-sm"
-            required
-            noneLabel={tr("governance.riskdetail.choose_an_application")}
-            filter={(o) => !linked.has(o.value)}
-            value={appId}
-            onChange={setAppId}
-          />
-          <Select
-            aria-label={tr("governance.architecture.relazione")}
-            className="field w-40"
-            value={rel}
-            onChange={(e) => setRel(e.target.value)}
-          >
-            <option value="composed_of">{tr("governance.architecture.made_up_of")}</option>
-            <option value="uses">{tr("governance.architecture.usa")}</option>
-          </Select>
-          <button className="btn btn-primary" disabled={add.isPending}>
-            {tr("governance.riskdetail.collega")}
-          </button>
-          <button type="button" className="btn" onClick={() => setAdding(false)}>
-            {tr("governance.compliance.close")}
-          </button>
-        </form>
-      )}
-      <ErrorNote error={add.error ?? remove.error ?? setKind.error} />
-    </section>
+    <form
+      className="flex w-full flex-wrap items-end gap-3 border-l-2 border-accent pl-4"
+      aria-label={t("ea.catalog.assets.new")}
+      onSubmit={(e) => {
+        e.preventDefault();
+        create.mutate();
+      }}
+    >
+      <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1">
+        <span className="label">{t("governance.architecture.new_logical_asset")}</span>
+        <input
+          className="field"
+          required
+          autoFocus
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder={t("governance.architecture.ex_private_area")}
+        />
+      </label>
+      <label className="flex w-40 flex-col gap-1">
+        <span className="label">{t("governance.compliance.tipo")}</span>
+        <Select className="field" value={kind} onChange={(e) => setKind(e.target.value)}>
+          {ASSET_KINDS.map((k) => (
+            <option key={k} value={k}>
+              {assetKindName(k)}
+            </option>
+          ))}
+        </Select>
+      </label>
+      <label className="flex min-w-0 flex-[2_1_300px] flex-col gap-1">
+        <span className="label">{t("ea.catalog.assets.what")}</span>
+        <input className="field" value={description} onChange={(e) => setDescription(e.target.value)} />
+      </label>
+      <button className="btn btn-primary" disabled={create.isPending}>
+        {t("governance.compliance.add")}
+      </button>
+      <button type="button" className="btn" onClick={() => setOpen(false)}>
+        {t("governance.compliance.close")}
+      </button>
+      <ErrorNote error={create.error} />
+    </form>
   );
 }

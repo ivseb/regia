@@ -63,7 +63,7 @@ func (q *Queries) LandscapeApplications(ctx context.Context, ids []string) ([]La
 }
 
 const landscapeOwners = `-- name: LandscapeOwners :many
-select sh.element_id::text as application_id, r.key, r.name as role, coalesce(m.display_name, g.name, u.name, '')::text as holder
+select sh.element_id::text as element_id, r.key, r.name as role, coalesce(m.display_name, g.name, u.name, '')::text as holder
 from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
 left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
@@ -73,13 +73,13 @@ order by (r.key = 'application_owner') desc, r.name, 4
 `
 
 type LandscapeOwnersRow struct {
-	ApplicationID string
-	Key           *string
-	Role          string
-	Holder        string
+	ElementID string
+	Key       *string
+	Role      string
+	Holder    string
 }
 
-// I ruoli attivi sull'applicazione. Il titolare può essere una persona, un gruppo o un'unità.
+// I ruoli attivi su applicazioni e asset logici. Il titolare può essere una persona, un gruppo o un'unità.
 func (q *Queries) LandscapeOwners(ctx context.Context, ids []string) ([]LandscapeOwnersRow, error) {
 	rows, err := q.db.Query(ctx, landscapeOwners, ids)
 	if err != nil {
@@ -90,7 +90,7 @@ func (q *Queries) LandscapeOwners(ctx context.Context, ids []string) ([]Landscap
 	for rows.Next() {
 		var i LandscapeOwnersRow
 		if err := rows.Scan(
-			&i.ApplicationID,
+			&i.ElementID,
 			&i.Key,
 			&i.Role,
 			&i.Holder,

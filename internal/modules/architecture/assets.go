@@ -13,6 +13,7 @@ import (
 	"regia/internal/modules/architecture/internal/archsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Component è un'applicazione dentro un asset logico: Relation dice se ne fa parte (composed_of) o la usa (uses).
@@ -36,6 +37,7 @@ type Asset struct {
 	State       string      `json:"state"`
 	OwnerUnitID *string     `json:"owner_unit_id"`
 	OwnerUnit   *string     `json:"owner_unit"`
+	Answers     string      `json:"answers"` // chi ne risponde: la prima persona o il primo gruppo con un ruolo, altrimenti l'unità; vuoto se nessuno
 	Components  []Component `json:"components"`
 }
 
@@ -62,6 +64,20 @@ func (s *Service) Assets(ctx context.Context, tx pgx.Tx) ([]Asset, error) {
 		a := &list[idx[c.AssetID]]
 		a.Components = append(a.Components, Component{ApplicationID: c.ID, Key: c.Ref, Code: c.Code, Name: c.Title, Relation: c.Relation,
 			Team: c.Team, Criticality: c.Criticality})
+	}
+	owners, err := q.LandscapeOwners(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for _, o := range owners {
+		if a := &list[idx[o.ElementID]]; a.Answers == "" {
+			a.Answers = o.Holder
+		}
+	}
+	for i := range list {
+		if list[i].Answers == "" {
+			list[i].Answers = sqlval.Deref(list[i].OwnerUnit)
+		}
 	}
 	return list, nil
 }
@@ -230,34 +246,65 @@ func describeFacts(eng *engine.Service) {
 	)
 }
 
-// SetAssetKind cambia il tipo (prodotto, servizio, canale...) di un asset logico. Stesso permesso della creazione.
-func (s *Service) SetAssetKind(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, kind string) error {
+// AssetPatch è la modifica di un asset logico: un campo assente resta com'è, OwnerUnitID vuoto toglie chi ne risponde.
+type AssetPatch struct {
+	Kind        *string `json:"kind"`
+	OwnerUnitID *string `json:"owner_unit_id"`
+}
+
+// UpdateAsset cambia il tipo (prodotto, servizio, canale...) di un asset logico o l'unità che ne risponde. Stesso permesso
+// della creazione.
+func (s *Service) UpdateAsset(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in AssetPatch) error {
 	if !actor.Has(PermWrite) {
 		return engine.ErrForbidden
 	}
-	if !assetKinds[kind] {
-		return engine.InvalidValue("kind", "tipo non ammesso (product, service, channel, capability, other)")
-	}
-	q := archsql.New(tx)
-	old, err := q.LogicalAssetKind(ctx, id)
+	old, err := archsql.New(tx).LogicalAssetFacts(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return engine.ErrNotFound
 	}
 	if err != nil {
 		return err
 	}
-	if old == kind {
-		return nil
+	if in.Kind != nil && *in.Kind != old.Kind {
+		if err := setAssetKind(ctx, tx, actor, id, old.Kind, *in.Kind); err != nil {
+			return err
+		}
 	}
-	if err := q.SetLogicalAssetKind(ctx, archsql.SetLogicalAssetKindParams{ElementID: id, Kind: kind}); err != nil {
+	if in.OwnerUnitID != nil && *in.OwnerUnitID != sqlval.Deref(old.OwnerUnitID) {
+		return setAssetOwner(ctx, tx, actor, id, sqlval.Deref(old.OwnerUnit), *in.OwnerUnitID)
+	}
+	return nil
+}
+
+func setAssetKind(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, old, kind string) error {
+	if !assetKinds[kind] {
+		return engine.InvalidValue("kind", "tipo non ammesso (product, service, channel, capability, other)")
+	}
+	if err := archsql.New(tx).SetLogicalAssetKind(ctx, archsql.SetLogicalAssetKindParams{ElementID: id, Kind: kind}); err != nil {
 		return err
 	}
-	if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "field", "kind", kind, old); err != nil {
+	return assetChanged(ctx, tx, actor, id, "kind", old, kind)
+}
+
+func setAssetOwner(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, old, unit string) error {
+	name, err := archsql.New(tx).SetLogicalAssetOwner(ctx, archsql.SetLogicalAssetOwnerParams{ElementID: id, OwnerUnitID: optionalNonBlank(unit)})
+	if err != nil {
+		if strings.Contains(err.Error(), "foreign key") || strings.Contains(err.Error(), "uuid") {
+			return engine.InvalidCode("validation.org_unit_not_found", "owner_unit_id", "unità organizzativa inesistente")
+		}
 		return err
 	}
-	return audit.AppendPayload(ctx, tx, audit.Event{Action: "architecture.asset.kind", EntityType: AssetType, EntityID: id,
+	return assetChanged(ctx, tx, actor, id, "owner_unit", old, name)
+}
+
+// assetChanged lascia il cambio nella storia dell'asset e nel registro.
+func assetChanged(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, field, from, to string) error {
+	if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "field", field, to, from); err != nil {
+		return err
+	}
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "architecture.asset." + field, EntityType: AssetType, EntityID: id,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
 		From string `json:"from"`
 		To   string `json:"to"`
-	}{old, kind})
+	}{from, to})
 }

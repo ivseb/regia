@@ -9,6 +9,7 @@ export default {
   "settings.audit.action.element.unshare": "Sharing with a unit removed",
   "settings.audit.action.element.unit": "Owning unit of the item changed",
   "settings.audit.action.architecture.asset.kind": "Logical asset type changed",
+  "settings.audit.action.architecture.asset.owner_unit": "Unit answering for a logical asset changed",
   "settings.audit.action.devsecops.campaign_update": "Fix campaign edited",
   "settings.audit.action.devsecops.recipe_delete": "Fix recipe removed",
   "settings.audit.action.regulatory_notification.correct": "Regulatory notice submission corrected",

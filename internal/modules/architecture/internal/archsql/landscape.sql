@@ -18,8 +18,8 @@ from application_technologies at join technologies tc on tc.tenant_id = at.tenan
 where at.application_id = any(sqlc.arg(ids)::uuid[]) order by lower(tc.name), tc.version;
 
 -- name: LandscapeOwners :many
--- I ruoli attivi sull'applicazione. Il titolare può essere una persona, un gruppo o un'unità.
-select sh.element_id::text as application_id, r.key, r.name as role, coalesce(m.display_name, g.name, u.name, '')::text as holder
+-- I ruoli attivi su applicazioni e asset logici. Il titolare può essere una persona, un gruppo o un'unità.
+select sh.element_id::text as element_id, r.key, r.name as role, coalesce(m.display_name, g.name, u.name, '')::text as holder
 from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
 left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id

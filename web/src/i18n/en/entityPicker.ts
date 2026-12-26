@@ -28,6 +28,7 @@ export default {
   "entityPicker.entity.group": "Search for a group",
   "entityPicker.entity.team": "Search for a team",
   "entityPicker.entity.unit": "Search for an organizational unit",
+  "entityPicker.entity.branch": "Search for a department or a team",
   "entityPicker.entity.application": "Search for an application",
   "entityPicker.entity.supplier": "Search for a supplier",
   "entityPicker.entity.risk": "Search for a risk by key or title",

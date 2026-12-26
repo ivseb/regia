@@ -211,6 +211,7 @@ function EditApplication({
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["element"] });
       qc.invalidateQueries({ queryKey: ["applications"] });
+      qc.invalidateQueries({ queryKey: ["ea"] });
       qc.invalidateQueries({ queryKey: ["continuity"] });
       qc.invalidateQueries({ queryKey: ["activity"] });
       onClose(true);

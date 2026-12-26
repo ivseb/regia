@@ -1,6 +1,6 @@
 // La mappa a riquadri: un riquadro per asset logico con le sue applicazioni, le frecce di chi usa che cosa e i servizi
 // esterni. Si trascina, si ingrandisce, si sceglie un elemento e si chiede chi ne risente se si ferma.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { continuityApi } from "../../api/continuityApi";
@@ -138,7 +138,9 @@ export function Landscape({ graph, focus }: { graph: Graph; focus?: string }) {
   const start = narrow ? corners.slice(0, 4) : corners;
   const lastFit = useRef({ signature: "", view: view.current });
   const latest = useRef({ start, signature });
-  latest.current = { start, signature };
+  useLayoutEffect(() => {
+    latest.current = { start, signature };
+  });
   const refit = useCallback(() => {
     fit(latest.current.start, 1.1);
     lastFit.current = { signature: latest.current.signature, view: view.current };

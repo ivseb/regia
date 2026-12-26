@@ -5,12 +5,16 @@ import { call } from "../http";
 import { tr } from "../i18n/core";
 import { SERVER_LIMIT, type Opt } from "./selectLogic";
 
-export type EntityKind = "member" | "group" | "team" | "unit" | "application" | "supplier" | "risk" | "element";
+export type EntityKind =
+  "member" | "group" | "team" | "unit" | "branch" | "application" | "supplier" | "risk" | "element";
 
 type Conf = { path: string; parse: (x: Record<string, unknown>) => Opt };
 const s = (v: unknown) => (typeof v === "string" ? v : "");
 
-const CONF: Record<Exclude<EntityKind, "element">, Conf> = {
+/** «branch» è un reparto o un team: chi può rispondere di qualcosa quando non è una persona. */
+const BRANCH = ["unit", "team"] as const;
+
+const CONF: Record<Exclude<EntityKind, "element" | "branch">, Conf> = {
   member: {
     path: "/members",
     parse: (x) => ({
@@ -59,6 +63,11 @@ export async function searchEntities(
     const r = await api.search(typed + body, undefined, limit);
     return r.items.map(elementOpt);
   }
+  if (kind === "branch") {
+    const out = (await Promise.all(BRANCH.map((k) => searchEntities(k, q, opts)))).flat();
+    remember(kind, out);
+    return out;
+  }
   const c = CONF[kind];
   const r = await call<{ items: Record<string, unknown>[] }>("GET", `${c.path}?q=${qs(q.trim())}&limit=${limit}`);
   const out = r.items.map(c.parse);
@@ -100,6 +109,18 @@ export function knownEntity(kind: EntityKind, id: string): Opt | undefined {
   return names.get(keyOf(kind, id));
 }
 
+/** I nomi delle voci indicate, a gruppi di cento. */
+async function readNames(kind: EntityKind, c: Conf, list: string[]) {
+  for (let i = 0; i < list.length; i += 100) {
+    const part = list.slice(i, i + 100);
+    const r = await call<{ items: Record<string, unknown>[] }>(
+      "GET",
+      `${c.path}?ids=${qs(part.join(","))}&limit=${part.length}`,
+    );
+    remember(kind, r.items.map(c.parse));
+  }
+}
+
 async function flush() {
   timer = undefined;
   const batch = [...queue];
@@ -123,15 +144,7 @@ async function flush() {
             found.filter((o): o is Opt => !!o),
           );
         } else {
-          const c = CONF[kind];
-          for (let i = 0; i < list.length; i += 100) {
-            const part = list.slice(i, i + 100);
-            const r = await call<{ items: Record<string, unknown>[] }>(
-              "GET",
-              `${c.path}?ids=${qs(part.join(","))}&limit=${part.length}`,
-            );
-            remember(kind, r.items.map(c.parse));
-          }
+          for (const k of kind === "branch" ? BRANCH : [kind]) await readNames(kind, CONF[k], list);
         }
       } catch {
         /* il nome resta quello di riserva */

@@ -27,7 +27,10 @@ function ProfileView({ profile }: { profile: Profile }) {
   const n = profile.node;
   const [adding, setAdding] = useState(false);
   const isApp = n.type === "application";
-  const out = profile.relations.filter((r) => r.source_id === n.id);
+  const isAsset = n.type === "logical_asset";
+  // Le applicazioni di un asset le elenca già la sua composizione (AssetComposition.tsx).
+  const composed = (r: Relation) => isAsset && (r.type === "composed_of" || r.type === "uses");
+  const out = profile.relations.filter((r) => r.source_id === n.id && !composed(r));
   const inc = profile.relations.filter((r) => r.target_id === n.id);
   const schema = new Map(profile.relation_types.map((t) => [t.key, t.attrs_schema?.fields ?? []]));
   const nav = useNavigate();
@@ -73,9 +76,11 @@ function ProfileView({ profile }: { profile: Profile }) {
       <SectionTitle
         aside={
           <span className="flex gap-3 text-[12px]">
-            <Link to="/architecture/map" search={{ node: n.key }} className="text-accent underline">
-              {t("ea.sections.onMap")}
-            </Link>
+            {!isAsset && (
+              <Link to="/architecture/map" search={{ node: n.key }} className="text-accent underline">
+                {t("ea.sections.onMap")}
+              </Link>
+            )}
             <a className="text-accent underline" href={eaApi.impactCsvUrl(n.key, "dependents")} download>
               {t("ea.sections.impactCsv")}
             </a>
@@ -84,7 +89,7 @@ function ProfileView({ profile }: { profile: Profile }) {
       >
         {t("ea.sections.title")}
       </SectionTitle>
-      <p className="m-0 flex flex-wrap gap-x-5 gap-y-1 text-[12.5px]">
+      <p className={`m-0 flex-wrap gap-x-5 gap-y-1 text-[12.5px] ${isAsset ? "hidden" : "flex"}`}>
         <span>
           <Trans
             k="ea.sections.dependents"

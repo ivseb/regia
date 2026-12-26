@@ -8,6 +8,7 @@ export default {
   "settings.audit.action.element.unshare": "Condivisione con un'unità tolta",
   "settings.audit.action.element.unit": "Unità responsabile dell'elemento cambiata",
   "settings.audit.action.architecture.asset.kind": "Tipo di un asset logico cambiato",
+  "settings.audit.action.architecture.asset.owner_unit": "Unità che risponde di un asset logico cambiata",
   "settings.audit.action.devsecops.campaign_update": "Campagna di correzione modificata",
   "settings.audit.action.devsecops.recipe_delete": "Ricetta di correzione tolta",
   "settings.audit.action.regulatory_notification.correct": "Invio di una notifica normativa corretto",

@@ -271,6 +271,9 @@
       },
       "Asset": {
         "properties": {
+          "answers": {
+            "type": "string"
+          },
           "components": {
             "items": {
               "$ref": "#/components/schemas/Component"
@@ -309,6 +312,7 @@
           }
         },
         "required": [
+          "answers",
           "components",
           "description",
           "id",

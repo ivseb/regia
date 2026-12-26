@@ -85,7 +85,7 @@ func fillLandscape(ctx context.Context, q *archsql.Queries, ids []string, at map
 		return err
 	}
 	for _, o := range owners {
-		if a := at[o.ApplicationID]; a != nil && o.Holder != "" {
+		if a := at[o.ElementID]; a != nil && o.Holder != "" {
 			a.Owners = append(a.Owners, LandscapeOwner{Role: o.Role, Name: o.Holder})
 		}
 	}

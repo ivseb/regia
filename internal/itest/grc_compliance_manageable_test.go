@@ -62,6 +62,25 @@ func TestComplianceManageable(t *testing.T) {
 	view.do("PATCH", "/api/v1/architecture/assets/"+id, map[string]any{"kind": "service"}, http.StatusForbidden)
 	arch.do("PATCH", "/api/v1/architecture/assets/"+id, map[string]any{"kind": "nave"}, http.StatusUnprocessableEntity)
 	arch.do("PATCH", "/api/v1/architecture/assets/00000000-0000-0000-0000-000000000000", map[string]any{"kind": "service"}, http.StatusNotFound)
+	// L'unità che ne risponde: si sceglie, si toglie, e deve esistere.
+	unit := admin.do("POST", "/api/v1/org/units", map[string]any{"name": "Canali", "kind": "department"}, http.StatusCreated)["id"].(string)
+	answers := func() string {
+		for _, a := range arch.do("GET", "/api/v1/architecture/assets", nil, http.StatusOK)["items"].([]any) {
+			if m := a.(map[string]any); m["id"] == id {
+				return m["answers"].(string)
+			}
+		}
+		return "?"
+	}
+	arch.do("PATCH", "/api/v1/architecture/assets/"+id, map[string]any{"owner_unit_id": "00000000-0000-0000-0000-000000000000"}, http.StatusUnprocessableEntity)
+	arch.do("PATCH", "/api/v1/architecture/assets/"+id, map[string]any{"owner_unit_id": unit}, http.StatusNoContent)
+	if got := answers(); got != "Canali" {
+		t.Fatalf("chi ne risponde: %q", got)
+	}
+	arch.do("PATCH", "/api/v1/architecture/assets/"+id, map[string]any{"owner_unit_id": ""}, http.StatusNoContent)
+	if got := answers(); got != "" {
+		t.Fatalf("tolta l'unità non ne risponde nessuno: %q", got)
+	}
 	found := false
 	for _, a := range arch.do("GET", "/api/v1/architecture/assets", nil, http.StatusOK)["items"].([]any) {
 		if m := a.(map[string]any); m["id"] == id {

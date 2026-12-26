@@ -43,6 +43,7 @@ export function NewApplication({ open: start = false }: { open?: boolean }) {
       setF({ name: "", code: "", criticality: "", team_id: "", critical: false, data: "", origin: "internal" });
       setOpen(false);
       qc.invalidateQueries({ queryKey: ["applications"] });
+      qc.invalidateQueries({ queryKey: ["ea"] });
     },
   });
   if (!open)
@@ -139,6 +140,7 @@ export function ImportCSV() {
         setCsv(null);
         qc.invalidateQueries({ queryKey: ["applications"] });
         qc.invalidateQueries({ queryKey: ["assets"] });
+        qc.invalidateQueries({ queryKey: ["ea"] });
         qc.invalidateQueries({ queryKey: ["teams"] });
       }
     },

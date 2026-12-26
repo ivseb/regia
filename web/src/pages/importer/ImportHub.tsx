@@ -161,6 +161,7 @@ function ApplicationsImport() {
         setCsv(null);
         qc.invalidateQueries({ queryKey: ["applications"] });
         qc.invalidateQueries({ queryKey: ["assets"] });
+        qc.invalidateQueries({ queryKey: ["ea"] });
         qc.invalidateQueries({ queryKey: ["teams"] });
       }
     },

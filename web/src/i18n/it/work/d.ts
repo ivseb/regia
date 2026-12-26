@@ -218,6 +218,7 @@ export default {
   "work.elementsections.h.field.unknown": "ha modificato un campo",
   "work.elementsections.h.fieldlabel.time_rating": "la valutazione TIME",
   "work.elementsections.h.fieldlabel.technologies": "le tecnologie",
+  "work.elementsections.h.fieldlabel.owner_unit": "chi ne risponde",
   "work.elementsections.h.fieldlabel.criticality": "la criticità",
   "work.elementsections.h.fieldlabel.supports_critical_function": "la funzione critica",
   "work.elementsections.h.fieldlabel.owner_team": "il team responsabile",

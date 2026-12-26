@@ -361,6 +361,9 @@ export function useRefreshElement(refKey: string) {
     qc.invalidateQueries({ queryKey: ["inbox"] });
     qc.invalidateQueries({ queryKey: ["activity"] });
     qc.invalidateQueries({ queryKey: ["links", refKey] });
+    // Nome, descrizione e fase di applicazioni e asset si leggono anche sulla mappa e negli elenchi di Architettura.
+    qc.invalidateQueries({ queryKey: ["ea"] });
+    qc.invalidateQueries({ queryKey: ["assets"] });
   };
 }
 

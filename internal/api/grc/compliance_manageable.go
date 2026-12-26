@@ -6,6 +6,7 @@ import (
 	pgx "github.com/jackc/pgx/v5"
 
 	"regia/internal/api/shared"
+	"regia/internal/modules/architecture"
 	"regia/internal/modules/devsecops"
 	"regia/internal/modules/grc"
 	"regia/internal/modules/problems"
@@ -16,7 +17,7 @@ import (
 // Comandi che mancavano per cambiare ciò che già si vedeva (conformità gestibile): i server sono qui,
 // ciascun gruppo accanto al suo tema. Le rotte si registrano tutte da qui.
 func (s *Server) manageableComplianceRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("PATCH /api/v1/architecture/assets/{id}", shared.InTenant(s.setAssetKind))
+	mux.HandleFunc("PATCH /api/v1/architecture/assets/{id}", shared.InTenant(s.updateAsset))
 	mux.HandleFunc("PATCH /api/v1/devsecops/vuln/campaigns/{id}", shared.InTenant(s.vulnUpdateCampaign))
 	mux.HandleFunc("DELETE /api/v1/devsecops/vuln/recipes/{id}", shared.InTenant(s.vulnDeleteRecipe))
 	mux.HandleFunc("POST /api/v1/regulatory-notifications/{id}/correct", shared.InTenant(s.notificationCorrect))
@@ -29,16 +30,14 @@ func (s *Server) manageableComplianceRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PATCH /api/v1/grc/audit/findings/{id}", shared.InTenant(s.auditUpdateFinding))
 }
 
-// setAssetKind cambia il tipo di un asset logico (stesso permesso con cui lo si crea).
-func (s *Server) setAssetKind(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Kind string `json:"kind"`
-	}
+// updateAsset cambia il tipo di un asset logico o l'unità che ne risponde (stesso permesso con cui lo si crea).
+func (s *Server) updateAsset(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in architecture.AssetPatch
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
-		return nil, s.Architecture.SetAssetKind(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), in.Kind)
+		return nil, s.Architecture.UpdateAsset(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), in)
 	})
 }
 

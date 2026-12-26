@@ -20,6 +20,27 @@
         ],
         "type": "object"
       },
+      "AssetPatch": {
+        "properties": {
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "owner_unit_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "owner_unit_id"
+        ],
+        "type": "object"
+      },
       "AuditComment": {
         "properties": {
           "author": {
@@ -5282,7 +5303,7 @@
   "paths": {
     "/api/v1/architecture/assets/{id}": {
       "patch": {
-        "operationId": "grc_setAssetKind",
+        "operationId": "grc_updateAsset",
         "parameters": [
           {
             "in": "path",
@@ -5297,15 +5318,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "properties": {
-                  "kind": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "kind"
-                ],
-                "type": "object"
+                "$ref": "#/components/schemas/AssetPatch"
               }
             }
           },
@@ -5376,7 +5389,7 @@
             "description": "Errore"
           }
         },
-        "summary": "Cambia il tipo di un asset logico (stesso permesso con cui lo si crea)",
+        "summary": "Cambia il tipo di un asset logico o l'unità che ne risponde (stesso permesso con cui lo si crea)",
         "tags": [
           "grc"
         ]

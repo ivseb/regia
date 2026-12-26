@@ -140,6 +140,7 @@ const ThirdPartiesTab = lazy(() =>
 const ApplicationContext = lazy(() =>
   import("../ea/ApplicationContext").then((m) => ({ default: m.ApplicationContext })),
 );
+const AssetComposition = lazy(() => import("../ea/AssetComposition").then((m) => ({ default: m.AssetComposition })));
 const EaSection = lazy(() => import("../ea/EaSection").then((m) => ({ default: m.EaSection })));
 // Continuità operativa: «Impatto nel tempo» della BIA ed «Esito» del test di resilienza.
 const BiaSection = lazy(() => import("../continuity/BiaSection").then((m) => ({ default: m.BiaSection })));
@@ -357,6 +358,8 @@ function defaultTab(d: ElementDetail, tabs: Tab[], memberId?: string): TabKey {
   if (
     (hasDataElsewhere(d.element.type) ||
       d.element.type === "test_case" ||
+      d.element.type === "logical_asset" ||
+      d.element.type === "capability" ||
       d.element.type === "change" ||
       d.element.type === "security_test") &&
     has("details")
@@ -1496,6 +1499,11 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
           {detail.application && (
             <Suspense fallback={null}>
               <ApplicationContext app={detail.application} />
+            </Suspense>
+          )}
+          {el.type === "logical_asset" && (
+            <Suspense fallback={null}>
+              <AssetComposition id={el.id} />
             </Suspense>
           )}
           {(el.type === "application" || el.type === "logical_asset" || el.type === "capability") && (

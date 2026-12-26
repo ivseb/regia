@@ -41,8 +41,14 @@ where e.id::text = sqlc.arg(id)::text and t.key = sqlc.arg(type_key) and e.delet
 delete from relations r using relation_types rt where rt.tenant_id = r.tenant_id and rt.id = r.type_id
 	and rt.key in ('composed_of', 'uses') and rt.key <> sqlc.arg(keep_key)::text and r.source_id = sqlc.arg(source_id) and r.target_id = sqlc.arg(target_id);
 
--- name: LogicalAssetKind :one
-select kind from ext_logical_asset where element_id = $1;
+-- name: LogicalAssetFacts :one
+select x.kind, x.owner_unit_id, u.name as owner_unit from ext_logical_asset x
+left join org_units u on u.tenant_id = x.tenant_id and u.id = x.owner_unit_id where x.element_id = $1;
 
 -- name: SetLogicalAssetKind :exec
 update ext_logical_asset set kind = $2 where element_id = $1;
+
+-- name: SetLogicalAssetOwner :one
+-- Restituisce il nome dell'unità, vuoto se non ne risponde più nessuna.
+update ext_logical_asset x set owner_unit_id = sqlc.narg(owner_unit_id)::uuid where x.element_id = sqlc.arg(element_id)
+returning coalesce((select u.name from org_units u where u.tenant_id = x.tenant_id and u.id = sqlc.narg(owner_unit_id)::uuid), '')::text as owner_unit;

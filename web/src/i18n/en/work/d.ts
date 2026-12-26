@@ -219,6 +219,7 @@ export default {
   "work.elementsections.h.field.unknown": "edited a field",
   "work.elementsections.h.fieldlabel.time_rating": "the TIME rating",
   "work.elementsections.h.fieldlabel.technologies": "the technologies",
+  "work.elementsections.h.fieldlabel.owner_unit": "who answers for it",
   "work.elementsections.h.fieldlabel.criticality": "the criticality",
   "work.elementsections.h.fieldlabel.supports_critical_function": "the critical function",
   "work.elementsections.h.fieldlabel.owner_team": "the owner team",

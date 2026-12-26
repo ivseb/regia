@@ -217,15 +217,22 @@ func (q *Queries) LogicalAssetByName(ctx context.Context, name string) (string, 
 	return id, err
 }
 
-const logicalAssetKind = `-- name: LogicalAssetKind :one
-select kind from ext_logical_asset where element_id = $1
+const logicalAssetFacts = `-- name: LogicalAssetFacts :one
+select x.kind, x.owner_unit_id, u.name as owner_unit from ext_logical_asset x
+left join org_units u on u.tenant_id = x.tenant_id and u.id = x.owner_unit_id where x.element_id = $1
 `
 
-func (q *Queries) LogicalAssetKind(ctx context.Context, elementID string) (string, error) {
-	row := q.db.QueryRow(ctx, logicalAssetKind, elementID)
-	var kind string
-	err := row.Scan(&kind)
-	return kind, err
+type LogicalAssetFactsRow struct {
+	Kind        string
+	OwnerUnitID *string
+	OwnerUnit   *string
+}
+
+func (q *Queries) LogicalAssetFacts(ctx context.Context, elementID string) (LogicalAssetFactsRow, error) {
+	row := q.db.QueryRow(ctx, logicalAssetFacts, elementID)
+	var i LogicalAssetFactsRow
+	err := row.Scan(&i.Kind, &i.OwnerUnitID, &i.OwnerUnit)
+	return i, err
 }
 
 const setLogicalAssetKind = `-- name: SetLogicalAssetKind :exec
@@ -240,4 +247,22 @@ type SetLogicalAssetKindParams struct {
 func (q *Queries) SetLogicalAssetKind(ctx context.Context, arg SetLogicalAssetKindParams) error {
 	_, err := q.db.Exec(ctx, setLogicalAssetKind, arg.ElementID, arg.Kind)
 	return err
+}
+
+const setLogicalAssetOwner = `-- name: SetLogicalAssetOwner :one
+update ext_logical_asset x set owner_unit_id = $1::uuid where x.element_id = $2
+returning coalesce((select u.name from org_units u where u.tenant_id = x.tenant_id and u.id = $1::uuid), '')::text as owner_unit
+`
+
+type SetLogicalAssetOwnerParams struct {
+	OwnerUnitID *string
+	ElementID   string
+}
+
+// Restituisce il nome dell'unità, vuoto se non ne risponde più nessuna.
+func (q *Queries) SetLogicalAssetOwner(ctx context.Context, arg SetLogicalAssetOwnerParams) (string, error) {
+	row := q.db.QueryRow(ctx, setLogicalAssetOwner, arg.OwnerUnitID, arg.ElementID)
+	var owner_unit string
+	err := row.Scan(&owner_unit)
+	return owner_unit, err
 }
