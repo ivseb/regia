@@ -8,9 +8,11 @@
 
 ## Parti da un problema
 
-In **Personale → Discovery** scegli **Nuova Discovery**. Scrivi il risultato desiderato e crea lo spazio privato. Ad esempio, «Ridurre i tempi di verifica delle vulnerabilità e migliorare la qualità delle richieste». Se non trovi il modulo, chi amministra l’organizzazione può attivarlo in **Configurazione → Moduli** e abilitare i creatori in **Discovery → Configurazione Discovery**.
+In **Personale → Discovery** scegli **Nuova Discovery**. Racconta il problema con parole tue, dalle un nome e premi **Crea e comincia**. Ad esempio, «I clienti chiamano per sapere a che punto è la loro pratica». All’inizio la vedi solo tu.
 
-In **Partecipanti**, in alto a destra, cerca la persona e scegli cosa potrà fare. Puoi cambiare il ruolo o revocare l’invito. Gli aggiornamenti compaiono nell’elenco delle Discovery.
+Può crearne una chiunque possa aprire una richiesta. Se non trovi il modulo, chi amministra l’organizzazione lo accende in **Configurazione → Moduli**: non serve altro. Chi preferisce riservare la creazione a gruppi, reparti o persone lo fa in **Configurazione → Discovery**.
+
+In **Partecipanti**, in alto a destra, scegli la persona, il gruppo o l’unità, che cosa potrà fare e perché partecipa, poi premi **Invita**. Puoi cambiare il ruolo o revocare l’invito. Gli aggiornamenti compaiono nell’elenco delle Discovery.
 
 | Ruolo | Azioni consentite |
 | --- | --- |
@@ -18,11 +20,13 @@ In **Partecipanti**, in alto a destra, cerca la persona e scegli cosa potrà far
 | Collaboratore | Aggiunge note, incontri, file e piste, conferma le proposte dell’AI, cerca nel codice, scrive il documento, segna le scelte e prepara le bozze di richiesta. |
 | Collaboratore con facoltà di pubblicare | Manda anche le bozze in Demand e nei progetti, nei limiti del ruolo nella destinazione. |
 | Titolare | Gestisce anche partecipanti e archiviazione. |
-| Amministratore | Può creare spazi e configurare il modulo. Con identificativo e motivazione può ottenere accesso straordinario per 15 minuti, registrato, anche alle fonti personali. |
+| Amministratore | Può sempre creare una Discovery e decide chi altro può farlo in **Configurazione → Discovery**. Da lì, con il codice della Discovery e un motivo, può ottenere accesso straordinario per 15 minuti, registrato, anche alle fonti personali. |
 
 ## Adesso: che cosa volete capire
 
-La Discovery si apre su **Adesso**. In alto scrivi una nota in qualunque momento: basta il testo, la prima riga fa da titolo. Le parti sotto compaiono quando hanno qualcosa da dirti.
+La Discovery si apre su **Adesso**. La prima volta ti propone di cominciare da quello che hai già: premi **Carica i file** e scegli insieme documenti, trascrizioni, mail e appunti, anche in disordine. Se l’AI è attiva, **Leggili tutti per me** li legge uno dopo l’altro e dice quanti ne mancano; intanto puoi fare altro.
+
+In alto scrivi una nota in qualunque momento: basta il testo, la prima riga fa da titolo. Le parti sotto compaiono quando hanno qualcosa da dirti.
 
 1. In **Che cosa volete capire** scrivi le domande a cui volete rispondere, una per volta. Ad esempio, «Chi decide che cosa è urgente?». Con **Cambia l’ordine** metti in cima le più importanti.
 2. Apri una domanda per scrivere **Quello che sappiamo** e indicare a che punto siete: *Ne sappiamo poco*, *Da decidere* o *Chiaro*.
@@ -68,6 +72,7 @@ L’AI è facoltativa: tutto si può fare a mano. Compare se l’organizzazione 
 
 Apri una nota, un incontro, un documento o una trascrizione e scegli **Leggi e dimmi che cosa ne esce**. Dopo qualche decina di secondi trovi fatti, opinioni, idee, persone da sentire e domande aperte, ognuna con la frase da cui viene. **Leggi al minuto** apre il testo in quel punto.
 
+- **Tieni tutte** conferma in una volta fatti, opinioni, idee e piste, ognuno sotto l’argomento proposto. Le domande si scelgono una per una, perché ognuna apre un argomento nuovo.
 - **Giusto** aggiunge la frase a quello che si sa sull’argomento, o la pista fra le piste. Prima puoi cambiarla con **Correggi** o scegliere un altro argomento.
 - **Non serve** la mette da parte. **Annulla la conferma** e **Riprendi** tornano indietro.
 - **Per te oggi** ricorda che cosa resta da controllare.

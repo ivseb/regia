@@ -24,7 +24,7 @@ func PilotChecks() []PilotCheck {
  join members lead on lead.id=t.manager_id and lead.status='active'
  join unit_members tm on tm.unit_id=t.id join members m on m.id=tm.member_id and m.status='active'
  where t.kind='team' and not t.archived)`, true},
-		{"discoveryCreators", "discovery", "exists(select from discovery_config d join members m on m.id=any(d.creators) and m.tenant_id=d.tenant_id where m.status='active' and m.member_type='standard')", false},
+		{"discoveryCreators", "discovery", "not exists(select from discovery_config where creator_mode='chosen') or exists(select from discovery_creators)", false},
 		{"documents", "knowledge", "exists(select from spaces s join members m on m.id=s.lead_id and m.status='active' where not s.archived and s.kind='knowledge')", true},
 		{"apps", "architecture", "exists(select from ext_application)", false},
 		{"framework", "grc", "exists(select from frameworks f join framework_versions v on v.framework_id=f.id where f.owner_tenant_id=app_tenant() and v.status='published')", false},

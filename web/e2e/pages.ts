@@ -15,7 +15,7 @@ export const staticPages = [...new Set(Array.from(percorsi, (m) => m[1]))].filte
 // fra i worker e misura la pagina operativa in un'organizzazione dedicata.
 export async function accediPerVista(page: Page, utente: string, path: string) {
   await login(page, utente);
-  if (path !== "/discovery") return;
+  if (path !== "/discovery" && path !== "/settings/discovery") return;
   const slug = "visiva-" + randomUUID().slice(0, 12);
   await createTenant(page.request, "Collaudo " + slug, slug);
   await login(page, utente, slug);

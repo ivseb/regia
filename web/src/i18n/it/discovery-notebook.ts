@@ -43,6 +43,12 @@ export default {
   "discovery.notebook.today.waitingHint": "Puoi sollecitare o prendere un’altra strada.",
   "discovery.notebook.today.undecided": "Da decidere: {title}",
   "discovery.notebook.today.undecidedHint": "Finché non scegliete, questa parte resta ferma.",
+  "discovery.notebook.begin": "Comincia da quello che hai già",
+  "discovery.notebook.begin.hint":
+    "Carica documenti, trascrizioni di call, mail o appunti, anche in disordine. Regia li legge e ti dice che cosa ne esce.",
+  "discovery.notebook.begin.hintNoAi":
+    "Carica documenti, trascrizioni di call, mail o appunti, anche in disordine. Restano tutti qui, da leggere e cercare insieme.",
+  "discovery.notebook.begin.files": "Carica i file",
   "discovery.notebook.topics": "Che cosa volete capire",
   "discovery.notebook.topics.first": "Scrivi le domande a cui volete rispondere. Una per volta, anche in disordine.",
   "discovery.notebook.topics.count": "Chiare: {clear} su {count}.",

@@ -4,6 +4,9 @@ import { misuraLeggibilita } from "../readability";
 import { axeSevere } from "../sdlc-regulated-helpers";
 import { newNotebook, openAs, turnOnAi } from "./notebookHelpers";
 
+// Il controllo di accessibilità inserisce uno script nella pagina.
+test.use({ bypassCSP: true });
+
 const evidence = process.env.DISCOVERY_EVIDENCE;
 const desk = (page: Page) => page.getByTestId("discovery");
 const button = (page: Page, name: string | RegExp) =>
@@ -152,6 +155,7 @@ test("Discovery · riordino, domande per l’incontro, lettura automatica e tett
 
   await button(page, "Incontri e materiale").click();
   const settings = desk(page).getByTestId("discovery-ai");
+  await settings.getByText("L’AI in questa Discovery").click();
   await expect(settings).toContainText("su 50,00");
   await settings.getByLabel(/^Leggi in automatico/).check();
   await expect(settings.getByLabel(/^Leggi in automatico/)).toBeChecked();
@@ -162,6 +166,7 @@ test("Discovery · riordino, domande per l’incontro, lettura automatica e tett
   // Un file si legge al primo giro del lavoro periodico, ogni mezzo minuto.
   await expect(desk(page).getByTestId("discovery-finding")).toHaveCount(1, { timeout: 50000 });
   await button(page, "Incontri e materiale").click();
+  await settings.getByText("L’AI in questa Discovery").click();
   await settings.getByLabel(/^Spesa massima/).fill("0");
   await settings.getByRole("button", { name: "Salva" }).click();
   await expect(settings).toContainText(/su 0,00/);
@@ -196,9 +201,9 @@ test("Discovery · la chat risponde con le fonti, resta salvata e diventa lavoro
   await desk(page).getByTestId("discovery-guide").click();
   const chat = page.getByTestId("discovery-chat");
   await expect(chat).toContainText("Rispondo usando solo il vostro materiale");
-  await chat.getByRole("button", { name: "Di che cosa si lamentano tutti?" }).click();
+  await chat.getByRole("button", { name: "Che cosa stiamo dimenticando?" }).click();
   const question = chat.getByLabel("La tua domanda");
-  await expect(question).toHaveValue("Di che cosa si lamentano tutti?");
+  await expect(question).toHaveValue("Che cosa stiamo dimenticando?");
   await question.fill("Quante voci obbligatorie ci sono?");
   const ask = chat.getByRole("button", { name: "Chiedi", exact: true });
   await expect(ask).toBeDisabled();

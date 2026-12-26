@@ -1,4 +1,4 @@
-import { useContext, useEffect, useLayoutEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -114,6 +114,8 @@ export function Workspace({ tenant, member, id, page, item }: Session & { id: st
   const [adding, add] = useState<Adding>();
   const [msg, notice] = useState("");
   const [noteKey, renewNote] = useState(0);
+  const [question, setQuestion] = useState("");
+  const taken = useCallback(() => setQuestion(""), []);
   const root = ["discovery", tenant, member, id];
   const view = useQuery({
     queryKey: root,
@@ -180,6 +182,13 @@ export function Workspace({ tenant, member, id, page, item }: Session & { id: st
     busy: mutation.isPending,
     go: open,
     add,
+    adding: !!adding,
+    ask: panel
+      ? (text) => {
+          setQuestion(text);
+          panel.open();
+        }
+      : undefined,
     save: (ch, after) => {
       notice("");
       mutation.mutate(ch, { onSuccess: (r) => after?.(r) });
@@ -203,7 +212,7 @@ export function Workspace({ tenant, member, id, page, item }: Session & { id: st
           )}
         </div>
       </div>
-      <div className="ds-line">
+      <div className="ds-line ds-top">
         <div>
           <h1>{h.title}</h1>
           <p>{h.goal}</p>
@@ -225,11 +234,7 @@ export function Workspace({ tenant, member, id, page, item }: Session & { id: st
                 {n("add")}
               </button>
               {(page !== "home" || item) && (
-                <button
-                  type="button"
-                  className={page === "document" || page === "requests" ? "btn" : "btn btn-primary"}
-                  onClick={() => writeNote()}
-                >
+                <button type="button" className="btn" onClick={() => writeNote()}>
                   {n("note.write")}
                 </button>
               )}
@@ -238,7 +243,18 @@ export function Workspace({ tenant, member, id, page, item }: Session & { id: st
         </div>
       </div>
       {panel?.host &&
-        createPortal(<Guide key={scope} d={d} item={item} note={writeNote} close={panel.close} />, panel.host)}
+        createPortal(
+          <Guide
+            key={scope}
+            d={d}
+            item={item}
+            question={question}
+            taken={taken}
+            note={writeNote}
+            close={panel.close}
+          />,
+          panel.host,
+        )}
       <Tabs page={page} d={d} label={t("name")} />
       {msg && (
         <span className="ds-ok ds-fit" role="status">

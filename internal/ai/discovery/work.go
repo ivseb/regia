@@ -59,6 +59,7 @@ Regole:
 - conflicts: ogni volta che due cose non possono valere insieme, o propongono strade opposte, o danno numeri diversi per la stessa cosa. question è la domanda da decidere, sides le posizioni una accanto all'altra, who l'area che la sostiene, vuoto se il punto non la porta. Non scegliere tu. Se qualcosa spiega la differenza (una data, un criterio diverso) dillo nel testo.
 - Un conflitto resta anche in known: una frase riporta le posizioni con i loro numeri e dice che il punto è aperto. Chi legge solo il testo non deve perderlo, né crederlo risolto.
 - missing: che cosa manca per rispondere, al massimo 3 voci.
+- I codici stanno solo in refs. Nei testi, nelle domande e in missing chi legge non li conosce: scrivi la cosa, mai «K1» o «P2».
 - Non aggiungere niente che non sia nel materiale.`
 
 // TidyTopic propone un testo ordinato per un argomento. Non salva niente: sceglie la persona.

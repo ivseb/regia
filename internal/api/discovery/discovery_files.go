@@ -6,6 +6,7 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -58,7 +59,7 @@ func (s *Server) uploadSource(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	if !ok {
 		return
 	}
-	in := discoveryRequest{Action: "source", Tenant: form.fields["tenant"], Kind: form.fields["kind"], Title: clipRunes(form.name, 240),
+	in := discoveryRequest{Action: "source", Tenant: form.fields["tenant"], Kind: fileKind(form.fields["kind"], form.name), Title: clipRunes(fileTitle(form.name), 240),
 		Private: form.fields["private"] == "true", Consent: form.fields["consent"] == "true"}
 	if in.Tenant != p.TenantID {
 		s.EngineError(w, r, engine.ErrForbidden)
@@ -99,6 +100,27 @@ func (s *Server) uploadSource(w http.ResponseWriter, r *http.Request, p *auth.Pr
 		return
 	}
 	shared.WriteJSON(w, http.StatusCreated, out)
+}
+
+// fileKind: un file di sottotitoli è sempre la trascrizione di una call, qualunque cosa si sia scelto per gli altri
+// file caricati insieme.
+func fileKind(kind, name string) string {
+	if strings.EqualFold(filepath.Ext(name), ".vtt") {
+		return "minutes"
+	}
+	return kind
+}
+
+// fileTitle rende leggibile il nome di un file: senza estensione e con gli spazi al posto di trattini e sottolineature.
+func fileTitle(name string) string {
+	title := strings.TrimSuffix(name, filepath.Ext(name))
+	if !strings.Contains(title, " ") {
+		title = strings.NewReplacer("-", " ", "_", " ").Replace(title)
+	}
+	if title = strings.Join(strings.Fields(title), " "); title == "" {
+		return name
+	}
+	return title
 }
 
 // writable apre la Discovery per una modifica: chi legge soltanto e le Discovery archiviate sono esclusi.

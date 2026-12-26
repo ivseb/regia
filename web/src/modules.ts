@@ -94,7 +94,7 @@ const MODULE_PATHS: Record<ModuleKey, string[]> = {
   // Continuità operativa: sta dentro Architettura, quindi vince il percorso più specifico.
   continuity: ["/architecture/continuity", "/settings/continuity"],
   // Gestione dei test: piano, cicli, esecuzione e configurazione.
-  discovery: ["/discovery"],
+  discovery: ["/discovery", "/settings/discovery"],
   testing: ["/test", "/settings/test"],
 };
 

@@ -21,7 +21,6 @@ export type Person = {
   reason: string;
   until: string | null;
 };
-export type Creator = { id: string; name: string; access: string };
 export type Head = {
   id: string;
   rev: number;
@@ -34,10 +33,7 @@ export type Head = {
 };
 export type Index = {
   items: Head[];
-  admin: boolean;
   create: boolean;
-  repositories?: string[];
-  creators?: Creator[];
 };
 export type Source = {
   id: string;
@@ -125,6 +121,10 @@ export type Desk = {
   publish: boolean;
   go: (page: Page, item?: string) => void;
   add: (seed: Adding) => void;
+  /** Il pannello per aggiungere materiale è aperto. */
+  adding: boolean;
+  /** Apre la chat con questa domanda; assente se l'AI non si può usare. */
+  ask?: (question: string) => void;
   save: (ch: Change, after?: (r: Result) => void) => void;
 };
 export const url = "/discovery";

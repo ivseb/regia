@@ -8,13 +8,17 @@
 
 ## Start with a question
 
-Open **Personal → Discovery**, select **New Discovery**, give it a name and describe the problem. A tenant administrator can enable the module under **Configuration → Modules** and grant creation rights in Discovery settings. Existing organisations start with Discovery disabled.
+Open **Personal → Discovery** and select **New Discovery**. Describe the problem in your own words, give it a name and select **Create and start**. For example, “Customers call to know how their claim is going”. At first only you can see it.
 
-The owner controls invitations and archiving. Readers see shared material. Editors add notes, meetings, files and leads, write the document, record choices and prepare request drafts. Publishers can also send drafts to Demand and projects within their permissions in the destination module. An administrator can use a logged override for 15 minutes by providing the Discovery identifier and a reason. This includes access to personal sources.
+Anyone who can open a request can create one. If you cannot find the module, an administrator turns it on under **Configuration → Modules**: nothing else is needed. To reserve creation to chosen groups, departments or people, use **Configuration → Discovery**.
+
+The owner controls invitations and archiving. In **Participants**, choose the person, group or unit, what they can do and why they take part, then select **Invite**. Readers see shared material. Editors add notes, meetings, files and leads, write the document, record choices and prepare request drafts. Publishers can also send drafts to Demand and projects within their permissions in the destination module. Under **Configuration → Discovery** an administrator can get logged access for 15 minutes by providing the Discovery code and a reason. This includes access to personal sources.
 
 ## Now: what you want to understand
 
-A discovery opens on **Now**. Write a note at the top at any time: text is enough and the first line becomes the title. The sections below appear once they have something to tell you.
+A discovery opens on **Now**. The first time it suggests starting from what you already have: select **Upload files** and pick documents, transcripts, emails and notes together, even untidy ones. If AI is on, **Read them all for me** reads them one after the other and tells you how many are left; you can carry on with something else meanwhile.
+
+Write a note at the top at any time: text is enough and the first line becomes the title. The sections below appear once they have something to tell you.
 
 1. Under **What you want to understand** write the questions you need to answer, one at a time. For example, “Who decides what is urgent?”. Use **Change the order** to put the important ones first.
 2. Open a question to write **What we know** and say how far you have got.
@@ -60,6 +64,7 @@ AI is optional: everything can be done by hand. It appears when your organisatio
 
 Open a note, meeting, document or transcript and choose **Read it and tell me what comes out**. Within a minute you get facts, opinions, ideas, people to talk to and open questions, each with the sentence it comes from. Follow the link to open the text at that point.
 
+- **Keep all** confirms facts, opinions, ideas and leads in one go, each under the suggested topic. Questions are chosen one by one, because each one opens a new topic.
 - **That’s right** adds the finding to what is known about the topic, or to the leads. You can correct it or pick another topic first.
 - Discard what is not useful. Both choices can be undone.
 - **For you today** reminds you of what is still to check.

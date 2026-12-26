@@ -36,6 +36,9 @@ func (s *Server) editAssistant(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *
 			err = dsc.SetSpendLimit(e.ctx, tx, h.ID, in.Assistant.Limit)
 		}
 		saved = err == nil
+	case "verdict_all":
+		saved, err = decideAll(tx, e, h.ID, in.ID)
+		result.ID = in.ID
 	case "verdict":
 		in.ID = in.Verdict.ID
 		saved, err = decide(tx, e, h.ID, in.Verdict)
@@ -54,10 +57,14 @@ func (s *Server) editAssistant(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *
 	return true, saved, err
 }
 
-// askReading mette in coda l'ultima versione di una fonte comune. Il testo va al servizio AI: serve il consenso.
+// askReading mette in coda l'ultima versione di una fonte comune, o di tutte quelle da leggere se non ne è indicata una.
+// Il testo va al servizio AI: serve il consenso.
 func askReading(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryRequest) (bool, error) {
 	if !in.Consent {
 		return false, engine.ErrForbidden
+	}
+	if in.ID == "" {
+		return askAllReadings(tx, e, h.ID)
 	}
 	if !engine.IsUUID(in.ID) {
 		return false, engine.ErrNotFound

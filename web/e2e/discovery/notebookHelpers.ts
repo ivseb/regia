@@ -18,7 +18,6 @@ export async function newNotebook(page: Page, title = "Come deve evolvere Regia"
     ["pmo", "Carla Riva", "viewer"],
   ])
     members[who] = await addPerson(api, `${who}@demo.test`, name, [role]);
-  await call(api, "POST", "/api/v1/discovery", { action: "grant", tenant, member: members.dm });
   await login(page, "dm", slug);
   const text = "Decidere entro aprile che cosa chiedere per Regia.";
   const { id } = await call(api, "POST", "/api/v1/discovery", { action: "create", tenant, title, text });

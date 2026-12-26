@@ -91,14 +91,14 @@ export function documentRows(topics: Topic[], needs: Need[]): Row[] {
       return { topic, needs: mine, first };
     });
 }
-/** La bozza di una richiesta dalle cose scelte: il testo è quello che si è capito sugli argomenti toccati. */
-export function draftFrom(topics: Topic[], chosen: Need[], fallback: string) {
+/** La bozza di una richiesta dalle cose scelte: prima il problema, poi quello che si è capito sugli argomenti toccati. */
+export function draftFrom(topics: Topic[], chosen: Need[], goal: string) {
   const about = topics.filter((x) => chosen.some((n) => n.topic_id === x.id));
   const title = chosen.length === 1 ? chosen[0].text : about[0].title;
   const known = about.map((x) => x.known).filter(Boolean);
   return {
     title: title.length > 160 ? title.slice(0, 159).trimEnd() + "…" : title,
-    body: (known.join("\n\n") || fallback).slice(0, 8000),
+    body: [goal.trim(), ...known].filter(Boolean).join("\n\n").slice(0, 8000),
     requirements: chosen.map((n) => n.text),
     needs: chosen.map((n) => n.id),
     evidence: [...new Set(about.flatMap((x) => x.cites))].slice(0, 80),
@@ -111,11 +111,19 @@ export function noteTitle(text: string): string {
   const first = text.trim().split("\n")[0].trim();
   return first.length > 90 ? first.slice(0, 89).trimEnd() + "…" : first;
 }
+/** Il testo senza i segni della formattazione Markdown, che in un elenco sono solo rumore. */
+const plain = (text: string) =>
+  text
+    .replace(/^\s*(#{1,6}|>|[-*+])\s+/gm, "")
+    .replace(/\*\*|__|`/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
 /** L'inizio del testo dopo il titolo, per non ripetere la prima riga negli elenchi. */
 export function noteRest(excerpt: string, title: string): string {
   const [first, ...others] = excerpt.trim().split("\n");
   const titled = first.trim() === title || (title.endsWith("…") && first.trim().startsWith(title.slice(0, -1)));
-  const rest = (titled ? others.join(" ") : excerpt).trim().replace(/\s+/g, " ");
+  const rest = plain(titled ? others.join("\n") : excerpt);
   if (rest.length <= 160) return rest;
   const cut = rest.slice(0, 160);
   return cut.slice(0, cut.lastIndexOf(" ") > 0 ? cut.lastIndexOf(" ") : 159) + "…";

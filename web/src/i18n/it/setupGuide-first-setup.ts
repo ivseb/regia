@@ -17,7 +17,7 @@ export default {
   "setupGuide.create": "Creazione della richiesta",
   "setupGuide.delegates": "Responsabili della configurazione",
   "setupGuide.delegation": "Verifiche delegate concluse",
-  "setupGuide.discoveryCreators": "Analisti attivi autorizzati a creare Discovery oltre agli amministratori",
+  "setupGuide.discoveryCreators": "Qualcuno, oltre a chi amministra, può creare una Discovery",
   "setupGuide.documents": "Spazio documenti con responsabile attivo",
   "setupGuide.done": "Confermato",
   "setupGuide.duty": "Compiti che nessuno può ancora fare",

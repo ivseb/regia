@@ -6,7 +6,7 @@ L'area è lo spazio che precede il demand: interviste, documenti e note raccolti
 
 Schema in `migrations/0000_baseline.sql`; query in `internal/modules/discovery/internal/discoverysql/*.sql` (`assistant.sql`, `chat.sql`, `document.sql`, `lookup.sql`, `notebook.sql`, `notes.sql`, `people.sql`, `publish.sql`, `space.sql`, `suggestions.sql`).
 
-- Discovery → `discoveries` (titolo, obiettivo, proprietario, revisione, archiviata); impostazioni → `discovery_config` (chi può creare, repository ammessi).
+- Discovery → `discoveries` (titolo, obiettivo, proprietario, revisione, archiviata); impostazioni → `discovery_config` (chi può creare, repository ammessi) e `discovery_creators` (persone, gruppi e reparti scelti).
 - Fonti → `discovery_sources` (interviste, note, documenti, verbali; versionate, con riservatezza); dati di una fonte → `discovery_materials`.
 - Documento → `discovery_topics` (cose da capire, con il testo e le fonti citate), `discovery_topic_versions`, `discovery_leads` (piste), `discovery_decisions`, `discovery_needs`; bozze di richiesta → `discovery_notes`.
 - Accessi → incarichi in `role_assignments` con i ruoli di sistema `discovery_reader`, `discovery_editor`, `discovery_publisher` (`assignments.go`); accesso d'emergenza → `discovery_overrides`.
@@ -17,7 +17,7 @@ Schema in `migrations/0000_baseline.sql`; query in `internal/modules/discovery/i
 
 ## Flussi principali
 
-- **Creare e gestire una Discovery:** `internal/api/discovery/discovery.go` (`discoveryHTTP`, azioni `create`, `settings`, `grant`, `remove`, `archive`, `invite`), `internal/modules/discovery/assignments.go`, `internal/modules/discovery/internal/discoverysql/people.sql`.
+- **Creare e gestire una Discovery:** `internal/api/discovery/discovery.go` (`discoveryHTTP`, azioni `create`, `remove`, `archive`, `invite`), `internal/modules/discovery/assignments.go`, `internal/modules/discovery/internal/discoverysql/people.sql`.
 - **Fonti e note:** `internal/api/discovery/discovery_edit.go` (azioni `source`, `note`), `internal/modules/discovery/discovery.go` (`Proposal`, `Valid`), `edit_queries.go`, `topics.go`.
 - **Quaderno e documento:** `internal/api/discovery/discovery_notebook.go`, `discovery_document.go`; `internal/modules/discovery/notebook.go`, `document.go`.
 - **Dal candidato alla richiesta o al progetto:** `internal/api/discovery/discovery_publish.go` (azioni `publish`, `project`, `transfer`), `internal/modules/discovery/publish_queries.go`.
@@ -27,7 +27,8 @@ Schema in `migrations/0000_baseline.sql`; query in `internal/modules/discovery/i
 
 Rotte in `internal/api/discovery/discovery.go`, tutte sotto `/api/v1/discovery` e smistate per azione dal corpo della richiesta:
 
-- `GET|POST /api/v1/discovery`: elenco, creazione, impostazioni.
+- `GET|POST /api/v1/discovery`: elenco e creazione.
+- `GET|PUT /api/v1/discovery/settings`: chi può creare e quali repository si leggono (`config.go`), solo per chi amministra.
 - `GET|POST /api/v1/discovery/{id}`: lettura e azioni sulla Discovery.
 - `GET /api/v1/discovery/{id}/history/{entry}`: versione precedente di una fonte o nota.
 - `POST /api/v1/discovery/{id}/assist`: domande, riordino di un argomento, domande per un incontro.
@@ -39,7 +40,7 @@ Con il modulo spento le rotte rispondono 404. Lavoro periodico: `RunReadings` (`
 
 - Nessun permesso `rbac` dedicato: l'accesso a una Discovery è un incarico (`discovery_reader`, `discovery_editor`, `discovery_publisher`, in `rbac.DiscoveryRoles`), oltre al proprietario; lo calcola la funzione del database `discovery_access_of`.
 - Solo persone con sessione da browser: token API e OAuth sono rifiutati (`discoverySession`).
-- Creare richiede `tenant.admin` o essere tra i creatori in `discovery_config`; pubblicare richiede `element.write` (e il modulo demand acceso); creare un progetto richiede `projects.plan`; usare le applicazioni nel contesto richiede `element.read`.
+- Creare richiede `tenant.admin`, oppure di poter aprire una richiesta o, se l'organizzazione lo preferisce, di essere tra i creatori scelti (`discovery_can_create`); pubblicare richiede `element.write` (e il modulo demand acceso); creare un progetto richiede `projects.plan`; usare le applicazioni nel contesto richiede `element.read`.
 - `tenant.admin` ha `*` ma qui entra con l'accesso d'emergenza (`override`): motivazione obbligatoria, dura 15 minuti, legato alla sessione e tracciato nel registro ([docs/admin-ex-officio.md](../../../docs/admin-ex-officio.md)).
 
 ## Metriche
@@ -51,7 +52,7 @@ Il lavoro `discovery_readings` compare nelle serie `regia_job_*`. Per il resto v
 - Il modulo `discovery` va acceso per l'organizzazione (`PUT /api/v1/tenant/modules`).
 - L'AI segue l'impostazione dell'organizzazione, e si possono spegnere le singole funzioni.
 - `REGIA_DISCOVERY_INTERVAL` (30 secondi): ogni quanto si guarda se c'è materiale da leggere; zero disattiva il lavoro.
-- Impostazioni nella Discovery: creatori e repository ammessi (`discovery_config`).
+- **Configurazione → Discovery**: chi può creare e repository ammessi. Di partenza non c'è niente da impostare.
 
 ## Prove
 

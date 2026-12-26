@@ -175,6 +175,13 @@ const DEFS: Def[] = [
     keywords: "configHub.indice.e.criticita.k",
   },
   { id: "modules", goal: "organization", to: "/settings/modules", perms: ["tenant.admin"] },
+  {
+    id: "discovery",
+    goal: "organization",
+    to: "/settings/discovery",
+    perms: ["tenant.admin"],
+    keywords: "configHub.indice.e.discovery.k",
+  },
   { id: "avvio", goal: "organization", to: "/settings/setup", perms: ["tenant.admin"] },
   { id: "mappaProcessi", goal: "processes", to: "/process-map" },
   { id: "coinvolgi", goal: "processes", to: "/settings/involve", perms: INVOLVE_PERMS },

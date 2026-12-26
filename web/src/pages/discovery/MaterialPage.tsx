@@ -9,6 +9,7 @@ import { AssistantSettings } from "./AssistantSettings";
 import { LookupLine } from "./Lookups";
 import type { Desk, Source } from "./model";
 import { materialOf, useN } from "./notebook";
+import { ReadAll } from "./ReadAll";
 import { SourceLine, sourceDate } from "./SourceLine";
 
 const PAGE = 40;
@@ -70,6 +71,7 @@ export function MaterialPage({ d }: { d: Desk }) {
   );
   return (
     <div className="ds-stack dn-page">
+      <ReadAll d={d} />
       <input
         type="search"
         className="field"

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"time"
 
 	pgx "github.com/jackc/pgx/v5"
@@ -195,11 +196,30 @@ func (s *Server) claimReading(e *discoveryEnv, d dsc.DueReading) (in dai.ReadInp
 				in.Judged = append(in.Judged, g.Text)
 			}
 		}
+		if in.Proposed, err = proposedTopics(tx, e, d); err != nil {
+			return err
+		}
 		state, err := dsc.LoadAssistant(e.ctx, tx, d.DiscoveryID)
 		room = state.Limit - state.Spent
 		return err
 	})
 	return in, room, ok && err == nil, err
+}
+
+// proposedTopics sono i titoli proposti dalle altre fonti e non ancora confermati: chi legge la successiva li riusa,
+// altrimenti lo stesso argomento si chiamerebbe in un modo diverso per ogni file.
+func proposedTopics(tx pgx.Tx, e *discoveryEnv, d dsc.DueReading) ([]string, error) {
+	open, err := dsc.Suggestions(e.ctx, tx, d.DiscoveryID, "", true)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, g := range open {
+		if g.SourceID != d.SourceID && g.NewTopic != "" && !slices.Contains(out, g.NewTopic) {
+			out = append(out, g.NewTopic)
+		}
+	}
+	return out, nil
 }
 
 // finishReading salva ciò che la lettura ha trovato, o il motivo per cui non è riuscita, e quanto è costata.

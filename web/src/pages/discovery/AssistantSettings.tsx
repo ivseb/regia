@@ -36,8 +36,8 @@ export function AssistantSettings({ d }: { d: Desk }) {
   const usd = (n: number) => fmtCurrency(n, "USD");
   const value = Number(limit);
   return (
-    <section className="ds-stack ds-context" data-testid="discovery-ai">
-      <h3>{t("settings")}</h3>
+    <details className="ds-stack ds-context" data-testid="discovery-ai">
+      <summary>{t("settings")}</summary>
       <p>{t("spent", { spent: usd(assistant.spent), limit: usd(assistant.limit) })}</p>
       {!manage && assistant.reading && <p>{t("auto.on", { name: assistant.reader })}</p>}
       {manage && (
@@ -84,6 +84,6 @@ export function AssistantSettings({ d }: { d: Desk }) {
           <SaveError error={save.error} />
         </>
       )}
-    </section>
+    </details>
   );
 }

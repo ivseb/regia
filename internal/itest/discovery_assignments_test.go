@@ -35,7 +35,6 @@ func TestDiscoveryAccessIsAssignment(t *testing.T) {
 		body["action"], body["rev"], body["tenant"] = action, rev, e.tenantID
 		return u.do("POST", url, body, status)
 	}
-	post(a, path, 0, "grant", map[string]any{"member": owner.member}, 200)
 	id := post(owner, path, 0, "create", map[string]any{"title": "Visione", "text": "Obiettivo"}, 200)["id"].(string)
 	url := path + "/" + id
 	view := func(u *user, status int) map[string]any { return u.do("GET", url, nil, status) }

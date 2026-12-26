@@ -2,6 +2,7 @@
 // sparisce da menu, ⌘K e pagine e le sue funzioni non rispondono più; i dati restano e tornano
 // visibili riaccendendolo (sezione 6 punto 5).
 import { useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../api";
 import { modulesApi, type ModuleKey } from "../../modules";
@@ -76,9 +77,9 @@ export function ModulesConfig() {
                     </strong>
                   )}
                   {m.key === "discovery" && m.enabled && (
-                    <a href="/discovery" className="text-accent underline">
-                      {t("discovery.manage")}
-                    </a>
+                    <Link to="/settings/discovery" className="text-accent underline">
+                      {t("configHub.discovery.open")}
+                    </Link>
                   )}
                   <span className="text-[12px] text-muted">{t("settings.modules.ifOff", { effect: m.effect })}</span>
                 </div>

@@ -74,7 +74,7 @@ func (s *Server) decorateMe(ctx context.Context, p *auth.Principal, out *me) {
 			return err
 		}
 		if on["discovery"] && p.MemberID != "" && p.TokenID == "" {
-			if out.Active.Discovery, err = discovery.HasAccess(ctx, tx, p.MemberID, p.Can("tenant.admin")); err != nil {
+			if out.Active.Discovery, err = usesDiscovery(ctx, tx, p); err != nil {
 				return err
 			}
 		}
@@ -94,6 +94,18 @@ func (s *Server) decorateMe(ctx context.Context, p *auth.Principal, out *me) {
 			s.Log.Warn("aree di configurazione non disponibili", "error", err, "request_id", shared.RequestID(ctx))
 		}
 	}
+}
+
+// usesDiscovery dice se mostrare Discovery: chi può crearne una, ne ha una sua o partecipa a quella di altri.
+func usesDiscovery(ctx context.Context, tx pgx.Tx, p *auth.Principal) (bool, error) {
+	requests := false
+	if p.MemberType == "standard" {
+		var err error
+		if requests, err = demand.CanOpenRequests(ctx, tx, engine.Actor{MemberID: p.MemberID, Permissions: p.Permissions, Units: p.UnitPermissions}); err != nil {
+			return false, err
+		}
+	}
+	return discovery.HasAccess(ctx, tx, p.MemberID, p.Can(rbac.TenantAdmin), requests)
 }
 
 func loadMemberResponsibilities(ctx context.Context, tx pgx.Tx, p *auth.Principal, active *activeTenant) error {

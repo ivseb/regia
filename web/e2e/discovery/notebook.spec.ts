@@ -95,11 +95,11 @@ test("Discovery · incontro con domande, note, trascrizione e ricerca @readabili
         "WEBVTT\n\n00:12:40.000 --> 00:12:44.000\n<v Sara Villa>Lo stesso fornitore ha due prezzi.</v>\n",
       ),
     });
-  await expect(button(page, /^call\.vtt/)).toBeVisible();
+  await expect(button(page, /^call .*prezzi/)).toBeVisible();
   await shot(page, "04-incontro");
   await shot(page, "04-telefono", 375);
   await page.setViewportSize({ width: 1400, height: 900 });
-  await button(page, /^call\.vtt/).click();
+  await button(page, /^call .*prezzi/).click();
   await expect(desk(page).getByText("[00:12:40] Sara Villa: Lo stesso fornitore ha due prezzi.")).toBeVisible();
   const download = page.waitForEvent("download");
   await desk(page).getByRole("link", { name: "Scarica l’originale" }).click();
@@ -109,7 +109,7 @@ test("Discovery · incontro con domande, note, trascrizione e ricerca @readabili
   await expect(desk(page).getByRole("heading", { name: "In programma" })).toBeVisible();
   await desk(page).getByRole("searchbox").fill("due prezzi");
   await expect(button(page, /Incontro con Sara Villa/)).toHaveCount(0);
-  await expect(button(page, /^call\.vtt/)).toContainText("ha due prezzi");
+  await expect(button(page, /^call .*prezzi/)).toContainText("ha due prezzi");
   await desk(page).getByRole("searchbox").fill("parola mai detta");
   await expect(desk(page)).toContainText("Niente con queste parole");
   await desk(page).getByRole("searchbox").fill("");
@@ -226,10 +226,11 @@ test("Discovery · ordine, ipotesi, eliminazione, archivio e accesso d’ufficio
   // Chi amministra non la trova fra le sue: ci entra con un motivo e per poco tempo.
   const admin = await openAs(browser, "admin", slug, "/discovery");
   await expect(admin.getByText("Come deve evolvere Regia")).toHaveCount(0);
-  await admin.getByText("Accesso amministrativo motivato").click();
-  await admin.getByLabel("Identificativo Discovery").fill(id);
-  await admin.getByLabel("Motivazione per il registro di audit").fill("Verifica richiesta dal titolare");
-  await admin.getByRole("button", { name: "Accedi per 15 minuti" }).click();
+  await admin.goto("/settings/discovery");
+  await admin.getByText("Entrare in una Discovery a cui non partecipi").click();
+  await admin.getByLabel("Codice della Discovery").fill(id);
+  await admin.getByLabel("Perché devi entrare").fill("Verifica richiesta dal titolare");
+  await admin.getByRole("button", { name: "Entra per 15 minuti" }).click();
   await expect(desk(admin)).toContainText("accesso registrato");
   await admin.getByRole("button", { name: "Termina accesso" }).click();
   await expect(admin.getByText("Come deve evolvere Regia")).toHaveCount(0);

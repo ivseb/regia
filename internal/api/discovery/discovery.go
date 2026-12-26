@@ -12,7 +12,7 @@ import (
 	"regia/internal/ai"
 	"regia/internal/api/shared"
 	"regia/internal/engine"
-	"regia/internal/modules/devsecops/connectors/github"
+	"regia/internal/modules/demand"
 	dsc "regia/internal/modules/discovery"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
@@ -20,33 +20,32 @@ import (
 )
 
 type discoveryRequest struct {
-	Tenant       string            `json:"tenant"`
-	Rev          int               `json:"rev"`
-	Action       string            `json:"action"`
-	Member       string            `json:"member"`
-	Group        string            `json:"group"`
-	HolderUnit   string            `json:"holder_unit"`
-	Reason       string            `json:"reason"`
-	Until        string            `json:"until"`
-	Unit         string            `json:"unit"`
-	Sponsor      string            `json:"sponsor"`
-	Access       string            `json:"access"`
-	Kind         string            `json:"kind"`
-	ID           string            `json:"id"`
-	Version      int               `json:"version"`
-	Title        string            `json:"title"`
-	Text         string            `json:"text"`
-	Private      bool              `json:"private"`
-	Consent      bool              `json:"consent"`
-	Repositories []string          `json:"repositories"`
-	Content      dsc.Proposal      `json:"content"`
-	Selected     []string          `json:"selected"`
-	Project      string            `json:"project"`
-	Mapping      map[string]string `json:"mapping"`
-	Notebook     notebookRequest   `json:"notebook"`
-	Assistant    assistantSettings `json:"assistant"`
-	Verdict      dsc.Verdict       `json:"verdict"`
-	Lookup       dsc.Lookup        `json:"lookup"`
+	Tenant     string            `json:"tenant"`
+	Rev        int               `json:"rev"`
+	Action     string            `json:"action"`
+	Member     string            `json:"member"`
+	Group      string            `json:"group"`
+	HolderUnit string            `json:"holder_unit"`
+	Reason     string            `json:"reason"`
+	Until      string            `json:"until"`
+	Unit       string            `json:"unit"`
+	Sponsor    string            `json:"sponsor"`
+	Access     string            `json:"access"`
+	Kind       string            `json:"kind"`
+	ID         string            `json:"id"`
+	Version    int               `json:"version"`
+	Title      string            `json:"title"`
+	Text       string            `json:"text"`
+	Private    bool              `json:"private"`
+	Consent    bool              `json:"consent"`
+	Content    dsc.Proposal      `json:"content"`
+	Selected   []string          `json:"selected"`
+	Project    string            `json:"project"`
+	Mapping    map[string]string `json:"mapping"`
+	Notebook   notebookRequest   `json:"notebook"`
+	Assistant  assistantSettings `json:"assistant"`
+	Verdict    dsc.Verdict       `json:"verdict"`
+	Lookup     dsc.Lookup        `json:"lookup"`
 }
 
 type discoveryHead = dsc.Head
@@ -65,6 +64,8 @@ func (s *Server) discoveryRoutes(mux *http.ServeMux) {
 	for _, route := range []string{"GET " + path, "POST " + path, "GET " + path + "/{id}", "POST " + path + "/{id}", "GET " + path + "/{id}/history/{entry}"} {
 		mux.HandleFunc(route, shared.InTenant(s.discoveryHTTP))
 	}
+	mux.HandleFunc("GET "+path+"/settings", shared.InTenant(s.getSettings))
+	mux.HandleFunc("PUT "+path+"/settings", shared.InTenant(s.putSettings))
 	mux.HandleFunc("POST "+path+"/{id}/assist", shared.InTenant(s.discoveryAssist))
 	mux.HandleFunc("GET "+path+"/{id}/chats", shared.InTenant(s.listChats))
 	mux.HandleFunc("GET "+path+"/{id}/chats/{chat}", shared.InTenant(s.getChat))
@@ -182,7 +183,11 @@ func (e *discoveryEnv) load(tx pgx.Tx, id string, lock bool) (h discoveryHead, e
 }
 
 func (e *discoveryEnv) index(tx pgx.Tx, q string, offset int) (any, error) {
-	create, repos, err := dsc.CreatorsAndRepositories(e.ctx, tx)
+	requests, err := demand.CanOpenRequests(e.ctx, tx, e.actor)
+	if err != nil {
+		return nil, err
+	}
+	create, _, err := dsc.CreateAndRepositories(e.ctx, tx, requests)
 	if err != nil {
 		return nil, err
 	}
@@ -190,12 +195,7 @@ func (e *discoveryEnv) index(tx pgx.Tx, q string, offset int) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	base := indexResponse{Items: items, Create: e.admin || create, Admin: e.admin}
-	if !e.admin {
-		return base, nil
-	}
-	creators, err := dsc.ListCreators(e.ctx, tx)
-	return adminIndexResponse{indexResponse: base, Repositories: repos, Creators: creators}, err
+	return indexResponse{Items: items, Create: e.admin || create}, nil
 }
 
 func (e *discoveryEnv) auditDiscovery(tx pgx.Tx, id, op string, extra any) error {
@@ -217,58 +217,24 @@ func (e *discoveryEnv) member(tx pgx.Tx, id string) error {
 }
 
 func (e *discoveryEnv) start(tx pgx.Tx, in discoveryRequest) (any, error) {
-	id := e.p.TenantID
-	var err error
-	switch in.Action {
-	case "create":
-		if !dsc.Valid(in.Title, 160) || !dsc.Valid(in.Text, 2400) {
-			return nil, engine.InvalidValue("title", "Indica titolo e obiettivo.")
-		}
-		id, err = dsc.CreateSpace(e.ctx, tx, strings.TrimSpace(in.Title), strings.TrimSpace(in.Text), e.admin)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, engine.ErrForbidden
-		}
-	case "settings", "grant", "remove":
-		if !e.admin {
-			return nil, engine.ErrForbidden
-		}
-		if err = dsc.EnsureConfig(e.ctx, tx); err != nil {
-			return nil, err
-		}
-		if in.Action == "settings" {
-			if len(in.Repositories) > 100 {
-				return nil, engine.ErrForbidden
-			}
-			for _, repo := range in.Repositories {
-				if _, public := github.PublicDiscoveryRepo(repo); public {
-					continue
-				}
-				if !dsc.Valid(repo, 200) || strings.Count(repo, "/") != 1 || strings.ContainsAny(repo, ":?#%\\") {
-					return nil, engine.InvalidValue("repository", "Usa organizzazione/repository o un URL pubblico https://github.com/organizzazione/repository.")
-				}
-			}
-			if in.Repositories == nil {
-				in.Repositories = []string{}
-			}
-			err = dsc.SetRepositories(e.ctx, tx, in.Repositories)
-		} else {
-			if !engine.IsUUID(in.Member) {
-				return nil, engine.ErrNotFound
-			}
-			if in.Action == "grant" {
-				if err = e.member(tx, in.Member); err != nil {
-					return nil, err
-				}
-			}
-			err = dsc.SetCreator(e.ctx, tx, in.Member, in.Action == "grant")
-		}
-	default:
+	if in.Action != "create" {
+		return nil, engine.ErrForbidden
+	}
+	if !dsc.Valid(in.Title, 160) || !dsc.Valid(in.Text, 2400) {
+		return nil, engine.InvalidValue("title", "Indica titolo e obiettivo.")
+	}
+	requests, err := demand.CanOpenRequests(e.ctx, tx, e.actor)
+	if err != nil {
+		return nil, err
+	}
+	id, err := dsc.CreateSpace(e.ctx, tx, strings.TrimSpace(in.Title), strings.TrimSpace(in.Text), e.admin, requests)
+	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrForbidden
 	}
 	if err != nil {
 		return nil, err
 	}
-	return map[string]string{"id": id}, e.auditDiscovery(tx, id, in.Action, startAudit{Member: in.Member})
+	return map[string]string{"id": id}, e.auditDiscovery(tx, id, "create", startAudit{Member: e.actor.MemberID})
 }
 
 func (e *discoveryEnv) override(tx pgx.Tx, id, reason string) (any, error) {

@@ -48,6 +48,8 @@ export default {
   "discovery.document.need.draft": "in una bozza",
   "discovery.document.need.pick": "Metti nella richiesta: {text}",
   "discovery.document.pick": "Crea una richiesta da qui",
+  "discovery.document.pick.how":
+    "Per arrivare a una richiesta scrivi qui sotto, con «Aggiungi una cosa che serve», che cosa vuoi chiedere.",
   "discovery.document.pick.stop": "Annulla la scelta",
   "discovery.document.pick.count": {
     zero: "Segna le cose da mettere nella richiesta.",

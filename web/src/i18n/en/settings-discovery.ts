@@ -42,6 +42,7 @@ export default {
   "settings.audit.action.discovery.ai.code": "Code read by AI for a Discovery",
   "settings.audit.action.discovery.read": "AI asked to read a source",
   "settings.audit.action.discovery.assistant": "AI use in a Discovery changed",
+  "settings.audit.action.discovery.verdict_all": "AI proposals from a source confirmed together in Discovery",
   "settings.audit.action.discovery.verdict": "AI suggestion reviewed in Discovery",
   "settings.audit.action.discovery.lookup": "Code search requested in Discovery",
   "settings.audit.action.discovery.lookup_delete": "Code search deleted from Discovery",

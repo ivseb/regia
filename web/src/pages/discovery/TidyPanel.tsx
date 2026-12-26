@@ -121,7 +121,7 @@ export function TidyPanel({ d, topic }: { d: Desk; topic: Topic }) {
               {t("tidy.proposal")}
               <textarea
                 className="field"
-                rows={10}
+                rows={Math.min(28, Math.max(10, Math.ceil(text.length / 42)))}
                 maxLength={32000}
                 value={text}
                 onChange={(ev) => write(ev.target.value)}

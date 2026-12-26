@@ -414,6 +414,7 @@ GET /api/v1/devsecops/vuln/remedies	devsecops	reads(rbac.VulnRead)	tenant-actor
 GET /api/v1/devsecops/vuln/risks	devsecops	inTenant	tenant-actor
 GET /api/v1/devsecops/vuln/statements	devsecops	reads(rbac.VulnRead)	tenant-actor
 GET /api/v1/discovery	discovery	inTenant	tenant-actor
+GET /api/v1/discovery/settings	discovery	inTenant	tenant-actor
 GET /api/v1/discovery/{id}	discovery	inTenant	tenant-actor
 GET /api/v1/discovery/{id}/chats	discovery	inTenant	tenant-actor
 GET /api/v1/discovery/{id}/chats/{chat}	discovery	inTenant	tenant-actor
@@ -1644,6 +1645,7 @@ PUT /api/v1/devsecops/vuln/config/policy	devsecops	inTenant	tenant-actor
 PUT /api/v1/devsecops/vuln/config/renovate-policy	devsecops	inTenant	tenant-actor
 PUT /api/v1/devsecops/vuln/items/{id}/handoff	devsecops	reads(rbac.VulnRead)	tenant-actor
 PUT /api/v1/devsecops/vuln/recipes/{id}	devsecops	inTenant	tenant-actor
+PUT /api/v1/discovery/settings	discovery	inTenant	tenant-actor
 PUT /api/v1/elements/{id}/confidential	core	inTenant	tenant-actor
 PUT /api/v1/elements/{id}/shares/{unit}	core	inTenant	tenant-actor
 PUT /api/v1/elements/{id}/unit	core	inTenant	tenant-actor

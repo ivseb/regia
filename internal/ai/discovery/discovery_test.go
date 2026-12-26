@@ -70,7 +70,7 @@ func TestFindingsNeedARealQuote(t *testing.T) {
 		return readItem{Topic: topic, NewTopic: "Volumi", Kind: "fact", Text: "Arrivano 40 richieste al mese", Lines: []int{2}, Quote: quote}
 	}
 	answer := readAnswer{Points: []readItem{item("T1", "arrivano 40 richieste"), item("T9", "e le gestiamo a mano"), item("T1", "arrivano 400 richieste")}}
-	got := answer.findings(lines, []Topic{{ID: "one"}})
+	got := answer.findings(lines, []Topic{{ID: "one"}}, nil)
 	if len(got) != 2 || got[0].TopicID != "one" || got[0].NewTopic != "" || got[0].Moment != "00:12" || got[1].NewTopic != "Volumi" || got[1].Moment != "00:12" {
 		t.Fatalf("%+v", got)
 	}
@@ -92,5 +92,24 @@ func TestPointLabelLeavesUnknownAreaOut(t *testing.T) {
 		if got := p.label(); got != want {
 			t.Fatalf("%q, want %q", got, want)
 		}
+	}
+}
+
+func TestFindingTopic(t *testing.T) {
+	topics, proposed := []Topic{{ID: "one", Title: "Tempi e costi"}}, []string{"Rischi"}
+	for _, tc := range []struct{ topic, fresh, id, title string }{
+		{"T1", "", "one", ""},
+		{"T2", "", "", "Rischi"},
+		{"T3", "", "", ""},
+		{"", "Che cosa deve fare", "", "Che cosa deve fare"},
+		{"Che cosa deve fare", "", "", "Che cosa deve fare"},
+		{"", "tempi e costi", "one", ""},
+	} {
+		if id, title := (readItem{Topic: tc.topic, NewTopic: tc.fresh}).about(topics, proposed); id != tc.id || title != tc.title {
+			t.Errorf("%+v: %q %q", tc, id, title)
+		}
+	}
+	if head := readHead(ReadInput{Topics: topics, Proposed: proposed}); !strings.Contains(head, "T2: Rischi") {
+		t.Error(head)
 	}
 }

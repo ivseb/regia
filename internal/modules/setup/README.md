@@ -7,7 +7,7 @@ Il pacchetto `internal/modules/setup` contiene le letture e le scritture del dat
 - Stato della pagina (`setup_state`) e passi confermati (`setup_reviewed_steps`): letti e scritti.
 - Modelli applicati (`setup_applied_models`): letti e scritti a ogni applicazione, ripristino di un processo e verifica di un catalogo.
 - Deleghe dei passi (`setup_assignments`): lette e scritte.
-- Conti per lo stato dei passi (sola lettura): `members`, `invitations`, `org_units`, `unit_members`, `spaces`, `space_types`, `element_types`, `type_fields`, `field_defs`, `process_definitions`, `process_versions`, `approval_policies`, `review_types`, `governance_bodies`, `governance_body_members`, `frameworks`, `framework_versions`, `integrations`, `config_assignments`, `tenant_modules`, `fiscal_years`, `elements`, `discovery_config`.
+- Conti per lo stato dei passi (sola lettura): `members`, `invitations`, `org_units`, `unit_members`, `spaces`, `space_types`, `element_types`, `type_fields`, `field_defs`, `process_definitions`, `process_versions`, `approval_policies`, `review_types`, `governance_bodies`, `governance_body_members`, `frameworks`, `framework_versions`, `integrations`, `config_assignments`, `tenant_modules`, `fiscal_years`, `elements`, `discovery_config`, `discovery_creators`.
 
 Le query sono in `internal/setupsql` (`counts.sql`, `applied.sql`, `models.sql`, `guide.sql`, `person.sql`, `trial.sql`).
 

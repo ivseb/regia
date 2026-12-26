@@ -3,9 +3,12 @@ import { fmtRelative, fmtTime } from "../../i18n/format";
 import type { Topic } from "../../api/discoveryNotebookApi";
 import type { Desk } from "./model";
 import { useA } from "./assistant";
+import { Begin } from "./Begin";
 import { LeadForm } from "./LeadForm";
 import { NoteForm } from "./NoteForm";
 import { topicChange, useN, useSaveEntry } from "./notebook";
+import { QuickAsk } from "./QuickAsk";
+import { ReadAll } from "./ReadAll";
 import { SaveError } from "./SaveError";
 import { useSourceTitle } from "./SourceLine";
 import { byState, isOpenLead, todayItems, type TodayItem } from "./today";
@@ -184,8 +187,9 @@ function News({ d }: { d: Desk }) {
 /** La pagina da cui si parte: scrivere, vedere che cosa fare e a che punto si è. */
 export function NowPage({ d, noteKey }: { d: Desk; noteKey: number }) {
   const t = useN();
-  const { topics, leads } = d.view;
+  const { topics, leads, sources } = d.view;
   const first = !topics.length;
+  const empty = first && !sources.length && d.edit;
   const note = d.edit && (
     <section className="ds-stack ds-focus">
       <h2>{t("note.write")}</h2>
@@ -194,8 +198,11 @@ export function NowPage({ d, noteKey }: { d: Desk; noteKey: number }) {
   );
   return (
     <div className="ds-stack dn-page">
-      {!first && note}
+      {empty && !d.adding && <Begin d={d} />}
+      <ReadAll d={d} />
+      <QuickAsk d={d} />
       <Today d={d} />
+      {!first && note}
       <Topics d={d} />
       {!first && !leads.length && d.edit && (
         <section className="ds-stack">

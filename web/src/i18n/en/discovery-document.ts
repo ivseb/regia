@@ -49,6 +49,8 @@ export default {
   "discovery.document.need.draft": "in a draft",
   "discovery.document.need.pick": "Put in the request: {text}",
   "discovery.document.pick": "Create a request from here",
+  "discovery.document.pick.how":
+    "To get to a request, write what you want to ask for below, with “Add something that is needed”.",
   "discovery.document.pick.stop": "Stop choosing",
   "discovery.document.pick.count": {
     zero: "Tick what goes into the request.",

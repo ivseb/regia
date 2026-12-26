@@ -7,17 +7,10 @@ import (
 	"regia/internal/modules/knowledge"
 )
 
-// indexResponse è l'elenco delle aree di lavoro; per l'amministratore si aggiungono archivi e creatori.
+// indexResponse è l'elenco delle aree di lavoro; Create dice se la persona può aprirne una.
 type indexResponse struct {
 	Items  []dsc.Head `json:"items"`
 	Create bool       `json:"create"`
-	Admin  bool       `json:"admin"`
-}
-
-type adminIndexResponse struct {
-	indexResponse
-	Repositories []string      `json:"repositories"`
-	Creators     []dsc.Creator `json:"creators"`
 }
 
 // historyResponse raccoglie le versioni di una fonte, di una bozza o del testo di una cosa da capire.
@@ -83,6 +76,12 @@ type applicationMatches struct {
 
 type startAudit struct {
 	Member string `json:"member"`
+}
+
+type settingsAudit struct {
+	CreatorMode  string        `json:"creator_mode"`
+	Creators     []dsc.Creator `json:"creators"`
+	Repositories []string      `json:"repositories"`
 }
 
 type overrideAudit struct {

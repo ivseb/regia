@@ -14,7 +14,7 @@ export function hasFindings(d: Desk, source: Source, body: string) {
   return !!readingOf(d, source.id) || (d.edit && d.view.assistant.can_read && !!body.trim());
 }
 
-/** Che cosa è uscito da una fonte: ciò che l'AI ha capito, da confermare una cosa alla volta. */
+/** Che cosa è uscito da una fonte: ciò che l'AI ha capito, da confermare tutto insieme o una cosa alla volta. */
 export function Findings({ d, source, show }: { d: Desk; source: Source; show?: (quote: string) => void }) {
   const t = useA();
   const failure = useFailure();
@@ -22,6 +22,8 @@ export function Findings({ d, source, show }: { d: Desk; source: Source; show?: 
   const reading = readingOf(d, source.id);
   const list = useSuggestions(d, source, !!reading);
   const items = pendingFirst(list.data?.items ?? []);
+  // Le domande si scelgono una per una: ognuna apre un argomento nuovo.
+  const sure = items.filter((x) => x.state === "new" && x.kind !== "question" && (x.topic_id || x.new_topic));
   const canRead = d.edit && d.view.assistant.can_read;
   const read = () => save.mutate({ action: "read", id: source.id, consent: true });
   if (reading && isWorking(reading))
@@ -47,6 +49,16 @@ export function Findings({ d, source, show }: { d: Desk; source: Source; show?: 
       )}
       {canRead && (!reading || old || reading.state === "failed") && (
         <AskAi d={d} label={t(reading ? "read.again" : "read")} disabled={save.busy} run={read} />
+      )}
+      {d.edit && sure.length > 1 && (
+        <button
+          type="button"
+          className="btn btn-primary ds-fit"
+          disabled={save.busy}
+          onClick={() => save.mutate({ action: "verdict_all", id: source.id })}
+        >
+          {t("all.keep", { count: sure.length })}
+        </button>
       )}
       <SaveError error={save.error} />
       <ErrorNote error={list.error} />

@@ -144,6 +144,12 @@
 .ds-line {
   justify-content: space-between;
 }
+.ds-exchange {
+  scroll-margin-top: 72px;
+}
+.ds-top > :first-child {
+  flex: 1 1 320px;
+}
 .ds-line > * {
   min-width: 0;
   max-width: 100%;

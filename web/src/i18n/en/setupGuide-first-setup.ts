@@ -19,7 +19,7 @@ export default {
   "setupGuide.create": "Request creation",
   "setupGuide.delegates": "Configuration owners",
   "setupGuide.delegation": "Delegated checks completed",
-  "setupGuide.discoveryCreators": "Active analysts authorised to create Discoveries in addition to administrators",
+  "setupGuide.discoveryCreators": "Someone besides administrators can create a Discovery",
   "setupGuide.documents": "Document space with an active lead",
   "setupGuide.done": "Confirmed",
   "setupGuide.duty": "Duties nobody can do yet",

@@ -4,7 +4,7 @@ import { discoveryAssistantApi, type Chat, type Exchange } from "../../api/disco
 import { AiMark } from "../../components/AiMark";
 import { ErrorNote, Loading, useSingleSubmission } from "../../components/ui";
 import { readDraft, writeDraft } from "../../lib/formDraft";
-import { canLookInCode, useA } from "./assistant";
+import { canLookInCode, useA, useAiConsent } from "./assistant";
 import { ConfirmButton } from "./ConfirmButton";
 import { GuideAnswer } from "./GuideAnswer";
 import { GuideStart, type Scope } from "./GuideStart";
@@ -53,10 +53,15 @@ function useTalk(d: Desk) {
 export function Guide({
   d,
   item,
+  question,
+  taken,
   note,
   close,
 }: {
   d: Desk;
+  /** La domanda scelta nella pagina, da trovare già scritta. */
+  question: string;
+  taken: () => void;
   item?: string;
   note: (text: string) => void;
   close: () => void;
@@ -65,10 +70,13 @@ export function Guide({
   const { id, open, talk, keep, remove } = useTalk(d);
   const [text, write] = useState("");
   const [scope, setScope] = useState<Scope>({ own_notes: false, company: false });
-  const [consent, allow] = useState(false);
+  // Chi ha già detto che i testi possono andare al servizio AI non deve ripeterlo qui.
+  const agreed = useAiConsent(d);
+  const [consent, allow] = useState(agreed.given);
   const [looking, look] = useState("");
   const box = useRef<HTMLTextAreaElement | null>(null);
   const end = useRef<HTMLDivElement | null>(null);
+  const latest = useRef<HTMLDivElement>(null);
   const abort = useRef<AbortController | null>(null);
   const ask = useSingleSubmission({
     mutationFn: (question: string) => {
@@ -81,11 +89,19 @@ export function Guide({
       write("");
     },
   });
+  useEffect(() => {
+    if (!question) return;
+    write(question);
+    if (id || consent) ask.mutate(question);
+    taken();
+  }, [question, id, consent, ask, taken]);
   const exchanges = (id && talk.data?.exchanges) || [];
   const last = exchanges.at(-1);
   useEffect(() => () => abort.current?.abort(), []);
+  // Una risposta lunga si legge dall'inizio: si porta in vista la domanda, non la fine delle fonti.
   useEffect(() => {
-    if (last || ask.isPending) end.current?.scrollIntoView({ block: "nearest" });
+    if (ask.isPending) end.current?.scrollIntoView({ block: "nearest" });
+    else if (last) latest.current?.scrollIntoView({ block: "start" });
   }, [last, ask.isPending]);
   const fill = (value: string) => {
     write(value);
@@ -113,7 +129,9 @@ export function Guide({
       {id && <ErrorNote error={talk.error} />}
       <div role="log" className="ds-stack">
         {exchanges.map((x) => (
-          <GuideAnswer key={x.seq} d={d} x={x} note={save} close={close} />
+          <div key={x.seq} ref={x === last ? latest : undefined} className="ds-stack ds-exchange">
+            <GuideAnswer d={d} x={x} note={save} close={close} />
+          </div>
         ))}
         {ask.isPending && (
           <>

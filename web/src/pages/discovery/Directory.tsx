@@ -4,18 +4,16 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { call } from "../../api";
 import { PageHeader } from "../../shell";
 import { ErrorNote, Loading } from "../../components/ui";
-import { Settings } from "./Access";
+import { NewDiscovery } from "./NewDiscovery";
 import { useD, day, url, type Change, type Index, type Result, type Session } from "./model";
 
-/** L'elenco delle Discovery di cui si fa parte, con la creazione e le impostazioni di chi amministra. */
+/** L'elenco delle Discovery di cui si fa parte, con la creazione. */
 export function Directory({ tenant, member }: Session) {
   const t = useD(),
     go = useNavigate(),
     cache = useQueryClient();
   const [offset, setOffset] = useState(0);
-  const [title, setTitle] = useState(""),
-    [text, setText] = useState(""),
-    [show, newForm] = useState(false),
+  const [show, newForm] = useState(false),
     [query, setQ] = useState(""),
     [filter, search] = useState("");
   useEffect(() => {
@@ -34,80 +32,52 @@ export function Directory({ tenant, member }: Session) {
     refetchInterval: 15000,
   });
   const save = useMutation({
-    mutationFn: (ch: Change) =>
-      call<Result>("POST", "/discovery" + (ch.action === "override" ? "/" + ch.id : ""), { ...ch, tenant }),
-    onSuccess(r, ch) {
+    mutationFn: (ch: Change) => call<Result>("POST", "/discovery", { ...ch, tenant }),
+    onSuccess(r) {
       void cache.invalidateQueries({ queryKey: ["discovery", tenant] });
       void cache.invalidateQueries({ queryKey: ["me"] });
-      if (ch.action === "create" || ch.action === "override") void go({ to: "/discovery", search: { id: r.id } });
+      void go({ to: "/discovery", search: { id: r.id } });
     },
   });
   const data = index.data;
+  // Senza nessuna Discovery non c'è niente da cercare: si comincia subito dalla prima.
+  const alone = !!data && !data.items.length && !filter && !query && !offset;
   return (
     <>
       <PageHeader path="Regia" title={t("name")} />
       <div className="ds" data-testid="discovery">
         <div className="ds-line">
           <p>{t("intro")}</p>
-          {data?.create && (
+          {data?.create && !alone && (
             <button type="button" className="btn btn-primary" onClick={() => newForm(!show)}>
               + {t("new")}
             </button>
           )}
         </div>
-        {show && (
-          <form
-            className="ds-card ds-stack"
-            onSubmit={(e) => {
-              e.preventDefault();
-              save.mutate({ action: "create", title, text });
-            }}
-          >
-            <h2>{t("new")}</h2>
-            <label>
-              {t("title")}
-              <input
-                className="field"
-                maxLength={160}
-                required
-                value={title}
-                onChange={(ev) => setTitle(ev.target.value)}
-              />
-            </label>
-            <label>
-              {t("goal")}
-              <textarea
-                className="field"
-                rows={3}
-                maxLength={2400}
-                required
-                value={text}
-                onChange={(ev) => setText(ev.target.value)}
-              />
-            </label>
-            <div className="ds-flex">
-              <button className="btn btn-primary" disabled={save.isPending || !title.trim() || !text.trim()}>
-                {t("create")}
-              </button>
-              <button type="button" className="btn" onClick={() => newForm(false)}>
-                {t("cancel")}
-              </button>
-            </div>
-          </form>
+        {(show || (alone && data?.create)) && (
+          <NewDiscovery
+            busy={save.isPending}
+            save={(ch) => save.mutate(ch)}
+            close={alone ? undefined : () => newForm(false)}
+          />
         )}
         <ErrorNote error={save.error ?? index.error} />
-        <input
-          type="search"
-          aria-label={t("search")}
-          className="field"
-          placeholder={t("search")}
-          value={query}
-          onChange={(ev) => setQ(ev.target.value)}
-        />
+        {data && !alone && (
+          <input
+            type="search"
+            aria-label={t("search")}
+            className="field"
+            placeholder={t("search")}
+            value={query}
+            onChange={(ev) => setQ(ev.target.value)}
+          />
+        )}
         {index.isPending && <Loading />}
         {data && !index.error && (
           <>
-            {!data.items.length && <div className="ds-focus">{t("empty")}</div>}
+            {!data.items.length && (!alone || !data.create) && (
+              <div className="ds-focus">{t(alone ? "empty" : "noMatch")}</div>
+            )}
             <section>
               {data.items.slice(0, 50).map((s) => (
                 <Link className="ds-line ds-trigger" key={s.id} to="/discovery" search={{ id: s.id }}>
@@ -133,8 +103,6 @@ export function Directory({ tenant, member }: Session) {
                 </button>
               )}
             </div>
-            {save.isSuccess && <span role="status">{t("saved")}</span>}
-            {data.admin && <Settings data={data} busy={save.isPending} save={(ch) => save.mutate(ch)} />}
           </>
         )}
       </div>

@@ -590,11 +590,11 @@ var DiscoveryChats = struct {
 var DiscoveryConfig = struct {
 	TableName    string
 	TenantID     Column
-	Creators     Column
 	Repositories Column
+	CreatorMode  Column
 }{
 	TableName:    "discovery_config",
 	TenantID:     Column{"tenant_id", "uuid", false},
-	Creators:     Column{"creators", "uuid[]", false},
 	Repositories: Column{"repositories", "text[]", false},
+	CreatorMode:  Column{"creator_mode", "text", false},
 }

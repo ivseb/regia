@@ -6,6 +6,9 @@ import { misuraLeggibilita } from "../readability";
 import { axeSevere } from "../sdlc-regulated-helpers";
 import { newNotebook, openAs } from "./notebookHelpers";
 
+// Il controllo di accessibilità inserisce uno script nella pagina.
+test.use({ bypassCSP: true });
+
 const evidence = process.env.DISCOVERY_EVIDENCE;
 const desk = (page: Page) => page.getByTestId("discovery");
 const button = (page: Page, name: string | RegExp) =>

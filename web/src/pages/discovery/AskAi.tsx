@@ -10,6 +10,7 @@ export function AskAi({
   label,
   working,
   disabled,
+  primary,
   run,
 }: {
   d: Desk;
@@ -17,6 +18,7 @@ export function AskAi({
   /** Che cosa sta facendo, mentre lavora. */
   working?: string;
   disabled?: boolean;
+  primary?: boolean;
   run: () => void;
 }) {
   const t = useA();
@@ -55,7 +57,7 @@ export function AskAi({
   return (
     <button
       type="button"
-      className="btn ds-fit"
+      className={primary ? "btn btn-primary ds-fit" : "btn ds-fit"}
       disabled={disabled}
       onClick={() => (consent.given ? run() : ask(true))}
     >

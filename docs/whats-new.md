@@ -2,6 +2,12 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 26 dicembre 2026 · Discovery parte da quello che hai già
+
+Accesa Discovery, può crearne una chiunque possa aprire una richiesta: non c'è più nessuno da abilitare. Chi preferisce riservarla a gruppi, reparti o persone lo sceglie in **Configurazione → Discovery**. Dove le persone erano già state scelte non cambia niente.
+
+Una Discovery nuova propone di caricare insieme documenti, call, mail e appunti. Un solo comando li fa leggere tutti all'AI, un altro conferma insieme le proposte di un testo. In **Adesso** ci sono domande pronte da fare a tutto il materiale, per esempio su che cosa non sono d'accordo. Leggi [Discovery](guide/13-discovery.md).
+
 ## 25 dicembre 2026 · Il calendario degli organi lo gestisce chi ne fa parte
 
 In **Organi e sedute** il calendario si usa come quello di Outlook: un clic su un giorno aggiunge una seduta, trascinarla la sposta, nella settimana se ne cambia la durata. Una seduta si ripete ogni settimana, ogni due settimane o ogni mese, e si cambia da sola o con tutta la serie.

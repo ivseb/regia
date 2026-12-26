@@ -15,7 +15,7 @@ import type { Destination } from "./setupSteps";
 const FIX: Record<string, Destination> = {
   delegation: { to: "/settings/people", search: { tab: "owners" } },
   teamReady: { to: "/time/team" },
-  discoveryCreators: { to: "/discovery" },
+  discoveryCreators: { to: "/settings/discovery" },
   documents: { to: "/documents" },
   apps: { to: "/architecture" },
   framework: { to: "/compliance", search: { tab: "catalogs" } },

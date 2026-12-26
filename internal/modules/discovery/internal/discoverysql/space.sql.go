@@ -10,38 +10,85 @@ import (
 	"time"
 )
 
+const addCreators = `-- name: AddCreators :execrows
+insert into discovery_creators(member_id,group_id,holder_unit_id)
+select m.id,null::uuid,null::uuid from members m where m.id=any($1::uuid[]) and m.status='active' and m.member_type='standard'
+union all select null,g.id,null from groups g where g.id=any($2::uuid[])
+union all select null,null,u.id from org_units u where u.id=any($3::uuid[]) and not u.archived
+`
+
+type AddCreatorsParams struct {
+	Members []string
+	Groups  []string
+	Units   []string
+}
+
+func (q *Queries) AddCreators(ctx context.Context, arg AddCreatorsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, addCreators, arg.Members, arg.Groups, arg.Units)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const clearCreators = `-- name: ClearCreators :exec
+delete from discovery_creators
+`
+
+func (q *Queries) ClearCreators(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, clearCreators)
+	return err
+}
+
+const createAndRepositories = `-- name: CreateAndRepositories :one
+select discovery_can_create(app_member(), $1::boolean) as can_create,
+ coalesce((select repositories from discovery_config),'{}')::text[] as repositories
+`
+
+type CreateAndRepositoriesRow struct {
+	CanCreate    bool
+	Repositories []string
+}
+
+func (q *Queries) CreateAndRepositories(ctx context.Context, requests bool) (CreateAndRepositoriesRow, error) {
+	row := q.db.QueryRow(ctx, createAndRepositories, requests)
+	var i CreateAndRepositoriesRow
+	err := row.Scan(&i.CanCreate, &i.Repositories)
+	return i, err
+}
+
 const createSpace = `-- name: CreateSpace :one
-insert into discoveries(owner_id,title,goal) select app_member(),$1,$2 where $3::boolean or exists(select from discovery_config where app_member()=any(creators)) returning id::text
+insert into discoveries(owner_id,title,goal) select app_member(),$1,$2 where $3::boolean or discovery_can_create(app_member(), $4::boolean) returning id::text
 `
 
 type CreateSpaceParams struct {
-	Title string
-	Goal  string
-	Admin bool
+	Title    string
+	Goal     string
+	Admin    bool
+	Requests bool
 }
 
 func (q *Queries) CreateSpace(ctx context.Context, arg CreateSpaceParams) (string, error) {
-	row := q.db.QueryRow(ctx, createSpace, arg.Title, arg.Goal, arg.Admin)
+	row := q.db.QueryRow(ctx, createSpace,
+		arg.Title,
+		arg.Goal,
+		arg.Admin,
+		arg.Requests,
+	)
 	var id string
 	err := row.Scan(&id)
 	return id, err
 }
 
-const creatorsAndRepositories = `-- name: CreatorsAndRepositories :one
-select exists(select from discovery_config where app_member()=any(creators)) as can_create,
- coalesce((select repositories from discovery_config),'{}')::text[] as repositories
+const creatorMode = `-- name: CreatorMode :one
+select coalesce((select creator_mode from discovery_config),'requests')::text
 `
 
-type CreatorsAndRepositoriesRow struct {
-	CanCreate    bool
-	Repositories []string
-}
-
-func (q *Queries) CreatorsAndRepositories(ctx context.Context) (CreatorsAndRepositoriesRow, error) {
-	row := q.db.QueryRow(ctx, creatorsAndRepositories)
-	var i CreatorsAndRepositoriesRow
-	err := row.Scan(&i.CanCreate, &i.Repositories)
-	return i, err
+func (q *Queries) CreatorMode(ctx context.Context) (string, error) {
+	row := q.db.QueryRow(ctx, creatorMode)
+	var column_1 string
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const currentMemberStillActive = `-- name: CurrentMemberStillActive :one
@@ -69,28 +116,20 @@ func (q *Queries) EndOverride(ctx context.Context, arg EndOverrideParams) error 
 	return err
 }
 
-const ensureConfig = `-- name: EnsureConfig :exec
-insert into discovery_config default values on conflict do nothing
-`
-
-func (q *Queries) EnsureConfig(ctx context.Context) error {
-	_, err := q.db.Exec(ctx, ensureConfig)
-	return err
-}
-
 const hasAccess = `-- name: HasAccess :one
-select ($1::boolean or exists(select from discovery_config where $2::uuid=any(creators)) or exists(select from discoveries where owner_id=$2::uuid) or exists(select from role_assignments ra join roles r on r.id=ra.role_id and 'discovery'=any(r.scopes)
+select ($1::boolean or discovery_can_create($2::uuid, $3::boolean) or exists(select from discoveries where owner_id=$2::uuid) or exists(select from role_assignments ra join roles r on r.id=ra.role_id and 'discovery'=any(r.scopes)
  where ra.discovery_id is not null and ra.revoked_at is null and assignment_active(ra.valid_from,ra.expires_at)
  and assignment_held(ra.member_id,ra.group_id,ra.holder_unit_id,$2::uuid)))::boolean
 `
 
 type HasAccessParams struct {
-	Admin  bool
-	Member string
+	Admin    bool
+	Member   string
+	Requests bool
 }
 
 func (q *Queries) HasAccess(ctx context.Context, arg HasAccessParams) (bool, error) {
-	row := q.db.QueryRow(ctx, hasAccess, arg.Admin, arg.Member)
+	row := q.db.QueryRow(ctx, hasAccess, arg.Admin, arg.Member, arg.Requests)
 	var column_1 bool
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -108,14 +147,17 @@ func (q *Queries) IsActiveStandardMember(ctx context.Context, id string) (bool, 
 }
 
 const listCreators = `-- name: ListCreators :many
-select id::text as id, display_name as name, 'creator'::text as access from members
-where id=any((select creators from discovery_config)::uuid[]) order by display_name
+select (case when c.member_id is not null then 'member' when c.group_id is not null then 'group' else 'unit' end)::text as kind,
+ coalesce(c.member_id,c.group_id,c.holder_unit_id)::text as id, coalesce(m.display_name,g.name,u.name,'')::text as name
+from discovery_creators c
+left join members m on m.id=c.member_id left join groups g on g.id=c.group_id left join org_units u on u.id=c.holder_unit_id
+order by kind, name, id
 `
 
 type ListCreatorsRow struct {
-	ID     string
-	Name   string
-	Access string
+	Kind *string
+	ID   *string
+	Name *string
 }
 
 func (q *Queries) ListCreators(ctx context.Context) ([]ListCreatorsRow, error) {
@@ -127,7 +169,7 @@ func (q *Queries) ListCreators(ctx context.Context) ([]ListCreatorsRow, error) {
 	items := []ListCreatorsRow{}
 	for rows.Next() {
 		var i ListCreatorsRow
-		if err := rows.Scan(&i.ID, &i.Name, &i.Access); err != nil {
+		if err := rows.Scan(&i.Kind, &i.ID, &i.Name); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -279,6 +321,21 @@ func (q *Queries) MarkRead(ctx context.Context, arg MarkReadParams) error {
 	return err
 }
 
+const saveConfig = `-- name: SaveConfig :exec
+insert into discovery_config(creator_mode,repositories) values($1,$2::text[])
+on conflict(tenant_id) do update set creator_mode=excluded.creator_mode, repositories=excluded.repositories
+`
+
+type SaveConfigParams struct {
+	CreatorMode  string
+	Repositories []string
+}
+
+func (q *Queries) SaveConfig(ctx context.Context, arg SaveConfigParams) error {
+	_, err := q.db.Exec(ctx, saveConfig, arg.CreatorMode, arg.Repositories)
+	return err
+}
+
 const setArchived = `-- name: SetArchived :exec
 update discoveries set archived=$1::boolean where id=$2::uuid
 `
@@ -293,35 +350,12 @@ func (q *Queries) SetArchived(ctx context.Context, arg SetArchivedParams) error 
 	return err
 }
 
-const setCreator = `-- name: SetCreator :exec
-update discovery_config set creators=case when $1::boolean then array_append(array_remove(creators,$2::uuid),$2::uuid) else array_remove(creators,$2::uuid) end
-`
-
-type SetCreatorParams struct {
-	Granted bool
-	Member  string
-}
-
-func (q *Queries) SetCreator(ctx context.Context, arg SetCreatorParams) error {
-	_, err := q.db.Exec(ctx, setCreator, arg.Granted, arg.Member)
-	return err
-}
-
 const setOverrideSession = `-- name: SetOverrideSession :exec
 select set_config('regia.discovery_override', $1::text, true)
 `
 
 func (q *Queries) SetOverrideSession(ctx context.Context, session string) error {
 	_, err := q.db.Exec(ctx, setOverrideSession, session)
-	return err
-}
-
-const setRepositories = `-- name: SetRepositories :exec
-update discovery_config set repositories=$1
-`
-
-func (q *Queries) SetRepositories(ctx context.Context, repositories []string) error {
-	_, err := q.db.Exec(ctx, setRepositories, repositories)
 	return err
 }
 

@@ -110,7 +110,7 @@ async function apri(page: Page, path: string) {
     /^(accedi|accesso negato|pagina non trovata|modulo (spento|disattivato)|errore|caricamento.*)$/i,
   );
   if (path === "/discovery")
-    await expect(page.getByTestId("discovery").getByRole("button", { name: /Nuova Discovery/ })).toBeVisible();
+    await expect(page.getByTestId("discovery").getByRole("button", { name: "Crea e comincia" })).toBeVisible();
   if (path === "/settings/setup?tab=list") await expect(page.getByTestId("avvio-progress")).toBeVisible();
   expect(new URL(page.url()).pathname).toBe(path.split("?")[0]);
 }

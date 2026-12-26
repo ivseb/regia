@@ -2,6 +2,23 @@
 
 package schema
 
+// DiscoveryCreators descrive public.discovery_creators.
+var DiscoveryCreators = struct {
+	TableName    string
+	TenantID     Column
+	ID           Column
+	MemberID     Column
+	GroupID      Column
+	HolderUnitID Column
+}{
+	TableName:    "discovery_creators",
+	TenantID:     Column{"tenant_id", "uuid", false},
+	ID:           Column{"id", "uuid", false},
+	MemberID:     Column{"member_id", "uuid", true},
+	GroupID:      Column{"group_id", "uuid", true},
+	HolderUnitID: Column{"holder_unit_id", "uuid", true},
+}
+
 // DiscoveryDecisions descrive public.discovery_decisions.
 var DiscoveryDecisions = struct {
 	TableName   string
@@ -573,27 +590,4 @@ var DocumentPlanVersions = struct {
 	CreatedBy:    Column{"created_by", "uuid", true},
 	CreatedAt:    Column{"created_at", "timestamp with time zone", true},
 	RestoredFrom: Column{"restored_from", "integer", true},
-}
-
-// DoraSettings descrive public.dora_settings.
-var DoraSettings = struct {
-	TableName          string
-	TenantID           Column
-	FailureWindowHours Column
-	HotfixWords        Column
-	LeadTimeStart      Column
-	Thresholds         Column
-	FactDays           Column
-	UpdatedBy          Column
-	UpdatedAt          Column
-}{
-	TableName:          "dora_settings",
-	TenantID:           Column{"tenant_id", "uuid", false},
-	FailureWindowHours: Column{"failure_window_hours", "integer", false},
-	HotfixWords:        Column{"hotfix_words", "text[]", false},
-	LeadTimeStart:      Column{"lead_time_start", "text", false},
-	Thresholds:         Column{"thresholds", "jsonb", false},
-	FactDays:           Column{"fact_days", "integer", false},
-	UpdatedBy:          Column{"updated_by", "uuid", true},
-	UpdatedAt:          Column{"updated_at", "timestamp with time zone", false},
 }

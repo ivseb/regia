@@ -40,6 +40,15 @@ func RequestUnits(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Request
 	return units, nil
 }
 
+// CanOpenRequests dice se la persona può aprire richieste, sull'organizzazione, dal portale o in una sua unità.
+func CanOpenRequests(ctx context.Context, tx pgx.Tx, actor engine.Actor) (bool, error) {
+	if actor.Has(permWrite) || actor.Has("portal.submit") {
+		return true, nil
+	}
+	units, err := RequestUnits(ctx, tx, actor)
+	return len(units) > 0, err
+}
+
 // checkCreate decide chi apre una richiesta. Senza unità: chi modifica sull'organizzazione o chi usa il
 // portale. Con un'unità: dev'essere una società, una divisione o un reparto attivo in cui la persona
 // modifica (chi modifica sull'organizzazione le può scegliere tutte).

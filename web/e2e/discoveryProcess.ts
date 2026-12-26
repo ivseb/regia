@@ -36,6 +36,11 @@ export async function decideDiscovery(api: APIRequestContext, member: string, ap
       });
     }
     const read = () => call(api, "GET", "/api/v1/elements/" + key);
+    // Chi amministra apre una richiesta riservata di altri solo dicendo perché, la prima volta.
+    const opened = await api.get("/api/v1/elements/" + key, {
+      headers: { "X-Regia-Reason": "Decisione del comitato di prova" },
+    });
+    expect(opened.ok()).toBeTruthy();
     const id = (await read()).element.id;
     await call(api, "PUT", "/api/v1/elements/" + id + "/stakeholders/sponsor", {
       member_id: member,

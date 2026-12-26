@@ -44,7 +44,7 @@ cd web && pnpm e2e                       # tutti i test (circa 15 minuti), con i
 pnpm e2e e2e/work/board.spec.ts                # un solo file
 pnpm e2e --grep-invert '@readability|volumes[.]spec[.]ts' --shard=1/8  # primo job funzionale della CI
 pnpm e2e:smoke                            # percorsi critici rapidi per verifiche locali veloci
-pnpm e2e:readability                      # leggibilità su tutti i moduli
+pnpm e2e:readability                      # leggibilità su tutti i moduli e percorsi di Discovery
 pnpm e2e --headed --workers=1             # per guardarli
 ```
 - **Variabili:** `E2E_PORT` (8140-8149), `E2E_URL` (usa un server già avviato con seed e dati demo), `E2E_BIN`, `E2E_DATA` (cartella dei dati, da non cancellare), `E2E_SEED_ARCHIVE` (archivio `.tar.zst`/`.tar.gz` preparato da `scripts/e2e-prepare-seed.sh` per saltare il seed in CI), `E2E_CHANNEL=chromium` per il browser scaricato da Playwright (`pnpm exec playwright install chromium`).

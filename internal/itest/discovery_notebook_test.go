@@ -29,7 +29,6 @@ func newNotebookEnv(t *testing.T, prefix string) *notebookEnv {
 	e.stranger = e.member("ignoto", tenant.MemberInput{Roles: []string{"editor"}})
 	const path = "/api/v1/discovery"
 	a.do("PUT", "/api/v1/tenant/modules", map[string]any{"modules": map[string]bool{"discovery": true}}, 200)
-	a.do("POST", path, map[string]any{"tenant": e.tenantID, "action": "grant", "member": e.owner.member}, 200)
 	id := e.owner.do("POST", path, map[string]any{"tenant": e.tenantID, "action": "create", "title": "Come evolve Regia", "text": "Decidere entro aprile"}, 200)["id"].(string)
 	e.url = path + "/" + id
 	e.send(e.owner, 1, "invite", map[string]any{"member": e.editor.member, "access": "edit", "reason": "Raccoglie i requisiti"}, 200)

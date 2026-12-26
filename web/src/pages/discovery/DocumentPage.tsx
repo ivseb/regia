@@ -122,6 +122,7 @@ export function DocumentPage({ d, item }: { d: Desk; item?: string }) {
           )}
           <Download d={d} rows={rows} />
         </div>
+        {d.edit && !needs.length && <p>{t("pick.how")}</p>}
         {rows.map((row) => (
           <DocumentTopic key={row.topic.id} d={d} row={row} pick={chosen && { chosen, toggle }} />
         ))}

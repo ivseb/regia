@@ -1459,6 +1459,12 @@ const modulesRoute = createRoute({
   path: "/settings/modules",
   component: ModulesConfig,
 });
+const DiscoveryConfig = lazyRouteComponent(() => import("./pages/configuration/DiscoveryConfig"), "DiscoveryConfig");
+const discoveryConfigRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/discovery",
+  component: DiscoveryConfig,
+});
 // «Inizia da qui»: una pagina sola. Gli indirizzi delle vecchie schede restano validi.
 const AvvioPage = lazyRouteComponent(() => import("./pages/setup/Setup"), "AvvioPage");
 type SetupTabKey = "start" | "applied" | "list";
@@ -1558,6 +1564,7 @@ const accessRoutes = [
   objectRolesRoute,
   auditRoute,
   modulesRoute,
+  discoveryConfigRoute,
   setupRoute,
   sandboxRoute,
   webhooksRoute,

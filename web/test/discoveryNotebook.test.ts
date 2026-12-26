@@ -164,7 +164,7 @@ test("a request draft takes the text and sources of the chosen topics only", () 
   ];
   assert.deepEqual(draftFrom(topics, [need("1", "a"), need("2", "b")], "Obiettivo"), {
     title: "a",
-    body: "Testo A\n\nTesto B",
+    body: "Obiettivo\n\nTesto A\n\nTesto B",
     requirements: ["Serve 1", "Serve 2"],
     needs: ["1", "2"],
     evidence: ["s:1", "t:2"],

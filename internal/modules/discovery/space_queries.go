@@ -3,11 +3,13 @@ package discovery
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/modules/discovery/internal/discoverysql"
+	"regia/internal/platform/sqlval"
 )
 
 // Head è la riga di un'area di lavoro così come la vede la persona che la apre.
@@ -34,11 +36,24 @@ type Person struct {
 	Until    *time.Time `json:"until"`
 }
 
-// Creator è una persona che può creare aree di lavoro.
+// Creator è una persona, un gruppo o un'unità scelti per creare aree di lavoro; Kind è member, group o unit.
 type Creator struct {
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	Access string `json:"access"`
+	Kind string `json:"kind"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// Chi può creare: chi può aprire una richiesta oppure solo chi è stato scelto.
+const (
+	CreatorsRequests = "requests"
+	CreatorsChosen   = "chosen"
+)
+
+// Settings sono le impostazioni di Discovery dell'organizzazione.
+type Settings struct {
+	CreatorMode  string    `json:"creator_mode"`
+	Creators     []Creator `json:"creators"`
+	Repositories []string  `json:"repositories"`
 }
 
 // L'accesso effettivo dipende dall'accesso d'emergenza della sessione, dal proprietario e dall'invito:
@@ -65,9 +80,10 @@ func headOf(r discoverysql.LoadHeadRow) Head {
 	return Head{ID: r.ID, Title: r.Title, Goal: r.Goal, Access: r.Access, Rev: int(r.Rev), Archived: r.Archived, Changed: r.Changed, Unread: r.Unread}
 }
 
-// CreatorsAndRepositories dice se la persona può creare aree di lavoro e quali archivi sono configurati.
-func CreatorsAndRepositories(ctx context.Context, tx pgx.Tx) (create bool, repos []string, err error) {
-	r, err := discoverysql.New(tx).CreatorsAndRepositories(ctx)
+// CreateAndRepositories dice se la persona può creare aree di lavoro e quali archivi sono configurati; requests dice
+// se può aprire una richiesta.
+func CreateAndRepositories(ctx context.Context, tx pgx.Tx, requests bool) (create bool, repos []string, err error) {
+	r, err := discoverysql.New(tx).CreateAndRepositories(ctx, requests)
 	return r.CanCreate, r.Repositories, err
 }
 
@@ -84,17 +100,41 @@ func ListHeads(ctx context.Context, tx pgx.Tx, q string, offset int) ([]Head, er
 	return out, nil
 }
 
-// ListCreators elenca chi può creare aree di lavoro.
-func ListCreators(ctx context.Context, tx pgx.Tx) ([]Creator, error) {
-	rows, err := discoverysql.New(tx).ListCreators(ctx)
-	if err != nil {
-		return nil, err
+// LoadSettings legge le impostazioni di Discovery dell'organizzazione.
+func LoadSettings(ctx context.Context, tx pgx.Tx) (Settings, error) {
+	out := Settings{Creators: []Creator{}}
+	q := discoverysql.New(tx)
+	var err error
+	if out.CreatorMode, err = q.CreatorMode(ctx); err != nil {
+		return out, err
 	}
-	out := make([]Creator, 0, len(rows))
+	if _, out.Repositories, err = CreateAndRepositories(ctx, tx, false); err != nil {
+		return out, err
+	}
+	rows, err := q.ListCreators(ctx)
 	for _, r := range rows {
-		out = append(out, Creator(r))
+		out.Creators = append(out.Creators, Creator{Kind: sqlval.Deref(r.Kind), ID: sqlval.Deref(r.ID), Name: sqlval.Deref(r.Name)})
 	}
-	return out, nil
+	return out, err
+}
+
+// SaveSettings sostituisce le impostazioni; false se una delle scelte non esiste più o non può creare Discovery.
+func SaveSettings(ctx context.Context, tx pgx.Tx, in Settings) (bool, error) {
+	q := discoverysql.New(tx)
+	if err := q.SaveConfig(ctx, discoverysql.SaveConfigParams{CreatorMode: in.CreatorMode, Repositories: in.Repositories}); err != nil {
+		return false, err
+	}
+	if err := q.ClearCreators(ctx); err != nil {
+		return false, err
+	}
+	ids := map[string][]string{"member": {}, "group": {}, "unit": {}}
+	for _, c := range in.Creators {
+		if !slices.Contains(ids[c.Kind], c.ID) {
+			ids[c.Kind] = append(ids[c.Kind], c.ID)
+		}
+	}
+	n, err := q.AddCreators(ctx, discoverysql.AddCreatorsParams{Members: ids["member"], Groups: ids["group"], Units: ids["unit"]})
+	return int(n) == len(ids["member"])+len(ids["group"])+len(ids["unit"]), err
 }
 
 // IsActiveStandardMember controlla che la persona indicata sia attiva e di tipo standard.
@@ -107,24 +147,10 @@ func CurrentMemberStillActive(ctx context.Context, tx pgx.Tx) (bool, error) {
 	return discoverysql.New(tx).CurrentMemberStillActive(ctx)
 }
 
-// CreateSpace crea un'area di lavoro se la persona può farlo (amministratore o creatore); senza diritto non restituisce righe.
-func CreateSpace(ctx context.Context, tx pgx.Tx, title, goal string, admin bool) (string, error) {
-	return discoverysql.New(tx).CreateSpace(ctx, discoverysql.CreateSpaceParams{Title: title, Goal: goal, Admin: admin})
-}
-
-// EnsureConfig crea la riga di configurazione dell'organizzazione se manca.
-func EnsureConfig(ctx context.Context, tx pgx.Tx) error {
-	return discoverysql.New(tx).EnsureConfig(ctx)
-}
-
-// SetRepositories sostituisce l'elenco degli archivi consultabili.
-func SetRepositories(ctx context.Context, tx pgx.Tx, repos []string) error {
-	return discoverysql.New(tx).SetRepositories(ctx, repos)
-}
-
-// SetCreator aggiunge o toglie una persona dai creatori.
-func SetCreator(ctx context.Context, tx pgx.Tx, member string, grant bool) error {
-	return discoverysql.New(tx).SetCreator(ctx, discoverysql.SetCreatorParams{Member: member, Granted: grant})
+// CreateSpace crea un'area di lavoro se la persona può farlo; senza diritto non restituisce righe. requests dice se può
+// aprire una richiesta.
+func CreateSpace(ctx context.Context, tx pgx.Tx, title, goal string, admin, requests bool) (string, error) {
+	return discoverysql.New(tx).CreateSpace(ctx, discoverysql.CreateSpaceParams{Title: title, Goal: goal, Admin: admin, Requests: requests})
 }
 
 // UpsertOverride apre o rinnova l'accesso d'emergenza dell'amministratore per quindici minuti.

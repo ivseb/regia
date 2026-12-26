@@ -4,6 +4,7 @@ import { ErrorNote } from "../../components/ui";
 import { fmtRelative } from "../../i18n/format";
 import { useA } from "./assistant";
 import type { Desk } from "./model";
+import { quickQuestions } from "./QuickAsk";
 
 export type Scope = { own_notes: boolean; company: boolean };
 
@@ -34,7 +35,7 @@ export function GuideStart({
   });
   const list = chats.data?.items ?? [];
   const own = d.view.sources.some((s) => s.private && s.mine);
-  const examples = [t("chat.example.complain"), t("chat.example.forget"), t("chat.example.boss")];
+  const examples = quickQuestions.map((k) => t(`chat.example.${k}`));
   return (
     <>
       <p>{t("chat.what")}</p>

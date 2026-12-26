@@ -48,8 +48,9 @@ func TestDiscoveryIsolationAndPublication(t *testing.T) {
 	owner.do("GET", path, nil, 404)
 	set(true)
 	create := map[string]any{"title": "Visione riservata", "text": "Ridurre tempi e rilavorazioni"}
+	discoveryCreators(a, "chosen", 200)
 	post(owner, path, 0, "create", create, 403)
-	post(a, path, 0, "grant", map[string]any{"member": owner.member}, 200)
+	discoveryCreators(a, "chosen", 200, "member", owner.member)
 	id := post(owner, path, 0, "create", create, 200)["id"].(string)
 	url := path + "/" + id
 	stranger.do("GET", url, nil, 404)

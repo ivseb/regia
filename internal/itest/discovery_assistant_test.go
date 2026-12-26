@@ -363,3 +363,40 @@ func TestDiscoveryTidyAndPrepare(t *testing.T) {
 		t.Fatal(fmt.Sprint("la proposta è stata salvata da sola ", after))
 	}
 }
+
+func TestDiscoveryReadsAndKeepsAllAtOnce(t *testing.T) {
+	e := newNotebookEnv(t, "dall")
+	add := func(title, text string, private bool) string {
+		return e.send(e.owner, 3, "source", map[string]any{"kind": "note", "title": title, "text": text, "private": private, "consent": !private}, 200)["id"].(string)
+	}
+	first := add("Acquisti", discoveryNote, false)
+	second := add("Magazzino", "Il magazzino riceve la merce senza un avviso\n"+discoveryNote, false)
+	add("Mia", discoveryNote+" mia", true)
+	discoveryModel(e.sgEnv)
+	all := map[string]any{"id": "", "consent": true}
+	e.send(e.reader, 1, "read", map[string]any{"id": "", "consent": true}, 403)
+	e.send(e.editor, 1, "read", map[string]any{"id": ""}, 403)
+	e.send(e.editor, 1, "read", all, 200)
+	e.waitReading(e.owner, first, "done")
+	e.waitReading(e.owner, second, "done")
+	if n := len(e.list(e.owner, "readings")); n != 2 {
+		t.Fatalf("letture %d: la nota personale non va letta", n)
+	}
+	e.send(e.editor, 1, "read", all, 422)
+	keep := map[string]any{"id": first}
+	e.send(e.reader, 1, "verdict_all", keep, 403)
+	e.send(e.stranger, 1, "verdict_all", keep, 404)
+	e.send(e.editor, 1, "verdict_all", keep, 200)
+	for kind, g := range e.suggestions(e.owner, first) {
+		if want := map[bool]string{true: "new", false: "accepted"}[kind == "question"]; g["state"] != want {
+			t.Errorf("%s: %v, atteso %s", kind, g["state"], want)
+		}
+	}
+	if len(e.list(e.owner, "topics")) != 1 || len(e.list(e.owner, "leads")) != 1 {
+		t.Fatal("argomento o pista non creati", e.list(e.owner, "topics"))
+	}
+	if e.suggestions(e.owner, second)["fact"]["state"] != "new" {
+		t.Fatal("confermata anche l'altra fonte")
+	}
+	e.send(e.editor, 1, "verdict_all", keep, 409)
+}

@@ -17,13 +17,8 @@ func jsonOf(t *testing.T, v any) string {
 }
 
 func TestIndexResponseJSON(t *testing.T) {
-	base := indexResponse{Items: []dsc.Head{}, Create: true}
-	if got, want := jsonOf(t, base), `{"items":[],"create":true,"admin":false}`; got != want {
-		t.Fatalf("utente: %s", got)
-	}
-	admin := adminIndexResponse{indexResponse: base, Repositories: []string{}, Creators: []dsc.Creator{}}
-	if got, want := jsonOf(t, admin), `{"items":[],"create":true,"admin":false,"repositories":[],"creators":[]}`; got != want {
-		t.Fatalf("amministratore: %s", got)
+	if got, want := jsonOf(t, indexResponse{Items: []dsc.Head{}, Create: true}), `{"items":[],"create":true}`; got != want {
+		t.Fatalf("elenco: %s", got)
 	}
 }
 

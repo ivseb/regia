@@ -44,6 +44,12 @@ export default {
   "discovery.notebook.today.waitingHint": "You can send a reminder or take another route.",
   "discovery.notebook.today.undecided": "To decide: {title}",
   "discovery.notebook.today.undecidedHint": "Until you choose, this part is on hold.",
+  "discovery.notebook.begin": "Start from what you already have",
+  "discovery.notebook.begin.hint":
+    "Upload documents, call transcripts, emails or notes, even untidy ones. Regia reads them and tells you what comes out.",
+  "discovery.notebook.begin.hintNoAi":
+    "Upload documents, call transcripts, emails or notes, even untidy ones. They all stay here, to read and search together.",
+  "discovery.notebook.begin.files": "Upload files",
   "discovery.notebook.topics": "What you want to understand",
   "discovery.notebook.topics.first": "Write the questions you want to answer. One at a time, in any order.",
   "discovery.notebook.topics.count": "Clear: {clear} of {count}.",

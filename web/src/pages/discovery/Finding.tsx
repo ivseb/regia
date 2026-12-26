@@ -59,6 +59,7 @@ export function Finding({ d, item, show }: { d: Desk; item: Suggestion; show?: (
       }),
       { onSuccess: () => write(undefined) },
     );
+  const under = topic === FRESH ? item.new_topic : (d.view.topics.find((x) => x.id === topic)?.title ?? "");
   const target = d.view.topics.find((x) => x.id === item.topic_id);
   const label = item.kind === "lead" && item.lead_kind ? tr(`lead.kind.${item.lead_kind}`) : t(`kind.${item.kind}`);
   return (
@@ -91,10 +92,15 @@ export function Finding({ d, item, show }: { d: Desk; item: Suggestion; show?: (
       )}
       {item.state === "new" && d.edit && (
         <div className="ds-flex dn-filters">
-          {!question && <TopicPick d={d} item={item} value={topic} change={pick} />}
+          {!question &&
+            (text === undefined && topic ? (
+              <small>{t("finding.under", { title: under })}</small>
+            ) : (
+              <TopicPick d={d} item={item} value={topic} change={pick} />
+            ))}
           <button
             type="button"
-            className="btn btn-primary"
+            className="btn"
             disabled={save.busy || (!question && !topic) || text?.trim() === ""}
             aria-label={t(question ? "finding.ask" : "finding.right") + ": " + item.text}
             onClick={() => decide("accepted")}
