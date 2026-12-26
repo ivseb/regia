@@ -92,7 +92,8 @@ import { CriteriaInView, RecordHours } from "../work/DeveloperWork";
 // Persone e ruoli con l'editor dei ruoli e il Responsabile.
 import { PeopleRoles } from "./PeopleRoles";
 // Sintesi di scheda: richiesta «decisione prima» e applicazione 360.
-import { Application360, RequestSummaryTab } from "../demand/Summary";
+import { RequestSummaryTab } from "../demand/Summary";
+import { Application360 } from "../ea/application/Application360";
 import { PathPanel } from "../demand/RequestPath";
 // Knowledge (piano, passo 19): documenti collegati; le pagine si aprono nella vista dei documenti.
 import { LinkedDocuments } from "../knowledge/KnowledgeSections";

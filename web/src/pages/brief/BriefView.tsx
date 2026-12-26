@@ -18,7 +18,7 @@ import { ErrorNote, Loading, SectionTitle, date, euro, euroRange } from "../../c
 import { useT } from "../../i18n/react";
 import { RagMark } from "../demand/StatusReports";
 import { SignalMark } from "../projects/shared";
-import { RemedyOpen, actionText } from "../demand/Summary";
+import { RemedyOpen, actionText } from "../demand/summaryParts";
 import { withoutBlocked } from "../../lib/block";
 import { StageChip } from "../../components/stageChip";
 import type { TabKey } from "../elements/ElementPage";
