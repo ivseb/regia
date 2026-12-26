@@ -14,7 +14,7 @@
 # Il comando usa solo la libreria standard: servono soltanto go.mod e i pacchetti locali copiati qui sotto
 # (una prova di cmd/regia-ci controlla che ci siano tutti).
 
-FROM golang:1.26-alpine AS build
+FROM golang:1.27-alpine AS build
 ARG VERSION=dev
 WORKDIR /src
 COPY go.mod ./
@@ -48,7 +48,7 @@ ADD --checksum=sha256:049903900f3c9b38967686444a13040be6f04b95839a7aff00a2f1e70d
 ADD --checksum=sha256:135a399a546e555f386dec49fd66ccd4a569245d0e304b0109974c98d97470ca https://github.com/opengrep/opengrep/releases/download/v2.2.0/opengrep_linux_aarch64 /opengrep
 
 FROM source-tools-${TARGETARCH} AS source-tools-download
-FROM alpine:3.24 AS source-tools
+FROM alpine:3.25 AS source-tools
 COPY --from=source-tools-download / /in/
 RUN mkdir /out && unzip -q /in/2ms.zip -d /out && install -m 755 /in/opengrep /out/opengrep && chmod 755 /out/2ms
 
@@ -69,7 +69,7 @@ USER regia
 WORKDIR /home/regia
 ENTRYPOINT ["/usr/local/bin/regia-ci-avvio"]
 
-FROM alpine:3.24 AS ci
+FROM alpine:3.25 AS ci
 RUN apk upgrade --no-cache \
  && apk add --no-cache ca-certificates git \
  && git config --system --add safe.directory '*' \
