@@ -2,7 +2,7 @@
 // giudiziari, finanziari, credenziali, nessuno. Finanziari e credenziali contano come dati personali
 // per la privacy, salvo la casella «solo dati aziendali, non di persone» (chiave «company_only»). Il valore è l'elenco delle chiavi separate da ", ",
 // come lo salva il server (internal/modules/architecture/datakinds.go). Serve alla scheda
-// dell'applicazione (ApplicationFacts.tsx) e alla creazione nel catalogo (Architecture.tsx).
+// dell'applicazione (application/Facts.tsx) e alla creazione nel catalogo (NewApplication.tsx).
 import type { Application } from "../../api";
 import { tr, type Key } from "../../i18n/core";
 import { useT } from "../../i18n/react";

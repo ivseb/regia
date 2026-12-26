@@ -35,6 +35,7 @@ type Profile struct {
 	Capabilities  []ProfileCap   `json:"capabilities"`
 	Technologies  []ProfileTech  `json:"technologies"`
 	TimeNote      string         `json:"time_note"`
+	Exposure      string         `json:"exposure"`   // la più aperta tra le installazioni attive, detta dalle pipeline; vuota se non si sa
 	Dependents    int            `json:"dependents"` // applicazioni che dipendono, a tutti i livelli
 	DirectDepends int            `json:"direct_dependents"`
 	Dependencies  int            `json:"dependencies"` // elementi da cui dipende, a tutti i livelli
@@ -132,6 +133,13 @@ func (p *Profile) fillApplication(ctx context.Context, tx pgx.Tx, n *nodeRef) er
 		return err
 	}
 	p.TimeNote = note
+	about, err := q.LandscapeApplications(ctx, []string{n.ID})
+	if err != nil {
+		return err
+	}
+	for _, a := range about {
+		p.Exposure = a.Exposure
+	}
 	techs, err := q.ApplicationTechnologies(ctx, n.ID)
 	if err != nil {
 		return err

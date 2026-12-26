@@ -2,8 +2,6 @@
 import type { Source } from "../types";
 
 export default {
-  "ea.order.catalogGroup": "Catalogo",
-  "ea.order.analysisGroup": "Analisi",
   "ea.order.impostazioni": "Impostazioni dell'architettura",
   "ea.order.settingsShort": "Impostazioni",
   "ea.order.settingsIntro":
@@ -35,7 +33,7 @@ export default {
     other: "{count} applicazioni da valutare",
   },
   "ea.order.rat.comeSiValuta":
-    "La valutazione TIME (tollerare, investire, migrare, eliminare) si dà dalla scheda di ogni applicazione: apri il nome qui sotto.",
+    "La valutazione TIME (tenere com'è, investire, sostituire, dismettere) si dà dalla scheda di ogni applicazione: apri il nome qui sotto.",
   "ea.order.rat.vaiTabella": "Oppure valutale subito nella tabella più in basso.",
   "ea.order.rat.andOthers": "e altre {count}",
   "ea.order.rat.tecEmptyTitle": "Nessuna tecnologia nel catalogo",
@@ -43,8 +41,6 @@ export default {
     "Le tecnologie sono linguaggi, framework, prodotti e database con le date di fine supporto. Si creano una volta nel catalogo e poi si assegnano dalla scheda di ogni applicazione.",
   "ea.order.rat.tecEmptyUnlock": "le scadenze di fine supporto in questa pagina e i database nei diagrammi C4.",
   "ea.order.rat.tecAdd": "Aggiungi la prima tecnologia",
-  "ea.order.sezione.noDependencies":
-    "Nessuna dipendenza dichiarata: i diagrammi e l'analisi d'impatto di questa applicazione restano vuoti.",
   "ea.order.sezione.noCatalogue": "Nessuna tecnologia nel catalogo: aggiungile da {link}.",
   "ea.order.mappa.aType":
     "In questa mappa c'è un solo tipo di collegamento («{type}»). Le dipendenze tra applicazioni (chiamate, dati, eventi) si dichiarano in Dipendenze: senza, l'analisi d'impatto resta vuota.",

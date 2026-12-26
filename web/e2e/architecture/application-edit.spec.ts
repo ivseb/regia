@@ -1,10 +1,10 @@
-// L'applicazione si modifica dalla scheda con i dati
-// come scelta guidata; le azioni della continuità aprono il modulo sul campo giusto; i fornitori
+// L'applicazione si modifica dalla scheda, una voce alla volta, con i dati come scelta guidata; le azioni della
+// continuità aprono la voce giusta; i fornitori
 // ICT si vedono e si collegano dalla scheda; l'elenco delle applicazioni mostra codice, team owner
 // e criticità; chi gestisce un incidente con dati personali vede la scadenza del Garante.
 // Le regole (permessi della continuità, import senza doppioni, migrazione, avviso al DPO) le provano
 // internal/itest/architecture_application_edit_test.go, architecture_application_data_test.go e grc_incident_breach_view_test.go.
-import { test, expect } from "@playwright/test";
+import { test, expect, type Locator } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, scegli, uniq } from "../fixtures";
 
 test("l'architetto modifica l'applicazione dalla scheda: codice, criticità, dati, hosting, RTO e RPO", async ({
@@ -22,34 +22,53 @@ test("l'architetto modifica l'applicazione dalla scheda: codice, criticità, dat
   });
 
   await login(page, "arch");
-  await page.goto(`/e/${app.key}?tab=details`);
-  const block = page.getByRole("region", { name: "Applicazione", exact: true });
-  await block.getByRole("button", { name: "Modifica" }).click();
-  const form = page.getByRole("form", { name: "Modifica l'applicazione" });
+  await page.goto(`/e/${app.key}`);
+  const box = page.getByTestId("application-facts");
+  /** Apre una voce, la cambia e la salva: ognuna si salva da sola. */
+  const change = async (id: string, edit: (fact: Locator) => Promise<void>, shows: string) => {
+    const fact = box.locator(`[data-fact="${id}"]`);
+    await fact.getByRole("button", { name: /^Cambia/ }).click();
+    await edit(fact);
+    await fact.getByRole("button", { name: "Salva" }).click();
+    await expect(fact.getByRole("button", { name: "Salva" })).toHaveCount(0);
+    await expect(fact).toContainText(shows);
+  };
   const code = `PAY${stamp}`.slice(0, 12);
-  await form.getByLabel("Codice").fill(code);
-  await scegli(form.getByRole("combobox", { name: "Criticità" }), "Alta");
-  await form.getByLabel("Supporta una funzione critica o importante (DORA)").check();
-  const dati = form.getByRole("group", { name: "Dati trattati" });
-  await dati.getByLabel(/^Personali/).check();
-  await dati.getByLabel(/^Finanziari/).check();
-  // «Nessuno di questi» toglie gli altri, e viceversa.
-  await dati.getByLabel(/^Nessuno di questi/).check();
-  await expect(dati.getByLabel(/^Personali/)).not.toBeChecked();
-  await dati.getByLabel(/^Personali/).check();
-  await dati.getByLabel(/^Finanziari/).check();
-  await expect(dati.getByLabel(/^Nessuno di questi/)).not.toBeChecked();
-  await form.getByLabel("Hosting").fill("cloud UE");
-  await form.getByRole("textbox", { name: "RTO" }).fill("4");
-  await form.getByRole("textbox", { name: "RPO" }).fill("30");
-  await scegli(form.getByRole("combobox", { name: "RPO" }), "minuti");
-  await form.getByRole("button", { name: "Salva" }).click();
-
-  await expect(form).toHaveCount(0);
-  await expect(block.getByText("Modifiche salvate.")).toBeVisible();
-  await expect(block.getByText(code, { exact: true })).toBeVisible();
-  await expect(block.getByText("Personali, Finanziari")).toBeVisible();
-  await expect(block.getByText("4 h / 30 min")).toBeVisible();
+  await change("code", (f) => f.getByRole("textbox", { name: "Codice" }).fill(code), code);
+  await change("criticality", (f) => scegli(f.getByRole("combobox", { name: "Criticità" }), "Alta"), "alta");
+  await change("critical", (f) => scegli(f.getByRole("combobox"), "Sì"), "Sì");
+  await change(
+    "data",
+    async (f) => {
+      const dati = f.getByRole("group", { name: "Dati trattati" });
+      await dati.getByLabel(/^Personali/).check();
+      await dati.getByLabel(/^Finanziari/).check();
+      // «Nessuno di questi» toglie gli altri, e viceversa.
+      await dati.getByLabel(/^Nessuno di questi/).check();
+      await expect(dati.getByLabel(/^Personali/)).not.toBeChecked();
+      await dati.getByLabel(/^Personali/).check();
+      await dati.getByLabel(/^Finanziari/).check();
+      await expect(dati.getByLabel(/^Nessuno di questi/)).not.toBeChecked();
+    },
+    "Personali, Finanziari",
+  );
+  await change("hosting", (f) => f.getByRole("combobox", { name: "Dove gira" }).fill("cloud UE"), "cloud UE");
+  await change(
+    "rto",
+    async (f) => {
+      await f.getByRole("textbox").fill("4");
+      await scegli(f.getByRole("combobox"), "ore");
+    },
+    "4 h",
+  );
+  await change(
+    "rpo",
+    async (f) => {
+      await f.getByRole("textbox").fill("30");
+      await scegli(f.getByRole("combobox"), "minuti");
+    },
+    "30 min",
+  );
   const saved = await call(admin, "GET", `/api/v1/architecture/applications?q=${code}`);
   expect(saved.items[0]).toMatchObject({
     code,
@@ -62,15 +81,10 @@ test("l'architetto modifica l'applicazione dalla scheda: codice, criticità, dat
   });
 
   // L'RTO si toglie lasciando il campo vuoto.
-  await block.getByRole("button", { name: "Modifica" }).click();
-  await form.getByRole("textbox", { name: "RTO" }).fill("");
-  await form.getByRole("button", { name: "Salva" }).click();
-  await expect(block.getByText("— / 30 min")).toBeVisible();
+  await change("rto", (f) => f.getByRole("textbox").fill(""), "Non indicato");
 
-  // Fornitori ICT della scheda: l'architetto li vede, li collega chi gestisce i rischi ICT.
-  await expect(
-    page.getByRole("region", { name: "Fornitori ICT" }).getByText("Nessun fornitore ICT collegato."),
-  ).toBeVisible();
+  // I fornitori ICT li collega chi gestisce i rischi ICT: finché non ce ne sono, all'architetto la sezione non si mostra.
+  await expect(page.getByRole("region", { name: "Fornitori ICT" })).toHaveCount(0);
 });
 
 test("dalla continuità «Dichiara l'RTO» apre il modulo sul campo; i fornitori si collegano dalla scheda; telefono", async ({
@@ -91,11 +105,11 @@ test("dalla continuità «Dichiara l'RTO» apre il modulo sul campo; i fornitori
   await login(page, "admin");
   // Il collegamento dell'azione «Dichiara l'RTO» (continuityModel.ts, actionLink).
   await page.goto(`/e/${app.key}?tab=details#modifica-rto`);
-  const form = page.getByRole("form", { name: "Modifica l'applicazione" });
-  await expect(form).toBeVisible();
-  await expect(form.getByRole("textbox", { name: "RTO" })).toBeFocused();
+  const facts = page.getByTestId("application-facts");
+  const rto = facts.locator('[data-fact="rto"]');
+  await expect(rto.getByRole("textbox")).toBeFocused();
   await expect(page).not.toHaveURL(/#modifica/); // l'ancora si consuma
-  await form.getByRole("button", { name: "Annulla" }).click();
+  await rto.getByRole("button", { name: "Annulla" }).click();
 
   const providers = page.getByRole("region", { name: "Fornitori ICT" });
   await scegli(providers.getByRole("combobox", { name: "Scegli un fornitore" }), new RegExp(prov.name), {
@@ -105,11 +119,9 @@ test("dalla continuità «Dichiara l'RTO» apre il modulo sul campo; i fornitori
   await expect(providers.getByRole("link", { name: prov.key })).toBeVisible();
 
   await page.setViewportSize({ width: 375, height: 800 });
-  await page
-    .getByRole("region", { name: "Applicazione", exact: true })
-    .getByRole("button", { name: "Modifica" })
-    .click();
-  await expect(form.getByRole("group", { name: "Dati trattati" })).toBeVisible();
+  const data = facts.locator('[data-fact="data"]');
+  await data.getByRole("button", { name: /^Cambia/ }).click();
+  await expect(data.getByRole("group", { name: "Dati trattati" })).toBeVisible();
   await expectNoHorizontalScroll(page);
 });
 

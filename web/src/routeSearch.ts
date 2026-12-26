@@ -14,6 +14,7 @@ export const TAB_KEYS = [
   "approvals",
   "attachments",
   "production",
+  "security",
   "gate",
   "projects",
   "test",

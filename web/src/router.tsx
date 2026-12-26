@@ -1759,16 +1759,18 @@ const eaLoading = <Loading className="px-4 py-6 text-muted md:px-7" />;
 const eaMapRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/architecture/map",
-  // ?node= parte da un elemento (chiave, codice o identificativo); ?view=network apre la rete completa.
-  validateSearch: (s: Record<string, unknown>): { node?: string; view?: "network" } => ({
+  // ?node= parte da un elemento (chiave, codice o identificativo), con ?stop=1 mostra già chi risente del suo fermo;
+  // ?view=network apre la rete completa.
+  validateSearch: (s: Record<string, unknown>): { node?: string; view?: "network"; stop?: true } => ({
     node: typeof s.node === "string" && s.node ? s.node : undefined,
+    stop: searchFlag(s.stop),
     view: s.view === "network" ? "network" : undefined,
   }),
   component: function EaMapRoute() {
-    const { node, view } = eaMapRoute.useSearch();
+    const { node, view, stop } = eaMapRoute.useSearch();
     return (
       <Suspense fallback={eaLoading}>
-        <EaMapPage focus={node} network={view === "network"} />
+        <EaMapPage focus={node} stop={stop} network={view === "network"} />
       </Suspense>
     );
   },

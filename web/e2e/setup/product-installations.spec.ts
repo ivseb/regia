@@ -64,7 +64,7 @@ test("software di terze parti: riunisce le copie dello stesso prodotto, con ante
 
   await login(page, "admin");
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`/e/${nodi[0].key}`);
+  await page.goto(`/e/${nodi[0].key}?tab=security`);
   const scheda = page.getByTestId("scheda-terzeparti");
   await scheda.getByRole("button", { name: "Riunisci altre copie di questo prodotto" }).click();
   const form = page.getByTestId("riunisci");

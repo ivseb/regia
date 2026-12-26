@@ -1,4 +1,3 @@
-import { ApplicationConditions } from "../programs/MyConditions";
 import { RelatedDiagrams } from "../ea/Proposal";
 import { PlanField } from "../../components/Scope";
 // Pagina di dettaglio completa di un elemento (/e/CHIAVE, alias /requests/CHIAVE), valida
@@ -48,15 +47,7 @@ import {
 import { CatalogId } from "../ea/catalogId";
 import { ImpactFacts, TechnicalAnalysis } from "../demand/Analysis";
 import { Attachments, CommentComposer, CommentItem, FollowButton, useScrollToHash } from "../collab/Collaboration";
-import {
-  ApplicationFacts,
-  Approvals,
-  DemandFacts,
-  awaitsMyDecision,
-  describe,
-  fieldNamesOf,
-  useRefreshElement,
-} from "./ElementSections";
+import { Approvals, DemandFacts, awaitsMyDecision, describe, fieldNamesOf, useRefreshElement } from "./ElementSections";
 import { groupOf, group_by } from "./tabGroups";
 import { Transitions, backLine, goesToOther } from "./Transitions";
 import type { Transition } from "../../api/goBackApi";
@@ -77,7 +68,7 @@ import { AskClarification, useClarifications } from "../demand/AskClarification"
 import { backApi } from "../../api/goBackApi";
 import { useStateName } from "../../lib/stateLabels";
 import { useMe } from "../../shell";
-import { moduleOn } from "../../modules";
+import { moduleOn, type ModuleKey } from "../../modules";
 import { Evaluation } from "../demand/Evaluation";
 import { IncidentBand } from "../risk/IncidentBand";
 import { adminApproval, yourApproval } from "../approvals/DecideStep";
@@ -93,7 +84,6 @@ import { CriteriaInView, RecordHours } from "../work/DeveloperWork";
 import { PeopleRoles } from "./PeopleRoles";
 // Sintesi di scheda: richiesta «decisione prima» e applicazione 360.
 import { RequestSummaryTab } from "../demand/Summary";
-import { Application360 } from "../ea/application/Application360";
 import { PathPanel } from "../demand/RequestPath";
 // Knowledge (piano, passo 19): documenti collegati; le pagine si aprono nella vista dei documenti.
 import { LinkedDocuments } from "../knowledge/KnowledgeSections";
@@ -131,16 +121,14 @@ const TestSecurityBody = lazy(() => import("../security/SecurityTest").then((m) 
 const RequirementDetail = lazy(() => import("../grc/Requirements").then((m) => ({ default: m.RequirementDetail })));
 const ExceptionDetail = lazy(() => import("../grc/Requirements").then((m) => ({ default: m.ExceptionDetail })));
 // Architettura enterprise (piano, passo 20): capability, dipendenze, TIME e tecnologie.
-const MergedInto = lazy(() => import("../devsecops/GatherProduct").then((m) => ({ default: m.MergedInto })));
-const ExternalsOfApplication = lazy(() =>
-  import("../externals/OfApplication").then((m) => ({ default: m.ExternalsOfApplication })),
+// La pagina dell'applicazione (ea/application): la scheda e, a parte, lavori, codice e rilasci, sicurezza e continuità.
+const ApplicationCard = lazy(() =>
+  import("../ea/application/ApplicationCard").then((m) => ({ default: m.ApplicationCard })),
 );
-const ThirdPartiesTab = lazy(() =>
-  import("../devsecops/ThirdPartiesTab").then((m) => ({ default: m.ThirdPartiesTab })),
-);
-const ApplicationContext = lazy(() =>
-  import("../ea/ApplicationContext").then((m) => ({ default: m.ApplicationContext })),
-);
+const WorkTab = lazy(() => import("../ea/application/WorkTab").then((m) => ({ default: m.WorkTab })));
+const CodeTab = lazy(() => import("../ea/application/CodeTab").then((m) => ({ default: m.CodeTab })));
+const SecurityTab = lazy(() => import("../ea/application/SecurityTab").then((m) => ({ default: m.SecurityTab })));
+const ApplicationNow = lazy(() => import("../ea/application/Now").then((m) => ({ default: m.Now })));
 const AssetComposition = lazy(() => import("../ea/AssetComposition").then((m) => ({ default: m.AssetComposition })));
 const EaSection = lazy(() => import("../ea/EaSection").then((m) => ({ default: m.EaSection })));
 // Continuità operativa: «Impatto nel tempo» della BIA ed «Esito» del test di resilienza.
@@ -152,18 +140,12 @@ const GRC_TYPES = ["risk", "incident", "ict_provider"];
 // GRC assistito: solo con l'AI accesa e la funzione «grc» pronta.
 const GrcElementAssist = lazy(() => import("../ai/GrcAssistant"));
 
-// DevSecOps (piano, passo 21): scheda «Produzione» dell'asset e «Servizi e rilasci» dell'applicazione.
+// Scheda «Produzione» dell'asset logico; quella dell'applicazione è in ea/application/CodeTab.tsx.
 const ProductionPanel = lazy(() => import("../devsecops/Devsecops").then((m) => ({ default: m.ProductionPanel })));
 // Gate di rilascio (fase 4): scheda dell'applicazione e della richiesta.
 const GatePanel = lazy(() => import("../devsecops/GatePanel").then((m) => ({ default: m.GatePanel })));
-// Metriche di consegna DORA (fase 5a): riquadro sopra il pannello dell'applicazione e dell'asset.
+// Metriche di consegna DORA: riquadro sopra il pannello dell'asset.
 const DoraCard = lazy(() => import("../risk/Dora").then((m) => ({ default: m.DoraCard })));
-// ServiceNow (sola lettura): ultimi incidenti e change dell'applicazione, solo se ce ne sono.
-const ServiceNowAppSection = lazy(() =>
-  import("../devsecops/ServiceNowRecords").then((m) => ({ default: m.ServiceNowAppSection })),
-);
-// DevSecOps: qualità del codice dal connettore Sonar in sola lettura (SonarQuality.tsx).
-const SonarAppSection = lazy(() => import("../devsecops/SonarQuality").then((m) => ({ default: m.SonarAppSection })));
 
 // Eliminare un elemento di catalogo senza storia.
 const DeleteItem = lazy(() => import("./DeleteItem"));
@@ -172,9 +154,6 @@ const DELETABLE_TYPES = ["application", "logical_asset", "risk", "ict_provider",
 // Conformità (piano, passo 20): sezioni del controllo, dell'evidenza, dell'applicazione e del requisito.
 const ControlSection = lazy(() => import("../grc/ComplianceSections").then((m) => ({ default: m.ControlSection })));
 const EvidenceSection = lazy(() => import("../grc/ComplianceSections").then((m) => ({ default: m.EvidenceSection })));
-const ApplicationCompliance = lazy(() =>
-  import("../grc/ComplianceSections").then((m) => ({ default: m.ApplicationCompliance })),
-);
 const RequirementLinks = lazy(() => import("../grc/ComplianceSections").then((m) => ({ default: m.RequirementLinks })));
 
 import {
@@ -208,9 +187,6 @@ const RequestProjectBanner = lazy(() =>
   import("../projects/RequestProject").then((m) => ({ default: m.RequestProjectBanner })),
 );
 const WorkDoneNow = lazy(() => import("../work/WorkDone").then((m) => ({ default: m.WorkDoneNow })));
-const ApplicationProjects = lazy(() =>
-  import("../projects/ApplicationProjects").then((m) => ({ default: m.ApplicationProjects })),
-);
 const ProjectDocuments = lazy(() =>
   import("../projects/ProjectDocuments").then((m) => ({ default: m.ProjectDocuments })),
 );
@@ -238,7 +214,6 @@ function tabsFor(
   t: T,
   d: ElementDetail,
   tn: ReturnType<typeof useTypeNames>,
-  projectsOn = false,
   testingOn = false,
   only?: TabKey,
   bookings = 0,
@@ -252,8 +227,17 @@ function tabsFor(
   const led = req && !!d.project_led;
   const show = (k: TabKey, meaning: string, onProject = false) =>
     !req || k === only || (reached(d, meaning) && !(onProject && led));
-  // La sintesi apre la richiesta («decisione prima») e l'applicazione (vista 360).
-  if (ty === "business_request" || ty === "application") tabs.push({ key: "summary", label: t("summary.tab") });
+  // La sintesi apre la richiesta («decisione prima»).
+  if (ty === "business_request") tabs.push({ key: "summary", label: t("summary.tab") });
+  // L'applicazione si apre sulla sua scheda, dove tutto si legge e si cambia; poi ciò che le succede intorno.
+  if (ty === "application")
+    tabs.push(
+      { key: "summary", label: t("ea.application.tab.card") },
+      { key: "projects", label: t("ea.application.tab.work") },
+      { key: "production", label: t("ea.application.tab.code") },
+      { key: "security", label: t("ea.application.tab.security") },
+      { key: "gate", label: t("work.elementpage.tabGate") },
+    );
   // Il progetto si apre sulla Panoramica del PM; Piano, Work package e Milestone vengono dopo l'attività.
   // Il programma, come il progetto, si apre sulla Panoramica (numeri aggregati e roadmap dei suoi progetti).
   if (ty === "project" || ty === "program") tabs.push({ key: "overview", label: t("projects.tab.overview") });
@@ -269,15 +253,11 @@ function tabsFor(
       key: "details",
       label: ty === "work_package" ? t("projects.cruscotto.tab.data") : t("work.elementpage.tabDetails"),
     });
-  tabs.push({ key: "activity", label: t("work.elementpage.tabActivity") });
-  if (
-    ty === "business_request" ||
-    d.impact ||
-    d.application ||
-    ty === "review" ||
-    ty === "requirement" ||
-    ty === "exception"
-  )
+  tabs.push({
+    key: "activity",
+    label: ty === "application" ? t("ea.application.tab.history") : t("work.elementpage.tabActivity"),
+  });
+  if (ty === "business_request" || d.impact || ty === "review" || ty === "requirement" || ty === "exception")
     tabs.push({
       key: "details",
       label:
@@ -328,13 +308,9 @@ function tabsFor(
   if (ty === "business_request" || ty === "project")
     tabs.push({ key: "status", label: t("work.elementpage.tabStatus") });
   if (ty === "logical_asset") tabs.push({ key: "production", label: t("work.elementpage.tabProduction") });
-  if (ty === "application") tabs.push({ key: "production", label: t("work.elementpage.tabServices") });
   // Il gate sta dove si lavora: sull'applicazione, sulla richiesta e sul change (il release manager porta avanti il change).
-  if (ty === "application" || ty === "change" || (ty === "business_request" && show("gate", "approved", true)))
+  if (ty === "change" || (ty === "business_request" && show("gate", "approved", true)))
     tabs.push({ key: "gate", label: t("work.elementpage.tabGate") });
-  // Passo 6 dei progetti: i progetti che toccano l'applicazione, nel tempo, con i conflitti.
-  if (ty === "application" && projectsOn)
-    tabs.push({ key: "projects", label: tn.plural("project", t("projects.passo6.app.tab")) });
   // Le prenotazioni agli organi si vedono dove sta il passo: nelle approvazioni, anche se non c'è un'approvazione.
   if (ty === "business_request" || d.approvals.length > 0 || (AGENDA_TYPES.includes(ty) && bookings > 0))
     tabs.push({ key: "approvals", label: t("work.elementpage.tabApprovals"), count: d.approvals.length });
@@ -385,9 +361,8 @@ function defaultTab(d: ElementDetail, tabs: Tab[], memberId?: string): TabKey {
   return has("summary") ? "summary" : "activity";
 }
 
-/** Chi può leggere gli elementi vede anche la scheda DevSecOps dell'applicazione (permesso del backend: element.read). */
-const canReadDevsecops = (perms: string[]) =>
-  perms.some((p) => p === "*" || p === "tenant.admin" || p === "element.read");
+/** I moduli che riempiono «Sicurezza e continuità» di un'applicazione: senza nessuno dei tre la scheda sarebbe vuota. */
+const SECURITY_MODULES: ModuleKey[] = ["devsecops", "grc", "continuity"];
 
 // Una chiave scritta a mano o in un link (DEM-12, WP-3; non un id né un codice di catalogo).
 const ELEMENT_KEY = /^[A-Za-z][A-Za-z0-9_]*-[1-9][0-9]*$/;
@@ -410,7 +385,9 @@ export function ElementPage({
   const narrow = useNarrow();
   const me = useMe();
   // Il vecchio indirizzo ?tab=agenda porta alle prenotazioni, che ora stanno nelle approvazioni (Avanzamento).
-  const tab: TabKey | undefined = tabParam === "agenda" ? "approvals" : tabParam;
+  // Così ?tab=details di un'applicazione, che ora si cambia nella sua scheda: i collegamenti salvati restano buoni.
+  const tab: TabKey | undefined =
+    tabParam === "agenda" ? "approvals" : tabParam === "details" && d?.application ? "summary" : tabParam;
   const nBookings = useBookingCount(refKey);
   // Sulla richiesta le valutazioni ci sono solo se l'organizzazione ha tipi con quell'ambito: altrimenti la scheda è vuota.
   const isRequest = d?.element.type === "business_request";
@@ -449,19 +426,11 @@ export function ElementPage({
   if (d.element.key && ELEMENT_KEY.test(refKey) && refKey.toUpperCase() !== d.element.key) {
     return <Navigate to={path} params={{ key: d.element.key }} search={{ tab: tab }} replace />;
   }
-  const tabs = tabsFor(
-    t,
-    d,
-    tn,
-    moduleOn(me.data, "projects"),
-    moduleOn(me.data, "testing"),
-    tab,
-    nBookings,
-    noReviews,
-  ).filter(({ key }) => {
+  const tabs = tabsFor(t, d, tn, moduleOn(me.data, "testing"), tab, nBookings, noReviews).filter(({ key }) => {
     if (key === "documents") return moduleOn(me.data, "knowledge");
     if (key === "status" || key === "assessments") return moduleOn(me.data, "demand") || moduleOn(me.data, "projects");
     if (key === "production" || key === "gate") return moduleOn(me.data, "devsecops");
+    if (key === "security") return SECURITY_MODULES.some((m) => moduleOn(me.data, m));
     return true;
   });
   const active = tabs.find((x) => x.key === tab)?.key ?? defaultTab(d, tabs, me.data?.active_tenant?.member_id);
@@ -480,6 +449,7 @@ export function ElementPage({
   const briefSwitch = hasBrief ? <BriefSwitch brief={brief} onChange={setBrief} /> : null;
   const req = d.element.type === "business_request";
   const project = d.element.type === "project";
+  const app = d.element.type === "application";
   if (brief) {
     return (
       <article className="flex min-w-0 flex-1 flex-col" aria-label={`${d.element.key} ${d.element.title}`}>
@@ -518,10 +488,10 @@ export function ElementPage({
           <div className="order-1 flex min-w-0 flex-col gap-5 px-4 py-5 md:px-7 lg:order-none lg:col-start-1 lg:row-start-1">
             {/* Nella richiesta le schede stanno subito sotto la testata; ciò che segue è la Sintesi. Nelle altre schede il
               Percorso è in una riga, così si vede subito il contenuto scelto. */}
-            {(req || project) && <ElementTabs type={d.element.type} tabs={tabs} active={active} onTab={onTab} />}
+            {(req || project || app) && <ElementTabs type={d.element.type} tabs={tabs} active={active} onTab={onTab} />}
             {/* la descrizione è la prima cosa della Sintesi (le prime righe, il resto dietro «Mostra tutta la descrizione»),
               tranne quando c'è una decisione in attesa. */}
-            {d.element.key && moduleOn(me.data, "architecture") && <RelatedDiagrams refKey={d.element.key} />}
+            {!app && d.element.key && moduleOn(me.data, "architecture") && <RelatedDiagrams refKey={d.element.key} />}
             {req && active === "summary" && !decideHere && <WhatIsAsked detail={d} />}
             {(req || d.element.type === "impact") && (
               <PathPanel
@@ -540,7 +510,7 @@ export function ElementPage({
               altre schede con la sintesi (applicazione) resta sotto. */}
             {/* Con una decisione in attesa la si trova per prima; la descrizione segue nella sintesi. */}
             {moduleOn(me.data, "work") && <RecordHours detail={d} />}
-            {active !== "summary" && !req && !project && <Description detail={d} />}
+            {!req && !project && !app && <Description detail={d} />}
             {req && active === "summary" && <Benefits key={d.element.id} detail={d} />}
             <CriteriaInView detail={d} />
             {/* Nella richiesta, fuori dalla Sintesi o in attesa di decisione sul telefono, prima viene il lavoro. Resta lo
@@ -548,7 +518,9 @@ export function ElementPage({
             <CardAssistantGate
               detail={d}
               onTab={onTab}
-              className={req && active !== "summary" ? "order-last" : req && decideHere ? "max-md:order-last" : ""}
+              className={
+                app || (req && active !== "summary") ? "order-last" : req && decideHere ? "max-md:order-last" : ""
+              }
             />
             {/* Epic: story proposte dall'AI sotto la descrizione (compare solo con la funzione pronta). */}
             {d.element.type === "epic" && d.element.key && (
@@ -556,7 +528,9 @@ export function ElementPage({
                 <AiStoryProposals epic={d.element.key} />
               </Suspense>
             )}
-            {!req && !project && <ElementTabs type={d.element.type} tabs={tabs} active={active} onTab={onTab} />}
+            {!req && !project && !app && (
+              <ElementTabs type={d.element.type} tabs={tabs} active={active} onTab={onTab} />
+            )}
             <div
               role="tabpanel"
               id={`scheda-${active}`}
@@ -569,9 +543,7 @@ export function ElementPage({
               {project && active === "overview" && <Description detail={d} clamp />}
               <TabBody detail={d} tab={active} onTab={onTab} />
             </div>
-            {active === "summary" &&
-              (!req || decideHere) &&
-              (req ? <WhatIsAsked detail={d} /> : <Description detail={d} />)}
+            {req && active === "summary" && decideHere && <WhatIsAsked detail={d} />}
           </div>
         </div>
       </article>
@@ -1143,8 +1115,19 @@ function MoreMenu({
 // ---------------------------------------------------------------------
 // Descrizione
 
-function Description({ detail, clamp = false }: { detail: ElementDetail; clamp?: boolean }) {
+function Description({
+  detail,
+  clamp = false,
+  title,
+  empty,
+}: {
+  detail: ElementDetail;
+  clamp?: boolean;
+  title?: string;
+  empty?: string;
+}) {
   const t = useT();
+  const heading = title ?? t("work.elementpage.description");
   const [expanded, setExpanded] = useState(false);
   const canEdit = useCanEditData(detail);
   const save = useSaveField(detail);
@@ -1154,11 +1137,7 @@ function Description({ detail, clamp = false }: { detail: ElementDetail; clamp?:
   // Lunga: più di un paio di capoversi o di qualche riga di testo; sotto resta intera.
   const lunga = !!body && (body.length > 360 || body.split("\n").filter((r) => r.trim()).length > 5);
   return (
-    <section
-      id="descrizione-scheda"
-      className="flex scroll-mt-24 flex-col gap-2"
-      aria-label={t("work.elementpage.description")}
-    >
+    <section id="descrizione-scheda" className="flex scroll-mt-24 flex-col gap-2" aria-label={heading}>
       <SectionTitle
         aside={
           <EditLink
@@ -1171,7 +1150,7 @@ function Description({ detail, clamp = false }: { detail: ElementDetail; clamp?:
           />
         }
       >
-        {t("work.elementpage.description")}
+        {heading}
       </SectionTitle>
       {editing ? (
         <form
@@ -1182,7 +1161,7 @@ function Description({ detail, clamp = false }: { detail: ElementDetail; clamp?:
           }}
         >
           <label className="sr-only" htmlFor="descrizione">
-            {t("work.elementpage.description")}
+            {heading}
           </label>
           <textarea
             id="descrizione"
@@ -1224,7 +1203,7 @@ function Description({ detail, clamp = false }: { detail: ElementDetail; clamp?:
           )}
         </div>
       ) : (
-        <p className="m-0 text-muted">{t("work.elementpage.noDescription")}</p>
+        <p className="m-0 text-muted">{empty ?? t("work.elementpage.noDescription")}</p>
       )}
     </section>
   );
@@ -1418,33 +1397,30 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
   const el = detail.element;
   const key = el.key || el.id;
   const refresh = useRefreshElement(key);
-  const me = useMe();
   switch (tab) {
     case "summary":
       if (el.type !== "application") return <RequestSummaryTab detail={detail} onTab={onTab} />;
-      // Software di terze parti: la sua scheda apre la sintesi, prima dei numeri grezzi.
       return (
-        <>
-          {detail.application?.joined_into && (
-            <Suspense fallback={null}>
-              <MergedInto app={detail.application} />
-            </Suspense>
-          )}
-          {detail.application?.origin === "third_party" &&
-            !detail.application.joined_into &&
-            moduleOn(me.data, "devsecops") &&
-            canReadDevsecops(me.data?.active_tenant?.permissions ?? []) && (
-              <Suspense fallback={<Loading className="text-muted" />}>
-                <ThirdPartiesTab refKey={key} title={el.title} />
-              </Suspense>
-            )}
-          <Application360 detail={detail} onTab={onTab} />
-        </>
+        <Suspense fallback={<Loading className="text-muted" />}>
+          <ApplicationCard
+            detail={detail}
+            onTab={onTab}
+            about={
+              <Description detail={detail} title={t("ea.application.about")} empty={t("ea.landscape.noSummary")} />
+            }
+          />
+        </Suspense>
       );
     case "projects":
       return (
         <Suspense fallback={<Loading className="text-muted" />}>
-          <ApplicationProjects appKey={key} />
+          <WorkTab appKey={key} />
+        </Suspense>
+      );
+    case "security":
+      return (
+        <Suspense fallback={<Loading className="text-muted" />}>
+          <SecurityTab detail={detail} />
         </Suspense>
       );
     case "finance":
@@ -1497,25 +1473,14 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
           {el.type === "business_request" && <Evaluation detail={detail} onDone={refresh} />}
           {el.type === "business_request" && <RequestFinance detail={detail} />}
           {detail.impact && <ImpactFacts impact={detail.impact} onDone={refresh} />}
-          {detail.application && (
-            <Suspense fallback={null}>
-              <ApplicationContext app={detail.application} />
-            </Suspense>
-          )}
           {el.type === "logical_asset" && (
             <Suspense fallback={null}>
               <AssetComposition id={el.id} />
             </Suspense>
           )}
-          {(el.type === "application" || el.type === "logical_asset" || el.type === "capability") && (
+          {(el.type === "logical_asset" || el.type === "capability") && (
             <Suspense fallback={<Loading className="text-muted" />}>
               <EaSection refKey={key} />
-            </Suspense>
-          )}
-          {detail.application && <ApplicationFacts app={detail.application} />}
-          {detail.application && (
-            <Suspense fallback={null}>
-              <ExternalsOfApplication application={key} id={el.id} card />
             </Suspense>
           )}
           {el.type === "change" && (
@@ -1560,7 +1525,6 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
             {(el.type === "control" || el.type === "evidence" || el.type === "risk") && (
               <GrcElementAssist type={el.type} refKey={key} />
             )}
-            {detail.application && <ApplicationCompliance appKey={key} />}
             {el.type === "requirement" && <RequirementLinks refKey={key} />}
           </Suspense>
         </>
@@ -1634,13 +1598,16 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
     case "attachments":
       return <Attachments refKey={key} />;
     case "production":
+      if (el.type === "application")
+        return (
+          <Suspense fallback={<Loading className="text-muted" />}>
+            <CodeTab detail={detail} />
+          </Suspense>
+        );
       return (
         <Suspense fallback={<Loading className="text-muted" />}>
-          <DoraCard scope={el.type === "application" ? "application" : "asset"} subject={el.id} />
-          {el.type === "application" && <ApplicationConditions application={el.id} />}
+          <DoraCard scope="asset" subject={el.id} />
           <ProductionPanel refKey={key} />
-          {el.type === "application" && <SonarAppSection applicationId={el.id} />}
-          {el.type === "application" && <ServiceNowAppSection applicationId={el.id} />}
         </Suspense>
       );
     case "gate":
@@ -1940,14 +1907,20 @@ function Sidebar({
   const r = rolesQ.data;
   const hasPeople =
     !r ||
-    ["business_request", "application"].includes(el.type) ||
+    el.type === "business_request" ||
     r.others.length > 0 ||
     r.roles.some((x) => x.can_edit || x.required || x.holders.length > 0);
+  const app = el.type === "application";
   const count = (n: number) => <span className="font-mono text-[11.5px] text-muted tabular">{n || ""}</span>;
   // Story, task e bug: chi ci lavora e in quale sprint è la prima cosa che si guarda e si cambia, quindi sta in cima.
   const workFirst = workTypes.isWork(el.type);
   return (
     <>
+      {app && (
+        <Suspense fallback={null}>
+          <ApplicationNow detail={detail} onTab={onTab} />
+        </Suspense>
+      )}
       {workFirst && <PlanField key={el.key} item={el.key} />}
       {moduleOn(access, "work") && workFirst && <WorkSidebar detail={detail} narrow={narrow} part="lavoro" />}
       {/* Una sezione compare solo se dice qualcosa o se ci si può fare qualcosa: mai un titolo con dentro «nessuno». */}
@@ -1969,7 +1942,8 @@ function Sidebar({
         )
       )}
       {/* Persone e ruoli con l'editor (PeopleRoles.tsx): aperta anche sul telefono se manca un ruolo obbligatorio. */}
-      {hasPeople && (
+      {/* Nell'applicazione persone e documenti stanno nella scheda: qui non si ripetono. */}
+      {hasPeople && !app && (
         <SideSection
           title={t("work.elementpage.peopleRoles")}
           open={el.type === "project" && holders > 0}
@@ -2031,7 +2005,7 @@ function Sidebar({
       {moduleOn(access, "work") && <WorkSidebar detail={detail} narrow={narrow} part={workFirst ? "ore" : undefined} />}
       {/* Le etichette di una richiesta (quelle del lavoro stanno nella sezione «Lavoro»). */}
       {el.type === "business_request" && <LabelsSide detail={detail} Section={SideSection} />}
-      {el.type !== "project" && moduleOn(access, "knowledge") && <LinkedDocuments refKey={key} open={false} />}
+      {el.type !== "project" && !app && moduleOn(access, "knowledge") && <LinkedDocuments refKey={key} open={false} />}
       <ElementSharing refKey={key} Section={SideSection} />
       <Watchers refKey={key} />
       {/* Wiki personale: «aggiungi alla wiki», anche senza AI. */}

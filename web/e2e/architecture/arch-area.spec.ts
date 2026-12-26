@@ -1,4 +1,4 @@
-// Area Architettura: ordine unico delle schede (Catalogo, poi Analisi), stati vuoti che spiegano
+// Area Architettura: ordine unico delle schede (le altre pagine stanno in «Altre viste»), stati vuoti che spiegano
 // (Dipendenze, Capability, Razionalizzazione, Mappa, scheda dell'applicazione), pagina delle impostazioni
 // e permessi. I dati vengono da un'organizzazione nuova (vuota) e dal demo; le schermate vanno in
 // test-results/schermate/arch-area/.
@@ -6,17 +6,9 @@ import { test, expect, type Page } from "@playwright/test";
 import { apiAs, call, createTenant, expectNoHorizontalScroll, login } from "../fixtures";
 
 const SHOTS = "test-results/schermate/arch-area";
-const ORDINE = [
-  "Applicazioni",
-  "Asset logici",
-  "Team",
-  "Servizi esterni",
-  "Dipendenze",
-  "Capability",
-  "Mappa",
-  "Diagrammi",
-  "Razionalizzazione",
-];
+const ORDINE = ["Mappa", "Applicazioni", "Asset logici", "Servizi esterni"];
+/** Le pagine che stanno in «Altre viste»: aperte, compaiono anche nella barra. */
+const ALTRE = ["Dipendenze", "Capability", "Diagrammi", "Razionalizzazione", "Team", "Impostazioni"];
 const PAGINE = [
   "/architecture",
   "/architecture/dependencies",
@@ -65,7 +57,7 @@ test.describe("Area Architettura", () => {
     await req.dispose();
   });
 
-  test("le schede hanno lo stesso ordine in ogni pagina, in due gruppi", async ({ page }) => {
+  test("le schede hanno lo stesso ordine in ogni pagina; le altre viste sono a un clic", async ({ page }) => {
     await login(page, "admin", TENANT);
     for (const p of PAGINE) {
       await page.goto(p);
@@ -73,9 +65,12 @@ test.describe("Area Architettura", () => {
       await expect(bar.getByRole("tab").first()).toBeVisible();
       const nomi = (await bar.getByRole("tab").allTextContents()).map((x) => x.trim());
       expect(nomi.slice(0, ORDINE.length), p).toEqual(ORDINE);
-      await expect(bar.getByText("Catalogo", { exact: true })).toBeVisible();
-      await expect(bar.getByText("Analisi", { exact: true })).toBeVisible();
+      await expect(bar.getByRole("tab", { selected: true })).toHaveCount(1);
     }
+    await page.getByTestId("area-altro").locator("summary").click();
+    for (const vista of ALTRE)
+      await expect(page.getByTestId("area-altro").getByText(vista, { exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
     await page.goto("/architecture/dependencies");
     await expect(page.getByRole("tab", { name: "Dipendenze" })).toHaveAttribute("aria-selected", "true");
     // A 375 px scorre la sola barra, non la pagina.
@@ -211,7 +206,9 @@ test.describe("Area Architettura", () => {
     await expect(page.getByRole("heading", { name: "Tipi di relazione" })).toBeVisible();
     await expect(page.getByRole("row").filter({ hasText: "chiama le API di" }).first()).toContainText("calls_api");
     await expect(page.getByRole("heading", { name: "Tecnologie" })).toBeVisible();
-    await expect(page.getByTestId("link-impostazioni-architettura")).toBeVisible();
+    await page.getByTestId("area-altro").locator("summary").click();
+    await expect(page.getByTestId("area-settings")).toBeVisible();
+    await page.keyboard.press("Escape");
     await photo(page, "impostazioni");
     // Chi non può modificare l'architettura non vede il link e, aprendo l'indirizzo, trova la spiegazione.
     const dev = await browser.newContext({ baseURL });
@@ -219,7 +216,9 @@ test.describe("Area Architettura", () => {
     await login(p2, "dm");
     await p2.goto("/architecture");
     await expect(p2.getByTestId("area-schede")).toBeVisible();
-    await expect(p2.getByTestId("link-impostazioni-architettura")).toHaveCount(0);
+    await p2.getByTestId("area-altro").locator("summary").click();
+    await expect(p2.getByTestId("area-team")).toBeVisible();
+    await expect(p2.getByTestId("area-settings")).toHaveCount(0);
     await p2.goto("/architecture/settings");
     await expect(p2.getByTestId("impostazioni-senza-permesso")).toBeVisible();
     await expect(p2.getByRole("heading", { name: "Tipi di relazione" })).toHaveCount(0);
@@ -230,7 +229,7 @@ test.describe("Area Architettura", () => {
     page,
   }) => {
     await login(page, "admin", TENANT);
-    await page.goto("/architecture/map");
+    await page.goto("/architecture/map?view=network");
     const nota = page.getByTestId("mappa-un-tipo");
     await expect(nota).toContainText("nessun collegamento");
     await expect(nota.getByRole("link", { name: "Vai a Dipendenze" })).toHaveAttribute(
@@ -241,16 +240,15 @@ test.describe("Area Architettura", () => {
     await photo(page, "mappa-vuota");
     await page.goto(`/e/${APP_KEY}?tab=details`);
     const riga = page.getByTestId("senza-dipendenze");
-    await expect(riga).toContainText("Nessuna dipendenza dichiarata");
-    await expect(riga).toContainText("restano vuoti");
+    await expect(riga).toContainText("Nessun collegamento, per quanto si sa.");
     await photo(page, "scheda-applicazione");
-    await riga.getByRole("button", { name: "Aggiungi una dipendenza" }).click();
+    await page.getByRole("button", { name: "Aggiungi un collegamento" }).click();
     await expect(page.getByRole("heading", { name: "Nuova dipendenza" })).toBeVisible();
   });
 
   test("Mappa del demo: nomi sempre scritti con pochi nodi, leggibili a 1400 px", async ({ page }) => {
     await login(page, "arch");
-    await page.goto("/architecture/map");
+    await page.goto("/architecture/map?view=network");
     // Le altre prove aggiungono applicazioni allo stesso demo mentre questa gira: i nomi sono sempre
     // scritti fino a 40 nodi (LABELS_AUTO_MAX), oltre si accendono a mano.
     const graph = page.locator("svg[role=img]");

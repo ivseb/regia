@@ -48,6 +48,9 @@ test("senza DORA, architettura e scheda dell'incidente non portano l'etichetta Â
 
   await login(page, "admin", slug);
   await page.goto("/architecture");
+  await expect(page.getByRole("button", { name: /Modulo pagamenti/ }).first()).toBeVisible();
+  expect(await page.locator("body").innerText()).not.toContain("DORA");
+  await page.goto("/architecture?tab=applications");
   await expect(page.getByText("Modulo pagamenti").first()).toBeVisible();
   await expect(page.getByText("Funzione critica", { exact: true }).first()).toBeVisible();
   expect(await page.locator("body").innerText()).not.toContain("DORA");

@@ -250,7 +250,7 @@ test("architettura: codice di catalogo in evidenza, chiave piccola accanto, vali
   await expect(row).toBeVisible();
   await expect(row.getByTitle(/Chiave dell'elemento/)).toHaveText(el.key);
   // La ricerca nel catalogo accetta anche la chiave.
-  await page.getByPlaceholder(/nome, codice o chiave/).fill(el.key);
+  await page.getByRole("textbox", { name: "Cerca" }).fill(el.key);
   await expect(page.getByRole("row").filter({ hasText: "APP-MOB" })).toBeVisible();
 });
 
@@ -258,7 +258,7 @@ test("mappa dell'architettura: etichette dei nodi visibili sopra una soglia di z
   page,
 }) => {
   await login(page, "arch");
-  await page.goto("/architecture/map");
+  await page.goto("/architecture/map?view=network");
   const labels = page.locator("svg[role=img] text");
   await expect(labels.first()).toBeVisible();
   await expect.poll(() => labels.count()).toBeGreaterThan(3);

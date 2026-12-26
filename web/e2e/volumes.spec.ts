@@ -68,6 +68,7 @@ for (const path of [
   "/releases",
   "/releases?view=planning",
   "/architecture",
+  "/architecture?tab=applications",
   "/architecture/dependencies",
   "/architecture/rationalization",
   "/architecture/continuity/bia",

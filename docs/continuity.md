@@ -40,7 +40,7 @@ Serve a chi gestisce la continuità (BCM, risk manager), al CISO, agli owner del
 
 ## RTO e RPO
 - **Dichiarati:** si scrivono sull'applicazione. Le strade sono due:
-  - **dalla scheda:** blocco «Applicazione» → «Modifica», campi RTO e RPO in minuti, ore o giorni. Lasciare vuoto toglie il valore. Lo può fare chi gestisce l'architettura e anche chi ha il permesso di scrivere la continuità: quest'ultimo cambia solo RTO, RPO e funzione critica;
+  - **dalla scheda:** «Responsabili e importanza» → «Quanto conta», «Cambia» accanto a RTO o RPO, in minuti, ore o giorni. Lasciare vuoto toglie il valore. Lo può fare chi gestisce l'architettura e anche chi ha il permesso di scrivere la continuità: quest'ultimo cambia solo RTO, RPO e funzione critica;
   - **con l'import CSV:** colonne `rto_minuti` e `rpo_minuti`.
 
   Per un fornitore ICT vanno sul contratto, come impegno di ripristino.
@@ -58,7 +58,7 @@ Architettura → Continuità elenca le incoerenze, prima le gravi:
 - una capability con applicazioni critiche e nessuna BIA approvata, o una BIA da riesaminare.
 
 Ogni riga ha due possibilità:
-- l'azione diretta, per esempio correggere l'RTO, pianificare il test o avviare la BIA. «Dichiara l'RTO», «Dichiara l'RPO» e «Segna la funzione critica» aprono la scheda dell'applicazione con il modulo di modifica già aperto sul campo giusto;
+- l'azione diretta, per esempio correggere l'RTO, pianificare il test o avviare la BIA. «Dichiara l'RTO», «Dichiara l'RPO» e «Segna la funzione critica» aprono la scheda dell'applicazione con quella voce già in modifica;
 - «Crea il lavoro», che apre un'attività nel team dell'applicazione con il testo già scritto e il collegamento al problema.
 
 Sulla **mappa**, l'interruttore «Continuità» mostra gli RTO sui nodi e colora di rosso le dipendenze incoerenti.

@@ -169,9 +169,6 @@ export function Transitions({ detail, onDone }: { detail: ElementDetail; onDone:
   );
 }
 
-/** Blocco «Applicazione», modificabile dalla scheda (ApplicationFacts.tsx). */
-export { ApplicationFacts } from "../ea/ApplicationFacts";
-
 /** «Dati della domanda»: tutti modificabili dopo la creazione (DemandData.tsx). */
 export const DemandFacts = DemandData;
 

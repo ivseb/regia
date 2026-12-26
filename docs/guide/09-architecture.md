@@ -17,6 +17,21 @@
 - Nel catalogo devono esistere già le applicazioni con cui si collega la nuova. Nell'esempio: «App mobile clienti» e «Modulo pagamenti».
 - Per aggiungere un database a un diagramma serve almeno una tecnologia di categoria «database» nel catalogo delle tecnologie (nell'esempio c'è PostgreSQL).
 
+## Orientarsi in Architettura
+
+L'area si apre sulla **Mappa**: un riquadro per ogni asset logico, dentro le applicazioni che lo compongono, le linee fra chi parla con chi e i servizi esterni. Un clic su un'applicazione dice che cosa fa, con che tecnologie gira, chi ne risponde e con chi parla; **Se si ferma, chi ne risente?** colora in rosso chi subirebbe il fermo. I colori possono mostrare la criticità, la fine del supporto delle tecnologie, chi raggiunge l'applicazione, chi ne risponde o che cosa se ne vuole fare.
+
+Accanto ci sono **Applicazioni** (l'elenco, con i filtri che contano, la ricerca e i gruppi), **Asset logici** (i prodotti e i servizi che l'azienda conosce, ognuno con le applicazioni che lo fanno funzionare) e **Servizi esterni**. Le altre pagine (dipendenze, capability, diagrammi, razionalizzazione, continuità, team, impostazioni) stanno in **Altre viste**.
+
+### La pagina di un'applicazione
+
+- **Scheda**: che cosa fa, con che tecnologie gira, la documentazione collegata, con chi parla, che cosa c'è da sistemare, chi ne risponde e quanto conta. Ogni voce si cambia dove si legge, con **Cambia**.
+- **Lavori**: progetti, richieste e incidenti che la toccano adesso.
+- **Codice e rilasci**: repository, versione in produzione, pipeline, qualità del codice.
+- **Sicurezza e continuità**: vulnerabilità, rischi, norme e tempi di ripartenza.
+
+A destra, **Adesso** riassume in poche righe ciò che le altre aree sanno dell'applicazione; ogni riga apre la scheda che la racconta. Il video è stato girato prima di questo riordino: i passi sono gli stessi, alcune pagine si aprono da un altro punto.
+
 ## Il caso
 
 Demo S.p.A. è una banca. Vuole offrire ai clienti i «Bonifici istantanei nell'app mobile»: usciranno con il rilascio «App mobile 3.2.0». I bonifici passeranno da un nuovo componente, il «Gateway bonifici istantanei».
@@ -32,12 +47,12 @@ Elena registra il gateway, dichiara le dipendenze, valuta l’impatto sulla mapp
 **1. Elena apre Architettura.**
 
 - Chi: Elena Conti (architetto).
-- Dove: Voce «Architettura» del menu, scheda «Applicazioni» del gruppo «Catalogo».
-- Che cosa: La tabella del catalogo: codice, applicazione, team, criticità, dati, asset, fase. Il gateway non c'è.
+- Dove: Voce «Architettura» del menu, scheda «Applicazioni».
+- Che cosa: L'elenco delle applicazioni: che cosa fanno, chi ne risponde, con che tecnologie girano, con quante altre parlano. Il gateway non c'è.
 - La mappa e il diagramma C4 derivano dalle applicazioni e dalle relazioni del catalogo.
 - Dopo: Niente cambia: è il punto di partenza.
 
-In **Capability** apri **Matrice delle responsabilità e della copertura diretta**. Cerca la funzione aziendale e le applicazioni che la supportano direttamente. In **Applicazioni** apri **Controlla i dati del catalogo** e verifica con i team eventuali referenti o dipendenze mancanti. In **Asset logici** controlla quali applicazioni fanno parte dello stesso servizio. Se manca un legame in mappa, lascia l’area **Da valutare** nella [richiesta](02-requests.md) finché il team non conferma l’impatto.
+In **Altre viste → Capability** apri **Matrice delle responsabilità e della copertura diretta**. Cerca la funzione aziendale e le applicazioni che la supportano direttamente. In **Applicazioni** apri **Controlla i dati del catalogo** e verifica con i team eventuali referenti o dipendenze mancanti. In **Asset logici** controlla quali applicazioni fanno parte dello stesso servizio. Se manca un legame in mappa, lascia l’area **Da valutare** nella [richiesta](02-requests.md) finché il team non conferma l’impatto.
 
 **2. Preme «Nuova applicazione».**
 
@@ -80,7 +95,7 @@ Il catalogo contiene ciò che gira da voi. Ciò che gira da altri sta nella sche
 **6. Apre «Dipendenze» e preme «Nuova dipendenza».**
 
 - Chi: Elena.
-- Dove: Scheda «Dipendenze» del gruppo «Analisi», pulsante «Nuova dipendenza».
+- Dove: «Altre viste» → «Dipendenze», pulsante «Nuova dipendenza». Un legame si aggiunge anche dalla scheda dell'applicazione, in «Con chi parla».
 - Che cosa: Si apre il modulo con Origine, Relazione e Destinazione.
 - Perché: Una dipendenza dice chi usa chi: l'analisi d'impatto segue questo verso.
 - Dopo: Nulla ancora.
@@ -106,7 +121,7 @@ Il catalogo contiene ciò che gira da voi. Ciò che gira da altri sta nella sche
 **9. Cerca il gateway sulla mappa.**
 
 - Chi: Elena.
-- Dove: Scheda «Mappa», campo «Trova» (si scrive il nome e si preme Invio).
+- Dove: Scheda «Mappa», «Rete completa, con capability e fornitori» fra le altre azioni, campo «Trova» (si scrive il nome e si preme Invio).
 - Che cosa: Si scrive «Gateway bonifici istantanei».
 - Perché: La mappa mostra tutto il catalogo: cercare porta subito sull'elemento che interessa.
 - Dopo: Il gateway è in evidenza e si apre il pannello «Analisi d'impatto».
@@ -132,7 +147,7 @@ Il catalogo contiene ciò che gira da voi. Ciò che gira da altri sta nella sche
 **12. Apre «Diagrammi» e sceglie l'applicazione.**
 
 - Chi: Elena.
-- Dove: Scheda «Diagrammi», modulo «Genera da un'applicazione o da un asset».
+- Dove: «Altre viste» → «Diagrammi», modulo «Genera da un'applicazione o da un asset».
 - Che cosa: Applicazione o asset: «Gateway bonifici istantanei». Livello: «Container».
 - Perché: «Container» mostra servizi e database dell'applicazione; «Contesto» i sistemi con cui scambia dati; «Componenti» si genera da un asset logico.
 - Dopo: Il livello non ammesso è disattivato e dice perché.
@@ -203,7 +218,7 @@ Il caso mostrato è un esempio: i tipi di legame, le tecnologie e le soglie sono
 - **Ruoli e permessi:** chi può modificare l'architettura e chi solo leggerla.
 - Il catalogo si può caricare anche da CSV (applicazioni, dipendenze, capability) con la prova a secco. Per le applicazioni la colonna facoltativa «origine» vale «sviluppata da noi» o «di terze parti».
 - **Nomi della criticità:** in **Configurazione → Applicazioni** l'organizzazione chiama come preferisce i quattro livelli (per esempio «Tier 1»…«Tier 4»). I nomi compaiono ovunque; i tempi di correzione delle vulnerabilità e le regole continuano a usare i livelli di sistema ([Campi](../fields.md#i-nomi-della-criticità-delle-applicazioni)).
-- **Origine dell'applicazione:** «Sviluppata da noi» (in partenza) o «Di terze parti», cioè software che gestiamo ma non scriviamo (Gitea, Traefik...). Si sceglie alla creazione e dalla scheda con «Modifica». Le applicazioni di terze parti portano l'etichetta «Di terze parti» nel catalogo, in «Applicazioni per ambiente» e nelle Vulnerabilità, dove il filtro «Origine» le isola o le nasconde (la scelta resta nel browser). L'inventario dei servizi di un repository infrastrutturale può crearle da solo.
+- **Origine dell'applicazione:** «Sviluppata da noi» (in partenza) o «Di terze parti», cioè software che gestiamo ma non scriviamo (Gitea, Traefik...). Si sceglie alla creazione e dalla scheda, in «Dove sta». Le applicazioni di terze parti portano l'etichetta «Di terze parti» nel catalogo, in «Applicazioni per ambiente» e nelle Vulnerabilità, dove il filtro «Origine» le isola o le nasconde (la scelta resta nel browser). L'inventario dei servizi di un repository infrastrutturale può crearle da solo.
 
 Non si configura, invece, la regola dei diagrammi C4: si ricavano sempre dal catalogo; i legami e le tecnologie si aggiungono al catalogo.
 

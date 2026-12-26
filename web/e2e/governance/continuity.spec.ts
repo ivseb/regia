@@ -56,7 +56,7 @@ test("piano dei test e livello «Continuità» sulla mappa", async ({ page }) =>
   await page.goto(`/architecture/continuity/test?year=${today.slice(0, 4)}`);
   await expect(page.getByRole("heading", { name: "Piano dei test" }).first()).toBeVisible();
   await expect(page.getByText(tst.key).first()).toBeVisible();
-  await page.goto("/architecture/map");
+  await page.goto("/architecture/map?view=network");
   await page.getByRole("checkbox", { name: "Continuità" }).check();
   await expect(page.getByTestId("livello-continuita")).toBeAttached();
 });

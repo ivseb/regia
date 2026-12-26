@@ -254,6 +254,8 @@ export type Profile = {
     days_left: number | null;
   }[];
   time_note: string;
+  /** Detta dalle pipeline; vuota finché nessuna l'ha detta. */
+  exposure: LandscapeApp["exposure"];
   dependents: number;
   direct_dependents: number;
   dependencies: number;

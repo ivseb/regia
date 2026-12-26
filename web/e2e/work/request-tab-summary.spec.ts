@@ -90,41 +90,41 @@ test("applicazione 360: ciò che richiede azione in cima, numeri uguali alle pag
     "GET",
     "/api/v1/devsecops/vuln/dashboard?application=ARC-6",
   );
-  const a = await call<{ vulns: { critical_open: number; overdue: number }; actions: { kind: string }[] }>(
-    req,
-    "GET",
-    "/api/v1/architecture/applications/ARC-6/360",
-  );
+  const a = await call<{
+    vulns: { critical_open: number; overdue: number };
+    requests: unknown[];
+    incidents: unknown[];
+    actions: { kind: string }[];
+  }>(req, "GET", "/api/v1/architecture/applications/ARC-6/360");
   expect(a.vulns.critical_open).toBe(dash.kpis.critical_open);
   expect(a.vulns.overdue).toBe(dash.kpis.overdue);
 
   await login(page, "admin");
   await page.goto("/e/ARC-6");
-  await expect(page.getByRole("tab", { name: "Sintesi" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Scheda" })).toHaveAttribute("aria-selected", "true");
   const panel = page.getByRole("tabpanel");
-  const attention = panel.getByRole("region", { name: "Richiede azione" });
+  const attention = panel.getByRole("region", { name: "Da sistemare" });
   await expect(attention).toBeVisible();
   if (dash.kpis.critical_open > 0) await expect(attention.getByText(/vulnerabilit/).first()).toBeVisible();
-  for (const name of [
-    "Vulnerabilità e SLA",
-    "Ultimi rilasci",
-    "Gate di rilascio",
-    "Controlli e conformità",
-    "Rischi",
-    "Incidenti",
-    "Dipendenze",
-    "Richieste e impatti aperti",
-  ]) {
+  for (const name of ["Che cosa fa", "Con che tecnologie gira", "Con chi parla", "Responsabili e importanza"])
     await expect(panel.getByRole("region", { name, exact: true })).toBeVisible();
-  }
-  // La mappa piccola mostra i nomi sempre.
-  await expect(panel.getByRole("group", { name: /Mappa delle dipendenze/ })).toContainText("Backend API clienti");
-  // Un'azione porta al dettaglio.
-  await panel
-    .getByRole("region", { name: "Ultimi rilasci" })
-    .getByRole("button", { name: "Servizi e rilasci" })
-    .click();
-  await expect(page.getByRole("tab", { name: "Servizi e rilasci" })).toHaveAttribute("aria-selected", "true");
+  await expect(panel.getByTestId("application-talks")).toContainText("Backend API clienti");
+  // «Adesso» riassume le altre aree: ogni riga apre la scheda che la racconta.
+  const now = page.getByTestId("application-now");
+  await now.getByRole("button", { name: /^In produzione/ }).click();
+  await expect(page.getByRole("tab", { name: "Codice e rilasci" })).toHaveAttribute("aria-selected", "true");
+  await now.getByRole("button", { name: /^Rischi/ }).click();
+  await expect(page.getByRole("tab", { name: "Sicurezza e continuità" })).toHaveAttribute("aria-selected", "true");
+  for (const name of ["Vulnerabilità e SLA", "Rischi"])
+    await expect(panel.getByRole("region", { name, exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: "Lavori" }).click();
+  // Un elenco vuoto non si mostra: senza niente che la tocchi resta una riga sola.
+  await expect(panel.getByRole("region", { name: "Richieste e impatti aperti", exact: true })).toHaveCount(
+    a.requests.length > 0 ? 1 : 0,
+  );
+  await expect(panel.getByRole("region", { name: "Incidenti", exact: true })).toHaveCount(
+    a.incidents.length > 0 ? 1 : 0,
+  );
 });
 
 test("telefono a 375 px: la sintesi è subito in vista e senza scorrimento laterale", async ({ page }) => {
@@ -140,8 +140,7 @@ test("telefono a 375 px: la sintesi è subito in vista e senza scorrimento later
 
   await login(page, "admin");
   await page.goto("/e/ARC-6");
-  await expect(page.getByRole("tabpanel").getByRole("region", { name: "Richiede azione" })).toBeVisible();
-  await expect(page.getByRole("tabpanel").getByRole("region", { name: "Rischi", exact: true })).toBeVisible();
+  await expect(page.getByRole("tabpanel").getByRole("region", { name: "Da sistemare" })).toBeVisible();
   await expectNoHorizontalScroll(page);
 });
 
@@ -157,8 +156,8 @@ test.describe("in inglese", () => {
     await expect(panel.getByRole("heading", { name: "The numbers to decide on" })).toBeVisible();
     await expect(panel.getByText(/^\d+ of \d+$/)).toBeVisible();
     await page.goto("/e/ARC-6");
-    await expect(page.getByRole("tabpanel").getByRole("region", { name: "Needs action" })).toBeVisible();
-    await expect(page.getByRole("tabpanel").getByRole("region", { name: "Latest releases" })).toBeVisible();
+    await expect(page.getByRole("tabpanel").getByRole("region", { name: "To fix" })).toBeVisible();
+    await expect(page.getByRole("tabpanel").getByRole("region", { name: "What it does" })).toBeVisible();
     const text = await page.getByRole("tabpanel").innerText();
     expect(text).not.toMatch(/\b(Apri|Dettaglio|Tocca a|Nessun[aoi]?)\b/);
   });

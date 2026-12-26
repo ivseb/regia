@@ -79,6 +79,13 @@ func TestArchitectureLandscape(t *testing.T) {
 		t.Fatalf("di B non si sa nulla e non si inventa: %v", b)
 	}
 
+	// La pagina dell'applicazione dice la stessa esposizione della mappa.
+	for app, want := range map[string]string{"A": "restricted", "B": ""} {
+		if p := e.view.do("GET", base+"/profile/"+app, nil, http.StatusOK); p["exposure"] != want {
+			t.Fatalf("esposizione di %s nella sua pagina: %v", app, p["exposure"])
+		}
+	}
+
 	e.admin.do("PUT", "/api/v1/elements/"+e.id("A")+"/confidential", map[string]any{"on": true}, http.StatusOK)
 	if _, leaked := read(e.view)[e.id("A")]; leaked {
 		t.Fatal("un'applicazione riservata è descritta a chi non la può aprire")

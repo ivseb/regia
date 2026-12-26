@@ -54,7 +54,7 @@ test("senza applicazioni ogni pagina porta a registrare la prima, e poi si riemp
   });
   await call(api, "POST", "/api/v1/admin/impersonation", { member_id, read_only: true });
   await each(page, "ask");
-  await page.goto("/architecture");
+  await page.goto("/architecture?tab=applications");
   await expect(page.getByTestId("catalog-start")).toContainText("le registra chi gestisce il catalogo");
   await call(api, "DELETE", "/api/v1/admin/impersonation");
 

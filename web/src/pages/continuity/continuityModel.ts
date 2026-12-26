@@ -379,7 +379,7 @@ export function actionLink(a: Issue["action"], year = new Date().getFullYear()):
     case "start_bia":
       return { to: "/architecture/continuity/bia", search: { capability: a.target } };
     // RTO, RPO e funzione critica si scrivono sull'applicazione: la scheda si apre sui dettagli con il
-    // modulo di modifica sul campo giusto (ApplicationFacts.tsx).
+    // modulo di modifica sul campo giusto (ea/application/Facts.tsx).
     case "set_rto":
       return { to: "/e/$key", params: { key: a.target }, search: { tab: "details" }, hash: "modifica-rto" };
     case "set_rpo":

@@ -1,7 +1,5 @@
-// Sezione «Contesto» della scheda di un'applicazione: in un colpo d'occhio cosa è, di chi è, dove
-// sta il codice e cosa gira. Raccoglie ciò che Regia già sa (descrizione, team, criticità e dati
-// dell'applicazione; repository collegati, servizi, ultimo rilascio, produzione e vulnerabilità
-// aperte dai connettori e dalle pipeline). La scelta delle fonti si gestisce nella scheda.
+// In testa a «Codice e rilasci»: dove sta il codice dell'applicazione e che cosa gira, come lo dicono connettori e
+// pipeline (repository collegati, servizi, ultimo rilascio, produzione). Quali fonti legge Discovery si sceglie qui.
 import { ApplicationSources } from "./ApplicationSources";
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
@@ -10,9 +8,8 @@ import type { ElementDetail } from "../../api";
 import { contextApi, type AppContext, type ContextRepo } from "../../api/contextApi";
 import { useMe } from "../../shell";
 import { moduleOn } from "../../modules";
-import { Criticality, SectionTitle, ago, date } from "../../components/ui";
+import { SectionTitle, ago, date } from "../../components/ui";
 import { tr } from "../../i18n/core";
-import { dataText } from "./ApplicationData";
 import { environmentName } from "../../components/environments";
 
 type App = NonNullable<ElementDetail["application"]>;
@@ -27,31 +24,23 @@ export function ApplicationContext({ app }: { app: App }) {
     retry: false,
   });
   const c = q.data;
-  const rows: [string, ReactNode][] = [
-    [
-      tr("context.app.descrizione"),
-      app.description?.trim() ? (
-        app.description
-      ) : (
-        <span className="text-muted">{tr("context.app.no_description")}</span>
-      ),
-    ],
-    [tr("context.app.team"), app.team ?? <span className="text-muted">{tr("context.app.no_team")}</span>],
-    [
-      tr("context.app.criticita"),
-      <Criticality key="crit" value={app.criticality} critical={app.supports_critical_function} />,
-    ],
-    [tr("context.app.dati"), dataText(app)],
-  ];
-  if (c) rows.push(...devsecopsRows(c, app));
+  if (!c) return null;
+  const rows = devsecopsRows(c, app);
   return (
     <section
       className="flex scroll-mt-4 min-w-0 flex-col gap-2"
       aria-label={tr("context.app.titolo")}
       data-testid="contesto-applicazione"
     >
-      <SectionTitle>{tr("context.app.titolo")}</SectionTitle>
-      <p className="m-0 max-w-3xl text-[12.5px] text-muted">{tr("context.app.aiuto")}</p>
+      <SectionTitle
+        aside={
+          <Link to="/settings/links" search={{ app: app.id }} className="text-[12.5px]">
+            {tr("connections.connectThis")}
+          </Link>
+        }
+      >
+        {tr("context.app.titolo")}
+      </SectionTitle>
       <dl className="m-0 grid grid-cols-1 sm:grid-cols-[150px_minmax(0,1fr)]">
         {rows.map(([k, v]) => (
           <div key={k} className="contents">
@@ -65,7 +54,6 @@ export function ApplicationContext({ app }: { app: App }) {
 }
 
 function devsecopsRows(c: AppContext, app: App): [string, ReactNode][] {
-  const key = app.key || app.id;
   const rows: [string, ReactNode][] = [];
   rows.push([
     tr("context.app.repository"),
@@ -135,35 +123,9 @@ function devsecopsRows(c: AppContext, app: App): [string, ReactNode][] {
             })}
           </span>
         ))}
-        <Link to="/e/$key" params={{ key }} search={{ tab: "production" }} className="text-[12.5px]">
-          {tr("context.app.see_production")}
-        </Link>
       </span>
     ),
   ]);
-  if (c.services.length > 0 || c.vulns.critical > 0 || c.vulns.high > 0) {
-    const none = c.vulns.critical === 0 && c.vulns.high === 0;
-    rows.push([
-      tr("context.app.vulnerabilita"),
-      <span key="v" className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5" data-testid="contesto-vulnerabilita">
-        {none ? (
-          <span className="text-muted">{tr("context.app.vuln_nessuna")}</span>
-        ) : (
-          <>
-            <span className={c.vulns.critical ? "font-semibold text-danger" : "text-muted"}>
-              {tr("context.app.vuln_critiche", { count: c.vulns.critical })}
-            </span>
-            <span className={c.vulns.high ? "font-semibold" : "text-muted"}>
-              {tr("context.app.vuln_alte", { count: c.vulns.high })}
-            </span>
-          </>
-        )}
-        <Link to="/devsecops/vulnerabilities" search={{ view: "list", q: app.name }} className="text-[12.5px]">
-          {tr("context.app.vuln_vedi")}
-        </Link>
-      </span>,
-    ]);
-  }
   return rows;
 }
 

@@ -3,8 +3,6 @@ import type { Translation } from "../types";
 import type it from "../it/ea-order";
 
 export default {
-  "ea.order.catalogGroup": "Catalogue",
-  "ea.order.analysisGroup": "Analysis",
   "ea.order.impostazioni": "Architecture settings",
   "ea.order.settingsShort": "Settings",
   "ea.order.settingsIntro":
@@ -31,7 +29,7 @@ export default {
   "ea.order.rat.doveSiValuta": "Rate it from each application's page.",
   "ea.order.rat.toAssess": { one: "{count} application to rate", other: "{count} applications to rate" },
   "ea.order.rat.comeSiValuta":
-    "The TIME rating (tolerate, invest, migrate, eliminate) is given from each application's page: open a name below.",
+    "The TIME rating (keep as is, invest, replace, retire) is given from each application's page: open a name below.",
   "ea.order.rat.vaiTabella": "Or rate them right away in the table further down.",
   "ea.order.rat.andOthers": "and {count} more",
   "ea.order.rat.tecEmptyTitle": "No technologies in the catalogue",
@@ -39,8 +37,6 @@ export default {
     "Technologies are languages, frameworks, products and databases with their end-of-support dates. They are created once in the catalogue and then assigned from each application's page.",
   "ea.order.rat.tecEmptyUnlock": "end-of-support deadlines on this page and databases in the C4 diagrams.",
   "ea.order.rat.tecAdd": "Add the first technology",
-  "ea.order.sezione.noDependencies":
-    "No dependencies declared: the diagrams and the impact analysis for this application stay empty.",
   "ea.order.sezione.noCatalogue": "No technologies in the catalogue: add them in {link}.",
   "ea.order.mappa.aType":
     "This map has only one kind of link («{type}»). Dependencies between applications (calls, data, events) are declared in Dependencies: without them the impact analysis stays empty.",

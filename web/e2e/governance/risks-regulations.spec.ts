@@ -81,7 +81,7 @@ test.describe("Norme dell'organizzazione", () => {
     await shots(page, "norme-incidente-spenta");
 
     // La mappa dell'architettura usa la stessa scelta.
-    await page.goto("/architecture/map");
+    await page.goto("/architecture/map?view=network");
     await expect(page.getByText("solo funzioni critiche", { exact: true })).toBeVisible();
     await expect(page.getByText("(DORA)")).toHaveCount(0);
     await shots(page, "norme-mappa-spenta");

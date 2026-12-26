@@ -2,6 +2,12 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 26 dicembre 2026 · Architettura si apre su una mappa e ogni applicazione ha una pagina sola
+
+**Architettura** si apre sulla mappa: un riquadro per ogni asset logico, dentro le applicazioni, le linee fra chi parla con chi. Un clic dice che cosa fa un'applicazione, con che tecnologie gira, chi ne risponde e chi ne risentirebbe se si fermasse. L'elenco si filtra per ciò che conta: critiche, aperte a Internet, senza responsabile, con il supporto finito. Le pagine che servono di rado stanno in **Altre viste**.
+
+La pagina di un'applicazione comincia da **Che cosa fa** e mette insieme tecnologie, documentazione, collegamenti, cose da sistemare, responsabili e importanza. Ogni voce si cambia dove si legge. Lavori, codice e rilasci, sicurezza e continuità hanno la loro scheda. Al posto di «tollerare, migrare, eliminare» si legge tenere com'è, sostituire, dismettere. Leggi [Architettura](guide/09-architecture.md#orientarsi-in-architettura).
+
 ## 26 dicembre 2026 · Discovery dice quali applicazioni tocca un lavoro
 
 Scrivi che cosa cambia e da quale applicazione parte. Regia segue i collegamenti di Architettura, guarda il codice di ogni applicazione sulla strada e dice quali vanno cambiate, che cosa succede oggi in ognuna e che cosa va deciso prima di partire. Se nel codice trova un collegamento che in Architettura manca, lo mostra e chi cura Architettura lo aggiunge da lì. Le applicazioni da cambiare possono arrivare in Demand insieme alla richiesta, fra gli impatti proposti.

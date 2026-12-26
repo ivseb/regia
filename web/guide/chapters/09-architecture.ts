@@ -65,11 +65,16 @@ film(F, async (s) => {
     });
     await call(page.request, "DELETE", `/api/v1/elements/${a.key}`);
   }
-  await page.goto("/architecture");
+  await page.goto("/architecture?tab=applications");
   await s.settle();
 
   const tabs = page.getByTestId("area-schede");
   const goTab = (en: string, it: string) => s.click(tabs.getByRole("tab", { name: t(en, it), exact: true }));
+  /** Le pagine che servono di rado stanno in «Altre viste». */
+  const goView = async (view: string) => {
+    await s.click(page.getByTestId("area-altro").locator("summary"));
+    await s.click(page.getByTestId(`area-${view}`));
+  };
   /** Sceglie una voce da un selettore dell'interfaccia, come una persona: apre, (cerca), clicca la voce. */
   const choose = async (trigger: Locator, option: string | RegExp, search?: string) => {
     await s.click(trigger);
@@ -104,7 +109,7 @@ film(F, async (s) => {
       it: "Controlla la capability e le applicazioni che la supportano prima di stimare l’impatto.",
     },
     async () => {
-      await goTab("Capability", "Capability");
+      await goView("capability");
       const matrix = page.getByText(
         t("Ownership and direct coverage matrix", "Matrice delle responsabilità e della copertura diretta"),
         { exact: true },
@@ -182,7 +187,7 @@ film(F, async (s) => {
   await s.step(
     { en: "Next, who depends on whom. Open Dependencies.", it: "Ora, chi dipende da chi. Apre Dipendenze." },
     async () => {
-      await goTab("Dependencies", "Dipendenze");
+      await goView("dependencies");
     },
   );
   const newDep = async (source: string | RegExp, rel: string, target: string | RegExp) => {
@@ -220,6 +225,10 @@ film(F, async (s) => {
   // 3. La mappa e l'impatto
   await s.step({ en: "Open the Map and look for the gateway.", it: "Apre la Mappa e cerca il gateway." }, async () => {
     await goTab("Map", "Mappa");
+    await s.click(page.getByTestId("map-more").locator("summary"));
+    await s.click(
+      page.getByText(t("Full network, with capabilities and suppliers", "Rete completa, con capability e fornitori")),
+    );
     await s.type(page.getByLabel(t("Find", "Trova"), { exact: true }), NAME);
     await s.press("Enter");
   });
@@ -253,7 +262,7 @@ film(F, async (s) => {
       it: "Per mostrarlo al team genera un diagramma. Apre Diagrammi.",
     },
     async () => {
-      await goTab("Diagrams", "Diagrammi");
+      await goView("diagrams");
     },
   );
   await s.step(
@@ -404,7 +413,7 @@ film(F, async (s) => {
       it: "Tipi di relazione, tecnologie e soglie sono quelli di questa organizzazione: si cambiano in Impostazioni.",
     },
     async () => {
-      await s.click(page.getByTestId("link-impostazioni-architettura"));
+      await goView("settings");
       await s.spot(page.getByRole("heading", { name: t("Relation types", "Tipi di relazione") }));
     },
   );

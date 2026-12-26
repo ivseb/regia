@@ -15,7 +15,7 @@ test("application sources follow catalog consent", async ({ page }) => {
     name: "Gestione ordini",
     code: "ORD",
   });
-  await page.goto(`/e/${app.key}?tab=details`);
+  await page.goto(`/e/${app.key}?tab=production`);
   const sources = page.getByTestId("application-sources");
   await sources.getByRole("button", { name: "Collega repository GitHub" }).click();
   await scegli(sources.getByRole("combobox", { name: "Origine del codice" }), "GitHub pubblico in sola lettura");
@@ -81,7 +81,7 @@ test("repository role and discovery consent are independent on mobile", async ({
     return route.fulfill({ json: { items: [item], edit: true, configure: true, discovery: true } });
   });
   await page.setViewportSize({ width: 390, height: 900 });
-  await page.goto(`/e/${app.key}?tab=details`);
+  await page.goto(`/e/${app.key}?tab=production`);
   const sources = page.getByTestId("application-sources");
   await sources.getByRole("button", { name: "Configura", exact: true }).click();
   const role = sources.getByRole("combobox", { name: "Ruolo del repository" });

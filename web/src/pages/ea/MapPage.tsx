@@ -18,7 +18,7 @@ function onlyInNetwork(graph: Graph, focus: string | undefined): boolean {
   return !!n && n.type !== "application" && n.type !== "logical_asset";
 }
 
-export function MapPage({ focus, network }: { focus?: string; network?: boolean }) {
+export function MapPage({ focus, network, stop }: { focus?: string; network?: boolean; stop?: boolean }) {
   const t = useT();
   const canWrite = canWriteEA(useMe().data?.active_tenant?.permissions ?? []);
   const tn = useTypeNames();
@@ -53,7 +53,7 @@ export function MapPage({ focus, network }: { focus?: string; network?: boolean 
             <NetworkMap graph={g} focus={focus} />
           </>
         ) : (
-          <Landscape graph={g} focus={focus} />
+          <Landscape graph={g} focus={focus} stop={stop} />
         ))}
     </EaPage>
   );

@@ -126,15 +126,7 @@ export default {
     "Le pipeline osservate si vedono servizio per servizio nella scheda «Servizi e rilasci» di ogni applicazione, sezione «Pipeline dei servizi».",
 
   // --- Contesto dell'applicazione (scheda dell'applicazione) ---
-  "context.app.titolo": "Contesto",
-  "context.app.aiuto":
-    "Qui trovi il codice, i servizi e le versioni dell’applicazione. Le pipeline aggiornano i dati di rilascio.",
-  "context.app.descrizione": "Descrizione",
-  "context.app.no_description": "Nessuna descrizione.",
-  "context.app.team": "Team proprietario",
-  "context.app.no_team": "Nessun team proprietario.",
-  "context.app.criticita": "Criticità",
-  "context.app.dati": "Dati",
+  "context.app.titolo": "Da dove viene il codice",
   "context.app.repository": "Repository",
   "context.app.no_repository": "Nessun repository collegato.",
   "context.app.ramo": "ramo {ramo}",
@@ -149,10 +141,4 @@ export default {
   "context.app.produzione": "In produzione",
   "context.app.no_production": "Nessuna versione in produzione osservata.",
   "context.app.production_value": "{servizio} {versione} in {ambiente} da {quando}",
-  "context.app.vulnerabilita": "Vulnerabilità aperte",
-  "context.app.vuln_critiche": { one: "{count} critica", other: "{count} critiche" },
-  "context.app.vuln_alte": { one: "{count} alta", other: "{count} alte" },
-  "context.app.vuln_nessuna": "Nessuna critica o alta aperta.",
-  "context.app.vuln_vedi": "Vedi le vulnerabilità",
-  "context.app.see_production": "Servizi e rilasci",
 } satisfies Source;

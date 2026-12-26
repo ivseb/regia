@@ -3,7 +3,7 @@
 ## Collegare un'applicazione
 
 1. Un amministratore collega GitHub in Configurazione → Integrazioni e aggiorna l'elenco dei repository. In azienda è preferibile una GitHub App con lettura limitata ai repository interessati.
-2. In Architettura apre la scheda dell'applicazione. Nella sezione Contesto sceglie **Collega repository GitHub**. La ricerca mostra fino a 30 repository disponibili per volta. Per restringere i risultati basta digitare parte del nome.
+2. In Architettura apre la scheda dell'applicazione. In **Codice e rilasci** sceglie **Collega repository GitHub**. La ricerca mostra fino a 30 repository disponibili per volta. Per restringere i risultati basta digitare parte del nome.
 3. Per un repository già collegato sceglie **Configura**. Può impostare il ramo di analisi e autorizzare la lettura da parte di Discovery. Ogni salvataggio richiede una motivazione che viene registrata. Il ramo usato dalle pipeline rimane invariato.
 4. In Discovery apre un argomento e sceglie **Cerca nel codice**. L'invio al modello richiede il consenso.
 
@@ -13,7 +13,7 @@ Il collegamento ammette più repository per applicazione. Un repository conferma
 
 ## Scegliere il ruolo in Architettura
 
-Per un repository collegato tramite GitHub, l’amministratore sceglie il ruolo durante l’associazione o dalla scheda dell’applicazione, in **Dettagli → Contesto → Configura**. Il ruolo e l’autorizzazione alla lettura in Discovery sono indipendenti. I collegamenti esistenti conservano il comportamento iniziale di codice applicativo finché non vengono riclassificati.
+Per un repository collegato tramite GitHub, l’amministratore sceglie il ruolo durante l’associazione o dalla scheda dell’applicazione, in **Codice e rilasci → Configura**. Il ruolo e l’autorizzazione alla lettura in Discovery sono indipendenti. I collegamenti esistenti conservano il comportamento iniziale di codice applicativo finché non vengono riclassificati.
 
 | Ruolo | Versioni | Deploy applicativi | Controlli del connettore |
 |---|---|---|---|

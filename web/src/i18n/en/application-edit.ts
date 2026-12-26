@@ -3,8 +3,6 @@ import type { Translation } from "../types";
 import type it from "../it/application-edit";
 
 export default {
-  "application.edit": "Edit",
-  "application.editTitle": "Edit the application",
   "application.rto": "Back up within (RTO)",
   "application.rpo": "Data that can be lost (RPO)",
   "application.rtoHint": "How quickly the application must be available again after an outage.",
@@ -20,14 +18,9 @@ export default {
   "application.origin.third_party": "Third-party",
   "application.originHint":
     "Third-party software (Gitea, Traefik...) is something we run but did not write: views mark it as «Third-party» and it can be isolated or hidden.",
-  "application.hosting": "Hosting",
   "application.hostingHint": "Where it runs: for example on-premise, EU cloud, non-EU cloud, SaaS.",
-  "application.critical": "Supports a critical or important function (DORA)",
-  "application.continuityOnly":
-    "You can change RTO, RPO and the critical function. Code, team, criticality, data and hosting are changed by whoever manages the architecture.",
   "application.save": "Save",
   "application.cancel": "Cancel",
-  "application.saved": "Changes saved.",
   "application.rtoRpo": "RTO / RPO",
   "application.dataToReview": "«{value}»: to review, choose the kinds of data",
   "application.dataNone": "Not stated",

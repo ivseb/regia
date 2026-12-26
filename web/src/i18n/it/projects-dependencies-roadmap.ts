@@ -20,7 +20,6 @@ export default {
   },
   "projects.passo6.request.old": "Report della richiesta, prima del progetto",
 
-  "projects.passo6.app.tab": "Progetti",
   "projects.passo6.app.title": "Progetti che toccano l'applicazione",
   "projects.passo6.app.help":
     "I work package dei progetti che modificano questa applicazione, nel tempo. Due progetti aperti nello stesso periodo sono un conflitto: il team owner riceve un avviso.",

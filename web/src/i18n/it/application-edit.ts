@@ -4,8 +4,6 @@ import type { Source } from "../types";
 
 export default {
   // Blocco «Applicazione» e modulo di modifica
-  "application.edit": "Modifica",
-  "application.editTitle": "Modifica l'applicazione",
   "application.rto": "Ripartire entro (RTO)",
   "application.rpo": "Dati che si possono perdere (RPO)",
   "application.rtoHint": "Entro quanto l'applicazione deve tornare disponibile dopo un'interruzione.",
@@ -21,14 +19,9 @@ export default {
   "application.origin.third_party": "Di terze parti",
   "application.originHint":
     "Il software di terze parti (Gitea, Traefik...) lo gestiamo ma non lo scriviamo: le viste lo segnano con «Di terze parti» e si può isolare o nascondere.",
-  "application.hosting": "Hosting",
   "application.hostingHint": "Dove gira: per esempio on-premise, cloud UE, cloud extra UE, SaaS.",
-  "application.critical": "Supporta una funzione critica o importante (DORA)",
-  "application.continuityOnly":
-    "Puoi cambiare RTO, RPO e funzione critica. Codice, team, criticità, dati e hosting li cambia chi gestisce l'architettura.",
   "application.save": "Salva",
   "application.cancel": "Annulla",
-  "application.saved": "Modifiche salvate.",
   "application.rtoRpo": "RTO / RPO",
   "application.dataToReview": "«{value}»: da rivedere, scegli i tipi di dati",
   "application.dataNone": "Non indicati",

@@ -18,7 +18,6 @@ export default {
   },
   "projects.passo6.request.old": "Request reports, before the project",
 
-  "projects.passo6.app.tab": "Projects",
   "projects.passo6.app.title": "Projects touching this application",
   "projects.passo6.app.help":
     "Work packages of the projects that change this application, over time. Two open projects in the same period are a conflict: the owner team is notified.",

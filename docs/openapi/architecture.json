@@ -2424,6 +2424,9 @@
               "null"
             ]
           },
+          "exposure": {
+            "type": "string"
+          },
           "node": {
             "$ref": "#/components/schemas/Node"
           },
@@ -2455,6 +2458,7 @@
           "dependents",
           "direct_dependents",
           "end_of_support_days",
+          "exposure",
           "node",
           "relation_types",
           "relations",

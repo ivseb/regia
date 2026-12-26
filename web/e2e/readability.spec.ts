@@ -41,6 +41,10 @@ const viste = [
   "/lists/impacts",
   "/lists/assets",
   "/architecture/map?node=ARC-6",
+  "/architecture/map?view=network&node=ARC-6",
+  "/architecture?tab=applications",
+  "/architecture?tab=asset",
+  "/e/ARC-6?tab=security",
 ];
 const dettagli = [
   ["/releases", "devsecops/releases"],

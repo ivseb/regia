@@ -136,7 +136,7 @@ function ApplicationFacts({
     if (!verb || (e.source !== node.id && e.target !== node.id)) return [];
     const out = e.source === node.id;
     const other = byID.get(out ? e.target : e.source);
-    return other ? [{ id: other.id, name: other.name, note: out ? verb.outward_name : verb.inward_name }] : [];
+    return other ? [{ id: other.id, name: other.name, note: out ? verb.inward_name : verb.outward_name }] : [];
   });
   const uses = externals.filter((x) => x.applications.includes(node.id));
   return (

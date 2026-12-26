@@ -17,6 +17,21 @@
 - The applications the new one connects to must already be in the catalogue. In the example: "App mobile clienti" and "Modulo pagamenti".
 - To add a database to a diagram the technology catalogue needs at least one technology of category "database" (the example has PostgreSQL).
 
+## Finding your way in Architecture
+
+The area opens on the **Map**: one box per logical asset, with its applications inside, the lines between those that talk to each other and the external services. Click an application to see what it does, which technologies it runs on, who answers for it and who it talks to; **If it stops, who is affected?** paints in red everything that would feel the stop. Colours can show criticality, the end of support of the technologies, who can reach the application, who answers for it or what you plan to do with it.
+
+Next to it are **Applications** (the list, with the filters that matter, search and groups), **Logical assets** (the products and services the company knows, each with the applications that make it work) and **External services**. The other pages (dependencies, capabilities, diagrams, rationalization, continuity, teams, settings) are under **More views**.
+
+### An application's page
+
+- **Overview**: what it does, which technologies it runs on, linked documentation, what it talks to, what needs fixing, who answers for it and how much it matters. Change each item where you read it, with **Change**.
+- **Work**: projects, requests and incidents touching it now.
+- **Code and releases**: repositories, version in production, pipeline, code quality.
+- **Security and continuity**: vulnerabilities, risks, regulations and recovery times.
+
+On the right, **Right now** sums up in a few lines what the other areas know about the application; each line opens the tab that tells the story. The video was recorded before this reorganisation: the steps are the same, some pages open from a different place.
+
 ## The case
 
 Demo S.p.A. is a bank. It wants to offer customers "Instant payments in the mobile app", shipping with the release "App mobile 3.2.0". The transfers will go through a new component, the "Instant payments gateway".
@@ -32,12 +47,12 @@ Elena registers the gateway, records its dependencies, assesses the impact on th
 **1. Elena opens Architecture.**
 
 - Who: Elena Conti (architect).
-- Where: "Architecture" in the menu, the "Applications" tab in the "Catalogue" group.
-- What: The catalogue table: code, application, owner team, criticality, data, asset, stage. The gateway is not there.
+- Where: "Architecture" in the menu, the "Applications" tab.
+- What: The list of applications: what they do, who answers for them, which technologies they run on, how many others they talk to. The gateway is not there.
 - The map and C4 diagram use applications and relationships from the catalogue.
 - After: Nothing changes yet: this is the starting point.
 
-Under **Capability** open **Ownership and direct coverage matrix**. Find the business function and the applications that directly support it. Under **Applications**, open **Check catalog data** and check any missing owners or dependencies with the teams. Under **Logical assets**, check which applications belong to the same service. If a link is missing on the map, leave the area marked **To assess** on the [request](02-requests.md) until the team confirms the impact.
+Under **More views → Capability** open **Ownership and direct coverage matrix**. Find the business function and the applications that directly support it. Under **Applications**, open **Check catalog data** and check any missing owners or dependencies with the teams. Under **Logical assets**, check which applications belong to the same service. If a link is missing on the map, leave the area marked **To assess** on the [request](02-requests.md) until the team confirms the impact.
 
 **2. She presses "New application".**
 
@@ -80,7 +95,7 @@ The catalogue holds what runs on your side. What runs elsewhere is in the **Exte
 **6. She opens "Dependencies" and presses "New dependency".**
 
 - Who: Elena.
-- Where: The "Dependencies" tab in the "Analysis" group, then "New dependency".
+- Where: "More views" → "Dependencies", then "New dependency". You can also add a link from the application's page, under "What it talks to".
 - What: A form opens with Source, Relation and Target.
 - Why: A dependency says who uses whom: the impact analysis follows that direction.
 - After: Nothing yet.
@@ -106,7 +121,7 @@ The catalogue holds what runs on your side. What runs elsewhere is in the **Exte
 **9. She looks for the gateway on the map.**
 
 - Who: Elena.
-- Where: The "Map" tab, the "Find" field (type the name and press Enter).
+- Where: The "Map" tab, "Full network, with capabilities and suppliers" among the other actions, the "Find" field (type the name and press Enter).
 - What: She types "Instant payments gateway".
 - Why: The map shows the whole catalogue: searching takes you straight to the item you care about.
 - After: The gateway is highlighted and the "Impact analysis" panel opens.
@@ -132,7 +147,7 @@ The catalogue holds what runs on your side. What runs elsewhere is in the **Exte
 **12. She opens "Diagrams" and picks the application.**
 
 - Who: Elena.
-- Where: The "Diagrams" tab, the "Generate from an application or an asset" form.
+- Where: "More views" → "Diagrams", the "Generate from an application or an asset" form.
 - What: Application or asset: "Instant payments gateway". Level: "Container".
 - Why: "Container" shows the application's services and databases; "Context" the systems it exchanges data with; "Components" is generated from a logical asset.
 - After: A level that is not allowed is disabled and says why.

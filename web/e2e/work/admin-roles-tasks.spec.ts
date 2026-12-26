@@ -87,12 +87,13 @@ test("senza ruolo Tester: piano e cicli dicono quale ruolo serve e chi lo conced
   await expect(cicli).toContainText("Admin Demo");
 });
 
-test("architetto: Architettura parte dalle applicazioni; le dipendenze del lavoro stanno a parte e dicono cosa sono", async ({
+test("architetto: Architettura parte dalla mappa; le dipendenze del lavoro stanno a parte e dicono cosa sono", async ({
   page,
 }) => {
   await login(page, "arch");
   await page.goto("/architecture");
-  await expect(page.getByRole("tab", { name: "Applicazioni" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Mappa" })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "Applicazioni" }).click();
   await expect(page.getByRole("button", { name: "Nuova applicazione" })).toBeVisible();
   // La scheda degli asset si apre ancora dall'indirizzo.
   await page.goto("/architecture?tab=asset");
@@ -130,17 +131,17 @@ test("continuità: la scheda dell'applicazione mostra le capability con la BIA, 
 
   await login(page, "admin");
   // Un'applicazione dei dati demo: la capability con la BIA approvata e il link per aprirla.
-  await page.goto(`/e/${pay.key}`);
-  const servite = page.getByRole("tabpanel", { name: "Sintesi" }).getByTestId("continuita-capability");
+  await page.goto(`/e/${pay.key}?tab=security`);
+  const servite = page.getByRole("tabpanel", { name: "Sicurezza e continuità" }).getByTestId("continuita-capability");
   await expect(servite).toContainText("Capability servite e la loro BIA");
   const bonifici = servite.getByRole("listitem").filter({ hasText: "Bonifici e giroconti" });
   await expect(bonifici).toContainText("Approvata");
   await expect(bonifici.getByRole("link", { name: "Apri" })).toBeVisible();
 
   // Un'applicazione nuova: la capability senza BIA si avvia da qui.
-  await page.goto(`/e/${app.key}`);
+  await page.goto(`/e/${app.key}?tab=security`);
   const riga = page
-    .getByRole("tabpanel", { name: "Sintesi" })
+    .getByRole("tabpanel", { name: "Sicurezza e continuità" })
     .getByTestId("continuita-capability")
     .getByRole("listitem")
     .filter({ hasText: capName });

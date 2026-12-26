@@ -35,13 +35,13 @@ import { useBoxPlaces } from "./useBoxPlaces";
 
 const CRIT_RANK: Record<string, number> = { low: 1, medium: 2, high: 3, critical: 4 };
 
-export function Landscape({ graph, focus }: { graph: Graph; focus?: string }) {
+export function Landscape({ graph, focus, stop }: { graph: Graph; focus?: string; stop?: boolean }) {
   const t = useT();
   const me = useMe().data;
   const [tone, setTone] = useState<Tone>("criticality");
   const [filters, setFilters] = useState<MapFilters>(NO_FILTERS);
   const [selected, setSelected] = useState<string | null>(null);
-  const [tracing, setTracing] = useState(false);
+  const [tracing, setTracing] = useState(!!stop);
   const [full, setFull] = useState(false);
   const narrow = useNarrow();
   const about = useQuery({ queryKey: ["ea", "landscape"], queryFn: eaApi.landscape, staleTime: 30_000 });

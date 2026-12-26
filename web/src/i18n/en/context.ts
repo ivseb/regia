@@ -119,14 +119,7 @@ export default {
   "context.pipeline.adherence_pointer":
     'The observed pipelines are shown service by service in each application\'s "Services and releases" tab, "Services\' pipelines" section.',
 
-  "context.app.titolo": "Context",
-  "context.app.aiuto": "Find the application's source code, services and versions here. Pipelines update release data.",
-  "context.app.descrizione": "Description",
-  "context.app.no_description": "No description.",
-  "context.app.team": "Owner team",
-  "context.app.no_team": "No owner team.",
-  "context.app.criticita": "Criticality",
-  "context.app.dati": "Data",
+  "context.app.titolo": "Where the code comes from",
   "context.app.repository": "Repositories",
   "context.app.no_repository": "No linked repositories.",
   "context.app.ramo": "branch {ramo}",
@@ -141,10 +134,4 @@ export default {
   "context.app.produzione": "In production",
   "context.app.no_production": "No version seen in production.",
   "context.app.production_value": "{servizio} {versione} in {ambiente} since {quando}",
-  "context.app.vulnerabilita": "Open vulnerabilities",
-  "context.app.vuln_critiche": { one: "{count} critical", other: "{count} critical" },
-  "context.app.vuln_alte": { one: "{count} high", other: "{count} high" },
-  "context.app.vuln_nessuna": "No critical or high vulnerability open.",
-  "context.app.vuln_vedi": "See the vulnerabilities",
-  "context.app.see_production": "Services and releases",
 } satisfies Source;

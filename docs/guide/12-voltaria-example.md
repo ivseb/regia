@@ -41,7 +41,7 @@ Le persone del caso:
 
 Prima delle richieste viene il catalogo: su che cosa lavora l'azienda. Voltaria ha caricato da un file CSV le sue quindici applicazioni, ognuna con il team che la possiede, la criticità e il tipo di dati che tratta. Otto sono segnate come funzioni critiche. Da qui in poi ogni richiesta, rilascio, incidente e rischio dice *quale* applicazione tocca, e Regia sa di chi è.
 
-![Il catalogo delle applicazioni di Voltaria: codice, team, criticità, dati, fase](img/voltaria/applications.jpg)
+![Il catalogo delle applicazioni di Voltaria: che cosa fanno, chi ne risponde, con che tecnologie girano](img/voltaria/applications.jpg)
 
 Approfondimento: [capitolo 9, Architettura](09-architecture.md).
 
