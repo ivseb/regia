@@ -13,7 +13,7 @@
 # Senza pgvector lo schema funziona lo stesso (la tabella degli embedding nasce solo se
 # l'estensione è disponibile) e la ricerca semantica resta spenta.
 
-ARG ALPINE_VERSION=3.24
+ARG ALPINE_VERSION=3.25
 
 FROM node:24-alpine AS web
 WORKDIR /src/web
@@ -24,7 +24,7 @@ COPY web/ ./
 COPY scripts/check-contrast.mjs scripts/gen-i18n.mjs /src/scripts/
 RUN pnpm build
 
-FROM golang:1.26-alpine AS go
+FROM golang:1.27-alpine AS go
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
