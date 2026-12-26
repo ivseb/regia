@@ -189,6 +189,7 @@ GET /api/v1/architecture/diagrams	architecture	inTenant	tenant-actor
 GET /api/v1/architecture/diagrams/{id}	architecture	inTenant	tenant-actor
 GET /api/v1/architecture/graph	architecture	inTenant	tenant-actor
 GET /api/v1/architecture/impact/{ref}	architecture	inTenant	tenant-actor
+GET /api/v1/architecture/landscape	architecture	inTenant	tenant-actor
 GET /api/v1/architecture/profile/{ref}	architecture	inTenant	tenant-actor
 GET /api/v1/architecture/rationalization	architecture	inTenant	tenant-actor
 GET /api/v1/architecture/related-diagrams/{ref}	architecture	inTenant	tenant-actor

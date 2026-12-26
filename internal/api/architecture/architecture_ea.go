@@ -32,6 +32,7 @@ func (s *Server) eaRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PATCH "+base+"/relations/{id}", shared.InTenant(s.eaUpdateRelation))
 	mux.HandleFunc("DELETE "+base+"/relations/{id}", shared.InTenant(s.eaDeleteRelation))
 	mux.HandleFunc("GET "+base+"/graph", shared.InTenant(s.eaGraph))
+	mux.HandleFunc("GET "+base+"/landscape", shared.InTenant(s.eaLandscape))
 	mux.HandleFunc("GET "+base+"/impact/{ref}", shared.InTenant(s.eaImpact))
 	mux.HandleFunc("GET "+base+"/profile/{ref}", shared.InTenant(s.eaProfile))
 	mux.HandleFunc("PUT "+base+"/applications/{ref}/time", shared.InTenant(s.eaSetTime))
@@ -203,6 +204,14 @@ func (s *Server) eaDeleteRelation(w http.ResponseWriter, r *http.Request, p *aut
 func (s *Server) eaGraph(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*architecture.Graph, error) {
 		return s.Architecture.Graph(r.Context(), tx, shared.ActorOf(r, p))
+	})
+}
+
+// eaLandscape descrive le applicazioni della mappa: che cosa fanno, con quali tecnologie e chi ne risponde.
+func (s *Server) eaLandscape(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		items, err := s.Architecture.Landscape(r.Context(), tx, shared.ActorOf(r, p))
+		return itemsResponse[architecture.LandscapeApp]{Items: items}, err
 	})
 }
 
