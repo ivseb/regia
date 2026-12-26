@@ -19,7 +19,7 @@
 
 ## Orientarsi in Architettura
 
-L'area si apre sulla **Mappa**: un riquadro per ogni asset logico, dentro le applicazioni che lo compongono, le linee fra chi parla con chi e i servizi esterni. Un clic su un'applicazione dice che cosa fa, con che tecnologie gira, chi ne risponde e con chi parla; **Se si ferma, chi ne risente?** colora in rosso chi subirebbe il fermo. I colori possono mostrare la criticità, la fine del supporto delle tecnologie, chi raggiunge l'applicazione, chi ne risponde o che cosa se ne vuole fare.
+L'area si apre sulla **Mappa**: un riquadro per ogni asset logico, dentro le applicazioni che lo compongono, le linee fra chi parla con chi e i servizi esterni. Un clic su un'applicazione dice che cosa fa, con che tecnologie gira, chi ne risponde e con chi parla; **Se si ferma, chi ne risente?** colora in rosso chi subirebbe il fermo. I colori possono mostrare la criticità, la fine del supporto delle tecnologie, chi raggiunge l'applicazione, chi ne risponde o che cosa se ne vuole fare. Con più di 150 applicazioni le linee si vedono solo per quella scelta: cercala con **Trova** e la mappa ci si avvicina. Se le applicazioni senza asset logico sono molte, i riquadri si dividono per team.
 
 Accanto ci sono **Applicazioni** (l'elenco, con i filtri che contano, la ricerca e i gruppi), **Asset logici** (i prodotti e i servizi che l'azienda conosce, ognuno con le applicazioni che lo fanno funzionare) e **Servizi esterni**. Le altre pagine (dipendenze, capability, diagrammi, razionalizzazione, continuità, team, impostazioni) stanno in **Altre viste**.
 

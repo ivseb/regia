@@ -5,6 +5,9 @@ import type it from "../it/ea-landscape";
 export default {
   "ea.landscape.shared": "Shared",
   "ea.landscape.ungrouped": "No logical asset",
+  "ea.landscape.ungroupedOf": "{team} · no logical asset",
+  "ea.landscape.crowded":
+    "With {apps} applications the arrows would cover everything: pick one to see who it talks to, or use the filters.",
   "ea.landscape.label": "Map: {apps} applications and {links} links. Choose a box to learn more.",
   "ea.landscape.boxLabel": {
     one: "Logical asset {name}, {count} application",

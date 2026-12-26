@@ -81,12 +81,15 @@ export const LinkLayer = memo(function LinkLayer({
   selected,
   hit,
   continuity,
+  crowded,
 }: {
   links: MapLink[];
   positions: Map<string, Pos>;
   selected: string | null;
   hit: Map<string, number> | null;
   continuity?: ContinuityGraph;
+  /** Con molte schede restano le sole frecce in evidenza. */
+  crowded: boolean;
 }) {
   const slow = incoherentPairs(continuity);
   const paths = new Map<string, string[]>();
@@ -105,8 +108,11 @@ export const LinkLayer = memo(function LinkLayer({
             : hit || (selected && positions.has(selected))
               ? "faint"
               : "plain";
+    if (crowded && (tone === "faint" || tone === "plain")) continue;
     const key = `${tone}|${l.external ? "ext" : ""}`;
-    paths.set(key, [...(paths.get(key) ?? []), link(a, b)]);
+    const list = paths.get(key);
+    if (list) list.push(link(a, b));
+    else paths.set(key, [link(a, b)]);
   }
   const look: Record<string, string> = {
     danger: "stroke-danger",

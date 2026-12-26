@@ -17,6 +17,10 @@ const COLUMN_GAP = 104;
 export const SHARED = "_shared";
 export const UNGROUPED = "_ungrouped";
 export const EXTERNAL = "_external";
+/** Oltre questo numero le applicazioni senza asset si dividono per team: un riquadro solo sarebbe un muro. */
+const SPLIT_ABOVE = 30;
+/** Oltre questo numero di schede le frecce tutte insieme coprono la mappa: si vedono quelle di ciò che si sceglie. */
+export const CROWDED_ABOVE = 150;
 
 export type Box = { id: string; name: string; kind: "asset" | "shared" | "ungrouped" | "external"; apps: GraphNode[] };
 export type PlacedBox = Box & { x: number; y: number; w: number; h: number; columns: number };
@@ -53,7 +57,7 @@ export function homeOf(memberships: { id: string; relation: string }[] | undefin
 export function groupBoxes(
   graph: Pick<Graph, "nodes" | "edges">,
   visible: (n: GraphNode) => boolean,
-  names: { shared: string; ungrouped: string },
+  names: { shared: string; ungrouped: string; ungroupedOf: (team: string) => string },
   keepEmpty = true,
 ): Box[] {
   const members = membership(graph);
@@ -70,7 +74,20 @@ export function groupBoxes(
   const list = [...boxes.values()].filter((b) => keepEmpty || b.apps.length > 0);
   for (const b of [...list, shared, alone]) b.apps.sort((a, c) => a.name.localeCompare(c.name));
   list.sort((a, b) => a.name.localeCompare(b.name));
-  return [...list, ...(shared.apps.length ? [shared] : []), ...(alone.apps.length ? [alone] : [])];
+  return [...list, ...(shared.apps.length ? [shared] : []), ...byTeam(alone, names.ungroupedOf)];
+}
+
+/** Le applicazioni senza asset: un riquadro finché sono poche, poi uno per team e uno per quelle senza team. */
+function byTeam(alone: Box, name: (team: string) => string): Box[] {
+  if (alone.apps.length <= SPLIT_ABOVE) return alone.apps.length ? [alone] : [];
+  const out = new Map<string, Box>();
+  for (const n of alone.apps) {
+    const id = n.team_id ? `${UNGROUPED}:${n.team_id}` : UNGROUPED;
+    const box = out.get(id) ?? { ...alone, id, name: n.team_id && n.team ? name(n.team) : alone.name, apps: [] };
+    box.apps.push(n);
+    out.set(id, box);
+  }
+  return [...out.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
 function size(b: Pick<Box, "kind" | "apps">): { w: number; h: number; columns: number } {

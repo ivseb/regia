@@ -18,6 +18,7 @@ import { BOX, BoxLayer, CardLayer, LinkLayer } from "./LandscapeLayers";
 import {
   CARD_H,
   CARD_W,
+  CROWDED_ABOVE,
   affected,
   cardPositions,
   externalBox,
@@ -33,6 +34,8 @@ import { LandscapeToolbar, NO_FILTERS, type MapFilters } from "./LandscapeToolba
 import type { Tone } from "./landscapeTone";
 import { useBoxPlaces } from "./useBoxPlaces";
 
+/** Sotto questo ingrandimento i nomi delle schede non si leggono. */
+const UNREADABLE = 0.4;
 const CRIT_RANK: Record<string, number> = { low: 1, medium: 2, high: 3, critical: 4 };
 
 export function Landscape({ graph, focus, stop }: { graph: Graph; focus?: string; stop?: boolean }) {
@@ -74,7 +77,11 @@ export function Landscape({ graph, focus, stop }: { graph: Graph; focus?: string
       (!filters.critical || !!n.dora) &&
       n.state_category !== "done" &&
       !info.get(n.id)?.joined;
-    const names = { shared: t("ea.landscape.shared"), ungrouped: t("ea.landscape.ungrouped") };
+    const names = {
+      shared: t("ea.landscape.shared"),
+      ungrouped: t("ea.landscape.ungrouped"),
+      ungroupedOf: (team: string) => t("ea.landscape.ungroupedOf", { team }),
+    };
     const own = groupBoxes(graph, visible, names, !narrowed);
     const apps = new Set(own.flatMap((b) => b.apps.map((a) => a.id)));
     const outside = filters.externals ? externalBox(externals, apps, t("externals.title")) : null;
@@ -117,7 +124,7 @@ export function Landscape({ graph, focus, stop }: { graph: Graph; focus?: string
     onDrag: (id, p, phase) => places.move(id.slice(BOX.length), p, phase === "end"),
   });
   const { view, svgRef, center, fit } = vp;
-  /** Sceglie un elemento e sposta la vista solo se è fuori dallo schermo. */
+  /** Sceglie un elemento e sposta la vista solo se è fuori dallo schermo o illeggibile. */
   const choose = useCallback(
     (id: string | null) => {
       setSelected(id);
@@ -127,7 +134,8 @@ export function Landscape({ graph, focus, stop }: { graph: Graph; focus?: string
       const v = view.current;
       const x = p.x * v.k + v.x;
       const y = p.y * v.k + v.y;
-      if (x < 40 || y < 40 || x > r.width - 40 || y > r.height - 40) center(p, 0.75);
+      // Da molto lontano le schede sono rettangoli vuoti: ci si avvicina a quella scelta.
+      if (v.k < UNREADABLE || x < 40 || y < 40 || x > r.width - 40 || y > r.height - 40) center(p, 0.75);
     },
     [place, svgRef, view, center],
   );
@@ -194,6 +202,7 @@ export function Landscape({ graph, focus, stop }: { graph: Graph; focus?: string
   };
 
   const drawn = [...cards.keys()].filter((id) => byID.has(id));
+  const crowded = drawn.length > CROWDED_ABOVE;
   return (
     <div className={full ? "fixed inset-0 z-50 flex flex-col bg-bg" : "flex min-w-0 flex-col"} data-testid="landscape">
       <LandscapeToolbar
@@ -207,6 +216,11 @@ export function Landscape({ graph, focus, stop }: { graph: Graph; focus?: string
         onFind={find}
         more={<MapActions vp={vp} cards={cards} drawn={drawn} onTidy={places.moved ? places.reset : undefined} />}
       />
+      {crowded && links.length > 0 && (
+        <p className="m-0 px-4 pb-2 text-[12.5px] text-muted md:px-7" data-testid="map-crowded">
+          {t("ea.landscape.crowded", { apps: drawn.length })}
+        </p>
+      )}
       <ErrorNote error={about.error ?? (filters.continuity ? cont.error : null)} />
       <div
         ref={stage}
@@ -230,6 +244,7 @@ export function Landscape({ graph, focus, stop }: { graph: Graph; focus?: string
                 selected={selected}
                 hit={hit}
                 continuity={filters.continuity ? cont.data : undefined}
+                crowded={crowded}
               />
               <CardLayer
                 boxes={places.boxes}

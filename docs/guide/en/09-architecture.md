@@ -19,7 +19,7 @@
 
 ## Finding your way in Architecture
 
-The area opens on the **Map**: one box per logical asset, with its applications inside, the lines between those that talk to each other and the external services. Click an application to see what it does, which technologies it runs on, who answers for it and who it talks to; **If it stops, who is affected?** paints in red everything that would feel the stop. Colours can show criticality, the end of support of the technologies, who can reach the application, who answers for it or what you plan to do with it.
+The area opens on the **Map**: one box per logical asset, with its applications inside, the lines between those that talk to each other and the external services. Click an application to see what it does, which technologies it runs on, who answers for it and who it talks to; **If it stops, who is affected?** paints in red everything that would feel the stop. Colours can show criticality, the end of support of the technologies, who can reach the application, who answers for it or what you plan to do with it. With more than 150 applications, lines appear only for the one you pick: look for it with **Find** and the map zooms in on it. When many applications have no logical asset, their boxes are split by team.
 
 Next to it are **Applications** (the list, with the filters that matter, search and groups), **Logical assets** (the products and services the company knows, each with the applications that make it work) and **External services**. The other pages (dependencies, capabilities, diagrams, rationalization, continuity, teams, settings) are under **More views**.
 

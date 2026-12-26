@@ -35,7 +35,7 @@ const edge = (source: string, target: string, type = "composed_of"): GraphEdge =
   source,
   target,
 });
-const names = { shared: "In comune", ungrouped: "Senza asset" };
+const names = { shared: "In comune", ungrouped: "Senza asset", ungroupedOf: (team: string) => `${team} · senza asset` };
 const homes = (nodes: GraphNode[], edges: GraphEdge[]) =>
   new Map(groupBoxes({ nodes, edges }, () => true, names).flatMap((b) => b.apps.map((a) => [a.id, b.id])));
 
@@ -63,6 +63,29 @@ test("no application is lost and empty assets stay visible unless filtered", () 
   assert.equal(all.flatMap((b) => b.apps).length, 2);
   assert.ok(all.some((b) => b.id === "empty"));
   assert.ok(!groupBoxes(g, (n) => n.id === "x", names, false).some((b) => b.id === "empty"));
+});
+
+test("many applications without an asset split by team, and none is lost", () => {
+  const some = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      ...node(`a${i}`),
+      ...(i % 3 ? { team_id: `t${i % 3}`, team: `Team ${i % 3}` } : {}),
+    }));
+  const few = groupBoxes({ nodes: some(30), edges: [] }, () => true, names);
+  assert.deepEqual(
+    few.map((b) => b.id),
+    [UNGROUPED],
+  );
+  const many = groupBoxes({ nodes: some(90), edges: [] }, () => true, names);
+  assert.deepEqual(
+    many.map((b) => [b.name, b.apps.length]),
+    [
+      ["Senza asset", 30],
+      ["Team 1 · senza asset", 30],
+      ["Team 2 · senza asset", 30],
+    ],
+  );
+  assert.equal(new Set(many.map((b) => b.id)).size, 3, "ogni riquadro ha il suo identificativo");
 });
 
 test("boxes and cards never overlap, even in a large catalogue", () => {

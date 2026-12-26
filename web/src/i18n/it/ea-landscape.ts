@@ -4,6 +4,9 @@ import type { Source } from "../types";
 export default {
   "ea.landscape.shared": "In comune",
   "ea.landscape.ungrouped": "Senza asset logico",
+  "ea.landscape.ungroupedOf": "{team} · senza asset logico",
+  "ea.landscape.crowded":
+    "Con {apps} applicazioni le frecce coprirebbero tutto: scegline una per vedere con chi parla, o usa i filtri.",
   "ea.landscape.label": "Mappa: {apps} applicazioni e {links} collegamenti. Scegli un riquadro per sapere di più.",
   "ea.landscape.boxLabel": {
     one: "Asset logico {name}, {count} applicazione",

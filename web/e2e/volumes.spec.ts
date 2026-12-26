@@ -91,7 +91,13 @@ for (const path of [
     await page.goto(path, { waitUntil: "domcontentloaded" });
     // I rilasci in corso sono divisi per chi deve muoversi e ne aprono cinquanta per volta; le altre pagine hanno le pagine.
     const more = page.getByTestId("turn-approve").getByRole("button", { name: /^Mostra altri 50 di \d+$/ });
-    const ready = path === "/releases" ? more : page.locator('[data-testid="page-controls"]:visible').first();
+    // La mappa di Architettura non ha pagine: è pronta quando avverte che con tante applicazioni le frecce si vedono a richiesta.
+    const ready =
+      path === "/releases"
+        ? more
+        : path === "/architecture"
+          ? page.getByTestId("map-crowded")
+          : page.locator('[data-testid="page-controls"]:visible').first();
     await expect(ready).toBeVisible({ timeout: 30000 });
     await page.waitForLoadState("networkidle");
     if (path === "/releases") {
@@ -116,6 +122,18 @@ for (const path of [
     expect(errors).toEqual([]);
   });
 }
+
+test("con centinaia di applicazioni la mappa mostra le frecce della sola applicazione scelta", async ({ page }) => {
+  await page.goto("/architecture");
+  await expect(page.getByTestId("map-crowded")).toBeVisible({ timeout: 30000 });
+  const arrows = page.locator('[data-testid="landscape"] path[marker-end]');
+  await expect(arrows).toHaveCount(0);
+  await page.getByLabel("Trova", { exact: true }).fill("Data warehouse");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("map-panel")).toContainText("Data warehouse");
+  await expect(arrows).not.toHaveCount(0);
+  expect(await arrows.count()).toBeLessThan(100);
+});
 
 test("la sintesi applicativa mantiene i conteggi del cruscotto", async ({ page }) => {
   const key = "ARC-100499";
