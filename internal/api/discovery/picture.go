@@ -20,8 +20,8 @@ import (
 )
 
 const (
-	// pictureRunes è quanto testo si guarda insieme, circa 35 mila token: come per una domanda.
-	pictureRunes = 120000
+	// pictureRunes è quanto testo si guarda insieme, circa 45 mila token: bastano per i punti di una sessantina di riunioni.
+	pictureRunes = 160000
 	pictureTime  = 30 * time.Minute
 	// pictureTries: dopo due interruzioni del servizio si chiude, altrimenti resterebbe in corso per sempre.
 	pictureTries = 2
@@ -207,6 +207,7 @@ func (r *pictureRun) choose(sources []dsc.AssistantSource, found []dsc.Suggestio
 			points[g.SourceID] = append(points[g.SourceID], dai.PicturePoint{Text: strings.TrimSuffix(text, "."), Quote: g.Quote, Moment: g.Moment})
 		}
 	}
+	short := fitPoints(points)
 	size := map[string]int{}
 	total := 0
 	for _, src := range sources {
@@ -218,7 +219,7 @@ func (r *pictureRun) choose(sources []dsc.AssistantSource, found []dsc.Suggestio
 		for _, src := range sources {
 			whole[src.ID] = true
 		}
-	} else {
+	} else if !short {
 		whole = fullTexts(sources, points, size)
 	}
 	for _, src := range sources {
@@ -230,7 +231,7 @@ func (r *pictureRun) choose(sources []dsc.AssistantSource, found []dsc.Suggestio
 		case whole[src.ID]:
 			text.Body = src.Body
 		case len(points[src.ID]) > 0:
-			text.Points = points[src.ID]
+			text.Points, text.Short = points[src.ID], short
 		default:
 			r.skipped = append(r.skipped, src.ID)
 			continue
@@ -238,6 +239,39 @@ func (r *pictureRun) choose(sources []dsc.AssistantSource, found []dsc.Suggestio
 		r.in.Texts = append(r.in.Texts, text)
 		r.refs = append(r.refs, src)
 	}
+}
+
+// fitPoints fa stare i punti di tutte le fonti nello spazio, togliendo prima le parole esatte, che servono solo a chi
+// controlla, e poi gli ultimi punti delle fonti che ne hanno di più: nessuna fonte resta fuori perché le altre sono lunghe.
+func fitPoints(points map[string][]dai.PicturePoint) (short bool) {
+	cost := func(short bool) (n int) {
+		for _, list := range points {
+			for _, p := range list {
+				n += len([]rune(p.Text))
+				if !short {
+					n += len([]rune(p.Quote))
+				}
+			}
+		}
+		return n
+	}
+	if cost(false) <= pictureRunes {
+		return false
+	}
+	for most := longest(points); most > 1 && cost(true) > pictureRunes; most-- {
+		for id, list := range points {
+			points[id] = list[:min(len(list), most-1)]
+		}
+	}
+	return true
+}
+
+func longest(points map[string][]dai.PicturePoint) int {
+	n := 0
+	for _, list := range points {
+		n = max(n, len(list))
+	}
+	return n
 }
 
 // fullTexts sceglie i testi da mandare interi nello spazio che i passaggi lasciano libero.

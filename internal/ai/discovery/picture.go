@@ -16,6 +16,8 @@ import (
 type PictureText struct {
 	Title, Body string
 	Points      []PicturePoint
+	// Short: dei punti si manda solo la frase; le parole esatte restano per chi controlla la citazione.
+	Short bool
 }
 
 // PicturePoint è un punto già ricavato da una fonte, con le parole esatte da cui viene.
@@ -195,7 +197,10 @@ func pictureText(in PictureInput) (text string, lines pictureLines, codes map[st
 		for j, r := range rows {
 			line := r.Quote
 			if j < len(t.Points) && t.Body == "" {
-				line = t.Points[j].Text + " — «" + r.Quote + "»"
+				line = t.Points[j].Text
+				if !t.Short {
+					line += " — «" + r.Quote + "»"
+				}
 			}
 			fmt.Fprintf(&b, "%d.%d: %s\n", i+1, j+1, line)
 			rows[j].Text = i
