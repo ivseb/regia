@@ -152,6 +152,11 @@ export default {
   "ea.dependencies.catCapability": "capability",
   "ea.dependencies.catComposition": "composition",
   "ea.dependencies.yes": "yes",
+  "ea.dependencies.class.public": "public data",
+  "ea.dependencies.class.internal": "internal data",
+  "ea.dependencies.class.confidential": "confidential data",
+  "ea.dependencies.class.personal": "personal data",
+  "ea.dependencies.class.special": "special category data",
   "ea.dependencies.no": "no",
   "ea.dependencies.title": "Dependencies between applications",
   "ea.dependencies.intro":

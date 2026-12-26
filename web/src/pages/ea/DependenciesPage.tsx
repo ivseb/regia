@@ -41,9 +41,14 @@ const CATEGORIES = {
   },
 } as Record<string, string>;
 
+/** I valori di sistema della classificazione: si salvano in inglese, si leggono nella lingua di chi guarda. */
+const CLASSES = ["public", "internal", "confidential", "personal", "special"] as const;
+type Class = (typeof CLASSES)[number];
+
 export function attrLabel(f: AttrField, v: unknown): string {
   if (v === undefined || v === null || v === "") return "";
   if (f.key === "criticality" && typeof v === "string") return CRITICALITY[v] ?? v;
+  if (f.key === "classification" && CLASSES.includes(v as Class)) return tr(`ea.dependencies.class.${v as Class}`);
   if (typeof v === "boolean") return v ? tr("ea.dependencies.yes") : tr("ea.dependencies.no");
   return String(v);
 }
@@ -373,7 +378,7 @@ export function AttrInputs({
                 <option value="">—</option>
                 {f.values?.map((o) => (
                   <option key={o} value={o}>
-                    {f.key === "criticality" ? (CRITICALITY[o] ?? o) : o}
+                    {attrLabel(f, o)}
                   </option>
                 ))}
               </Select>
@@ -399,7 +404,7 @@ export function AttrInputs({
                 {f.values?.length ? (
                   <datalist id={`${idPrefix}-${f.key}`}>
                     {f.values.map((o) => (
-                      <option key={o} value={o} />
+                      <option key={o} value={o} label={attrLabel(f, o)} />
                     ))}
                   </datalist>
                 ) : null}

@@ -37,6 +37,9 @@ test.describe("Pagina dell'applicazione", () => {
     const talks = page.getByTestId("application-talks");
     for (const name of ["Portale web clienti", "Reportistica direzionale", "Archivio dei documenti"])
       await expect(talks.getByRole("link", { name, exact: true })).toBeVisible();
+    await expect(talks.getByRole("listitem").first()).toContainText(
+      "chiama le API di · criticità media · dati personali",
+    );
     await expect(fact(page, "assets")).toContainText("Sinistri");
     await photo(page, "scheda");
 

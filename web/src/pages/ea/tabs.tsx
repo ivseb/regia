@@ -111,7 +111,7 @@ export function AreaTabs({
           </div>
         </TabRail>
       </div>
-      <Altro testId="area-altro" quieto className="-mt-1.5 shrink-0" text={t("ea.landscape.moreViews")}>
+      <Altro testId="area-altro" quieto className="mt-0.5 shrink-0" text={t("ea.landscape.moreViews")}>
         {others.map((p) => (
           <Link key={p.id} to={p.to} search={p.search ?? {}} data-testid={`area-${p.id}`}>
             {t(p.label)}

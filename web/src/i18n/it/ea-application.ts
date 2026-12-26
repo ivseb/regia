@@ -26,6 +26,7 @@ export default {
   "ea.application.talks.users": "Chi la usa",
   "ea.application.talks.uses": "Che cosa usa",
   "ea.application.talks.nobody": "Nessuno, per quanto si sa.",
+  "ea.application.talks.nothing": "Niente, per quanto si sa.",
   "ea.application.talks.add": "Aggiungi un collegamento",
   "ea.application.talks.remove": "Togli il collegamento con {name}",
   "ea.application.talks.draw": "Fai un disegno C4 da questi collegamenti",

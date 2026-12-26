@@ -99,14 +99,20 @@ function Side({
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <h3 className="label m-0">{title}</h3>
-      {items.length === 0 && <p className="m-0 text-muted">{t("ea.application.talks.nobody")}</p>}
+      {items.length === 0 && (
+        <p className="m-0 text-muted">{t(inward ? "ea.application.talks.nobody" : "ea.application.talks.nothing")}</p>
+      )}
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
         {shown.map((r) => {
           const [key, name] = inward ? [r.source_key, r.source_name] : [r.target_key, r.target_name];
           const type = types.get(r.type);
           // Il soggetto è chi sta nel riquadro: «Portale clienti: chiama le API di», «Archivio: espone API a».
           const verb = (inward ? type?.outward_name : type?.inward_name) ?? r.type_name;
-          const facts = (type?.attrs_schema?.fields ?? []).map((f) => attrLabel(f, r.attrs[f.key])).filter(Boolean);
+          const facts = (type?.attrs_schema?.fields ?? []).flatMap((f) => {
+            const value = attrLabel(f, r.attrs[f.key]);
+            // «media» da sola non dice di che cosa: la criticità porta il suo nome.
+            return !value ? [] : f.key === "criticality" ? [`${f.name.toLowerCase()} ${value}`] : [value];
+          });
           return (
             <li key={r.id} className="flex min-w-0 items-start gap-2 border border-hair px-2.5 py-1.5">
               <span className="flex min-w-0 flex-1 flex-col">

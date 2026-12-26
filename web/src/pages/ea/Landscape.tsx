@@ -160,7 +160,8 @@ export function Landscape({ graph, focus, stop }: { graph: Graph; focus?: string
     const n = f && graph.nodes.find((x) => x.key.toLowerCase() === f || x.id === f || x.code?.toLowerCase() === f);
     if (!n) return;
     setSelected(n.id);
-    const p = place(n.id);
+    // Di un fermo contano gli effetti, che possono essere lontani: si resta sulla mappa intera.
+    const p = stop ? null : place(n.id);
     if (p) center(p, 0.9);
     // Solo all'arrivo con il parametro: dopo la vista è di chi guarda.
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -66,6 +66,7 @@ export async function seedCatalog(
       type: "calls_api",
       source: ids[source],
       target: ids[target],
+      attrs: target === "GS" ? { criticality: "medium", classification: "personal" } : {},
     });
   const sms = await call<{ id: string }>(req, "POST", "/api/v1/external-services", {
     name: "Invio degli SMS",

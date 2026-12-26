@@ -79,6 +79,8 @@ test.describe("Mappa di Architettura", () => {
     await page.goto(`/architecture/map?node=${keys.CANALI}`);
     await expect(panel(page)).toContainText("Lo compongono 3 applicazioni");
     await expect(panel(page)).toContainText("in comune con altri asset");
+    // I servizi esterni arrivano con una lettura a parte: si cercano quando sono sulla mappa.
+    await expect(page.getByRole("button", { name: "Servizio esterno Invio degli SMS" })).toBeVisible();
     await page.getByLabel("Trova", { exact: true }).fill("sms");
     await page.keyboard.press("Enter");
     await expect(panel(page)).toContainText("Lo usa 1 applicazione");

@@ -849,7 +849,7 @@ export function ApplicationCompliance({ appKey }: { appKey: string }) {
       {s?.frameworks.map((f) => (
         <div key={f.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-hair py-1.5">
           <FrameworkTag k={f.key} />
-          <span className="min-w-0 flex-1">{f.name}</span>
+          <span className="min-w-[60%] flex-1 sm:min-w-0">{f.name}</span>
           <CoverageMark status={f.worst} />
           <CoverageBar c={f} />
         </div>
