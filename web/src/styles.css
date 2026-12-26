@@ -955,3 +955,10 @@ html[data-simula] body {
     padding-bottom: 144px;
   }
 }
+
+/* Mappa a riquadri dell'architettura (pages/ea/LandscapeLayers.tsx): più ci si avvicina, più ogni scheda dice. */
+svg[data-lod="0"] :is(.lod-name, .lod-who, .lod-tech),
+svg[data-lod="1"] :is(.lod-who, .lod-tech),
+svg[data-lod="2"] .lod-tech {
+  display: none;
+}

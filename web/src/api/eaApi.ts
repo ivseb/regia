@@ -59,6 +59,20 @@ export type Graph = {
   teams: NamedKey[];
 };
 
+/** Ciò che la mappa racconta di un'applicazione oltre al suo nodo. */
+export type LandscapeApp = {
+  id: string;
+  summary: string;
+  data_classification: string;
+  origin: "internal" | "third_party";
+  joined: boolean;
+  team_lead: string;
+  /** Detta dalle pipeline; vuota finché nessuna l'ha detta. */
+  exposure: "" | "internet" | "restricted" | "internal" | "isolated";
+  technologies: { name: string; version: string; category: string; ends: string }[];
+  owners: { role: string; name: string }[];
+};
+
 export type ImpactItem = {
   level: number;
   id: string;
@@ -350,6 +364,7 @@ export type EAImportReport = {
 
 export const eaApi = {
   graph: () => call<Graph>("GET", `${B}/graph`),
+  landscape: () => call<{ items: LandscapeApp[] }>("GET", `${B}/landscape`),
   impact: (ref: string, direction: "dependents" | "dependencies", depth = 0) =>
     call<ImpactResult>("GET", `${B}/impact/${q(ref)}?direction=${direction}&depth=${depth}`),
   impactCsvUrl: (ref: string, direction: string, depth = 0) =>
@@ -412,6 +427,11 @@ export const eaApi = {
 };
 
 /** Permesso di modifica dell'architettura. */
+/** La mappa è di chi legge tutta l'organizzazione; chi legge solo la propria unità lavora dall'elenco. */
+export function canReadMap(perms: string[]): boolean {
+  return perms.includes("*") || perms.includes("element.read");
+}
+
 export function canWriteEA(perms: string[]): boolean {
   return perms.includes("*") || perms.includes("architecture.write");
 }

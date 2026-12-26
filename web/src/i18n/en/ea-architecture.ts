@@ -28,9 +28,6 @@ export default {
   "ea.coverage.qualityHelp":
     "Check active applications in your scope. A link absent from the catalog may still exist. Counts use direct links.",
   "ea.coverage.quality": "Check catalog data",
-  "ea.coverage.design": "Design a solution",
-  "ea.coverage.scope": "Assess dependencies",
-  "ea.coverage.which": "Who supports a capability?",
   "ea.coverage.missingTime": "Review strategy",
   "ea.coverage.missingDep": "Check dependencies",
   "ea.coverage.missingCap": "Missing capability link",

@@ -134,12 +134,14 @@ type ArchTab = "asset" | "applications" | "team";
 const architectureRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/architecture",
-  validateSearch: (s: Record<string, unknown>): { tab?: ArchTab } => ({
+  // ?create apre il modulo di «Nuova applicazione» nell'elenco.
+  validateSearch: (s: Record<string, unknown>): { tab?: ArchTab; create?: boolean } => ({
     tab: s.tab === "applications" || s.tab === "team" || s.tab === "asset" ? s.tab : undefined,
+    create: searchFlag(s.create),
   }),
   component: function ArchitecturePage() {
-    const { tab } = architectureRoute.useSearch();
-    return <Architecture tab={tab ?? "applications"} />;
+    const { tab, create } = architectureRoute.useSearch();
+    return <Architecture tab={tab} create={create} />;
   },
 });
 
@@ -1757,14 +1759,16 @@ const eaLoading = <Loading className="px-4 py-6 text-muted md:px-7" />;
 const eaMapRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/architecture/map",
-  validateSearch: (s: Record<string, unknown>): { node?: string } => ({
+  // ?node= parte da un elemento (chiave, codice o identificativo); ?view=network apre la rete completa.
+  validateSearch: (s: Record<string, unknown>): { node?: string; view?: "network" } => ({
     node: typeof s.node === "string" && s.node ? s.node : undefined,
+    view: s.view === "network" ? "network" : undefined,
   }),
   component: function EaMapRoute() {
-    const { node: nodo } = eaMapRoute.useSearch();
+    const { node, view } = eaMapRoute.useSearch();
     return (
       <Suspense fallback={eaLoading}>
-        <EaMapPage focus={nodo} />
+        <EaMapPage focus={node} network={view === "network"} />
       </Suspense>
     );
   },

@@ -12,12 +12,13 @@ import { useRegulations } from "../../lib/regulations";
 import { Trans } from "../../i18n/Trans";
 import { CreateAssistant } from "../ai/CreateAssistant";
 
-export function NewApplication() {
+/** `open`: chi arriva da «Nuova applicazione» in un'altra pagina trova il modulo già aperto. */
+export function NewApplication({ open: start = false }: { open?: boolean }) {
   useCriticalityLabels();
   const norme = useRegulations();
   const tn = useTypeNames();
   const qc = useQueryClient();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(start);
   const [f, setF] = useState({
     name: "",
     code: "",

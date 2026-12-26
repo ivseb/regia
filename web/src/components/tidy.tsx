@@ -115,6 +115,7 @@ export function SectionTitle({
  */
 export function Altro({
   label,
+  text,
   testId,
   className = "",
   compatto = false,
@@ -124,6 +125,7 @@ export function Altro({
   children,
 }: {
   label?: string;
+  /** Al posto di «Altro», quando il menu raccoglie una cosa sola. */ text?: string;
   testId?: string;
   className?: string;
   /** Solo i tre puntini, per le righe. */ compatto?: boolean;
@@ -179,7 +181,7 @@ export function Altro({
             •••
           </span>
         ) : (
-          t("tidy.more")
+          (text ?? t("tidy.more"))
         )}
         {compatto && !label && <span className="sr-only">{t("tidy.more")}</span>}
       </summary>

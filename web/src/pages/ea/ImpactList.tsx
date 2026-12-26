@@ -21,7 +21,7 @@ export function ImpactList({
   next: Map<string, string[]>;
   byID: Map<string, GraphNode>;
   onPick: (id: string) => void;
-  csv: string;
+  csv?: string;
 }) {
   const t = useT();
   const norme = useRegulations();
@@ -34,6 +34,7 @@ export function ImpactList({
     <section className="flex flex-col gap-1.5">
       <SectionTitle
         aside={
+          csv &&
           rows.length > 0 && (
             <a className="text-[12px] text-accent underline" href={csv} download>
               {t("ea.map.downloadCsv")}

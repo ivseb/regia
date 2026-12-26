@@ -16,7 +16,7 @@ export function FirstApplication({ why }: { why: string }) {
         {why} {t(`ea.first.${step}`)}
       </p>
       {step === "register" && (
-        <Link to="/architecture" className="btn btn-primary no-underline">
+        <Link to="/architecture" search={{ tab: "applications" }} className="btn btn-primary no-underline">
           {t("ea.first.registerGo")}
         </Link>
       )}

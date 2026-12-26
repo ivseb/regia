@@ -17,7 +17,7 @@ const FIX: Record<string, Destination> = {
   teamReady: { to: "/time/team" },
   discoveryCreators: { to: "/settings/discovery" },
   documents: { to: "/documents" },
-  apps: { to: "/architecture" },
+  apps: { to: "/architecture", search: { tab: "applications" } },
   framework: { to: "/compliance", search: { tab: "catalogs" } },
   connector: { to: "/devsecops/vulnerabilities/prepare" },
   project: { to: "/processes" },

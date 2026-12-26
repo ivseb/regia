@@ -1,27 +1,23 @@
-import { Quality } from "./Coverage";
-import { useSearch } from "@tanstack/react-router";
+// Architettura: si entra dalla mappa; elenco delle applicazioni, asset logici e team sono le sue schede. Chi non legge
+// tutta l'organizzazione non ha la mappa: per lui l'ingresso è l'elenco, che mostra ciò che può vedere.
 import { PageHeader, useMe } from "../../shell";
-import { AreaTabs } from "./tabs";
+import { canReadMap, canWriteEA } from "../../api/eaApi";
 import { tr } from "../../i18n/core";
 import { crumbs } from "../../lib/crumbs";
 import { Applications } from "./Applications";
 import { Assets } from "./Assets";
+import { Quality } from "./Coverage";
+import { MapPage } from "./MapPage";
+import { AreaTabs, type CatalogTab } from "./tabs";
 import { Teams } from "./Teams";
 
-// Catalogo di architettura (piano, passo 2): asset logici con la loro composizione,
-// applicazioni con il team owner, team. Le richieste citano gli asset; l'analisi
-// tecnica crea gli impatti sulle applicazioni.
-
-type Tab = "asset" | "applications" | "team";
-
-export function Architecture({ tab: fromRoute }: { tab: Tab }) {
-  const perms = useMe().data?.active_tenant?.permissions ?? [];
-  const canWrite = perms.includes("*") || perms.includes("architecture.write");
-  // Senza ?tab si parte dalle applicazioni, dove sta «Nuova applicazione» (seconda verifica per
-  // compiti): la rotta passa ancora «asset» come scheda predefinita, quindi qui si guarda
-  // se la scheda è davvero nell'indirizzo.
-  const asked = (useSearch({ strict: false }) as { tab?: Tab }).tab;
-  const tab: Tab = asked ? fromRoute : "applications";
+export function Architecture({ tab: asked, create }: { tab?: CatalogTab; create?: boolean }) {
+  const me = useMe().data;
+  if (!me) return null;
+  const perms = me.active_tenant?.permissions ?? [];
+  const canWrite = canWriteEA(perms);
+  if (!asked && canReadMap(perms)) return <MapPage />;
+  const tab = asked ?? "applications";
   return (
     <>
       <PageHeader path={crumbs("governance", "architecture")} title={tr("governance.architecture.architettura")} />
@@ -30,8 +26,8 @@ export function Architecture({ tab: fromRoute }: { tab: Tab }) {
         {tab === "asset" && <Assets canWrite={canWrite} />}
         {tab === "applications" && (
           <>
+            <Applications canWrite={canWrite} create={create} />
             <Quality />
-            <Applications canWrite={canWrite} />
           </>
         )}
         {tab === "team" && <Teams />}

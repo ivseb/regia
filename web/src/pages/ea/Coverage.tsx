@@ -44,20 +44,9 @@ export function Quality() {
   const slice = usePages(items, JSON.stringify([search, filter]), 25);
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2 text-[13px]">
-        <Link to="/architecture/capability" className="btn no-underline">
-          {t("ea.coverage.which")}
-        </Link>
-        <Link to="/architecture/map" className="btn no-underline">
-          {t("ea.coverage.scope")}
-        </Link>
-        <Link to="/architecture/diagrams" className="btn no-underline">
-          {t("ea.coverage.design")}
-        </Link>
-        <button className="btn" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {t("ea.coverage.quality")}
-        </button>
-      </div>
+      <button className="btn self-start text-[13px]" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {t("ea.coverage.quality")}
+      </button>
       {open && (
         <section className="flex flex-col gap-3 rounded border border-hair p-4 text-[13px]">
           <p className="m-0">{t("ea.coverage.qualityHelp")}</p>

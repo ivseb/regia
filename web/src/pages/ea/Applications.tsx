@@ -12,7 +12,7 @@ import { ThirdPartyLabel } from "../../components/environments";
 import { useDebounced } from "../../lib/useDebounced";
 import { ImportCSV, NewApplication } from "./NewApplication";
 
-export function Applications({ canWrite }: { canWrite: boolean }) {
+export function Applications({ canWrite, create }: { canWrite: boolean; create?: boolean }) {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
   const needle = useDebounced(search.trim(), 200);
@@ -22,7 +22,7 @@ export function Applications({ canWrite }: { canWrite: boolean }) {
   });
   const start = canWrite && (
     <div className="flex flex-wrap items-start gap-3">
-      <NewApplication />
+      <NewApplication open={create} />
       <ImportCSV />
     </div>
   );

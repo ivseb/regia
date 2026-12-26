@@ -54,6 +54,8 @@ export function useViewport(h: Handlers) {
       );
       // Lo zoom corrente, per tenere i nomi dei nodi a una dimensione leggibile sullo schermo.
       svgRef.current?.style.setProperty("--k", v.k.toFixed(4));
+      // Quanto dettaglio regge questo zoom: chi disegna mostra o nasconde i testi solo con lo stile.
+      svgRef.current?.setAttribute("data-lod", v.k < 0.4 ? "0" : v.k < 0.7 ? "1" : v.k < 1.05 ? "2" : "3");
       const lk = handlers.current.labelK ?? LABEL_K;
       setLabels((old) => (old !== v.k >= lk ? v.k >= lk : old));
     });

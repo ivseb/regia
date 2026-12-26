@@ -29,9 +29,6 @@ export default {
   "ea.coverage.qualityHelp":
     "Verifica le applicazioni attive nel tuo perimetro. Una relazione assente dal catalogo potrebbe ancora esistere. I conteggi considerano i collegamenti diretti.",
   "ea.coverage.quality": "Controlla i dati del catalogo",
-  "ea.coverage.design": "Disegna una soluzione",
-  "ea.coverage.scope": "Valuta le dipendenze",
-  "ea.coverage.which": "Chi supporta una capability?",
   "ea.coverage.missingTime": "Strategia da valutare",
   "ea.coverage.missingDep": "Dipendenze da verificare",
   "ea.coverage.missingCap": "Capability da collegare",
