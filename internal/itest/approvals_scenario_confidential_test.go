@@ -66,7 +66,7 @@ func TestScenarioConfidentialProjectPartSharedWithTeam(t *testing.T) {
 		body["action"], body["rev"], body["tenant"] = action, rev, e.ten.TenantID
 		return who.do("POST", url, body, want)
 	}
-	call(admin, dsc, 0, "grant", map[string]any{"member": u["dm2"].member}, http.StatusOK)
+	discoveryCreators(admin, "chosen", http.StatusOK, "member", u["dm2"].member)
 	did := call(u["dm2"], dsc, 0, "create", map[string]any{"title": "Visione", "text": "Obiettivo"}, http.StatusOK)["id"].(string)
 	call(u["dm2"], dsc+"/"+did, 1, "source", map[string]any{"kind": "minutes", "title": "Verbale", "text": "Prova", "consent": true}, http.StatusOK)
 
