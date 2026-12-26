@@ -51,7 +51,7 @@ Una ricerca si chiede dalla scheda di un argomento, con **Cerca nel codice**, o 
 
 **Guarda dove tocca**, nel quadro della Discovery, controlla una per una le applicazioni collegate in Architettura, al massimo venti e due repository per applicazione ([guida](guide/13-discovery.md#dove-tocca-questo-lavoro)). Alla fine confronta i nomi di code ed eventi con quelli di altre quaranta applicazioni al massimo, senza mandarne il codice all'AI, per accorgersi dei collegamenti che in Architettura mancano.
 
-In una prova con tredici applicazioni inventate e un modello sul computer di casa, le dodici collegate sono state percorse in meno di due minuti e le otto da cambiare trovate tutte. Tolto un collegamento da Architettura ne ha trovate quattro, ma ha detto che l'elenco era incompleto e quale collegamento mancava.
+In una prova con tredici applicazioni inventate e un modello sul computer di casa, le dodici collegate sono state percorse in circa due minuti e le otto da cambiare trovate tutte, due volte su due. Tolto un collegamento da Architettura ne ha trovate quattro, ma ha detto che l'elenco era incompleto e quale collegamento mancava.
 
 ## File di configurazione
 
