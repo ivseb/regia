@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"path"
+	"strings"
 
 	"regia/internal/modules/devsecops/connectors/github/ghapi"
 	"regia/internal/modules/devsecops/contract"
@@ -43,7 +45,10 @@ func (s *Service) readSnapshot(ctx context.Context, public *http.Client, tenant 
 	snap := &Snapshot{Name: target.Name, Files: map[string]string{}}
 	workflows := target.Ref != "" && (target.Role == contract.Pipeline || target.Role == contract.ApplicationCode)
 	want := func(file string) bool {
-		return safeDiscoveryPath(file) && (workflows || !workflowPath.MatchString(file))
+		if workflowPath.MatchString(file) {
+			return workflows && safeDiscoveryPath(file)
+		}
+		return safeDiscoveryPath(file) || configFile(file)
 	}
 	size := 0
 	keep := func(file string, b []byte) error {
@@ -52,6 +57,10 @@ func (s *Service) readSnapshot(ctx context.Context, public *http.Client, tenant 
 		}
 		if workflowPath.MatchString(file) {
 			b = workflowOutline(b)
+		} else if strings.EqualFold(path.Ext(file), ".csv") {
+			b = codeTable(b)
+		} else if configFile(file) {
+			b = configOutline(b)
 		}
 		if size += len(b); size > snapshotBytes {
 			snap.Partial = true
