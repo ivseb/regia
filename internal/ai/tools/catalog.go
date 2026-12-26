@@ -1,4 +1,4 @@
-package ai
+package tools
 
 import (
 	"context"
@@ -9,12 +9,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 )
-
-// Catalogo dell'assistente: i tipi di elemento del tenant con le loro fasi, raggruppate per
-// categoria. Va nelle istruzioni (uguale fra le domande dello stesso tenant, quindi resta nella
-// cache del prompt) così il modello scrive la query giusta al primo colpo invece di provare
-// tipi e fasi a tentativi, un giro dopo l'altro. Niente conteggi: direbbero quanti elementi ci
-// sono anche fra quelli che la persona non può vedere.
 
 // categoryNames: le categorie delle fasi come le legge il modello.
 var categoryNames = []struct{ Key, Name string }{
@@ -27,7 +21,12 @@ var categoryNames = []struct{ Key, Name string }{
 // maxCatalogTypes: oltre, il catalogo si tronca (la query resta possibile con «search»).
 const maxCatalogTypes = 80
 
-func assistantCatalog(ctx context.Context, tx pgx.Tx) (string, error) {
+// Catalog è il catalogo dell'assistente: i tipi di elemento del tenant con le loro fasi, raggruppate per
+// categoria. Va nelle istruzioni (uguale fra le domande dello stesso tenant, quindi resta nella
+// cache del prompt) così il modello scrive la query giusta al primo colpo invece di provare
+// tipi e fasi a tentativi, un giro dopo l'altro. Niente conteggi: direbbero quanti elementi ci
+// sono anche fra quelli che la persona non può vedere.
+func Catalog(ctx context.Context, tx pgx.Tx) (string, error) {
 	rows, err := aisql.New(tx).AssistantCatalog(ctx)
 	if err != nil {
 		return "", err

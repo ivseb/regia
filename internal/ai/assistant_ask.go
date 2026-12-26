@@ -160,7 +160,7 @@ func (s *Service) loadAskContext(ctx context.Context, tenantID string, actor eng
 			}
 		}
 		if ac.target.Tools && s.o.Tools != nil {
-			if ac.catalog, err = assistantCatalog(ctx, tx); err != nil {
+			if ac.catalog, err = tools.Catalog(ctx, tx); err != nil {
 				return err
 			}
 		}
