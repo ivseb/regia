@@ -387,6 +387,38 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
+.dn-roads {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 18px 24px;
+  align-items: start;
+}
+.dn-roads ol {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.dn-hop {
+  display: grid;
+  gap: 8px;
+}
+.dn-hop > span {
+  color: var(--muted);
+  text-align: center;
+}
+.dn-stop {
+  display: grid;
+  gap: 4px;
+  border: 1px solid var(--hair);
+  border-radius: 10px;
+  padding: 12px 14px;
+  overflow-wrap: anywhere;
+}
+.dn-stop.dn-start {
+  border-color: var(--accent);
+}
 .dn-line {
   display: flex;
   gap: 8px;

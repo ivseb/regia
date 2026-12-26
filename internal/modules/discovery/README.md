@@ -11,7 +11,7 @@ Schema in `migrations/0000_baseline.sql`; query in `internal/modules/discovery/i
 - Documento → `discovery_topics` (cose da capire, con il testo e le fonti citate), `discovery_topic_versions`, `discovery_leads` (piste), `discovery_decisions`, `discovery_needs`; bozze di richiesta → `discovery_notes`.
 - Accessi → incarichi in `role_assignments` con i ruoli di sistema `discovery_reader`, `discovery_editor`, `discovery_publisher` (`assignments.go`); accesso d'emergenza → `discovery_overrides`.
 - Esiti → `discovery_publications`, `discovery_transfers`, `project_requests`, `project_briefs`; approvazioni dello stage-gate → `discovery_gates`.
-- Assistente → `discovery_readings` e `discovery_suggestions` (che cosa è uscito da una fonte), `discovery_lookups` (domande al codice), `discovery_chats` e `discovery_messages` (conversazioni personali), `discovery_pictures` e `discovery_picture_marks` (il quadro e le scelte delle persone), `discovery_uses` (spesa).
+- Assistente → `discovery_readings` e `discovery_suggestions` (che cosa è uscito da una fonte), `discovery_lookups` (domande al codice, anche «dove tocca un lavoro»), `discovery_chats` e `discovery_messages` (conversazioni personali), `discovery_pictures` e `discovery_picture_marks` (il quadro e le scelte delle persone), `discovery_uses` (spesa).
 - Ultima revisione vista da ciascuno → `discovery_reads`.
 - Letti: `members`, `groups`, `org_units`, `roles`, `elements`, `relations`, `relation_types`, `ext_capability`, `approval_requests`, `approval_conditions`, `integrations`, `connector_repositories`.
 
@@ -21,7 +21,7 @@ Schema in `migrations/0000_baseline.sql`; query in `internal/modules/discovery/i
 - **Fonti e note:** `internal/api/discovery/discovery_edit.go` (azioni `source`, `note`), `internal/modules/discovery/discovery.go` (`Proposal`, `Valid`), `edit_queries.go`, `topics.go`.
 - **Quaderno e documento:** `internal/api/discovery/discovery_notebook.go`, `discovery_document.go`; `internal/modules/discovery/notebook.go`, `document.go`.
 - **Dal candidato alla richiesta o al progetto:** `internal/api/discovery/discovery_publish.go` (azioni `publish`, `project`, `transfer`), `internal/modules/discovery/publish_queries.go`.
-- **Assistente:** `internal/api/discovery/assistant_edit.go`, `reader.go`, `picture.go`, `picture_edit.go`, `lookup.go`, `discovery_ai.go`; `internal/modules/discovery/assistant.go`, `picture.go`; il lavoro con il modello è in `internal/ai/discovery`.
+- **Assistente:** `internal/api/discovery/assistant_edit.go`, `reader.go`, `picture.go`, `picture_edit.go`, `lookup.go`, `reach.go`, `discovery_ai.go`; `internal/modules/discovery/assistant.go`, `picture.go`, `reach.go`; il lavoro con il modello è in `internal/ai/discovery`.
 
 ## Punti d'ingresso
 
@@ -57,5 +57,5 @@ Il lavoro `discovery_readings` compare nelle serie `regia_job_*`. Per il resto v
 ## Prove
 
 - Unitarie: `go test ./internal/modules/discovery/... ./internal/api/discovery/...`
-- D'integrazione: `go test -tags devtools -run '^(TestDiscoveryIsolationAndPublication|TestDiscoveryBranches|TestDiscoveryContextRevocation|TestDiscoveryWithoutCatalogCode|TestDiscoveryAccessIsAssignment|TestDiscoveryNotebook.*|TestDiscoveryReadingAndVerdicts|TestDiscoverySpendLimit|TestDiscoveryConversations|TestDiscoveryTidyAndPrepare|TestDiscoveryLookup|TestDiscoveryPicture.*|TestDiscoveryDocument|TestDiscoveryTransferKeepsEverything)$' ./internal/itest`
-- Dal browser: `web/e2e/discovery/` (`notebook.spec.ts`, `document.spec.ts`, `assistant.spec.ts`, `discovery.spec.ts`, `brief.spec.ts`, `project-brief.spec.ts`).
+- D'integrazione: `go test -tags devtools -run '^(TestDiscoveryIsolationAndPublication|TestDiscoveryBranches|TestDiscoveryContextRevocation|TestDiscoveryWithoutCatalogCode|TestDiscoveryAccessIsAssignment|TestDiscoveryNotebook.*|TestDiscoveryReadingAndVerdicts|TestDiscoverySpendLimit|TestDiscoveryConversations|TestDiscoveryTidyAndPrepare|TestDiscoveryLookup|TestDiscoveryReach.*|TestDiscoveryPicture.*|TestDiscoveryDocument|TestDiscoveryTransferKeepsEverything)$' ./internal/itest`
+- Dal browser: `web/e2e/discovery/` (`notebook.spec.ts`, `document.spec.ts`, `assistant.spec.ts`, `reach.spec.ts`, `discovery.spec.ts`, `brief.spec.ts`, `project-brief.spec.ts`).

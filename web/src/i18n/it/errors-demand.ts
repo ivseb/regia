@@ -51,6 +51,8 @@ export default {
   "errors.validation.portal.route_target_unknown": "Nella regola {rule} il team o il gruppo scelto non esiste.",
   "errors.validation.portal.field_required": "Il campo «{field}» è obbligatorio.",
   "errors.validation.portal.support_text": "Scrivi una riga per dire che hai la stessa esigenza.",
+  "errors.validation.discovery.reach_start": "Scegli da una a cinque applicazioni da cui parte il lavoro.",
+  "errors.validation.discovery.reach_code": "Di queste applicazioni Regia non può leggere il codice.",
   "errors.validation.discovery.creators":
     "Una delle persone, dei gruppi o dei reparti scelti non c’è più, o non può usare Discovery. Toglila e salva di nuovo.",
   "errors.validation.discovery.file_unreadable":

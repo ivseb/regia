@@ -131,6 +131,8 @@ var DiscoveryLookups = struct {
 	Lease       Column
 	Asked       Column
 	Finished    Column
+	Kind        Column
+	Start       Column
 }{
 	TableName:   "discovery_lookups",
 	TenantID:    Column{"tenant_id", "uuid", false},
@@ -153,6 +155,8 @@ var DiscoveryLookups = struct {
 	Lease:       Column{"lease", "timestamp with time zone", true},
 	Asked:       Column{"asked", "timestamp with time zone", false},
 	Finished:    Column{"finished", "timestamp with time zone", true},
+	Kind:        Column{"kind", "text", false},
+	Start:       Column{"start", "uuid[]", false},
 }
 
 // DiscoveryMaterials descrive public.discovery_materials.

@@ -106,6 +106,22 @@ Nella scheda di un argomento scegli **Cerca nel codice** e scrivi la domanda in 
 
 Serve almeno un’applicazione con il codice collegato e autorizzato: vedi [Codice applicativo in Discovery](../application-sources.md). Se i repository sono molti puoi indicare quale guardare. Se i rilasci sono collegati puoi scegliere la versione in produzione. Una risposta aiuta a capire, ma non sostituisce la verifica di chi sviluppa.
 
+### Dove tocca questo lavoro
+
+Un cambiamento ne tocca spesso altri: un dato nuovo nasce in un'applicazione, passa da due o tre sistemi in mezzo e arriva al sito e all'app. In fondo a **Il quadro**, **Guarda dove tocca** segue quella strada.
+
+1. Scrivi in una frase che cosa cambia e scegli da quali applicazioni parte.
+2. Regia segue i collegamenti scritti in **Architettura** e ti mostra subito le applicazioni sulla strada, prima di chiedere niente all'AI.
+3. Con **Guarda nel codice** controlla le applicazioni una per una. Ci vogliono alcuni minuti e intanto puoi fare altro. Ognuna risulta **Da cambiare**, **Resta com'è**, **Da chiedere** o **Codice non letto**, con che cosa succede oggi e il punto del codice dove si vede.
+
+In fondo trovi le domande **Da decidere prima di partire**.
+
+**Dove la strada si interrompe** mostra i collegamenti che nel codice ci sono e in Architettura no. Finché mancano, l'elenco può essere incompleto. Chi cura Architettura li aggiunge da qui, scegliendo la frase giusta; poi **Rifai la ricerca** segue anche quella strada.
+
+Quando mandi una richiesta in Demand puoi portare con te le applicazioni da cambiare: arrivano fra gli impatti proposti, e le conferma chi analizza la richiesta.
+
+Servono almeno un'applicazione con il codice collegato e i collegamenti in Architettura. Regia guarda al massimo venti applicazioni, fino a cinque passaggi dalla partenza. Una risposta orienta il lavoro, ma non sostituisce la verifica di chi sviluppa.
+
 ### Chiedere al materiale
 
 **Chiedi**, in alto, apre una conversazione. Risponde usando solo il vostro materiale e mostra le frasi in cui ha letto. Se nel materiale la risposta non c’è, lo dice.

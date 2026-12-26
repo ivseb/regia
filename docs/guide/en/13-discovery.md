@@ -98,6 +98,22 @@ On a topic page, choose **Search the code** and write your question in plain wor
 
 At least one application must have its code linked and authorised: see [Application code in Discovery](../../application-sources.md). With several repositories you can pick one. When releases are linked you can look at the version in production. An answer helps you understand; it does not replace a check by the developers.
 
+### What this work touches
+
+A change often reaches further than it seems: new data starts in one application, goes through two or three systems and ends up on the website and in the app. At the bottom of **The picture**, **See what it touches** follows that path.
+
+1. Write in one sentence what changes and choose which applications it starts from.
+2. Regia follows the links recorded in **Architecture** and shows the applications on the way at once, before asking the AI anything.
+3. **Look in the code** checks the applications one by one. It takes a few minutes and you can do something else meanwhile. Each one is **To change**, **Stays as it is**, **To ask about** or **Code not read**, with what happens today and the point in the code that shows it.
+
+At the bottom you find the questions **To decide before starting**.
+
+**Where the path breaks** shows the links that exist in the code and not in Architecture. Until they are there, the list may be incomplete. Whoever looks after Architecture adds them from here, choosing the right sentence; then **Run the search again** follows that path too.
+
+When you send a request to Demand you can take the applications to change with you: they arrive as proposed impacts, and whoever analyses the request confirms them.
+
+You need at least one application with its code linked, and the links in Architecture. Regia looks at twenty applications at most, up to five steps from the start. The answer guides the work; it does not replace a check by the developers.
+
 ### Ask your material
 
 **Ask**, at the top, opens a conversation. It answers using only your material and shows the sentences it relied on. If the answer is not there, it says so.

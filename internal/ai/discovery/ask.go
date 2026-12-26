@@ -78,7 +78,7 @@ func (a *Assistant) Ask(ctx context.Context, run *Run, in AskInput) (Answer, err
 	}
 	out.Text = clip.Runes(strings.TrimSpace(out.Text), 8000)
 	if out.Text == "" {
-		return out, errAnswer
+		return out, ErrAnswer
 	}
 	out.Cites = exactCites(out, in.Docs)
 	out.Next = shortList(out.Next, 2, 200)

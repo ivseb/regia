@@ -46,6 +46,9 @@ func (s *Server) editAssistant(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *
 	case "lookup":
 		saved, err = s.askLookup(tx, e, h, in)
 		result.ID = in.ID
+	case "reach_link":
+		saved, err = s.addReachLink(tx, e, h, in)
+		result.ID = in.ID
 	case "lookup_delete":
 		if !engine.IsUUID(in.ID) {
 			return true, false, engine.ErrNotFound

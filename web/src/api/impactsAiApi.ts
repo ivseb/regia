@@ -1,7 +1,7 @@
 // Impatti proposti dall'AI per una richiesta (funzione «impacts», docs/development/ai.md).
 import { call, q } from "./";
 
-export type ImpactSourceKind = "text" | "asset" | "catalog" | "similar" | "dependencies";
+export type ImpactSourceKind = "text" | "asset" | "catalog" | "similar" | "dependencies" | "discovery";
 export type ImpactSource = { kind: ImpactSourceKind; detail?: string };
 
 export type AIImpactProposal = {

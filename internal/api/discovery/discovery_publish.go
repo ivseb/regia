@@ -165,13 +165,13 @@ func (s *Server) publishCandidate(tx pgx.Tx, e *discoveryEnv, h discoveryHead, i
 			return "", err
 		}
 		if unchanged {
-			return req.Key, nil
+			return req.Key, s.proposeReach(tx, e, h, in, req.ID)
 		}
 	}
 	if err = dsc.InsertPublication(ctx, tx, h.ID, id, item.Version, req.ID, req.Version, dsc.Hash(req.Title+"\n"+req.BodyText)); err != nil {
 		return "", err
 	}
-	return req.Key, nil
+	return req.Key, s.proposeReach(tx, e, h, in, req.ID)
 }
 
 // confirmCandidate segna come riletta la versione che si sta mandando e ne restituisce il numero. Vale solo per la

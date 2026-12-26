@@ -11,6 +11,7 @@ import { MeetingDetails, MeetingPage } from "./MeetingPage";
 import { canWrite, materialChange, materialOf, ownsSource, useN, useSaveEntry, useSourceText } from "./notebook";
 import { SaveError } from "./SaveError";
 import { SourceBody } from "./SourceBody";
+import { ReachPage } from "./ReachPage";
 import { SourceEditor } from "./SourceEditor";
 import { SourceFooter } from "./SourceFooter";
 import { useSourceTitle } from "./SourceLine";
@@ -129,7 +130,9 @@ export function SourcePage({ d, source }: { d: Desk; source: Source }) {
       <ErrorNote error={text.error} />
       {!current && text.isPending && <Loading />}
       {current &&
-        (lookup ? (
+        (lookup?.result.reach ? (
+          <ReachPage d={d} lookup={lookup} />
+        ) : lookup ? (
           <LookupPage d={d} source={source} lookup={lookup} />
         ) : source.kind === "interview" ? (
           <MeetingPage d={d} source={source} text={current} />

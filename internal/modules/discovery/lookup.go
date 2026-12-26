@@ -15,6 +15,8 @@ import (
 // risposta è stata salvata.
 type Lookup struct {
 	ID         string         `json:"id"`
+	Kind       string         `json:"kind"`
+	Start      []string       `json:"start"`
 	Question   string         `json:"question"`
 	TopicID    string         `json:"topic_id"`
 	Repository string         `json:"repository"`
@@ -44,6 +46,7 @@ type LookupResult struct {
 	Answer   string        `json:"answer"`
 	Evidence []LookupProof `json:"evidence"`
 	Unsure   []string      `json:"unsure"`
+	Reach    *Reach        `json:"reach,omitempty"`
 }
 
 // LookupProof è una riga di codice che sostiene la risposta; URL la apre nel repository.
@@ -60,8 +63,12 @@ type DueLookup struct {
 	TenantID, DiscoveryID, ID, MemberID string
 }
 
-// Body è la risposta come testo di una fonte: la domanda, la risposta, le prove e i dubbi.
-func (l Lookup) Body() string {
+// Body è la risposta come testo di una fonte: la domanda, la risposta, le prove e i dubbi. say traduce una voce del
+// catalogo dei testi.
+func (l Lookup) Body(say func(string) string) string {
+	if l.Result.Reach != nil {
+		return l.reachBody(say)
+	}
 	var b strings.Builder
 	b.WriteString(l.Question + "\n\n" + l.Result.Answer)
 	for _, e := range l.Result.Evidence {
@@ -75,7 +82,7 @@ func (l Lookup) Body() string {
 
 // AskLookup mette in coda una domanda.
 func AskLookup(ctx context.Context, tx pgx.Tx, id string, l Lookup) (string, error) {
-	return discoverysql.New(tx).InsertLookup(ctx, discoverysql.InsertLookupParams{DiscoveryID: id, Question: l.Question, TopicID: l.TopicID, Repository: l.Repository, Production: l.Production})
+	return discoverysql.New(tx).InsertLookup(ctx, discoverysql.InsertLookupParams{DiscoveryID: id, Kind: l.Kind, Start: l.Start, Question: l.Question, TopicID: l.TopicID, Repository: l.Repository, Production: l.Production})
 }
 
 // RetryLookup rimette in coda una domanda non riuscita, a nome di chi la richiede.
@@ -104,7 +111,7 @@ func Lookups(ctx context.Context, tx pgx.Tx, id string) ([]Lookup, error) {
 	}
 	out := make([]Lookup, len(rows))
 	for i, r := range rows {
-		l := Lookup{ID: r.ID, Question: r.Question, TopicID: r.TopicID, Repository: r.Repository, Production: r.Production, State: r.State, Looking: r.Looking, Error: r.Error,
+		l := Lookup{ID: r.ID, Kind: r.Kind, Start: r.Start, Question: r.Question, TopicID: r.TopicID, Repository: r.Repository, Production: r.Production, State: r.State, Looking: r.Looking, Error: r.Error,
 			Outcome: r.Outcome, SourceID: r.SourceID, Cost: r.Cost, Name: r.Name, Asked: r.Asked.Time, Finished: instant(r.Finished)}
 		if err := json.Unmarshal(r.Targets, &l.Targets); err != nil {
 			return nil, err
@@ -133,7 +140,11 @@ func DueLookups(ctx context.Context, conn discoverysql.DBTX) ([]DueLookup, error
 // ClaimLookup prende una domanda e dice quante volte è già stata tentata; pgx.ErrNoRows se l'ha presa un altro.
 func ClaimLookup(ctx context.Context, tx pgx.Tx, d DueLookup) (l Lookup, tries int, err error) {
 	r, err := discoverysql.New(tx).ClaimLookup(ctx, discoverysql.ClaimLookupParams{DiscoveryID: d.DiscoveryID, ID: d.ID})
-	return Lookup{ID: d.ID, Question: r.Question, TopicID: r.TopicID, Repository: r.Repository, Production: r.Production}, int(r.Tries), err
+	if err != nil {
+		return l, 0, err
+	}
+	l = Lookup{ID: d.ID, Kind: r.Kind, Start: r.Start, Question: r.Question, TopicID: r.TopicID, Repository: r.Repository, Production: r.Production}
+	return l, int(r.Tries), json.Unmarshal(r.Result, &l.Result)
 }
 
 // KeepLookup rinnova la prenotazione di una ricerca in corso. Va chiamata con la connessione di servizio.

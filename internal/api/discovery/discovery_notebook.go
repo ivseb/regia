@@ -30,7 +30,7 @@ const maxTopics = 100
 // entryActions sono le azioni che confrontano la revisione della singola voce: due persone possono
 // scrivere insieme cose diverse, quindi la revisione dell'intera Discovery non le ferma.
 var entryActions = []string{"source", "note", "topic", "topic_delete", "topic_order", "lead", "lead_delete", "material", "source_delete", "source_visibility",
-	"decision", "decision_delete", "need", "need_delete", "read", "assistant", "verdict", "verdict_all", "lookup", "lookup_delete",
+	"decision", "decision_delete", "need", "need_delete", "read", "assistant", "verdict", "verdict_all", "lookup", "lookup_delete", "reach_link",
 	"picture", "picture_mark", "picture_decide", "picture_ask", "picture_use"}
 
 // editNotebook salva o elimina una voce del quaderno; handled dice se l'azione era una di queste.

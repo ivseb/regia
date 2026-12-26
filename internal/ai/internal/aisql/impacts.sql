@@ -1,6 +1,6 @@
 -- name: SupersedeImpactProposals :exec
 update impact_ai_proposals set status = 'superseded', decided_at = now()
-where request_id = $1 and (created_by = $2 or at_submit) and status = 'proposed';
+where request_id = $1 and (created_by = $2 or at_submit) and status = 'proposed' and not sources @> '[{"kind":"discovery"}]';
 
 -- name: RequestImpactApplications :many
 select x.application_id::text as application_id, coalesce(op.category, '') = 'cancelled' as cancelled
@@ -74,7 +74,11 @@ join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confident
 join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 left join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
 left join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
-where p.request_id = $1 and (p.created_by = $2 or p.at_submit) and p.status = 'proposed' order by p.created_at, p.position;
+where p.request_id = $1 and (p.created_by = $2 or p.at_submit) and p.status = 'proposed'
+	-- Della stessa applicazione vale la proposta nata in Discovery, che poggia sul codice.
+	and (p.sources @> '[{"kind":"discovery"}]' or not exists (select from impact_ai_proposals o where o.request_id = p.request_id and o.application_id = p.application_id
+		and o.sources @> '[{"kind":"discovery"}]' and (o.status = 'proposed' or o.decided_at > p.created_at)))
+order by p.created_at, p.position;
 
 -- name: InsertImpactProposal :one
 insert into impact_ai_proposals (tenant_id, request_id, application_id, position, change_kind, reason, confidence, sources, origin, at_submit, created_by)
@@ -100,3 +104,12 @@ where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 -- name: SupersedeMCPImpactProposals :execrows
 update impact_ai_proposals set status = 'superseded', decided_at = now()
 where request_id = $1 and created_by = $2 and status = 'proposed' and origin = 'mcp';
+
+-- name: ProposeImpactFromDiscovery :exec
+-- Un'applicazione da cambiare trovata in una Discovery. La decide chi fa l'analisi della richiesta, come le proposte
+-- nate all'invio; non si ripete se l'applicazione ha già un impatto o la stessa proposta.
+insert into impact_ai_proposals (tenant_id, request_id, application_id, position, change_kind, reason, confidence, sources, origin, at_submit, created_by)
+select app_tenant(), sqlc.arg(request_id), sqlc.arg(application_id), sqlc.arg(position), 'change', sqlc.arg(reason), 'medium', '[{"kind":"discovery"}]', 'regia', true, sqlc.arg(created_by)
+where not exists (select from impact_ai_proposals p where p.request_id = sqlc.arg(request_id) and p.application_id = sqlc.arg(application_id)
+		and p.status <> 'superseded' and p.sources @> '[{"kind":"discovery"}]')
+	and not exists (select from ext_impact x where x.request_id = sqlc.arg(request_id) and x.application_id = sqlc.arg(application_id));

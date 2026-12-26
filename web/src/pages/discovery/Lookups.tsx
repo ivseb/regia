@@ -5,13 +5,26 @@ import { canLookInCode, isPaused, isWorking, useA, useFailure } from "./assistan
 import { LookupForm } from "./LookupForm";
 import type { Desk } from "./model";
 import { useN, useSaveEntry } from "./notebook";
+import { useR } from "./reach";
+import { withVerdict } from "./reachPath";
 import { SaveError } from "./SaveError";
 
 export function Outcome({ value }: { value: Lookup["outcome"] }) {
   const t = useA();
-  if (!value) return null;
+  if (!value || value === "reach") return null;
   const tone = value === "yes" ? "ds-ok" : value === "partial" ? "ds-warn" : "dn-dead";
   return <span className={"ds-pill " + tone}>{t(`code.outcome.${value}`)}</span>;
+}
+
+/** Quante applicazioni vanno cambiate, o a che punto è la ricerca se è in corso. */
+function ReachCount({ lookup }: { lookup: Lookup }) {
+  const t = useR();
+  const apps = lookup.result.reach?.apps;
+  if (!apps?.length) return null;
+  if (lookup.state !== "done")
+    return <>{t("progress", { seen: apps.filter((a) => a.verdict).length, count: apps.length })} </>;
+  const count = withVerdict(apps, "change").length;
+  return <span className={"ds-pill " + (count ? "ds-warn" : "ds-ok")}>{t("toChange", { count })}</span>;
 }
 
 /** Una domanda al codice: in corso, non riuscita, oppure con l'esito e la risposta da aprire. */
@@ -28,6 +41,7 @@ export function LookupLine({ d, lookup }: { d: Desk; lookup: Lookup }) {
           <small className="dn-clip">{lookup.result.answer}</small>
         </span>
         <Outcome value={lookup.outcome} />
+        <ReachCount lookup={lookup} />
       </button>
     );
   return (
@@ -36,7 +50,7 @@ export function LookupLine({ d, lookup }: { d: Desk; lookup: Lookup }) {
         <strong>{lookup.question}</strong>
         {isWorking(lookup) ? (
           <p role="status">
-            <AiMark busy={!isPaused(lookup)} />{" "}
+            <AiMark busy={!isPaused(lookup)} /> <ReachCount lookup={lookup} />
             {isPaused(lookup)
               ? t("paused")
               : lookup.looking

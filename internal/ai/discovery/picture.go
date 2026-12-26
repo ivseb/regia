@@ -151,7 +151,7 @@ func (a *Assistant) Picture(ctx context.Context, run *Run, in PictureInput) (Pic
 		}
 	}
 	if out.Brief == "" || len(out.Items) == 0 {
-		return Picture{}, errAnswer
+		return Picture{}, ErrAnswer
 	}
 	return out, nil
 }

@@ -18,7 +18,7 @@ Schema in `migrations/0000_baseline.sql`; query in `internal/modules/architectur
 ## Flussi principali
 
 - **Catalogo delle applicazioni:** `internal/api/architecture/architecture.go`, `internal/modules/architecture/service.go` (`CreateApplication`, `UpdateApplication`), `import.go` (import CSV), `internal/modules/architecture/internal/archsql/`.
-- **Dipendenze e grafo:** `internal/api/architecture/architecture_ea.go`, `internal/modules/architecture/dependency.go`, `graph.go` (`Graph`, `Impact`).
+- **Dipendenze e grafo:** `internal/api/architecture/architecture_ea.go`, `internal/modules/architecture/dependency.go`, `graph.go` (`Graph`, `Impact`), `reach.go` (`Reach`: dove arriva un cambiamento, per la Discovery).
 - **Diagrammi C4 e proposte:** `internal/api/architecture/architecture_ea.go`, `internal/modules/architecture/c4.go` (`GenerateC4`), `diagram.go`, `proposals.go`.
 - **Analisi tecnica di una richiesta:** `internal/api/architecture/architecture.go` (`analysis`, `createImpact`), `internal/modules/architecture/impacts.go`, `impacts_order.go`, `impact_action.go`.
 

@@ -16,6 +16,7 @@ import (
 	"regia/internal/ai/queue"
 	guidedhttp "regia/internal/api/guided"
 	"regia/internal/engine"
+	"regia/internal/modules/architecture"
 	"regia/internal/modules/devsecops"
 	"regia/internal/modules/devsecops/connectors/github"
 	dsc "regia/internal/modules/discovery"
@@ -57,6 +58,14 @@ func (s *Server) askLookup(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *disc
 		return dsc.RetryLookup(e.ctx, tx, h.ID, in.ID)
 	}
 	l := in.Lookup
+	if l.Kind == dsc.LookupReach {
+		l.Repository, l.Production = "", false
+		if err := s.checkReach(tx, e, &l, targets); err != nil {
+			return false, err
+		}
+	} else {
+		l.Kind, l.Start = dsc.LookupQuestion, []string{}
+	}
 	l.Question = strings.TrimSpace(l.Question)
 	if !dsc.Valid(l.Question, 1000) {
 		return false, engine.InvalidValue("question", "Scrivi una domanda di 1.000 caratteri al massimo.")
@@ -147,7 +156,12 @@ type lookupRun struct {
 	goal    string
 	known   string
 	targets []github.SourceTarget
-	run     *dai.Run
+	// repos sono, per ogni applicazione da guardare, i repository con il suo codice; links i collegamenti di Architettura.
+	repos map[string][]github.SourceTarget
+	links []architecture.ReachLink
+	// beyond sono le applicazioni fuori strada con cui confrontare i nomi.
+	beyond []beyondApp
+	run    *dai.Run
 }
 
 // lookOne fa una ricerca. Un esito negativo si scrive sulla domanda: l'errore restituito è solo del servizio.
@@ -193,6 +207,8 @@ func lookupFailure(err error) string {
 		return "repository"
 	case errors.Is(err, errNoRepository):
 		return "choose"
+	case errors.Is(err, architecture.ErrReachStart):
+		return "start"
 	case errors.Is(err, errNoProduction):
 		return "production"
 	case ignoreGone(err) == nil || errors.Is(err, ai.ErrForbidden):
@@ -212,6 +228,19 @@ func (r *lookupRun) search() error {
 		return err
 	}
 	defer r.s.keepLease(r.e.ctx, func(ctx context.Context) error { return dsc.KeepLookup(ctx, r.s.DB.Owner, r.due) })()
+	look := r.answer
+	if r.lookup.Kind == dsc.LookupReach {
+		look = r.follow
+	}
+	if err := look(); err != nil {
+		return err
+	}
+	r.e.ctx = context.WithoutCancel(r.e.ctx)
+	return r.s.discoveryTx(r.e, false, r.finish)
+}
+
+// answer cerca nel codice la risposta a una domanda sola.
+func (r *lookupRun) answer() error {
 	in := dai.CodeInput{Goal: r.goal, Question: r.lookup.Question, Known: r.known, Looking: r.progress}
 	webs := make([]string, len(r.targets))
 	for i, t := range r.targets {
@@ -231,11 +260,13 @@ func (r *lookupRun) search() error {
 	r.lookup.Outcome, r.lookup.Cost = found.Outcome, r.run.Cost
 	r.lookup.Result = dsc.LookupResult{Answer: found.Answer, Unsure: found.Unsure, Evidence: []dsc.LookupProof{}}
 	for _, p := range found.Evidence {
-		r.lookup.Result.Evidence = append(r.lookup.Result.Evidence, dsc.LookupProof{Repo: in.Repos[p.Repo].Name, File: p.File, Line: p.Line, Shows: p.Shows,
-			URL: webs[p.Repo] + (&url.URL{Path: p.File}).EscapedPath() + "#L" + strconv.Itoa(p.Line)})
+		r.lookup.Result.Evidence = append(r.lookup.Result.Evidence, proofAt(in.Repos[p.Repo].Name, webs[p.Repo], p))
 	}
-	r.e.ctx = context.WithoutCancel(r.e.ctx)
-	return r.s.discoveryTx(r.e, false, r.finish)
+	return nil
+}
+
+func proofAt(repo, web string, p dai.Proof) dsc.LookupProof {
+	return dsc.LookupProof{Repo: repo, File: p.File, Line: p.Line, Shows: p.Shows, URL: web + (&url.URL{Path: p.File}).EscapedPath() + "#L" + strconv.Itoa(p.Line)}
 }
 
 // prepare prende la domanda e sceglie repository e versione con i permessi di chi l'ha fatta.
@@ -270,6 +301,9 @@ func (r *lookupRun) prepare(tx pgx.Tx) error {
 	allowed, targets, err := r.s.readableCode(tx, r.e)
 	if err != nil {
 		return err
+	}
+	if r.lookup.Kind == dsc.LookupReach {
+		return r.prepareReach(tx, targets)
 	}
 	names, err := r.choose(tx, h, allowed, targets)
 	if err != nil {
@@ -364,7 +398,12 @@ func (r *lookupRun) finish(tx pgx.Tx) error {
 			return engine.ErrForbidden
 		}
 	}
-	body := r.lookup.Body()
+	if r.lookup.Kind == dsc.LookupReach {
+		if err := r.matchLinks(tx); err != nil {
+			return err
+		}
+	}
+	body := r.lookup.Body(func(key string) string { return i18n.T(r.run.Lang, key) })
 	r.lookup.SourceID = db.NewID()
 	// L'impronta comprende la domanda, non il testo: la stessa domanda rifatta più avanti è una risposta nuova.
 	if err := dsc.InsertSource(ctx, tx, id, r.lookup.SourceID, 1, clip.Runes(r.lookup.Question, 240), "code", body, dsc.Hash(r.due.ID+body), false); err != nil {

@@ -178,6 +178,7 @@ In **Funzioni** puoi spostare una funzione sull'altro livello o su **un modello 
 | Discovery: lettura del materiale | approfondito | Discovery, una nota, un incontro o un documento: «Leggi e dimmi che cosa ne esce» |
 | Discovery: domande e riordino | approfondito | Discovery: «Chiedi», «Rimetti in ordine», «Proponi domande» |
 | Discovery: ricerca nel codice | approfondito, con strumenti | Discovery, scheda di un argomento: «Cerca nel codice» ([dettagli](application-sources.md)) |
+| Discovery: dove tocca un lavoro | approfondito, con strumenti | Discovery, Il quadro: «Guarda dove tocca» ([guida](guide/13-discovery.md#dove-tocca-questo-lavoro)); segue l'interruttore della ricerca nel codice |
 | Story dall'epic | approfondito | epic, sotto la descrizione: «Proponi le story» (sezione 15) |
  Domande sul grafo, funzioni della scheda, collegamenti del GRC, notifica DORA, questionari, casi di test, regressione, impatti e story non chiamano strumenti (Regia passa al modello ciò che la persona può leggere): vanno bene anche con un modello che non li sa usare. La **wiki personale** invece li usa (legge con cerca, query e leggi e scrive le pagine con uno strumento suo): con un modello segnato «senza strumenti» l'aggiornamento non parte, e la wiki resta da scrivere a mano. Le **bozze di policy e runbook** usano gli strumenti di lettura se il modello li sa usare (per cercare gli elementi da citare); senza, si scrivono con i dati che Regia passa.
 

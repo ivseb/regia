@@ -123,7 +123,7 @@ func (a *Assistant) TidyTopic(ctx context.Context, run *Run, in TidyInput) (Tidy
 	}
 	out.Missing = shortList(raw.Missing, 3, 240)
 	if out.Known == "" && len(out.Conflicts) == 0 {
-		return out, errAnswer
+		return out, ErrAnswer
 	}
 	return out, nil
 }
@@ -191,7 +191,7 @@ func (a *Assistant) PrepareMeeting(ctx context.Context, run *Run, in PrepareInpu
 		}
 	}
 	if len(out) == 0 {
-		return nil, errAnswer
+		return nil, ErrAnswer
 	}
 	return out, nil
 }

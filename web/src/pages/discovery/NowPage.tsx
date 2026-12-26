@@ -10,6 +10,7 @@ import { topicChange, useN, useSaveEntry } from "./notebook";
 import { useP } from "./picture";
 import { hasPicture, PicturePanel } from "./PicturePanel";
 import { QuickAsk } from "./QuickAsk";
+import { ReachHome } from "./ReachHome";
 import { SaveError } from "./SaveError";
 import { useSourceTitle } from "./SourceLine";
 import { byState, isOpenLead, todayItems, type TodayItem } from "./today";
@@ -239,12 +240,14 @@ export function NowPage({ d, noteKey }: { d: Desk; noteKey: number }) {
         {!d.edit && <QuickAsk d={d} />}
         <Today d={d} />
         <Work d={d} noteKey={noteKey} />
+        <ReachHome d={d} />
       </div>
     );
   return (
     <div className="ds-stack dn-page">
       <Today d={d} />
       <PicturePanel d={d} />
+      <ReachHome d={d} />
       <QuickAsk d={d} />
       <WorkBelow key={noteKey} d={d} noteKey={noteKey} />
     </div>

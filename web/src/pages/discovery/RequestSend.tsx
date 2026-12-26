@@ -3,6 +3,8 @@ import { EntitySelect } from "../../components/select";
 import { useDoc } from "./documentText";
 import { useD, type Desk, type Entry } from "./model";
 import { useN, useSaveEntry } from "./notebook";
+import { useR } from "./reach";
+import { reachesToSend, withVerdict } from "./reachPath";
 import { SaveError } from "./SaveError";
 
 /** L'ultimo passo prima di Demand: chi chiede, chi la vedrà e il via a far uscire il testo dalla Discovery. */
@@ -12,13 +14,19 @@ export function RequestSend({ d, entry, close }: { d: Desk; entry: Entry; close:
   const n = useN();
   const save = useSaveEntry(d);
   const first = !d.view.links.some((l) => l.id === entry.id);
+  const r = useR();
+  const reaches = reachesToSend(d.view.lookups).slice(0, 3);
+  const [reach, bring] = useState(reaches.slice(0, 1).map((l) => l.id));
   const [v, set] = useState({ unit: "", sponsor: "", private: true, consent: false });
   return (
     <form
       className="ds-inset ds-stack"
       onSubmit={(ev) => {
         ev.preventDefault();
-        save.mutate({ action: "publish", selected: [entry.id], version: entry.version, ...v }, { onSuccess: close });
+        save.mutate(
+          { action: "publish", selected: [entry.id], version: entry.version, reach, ...v },
+          { onSuccess: close },
+        );
       }}
     >
       <h3>{tr(first ? "request.send" : "request.update")}</h3>
@@ -50,6 +58,21 @@ export function RequestSend({ d, entry, close }: { d: Desk; entry: Entry; close:
             {tr("request.private")}
           </label>
         </>
+      )}
+      {!!reaches.length && (
+        <div>
+          {reaches.map((l) => (
+            <label key={l.id} className="ds-check">
+              <input
+                type="checkbox"
+                checked={reach.includes(l.id)}
+                onChange={(ev) => bring(ev.target.checked ? [...reach, l.id] : reach.filter((id) => id !== l.id))}
+              />
+              {r("send", { count: withVerdict(l.result.reach!.apps, "change").length, question: l.question })}
+            </label>
+          ))}
+          <small>{r("sendHint")}</small>
+        </div>
       )}
       <label className="ds-check">
         <input type="checkbox" checked={v.consent} onChange={(ev) => set({ ...v, consent: ev.target.checked })} />

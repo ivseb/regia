@@ -225,7 +225,11 @@ join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confident
 join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 left join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
 left join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
-where p.request_id = $1 and (p.created_by = $2 or p.at_submit) and p.status = 'proposed' order by p.created_at, p.position
+where p.request_id = $1 and (p.created_by = $2 or p.at_submit) and p.status = 'proposed'
+	-- Della stessa applicazione vale la proposta nata in Discovery, che poggia sul codice.
+	and (p.sources @> '[{"kind":"discovery"}]' or not exists (select from impact_ai_proposals o where o.request_id = p.request_id and o.application_id = p.application_id
+		and o.sources @> '[{"kind":"discovery"}]' and (o.status = 'proposed' or o.decided_at > p.created_at)))
+order by p.created_at, p.position
 `
 
 type OpenImpactProposalsParams struct {
@@ -287,6 +291,35 @@ func (q *Queries) OpenImpactProposals(ctx context.Context, arg OpenImpactProposa
 		return nil, err
 	}
 	return items, nil
+}
+
+const proposeImpactFromDiscovery = `-- name: ProposeImpactFromDiscovery :exec
+insert into impact_ai_proposals (tenant_id, request_id, application_id, position, change_kind, reason, confidence, sources, origin, at_submit, created_by)
+select app_tenant(), $1, $2, $3, 'change', $4, 'medium', '[{"kind":"discovery"}]', 'regia', true, $5
+where not exists (select from impact_ai_proposals p where p.request_id = $1 and p.application_id = $2
+		and p.status <> 'superseded' and p.sources @> '[{"kind":"discovery"}]')
+	and not exists (select from ext_impact x where x.request_id = $1 and x.application_id = $2)
+`
+
+type ProposeImpactFromDiscoveryParams struct {
+	RequestID     string
+	ApplicationID string
+	Position      int32
+	Reason        string
+	CreatedBy     string
+}
+
+// Un'applicazione da cambiare trovata in una Discovery. La decide chi fa l'analisi della richiesta, come le proposte
+// nate all'invio; non si ripete se l'applicazione ha già un impatto o la stessa proposta.
+func (q *Queries) ProposeImpactFromDiscovery(ctx context.Context, arg ProposeImpactFromDiscoveryParams) error {
+	_, err := q.db.Exec(ctx, proposeImpactFromDiscovery,
+		arg.RequestID,
+		arg.ApplicationID,
+		arg.Position,
+		arg.Reason,
+		arg.CreatedBy,
+	)
+	return err
 }
 
 const requestAssets = `-- name: RequestAssets :many
@@ -488,7 +521,7 @@ func (q *Queries) SimilarRequestsOfUnit(ctx context.Context, elementID string) (
 
 const supersedeImpactProposals = `-- name: SupersedeImpactProposals :exec
 update impact_ai_proposals set status = 'superseded', decided_at = now()
-where request_id = $1 and (created_by = $2 or at_submit) and status = 'proposed'
+where request_id = $1 and (created_by = $2 or at_submit) and status = 'proposed' and not sources @> '[{"kind":"discovery"}]'
 `
 
 type SupersedeImpactProposalsParams struct {

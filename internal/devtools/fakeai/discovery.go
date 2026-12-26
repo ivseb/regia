@@ -109,6 +109,12 @@ func discoveryRules(req ai.Request) (step Step, ok bool) {
 	case strings.HasPrefix(req.System, dai.AskMarker):
 		return discoveryAsk(text), true
 	}
+	if strings.HasPrefix(req.System, dai.ReachSumMarker) {
+		return discoveryReachSum(text), true
+	}
+	if strings.HasPrefix(req.System, dai.ReachMarker) {
+		return discoveryReach(text, req.Messages[len(req.Messages)-1]), true
+	}
 	if strings.HasPrefix(req.System, dai.CodeMarker) {
 		return discoveryCode(text, req.Messages[len(req.Messages)-1]), true
 	}
@@ -119,13 +125,7 @@ func discoveryRules(req ai.Request) (step Step, ok bool) {
 func discoveryCode(text string, last ai.Message) Step {
 	question := text[strings.LastIndex(text, "Domanda: ")+len("Domanda: "):]
 	if len(last.ToolResults) == 0 {
-		word := ""
-		for _, w := range strings.FieldsFunc(question, func(r rune) bool { return strings.ContainsRune(" ?.,;:!'’«»", r) }) {
-			if len(w) > len(word) {
-				word = w
-			}
-		}
-		return callStep("search", "pattern", word)
+		return callStep("search", "pattern", longestWord(question))
 	}
 	m := codeHit.FindStringSubmatch(last.ToolResults[0].Content)
 	if m == nil {

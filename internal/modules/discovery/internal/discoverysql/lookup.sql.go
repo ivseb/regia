@@ -14,7 +14,7 @@ import (
 const claimLookup = `-- name: ClaimLookup :one
 update discovery_lookups set state='running',looking='',error='',tries=tries+1,lease=now()+interval '90 sec'
 where discovery_id=$1::uuid and id=$2::uuid and (state='asked' or state='running' and lease<now())
-returning tries, question, coalesce(topic_id::text,'')::text as topic_id, repository, production
+returning tries, kind, start::text[] as start, result, question, coalesce(topic_id::text,'')::text as topic_id, repository, production
 `
 
 type ClaimLookupParams struct {
@@ -24,6 +24,9 @@ type ClaimLookupParams struct {
 
 type ClaimLookupRow struct {
 	Tries      int32
+	Kind       string
+	Start      []string
+	Result     []byte
 	Question   string
 	TopicID    string
 	Repository string
@@ -35,6 +38,9 @@ func (q *Queries) ClaimLookup(ctx context.Context, arg ClaimLookupParams) (Claim
 	var i ClaimLookupRow
 	err := row.Scan(
 		&i.Tries,
+		&i.Kind,
+		&i.Start,
+		&i.Result,
 		&i.Question,
 		&i.TopicID,
 		&i.Repository,
@@ -166,13 +172,32 @@ func (q *Queries) FinishLookup(ctx context.Context, arg FinishLookupParams) erro
 	return err
 }
 
+const finishedReach = `-- name: FinishedReach :one
+select result from discovery_lookups
+where discovery_id=$1::uuid and id=$2::uuid and kind='reach' and state='done' for update
+`
+
+type FinishedReachParams struct {
+	DiscoveryID string
+	ID          string
+}
+
+func (q *Queries) FinishedReach(ctx context.Context, arg FinishedReachParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, finishedReach, arg.DiscoveryID, arg.ID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const insertLookup = `-- name: InsertLookup :one
-insert into discovery_lookups(discovery_id,question,topic_id,repository,production)
-values($1::uuid,$2,nullif($3::text,'')::uuid,$4,$5) returning id::text
+insert into discovery_lookups(discovery_id,kind,start,question,topic_id,repository,production)
+values($1::uuid,$2,$3::text[]::uuid[],$4,nullif($5::text,'')::uuid,$6,$7) returning id::text
 `
 
 type InsertLookupParams struct {
 	DiscoveryID string
+	Kind        string
+	Start       []string
 	Question    string
 	TopicID     string
 	Repository  string
@@ -182,6 +207,8 @@ type InsertLookupParams struct {
 func (q *Queries) InsertLookup(ctx context.Context, arg InsertLookupParams) (string, error) {
 	row := q.db.QueryRow(ctx, insertLookup,
 		arg.DiscoveryID,
+		arg.Kind,
+		arg.Start,
 		arg.Question,
 		arg.TopicID,
 		arg.Repository,
@@ -224,7 +251,7 @@ func (q *Queries) LookupProgress(ctx context.Context, arg LookupProgressParams) 
 }
 
 const lookups = `-- name: Lookups :many
-select l.id::text as id, l.question, coalesce(l.topic_id::text,'')::text as topic_id, l.repository, l.production, l.state, l.looking, l.error, l.targets, l.outcome, l.result,
+select l.id::text as id, l.kind, l.start::text[] as start, l.question, coalesce(l.topic_id::text,'')::text as topic_id, l.repository, l.production, l.state, l.looking, l.error, l.targets, l.outcome, l.result,
  coalesce(l.source_id::text,'')::text as source_id, l.cost::float8 as cost, l.asked, l.finished, m.display_name::text as name
 from discovery_lookups l join members m on m.tenant_id=l.tenant_id and m.id=l.member_id
 where l.discovery_id=$1::uuid order by l.asked desc limit 100
@@ -232,6 +259,8 @@ where l.discovery_id=$1::uuid order by l.asked desc limit 100
 
 type LookupsRow struct {
 	ID         string
+	Kind       string
+	Start      []string
 	Question   string
 	TopicID    string
 	Repository string
@@ -260,6 +289,8 @@ func (q *Queries) Lookups(ctx context.Context, discoveryID string) ([]LookupsRow
 		var i LookupsRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.Kind,
+			&i.Start,
 			&i.Question,
 			&i.TopicID,
 			&i.Repository,
@@ -339,4 +370,34 @@ func (q *Queries) RetryLookup(ctx context.Context, arg RetryLookupParams) (int64
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const saveLookupResult = `-- name: SaveLookupResult :exec
+update discovery_lookups set result=$1 where discovery_id=$2::uuid and id=$3::uuid and state='running'
+`
+
+type SaveLookupResultParams struct {
+	Result      []byte
+	DiscoveryID string
+	ID          string
+}
+
+func (q *Queries) SaveLookupResult(ctx context.Context, arg SaveLookupResultParams) error {
+	_, err := q.db.Exec(ctx, saveLookupResult, arg.Result, arg.DiscoveryID, arg.ID)
+	return err
+}
+
+const saveReach = `-- name: SaveReach :exec
+update discovery_lookups set result=$1 where discovery_id=$2::uuid and id=$3::uuid and kind='reach' and state='done'
+`
+
+type SaveReachParams struct {
+	Result      []byte
+	DiscoveryID string
+	ID          string
+}
+
+func (q *Queries) SaveReach(ctx context.Context, arg SaveReachParams) error {
+	_, err := q.db.Exec(ctx, saveReach, arg.Result, arg.DiscoveryID, arg.ID)
+	return err
 }

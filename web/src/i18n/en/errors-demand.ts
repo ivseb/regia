@@ -48,6 +48,8 @@ export default {
   "errors.validation.portal.route_target_unknown": "In rule {rule} the chosen team or group does not exist.",
   "errors.validation.portal.field_required": "The field “{field}” is required.",
   "errors.validation.portal.support_text": "Write a line saying you have the same need.",
+  "errors.validation.discovery.reach_start": "Choose one to five applications where the work starts.",
+  "errors.validation.discovery.reach_code": "Regia cannot read the code of these applications.",
   "errors.validation.discovery.creators":
     "One of the chosen people, groups or departments no longer exists or cannot use Discovery. Remove it and save again.",
   "errors.validation.discovery.file_unreadable":

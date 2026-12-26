@@ -15,7 +15,8 @@ import (
 // ErrBudget: la chiamata porterebbe la Discovery oltre la spesa massima del mese.
 var ErrBudget = &ai.Error{Status: http.StatusConflict, Code: "ai.discovery_budget", Msg: "Questa Discovery ha raggiunto la spesa massima del mese. Si continua a mano, oppure chi la gestisce alza il limite in «Incontri e materiale»."}
 
-var errAnswer = &ai.Error{Status: http.StatusBadGateway, Code: "ai.discovery_answer", Msg: "La risposta dell’AI non era utilizzabile. Riprova."}
+// ErrAnswer: la risposta non aveva la forma richiesta, nemmeno alla seconda volta.
+var ErrAnswer = &ai.Error{Status: http.StatusBadGateway, Code: "ai.discovery_answer", Msg: "La risposta dell’AI non era utilizzabile. Riprova."}
 
 // Assistant usa i modelli configurati dall'organizzazione.
 type Assistant struct {
@@ -72,7 +73,7 @@ func (a *Assistant) object(ctx context.Context, run *Run, p prompt, out any) err
 			return nil
 		}
 	}
-	return errAnswer
+	return ErrAnswer
 }
 
 // Il giorno di riferimento viene dall'orologio del servizio: i documenti parlano spesso di date passate o previste.

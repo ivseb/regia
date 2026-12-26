@@ -253,6 +253,8 @@ func (s *Server) discoveryContext(tx pgx.Tx, e *discoveryEnv, h discoveryHead, i
 		return nil, engine.InvalidValue("q", "Indica cosa cercare.")
 	}
 	switch in.Kind {
+	case "reach":
+		return s.previewReach(tx, e, in.Selected)
 	case "knowledge":
 		if e.off["knowledge"] || !dsc.Valid(in.Title, 80) {
 			return nil, engine.ErrForbidden

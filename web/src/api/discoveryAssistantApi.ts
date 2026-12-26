@@ -43,8 +43,35 @@ export type Verdict = {
 export type AssistantState = { reading: boolean; reader: string; spent: number; limit: number; can_read: boolean };
 export type Proof = { repo: string; file: string; line: number; shows: string; url: string };
 /** Una domanda al codice del prodotto. La risposta, quando c'è, è una fonte comune. */
+/** Un'applicazione sulla strada di un cambiamento; senza `verdict` non è ancora stata guardata. */
+export type ReachApp = {
+  id: string;
+  name: string;
+  team?: string;
+  level: number;
+  /** Da quale applicazione ci si arriva. */
+  from?: string;
+  code?: boolean;
+  verdict?: "change" | "same" | "ask" | "unread";
+  note?: string;
+  answer?: string;
+  evidence?: Proof[];
+};
+/** Un collegamento visto nel codice e assente in Architettura; `target` manca se il nome non è nel catalogo. */
+export type ReachLink = { app: string; with: string; how: string; target?: string; added?: boolean };
+export type Reach = {
+  apps: ReachApp[];
+  links: ReachLink[];
+  decide: string[];
+  hidden?: number;
+  more?: boolean;
+  skipped?: number;
+};
 export type Lookup = {
   id: string;
+  /** Una cosa sola da cercare nel codice, oppure dove tocca un lavoro. */
+  kind: "question" | "reach";
+  start: string[];
   question: string;
   topic_id: string;
   repository: string;
@@ -53,8 +80,8 @@ export type Lookup = {
   looking?: string;
   error?: string;
   targets: { name: string; commit: string; partial?: boolean }[];
-  outcome: "" | "yes" | "partial" | "no";
-  result: { answer: string; evidence: Proof[]; unsure: string[] };
+  outcome: "" | "yes" | "partial" | "no" | "reach";
+  result: { answer: string; evidence: Proof[]; unsure: string[]; reach?: Reach };
   source_id: string;
   cost: number;
   name: string;

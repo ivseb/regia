@@ -25,6 +25,7 @@ export default {
   "ai.impacts.source.catalog": "catalogue",
   "ai.impacts.source.similar": "similar requests",
   "ai.impacts.source.dependencies": "dependencies",
+  "ai.impacts.source.discovery": "code search done in Discovery",
   "ai.impacts.confidence.high": "high confidence",
   "ai.impacts.confidence.medium": "medium confidence",
   "ai.impacts.confidence.low": "low confidence",

@@ -47,6 +47,18 @@ Una ricerca si chiede dalla scheda di un argomento, con **Cerca nel codice**, o 
 - **Produzione**. Serve un'unica versione rilevata dalle pipeline. In mancanza di un riferimento certo Regia si ferma e lo dice. Una coincidenza conferma la revisione segnalata dalla pipeline, non lo stato del servizio.
 - **Chi la vede**. La risposta, con i nomi dei file, diventa una fonte comune della Discovery: la legge anche chi non ha accesso al repository. Il codice no.
 
+## Più applicazioni insieme
+
+**Guarda dove tocca**, nel quadro della Discovery, controlla una per una le applicazioni collegate in Architettura, al massimo venti e due repository per applicazione ([guida](guide/13-discovery.md#dove-tocca-questo-lavoro)). Alla fine confronta i nomi di code ed eventi con quelli di altre quaranta applicazioni al massimo, senza mandarne il codice all'AI, per accorgersi dei collegamenti che in Architettura mancano.
+
+In una prova con tredici applicazioni inventate e un modello sul computer di casa, le dodici collegate sono state percorse in meno di due minuti e le otto da cambiare trovate tutte. Tolto un collegamento da Architettura ne ha trovate quattro, ma ha detto che l'elenco era incompleto e quale collegamento mancava.
+
+## File di configurazione
+
+Dai file di configurazione (YAML, XML, JSON, properties, script e simili) escono solo i nomi di code ed eventi, i percorsi, gli indirizzi e i valori ammessi. Il resto viene tolto prima di arrivare all'AI, e una riga che parla di password, gettoni o chiavi si toglie tutta. Dei file CSV si leggono solo le tabelle che traducono codici in altri codici.
+
+## Che cosa non dice
+
 Un comportamento osservato nel codice non dimostra che l'organizzazione abbia approvato o attivato la regola.
 
 ## Costi e copertura

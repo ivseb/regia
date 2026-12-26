@@ -2,6 +2,12 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 26 dicembre 2026 · Discovery dice quali applicazioni tocca un lavoro
+
+Scrivi che cosa cambia e da quale applicazione parte. Regia segue i collegamenti di Architettura, guarda il codice di ogni applicazione sulla strada e dice quali vanno cambiate, che cosa succede oggi in ognuna e che cosa va deciso prima di partire. Se nel codice trova un collegamento che in Architettura manca, lo mostra e chi cura Architettura lo aggiunge da lì. Le applicazioni da cambiare possono arrivare in Demand insieme alla richiesta, fra gli impatti proposti.
+
+La ricerca nel codice legge anche i file di configurazione, ma solo i nomi di code, percorsi e indirizzi e i valori ammessi: mai il resto. Leggi [Discovery](guide/13-discovery.md#dove-tocca-questo-lavoro).
+
 ## 26 dicembre 2026 · Discovery mette insieme tutto il materiale
 
 Una Discovery si apre su **Il quadro**: una pagina sola che dice che cosa volete ottenere, dove non siete d'accordo, che cosa se ne deduce, che cosa manca e a chi chiederlo. L'AI la scrive guardando insieme tutti i testi comuni, e ogni frase porta alle parole da cui viene. Correzioni, decisioni e deduzioni scartate restano anche quando il quadro si aggiorna.
