@@ -29,7 +29,8 @@ const AssignedTo = lazy(() => import("../../suppliers/AssignedTo").then((m) => (
 // Valori suggeriti: sono dati salvati così come sono (la privacy e i filtri li leggono), non testi dell'interfaccia.
 const HOSTING_EXAMPLES = ["on-premise", "cloud UE", "cloud extra UE", "SaaS"];
 
-const ANCHORS: Record<string, string> = {
+type Anchored = "criticality" | "rto" | "rpo" | "critical";
+const ANCHORS: Record<string, Anchored | undefined> = {
   modifica: "criticality",
   "modifica-rto": "rto",
   "modifica-rpo": "rpo",

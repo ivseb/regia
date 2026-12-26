@@ -109,18 +109,6 @@ function Catalog({ start, canWrite }: ListProps) {
       {t(`ea.catalog.filter.${f || "all"}` as Key, { count: n })}
     </button>
   );
-  const pick = <T extends string>(label: Key, value: T, all: readonly T[], set: (v: T) => void, prefix: string) => (
-    <label className="flex w-48 max-w-full flex-col gap-1">
-      <span className="label">{t(label)}</span>
-      <Select className="field" value={value} onChange={(e) => set(e.target.value as T)}>
-        {all.map((k) => (
-          <option key={k} value={k}>
-            {t(`${prefix}.${k}` as Key)}
-          </option>
-        ))}
-      </Select>
-    </label>
-  );
   return (
     <>
       {start}
@@ -130,8 +118,18 @@ function Catalog({ start, canWrite }: ListProps) {
       </div>
       <div className="flex flex-wrap items-end gap-3">
         <SearchField value={text} onChange={setText} />
-        {pick("ea.catalog.groupBy", group, ROW_GROUPS, setGroup, "ea.catalog.group")}
-        {pick("ea.catalog.first", order, ROW_ORDERS, setOrder, "ea.catalog.order")}
+        <Pick
+          label={t("ea.catalog.groupBy")}
+          value={group}
+          options={ROW_GROUPS.map((k) => [k, t(`ea.catalog.group.${k}`)])}
+          onChange={(k) => setGroup(k as typeof group)}
+        />
+        <Pick
+          label={t("ea.catalog.first")}
+          value={order}
+          options={ROW_ORDERS.map((k) => [k, t(`ea.catalog.order.${k}`)])}
+          onChange={(k) => setOrder(k as typeof order)}
+        />
       </div>
       {slice.controls}
       {found.length === 0 ? (
@@ -142,6 +140,22 @@ function Catalog({ start, canWrite }: ListProps) {
     </>
   );
 }
+
+function Pick({ label, value, options, onChange }: PickProps) {
+  return (
+    <label className="flex w-48 max-w-full flex-col gap-1">
+      <span className="label">{label}</span>
+      <Select className="field" value={value} onChange={(e) => onChange(e.target.value)}>
+        {options.map(([k, name]) => (
+          <option key={k} value={k}>
+            {name}
+          </option>
+        ))}
+      </Select>
+    </label>
+  );
+}
+type PickProps = { label: string; value: string; options: [string, string][]; onChange: (v: string) => void };
 
 /** Le sole applicazioni che chi guarda può vedere: le cerca e le impagina il server. */
 function Visible({ start, canWrite }: ListProps) {

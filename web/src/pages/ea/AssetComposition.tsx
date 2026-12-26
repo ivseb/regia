@@ -42,8 +42,8 @@ export function AssetComposition({ id }: { id: string }) {
       <SectionTitle
         aside={
           <span className="flex flex-wrap items-center gap-3 text-[12.5px]">
+            {/* Il tipo si cambia dove si legge: prodotto, servizio, canale… */}
             {canWrite ? (
-              // Il tipo si cambia dove si legge: prodotto, servizio, canale…
               <Select
                 aria-label={t("governance.compliance.tipo")}
                 className="field touch-44 !w-auto !py-0.5 text-[12.5px]"
