@@ -3,6 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { canWriteEA, eaApi } from "../../api/eaApi";
 import { ErrorNote, useSingleSubmission } from "../../components/ui";
 import { useT } from "../../i18n/react";
+import { useCriticalityLabels } from "../../lib/criticality";
 import { useMe } from "../../shell";
 import { exportPNG, exportSVG, type useViewport } from "./canvas";
 import type { Pos } from "./graphModel";
@@ -40,6 +41,7 @@ export function Zoom({
 }
 
 export function Legend({ tone }: { tone: Tone }) {
+  useCriticalityLabels();
   return (
     <ul className="pointer-events-none absolute bottom-2 left-3 m-0 flex list-none flex-wrap gap-x-3 gap-y-1 rounded bg-bg/90 px-2 py-1 text-[12px]">
       {toneLegend(tone).map(([cls, label]) => (

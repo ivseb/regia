@@ -6,6 +6,7 @@ import { api } from "../../api";
 import { canReadMap, eaApi } from "../../api/eaApi";
 import { Pages, usePages } from "../../components/Pages";
 import { Select } from "../../components/select";
+import { critLabel, useCriticalityLabels } from "../../lib/criticality";
 import { ErrorNote, Loading } from "../../components/ui";
 import type { Key } from "../../i18n/core";
 import { useT } from "../../i18n/react";
@@ -72,6 +73,7 @@ function SearchField({ value, onChange }: { value: string; onChange: (v: string)
 
 function Catalog({ start, canWrite }: ListProps) {
   const t = useT();
+  useCriticalityLabels();
   const graph = useQuery({ queryKey: ["ea", "graph"], queryFn: eaApi.graph, staleTime: 30_000 });
   const about = useQuery({ queryKey: ["ea", "landscape"], queryFn: eaApi.landscape, staleTime: 30_000 });
   const [text, setText] = useState("");
@@ -98,6 +100,8 @@ function Catalog({ start, canWrite }: ListProps) {
   if (rows.length === 0) return <Empty start={start} canWrite={canWrite} />;
   // Si offrono solo le domande che hanno una risposta: un filtro a zero sarebbe un vicolo cieco.
   const chips = ROW_FILTERS.map((f) => [f, filterRows(rows, f, today).length] as const).filter(([, n]) => n > 0);
+  // Se l'azienda ha dato un altro nome alla criticità più alta, il filtro usa quello.
+  const named = critLabel("critical", "");
   const chip = (f: RowFilter | "", n: number) => (
     <button
       key={f}
@@ -106,7 +110,9 @@ function Catalog({ start, canWrite }: ListProps) {
       className="btn touch-44 aria-pressed:border-accent aria-pressed:bg-sel"
       onClick={() => setFilter(filter === f ? "" : f)}
     >
-      {t(`ea.catalog.filter.${f || "all"}` as Key, { count: n })}
+      {f === "critical" && named
+        ? t("ea.catalog.filter.criticalNamed", { count: n, name: named })
+        : t(`ea.catalog.filter.${f || "all"}` as Key, { count: n })}
     </button>
   );
   return (

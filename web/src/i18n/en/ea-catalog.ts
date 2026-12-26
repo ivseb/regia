@@ -21,6 +21,7 @@ export default {
   "ea.catalog.talksWith": { one: "One other", other: "{count} others" },
   "ea.catalog.filter.all": { one: "{count} application", other: "{count} applications" },
   "ea.catalog.filter.critical": { one: "{count} critical", other: "{count} critical" },
+  "ea.catalog.filter.criticalNamed": "{count} with criticality “{name}”",
   "ea.catalog.filter.internet": { one: "{count} open to the Internet", other: "{count} open to the Internet" },
   "ea.catalog.filter.personal": { one: "{count} with personal data", other: "{count} with personal data" },
   "ea.catalog.filter.unanswered": { one: "{count} with nobody in charge", other: "{count} with nobody in charge" },

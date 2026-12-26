@@ -20,6 +20,7 @@ export default {
   "ea.catalog.talksWith": { one: "Un'altra", other: "{count} altre" },
   "ea.catalog.filter.all": { one: "{count} applicazione", other: "{count} applicazioni" },
   "ea.catalog.filter.critical": { one: "{count} critica", other: "{count} critiche" },
+  "ea.catalog.filter.criticalNamed": "{count} con criticità «{name}»",
   "ea.catalog.filter.internet": { one: "{count} aperta a Internet", other: "{count} aperte a Internet" },
   "ea.catalog.filter.personal": { one: "{count} con dati personali", other: "{count} con dati personali" },
   "ea.catalog.filter.unanswered": { one: "{count} senza responsabile", other: "{count} senza responsabile" },

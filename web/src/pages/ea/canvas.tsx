@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent as RPointer
 import type { Crit, GraphNode, TimeRating } from "../../api/eaApi";
 import { bounds, type Pos } from "./graphModel";
 import { tr } from "../../i18n/core";
+import { CRITICALITY } from "../../components/ui";
 
 export type View = { x: number; y: number; k: number };
 
@@ -367,10 +368,10 @@ export function nodeFill(n: GraphNode, mode: ColorMode, eolDays = 180): string {
 export const LEGENDS = {
   get criticality(): [string, string][] {
     return [
-      ["fill-danger", tr("ea.canvas.legCritical")],
-      ["fill-flag", tr("ea.canvas.legHigh")],
-      ["fill-accent", tr("ea.canvas.legMedium")],
-      ["fill-muted", tr("ea.canvas.legLow")],
+      ["fill-danger", CRITICALITY.critical],
+      ["fill-flag", CRITICALITY.high],
+      ["fill-accent", CRITICALITY.medium],
+      ["fill-muted", CRITICALITY.low],
       ["fill-hair", tr("ea.canvas.legUnset")],
     ];
   },
@@ -399,6 +400,14 @@ export const LEGENDS = {
     ];
   },
 } as Record<ColorMode, [string, string][]>;
+
+/** Le scelte del filtro per criticità, con i nomi dell'azienda; il numero è il grado minimo. */
+export const critChoices = (): [number, string][] => [
+  [0, tr("ea.map.critAll")],
+  [2, tr("ea.map.critAtLeast", { name: CRITICALITY.medium })],
+  [3, tr("ea.map.critAtLeast", { name: CRITICALITY.high })],
+  [4, CRITICALITY.critical],
+];
 
 /** Tratteggio dell'arco per categoria: dipendenza piena, capability a trattini, composizione a punti. */
 export function edgeDash(category: string | undefined): string | undefined {

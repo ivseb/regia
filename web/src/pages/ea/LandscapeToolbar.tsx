@@ -5,6 +5,7 @@ import { Select } from "../../components/select";
 import { Altro } from "../../components/tidy";
 import { useT } from "../../i18n/react";
 import { useRegulations } from "../../lib/regulations";
+import { critChoices } from "./canvas";
 import { TONES, toneName, type Tone } from "./landscapeTone";
 
 export type MapFilters = { team: string; minCrit: number; critical: boolean; externals: boolean; continuity: boolean };
@@ -113,10 +114,11 @@ export function LandscapeToolbar({
               value={filters.minCrit}
               onChange={(e) => set({ minCrit: Number(e.target.value) })}
             >
-              <option value={0}>{t("ea.map.critAll")}</option>
-              <option value={2}>{t("ea.map.critMedium")}</option>
-              <option value={3}>{t("ea.map.critHigh")}</option>
-              <option value={4}>{t("ea.map.critCritical")}</option>
+              {critChoices().map(([value, name]) => (
+                <option key={value} value={value}>
+                  {name}
+                </option>
+              ))}
             </Select>
           </label>
           {check(filters.critical, norme.dora ? t("risks.norme.onlyCriticalNow") : t("risks.norme.onlyCritical"), (v) =>

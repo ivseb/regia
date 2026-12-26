@@ -74,6 +74,18 @@ test.describe("Mappa di Architettura", () => {
     await expect(page).toHaveURL(new RegExp(`/e/${keys.GS}`));
   });
 
+  test("La criticità ha i nomi scelti dall'azienda anche in legenda e nei filtri", async ({ page }) => {
+    await login(page, "admin", TENANT);
+    const items = [{ value: "critical", label: "Vitale" }];
+    await page.route("**/architecture/criticality-labels", (r) => r.fulfill({ json: { items } }));
+    await page.goto("/architecture");
+    const map = page.getByTestId("landscape");
+    await expect(map.getByRole("listitem").filter({ hasText: "Vitale" })).toBeVisible();
+    await expect(map.getByRole("listitem").filter({ hasText: "critica" })).toHaveCount(0);
+    await page.goto("/architecture?tab=applications");
+    await expect(page.getByRole("button", { name: /con criticità «Vitale»/ })).toBeVisible();
+  });
+
   test("Un asset logico dice da che cosa è composto; un servizio esterno chi lo usa", async ({ page }) => {
     await login(page, "admin", TENANT);
     await page.goto(`/architecture/map?node=${keys.CANALI}`);

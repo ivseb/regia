@@ -5,6 +5,7 @@ import { Select } from "../../components/select";
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { useCriticalityLabels } from "../../lib/criticality";
 import { useMe } from "../../shell";
 import { moduleOn } from "../../modules";
 import { continuityApi } from "../../api/continuityApi";
@@ -17,6 +18,7 @@ import { adjacency, forceLayout, layeredLayout, reach, short, type Pos } from ".
 import {
   COLOR_MODES,
   LEGENDS,
+  critChoices,
   NODE_R,
   edgeDash,
   exportPNG,
@@ -249,10 +251,11 @@ export function NetworkMap({ graph, focus }: { graph: Graph; focus?: string }) {
           <label className="flex w-36 flex-col gap-1">
             <span className="label">{t("ea.map.criticality")}</span>
             <Select className="field py-1" value={minCrit} onChange={(e) => setMinCrit(Number(e.target.value))}>
-              <option value={0}>{t("ea.map.critAll")}</option>
-              <option value={2}>{t("ea.map.critMedium")}</option>
-              <option value={3}>{t("ea.map.critHigh")}</option>
-              <option value={4}>{t("ea.map.critCritical")}</option>
+              {critChoices().map(([value, name]) => (
+                <option key={value} value={value}>
+                  {name}
+                </option>
+              ))}
             </Select>
           </label>
           <label className="flex items-center gap-1.5 pb-1.5 text-[12.5px]">
@@ -594,6 +597,7 @@ const EdgeLayer = memo(function EdgeLayer({
 });
 
 function Legend({ colorMode }: { colorMode: ColorMode }) {
+  useCriticalityLabels();
   const norme = useRegulations();
   return (
     <div className="pointer-events-none absolute bottom-2 left-3 flex flex-wrap gap-x-3 gap-y-1 bg-bg/80 px-2 py-1 text-[11px]">
