@@ -27,6 +27,9 @@ export default {
   "work.cabina.src.manual": "Value set by hand.",
   "work.cabina.src.simulation": "Simulation: the saved budget doesn't change.",
   "work.cabina.src.none": "No budget: type one or link a fiscal year in Finance.",
+  "work.cabina.src.areaNone":
+    "{unit} has no budget for {period}, or only the area lead and Finance can see it: you can type an amount here to try.",
+  "work.cabina.src.areaNoPeriod": "Choose a period to compare the requests of {unit} with its budget.",
   "work.cabina.src.link": "Link the Portfolio to the budget",
   "work.cabina.src.useCeiling": "Use the remaining budget ({amount})",
 

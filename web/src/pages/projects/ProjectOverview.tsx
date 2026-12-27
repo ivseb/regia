@@ -84,8 +84,9 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
     emptyBlocks.byMode && t("projects.overview.byMode"),
   ].filter(Boolean) as string[];
   // Quante cose contiene «Altri dettagli»: programma, numero di spesa, budget, scadenza e richieste, status report, modi di consegna.
+  // Senza piano restano programma e budget.
   const moreCount =
-    (q.data.project.program ? 1 : 0) + 1 + (n.budget_visible ? 1 : 0) + 2 + 1 + (emptyBlocks.byMode ? 0 : 1);
+    (q.data.project.program ? 1 : 0) + (n.budget_visible ? 1 : 0) + (empty ? 0 : 4 + (emptyBlocks.byMode ? 0 : 1));
   return (
     <div className="flex max-w-[1000px] flex-col gap-7">
       {/* Stato: se la richiesta è tornata al business e si attende la sua decisione, si vede subito; il resto sta in fondo. */}
@@ -295,7 +296,8 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
       <Details title={t("projects.overview.more")} count={moreCount} testId="panoramica-altri-dettagli">
         <ProgramRow data={q.data} refKey={refKey} />
         {!empty && <HeadMore data={q.data} />}
-        {!empty && moduleOn(enabled, "demand") && n.budget_visible && <BudgetBlock data={q.data} refKey={refKey} />}
+        {/* I soldi si vedono anche senza un piano: budget e fatture arrivano spesso prima delle attività. */}
+        {moduleOn(enabled, "demand") && n.budget_visible && <BudgetBlock data={q.data} refKey={refKey} />}
         {!empty && <ProjectFrame data={q.data} refKey={refKey} part="rest" />}
         {!empty && <ReportsBlock refKey={refKey} onTab={onTab} />}
         {!empty && !emptyBlocks.byMode && (

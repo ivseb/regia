@@ -82,6 +82,9 @@ type RankFilter struct {
 	// ResidualFiscalYearID: il budget è il residuo di questo esercizio (da cui gli approvati sono già stati tolti), anche
 	// se non è collegato alla graduatoria (plafond proposto dalla cabina).
 	ResidualFiscalYearID string
+	// NoBudget: niente linea di taglio. Vale per un'area il cui budget non c'è o non si vede: il budget di tutta l'azienda
+	// non è il suo, e confrontarlo con le sole richieste dell'area le farebbe entrare tutte.
+	NoBudget bool
 }
 
 // restricted dice se il filtro lascia fuori una parte del portafoglio.
@@ -305,6 +308,9 @@ func (s *Service) RankingFor(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	if out.BudgetSource, err = budgetSource(ctx, tx, st.BudgetCents); err != nil {
 		return nil, err
+	}
+	if f.NoBudget {
+		out.BudgetCents, out.BudgetSource = nil, BudgetSource{Kind: "none"}
 	}
 	sc, err := portfoliosql.New(tx).CurrentRequestScorecard(ctx)
 	if err == nil {

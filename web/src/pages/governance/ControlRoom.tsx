@@ -424,7 +424,11 @@ function BudgetPanel(props: {
             ? t("work.cabina.src.manual")
             : origin === "simulation"
               ? t("work.cabina.src.simulation")
-              : t("work.cabina.src.none");
+              : origin === "area_none" && cab.ranking.scope
+                ? cab.ranking.scope.period
+                  ? t("work.cabina.src.areaNone", { unit: cab.ranking.scope.unit, period: cab.ranking.scope.period })
+                  : t("work.cabina.src.areaNoPeriod", { unit: cab.ranking.scope.unit })
+                : t("work.cabina.src.none");
   const [simula, setSimulate] = useRicordato("portafoglio.simula", false);
   return (
     <section

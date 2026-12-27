@@ -114,3 +114,24 @@ func TestDivisionRankingSkipsBudgetsApprovedInDepartments(t *testing.T) {
 		}
 	}
 }
+
+// Chi non vede il budget di un'area non riceve al suo posto quello di tutta l'azienda: con l'area scelta la linea di
+// taglio non c'è, e la cabina dice perché. Chi lo vede ha il residuo dell'area.
+func TestAreaRankingNeverUsesCompanyBudget(t *testing.T) {
+	e := newBudgetEnv(t, "arenb")
+	period, _ := e.baseTree()
+	e.fin.do("PUT", "/api/v1/finance/settings", map[string]any{"portfolio_fiscal_year_id": e.fy}, http.StatusOK)
+	q := "?unit=" + e.dsv + "&period=" + period
+	if rk := e.pm.do("GET", "/api/v1/portfolio/ranking", nil, http.StatusOK); rk["budget_cents"] == nil {
+		t.Fatalf("il portafoglio intero ha il budget dell'esercizio: %v", rk["budget_source"])
+	}
+	if rk := e.pm.do("GET", "/api/v1/portfolio/ranking"+q, nil, http.StatusOK); rk["budget_cents"] != nil || rk["cut"] != nil {
+		t.Fatalf("budget dell'area per chi non lo vede: %v, linea %v", rk["budget_cents"], rk["cut"])
+	}
+	if rk := e.fin.do("GET", "/api/v1/portfolio/ranking"+q, nil, http.StatusOK); i64(rk["budget_cents"]) != 15_000_000 {
+		t.Fatalf("budget dell'area per la finanza: %v", rk["budget_cents"])
+	}
+	if rk := e.pm.do("GET", "/api/v1/portfolio/ranking"+q+"&budget_cents=500", nil, http.StatusOK); i64(rk["budget_cents"]) != 500 {
+		t.Fatalf("il valore di prova resta: %v", rk["budget_cents"])
+	}
+}

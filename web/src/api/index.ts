@@ -1118,7 +1118,7 @@ export type Cabina = {
   release_dates?: Record<string, string>;
   actual?: Record<string, string>;
   ranking: Ranking;
-  budget_origin: "allocation" | "fiscal_year" | "ceiling" | "simulation" | "manual" | "none";
+  budget_origin: "allocation" | "fiscal_year" | "ceiling" | "simulation" | "manual" | "none" | "area_none";
   ceiling: ControlRoomCeiling | null;
   rows: Record<string, ControlRoomRow>;
   windows: Record<string, RequestWindow>;

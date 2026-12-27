@@ -27,6 +27,9 @@ export default {
   "work.cabina.src.manual": "Valore impostato a mano.",
   "work.cabina.src.simulation": "Simulazione: il budget salvato non cambia.",
   "work.cabina.src.none": "Nessun budget: scrivilo o collega un esercizio in Finanza.",
+  "work.cabina.src.areaNone":
+    "{unit} non ha un budget per {period}, oppure lo vedono solo chi guida l'area e Finanza: puoi scrivere qui un importo per provare.",
+  "work.cabina.src.areaNoPeriod": "Scegli un periodo per confrontare le richieste di {unit} con il suo budget.",
   "work.cabina.src.link": "Collega il Portafoglio al plafond",
   "work.cabina.src.useCeiling": "Usa il residuo del plafond ({amount})",
 

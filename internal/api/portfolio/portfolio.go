@@ -135,7 +135,7 @@ func BudgetParam(w http.ResponseWriter, r *http.Request) (*int64, bool) {
 
 // RankingScoped calcola la graduatoria, ristretta a ?unit= e ?period= se presenti. Con un'area e un periodo
 // il budget è il residuo dello stanziamento dell'area (la RLS decide se lo si vede); senza stanziamento
-// visibile resta il budget di prima. ?budget_cents= ha la precedenza (simulazione).
+// visibile non c'è un budget con cui confrontarla. ?budget_cents= ha la precedenza (simulazione).
 func (s *Server) RankingScoped(r *http.Request, p *auth.Principal, tx pgx.Tx, budget *int64) (*portfolio.Ranking, error) {
 	return s.RankingScopedIn(r, p, tx, budget, "")
 }
@@ -183,6 +183,7 @@ func (s *Server) RankingScopedIn(r *http.Request, p *auth.Principal, tx pgx.Tx, 
 			}
 		}
 	}
+	f.NoBudget = sc != nil && budget == nil
 	rk, err := s.Portfolio.RankingFor(ctx, tx, shared.ActorOf(r, p), budget, f)
 	if err != nil {
 		return nil, err

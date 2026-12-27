@@ -34,7 +34,7 @@ type controlRoomOut struct {
 	ReleaseDates map[string]string   `json:"release_dates"`
 	Actual       map[string]string   `json:"actual"`
 	Ranking      *portfolio.Ranking  `json:"ranking"`
-	// BudgetOrigin: allocation | fiscal_year | plafond (proposto, non ancora collegato) | simulation | manual | none.
+	// BudgetOrigin: allocation | fiscal_year | plafond (proposto, non ancora collegato) | simulation | manual | none | area_none (un'area senza un budget visibile).
 	BudgetOrigin string                            `json:"budget_origin"`
 	Plafond      *controlRoomCeiling               `json:"ceiling"`
 	Rows         map[string]*controlRoomRow        `json:"rows"`
@@ -118,6 +118,8 @@ func (s *Server) chooseBudgetOrigin(r *http.Request, p *auth.Principal, tx pgx.T
 		out.BudgetOrigin = "simulation"
 	case rk.BudgetSource.Kind == "allocation":
 		out.BudgetOrigin = "allocation"
+	case rk.Scope != nil:
+		out.BudgetOrigin = "area_none" // il budget dell'azienda non è quello dell'area
 	case rk.BudgetSource.Kind == "fiscal_year":
 		out.BudgetOrigin = "fiscal_year"
 	case rk.BudgetSource.Kind == "manual":
