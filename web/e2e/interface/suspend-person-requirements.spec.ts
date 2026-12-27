@@ -2,7 +2,7 @@
 // del requisito, spazio documentale archiviato e modello con revisione, rischio
 // segnalato da chi non è risk manager, elemento senza storia eliminato e team archiviato.
 import { test, expect } from "@playwright/test";
-import { apiAs, call, login, memberId, newRequest, scegli, uniq } from "../fixtures";
+import { apiAs, call, login, memberId, newRequest, scegli, uniq, wholeCompany } from "../fixtures";
 
 test("prima di sospendere una persona si vede cosa resta e si passa tutto a un'altra", async ({
   page,
@@ -136,6 +136,7 @@ test("chi non è risk manager segnala un rischio, senza titolare né trattamento
   const titolo = uniq("Fornitore unico del pagamento");
   await page.getByLabel("Rischio", { exact: true }).fill(titolo);
   await expect(page.getByText("Titolare, rischio residuo e trattamento li decide il risk manager.")).toBeVisible();
+  await wholeCompany(page);
   await page.getByRole("button", { name: "Segnala il rischio" }).click();
   // Verifica per compiti: prima la conferma con chi lo prende in carico, poi il rischio.
   await page

@@ -36,8 +36,17 @@ test("risk, incident, application, asset and the quick dialog ask which unit own
   // Un incidente si registra subito: l'unità si può dire dopo.
   await page.goto("/risks?tab=incidents");
   await page.getByRole("button", { name: "Segnala un incidente" }).click();
-  await expect(field).toContainText("Da indicare dopo");
+  await scegli(field.getByRole("combobox", { name: "Unità responsabile" }), "Da indicare dopo");
   await shot(page, "incident");
+  const incident = uniq("Portale periti fermo");
+  await page.getByLabel("Cosa succede").fill(incident);
+  await page.locator("form").filter({ has: field }).locator("button.btn-primary").click();
+  await expect
+    .poll(async () => {
+      const { items } = await call<{ items: { title: string }[] }>(req, "GET", "/api/v1/incidents");
+      return items.some((x) => x.title === incident);
+    })
+    .toBe(true);
 
   await page.goto("/architecture?tab=applications");
   await page.getByRole("button", { name: /^Nuova applicazione/ }).click();

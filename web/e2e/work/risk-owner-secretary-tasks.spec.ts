@@ -5,7 +5,7 @@
 // vede la notifica al Garante anche nella vista di crisi, segnala una violazione o sa a chi chiederla e non
 // legge note interne; la compliance collega un controllo dal requisito; l'auditor ha una briciola leggibile.
 import { test, expect } from "@playwright/test";
-import { apiAs, call, login, newRequest, scegli, uniq, chosenValue } from "../fixtures";
+import { apiAs, call, login, newRequest, scegli, uniq, chosenValue, wholeCompany } from "../fixtures";
 
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
 
@@ -55,6 +55,7 @@ test("chi segnala un rischio sa chi lo prende in carico", async ({ page }) => {
   await page.goto("/risks?tab=risks&report=true");
   const titolo = uniq("Chiavette USB non cifrate");
   await page.getByRole("textbox", { name: "Rischio", exact: true }).fill(titolo);
+  await wholeCompany(page);
   await page.getByRole("button", { name: "Segnala il rischio" }).click();
   const fatto = page.getByTestId("rischio-segnalato");
   await expect(fatto).toContainText(/Hai segnalato il rischio RIS-\d+/);
