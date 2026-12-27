@@ -32,7 +32,7 @@ type Plan struct {
 	Start, End *time.Time
 }
 
-// Load legge il piano di un progetto: impostazioni, budget di riferimento e impatti datati.
+// Load legge il piano di un progetto: impostazioni, budget di riferimento e attività datate.
 func Load(ctx context.Context, tx pgx.Tx, elementID string) (*Plan, error) {
 	p := &Plan{}
 	q := allocsql.New(tx)
@@ -45,7 +45,7 @@ func Load(ctx context.Context, tx pgx.Tx, elementID string) (*Plan, error) {
 	if p.BAC, err = q.EvBac(ctx, allocsql.EvBacParams{Baseline: p.Baseline, ElementID: elementID}); err != nil {
 		return nil, err
 	}
-	rs, err := q.EvImpacts(ctx, elementID)
+	rs, err := q.EvTasks(ctx, elementID)
 	if err != nil {
 		return nil, err
 	}
@@ -57,8 +57,8 @@ func Load(ctx context.Context, tx pgx.Tx, elementID string) (*Plan, error) {
 	return p, nil
 }
 
-// tasksOf trasforma gli impatti della richiesta in attività con peso (giorni indicati o giorni lavorativi della finestra).
-func tasksOf(rs []allocsql.EvImpactsRow) []Task {
+// tasksOf dà a ogni work package o impatto il suo peso (giorni indicati o giorni lavorativi della finestra).
+func tasksOf(rs []allocsql.EvTasksRow) []Task {
 	var tasks []Task
 	for _, r := range rs {
 		t := Task{Category: r.Category, Weight: 1}
@@ -66,15 +66,15 @@ func tasksOf(rs []allocsql.EvImpactsRow) []Task {
 			t.Start, t.End, t.Scheduled = calendar.Day(*r.StartAt), calendar.Day(*r.DueAt), true
 			t.Weight = float64(max(calendar.Workdays(t.Start, t.End), 1))
 		}
-		if r.Days != nil && *r.Days > 0 {
-			t.Weight = *r.Days
+		if r.Days > 0 {
+			t.Weight = r.Days
 		}
 		tasks = append(tasks, t)
 	}
 	return tasks
 }
 
-// addWindowTask, se nessun impatto è datato, aggiunge come unica attività la finestra della richiesta.
+// addWindowTask, se nessuna attività è datata, mette al loro posto la finestra della richiesta o del progetto.
 func addWindowTask(ctx context.Context, q *allocsql.Queries, p *Plan, elementID string) error {
 	scheduled := 0
 	for _, t := range p.Tasks {
@@ -83,7 +83,7 @@ func addWindowTask(ctx context.Context, q *allocsql.Queries, p *Plan, elementID 
 		}
 	}
 	if scheduled == 0 {
-		// Nessun impatto datato: la finestra della richiesta.
+		// Nessuna attività datata: la finestra dell'elemento.
 		w, err := q.ElementWindow(ctx, elementID)
 		if err != nil {
 			return err

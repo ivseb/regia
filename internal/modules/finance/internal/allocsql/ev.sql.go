@@ -28,7 +28,7 @@ func (q *Queries) ElementWindow(ctx context.Context, id string) (ElementWindowRo
 
 const evActualTo = `-- name: EvActualTo :one
 select coalesce(sum(amount_base_cents), 0)::bigint as total from cost_rollups
-where element_id in (select id from finance_family($1::uuid)) and kind = 'actual' and period <= $2::date
+where element_id in (select f.id from finance_work($1::uuid) w(id), lateral finance_family(w.id) f) and kind = 'actual' and period <= $2::date
 `
 
 type EvActualToParams struct {
@@ -49,7 +49,7 @@ select coalesce(sum(l.amount_cents
 		- coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'approved'), 0)), 0)::bigint as bac
 from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
 where case when $1::uuid is not null then b.id = $1::uuid
-           else b.element_id = $2 and b.status = 'approved' and b.kind <> 'forecast' end
+           else b.element_id in (select w.id from finance_work($2::uuid) w(id)) and b.status = 'approved' and b.kind <> 'forecast' end
 `
 
 type EvBacParams struct {
@@ -65,7 +65,7 @@ func (q *Queries) EvBac(ctx context.Context, arg EvBacParams) (int64, error) {
 }
 
 const evBaselineValid = `-- name: EvBaselineValid :one
-select exists (select 1 from budgets where id::text = $1::text and element_id = $2 and status in ('approved','superseded') and kind <> 'forecast')::boolean as ok
+select exists (select 1 from budgets where id::text = $1::text and element_id in (select w.id from finance_work($2::uuid) w(id)) and status in ('approved','superseded') and kind <> 'forecast')::boolean as ok
 `
 
 type EvBaselineValidParams struct {
@@ -98,45 +98,6 @@ func (q *Queries) EvEnabledProjects(ctx context.Context) ([]string, error) {
 			return nil, err
 		}
 		items = append(items, p_element_id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const evImpacts = `-- name: EvImpacts :many
-select e.start_at, e.due_at, x.estimate_effort_days as days, coalesce(o.category, 'todo')::text as category
-from delivery_impacts x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-where x.request_id = $1
-`
-
-type EvImpactsRow struct {
-	StartAt  *time.Time
-	DueAt    *time.Time
-	Days     *float64
-	Category string
-}
-
-func (q *Queries) EvImpacts(ctx context.Context, requestID string) ([]EvImpactsRow, error) {
-	rows, err := q.db.Query(ctx, evImpacts, requestID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []EvImpactsRow{}
-	for rows.Next() {
-		var i EvImpactsRow
-		if err := rows.Scan(
-			&i.StartAt,
-			&i.DueAt,
-			&i.Days,
-			&i.Category,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -251,6 +212,54 @@ func (q *Queries) EvSnapshots(ctx context.Context, elementID string) ([]EvSnapsh
 			&i.Spi,
 			&i.Manual,
 			&i.ComputedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const evTasks = `-- name: EvTasks :many
+with work as (select w.id from finance_work($1::uuid) w(id)),
+packages as (
+  select x.element_id, x.estimate_effort_days from ext_work_package x join work on work.id = x.project_id
+), tasks as (
+  select element_id, estimate_effort_days from packages
+  union all
+  select x.element_id, x.estimate_effort_days from delivery_impacts x join work on work.id = x.request_id
+  where not exists (select 1 from packages)
+)
+select e.start_at, e.due_at, coalesce(t.estimate_effort_days, 0)::float8 as days, coalesce(o.category, 'todo')::text as category
+from tasks t join elements e on e.id = t.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
+`
+
+type EvTasksRow struct {
+	StartAt  *time.Time
+	DueAt    *time.Time
+	Days     float64
+	Category string
+}
+
+// Le attività del lavoro: i work package del progetto; finché non ce ne sono, gli impatti stimati nella richiesta.
+func (q *Queries) EvTasks(ctx context.Context, elementID string) ([]EvTasksRow, error) {
+	rows, err := q.db.Query(ctx, evTasks, elementID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []EvTasksRow{}
+	for rows.Next() {
+		var i EvTasksRow
+		if err := rows.Scan(
+			&i.StartAt,
+			&i.DueAt,
+			&i.Days,
+			&i.Category,
 		); err != nil {
 			return nil, err
 		}

@@ -20,14 +20,15 @@ import (
 )
 
 // Earned value (docs/development/demand.md): opzionale per progetto (ext_project).
-//   - BAC: il budget di baseline indicato, altrimenti il budget approvato corrente.
-//   - PV: BAC × la quota di lavoro pianificata alla data, dalle date degli impatti e dalle
-//     loro stime in giorni (in mancanza, la durata); senza impatti datati, la finestra
-//     della richiesta.
+//   - BAC: il budget di baseline indicato, altrimenti il budget approvato di tutto il lavoro
+//     (il progetto e le sue richieste).
+//   - PV: BAC × la quota di lavoro pianificata alla data, dalle date dei work package (o degli
+//     impatti della richiesta, finché il progetto non ne ha) e dalle loro stime in giorni (in
+//     mancanza, la durata); se nessuno è datato, la finestra dell'elemento.
 //   - EV: BAC × percentuale di completamento, secondo il metodo: dichiarata
-//     (percent_complete), impatti conclusi a peso uguale (milestones, 0/100), impatti
-//     pesati con la stima, quelli in corso al 50% (work_packages, 50/50).
-//   - AC: il consuntivo dagli aggregati fino al mese della data.
+//     (percent_complete), attività concluse a peso uguale (milestones, 0/100), attività
+//     pesate con la stima, quelle in corso al 50% (work_packages, 50/50).
+//   - AC: il consuntivo di tutto il lavoro fino al mese della data.
 // Una fotografia per mese (ev_snapshots), aggiornata ogni giorno dal job in-process e su
 // richiesta; i mesi passati restano come sono.
 
@@ -73,7 +74,6 @@ type Project struct {
 	Snapshots        []Snapshot   `json:"snapshots,omitempty"`
 	Curve            []CurvePoint `json:"curve,omitempty"`
 	CanEdit          bool         `json:"can_edit"`
-	Message          string       `json:"message,omitempty"`
 }
 
 func actualTo(ctx context.Context, tx pgx.Tx, elementID string, d time.Time) (int64, error) {
@@ -130,12 +130,6 @@ func (s *Service) Project(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	}
 	if n := len(out.Snapshots); n > 0 {
 		out.Latest = &out.Snapshots[n-1]
-	}
-	switch {
-	case p.BAC == 0:
-		out.Message = "manca un budget approvato: il BAC è zero"
-	case p.Start == nil:
-		out.Message = "mancano le date pianificate: il PV è zero"
 	}
 	if p.Start != nil && p.End != nil {
 		// Un punto per fine mese, più l'inizio e la fine del piano (al massimo 10 anni).
@@ -383,4 +377,11 @@ func RunDaily(ctx context.Context, d *db.DB, interval time.Duration, log *slog.L
 			t.Reset(interval)
 		}
 	}
+}
+
+func firstErr(err, fallback error) error {
+	if err != nil {
+		return err
+	}
+	return fallback
 }
