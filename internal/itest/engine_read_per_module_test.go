@@ -353,11 +353,19 @@ func TestReadByModule(t *testing.T) {
 	if got := list(rq.do("GET", "/api/v1/groups", nil, http.StatusOK)["items"]); len(got) != 0 {
 		t.Errorf("richiedente: l'elenco dei gruppi non si sfoglia, trovato %v", got)
 	}
+	rq.do("GET", "/api/v1/org/people", nil, http.StatusForbidden)
 	// Chi lavora nell'organizzazione continua a leggere tutto questo.
 	if got := list(u["lettore"].do("GET", "/api/v1/members", nil, http.StatusOK)["items"]); len(got) < 10 {
 		t.Errorf("lettore: l'elenco delle persone resta intero, trovate %d", len(got))
 	}
 	u["lettore"].do("GET", "/api/v1/architecture/assets", nil, http.StatusOK)
+
+	// --- Di un fornitore riservato non si legge nemmeno il nome.
+	pid := obj(admin.do("GET", "/api/v1/elements/"+p1, nil, http.StatusOK)["element"])["id"].(string)
+	admin.do("PUT", "/api/v1/elements/"+pid+"/confidential", map[string]any{"on": true, "members": []string{}}, http.StatusOK)
+	if got := u["lettore"].doRaw("GET", "/api/v1/ict/providers", nil).body; strings.Contains(got, "Nuvola Calcolo") {
+		t.Errorf("lettore: legge il nome di un fornitore riservato: %s", got)
+	}
 
 	// --- Un token limitato a element.read non legge i registri: l'ambito restringe anche chi li leggerebbe.
 	tok := u["revisore"].do("POST", "/api/v1/me/tokens", map[string]any{"name": "sola lettura", "scopes": []string{"element.read"}}, http.StatusCreated)["token"].(string)

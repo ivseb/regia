@@ -58,6 +58,9 @@ Il filtro costa una riga di condizione (indice parziale sulla colonna, funzione 
 | Conteggi, anteprima di una condizione | `CountCondition` (via `Get`), cruscotto (piano della query) |
 | Graduatoria e portafoglio, roadmap | `portfolio/ranking.go`, `internal/api/planning/planning.go` |
 | Cruscotti e rapporti | `report/*.go` |
+| Board dei team | `work/board/board_read.go` |
+| Nomi di fornitori e applicazioni dentro contratti, incidenti e test di sicurezza | query dei moduli; un test di sicurezza cita solo le applicazioni che chi legge vede |
+| Assegnazione di un lavoro | non si affida a chi non lo può aprire (`validation.assignee_cannot_read`) |
 | Notifiche (lista, contatore, nuove, email) | `notify` |
 | Casella delle approvazioni | `approval.go` (`Inbox`) |
 | Esportazioni (CSV della graduatoria, pacchetti) | query dei moduli |

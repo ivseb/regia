@@ -142,6 +142,23 @@ func (q *Queries) PlanItem(ctx context.Context, arg PlanItemParams) error {
 	return err
 }
 
+const seesConfidential = `-- name: SeesConfidential :one
+select (conf_can_see(confidential_root_id, $1::uuid) or conf_shared_ok(shared_read, $1::uuid))::boolean from elements where id = $2
+`
+
+type SeesConfidentialParams struct {
+	MemberID string
+	ID       string
+}
+
+// Falso solo quando l'elemento è riservato e la persona non è fra chi lo vede.
+func (q *Queries) SeesConfidential(ctx context.Context, arg SeesConfidentialParams) (bool, error) {
+	row := q.db.QueryRow(ctx, seesConfidential, arg.MemberID, arg.ID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const setAssignee = `-- name: SetAssignee :exec
 update elements set assignee_id = $1, version = version + 1, updated_by = $2 where id = $3
 `

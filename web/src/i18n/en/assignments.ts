@@ -77,6 +77,7 @@ export default {
   "assignments.sharing.levelLabel": "What the unit can do",
   "assignments.sharing.remove": "Remove",
   "assignments.sharing.removeOf": "Stop sharing with {unit}",
+  "assignments.sharing.requesting": "{unit} can read it too, because they asked for it.",
   "assignments.sharing.inherited": "Also visible to these units, because a container is shared: {units}.",
   "assignments.sharing.add": "Share with a unit",
   "assignments.sharing.unit": "Unit",

@@ -48,6 +48,8 @@ export type Sharing = {
   unit_name: string;
   shares: { unit_id: string; unit_name: string; level: ShareLevel; reason: string; by: string; at: string }[];
   inherited: string[];
+  /** L'unità che ha chiesto la richiesta, quando la legge senza risponderne. */
+  requesting: string;
   can_manage: boolean;
 };
 

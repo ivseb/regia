@@ -20,7 +20,7 @@ export function ElementSharing({ refKey, Section }: { refKey: string; Section: C
   const remove = useMutation({ mutationFn: (unit: string) => assignmentsApi.unshare(refKey, unit), onSuccess: done });
   const [form, setForm] = useState<"" | "share" | "unit">("");
   const d = q.data;
-  if (!d || (!d.unit_id && !d.shares.length && !d.inherited.length && !d.can_manage)) return null;
+  if (!d || (!d.unit_id && !d.shares.length && !d.inherited.length && !d.requesting && !d.can_manage)) return null;
   return (
     <Section
       title={t("assignments.sharing.title")}
@@ -59,6 +59,9 @@ export function ElementSharing({ refKey, Section }: { refKey: string; Section: C
             </li>
           ))}
         </ul>
+      )}
+      {d.requesting && (
+        <p className="m-0 text-[12.5px] text-muted">{t("assignments.sharing.requesting", { unit: d.requesting })}</p>
       )}
       {d.inherited.length > 0 && (
         <p className="m-0 text-[12.5px] text-muted">

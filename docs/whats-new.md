@@ -2,6 +2,24 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 27 dicembre 2026 · Il menu mostra solo le aree su cui lavori
+
+Nel menu ognuno trova le aree dei suoi ruoli, dei suoi team e degli organi in cui siede: chi si occupa di finanza vede richieste, portafoglio, finanza, progetti e documenti, non le board né DevSecOps. Il resto si raggiunge dalla ricerca o con **Mostra tutto il menu**. Regia propone le aree di ogni ruolo e chi amministra le cambia in **Configurazione → Persone → Ruoli**, sotto **Che cosa trova nel menu**.
+
+**Configurazione** compare solo a chi può cambiare qualcosa per tutta l'organizzazione, con dentro solo quello. L'organigramma lo leggono tutti, ma lo modifica chi amministra o chi è nominato **Gestore organizzazione**: gestire i budget non basta più. Leggi [Amministrazione](guide/11-administration.md).
+
+## 27 dicembre 2026 · Ognuno legge solo ciò che gli serve
+
+Un riesame di chi vede che cosa ha chiuso alcune strade laterali e ne ha aperta una che mancava:
+
+- il reparto che ha chiesto una richiesta la legge anche quando ne risponde un altro, e riceve i suoi avvisi;
+- il motivo di un'assenza (malattia, permesso) e la nota li legge solo chi la può registrare: gli altri vedono che la persona è assente;
+- una scheda riservata non compare più nella board, né si legge il nome di un fornitore o di un'applicazione riservata dentro incidenti, contratti e test di sicurezza; e non si affida a chi non la può aprire;
+- controlli ed evidenze si aprono solo con la lettura della conformità; i codici delle vulnerabilità solo con quella delle vulnerabilità;
+- chi fa solo il revisore legge e basta, anche ciò che è di tutta la società;
+- nessuno nomina sé stesso sponsor della richiesta di un altro, né prende un ruolo passando da un gruppo di cui fa parte;
+- **Gestore approvazioni** e **Gestore organi** lavorano da soli, senza bisogno di un altro ruolo.
+
 ## 27 dicembre 2026 · Il timesheet si può spegnere da solo
 
 Chi segna le ore in un altro strumento, o non ha ancora deciso come farlo, spegne **Timesheet** in **Configurazione → Moduli** e continua a usare board, team e progetti. Spariscono «Registra ore», le settimane da inviare o approvare, il report e i grafici sulle ore, le tariffe in Finanza. Le ore già registrate si conservano e tornano se lo si riaccende. Leggi [Amministrazione](guide/11-administration.md).

@@ -65,8 +65,10 @@ join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id where sh.el
 select count(*) from requirement_verifications where evidence_element_id = sqlc.arg(test_id)::uuid and collector = sqlc.arg(collector)::text and outcome = 'verified';
 
 -- name: ApplicationRef :one
+-- Un'applicazione riservata non risponde a chi non è fra chi la vede: né codice né nome.
 select e.id::text as id, e.ref::text as ref, coalesce(a.code, '')::text as code, e.title from elements e
-left join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id where e.id = sqlc.arg(id);
+left join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
+where e.id = sqlc.arg(id) and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id));
 
 -- name: TestBriefs :many
 -- I test con i numeri dell'elenco; i filtri vuoti non limitano e «test_id» indica un solo test.

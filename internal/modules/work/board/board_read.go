@@ -178,7 +178,8 @@ func (s *Service) boardFilter(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		ids = append(ids, id)
 	}
 	args := []any{spaceID, ids}
-	where := `e.space_id = $1 and e.type_id = any($2::uuid[]) and e.deleted_at is null and not e.is_draft`
+	where := `e.space_id = $1 and e.type_id = any($2::uuid[]) and e.deleted_at is null and not e.is_draft
+		and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))`
 	// Con uno sprint le card si cercano partendo dai suoi elementi (le relazioni «pianificato in») e
 	// non da tutti gli elementi dello spazio, che con 300.000 elementi sono migliaia e il piano li
 	// leggeva tutti (26 ms per 209 card, ora 11). Senza sprint («tutti») la lettura dello spazio resta
@@ -188,7 +189,7 @@ func (s *Service) boardFilter(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		args = append(args, out.Sprint.ID)
 		from = `(select r.source_id as id from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'planned_in'
 			where r.target_id = $3) ids
-		join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = ids.id`
+		join elements e on e.id = ids.id`
 	} else {
 		args = append(args, time.Now().AddDate(0, 0, -st.DoneDays))
 		where += ` and (e.resolved_at is null or e.resolved_at >= $3)`

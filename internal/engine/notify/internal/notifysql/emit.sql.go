@@ -193,16 +193,7 @@ rcpt as (
 	  and not (m.id = any($7::uuid[]))
 	  and ($8::text = 'org' or not ($8::text = any(coalesce(p.muted_kinds, '{}'))))
 	  and not ($8::text = any($9::text[]) and exists (select 1 from notification_silences z where z.member_id = m.id and z.element_id = $4::uuid))
-	  and (program_notice_allowed($4::uuid,m.id) and conf_can_see((select e.confidential_root_id from elements e where e.id = $4::uuid), m.id)
-  and (element_space_read($4::uuid, m.id) = 1 or element_space_read($4::uuid, m.id) = 0 and (
-	exists (select 1 from role_assignments ra
-		join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id
-		where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null
-		  and assignment_active(ra.valid_from, ra.expires_at)
-		  and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id)
-		  and ro.permissions && array['*', 'element.read'])
-	or exists (select 1 from elements e where e.id = $4::uuid and e.reporter_id = m.id)
-	or element_assigned($4::uuid, m.id))))
+	  and element_notice_reader($4::uuid, m.id)
 ),
 ins as (
 	insert into notifications (tenant_id, member_id, element_id, actor_id, kind, payload)
@@ -442,17 +433,8 @@ func (q *Queries) MeetingRecipients(ctx context.Context, arg MeetingRecipientsPa
 }
 
 const memberCanRead = `-- name: MemberCanRead :one
-select exists (select 1 from members m where m.id = $1::uuid and m.status = 'active' and
-(program_notice_allowed($2::uuid,m.id) and conf_can_see((select e.confidential_root_id from elements e where e.id = $2::uuid), m.id)
-  and (element_space_read($2::uuid, m.id) = 1 or element_space_read($2::uuid, m.id) = 0 and (
-	exists (select 1 from role_assignments ra
-		join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id
-		where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null
-		  and assignment_active(ra.valid_from, ra.expires_at)
-		  and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id)
-		  and ro.permissions && array['*', 'element.read'])
-	or exists (select 1 from elements e where e.id = $2::uuid and e.reporter_id = m.id)
-	or element_assigned($2::uuid, m.id)))))
+select exists (select 1 from members m where m.id = $1::uuid and m.status = 'active'
+	and element_notice_reader($2::uuid, m.id))
 `
 
 type MemberCanReadParams struct {

@@ -77,6 +77,7 @@ export default {
   "assignments.sharing.levelLabel": "Che cosa può fare l'unità",
   "assignments.sharing.remove": "Togli",
   "assignments.sharing.removeOf": "Togli la condivisione con {unit}",
+  "assignments.sharing.requesting": "La legge anche {unit}, che l'ha chiesta.",
   "assignments.sharing.inherited": "Lo vedono anche, perché è condiviso un contenitore: {units}.",
   "assignments.sharing.add": "Condividi con un'unità",
   "assignments.sharing.unit": "Unità",

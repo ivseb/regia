@@ -126,6 +126,11 @@ func Assign(ctx context.Context, tx pgx.Tx, a engine.Actor, unitID string, in In
 	if origin == "manager" && in.MemberID == a.MemberID {
 		return "", nil, engine.InvalidCode("validation.assignment.self", "member_id", "non puoi assegnare un incarico a te stesso")
 	}
+	if origin == "manager" && in.MemberID == "" {
+		if err := noGainThroughHolder(ctx, tx, a, unitID, in); err != nil {
+			return "", nil, err
+		}
+	}
 	warnings, override, err := enforce(ctx, tx, a, unitID, in)
 	if err != nil {
 		return "", nil, err
@@ -140,6 +145,22 @@ func Assign(ctx context.Context, tx pgx.Tx, a engine.Actor, unitID string, in In
 		payload.SeparationWarnings = warnings
 	}
 	return id, warnings, record(ctx, tx, a, "assignment.create", "role_assignment", id, payload)
+}
+
+// noGainThroughHolder: un responsabile dà un incarico anche a un gruppo o a un reparto di cui fa parte, ma non per
+// prendersi così un permesso che sull'unità non ha.
+func noGainThroughHolder(ctx context.Context, tx pgx.Tx, a engine.Actor, unitID string, in Input) error {
+	perms, err := assignmentssql.New(tx).PermissionsHeldThrough(ctx, assignmentssql.PermissionsHeldThroughParams{RoleID: in.RoleID,
+		GroupID: sqlval.OptionalString(in.GroupID), HolderUnitID: sqlval.OptionalString(in.HolderUnitID), HolderIncludeSub: in.HolderIncludeSub, MemberID: a.MemberID})
+	if err != nil {
+		return err
+	}
+	for _, p := range perms {
+		if !a.Has(p) && !a.HasOn(p, unitID) {
+			return engine.InvalidCode("validation.assignment.self_through", "member_id", "fai parte del gruppo o del reparto scelto e riceveresti un permesso che non hai")
+		}
+	}
+	return nil
 }
 
 func insertAssignment(ctx context.Context, tx pgx.Tx, a engine.Actor, unitID string, in Input, origin, reason string) (string, error) {

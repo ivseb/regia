@@ -16,6 +16,10 @@ export default {
   "errors.validation.assignment.holder": "Choose an active person, a group or a unit.",
   "errors.validation.assignment.dates": "Invalid dates: the end can't come before the start.",
   "errors.validation.assignment.reason": "Write the reason for the assignment.",
+  "errors.validation.sponsor_self":
+    "You can't name yourself sponsor of someone else's request: the person who opened it, a colleague or an administrator does it.",
+  "errors.validation.assignment.self_through":
+    "You belong to the chosen group or department, and would receive a permission you don't have today. Choose people one by one, or ask an administrator.",
   "errors.validation.assignment.self":
     "You can't give yourself an assignment: someone above you or an administrator does it.",
   "errors.validation.share.level": "Choose whether the unit can view or collaborate.",

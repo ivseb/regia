@@ -4,6 +4,12 @@ select r.delegable::boolean as delegable, (r.permissions && array['*', 'tenant.a
 	(sqlc.arg(unit_id)::uuid in (select managed_org_units(sqlc.narg(member_id)::uuid)))::boolean as managed
 from roles r where r.id = sqlc.arg(role_id);
 
+-- name: PermissionsHeldThrough :one
+-- I permessi del ruolo che la persona riceverebbe attraverso il gruppo o l'unità titolare; vuoto se non ne fa parte.
+select coalesce((select r.permissions from roles r where r.id = sqlc.arg(role_id)::uuid
+	and (assignment_held(null, sqlc.narg(group_id)::uuid, sqlc.narg(holder_unit_id)::uuid, sqlc.arg(member_id)::uuid)
+	  or sqlc.arg(holder_include_sub)::boolean and sqlc.narg(holder_unit_id)::uuid in (select member_unit_tree_ids(sqlc.arg(member_id)::uuid)))), '{}')::text[];
+
 -- name: InsertAssignment :one
 insert into role_assignments (tenant_id, role_id, unit_id, include_sub, member_id, group_id,
 	holder_unit_id, holder_include_sub, valid_from, expires_at, origin, reason, granted_by)

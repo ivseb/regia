@@ -320,6 +320,9 @@ func (s *Server) setElementStakeholder(w http.ResponseWriter, r *http.Request, p
 		if !perm.can(role) {
 			return nil, notAppointerOr(perm, role)
 		}
+		if err := sponsorNotSelf(ctx, tx, actor, el, perm, role, in); err != nil {
+			return nil, err
+		}
 		if err := engine.ConfidentialHolderOK(ctx, tx, el.ID, in.MemberID, in.GroupID); err != nil {
 			return nil, err
 		}

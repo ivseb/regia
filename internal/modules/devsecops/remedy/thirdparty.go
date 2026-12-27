@@ -13,6 +13,7 @@ import (
 	"regia/internal/modules/devsecops/devboard"
 	"regia/internal/modules/devsecops/internal/remedysql"
 	"regia/internal/modules/devsecops/vulns"
+	"regia/internal/platform/rbac"
 )
 
 // La scheda per il software di terze parti (Frigate, Gitea… installati da un repository
@@ -173,6 +174,10 @@ func (s *Service) ThirdPartySheet(ctx context.Context, tx pgx.Tx, actor engine.A
 	gAt, err := out.loadGroups(ctx, tx, where, args)
 	if err != nil {
 		return nil, err
+	}
+	// Pacchetti e codici li legge chi legge le vulnerabilità; agli altri restano versioni in uso e conteggi.
+	if !actor.Has(rbac.VulnRead) && !actor.Has(rbac.TenantAdmin) {
+		return out, nil
 	}
 	if err := out.loadPackages(ctx, tx, where, args, gAt); err != nil {
 		return nil, err

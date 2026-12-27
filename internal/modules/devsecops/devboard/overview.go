@@ -12,6 +12,7 @@ import (
 	"regia/internal/modules/devsecops/internal/vulnsql"
 	"regia/internal/modules/devsecops/plan"
 	"regia/internal/modules/devsecops/vulns"
+	"regia/internal/platform/rbac"
 )
 
 // IntOr legge un intero opzionale: nil vale 0.
@@ -79,8 +80,12 @@ func (s *Service) Overview(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 			verSvc, verVer = append(verSvc, r.ID), append(verVer, r.ProdVersion)
 		}
 	}
-	if o.Critical, err = vulns.CriticalInProd(ctx, tx, verSvc, verVer); err != nil {
-		return nil, err
+	// I codici e i pacchetti li legge chi legge le vulnerabilità; agli altri restano i conteggi.
+	o.Critical = []vulns.VulnRow{}
+	if actor.Has(rbac.VulnRead) || actor.Has(rbac.TenantAdmin) {
+		if o.Critical, err = vulns.CriticalInProd(ctx, tx, verSvc, verVer); err != nil {
+			return nil, err
+		}
 	}
 	if o.Releases, err = vulns.LoadReleases(ctx, tx, "true order by r.released_at desc limit 25"); err != nil {
 		return nil, err

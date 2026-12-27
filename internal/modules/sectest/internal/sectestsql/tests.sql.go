@@ -23,7 +23,8 @@ func (q *Queries) ApplicationCode(ctx context.Context, id string) (string, error
 
 const applicationRef = `-- name: ApplicationRef :one
 select e.id::text as id, e.ref::text as ref, coalesce(a.code, '')::text as code, e.title from elements e
-left join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id where e.id = $1
+left join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
+where e.id = $1 and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 `
 
 type ApplicationRefRow struct {
@@ -33,6 +34,7 @@ type ApplicationRefRow struct {
 	Title string
 }
 
+// Un'applicazione riservata non risponde a chi non è fra chi la vede: né codice né nome.
 func (q *Queries) ApplicationRef(ctx context.Context, id string) (ApplicationRefRow, error) {
 	row := q.db.QueryRow(ctx, applicationRef, id)
 	var i ApplicationRefRow

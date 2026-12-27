@@ -67,6 +67,8 @@ export default {
   "errors.validation.work.change_type_same": "It is already of type {type}.",
   "errors.validation.work.no_matching_phase":
     "The destination process has no phase like «{phase}»: move it to another phase first.",
+  "errors.validation.assignee_cannot_read":
+    "Access is restricted and this person is not among those who can see it. Add them to the list, then assign the work.",
   "errors.validation.watcher_cannot_read": "This person cannot read the item: they would not see it.",
   "errors.validation.testing.run_imported": "The run was imported: bugs stay where they are.",
   "errors.validation.testing.not_a_bug": "This item is not a bug.",

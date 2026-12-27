@@ -16,6 +16,10 @@ export default {
   "errors.validation.assignment.holder": "Indica una persona attiva, un gruppo o un'unità.",
   "errors.validation.assignment.dates": "Date non valide: la fine non può venire prima dell'inizio.",
   "errors.validation.assignment.reason": "Scrivi il motivo dell'incarico.",
+  "errors.validation.sponsor_self":
+    "Nella richiesta di un'altra persona non puoi nominare te stesso sponsor: lo fa chi l'ha aperta, un collega o chi amministra.",
+  "errors.validation.assignment.self_through":
+    "Fai parte del gruppo o del reparto scelto, e riceveresti un permesso che oggi non hai. Scegli le persone una per una, o chiedilo a chi amministra.",
   "errors.validation.assignment.self":
     "Non puoi assegnare un incarico a te stesso: lo fa chi è sopra di te o chi amministra.",
   "errors.validation.share.level": "Scegli se l'unità vede o collabora.",

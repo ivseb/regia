@@ -149,7 +149,13 @@ type procInfo struct {
 	phases            []string
 }
 
-func canRead(a engine.Actor) bool { return a.Has("element.read") || a.Has(permTenantAdmin) }
+// requireRead: gli iter li legge chi legge gli elementi e chi ha l'incarico di gestirli, anche senza altri ruoli.
+func requireRead(ctx context.Context, tx pgx.Tx, a engine.Actor) error {
+	if a.Has("element.read") || a.Has(permTenantAdmin) {
+		return nil
+	}
+	return engine.RequireAnyConfigureArea(ctx, tx, a, engine.AreaApprovals)
+}
 
 // loadProcesses: processi non archiviati con le fasi della versione in vigore.
 func loadProcesses(ctx context.Context, tx pgx.Tx) ([]procInfo, error) {
@@ -331,8 +337,8 @@ func summaryFromRow(r policysql.ActivePoliciesRow) PolicySummary {
 
 // Policies elenca le politiche attive con il «dove», chi le amministra e se l'attore può modificarle.
 func (s *Service) Policies(ctx context.Context, tx pgx.Tx, actor engine.Actor, f PolicyFilter) ([]PolicySummary, error) {
-	if !canRead(actor) {
-		return nil, engine.ErrForbidden
+	if err := requireRead(ctx, tx, actor); err != nil {
+		return nil, err
 	}
 	procs, err := loadProcesses(ctx, tx)
 	if err != nil {
@@ -429,8 +435,8 @@ func phasesFor(procs []procInfo, typeID string) []string {
 
 // PolicyByID legge una politica con le regole e i nomi leggibili.
 func (s *Service) PolicyByID(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) (*PolicyDetail, error) {
-	if !canRead(actor) {
-		return nil, engine.ErrForbidden
+	if err := requireRead(ctx, tx, actor); err != nil {
+		return nil, err
 	}
 	sum, procs, err := s.summary(ctx, tx, actor, id, false)
 	if err != nil {

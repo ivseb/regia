@@ -5,8 +5,13 @@ from elements e where (e.id::text = sqlc.arg(ref)::text or e.id = (select elemen
 -- name: SharingHeader :one
 select coalesce((select name from org_units where id = e.unit_id), '')::text as unit_name,
 	array(select u.name from org_units u where u.id = any(e.shared_read)
-	  and u.id not in (select unit_id from element_shares where element_id = e.id) order by u.name)::text[] as inherited
-from elements e where e.id = sqlc.arg(id);
+	  and u.id not in (select unit_id from element_shares where element_id = e.id)
+	  and u.id is distinct from q.id order by u.name)::text[] as inherited,
+	(case when q.id = any(e.shared_read) and q.id is distinct from e.unit_id then coalesce(q.name, '') else '' end)::text as requesting
+from elements e
+left join ext_demand d on d.tenant_id = e.tenant_id and d.element_id = e.id
+left join org_units q on q.tenant_id = d.tenant_id and q.id = d.requesting_unit_id
+where e.id = sqlc.arg(id);
 
 -- name: ListShares :many
 select s.unit_id::text as unit_id, u.name as unit_name, s.level, coalesce(s.reason, '')::text as reason, coalesce(m.display_name, '')::text as by, s.created_at

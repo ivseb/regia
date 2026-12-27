@@ -28,7 +28,7 @@ var ModuleReads = []string{RiskRead, IncidentRead, ProviderRead, VulnRead}
 // ReadName è il nome con cui la pagina dei ruoli chiama una lettura per modulo («Vedere i rischi»): lo usano i
 // messaggi che dicono a una persona quale permesso le serve. Vuoto se il permesso non è una lettura per modulo.
 func ReadName(perm string) string {
-	if !slices.Contains(ModuleReads, perm) {
+	if !slices.Contains(ModuleReads, perm) && perm != GRCRead {
 		return ""
 	}
 	return permissionInfo[perm].Name
@@ -46,7 +46,8 @@ func init() {
 		Description: "Consulta le vulnerabilità aperte, le eccezioni e i rimedi. Senza, restano i numeri d'insieme e le vulnerabilità assegnate a sé."}
 
 	// Chi gestisce legge: nessun ruolo esistente perde la lettura di ciò che amministra.
-	Implied[RiskAdmin] = append(Implied[RiskAdmin], RiskRead, ProviderRead)
+	// Chi gestisce i rischi sceglie i controlli che li mitigano: legge anche quelli.
+	Implied[RiskAdmin] = append(Implied[RiskAdmin], RiskRead, ProviderRead, GRCRead)
 	Implied[IncidentManage] = append(Implied[IncidentManage], IncidentRead)
 	Implied[DevsecopsVuln] = append(Implied[DevsecopsVuln], VulnRead)
 	Implied[DevsecopsAdmin] = append(Implied[DevsecopsAdmin], VulnRead)

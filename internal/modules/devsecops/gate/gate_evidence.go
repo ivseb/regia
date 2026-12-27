@@ -243,6 +243,14 @@ func (s *Service) evidenceConfig(ctx context.Context, tx pgx.Tx) (*EvidenceConfi
 	return cfg, err
 }
 
+// hideControls toglie l'elenco e i titoli dei controlli: li legge chi legge la conformità o configura il gate.
+func (c *EvidenceConfig) hideControls() {
+	c.Controls = []ControlOption{}
+	for i := range c.Items {
+		c.Items[i].ControlTitle = ""
+	}
+}
+
 // SaveEvidenceMap sostituisce la mappatura.
 func (s *Service) SaveEvidenceMap(ctx context.Context, tx pgx.Tx, actor engine.Actor, items []EvidenceMapItem) (*EvidenceConfig, error) {
 	if !core.CanConfigure(actor) {

@@ -125,8 +125,8 @@ type PolicyVersion struct {
 
 // PolicyHistory: la versione in vigore e quelle sostituite, dalla più recente.
 func (s *Service) PolicyHistory(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) ([]PolicyVersion, error) {
-	if !canRead(actor) {
-		return nil, engine.ErrForbidden
+	if err := requireRead(ctx, tx, actor); err != nil {
+		return nil, err
 	}
 	if !engine.IsUUID(id) {
 		return nil, engine.ErrNotFound

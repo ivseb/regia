@@ -172,8 +172,11 @@ func requireAdmin(ctx context.Context, tx pgx.Tx, actor engine.Actor) error {
 
 // Bodies elenca gli organi con membri, richieste in attesa e prossima seduta.
 func (s *Service) Bodies(ctx context.Context, tx pgx.Tx, actor engine.Actor, archived bool) ([]Body, error) {
+	// Chi ha l'incarico di gestirli li legge anche senza altri ruoli.
 	if !actor.Has(rbac.ElementRead) {
-		return nil, engine.ErrForbidden
+		if err := engine.RequireAnyConfigureArea(ctx, tx, actor, engine.AreaGovernance); err != nil {
+			return nil, err
+		}
 	}
 	rows, err := govsql.New(tx).ListBodies(ctx, archived)
 	if err != nil {

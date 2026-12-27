@@ -21,6 +21,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/grc/core"
 	"regia/internal/platform/modules"
+	"regia/internal/platform/rbac"
 )
 
 //go:embed starter/*.json
@@ -44,6 +45,9 @@ func Register(eng *engine.Service) *Service {
 	eng.Facts(core.AppType, s.AppFacts, "regulations")
 	eng.FactModule(core.AppType, modules.GRC, "regulations")
 	eng.InputFacts(core.ControlType, "owner", "frequency", "effectiveness")
+	// Controlli ed evidenze li legge chi legge la conformità, anche dalla ricerca e dalla scheda dell'elemento.
+	engine.ProtectType(core.ControlType, rbac.GRCRead)
+	engine.ProtectType(core.EvidenceType, rbac.GRCRead)
 	eng.DescribeFacts(core.ControlType,
 		engine.FactInfo{Key: "owner", Name: "Responsabile del controllo", Kind: "text"},
 		engine.FactInfo{Key: "frequency", Name: "Frequenza di verifica", Kind: "text", Values: []string{"continuous", "monthly", "quarterly", "semiannual", "annual", "biennial"}, ValueNames: core.FrequencyNames()},

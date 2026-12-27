@@ -112,8 +112,8 @@ type Choice struct {
 // Approvers: ruoli sugli oggetti e organi di governance, ognuno per sé (due organi dello
 // stesso tipo sono due scelte), con il nome leggibile. Le persone si cercano con GET /api/v1/members.
 func Approvers(ctx context.Context, tx pgx.Tx, actor engine.Actor) (roles, bodies, groups []Choice, err error) {
-	if !canRead(actor) {
-		return nil, nil, nil, engine.ErrForbidden
+	if err := requireRead(ctx, tx, actor); err != nil {
+		return nil, nil, nil, err
 	}
 	q := policysql.New(tx)
 	roleRows, err := q.ObjectRoleChoices(ctx)

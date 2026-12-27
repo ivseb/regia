@@ -30,17 +30,8 @@ from f join members m on m.id = f.member_id and m.status = 'active'
 order by lower(m.display_name), m.id limit 200;
 
 -- name: MemberCanRead :one
-select exists (select 1 from members m where m.id = sqlc.arg(member_id)::uuid and m.status = 'active' and
-(program_notice_allowed(sqlc.arg(element_id)::uuid,m.id) and conf_can_see((select e.confidential_root_id from elements e where e.id = sqlc.arg(element_id)::uuid), m.id)
-  and (element_space_read(sqlc.arg(element_id)::uuid, m.id) = 1 or element_space_read(sqlc.arg(element_id)::uuid, m.id) = 0 and (
-	exists (select 1 from role_assignments ra
-		join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id
-		where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null
-		  and assignment_active(ra.valid_from, ra.expires_at)
-		  and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id)
-		  and ro.permissions && array['*', 'element.read'])
-	or exists (select 1 from elements e where e.id = sqlc.arg(element_id)::uuid and e.reporter_id = m.id)
-	or element_assigned(sqlc.arg(element_id)::uuid, m.id)))));
+select exists (select 1 from members m where m.id = sqlc.arg(member_id)::uuid and m.status = 'active'
+	and element_notice_reader(sqlc.arg(element_id)::uuid, m.id));
 
 -- name: EmitToRecipients :many
 with cand as (
@@ -83,16 +74,7 @@ rcpt as (
 	  and not (m.id = any(sqlc.arg(exclude)::uuid[]))
 	  and (sqlc.arg(kind)::text = 'org' or not (sqlc.arg(kind)::text = any(coalesce(p.muted_kinds, '{}'))))
 	  and not (sqlc.arg(kind)::text = any(sqlc.arg(informational)::text[]) and exists (select 1 from notification_silences z where z.member_id = m.id and z.element_id = sqlc.arg(element_id)::uuid))
-	  and (program_notice_allowed(sqlc.arg(element_id)::uuid,m.id) and conf_can_see((select e.confidential_root_id from elements e where e.id = sqlc.arg(element_id)::uuid), m.id)
-  and (element_space_read(sqlc.arg(element_id)::uuid, m.id) = 1 or element_space_read(sqlc.arg(element_id)::uuid, m.id) = 0 and (
-	exists (select 1 from role_assignments ra
-		join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id
-		where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null
-		  and assignment_active(ra.valid_from, ra.expires_at)
-		  and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id)
-		  and ro.permissions && array['*', 'element.read'])
-	or exists (select 1 from elements e where e.id = sqlc.arg(element_id)::uuid and e.reporter_id = m.id)
-	or element_assigned(sqlc.arg(element_id)::uuid, m.id))))
+	  and element_notice_reader(sqlc.arg(element_id)::uuid, m.id)
 ),
 ins as (
 	insert into notifications (tenant_id, member_id, element_id, actor_id, kind, payload)

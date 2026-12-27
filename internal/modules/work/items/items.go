@@ -157,6 +157,11 @@ func (s *Service) SetAssigneeOn(ctx context.Context, tx pgx.Tx, actor engine.Act
 		if !ok {
 			return engine.InvalidCode("validation.member_not_found", "member_id", "membro inesistente o non attivo")
 		}
+		if ok, err = boardsql.New(tx).SeesConfidential(ctx, boardsql.SeesConfidentialParams{ID: el.ID, MemberID: memberID}); err != nil {
+			return err
+		} else if !ok {
+			return engine.InvalidCode("validation.assignee_cannot_read", "member_id", "l'elemento ha l'accesso ristretto e questa persona non è nell'elenco di chi lo vede")
+		}
 	}
 	if err := boardsql.New(tx).SetAssignee(ctx, boardsql.SetAssigneeParams{ID: el.ID, AssigneeID: sqlval.OptionalString(memberID), UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return err

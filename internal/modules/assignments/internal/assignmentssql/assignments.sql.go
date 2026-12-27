@@ -55,6 +55,34 @@ func (q *Queries) InsertAssignment(ctx context.Context, arg InsertAssignmentPara
 	return id, err
 }
 
+const permissionsHeldThrough = `-- name: PermissionsHeldThrough :one
+select coalesce((select r.permissions from roles r where r.id = $1::uuid
+	and (assignment_held(null, $2::uuid, $3::uuid, $4::uuid)
+	  or $5::boolean and $3::uuid in (select member_unit_tree_ids($4::uuid)))), '{}')::text[]
+`
+
+type PermissionsHeldThroughParams struct {
+	RoleID           string
+	GroupID          *string
+	HolderUnitID     *string
+	MemberID         string
+	HolderIncludeSub bool
+}
+
+// I permessi del ruolo che la persona riceverebbe attraverso il gruppo o l'unità titolare; vuoto se non ne fa parte.
+func (q *Queries) PermissionsHeldThrough(ctx context.Context, arg PermissionsHeldThroughParams) ([]string, error) {
+	row := q.db.QueryRow(ctx, permissionsHeldThrough,
+		arg.RoleID,
+		arg.GroupID,
+		arg.HolderUnitID,
+		arg.MemberID,
+		arg.HolderIncludeSub,
+	)
+	var column_1 []string
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const revocableAssignment = `-- name: RevocableAssignment :one
 select role_id::text as role_id, unit_id::text as unit_id, origin from role_assignments where id = $1 and unit_id is not null
 	and (expires_at is null or expires_at > now()) for update

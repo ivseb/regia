@@ -40,6 +40,9 @@ func TestDevsecopsThirdParties(t *testing.T) {
 	if _, err := tenant.AddMember(ctx, d, tenant.MemberInput{TenantSlug: slug, Email: "senza@" + slug + ".test", Name: "Senza", Password: testPassword}); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := tenant.AddMember(ctx, d, tenant.MemberInput{TenantSlug: slug, Email: "lettore@" + slug + ".test", Name: "Lettore", Password: testPassword, Roles: []string{"viewer"}}); err != nil {
+		t.Fatal(err)
+	}
 	eng := engine.New()
 	ap := approval.Register(eng)
 	apiSrv := api.New(api.Options{
@@ -102,6 +105,20 @@ func TestDevsecopsThirdParties(t *testing.T) {
 
 	const P = "/api/v1/devsecops/elements/"
 	s := admin.do("GET", P+key+"/third-party", nil, http.StatusOK)
+
+	// Senza la lettura delle vulnerabilità restano versioni e conteggi, non i pacchetti e i codici.
+	reader := login(t, srv.URL, "lettore@"+slug+".test", testPassword)
+	for _, path := range []string{P + key + "/third-party", "/api/v1/devsecops/overview"} {
+		if r := reader.doRaw("GET", path, nil); r.status != http.StatusOK || strings.Contains(r.body, "CVE-2026-8100") || strings.Contains(r.body, "libssl3") {
+			t.Fatalf("%s mostra le vulnerabilità a un lettore: %d %s", path, r.status, r.body)
+		}
+		if body := admin.doRaw("GET", path, nil).body; !strings.Contains(body, "CVE-2026-81001") {
+			t.Fatalf("%s non mostra le vulnerabilità a chi le legge: %s", path, body)
+		}
+	}
+	if part := reader.do("GET", P+key+"/third-party", nil, http.StatusOK); len(list(part["groups"])) == 0 || obj(list(part["groups"])[0])["packages"] == nil || num(obj(part["totals"])["critical"]) != 3 {
+		t.Fatalf("la scheda di un lettore tiene i conteggi: %v", part)
+	}
 
 	svcs := list(s["services"])
 	if len(svcs) != 1 || obj(svcs[0])["name"] != "frigate" {

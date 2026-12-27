@@ -2,12 +2,14 @@ package elements
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"strings"
 
 	pgx "github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/sqlval"
 )
 
 // rolesWithIn elenca le chiavi dei ruoli con la capacità, dalle capacità già lette.
@@ -83,4 +85,24 @@ func notAppointerOr(perm rolePerm, role string) error {
 	}
 	return engine.InvalidCode("validation.stakeholders.not_appointer", "role",
 		"questo ruolo lo assegna solo %s", strings.Join(who, ", "))
+}
+
+// sponsorNotSelf: lo sponsor firma il budget, quindi nella richiesta di un altro nessuno nomina sé stesso, né da solo né
+// con un gruppo di cui fa parte. Chi ha aperto la richiesta lo sceglie già quando la crea; chi amministra passa.
+func sponsorNotSelf(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, perm rolePerm, role string, in setStakeholderRequest) error {
+	if role != "sponsor" || perm.admin || sqlval.Deref(el.ReporterID) == actor.MemberID {
+		return nil
+	}
+	self := in.MemberID == actor.MemberID
+	if in.GroupID != "" {
+		people, err := engine.GroupMembers(ctx, tx, in.GroupID)
+		if err != nil {
+			return err
+		}
+		self = slices.Contains(people, actor.MemberID)
+	}
+	if self {
+		return engine.InvalidCode("validation.sponsor_self", "member_id", "non puoi nominare te stesso sponsor della richiesta di un altro: lo fa chi l'ha aperta, un collega o chi amministra")
+	}
+	return nil
 }

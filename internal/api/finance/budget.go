@@ -161,6 +161,11 @@ func (s *Server) removeOrgMember(w http.ResponseWriter, r *http.Request, p *auth
 func (s *Server) orgPeople(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	limit, _ := strconv.Atoi(q.Get("limit"))
+	// Come GET /members: chi usa solo il portale non sfoglia persone, email e reparti.
+	if shared.PortalOnly(p) {
+		shared.WriteProblem(w, r, http.StatusForbidden, "auth.portal_only", "questa pagina non fa parte del portale")
+		return
+	}
 	BudgetJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Finance.People(r.Context(), tx, q.Get("q"), limit)
 		return listOf(items), err

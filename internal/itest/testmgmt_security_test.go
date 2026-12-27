@@ -386,4 +386,18 @@ func TestSecurityTest(t *testing.T) {
 	if x := queueFE(); x == nil || x["ref"] != booked["key"] {
 		t.Fatalf("nella coda la scadenza si apre sul test prenotato: %v", x)
 	}
+
+	// Un'applicazione che diventa riservata esce dal test per chi non la vede: né nome né chiave.
+	for _, a := range list(admin.do("GET", "/api/v1/architecture/applications", nil, http.StatusOK)["items"]) {
+		if obj(a)["code"] != "FE" {
+			continue
+		}
+		if body := reader.doRaw("GET", "/api/v1/security-tests", nil).body; !strings.Contains(body, obj(a)["key"].(string)) {
+			t.Fatalf("il test non cita l'applicazione: %s", body)
+		}
+		admin.do("PUT", "/api/v1/elements/"+obj(a)["id"].(string)+"/confidential", map[string]any{"on": true, "members": []string{}}, http.StatusOK)
+		if r := reader.doRaw("GET", "/api/v1/security-tests", nil); r.status != http.StatusOK || strings.Contains(r.body, obj(a)["key"].(string)) {
+			t.Fatalf("il test mostra un'applicazione riservata: %d %s", r.status, r.body)
+		}
+	}
 }

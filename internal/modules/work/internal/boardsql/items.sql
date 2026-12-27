@@ -1,6 +1,10 @@
 -- name: IsActiveMember :one
 select exists (select 1 from members where id::text = sqlc.arg(id)::text and status = 'active');
 
+-- name: SeesConfidential :one
+-- Falso solo quando l'elemento è riservato e la persona non è fra chi lo vede.
+select (conf_can_see(confidential_root_id, sqlc.arg(member_id)::uuid) or conf_shared_ok(shared_read, sqlc.arg(member_id)::uuid))::boolean from elements where id = sqlc.arg(id);
+
 -- name: SetAssignee :exec
 update elements set assignee_id = sqlc.narg(assignee_id), version = version + 1, updated_by = sqlc.narg(updated_by) where id = sqlc.arg(id);
 

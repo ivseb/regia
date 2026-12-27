@@ -30,7 +30,9 @@ type Sharing struct {
 	Shares   []Share `json:"shares"`
 	// Inherited: le unità che vedono l'elemento perché è condiviso un suo contenitore.
 	Inherited []string `json:"inherited"`
-	CanManage bool     `json:"can_manage"`
+	// Requesting: l'unità che ha chiesto la richiesta, quando la legge senza risponderne ("" altrimenti).
+	Requesting string `json:"requesting"`
+	CanManage  bool   `json:"can_manage"`
 }
 
 // target legge l'elemento indicato per identificativo o chiave, se chi chiede lo vede: la riservatezza
@@ -61,7 +63,7 @@ func SharingOf(ctx context.Context, tx pgx.Tx, a engine.Actor, ref string) (*Sha
 	if err != nil {
 		return nil, err
 	}
-	out.UnitName, out.Inherited = head.UnitName, head.Inherited
+	out.UnitName, out.Inherited, out.Requesting = head.UnitName, head.Inherited, head.Requesting
 	rows, err := q.ListShares(ctx, id)
 	if err != nil {
 		return nil, err

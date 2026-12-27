@@ -70,6 +70,8 @@ export default {
   "errors.validation.work.change_type_same": "È già di tipo {type}.",
   "errors.validation.work.no_matching_phase":
     "Il processo di destinazione non ha una fase come «{phase}»: portalo prima in un'altra fase.",
+  "errors.validation.assignee_cannot_read":
+    "L'accesso è ristretto e questa persona non è fra chi lo vede. Aggiungila all'elenco, poi affidale il lavoro.",
   "errors.validation.watcher_cannot_read": "Questa persona non può leggere l'elemento: non lo vedrebbe.",
   "errors.validation.testing.run_imported": "L'esecuzione è stata importata: i bug restano dove sono.",
   "errors.validation.testing.not_a_bug": "Questo elemento non è un bug.",

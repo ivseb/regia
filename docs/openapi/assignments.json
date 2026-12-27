@@ -329,6 +329,9 @@
             },
             "type": "array"
           },
+          "requesting": {
+            "type": "string"
+          },
           "shares": {
             "items": {
               "$ref": "#/components/schemas/Share"
@@ -348,6 +351,7 @@
         "required": [
           "can_manage",
           "inherited",
+          "requesting",
           "shares",
           "unit_id",
           "unit_name"

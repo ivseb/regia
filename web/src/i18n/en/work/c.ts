@@ -100,6 +100,7 @@ export default {
   "work.teamspage.absHours": "Hours per day",
   "work.teamspage.absAll": "all",
   "work.teamspage.absNote": "Note",
+  "work.teamspage.absAway": "away",
   "work.teamspage.absNone": "No absences in the coming months.",
   "work.teamspage.absHoursPerDay": ", {hours} h a day",
   "work.teamspage.absDelete": "Delete",

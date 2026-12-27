@@ -528,16 +528,19 @@ function Absences({ canPickOthers }: { canPickOthers: boolean }) {
               {a.to !== a.from ? ` – ${date(a.to)}` : ""}
             </span>
             <span className="text-[12.5px]">
-              {ABSENCE_KINDS[a.kind] ?? a.kind}
+              {ABSENCE_KINDS[a.kind] ?? (a.kind || t("work.teamspage.absAway"))}
               {a.hours_per_day ? t("work.teamspage.absHoursPerDay", { hours: fmtH(a.hours_per_day) }) : ""}
             </span>
             {a.note && <span className="min-w-0 flex-[1_1_10rem] break-words text-[12.5px] text-muted">{a.note}</span>}
-            <button
-              className="ml-auto min-h-[36px] px-2 text-[12.5px] text-danger underline"
-              onClick={() => del.mutate(a)}
-            >
-              {t("work.teamspage.absDelete")}
-            </button>
+            {/* Senza motivo l'assenza è di un'altra persona: si legge e basta. */}
+            {a.kind && (
+              <button
+                className="ml-auto min-h-[36px] px-2 text-[12.5px] text-danger underline"
+                onClick={() => del.mutate(a)}
+              >
+                {t("work.teamspage.absDelete")}
+              </button>
+            )}
           </li>
         ))}
       </ul>

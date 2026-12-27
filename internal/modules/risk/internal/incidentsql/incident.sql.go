@@ -19,6 +19,7 @@ join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
 left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 join ext_incident x on x.tenant_id = e.tenant_id and x.cause_provider_id = e.id
 where x.element_id = $1 and e.deleted_at is null
+  and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 `
 
 type CauseProviderRow struct {

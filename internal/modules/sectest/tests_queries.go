@@ -104,6 +104,9 @@ func (s *Service) briefOf(ctx context.Context, tx pgx.Tx, r sectestsql.TestBrief
 	b.Applications = []Ref{}
 	for _, id := range r.ApplicationIds {
 		ref, err := refOf(ctx, tx, id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			continue // riservata, e chi legge non è nel suo elenco: il nome non si dice
+		}
 		if err != nil {
 			return b, err
 		}
@@ -111,10 +114,12 @@ func (s *Service) briefOf(ctx context.Context, tx pgx.Tx, r sectestsql.TestBrief
 	}
 	if r.ProjectElementID != nil {
 		ref, err := refOf(ctx, tx, *r.ProjectElementID)
-		if err != nil {
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return b, err
 		}
-		b.Project = &ref
+		if err == nil {
+			b.Project = &ref
+		}
 	}
 	return b, nil
 }

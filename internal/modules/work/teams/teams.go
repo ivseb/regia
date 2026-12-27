@@ -203,7 +203,7 @@ type Absence struct {
 	Member      string   `json:"member"`
 	From        string   `json:"from"`
 	To          string   `json:"to"`
-	Kind        string   `json:"kind"`
+	Kind        string   `json:"kind"`          // vuoto per chi non può leggere il motivo
 	HoursPerDay *float64 `json:"hours_per_day"` // null = tutta la giornata
 	Note        *string  `json:"note"`
 }
@@ -248,7 +248,8 @@ func AbsenceMinutes(abs []Absence, d time.Time, perDay int) int {
 	return min(total, perDay)
 }
 
-// ListAbsences elenca le assenze di una persona (o di tutti, per chi gestisce i team) nel periodo.
+// ListAbsences elenca le assenze di una persona, o di tutti, nel periodo. Le date le vede chi pianifica; il motivo e la
+// nota possono dire della salute e li legge solo chi le può registrare: agli altri arrivano vuoti.
 func (s *Service) ListAbsences(ctx context.Context, tx pgx.Tx, actor engine.Actor, memberID, fromS, toS string) ([]Absence, error) {
 	if !actor.Has("element.read") {
 		return nil, engine.ErrForbidden
@@ -266,8 +267,19 @@ func (s *Service) ListAbsences(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, err
 	}
 	out := make([]Absence, len(rows))
+	reads := map[string]bool{}
 	for i, r := range rows {
 		out[i] = Absence(r)
+		ok, seen := reads[r.MemberID]
+		if !seen {
+			if ok, err = canEditAbsences(ctx, tx, actor, r.MemberID); err != nil {
+				return nil, err
+			}
+			reads[r.MemberID] = ok
+		}
+		if !ok {
+			out[i].Kind, out[i].Note = "", nil
+		}
 	}
 	return out, nil
 }

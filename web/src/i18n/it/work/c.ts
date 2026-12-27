@@ -99,6 +99,7 @@ export default {
   "work.teamspage.absHours": "Ore al giorno",
   "work.teamspage.absAll": "tutte",
   "work.teamspage.absNote": "Nota",
+  "work.teamspage.absAway": "assente",
   "work.teamspage.absNone": "Nessuna assenza nei prossimi mesi.",
   "work.teamspage.absHoursPerDay": ", {hours} h al giorno",
   "work.teamspage.absDelete": "Elimina",

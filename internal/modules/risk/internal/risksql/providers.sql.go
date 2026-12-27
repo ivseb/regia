@@ -122,7 +122,7 @@ func (q *Queries) ProviderFactsRow(ctx context.Context, elementID string) (Provi
 
 const providerNames = `-- name: ProviderNames :many
 select e.id::text as id, e.ref::text as key, e.title as name from ext_ict_provider p
-join elements e on e.tenant_id = p.tenant_id and e.id = p.element_id and e.deleted_at is null
+join elements e on e.tenant_id = p.tenant_id and e.id = p.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 where ($1::text = '' or e.title ilike '%' || $1::text || '%') order by e.title limit 1000
 `
 

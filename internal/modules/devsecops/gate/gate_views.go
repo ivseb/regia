@@ -16,6 +16,7 @@ import (
 	"regia/internal/modules/devsecops/plan"
 	"regia/internal/modules/devsecops/vulns"
 	"regia/internal/platform/i18n"
+	"regia/internal/platform/rbac"
 )
 
 // ---------------------------------------------------------------------------
@@ -73,6 +74,9 @@ func (s *Service) GateConfig(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 	}
 	if c.Evidence, err = s.evidenceConfig(ctx, tx); err != nil {
 		return nil, err
+	}
+	if !core.CanConfigure(actor) && !actor.Has(rbac.GRCRead) {
+		c.Evidence.hideControls()
 	}
 	if c.AppsByEnv, err = appsByEnvironment(ctx, tx); err != nil {
 		return nil, err

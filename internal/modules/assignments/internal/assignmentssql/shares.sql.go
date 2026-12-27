@@ -124,19 +124,25 @@ func (q *Queries) ShareableUnit(ctx context.Context, unitID string) (bool, error
 const sharingHeader = `-- name: SharingHeader :one
 select coalesce((select name from org_units where id = e.unit_id), '')::text as unit_name,
 	array(select u.name from org_units u where u.id = any(e.shared_read)
-	  and u.id not in (select unit_id from element_shares where element_id = e.id) order by u.name)::text[] as inherited
-from elements e where e.id = $1
+	  and u.id not in (select unit_id from element_shares where element_id = e.id)
+	  and u.id is distinct from q.id order by u.name)::text[] as inherited,
+	(case when q.id = any(e.shared_read) and q.id is distinct from e.unit_id then coalesce(q.name, '') else '' end)::text as requesting
+from elements e
+left join ext_demand d on d.tenant_id = e.tenant_id and d.element_id = e.id
+left join org_units q on q.tenant_id = d.tenant_id and q.id = d.requesting_unit_id
+where e.id = $1
 `
 
 type SharingHeaderRow struct {
-	UnitName  string
-	Inherited []string
+	UnitName   string
+	Inherited  []string
+	Requesting string
 }
 
 func (q *Queries) SharingHeader(ctx context.Context, id string) (SharingHeaderRow, error) {
 	row := q.db.QueryRow(ctx, sharingHeader, id)
 	var i SharingHeaderRow
-	err := row.Scan(&i.UnitName, &i.Inherited)
+	err := row.Scan(&i.UnitName, &i.Inherited, &i.Requesting)
 	return i, err
 }
 
