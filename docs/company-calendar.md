@@ -15,8 +15,7 @@ Configurazione → **Calendari**.
 Possono modificarli:
 
 - chi amministra l'organizzazione;
-- chi gestisce i budget (permesso «Gestire budget e costi»);
-- il **responsabile dell'area Organizzazione**. Lo sceglie l'amministratore in Persone → Responsabili.
+- il **responsabile dell'area Organizzazione**, che cura anche l'organigramma. Lo sceglie l'amministratore in Persone → Responsabili.
 
 Tutti gli altri vedono i calendari, ma non li possono cambiare.
 

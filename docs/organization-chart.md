@@ -1,6 +1,8 @@
 # L'organigramma e chi dà i pareri
 
-L'organigramma sta in **Configurazione → Organizzazione → Organigramma**. Lo legge chiunque abbia accesso alla struttura; lo modifica chi amministra e chi ha la modifica dei reparti.
+L'organigramma sta in **Configurazione → Organizzazione → Organigramma**. Lo legge ogni persona dell'organizzazione. Lo modifica chi amministra o chi è nominato **Gestore organizzazione** in **Persone → Responsabili**; chi gestisce i budget lo legge e basta. Chi guida un reparto trova il suo in **Le mie unità**, nel menu.
+
+L'organigramma dà anche dei permessi: chi guida un reparto ne modifica le richieste. Per questo il gestore può nominare gli altri ma non sé stesso, e chi vede il lavoro di un reparto lo decide solo chi amministra.
 
 Se lavori per conto tuo puoi farne a meno: nessuna parte di Regia pretende dei reparti.
 

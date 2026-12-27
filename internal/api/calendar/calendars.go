@@ -13,7 +13,7 @@ import (
 // Calendari aziendali (docs/development/company-calendar.md).
 //
 //	GET    /api/v1/calendars                elenco dei calendari, il predefinito per primo (chiunque sia nell'organizzazione)
-//	POST   /api/v1/calendars                nuovo calendario (tenant.admin, finance.write, responsabile «organization»)
+//	POST   /api/v1/calendars                nuovo calendario (tenant.admin, responsabile «organization»)
 //	PUT    /api/v1/calendars/{id}           sostituisce un calendario; «default» è il predefinito
 //	DELETE /api/v1/calendars/{id}           elimina un calendario (non il predefinito)
 //	POST   /api/v1/calendars/preview        un mese di un calendario non ancora salvato: {calendar, month}

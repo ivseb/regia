@@ -6,6 +6,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/platform/admin/internal/membersql"
+	"regia/internal/platform/rbac"
 )
 
 // GroupRef è un gruppo con il suo nome.
@@ -19,6 +20,20 @@ type GroupRef struct {
 func MemberRoleKeys(ctx context.Context, tx pgx.Tx, memberID string) (roles, objectRoles, teams []string, err error) {
 	r, err := membersql.New(tx).MemberRoleKeys(ctx, memberID)
 	return r.Roles, r.ObjectRoles, r.Teams, err
+}
+
+// MenuRoles dà i ruoli che dicono di che cosa si occupa la persona e se lavora in un team (o ne guida l'unità).
+func MenuRoles(ctx context.Context, tx pgx.Tx, memberID string) (roles []rbac.MenuRole, team bool, err error) {
+	q := membersql.New(tx)
+	rows, err := q.MenuRoles(ctx, memberID)
+	if err != nil {
+		return nil, false, err
+	}
+	for _, r := range rows {
+		roles = append(roles, rbac.MenuRole{Key: r.Key, Permissions: r.Permissions, Areas: r.MenuAreas, Object: r.Object})
+	}
+	team, err = q.WorksInTeam(ctx, &memberID)
+	return roles, team, err
 }
 
 // SearchGroups elenca i gruppi il cui nome contiene il testo (già reso sicuro per ilike) o con gli id indicati.

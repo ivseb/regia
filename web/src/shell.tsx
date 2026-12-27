@@ -40,7 +40,6 @@ import { FavoriteViews } from "./views/FavoriteViews";
 import { EmergencyMenuLink } from "./pages/access/EmergencyMenuLink";
 import { viewsApi } from "./views/viewsApi";
 import {
-  areaForProfiles,
   buildNav,
   menuTrimmed,
   navItemActive,
@@ -342,7 +341,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
     // Le richieste di correzione delle settimane approvate non sono «da approvare»: non si contano qui.
     timePending: timePending.data?.items.filter((p) => p.correction == null).length,
   };
-  // Menu per ruolo: chi non usa Board, Backlog, Tempo, Test o DevSecOps non li vede; «Mostra tutto il menu» li riapre.
+  // Menu per ruolo: solo le aree su cui la persona lavora; «Mostra tutto il menu» riapre le altre.
   const profilo = useQuery({
     queryKey: ["me", "profilo"],
     queryFn: todoApi.profile,
@@ -351,7 +350,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
   });
   const [showAll, setShowAll] = useMenuAll(me.active_tenant?.member_id ?? "");
   // Finché il profilo non è arrivato nessuna voce sparisce: nel dubbio il menu resta intero.
-  const menuView: MenuView = { team: (profilo.data?.teams.length ?? 0) > 0, all: showAll || !profilo.data, path };
+  const menuView: MenuView = { areas: profilo.data?.areas ?? [], all: showAll || !profilo.data, path };
   const sections = buildNav(me, counts, tn, menuView);
   const trimmed = !!profilo.data && menuTrimmed(me, counts, tn, menuView);
   // Tutte le pagine del menu, anche quelle riunite in una voce o in un indice (Configurazione, Elenchi).
@@ -363,13 +362,13 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
     () => new Set<string>(["/notifications", "/profile", ...allowedKey.split("|")]),
     [allowedKey],
   );
-  // Aree del menu: partono aperte quelle dei ruoli della persona, le altre chiuse; un clic le apre o le chiude e
-  // la scelta si ricorda per persona, su questo browser. Quella della pagina attiva resta sempre aperta.
+  // Aree del menu: partono aperte, perché ci sono solo quelle della persona; un clic le chiude e la scelta si
+  // ricorda per persona, su questo browser. Quella della pagina attiva resta sempre aperta.
   const member = me.active_tenant?.member_id ?? "";
   const [aree, setArea] = useAreeMenu(member);
-  // Con «Mostra tutto il menu» si vede tutto: nessuna area parte chiusa (restano quelle chiuse a mano).
-  const areaOpen = (key: string) =>
-    aree[key] ?? (showAll || areaForProfiles(key, profilo.data?.profiles, me.active_tenant?.permissions));
+  // Chi amministra ha tutte le aree: DevSecOps, la più lunga, parte chiusa per tenere corto il menu.
+  const everything = !!me.active_tenant?.permissions.some((p) => p === "*" || p === "tenant.admin");
+  const areaOpen = (key: string) => aree[key] ?? (key !== "devsecops" || !everything || showAll);
   // Menu a sole icone (dal tablet in su): la scelta si ricorda per persona; sul telefono il menu resta intero.
   const [icone, setIcone] = useMenuIcone(member);
   const desktop = useDesktop();

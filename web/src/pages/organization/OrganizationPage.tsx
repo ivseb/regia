@@ -17,6 +17,7 @@ import { OrgTodo } from "./OrgTodo";
 import { OrganizationNav } from "./OrganizationNav";
 import { ancestorIds, layoutOf, missingLead } from "./orgTree";
 import { SideSheet } from "./SideSheet";
+import { managesAll } from "../configuration/ownersModel";
 import { UnitForm } from "./UnitForms";
 import { UnitPanel, type UnitAction } from "./UnitPanel";
 
@@ -26,9 +27,10 @@ export function OrganizationPage({ unit: selected, show }: OrgSearchParams) {
   const t = useT();
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const perms = useMe().data?.active_tenant?.permissions ?? [];
+  const me = useMe().data;
+  const perms = me?.active_tenant?.permissions ?? [];
   const admin = perms.includes("*") || perms.includes("tenant.admin");
-  const canEdit = admin || perms.includes("finance.write");
+  const canEdit = managesAll(me, "organization");
   const [archived, setArchived] = useState(false);
   const [found, setFound] = useState<Set<string>>(new Set());
   const [onlyMissing, setOnlyMissing] = useState(false);
@@ -133,6 +135,7 @@ export function OrganizationPage({ unit: selected, show }: OrgSearchParams) {
       {show === "add" && canEdit && (
         <SideSheet title={t("organization.chart.add")} onClose={close}>
           <UnitForm
+            admin={admin}
             items={items}
             parent={layout.companies[0]?.unit ?? null}
             onDone={(saved) => {

@@ -89,6 +89,10 @@ export type AdminRole = {
   notices?: string[];
   /** Incarichi dati su un'unità o su un'area, che members e groups non elencano. */
   scoped_count?: number;
+  /** Aree del menu di chi ha il ruolo; proposed: quelle di Regia; chosen: l'organizzazione ha scelto le sue. */
+  menu_areas: string[];
+  menu_areas_proposed: string[];
+  menu_areas_chosen: boolean;
 };
 export type Permission = { key: string; name: string; description: string; area: string; sensitive?: boolean };
 
@@ -276,6 +280,9 @@ export const adminApi = {
   updateRole: (id: string, r: { name: string; description: string; permissions: string[] }) =>
     call<void>("PATCH", `/admin/roles/${q(id)}`, r),
   deleteRole: (id: string) => call<void>("DELETE", `/admin/roles/${q(id)}`),
+  /** null = torna alla proposta di Regia. */
+  roleMenuAreas: (id: string, areas: string[] | null) =>
+    call<void>("PUT", `/admin/roles/${q(id)}/menu-areas`, { areas }),
   roleNoticeSeen: (id: string, kind: string) => call<void>("POST", `/admin/roles/${q(id)}/notices/${q(kind)}/seen`),
   /** `override`: motivo d'ufficio di chi amministra per passare dal blocco della separazione dei compiti. */
   assign: (roleID: string, to: { member_id?: string; group_id?: string; expires_at?: string }, override?: string) =>

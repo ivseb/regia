@@ -1,8 +1,7 @@
-// Menu per ruolo: una voce di lavoro (Board, Backlog, Il mio lavoro, Timesheet, Test, DevSecOps) compare solo a
-// chi ci lavora davvero; l'amministratore vede tutto; una riga in fondo, «Mostra tutto il menu», riapre il
+// Menu per ruolo: si vedono solo le aree su cui la persona lavora (ruoli, team, organi, scelta dell'organizzazione); l'amministratore vede tutto; una riga in fondo, «Mostra tutto il menu», riapre il
 // resto e la scelta si ricorda. Le pagine nascoste restano raggiungibili dall'indirizzo.
 import { expect, test } from "@playwright/test";
-import { login } from "../fixtures";
+import { apiAs, createTenant, login } from "../fixtures";
 
 const NAV = "Navigazione principale";
 const LAVORO = ["Board dei team", "Backlog e sprint", "Il mio lavoro", "Timesheet", "Rilasci"];
@@ -63,6 +62,10 @@ test("lo sviluppatore vede la consegna; vede «Budget», la finanza «Finanza»;
   await page.goto("/requests");
   await expect(nav.getByRole("link", { name: "Finanza", exact: true })).toHaveAttribute("href", "/finance");
   await expect(nav.getByRole("link", { name: "Budget", exact: true })).toHaveCount(0);
+  // Chi tiene i budget non lavora sulle board né sulla sicurezza, e non configura l'organizzazione.
+  for (const name of ["Board dei team", "Rilasci", "Architettura", "Configurazione"])
+    await expect(nav.getByRole("link", { name, exact: true }), name).toHaveCount(0);
+  await expect(nav.getByRole("button", { name: "DevSecOps", exact: true })).toHaveCount(0);
 
   await login(page, "admin");
   await page.goto("/requests");
@@ -84,4 +87,29 @@ test("l'amministratore che segue richieste e progetti parte dal riepilogo", asyn
   await login(page, "admin");
   await page.goto("/");
   await expect(page).toHaveURL(/\/home$/);
+});
+
+test("chi amministra sceglie che cosa trova nel menu chi ha un ruolo, e torna alla proposta", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // Un'organizzazione sua: la scelta cambia il menu di tutti quelli che hanno il ruolo.
+  const { req: platform } = await apiAs(playwright, baseURL!, "admin");
+  const slug = `menu-${Date.now().toString(36)}`;
+  await createTenant(platform, "Org menu " + slug, slug);
+  await platform.dispose();
+  await login(page, "admin", slug);
+  await page.goto("/settings/people?tab=roles");
+  await page.getByRole("button", { name: /^Finanza/ }).click();
+  const areas = page.getByTestId("ruolo-menu");
+  await expect(areas.getByRole("checkbox", { name: "Progetti" })).toBeChecked();
+  await expect(areas.getByRole("checkbox", { name: "DevSecOps" })).not.toBeChecked();
+  await expect(areas).toContainText("È la proposta di Regia");
+  await areas.getByRole("checkbox", { name: "Architettura" }).click();
+  await expect(areas).toContainText("L'ha scelto la tua organizzazione");
+  await page.reload();
+  await expect(areas.getByRole("checkbox", { name: "Architettura" })).toBeChecked();
+  await areas.getByRole("button", { name: "Torna alla proposta" }).click();
+  await expect(areas.getByRole("checkbox", { name: "Architettura" })).not.toBeChecked();
 });

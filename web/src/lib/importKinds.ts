@@ -7,7 +7,7 @@ const NEED: Record<CsvKind, string[]> = {
   work: ["tenant.admin"],
   applications: ["architecture.write", "tenant.admin"],
   costs: ["finance.write", "tenant.admin"],
-  organization: ["finance.write", "tenant.admin"],
+  organization: ["tenant.admin"],
   groups: ["tenant.admin"],
 };
 

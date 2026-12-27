@@ -12,6 +12,7 @@ import (
 type BodyRole struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+	Kind string `json:"kind"`
 	Role string `json:"role"`
 }
 

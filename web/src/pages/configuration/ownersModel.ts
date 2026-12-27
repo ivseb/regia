@@ -91,7 +91,7 @@ export function ownersOf(
   return (items ?? []).filter((o) => o.area === area && (o.kind === "" || (o.kind === kind && o.key === key)));
 }
 
-/** Il permesso che dà tutta l'area (le approvazioni dipendono dall'iter: nessuno). */
+/** Il permesso che dà tutta l'area; vuoto: solo chi amministra o ne ha l'incarico. */
 const AREA_PERM: Record<ConfigArea, string> = {
   processes: "process.admin",
   reviews: "process.admin",
@@ -100,7 +100,7 @@ const AREA_PERM: Record<ConfigArea, string> = {
   approvals: "",
   portal: "portfolio.admin",
   governance: "portfolio.admin",
-  organization: "finance.write",
+  organization: "",
   compliance: "grc.admin",
   risks: "risk.admin",
   continuity: "continuity.admin",

@@ -52,12 +52,13 @@ Marta Ferri, the sponsor, also appears: she decides on this request, and shows t
 ### 2. Marta: a shorter menu
 
 **Step 7. The menu by area.**
-- Who: Marta Ferri, sponsor. The menu on the left is grouped by area (Personal, Demand, Projects…) and shows only what an approver needs.
+- Who: Marta Ferri, sponsor. The menu on the left is grouped by area (Personal, Demand, Projects…) and shows only the areas the person works on: their roles, teams and the bodies they sit on.
 - Why: someone who only approves has no use for the team board.
 
 **Step 8. «Show the whole menu».**
 - Where: at the bottom of the menu. One click opens the other entries (Delivery, DevSecOps…); a second click, «Show only my menu», closes them again. The choice is remembered in your browser.
 - Hidden pages remain reachable by address and through search.
+- Your organization decides what each role sees: Regia makes a suggestion and an administrator changes it ([Administration](11-administration.md)).
 
 ### 3. Anna: her To do and her story
 

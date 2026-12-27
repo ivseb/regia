@@ -9,9 +9,11 @@ import (
 
 	"regia/internal/api/shared"
 	"regia/internal/modules/governance"
+	"regia/internal/modules/risk"
 	"regia/internal/platform/admin"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
+	"regia/internal/platform/rbac"
 )
 
 // Profili, nell'ordine in cui si mostrano (il primo è quello principale). I ruoli specialistici hanno ognuno il suo profilo, con il primo passo e la pagina da cui partire:
@@ -48,6 +50,7 @@ type myProfile struct {
 	ObjectRoles []string   `json:"object_roles"` // chiavi dei ruoli sugli oggetti
 	Teams       []string   `json:"teams"`        // nomi dei team di cui si fa parte
 	Bodies      []BodyRole `json:"bodies"`       // organi in cui si siede, dal posto più alto
+	Areas       []string   `json:"areas"`        // aree del menu che riguardano la persona (rbac.MenuAreas)
 }
 
 // MyProfile ricava i profili della persona dai ruoli generali e sui singoli oggetti, dai team e dagli incarichi negli organi attivi.
@@ -58,7 +61,10 @@ func (s *Server) MyProfile(w http.ResponseWriter, r *http.Request, p *auth.Princ
 		if out.Bodies, err = BodiesOf(r.Context(), tx, p.MemberID); err != nil {
 			return err
 		}
-		out.Roles, out.ObjectRoles, out.Teams, err = admin.MemberRoleKeys(r.Context(), tx, p.MemberID)
+		if out.Roles, out.ObjectRoles, out.Teams, err = admin.MemberRoleKeys(r.Context(), tx, p.MemberID); err != nil {
+			return err
+		}
+		out.Areas, err = menuAreas(r.Context(), tx, p, out.Bodies)
 		return err
 	})
 	if err != nil {
@@ -67,6 +73,25 @@ func (s *Server) MyProfile(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	}
 	out.Profiles = ProfilesOf(p.MemberType, out.Roles, out.ObjectRoles, out.Teams, len(out.Bodies) > 0)
 	shared.WriteJSON(w, http.StatusOK, out)
+}
+
+// menuAreas dice quali aree del menu riguardano la persona, da ruoli, team e organi.
+func menuAreas(ctx context.Context, tx pgx.Tx, p *auth.Principal, bodies []BodyRole) ([]string, error) {
+	person := rbac.MenuPerson{Everything: p.Can(rbac.TenantAdmin)}
+	if person.Everything || p.MemberID == "" {
+		return rbac.MenuAreasOf(person), nil
+	}
+	var err error
+	if person.Roles, person.Team, err = admin.MenuRoles(ctx, tx, p.MemberID); err != nil {
+		return nil, err
+	}
+	for _, b := range bodies {
+		person.BodyKinds = append(person.BodyKinds, b.Kind)
+	}
+	if person.OwnsRisks, err = risk.HasOwnRegisterItems(ctx, tx, p.MemberID); err != nil {
+		return nil, err
+	}
+	return rbac.MenuAreasOf(person), nil
 }
 
 // BodiesOf: gli organi attivi in cui il membro siede (anche tramite un gruppo), con il posto più alto,

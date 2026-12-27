@@ -9,7 +9,7 @@ export default {
   "calendars.intro":
     "The calendar says which days people work. Team capacity, the hours expected in timesheets and deadlines in working days all use it. If you change nothing, the Italian one applies: Monday to Friday and national holidays.",
   "calendars.readOnly":
-    "You can see the calendars but not change them. Ask whoever administers the organization, whoever manages budgets, or the owner of the Organization area.",
+    "You can see the calendars but not change them. Ask whoever administers the organization or the owner of the Organization area.",
   "calendars.list": "Calendars",
   "calendars.new": "New calendar",
   "calendars.newName": "New calendar",

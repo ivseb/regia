@@ -10,7 +10,7 @@ import (
 )
 
 const bodiesOfMember = `-- name: BodiesOfMember :many
-select b.id::text as id, b.name,
+select b.id::text as id, b.name, b.kind,
        case when b.chair_id = $1::uuid then 'chair' when b.secretary_id = $1::uuid then 'secretary' else 'member' end::text as role
 from governance_bodies b
 where not b.archived and (b.chair_id = $1::uuid or b.secretary_id = $1::uuid
@@ -22,6 +22,7 @@ order by case when b.chair_id = $1::uuid then 0 when b.secretary_id = $1::uuid t
 type BodiesOfMemberRow struct {
 	ID   string
 	Name string
+	Kind string
 	Role string
 }
 
@@ -34,7 +35,12 @@ func (q *Queries) BodiesOfMember(ctx context.Context, memberID string) ([]Bodies
 	items := []BodiesOfMemberRow{}
 	for rows.Next() {
 		var i BodiesOfMemberRow
-		if err := rows.Scan(&i.ID, &i.Name, &i.Role); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Kind,
+			&i.Role,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -231,6 +231,53 @@ func (q *Queries) MemberRoleKeys(ctx context.Context, memberID string) (MemberRo
 	return i, err
 }
 
+const menuRoles = `-- name: MenuRoles :many
+select coalesce(r.key, '')::text as key, r.permissions, r.menu_areas, x.object::boolean as object
+from (
+  select ra.role_id, ra.element_id is not null as object from role_assignments ra
+  left join elements e on e.tenant_id = ra.tenant_id and e.id = ra.element_id
+  where ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and assignment_active(ra.valid_from, ra.expires_at)
+    and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, $1::uuid)
+    and (ra.element_id is null or (e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))))
+  union
+  select s.role_id, false from unit_grant_sources($1::uuid) s
+) x join roles r on r.id = x.role_id
+`
+
+type MenuRolesRow struct {
+	Key         string
+	Permissions []string
+	MenuAreas   []string
+	Object      bool
+}
+
+// I ruoli che dicono di che cosa si occupa la persona: sull'organizzazione, sulle unità (anche per appartenenza o perché
+// le guida) e sugli oggetti che può vedere. Quelli di configurazione non contano: hanno la loro voce.
+func (q *Queries) MenuRoles(ctx context.Context, memberID string) ([]MenuRolesRow, error) {
+	rows, err := q.db.Query(ctx, menuRoles, memberID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MenuRolesRow{}
+	for rows.Next() {
+		var i MenuRolesRow
+		if err := rows.Scan(
+			&i.Key,
+			&i.Permissions,
+			&i.MenuAreas,
+			&i.Object,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const objectAccessMembers = `-- name: ObjectAccessMembers :many
 select id, display_name, member_type, coalesce(account_id::text, '')::text as account,
 	(status = 'active' and account_id is not null and (access_until is null or access_until > now()))::bool as active
@@ -374,4 +421,21 @@ func (q *Queries) SearchGroups(ctx context.Context, arg SearchGroupsParams) ([]S
 		return nil, err
 	}
 	return items, nil
+}
+
+const worksInTeam = `-- name: WorksInTeam :one
+select (exists (select 1 from unit_members m join org_units t on t.tenant_id = m.tenant_id and t.id = m.unit_id and t.kind = 'team' and not t.archived
+    where m.member_id = $1::uuid and (m.valid_to is null or m.valid_to >= current_date))
+  or exists (with recursive led as (
+      select id from org_units where manager_id = $1::uuid and not archived
+      union select u.id from org_units u join led on u.parent_id = led.id where not u.archived)
+    select 1 from org_units t join led on led.id = t.id where t.kind = 'team'))::boolean as works
+`
+
+// Fa parte di un team o guida un'unità che ne ha.
+func (q *Queries) WorksInTeam(ctx context.Context, memberID *string) (bool, error) {
+	row := q.db.QueryRow(ctx, worksInTeam, memberID)
+	var works bool
+	err := row.Scan(&works)
+	return works, err
 }

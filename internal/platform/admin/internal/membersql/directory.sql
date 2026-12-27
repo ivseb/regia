@@ -46,6 +46,29 @@ select
             from unit_members tm join org_units t on t.tenant_id = tm.tenant_id and t.id = tm.unit_id and t.kind = 'team'
             where tm.member_id = sqlc.arg(member_id)::uuid), '{}')::text[] as teams;
 
+-- name: MenuRoles :many
+-- I ruoli che dicono di che cosa si occupa la persona: sull'organizzazione, sulle unità (anche per appartenenza o perché
+-- le guida) e sugli oggetti che può vedere. Quelli di configurazione non contano: hanno la loro voce.
+select coalesce(r.key, '')::text as key, r.permissions, r.menu_areas, x.object::boolean as object
+from (
+  select ra.role_id, ra.element_id is not null as object from role_assignments ra
+  left join elements e on e.tenant_id = ra.tenant_id and e.id = ra.element_id
+  where ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and assignment_active(ra.valid_from, ra.expires_at)
+    and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, sqlc.arg(member_id)::uuid)
+    and (ra.element_id is null or (e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))))
+  union
+  select s.role_id, false from unit_grant_sources(sqlc.arg(member_id)::uuid) s
+) x join roles r on r.id = x.role_id;
+
+-- name: WorksInTeam :one
+-- Fa parte di un team o guida un'unità che ne ha.
+select (exists (select 1 from unit_members m join org_units t on t.tenant_id = m.tenant_id and t.id = m.unit_id and t.kind = 'team' and not t.archived
+    where m.member_id = sqlc.arg(member_id)::uuid and (m.valid_to is null or m.valid_to >= current_date))
+  or exists (with recursive led as (
+      select id from org_units where manager_id = sqlc.arg(member_id)::uuid and not archived
+      union select u.id from org_units u join led on u.parent_id = led.id where not u.archived)
+    select 1 from org_units t join led on led.id = t.id where t.kind = 'team'))::boolean as works;
+
 -- name: SearchGroups :many
 select id::text as id, name from groups
 where (sqlc.arg(pattern)::text = '' or name ilike '%' || sqlc.arg(pattern)::text || '%') and (cardinality(sqlc.arg(ids)::text[]) = 0 or id::text = any(sqlc.arg(ids)::text[]))

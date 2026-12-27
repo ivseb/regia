@@ -52,6 +52,7 @@ Check the address, group and role. The video stops at **Invite** and closes the 
 **Step 6. Who can do what.**
 - System roles (Editor, Auditor, Process administrator, Finanza…) cannot be edited: duplicate them and change the copy. A role applies to a person or to a whole group.
 - Example: **Finanza** prepares budgets and sees rates. (Role names are organisation data and stay in Italian.)
+- **What they find in the menu**, in the role's panel, lists the areas shown to people with that role. Regia suggests, you keep or change it; **Back to the suggestion** starts over. Permissions don't change: the rest is found through search.
 
 Use **Activities** to check who can act in each module. Where there is nobody, choose a person or a group with **Choose who does it**.
 

@@ -1909,6 +1909,7 @@ export default {
   "settings.audit.action.role.create": "New role",
   "settings.audit.action.role.update": "Role edited",
   "settings.audit.action.role.delete": "Role deleted",
+  "settings.audit.action.role.menu_areas": "Role menu areas changed",
   "settings.audit.action.role.notice_seen": "Role notice seen",
   "settings.audit.action.role.assign": "Role assigned",
   "settings.audit.action.role.unassign": "Role removed",

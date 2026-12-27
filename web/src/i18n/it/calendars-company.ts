@@ -9,7 +9,7 @@ export default {
   "calendars.intro":
     "Il calendario dice quali giorni si lavora. Lo usano la capacità dei team, le ore attese nei timesheet e le scadenze in giorni lavorativi. Se non cambi niente, vale quello italiano: lunedì-venerdì e festività nazionali.",
   "calendars.readOnly":
-    "Puoi vedere i calendari ma non modificarli. Chiedi a chi amministra l'organizzazione, a chi gestisce i budget o al responsabile dell'area Organizzazione.",
+    "Puoi vedere i calendari ma non modificarli. Chiedi a chi amministra l'organizzazione o al responsabile dell'area Organizzazione.",
   "calendars.list": "Calendari",
   "calendars.new": "Nuovo calendario",
   "calendars.newName": "Nuovo calendario",

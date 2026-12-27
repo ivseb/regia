@@ -62,6 +62,7 @@ export default {
   "shell.noActiveOrg": "You aren't a member of any active organization.",
   "shell.module.demand": "Demand and portfolio",
   "shell.module.projects": "Projects",
+  "shell.nav.myUnits": "My units",
   "shell.nav.section.projects": "Projects",
   "shell.nav.projects": "Projects",
   "shell.nav.projectsCfg": "Projects",

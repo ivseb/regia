@@ -1,33 +1,29 @@
-// Menu di sinistra: aree chiuse per chi non le usa (ricordate per persona) e menu a sole icone.
-// Nessuna voce sparisce: cambia solo come si mostrano.
+// Menu di sinistra: aree che si chiudono (ricordate per persona) e menu a sole icone.
 import { expect, test } from "@playwright/test";
 import { login } from "../fixtures";
 
 const NAV = "Navigazione principale";
 
-test("le aree che non riguardano i ruoli partono chiuse, si aprono con un clic e la scelta resta", async ({ page }) => {
+test("nel menu ci sono solo le aree della persona, aperte; un clic le chiude e la scelta resta", async ({ page }) => {
   await login(page, "rischi");
-  const profilo = await page.request.get("/api/v1/me/profile").then((r) => r.json());
-  expect(profilo.profiles).not.toContain("demand_manager");
   await page.goto("/risks");
   const nav = page.getByRole("navigation", { name: NAV });
   const demand = nav.getByRole("button", { name: "Demand", exact: true });
-  await expect(demand).toHaveAttribute("aria-expanded", "false");
-  await expect(nav.getByRole("link", { name: "Richieste", exact: true })).toBeHidden();
-  // L'area della pagina aperta resta aperta, e «Personale» riguarda tutti.
+  await expect(demand).toHaveAttribute("aria-expanded", "true");
   await expect(nav.getByRole("link", { name: "Rischi e conformità", exact: true })).toHaveAttribute(
     "aria-current",
     "page",
   );
+  await expect(nav.getByRole("button", { name: "DevSecOps", exact: true })).toHaveCount(0);
   await expect(
     nav.locator("#menu-sezione-budget-star").getByRole("link", { name: "Da fare", exact: true }),
   ).toBeVisible();
 
   await demand.click();
-  await expect(demand).toHaveAttribute("aria-expanded", "true");
-  await expect(nav.getByRole("link", { name: "Richieste", exact: true })).toBeVisible();
+  await expect(demand).toHaveAttribute("aria-expanded", "false");
+  await expect(nav.getByRole("link", { name: "Richieste", exact: true })).toBeHidden();
   await page.reload();
-  await expect(nav.getByRole("button", { name: "Demand", exact: true })).toHaveAttribute("aria-expanded", "true");
+  await expect(nav.getByRole("button", { name: "Demand", exact: true })).toHaveAttribute("aria-expanded", "false");
 
   // Un'area chiusa a mano tiene in vista i contatori delle sue voci.
   await page.goto("/control-room");

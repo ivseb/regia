@@ -71,9 +71,12 @@ export function UnitPanel(props: Props) {
         </div>
       )}
       <ErrorNote error={archive.error} />
-      {action?.kind === "edit" && <UnitForm unit={u} items={items} parent={null} onDone={done} onCancel={cancel} />}
+      {action?.kind === "edit" && (
+        <UnitForm unit={u} items={items} admin={props.admin} parent={null} onDone={done} onCancel={cancel} />
+      )}
       {action?.kind === "add" && (
         <UnitForm
+          admin={props.admin}
           parent={u}
           items={items}
           onDone={(saved) => {

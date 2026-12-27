@@ -18,7 +18,7 @@ import (
 )
 
 // Calendari aziendali: lettura, salvataggio e anteprima (docs/development/company-calendar.md).
-// Configura chi ha tenant.admin, finance.write o è responsabile dell'area «organization»
+// Configura chi ha tenant.admin o è responsabile dell'area «organization»
 // (CanConfigure). Ogni salvataggio finisce nel registro di audit con la versione prima e dopo.
 
 // CalendarView è un calendario con i suoi destinatari.

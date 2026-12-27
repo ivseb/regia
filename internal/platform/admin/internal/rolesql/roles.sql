@@ -1,5 +1,5 @@
 -- name: ListRoles :many
-select r.id, r.key, r.name, r.description, r.permissions, r.created_at, r.emergency, r.external_org, r.expiry_max_days, r.scopes,
+select r.id, r.key, r.name, r.description, r.permissions, r.created_at, r.emergency, r.external_org, r.expiry_max_days, r.scopes, r.menu_areas,
   coalesce((select jsonb_agg(jsonb_build_object('assignment_id', ra.id, 'id', m.id, 'name', m.display_name, 'status', m.status) order by lower(m.display_name))
             from role_assignments ra join members m on m.tenant_id = ra.tenant_id and m.id = ra.member_id
             where ra.role_id = r.id and ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and m.status <> 'anonymized'), '[]') as members,
@@ -24,6 +24,9 @@ select key, permissions from roles where id = sqlc.arg(id) for update;
 
 -- name: UpdateRole :exec
 update roles set name = sqlc.arg(name), description = sqlc.arg(description), permissions = sqlc.arg(permissions) where id = sqlc.arg(id);
+
+-- name: SetRoleMenuAreas :execrows
+update roles set menu_areas = sqlc.narg(areas)::text[] where id = sqlc.arg(id) and scopes && array['org', 'unit'];
 
 -- name: RoleForDelete :one
 select key, name, permissions from roles where id = sqlc.arg(id);

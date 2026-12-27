@@ -75,7 +75,7 @@ func configAuditAllowed(ctx context.Context, tx pgx.Tx, actor engine.Actor, area
 		return false, nil
 	}
 	// I calendari aziendali li configura chi ha l'area «Organizzazione»
-	// (finance.write o un incarico di gestore): stessa decisione della pagina Calendari.
+	// (un incarico di gestore): stessa decisione della pagina Calendari.
 	if area == audit.AreaCalendars {
 		return engine.CanConfigure(ctx, tx, actor, engine.AreaOrganization, "", "")
 	}

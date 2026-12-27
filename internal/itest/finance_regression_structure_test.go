@@ -21,7 +21,7 @@ var financeRegressionStructureCases = []financeRegressionCase{
 		f.base()
 		name := f.name("Unità nuova")
 		body := map[string]any{"name": name, "kind": "department", "parent_id": f.a.it}
-		return financeRegressionCall{method: "POST", path: "/api/v1/org/units", body: body, status: http.StatusCreated, denied: financeRegressionNoOrgWrite(),
+		return financeRegressionCall{who: "admin", method: "POST", path: "/api/v1/org/units", body: body, status: http.StatusCreated, denied: financeRegressionNoOrgWrite(),
 			foreign: http.StatusUnprocessableEntity, // il padre della prima organizzazione «non esiste» per l'altra
 			verify: func() {
 				for _, v := range f.unitNames() {
@@ -35,7 +35,7 @@ var financeRegressionStructureCases = []financeRegressionCase{
 	{route: "PATCH /api/v1/org/units/{id}", prepare: func(f *financeRegressionEnv) financeRegressionCall {
 		f.base()
 		name := f.name("Sviluppo rinominato")
-		return financeRegressionCall{method: "PATCH", path: "/api/v1/org/units/" + f.a.dsv, body: map[string]any{"name": name}, status: http.StatusOK,
+		return financeRegressionCall{who: "admin", method: "PATCH", path: "/api/v1/org/units/" + f.a.dsv, body: map[string]any{"name": name}, status: http.StatusOK,
 			denied: financeRegressionNoOrgWrite(),
 			verify: func() {
 				if got := f.unitNames()[f.a.dsv]; !strings.HasPrefix(got, name+"|") {
@@ -45,7 +45,7 @@ var financeRegressionStructureCases = []financeRegressionCase{
 	}},
 	{route: "POST /api/v1/org/units/{id}/move", prepare: func(f *financeRegressionEnv) financeRegressionCall {
 		f.base()
-		return financeRegressionCall{method: "POST", path: "/api/v1/org/units/" + f.a.dinf + "/move", body: map[string]any{"parent_id": f.a.marketing},
+		return financeRegressionCall{who: "admin", method: "POST", path: "/api/v1/org/units/" + f.a.dinf + "/move", body: map[string]any{"parent_id": f.a.marketing},
 			status: http.StatusOK, denied: financeRegressionNoOrgWrite(), foreign: http.StatusUnprocessableEntity, // «unità inesistente»: risponde la validazione
 			verify: func() {
 				if got := f.unitNames()[f.a.dinf]; !strings.HasSuffix(got, "|"+f.a.marketing) {
@@ -55,7 +55,7 @@ var financeRegressionStructureCases = []financeRegressionCase{
 	}},
 	{route: "PUT /api/v1/org/units/{id}/members/{member}", prepare: func(f *financeRegressionEnv) financeRegressionCall {
 		f.base()
-		return financeRegressionCall{method: "PUT", path: "/api/v1/org/units/" + f.a.dsv + "/members/" + f.a.team.member, body: map[string]any{"role": "member"},
+		return financeRegressionCall{who: "admin", method: "PUT", path: "/api/v1/org/units/" + f.a.dsv + "/members/" + f.a.team.member, body: map[string]any{"role": "member"},
 			status: http.StatusOK, denied: financeRegressionNoOrgWrite(), foreign: http.StatusUnprocessableEntity,
 			verify: func() {
 				for _, m := range f.unitMembers(f.a.dsv) {
@@ -68,8 +68,8 @@ var financeRegressionStructureCases = []financeRegressionCase{
 	}},
 	{route: "DELETE /api/v1/org/units/{id}/members/{member}", prepare: func(f *financeRegressionEnv) financeRegressionCall {
 		f.base()
-		f.a.fin.do("PUT", "/api/v1/org/units/"+f.a.dinf+"/members/"+f.a.pm.member, map[string]any{"role": "member"}, http.StatusOK)
-		return financeRegressionCall{method: "DELETE", path: "/api/v1/org/units/" + f.a.dinf + "/members/" + f.a.pm.member, status: http.StatusNoContent,
+		f.a.admin.do("PUT", "/api/v1/org/units/"+f.a.dinf+"/members/"+f.a.pm.member, map[string]any{"role": "member"}, http.StatusOK)
+		return financeRegressionCall{who: "admin", method: "DELETE", path: "/api/v1/org/units/" + f.a.dinf + "/members/" + f.a.pm.member, status: http.StatusNoContent,
 			denied: financeRegressionNoOrgWrite(),
 			verify: func() {
 				for _, m := range f.unitMembers(f.a.dinf) {
@@ -82,15 +82,15 @@ var financeRegressionStructureCases = []financeRegressionCase{
 	{route: "POST /api/v1/org/import/preview", prepare: func(f *financeRegressionEnv) financeRegressionCall {
 		f.base()
 		// L'anteprima non scrive e il file cita codici, non identificativi: l'altra organizzazione lo legge sul proprio organigramma.
-		return financeRegressionCall{method: "POST", path: "/api/v1/org/import/preview", body: map[string]any{"csv": f.orgCSV()}, status: http.StatusOK,
+		return financeRegressionCall{who: "admin", method: "POST", path: "/api/v1/org/import/preview", body: map[string]any{"csv": f.orgCSV()}, status: http.StatusOK,
 			readOnly: true, denied: financeRegressionNoOrgWrite(), foreign: http.StatusOK}
 	}},
 	{route: "POST /api/v1/org/import/confirm", prepare: func(f *financeRegressionEnv) financeRegressionCall {
 		f.base()
 		csv := f.orgCSV()
-		pre := f.a.fin.do("POST", "/api/v1/org/import/preview", map[string]any{"csv": csv}, http.StatusOK)
+		pre := f.a.admin.do("POST", "/api/v1/org/import/preview", map[string]any{"csv": csv}, http.StatusOK)
 		before := len(f.unitNames())
-		return financeRegressionCall{method: "POST", path: "/api/v1/org/import/confirm", body: map[string]any{"csv": csv, "sha256": pre["sha256"]},
+		return financeRegressionCall{who: "admin", method: "POST", path: "/api/v1/org/import/confirm", body: map[string]any{"csv": csv, "sha256": pre["sha256"]},
 			status: http.StatusOK, denied: financeRegressionNoOrgWrite(), foreign: http.StatusOK, // il file cita codici: scrive solo nell'organigramma di chi lo carica
 			verify: func() {
 				if n := len(f.unitNames()); n != before+1 {

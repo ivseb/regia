@@ -1,5 +1,5 @@
 -- name: BodiesOfMember :many
-select b.id::text as id, b.name,
+select b.id::text as id, b.name, b.kind,
        case when b.chair_id = sqlc.arg(member_id)::uuid then 'chair' when b.secretary_id = sqlc.arg(member_id)::uuid then 'secretary' else 'member' end::text as role
 from governance_bodies b
 where not b.archived and (b.chair_id = sqlc.arg(member_id)::uuid or b.secretary_id = sqlc.arg(member_id)::uuid

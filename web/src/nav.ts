@@ -54,30 +54,45 @@ export type NavNames = {
 const DEFAULT_NAMES: NavNames = { plural: (_k, f) => f, create: (_k, f) => newLabel(f) };
 
 /**
- * Il menu per ruolo: una voce di lavoro (Board, Backlog, Il mio lavoro, Tempo, Test, DevSecOps) compare
- * solo a chi ci lavora davvero, cioè ha il permesso d'area o è membro di un team. `all`: la persona ha
- * chiesto «Mostra tutto il menu». `path`: la pagina aperta resta sempre nel menu, anche se la voce
- * altrimenti sparirebbe. L'amministratore e chi non passa da qui (navPages, palette) vedono tutto.
+ * Il menu per ruolo: si vedono solo le aree su cui la persona lavora. `areas` le dice il server (rbac.MenuAreasOf:
+ * ruoli, team, organi e la scelta dell'organizzazione), non i permessi: quasi tutti possono leggere quasi tutto.
+ * `all`: la persona ha chiesto «Mostra tutto il menu». `path`: la pagina aperta resta sempre nel menu, anche se la
+ * voce altrimenti sparirebbe. Chi non passa da qui (navPages, palette) vede tutto: ciò che non è nel menu si cerca.
  */
-export type MenuView = { team: boolean; all: boolean; path: string };
+export type MenuView = { areas: readonly string[]; all: boolean; path: string };
 
-const DELIVERY_PAGES = ["/delivery/board", "/delivery/backlog", "/delivery/my-work"];
+/** L'area di una sezione intera (chiavi di `sectionKey`); Delivery ed Elenchi la decidono voce per voce. */
+// i18n-ok: chiavi delle aree, non testi
+const SECTION_AREA: Record<string, string> = {
+  demand: "demand",
+  "work-list": "projects",
+  grc: "grc",
+  devsecops: "devsecops",
+  knowledge: "documents",
+  arch: "architecture",
+};
+// i18n-ok: chiavi delle aree, non testi
+const LIST_AREA: Record<string, string> = {
+  impacts: "demand",
+  applications: "architecture",
+  assets: "architecture",
+  risks: "grc",
+  incidents: "grc",
+  controls: "grc",
+  documents: "documents",
+};
+/** La casa delle impostazioni e le modifiche da approvare: da sole non fanno di una persona chi configura. */
+const CONFIG_COMMON = ["/settings", "/settings/proposals"];
 
-/** La persona lavora in quest'area? Nel dubbio sì: meglio una voce in più che una funzione irraggiungibile. */
-function worksIn(to: string, perms: string[], team: boolean, c: NavCounts): boolean {
-  if (perms.includes("*") || perms.includes("tenant.admin")) return true;
-  const any = (...ps: string[]) => ps.some((p) => perms.includes(p));
-  const write = any("element.write");
-  if (DELIVERY_PAGES.includes(to)) return write || team;
-  if (to === "/time" || to === "/time/report" || to === "/time/team")
-    return write || team || any("finance.read", "portfolio.admin") || (c.timePending ?? 0) > 0;
-  if (to === "/test") return write || perms.some((p) => p.startsWith("testing."));
-  if (RILASCI_TABS.includes(to))
-    return write || team || perms.some((p) => p.startsWith("devsecops.") || p.startsWith("release."));
-  if (to === "/devsecops/vulnerabilities" && any("vuln.read")) return true;
-  if (DEVSECOPS_TABS.includes(to) || PIPELINE_PAGES.includes(to) || to === "/devsecops/metrics")
-    return write || perms.some((p) => p.startsWith("devsecops.") || p.startsWith("release."));
-  return true;
+/** L'area di una voce; senza area la voce riguarda tutti quelli che la possono aprire. */
+function areaOf(section: string, to: string): string | undefined {
+  if (section === "work") {
+    if (to === "/test") return "testing";
+    if (RILASCI_TABS.includes(to)) return "releases";
+    return "delivery";
+  }
+  if (section === "platform-list") return LIST_AREA[to.replace("/lists/", "")];
+  return SECTION_AREA[section];
 }
 
 /** Tutte le pagine del menu completo, sezione per sezione, con i permessi e i moduli accesi. */
@@ -293,13 +308,11 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
     // Campi personalizzati: amministratore dei campi (fields.admin) o del tenant.
     ...(has("fields.admin", "tenant.admin") ? [{ to: "/settings/fields", label: tr("shell.nav.fields") }] : []),
     // Organizzazione: albero delle unità, persone con ruolo, import CSV (la visibilità dei budget lo segue).
-    ...(has("tenant.admin", "finance.write") || me.active_tenant?.manages_units
+    ...(isAdmin || managesAny(me, "organization")
       ? [{ to: "/settings/organization", label: tr("budget.nav.org") }]
       : []),
     // Calendari: giorni lavorativi, chiusure, santo patrono; anche per il responsabile dell'area Organizzazione.
-    ...(has("tenant.admin", "finance.write") || managesAny(me, "organization")
-      ? [{ to: "/settings/calendars", label: tr("calendars.nav") }]
-      : []),
+    ...(isAdmin || managesAny(me, "organization") ? [{ to: "/settings/calendars", label: tr("calendars.nav") }] : []),
     // Continuità: categorie d'impatto, orizzonti e tipi di test (come nell'indice della Configurazione).
     ...(has("continuity.admin", "tenant.admin")
       ? [{ to: "/settings/continuity", label: tr("continuity.config.title") }]
@@ -369,6 +382,10 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
     { to: "/todo", label: tr("todo.nav.todo"), count: c.todo, more: c.todoMore, hot: true },
     { to: "/notifications", label: tr("todo.nav.activity"), count: c.activity },
     ...(c.home ? [{ to: "/charts", label: tr("charts.mine"), match: "/charts" }] : []),
+    // Chi guida un'unità ne assegna gli incarichi: è lavoro suo, non configurazione dell'organizzazione.
+    ...(me.active_tenant?.manages_units && !managesAny(me, "organization")
+      ? [{ to: "/settings/organization", label: tr("shell.nav.myUnits") }]
+      : []),
     // Il referente di un team trova qui che cosa gli chiede la sicurezza e che cosa scade.
     ...(me.active_tenant?.leads_team ? [{ to: "/my-applications", label: tr("posture.m.title") }] : []),
   ];
@@ -388,14 +405,26 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
   ];
   // Un modulo spento o fuori dal profilo di menu non lascia voci; le sezioni vuote spariscono.
   // Con una vista per ruolo, le voci di lavoro che la persona non usa escono (salvo la pagina aperta).
-  const shown = (it: NavItem) => {
+  const settings = config.filter((it) => !CONFIG_COMMON.includes(it.to!)).length;
+  const shown = (section: string, it: NavItem) => {
     if (!view || view.all || !it.to) return true;
     // Il revisore ha già un menu ridotto ai moduli di controllo, in sola lettura: non si taglia ancora.
     if (me.active_tenant?.menu_profile === "auditor") return true;
-    return worksIn(it.to, perms, view.team, c) || under(view.path, it.match ?? it.to);
+    if (under(view.path, it.match ?? it.to)) return true;
+    // Con una pagina sola l'indice non serve: la voce porta lì direttamente.
+    if (it.to === "/settings") return settings > 1;
+    if (it.to === "/settings/proposals") return settings > 0;
+    // Le ore le registra anche chi non lavora sulle board; il report serve a chi segue costi e portafoglio.
+    if (it.to === "/time" || it.to === "/time/report")
+      if (writesAll || (c.timePending ?? 0) > 0 || has("finance.read", "portfolio.admin")) return true;
+    const area = areaOf(section, it.to);
+    return !area || view.areas.includes(area);
   };
   return sections
-    .map((s) => ({ ...s, items: s.items.filter((it) => (!it.to || pathVisible(me, it.to)) && shown(it)) }))
+    .map((s) => ({
+      ...s,
+      items: s.items.filter((it) => (!it.to || pathVisible(me, it.to)) && shown(sectionKey(s), it)),
+    }))
     .filter((s) => s.items.length > 0);
 }
 
@@ -419,7 +448,6 @@ export const DEVSECOPS_TABS = [
   "/devsecops/environments",
   "/devsecops/vulnerabilities",
 ];
-const PIPELINE_PAGES = ["/devsecops/pipeline", "/security/test"];
 /** Rilasci e il loro calendario: una voce di Delivery con due schede. */
 export const RILASCI_TABS = ["/releases", "/change/calendar"];
 export const GRC_TABS = ["/risks", "/compliance", "/privacy", "/audit-space", "/deadlines"];
@@ -542,7 +570,7 @@ export function buildNav(me: Me, c: NavCounts, names: NavNames = DEFAULT_NAMES, 
 }
 
 /** Il menu per ruolo nasconde qualcosa a questa persona? (Per la riga «Mostra tutto il menu».) */
-export function menuTrimmed(me: Me, c: NavCounts, names: NavNames, view: Pick<MenuView, "team" | "path">): boolean {
+export function menuTrimmed(me: Me, c: NavCounts, names: NavNames, view: Omit<MenuView, "all">): boolean {
   const count = (all: boolean) => allSections(me, c, names, { ...view, all }).reduce((n, s) => n + s.items.length, 0);
   return count(false) < count(true);
 }
@@ -569,40 +597,3 @@ export function navItemActive(it: NavItem, path: string, prefix: ReadonlySet<str
 
 /** Chiave stabile di una sezione (per ricordare quali sono chiuse): modulo e icona la distinguono. */
 export const sectionKey = (s: NavSection) => (s.icon ? `${s.module}-${s.icon}` : s.module);
-
-/**
- * Aree del menu che riguardano chi guarda: partono aperte, le altre chiuse (si aprono con un clic e la scelta si
- * ricorda per persona). Le chiavi sono quelle di `sectionKey`, i profili quelli di «Chi sei per Regia» (roles.go).
- * «Personale», «Elenchi» e «Configurazione» riguardano tutti; un'area che non compare qui resta aperta.
- */
-const AREA_PROFILES: Record<string, readonly string[]> = {
-  demand: ["demand_manager", "decider", "project_manager", "finance", "committee", "requester"],
-  "work-list": ["project_manager", "decider", "finance", "architect"],
-  work: ["team", "tester", "release", "project_manager"],
-  grc: ["risk", "compliance", "dpo", "auditor", "continuity", "incident", "assurance"],
-  devsecops: ["security", "release"],
-  knowledge: ["knowledge"],
-  arch: ["architect", "continuity"],
-  // «Configurazione» non c'è: per l'amministratore è un collegamento unico, per gli altri contiene solo le pagine
-  // dei loro permessi (Revisione degli accessi), che quindi li riguardano.
-};
-
-/**
- * Permessi specifici (non l'«*» dell'amministratore) che portano una voce propria in un'area anche senza il profilo:
- * il responsabile degli accessi trova «Revisione degli accessi» in Rischi e conformità, e l'area resta aperta.
- */
-const AREA_PERMS: Record<string, readonly string[]> = {
-  grc: ["access.review", "continuity.write", "continuity.approve", "continuity.admin", "grc.audit"],
-};
-
-/** L'area parte aperta per questi profili e permessi? Senza profili (ancora da caricare) tutto resta aperto. */
-export function areaForProfiles(
-  key: string,
-  profiles: readonly string[] | undefined,
-  perms: readonly string[] = [],
-): boolean {
-  const want = AREA_PROFILES[key];
-  // Il revisore ha già un menu ridotto ai moduli di controllo, che legge tutti: non si chiude niente.
-  if (!want || !profiles || profiles.includes("auditor")) return true;
-  return want.some((p) => profiles.includes(p)) || (AREA_PERMS[key] ?? []).some((p) => perms.includes(p));
-}

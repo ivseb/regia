@@ -25,7 +25,7 @@ Scrittura:
 
 | azione | chi |
 | --- | --- |
-| struttura (unità, persone, import) | `tenant.admin` o `finance.write` |
+| struttura (unità, persone, import) | `tenant.admin` o l'incarico «Gestore organizzazione» |
 | plafond (radice), politica di fine periodo di un nodo, impostazioni, periodi, chiusura | `finance.write` |
 | creare nodi, cambiare importi, ripartire sotto un nodo | `finance.write`, oppure il **responsabile** di quell'unità se `free_allocation` è attiva |
 | chiedere un trasferimento | `finance.write`, oppure il responsabile di un'unità sopra o uguale al nodo di partenza (vedendo entrambi i nodi) |

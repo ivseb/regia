@@ -1580,6 +1580,7 @@ PUT /api/v1/admin/role-assignments/{id}/expiry	core	adminSession	tenant-admin
 PUT /api/v1/admin/role-separation	core	adminSession	tenant-admin
 PUT /api/v1/admin/roles/{id}/emergency	core	adminSession	tenant-admin
 PUT /api/v1/admin/roles/{id}/incompatible	core	adminSession	tenant-admin
+PUT /api/v1/admin/roles/{id}/menu-areas	core	adminSession	tenant-admin
 PUT /api/v1/admin/security	core	adminSession	tenant-admin
 PUT /api/v1/admin/stakeholder-roles/{id}/capabilities	core	adminSession	tenant-admin
 PUT /api/v1/ai/mcp-oauth	core	adminSession	tenant-admin

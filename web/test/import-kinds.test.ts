@@ -11,7 +11,8 @@ test("chi non può importare niente non ha un'importazione aperta", () => {
 
 test("chi può importare apre quella chiesta, o la prima permessa", () => {
   assert.equal(openedImport(["finance.write"]), "costs");
-  assert.equal(openedImport(["finance.write"], "organization"), "organization");
+  // L'organigramma lo importa chi lo gestisce, non chi tiene i budget.
+  assert.equal(openedImport(["finance.write"], "organization"), "costs");
   assert.equal(openedImport(["finance.write"], "work"), "costs");
   assert.equal(openedImport(["finance.write"], "groups"), "costs");
   assert.equal(openedImport(["tenant.admin"], "groups"), "groups");

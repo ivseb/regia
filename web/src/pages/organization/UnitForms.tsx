@@ -26,12 +26,15 @@ export function UnitForm({
   unit,
   parent,
   items,
+  admin,
   onDone,
   onCancel,
 }: {
   unit?: OrgUnitNode;
   parent: OrgUnitNode | null;
   items: OrgUnitNode[];
+  /** Visibilità e ruolo d'appartenenza sono regole d'accesso: solo di chi amministra. */
+  admin: boolean;
   onDone: (saved: OrgUnitNode) => void;
   onCancel: () => void;
 }) {
@@ -57,7 +60,7 @@ export function UnitForm({
             code,
             manager_id: manager,
             expires_on: program ? expires : undefined,
-            ...access,
+            ...(admin ? access : {}),
           })
         : orgApi.createUnit({
             name,
@@ -122,7 +125,7 @@ export function UnitForm({
           placeholder={t("budget.org.field.codeHint")}
         />
       </Field>
-      {unit && <UnitAccessFields unit={unit} value={access} onChange={setAccess} />}
+      {unit && admin && <UnitAccessFields unit={unit} value={access} onChange={setAccess} />}
       <ErrorNote error={save.error} />
       <div className="flex gap-2">
         <button className="btn btn-primary min-h-11" disabled={save.isPending || !name.trim()}>

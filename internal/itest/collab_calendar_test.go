@@ -20,7 +20,7 @@ import (
 // conti sono quelli di sempre; una chiusura e il santo patrono di una sede tolgono giorni alla
 // capacità dei team e alle ore attese dei fogli ore di quella sede e non alle altre; una
 // settimana con il sabato lavorativo; le scadenze in giorni lavorativi saltano la chiusura;
-// permessi (amministratore, finance.write e responsabile «Organizzazione» sì, utente normale no).
+// permessi (amministratore e responsabile «Organizzazione» sì; chi gestisce i budget e gli altri no).
 func TestCompanyCalendar(t *testing.T) {
 	e := newRespEnv(t, viewers("uff:finance", "resp", "plain", "mil", "rom", "sab"))
 	ctx := context.Background()
@@ -109,8 +109,9 @@ func TestCompanyCalendar(t *testing.T) {
 	resp.do("POST", "/api/v1/calendars", milan, http.StatusUnprocessableEntity) // stesso nome
 	e.revoke(own)
 	resp.do("POST", "/api/v1/calendars", map[string]any{"name": "Altro", "week": []int{1}}, http.StatusForbidden)
-	// finance.write basta.
-	uff := e.as("uff")
+	// Gestire i budget non basta: i calendari li cura chi risponde dell'organizzazione.
+	e.as("uff").do("POST", "/api/v1/calendars", map[string]any{"name": "Altro", "week": []int{1}}, http.StatusForbidden)
+	uff := e.as("admin")
 
 	// --- La chiusura e il patrono tolgono giorni a Milano, non a Roma.
 	if c := capacity("2026-12-07", "2026-12-07"); c["Team Milano"][0] != 3 || c["Team Roma"][0] != 4 {

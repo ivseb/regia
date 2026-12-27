@@ -54,6 +54,7 @@ Per controllare un singolo elemento, cerca la sua chiave in [Ruoli sui singoli e
 **Passo 6. Chi può fare che cosa.**
 - I ruoli di sistema (Editor, Auditor, Amministratore di processo, Finanza…) non si modificano: si duplicano e si cambia la copia. Il ruolo vale per una persona o per un intero gruppo.
 - Esempio: **Finanza** prepara i budget e vede le tariffe.
+- **Che cosa trova nel menu**, nella scheda del ruolo, elenca le aree che vede chi lo ha. Regia propone, tu tieni o cambi; con **Torna alla proposta** si ricomincia. Non cambia i permessi: il resto si trova con la ricerca.
 
 In **Attività** verifica per ciascun modulo chi può intervenire. Dove non c'è nessuno, scegli una persona o un gruppo con **Scegli chi la fa**.
 

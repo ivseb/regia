@@ -164,6 +164,9 @@ export default {
   "configHub.indice.search": "Search a setting",
   "configHub.indice.searchPlaceholder": "e.g. thresholds, SLA, webhook, language",
   "configHub.indice.count": { one: "{count} setting", other: "{count} settings" },
+  "configHub.indice.nothingYours":
+    "There is nothing for you to set up here: organization settings are managed by the people in charge of them. You can still search for a page to read it.",
+  "configHub.indice.toProfile": "Language, appearance and tokens are in your profile",
   "configHub.indice.none": "No setting matches your search.",
   "configHub.indice.open": "Open {name}",
   "configHub.indice.path": "configuration",

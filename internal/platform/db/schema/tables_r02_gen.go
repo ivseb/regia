@@ -525,6 +525,7 @@ var Roles = struct {
 	ExternalOrg   Column
 	ExpiryMaxDays Column
 	ConfigArea    Column
+	MenuAreas     Column
 }{
 	TableName:     "roles",
 	TenantID:      Column{"tenant_id", "uuid", false},
@@ -541,6 +542,7 @@ var Roles = struct {
 	ExternalOrg:   Column{"external_org", "boolean", false},
 	ExpiryMaxDays: Column{"expiry_max_days", "integer", true},
 	ConfigArea:    Column{"config_area", "text", true},
+	MenuAreas:     Column{"menu_areas", "text[]", true},
 }
 
 // RuleRuns descrive public.rule_runs.

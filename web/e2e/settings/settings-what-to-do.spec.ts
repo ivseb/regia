@@ -69,13 +69,23 @@ test("chi lavora alle richieste vede in sola lettura ciò che non può cambiare"
   await expect(page).toHaveURL(/\/requests/);
 
   await page.goto("/settings");
-  await openConfigGroups(page);
   // Scorecard e organi si consultano, ma li modifica il governo del portafoglio.
+  await page.getByLabel("Cerca una impostazione").fill("scorecard");
   await expect(page.getByTestId("sola-lettura-scorecard")).toHaveText("sola lettura");
   await expect(page.getByRole("link", { name: "Apri Scorecard e graduatoria (sola lettura)" })).toBeVisible();
+  await page.getByLabel("Cerca una impostazione").fill("organi");
   await expect(page.getByTestId("sola-lettura-bodies")).toBeVisible();
+  await page.getByLabel("Cerca una impostazione").fill("spazi");
   // Gli spazi dei documenti li crea chi scrive: niente etichetta.
   await expect(page.getByTestId("sola-lettura-spaces")).toHaveCount(0);
+
+  // L'indice mostra solo ciò che si può cambiare: chi non gestisce niente lo legge in una frase, e può cercare.
+  await login(page, "sponsor");
+  await page.goto("/settings");
+  await expect(page.getByTestId("config-niente")).toBeVisible();
+  await expect(page.locator("[id^='obiettivo-']")).toHaveCount(0);
+  await page.getByLabel("Cerca una impostazione").fill("scorecard");
+  await expect(page.getByTestId("sola-lettura-scorecard")).toBeVisible();
 
   // Il governo del portafoglio, invece, la scorecard la modifica.
   await login(page, "pmo");
@@ -96,7 +106,7 @@ test.describe("in inglese", () => {
     await login(page, "dev");
     await page.goto("/settings");
     await expect(page.getByRole("region", { name: "What do you want to do?" })).toBeVisible();
-    await openConfigGroups(page);
+    await page.getByLabel("Search a setting").fill("scorecard");
     await expect(page.getByTestId("sola-lettura-scorecard")).toHaveText("read-only");
     await page.getByLabel("Search a setting").fill("committee");
     await expect(page.getByRole("link", { name: /^Open .* \(read-only\)$/ }).first()).toBeVisible();

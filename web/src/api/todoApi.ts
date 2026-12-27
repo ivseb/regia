@@ -357,4 +357,6 @@ export type MyProfile = {
   object_roles: string[];
   teams: string[];
   bodies?: BodyRole[];
+  /** Aree del menu che riguardano la persona (rbac.MenuAreasOf). */
+  areas: string[];
 };

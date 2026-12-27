@@ -82,7 +82,8 @@ const DEFS: Def[] = [
     text: "configHub.whatToDo.q.calendario",
     hint: "configHub.whatToDo.q.calendario.h",
     to: "/settings/calendars",
-    perms: ["tenant.admin", "finance.write"],
+    perms: ["tenant.admin"],
+    areas: ["organization"],
   },
   { id: "persona", text: "configHub.whatToDo.q.persona", to: "/settings/people", perms: ["tenant.admin"] },
   {

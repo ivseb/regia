@@ -204,6 +204,8 @@ export default {
   "errors.validation.finance.unit_has_children": "Archivia prima le unità che stanno sotto: sono {n}.",
   "errors.validation.finance.unit_is_supplier":
     "Un fornitore si gestisce nella sua scheda, in Configurazione → Fornitori: qui non si modifica né si sposta.",
+  "errors.validation.finance.org_own_access":
+    "Questa modifica darebbe a te più accessi di quelli che hai: la può fare solo chi amministra l'organizzazione.",
   "errors.validation.finance.unit_move_into_self":
     "Un'unità non può essere spostata sotto sé stessa o sotto una delle sue unità.",
   "errors.validation.finance.unit_not_under": "L'unità non sta sotto «{label}» nell'organizzazione.",

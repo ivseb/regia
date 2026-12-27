@@ -30,7 +30,7 @@ const (
 	AreaApprovals    = "approvals"
 	AreaPortal       = "portal"
 	AreaGovernance   = "governance"
-	// AreaOrganization: il calendario aziendale (area intera, nessun oggetto).
+	// AreaOrganization: organigramma e calendario aziendale (area intera, nessun oggetto).
 	AreaOrganization = "organization"
 	// Aree intere (migrazione 0185): conformità, rischi,
 	// continuità e documenti. Le prime tre valgono il permesso del modulo (grc.admin,
@@ -59,11 +59,10 @@ const (
 	permRequirementsKey = "requirements.admin"
 	permDevsecopsKey    = "devsecops.admin"
 	// PermPortfolioKey è il permesso di chi amministra il portafoglio.
-	PermPortfolioKey    = "portfolio.admin"
-	permFinanceWriteKey = "finance.write"
-	permGRCAdminKey     = "grc.admin"
-	permRiskAdminKey    = "risk.admin"
-	permContinuityKey   = "continuity.admin"
+	PermPortfolioKey  = "portfolio.admin"
+	permGRCAdminKey   = "grc.admin"
+	permRiskAdminKey  = "risk.admin"
+	permContinuityKey = "continuity.admin"
 )
 
 // AreaKinds: tipi di oggetto che ogni area ammette (DevSecOps: solo l'area intera).
@@ -87,7 +86,8 @@ var AreaOrder = []string{AreaProcesses, AreaReviews, AreaRequirements, AreaDevse
 	AreaCompliance, AreaRisks, AreaContinuity, AreaDocuments}
 
 // areaPerm è il permesso globale che dà la configurazione di tutta l'area. Le approvazioni
-// non ne hanno uno solo (dipende dall'iter: approval.AdminPerm): le gestisce il loro pacchetto.
+// non ne hanno uno solo (dipende dall'iter: approval.AdminPerm): le gestisce il loro pacchetto. L'organizzazione non
+// ne ha nessuno: la struttura dell'azienda la cambia chi amministra o chi ne riceve l'incarico, non chi tiene i budget.
 var areaPerm = map[string]string{
 	AreaProcesses:    PermProcessAdmin,
 	AreaReviews:      PermProcessAdmin,
@@ -95,7 +95,6 @@ var areaPerm = map[string]string{
 	AreaDevsecops:    permDevsecopsKey,
 	AreaPortal:       PermPortfolioKey,
 	AreaGovernance:   PermPortfolioKey,
-	AreaOrganization: permFinanceWriteKey,
 	AreaCompliance:   permGRCAdminKey,
 	AreaRisks:        permRiskAdminKey,
 	AreaContinuity:   permContinuityKey,

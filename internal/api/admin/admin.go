@@ -67,6 +67,7 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/admin/roles", shared.AdminSession(s.adminCreateRole))
 	mux.HandleFunc("PATCH /api/v1/admin/roles/{id}", shared.AdminSession(s.adminUpdateRole))
 	mux.HandleFunc("DELETE /api/v1/admin/roles/{id}", shared.AdminSession(s.adminDeleteRole))
+	mux.HandleFunc("PUT /api/v1/admin/roles/{id}/menu-areas", shared.AdminSession(s.adminRoleMenuAreas))
 	mux.HandleFunc("POST /api/v1/admin/roles/{id}/notices/{kind}/seen", shared.AdminSession(s.adminRoleNoticeSeen))
 	mux.HandleFunc("POST /api/v1/admin/roles/{id}/assignments", shared.AdminSession(s.adminAssign))
 	mux.HandleFunc("DELETE /api/v1/admin/role-assignments/{id}", shared.AdminSession(s.adminUnassign))
@@ -326,6 +327,21 @@ func (s *Server) adminDeleteRole(w http.ResponseWriter, r *http.Request, p *auth
 // adminRoleNoticeSeen: l'amministratore ha visto l'avviso sul ruolo (letture tenute dai ruoli dell'organizzazione).
 func (s *Server) adminRoleNoticeSeen(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if err := s.Administration.Admin.SeenRoleNotice(r.Context(), shared.AdminActor(r, p), r.PathValue("id"), r.PathValue("kind")); err != nil {
+		s.AdminError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// adminRoleMenuAreas sceglie le aree del menu di chi ha il ruolo; `areas` nullo torna alla proposta di Regia.
+func (s *Server) adminRoleMenuAreas(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in struct {
+		Areas []string `json:"areas"`
+	}
+	if !shared.DecodeJSON(w, r, &in) {
+		return
+	}
+	if err := s.Administration.Admin.SetRoleMenuAreas(r.Context(), shared.AdminActor(r, p), r.PathValue("id"), in.Areas); err != nil {
 		s.AdminError(w, r, err)
 		return
 	}

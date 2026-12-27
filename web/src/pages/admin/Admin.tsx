@@ -26,6 +26,7 @@ import { ConfirmButton, CopyBox, KV, MutError, SidePanel, Tag, dateTime } from "
 import { ObjectAccess } from "./AdminObjectAccess";
 import { AccessExplainSection } from "./AdminAccess";
 import { RoleMarks } from "./RoleMarks";
+import { RoleMenuAreas } from "./RoleMenuAreas";
 import { EmergencySetting } from "../access/EmergencySetting";
 import { OwnersTab } from "../configuration/OwnersConfig";
 import { LaunchTasks } from "../setup/LaunchTasks";
@@ -1117,6 +1118,7 @@ function RolePanel({
         </span>
       </div>
       <RoleMarks role={role} />
+      <RoleMenuAreas key={role.id} role={role} />
       {role.notices?.includes(READS_KEPT) && (
         <div className="flex flex-col items-start gap-2 border-l-2 border-flag pl-3" data-testid="ruolo-letture-tenute">
           <p className="m-0 font-semibold">{t("reads.role.kept.title")}</p>

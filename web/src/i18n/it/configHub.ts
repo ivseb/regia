@@ -165,6 +165,9 @@ export default {
   "configHub.indice.search": "Cerca una impostazione",
   "configHub.indice.searchPlaceholder": "es. soglie, SLA, webhook, lingua",
   "configHub.indice.count": { one: "{count} impostazione", other: "{count} impostazioni" },
+  "configHub.indice.nothingYours":
+    "Qui non hai niente da configurare: le impostazioni dell'organizzazione le gestisce chi ne ha l'incarico. Puoi comunque cercare una pagina per leggerla.",
+  "configHub.indice.toProfile": "Lingua, aspetto e token stanno nel tuo profilo",
   "configHub.indice.none": "Nessuna impostazione corrisponde alla ricerca.",
   "configHub.indice.open": "Apri {name}",
   "configHub.indice.path": "configurazione",

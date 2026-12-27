@@ -11,6 +11,7 @@ import {
   configEntries,
   goalDescription,
   goalTitle,
+  ownEntries,
   searchEntries,
   workEntries,
 } from "../../configHub/configIndex";
@@ -51,7 +52,8 @@ export function ConfigHome() {
   const all = useMemo(() => configEntries(me.data), [me.data, t]);
   // Scadenze e budget sono elenchi di lavoro: chi li cerca li trova, chi sfoglia le impostazioni no.
   const work = useMemo(() => workEntries(me.data), [me.data, t]);
-  const shown = useMemo(() => (q.trim() ? searchEntries([...all, ...work], q) : all), [all, work, q]);
+  const own = useMemo(() => ownEntries(all), [all]);
+  const shown = useMemo(() => (q.trim() ? searchEntries([...all, ...work], q) : own), [all, own, work, q]);
   const domande = useMemo(() => whatToDo(me.data), [me.data, t]);
   const foundF = useMemo(() => searchQuestions(domande, q), [domande, q]);
   const inside = useContents(q);
@@ -136,6 +138,14 @@ export function ConfigHome() {
             )}
           </div>
         </div>
+        {!cerca && own.length === 0 && me.data && (
+          <p className="m-0 max-w-[70ch]" data-testid="config-niente">
+            {t("configHub.indice.nothingYours")}{" "}
+            <Link to="/profile" className="font-semibold text-accent underline">
+              {t("configHub.indice.toProfile")}
+            </Link>
+          </p>
+        )}
         {!cerca && (
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
             <div className="flex flex-col gap-6">
@@ -160,14 +170,16 @@ export function ConfigHome() {
                     <span className="text-[12.5px] text-muted">{t("elementPanel.home.entry")}</span>
                   </Link>
                 )}
-                <Link
-                  to="/process-map"
-                  className="flex min-h-11 flex-col gap-1 border border-hair p-3 text-fg no-underline hover:border-rule hover:text-accent"
-                  data-testid="ingresso-mappa"
-                >
-                  <span className="text-[16px] font-bold">{t("map.ingresso.title")}</span>
-                  <span className="text-[12.5px] text-muted">{t("map.ingresso.text")}</span>
-                </Link>
+                {own.length > 0 && (
+                  <Link
+                    to="/process-map"
+                    className="flex min-h-11 flex-col gap-1 border border-hair p-3 text-fg no-underline hover:border-rule hover:text-accent"
+                    data-testid="ingresso-mappa"
+                  >
+                    <span className="text-[16px] font-bold">{t("map.ingresso.title")}</span>
+                    <span className="text-[12.5px] text-muted">{t("map.ingresso.text")}</span>
+                  </Link>
+                )}
               </div>
               {admin && (
                 <nav aria-label={t("configHub.indice.goal.organization")} data-testid="config-accessi">

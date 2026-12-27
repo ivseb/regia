@@ -57,6 +57,8 @@ type Def = {
    * è acceso: chi segue solo le proprie applicazioni non ha organi né indicatori da configurare.
    */
   modules?: ModuleKey[];
+  /** Preferenza della persona o lavoro di tutti i giorni: da sola non fa di lei chi configura. */
+  minor?: boolean;
   /** Sinonimi per la ricerca («chi approva», «obbligatorio», «legale»…), separati da spazi o virgole. */
   keywords?: Key;
   /** Destinazione diretta per queste ricerche esatte, separate da virgole. */
@@ -77,7 +79,9 @@ const DEFS: Def[] = [
     id: "org",
     goal: "organization",
     to: "/settings/organization",
-    perms: ["tenant.admin", "finance.write"],
+    perms: ["tenant.admin"],
+    editPerms: ["tenant.admin"],
+    areas: ["organization"],
     unitManagers: true,
   },
   {
@@ -163,7 +167,7 @@ const DEFS: Def[] = [
     id: "calendari",
     goal: "organization",
     to: "/settings/calendars",
-    perms: ["tenant.admin", "finance.write"],
+    perms: ["tenant.admin"],
     areas: ["organization"],
     keywords: "configHub.indice.e.calendari.k",
   },
@@ -183,7 +187,7 @@ const DEFS: Def[] = [
     keywords: "configHub.indice.e.discovery.k",
   },
   { id: "avvio", goal: "organization", to: "/settings/setup", perms: ["tenant.admin"] },
-  { id: "mappaProcessi", goal: "processes", to: "/process-map" },
+  { id: "mappaProcessi", goal: "processes", to: "/process-map", editPerms: ["process.admin"] },
   { id: "coinvolgi", goal: "processes", to: "/settings/involve", perms: INVOLVE_PERMS },
   { id: "prova", goal: "organization", to: "/settings/sandbox", perms: ["tenant.admin"] },
   {
@@ -192,6 +196,7 @@ const DEFS: Def[] = [
     to: "/documents",
     perms: ["element.read"],
     editPerms: ["element.write", "tenant.admin"],
+    minor: true,
   },
   // Modelli comuni a tutti gli spazi: anche per chi ha solo l'area «Documenti».
   {
@@ -300,6 +305,7 @@ const DEFS: Def[] = [
     goal: "processes",
     to: "/settings/project",
     perms: ["element.read"],
+    editPerms: ["tenant.admin", "process.admin"],
     title: "config.progetto.indice.t",
     description: "config.progetto.indice.d",
     keywords: "config.progetto.indice.k",
@@ -397,6 +403,7 @@ const DEFS: Def[] = [
     to: "/settings/change/models",
     perms: ["element.read"],
     editPerms: ["element.write"],
+    minor: true,
     modules: GOVERNED_MODULES,
     title: "cab.indice.t",
     description: "cab.indice.d",
@@ -530,9 +537,9 @@ const DEFS: Def[] = [
   { id: "import", goal: "integrations", to: "/settings/import", perms: ["tenant.admin"] },
   { id: "ai", goal: "integrations", to: "/settings/ai", perms: ["tenant.admin"] },
   { id: "aiUsage", goal: "integrations", to: "/settings/ai/usage", perms: ["tenant.admin"] },
-  { id: "tokens", goal: "integrations", to: "/profile" },
-  { id: "look", goal: "language", to: "/profile" },
-  { id: "lang", goal: "language", to: "/profile" },
+  { id: "tokens", goal: "integrations", to: "/profile", minor: true },
+  { id: "look", goal: "language", to: "/profile", minor: true },
+  { id: "lang", goal: "language", to: "/profile", minor: true },
 ];
 
 /** Elenchi di lavoro che chi configura cerca ancora qui: fuori dall'indice, dentro la ricerca e la palette. */
@@ -560,13 +567,18 @@ export type ConfigEntry = {
   /** Sinonimi cercati da `searchEntries` (stringa vuota se la voce non ne ha). */
   keywords: string;
   aliases?: string[];
-  /** La persona vede la pagina ma non può modificarla (le mancano gli `editPerms`). */
+  /** La persona vede la pagina ma non può modificarla (le mancano gli `editPerms` e l'incarico sull'area). */
   readOnly: boolean;
+  minor: boolean;
 };
 
-/** Ha almeno uno dei permessi (vuoto = per tutti; «*» li concede tutti). Serve anche alle domande. */
+/**
+ * Ha almeno uno dei permessi (vuoto = per tutti; «*» li concede tutti). Serve anche alle domande. Contano quelli
+ * sull'organizzazione: chi modifica solo nella sua unità non cambia impostazioni che valgono per tutti.
+ */
 export function hasAnyPerm(me: Me | undefined | null, ps?: string[]): boolean {
-  const perms = me?.active_tenant?.permissions ?? [];
+  const t = me?.active_tenant;
+  const perms = t?.org_permissions ?? t?.permissions ?? [];
   return !ps || ps.length === 0 || perms.includes("*") || ps.some((p) => perms.includes(p));
 }
 
@@ -581,17 +593,25 @@ export function configEntries(me: Me | undefined | null): ConfigEntry[] {
   return entriesOf(DEFS, me);
 }
 
+/**
+ * L'indice che si sfoglia: solo ciò che la persona può cambiare. Le pagine che può leggere si trovano cercando; se non
+ * gestisce niente restano fuori anche le preferenze, che stanno nel suo profilo.
+ */
+export function ownEntries(entries: ConfigEntry[]): ConfigEntry[] {
+  const own = entries.filter((e) => !e.readOnly);
+  return own.some((e) => !e.minor) ? own : [];
+}
+
 /** Gli elenchi di lavoro da aggiungere a una ricerca (mai all'indice che si sfoglia). */
 export function workEntries(me: Me | undefined | null): ConfigEntry[] {
   return entriesOf(WORK_DEFS, me);
 }
 
 function entriesOf(defs: Def[], me: Me | undefined | null): ConfigEntry[] {
+  const manages = (d: Def) =>
+    (d.areas ?? []).some((a) => managesAny(me, a)) || (d.wholeAreas ?? []).some((a) => managesAll(me, a));
   const allowed = (d: Def) =>
-    hasAnyPerm(me, d.perms) ||
-    (d.areas ?? []).some((a) => managesAny(me, a)) ||
-    (d.wholeAreas ?? []).some((a) => managesAll(me, a)) ||
-    (!!d.unitManagers && !!me?.active_tenant?.manages_units);
+    hasAnyPerm(me, d.perms) || manages(d) || (!!d.unitManagers && !!me?.active_tenant?.manages_units);
   const useful = (d: Def) => pathVisible(me, d.to) && (!d.modules || anyModuleOn(me, d.modules));
   return defs
     .filter((d) => allowed(d) && useful(d))
@@ -609,7 +629,8 @@ function entriesOf(defs: Def[], me: Me | undefined | null): ConfigEntry[] {
             .split(",")
             .map((a) => norm(a.trim()))
         : undefined,
-      readOnly: d.editPerms !== undefined && !hasAnyPerm(me, d.editPerms),
+      readOnly: d.editPerms !== undefined && !hasAnyPerm(me, d.editPerms) && !manages(d),
+      minor: !!d.minor,
     }));
 }
 

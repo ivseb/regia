@@ -52,12 +52,13 @@ Nel video compare anche Marta Ferri, lo sponsor, che in questo esempio decide su
 ### 2. Marta: un menu più corto
 
 **Passo 7. Il menu per aree.**
-- Chi: Marta Ferri, sponsor. Il menu a sinistra è raggruppato per area (Personale, Demand, Progetti…) e mostra solo ciò che serve a chi approva.
+- Chi: Marta Ferri, sponsor. Il menu a sinistra è raggruppato per area (Personale, Demand, Progetti…) e mostra solo le aree su cui lavora la persona: contano i suoi ruoli, i team e gli organi di cui fa parte.
 - Perché: chi approva soltanto non ha bisogno della board dei team.
 
 **Passo 8. «Mostra tutto il menu».**
 - Dove: in fondo al menu. Il clic apre le altre voci (Delivery, DevSecOps…); un secondo clic, «Mostra solo il mio menu», le richiude. La scelta si ricorda sul tuo browser.
 - Le pagine nascoste restano raggiungibili dall'indirizzo e dalla ricerca.
+- Che cosa vede ogni ruolo lo decide la tua organizzazione: Regia fa una proposta e chi amministra la cambia ([Amministrazione](11-administration.md)).
 
 ### 3. Anna: la sua «Da fare» e la sua story
 

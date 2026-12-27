@@ -62,6 +62,7 @@ export default {
   "shell.noActiveOrg": "Non sei membro di nessuna organizzazione attiva.",
   "shell.module.demand": "Demand e portafoglio",
   "shell.module.projects": "Progetti",
+  "shell.nav.myUnits": "Le mie unità",
   "shell.nav.section.projects": "Progetti",
   "shell.nav.projects": "Progetti",
   "shell.nav.projectsCfg": "Progetti",

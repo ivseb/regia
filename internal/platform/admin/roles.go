@@ -14,6 +14,7 @@ import (
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/separation"
+	"regia/internal/platform/sqlval"
 )
 
 // Ruoli di tenant. Quelli di sistema (key valorizzata) non si modificano né si
@@ -54,6 +55,11 @@ type Role struct {
 	// ScopedCount: gli incarichi dati su un'unità o su un'area di configurazione, che Members e Groups
 	// non elencano: senza, un compito d'unità o un gestore d'area sembrerebbe non averlo nessuno.
 	ScopedCount int `json:"scoped_count"`
+	// MenuAreas: le aree del menu di chi ha il ruolo. MenuAreasProposed: quelle che propone Regia.
+	// MenuAreasChosen: l'organizzazione ha scelto le sue; falso = vale la proposta.
+	MenuAreas         []string `json:"menu_areas"`
+	MenuAreasProposed []string `json:"menu_areas_proposed"`
+	MenuAreasChosen   bool     `json:"menu_areas_chosen"`
 }
 
 // ListRoles elenca i ruoli, prima quelli di sistema.
@@ -74,6 +80,11 @@ func (s *Service) ListRoles(ctx context.Context, tenantID string) ([]Role, error
 			r.Admin = slices.Contains(r.Permissions, rbac.All) || slices.Contains(r.Permissions, rbac.TenantAdmin)
 			if r.Permissions == nil {
 				r.Permissions = []string{}
+			}
+			r.MenuAreasProposed = rbac.RoleMenuAreas(sqlval.Deref(r.Key), r.Permissions, false)
+			r.MenuAreas, r.MenuAreasChosen = r.MenuAreasProposed, false
+			if row.MenuAreas != nil {
+				r.MenuAreas, r.MenuAreasChosen = row.MenuAreas, true
 			}
 			out = append(out, r)
 		}

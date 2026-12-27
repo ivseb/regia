@@ -13,14 +13,13 @@ import (
 	"regia/internal/modules/finance/internal/structuresql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
-	"regia/internal/platform/rbac"
 	"regia/internal/platform/sqlval"
 )
 
 // Organizzazione: albero delle unità, persone con un ruolo
 // nell'unità (responsabile, referente finanziario, membro), ricerca e import CSV con
 // anteprima. La struttura la legge ogni membro (serve a indicare l'unità richiedente);
-// la modificano gli amministratori del tenant e chi ha finance.write.
+// la modificano chi amministra e il gestore dell'area Organizzazione (org_access.go).
 
 // Ruoli di una persona in un'unità.
 const (
@@ -37,13 +36,6 @@ const (
 	kindTeam     = "team"
 	kindSupplier = "supplier"
 )
-
-func requireOrgAdmin(a engine.Actor) error {
-	if a.Has(rbac.TenantAdmin) || a.Has(rbac.FinanceWrite) {
-		return nil
-	}
-	return engine.ErrForbidden
-}
 
 func (s *Service) aud(ctx context.Context, tx pgx.Tx, a engine.Actor, action, entity, id string, payload map[string]any) error {
 	return audit.Append(ctx, tx, audit.Event{Action: action, EntityType: entity, EntityID: id, ActorAccountID: a.AccountID,
@@ -186,7 +178,8 @@ func (s *Service) checkUnit(ctx context.Context, tx pgx.Tx, id, field string) er
 
 // CreateOrgUnit aggiunge un'unità sotto un padre (o in cima).
 func (s *Service) CreateOrgUnit(ctx context.Context, tx pgx.Tx, a engine.Actor, in OrgUnitInput) (*OrgUnit, error) {
-	if err := requireOrgAdmin(a); err != nil {
+	check, err := s.startOrgChange(ctx, tx, a)
+	if err != nil {
 		return nil, err
 	}
 	if in.Name == nil {
@@ -223,6 +216,9 @@ func (s *Service) CreateOrgUnit(ctx context.Context, tx pgx.Tx, a engine.Actor, 
 		}
 		return nil, err
 	}
+	if err := check(); err != nil {
+		return nil, err
+	}
 	if err := s.audTyped(ctx, tx, a, "org.unit.create", "org_unit", id, orgUnitCreateAudit{ParentID: parent, Kind: kind}); err != nil {
 		return nil, err
 	}
@@ -232,7 +228,11 @@ func (s *Service) CreateOrgUnit(ctx context.Context, tx pgx.Tx, a engine.Actor, 
 // UpdateOrgUnit modifica nome, tipo, codice, responsabile e archiviazione. Un'unità con
 // stanziamenti non si cancella: si archivia.
 func (s *Service) UpdateOrgUnit(ctx context.Context, tx pgx.Tx, a engine.Actor, id string, in OrgUnitInput) (*OrgUnit, error) {
-	if err := requireOrgAdmin(a); err != nil {
+	check, err := s.startOrgChange(ctx, tx, a)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkUnitAccess(a, in); err != nil {
 		return nil, err
 	}
 	if err := in.clean(); err != nil {
@@ -258,6 +258,9 @@ func (s *Service) UpdateOrgUnit(ctx context.Context, tx pgx.Tx, a engine.Actor, 
 			if isUnique(err) {
 				return nil, engine.Duplicate("code", "il codice è già usato da un'altra unità")
 			}
+			return nil, err
+		}
+		if err := check(); err != nil {
 			return nil, err
 		}
 		if err := s.audTyped(ctx, tx, a, "org.unit.update", "org_unit", id, orgUnitUpdateAudit{Fields: n}); err != nil {
@@ -352,7 +355,8 @@ func unitAccessFields(ctx context.Context, tx pgx.Tx, in OrgUnitInput, patch *st
 // MoveOrgUnit sposta un'unità sotto un altro padre (vuoto = in cima). Lo spostamento sotto
 // sé stessa o un suo discendente è rifiutato.
 func (s *Service) MoveOrgUnit(ctx context.Context, tx pgx.Tx, a engine.Actor, id, parentID string) (*OrgUnit, error) {
-	if err := requireOrgAdmin(a); err != nil {
+	check, err := s.startOrgChange(ctx, tx, a)
+	if err != nil {
 		return nil, err
 	}
 	if err := s.checkUnit(ctx, tx, id, "id"); err != nil {
@@ -374,6 +378,9 @@ func (s *Service) MoveOrgUnit(ctx context.Context, tx pgx.Tx, a engine.Actor, id
 		parent = &parentID
 	}
 	if err := q.MoveOrgUnit(ctx, structuresql.MoveOrgUnitParams{ID: id, ParentID: parent}); err != nil {
+		return nil, err
+	}
+	if err := check(); err != nil {
 		return nil, err
 	}
 	if err := s.audTyped(ctx, tx, a, "org.unit.move", "org_unit", id, orgUnitMoveAudit{ParentID: parent}); err != nil {
@@ -409,7 +416,8 @@ func (s *Service) OrgUnitMembers(ctx context.Context, tx pgx.Tx, unitID string) 
 
 // SetOrgMember aggiunge una persona a un'unità o ne cambia il ruolo.
 func (s *Service) SetOrgMember(ctx context.Context, tx pgx.Tx, a engine.Actor, unitID, memberID, role string) error {
-	if err := requireOrgAdmin(a); err != nil {
+	check, err := s.startOrgChange(ctx, tx, a)
+	if err != nil {
 		return err
 	}
 	if role == "" {
@@ -425,6 +433,9 @@ func (s *Service) SetOrgMember(ctx context.Context, tx pgx.Tx, a engine.Actor, u
 		return err
 	}
 	if err := s.applyOrgRole(ctx, tx, unitID, memberID, role); err != nil {
+		return err
+	}
+	if err := check(); err != nil {
 		return err
 	}
 	return s.audTyped(ctx, tx, a, "org.member.set", "org_unit", unitID, orgMemberSetAudit{MemberID: memberID, Role: role})
@@ -444,9 +455,10 @@ func (s *Service) applyOrgRole(ctx context.Context, tx pgx.Tx, unitID, memberID,
 	return q.SetFinanceRef(ctx, structuresql.SetFinanceRefParams{UnitID: unitID, MemberID: memberID, FinanceRef: role == RoleFinanceRef})
 }
 
-// RemoveOrgMember toglie una persona da un'unità e, se ne era il responsabile, svuota il responsabile dell'unità; serve tenant.admin o la scrittura sulla finanza.
+// RemoveOrgMember toglie una persona da un'unità e, se ne era il responsabile, svuota il responsabile dell'unità; la fa chi gestisce l'organigramma.
 func (s *Service) RemoveOrgMember(ctx context.Context, tx pgx.Tx, a engine.Actor, unitID, memberID string) error {
-	if err := requireOrgAdmin(a); err != nil {
+	check, err := s.startOrgChange(ctx, tx, a)
+	if err != nil {
 		return err
 	}
 	q := structuresql.New(tx)
@@ -460,6 +472,9 @@ func (s *Service) RemoveOrgMember(ctx context.Context, tx pgx.Tx, a engine.Actor
 	}
 	if removed == 0 && cleared == 0 {
 		return engine.ErrNotFound
+	}
+	if err := check(); err != nil {
+		return err
 	}
 	return s.audTyped(ctx, tx, a, "org.member.remove", "org_unit", unitID, orgMemberRemoveAudit{MemberID: memberID})
 }

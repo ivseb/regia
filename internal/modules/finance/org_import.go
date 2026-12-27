@@ -165,7 +165,8 @@ var kindWords = map[string]string{"società": "company", "societa": "company", "
 // e solo sotto lo stesso padre); il padre si indica con il codice (o il nome) di un'unità
 // già presente o del file stesso.
 func (s *Service) ImportOrg(ctx context.Context, tx pgx.Tx, a engine.Actor, data, delim, sha string, apply bool) (*OrgImportReport, error) {
-	if err := requireOrgAdmin(a); err != nil {
+	check, err := s.startOrgChange(ctx, tx, a)
+	if err != nil {
 		return nil, err
 	}
 	sum := sha256.Sum256([]byte(data))
@@ -199,6 +200,9 @@ func (s *Service) ImportOrg(ctx context.Context, tx pgx.Tx, a engine.Actor, data
 		return rep, engine.InvalidParams("validation.finance.csv_rows_with_errors", "csv", map[string]any{"n": rep.Errors}, "ci sono %d righe con errori: correggi il file e rifai l'anteprima", rep.Errors)
 	}
 	if err := imp.write(ctx, q); err != nil {
+		return nil, err
+	}
+	if err := check(); err != nil {
 		return nil, err
 	}
 	rep.Applied = true

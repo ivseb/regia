@@ -69,7 +69,7 @@ test("the unit form sets who sees its work and the role of its members", async (
   expect(saved.member_role_name).toBe("Collaboratore");
 });
 
-test("a unit manager without administration finds Organization and gives a delegable role in their unit", async ({
+test("a unit manager without administration finds their units and gives a delegable role in their unit", async ({
   page,
   playwright,
   baseURL,
@@ -82,8 +82,9 @@ test("a unit manager without administration finds Organization and gives a deleg
   await call(admin.req, "POST", "/api/v1/org/units", { name, kind: "department", manager_id: lead.id });
 
   await login(page, "lead");
-  await page.goto("/settings");
-  await page.getByRole("link", { name: "Apri Organigramma" }).click();
+  await page.goto("/requests");
+  const nav = page.getByRole("navigation", { name: "Navigazione principale" });
+  await nav.getByRole("link", { name: "Le mie unità", exact: true }).click();
   await expect(page).toHaveURL(/\/settings\/organization/);
   await page.locator(`[data-unit="${name}"]`).click();
   const chart = page.getByRole("region", { name, exact: true });
