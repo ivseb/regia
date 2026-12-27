@@ -29,7 +29,7 @@ func (q *Queries) FiscalYearOverlaps(ctx context.Context, arg FiscalYearOverlaps
 
 const fiscalYears = `-- name: FiscalYears :many
 select f.id, f.name, f.start_date, f.end_date, f.status, f.envelope_cents,
-       coalesce(sum(l.amount_cents) filter (where b.status = 'approved' and b.kind <> 'forecast'), 0)::bigint as allocated,
+       coalesce(sum(budget_line_effective(l.id, l.amount_cents)) filter (where b.status = 'approved' and b.kind <> 'forecast'), 0)::bigint as allocated,
        coalesce(sum(l.amount_cents) filter (where b.status in ('draft','submitted') and b.kind <> 'forecast'), 0)::bigint as requested,
        count(distinct b.element_id) filter (where b.kind <> 'forecast') as budgets
 from fiscal_years f

@@ -22,7 +22,7 @@ and not exists (select 1 from finance_settings where portfolio_fiscal_year_id is
 and not exists (select 1 from portfolio_settings where budget_cents is not null);
 
 -- name: PortfolioEnvelope :one
-select f.envelope_cents, coalesce((select sum(l.amount_cents) from budgets b
+select f.envelope_cents, coalesce((select sum(budget_line_effective(l.id, l.amount_cents)) from budgets b
 		join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
 		where b.fiscal_year_id = f.id and b.status = 'approved' and b.kind <> 'forecast'), 0)::bigint as allocated
 from fiscal_years f where f.id = $1;
@@ -33,7 +33,7 @@ on conflict (tenant_id) do update set budget_cents = excluded.budget_cents, upda
 
 -- name: BudgetFacts :one
 select
-	coalesce((select sum(l.amount_cents) from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
+	coalesce((select sum(budget_line_effective(l.id, l.amount_cents)) from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
 	          where b.element_id = $1 and b.status = 'approved' and b.kind <> 'forecast'), 0)::bigint as budget,
 	coalesce((select sum(r.amount_base_cents) from cost_rollups r where r.element_id in (select id from finance_family($1)) and r.kind = 'actual'), 0)::bigint as actual;
 

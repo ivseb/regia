@@ -14,7 +14,7 @@ scope as (
       and (not exists (select 1 from fy) or b.fiscal_year_id in (select fiscal_year_id from fy))
 )
 select exists (select 1 from scope where status = 'approved') as approved,
-       coalesce((select sum(l.amount_cents) from budget_lines l join budgets b on b.tenant_id = l.tenant_id and b.id = l.budget_id
+       coalesce((select sum(budget_line_effective(l.id, l.amount_cents)) from budget_lines l join budgets b on b.tenant_id = l.tenant_id and b.id = l.budget_id
                  where b.element_id in (select id from els) and b.status = 'approved' and b.kind <> 'forecast'), 0)::bigint as approved_cents,
        coalesce((select status from scope order by (element_id = sqlc.arg(element_id)) desc, version desc, created_at desc limit 1), '')::text as status,
        coalesce((select e.ref from scope x join elements e on e.id = x.element_id join spaces s on s.id = e.space_id
@@ -33,7 +33,7 @@ where b.element_id in (select id from els) and b.kind <> 'forecast' and b.status
 order by (b.element_id = sqlc.arg(element_id)) desc, b.version desc, b.created_at desc limit 1;
 
 -- name: LatestBudgetTotal :one
-select coalesce(sum(l.amount_cents), 0)::bigint as total_cents
+select coalesce(sum(budget_line_effective(l.id, l.amount_cents)), 0)::bigint as total_cents
 from budget_lines l where l.budget_id = (
     select b.id from budgets b where b.element_id = $1 and b.kind <> 'forecast' and b.status <> 'superseded'
     order by b.version desc, b.created_at desc limit 1

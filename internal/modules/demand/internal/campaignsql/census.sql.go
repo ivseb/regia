@@ -61,7 +61,7 @@ func (q *Queries) GroupOption(ctx context.Context, arg GroupOptionParams) (strin
 const listCampaignRequests = `-- name: ListCampaignRequests :many
 select e.id, coalesce(e.ref, '') as ref, e.title, coalesce(o.name, '') as state,
        d.is_mandatory, d.score, d.estimate_high_cents,
-       coalesce((select sum(l.amount_cents) from budgets b
+       coalesce((select sum(budget_line_effective(l.id, l.amount_cents)) from budgets b
                  join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
                  where b.element_id = e.id and b.fiscal_year_id = $1
                  and b.status = 'approved' and b.kind <> 'forecast'), 0)::bigint as approved,

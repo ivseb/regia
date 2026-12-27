@@ -10,7 +10,7 @@ import (
 )
 
 const approved = `-- name: Approved :one
-select coalesce(sum(l.amount_cents)::bigint,null) as approved from budgets b
+select coalesce(sum(budget_line_effective(l.id, l.amount_cents))::bigint,null) as approved from budgets b
 join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
 where b.status = 'approved' and b.kind <> 'forecast'
   and (b.element_id = $1 or b.element_id in (select request_id from project_requests where project_id = $1 and carries_request_scope))

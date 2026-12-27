@@ -108,9 +108,11 @@ func TestClosedProjectFreesTheAreaMoney(t *testing.T) {
 func TestMovingMoneyChecksTheReceivingArea(t *testing.T) {
 	e := newBudgetEnv(t, "brem")
 	period, ids := e.baseTree() // Sviluppo 150.000 €, Infrastruttura 100.000 €
+	var keys []string
 	line := func(title, node string, cents int64) string {
 		t.Helper()
 		key, _ := e.approvedOnArea(title, node, cents)
+		keys = append(keys, key)
 		for _, it := range e.fin.do("GET", "/api/v1/finance/budgets?element="+key, nil, http.StatusOK)["items"].([]any) {
 			b := e.fin.do("GET", "/api/v1/finance/budgets/"+it.(map[string]any)["id"].(string), nil, http.StatusOK)
 			return b["lines"].([]any)[0].(map[string]any)["id"].(string)
@@ -129,5 +131,16 @@ func TestMovingMoneyChecksTheReceivingArea(t *testing.T) {
 	move(500_000, http.StatusCreated)
 	if n := e.nodeOf(period, "Infrastruttura"); i64(n["approved_cents"]) != 10_000_000 {
 		t.Fatalf("Infrastruttura paga i soldi arrivati: %v", n)
+	}
+	// I soldi spostati seguono il lavoro dovunque se ne legga l'importo, anche per categoria.
+	for key, want := range map[string]int64{keys[0]: 11_500_000, keys[1]: 10_000_000} {
+		sum := e.fin.do("GET", "/api/v1/elements/"+key+"/summary", nil, http.StatusOK)["budget"].(map[string]any)
+		if i64(sum["approved_cents"]) != want || i64(sum["total_cents"]) != want {
+			t.Fatalf("sintesi di %s: %v, attesi %d", key, sum, want)
+		}
+		tot := e.fin.do("GET", "/api/v1/demand/requests/"+key+"/finance", nil, http.StatusOK)
+		if c := tot["by_category"].([]any)[0].(map[string]any); i64(c["budget_cents"]) != want {
+			t.Fatalf("categorie di %s: %v, attesi %d", key, c, want)
+		}
 	}
 }

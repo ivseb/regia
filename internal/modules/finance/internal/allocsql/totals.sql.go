@@ -132,7 +132,7 @@ with scope as (
 	from family f join cost_rollups r on r.element_id = f.id
 	group by 1, 2
 	union all
-	select sc.owner_id, l.cost_category_id, 0, 0, sum(l.amount_cents)
+	select sc.owner_id, l.cost_category_id, 0, 0, sum(budget_line_effective(l.id, l.amount_cents))
 	from scope sc join budgets b on b.element_id = sc.element_id join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
 	where b.status = 'approved' and b.kind <> 'forecast'
 	group by 1, 2

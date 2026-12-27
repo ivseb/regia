@@ -147,7 +147,7 @@ func (q *Queries) PageRefByTitle(ctx context.Context, arg PageRefByTitleParams) 
 
 const plafondOf = `-- name: PlafondOf :one
 select f.id::text as id, f.name, f.envelope_cents,
-       coalesce((select sum(l.amount_cents) from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
+       coalesce((select sum(budget_line_effective(l.id, l.amount_cents)) from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
                  where b.fiscal_year_id = f.id and b.status = 'approved' and b.kind <> 'forecast'), 0)::bigint as allocated_cents,
        coalesce(f.id = fs.portfolio_fiscal_year_id, false)::boolean as linked, coalesce(fs.portfolio_basis, 'residual')::text as basis
 from fiscal_years f left join finance_settings fs on fs.tenant_id = f.tenant_id
