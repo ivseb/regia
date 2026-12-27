@@ -242,6 +242,18 @@ func TestDevsecopsDora(t *testing.T) {
 		t.Fatalf("livello dopo il salvataggio: %v", got)
 	}
 
+	// --- Un'applicazione riservata non compare fra gli ambiti e le sue metriche non si aprono.
+	ordID = obj(admin.do("GET", "/api/v1/elements/"+ordKey, nil, http.StatusOK)["element"])["id"].(string)
+	for _, on := range []bool{true, false} {
+		admin.do("PUT", "/api/v1/elements/"+ordID+"/confidential", map[string]any{"on": on, "members": []string{}}, http.StatusOK)
+		subjects := reader.do("GET", "/api/v1/devsecops/dora?period=month&scope=application", nil, http.StatusOK)["subjects"]
+		if strings.Contains(jsonString(subjects), ordKey) == on {
+			t.Fatalf("ambiti con l'applicazione riservata %v: %s", on, jsonString(subjects))
+		}
+		want := map[bool]int{true: http.StatusNotFound, false: http.StatusOK}[on]
+		reader.do("GET", "/api/v1/devsecops/dora?period=week&scope=application&subject="+ordKey, nil, want)
+	}
+
 	// --- Un altro tenant non vede nulla.
 	if b := adminB.do("GET", "/api/v1/devsecops/dora?period=month", nil, http.StatusOK); b["computed"] != false || fmt.Sprint(obj(list(b["metrics"])[0])["value"]) != "<nil>" {
 		t.Fatalf("isolamento: %v", b["metrics"])

@@ -52,6 +52,16 @@ func TestReturnToRequest(t *testing.T) {
 		t.Fatalf("stato nel progetto: %v", ps)
 	}
 
+	// Se il progetto è riservato, chi decide sa che è tornato ma non ne legge il nome.
+	prj := e.admin.do("GET", "/api/v1/elements/"+prjKey, nil, http.StatusOK)["element"].(map[string]any)["id"].(string)
+	for _, on := range []bool{true, false} {
+		e.admin.do("PUT", "/api/v1/elements/"+prj+"/confidential", map[string]any{"on": on, "members": []string{}}, http.StatusOK)
+		r := e.sponsor.do("GET", "/api/v1/portal/requests/"+reqKey+"/return", nil, http.StatusOK)["return"].(map[string]any)
+		if (r["project_key"] == prjKey) == on || r["project_title"] == "" {
+			t.Fatalf("progetto riservato %v: %v", on, r)
+		}
+	}
+
 	// Nel portale lo sponsor vede esito, motivazione e alternative e può decidere; chi è estraneo no.
 	v := e.sponsor.do("GET", "/api/v1/portal/requests/"+reqKey+"/return", nil, http.StatusOK)
 	r := v["return"].(map[string]any)

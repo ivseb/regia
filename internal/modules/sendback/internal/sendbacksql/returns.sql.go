@@ -11,7 +11,7 @@ import (
 )
 
 const openReturnsOfRequest = `-- name: OpenReturnsOfRequest :many
-select d.id::text as id, d.project_id::text as project_id, coalesce(p.ref, '')::text as project_key, p.title as project_title, d.request_id::text as request_id, coalesce(q.ref, '')::text as request_key, q.title as request_title,
+select d.id::text as id, d.project_id::text as project_id, coalesce(case when (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id)) then p.ref end, '')::text as project_key, coalesce(case when (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id)) then p.title end, '')::text as project_title, d.request_id::text as request_id, coalesce(case when (q.confidential_root_id is null or conf_viewer_ok(q.confidential_root_id)) then q.ref end, '')::text as request_key, coalesce(case when (q.confidential_root_id is null or conf_viewer_ok(q.confidential_root_id)) then q.title end, '')::text as request_title,
 	case when true then d.review_id::text end as review_id, d.outcome, d.reason, d.constraints_text, d.alternatives, d.from_phase, d.to_phase, d.status,
 	coalesce(cm.display_name, '')::text as created_by, d.created_at, coalesce(dm.display_name, '')::text as decided_by, d.decided_at, d.decision_note, d.chosen_alternative, d.variation
 	from demand_returns d
@@ -111,7 +111,7 @@ func (q *Queries) RemapReturnPhase(ctx context.Context, phases []byte) error {
 }
 
 const returnByID = `-- name: ReturnByID :many
-select d.id::text as id, d.project_id::text as project_id, coalesce(p.ref, '')::text as project_key, p.title as project_title, d.request_id::text as request_id, coalesce(q.ref, '')::text as request_key, q.title as request_title,
+select d.id::text as id, d.project_id::text as project_id, coalesce(case when (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id)) then p.ref end, '')::text as project_key, coalesce(case when (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id)) then p.title end, '')::text as project_title, d.request_id::text as request_id, coalesce(case when (q.confidential_root_id is null or conf_viewer_ok(q.confidential_root_id)) then q.ref end, '')::text as request_key, coalesce(case when (q.confidential_root_id is null or conf_viewer_ok(q.confidential_root_id)) then q.title end, '')::text as request_title,
 	case when true then d.review_id::text end as review_id, d.outcome, d.reason, d.constraints_text, d.alternatives, d.from_phase, d.to_phase, d.status,
 	coalesce(cm.display_name, '')::text as created_by, d.created_at, coalesce(dm.display_name, '')::text as decided_by, d.decided_at, d.decision_note, d.chosen_alternative, d.variation
 	from demand_returns d
@@ -215,7 +215,7 @@ func (q *Queries) ReturnReview(ctx context.Context, id string) (ReturnReviewRow,
 }
 
 const returnsOfProject = `-- name: ReturnsOfProject :many
-select d.id::text as id, d.project_id::text as project_id, coalesce(p.ref, '')::text as project_key, p.title as project_title, d.request_id::text as request_id, coalesce(q.ref, '')::text as request_key, q.title as request_title,
+select d.id::text as id, d.project_id::text as project_id, coalesce(case when (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id)) then p.ref end, '')::text as project_key, coalesce(case when (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id)) then p.title end, '')::text as project_title, d.request_id::text as request_id, coalesce(case when (q.confidential_root_id is null or conf_viewer_ok(q.confidential_root_id)) then q.ref end, '')::text as request_key, coalesce(case when (q.confidential_root_id is null or conf_viewer_ok(q.confidential_root_id)) then q.title end, '')::text as request_title,
 	case when true then d.review_id::text end as review_id, d.outcome, d.reason, d.constraints_text, d.alternatives, d.from_phase, d.to_phase, d.status,
 	coalesce(cm.display_name, '')::text as created_by, d.created_at, coalesce(dm.display_name, '')::text as decided_by, d.decided_at, d.decision_note, d.chosen_alternative, d.variation
 	from demand_returns d
@@ -295,7 +295,7 @@ func (q *Queries) ReturnsOfProject(ctx context.Context, projectID string) ([]Ret
 }
 
 const returnsOfRequest = `-- name: ReturnsOfRequest :many
-select d.id::text as id, d.project_id::text as project_id, coalesce(p.ref, '')::text as project_key, p.title as project_title, d.request_id::text as request_id, coalesce(q.ref, '')::text as request_key, q.title as request_title,
+select d.id::text as id, d.project_id::text as project_id, coalesce(case when (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id)) then p.ref end, '')::text as project_key, coalesce(case when (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id)) then p.title end, '')::text as project_title, d.request_id::text as request_id, coalesce(case when (q.confidential_root_id is null or conf_viewer_ok(q.confidential_root_id)) then q.ref end, '')::text as request_key, coalesce(case when (q.confidential_root_id is null or conf_viewer_ok(q.confidential_root_id)) then q.title end, '')::text as request_title,
 	case when true then d.review_id::text end as review_id, d.outcome, d.reason, d.constraints_text, d.alternatives, d.from_phase, d.to_phase, d.status,
 	coalesce(cm.display_name, '')::text as created_by, d.created_at, coalesce(dm.display_name, '')::text as decided_by, d.decided_at, d.decision_note, d.chosen_alternative, d.variation
 	from demand_returns d

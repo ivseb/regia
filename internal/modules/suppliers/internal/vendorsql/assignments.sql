@@ -8,7 +8,7 @@ select sa.id::text as id, s.id::text as supplier_id, s.name as supplier, e.id::t
         when now() >= sa.expires_at then 'expired' else 'active' end)::text as state
 from role_assignments sa
 join org_units s on s.tenant_id = sa.tenant_id and s.id = sa.holder_unit_id
-join elements e on e.tenant_id = sa.tenant_id and e.id = sa.element_id
+join elements e on e.tenant_id = sa.tenant_id and e.id = sa.element_id and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 left join members g on g.tenant_id = sa.tenant_id and g.id = sa.granted_by
 left join members rv on rv.tenant_id = sa.tenant_id and rv.id = sa.revoked_by
 where sa.role_id = (select id from roles where key = 'supplier') and sa.holder_unit_id = sqlc.arg(supplier_id) order by sa.revoked_at is not null, sa.expires_at desc, lower(e.title);
@@ -38,7 +38,7 @@ select sa.id::text as id, s.id::text as supplier_id, s.name as supplier, e.id::t
         when now() >= sa.expires_at then 'expired' else 'active' end)::text as state
 from role_assignments sa
 join org_units s on s.tenant_id = sa.tenant_id and s.id = sa.holder_unit_id
-join elements e on e.tenant_id = sa.tenant_id and e.id = sa.element_id
+join elements e on e.tenant_id = sa.tenant_id and e.id = sa.element_id and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 left join members g on g.tenant_id = sa.tenant_id and g.id = sa.granted_by
 left join members rv on rv.tenant_id = sa.tenant_id and rv.id = sa.revoked_by
 where sa.role_id = (select id from roles where key = 'supplier') and (sa.element_id::text = sqlc.arg(app)::text or sa.element_id = (select element_ref_id(sqlc.arg(app)::text))) order by sa.revoked_at is not null, sa.expires_at desc;
@@ -53,7 +53,7 @@ select sa.id::text as id, s.id::text as supplier_id, s.name as supplier, e.id::t
         when now() >= sa.expires_at then 'expired' else 'active' end)::text as state
 from role_assignments sa
 join org_units s on s.tenant_id = sa.tenant_id and s.id = sa.holder_unit_id
-join elements e on e.tenant_id = sa.tenant_id and e.id = sa.element_id
+join elements e on e.tenant_id = sa.tenant_id and e.id = sa.element_id and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 left join members g on g.tenant_id = sa.tenant_id and g.id = sa.granted_by
 left join members rv on rv.tenant_id = sa.tenant_id and rv.id = sa.revoked_by
 where sa.role_id = (select id from roles where key = 'supplier') and sa.revoked_at is null and sa.expires_at > now() order by lower(s.name), lower(e.title);

@@ -210,6 +210,19 @@ func TestConfidentialityCrisisAndEvidence(t *testing.T) {
 	if !has(admin.do("GET", "/api/v1/incidents/"+inc+"/crisis", nil, http.StatusOK), "cobalto") {
 		t.Error("l'amministratore non vede le pagine nella vista di crisi")
 	}
+	// Fra le applicazioni che ne dipendono, una riservata non si nomina.
+	admin.do("POST", "/api/v1/architecture/applications/import", map[string]any{"csv": "codice;nome;criticita\nMAG;Magazzino indaco;alta\nVET;Vetrina;alta\n"}, http.StatusOK)
+	for _, code := range []string{"MAG", "VET"} {
+		admin.do("POST", "/api/v1/architecture/relations", map[string]any{"type": "calls_api", "source": code, "target": "ORD"}, http.StatusCreated)
+	}
+	if c := im.do("GET", "/api/v1/incidents/"+inc+"/crisis", nil, http.StatusOK); !has(c, "indaco") || !has(c, "Vetrina") {
+		t.Fatalf("la vista di crisi non elenca chi dipende dall'applicazione: %s", jsonString(c["applications"]))
+	}
+	mag := admin.do("GET", "/api/v1/elements/MAG", nil, http.StatusOK)["element"].(map[string]any)["id"].(string)
+	admin.do("PUT", "/api/v1/elements/"+mag+"/confidential", map[string]any{"on": true, "members": []string{}}, http.StatusOK)
+	if c := im.do("GET", "/api/v1/incidents/"+inc+"/crisis", nil, http.StatusOK); has(c, "indaco") || !has(c, "Vetrina") {
+		t.Errorf("la vista di crisi nomina un'applicazione riservata: %s", jsonString(c["applications"]))
+	}
 
 	co.do("POST", "/api/v1/grc/starters/dora", map[string]any{"enable": true}, http.StatusCreated)
 	ctl := co.do("POST", "/api/v1/grc/controls", map[string]any{"title": "Accessi", "text": "Revisione.", "frequency": "semiannual",

@@ -19,7 +19,7 @@ join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
 left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 join relations r on r.tenant_id = e.tenant_id
 join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.ea_category = 'dependency' and rt.impact_direction <> 'none' and not rt.archived
-where e.deleted_at is null and t.key = 'application'
+where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and t.key = 'application'
   and ((rt.impact_direction = 'forward' and r.target_id = $1 and r.source_id = e.id)
     or (rt.impact_direction = 'reverse' and r.source_id = $1 and r.target_id = e.id))
 order by e.title limit 12

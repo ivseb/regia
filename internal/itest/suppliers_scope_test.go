@@ -298,6 +298,17 @@ func TestProvidersScope(t *testing.T) {
 
 	// --- Revoca e scadenza chiudono il perimetro --------------------------------------------------
 	lead.do("POST", "/api/v1/supplier-assignments/"+ord["id"].(string)+"/revoke", map[string]any{}, http.StatusForbidden)
+	// L'affidamento di un'applicazione riservata lo legge solo chi vede l'applicazione.
+	confidential := func(on bool) {
+		admin.do("PUT", "/api/v1/elements/"+ord["application_id"].(string)+"/confidential", map[string]any{"on": on, "members": []string{}}, http.StatusOK)
+	}
+	confidential(true)
+	for _, path := range []string{"/api/v1/supplier-assignments", "/api/v1/supplier-assignments?application=" + appKey["ORD"]} {
+		if r := lead.doRaw("GET", path, nil); r.status != http.StatusOK || strings.Contains(r.body, `"`+appKey["ORD"]+`"`) {
+			t.Fatalf("%s nomina un'applicazione riservata: %d %s", path, r.status, r.body)
+		}
+	}
+	confidential(false)
 	rev := admin.do("POST", "/api/v1/supplier-assignments/"+ord["id"].(string)+"/revoke", map[string]any{"note": "fine contratto"}, http.StatusOK)
 	if rev["state"] != "revoked" {
 		t.Fatalf("revoca: %v", rev)

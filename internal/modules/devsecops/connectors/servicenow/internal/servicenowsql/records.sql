@@ -10,10 +10,12 @@ join integrations i on i.tenant_id = x.tenant_id and i.id = x.integration_id
 left join connector_repositories r on r.tenant_id = x.tenant_id and r.id = x.repository_id
 left join elements a on a.tenant_id = x.tenant_id and a.id = x.application_element_id and a.deleted_at is null
 left join spaces sa on sa.tenant_id = a.tenant_id and sa.id = a.space_id
-left join elements ri on ri.tenant_id = x.tenant_id and ri.id = x.regia_incident_element_id and ri.deleted_at is null
+left join elements ri on ri.tenant_id = x.tenant_id and ri.id = x.regia_incident_element_id and ri.deleted_at is null and (ri.confidential_root_id is null or conf_viewer_ok(ri.confidential_root_id))
 left join spaces sri on sri.tenant_id = ri.tenant_id and sri.id = ri.space_id
 where (sqlc.narg(integration_id)::uuid is null or x.integration_id = sqlc.narg(integration_id))
   and (sqlc.narg(application_id)::uuid is null or x.application_element_id = sqlc.narg(application_id))
+  -- Di un'applicazione riservata non si dicono nemmeno gli incidenti e i change letti fuori, per chi non la vede.
+  and not exists (select 1 from elements hx where hx.tenant_id = x.tenant_id and hx.id = x.application_element_id and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id))
   and (not sqlc.arg(proposals)::bool or (x.regia_incident_element_id is null and x.state <> '8' and x.application_element_id is not null and x.dora_status <> 'excluded' and i.active))
   and (not sqlc.arg(excluded)::bool or (x.regia_incident_element_id is null and x.state <> '8' and x.application_element_id is not null and x.dora_status = 'excluded' and i.active))
 order by x.opened_at desc, x.number limit sqlc.arg(row_limit)::int;
@@ -68,10 +70,12 @@ left join elements a on a.tenant_id = x.tenant_id and a.id = x.application_eleme
 left join spaces sa on sa.tenant_id = a.tenant_id and sa.id = a.space_id
 left join lateral (select c.number, c.request_element_id from changes c
   where c.tenant_id = x.tenant_id and (c.number = upper(x.number) or upper(x.number) = any(c.aliases)) limit 1) c on true
-left join elements re on re.tenant_id = x.tenant_id and re.id = c.request_element_id and re.deleted_at is null
+left join elements re on re.tenant_id = x.tenant_id and re.id = c.request_element_id and re.deleted_at is null and (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id))
 left join spaces sre on sre.tenant_id = re.tenant_id and sre.id = re.space_id
 where (sqlc.narg(integration_id)::uuid is null or x.integration_id = sqlc.narg(integration_id))
   and (sqlc.narg(application_id)::uuid is null or x.application_element_id = sqlc.narg(application_id))
+  -- Di un'applicazione riservata non si dicono nemmeno gli incidenti e i change letti fuori, per chi non la vede.
+  and not exists (select 1 from elements hx where hx.tenant_id = x.tenant_id and hx.id = x.application_element_id and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id))
 order by coalesce(x.planned_start, x.sys_updated_on) desc, x.number limit sqlc.arg(row_limit)::int;
 
 -- name: ChangesByNumber :many

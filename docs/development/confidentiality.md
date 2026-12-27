@@ -60,6 +60,8 @@ Il filtro costa una riga di condizione (indice parziale sulla colonna, funzione 
 | Cruscotti e rapporti | `report/*.go` |
 | Board dei team | `work/board/board_read.go` |
 | Nomi di fornitori e applicazioni dentro contratti, incidenti e test di sicurezza | query dei moduli; un test di sicurezza cita solo le applicazioni che chi legge vede |
+| Applicazioni che dipendono da quella in crisi, affidamenti ai fornitori, incidenti e change letti da ServiceNow, ambiti delle metriche DORA | query dei moduli |
+| Progetto tornato al business | resta il ritorno, con «Voce riservata» al posto del nome (`sendback`) |
 | Assegnazione di un lavoro | non si affida a chi non lo può aprire (`validation.assignee_cannot_read`) |
 | Notifiche (lista, contatore, nuove, email) | `notify` |
 | Casella delle approvazioni | `approval.go` (`Inbox`) |

@@ -333,6 +333,16 @@ func TestServiceNowConnector(t *testing.T) {
 	if len(chg) != 2 || chg["CHG0030002"]["approval_label"] != "Approvata" || chg["CHG0030003"]["state_label"] != "Autorizzazione" {
 		t.Fatalf("change dell'applicazione: %v", chg)
 	}
+	// Di un'applicazione riservata non si leggono incidenti e change.
+	snPaths := []string{snAPI + "/changes", snAPI + "/incidents"}
+	for _, on := range []bool{true, false} {
+		admin.do("PUT", "/api/v1/elements/"+ordID+"/confidential", map[string]any{"on": on, "members": []string{}}, http.StatusOK)
+		for _, path := range snPaths {
+			if r := reader.doRaw("GET", path, nil); r.status != http.StatusOK || strings.Contains(r.body, ordKey) == on {
+				t.Fatalf("%s con l'applicazione riservata %v: %d %s", path, on, r.status, r.body)
+			}
+		}
+	}
 	ciTok := admin.do("POST", "/api/v1/me/tokens", map[string]any{"name": "CI", "scopes": []string{"devsecops.write"}}, http.StatusCreated)["token"].(string)
 	bearerDo(t, hs.URL, ciTok, "POST", "/api/v1/devsecops/releases", map[string]any{"format": "regia.devsecops/v1",
 		"service": map[string]any{"name": "posta", "repository": "acme/posta", "provider": "github", "application": "ORD"},

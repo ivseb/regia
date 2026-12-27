@@ -255,6 +255,13 @@ func (s *Service) withReviews(ctx context.Context, tx pgx.Tx, rows []sendbacksql
 		if err != nil {
 			return nil, err
 		}
+		// Un progetto o una richiesta riservati, per chi non li vede, restano senza nome.
+		if r.ProjectKey == "" {
+			r.ProjectTitle = engine.ConfLabel(ctx)
+		}
+		if r.RequestKey == "" {
+			r.RequestTitle = engine.ConfLabel(ctx)
+		}
 		out[i] = r
 	}
 	q := sendbacksql.New(tx)

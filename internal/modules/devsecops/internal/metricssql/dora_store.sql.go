@@ -80,7 +80,7 @@ func (q *Queries) DoraElementName(ctx context.Context, id string) (string, error
 
 const doraElementSubjects = `-- name: DoraElementSubjects :many
 select m.subject_id::text as id, (e.ref || ' ' || e.title)::text as name from (select distinct subject_id from metric_points where scope = $1 and period = $2 and at >= $3 and metric_key = 'dora.deploy_frequency') m
-join elements e on e.tenant_id = app_tenant() and e.id = m.subject_id join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id order by e.title
+join elements e on e.tenant_id = app_tenant() and e.id = m.subject_id and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id order by e.title
 `
 
 type DoraElementSubjectsParams struct {
@@ -219,7 +219,8 @@ func (q *Queries) DoraSeries(ctx context.Context, arg DoraSeriesParams) ([]DoraS
 }
 
 const doraServiceName = `-- name: DoraServiceName :one
-select name from services where id::text = $1
+select t.name from services t where t.id::text = $1
+  and not exists (select 1 from elements hx where hx.tenant_id = t.tenant_id and hx.id = t.application_element_id and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id))
 `
 
 func (q *Queries) DoraServiceName(ctx context.Context, id string) (string, error) {
@@ -231,7 +232,8 @@ func (q *Queries) DoraServiceName(ctx context.Context, id string) (string, error
 
 const doraServiceSubjects = `-- name: DoraServiceSubjects :many
 select m.subject_id::text as id, t.name from (select distinct subject_id from metric_points where scope = $1 and period = $2 and at >= $3 and metric_key = 'dora.deploy_frequency') m
-join services t on t.tenant_id = app_tenant() and t.id = m.subject_id order by t.name
+join services t on t.tenant_id = app_tenant() and t.id = m.subject_id
+where not exists (select 1 from elements hx where hx.tenant_id = t.tenant_id and hx.id = t.application_element_id and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id)) order by t.name
 `
 
 type DoraServiceSubjectsParams struct {
