@@ -136,14 +136,14 @@ func (s *Service) anchorElement(ctx context.Context, tx pgx.Tx, from, to *Node) 
 func transferPeriod(ctx context.Context, q *budgetsql.Queries, in AllocTransferInput) (string, error) {
 	periodID, err := q.AllocationPeriodID(ctx, in.FromID)
 	if err != nil {
-		return "", engine.NotFound("from_allocation_id", "", "nodo di partenza inesistente")
+		return "", engine.NotFound("from_allocation_id", "", "l'area da cui prendi i soldi non c'è più")
 	}
 	toPeriod, err := q.AllocationPeriodID(ctx, in.ToID)
 	if err != nil {
-		return "", engine.NotFound("to_allocation_id", "", "nodo di destinazione inesistente")
+		return "", engine.NotFound("to_allocation_id", "", "l'area che riceve i soldi non c'è più")
 	}
 	if periodID != toPeriod {
-		return "", engine.InvalidCode("validation.finance.transfer_nodes_same_period", "to_allocation_id", "i nodi devono essere dello stesso periodo")
+		return "", engine.InvalidCode("validation.finance.transfer_nodes_same_period", "to_allocation_id", "le due aree devono essere nello stesso periodo")
 	}
 	return periodID, nil
 }
@@ -157,7 +157,7 @@ func (s *Service) CreateAllocTransfer(ctx context.Context, tx pgx.Tx, a engine.A
 		return nil, engine.InvalidCode("validation.finance.amount_not_positive", "amount_cents", "l'importo deve essere positivo")
 	}
 	if in.FromID == in.ToID {
-		return nil, engine.InvalidCode("validation.finance.transfer_node_same", "to_allocation_id", "il nodo di destinazione deve essere diverso")
+		return nil, engine.InvalidCode("validation.finance.transfer_node_same", "to_allocation_id", "scegli due aree diverse")
 	}
 	q := budgetsql.New(tx)
 	periodID, err := transferPeriod(ctx, q, in)
@@ -262,12 +262,12 @@ func (s *Service) checkTransferNodes(ctx context.Context, tx pgx.Tx, a engine.Ac
 	}
 	from, to := byID[in.FromID], byID[in.ToID]
 	if from == nil || to == nil {
-		return nil, engine.InvalidCode("validation.finance.transfer_nodes_not_visible", "to_allocation_id", "i due nodi devono essere visibili a chi chiede il trasferimento: per spostare denaro tra aree diverse lo chiede la finanza")
+		return nil, engine.InvalidCode("validation.finance.transfer_nodes_not_visible", "to_allocation_id", "puoi spostare soldi solo tra le aree che vedi: per le altre chiedi alla finanza")
 	}
 	fromChain, toChain := ancestors(from, byID), ancestors(to, byID)
 	lca := commonNode(fromChain, toChain)
 	if lca == nil {
-		return nil, engine.InvalidCode("validation.finance.transfer_no_common_node", "to_allocation_id", "i nodi non hanno un nodo in comune")
+		return nil, engine.InvalidCode("validation.finance.transfer_no_common_node", "to_allocation_id", "non c'è un'unità che le comprende entrambe")
 	}
 	// Da o verso un nodo superiore si muove ciò che non è ancora diviso: la radice è la parte non assegnata dell'anno.
 	if (from.Kind == "root" || to.Kind == "root") && !sc.finance {
@@ -290,7 +290,7 @@ func (s *Service) checkTransferNodes(ctx context.Context, tx pgx.Tx, a engine.Ac
 		avail -= out.used + out.pending // i lavori senza area pesano su ciò che non è assegnato
 	}
 	if in.AmountCents > avail {
-		return nil, engine.InvalidParams("validation.finance.transfer_available", "amount_cents", map[string]any{"label": from.Label, "amount": money(max(avail, 0))}, "«%s» ha disponibili %s (riserva e residuo, meno i trasferimenti in attesa)", from.Label, money(max(avail, 0)))
+		return nil, engine.InvalidParams("validation.finance.transfer_available", "amount_cents", map[string]any{"label": from.Label, "amount": money(max(avail, 0))}, "«%s» può dare al massimo %s: il resto è già diviso, approvato o in attesa", from.Label, money(max(avail, 0)))
 	}
 	return &transferNodes{from: from, to: to, lca: lca, fromChain: fromChain, sc: sc, byID: byID}, nil
 }
@@ -319,10 +319,10 @@ func (s *Service) transferApprover(ctx context.Context, tx pgx.Tx, a engine.Acto
 		}
 		switch {
 		case approver == "":
-			return kind, approver, rule, noOwner, engine.InvalidCode("validation.finance.transfer_no_approver", "approval", "nessun responsabile può approvare il trasferimento: chiedilo alla finanza")
+			return kind, approver, rule, noOwner, engine.InvalidCode("validation.finance.transfer_no_approver", "approval", "nessuno può decidere questo spostamento: chiedilo alla finanza")
 		case approver == a.MemberID:
 			if !sc.free {
-				return kind, approver, rule, noOwner, engine.InvalidCode("validation.finance.free_allocation_off", "approval", "la ripartizione libera è disattivata: serve l'approvazione della finanza")
+				return kind, approver, rule, noOwner, engine.InvalidCode("validation.finance.free_allocation_off", "approval", "dividere il budget tra i reparti è riservato alla finanza: chiedi a chi se ne occupa")
 			}
 			approver = ""
 		default:
@@ -439,7 +439,7 @@ func (s *Service) writeTransferMoves(ctx context.Context, tx pgx.Tx, a engine.Ac
 	}
 	from, to := byID[fromID], byID[toID]
 	if from == nil || to == nil {
-		return engine.NotFound("transfer", "", "i nodi del trasferimento non esistono più")
+		return engine.NotFound("transfer", "", "le aree dello spostamento non ci sono più")
 	}
 	toSet := map[string]bool{}
 	for _, n := range ancestors(to, byID) {

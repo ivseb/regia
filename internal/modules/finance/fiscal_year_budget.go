@@ -28,7 +28,7 @@ func (s *Service) ceilingCheck(ctx context.Context, tx pgx.Tx, budgetID string) 
 		if others+mine > *env {
 			return engine.InvalidParams("validation.finance.budget_over_ceiling", "total", errParams(
 				"budget", money(mine), "ceiling", money(*env), "approved", money(others), "available", money(max(*env-others, 0))),
-				"il budget (%s) porta gli approvati dell'esercizio oltre il plafond di %s: già approvati %s, disponibili %s",
+				"il budget (%s) supera quello dell'anno, %s: già approvati %s, disponibili %s",
 				money(mine), money(*env), money(others), money(max(*env-others, 0)))
 		}
 		return nil

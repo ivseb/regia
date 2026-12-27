@@ -142,5 +142,5 @@ func (s *Service) financeDeciders(ctx context.Context, tx pgx.Tx, a engine.Actor
 			return ids, nil
 		}
 	}
-	return nil, engine.InvalidCode("validation.finance.transfer_no_approver", "approval", "nessun responsabile può approvare il trasferimento: chiedilo alla finanza")
+	return nil, engine.InvalidCode("validation.finance.transfer_no_approver", "approval", "nessuno può decidere questo spostamento: chiedilo alla finanza")
 }

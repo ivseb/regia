@@ -187,7 +187,7 @@ func (s *Service) returnLinesOf(ctx context.Context, tx pgx.Tx, q *budgetsql.Que
 		case rem > 0:
 			l.ReturnCents = rem
 		case rem < 0:
-			l.Warnings = append(l.Warnings, fmt.Sprintf("impegnato oltre lo stanziamento di %s", money(-rem)))
+			l.Warnings = append(l.Warnings, fmt.Sprintf("approvato o speso oltre il budget di %s", money(-rem)))
 		}
 		if l.ReturnCents > 0 {
 			periods[n.ID] = p.ID

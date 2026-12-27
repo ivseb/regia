@@ -256,7 +256,7 @@ func (s *Service) prepareCost(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 	v.amountBase, v.fxRate, err = convert(ctx, tx, in.AmountCents, v.currency, base, v.date)
 	if errors.Is(err, ErrNoRate) {
-		return nil, engine.InvalidParams("validation.finance.exchange_rate_missing", "currency", map[string]any{"detail": err.Error()}, "%v: inserisci il cambio", err)
+		return nil, engine.InvalidParams("validation.finance.exchange_rate_missing", "currency", map[string]any{"detail": err.Error()}, "manca il cambio (%v): inseriscilo", err)
 	}
 	return v, err
 }

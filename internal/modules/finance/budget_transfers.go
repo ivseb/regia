@@ -96,7 +96,7 @@ func (s *Service) CreateTransfer(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, engine.InvalidCode("validation.finance.amount_not_positive", "amount_cents", "l'importo deve essere positivo")
 	}
 	if in.FromLineID == in.ToLineID {
-		return nil, engine.InvalidCode("validation.finance.transfer_line_same", "to_line_id", "la riga di destinazione deve essere diversa")
+		return nil, engine.InvalidCode("validation.finance.transfer_line_same", "to_line_id", "la riga di destinazione deve essere diversa da quella di partenza")
 	}
 	from, to, err := transferLines(ctx, tx, in)
 	if err != nil {

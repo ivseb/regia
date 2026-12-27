@@ -168,7 +168,7 @@ func (cur *fiscalYearState) apply(in FiscalYearInput) error {
 	}
 	if in.EnvelopeCents != nil {
 		if *in.EnvelopeCents < 0 {
-			return engine.InvalidCode("validation.not_negative", "envelope_cents", "il plafond non può essere negativo")
+			return engine.InvalidCode("validation.not_negative", "envelope_cents", "il budget dell'anno non può essere negativo")
 		}
 		cur.env = in.EnvelopeCents
 	}

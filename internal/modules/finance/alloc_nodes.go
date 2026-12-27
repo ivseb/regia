@@ -84,7 +84,7 @@ func (s *Service) parentFor(ctx context.Context, tx pgx.Tx, a engine.Actor, sc *
 	for _, n := range nodes {
 		if n.ID == id {
 			if n.Kind == "element" {
-				return nil, engine.InvalidCode("validation.finance.item_not_allocatable", "parent_id", "un elemento non si ripartisce ulteriormente")
+				return nil, engine.InvalidCode("validation.finance.item_not_allocatable", "parent_id", "il budget di una richiesta o di un progetto non si divide ancora")
 			}
 			if !sc.canAllocateUnder(n) {
 				return nil, engine.ErrForbidden
@@ -95,7 +95,7 @@ func (s *Service) parentFor(ctx context.Context, tx pgx.Tx, a engine.Actor, sc *
 	if !sc.finance {
 		return nil, engine.ErrForbidden // il padre c'è ma chi scrive non lo vede: non gli compete
 	}
-	return nil, engine.NotFound("parent_id", "", "nodo padre inesistente in questo periodo")
+	return nil, engine.NotFound("parent_id", "", "l'area sopra non ha un budget in questo periodo")
 }
 
 // CreateNode crea un nodo sotto un padre e ci mette lo stanziamento iniziale (ripartizione dal padre).
@@ -188,7 +188,7 @@ func (s *Service) insertNode(ctx context.Context, tx pgx.Tx, a engine.Actor, par
 		Note: strings.TrimSpace(in.Note), CreatedBy: sqlval.OptionalString(a.MemberID)})
 	if err != nil {
 		if isUnique(err) {
-			return "", engine.Duplicate("org_unit_id", "esiste già un nodo per questo destinatario, natura e fonte nel periodo")
+			return "", engine.Duplicate("org_unit_id", "quest'area ha già un budget in questo periodo")
 		}
 		if strings.Contains(err.Error(), "23503") {
 			return "", engine.NotFound("funding_source_id", "", "fonte o categoria inesistente")
@@ -264,7 +264,7 @@ func (s *Service) checkThreshold(ctx context.Context, tx pgx.Tx, p *Period, cur,
 	}
 	if t := st.TransferThresholdCents; t != nil && -delta > *t {
 		return engine.InvalidParams("validation.finance.over_threshold", "amount_cents", errParams("threshold", money(*t)),
-			"a budget assegnato si tolgono al massimo %s per volta: sopra, chiedi uno spostamento", money(*t))
+			"a budget assegnato si tolgono al massimo %s per volta. Per spostare di più usa «Porta qui altri soldi» nell'area che li riceve: decide chi approva gli spostamenti", money(*t))
 	}
 	return nil
 }
@@ -388,7 +388,7 @@ func (s *Service) checkCommittedFloor(ctx context.Context, tx pgx.Tx, p *Period,
 	}
 	for _, n := range nodes {
 		if n.ID == id && amount < n.CommittedCents {
-			return engine.InvalidParams("validation.finance.committed_floor", "amount_cents", map[string]any{"amount": money(n.CommittedCents)}, "sono già impegnati %s: lo stanziamento non può scendere sotto", money(n.CommittedCents))
+			return engine.InvalidParams("validation.finance.committed_floor", "amount_cents", map[string]any{"amount": money(n.CommittedCents)}, "%s sono già approvati o spesi: il budget non può scendere sotto questa cifra", money(n.CommittedCents))
 		}
 	}
 	return nil
@@ -484,11 +484,11 @@ func (s *Service) checkArchivable(ctx context.Context, tx pgx.Tx, a engine.Actor
 	case n.Kind == "root":
 		return engine.InvalidCode("validation.finance.root_not_archivable", "archived", "la radice non si archivia")
 	case n.AllocatedCents != 0:
-		return engine.InvalidParams("validation.finance.node_has_allocated", "archived", map[string]any{"amount": money(n.AllocatedCents)}, "il nodo ha ancora %s stanziati: azzera lo stanziamento prima di archiviarlo", money(n.AllocatedCents))
+		return engine.InvalidParams("validation.finance.node_has_allocated", "archived", map[string]any{"amount": money(n.AllocatedCents)}, "l'area ha ancora %s: porta il suo budget a zero prima di archiviarla", money(n.AllocatedCents))
 	case kids > 0:
-		return engine.InvalidParams("validation.finance.node_has_children", "archived", map[string]any{"n": kids}, "archivia prima i nodi sotto (%d)", kids)
+		return engine.InvalidParams("validation.finance.node_has_children", "archived", map[string]any{"n": kids}, "archivia prima le aree sotto: sono %d", kids)
 	case budgets > 0:
-		return engine.InvalidCode("validation.finance.node_has_budgets", "archived", "ci sono budget di progetto che attingono dal nodo")
+		return engine.InvalidCode("validation.finance.node_has_budgets", "archived", "ci sono richieste o progetti che usano i soldi di quest'area")
 	}
 	return nil
 }

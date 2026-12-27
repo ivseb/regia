@@ -166,7 +166,7 @@ func (cp *closurePlanner) ownCommitted(n *Node, l *ClosureLine, kidsCommitted in
 			cp.pv.OpenCommitment++
 		}
 		if n.CommittedCents > n.AllocatedCents {
-			l.Warnings = append(l.Warnings, fmt.Sprintf("impegnato oltre lo stanziamento di %s", money(n.CommittedCents-n.AllocatedCents)))
+			l.Warnings = append(l.Warnings, fmt.Sprintf("approvato o speso oltre il budget di %s", money(n.CommittedCents-n.AllocatedCents)))
 			cp.pv.OpenCommitment++
 		}
 	}
@@ -245,10 +245,7 @@ func finishClosurePreview(pv *ClosurePreview, p *Period) {
 	pv.CanConfirm = true
 	if pv.CarryCents > 0 && pv.NextPeriodID == nil {
 		pv.CanConfirm = false
-		pv.Warnings = append(pv.Warnings, "c'è un importo da riportare ma non esiste il periodo successivo")
-	}
-	if pv.OpenCommitment > 0 {
-		pv.Warnings = append(pv.Warnings, fmt.Sprintf("%d nodi hanno impegni aperti o sforamenti: la chiusura non li tocca", pv.OpenCommitment))
+		pv.Warnings = append(pv.Warnings, "ci sono soldi da passare al periodo dopo, ma il periodo dopo non c'è: crealo prima di chiudere")
 	}
 	if p.Status == "planning" || p.Status == "closed" {
 		pv.CanConfirm = false
@@ -256,7 +253,7 @@ func finishClosurePreview(pv *ClosurePreview, p *Period) {
 	}
 }
 
-// ClosePreview mostra nodo per nodo cosa tornerebbe, si riporterebbe o decadrebbe. Nessuna scrittura.
+// ClosePreview mostra area per area cosa tornerebbe, si riporterebbe o decadrebbe. Nessuna scrittura.
 func (s *Service) ClosePreview(ctx context.Context, tx pgx.Tx, a engine.Actor, periodID string) (*ClosurePreview, error) {
 	if err := requireWrite(a); err != nil {
 		return nil, err
@@ -530,7 +527,7 @@ func (s *Service) checkNextPeriodUndoable(ctx context.Context, tx pgx.Tx, q *bud
 		return err
 	}
 	if n > 0 {
-		return engine.InvalidCode("validation.finance.next_period_has_allocations", "status", "il periodo successivo ha già ripartizioni: la chiusura non si annulla più")
+		return engine.InvalidCode("validation.finance.next_period_has_allocations", "status", "nel periodo successivo le aree hanno già dei soldi: la chiusura non si annulla più")
 	}
 	st, err := q.PeriodStatus(ctx, next)
 	if err != nil {

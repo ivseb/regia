@@ -102,9 +102,9 @@ with recursive up as (
 		select a.id, a.parent_id, 0 as lvl from budget_allocations a where a.id::text = sqlc.arg(id)::text
 		union all select p.id, p.parent_id, up.lvl + 1 from up join budget_allocations p on p.id = up.parent_id
 	)
-select case when a.kind = 'root' then 'Plafond' else coalesce(u.name, case when (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id) or conf_shared_ok(e.shared_read, conf_viewer())) then nullif(coalesce(e.ref, '') || ' ' || coalesce(e.title, ''), ' ') else sqlc.arg(hidden_label)::text end, a.name, '') end::text as label
+select coalesce(u.name, case when (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id) or conf_shared_ok(e.shared_read, conf_viewer())) then nullif(coalesce(e.ref, '') || ' ' || coalesce(e.title, ''), ' ') else sqlc.arg(hidden_label)::text end, a.name, '')::text as label
 from up join budget_allocations a on a.id = up.id
 left join org_units u on u.tenant_id = a.tenant_id and u.id = a.org_unit_id
 left join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id
 left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-where up.lvl > 0 order by up.lvl desc;
+where up.lvl > 0 and a.kind <> 'root' order by up.lvl desc;

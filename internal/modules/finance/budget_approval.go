@@ -30,7 +30,7 @@ func (s *Service) Submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 			return nil, err
 		}
 		if pending {
-			return nil, engine.InvalidCode("validation.finance.budget_pending_transfers", "status", "la versione approvata ha trasferimenti in attesa: decidili prima della revisione")
+			return nil, engine.InvalidCode("validation.finance.budget_pending_transfers", "status", "ci sono spostamenti in attesa su questo budget: decidili prima di rivederlo")
 		}
 	}
 	q := budgetsql.New(tx)
@@ -132,7 +132,7 @@ func (s *Service) autoLinkProposedAllocation(ctx context.Context, tx pgx.Tx, q *
 	if p.AllocationID != "" {
 		if declined || b.Kind != "requested" {
 			return engine.InvalidParams("validation.finance.budget_needs_allocation", "allocation_id", map[string]any{"label": p.Label},
-				"il budget non attinge da nessun nodo, ma «%s» ha uno stanziamento in questo esercizio: scegli il nodo prima di inviare", p.Label)
+				"scegli quale area paga prima di inviare il budget: «%s» ha dei soldi in questo esercizio", p.Label)
 		}
 		if err := q.AutoLinkAllocation(ctx, budgetsql.AutoLinkAllocationParams{ID: b.ID, AllocationID: &p.AllocationID}); err != nil {
 			return err

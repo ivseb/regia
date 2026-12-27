@@ -538,10 +538,10 @@ func (s *Service) verifyAll(ctx context.Context, tx pgx.Tx, ids ...string) error
 		}
 		label, amount, kids := node.Label, node.AmountCents, node.ChildrenCents
 		if amount < 0 {
-			return engine.InvalidParams("validation.finance.allocation_negative", "amount_cents", map[string]any{"label": label}, "lo stanziamento di «%s» non può diventare negativo", label)
+			return engine.InvalidParams("validation.finance.allocation_negative", "amount_cents", map[string]any{"label": label}, "il budget di «%s» non può andare sotto zero", label)
 		}
 		if kids > amount {
-			return engine.InvalidParams("validation.finance.children_exceed", "amount_cents", map[string]any{"label": label, "children": money(kids), "amount": money(amount)}, "«%s»: i figli (%s) supererebbero lo stanziamento (%s)", label, money(kids), money(amount))
+			return engine.InvalidParams("validation.finance.children_exceed", "amount_cents", map[string]any{"label": label, "children": money(kids), "amount": money(amount)}, "i reparti sotto «%s» riceverebbero %s, più del suo budget di %s", label, money(kids), money(amount))
 		}
 		if node.ParentID != nil {
 			parent, err := q.VerifyParent(ctx, allocsql.VerifyParentParams{ID: *node.ParentID, HiddenLabel: hidden})
@@ -550,8 +550,8 @@ func (s *Service) verifyAll(ctx context.Context, tx pgx.Tx, ids ...string) error
 			}
 			parentLabel, parentAmount, parentKids := parent.Label, parent.AmountCents, parent.ChildrenCents
 			if parentKids > parentAmount {
-				return engine.InvalidParams("validation.finance.reserve_exceeded", "amount_cents", map[string]any{"excess": money(parentKids - parentAmount), "label": parentLabel, "allocated": money(parentAmount), "split": money(parentKids)}, "supera di %s la riserva di «%s» (stanziato %s, già ripartito %s)",
-					money(parentKids-parentAmount), parentLabel, money(parentAmount), money(parentKids))
+				return engine.InvalidParams("validation.finance.reserve_exceeded", "amount_cents", map[string]any{"excess": money(parentKids - parentAmount), "label": parentLabel, "allocated": money(parentAmount), "split": money(parentKids)}, "a «%s» mancano %s: ha %s e ne darebbe %s. Riduci un'altra area oppure chiedi altri soldi",
+					parentLabel, money(parentKids-parentAmount), money(parentAmount), money(parentKids))
 			}
 		}
 	}
@@ -569,7 +569,7 @@ func (s *Service) writablePeriod(ctx context.Context, tx pgx.Tx, a engine.Actor,
 	case "planning", "open":
 	case "closing":
 		if !a.Has("finance.write") {
-			return nil, engine.InvalidCode("validation.finance.period_closing_finance_only", "period_id", "il periodo è in chiusura: gli stanziamenti li modifica solo la finanza")
+			return nil, engine.InvalidCode("validation.finance.period_closing_finance_only", "period_id", "il periodo è in chiusura: i budget li cambia solo la finanza")
 		}
 	default:
 		return nil, engine.InvalidCode("validation.finance.period_closed", "period_id", "il periodo è chiuso")

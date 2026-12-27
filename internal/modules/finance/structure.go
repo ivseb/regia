@@ -325,7 +325,7 @@ func (s *Service) rootFromEnvelope(ctx context.Context, tx pgx.Tx, a engine.Acto
 		if sum == env {
 			return nil
 		}
-		return engine.InvalidParams("validation.finance.envelope_multi_period", "envelope_cents", map[string]any{"sum": money(sum)}, "l'esercizio ha più periodi: modifica il plafond di ogni periodo (la somma è %s)", money(sum))
+		return engine.InvalidParams("validation.finance.envelope_multi_period", "envelope_cents", map[string]any{"sum": money(sum)}, "l'esercizio ha più periodi: cambia il budget di ogni periodo (insieme fanno %s)", money(sum))
 	}
 	w := make([]float64, len(periods))
 	for i := range w {

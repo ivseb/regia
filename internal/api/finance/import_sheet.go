@@ -47,7 +47,7 @@ func (s *Server) readSheet(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	financeJSON(s, w, r, p, true, http.StatusOK, func(pgx.Tx) (*sheetRows, error) {
 		sheets, err := xlsx.Read(data)
 		if err != nil {
-			return nil, engine.InvalidCode("validation.finance.sheet_unreadable", "file", "il file non è un foglio Excel leggibile")
+			return nil, engine.InvalidCode("validation.finance.sheet_unreadable", "file", "il foglio non si legge: salvalo di nuovo come .xlsx o come CSV")
 		}
 		for _, sh := range sheets {
 			if len(sh.Rows) > 0 {

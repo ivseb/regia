@@ -240,7 +240,7 @@ func (e *areasEdit) setArea(ctx context.Context, tx pgx.Tx, parents map[string]s
 // mayChange: l'importo di un'area lo cambia la finanza o chi guida l'unità che sta sopra.
 func (e *areasEdit) mayChange(n *Node) error {
 	if n.Kind != "unit" {
-		return engine.InvalidCode("validation.finance.item_not_allocatable", "allocation_id", "un elemento non si ripartisce ulteriormente")
+		return engine.InvalidCode("validation.finance.item_not_allocatable", "allocation_id", "il budget di una richiesta o di un progetto non si divide ancora")
 	}
 	if e.scope.finance || (n.ParentID != nil && e.nodes[*n.ParentID] != nil && e.scope.canAllocateUnder(e.nodes[*n.ParentID])) {
 		return nil

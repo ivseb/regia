@@ -34,7 +34,7 @@ func TestBudgetLinkOptions(t *testing.T) {
 			t.Fatalf("opzione: %v", o)
 		}
 		// La finanza vede tutto il percorso; il responsabile di Sviluppo parte dal suo nodo (la RLS nasconde i padri).
-		if u == e.fin && (len(path) != 3 || path[0] != "Plafond" || path[1] != "Direzione IT" || path[2] != "Sviluppo") {
+		if u == e.fin && (len(path) != 2 || path[0] != "Direzione IT" || path[1] != "Sviluppo") {
 			t.Fatalf("percorso della finanza: %v", path)
 		}
 		if u == e.dev && (len(path) != 1 || path[0] != "Sviluppo") {

@@ -106,7 +106,7 @@ func (s *Service) UpdateBudgetSettings(ctx context.Context, tx pgx.Tx, a engine.
 	}
 	if in.TransferThresholdCents != nil {
 		if *in.TransferThresholdCents <= 0 {
-			return st, engine.InvalidCode("validation.finance.threshold_not_positive", "transfer_threshold_cents", "la soglia deve essere positiva (per toglierla: clear_threshold)")
+			return st, engine.InvalidCode("validation.finance.threshold_not_positive", "transfer_threshold_cents", "la soglia deve essere positiva: per toglierla usa l'azione apposita")
 		}
 		st.TransferThresholdCents = in.TransferThresholdCents
 	}
@@ -296,14 +296,14 @@ func clearPeriodsForRegeneration(ctx context.Context, q *allocsql.Queries, fyID 
 		return err
 	}
 	if used {
-		return engine.InvalidCode("validation.finance.granularity_has_allocations", "granularity", "l'esercizio ha già stanziamenti: la suddivisione in periodi non si cambia")
+		return engine.InvalidCode("validation.finance.granularity_has_allocations", "granularity", "le aree hanno già dei soldi in questo esercizio: la suddivisione in periodi non si cambia più")
 	}
 	hasRootMoves, err := q.FiscalYearHasMovements(ctx, fyID)
 	if err != nil {
 		return err
 	}
 	if hasRootMoves {
-		return engine.InvalidCode("validation.finance.granularity_ceiling_set", "granularity", "il plafond è già stato registrato: la suddivisione in periodi non si cambia")
+		return engine.InvalidCode("validation.finance.granularity_ceiling_set", "granularity", "il budget dell'anno è già registrato: la suddivisione in periodi non si cambia più")
 	}
 	if err := q.DeleteFiscalYearAllocations(ctx, fyID); err != nil {
 		return err

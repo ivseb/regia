@@ -43,7 +43,7 @@ func (s *Service) commitCheck(ctx context.Context, tx pgx.Tx, budgetID, allocID 
 		q := allocsql.New(tx)
 		head, err := q.AllocationForCommit(ctx, allocsql.AllocationForCommitParams{AllocationID: allocID, HiddenLabel: engine.ConfLabel(ctx)})
 		if err != nil {
-			return engine.NotFound("allocation_id", "", "stanziamento inesistente")
+			return engine.NotFound("allocation_id", "", "quest'area non ha un budget")
 		}
 		periodID, ps, pe, label := head.ID, head.StartDate, head.EndDate, head.Label
 		if _, err := s.lockPeriod(ctx, tx, periodID); err != nil {
@@ -84,11 +84,11 @@ func (s *Service) commitCheck(ctx context.Context, tx pgx.Tx, budgetID, allocID 
 		}
 		if mine > 0 && distributed > 0 && allocated-others <= 0 {
 			return engine.InvalidParams("validation.finance.budget_area_all_divided", "allocation_id", errParams("label", label, "budget", money(mine)),
-				"«%s» ha già diviso tutto il suo budget tra i suoi reparti: per %s scegli il reparto che paga, oppure lascia qualcosa non diviso", label, money(mine))
+				"«%s» ha già diviso tutto il suo budget tra i suoi reparti. Per %s scegli il reparto che paga, oppure lascia qualcosa non diviso", label, money(mine))
 		}
 		if others+mine > allocated {
-			return engine.InvalidParams("validation.finance.budget_exceeds_allocation", "allocation_id", map[string]any{"budget": money(mine), "label": label, "available": money(max(allocated-others, 0)), "allocated": money(allocated)}, "il budget (%s) supera lo stanziamento di «%s»: disponibili %s su %s",
-				money(mine), label, money(max(allocated-others, 0)), money(allocated))
+			return engine.InvalidParams("validation.finance.budget_exceeds_allocation", "allocation_id", map[string]any{"budget": money(mine), "label": label, "available": money(max(allocated-others, 0)), "allocated": money(allocated)}, "«%s» non ha abbastanza soldi: servono %s, ne ha liberi %s su %s",
+				label, money(mine), money(max(allocated-others, 0)), money(allocated))
 		}
 		return nil
 	})
@@ -183,7 +183,7 @@ func (s *Service) checkAllocationLink(ctx context.Context, tx pgx.Tx, allocID, e
 		return err
 	}
 	if !ok {
-		return engine.InvalidCode("validation.finance.allocation_wrong_node", "allocation_id", "lo stanziamento deve essere il nodo dell'elemento del budget o di un'unità, in un periodo dello stesso esercizio")
+		return engine.InvalidCode("validation.finance.allocation_wrong_node", "allocation_id", "l'area che paga deve avere un budget nello stesso esercizio")
 	}
 	return nil
 }
@@ -200,7 +200,7 @@ type ElementAllocation struct {
 	PeriodStatus string `json:"period_status"`
 	StartDate    string `json:"start_date"`
 	EndDate      string `json:"end_date"`
-	// Path: i nodi sopra, dalla radice, che chi chiama vede (la RLS taglia gli altri).
+	// Path: le aree sopra, dalla più alta, che chi chiama vede (la RLS taglia gli altri).
 	Path []string `json:"path"`
 	// Others: impegnato dagli altri budget approvati sul nodo; Available = stanziato - altri (può essere negativo).
 	Others    int64 `json:"others_cents"`
@@ -352,7 +352,8 @@ func noProposalReason(ctx context.Context, sq *allocsql.Queries, elementID, budg
 	return "", nil
 }
 
-// nodePath: i nomi degli antenati del nodo, dalla radice; ci si ferma al primo che la RLS nasconde.
+// nodePath: i nomi delle aree sopra il nodo, dalla più alta; ci si ferma alla prima che la RLS nasconde. Il budget
+// dell'anno (la radice) non è un'area e non c'è.
 func (s *Service) nodePath(ctx context.Context, tx pgx.Tx, id string) ([]string, error) {
 	out, err := allocsql.New(tx).NodePath(ctx, allocsql.NodePathParams{ID: id, HiddenLabel: engine.ConfLabel(ctx)})
 	if err != nil {
