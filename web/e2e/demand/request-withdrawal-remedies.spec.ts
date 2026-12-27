@@ -27,8 +27,8 @@ test("rimedio della stima, dati della domanda e ritiro dell'approvazione", async
   const form = page.getByRole("form", { name: "Modifica i dati" });
   await expect(form).toBeVisible();
   // stima e data desiderata dallo stesso modulo.
-  await form.getByLabel("Minimo k€").fill("20");
-  await form.getByLabel("Massimo k€").fill("30");
+  await form.getByLabel("Stima minima (€)").fill("20.000");
+  await form.getByLabel("Stima massima (€)").fill("30.000");
   await form.getByLabel("Data desiderata").fill("2027-04-30");
   await form.getByRole("button", { name: "Salva" }).click();
   await expect(form).toBeHidden();

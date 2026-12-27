@@ -471,6 +471,7 @@ GET /api/v1/finance/projects	demand	fr	tenant-actor
 GET /api/v1/finance/rates	timesheet	fr	tenant-actor
 GET /api/v1/finance/transfers	demand	fr	tenant-actor
 GET /api/v1/finance/work-logs	timesheet	fr	tenant-actor
+GET /api/v1/finance/works	demand	fr	tenant-actor
 GET /api/v1/governance/bodies	demand	inTenant	tenant-actor
 GET /api/v1/governance/bodies/{id}/slots	demand	inTenant	tenant-actor
 GET /api/v1/governance/bodies/{id}/to-ratify	demand	inTenant	tenant-actor
@@ -1231,6 +1232,7 @@ POST /api/v1/finance/fiscal-years	demand	fr	tenant-actor
 POST /api/v1/finance/funding-sources	demand	fr	tenant-actor
 POST /api/v1/finance/import-profiles	demand	fr	tenant-actor
 POST /api/v1/finance/imports	demand	fr	tenant-actor
+POST /api/v1/finance/imports/sheet	demand	fr	tenant-actor
 POST /api/v1/finance/imports/{id}/confirm	demand	fr	tenant-actor
 POST /api/v1/finance/imports/{id}/rollback	demand	fr	tenant-actor
 POST /api/v1/finance/rates	timesheet	fr	tenant-actor
@@ -1658,6 +1660,8 @@ PUT /api/v1/fields/{ref}/options	core	inTenant	tenant-actor
 PUT /api/v1/fields/{ref}/types/{type}	core	inTenant	tenant-actor
 PUT /api/v1/finance/budgets/{id}/allocation	demand	can(rbac.FinanceRead)	tenant-actor
 PUT /api/v1/finance/budgets/{id}/lines	demand	fr	tenant-actor
+PUT /api/v1/finance/costs/{id}	demand	fr	tenant-actor
+PUT /api/v1/finance/costs/{id}/closed	demand	fr	tenant-actor
 PUT /api/v1/finance/exchange-rates	demand	fr	tenant-actor
 PUT /api/v1/finance/import-profiles/{id}	demand	fr	tenant-actor
 PUT /api/v1/finance/settings	demand	fr	tenant-actor

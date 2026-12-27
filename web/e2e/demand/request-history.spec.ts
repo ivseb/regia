@@ -89,8 +89,8 @@ test("richiesta: descrizione in cima, graduatoria dopo la valutazione, stima dei
   const form = page.getByRole("form", { name: "Modifica i dati" });
   await expect(form.getByTestId("stima-dei-costi").getByText("Stima dei costi")).toBeVisible();
   await expect(sezione.locator("dl")).toHaveCount(0);
-  await form.getByLabel("Minimo k€").fill("12");
-  await form.getByLabel("Massimo k€").fill("18");
+  await form.getByLabel("Stima minima (€)").fill("12.000");
+  await form.getByLabel("Stima massima (€)").fill("18.000");
   await form.getByRole("button", { name: "Salva" }).click();
   await expect(sezione.getByTestId("dati-salvati")).toContainText("Salvato");
   await expect(sezione.locator("dl")).toBeVisible();

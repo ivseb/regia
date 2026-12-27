@@ -18,6 +18,7 @@ test("una voce che porta speso e impegnato oltre il budget approvato lo dice a c
   await page.goto("/finance?tab=costs");
   const form = page.getByRole("form", { name: "Fattura o spesa" });
   // Se nell'organizzazione di prova c'è un ordine aperto il modulo lo propone: questa spesa non ne ha.
+  await expect(form).toBeVisible(); // il modulo aspetta gli ordini aperti: prima non si sa se il campo c'è
   const order = form.getByLabel("Per quale ordine");
   if (await order.isVisible()) await scegli(order, "Nessun ordine");
   await scegli(form.getByRole("combobox", { name: "Richiesta o progetto" }), new RegExp(r.key), { cerca: r.key });
