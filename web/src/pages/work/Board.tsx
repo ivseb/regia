@@ -1165,30 +1165,33 @@ function CardMenu({
   const stateName = useStateName();
   const qc = useQueryClient();
   const [tab, setTab] = useState<"sposta" | "ore">("sposta");
+  const hoursOn = moduleOn(useMe().data, "timesheet");
   const assign = useMutation({
     mutationFn: (m: string) => workApi.assign(card.key, m),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["work", "board"] }),
   });
   return (
     <Dialog title={`${card.key} · ${card.title}`} onClose={onClose}>
-      <div role="tablist" className="flex gap-4 border-b border-hair">
-        {(
-          [
-            ["sposta", t("work.board.moveAssign")],
-            ["ore", t("work.board.logHours")],
-          ] as const
-        ).map(([k, l]) => (
-          <button
-            key={k}
-            role="tab"
-            aria-selected={tab === k}
-            className={`pb-2 ${tab === k ? "border-b-2 border-fg font-semibold" : "text-muted"}`}
-            onClick={() => setTab(k)}
-          >
-            {l}
-          </button>
-        ))}
-      </div>
+      {hoursOn && (
+        <div role="tablist" className="flex gap-4 border-b border-hair">
+          {(
+            [
+              ["sposta", t("work.board.moveAssign")],
+              ["ore", t("work.board.logHours")],
+            ] as const
+          ).map(([k, l]) => (
+            <button
+              key={k}
+              role="tab"
+              aria-selected={tab === k}
+              className={`pb-2 ${tab === k ? "border-b-2 border-fg font-semibold" : "text-muted"}`}
+              onClick={() => setTab(k)}
+            >
+              {l}
+            </button>
+          ))}
+        </div>
+      )}
       {tab === "sposta" ? (
         <>
           {b.can_work && (

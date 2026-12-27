@@ -66,6 +66,7 @@ export default {
   "shell.nav.projects": "Projects",
   "shell.nav.projectsCfg": "Projects",
   "shell.module.work": "Work and delivery",
+  "shell.module.timesheet": "Timesheet",
   "shell.module.knowledge": "Knowledge",
   "shell.module.devsecops": "DevSecOps",
   "shell.module.grc": "Compliance, risks, and incidents",

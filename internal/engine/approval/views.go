@@ -197,7 +197,7 @@ func (s *Service) assignedInbox(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	out := make([]InboxItem, 0, len(rows))
 	for _, r := range rows {
-		if modules.Hidden(off, r.ElementType) {
+		if modules.Hidden(off, r.ElementType) || (r.TimesheetMember != nil && off[modules.Timesheet]) {
 			continue
 		}
 		out = append(out, InboxItem{StepID: r.StepID, ElementID: r.ElementID, ElementKey: r.ElementKey, Title: r.Title, Stage: r.Stage, AmountCents: r.AmountCents,

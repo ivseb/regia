@@ -114,7 +114,7 @@ To change the phases, data and links of an item, start from **Configuration** �
 ### 4. Modules, second approval, audit log
 
 **Step 19. Modules.**
-- Where: **Configuration** → **Modules**. Turns whole areas on or off. A module that is off disappears from the menu, from ⌘K search and from pages; data is kept.
+- Where: **Configuration** → **Modules**. Turns whole areas on or off. A module that is off disappears from the menu, from ⌘K search and from pages; data is kept. **Timesheet** can also be turned off on its own: hours, week approvals and reports disappear; boards, teams and capacity stay.
 
 **Step 20. What needs a second approval.**
 - Where: **Configuration** → **Changes awaiting approval**. In «What needs a second approval» you tick the kinds of change that someone who is not an administrator must have approved by a second owner; those without a tick are published right away.

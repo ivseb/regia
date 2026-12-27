@@ -69,7 +69,7 @@ function worksIn(to: string, perms: string[], team: boolean, c: NavCounts): bool
   const any = (...ps: string[]) => ps.some((p) => perms.includes(p));
   const write = any("element.write");
   if (DELIVERY_PAGES.includes(to)) return write || team;
-  if (to === "/time" || to === "/time/report")
+  if (to === "/time" || to === "/time/report" || to === "/time/team")
     return write || team || any("finance.read", "portfolio.admin") || (c.timePending ?? 0) > 0;
   if (to === "/test") return write || perms.some((p) => p.startsWith("testing."));
   if (RILASCI_TABS.includes(to))
@@ -167,6 +167,8 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
           },
         ]
       : []),
+    // A timesheet spento i team restano raggiungibili: servono a board, piani e applicazioni.
+    ...(readsAll && !moduleOn(me, "timesheet") ? [{ to: "/time/team", label: tr("work.tempoui.team") }] : []),
     // Gestione dei test (modulo «testing», spento di default): piano, cicli ed esecuzione.
     ...(readsAll ? [{ to: "/test", label: tr("testing.nav.menu") }] : []),
     // Rilasci: la pagina del release manager e di chi li segue sta in Delivery, non solo sotto DevSecOps;

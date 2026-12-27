@@ -321,8 +321,8 @@ export default {
   },
   "work.mywork.goToProjects": "Vai a «Dai tuoi progetti»",
   "work.mywork.fromProjects": "Dai tuoi progetti",
-  "work.mywork.fromProjectsHint":
-    "Work package e attività di piano dei progetti in cui lavora il tuo team: le ore si registrano qui o dal timesheet.",
+  "work.mywork.fromProjectsHint": "Work package e attività di piano dei progetti in cui lavora il tuo team.",
+  "work.mywork.fromProjectsHours": "Le ore si registrano qui o dal timesheet.",
   "work.mywork.hoursOn": "Ore su {key}",
   "work.newrequest.path": "demand / nuova",
   "work.newrequest.title": "Titolo",

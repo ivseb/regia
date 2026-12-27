@@ -118,6 +118,7 @@ export default {
   "todo.sec.verify": "Checks and requirements",
   "todo.sec.impacts": "My team's impacts",
   "todo.sec.time": "Timesheets and reports to send",
+  "todo.sec.reports": "Reports to send",
   "todo.sec.mentions": "Mentions",
   "todo.sec.today": "Today",
   "todo.hint.decisions":
@@ -126,6 +127,7 @@ export default {
   "todo.hint.verify": "Requirements built by others, ready for your check.",
   "todo.hint.impacts": "Your team's technical scope: estimate the days, then accept or send back to analysis.",
   "todo.hint.time": "Weeks to send or approve, and status reports coming due.",
+  "todo.hint.reports": "Status reports coming due.",
   "todo.hint.mentions": "Someone called you in a comment.",
 
   "todo.decision.stage": "Stage: {stage}",

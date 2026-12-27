@@ -205,7 +205,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
   const timePending = useQuery({
     queryKey: ["tempo", "pending"],
     queryFn: tempoApi.pending,
-    enabled: !!me.active_tenant && moduleOn(me, "work"),
+    enabled: !!me.active_tenant && moduleOn(me, "timesheet"),
     staleTime: 60_000,
   });
   useLiveUpdates(me.active_tenant?.tenant_id);
@@ -1472,6 +1472,7 @@ export const MODULE_NAMES: Record<ModuleKey, Key> = {
   demand: "shell.module.demand",
   projects: "shell.module.projects",
   work: "shell.module.work",
+  timesheet: "shell.module.timesheet",
   knowledge: "shell.module.knowledge",
   devsecops: "shell.module.devsecops",
   grc: "shell.module.grc",

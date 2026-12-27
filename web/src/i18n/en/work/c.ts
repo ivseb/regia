@@ -59,10 +59,10 @@ export default {
   "work.timereport.usageLabel": "{label}: {minutes} of {capacity}",
   "work.timereport.records": { one: "{count} entry", other: "{count} entries" },
   "work.timereport.mostRecent": "showing the most recent",
-  "work.teamspage.path": "timesheet / teams and capacity",
+  "work.teamspage.path": "delivery / teams and capacity",
   "work.teamspage.title": "Teams and capacity",
   "work.teamspage.intro":
-    "Teams are created and managed here: who is on each team, who leads it, how many hours a week and what share of their time, and each team’s board. Team capacity is the sum: team load in planning, the timesheet, and the time report all use it. Each team’s applications and delivery metrics are in {link}.",
+    "Teams are created and managed here: who is on each team, who leads it, how many hours a week and what share of their time, and each team’s board. Team capacity is the sum: planning and hour totals use it. Each team’s applications and delivery metrics are in {link}.",
   "work.teamspage.architecture": "Architecture",
   "work.teamspage.noTeams": "No teams yet: create one above.",
   "work.teamspage.newLead": "Lead",
@@ -91,7 +91,7 @@ export default {
   "work.teamspage.remove": "Remove",
   "work.teamspage.absences": "Absences",
   "work.teamspage.absencesHelp":
-    "Vacation, sick leave, and time off reduce weekly capacity (team load and timesheet). Everyone enters their own; team leads enter their team's.",
+    "Vacation, sick leave, and time off reduce teams' weekly capacity. Everyone enters their own; team leads enter their team's.",
   "work.teamspage.absPerson": "Person",
   "work.teamspage.absMe": "Me",
   "work.teamspage.absFrom": "From",

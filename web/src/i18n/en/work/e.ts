@@ -6,7 +6,7 @@ export default {
   "work.backlog.title": "Backlog and sprints",
   "work.backlog.noSpace": "No delivery space",
   "work.backlog.noSpaceText":
-    "A space holds a team's work: backlog, sprints, and board. Create one from the Team page (Timesheet → Team).",
+    "A space holds a team's work: backlog, sprints, and board. Create one from the Teams and capacity page.",
   "work.backlog.goTeams": "Go to teams",
   "work.backlog.name": "Backlog",
   "work.backlog.newItem": "New item",
@@ -186,7 +186,7 @@ export default {
   "work.board.teamsTitle": "Team boards",
   "work.board.noSpace": "No delivery space",
   "work.board.noSpaceText":
-    "A space holds a team's work: board, backlog, and sprints. Create one from the Team page (Timesheet → Team); it's also created with the team, or appears on its own when a team accepts a request's impact.",
+    "A space holds a team's work: board, backlog, and sprints. Create one from the Teams and capacity page; it's also created with the team, or appears on its own when a team accepts a request's impact.",
   "work.board.goTeams": "Go to teams",
   "work.board.overWip": "over the WIP limit",
   "work.board.columns": "Columns",

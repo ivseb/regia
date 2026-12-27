@@ -116,7 +116,7 @@ Per cambiare fasi, dati e legami di un elemento parti da **Configurazione** → 
 ### 4. Moduli, seconda approvazione, registro
 
 **Passo 19. Moduli.**
-- Dove: **Configurazione** → **Moduli**. Accende o spegne intere aree. Un modulo spento sparisce dal menu, dalla ricerca ⌘K e dalle pagine; i dati si conservano.
+- Dove: **Configurazione** → **Moduli**. Accende o spegne intere aree. Un modulo spento sparisce dal menu, dalla ricerca ⌘K e dalle pagine; i dati si conservano. Anche il **Timesheet** si spegne da solo: spariscono ore, approvazioni delle settimane e report; board, team e capacità restano.
 
 **Passo 20. Modifiche da approvare.**
 - Dove: **Configurazione** → **Modifiche da approvare**. In «Cosa passa dalla seconda approvazione» si spuntano i tipi di modifica che chi non è amministratore deve far approvare a un secondo responsabile; quelle senza spunta si pubblicano subito.

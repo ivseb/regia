@@ -58,10 +58,10 @@ export default {
   "work.timereport.usageLabel": "{label}: {minutes} su {capacity}",
   "work.timereport.records": { one: "{count} registrazione", other: "{count} registrazioni" },
   "work.timereport.mostRecent": "mostro le più recenti",
-  "work.teamspage.path": "timesheet / team e capacità",
+  "work.teamspage.path": "delivery / team e capacità",
   "work.teamspage.title": "Team e capacità",
   "work.teamspage.intro":
-    "I team si creano e si gestiscono qui: chi ne fa parte, chi è il referente, con quante ore a settimana e che quota del suo tempo, e la board di ciascuno. La capacità del team è la somma: la usano il carico dei team nella pianificazione, il timesheet e il report del tempo. Le applicazioni di ogni team e le metriche di consegna sono in {link}.",
+    "I team si creano e si gestiscono qui: chi ne fa parte, chi è il referente, con quante ore a settimana e che quota del suo tempo, e la board di ciascuno. La capacità del team è la somma: la usano la pianificazione e il conto delle ore. Le applicazioni di ogni team e le metriche di consegna sono in {link}.",
   "work.teamspage.architecture": "Architettura",
   "work.teamspage.noTeams": "Nessun team: creane uno qui sopra.",
   "work.teamspage.newLead": "Referente",
@@ -90,7 +90,7 @@ export default {
   "work.teamspage.remove": "Togli",
   "work.teamspage.absences": "Assenze",
   "work.teamspage.absencesHelp":
-    "Ferie, malattia e permessi riducono la capacità delle settimane (carico dei team e timesheet). Ognuno scrive le proprie; il referente quelle del suo team.",
+    "Ferie, malattia e permessi riducono la capacità settimanale dei team. Ognuno scrive le proprie; il referente quelle del suo team.",
   "work.teamspage.absPerson": "Persona",
   "work.teamspage.absMe": "Io",
   "work.teamspage.absFrom": "Dal",

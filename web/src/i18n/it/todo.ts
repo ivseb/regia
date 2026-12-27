@@ -124,6 +124,7 @@ export default {
   "todo.sec.verify": "Verifiche e requisiti",
   "todo.sec.impacts": "Impatti del mio team",
   "todo.sec.time": "Timesheet e report da inviare",
+  "todo.sec.reports": "Report da inviare",
   "todo.sec.mentions": "Menzioni",
   "todo.sec.today": "Oggi",
   "todo.hint.decisions": "Aspettano la tua decisione. Con i dati della richiesta sotto gli occhi puoi decidere da qui.",
@@ -131,6 +132,7 @@ export default {
   "todo.hint.verify": "Requisiti realizzati da altri, pronti per la tua verifica.",
   "todo.hint.impacts": "Perimetri tecnici del tuo team: stima i giorni, poi accetta o rimanda all'analisi.",
   "todo.hint.time": "Settimane da inviare o da approvare e status report in scadenza.",
+  "todo.hint.reports": "Status report in scadenza.",
   "todo.hint.mentions": "Qualcuno ti ha chiamato in un commento.",
 
   // Decisioni

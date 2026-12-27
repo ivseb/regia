@@ -334,7 +334,7 @@ func (s *Server) collectPersonal(ctx context.Context, tx pgx.Tx, p *auth.Princip
 
 	// Timesheet da inviare o da approvare, status report da scrivere.
 	weeks := []todoWeek{}
-	if !off[modules.Work] {
+	if !off[modules.Timesheet] {
 		var err error
 		if weeks, err = s.timeWeeks(ctx, tx, actor); err != nil {
 			return err
@@ -351,7 +351,7 @@ func (s *Server) collectPersonal(ctx context.Context, tx pgx.Tx, p *auth.Princip
 	out.Counts.Reports = len(reps)
 	if full {
 		out.Time, out.Reports = weeks, reps
-		out.CanTime = !off[modules.Work] && actor.Has("element.write")
+		out.CanTime = !off[modules.Timesheet] && actor.Has("element.write")
 	}
 
 	// Menzioni non lette (le sole notifiche che chiedono una risposta).

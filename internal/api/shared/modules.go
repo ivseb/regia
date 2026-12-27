@@ -43,9 +43,14 @@ var ModuleDefs = []Module{
 	},
 	{
 		Key: "work", Name: "Work e delivery",
-		Description: "Board dei team, backlog e sprint, il mio lavoro, timesheet e capacità.",
-		Effect:      "Spariscono board, backlog, il mio lavoro e timesheet.",
+		Description: "Board dei team, backlog e sprint, il mio lavoro, team e capacità.",
+		Effect:      "Spariscono board, backlog, il mio lavoro, i team e anche il timesheet.",
 		prefixes:    []string{"work"},
+	},
+	{
+		Key: "timesheet", Name: "Timesheet",
+		Description: "Ore lavorate su ogni attività, settimana da inviare e approvare, report delle ore. Ha bisogno di «Work e delivery».",
+		Effect:      "Spariscono timesheet, report delle ore, «Registra ore» e i grafici sulle ore. Team, assenze e capacità restano; le ore già registrate si conservano.",
 	},
 	{
 		Key: "knowledge", Name: "Knowledge",
@@ -154,12 +159,25 @@ func ModuleForRequest(method, path string) string {
 			return ""
 		}
 	}
+	if timesheetPath(rest) {
+		return modules.Timesheet
+	}
 	for _, m := range ModuleDefs {
 		if slices.Contains(m.prefixes, seg) {
 			return m.Key
 		}
 	}
 	return ""
+}
+
+// timesheetPath dice se il percorso (senza /api/v1/) registra, approva o conta le ore. Team, assenze e capacità
+// stanno sotto lo stesso «work» ma servono anche a board e piani: seguono il delivery.
+func timesheetPath(rest string) bool {
+	parts := strings.Split(rest, "/")
+	if len(parts) < 2 || parts[0] != "work" {
+		return false
+	}
+	return parts[1] == "timesheet" || parts[1] == "time" || (parts[1] == "elements" && len(parts) == 4 && parts[3] == "time")
 }
 
 type modulesEntry struct {

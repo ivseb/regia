@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { tempoApi } from "../../api/tempoApi";
 import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
+import { moduleOn } from "../../modules";
 import { useMe } from "../../shell";
 import { readsWholeOrg } from "../../lib/orgReach";
 
@@ -17,9 +18,18 @@ const TABS: [string, Key, string][] = [
  * Report e Team contano ore e assenze di tutti: a chi legge solo alcune unità resta il suo timesheet. */
 export function TempoTabs({ active }: { active: "timesheet" | "report" | "team" }) {
   const t = useT();
-  const wholeOrg = readsWholeOrg(useMe().data);
-  const pending = useQuery({ queryKey: ["tempo", "pending"], queryFn: tempoApi.pending, staleTime: 60_000 });
+  const me = useMe().data;
+  const wholeOrg = readsWholeOrg(me);
+  const on = moduleOn(me, "timesheet");
+  const pending = useQuery({
+    queryKey: ["tempo", "pending"],
+    queryFn: tempoApi.pending,
+    staleTime: 60_000,
+    enabled: on,
+  });
   const toApprove = pending.data?.items.length ?? 0;
+  // A timesheet spento resta solo la pagina dei team: niente schede.
+  if (!on) return null;
   return (
     <nav aria-label={t("work.tempoui.nav")} className="flex gap-5 overflow-x-auto border-b border-hair px-4 md:px-7">
       {TABS.filter(([, , key]) => wholeOrg || key === "timesheet").map(([to, label, key]) => (

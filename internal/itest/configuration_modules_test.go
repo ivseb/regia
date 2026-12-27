@@ -29,12 +29,12 @@ func TestTenantModules(t *testing.T) {
 	admin := login(t, e.srv.URL, "admin@"+e.slug+".test", testPassword)
 	utente := e.member("utente", tenant.MemberInput{Roles: []string{"viewer"}})
 
-	// Di partenza: dieci moduli, tutti accesi anche in /me, tranne Discovery, la continuità operativa e la gestione
+	// Di partenza: undici moduli, tutti accesi anche in /me, tranne Discovery, la continuità operativa e la gestione
 	// dei test, che partono spente («partire piccoli») e si accendono da Configurazione → Moduli o con
 	// il modello di avvio.
 	got := admin.do("GET", "/api/v1/tenant/modules", nil, http.StatusOK)
 	items, _ := got["items"].([]any)
-	if len(items) != 10 {
+	if len(items) != 11 {
 		t.Fatalf("moduli: %v", got)
 	}
 	for _, it := range items {

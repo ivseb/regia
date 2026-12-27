@@ -7,6 +7,7 @@ export type ModuleKey =
   | "demand"
   | "projects"
   | "work"
+  | "timesheet"
   | "knowledge"
   | "devsecops"
   | "grc"
@@ -61,7 +62,9 @@ const MODULE_PATHS: Record<ModuleKey, string[]> = {
     "/settings/document-plan",
     "/settings/plan-templates",
   ],
-  work: ["/delivery", "/time"],
+  // Team, assenze e capacità servono a board e piani: restano anche a timesheet spento.
+  work: ["/delivery", "/time/team"],
+  timesheet: ["/time"],
   knowledge: ["/documents", "/lists/documents"],
   devsecops: [
     "/devsecops",
@@ -150,6 +153,7 @@ export const MODULE_TYPES: Record<ModuleKey, string[]> = {
     "progress_claim",
   ],
   work: ["epic", "story", "task", "bug", "sprint"],
+  timesheet: [],
   knowledge: ["page"],
   devsecops: ["change", "change_model", "security_test"],
   grc: ["risk", "incident", "ict_provider", "control", "evidence"],

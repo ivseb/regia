@@ -139,6 +139,7 @@ export default {
   "todo.jumpTo.verify": "Verifiche",
   "todo.jumpTo.impacts": "Impatti",
   "todo.jumpTo.time": "Timesheet e report",
+  "todo.jumpTo.reports": "Report",
   "todo.jumpTo.mentions": "Menzioni",
   "todo.jumpTo.config": "Modifiche",
   "todo.jumpTo.requests": "Richieste",

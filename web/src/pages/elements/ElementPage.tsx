@@ -509,7 +509,7 @@ export function ElementPage({
               sta subito sotto stato e prossimo passo: è ciò che il demand manager vuole leggere per primo. Nelle
               altre schede con la sintesi (applicazione) resta sotto. */}
             {/* Con una decisione in attesa la si trova per prima; la descrizione segue nella sintesi. */}
-            {moduleOn(me.data, "work") && <RecordHours detail={d} />}
+            {moduleOn(me.data, "timesheet") && <RecordHours detail={d} />}
             {!req && !project && !app && <Description detail={d} />}
             {req && active === "summary" && <Benefits key={d.element.id} detail={d} />}
             <CriteriaInView detail={d} />

@@ -12,6 +12,13 @@ func TestModuleForRequest(t *testing.T) {
 		{"GET", "/api/v1/risks.csv", "grc"},
 		{"GET", "/api/v1/incidents/INC-1", "grc"},
 		{"GET", "/api/v1/work/spaces/X/board", "work"},
+		// il timesheet si spegne da solo; team, assenze e capacità restano al delivery
+		{"PUT", "/api/v1/work/timesheet/cells", "timesheet"},
+		{"GET", "/api/v1/work/time/report", "timesheet"},
+		{"POST", "/api/v1/work/elements/WEB-1/time", "timesheet"},
+		{"GET", "/api/v1/work/elements/WEB-1/delivery", "work"},
+		{"GET", "/api/v1/work/teams", "work"},
+		{"GET", "/api/v1/work/absences", "work"},
 		{"GET", "/api/v1/dashboard/portfolio", "demand"},
 		{"GET", "/api/v1/architecture/capabilities", "architecture"},
 		// catalogo condiviso: solo in lettura

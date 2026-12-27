@@ -19,6 +19,7 @@ const (
 	Demand       = "demand"
 	Projects     = "projects"
 	Work         = "work"
+	Timesheet    = "timesheet"
 	Knowledge    = "knowledge"
 	Devsecops    = "devsecops"
 	GRC          = "grc"
@@ -71,6 +72,10 @@ func Off(ctx context.Context, tx pgx.Tx) (map[string]bool, error) {
 		} else {
 			off[r.Module] = true
 		}
+	}
+	// Le ore si registrano sul lavoro dei team: senza delivery non c'è niente su cui segnarle.
+	if off[Work] {
+		off[Timesheet] = true
 	}
 	return off, nil
 }

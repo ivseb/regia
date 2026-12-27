@@ -41,6 +41,8 @@ export function ModulesConfig() {
   }
   const items = list.data?.items ?? [];
   const on = (key: ModuleKey, stored: boolean) => draft[key] ?? stored;
+  // Il timesheet segna ore sul lavoro dei team: a delivery spento non c'è, qualunque sia la sua scelta.
+  const workOff = items.some((m) => m.key === "work" && !on(m.key, m.enabled));
   const changes = items.filter((m) => on(m.key, m.enabled) !== m.enabled);
   const turningOff = changes.filter((m) => !on(m.key, m.enabled));
   const turningOn = changes.filter((m) => on(m.key, m.enabled));
@@ -55,7 +57,8 @@ export function ModulesConfig() {
         <section aria-label={t("settings.modules.orgModules")} className="flex flex-col">
           <SectionTitle>{t("settings.modules.moduli")}</SectionTitle>
           {items.map((m) => {
-            const checked = on(m.key, m.enabled);
+            const blocked = m.key === "timesheet" && workOff;
+            const checked = on(m.key, m.enabled) && !blocked;
             const id = `modulo-${m.key}`;
             return (
               <div key={m.key} className="flex items-start gap-3 border-b border-hair py-3">
@@ -63,6 +66,7 @@ export function ModulesConfig() {
                   id={id}
                   type="checkbox"
                   checked={checked}
+                  disabled={blocked}
                   onChange={(e) => setDraft((d) => ({ ...d, [m.key]: e.target.checked }))}
                   className="mt-0.5"
                 />

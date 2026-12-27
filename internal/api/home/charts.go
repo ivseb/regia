@@ -28,7 +28,7 @@ var chartModules = map[string]string{
 	report.ChartSourceVulnerabilities: "devsecops",
 	report.ChartSourceReleases:        "devsecops",
 	report.ChartSourceProjects:        "projects",
-	report.ChartSourceHours:           "work",
+	report.ChartSourceHours:           "timesheet",
 }
 
 // chartData calcola un grafico: `source` (requests, vulnerabilities, projects, releases, hours), `measure` e `by`

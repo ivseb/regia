@@ -26,7 +26,8 @@ import {
 } from "../../api";
 import { fmtDate, fmtDuration, fmtNumber } from "../../i18n/format";
 import { useT } from "../../i18n/react";
-import { PageHeader } from "../../shell";
+import { moduleOn } from "../../modules";
+import { PageHeader, useMe } from "../../shell";
 import { LatestChanges } from "../../configHub/LatestChanges";
 import { SubmitError } from "../approvals/SubmitError";
 import { ErrorNote, SectionTitle, date, euroRange, useModuleDraft, useSingleSubmission } from "../../components/ui";
@@ -1781,26 +1782,29 @@ const DATE_FORMATS = ["AAAA-MM-GG", "GG/MM/AAAA", "GG.MM.AAAA", "GG-MM-AAAA", "M
 export function ImportTab({ ov }: { ov: FinOverview }) {
   const t = useT();
   const [target, setTarget] = useState<ImportTarget>("cost_entries");
+  const hoursOn = moduleOn(useMe().data, "timesheet");
   return (
     <>
-      <nav
-        aria-label={t("import.ore.target.label")}
-        className="flex flex-wrap items-center gap-2"
-        data-testid="import-target"
-      >
-        <span className="label">{t("import.ore.target.label")}</span>
-        {(["cost_entries", "work_logs"] as const).map((k) => (
-          <button
-            key={k}
-            type="button"
-            aria-pressed={target === k}
-            className={`btn ${target === k ? "border-accent bg-sel font-semibold" : ""}`}
-            onClick={() => setTarget(k)}
-          >
-            {t(k === "cost_entries" ? "import.ore.target.costs" : "import.ore.target.hours")}
-          </button>
-        ))}
-      </nav>
+      {hoursOn && (
+        <nav
+          aria-label={t("import.ore.target.label")}
+          className="flex flex-wrap items-center gap-2"
+          data-testid="import-target"
+        >
+          <span className="label">{t("import.ore.target.label")}</span>
+          {(["cost_entries", "work_logs"] as const).map((k) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={target === k}
+              className={`btn ${target === k ? "border-accent bg-sel font-semibold" : ""}`}
+              onClick={() => setTarget(k)}
+            >
+              {t(k === "cost_entries" ? "import.ore.target.costs" : "import.ore.target.hours")}
+            </button>
+          ))}
+        </nav>
+      )}
       {target === "work_logs" && <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("import.ore.help")}</p>}
       <ImportFlow key={target} ov={ov} target={target} />
     </>

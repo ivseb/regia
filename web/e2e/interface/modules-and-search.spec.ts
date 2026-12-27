@@ -14,6 +14,7 @@ test("un modulo spento sparisce da menu, ⌘K e pagine, e le sue API rispondono 
     "demand",
     "projects",
     "work",
+    "timesheet",
     "knowledge",
     "devsecops",
     "grc",
@@ -73,6 +74,56 @@ test("un modulo spento sparisce da menu, ⌘K e pagine, e le sue API rispondono 
       .getByRole("navigation", { name: "Navigazione principale" })
       .getByRole("link", { name: "Documenti", exact: true }),
   ).toBeVisible();
+});
+
+test("il timesheet si spegne da solo: spariscono le ore, restano delivery e team", async ({ page }) => {
+  await login(page, "admin", "altro");
+  const team = uniq("Senza ore");
+  const space = `SO${Date.now() % 100000}`;
+  await call(page.request, "POST", "/api/v1/teams", { name: team, board_key: space, board_model: "kanban" });
+  const me = (await call(page.request, "GET", "/api/v1/me")).active_tenant.member_id;
+  const story = await call(page.request, "POST", `/api/v1/work/spaces/${space}/items`, {
+    type: "story",
+    title: uniq("Lavoro senza ore"),
+    assignee_id: me,
+  });
+  const nav = page.getByRole("navigation", { name: "Navigazione principale" });
+  try {
+    await page.goto(`/e/${story.key}`);
+    await expect(page.getByTestId("registra-ore").getByRole("button", { name: "Registra ore" })).toBeVisible();
+
+    await page.goto("/settings/modules");
+    await page.getByRole("checkbox", { name: "Timesheet", exact: true }).uncheck();
+    await page.getByRole("button", { name: "Salva le modifiche" }).click();
+    await expect(page.getByRole("button", { name: "Salva le modifiche" })).toBeDisabled();
+
+    // La pagina dei team resta, senza le schede delle ore, e il menu ci porta direttamente.
+    await page.goto("/time/team");
+    await expect(page.getByRole("heading", { name: "Team e capacità", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: team })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Report", exact: true })).toHaveCount(0);
+    await expect(nav.getByRole("link", { name: "Team e capacità", exact: true })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Timesheet", exact: true })).toHaveCount(0);
+    await page.goto("/time");
+    await expect(page.getByRole("heading", { name: "Modulo spento", level: 1 })).toBeVisible();
+
+    // Sul lavoro non si registrano ore: né dalla scheda, né da «Il mio lavoro», né da «Da fare».
+    await page.goto(`/e/${story.key}`);
+    await expect(page.getByRole("heading", { name: story.title })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Registra ore" })).toHaveCount(0);
+    await expect(page.getByText("Ore lavorate", { exact: true })).toHaveCount(0);
+    await page.goto("/delivery/my-work");
+    const mine = page.getByRole("listitem").filter({ hasText: story.key });
+    await expect(mine).toBeVisible();
+    await expect(mine.getByRole("button")).toHaveCount(0);
+    await page.goto("/todo");
+    await expect(page.getByRole("link", { name: story.title }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: new RegExp(`timer.*${story.key}`, "i") })).toHaveCount(0);
+  } finally {
+    await call(page.request, "PUT", "/api/v1/tenant/modules", { modules: { timesheet: true } });
+  }
+  await page.goto("/time");
+  await expect(page.getByRole("heading", { name: "Timesheet", level: 1 })).toBeVisible();
 });
 
 test("il revisore ha il menu ridotto ai moduli di controllo", async ({ page }) => {

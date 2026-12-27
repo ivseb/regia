@@ -280,6 +280,7 @@ const ORDER: string[] = [
 function JumpBar({ data, hasToday }: { data: Todo; hasToday: boolean }) {
   const t = useT();
   const c = data.counts;
+  const hoursOn = moduleOn(useMe().data, "timesheet");
   // La revisione degli accessi sta a parte: il conteggio «N cose aspettano te» (/todo/count) non la comprende.
   const access = useQuery({ queryKey: ["access", "mine"], queryFn: accessApi.mine, staleTime: 30_000 });
   const accessN = (access.data?.items ?? []).filter((i) => i.decision === "pending").length;
@@ -288,7 +289,7 @@ function JumpBar({ data, hasToday }: { data: Todo; hasToday: boolean }) {
     { id: SECTION_ID.reviews, label: t("todo.jumpTo.reviews"), n: c.reviews },
     { id: SECTION_ID.verify, label: t("todo.jumpTo.verify"), n: c.verifications },
     { id: SECTION_ID.impacts, label: t("todo.jumpTo.impacts"), n: c.impacts },
-    { id: SECTION_ID.time, label: t("todo.jumpTo.time"), n: c.time + c.reports },
+    { id: SECTION_ID.time, label: t(hoursOn ? "todo.jumpTo.time" : "todo.jumpTo.reports"), n: c.time + c.reports },
     { id: SECTION_ID.mentions, label: t("todo.jumpTo.mentions"), n: c.mentions },
     { id: SECTION_ID.config, label: t("todo.jumpTo.config"), n: c.config_changes },
     // Le sezioni aggiunte, nell'ordine della pagina.
@@ -1146,6 +1147,7 @@ function ImpactCard({ i }: { i: TodoImpact }) {
 function TimeAndReports({ weeks, reports }: { weeks: TodoWeek[]; reports: TodoReport[] }) {
   const t = useT();
   const refresh = useRefreshTodo();
+  const hoursOn = moduleOn(useMe().data, "timesheet");
   const [note, setNote] = useState("");
   // Dopo «Invia» la riga sparisce: resta scritto a chi è andata la settimana, con «Annulla» (ritira l'invio).
   const [sent, setSent] = useState<{ week: string; who: string } | null>(null);
@@ -1168,10 +1170,10 @@ function TimeAndReports({ weeks, reports }: { weeks: TodoWeek[]; reports: TodoRe
   return (
     <Section
       id={SECTION_ID.time}
-      title={t("todo.sec.time")}
+      title={t(hoursOn ? "todo.sec.time" : "todo.sec.reports")}
       count={weeks.length + reports.length}
       keep={!!note || !!sent}
-      hint={t("todo.hint.time")}
+      hint={t(hoursOn ? "todo.hint.time" : "todo.hint.reports")}
     >
       <li className="list-none" role="status">
         {note && <span className="text-ok">{note}</span>}
@@ -1549,18 +1551,21 @@ function Today({ items, loading }: { items: MyItem[]; loading: boolean }) {
   const qc = useQueryClient();
   const me = useMe();
   const member = me.data?.active_tenant?.member_id ?? "";
+  // A timesheet spento si vede il lavoro di oggi, senza cronometro né totale delle ore.
+  const hoursOn = moduleOn(me.data, "timesheet");
   const week = mondayOf();
   const today = isoDay(new Date());
   const ts = useQuery({
     queryKey: ["tempo", "timesheet", "oggi", week],
     queryFn: () => tempoApi.timesheet(week),
     staleTime: 15_000,
+    enabled: hoursOn,
   });
-  const [timer, setTimer] = useState<Timer | null>(() => (member ? readTimer(member) : null));
+  const [timer, setTimer] = useState<Timer | null>(() => (member && hoursOn ? readTimer(member) : null));
   const [, tick] = useState(0);
   useEffect(() => {
-    if (member) setTimer(readTimer(member));
-  }, [member]);
+    if (member) setTimer(hoursOn ? readTimer(member) : null);
+  }, [member, hoursOn]);
   useEffect(() => {
     if (!timer) return;
     const id = window.setInterval(() => tick((n) => n + 1), 15_000);
@@ -1623,24 +1628,26 @@ function Today({ items, loading }: { items: MyItem[]; loading: boolean }) {
       <h2 id={`${SECTION_ID.today}-t`} className="label m-0 border-b border-hair py-1">
         {t("todo.stuckOnes.workTitle")}
       </h2>
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2" aria-live="polite">
-        {day && (day.capacity > 0 || day.total > 0) && (
-          <p className="m-0 text-[15px] font-semibold tabular" data-testid="today-total">
-            {day.capacity > 0
-              ? t("todo.today.total", { time: totalText(day.total), capacity: totalText(day.capacity) })
-              : t("todo.recorded", { time: totalText(day.total) })}
-          </p>
-        )}
-        {canSubmit && (
-          <button className="btn" disabled={submit.isPending} onClick={() => submit.mutate()}>
-            {t("todo.today.submit")}
-          </button>
-        )}
-        {sheet && sheet.status === "submitted" && (
-          <span className="text-[12.5px] text-muted">{t("todo.today.submitted")}</span>
-        )}
-        {note && <span className="text-[12.5px] text-ok">{note}</span>}
-      </div>
+      {hoursOn && (
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2" aria-live="polite">
+          {day && (day.capacity > 0 || day.total > 0) && (
+            <p className="m-0 text-[15px] font-semibold tabular" data-testid="today-total">
+              {day.capacity > 0
+                ? t("todo.today.total", { time: totalText(day.total), capacity: totalText(day.capacity) })
+                : t("todo.recorded", { time: totalText(day.total) })}
+            </p>
+          )}
+          {canSubmit && (
+            <button className="btn" disabled={submit.isPending} onClick={() => submit.mutate()}>
+              {t("todo.today.submit")}
+            </button>
+          )}
+          {sheet && sheet.status === "submitted" && (
+            <span className="text-[12.5px] text-muted">{t("todo.today.submitted")}</span>
+          )}
+          {note && <span className="text-[12.5px] text-ok">{note}</span>}
+        </div>
+      )}
       <ErrorNote error={log.error ?? submit.error} />
       {timer && (
         <div className="flex flex-wrap items-center gap-3 border border-accent px-3 py-2" role="status">
@@ -1658,7 +1665,7 @@ function Today({ items, loading }: { items: MyItem[]; loading: boolean }) {
       <ul className="m-0 flex list-none flex-col p-0">
         {shown.map((it) => {
           const running = timer?.key === it.key;
-          const loggable = WORK_TYPES.includes(it.type);
+          const loggable = hoursOn && WORK_TYPES.includes(it.type);
           const overdue = it.due != null && it.due < today;
           return (
             <li key={it.id} className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border-b border-hair py-2">

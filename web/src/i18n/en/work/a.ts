@@ -324,8 +324,8 @@ export default {
   },
   "work.mywork.goToProjects": 'Go to "From your projects"',
   "work.mywork.fromProjects": "From your projects",
-  "work.mywork.fromProjectsHint":
-    "Work packages and plan activities of projects your team works on: log hours here or from the timesheet.",
+  "work.mywork.fromProjectsHint": "Work packages and plan activities of projects your team works on.",
+  "work.mywork.fromProjectsHours": "Log hours here or from the timesheet.",
   "work.mywork.hoursOn": "Hours on {key}",
   "work.newrequest.path": "demand / new",
   "work.newrequest.title": "Title",

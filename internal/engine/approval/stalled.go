@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/modules"
 )
 
 // Approvazioni ferme: l'elenco per chi amministra.
@@ -69,6 +70,10 @@ func (s *Service) Open(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Op
 	if err != nil {
 		return nil, err
 	}
+	off, err := modules.Off(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
 	// SQL testuale: la query incolla i frammenti condivisi approverLabelSQL e candidatesSQL, riscrivendo il
 	// parametro del passo (inner), e sqlc non compone frammenti a runtime.
 	rows, err := tx.Query(ctx, `
@@ -117,6 +122,10 @@ func (s *Service) Open(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Op
 			&policyID, &policyStage, &typeKey); err != nil {
 			return nil, err
 		}
+		// A timesheet spento la settimana non si apre: aspetta che si riaccenda.
+		if it.TimesheetMember != nil && off[modules.Timesheet] {
+			continue
+		}
 		if !CanAdministerIn(scope, actor, policyID, policyStage, it.Subject, typeKey) {
 			continue
 		}
@@ -133,8 +142,12 @@ func (s *Service) Open(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Op
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	return urgentFirst(out), nil
+}
+
+// urgentFirst porta avanti le richieste che nessuno può decidere, poi le scadute, senza perdere l'ordine per data.
+func urgentFirst(out []OpenItem) []OpenItem {
 	rank := map[string]int{StuckNobody: 0, StuckOverdue: 1, StuckWaiting: 2}
-	// L'ordine per data c'è già: basta portare avanti le ferme, senza perderlo.
 	sorted := make([]OpenItem, 0, len(out))
 	for r := 0; r <= 2; r++ {
 		for _, it := range out {
@@ -143,5 +156,5 @@ func (s *Service) Open(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Op
 			}
 		}
 	}
-	return sorted, nil
+	return sorted
 }

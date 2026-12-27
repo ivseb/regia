@@ -31,3 +31,12 @@ test("lo strumento dei test si collega finché serve ai test o a DevSecOps, gli 
         assert.equal(pathOn(m, `/settings/integrations/${other}`), devsecops, `${other}: ${on}`);
     }
 });
+
+test("a timesheet spento spariscono le pagine delle ore, non quella dei team", () => {
+  const off = me({ work: true, timesheet: false });
+  assert.equal(pathOn(off, "/time"), false);
+  assert.equal(pathOn(off, "/time/report"), false);
+  assert.equal(pathOn(off, "/time/team"), true);
+  assert.equal(pathOn(off, "/delivery/board"), true);
+  assert.equal(pathOn(me({ work: false, timesheet: false }), "/time/team"), false);
+});

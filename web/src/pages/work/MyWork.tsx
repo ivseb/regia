@@ -5,7 +5,8 @@
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { PageHeader } from "../../shell";
+import { moduleOn } from "../../modules";
+import { PageHeader, useMe } from "../../shell";
 import { ElementTitle, ErrorNote, date } from "../../components/ui";
 import { COLOR_DOT } from "../../components/fields";
 import { TimeLogForm, TypeMark, Dialog } from "../../components/work-ui";
@@ -33,6 +34,7 @@ export function MyWork() {
   const workTypes = useWorkTypes();
   const stateName = useStateName();
   const mine = useQuery({ queryKey: ["work", "me"], queryFn: workApi.mine });
+  const hoursOn = moduleOn(useMe().data, "timesheet");
   const [logFor, setLogFor] = useState<{ key: string } | null>(null);
   const [showDone, setShowDone] = useState(false);
   const [filter, setFilter] = useState("");
@@ -169,7 +171,7 @@ export function MyWork() {
                         )}
                         {it.due && <span className="tabular">{t("work.mywork.dueBy", { date: date(it.due) })}</span>}
                         <span>{tn.name(it.type, it.type_name)}</span>
-                        {(workTypes.isWork(it.type) || PLAN.has(it.type)) && it.category !== "done" && (
+                        {hoursOn && (workTypes.isWork(it.type) || PLAN.has(it.type)) && it.category !== "done" && (
                           <button
                             className="touch-44 inline-flex min-h-6 min-w-6 items-center justify-center px-1 text-accent underline"
                             onClick={() => setLogFor(it)}
@@ -210,7 +212,10 @@ export function MyWork() {
             className="flex scroll-mt-16 flex-col gap-2"
           >
             <h2 className="m-0 border-b-2 border-rule pb-1.5 text-[15px] font-bold">{t("work.mywork.fromProjects")}</h2>
-            <p className="m-0 text-[12.5px] text-muted">{t("work.mywork.fromProjectsHint")}</p>
+            <p className="m-0 text-[12.5px] text-muted">
+              {t("work.mywork.fromProjectsHint")}
+              {hoursOn && <> {t("work.mywork.fromProjectsHours")}</>}
+            </p>
             <ul className="m-0 flex list-none flex-col p-0">
               {plan.map((it) => (
                 <li
@@ -231,12 +236,14 @@ export function MyWork() {
                       {it.project_title}
                     </Link>
                     <span>{it.state ? stateName(it.state) : "—"}</span>
-                    <button
-                      className="touch-44 inline-flex min-h-6 min-w-6 items-center justify-center px-1 text-accent underline"
-                      onClick={() => setLogFor({ key: it.key })}
-                    >
-                      {t("work.mywork.hours")}
-                    </button>
+                    {hoursOn && (
+                      <button
+                        className="touch-44 inline-flex min-h-6 min-w-6 items-center justify-center px-1 text-accent underline"
+                        onClick={() => setLogFor({ key: it.key })}
+                      >
+                        {t("work.mywork.hours")}
+                      </button>
+                    )}
                   </span>
                 </li>
               ))}

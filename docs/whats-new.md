@@ -2,6 +2,10 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 27 dicembre 2026 · Il timesheet si può spegnere da solo
+
+Chi segna le ore in un altro strumento, o non ha ancora deciso come farlo, spegne **Timesheet** in **Configurazione → Moduli** e continua a usare board, team e progetti. Spariscono «Registra ore», le settimane da inviare o approvare, il report e i grafici sulle ore. Le ore già registrate si conservano e tornano se lo si riaccende. Leggi [Amministrazione](guide/11-administration.md).
+
 ## 26 dicembre 2026 · Architettura si apre su una mappa e ogni applicazione ha una pagina sola
 
 **Architettura** si apre sulla mappa: un riquadro per ogni asset logico, dentro le applicazioni, le linee fra chi parla con chi. Un clic dice che cosa fa un'applicazione, con che tecnologie gira, chi ne risponde e chi ne risentirebbe se si fermasse. L'elenco si filtra per ciò che conta: critiche, aperte a Internet, senza responsabile, con il supporto finito. Le pagine che servono di rado stanno in **Altre viste**.

@@ -17,6 +17,7 @@ import (
 	"regia/internal/modules/work"
 	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
+	"regia/internal/platform/modules"
 )
 
 type createIn struct {
@@ -183,9 +184,21 @@ type timeIn struct {
 	Note     string `json:"note"`
 }
 
+// timesheetOn rifiuta le ore quando l'organizzazione ha spento il timesheet, come fanno le sue API.
+func timesheetOn(ctx context.Context, tx pgx.Tx) error {
+	off, err := modules.AllOff(ctx, tx, modules.Timesheet)
+	if err == nil && off {
+		return bad("il timesheet è spento in questa organizzazione: le ore non si registrano")
+	}
+	return err
+}
+
 func prepareTime(ctx context.Context, s *Services, tx pgx.Tx, env Env, in json.RawMessage) (*Result, error) {
 	var x timeIn
 	if err := decode(in, &x); err != nil {
+		return nil, err
+	}
+	if err := timesheetOn(ctx, tx); err != nil {
 		return nil, err
 	}
 	x.Duration, x.Date, x.Note = strings.TrimSpace(x.Duration), strings.TrimSpace(x.Date), strings.TrimSpace(x.Note)
@@ -216,7 +229,10 @@ func applyTime(ctx context.Context, s *Services, env Env, in json.RawMessage) (*
 	}
 	var id string
 	err := s.DB.InTenant(ctx, env.TenantID, db.TenantOpts{Member: env.Actor.MemberID}, func(tx pgx.Tx) error {
-		var err error
+		err := timesheetOn(ctx, tx)
+		if err != nil {
+			return err
+		}
 		id, err = s.Work.LogTime(ctx, tx, env.Actor, x.Element, work.TimeInput{Duration: x.Duration, Date: x.Date, Text: x.Note})
 		return err
 	})

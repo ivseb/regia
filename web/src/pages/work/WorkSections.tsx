@@ -2,6 +2,8 @@
 // l'avanzamento su richiesta, impatto ed epic; assegnatario, sprint e ore per story, task e
 // bug. Ogni blocco si mostra solo per i tipi a cui serve.
 import { EntitySelect } from "../../components/select";
+import { moduleOn } from "../../modules";
+import { useMe } from "../../shell";
 import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -62,6 +64,7 @@ export function WorkSidebar({
   const el = detail.element;
   const key = el.key || el.id;
   const workTypes = useWorkTypes();
+  const hoursOn = moduleOn(useMe().data, "timesheet");
   // Progetti: sulle attività e sui work package si registrano le ore (gli epic li mostra la scheda «Dettagli»).
   const planItem = el.type === "work_package" || el.type === "plan_activity";
   if (!["business_request", "impact"].includes(el.type) && !workTypes.isWork(el.type) && !planItem) return null;
@@ -74,7 +77,9 @@ export function WorkSidebar({
           open={!["business_request", "impact"].includes(el.type) && !narrow}
         />
       )}
-      {part !== "lavoro" && (workTypes.isWork(el.type) || planItem) && <TimeBlock refKey={key} open={!narrow} />}
+      {hoursOn && part !== "lavoro" && (workTypes.isWork(el.type) || planItem) && (
+        <TimeBlock refKey={key} open={!narrow} />
+      )}
     </>
   );
 }

@@ -5,7 +5,7 @@ export default {
   "work.backlog.title": "Backlog e sprint",
   "work.backlog.noSpace": "Nessuno spazio di delivery",
   "work.backlog.noSpaceText":
-    "Uno spazio raccoglie il lavoro di un team: backlog, sprint e board. Si crea dalla pagina Team (Timesheet → Team).",
+    "Uno spazio raccoglie il lavoro di un team: backlog, sprint e board. Si crea dalla pagina Team e capacità.",
   "work.backlog.goTeams": "Vai ai team",
   "work.backlog.name": "Backlog",
   "work.backlog.newItem": "Nuovo elemento",
@@ -184,7 +184,7 @@ export default {
   "work.board.teamsTitle": "Board dei team",
   "work.board.noSpace": "Nessuno spazio di delivery",
   "work.board.noSpaceText":
-    "Uno spazio raccoglie il lavoro di un team: board, backlog e sprint. Si crea dalla pagina Team (Timesheet → Team), nasce con il team, oppure da solo quando un team accetta l'impatto di una richiesta.",
+    "Uno spazio raccoglie il lavoro di un team: board, backlog e sprint. Si crea dalla pagina Team e capacità, nasce con il team, oppure da solo quando un team accetta l'impatto di una richiesta.",
   "work.board.goTeams": "Vai ai team",
   "work.board.overWip": "oltre il limite WIP",
   "work.board.columns": "Colonne",

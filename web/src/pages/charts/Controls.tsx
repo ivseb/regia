@@ -22,7 +22,7 @@ const MODULE: Record<ChartSource, ModuleKey> = {
   requests: "demand",
   projects: "projects",
   releases: "devsecops",
-  hours: "work",
+  hours: "timesheet",
   vulnerabilities: "devsecops",
 };
 
