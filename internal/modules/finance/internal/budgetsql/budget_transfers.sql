@@ -27,7 +27,7 @@ order by t.created_at desc limit 500;
 
 -- name: LockTransferLine :one
 -- La riga deve stare in una versione approvata corrente (non una previsione); disponibile = effettivo meno le uscite in attesa.
-select b.element_id, b.fiscal_year_id, b.status, b.kind,
+select b.id, b.allocation_id, b.element_id, b.fiscal_year_id, b.status, b.kind,
   (l.amount_cents
     + coalesce((select sum(t.amount_cents) from budget_transfers t where t.to_line_id = l.id and t.status = 'approved'), 0)
     - coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status in ('approved','pending')), 0))::bigint as available
@@ -39,6 +39,9 @@ values (app_tenant(), $1, $2, $3, $4, $5, 'pending', $6);
 
 -- name: SetBudgetTransferApproval :exec
 update budget_transfers set approval_request_id = $2 where id = $1;
+
+-- name: BudgetTransferLines :one
+select from_line_id::text as from_line, to_line_id::text as to_line, amount_cents from budget_transfers where id = $1 and from_line_id is not null and to_line_id is not null;
 
 -- name: DecideBudgetTransfer :exec
 update budget_transfers set status = $2, decided_by = $3, decided_at = now(), decision_note = $4 where id = $1;

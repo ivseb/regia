@@ -23,6 +23,23 @@ func (q *Queries) BudgetTransferElement(ctx context.Context, id string) (string,
 	return element_id, err
 }
 
+const budgetTransferLines = `-- name: BudgetTransferLines :one
+select from_line_id::text as from_line, to_line_id::text as to_line, amount_cents from budget_transfers where id = $1 and from_line_id is not null and to_line_id is not null
+`
+
+type BudgetTransferLinesRow struct {
+	FromLine    string
+	ToLine      string
+	AmountCents int64
+}
+
+func (q *Queries) BudgetTransferLines(ctx context.Context, id string) (BudgetTransferLinesRow, error) {
+	row := q.db.QueryRow(ctx, budgetTransferLines, id)
+	var i BudgetTransferLinesRow
+	err := row.Scan(&i.FromLine, &i.ToLine, &i.AmountCents)
+	return i, err
+}
+
 const cancelAllocationTransfers = `-- name: CancelAllocationTransfers :many
 update allocation_transfers set status = 'cancelled', decided_by = $2, decided_at = now(), decision_note = $3
 where approval_request_id = $1 and status = 'pending' returning id
@@ -223,7 +240,7 @@ func (q *Queries) ListBudgetTransfers(ctx context.Context, fiscalYearID string) 
 }
 
 const lockTransferLine = `-- name: LockTransferLine :one
-select b.element_id, b.fiscal_year_id, b.status, b.kind,
+select b.id, b.allocation_id, b.element_id, b.fiscal_year_id, b.status, b.kind,
   (l.amount_cents
     + coalesce((select sum(t.amount_cents) from budget_transfers t where t.to_line_id = l.id and t.status = 'approved'), 0)
     - coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status in ('approved','pending')), 0))::bigint as available
@@ -231,6 +248,8 @@ from budget_lines l join budgets b on b.tenant_id = l.tenant_id and b.id = l.bud
 `
 
 type LockTransferLineRow struct {
+	ID           string
+	AllocationID *string
 	ElementID    string
 	FiscalYearID string
 	Status       string
@@ -243,6 +262,8 @@ func (q *Queries) LockTransferLine(ctx context.Context, id string) (LockTransfer
 	row := q.db.QueryRow(ctx, lockTransferLine, id)
 	var i LockTransferLineRow
 	err := row.Scan(
+		&i.ID,
+		&i.AllocationID,
 		&i.ElementID,
 		&i.FiscalYearID,
 		&i.Status,

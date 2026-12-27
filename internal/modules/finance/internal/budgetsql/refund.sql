@@ -45,8 +45,13 @@ order by b.fiscal_year_id, b.kind = 'forecast', b.version desc;
 -- name: RestoreBudget :exec
 update budgets set status = 'approved' where id = $1;
 
+-- Che cosa aspetta una decisione sui soldi di un lavoro: il suo budget e gli spostamenti che ne toccano le voci.
 -- name: SubmittedRequests :many
-select approval_request_id::text as id from budgets where element_id = sqlc.arg(element_id)::uuid and status = 'submitted' and approval_request_id is not null;
+select b.approval_request_id::text as id from budgets b where b.element_id = sqlc.arg(element_id)::uuid and b.status = 'submitted' and b.approval_request_id is not null
+union
+select t.approval_request_id::text from budget_transfers t join budget_lines l on l.tenant_id = t.tenant_id and l.id in (t.from_line_id, t.to_line_id)
+join budgets b on b.tenant_id = l.tenant_id and b.id = l.budget_id
+where b.element_id = sqlc.arg(element_id)::uuid and t.status = 'pending' and t.approval_request_id is not null;
 
 -- Le aree che pagano i lavori che si chiudono: quanto era approvato, area per area, nei periodi ancora aperti.
 -- name: AreaBudgetsOf :many

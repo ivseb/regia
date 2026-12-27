@@ -69,8 +69,8 @@ type TransferInput struct {
 
 // lineInfo: la riga deve stare in una versione approvata corrente (non una previsione).
 type lineInfo struct {
-	elementID, fyID, status, kind string
-	available                     int64 // effettivo meno i trasferimenti in uscita in attesa
+	budgetID, area, elementID, fyID, status, kind string
+	available                                     int64 // effettivo meno i trasferimenti in uscita in attesa
 }
 
 func lineOf(ctx context.Context, tx pgx.Tx, id string) (*lineInfo, error) {
@@ -78,7 +78,7 @@ func lineOf(ctx context.Context, tx pgx.Tx, id string) (*lineInfo, error) {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
-	return &lineInfo{elementID: row.ElementID, fyID: row.FiscalYearID, status: row.Status, kind: row.Kind, available: row.Available}, err
+	return &lineInfo{budgetID: row.ID, area: sqlval.Deref(row.AllocationID), elementID: row.ElementID, fyID: row.FiscalYearID, status: row.Status, kind: row.Kind, available: row.Available}, err
 }
 
 // CreateTransfer sposta budget da una riga a un'altra (anche di un altro progetto) dello
@@ -100,6 +100,9 @@ func (s *Service) CreateTransfer(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	from, to, err := transferLines(ctx, tx, in)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.areaPays(ctx, tx, from, to, in.AmountCents); err != nil {
 		return nil, err
 	}
 	el, err := s.eng.Get(ctx, tx, actor, from.elementID)
@@ -137,6 +140,14 @@ func (s *Service) CreateTransfer(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		}
 	}
 	return s.transfer(ctx, tx, id)
+}
+
+// areaPays controlla che l'area che paga il lavoro di arrivo abbia i soldi, quando non è la stessa che paga quello di partenza.
+func (s *Service) areaPays(ctx context.Context, tx pgx.Tx, from, to *lineInfo, amount int64) error {
+	if to.area == "" || to.area == from.area {
+		return nil
+	}
+	return s.commitCheckWith(ctx, tx, to.budgetID, to.area, amount)
 }
 
 // transferLines legge le due righe di un trasferimento e controlla che siano approvate, dello stesso esercizio e che la
@@ -184,6 +195,21 @@ func (s *Service) decideTransfer(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		status = "approved"
 	}
 	q := budgetsql.New(tx)
+	if t, err := q.BudgetTransferLines(ctx, id); err == nil && status == "approved" {
+		from, err := lineOf(ctx, tx, t.FromLine)
+		if err != nil {
+			return err
+		}
+		to, err := lineOf(ctx, tx, t.ToLine)
+		if err != nil {
+			return err
+		}
+		if err := s.areaPays(ctx, tx, from, to, t.AmountCents); err != nil { // da quando è stato chiesto l'area può averli dati ad altri
+			return err
+		}
+	} else if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
 	if err := q.DecideBudgetTransfer(ctx, budgetsql.DecideBudgetTransferParams{ID: id, Status: status, DecidedBy: sqlval.OptionalString(actor.MemberID),
 		DecisionNote: sqlval.OptionalString(note)}); err != nil {
 		return err

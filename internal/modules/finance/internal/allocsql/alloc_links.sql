@@ -20,7 +20,9 @@ select
 	          where b.allocation_id = sqlc.arg(allocation_id) and b.status = 'approved' and b.kind <> 'forecast' and b.id <> sqlc.arg(budget_id)
 	            and not exists (select 1 from budgets me where me.id = sqlc.arg(budget_id) and me.element_id = b.element_id and me.fiscal_year_id = b.fiscal_year_id)
 	            and (l.period is null or (l.period >= date_trunc('month', sqlc.arg(period_start)::date)::date and l.period <= sqlc.arg(period_end)::date))), 0)::bigint as others,
-	coalesce((select sum(l.amount_cents) from budget_lines l where l.budget_id = sqlc.arg(budget_id)
+	coalesce((select sum(l.amount_cents
+	+ coalesce((select sum(t.amount_cents) from budget_transfers t where t.to_line_id = l.id and t.status = 'approved'), 0)
+	- coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'approved'), 0)) from budget_lines l where l.budget_id = sqlc.arg(budget_id)
 	          and (l.period is null or (l.period >= date_trunc('month', sqlc.arg(period_start)::date)::date and l.period <= sqlc.arg(period_end)::date))), 0)::bigint as mine;
 
 -- name: BudgetForCommit :one

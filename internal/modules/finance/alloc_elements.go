@@ -39,6 +39,11 @@ func withFinance(ctx context.Context, tx pgx.Tx, fn func() error) error {
 // attinge, insieme agli altri budget approvati sullo stesso nodo. Chiamata all'invio e
 // all'approvazione, con il periodo bloccato.
 func (s *Service) commitCheck(ctx context.Context, tx pgx.Tx, budgetID, allocID string) error {
+	return s.commitCheckWith(ctx, tx, budgetID, allocID, 0)
+}
+
+// commitCheckWith è commitCheck per un budget che sta per crescere di extra.
+func (s *Service) commitCheckWith(ctx context.Context, tx pgx.Tx, budgetID, allocID string, extra int64) error {
 	return withFinance(ctx, tx, func() error {
 		q := allocsql.New(tx)
 		head, err := q.AllocationForCommit(ctx, allocsql.AllocationForCommitParams{AllocationID: allocID, HiddenLabel: engine.ConfLabel(ctx)})
@@ -63,7 +68,7 @@ func (s *Service) commitCheck(ctx context.Context, tx pgx.Tx, budgetID, allocID 
 		if err != nil {
 			return err
 		}
-		others, mine := sums.Others, sums.Mine
+		others, mine := sums.Others, sums.Mine+extra
 		b, err := q.BudgetForCommit(ctx, budgetID)
 		if err != nil {
 			return err

@@ -103,3 +103,31 @@ func TestClosedProjectFreesTheAreaMoney(t *testing.T) {
 		t.Fatalf("Sviluppo riha tutti i suoi soldi: %v", n)
 	}
 }
+
+// I soldi spostati verso un lavoro pagato da un'altra area li deve avere quell'area.
+func TestMovingMoneyChecksTheReceivingArea(t *testing.T) {
+	e := newBudgetEnv(t, "brem")
+	period, ids := e.baseTree() // Sviluppo 150.000 €, Infrastruttura 100.000 €
+	line := func(title, node string, cents int64) string {
+		t.Helper()
+		key, _ := e.approvedOnArea(title, node, cents)
+		for _, it := range e.fin.do("GET", "/api/v1/finance/budgets?element="+key, nil, http.StatusOK)["items"].([]any) {
+			b := e.fin.do("GET", "/api/v1/finance/budgets/"+it.(map[string]any)["id"].(string), nil, http.StatusOK)
+			return b["lines"].([]any)[0].(map[string]any)["id"].(string)
+		}
+		t.Fatal("manca il budget")
+		return ""
+	}
+	from, to := line("App per i clienti", ids["dev"], 12_000_000), line("Rinnovo dei server", ids["inf"], 9_500_000)
+	move := func(cents int64, status int) map[string]any {
+		t.Helper()
+		return e.fin.do("POST", "/api/v1/finance/transfers", map[string]any{"from_line_id": from, "to_line_id": to, "amount_cents": cents, "reason": "Prova"}, status)
+	}
+	if r := move(600_000, http.StatusUnprocessableEntity); r["code"] != "validation.finance.budget_exceeds_allocation" {
+		t.Fatalf("Infrastruttura ha solo 5.000 € liberi: %v", r)
+	}
+	move(500_000, http.StatusCreated)
+	if n := e.nodeOf(period, "Infrastruttura"); i64(n["approved_cents"]) != 10_000_000 {
+		t.Fatalf("Infrastruttura paga i soldi arrivati: %v", n)
+	}
+}

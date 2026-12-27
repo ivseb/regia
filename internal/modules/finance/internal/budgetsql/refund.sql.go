@@ -285,9 +285,14 @@ func (q *Queries) RestoreBudget(ctx context.Context, id string) error {
 }
 
 const submittedRequests = `-- name: SubmittedRequests :many
-select approval_request_id::text as id from budgets where element_id = $1::uuid and status = 'submitted' and approval_request_id is not null
+select b.approval_request_id::text as id from budgets b where b.element_id = $1::uuid and b.status = 'submitted' and b.approval_request_id is not null
+union
+select t.approval_request_id::text from budget_transfers t join budget_lines l on l.tenant_id = t.tenant_id and l.id in (t.from_line_id, t.to_line_id)
+join budgets b on b.tenant_id = l.tenant_id and b.id = l.budget_id
+where b.element_id = $1::uuid and t.status = 'pending' and t.approval_request_id is not null
 `
 
+// Che cosa aspetta una decisione sui soldi di un lavoro: il suo budget e gli spostamenti che ne toccano le voci.
 func (q *Queries) SubmittedRequests(ctx context.Context, elementID string) ([]string, error) {
 	rows, err := q.db.Query(ctx, submittedRequests, elementID)
 	if err != nil {
