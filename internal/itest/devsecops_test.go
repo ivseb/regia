@@ -363,10 +363,14 @@ func TestDevsecops(t *testing.T) {
 	}
 
 	// --- Panoramica: la critica DORA in testa, gli ultimi rilasci.
-	o := reader.do("GET", "/api/v1/devsecops/overview", nil, http.StatusOK)
+	o := admin.do("GET", "/api/v1/devsecops/overview", nil, http.StatusOK)
 	crit := list(o["critical"])
 	if len(crit) != 2 || obj(crit[0])["supports_critical_function"] != true || len(list(o["releases"])) != 4 || num(obj(list(o["assets"])[0])["critical"]) != 2 {
 		t.Fatalf("panoramica: %v", o)
+	}
+	// A chi non legge le vulnerabilità restano i conteggi, senza l'elenco.
+	if o := reader.do("GET", "/api/v1/devsecops/overview", nil, http.StatusOK); len(list(o["critical"])) != 0 || num(obj(list(o["assets"])[0])["critical"]) != 2 {
+		t.Fatalf("panoramica di un lettore: %v", o)
 	}
 
 	// --- Configurazione: associazione manuale (prevale sulla pipeline), ambiente, impostazioni, change.
