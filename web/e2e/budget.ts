@@ -2,8 +2,8 @@
 // Approvazione solo con il budget approvato. La finanza (admin) prepara e
 // invia una versione da 10.000 €, lo sponsor (Marta Ferri, sponsor delle richieste di newRequest) la
 // approva. Non spegne il controllo: lo soddisfa.
-import { expect } from "@playwright/test";
-import { apiAs, call } from "./fixtures";
+import { expect, type Page } from "@playwright/test";
+import { apiAs, call, scegli } from "./fixtures";
 
 type Overview = { fiscal_years: { id: string; status: string }[]; categories: { id: string; code: string }[] };
 
@@ -44,4 +44,15 @@ export async function budgetApprovato(playwright: Parameters<typeof apiAs>[0], b
   const done = await call<{ status: string }>(admin.req, "GET", `/api/v1/finance/budgets/${b.id}`);
   expect(done.status, `budget di ${key}`).toBe("approved");
   await admin.req.dispose();
+}
+
+/** Il modulo del budget di una richiesta in un esercizio: se l'esercizio proposto è quello, è già aperto. */
+export async function openNewBudget(page: Page, key: string, fyName: string) {
+  await page.goto(`/finance?request=${key}`);
+  await scegli(page.getByRole("combobox", { name: "Esercizio", exact: true }), new RegExp(fyName));
+  const form = page.getByTestId("nuovo-budget");
+  const start = page.getByRole("button", { name: "Nuovo budget" });
+  await expect(form.or(start).first()).toBeVisible();
+  if (await start.isVisible()) await start.click();
+  await expect(form).toBeVisible();
 }

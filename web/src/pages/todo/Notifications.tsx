@@ -529,6 +529,16 @@ export function Describe({ n }: { n: Notification }) {
     case "budget":
       // «Chiedi il budget alla finanza» (internal/api/todo_budget.go).
       if (ev === "budget_requested") return <Rich k="budget.notif.requested" slots={{ actor, key }} />;
+      if (ev === "area_assigned")
+        return (
+          <>
+            {tr("budgetAreas.notif.assigned", {
+              area: str(p.node),
+              period: str(p.period),
+              amount: moneyText(p.amount_cents),
+            })}
+          </>
+        );
       if (ev === "budget_reduced")
         return (
           <>
@@ -999,8 +1009,8 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
         <Link to="/documents/$key" params={{ key: n.element_key }} className={cls} onClick={() => onOpen(n)}>
           {body}
         </Link>
-      ) : !n.element_key && n.kind === "approval" ? (
-        // Un trasferimento tra due aree: si decide nel budget per area.
+      ) : !n.element_key && (n.kind === "approval" || n.kind === "budget") ? (
+        // Un trasferimento tra due aree, o il budget di un'area: si vedono tra le aree.
         <Link to="/budget" className={cls} onClick={() => onOpen(n)}>
           {body}
         </Link>

@@ -9,6 +9,4 @@ export default {
   "budget.tetti.outcome.rejected": "rejected",
   "budget.tetti.outcome.deferred": "deferred",
   "budget.tetti.outcome.withdrawn": "withdrawn",
-  "budget.tetti.noThreshold":
-    "No threshold configured and no manager above the two areas: the transfer takes effect immediately.",
 } satisfies Translation<typeof it>;

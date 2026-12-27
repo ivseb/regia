@@ -3,6 +3,8 @@
 
 const PIPELINE = "la chiama la pipeline o un sistema collegato, non una persona";
 const SEDUTE = "a schermo le sedute si gestiscono dal calendario degli organi; il comando resta per gli script";
+const AREE =
+  "a schermo il budget si divide tutto insieme (PUT /budget/periods/*/areas); il comando singolo resta per gli script";
 const APPROVA = "chi approva si decide in Configurazione, pagina «Chi approva»";
 
 export const ECCEZIONI: Record<string, string> = {
@@ -36,6 +38,10 @@ export const ECCEZIONI: Record<string, string> = {
   "POST /grc/evidence/automatic": PIPELINE,
 
   // La stessa cosa si fa da un'altra parte.
+  "POST /budget/allocations": AREE,
+  "PUT /budget/allocations/*/amount": AREE,
+  "POST /budget/periods/*/root": AREE,
+  "POST /budget/periods/*/open": AREE,
   "PUT /devsecops/gate/approvers": APPROVA,
   "PUT /devsecops/vuln/config/exception-policy": APPROVA,
   "PUT /requirement-config/exception-policy": APPROVA,

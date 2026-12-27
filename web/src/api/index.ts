@@ -2582,9 +2582,9 @@ export type EndPolicy = "return" | "carry" | "lapse";
 export type BudgetSettings = {
   period_granularity: BudgetGranularity;
   end_policy: EndPolicy;
-  /** null = nessuna soglia: approva sempre il responsabile del nodo comune. */
+  /** null = nessuna soglia: gli spostamenti della finanza valgono subito, per qualunque importo. */
   transfer_threshold_cents: number | null;
-  transfer_body_kind: "investment_committee" | "steering" | "architecture_board" | "cab" | "other";
+  transfer_body_kind: "investment_committee" | "steering" | "architecture_board" | "cab" | "other" | "finance";
   free_allocation: boolean;
   warn_days: number;
 };
@@ -2614,11 +2614,15 @@ export type AllocationNumbers = {
   allocated_cents: number;
   distributed_cents: number;
   reserve_cents: number;
+  /** Budget approvati; `committed_cents` conta in più le spese che nessun budget copre. */
+  approved_cents: number;
   committed_cents: number;
   orders_cents: number;
   spent_cents: number;
   residual_cents: number;
   forecast_cents: number;
+  /** Budget mandati in approvazione e non ancora decisi. */
+  pending_cents: number;
 };
 export type AllocationNode = AllocationNumbers & {
   id: string;
@@ -2640,6 +2644,8 @@ export type AllocationNode = AllocationNumbers & {
   children: number;
   can_allocate: boolean;
   can_edit: boolean;
+  /** Stanziamento di una richiesta riservata che chi guarda non vede. */
+  restricted?: boolean;
   budgets?: NodeBudget[];
 };
 /** Budget di progetto che attinge da un nodo: `committed_cents` è il totale se approvato (non previsione), altrimenti 0. */
@@ -2655,20 +2661,31 @@ export type NodeBudget = {
   restricted?: boolean;
   committed_cents: number;
 };
-export type BudgetTree = { periods: BudgetPeriod[]; period_id?: string; items: AllocationNode[] };
-export type AllocationNodeInput = {
-  period_id: string;
-  parent_id: string;
-  /** Un'unità oppure un elemento. */
-  org_unit_id?: string;
-  element_id?: string;
-  nature?: "capex" | "opex";
-  funding_source_id?: string;
-  cost_category_id?: string;
-  amount_cents: number;
-  note?: string;
-  reason?: string;
+/** Un budget approvato che nessuna area paga ancora. */
+export type UnassignedBudget = {
+  id: string;
+  kind: BudgetKind;
+  version: number;
+  element_key: string;
+  element_title: string;
+  restricted?: boolean;
+  total_cents: number;
 };
+export type BudgetTree = {
+  periods: BudgetPeriod[];
+  period_id?: string;
+  items: AllocationNode[];
+  /** I totali dell'esercizio: solo per chi legge la finanza. */
+  year?: { unassigned_cents: number; unassigned: UnassignedBudget[] } | null;
+};
+/** L'importo di un'area: lo stanziamento se c'è già, altrimenti l'unità. */
+export type AreaAmountInput = {
+  allocation_id: string;
+  org_unit_id: string;
+  amount_cents: number;
+  nature: "" | "capex" | "opex";
+};
+export type AreasResult = { period: BudgetPeriod; notified: string[]; without_manager: string[] };
 export type AllocationMovement = {
   id: string;
   kind: "initial" | "allocate" | "transfer" | "return" | "carry" | "lapse" | "adjust";
@@ -2685,43 +2702,6 @@ export type AllocationMovement = {
   created_at: string;
   /** Stanziato del nodo dopo il movimento. */
   balance_cents: number;
-};
-
-export type DistMode = "equal" | "percent" | "previous" | "requests";
-export type DistTarget = {
-  allocation_id?: string;
-  org_unit_id?: string;
-  element_id?: string;
-  nature?: "capex" | "opex";
-  funding_source_id?: string;
-  percent?: number;
-};
-export type DistInput = { mode: DistMode; total_cents?: number; targets?: DistTarget[]; reason?: string };
-export type DistLine = {
-  allocation_id: string | null;
-  org_unit_id: string | null;
-  element_id: string | null;
-  label: string;
-  new: boolean;
-  current_cents: number;
-  proposed_cents: number;
-  delta_cents: number;
-  committed_cents: number;
-  percent: number;
-  weight_cents?: number;
-  warnings: string[];
-};
-export type DistPreview = {
-  node_id: string;
-  mode: DistMode;
-  total_cents: number;
-  lines: DistLine[];
-  allocated_cents: number;
-  distributed_after: number;
-  reserve_after: number;
-  exceeds_cents: number;
-  warnings: string[];
-  valid: boolean;
 };
 
 export type ClosureLine = {
@@ -2858,9 +2838,12 @@ export const budgetApi = {
       `/budget/fiscal-years/${q(fiscal_year_id)}/periods`,
       granularity ? { granularity } : undefined,
     ),
-  openPeriod: (id: string) => call<BudgetPeriod>("POST", `/budget/periods/${q(id)}/open`),
-  setRoot: (period_id: string, amount_cents: number, reason?: string) =>
-    call<AllocationNode>("POST", `/budget/periods/${q(period_id)}/root`, { amount_cents, reason }),
+  /** Budget dell'anno e importi delle aree insieme; `assign` apre il periodo e avvisa chi guida le aree. */
+  saveAreas: (period_id: string, a: { envelope_cents?: number; areas: AreaAmountInput[]; assign?: boolean }) =>
+    call<AreasResult>("PUT", `/budget/periods/${q(period_id)}/areas`, a),
+  /** Altri soldi per un'area, a chi sta sopra: valgono dopo il suo sì. */
+  askMoney: (allocation_id: string, amount_cents: number, reason: string) =>
+    call<AllocationTransfer>("POST", `/budget/allocations/${q(allocation_id)}/ask`, { amount_cents, reason }),
   closePreview: (period_id: string) => call<ClosurePreview>("GET", `/budget/periods/${q(period_id)}/close-preview`),
   startClosing: (period_id: string) => call<BudgetPeriod>("POST", `/budget/periods/${q(period_id)}/start-closing`),
   closePeriod: (period_id: string, approve_carry = false) =>
@@ -2870,21 +2853,11 @@ export const budgetApi = {
 
   tree: (period_id?: string) => call<BudgetTree>("GET", `/budget/tree?${qs({ period_id })}`),
   node: (id: string) => call<AllocationNode>("GET", `/budget/allocations/${q(id)}`),
-  createNode: (n: AllocationNodeInput) => call<AllocationNode>("POST", "/budget/allocations", n),
   patchNode: (
     id: string,
     p: { end_policy?: EndPolicy | ""; note?: string; archived?: boolean; cost_category_id?: string },
   ) => call<AllocationNode>("PATCH", `/budget/allocations/${q(id)}`, p),
-  /** Modifica in linea: restituisce il nodo e il padre con la nuova riserva (il padre può mancare se non è visibile). */
-  setAmount: (id: string, amount_cents: number, reason?: string) =>
-    call<{ node: AllocationNode; parent: AllocationNode | null }>("PUT", `/budget/allocations/${q(id)}/amount`, {
-      amount_cents,
-      reason,
-    }),
   movements: (id: string) => call<{ items: AllocationMovement[] }>("GET", `/budget/allocations/${q(id)}/movements`),
-  distributePreview: (id: string, d: DistInput) =>
-    call<DistPreview>("POST", `/budget/allocations/${q(id)}/distribute/preview`, d),
-  distribute: (id: string, d: DistInput) => call<DistPreview>("POST", `/budget/allocations/${q(id)}/distribute`, d),
 
   transfers: (period_id?: string) =>
     call<{ items: AllocationTransfer[] }>("GET", `/budget/transfers?${qs({ period_id })}`),
@@ -2892,7 +2865,8 @@ export const budgetApi = {
     from_allocation_id: string;
     to_allocation_id: string;
     amount_cents: number;
-    reason: string;
+    /** Obbligatorio solo se qualcuno deve decidere. */
+    reason?: string;
   }) => call<AllocationTransfer>("POST", "/budget/transfers", t),
   /** Nodi compatibili: per un elemento (id o chiave) e un esercizio, oppure per un budget (`budget_id`). */
   elementAllocations: (f: { element_id?: string; fiscal_year_id?: string; budget_id?: string }) =>

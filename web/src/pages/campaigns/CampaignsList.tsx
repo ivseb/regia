@@ -136,7 +136,7 @@ function NewCampaign({ onDone }: { onDone: () => void }) {
         text={t(none ? "campaign.years.noneText" : "campaign.years.allUsedText")}
         action={
           canCreateYear ? (
-            <Link to="/finance" className="btn no-underline">
+            <Link to="/finance" search={{ tab: "structure" }} className="btn no-underline">
               {t("campaign.years.create")}
             </Link>
           ) : (

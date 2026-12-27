@@ -2,6 +2,7 @@
 // dettaglio, residuo e avviso prima dell'invio, scollegamento con conferma, elenco nel pannello del nodo, 375 px.
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, newRequest, scegli, uniq } from "../fixtures";
+import { openNewBudget } from "../budget";
 
 // Ogni processo pesca da una fascia di anni tutta sua (gli esercizi non si sovrappongono).
 const usedYears = new Set<number>();
@@ -42,11 +43,7 @@ async function setup(req: APIRequestContext) {
 }
 
 async function newBudget(page: import("@playwright/test").Page, s: Awaited<ReturnType<typeof setup>>) {
-  await page.goto("/finance");
-  await scegli(page.getByRole("combobox", { name: "Esercizio", exact: true }), new RegExp(s.fyName));
-  await page.getByRole("button", { name: "Nuovo budget" }).click();
-  // La richiesta si sceglie per nome, non si digita la chiave.
-  await scegli(page.getByTestId("budget-elemento"), new RegExp(s.key), { cerca: s.key });
+  await openNewBudget(page, s.key, s.fyName);
   return page.getByRole("region", { name: "Attinge da" });
 }
 
@@ -122,12 +119,10 @@ test("collega un budget a un nodo in creazione, vede il residuo e l'avviso, scol
 
   // Dal lato del nodo: l'elenco dei budget che ne attingono, con link all'elemento e stato.
   await page.goto(`/budget?period=${s.periodId}`);
-  const row = page.locator("[data-node]").filter({ hasText: s.key }).first();
-  await row.getByRole("button", { name: /^Storia di / }).click();
-  await page.getByRole("tab", { name: "Budget di progetto" }).click();
-  const panel = page.getByTestId("node-budgets");
-  await expect(panel.getByRole("link", { name: s.key })).toBeVisible();
-  await expect(panel.locator('[data-status="draft"]')).toBeVisible();
+  await page.locator("tr[data-area]").filter({ hasText: s.key }).getByRole("button").click();
+  const panel = page.getByTestId("area-aperta");
+  await expect(panel.locator(`a[href="/e/${s.key}"]`)).toBeVisible();
+  await expect(panel).toContainText("bozza");
   await expect(panel).toContainText(/2\.?000/);
 });
 
@@ -161,15 +156,8 @@ test("a 375 px il collegamento si legge senza scorrimento orizzontale", async ({
   await expectNoHorizontalScroll(page);
 
   await page.goto(`/budget?period=${s.periodId}`);
-  // A questa larghezza l'albero è a carte: si scende nel plafond per vedere il nodo.
-  await page
-    .getByRole("button", { name: /^Scendi/ })
-    .first()
-    .click();
-  const row = page.locator("[data-node]").filter({ hasText: s.key }).first();
-  await row.getByRole("button", { name: /^Storia di / }).click();
-  await page.getByRole("tab", { name: "Budget di progetto" }).click();
-  await expect(page.getByTestId("node-budgets")).toBeVisible();
+  await page.locator("tr[data-area]").filter({ hasText: s.key }).getByRole("button").click();
+  await expect(page.getByTestId("area-aperta")).toBeVisible();
   await expectNoHorizontalScroll(page);
 });
 
@@ -232,10 +220,7 @@ test("un solo budget: il nodo si propone dall'unità richiedente, si dichiara e 
   await call(dm, "PATCH", `/api/v1/demand/requests/${r.id}`, { requesting_unit_id: unit.id });
 
   await login(page, "finanza");
-  await page.goto("/finance");
-  await scegli(page.getByRole("combobox", { name: "Esercizio", exact: true }), new RegExp(fyName));
-  await page.getByRole("button", { name: "Nuovo budget" }).click();
-  await scegli(page.getByTestId("budget-elemento"), new RegExp(r.key), { cerca: r.key });
+  await openNewBudget(page, r.key, fyName);
   const src = page.getByRole("region", { name: "Attinge da" });
   // Il nodo dell'unità è già scelto, e lo dice.
   await expect(src).toHaveAttribute("data-linked", "yes");
@@ -265,4 +250,24 @@ test("un solo budget: il nodo si propone dall'unità richiedente, si dichiara e 
   await expect(det.getByTestId("link-auto")).toHaveCount(0);
   await req.dispose();
   await dm.dispose();
+});
+
+// La proposta dell'esercizio arriva con la scheda della richiesta: chi ha già scelto non deve ritrovarsi in un altro anno.
+test("l'esercizio scelto resta anche se la richiesta si carica tardi", async ({ page, playwright, baseURL }) => {
+  const s = await setup((await apiAs(playwright, baseURL!, "finanza")).req);
+  await login(page, "finanza");
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  await page.route(`**/api/v1/elements/${s.key}`, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(`/finance?request=${s.key}`);
+  const year = page.getByRole("combobox", { name: "Esercizio", exact: true });
+  await scegli(year, new RegExp(s.fyName));
+  const loaded = page.waitForResponse((r) => r.url().endsWith(`/api/v1/elements/${s.key}`));
+  release();
+  await loaded;
+  await page.waitForTimeout(500);
+  await expect(year).toContainText(s.fyName);
 });

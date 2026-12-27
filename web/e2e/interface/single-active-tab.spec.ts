@@ -2,7 +2,7 @@
 import { test, expect } from "@playwright/test";
 import { login } from "../fixtures";
 
-for (const path of ["/compliance", "/privacy", "/risks", "/finance", "/settings/vulnerabilities"]) {
+for (const path of ["/compliance", "/privacy", "/risks", "/settings/vulnerabilities"]) {
   test(`${path}: aprendo un'altra scheda la prima non resta evidenziata`, async ({ page }) => {
     await login(page, "admin");
     await page.goto(path);
@@ -15,3 +15,15 @@ for (const path of ["/compliance", "/privacy", "/risks", "/finance", "/settings/
     await expect(first).not.toHaveAttribute("aria-current", "page");
   });
 }
+
+// La Finanza ha le schede su due indirizzi: anche lì una sola è quella aperta.
+test("finanza: aprendo un'altra scheda la prima non resta evidenziata", async ({ page }) => {
+  await login(page, "admin");
+  await page.goto("/finance");
+  const tabs = page.getByRole("navigation", { name: "Finanza" });
+  for (const name of ["Panoramica", "Aree", "Costi", "Impostazioni"]) {
+    await tabs.getByRole("link", { name }).click();
+    await expect(tabs.getByRole("link", { name })).toHaveAttribute("aria-current", "page");
+    await expect(tabs.locator('[aria-current="page"]')).toHaveCount(1);
+  }
+});

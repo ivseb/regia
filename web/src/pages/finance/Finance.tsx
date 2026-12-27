@@ -1,23 +1,28 @@
-import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ApiError, financeApi } from "../../api";
+import { FinanceTabs, type FinancePage } from "../../components/FinanceTabs";
+import { ErrorNote } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { moduleOn } from "../../modules";
 import { PageHeader, useMe } from "../../shell";
-import { ErrorNote } from "../../components/ui";
-import { FinanceTabs, subTabActive, subTabClass } from "../../components/portfolio-ui";
 import { BudgetTab } from "./Budgets";
 import { CostsTab } from "./Costs";
 import { EVTab } from "./EarnedValue";
+import { OverviewTab } from "./Overview";
 import { RatesTab } from "./Rates";
 import { StructureTab } from "./Structure";
 
-// Pagina Finanza (docs/development/demand.md §9-10): esercizi, budget e trasferimenti;
-// costi, ordini e importazione; tariffe e ore; earned value; struttura.
-// Solo per chi ha finance.read; le modifiche chiedono finance.write (il server verifica).
+// La Finanza: Panoramica, Costi e Impostazioni; «Aree» è la pagina /budget. Con una richiesta nell'indirizzo la prima
+// scheda apre i suoi budget. Solo per chi ha finance.read; le modifiche chiedono finance.write (il server verifica).
 export type FinTab = "budget" | "costs" | "rates" | "ev" | "structure";
 
-const TABS: FinTab[] = ["budget", "costs", "rates", "ev", "structure"];
+const PAGES: Record<FinTab, FinancePage | null> = {
+  budget: "overview",
+  costs: "costs",
+  rates: "rates",
+  ev: null,
+  structure: "settings",
+};
 
 export function Finance({ tab, richiesta }: { tab: FinTab; richiesta?: string }) {
   const t = useT();
@@ -29,32 +34,15 @@ export function Finance({ tab, richiesta }: { tab: FinTab; richiesta?: string })
   return (
     <>
       <PageHeader path={t("budget.crumb.finance")} title={t("budget.finance.title")} />
-      <FinanceTabs
-        sub={
-          <div role="tablist" aria-label={t("budget.fin.sezione")} className="flex shrink-0 items-end gap-x-5">
-            {TABS.filter((k) => k !== "rates" || hoursOn).map((k) => (
-              <Link
-                key={k}
-                to="/finance"
-                search={{ tab: k === "budget" ? undefined : k, request: richiesta }}
-                role="tab"
-                aria-selected={active === k}
-                activeOptions={subTabActive}
-                className={subTabClass(active === k)}
-              >
-                {t(`budget.fin.tab.${k}`)}
-              </Link>
-            ))}
-          </div>
-        }
-      />
+      <FinanceTabs active={PAGES[active]} request={richiesta} />
       <div className="flex flex-col gap-6 px-4 py-5 md:px-7">
         {forbidden ? <p className="text-muted">{t("budget.fin.forbidden")}</p> : <ErrorNote error={ov.error} />}
-        {ov.data && active === "budget" && <BudgetTab ov={ov.data} richiesta={richiesta} />}
-        {ov.data && tab === "costs" && <CostsTab ov={ov.data} richiesta={richiesta} />}
+        {ov.data && active === "budget" && !richiesta && <OverviewTab ov={ov.data} />}
+        {ov.data && active === "budget" && richiesta && <BudgetTab ov={ov.data} richiesta={richiesta} />}
+        {ov.data && active === "costs" && <CostsTab ov={ov.data} richiesta={richiesta} />}
         {ov.data && active === "rates" && <RatesTab ov={ov.data} richiesta={richiesta} />}
-        {ov.data && tab === "ev" && <EVTab ov={ov.data} richiesta={richiesta} />}
-        {ov.data && tab === "structure" && <StructureTab ov={ov.data} />}
+        {ov.data && active === "ev" && <EVTab ov={ov.data} richiesta={richiesta} />}
+        {ov.data && active === "structure" && <StructureTab ov={ov.data} />}
       </div>
     </>
   );

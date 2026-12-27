@@ -7,12 +7,11 @@ import {
   type Budget,
   type BudgetKind,
   type FinOverview,
-  type FiscalYear,
   type FinOverviewBudget,
   type LineInput,
 } from "../../api";
 import { Select } from "../../components/select";
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useT } from "../../i18n/react";
@@ -27,10 +26,8 @@ import { ElementPick } from "../budget/ElementPick";
 import { Markdown } from "../../components/markdown";
 import { Field, OutcomeTag, Status, Table, Td, Th, type WithOutcome, today, useInvalidate } from "./finance-parts";
 
-// Scheda «Budget»: esercizi, budget di richieste e progetti, trasferimenti.
-
-// Budget: esercizi, versioni, trasferimenti
-export function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
+/** I budget di una richiesta o di un progetto: versioni, bozza nuova e spostamenti tra le righe. */
+export function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta: string }) {
   const t = useT();
   const cur = ov.settings.base_currency;
   const current = ov.fiscal_years.find((f) => f.start_date <= today() && f.end_date >= today()) ?? ov.fiscal_years[0];
@@ -40,7 +37,6 @@ export function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: stri
   }, [current, fyID]);
   const fy = ov.fiscal_years.find((f) => f.id === fyID);
   const [selected, setSelected] = useState<string | null>(null);
-  const [editingFY, setEditingFY] = useState(false);
   // L'invio di «Crea e invia» non riuscito: la bozza è nata e si apre, con l'errore scritto lì.
   const [unsent, setUnsent] = useState<{ id: string; error: unknown } | null>(null);
   // Percorso guidato dalla richiesta: con «?request=» si apre l'esercizio giusto (quello del
@@ -50,153 +46,58 @@ export function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: stri
   useEffect(() => {
     // Una volta per richiesta: dopo, l'esercizio e la riga scelti a mano restano.
     if (!guide || guided.current === richiesta) return;
-    guided.current = richiesta ?? "";
+    guided.current = richiesta;
     if (guide.fiscalYearId) setFY(guide.fiscalYearId);
     setSelected(guide.openBudgetId);
   }, [guide, richiesta]);
   const budgets = useQuery({
-    queryKey: ["finance", "budgets", fyID, richiesta ?? ""],
+    queryKey: ["finance", "budgets", fyID, richiesta],
     queryFn: () => financeApi.budgets({ fiscal_year: fyID, element: richiesta }),
     enabled: !!fyID,
   });
-  const invalidate = useInvalidate();
-  const [submittedOnly, setSubmittedOnly] = useState(false);
-  const submitted = (budgets.data?.items ?? []).filter((b) => b.status === "submitted");
-  const filtering = !richiesta && submitted.length > 0 && submittedOnly;
-  const feeds = ov.settings.portfolio_fiscal_year_id === fyID;
-  const link = useMutation({
-    mutationFn: () => financeApi.saveSettings(feeds ? { clear_portfolio: true } : { portfolio_fiscal_year_id: fyID }),
-    onSuccess: invalidate,
-  });
-
   return (
     <>
-      <section className="flex flex-col gap-3">
-        <SectionTitle
-          aside={
-            <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
-              {fy && ov.can_write && (
-                <button
-                  type="button"
-                  className="touch-44 text-[12px] text-accent underline"
-                  aria-expanded={editingFY}
-                  onClick={() => setEditingFY(!editingFY)}
-                  data-testid="esercizio-modifica"
-                >
-                  {t("budget.fin.editFiscalYear")}
-                </button>
-              )}
-              <NewFiscalYear ov={ov} onDone={(id) => setFY(id)} />
-            </span>
-          }
-        >
-          {t("budget.fin.esercizio")}
-        </SectionTitle>
-        {fy && ov.can_write && editingFY && <EditFiscalYear key={fy.id} fy={fy} onDone={() => setEditingFY(false)} />}
-        {ov.fiscal_years.length === 0 ? (
-          <p className="m-0 text-muted">{t("budget.fin.noFiscalYearCreateOne")}</p>
-        ) : (
-          <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
-            <Field label={t("budget.fin.esercizio")}>
-              <Select
-                className="field w-auto"
-                value={fyID}
-                onChange={(e) => {
-                  setFY(e.target.value);
-                  setSelected(null);
-                  setSubmittedOnly(false);
-                }}
-              >
-                {ov.fiscal_years.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.name} ({date(f.start_date)} – {date(f.end_date)})
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            {fy && (
-              <dl className="ux-money m-0">
-                {(
-                  [
-                    ["envelope", t("budget.fin.fy.envelope"), money(fy.envelope_cents, cur)],
-                    ["allocated", t("budget.fin.fy.allocated"), money(fy.allocated_cents, cur)],
-                    ["requested", t("budget.fin.fy.requested"), money(fy.requested_cents, cur)],
-                    ["residual", t("budget.fin.fy.residual"), money(fy.residual_cents, cur)],
-                  ] as const
-                ).map(([id, label, v]) => (
-                  <div key={id} className="flex flex-col">
-                    <dt className="label text-muted">{label}</dt>
-                    <dd
-                      className={`m-0 font-mono text-[17px] font-semibold tabular ${id === "residual" && (fy.residual_cents ?? 0) < 0 ? "text-danger" : ""}`}
-                    >
-                      {v}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-            {fy && ov.can_write && (
-              <div className="flex flex-col gap-1">
-                <EnvelopeEditor fyID={fy.id} value={fy.envelope_cents} currency={cur} />
-              </div>
-            )}
-          </div>
-        )}
-        {fy && (
-          <p className="m-0 flex flex-wrap items-center gap-2 text-[12.5px] text-muted">
-            {feeds
-              ? t("budget.financeView.feeds", {
-                  basis:
-                    ov.settings.portfolio_basis === "residual"
-                      ? t("budget.fin.basis.residual")
-                      : t("budget.fin.basis.envelope"),
-                })
-              : t("budget.financeView.manualBudget")}
-            {ov.can_write && (
-              <button
-                className="touch-44 text-accent underline"
-                onClick={() => link.mutate()}
-                disabled={link.isPending}
-              >
-                {feeds ? t("budget.fin.unlink") : t("budget.financeView.useForPortfolio")}
-              </button>
-            )}
-            <Link to="/control-room" className="text-accent underline max-md:py-2.5">
-              {t("shell.menu.portfolio")}
-            </Link>
-          </p>
-        )}
-        <ErrorNote error={link.error} />
-      </section>
+      {ov.fiscal_years.length > 1 && (
+        <Field label={t("budget.fin.esercizio")}>
+          <Select
+            className="field w-auto self-start"
+            value={fyID}
+            onChange={(e) => {
+              guided.current = richiesta; // la scelta vale anche se la proposta arriva dopo
+              setFY(e.target.value);
+              setSelected(null);
+            }}
+          >
+            {ov.fiscal_years.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.name} ({date(f.start_date)} – {date(f.end_date)})
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
+      {ov.fiscal_years.length === 0 && (
+        <p className="m-0">
+          {t("budget.fin.noFiscalYearCreateOne")}{" "}
+          <Link to="/finance" search={{ tab: "structure" }}>
+            {t("budget.fin.newFiscalYear")}
+          </Link>
+        </p>
+      )}
 
       {fy && (
         <section className="flex flex-col gap-3">
           <SectionTitle
             aside={
-              richiesta ? (
-                <Link to="/finance" search={{}} className="text-[12px] text-accent underline">
-                  {t("budget.fin.allRequests")}
-                </Link>
-              ) : undefined
+              <Link to="/finance" search={{}} className="text-[12px] text-accent underline">
+                {t("budget.fin.allRequests")}
+              </Link>
             }
           >
             {t("budget.fin.budgetOf", { name: fy.name })}
-            {richiesta ? ` · ${richiesta}` : ""}
+            {` · ${richiesta}`}
           </SectionTitle>
           <ErrorNote error={budgets.error} />
-          {!richiesta && submitted.length > 0 && (
-            <label className="flex min-h-11 items-center gap-2 text-[13px]">
-              <input
-                type="checkbox"
-                checked={filtering}
-                onChange={(e) => {
-                  setSubmittedOnly(e.target.checked);
-                  if (e.target.checked && !submitted.some((b) => b.id === selected)) setSelected(null);
-                }}
-              />
-              {t("budget.fin.submittedOnly", { n: submitted.length })}
-            </label>
-          )}
           <Table
             cards
             head={
@@ -213,7 +114,7 @@ export function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: stri
             }
             empty={budgets.data && budgets.data.items.length === 0 ? t("budget.fin.noBudgets") : undefined}
           >
-            {(filtering ? submitted : budgets.data?.items)?.map((b) => (
+            {budgets.data?.items.map((b) => (
               <tr
                 key={b.id}
                 className={
@@ -269,7 +170,7 @@ export function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: stri
           )}
           {ov.can_write && (
             <NewBudget
-              key={`${fy.id}-${richiesta ?? ""}`}
+              key={`${fy.id}-${richiesta}`}
               ov={ov}
               fyID={fy.id}
               richiesta={richiesta}
@@ -277,7 +178,6 @@ export function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: stri
                 !!guide && !guide.openBudgetId && guide.fiscalYearId === fy.id && !guide.hasBudgetIn.includes(fy.id)
               }
               onCreated={(id, error) => {
-                setSubmittedOnly(false);
                 setSelected(id);
                 setUnsent(error ? { id, error } : null);
               }}
@@ -287,177 +187,6 @@ export function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: stri
       )}
       {fy && <Transfers ov={ov} fyID={fy.id} budgets={budgets.data?.items ?? []} />}
     </>
-  );
-}
-
-function EnvelopeEditor({ fyID, value, currency }: { fyID: string; value: number | null; currency: string }) {
-  const t = useT();
-  const hintId = useId();
-  const [text, setText] = useState(amountText(value));
-  useEffect(() => setText(amountText(value)), [value]);
-  const invalidate = useInvalidate();
-  const save = useMutation({
-    mutationFn: () => {
-      const c = parseAmount(text);
-      return financeApi.updateFiscalYear(fyID, c == null ? { clear_envelope: true } : { envelope_cents: c });
-    },
-    onSuccess: invalidate,
-  });
-  return (
-    <form
-      className="flex items-end gap-2"
-      onSubmit={(e) => {
-        e.preventDefault();
-        save.mutate();
-      }}
-    >
-      <Field label={t("budget.fin.envelopeLabel", { currency })}>
-        <MoneyInput className="w-32" value={text} onValue={setText} aria-describedby={`${hintId}`} />
-        <span
-          id={hintId}
-          className="text-right font-mono text-[12px] text-muted tabular"
-          data-testid="envelope-formatted"
-        >
-          {parseAmount(text) != null ? money(parseAmount(text), currency, true) : " "}
-        </span>
-      </Field>
-      <button className="btn" disabled={save.isPending || text === amountText(value)}>
-        {t("budget.fin.salva")}
-      </button>
-      <ErrorNote error={save.error} />
-    </form>
-  );
-}
-
-/** «Modifica l'esercizio»: nome, date e stato. Chiuderlo o riaprirlo chiede conferma in pagina e dice cosa cambia. */
-function EditFiscalYear({ fy, onDone }: { fy: FiscalYear; onDone: () => void }) {
-  const t = useT();
-  const [name, setName] = useState(fy.name);
-  const [start, setStart] = useState(fy.start_date);
-  const [end, setEnd] = useState(fy.end_date);
-  const [status, setStatus] = useState<string>(fy.status);
-  const [ask, setAsk] = useState(false);
-  const invalidate = useInvalidate();
-  const save = useSingleSubmission({
-    mutationFn: () => financeApi.updateFiscalYear(fy.id, { name, start_date: start, end_date: end, status }),
-    onSuccess: () => {
-      invalidate();
-      onDone();
-    },
-  });
-  const closing = status === "closed" && fy.status !== "closed";
-  const reopening = fy.status === "closed" && status !== "closed";
-  return (
-    <form
-      className="flex flex-col gap-3 border-l-2 border-accent pl-3"
-      data-testid="esercizio-form"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if ((closing || reopening) && !ask) setAsk(true);
-        else save.mutate();
-      }}
-    >
-      <div className="grid gap-3 sm:grid-cols-4 sm:items-end">
-        <Field label={t("budget.fin.nome")}>
-          <input className="field" required value={name} onChange={(e) => setName(e.target.value)} />
-        </Field>
-        <Field label={t("budget.fin.inizio")}>
-          <input className="field" type="date" required value={start} onChange={(e) => setStart(e.target.value)} />
-        </Field>
-        <Field label={t("budget.fin.fine")}>
-          <input className="field" type="date" required value={end} onChange={(e) => setEnd(e.target.value)} />
-        </Field>
-        <Field label={t("budget.fin.stato")}>
-          <Select className="field" value={status} onChange={(e) => (setStatus(e.target.value), setAsk(false))}>
-            {fy.status === "planning" && <option value="planning">{t("budget.fin.stato.planning")}</option>}
-            <option value="open">{t("budget.fin.stato.open")}</option>
-            <option value="closed">{t("budget.fin.stato.closed")}</option>
-          </Select>
-        </Field>
-      </div>
-      {ask && (
-        <div
-          role="alertdialog"
-          aria-labelledby={`fy-ask-${fy.id}`}
-          className="flex max-w-2xl flex-col gap-2 border-l-[3px] border-flag pl-3"
-          data-testid="esercizio-conferma"
-        >
-          <p id={`fy-ask-${fy.id}`} className="m-0 font-semibold">
-            {t(closing ? "budget.fin.close.titolo" : "budget.fin.riapri.titolo", { name: fy.name })}
-          </p>
-          <p className="m-0 text-[13px]">{t(closing ? "budget.fin.close.effect" : "budget.fin.riapri.effect")}</p>
-        </div>
-      )}
-      <div className="flex flex-wrap gap-2">
-        <button className="btn btn-primary touch-44" disabled={save.isPending}>
-          {ask ? t(closing ? "budget.fin.close.vai" : "budget.fin.riapri.vai") : t("budget.fin.salva")}
-        </button>
-        <button type="button" className="btn touch-44" onClick={onDone}>
-          {t("budget.fin.annulla")}
-        </button>
-      </div>
-      <ErrorNote error={save.error} />
-    </form>
-  );
-}
-
-function NewFiscalYear({ ov, onDone }: { ov: FinOverview; onDone: (id: string) => void }) {
-  const t = useT();
-  const [open, setOpen] = useState(false);
-  const y = new Date().getFullYear() + 1;
-  const [name, setName] = useState(String(y));
-  const [start, setStart] = useState(`${y}-01-01`);
-  const [end, setEnd] = useState(`${y}-12-31`);
-  const [env, setEnv] = useState("");
-  const invalidate = useInvalidate();
-  const save = useSingleSubmission({
-    mutationFn: () =>
-      financeApi.createFiscalYear({ name, start_date: start, end_date: end, envelope_cents: parseAmount(env) }),
-    onSuccess: (f) => {
-      invalidate();
-      setOpen(false);
-      onDone(f.id);
-    },
-  });
-  if (!ov.can_write) return null;
-  if (!open)
-    return (
-      <button className="text-[12px] text-accent underline" onClick={() => setOpen(true)}>
-        {t("budget.fin.newFiscalYear")}
-      </button>
-    );
-  return (
-    <form
-      className="fixed inset-x-4 top-24 z-50 grid gap-3 border border-rule bg-bg p-4 sm:static sm:inset-auto sm:z-auto sm:grid-cols-5 sm:items-end sm:border-0 sm:p-0"
-      onSubmit={(e) => {
-        e.preventDefault();
-        save.mutate();
-      }}
-    >
-      <Field label={t("budget.fin.nome")}>
-        <input className="field" required value={name} onChange={(e) => setName(e.target.value)} />
-      </Field>
-      <Field label={t("budget.fin.inizio")}>
-        <input className="field" type="date" required value={start} onChange={(e) => setStart(e.target.value)} />
-      </Field>
-      <Field label={t("budget.fin.fine")}>
-        <input className="field" type="date" required value={end} onChange={(e) => setEnd(e.target.value)} />
-      </Field>
-      <Field label={t("budget.fin.envelopeLabel", { currency: ov.settings.base_currency })}>
-        <MoneyInput value={env} onValue={setEnv} />
-      </Field>
-      <div className="flex gap-2">
-        <button className="btn btn-primary" disabled={save.isPending}>
-          {t("budget.fin.crea")}
-        </button>
-        <button type="button" className="btn" onClick={() => setOpen(false)}>
-          {t("budget.fin.annulla")}
-        </button>
-      </div>
-      <div className="sm:col-span-5">
-        <ErrorNote error={save.error} />
-      </div>
-    </form>
   );
 }
 
@@ -581,7 +310,7 @@ function LinesEditor({
   );
 }
 
-function BudgetDetail({
+export function BudgetDetail({
   id,
   ov,
   unsent,
@@ -812,7 +541,7 @@ function useBudgetGuide(ov: FinOverview, richiesta?: string): BudgetGuide | null
 
 type NewBudgetDraft = { open: boolean; element: string; lines: EditLine[]; allocId: string };
 
-function NewBudget({
+export function NewBudget({
   ov,
   fyID,
   richiesta,

@@ -38,13 +38,10 @@ test("organizzazione nuova: organi e campagne dicono da dove si comincia", async
   await page.getByRole("link", { name: "Crea l'esercizio in Finanza" }).click();
   await expect(page).toHaveURL(/\/finance/);
 
-  // Senza comitati la soglia dei trasferimenti avvisa, invece di proporre comitati che non ci sono.
-  await page.goto("/finance?tab=structure");
-  const budget = page.getByRole("region", { name: "Budget per area" });
-  await expect(budget.getByText("Chi approva sopra la soglia")).toHaveCount(0);
-  await budget.getByPlaceholder("nessuna soglia").fill("1000");
-  await expect(budget.getByText("Non avete comitati attivi")).toBeVisible();
-  await shot(page, "finanza-struttura");
+  // «Crea l'esercizio» apre il modulo già pronto: l'anno in corso, senza altri passaggi.
+  await expect(page.getByRole("form", { name: "Nuovo esercizio" })).toBeVisible();
+  await expect(page.getByRole("form", { name: "Nuovo esercizio" }).getByLabel("Nome")).toHaveValue(/^\d{4}$/);
+  await shot(page, "finanza-esercizio");
 });
 
 test("finanza: una categoria si rinomina, un cambio sbagliato si toglie", async ({ page }) => {

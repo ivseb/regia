@@ -72,13 +72,10 @@ test("l'amministratore ha un menu corto: indici, schede e azioni fuori dal menu"
   await expect(page).toHaveURL(/\/indicators$/);
   await expect(nav.getByRole("link", { name: "Cruscotto", exact: true })).toHaveAttribute("aria-current", "page");
 
-  // Finanza: due schede.
+  // Finanza: le aree sono una scheda con un indirizzo suo.
   await nav.getByRole("link", { name: "Finanza", exact: true }).click();
   await expect(page).toHaveURL(/\/finance/);
-  await page
-    .getByRole("navigation", { name: "Finanza" })
-    .getByRole("link", { name: "Budget per area", exact: true })
-    .click();
+  await page.getByRole("navigation", { name: "Finanza" }).getByRole("link", { name: "Aree", exact: true }).click();
   await expect(page).toHaveURL(/\/budget/);
   await expect(nav.getByRole("link", { name: "Finanza", exact: true })).toHaveAttribute("aria-current", "page");
 

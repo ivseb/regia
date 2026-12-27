@@ -1,7 +1,6 @@
 import { TabRail } from "./TabRail";
 // Schede delle voci di menu che riuniscono più pagine (menu snello, nav.ts): «Portafoglio» con
-// Portafoglio, Campagne, Programmi e Comitati; «Cruscotto» con Monitoraggio e Indicatori; «Finanza» con il budget delle richieste e quello per area; «DevSecOps» con i suoi cinque
-// pannelli; «Rischi e conformità» con Rischi, Conformità, Privacy e lo Spazio
+// Portafoglio, Campagne, Programmi e Comitati; «Cruscotto» con Monitoraggio e Indicatori; «DevSecOps» con i suoi cinque pannelli; «Rischi e conformità» con Rischi, Conformità, Privacy e lo Spazio
 // dell'auditor. Le schede sono le stesse
 // pagine del menu completo (navPages), con gli stessi permessi e moduli: una pagina che il menu non
 // raggiunge non ha la sua scheda. Con una sola pagina raggiungibile le schede non compaiono.
@@ -151,19 +150,6 @@ export function PortfolioTabs() {
 export function DashboardTabs() {
   const t = useT();
   return <PageTabs paths={DASHBOARD_TABS} label={t("shell.nav.dashboard")} />;
-}
-
-/** Schede di finanza e budget: Finanza (con finance.read) e l'albero dei budget. */
-export function FinanceTabs({ sub }: { sub?: ReactNode } = {}) {
-  const t = useT();
-  return (
-    <PageTabs
-      sub={sub}
-      paths={["/finance", "/budget"]}
-      label={t("shell.nav.finance")}
-      labels={{ "/finance": t("portfolio.tab.requests"), "/budget": t("portfolio.tab.areas") }}
-    />
-  );
 }
 
 /** Schede di DevSecOps: Vista d'insieme, Sviluppo, Ambienti, Vulnerabilità. */

@@ -51,6 +51,7 @@ export default {
   "settings.audit.action.budget.alloc_transfer.approved": "Allocation transfer approved",
   "settings.audit.action.budget.alloc_transfer.rejected": "Allocation transfer rejected",
   "settings.audit.action.budget.periods": "Budget periods changed",
+  "settings.audit.action.budget.areas": "Area budgets changed",
   "settings.audit.action.budget.period.open": "Budget period opened",
   "settings.audit.action.budget.period.closing": "Budget period closing started",
   "settings.audit.action.budget.period.close": "Budget period closed",

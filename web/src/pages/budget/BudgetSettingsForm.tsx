@@ -1,12 +1,9 @@
 // Impostazioni del budget gerarchico, nella configurazione della finanza:
-// granularità dei periodi, politica di fine periodo, soglia dei trasferimenti, ripartizione libera, giorni di avviso.
-import { amountText, parseAmount } from "../../lib/money";
-import { MoneyInput } from "../../components/MoneyInput";
+// granularità dei periodi, politica di fine periodo, ripartizione libera, giorni di avviso. La soglia degli spostamenti sta con le aree.
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   budgetApi,
-  portfolioApi,
   type BudgetGranularity,
   type BudgetSettings,
   type BudgetSettingsInput,
@@ -19,29 +16,19 @@ import { Field } from "./budget-ui";
 
 const GRAN: BudgetGranularity[] = ["year", "semester", "quarter", "month"];
 const POLICIES: EndPolicy[] = ["return", "carry", "lapse"];
-const BODIES: BudgetSettings["transfer_body_kind"][] = [
-  "investment_committee",
-  "steering",
-  "architecture_board",
-  "cab",
-  "other",
-];
-
 // Budget e richiesta si approvano insieme (una catena sola) o separatamente (due approvazioni). Il campo arriva
 // dalle impostazioni del budget; il tipo condiviso non lo dichiara ancora, quindi qui lo si aggiunge.
 type ApprovalMode = "together" | "separate";
 type SettingsWithMode = BudgetSettings & { approval_mode?: ApprovalMode };
 const MODES: ApprovalMode[] = ["together", "separate"];
 
-export function BudgetSettingsForm({ canWrite, currency }: { canWrite: boolean; currency: string }) {
+export function BudgetSettingsForm({ canWrite }: { canWrite: boolean }) {
   const t = useT();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["budget", "settings"], queryFn: budgetApi.settings });
   const s = q.data as SettingsWithMode | undefined;
   const [granShort, setGran] = useState<BudgetGranularity>("year");
   const [policy, setPolicy] = useState<EndPolicy>("return");
-  const [threshold, setThreshold] = useState("");
-  const [body, setBody] = useState<BudgetSettings["transfer_body_kind"]>("investment_committee");
   const [free, setFree] = useState(true);
   const [warn, setWarn] = useState("30");
   const [mode, setMode] = useState<ApprovalMode>("together");
@@ -49,23 +36,18 @@ export function BudgetSettingsForm({ canWrite, currency }: { canWrite: boolean; 
     if (!s) return;
     setGran(s.period_granularity);
     setPolicy(s.end_policy);
-    setThreshold(amountText(s.transfer_threshold_cents));
-    setBody(s.transfer_body_kind);
     setFree(s.free_allocation);
     setWarn(String(s.warn_days));
     setMode(s.approval_mode ?? "together");
   }, [s]);
   const save = useMutation({
     mutationFn: () => {
-      const cents = parseAmount(threshold);
       const input: BudgetSettingsInput & { approval_mode: ApprovalMode } = {
         period_granularity: granShort,
         end_policy: policy,
-        transfer_body_kind: body,
         free_allocation: free,
         warn_days: Math.max(0, Math.min(365, Number(warn) || 0)),
         approval_mode: mode,
-        ...(cents == null ? { clear_threshold: true } : { transfer_threshold_cents: cents }),
       };
       return budgetApi.saveSettings(input);
     },
@@ -74,23 +56,13 @@ export function BudgetSettingsForm({ canWrite, currency }: { canWrite: boolean; 
       qc.invalidateQueries({ queryKey: ["finance"] });
     },
   });
-  // Il comitato conta solo sopra una soglia, e si sceglie tra i tipi che l'organizzazione ha davvero; se quello scelto
-  // non c'è (o non c'è più) resta in elenco, detto com'è.
-  const bodies = useQuery({ queryKey: ["bodies"], queryFn: portfolioApi.bodies });
-  const present = new Set((bodies.data?.items ?? []).filter((b) => !b.archived).map((b) => b.kind));
-  const kindOptions = BODIES.filter((b) => b === body || !bodies.data || present.has(b)).map((b) => {
-    const name = t(`budget.settings.bodyKind.${b}`);
-    return { value: b, label: bodies.data && !present.has(b) ? t("budget.settings.bodyMissing", { name }) : name };
-  });
   const dirty =
     !!s &&
     (granShort !== s.period_granularity ||
       policy !== s.end_policy ||
-      body !== s.transfer_body_kind ||
       free !== s.free_allocation ||
       mode !== (s.approval_mode ?? "together") ||
-      warn !== String(s.warn_days) ||
-      parseAmount(threshold) !== s.transfer_threshold_cents);
+      warn !== String(s.warn_days));
   return (
     <section className="flex flex-col gap-3" aria-label={t("budget.settings.title")}>
       <SectionTitle>{t("budget.settings.title")}</SectionTitle>
@@ -134,31 +106,6 @@ export function BudgetSettingsForm({ canWrite, currency }: { canWrite: boolean; 
             />
             <span className="text-[11.5px] text-muted">{t("budget.settings.warnDaysHelp")}</span>
           </Field>
-          <Field label={t("budget.settings.threshold", { currency })}>
-            <MoneyInput
-              className="w-40"
-              disabled={!canWrite}
-              placeholder={t("budget.settings.thresholdNone")}
-              value={threshold}
-              onValue={setThreshold}
-            />
-            <span className="text-[11.5px] text-muted">{t("budget.settings.thresholdHelp")}</span>
-          </Field>
-          {threshold.trim() !== "" &&
-            (bodies.data && !BODIES.some((b) => present.has(b)) ? (
-              <p className="m-0 text-[12.5px] text-flag" role="status">
-                {t("budget.settings.noBodies")}
-              </p>
-            ) : (
-              <Field label={t("budget.settings.body")}>
-                <OptionSelect
-                  disabled={!canWrite}
-                  value={body}
-                  onChange={(v) => setBody(v as BudgetSettings["transfer_body_kind"])}
-                  options={kindOptions}
-                />
-              </Field>
-            ))}
           <Field label={t("budget.catena.label")}>
             <OptionSelect
               disabled={!canWrite}

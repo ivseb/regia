@@ -86,13 +86,18 @@ test("il revisore non vede i moduli di scrittura: nuova richiesta e trasferiment
   await photo(page, "nuova-richiesta-revisore");
   await page.goto("/budget");
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
-  await expect(page.getByRole("button", { name: "Storia" }).first()).toBeVisible();
-  await expect(page.getByRole("button", { name: /Chiedi un trasferimento da/ })).toHaveCount(0);
+  const rows = page.getByTestId("aree-anno").locator("tr[data-area] button");
+  await rows.first().click();
+  await expect(page.getByTestId("area-aperta")).toBeVisible();
+  await expect(page.getByRole("form", { name: "Porta qui altri soldi" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Cambia gli importi" })).toHaveCount(0);
   await photo(page, "budget-revisore");
   // Chi può scrivere lo vede ancora.
   await login(page, "admin");
   await page.goto("/budget");
-  await expect(page.getByRole("button", { name: /Chiedi un trasferimento da/ }).first()).toBeVisible();
+  await rows.first().click();
+  await expect(page.getByRole("form", { name: "Porta qui altri soldi" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Cambia gli importi" })).toBeVisible();
 });
 
 test("il Lettore apre il portale: una pagina che spiega, non un errore", async ({ page }) => {

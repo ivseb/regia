@@ -71,7 +71,7 @@ export default {
   "errors.validation.demand.period_range": "The end quarter comes before the start quarter.",
   "errors.validation.demand.period_from_plan":
     "The request's dates come from the plan of its impacts: move them from the plan.",
-  "errors.validation.finance.allocation_negative": "The allocation of “{label}” can't go negative.",
+  "errors.validation.finance.allocation_negative": "The budget of “{label}” can't go below zero.",
   "errors.validation.finance.approved_exceeded":
     "“{label}” already has {approved} approved for requests and projects: {missing} would be missing.",
   "errors.validation.finance.over_threshold":
@@ -89,21 +89,22 @@ export default {
   "errors.validation.finance.base_currency_no_rate": "The base currency has no exchange rate.",
   "errors.validation.finance.budget_already_approved": "The budget is already approved. Create a revision.",
   "errors.validation.finance.budget_exceeds_allocation":
-    "The budget ({budget}) exceeds the allocation of “{label}”: {available} available out of {allocated}.",
+    "“{label}” does not have enough money: {budget} needed, {available} free out of {allocated}.",
   "errors.validation.finance.budget_needs_allocation":
-    "The budget does not draw from any node, but “{label}” has an allocation in this fiscal year: pick the node it draws from before submitting.",
+    "Choose which area pays before submitting: “{label}” has money in this fiscal year.",
   "errors.validation.finance.budget_no_approved": "There is no approved budget to revise.",
   "errors.validation.finance.budget_no_lines": "The version has no lines.",
   "errors.validation.finance.budget_only_draft_editable":
     "Only draft versions can be edited. Revise an approved one with a new version.",
   "errors.validation.finance.budget_pending_transfers":
-    "The approved version has pending transfers. Decide them before revising.",
+    "This budget has moves waiting for a decision. Decide them before revising it.",
   "errors.validation.finance.budget_too_many_lines": "A version can have at most 500 lines.",
   "errors.validation.finance.carry_needs_approval":
     "Carrying {amount} over to the next period needs your explicit approval.",
   "errors.validation.finance.children_exceed":
-    "“{label}”: its children ({children}) would exceed the allocation ({amount}).",
-  "errors.validation.finance.committed_floor": "{amount} is already committed. The allocation can't drop below that.",
+    "The units below “{label}” would receive {children}, more than its budget of {amount}.",
+  "errors.validation.finance.committed_floor":
+    "{amount} is already approved or spent. The budget can't drop below that.",
   "errors.validation.finance.cost_category_inactive": "This cost category is no longer active.",
   "errors.validation.finance.csv_changed_preview": "The file differs from the one you previewed. Preview it again.",
   "errors.validation.finance.csv_empty": "The file is empty.",
@@ -124,9 +125,9 @@ export default {
   "errors.validation.finance.ev_disabled": "Earned value isn't enabled for this project.",
   "errors.validation.finance.exchange_rate_missing": "The exchange rate is missing ({detail}). Enter it.",
   "errors.validation.finance.fiscal_year_closed": "The fiscal year is closed.",
-  "errors.validation.finance.free_allocation_off": "Free allocation is turned off. Finance must approve.",
+  "errors.validation.finance.free_allocation_off": "Only finance can split the budget among units. Ask them.",
   "errors.validation.finance.granularity_has_allocations":
-    "The fiscal year already has allocations, so its period split can't change.",
+    "Areas already have money in this fiscal year, so its periods can't change any more.",
   "errors.validation.finance.granularity_ceiling_set":
     "The fiscal-year budget is already recorded, so the period split can't change.",
   "errors.validation.finance.hourly_not_positive": "The hourly rate must be positive.",
@@ -134,7 +135,7 @@ export default {
   "errors.validation.finance.import_not_preview": "This run isn't a preview waiting for confirmation.",
   "errors.validation.finance.import_rows_with_errors": "{n} rows have errors. Fix them or confirm and skip them.",
   "errors.validation.finance.import_undo_only_completed": "Only completed imports can be undone.",
-  "errors.validation.finance.item_not_allocatable": "An item can't be split any further.",
+  "errors.validation.finance.item_not_allocatable": "The budget of a request or project can't be split any further.",
   "errors.validation.finance.mapping_column_missing": "The file has no column “{column}”.",
   "errors.validation.finance.mapping_column_twice": "The field “{field}” is mapped twice.",
   "errors.validation.finance.mapping_delimiter": "The separator must be a single character.",
@@ -142,16 +143,16 @@ export default {
   "errors.validation.finance.mode_no_previous_period": "There is no previous period to copy from.",
   "errors.validation.finance.next_period_closed": "The next period is already closed or closing.",
   "errors.validation.finance.next_period_has_allocations":
-    "The next period already has allocations, so the closing can no longer be undone.",
+    "Areas already have money in the next period, so the closing can no longer be undone.",
   "errors.validation.finance.no_closing_to_undo": "There is no closing to undo.",
   "errors.validation.finance.node_has_allocated":
-    "The node still has {amount} allocated. Zero the allocation before archiving it.",
-  "errors.validation.finance.node_has_budgets": "Some project budgets draw from this node.",
-  "errors.validation.finance.node_has_children": "Archive the nodes below it first. There are {n}.",
+    "The area still has {amount}. Bring its budget to zero before archiving it.",
+  "errors.validation.finance.node_has_budgets": "Some requests or projects use this area's money.",
+  "errors.validation.finance.node_has_children": "Archive the areas below it first. There are {n}.",
   "errors.validation.finance.percent_over_100": "The percentages add up to {sum}%. The maximum is 100%.",
   "errors.validation.finance.period_closed": "The period is closed.",
   "errors.validation.finance.period_closing_finance_only":
-    "The period is closing. Only finance can change allocations.",
+    "The period is closing. Only finance can change the budgets.",
   "errors.validation.finance.period_must_be_open_or_closing": "The period must be open or closing.",
   "errors.validation.finance.period_not_closed": "The period isn't closed.",
   "errors.validation.finance.period_not_planning": "The period isn't in planning.",
@@ -166,28 +167,28 @@ export default {
   "errors.validation.finance.rate_overlap":
     "The validity overlaps another rate for the same subject. Close that one first.",
   "errors.validation.finance.reserve_exceeded":
-    "This exceeds the reserve of “{label}” by {excess} ({allocated} allocated, {split} already split).",
+    "“{label}” is {excess} short: it has {allocated} and would give out {split}. Reduce another area or ask for more money.",
   "errors.validation.finance.root_not_archivable": "The root can't be archived.",
   "errors.validation.finance.target_not_child": "One of the recipients isn't directly under this unit.",
   "errors.validation.finance.target_percent_missing": "“{label}”: the percentage is missing.",
   "errors.validation.finance.target_ranking_between_units": "“{label}”: ranked requests are split among units.",
   "errors.validation.finance.target_repeated": "A recipient is listed twice.",
   "errors.validation.finance.target_unit_or_item": "Each recipient is either a unit or an item.",
-  "errors.validation.finance.targets_none": "There are no recipients. Choose the units or items to split among.",
+  "errors.validation.finance.targets_none": "Choose at least one area to give the money to.",
   "errors.validation.finance.targets_too_many": "At most 300 recipients at a time.",
   "errors.validation.finance.threshold_not_positive":
     "The threshold must be positive. To remove it, use the dedicated action.",
   "errors.validation.finance.transfer_available":
-    "“{label}” has {amount} available (reserve and remainder, minus pending transfers).",
+    "“{label}” can give {amount} at most. The rest is already split, approved or pending.",
   "errors.validation.finance.transfer_insufficient": "Not enough available on the source line ({available}).",
   "errors.validation.finance.transfer_line_same": "The destination line must differ from the source line.",
   "errors.validation.finance.transfer_lines_same_year": "The lines must belong to the same fiscal year.",
-  "errors.validation.finance.transfer_no_approver": "No manager can approve the transfer. Ask finance.",
+  "errors.validation.finance.transfer_no_approver": "Nobody can decide this move. Ask finance.",
   "errors.validation.finance.transfer_no_common_node": "There is no unit that includes both.",
-  "errors.validation.finance.transfer_node_same": "The destination node must differ from the source node.",
+  "errors.validation.finance.transfer_node_same": "Choose two different areas.",
   "errors.validation.finance.transfer_nodes_not_visible":
-    "Both nodes must be visible to whoever requests the transfer. Moving money between different areas is up to finance.",
-  "errors.validation.finance.transfer_nodes_same_period": "The nodes must belong to the same period.",
+    "You can only move money between areas you can see. Ask finance for the others.",
+  "errors.validation.finance.transfer_nodes_same_period": "The two areas must be in the same period.",
   "errors.validation.finance.transfer_only_approved_lines":
     "You can only transfer between lines of current approved budgets.",
   "errors.validation.finance.unit_archived": "The unit is archived.",

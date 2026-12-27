@@ -246,6 +246,8 @@ export type TodoItemKind =
   | "bia"
   | "reading"
   | "budget"
+  // Il budget ricevuto da chi guida un'area, da dividere tra le unità sotto.
+  | "area_budget"
   // Verifica per compiti (internal/api/todo_tasks.go): progetto nato da impostare, rischi, sedute,
   // richieste dell'auditor seguite in sola lettura.
   | "project_setup"

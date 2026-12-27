@@ -2,7 +2,8 @@
 // approvazione da altri» alla creazione di un budget: i dati si preparano via API, le schermate si guardano a 1400 e
 // a 375 px (gli screenshot vanno in test-results/schermate/voltaria-g/).
 import { test, expect, type Page } from "@playwright/test";
-import { apiAs, call, expectNoHorizontalScroll, login, newRequest, scegli, uniq } from "../fixtures";
+import { apiAs, call, expectNoHorizontalScroll, login, newRequest, uniq } from "../fixtures";
+import { openNewBudget } from "../budget";
 
 const SHOTS = "test-results/schermate/voltaria-g";
 
@@ -97,10 +98,7 @@ test("chi chiude la catena approva un importo più basso: albero, avviso degli a
 
   // L'avviso «In approvazione da altri»: 70.000 € più i 40.000 € in attesa superano i 100.000 € del nodo.
   await login(page, "admin");
-  await page.goto("/finance");
-  await scegli(page.getByRole("combobox", { name: "Esercizio", exact: true }), new RegExp(fyName));
-  await page.getByRole("button", { name: "Nuovo budget" }).click();
-  await scegli(page.getByTestId("budget-elemento"), new RegExp(b.key), { cerca: b.key });
+  await openNewBudget(page, b.key, fyName);
   const src = page.getByRole("region", { name: "Attinge da" });
   await page.getByLabel(/^Importo/).fill("70000");
   await expect(src.getByTestId("link-numbers").locator('[data-k="pending"]')).toContainText(/40\.?000/);
@@ -111,12 +109,12 @@ test("chi chiude la catena approva un importo più basso: albero, avviso degli a
   await page.getByLabel(/^Importo/).fill("30000");
   await expect(src.getByTestId("link-pending-exceeds")).toHaveCount(0);
 
-  // L'albero mostra «in approvazione» sotto l'impegnato del reparto.
+  // Nelle aree il libero del reparto, e quello della sua divisione, è già al netto di ciò che aspetta una firma.
   await page.goto(`/budget?period=${period.id}`);
-  const riga = page.locator("tr[data-node]").filter({ hasText: repName });
-  await expect(riga.getByTestId("node-pending")).toContainText(/in approvazione: .*40\.?000/);
-  const areaRow = page.locator("tr[data-node]").filter({ hasText: "Area imp" }).first();
-  await expect(areaRow.getByTestId("node-pending")).toContainText(/40\.?000/); // sale fino all'area
+  const riga = page.locator(`tr[data-area="${repName}"]`);
+  await expect(riga).toContainText("60.000 €");
+  await expect(riga.getByRole("img")).toHaveAccessibleName(/40\.000/);
+  await expect(page.getByTestId("cifre-anno")).toContainText("40.000 €");
   await photo(page, "albero-in-approvazione");
 
   // Lo sponsor vede il riquadro «Importo approvato» nella scheda, sceglie 25.000 € e non può superare il presentato.
@@ -162,11 +160,11 @@ test("chi chiude la catena approva un importo più basso: albero, avviso degli a
   await expect(page.getByTestId("budget-ridotto").first()).toContainText(/Presentato .*40\.?000.*approvato .*25\.?000/);
   await photo(page, "budget-ridotto", page.getByTestId("budget-ridotto").first());
 
-  // Nell'albero l'impegnato è 25.000 € e la nota «in approvazione» è sparita.
+  // Nelle aree sono approvati 25.000 € e niente aspetta più.
   await page.goto(`/budget?period=${period.id}`);
-  const dopo = page.locator("tr[data-node]").filter({ hasText: repName });
-  await expect(dopo).toContainText(/25\.?000/);
-  await expect(dopo.getByTestId("node-pending")).toHaveCount(0);
+  const dopo = page.locator(`tr[data-area="${repName}"]`);
+  await expect(dopo).toContainText("25.000 €");
+  await expect(dopo).toContainText("75.000 €");
   await photo(page, "albero-dopo");
   for (const r of [admin, fin, sp]) await r.dispose();
 });

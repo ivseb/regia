@@ -1,8 +1,17 @@
-// Budget gerarchico, interfaccia: organizzazione, albero dei budget con
-// modifica in linea e «Ripartisci» con anteprima, visibilità per sottoalbero, chiusura guidata,
+// Budget gerarchico, interfaccia: organizzazione, divisione tra le aree, visibilità per sottoalbero, chiusura guidata,
 // graduatoria per area, un caso a 375 px e una pagina in inglese.
 import { test, expect, type APIRequestContext, type PlaywrightWorkerArgs } from "@playwright/test";
-import { apiAs, call, expectNoHorizontalScroll, login, memberId, newRequest, scegli, uniq } from "../fixtures";
+import {
+  apiAs,
+  call,
+  expectNoHorizontalScroll,
+  login,
+  memberId,
+  newRequest,
+  scegli,
+  showAllTodo,
+  uniq,
+} from "../fixtures";
 
 type Setup = {
   fyName: string;
@@ -152,53 +161,66 @@ test("organigramma: l'import CSV mostra l'anteprima e si conferma", async ({ pag
   await expect(page.locator(`[data-unit="${a}"]`)).toBeVisible();
 });
 
-test("stanziamento in linea e ripartizione con anteprima", async ({ page, playwright, baseURL }) => {
-  const setupReq = await admin(playwright, baseURL!);
-  const s = await setup(setupReq);
+test("durante l'anno si cambiano gli importi e si vede che cosa resta da dividere", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const s = await setup(await admin(playwright, baseURL!));
   await login(page, "finanza");
   await page.goto(`/budget?period=${s.periodId}`);
-  await expect(page.getByRole("heading", { name: "Budget per area", level: 1 })).toBeVisible();
-  const areaRow = page.locator(`[data-node="${s.area.name}"]`);
-  await expect(areaRow).toBeVisible();
+  await expect(page.getByTestId("cifre-anno")).toContainText("1.000.000");
+  await page.getByRole("button", { name: "Cambia gli importi" }).click();
+  const form = page.getByTestId("dividi-anno");
+  const amount = (name: string) => form.getByLabel(`Importo di ${name}`, { exact: true });
+  await amount(s.area.name).fill("500000");
+  // Con tante aree quelle senza importi sotto partono chiuse.
+  const below = form.getByRole("button", { name: `Mostra le unità sotto ${s.area.name}` });
+  if (await below.isVisible()) await below.click();
+  await amount(s.rep.name).fill("600000");
+  await expect(form.locator(`[data-area="${s.area.name}"]`)).toContainText("100.000 € di troppo");
+  await expect(form.getByRole("button", { name: "Salva gli importi" })).toBeDisabled();
+  await amount(s.rep.name).fill("350000");
+  await expect(form.locator(`[data-area="${s.area.name}"]`)).toContainText("150.000 €");
+  await form.getByRole("button", { name: "Salva gli importi" }).click();
+  await expect(page.getByTestId("aree-salvate")).toContainText("Paolo Riva");
+  await expect(page.locator(`[data-area="${s.rep.name}"]`)).toContainText("350.000 €");
+  await expect(page.locator(`[data-area="${s.area.name}"]`)).toContainText("500.000 €");
+});
 
-  // Modifica in linea: il padre mostra subito la nuova riserva (plafond 1.000.000 − 500.000).
-  await areaRow.getByRole("button", { name: new RegExp(`Modifica lo stanziato di ${s.area.name}`) }).click();
-  const input = page.getByLabel(`Nuovo stanziato di ${s.area.name}`);
-  await input.fill("500000");
-  await expect(page.getByText(/Riserva di «.*»: 500\.000/)).toBeVisible();
-  // Il «500.000» è già nella riga per via della riserva mostrata accanto al campo: prima di andare
-  // avanti si aspetta che il salvataggio sia arrivato davvero (campo chiuso, risposta del server).
-  const salvato = page.waitForResponse(
-    (r) => r.request().method() !== "GET" && r.url().includes("/api/v1/budget/allocations/") && r.ok(),
-  );
-  await page.getByRole("button", { name: "Salva", exact: true }).click();
-  await salvato;
-  await expect(input).toHaveCount(0);
-  await expect(areaRow).toContainText("500.000");
+test("chi riceve il budget di un'area lo trova in «Da fare» e lo divide tra i suoi reparti", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const req = await admin(playwright, baseURL!);
+  const s = await setup(req);
+  const boss = await memberId(req, "Paolo Riva");
+  await call(req, "PATCH", `/api/v1/org/units/${s.area.id}`, { manager_id: boss });
+  const saved = await call<{ notified: string[] }>(req, "PUT", `/api/v1/budget/periods/${s.periodId}/areas`, {
+    areas: [{ allocation_id: s.areaNodeId, amount_cents: 45_000_000 }],
+  });
+  expect(saved.notified).toEqual(["Paolo Riva"]);
 
-  // «Ripartisci» in parti uguali: l'anteprima mostra il reparto come nuovo, poi si conferma.
-  await areaRow.getByRole("button", { name: `Ripartisci ${s.area.name}` }).click();
-  const dist = page.getByRole("form", { name: `Ripartisci ${s.area.name}` });
-  await dist.getByRole("button", { name: "Anteprima" }).click();
-  await expect(dist.getByText("L'anteprima è valida")).toBeVisible();
-  await expect(dist.getByText(s.rep.name)).toBeVisible();
-  await expect(dist.getByText("nuovo")).toBeVisible();
-  await dist.getByRole("button", { name: "Conferma la ripartizione" }).click();
-  await expect(dist.getByText(/Ripartito: 1 nodo aggiornato/)).toBeVisible();
-  const repRow = page.locator(`[data-node="${s.rep.name}"]`);
-  await expect(repRow).toContainText("500.000");
+  await login(page, "lead");
+  await page.goto("/todo");
+  await showAllTodo(page);
+  const item = page.locator("li, article").filter({ hasText: s.area.name }).last();
+  await expect(item).toContainText("450 k€");
+  await item.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath("da-fare.png") });
+  await item.getByRole("link", { name: "Dividi tra i reparti" }).click();
+  await expect(page).toHaveURL(new RegExp(`/budget\\?period=${s.periodId}`));
+  const form = page.getByTestId("la-mia-area");
+  await expect(form).toBeVisible();
+  await form.getByLabel(`Importo di ${s.rep.name}`, { exact: true }).fill("120000");
+  await form.getByRole("button", { name: "Assegna ai reparti" }).click();
+  await expect(page.locator(`[data-area="${s.rep.name}"]`)).toContainText("120.000 €");
 
-  // Un importo oltre lo stanziato del nodo: l'anteprima non è valida e la conferma resta chiusa.
-  await dist.getByLabel("Importo da ripartire").fill("900000");
-  await dist.getByRole("button", { name: "Anteprima" }).click();
-  await expect(dist.getByText(/Non si può confermare/)).toBeVisible();
-  await expect(dist.getByRole("button", { name: "Conferma la ripartizione" })).toBeDisabled();
-
-  // Per percentuali: oltre il 100% il totale diventa rosso e l'anteprima non parte.
-  await scegli(dist.getByLabel("Come ripartire"), "Per percentuali");
-  await dist.getByLabel(`Percentuale di ${s.rep.name}`).fill("150");
-  await expect(dist.getByText("Totale assegnato: 150%")).toBeVisible();
-  await expect(dist.getByRole("button", { name: "Anteprima" })).toBeDisabled();
+  // Diviso il budget, in «Da fare» non c'è più niente.
+  await page.goto("/todo");
+  await showAllTodo(page);
+  await expect(page.getByText(s.area.name)).toHaveCount(0);
 });
 
 test("un responsabile di reparto vede solo il suo sottoalbero, anche nel cruscotto", async ({
@@ -218,9 +240,10 @@ test("un responsabile di reparto vede solo il suo sottoalbero, anche nel cruscot
   expect(tree.items.map((n) => n.label)).toEqual([s.rep.name]);
 
   await page.goto(`/budget?period=${s.periodId}`);
-  await expect(page.locator(`[data-node="${s.rep.name}"]`)).toBeVisible();
-  await expect(page.locator(`[data-node="${s.area.name}"]`)).toHaveCount(0);
-  await expect(page.getByText(/Plafond|plafond/)).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: `Budget di ${s.rep.name}`, level: 1 })).toBeVisible();
+  await expect(page.locator(`[data-area="${s.rep.name}"]`)).toBeVisible();
+  await expect(page.locator(`[data-area="${s.area.name}"]`)).toHaveCount(0);
+  await expect(page.getByTestId("cifre-anno")).toHaveCount(0);
 
   // «Il mio budget» nel cruscotto.
   await page.goto("/dashboard");
@@ -295,26 +318,18 @@ test("graduatoria per area e periodo: «cosa entra» usa il residuo dello stanzi
   await expect(page.getByText(new RegExp(`Attinge da «${s.area.name}»`))).toBeVisible();
 });
 
-test("a 375 px l'albero è a carte, con discesa nei figli, senza scorrimento orizzontale", async ({
-  page,
-  playwright,
-  baseURL,
-}) => {
-  const setupReq = await admin(playwright, baseURL!);
-  const s = await setup(setupReq, { repAmount: 10_000_000 });
+test("a 375 px le aree si leggono e si aprono senza scorrimento orizzontale", async ({ page, playwright, baseURL }) => {
+  const s = await setup(await admin(playwright, baseURL!), { repAmount: 10_000_000 });
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "finanza");
   await page.goto(`/budget?period=${s.periodId}`);
-  const areaCard = page.locator(`[data-node="${s.area.name}"]`);
-  await expect(page.getByRole("table")).toHaveCount(0);
-  await page
-    .locator("[data-node^='Plafond']")
-    .getByRole("button", { name: /^Scendi/ })
-    .click();
-  await expect(areaCard).toBeVisible();
+  await expect(page.locator(`[data-area="${s.area.name}"]`)).toBeVisible();
   await expectNoHorizontalScroll(page);
-  await areaCard.getByRole("button", { name: /^Scendi/ }).click();
-  await expect(page.locator(`[data-node="${s.rep.name}"]`)).toBeVisible();
+  await page.locator(`[data-area="${s.rep.name}"]`).getByRole("button").click();
+  await expect(page.getByTestId("area-aperta")).toBeVisible();
+  await expectNoHorizontalScroll(page);
+  await page.getByRole("button", { name: "Cambia gli importi" }).click();
+  await expect(page.getByTestId("dividi-anno")).toBeVisible();
   await expectNoHorizontalScroll(page);
   await page.goto("/settings/organization");
   await expect(page.getByRole("heading", { name: "Organigramma", level: 1 })).toBeVisible();
@@ -324,21 +339,14 @@ test("a 375 px l'albero è a carte, con discesa nei figli, senza scorrimento ori
 test.describe("in inglese", () => {
   test.use({ locale: "en-US" });
 
-  test("albero dei budget e organizzazione hanno i testi in inglese", async ({ page, playwright, baseURL }) => {
+  test("aree e organizzazione hanno i testi in inglese", async ({ page, playwright, baseURL }) => {
     const setupReq = await admin(playwright, baseURL!);
     const s = await setup(setupReq, { repAmount: 10_000_000 });
     await login(page, "finanza");
     await page.goto(`/budget?period=${s.periodId}`);
-    await expect(page.getByRole("heading", { name: "Budget by area", level: 1 })).toBeVisible();
-    await expect(page.getByRole("columnheader", { name: "Allocated" })).toBeVisible();
-    await expect(page.getByRole("columnheader", { name: "Committed", exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: `Distribute ${s.area.name}` })).toBeVisible();
-    await page.getByRole("button", { name: `Distribute ${s.area.name}` }).click();
-    await page
-      .getByRole("form", { name: `Distribute ${s.area.name}` })
-      .getByRole("button", { name: "Preview" })
-      .click();
-    await expect(page.getByText("The preview is valid")).toBeVisible();
+    await expect(page.getByRole("columnheader", { name: "Assigned" })).toBeVisible();
+    await page.locator(`[data-area="${s.rep.name}"]`).getByRole("button").click();
+    await expect(page.getByRole("heading", { name: "Bring more money here" })).toBeVisible();
 
     await login(page, "admin");
     await page.goto("/settings/organization");

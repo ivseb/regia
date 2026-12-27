@@ -8,7 +8,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation } from "@tanstack/react-query";
-import { api } from "../../api";
+import { api, collab } from "../../api";
 import { useStateName } from "../../lib/stateLabels";
 import { ErrorNote, euro } from "../../components/ui";
 import { useT } from "../../i18n/react";
@@ -221,7 +221,9 @@ function ItemCard({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void
               >
                 {it.kind === "coverage"
                   ? t("whoDoesWhat.todo.title", { count: Number(it.note ?? 0) })
-                  : it.title || it.key}
+                  : it.kind === "area_budget"
+                    ? t("budgetAreas.todo.title", { area: it.title })
+                    : it.title || it.key}
               </Target>
             </span>
             {/* Seconda riga, in piccolo: che cosa chiede · da quanto aspetta · fase. */}
@@ -235,7 +237,9 @@ function ItemCard({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void
                       ? t("requesterWithdrawal.todo.kind")
                       : it.kind === "meeting_proposal"
                         ? t("committee.todo.kind")
-                        : (lookup(`todo.s.kind.${it.kind}`) ?? t(`todo.tasks.kind.${it.kind}` as Key))}
+                        : it.kind === "area_budget"
+                          ? t("budgetAreas.todo.from", { period: it.context ?? "" })
+                          : (lookup(`todo.s.kind.${it.kind}`) ?? t(`todo.tasks.kind.${it.kind}` as Key))}
                 </span>
                 <Context it={it} />
               </span>
@@ -276,6 +280,12 @@ function ItemCard({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void
 /** Il collegamento alla pagina giusta per la voce. */
 export function Target({ it, className, children }: { it: TodoItem; className: string; children: ReactNode }) {
   switch (it.kind) {
+    case "area_budget":
+      return (
+        <Link to="/budget" search={{ period: it.context_id }} className={className}>
+          {children}
+        </Link>
+      );
     case "claim":
     case "deliverable":
       return it.parent_key ? (
@@ -574,6 +584,25 @@ function Secondaria({ children }: { children: ReactNode }) {
   );
 }
 
+/** Il budget ricevuto: si divide tra i reparti oppure si lascia intero, e la voce se ne va. */
+function AreaBudgetActions({ it }: { it: TodoItem }) {
+  const t = useT();
+  const refresh = useRefreshTodo();
+  const leave = useMutation({ mutationFn: () => collab.markRead(it.id), onSuccess: refresh });
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Link to="/budget" search={{ period: it.context_id }} className="btn btn-primary touch-44 no-underline">
+        {t("budgetAreas.todo.divide")}
+        <span className="sr-only"> «{it.title}»</span>
+      </Link>
+      <button type="button" className="btn touch-44" disabled={leave.isPending} onClick={() => leave.mutate()}>
+        {t("budgetAreas.todo.leave")}
+      </button>
+      <ErrorNote error={leave.error} />
+    </div>
+  );
+}
+
 function Actions({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void }) {
   const t = useT();
   // Accanto a un'azione principale «Apri» è discreto; da solo è un pulsante.
@@ -630,6 +659,8 @@ function Actions({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void 
       return open("waivers.todo.open");
     case "reading":
       return open("todo.s.read");
+    case "area_budget":
+      return <AreaBudgetActions it={it} />;
     case "budget":
       // La richiesta aspetta il budget: si prepara nella finanza, sulla richiesta.
       return (

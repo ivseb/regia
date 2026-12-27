@@ -8,9 +8,10 @@ import { LatestChanges } from "../../configHub/LatestChanges";
 import { ErrorNote, SectionTitle, date, useSingleSubmission } from "../../components/ui";
 import { BudgetSettingsForm } from "../budget/BudgetSettingsForm";
 import { WhoApproves } from "../whoApproves/WhoApproves";
+import { FiscalYears } from "./FiscalYears";
 import { Field, Table, Td, Th, today, useInvalidate } from "./finance-parts";
 
-// Scheda «Struttura»: valuta, soglie, categorie, fonti di finanziamento, cambi.
+// Scheda «Impostazioni»: esercizi, regole del budget, valuta, soglie, categorie, fonti di finanziamento, cambi.
 
 /** Una fonte di finanziamento: nome e codice, con «Rinomina» e «Disattiva»/«Riattiva» per chi scrive. */
 function FundingSourceRow({ f, canWrite }: { f: FundingSource; canWrite: boolean }) {
@@ -265,7 +266,8 @@ export function StructureTab({ ov }: { ov: FinOverview }) {
   const w = ov.can_write;
   return (
     <>
-      <BudgetSettingsForm canWrite={w} currency={ov.settings.base_currency} />
+      <FiscalYears ov={ov} />
+      <BudgetSettingsForm canWrite={w} />
       <section
         className="flex min-w-0 flex-col gap-3"
         aria-label={t("whoApproves.approva.tab")}

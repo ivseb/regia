@@ -8,6 +8,4 @@ export default {
   "budget.tetti.outcome.rejected": "respinto",
   "budget.tetti.outcome.deferred": "rinviato",
   "budget.tetti.outcome.withdrawn": "ritirato",
-  "budget.tetti.noThreshold":
-    "Nessuna soglia configurata e nessun responsabile sopra le due aree: il trasferimento vale subito.",
 } satisfies Source;

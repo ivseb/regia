@@ -83,7 +83,7 @@ export default {
   "errors.validation.demand.period_range": "Il trimestre di fine viene prima di quello d'inizio.",
   "errors.validation.demand.period_from_plan":
     "Le date della richiesta vengono dal piano degli impatti: si spostano dal piano.",
-  "errors.validation.finance.allocation_negative": "Lo stanziamento di «{label}» non può diventare negativo.",
+  "errors.validation.finance.allocation_negative": "Il budget di «{label}» non può andare sotto zero.",
   "errors.validation.finance.approved_exceeded":
     "«{label}» ha già {approved} approvati a richieste e progetti: ne mancherebbero {missing}.",
   "errors.validation.finance.over_threshold":
@@ -102,22 +102,22 @@ export default {
   "errors.validation.finance.base_currency_no_rate": "La valuta base non ha un cambio.",
   "errors.validation.finance.budget_already_approved": "Il budget è già approvato: crea una revisione.",
   "errors.validation.finance.budget_exceeds_allocation":
-    "Il budget ({budget}) supera lo stanziamento di «{label}»: disponibili {available} su {allocated}.",
+    "«{label}» non ha abbastanza soldi: servono {budget}, ne ha liberi {available} su {allocated}.",
   "errors.validation.finance.budget_needs_allocation":
-    "Il budget non attinge da nessun nodo, ma «{label}» ha uno stanziamento in questo esercizio: scegli il nodo da cui attinge prima di inviarlo.",
+    "Scegli quale area paga prima di inviare il budget: «{label}» ha dei soldi in questo esercizio.",
   "errors.validation.finance.budget_no_approved": "Non c'è un budget approvato da rivedere.",
   "errors.validation.finance.budget_no_lines": "La versione non ha righe.",
   "errors.validation.finance.budget_only_draft_editable":
     "Si modificano solo le versioni in bozza: quelle approvate si rivedono con una nuova versione.",
   "errors.validation.finance.budget_pending_transfers":
-    "La versione approvata ha trasferimenti in attesa: decidili prima della revisione.",
+    "Ci sono spostamenti in attesa su questo budget: decidili prima di rivederlo.",
   "errors.validation.finance.budget_too_many_lines": "Una versione può avere al massimo 500 righe.",
   "errors.validation.finance.carry_needs_approval":
     "Il riporto di {amount} al periodo successivo richiede la tua approvazione esplicita.",
   "errors.validation.finance.children_exceed":
-    "«{label}»: i figli ({children}) supererebbero lo stanziamento ({amount}).",
+    "I reparti sotto «{label}» riceverebbero {children}, più del suo budget di {amount}.",
   "errors.validation.finance.committed_floor":
-    "Sono già impegnati {amount}: lo stanziamento non può scendere sotto questa cifra.",
+    "{amount} sono già approvati o spesi: il budget non può scendere sotto questa cifra.",
   "errors.validation.finance.cost_category_inactive": "Questa categoria di costo non è più attiva.",
   "errors.validation.finance.csv_changed_preview":
     "Il file è diverso da quello visto nell'anteprima: rifai l'anteprima.",
@@ -135,24 +135,24 @@ export default {
   "errors.validation.finance.date_not_future": "La data non può essere futura.",
   "errors.validation.finance.end_before_start": "La fine deve seguire l'inizio.",
   "errors.validation.finance.envelope_multi_period":
-    "L'esercizio ha più periodi: modifica il plafond di ogni periodo (la somma è {sum}).",
+    "L'esercizio ha più periodi: cambia il budget di ogni periodo (insieme fanno {sum}).",
   "errors.validation.finance.ev_baseline_invalid":
     "La baseline deve essere una versione approvata del budget del progetto.",
   "errors.validation.finance.ev_disabled": "L'earned value non è attivo per questo progetto.",
   "errors.validation.finance.exchange_rate_missing": "Manca il cambio ({detail}): inseriscilo.",
   "errors.validation.finance.fiscal_year_closed": "L'esercizio è chiuso.",
   "errors.validation.finance.free_allocation_off":
-    "La ripartizione libera è disattivata: serve l'approvazione della finanza.",
+    "Dividere il budget tra i reparti è riservato alla finanza: chiedi a chi se ne occupa.",
   "errors.validation.finance.granularity_has_allocations":
-    "L'esercizio ha già stanziamenti: la suddivisione in periodi non si cambia.",
+    "Le aree hanno già dei soldi in questo esercizio: la suddivisione in periodi non si cambia più.",
   "errors.validation.finance.granularity_ceiling_set":
-    "Il plafond è già stato registrato: la suddivisione in periodi non si cambia.",
+    "Il budget dell'anno è già registrato: la suddivisione in periodi non si cambia più.",
   "errors.validation.finance.hourly_not_positive": "La tariffa oraria deve essere positiva.",
   "errors.validation.finance.import_file_changed": "Il file è diverso da quello provato: rifai la prova.",
   "errors.validation.finance.import_not_preview": "Questa esecuzione non è un'anteprima da confermare.",
   "errors.validation.finance.import_rows_with_errors": "{n} righe hanno errori: correggile o conferma ignorandole.",
   "errors.validation.finance.import_undo_only_completed": "Si annullano solo gli import completati.",
-  "errors.validation.finance.item_not_allocatable": "Un elemento non si ripartisce ulteriormente.",
+  "errors.validation.finance.item_not_allocatable": "Il budget di una richiesta o di un progetto non si divide ancora.",
   "errors.validation.finance.mapping_column_missing": "Nel file manca la colonna «{column}».",
   "errors.validation.finance.mapping_column_twice": "Il campo «{field}» è collegato a due colonne.",
   "errors.validation.finance.mapping_delimiter": "Il separatore deve essere un solo carattere.",
@@ -160,16 +160,16 @@ export default {
   "errors.validation.finance.mode_no_previous_period": "Non c'è un periodo precedente da cui ripartire.",
   "errors.validation.finance.next_period_closed": "Il periodo successivo è già chiuso o in chiusura.",
   "errors.validation.finance.next_period_has_allocations":
-    "Il periodo successivo ha già ripartizioni: la chiusura non si annulla più.",
+    "Nel periodo successivo le aree hanno già dei soldi: la chiusura non si annulla più.",
   "errors.validation.finance.no_closing_to_undo": "Nessuna chiusura da annullare.",
   "errors.validation.finance.node_has_allocated":
-    "Il nodo ha ancora {amount} stanziati: azzera lo stanziamento prima di archiviarlo.",
-  "errors.validation.finance.node_has_budgets": "Ci sono budget di progetto che attingono dal nodo.",
-  "errors.validation.finance.node_has_children": "Archivia prima i nodi sotto: sono {n}.",
+    "L'area ha ancora {amount}: porta il suo budget a zero prima di archiviarla.",
+  "errors.validation.finance.node_has_budgets": "Ci sono richieste o progetti che usano i soldi di quest'area.",
+  "errors.validation.finance.node_has_children": "Archivia prima le aree sotto: sono {n}.",
   "errors.validation.finance.percent_over_100": "Le percentuali sommano {sum}%: al massimo 100%.",
   "errors.validation.finance.period_closed": "Il periodo è chiuso.",
   "errors.validation.finance.period_closing_finance_only":
-    "Il periodo è in chiusura: gli stanziamenti li modifica solo la finanza.",
+    "Il periodo è in chiusura: i budget li cambia solo la finanza.",
   "errors.validation.finance.period_must_be_open_or_closing": "Il periodo deve essere aperto o in chiusura.",
   "errors.validation.finance.period_not_closed": "Il periodo non è chiuso.",
   "errors.validation.finance.period_not_planning": "Il periodo non è in pianificazione.",
@@ -184,7 +184,7 @@ export default {
   "errors.validation.finance.rate_overlap":
     "La validità si sovrappone a un'altra tariffa dello stesso soggetto: chiudi prima quella.",
   "errors.validation.finance.reserve_exceeded":
-    "Supera di {excess} la riserva di «{label}» (stanziato {allocated}, già ripartito {split}).",
+    "A «{label}» mancano {excess}: ha {allocated} e ne darebbe {split}. Riduci un'altra area oppure chiedi altri soldi.",
   "errors.validation.finance.root_not_archivable": "La radice non si archivia.",
   "errors.validation.finance.target_not_child": "Uno dei destinatari non sta direttamente sotto questa unità.",
   "errors.validation.finance.target_percent_missing": "«{label}»: manca la percentuale.",
@@ -192,23 +192,22 @@ export default {
     "«{label}»: le richieste in graduatoria si ripartiscono tra unità.",
   "errors.validation.finance.target_repeated": "Un destinatario è ripetuto.",
   "errors.validation.finance.target_unit_or_item": "Ogni destinatario è un'unità oppure un elemento.",
-  "errors.validation.finance.targets_none": "Non ci sono destinatari: indica le unità o gli elementi a cui ripartire.",
+  "errors.validation.finance.targets_none": "Indica almeno un'area a cui dare i soldi.",
   "errors.validation.finance.targets_too_many": "Al massimo 300 destinatari per volta.",
   "errors.validation.finance.threshold_not_positive":
     "La soglia deve essere positiva: per toglierla usa l'azione apposita.",
   "errors.validation.finance.transfer_available":
-    "«{label}» ha disponibili {amount} (riserva e residuo, meno i trasferimenti in attesa).",
+    "«{label}» può dare al massimo {amount}: il resto è già diviso, approvato o in attesa.",
   "errors.validation.finance.transfer_insufficient":
     "Disponibilità insufficiente sulla riga di partenza ({available}).",
   "errors.validation.finance.transfer_line_same": "La riga di destinazione deve essere diversa da quella di partenza.",
   "errors.validation.finance.transfer_lines_same_year": "Le righe devono essere dello stesso esercizio.",
-  "errors.validation.finance.transfer_no_approver":
-    "Nessun responsabile può approvare il trasferimento: chiedilo alla finanza.",
+  "errors.validation.finance.transfer_no_approver": "Nessuno può decidere questo spostamento: chiedilo alla finanza.",
   "errors.validation.finance.transfer_no_common_node": "Non c'è un'unità che le comprende entrambe.",
-  "errors.validation.finance.transfer_node_same": "Il nodo di destinazione deve essere diverso da quello di partenza.",
+  "errors.validation.finance.transfer_node_same": "Scegli due aree diverse.",
   "errors.validation.finance.transfer_nodes_not_visible":
-    "I due nodi devono essere visibili a chi chiede il trasferimento: per spostare denaro tra aree diverse lo chiede la finanza.",
-  "errors.validation.finance.transfer_nodes_same_period": "I nodi devono essere dello stesso periodo.",
+    "Puoi spostare soldi solo tra le aree che vedi: per le altre chiedi alla finanza.",
+  "errors.validation.finance.transfer_nodes_same_period": "Le due aree devono essere nello stesso periodo.",
   "errors.validation.finance.transfer_only_approved_lines":
     "Si trasferisce solo tra righe di budget approvati correnti.",
   "errors.validation.finance.unit_archived": "L'unità è archiviata.",
@@ -470,7 +469,7 @@ export default {
   "errors.validation.finance.approved_amount_over":
     "L'importo approvato ({approved}) non può superare quello presentato ({presented}).",
   "errors.validation.finance.budget_over_ceiling":
-    "Il budget ({budget}) porta gli approvati dell'esercizio oltre il plafond di {ceiling}: già approvati {approved}, disponibili {available}.",
+    "Il budget ({budget}) supera quello dell'anno, {ceiling}: già approvati {approved}, disponibili {available}.",
   "errors.validation.finance.cost_period_closed":
     "La data cade nel periodo {period}, già chiuso: riapri il periodo o usa una data successiva.",
 

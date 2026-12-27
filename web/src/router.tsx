@@ -305,8 +305,8 @@ export const financeRoute = createRoute({
     return <Finance tab={tab ?? "budget"} richiesta={richiesta} />;
   },
 });
-// Budget gerarchico: albero dei budget e organizzazione, caricati alla prima visita.
-const BudgetTreePage = lazyRouteComponent(() => import("./pages/budget/BudgetTree"), "BudgetTreePage");
+// Il budget per area e l'organizzazione, caricati alla prima visita.
+const AreasPage = lazyRouteComponent(() => import("./pages/budget/AreasPage"), "AreasPage");
 const budgetRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/budget",
@@ -315,7 +315,7 @@ const budgetRoute = createRoute({
   }),
   component: function BudgetRoute() {
     const { period: periodo } = budgetRoute.useSearch();
-    return <BudgetTreePage period={periodo} />;
+    return <AreasPage period={periodo} />;
   },
 });
 const OrganizationPage = lazyRouteComponent(() => import("./pages/organization/OrganizationPage"), "OrganizationPage");

@@ -101,9 +101,10 @@ test("nuovo budget: le righe e il totale restano cambiando scheda", async ({ pag
     .nth(1)
     .fill("500");
 
-  await page.getByRole("tab", { name: "Costi" }).click();
-  await expect(page.getByRole("tab", { name: "Costi" })).toHaveAttribute("aria-selected", "true");
-  await page.getByRole("tab", { name: "Budget", exact: true }).click();
+  const tabs = page.getByRole("navigation", { name: "Finanza" });
+  await tabs.getByRole("link", { name: "Costi" }).click();
+  await expect(tabs.getByRole("link", { name: "Costi" })).toHaveAttribute("aria-current", "page");
+  await page.goBack();
   await expect(form).toBeVisible();
   await expect(form.getByLabel(/^Importo/)).toHaveCount(2);
   await expect(form.getByLabel(/^Importo/).first()).toHaveValue("1.500");

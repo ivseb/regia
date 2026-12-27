@@ -4,7 +4,13 @@ import { test, expect, type Locator, type Page } from "@playwright/test";
 import { login } from "../fixtures";
 import { networkStalled } from "../fixtures";
 
-async function barVisibleAfterClick(page: Page, tablist: Locator, tab: Locator, url: RegExp) {
+async function barVisibleAfterClick(
+  page: Page,
+  tablist: Locator,
+  tab: Locator,
+  url: RegExp,
+  open: [string, string] = ["aria-selected", "true"],
+) {
   await expect(tablist).toBeVisible();
   // Prima che la pagina abbia finito di caricare, i pannelli sopra le schede possono ancora crescere:
   // si scorre solo a caricamento finito.
@@ -14,7 +20,7 @@ async function barVisibleAfterClick(page: Page, tablist: Locator, tab: Locator, 
   expect(await page.evaluate(() => window.scrollY), "la pagina deve essere scorsa prima del clic").toBeGreaterThan(0);
   await tab.click();
   await expect(page).toHaveURL(url);
-  await expect(tab).toHaveAttribute("aria-selected", "true");
+  await expect(tab).toHaveAttribute(...open);
   await page.waitForTimeout(3500); // il contenuto lento è arrivato
   // La barra resta nello schermo: la pagina non è tornata in cima.
   const top = await tablist.evaluate((el) => el.getBoundingClientRect().top);
@@ -54,6 +60,9 @@ test("finanza: cambiare scheda non riporta in cima", async ({ page }) => {
     document.body.style.minHeight = `${window.innerHeight * 3}px`;
   });
   await lento(page);
-  const tablist = page.getByRole("tablist", { name: "Sezione" });
-  await barVisibleAfterClick(page, tablist, tablist.getByRole("tab").nth(1), /tab=/);
+  const bar = page.getByRole("navigation", { name: "Finanza" });
+  await barVisibleAfterClick(page, bar, bar.getByRole("link", { name: "Costi" }), /tab=costs/, [
+    "aria-current",
+    "page",
+  ]);
 });

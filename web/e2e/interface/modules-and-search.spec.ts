@@ -120,10 +120,11 @@ test("il timesheet si spegne da solo: spariscono le ore, restano delivery e team
     await expect(page.getByRole("link", { name: story.title }).first()).toBeVisible();
     await expect(page.getByRole("button", { name: new RegExp(`timer.*${story.key}`, "i") })).toHaveCount(0);
 
-    // In finanza le tariffe non servono più: la scheda sparisce e un vecchio indirizzo apre i budget.
+    // In finanza le tariffe non servono più: la scheda sparisce e un vecchio indirizzo apre la panoramica.
     await page.goto("/finance?tab=rates");
-    await expect(page.getByRole("tab", { name: "Budget", exact: true })).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("tab", { name: "Tariffe e ore", exact: true })).toHaveCount(0);
+    const tabs = page.getByRole("navigation", { name: "Finanza" });
+    await expect(tabs.getByRole("link", { name: "Panoramica" })).toHaveAttribute("aria-current", "page");
+    await expect(tabs.getByRole("link", { name: "Tariffe e ore" })).toHaveCount(0);
   } finally {
     await call(page.request, "PUT", "/api/v1/tenant/modules", { modules: { timesheet: true } });
   }
