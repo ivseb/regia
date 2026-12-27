@@ -57,7 +57,7 @@ func TestBudgetFromRowJSON(t *testing.T) {
 	b := budgetFromRow(row)
 	b.Lines = nil
 	want := `{"id":"b","element_id":"e","element_key":"DEM-1","element_title":"T","fiscal_year_id":"fy","fiscal_year":"2026","kind":"requested","version":2,` +
-		`"status":"draft","note":"n","decision_note":null,"based_on_id":null,"total_cents":1200,"effective_cents":1100,"approval_request_id":null,` +
+		`"status":"draft","note":"n","decision_note":null,"based_on_id":null,"total_cents":1200,"effective_cents":1100,"returned_cents":0,"approval_request_id":null,` +
 		`"approval_status":null,"approved_by":null,"approved_at":null,"submitted_at":null,"created_at":"2026-01-02T03:04:05Z","can_edit":false,` +
 		`"pending_transfers":false,"allocation_id":null,"allocation_auto":true,"last_outcome":null,"presented_cents":null,"approved_target_cents":null}`
 	if got := jsonOf(t, b); got != want {

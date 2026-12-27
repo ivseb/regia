@@ -110,11 +110,13 @@ Apri **Simula** nel budget per provare un importo diverso. Espandi **Scenari** p
 **Passo 12. Una frase finale.**
 - Il video chiude ricordando che criteri, pesi, soglie e chi approva sono dell'organizzazione e si cambiano nelle impostazioni, senza programmare. Ne parla la sezione che segue.
 
-### 4. Quando un lavoro si annulla
+### 4. Quando un lavoro finisce o si annulla
 
-I soldi di un lavoro annullato tornano liberi: l'area che lo pagava, il budget dell'anno e il portafoglio smettono di contarlo. All'area resta solo il peso di ciò che è già ordinato o speso. Vale per una richiesta respinta o ritirata e per un progetto annullato; se il suo budget aspettava ancora una decisione, l'approvazione si ritira da sola.
+**Se il lavoro finisce**, i soldi che non ha usato tornano liberi da soli per l'area che lo pagava. Un lavoro è finito quando la richiesta e il suo progetto sono chiusi: finché uno dei due è aperto non torna niente. Al lavoro resta approvato quanto ha speso o ordinato, e la sua pagina dice quanto è tornato. Se una fattura arriva dopo la chiusura, il conto si rifà da solo e all'area torna di meno.
 
-Se il lavoro riparte, il suo budget torna in vigore da solo, purché i soldi ci siano ancora. Se nel frattempo li ha presi un altro lavoro, si scrive un budget nuovo e lo si manda in approvazione.
+**Se il lavoro si annulla**, i suoi soldi tornano liberi: l'area che lo pagava, il budget dell'anno e il portafoglio smettono di contarlo. All'area resta solo il peso di ciò che è già ordinato o speso. Vale per una richiesta respinta o ritirata e per un progetto annullato; se il suo budget aspettava ancora una decisione, l'approvazione si ritira da sola.
+
+Se il lavoro riparte, il suo budget torna in vigore da solo, purché i soldi ci siano ancora. Se nel frattempo li ha presi un altro lavoro, a un lavoro finito resta quanto aveva usato; per avere altro si scrive un budget nuovo e lo si manda in approvazione.
 
 Per un progetto in corso usa **Chiudi il progetto e libera i suoi soldi**: prima di confermare vedi quanto torna e a chi, e scrivi il perché. Alla conferma il progetto si annulla e la richiesta si chiude, se non ha altri progetti in corso. Lo fa chi segue la finanza, chi guida il progetto o il PMO. Gli anni e i periodi già chiusi non cambiano.
 

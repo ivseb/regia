@@ -38,6 +38,7 @@ export default {
   "settings.audit.action.budget.release": "Budget freed when the work was cancelled",
   "settings.audit.action.budget.restore": "Budget taken back when the work restarted",
   "settings.audit.action.budget.returned": "Budget sent back",
+  "settings.audit.action.budget.settle": "Unused budget freed when the work was finished",
   "settings.audit.action.budget.transfer": "Budget transfer requested",
   "settings.audit.action.budget.transfer.approved": "Budget transfer approved",
   "settings.audit.action.budget.transfer.rejected": "Budget transfer rejected",

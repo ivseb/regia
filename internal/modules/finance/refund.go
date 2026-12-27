@@ -6,26 +6,22 @@ import (
 	"encoding/json"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
 	"regia/internal/modules/finance/internal/budgetsql"
+	"regia/internal/modules/finance/internal/returnplan"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
 
-// Restituzione del budget non impegnato di un progetto o di una richiesta che si chiude («Chiudi e
-// restituisci», ritorno alla richiesta).
+// Restituzione del budget non impegnato di un progetto o di una richiesta che si chiude («Chiudi e restituisci», ritorno alla
+// richiesta, lavoro finito).
 //
-// Per ogni stanziamento dell'elemento (nodo «element» dell'albero, in un periodo non chiuso) la parte
-// che non serve più torna al padre con un movimento «return», tutti nello stesso batch e con la
-// motivazione. «Impegnato», qui, è quello che il modulo già chiama consumato o ordinato: la somma di
-// ordini ancora da fatturare (cost_rollups «committed») e consuntivo (cost_rollups «actual»), come per i nodi
-// nell'albero (computeNumbers) ma SENZA il budget di progetto approvato: quello è il piano che si
-// abbandona, non un impegno. Per questo, alla conferma, i budget collegati agli stanziamenti si scollegano
-// (come «Scollega» dalla pagina del budget): non impegnano più un nodo che si è ristretto.
+// Per ogni nodo «element» dell'elemento, in un periodo non chiuso, la parte che non serve più torna al padre con un movimento
+// «return», tutti nello stesso batch. Conta ciò che è speso o ordinato, non il budget approvato: quello è il piano che si
+// abbandona. Per questo «Chiudi e restituisci» scollega i budget: non impegnano più un nodo che si è ristretto.
 //
 //	restituibile = stanziato - ripartito ai figli - (ordini da fatturare + consuntivo)
 //
@@ -35,57 +31,17 @@ import (
 // L'anteprima e la conferma girano con il permesso della finanza (withFinance): chi chiude un progetto
 // non vede l'albero sopra il suo nodo. Chi può chiamarle lo decide il chiamante (modulo ritorno).
 
-// ReturnLine è un nodo dell'elemento da cui qualcosa torna al padre.
-type ReturnLine struct {
-	AllocationID     string `json:"allocation_id"`
-	ElementKey       string `json:"element_key"`
-	Label            string `json:"label"`
-	PeriodID         string `json:"period_id"`
-	Period           string `json:"period"`
-	FiscalYear       string `json:"fiscal_year"`
-	ParentID         string `json:"parent_id"`
-	ParentLabel      string `json:"parent_label"`
-	AllocatedCents   int64  `json:"allocated_cents"`
-	DistributedCents int64  `json:"distributed_cents"`
-	UsedCents        int64  `json:"used_cents"` // già ordinato o speso
-	ReturnCents      int64  `json:"return_cents"`
-	OverCents        int64  `json:"over_cents"` // approvato o speso oltre il budget: niente da restituire
-}
-
-// ReturnTarget: il padre che riceve e quanto.
-type ReturnTarget struct {
-	ParentID    string `json:"parent_id"`
-	ParentLabel string `json:"parent_label"`
-	Period      string `json:"period"`
-	FiscalYear  string `json:"fiscal_year"`
-	Cents       int64  `json:"cents"`
-}
-
-// ReturnPreview è ciò che tornerebbe e a chi.
-type ReturnPreview struct {
-	Lines      []ReturnLine `json:"lines"`
-	TotalCents int64        `json:"total_cents"`
-	// ByTarget: quanto torna a ciascun padre («74 k€ al plafond 2027 della Direzione Sinistri»).
-	ByTarget []ReturnTarget `json:"by_target"`
-	// SkippedPeriods: i periodi chiusi o in chiusura, dove non si restituisce niente.
-	SkippedPeriods []SkippedPeriod `json:"skipped_periods"`
-}
-
-// SkippedPeriod è un periodo in cui non si restituisce niente; Status è closing o closed.
-type SkippedPeriod struct {
-	Name   string `json:"name"`
-	Status string `json:"status"`
-}
-
-// ReturnResult è l'esito della conferma.
-type ReturnResult struct {
-	BatchID string `json:"batch_id"`
-	ReturnPreview
-}
+// I tipi della restituzione stanno in returnplan, con il raggruppamento per chi riceve.
+type (
+	ReturnLine          = returnplan.ReturnLine
+	ReturnPreview       = returnplan.ReturnPreview
+	ReturnResult        = returnplan.ReturnResult
+	ProjectReturnRecord = returnplan.ProjectReturnRecord
+)
 
 // planReturn calcola le righe; con lock blocca prima i periodi coinvolti (in ordine, per non incrociare le attese).
 func (s *Service) planReturn(ctx context.Context, tx pgx.Tx, elementIDs []string, lock bool) (*ReturnPreview, map[string]string, error) {
-	pv := &ReturnPreview{Lines: []ReturnLine{}, ByTarget: []ReturnTarget{}, SkippedPeriods: []SkippedPeriod{}}
+	pv := &ReturnPreview{Lines: []ReturnLine{}, ByTarget: []returnplan.ReturnTarget{}, SkippedPeriods: []returnplan.SkippedPeriod{}}
 	periods := map[string]string{} // id nodo -> id periodo, per i movimenti
 	if len(elementIDs) == 0 {
 		return pv, periods, nil
@@ -115,7 +71,7 @@ func (s *Service) planReturn(ctx context.Context, tx pgx.Tx, elementIDs []string
 			return nil, nil, err
 		}
 		if p.Status == "closed" || p.Status == "closing" {
-			pv.SkippedPeriods = append(pv.SkippedPeriods, SkippedPeriod{Name: p.Name, Status: p.Status})
+			pv.SkippedPeriods = append(pv.SkippedPeriods, returnplan.SkippedPeriod{Name: p.Name, Status: p.Status})
 			continue
 		}
 		if err := s.returnLinesOf(ctx, tx, q, p, byPeriod[pid], pv, periods); err != nil {
@@ -125,31 +81,8 @@ func (s *Service) planReturn(ctx context.Context, tx pgx.Tx, elementIDs []string
 	if err := s.areaReturnLines(ctx, tx, elementIDs, pv); err != nil {
 		return nil, nil, err
 	}
-	pv.ByTarget = returnTargets(pv.Lines)
+	pv.ByTarget = returnplan.Targets(pv.Lines)
 	return pv, periods, nil
-}
-
-// returnTargets raggruppa per padre ciò che torna, nell'ordine in cui compaiono i padri.
-func returnTargets(lines []ReturnLine) []ReturnTarget {
-	out := []ReturnTarget{}
-	targets := map[string]*ReturnTarget{}
-	var order []string
-	for _, l := range lines {
-		if l.ReturnCents == 0 {
-			continue
-		}
-		t := targets[l.ParentID]
-		if t == nil {
-			t = &ReturnTarget{ParentID: l.ParentID, ParentLabel: l.ParentLabel, Period: l.Period, FiscalYear: l.FiscalYear}
-			targets[l.ParentID] = t
-			order = append(order, l.ParentID)
-		}
-		t.Cents += l.ReturnCents
-	}
-	for _, id := range order {
-		out = append(out, *targets[id])
-	}
-	return out
 }
 
 // returnLinesOf calcola le righe di restituzione dei nodi indicati di un periodo (non chiuso) e le aggiunge all'anteprima.
@@ -195,30 +128,35 @@ func (s *Service) ElementReturnPreview(ctx context.Context, tx pgx.Tx, elementID
 	return out, err
 }
 
+// returnNodes riporta al padre, con un batch di movimenti, ciò che i nodi degli elementi non hanno usato. I soldi presi
+// direttamente da un'area non si spostano: restano suoi e basta liberarli.
+func (s *Service) returnNodes(ctx context.Context, tx pgx.Tx, a engine.Actor, elementIDs []string, reason string, res *ReturnResult) error {
+	pv, periods, err := s.planReturn(ctx, tx, elementIDs, true)
+	if err != nil {
+		return err
+	}
+	res.ReturnPreview, res.BatchID = *pv, db.NewID()
+	var touched []string
+	for _, l := range pv.Lines {
+		if periods[l.AllocationID] == "" {
+			continue
+		}
+		if err := s.addMove(ctx, tx, a, periods[l.AllocationID], move{alloc: l.AllocationID, counterpart: l.ParentID, kind: MoveReturn,
+			amount: -l.ReturnCents, batch: res.BatchID, reason: reason}); err != nil {
+			return err
+		}
+		touched = append(touched, l.AllocationID, l.ParentID)
+	}
+	return s.verifyAll(ctx, tx, touched...)
+}
+
 // ReturnUnused scrive i movimenti «return» (un batch solo), scollega i budget dai nodi e lascia
 // nell'audit un solo evento con il totale. Senza niente da restituire non scrive movimenti ma scollega
 // comunque: il budget di un progetto chiuso non impegna più il suo nodo.
 func (s *Service) ReturnUnused(ctx context.Context, tx pgx.Tx, a engine.Actor, elementIDs []string, reason string) (*ReturnResult, error) {
 	res := &ReturnResult{}
 	err := withFinance(ctx, tx, func() error {
-		pv, periods, err := s.planReturn(ctx, tx, elementIDs, true)
-		if err != nil {
-			return err
-		}
-		res.ReturnPreview = *pv
-		res.BatchID = db.NewID()
-		var touched []string
-		for _, l := range pv.Lines {
-			if periods[l.AllocationID] == "" { // niente da restituire, o soldi di un'area: restano suoi e basta liberarli
-				continue
-			}
-			if err := s.addMove(ctx, tx, a, periods[l.AllocationID], move{alloc: l.AllocationID, counterpart: l.ParentID, kind: MoveReturn,
-				amount: -l.ReturnCents, batch: res.BatchID, reason: cmp.Or(strings.TrimSpace(reason), "Restituzione del budget non impegnato")}); err != nil {
-				return err
-			}
-			touched = append(touched, l.AllocationID, l.ParentID)
-		}
-		if err := s.verifyAll(ctx, tx, touched...); err != nil {
+		if err := s.returnNodes(ctx, tx, a, elementIDs, cmp.Or(strings.TrimSpace(reason), "Restituzione del budget non impegnato"), res); err != nil {
 			return err
 		}
 		if len(elementIDs) > 0 {
@@ -237,20 +175,9 @@ func (s *Service) ReturnUnused(ctx context.Context, tx pgx.Tx, a engine.Actor, e
 			BatchID     string   `json:"batch_id"`
 			ReturnCents int64    `json:"return_cents"`
 			Elements    []string `json:"elements"`
-		}{res.BatchID, pv.TotalCents, elementIDs})
+		}{res.BatchID, res.TotalCents, elementIDs})
 	})
 	return res, err
-}
-
-// ProjectReturnRecord è la restituzione registrata alla chiusura di un progetto.
-type ProjectReturnRecord struct {
-	ID         string       `json:"id"`
-	ReturnID   *string      `json:"return_id"`
-	BatchID    string       `json:"batch_id"`
-	Reason     string       `json:"reason"`
-	TotalCents int64        `json:"total_cents"`
-	Lines      []ReturnLine `json:"lines"`
-	CreatedAt  time.Time    `json:"created_at"`
 }
 
 // SaveProjectReturn registra l'operazione (visibile solo a chi ha il permesso della finanza).
@@ -275,11 +202,8 @@ func (s *Service) ProjectReturns(ctx context.Context, tx pgx.Tx, projectID strin
 		}
 		for _, row := range rows {
 			r := ProjectReturnRecord{ID: row.ID, ReturnID: row.ReturnID, BatchID: row.BatchID, Reason: row.Reason, TotalCents: row.TotalCents, CreatedAt: row.CreatedAt}
-			if err := json.Unmarshal(row.Lines, &r.Lines); err != nil {
+			if r.Lines, err = returnplan.ReadLines(row.Lines); err != nil {
 				return err
-			}
-			if r.Lines == nil {
-				r.Lines = []ReturnLine{}
 			}
 			out = append(out, r)
 		}

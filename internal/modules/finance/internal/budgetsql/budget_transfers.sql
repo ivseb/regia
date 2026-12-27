@@ -27,8 +27,9 @@ order by t.created_at desc limit 500;
 
 -- name: LockTransferLine :one
 -- La riga deve stare in una versione approvata corrente (non una previsione); disponibile = effettivo meno le uscite in attesa.
+-- Un lavoro finito non ha più niente da dare: ciò che non ha usato è già dell'area.
 select b.id, b.allocation_id, b.element_id, b.fiscal_year_id, b.status, b.kind,
-  (budget_line_effective(l.id, l.amount_cents)
+  (case when b.settled_at is not null then 0 else budget_line_effective(l.id, l.amount_cents) end
     - coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'pending'), 0))::bigint as available
 from budget_lines l join budgets b on b.tenant_id = l.tenant_id and b.id = l.budget_id where l.id::text = $1 for update of l;
 

@@ -7,6 +7,7 @@ export default {
   "money.none": "none",
   "money.noneF": "none",
   "money.range": "{from} – {to}",
+  "money.returned": "The work is finished: {amount} left unused are free again for other work.",
   "money.overBy": "{amount} over",
   "money.budgetLines": "Budget {n}: spending lines",
   "money.forecastLines": "Forecast {n}: spending lines",

@@ -85,7 +85,7 @@ func (s *Server) projectBudgets(ctx context.Context, tx pgx.Tx, actor engine.Act
 }
 
 func projectBudget(t *finance.Totals) *projects.Budget {
-	out := &projects.Budget{Currency: t.Currency, EstimateLowCents: t.EstimateLowCents, EstimateHighCents: t.EstimateHighCents, ApprovedCents: t.ApprovedCents, PendingCents: t.PendingCents, SpentCents: t.ActualCents,
+	out := &projects.Budget{Currency: t.Currency, EstimateLowCents: t.EstimateLowCents, EstimateHighCents: t.EstimateHighCents, ApprovedCents: t.ApprovedCents, ReturnedCents: t.ReturnedCents, PendingCents: t.PendingCents, SpentCents: t.ActualCents,
 		CommittedCents: t.CommittedCents, ForecastCents: t.ForecastCents, ConsumptionPct: t.ConsumptionPct, ExposurePct: t.ExposurePct,
 		OverrunCents: t.OverrunCents, Budgets: []projects.BudgetRef{}}
 	if out.ExposurePct != nil {

@@ -20,7 +20,8 @@ type Totals struct {
 	EstimateCurrency  string `json:"estimate_currency"`
 	// Budget approvato (versioni correnti, con i trasferimenti), in lavorazione, consuntivo, impegnato.
 	ApprovedCents  *int64 `json:"approved_cents"`
-	PendingCents   *int64 `json:"pending_cents"` // versione inviata o in bozza
+	ReturnedCents  int64  `json:"returned_cents"` // tornato all'area alla fine del lavoro: non è più nell'approvato
+	PendingCents   *int64 `json:"pending_cents"`  // versione inviata o in bozza
 	ActualCents    int64  `json:"actual_cents"`
 	CommittedCents int64  `json:"committed_cents"`
 	CapexCents     int64  `json:"capex_actual_cents"`
@@ -115,7 +116,7 @@ func (t *Totals) sumBudgetKinds() {
 	for _, b := range t.Budgets {
 		switch {
 		case b.Kind == "forecast" && b.Status == "approved":
-			forecast, hasForecast = forecast+b.TotalCents, true
+			forecast, hasForecast = forecast+b.TotalCents, t.ReturnedCents == 0
 		case b.Kind == "forecast":
 		case b.Status == "approved":
 			approved, hasApproved = approved+b.TotalCents, true
@@ -143,8 +144,7 @@ func (t *Totals) setConsumption() {
 		exposure := t.ActualCents + t.CommittedCents
 		x := float64(exposure) * 100 / float64(*t.ApprovedCents)
 		t.ExposurePct = &x
-		if exposure > *t.ApprovedCents {
-			over := exposure - *t.ApprovedCents
+		if over := exposure - *t.ApprovedCents - t.ReturnedCents; over > 0 { // chi ha restituito dei soldi non ha sforato
 			t.OverrunCents = &over
 		}
 	}
@@ -174,6 +174,7 @@ func (s *Service) totalsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 	}
 	for _, b := range budgets {
 		t := out[b.OwnerID]
+		t.ReturnedCents += b.ReturnedCents
 		t.Budgets = append(t.Budgets, BudgetRef{ID: b.ID, ElementKey: b.ElementKey, Restricted: b.Restricted, FiscalYear: b.FiscalYear,
 			Kind: b.Kind, Version: int(b.Version), Status: b.Status, TotalCents: b.TotalCents})
 	}
@@ -197,7 +198,9 @@ func (s *Service) totalsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 		t.EVEnabled = earned[owner].EvEnabled
 		// La previsione vale per tutto il lavoro: la richiesta legge quella del suo progetto e viceversa.
 		for _, id := range append([]string{owner}, owned[owner]...) {
-			t.forecastFrom(earned[id])
+			if t.ReturnedCents == 0 { // un lavoro finito non ha più niente da prevedere
+				t.forecastFrom(earned[id])
+			}
 		}
 	}
 	return out, nil

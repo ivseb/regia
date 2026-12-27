@@ -185,6 +185,10 @@ func (s *Service) approve(ctx context.Context, tx pgx.Tx, actor engine.Actor, id
 			return err
 		}
 	}
+	// Un budget approvato dopo la fine del lavoro copre ciò che è già speso e lascia subito il resto.
+	if err := withFinance(ctx, tx, func() error { return s.settleWork(ctx, tx, actor, elementID) }); err != nil {
+		return err
+	}
 	return s.changed(ctx, tx, actor, elementID)
 }
 

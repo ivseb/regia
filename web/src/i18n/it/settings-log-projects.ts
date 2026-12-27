@@ -40,6 +40,7 @@ export default {
   "settings.audit.action.budget.release": "Budget tornato libero con il lavoro annullato",
   "settings.audit.action.budget.restore": "Budget ripreso con il lavoro ripartito",
   "settings.audit.action.budget.returned": "Budget rimandato indietro",
+  "settings.audit.action.budget.settle": "Budget non usato tornato libero con il lavoro finito",
   "settings.audit.action.budget.transfer": "Trasferimento di budget richiesto",
   "settings.audit.action.budget.transfer.approved": "Trasferimento di budget approvato",
   "settings.audit.action.budget.transfer.rejected": "Trasferimento di budget respinto",

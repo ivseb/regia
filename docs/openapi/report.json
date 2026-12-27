@@ -236,6 +236,10 @@
               "null"
             ]
           },
+          "returned_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
           "spent_cents": {
             "format": "int64",
             "type": "integer"

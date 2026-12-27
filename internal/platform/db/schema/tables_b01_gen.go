@@ -191,6 +191,7 @@ var BudgetLines = struct {
 	AmountCents     Column
 	Currency        Column
 	Note            Column
+	ReturnedCents   Column
 }{
 	TableName:       "budget_lines",
 	TenantID:        Column{"tenant_id", "uuid", false},
@@ -203,6 +204,7 @@ var BudgetLines = struct {
 	AmountCents:     Column{"amount_cents", "bigint", false},
 	Currency:        Column{"currency", "character(3)", false},
 	Note:            Column{"note", "text", true},
+	ReturnedCents:   Column{"returned_cents", "bigint", false},
 }
 
 // BudgetMovements descrive public.budget_movements.
@@ -326,6 +328,7 @@ var Budgets = struct {
 	AllocationDeclined  Column
 	PresentedCents      Column
 	ApprovedTargetCents Column
+	SettledAt           Column
 }{
 	TableName:           "budgets",
 	TenantID:            Column{"tenant_id", "uuid", false},
@@ -349,6 +352,7 @@ var Budgets = struct {
 	AllocationDeclined:  Column{"allocation_declined", "boolean", false},
 	PresentedCents:      Column{"presented_cents", "bigint", true},
 	ApprovedTargetCents: Column{"approved_target_cents", "bigint", true},
+	SettledAt:           Column{"settled_at", "timestamp with time zone", true},
 }
 
 // BulkCommands descrive public.bulk_commands.

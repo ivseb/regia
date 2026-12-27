@@ -30,6 +30,8 @@ type Budget struct {
 	EstimateLowCents  *int64 `json:"estimate_low_cents,omitempty"`
 	EstimateHighCents *int64 `json:"estimate_high_cents,omitempty"`
 	ApprovedCents     *int64 `json:"approved_cents"`
+	// ReturnedCents: quanto non è stato usato ed è tornato libero alla fine del lavoro; non è più nell'approvato.
+	ReturnedCents int64 `json:"returned_cents,omitempty"`
 	// UnlockedCents: con il budget a tranche (tranche.go), quanto dell'approvato è sbloccato.
 	UnlockedCents  *int64   `json:"unlocked_cents,omitempty"`
 	PendingCents   *int64   `json:"pending_cents,omitempty"`

@@ -8,6 +8,7 @@ with recursive cost as (
   from cost_rollups r where r.period >= date_trunc('month', sqlc.arg(year_start)::date)::date and r.period <= sqlc.arg(year_end)::date group by r.element_id
 ), budget as (
   select b.element_id, coalesce(sum(budget_line_effective(l.id, l.amount_cents)) filter (where b.status = 'approved'), 0) as approved,
+         coalesce(sum(l.returned_cents) filter (where b.status = 'approved'), 0) as returned,
          coalesce(sum(l.amount_cents) filter (where b.status = 'submitted'), 0) as pending,
          bool_or(b.status = 'submitted') as revised
   from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
@@ -27,7 +28,7 @@ with recursive cost as (
 ), member as (
   select r.id as root, (select min(w.id::text)::uuid from finance_work(r.id) w(id)) as work from (select distinct id from root) r
 )
-select m.work::text as work, sum(coalesce(b.approved, 0))::bigint as approved_cents, sum(coalesce(b.pending, 0))::bigint as pending_cents,
+select m.work::text as work, sum(coalesce(b.approved, 0))::bigint as approved_cents, sum(coalesce(b.returned, 0))::bigint as returned_cents, sum(coalesce(b.pending, 0))::bigint as pending_cents,
        sum(case when b.revised then b.approved else 0 end)::bigint as replaced_cents,
        sum(coalesce(c.spent, 0))::bigint as spent_cents, sum(coalesce(c.orders, 0))::bigint as orders_cents
 from root r join member m on m.root = r.id

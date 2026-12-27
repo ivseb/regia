@@ -7,14 +7,18 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/finance/internal/allocsql"
 	"regia/internal/modules/finance/internal/budgetsql"
 )
 
+// Un lavoro finito lascia all'area ciò che non ha speso né ordinato: il suo budget resta approvato, ma conta solo per quanto ha
+// usato (budget_settle nel database, che rifà il conto se arriva ancora una fattura).
+//
 // Un lavoro annullato non tiene i soldi: il suo budget approvato diventa «released» e non conta più in nessuna somma
 // (all'area resta impegnato solo ciò che è già ordinato o speso), quello in attesa di decisione si ritira. Se il lavoro
 // riparte il budget torna approvato, ma solo se i soldi ci sono ancora: altrimenti se ne chiede uno nuovo.
 
-// afterTransition libera i soldi di una richiesta o di un progetto che si annulla e li riprende se riparte.
+// afterTransition libera i soldi di una richiesta o di un progetto che finisce o si annulla e li riprende se riparte.
 func (s *Service) afterTransition(ctx context.Context, tx pgx.Tx, ev engine.TransitionEvent) error {
 	if ev.Element.TypeKey != requestType && ev.Element.TypeKey != projectType {
 		return nil
@@ -31,9 +35,17 @@ func (s *Service) afterTransition(ctx context.Context, tx pgx.Tx, ev engine.Tran
 		closed := func(c string) bool { return c == "cancelled" || c == "done" }
 		switch {
 		case cat.NowCategory == "cancelled":
-			return s.workCancelled(ctx, tx, q, ev.Actor, ev.Element.ID)
-		case closed(cat.FromCategory) && !closed(cat.NowCategory):
-			return s.restoreBudgets(ctx, tx, q, ev.Actor, ev.Element.ID)
+			if err := s.workCancelled(ctx, tx, q, ev.Actor, ev.Element.ID); err != nil {
+				return err
+			}
+			return s.settleWork(ctx, tx, ev.Actor, ev.Element.ID) // può essere l'ultimo pezzo aperto di un lavoro finito
+		case cat.NowCategory == "done":
+			return s.settleWork(ctx, tx, ev.Actor, ev.Element.ID)
+		case closed(cat.FromCategory):
+			if err := s.restoreBudgets(ctx, tx, q, ev.Actor, ev.Element.ID); err != nil {
+				return err
+			}
+			return s.reopenSettled(ctx, tx, q, ev.Actor, ev.Element.ID)
 		}
 		return nil
 	})
@@ -50,6 +62,47 @@ func (s *Service) workCancelled(ctx context.Context, tx pgx.Tx, q *budgetsql.Que
 		}
 	}
 	return s.releaseBudgets(ctx, tx, a, []string{elementID})
+}
+
+// settleWork chiude i conti del lavoro a cui appartiene l'elemento, se è finito: ciò che non ha usato torna all'area.
+func (s *Service) settleWork(ctx context.Context, tx pgx.Tx, a engine.Actor, elementID string) error {
+	rows, err := budgetsql.New(tx).SettleWork(ctx, elementID)
+	if err != nil || len(rows) == 0 {
+		return err
+	}
+	for _, r := range rows {
+		if err := audTyped(ctx, tx, a, "budget.settle", "budget", r.ID, struct {
+			ReturnCents int64 `json:"return_cents"`
+		}{r.ReturnedCents}); err != nil {
+			return err
+		}
+		if err := s.syncPortfolio(ctx, tx, a, r.FiscalYearID); err != nil {
+			return err
+		}
+	}
+	work, err := allocsql.New(tx).WorkElements(ctx, elementID)
+	if err != nil {
+		return err
+	}
+	return s.returnNodes(ctx, tx, a, work, "Il lavoro è finito", &ReturnResult{})
+}
+
+// reopenSettled ridà al lavoro che riparte i soldi che aveva lasciato, budget per budget, se ci sono ancora; altrimenti gli
+// resta ciò che ha usato e il resto si chiede di nuovo.
+func (s *Service) reopenSettled(ctx context.Context, tx pgx.Tx, q *budgetsql.Queries, a engine.Actor, elementID string) error {
+	rows, err := q.SettledBudgets(ctx, elementID)
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		if err := q.ReopenBudget(ctx, r.ID); err != nil {
+			return err
+		}
+		if err := s.takeBack(ctx, tx, a, budgetsql.ReleasedBudgetsRow(r), (*budgetsql.Queries).TakeBackReturned); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // releaseBudgets toglie dalle somme i budget approvati degli elementi indicati, tranne quelli di un anno o di un periodo chiuso.
@@ -76,24 +129,34 @@ func (s *Service) restoreBudgets(ctx context.Context, tx pgx.Tx, q *budgetsql.Qu
 		return err
 	}
 	for _, r := range rows {
-		fits, err := s.stillFits(ctx, tx, r)
-		if err != nil {
-			return err
-		}
-		if !fits {
-			continue
-		}
-		if err := q.RestoreBudget(ctx, r.ID); err != nil {
-			return err
-		}
-		if err := s.aud(ctx, tx, a, "budget.restore", "budget", r.ID, nil); err != nil {
-			return err
-		}
-		if err := s.syncPortfolio(ctx, tx, a, r.FiscalYearID); err != nil {
+		if err := s.takeBack(ctx, tx, a, r, (*budgetsql.Queries).RestoreBudget); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// takeBack ridà a un budget i soldi che aveva lasciato (take) se ci stanno ancora; altrimenti lo lascia com'è.
+func (s *Service) takeBack(ctx context.Context, tx pgx.Tx, a engine.Actor, r budgetsql.ReleasedBudgetsRow, take func(*budgetsql.Queries, context.Context, string) error) error {
+	try, err := tx.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	if err := take(budgetsql.New(try), ctx, r.ID); err != nil {
+		return err
+	}
+	if fits, err := s.stillFits(ctx, try, r); err != nil {
+		return err
+	} else if !fits {
+		return try.Rollback(ctx)
+	}
+	if err := try.Commit(ctx); err != nil {
+		return err
+	}
+	if err := s.aud(ctx, tx, a, "budget.restore", "budget", r.ID, nil); err != nil {
+		return err
+	}
+	return s.syncPortfolio(ctx, tx, a, r.FiscalYearID)
 }
 
 // stillFits dice se un budget tornato libero trova ancora i suoi soldi.

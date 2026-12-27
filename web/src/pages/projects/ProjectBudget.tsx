@@ -94,6 +94,7 @@ function Figures({ b }: { b: Budget }) {
           estimate_low_cents: b.estimate_low_cents ?? 0,
           estimate_high_cents: b.estimate_high_cents ?? 0,
           approved_cents: approved,
+          returned_cents: b.returned_cents ?? 0,
           ordered_cents: b.committed_cents,
           spent_cents: b.spent_cents,
           left_cents: approved - b.committed_cents - b.spent_cents,

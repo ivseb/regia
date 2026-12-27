@@ -74,6 +74,7 @@ linters:
             - "!${base-path}/internal/modules/finance/internal/closeplan/*.go"
             - "!${base-path}/internal/modules/finance/internal/evplan/*.go"
             - "!${base-path}/internal/modules/finance/internal/importsheet/*.go"
+            - "!${base-path}/internal/modules/finance/internal/returnplan/*.go"
             - "!${base-path}/internal/modules/finance/internal/shares/*.go"
             - "!${base-path}/internal/modules/finance/internal/yearsplit/*.go"
             - "!${base-path}/internal/modules/governance/*.go"
@@ -308,6 +309,7 @@ linters:
             - regia/internal/modules/finance/internal/closeplan$ # Calcolo dei soldi non usati alla chiusura di un periodo.
             - regia/internal/modules/finance/internal/evplan$ # Piano e avanzamento per il valore guadagnato.
             - regia/internal/modules/finance/internal/importsheet$ # Lettura dei fogli di costi e ore.
+            - regia/internal/modules/finance/internal/returnplan$ # Che cosa torna, e a chi, da un lavoro che lascia i suoi soldi.
             - regia/internal/modules/finance/internal/shares$ # Divisione di un importo in parti intere.
             - regia/internal/modules/finance/internal/yearsplit$ # Divisione di un esercizio in periodi.
             - regia/internal/modules/work$ # L’importazione delle ore interpreta le durate e verifica che la giornata sia aperta.
@@ -320,6 +322,10 @@ linters:
         finance-closeplan:
           list-mode: lax
           files: ["${base-path}/internal/modules/finance/internal/closeplan/*.go"]
+          deny: *moduleImports
+        finance-returnplan:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/finance/internal/returnplan/*.go"]
           deny: *moduleImports
         finance-yearsplit:
           list-mode: lax

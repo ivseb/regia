@@ -94,7 +94,7 @@ func (s *Service) noteOverrun(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		if t.OverrunCents == nil {
 			return nil
 		}
-		o := &Overrun{ElementID: ids[0], Currency: t.Currency, ApprovedCents: *t.ApprovedCents,
+		o := &Overrun{ElementID: ids[0], Currency: t.Currency, ApprovedCents: *t.ApprovedCents + t.ReturnedCents,
 			ExposureCents: t.ActualCents + t.CommittedCents, OverCents: *t.OverrunCents}
 		q := allocsql.New(tx)
 		head, err := q.OverrunTitle(ctx, ids[0])

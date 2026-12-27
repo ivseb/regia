@@ -1540,6 +1540,8 @@ export type Budget = {
   based_on_id: string | null;
   total_cents: number;
   effective_cents: number;
+  /** Tornato libero alla fine del lavoro: non è più nell'approvato. */
+  returned_cents: number;
   approval_request_id: string | null;
   approval_status: string | null;
   approved_by: string | null;
@@ -1646,6 +1648,8 @@ export type WorkMoney = {
   estimate_low_cents: number;
   estimate_high_cents: number;
   approved_cents: number;
+  /** Tornato libero alla fine del lavoro: non è più nell'approvato. */
+  returned_cents: number;
   pending_cents: number;
   ordered_cents: number;
   spent_cents: number;
@@ -1804,6 +1808,8 @@ export type FinTotals = {
   estimate_high_cents: number | null;
   estimate_currency: string;
   approved_cents: number | null;
+  /** Tornato libero alla fine del lavoro: non è più nell'approvato. */
+  returned_cents: number;
   pending_cents: number | null;
   actual_cents: number;
   committed_cents: number;

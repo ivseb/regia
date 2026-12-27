@@ -17,6 +17,7 @@ Chi guida l'unità trova l'elemento tra le sue cose senza che nessuno glielo ass
 - **Costi**: una fattura scala il suo ordine, così gli stessi soldi non si contano due volte. Il foglio Excel che hai già si importa senza doverlo preparare.
 - **Budget di una richiesta**: lo scrive chi fa la richiesta, nella sua pagina, vedendo quanto resta all'area che paga. Se i soldi non bastano li chiede da lì. Chi approva non cambia.
 - **Rispetto al piano**: l'earned value si legge nel progetto, a parole: quanto lavoro è fatto, se è in ritardo, quanto costerà alla fine di questo passo. Resta facoltativo.
+- **Lavori finiti**: quando la richiesta e il suo progetto sono chiusi, i soldi non usati tornano liberi da soli per l'area che pagava. Vale anche per i lavori già finiti, negli anni ancora aperti.
 - **Lavori annullati**: se una richiesta o un progetto si annulla, i suoi soldi tornano liberi da soli; se riparte li riprende, purché ci siano ancora.
 - **Chiusura dell'anno**: prima di confermare leggi quanto torna, area per area, e quali hanno ordini senza fattura o sono oltre il budget.
 - **Impostazioni**: esercizi, chi approva, avvisi, voci di spesa, altre valute e chi mette i soldi stanno in una pagina sola, ognuno con il suo **Modifica**.

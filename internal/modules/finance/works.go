@@ -27,7 +27,8 @@ type WorkMoney struct {
 	EstimateLowCents  int64  `json:"estimate_low_cents"` // 0 = nessuna stima
 	EstimateHighCents int64  `json:"estimate_high_cents"`
 	ApprovedCents     int64  `json:"approved_cents"`
-	PendingCents      int64  `json:"pending_cents"` // inviato e non ancora deciso
+	ReturnedCents     int64  `json:"returned_cents"` // tornato all'area alla fine del lavoro: non è più nell'approvato
+	PendingCents      int64  `json:"pending_cents"`  // inviato e non ancora deciso
 	OrderedCents      int64  `json:"ordered_cents"`
 	SpentCents        int64  `json:"spent_cents"`
 	// LeftCents: approvato meno ordinato e speso; negativo se il lavoro è oltre il suo budget.
@@ -182,7 +183,7 @@ func workCards(ctx context.Context, q *allocsql.Queries, rows []allocsql.WorksMo
 		m := money[c.Work]
 		out[i] = WorkMoney{ElementID: c.ElementID, ElementKey: c.ElementKey, ElementTitle: c.ElementTitle, Restricted: c.Restricted,
 			IsProject: c.IsProject, BudgetKey: c.BudgetKey, EstimateLowCents: c.LowCents, EstimateHighCents: c.HighCents, ApprovedCents: m.ApprovedCents,
-			PendingCents: m.PendingCents, OrderedCents: m.OrdersCents, SpentCents: m.SpentCents,
+			ReturnedCents: m.ReturnedCents, PendingCents: m.PendingCents, OrderedCents: m.OrdersCents, SpentCents: m.SpentCents,
 			LeftCents: m.ApprovedCents - m.OrdersCents - m.SpentCents, Areas: c.Areas}
 		if c.Restricted {
 			out[i].ElementID, out[i].BudgetKey, out[i].EstimateLowCents, out[i].EstimateHighCents = "", "", 0, 0

@@ -265,6 +265,8 @@ export type Budget = {
   estimate_low_cents?: number | null;
   estimate_high_cents?: number | null;
   approved_cents: number | null;
+  /** Tornato libero alla fine del lavoro: non è più nell'approvato. */
+  returned_cents?: number;
   /** Con il budget a tranche: quanto dell'approvato è sbloccato (trancheApi.ts). */
   unlocked_cents?: number | null;
   pending_cents?: number | null;

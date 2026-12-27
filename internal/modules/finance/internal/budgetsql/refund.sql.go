@@ -273,6 +273,15 @@ func (q *Queries) ReleasedBudgets(ctx context.Context, elementID string) ([]Rele
 	return items, nil
 }
 
+const reopenBudget = `-- name: ReopenBudget :exec
+update budgets set settled_at = null where id = $1
+`
+
+func (q *Queries) ReopenBudget(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, reopenBudget, id)
+	return err
+}
+
 const restoreBudget = `-- name: RestoreBudget :exec
 update budgets set status = 'approved' where id = $1
 `
@@ -280,6 +289,78 @@ update budgets set status = 'approved' where id = $1
 func (q *Queries) RestoreBudget(ctx context.Context, id string) error {
 	_, err := q.db.Exec(ctx, restoreBudget, id)
 	return err
+}
+
+const settleWork = `-- name: SettleWork :many
+select s.id::text as id, s.fiscal_year_id::text as fiscal_year_id, s.returned_cents::bigint as returned_cents from budget_settle($1::uuid) s
+`
+
+type SettleWorkRow struct {
+	ID            string
+	FiscalYearID  string
+	ReturnedCents int64
+}
+
+// Chiude i conti del lavoro a cui appartiene l'elemento, se è finito (budget_settle); con un lavoro ancora aperto non fa niente.
+func (q *Queries) SettleWork(ctx context.Context, elementID string) ([]SettleWorkRow, error) {
+	rows, err := q.db.Query(ctx, settleWork, elementID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SettleWorkRow{}
+	for rows.Next() {
+		var i SettleWorkRow
+		if err := rows.Scan(&i.ID, &i.FiscalYearID, &i.ReturnedCents); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const settledBudgets = `-- name: SettledBudgets :many
+select b.id, b.fiscal_year_id, b.kind, b.allocation_id
+from budgets b join fiscal_years f on f.tenant_id = b.tenant_id and f.id = b.fiscal_year_id and f.status <> 'closed'
+where b.element_id in (select w.id from finance_work($1::uuid) w(id)) and b.status = 'approved' and b.settled_at is not null
+  and not exists (select 1 from budget_allocations a join budget_periods p on p.tenant_id = a.tenant_id and p.id = a.period_id where a.tenant_id = b.tenant_id and a.id = b.allocation_id and p.status = 'closed')
+order by b.fiscal_year_id, b.id
+`
+
+type SettledBudgetsRow struct {
+	ID           string
+	FiscalYearID string
+	Kind         string
+	AllocationID *string
+}
+
+// I budget chiusi di un lavoro che riparte, negli esercizi e nei periodi ancora aperti.
+func (q *Queries) SettledBudgets(ctx context.Context, elementID string) ([]SettledBudgetsRow, error) {
+	rows, err := q.db.Query(ctx, settledBudgets, elementID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SettledBudgetsRow{}
+	for rows.Next() {
+		var i SettledBudgetsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.FiscalYearID,
+			&i.Kind,
+			&i.AllocationID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const submittedRequests = `-- name: SubmittedRequests :many
@@ -309,6 +390,15 @@ func (q *Queries) SubmittedRequests(ctx context.Context, elementID string) ([]st
 		return nil, err
 	}
 	return items, nil
+}
+
+const takeBackReturned = `-- name: TakeBackReturned :exec
+update budget_lines set returned_cents = 0 where budget_id = $1 and returned_cents <> 0
+`
+
+func (q *Queries) TakeBackReturned(ctx context.Context, budgetID string) error {
+	_, err := q.db.Exec(ctx, takeBackReturned, budgetID)
+	return err
 }
 
 const unlinkElementBudgets = `-- name: UnlinkElementBudgets :exec

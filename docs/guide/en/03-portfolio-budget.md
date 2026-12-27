@@ -110,11 +110,13 @@ Open **Simulate** in the budget panel to try a different amount. Expand **Scenar
 **Step 12. A closing sentence.**
 - The video ends by saying that criteria, weights, thresholds and approvers are the organisation's own and are changed in the settings, without programming. The next section covers it.
 
-### 4. When a piece of work is cancelled
+### 4. When a piece of work is finished or cancelled
 
-The money of cancelled work becomes free again: the area that was paying, the budget of the year and the portfolio stop counting it. The area keeps only the weight of what is already ordered or spent. This applies to a rejected or withdrawn request and to a cancelled project; if its budget was still waiting for a decision, the approval is withdrawn by itself.
+**If the work is finished**, the money it did not use becomes free again by itself for the area that was paying. Work is finished when the request and its project are both closed: while either is open nothing goes back. What the work has spent or ordered stays approved, and its page says how much went back. If an invoice arrives after closing, the figures are worked out again by themselves and less goes back to the area.
 
-If the work restarts, its budget comes back by itself, as long as the money is still there. If another piece of work took it in the meantime, write a new budget and send it for approval.
+**If the work is cancelled**, its money becomes free again: the area that was paying, the budget of the year and the portfolio stop counting it. The area keeps only the weight of what is already ordered or spent. This applies to a rejected or withdrawn request and to a cancelled project; if its budget was still waiting for a decision, the approval is withdrawn by itself.
+
+If the work restarts, its budget comes back by itself, as long as the money is still there. If another piece of work took it in the meantime, finished work keeps what it had used; to get more, write a new budget and send it for approval.
 
 For a project in progress use **Close the project and free its money**: before confirming you see how much goes back and to whom, and you write why. Confirming cancels the project and closes the request, if it has no other projects in progress. Finance, the project manager or the PMO can do it. Years and periods already closed do not change.
 

@@ -6,6 +6,7 @@ export default {
   "money.none": "nessuno",
   "money.noneF": "nessuna",
   "money.range": "{from} – {to}",
+  "money.returned": "Il lavoro è finito: {amount} non usati sono tornati liberi per altri lavori.",
   "money.overBy": "{amount} oltre",
   "money.budgetLines": "Budget {n}: voci di spesa",
   "money.forecastLines": "Previsione {n}: voci di spesa",

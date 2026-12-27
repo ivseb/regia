@@ -367,6 +367,10 @@
           "restricted": {
             "type": "boolean"
           },
+          "returned_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
           "status": {
             "type": "string"
           },
@@ -410,6 +414,7 @@
           "note",
           "pending_transfers",
           "presented_cents",
+          "returned_cents",
           "status",
           "submitted_at",
           "total_cents",
@@ -4020,6 +4025,10 @@
               "integer",
               "null"
             ]
+          },
+          "returned_cents": {
+            "format": "int64",
+            "type": "integer"
           }
         },
         "required": [
@@ -4043,7 +4052,8 @@
           "forecast_cents",
           "forecast_source",
           "overrun_cents",
-          "pending_cents"
+          "pending_cents",
+          "returned_cents"
         ],
         "type": "object"
       },
@@ -4387,6 +4397,10 @@
           "restricted": {
             "type": "boolean"
           },
+          "returned_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
           "spent_cents": {
             "format": "int64",
             "type": "integer"
@@ -4405,6 +4419,7 @@
           "left_cents",
           "ordered_cents",
           "pending_cents",
+          "returned_cents",
           "spent_cents"
         ],
         "type": "object"

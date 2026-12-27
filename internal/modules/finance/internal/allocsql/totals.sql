@@ -6,7 +6,8 @@ with scope as (
 select sc.owner_id::text as owner_id, b.id::text as id, case when (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id) or conf_shared_ok(e.shared_read, conf_viewer())) then e.ref else '' end::text as element_key,
        (not coalesce((e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id) or conf_shared_ok(e.shared_read, conf_viewer())), false))::boolean as restricted,
        f.name as fiscal_year, b.kind, b.version, b.status,
-       coalesce((select sum(budget_line_effective(l.id, l.amount_cents)) from budget_lines l where l.tenant_id = b.tenant_id and l.budget_id = b.id), 0)::bigint as total_cents
+       coalesce((select sum(budget_line_effective(l.id, l.amount_cents)) from budget_lines l where l.tenant_id = b.tenant_id and l.budget_id = b.id), 0)::bigint as total_cents,
+       coalesce((select sum(l.returned_cents) from budget_lines l where l.tenant_id = b.tenant_id and l.budget_id = b.id), 0)::bigint as returned_cents
 from scope sc join budgets b on b.element_id = sc.element_id join fiscal_years f on f.tenant_id = b.tenant_id and f.id = b.fiscal_year_id
 join elements e on e.tenant_id = b.tenant_id and e.id = b.element_id
 join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id

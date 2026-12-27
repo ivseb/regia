@@ -89,6 +89,7 @@ function TotalFigures({ d }: { d: FinTotals }) {
           estimate_low_cents: d.estimate_low_cents ?? 0,
           estimate_high_cents: d.estimate_high_cents ?? 0,
           approved_cents: approved,
+          returned_cents: d.returned_cents,
           ordered_cents: d.committed_cents,
           spent_cents: d.actual_cents,
           left_cents: approved - d.committed_cents - d.actual_cents,

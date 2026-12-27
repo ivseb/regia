@@ -33,7 +33,8 @@ type Budget struct {
 	DecisionNote    *string    `json:"decision_note"`
 	BasedOnID       *string    `json:"based_on_id"`
 	TotalCents      int64      `json:"total_cents"`
-	EffectiveCents  int64      `json:"effective_cents"` // con i trasferimenti approvati
+	EffectiveCents  int64      `json:"effective_cents"` // con i trasferimenti approvati, senza ciò che è tornato all'area
+	ReturnedCents   int64      `json:"returned_cents"`  // tornato all'area alla fine del lavoro
 	ApprovalID      *string    `json:"approval_request_id"`
 	ApprovalStatus  *string    `json:"approval_status"`
 	ApprovedBy      *string    `json:"approved_by"`
@@ -77,7 +78,7 @@ type Line struct {
 func budgetFromRow(r budgetsql.GetBudgetRow) Budget {
 	return Budget{ID: r.ID, ElementID: r.ElementID, ElementKey: r.ElementKey, ElementTitle: r.ElementTitle, Restricted: r.Restricted,
 		FiscalYearID: r.FiscalYearID, FiscalYear: r.FiscalYear, Kind: r.Kind, Version: int(r.Version), Status: r.Status, Note: r.Note,
-		DecisionNote: r.DecisionNote, BasedOnID: r.BasedOnID, TotalCents: r.TotalCents, EffectiveCents: r.EffectiveCents,
+		DecisionNote: r.DecisionNote, BasedOnID: r.BasedOnID, TotalCents: r.TotalCents, EffectiveCents: r.EffectiveCents, ReturnedCents: r.ReturnedCents,
 		ApprovalID: r.ApprovalRequestID, ApprovalStatus: r.ApprovalStatus, ApprovedBy: r.ApprovedBy, ApprovedAt: r.ApprovedAt,
 		SubmittedAt: r.SubmittedAt, CreatedAt: r.CreatedAt, PendingTransfer: r.PendingTransfer, AllocationID: r.AllocationID,
 		AllocationAuto: r.AllocationAuto, LastOutcome: r.LastOutcome, PresentedCents: r.PresentedCents, ApprovedTargetCents: r.ApprovedTargetCents}

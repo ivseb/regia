@@ -16,6 +16,7 @@ select b.id, (case when (not $1::bool or (e.confidential_root_id is null or conf
   (case when (not $1::bool or (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id) or conf_shared_ok(e.shared_read, conf_viewer()))) then b.note else '' end)::text as note, case when (not $1::bool or (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id) or conf_shared_ok(e.shared_read, conf_viewer()))) then b.decision_note end as decision_note, b.based_on_id,
   coalesce((select sum(l.amount_cents) from budget_lines l where l.tenant_id = b.tenant_id and l.budget_id = b.id), 0)::bigint as total_cents,
   coalesce((select sum(budget_line_effective(l.id, l.amount_cents)) from budget_lines l where l.tenant_id = b.tenant_id and l.budget_id = b.id), 0)::bigint as effective_cents,
+  coalesce((select sum(l.returned_cents) from budget_lines l where l.tenant_id = b.tenant_id and l.budget_id = b.id), 0)::bigint as returned_cents,
   b.approval_request_id, ar.status as approval_status,
   case when true then coalesce((select gb.name from approval_steps st join governance_bodies gb on gb.tenant_id = st.tenant_id and gb.id = st.approver_body_id
             where st.tenant_id = b.tenant_id and st.request_id = b.approval_request_id and st.decision in ('approved', 'approved_with_conditions')
@@ -57,6 +58,7 @@ type GetBudgetRow struct {
 	BasedOnID           *string
 	TotalCents          int64
 	EffectiveCents      int64
+	ReturnedCents       int64
 	ApprovalRequestID   *string
 	ApprovalStatus      *string
 	ApprovedBy          *string
@@ -91,6 +93,7 @@ func (q *Queries) GetBudget(ctx context.Context, arg GetBudgetParams) (GetBudget
 		&i.BasedOnID,
 		&i.TotalCents,
 		&i.EffectiveCents,
+		&i.ReturnedCents,
 		&i.ApprovalRequestID,
 		&i.ApprovalStatus,
 		&i.ApprovedBy,
@@ -113,6 +116,7 @@ select b.id, (case when (not $1::bool or (e.confidential_root_id is null or conf
   (case when (not $1::bool or (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id) or conf_shared_ok(e.shared_read, conf_viewer()))) then b.note else '' end)::text as note, case when (not $1::bool or (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id) or conf_shared_ok(e.shared_read, conf_viewer()))) then b.decision_note end as decision_note, b.based_on_id,
   coalesce((select sum(l.amount_cents) from budget_lines l where l.tenant_id = b.tenant_id and l.budget_id = b.id), 0)::bigint as total_cents,
   coalesce((select sum(budget_line_effective(l.id, l.amount_cents)) from budget_lines l where l.tenant_id = b.tenant_id and l.budget_id = b.id), 0)::bigint as effective_cents,
+  coalesce((select sum(l.returned_cents) from budget_lines l where l.tenant_id = b.tenant_id and l.budget_id = b.id), 0)::bigint as returned_cents,
   b.approval_request_id, ar.status as approval_status,
   case when true then coalesce((select gb.name from approval_steps st join governance_bodies gb on gb.tenant_id = st.tenant_id and gb.id = st.approver_body_id
             where st.tenant_id = b.tenant_id and st.request_id = b.approval_request_id and st.decision in ('approved', 'approved_with_conditions')
@@ -159,6 +163,7 @@ type ListBudgetsRow struct {
 	BasedOnID           *string
 	TotalCents          int64
 	EffectiveCents      int64
+	ReturnedCents       int64
 	ApprovalRequestID   *string
 	ApprovalStatus      *string
 	ApprovedBy          *string
@@ -206,6 +211,7 @@ func (q *Queries) ListBudgets(ctx context.Context, arg ListBudgetsParams) ([]Lis
 			&i.BasedOnID,
 			&i.TotalCents,
 			&i.EffectiveCents,
+			&i.ReturnedCents,
 			&i.ApprovalRequestID,
 			&i.ApprovalStatus,
 			&i.ApprovedBy,
