@@ -4,7 +4,8 @@ import { financeApi, type BudgetKind, type FinOverview, type WorkMoney } from ".
 import { useT } from "../../i18n/react";
 import { ErrorNote, useSingleSubmission } from "../../components/ui";
 import { moneyExact } from "../../lib/money";
-import { BudgetDetail, NewBudget } from "./Budgets";
+import { BudgetDetail } from "./BudgetDetail";
+import { NewBudget } from "./NewBudget";
 import { OutcomeTag, Status, useInvalidate, type WithOutcome } from "./finance-parts";
 
 /** I budget chiesti per un lavoro in un esercizio: si apre quello che interessa, o se ne chiede uno nuovo. */
