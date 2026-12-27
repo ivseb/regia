@@ -1,4 +1,4 @@
-package finance
+package shares
 
 import "testing"
 
@@ -9,7 +9,7 @@ func sumOf(v []int64) (s int64) {
 	return s
 }
 
-func TestSplitProportional(t *testing.T) {
+func TestSplit(t *testing.T) {
 	cases := []struct {
 		name  string
 		total int64
@@ -28,7 +28,7 @@ func TestSplitProportional(t *testing.T) {
 		{"nessun peso", 100, nil, []int64{}},
 	}
 	for _, c := range cases {
-		got := splitProportional(c.total, c.w)
+		got := Split(c.total, c.w)
 		if len(got) != len(c.want) {
 			t.Errorf("%s: %v; atteso %v", c.name, got, c.want)
 			continue
@@ -43,11 +43,11 @@ func TestSplitProportional(t *testing.T) {
 }
 
 // Qualunque siano i pesi, la somma delle parti è il totale: nessun centesimo si perde.
-func TestSplitProportionalKeepsTotal(t *testing.T) {
+func TestSplitKeepsTotal(t *testing.T) {
 	weights := [][]float64{{1, 1, 1}, {3, 7, 11, 13}, {0.1, 0.2, 0.3}, {1, 1, 1, 1, 1, 1, 1}, {1e-3, 1, 1e3}}
 	for _, total := range []int64{1, 7, 99, 100, 12345, 99999999} {
 		for _, w := range weights {
-			if got := sumOf(splitProportional(total, w)); got != total {
+			if got := sumOf(Split(total, w)); got != total {
 				t.Errorf("total %d, pesi %v: somma %d", total, w, got)
 			}
 		}

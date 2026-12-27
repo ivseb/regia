@@ -15,7 +15,7 @@ Il modulo `finance` tiene tutto ciò che riguarda il denaro: esercizi, categorie
   - `refund.go`: restituzione del budget non impegnato alla chiusura;
   - `org.go`: unità dell'organizzazione, persone con ruolo, import CSV;
   - `costs.go`: voci di costo, tariffe, ore (`worklogs_work.go` ne calcola il costo dalle ore del lavoro);
-  - `importcsv.go`, `import_hours.go`: import CSV dei costi e delle ore;
+  - `importcsv.go`, `import_hours.go`: import CSV dei costi e delle ore (la lettura del foglio è in `internal/importsheet`);
   - `totals.go`: totali di una richiesta;
   - `overrun.go`: sforamento; `alerts.go`: avvisi di fine periodo; `ev.go`: earned value e job giornaliero `RunDaily`.
 - Rotte: `internal/api/finance/finance.go` (`/api/v1/finance/*`, `/api/v1/demand/requests/{ref}/finance` e `/ev`), `internal/api/finance/budget.go` (`/api/v1/org/*`, `/api/v1/budget/*`, `PUT /finance/budgets/{id}/allocation`), `internal/api/finance/budget_amount.go` (`PUT /approvals/steps/{id}/approved-amount`), `internal/api/finance/budget_approvals.go` (`GET /approvals/steps/{id}/budget`).

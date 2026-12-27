@@ -17,7 +17,7 @@ Schema in `migrations/0000_baseline.sql`; query in `internal/modules/finance/int
 
 - **Budget di una richiesta e approvazione:** `internal/api/finance/finance.go` (`createBudget`, `saveBudgetLines`, `submitBudget`), `internal/modules/finance/budget.go`, `chain.go` (catena unica con la richiesta), `approved_amount.go`.
 - **Budget gerarchico e chiusura del periodo:** `internal/api/finance/budget.go`, `internal/modules/finance/alloc.go`, `areas.go` (divisione dell'anno), `alloc_transfers.go` e `alloc_ask.go` (spostamenti e richieste di altri soldi), `closing.go` (chiusura), `refund.go`.
-- **Costi, ore e import CSV:** `internal/api/finance/finance.go` (`createCost`, `createWorkLog`, `previewImport`, `confirmImport`), `internal/modules/finance/costs.go`, `importcsv.go`, `import_hours.go`.
+- **Costi, ore e import CSV:** `internal/api/finance/finance.go` (`createCost`, `createWorkLog`, `previewImport`, `confirmImport`), `internal/modules/finance/costs.go`, `importcsv.go`, `import_hours.go`, `internal/importsheet`.
 - **Totali, sforamenti ed earned value:** `internal/api/finance/finance.go` (`/ev`), `internal/modules/finance/totals.go`, `overrun.go`, `ev.go`.
 
 ## Punti d'ingresso

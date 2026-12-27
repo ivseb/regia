@@ -1,12 +1,13 @@
-package finance
+// Package shares divide un importo in parti intere senza perdere né creare centesimi.
+package shares
 
 import (
 	"math"
 	"sort"
 )
 
-// splitProportional divide total in parti intere secondo i pesi (resto ai più grandi).
-func splitProportional(total int64, w []float64) []int64 {
+// Split divide total in parti intere secondo i pesi (resto ai più grandi).
+func Split(total int64, w []float64) []int64 {
 	sum := 0.0
 	for _, x := range w {
 		sum += x

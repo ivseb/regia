@@ -158,7 +158,7 @@ type financeOverview struct {
 func (s *Server) financeOverview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	financeJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*financeOverview, error) {
 		ctx := r.Context()
-		out := &financeOverview{ImportFields: finance.ImportFields(), CanWrite: p.Can(rbac.FinanceWrite)}
+		out := &financeOverview{ImportFields: finance.ImportFieldsFor(finance.TargetCosts), CanWrite: p.Can(rbac.FinanceWrite)}
 		var err error
 		if out.Settings, err = finance.GetSettings(ctx, tx); err != nil {
 			return nil, err

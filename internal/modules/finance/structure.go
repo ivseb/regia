@@ -11,6 +11,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
+	"regia/internal/modules/finance/internal/shares"
 	"regia/internal/modules/finance/internal/structuresql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
@@ -330,7 +331,7 @@ func (s *Service) rootFromEnvelope(ctx context.Context, tx pgx.Tx, a engine.Acto
 	for i := range w {
 		w[i] = 1
 	}
-	for i, v := range splitProportional(env, w) {
+	for i, v := range shares.Split(env, w) {
 		if _, err := s.EnsureRoot(ctx, tx, a, RootInput{PeriodID: periods[i].ID, AmountCents: v, Reason: "Plafond dell'esercizio"}); err != nil {
 			return err
 		}

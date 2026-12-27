@@ -2,18 +2,15 @@ package finance
 
 import (
 	"context"
-	"encoding/csv"
 	"encoding/json"
 	"errors"
-	"fmt"
-	"io"
-	"math/big"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/finance/internal/importsheet"
 	"regia/internal/modules/finance/internal/structuresql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
@@ -22,6 +19,25 @@ import (
 // ---------------------------------------------------------------------
 // Profili
 // ---------------------------------------------------------------------
+
+// Le forme del foglio importato, lette dal pacchetto importsheet, che l'API espone con i nomi della finanza.
+type (
+	// Mapping è la mappatura di un profilo: colonne del file → campi, formati e valori di default.
+	Mapping = importsheet.Mapping
+	// RowError è un errore di una riga (la riga 1 è l'intestazione).
+	RowError = importsheet.RowError
+	// PreviewRow è una riga valida come verrà importata.
+	PreviewRow = importsheet.PreviewRow
+)
+
+// Destinazioni dell'importazione.
+const (
+	TargetCosts = importsheet.TargetCosts
+	TargetHours = importsheet.TargetHours
+)
+
+// ImportFieldsFor sono i campi a cui si può mappare una colonna, con l'etichetta (costi se la destinazione è vuota).
+func ImportFieldsFor(target string) map[string]string { return importsheet.FieldsFor(target) }
 
 // Profile è una mappatura di colonne salvata con un nome per importare di nuovo fogli dello stesso formato.
 type Profile struct {
@@ -34,7 +50,7 @@ type Profile struct {
 
 // Profiles elenca i profili del target (costi se vuoto).
 func (s *Service) Profiles(ctx context.Context, tx pgx.Tx, target string) ([]Profile, error) {
-	target, err := NormTarget(target)
+	target, err := importsheet.NormTarget(target)
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +97,7 @@ func (s *Service) SaveProfile(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if in.Name == "" {
 		return nil, engine.Required("name", "serve un nome")
 	}
-	target, err := NormTarget(in.Target)
+	target, err := importsheet.NormTarget(in.Target)
 	if err != nil {
 		return nil, err
 	}
@@ -92,7 +108,7 @@ func (s *Service) SaveProfile(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		}
 		target = old.Target
 	}
-	if err := in.Mapping.validate(target); err != nil {
+	if err := in.Mapping.Validate(target); err != nil {
 		return nil, err
 	}
 	raw, _ := json.Marshal(in.Mapping)
@@ -133,199 +149,4 @@ func (s *Service) DeleteProfile(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return engine.ErrNotFound
 	}
 	return s.audTyped(ctx, tx, actor, "import_profile.delete", "import_profile", id, nil)
-}
-
-// ---------------------------------------------------------------------
-// Analisi del file
-// ---------------------------------------------------------------------
-
-// RowError è un errore di una riga (la riga 1 è l'intestazione).
-type RowError struct {
-	Row     int    `json:"row"`
-	Field   string `json:"field,omitempty"`
-	Message string `json:"message"`
-}
-
-// PreviewRow è una riga valida come verrà importata.
-type PreviewRow struct {
-	Row             int    `json:"row"`
-	ElementKey      string `json:"element_key"`
-	EntryDate       string `json:"entry_date"`
-	AmountCents     int64  `json:"amount_cents"`
-	Currency        string `json:"currency"`
-	AmountBaseCents int64  `json:"amount_base_cents"`
-	Category        string `json:"category"`
-	Kind            string `json:"kind"`
-	Description     string `json:"description"`
-	SourceRef       string `json:"source_ref"`
-	Duplicate       bool   `json:"duplicate"`
-	OrderRef        string `json:"order_ref,omitempty"` // il numero dell'ordine che la riga scala
-	// Solo per le ore (target work_logs).
-	Person       string `json:"person,omitempty"`
-	Minutes      int    `json:"minutes,omitempty"`
-	ActivityType string `json:"activity_type,omitempty"`
-}
-
-type parsedRow struct {
-	PreviewRow
-	elementID, categoryID string
-	orgUnitID             *string
-	supplier              *string
-	fxRate                string
-	date                  time.Time
-	capitalizable         bool
-	orderID               string  // l'ordine che la riga scala, vuoto se nessuno
-	memberID              string  // ore: la persona
-	roleKey               *string // ore: il ruolo con cui ha lavorato, fotografato
-}
-
-type analysis struct {
-	total, duplicates int
-	rows              []parsedRow // valide, duplicati compresi
-	errors            []RowError
-}
-
-const maxImportRows = 50_000
-
-// errorRows conta le righe con almeno un errore (una riga può avere più errori).
-func (a *analysis) errorRows() int {
-	rows := map[int]bool{}
-	for _, e := range a.errors {
-		rows[e.Row] = true
-	}
-	return len(rows)
-}
-
-// sheet è un CSV aperto: intestazione letta e colonne dei campi risolte.
-type sheet struct {
-	rd       *csv.Reader
-	fieldCol map[string]int
-	defaults map[string]string
-}
-
-// openSheet legge l'intestazione e collega ogni campo mappato alla sua colonna.
-func openSheet(m Mapping, content string) (*sheet, error) {
-	content = strings.TrimPrefix(content, string(rune(0xFEFF)))
-	delim := m.Delimiter
-	if delim == "" {
-		first, _, _ := strings.Cut(content, "\n")
-		delim = ","
-		if strings.Count(first, ";") > strings.Count(first, ",") {
-			delim = ";"
-		} else if strings.Count(first, "\t") > strings.Count(first, ",") {
-			delim = "\t"
-		}
-	}
-	rd := csv.NewReader(strings.NewReader(content))
-	rd.Comma = []rune(delim)[0]
-	rd.FieldsPerRecord = -1
-	rd.TrimLeadingSpace = true
-	header, err := rd.Read()
-	if err != nil {
-		return nil, engine.InvalidCode("validation.finance.csv_unreadable", "csv", "file vuoto o non leggibile come CSV")
-	}
-	col := map[string]int{}
-	for i, h := range header {
-		col[strings.ToLower(strings.TrimSpace(h))] = i
-	}
-	fieldCol := map[string]int{}
-	for h, f := range m.Columns {
-		i, ok := col[strings.ToLower(strings.TrimSpace(h))]
-		if !ok {
-			return nil, engine.InvalidParams("validation.finance.mapping_column_missing", "mapping.columns", map[string]any{"column": h}, "nel file manca la colonna %q", h)
-		}
-		fieldCol[f] = i
-	}
-	return &sheet{rd: rd, fieldCol: fieldCol, defaults: m.Defaults}, nil
-}
-
-// each scorre le righe del file (la riga 1 è l'intestazione): conta le righe e gli errori di
-// lettura nell'analisi, salta le vuote e passa a fn il valore dei campi (con i default) e la
-// funzione che registra un errore della riga.
-func (sh *sheet) each(a *analysis, fn func(line int, get func(f string) string, fail func(field, msg string)) error) error {
-	for line := 2; ; line++ {
-		rec, err := sh.rd.Read()
-		if errors.Is(err, io.EOF) {
-			return nil
-		}
-		if err != nil {
-			a.errors = append(a.errors, RowError{Row: line, Message: "riga non leggibile: " + err.Error()})
-			a.total++
-			continue
-		}
-		if strings.TrimSpace(strings.Join(rec, "")) == "" {
-			continue // riga vuota, o fatta di sole celle vuote come le lascia Excel
-		}
-		a.total++
-		if a.total > maxImportRows {
-			return engine.InvalidParams("validation.finance.csv_too_many_rows", "csv", map[string]any{"max": maxImportRows}, "al massimo %d righe per file", maxImportRows)
-		}
-		get := func(f string) string {
-			if i, ok := sh.fieldCol[f]; ok && i < len(rec) {
-				if v := strings.TrimSpace(rec[i]); v != "" {
-					return v
-				}
-			}
-			return strings.TrimSpace(sh.defaults[f])
-		}
-		fail := func(field, msg string) {
-			a.errors = append(a.errors, RowError{Row: line, Field: field, Message: msg})
-		}
-		if err := fn(line, get, fail); err != nil {
-			return err
-		}
-	}
-}
-
-func dateFormatName(f string) string {
-	if f == "" {
-		return "AAAA-MM-GG"
-	}
-	return f
-}
-
-// parseAmount legge un importo con il separatore decimale indicato ("," di default) e
-// restituisce i centesimi. Ammessi i separatori delle migliaia, il segno e le parentesi.
-func parseAmount(v, decimal string) (int64, error) {
-	if decimal == "" {
-		decimal = ","
-	}
-	orig := v
-	v = strings.NewReplacer(" ", "", " ", "", "€", "", "'", "").Replace(v)
-	neg := false
-	if strings.HasPrefix(v, "(") && strings.HasSuffix(v, ")") {
-		neg, v = true, v[1:len(v)-1]
-	}
-	if decimal == "," {
-		v = strings.ReplaceAll(v, ".", "")
-		v = strings.ReplaceAll(v, ",", ".")
-	} else {
-		v = strings.ReplaceAll(v, ",", "")
-	}
-	r, ok := new(big.Rat).SetString(v)
-	if v == "" || !ok {
-		return 0, fmt.Errorf("importo %q non valido", orig)
-	}
-	r.Mul(r, big.NewRat(100, 1))
-	if !r.IsInt() {
-		// Oltre i centesimi si arrotonda (mezzo lontano da zero).
-		f, _ := r.Float64()
-		if f < 0 {
-			f -= 0.5
-		} else {
-			f += 0.5
-		}
-		r = new(big.Rat).SetInt64(int64(f))
-	}
-	if !r.Num().IsInt64() {
-		return 0, fmt.Errorf("importo %q troppo grande", orig)
-	}
-	c := r.Num().Int64()
-	if neg {
-		c = -c
-	}
-	if c == 0 {
-		return 0, fmt.Errorf("importo %q nullo", orig)
-	}
-	return c, nil
 }

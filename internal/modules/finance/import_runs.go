@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/finance/internal/importsheet"
 	"regia/internal/modules/finance/internal/structuresql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
@@ -56,7 +57,7 @@ func runFromRow(r structuresql.ListRunsRow) (Run, error) {
 
 // Runs elenca le ultime esecuzioni del target (costi se vuoto).
 func (s *Service) Runs(ctx context.Context, tx pgx.Tx, target string) ([]Run, error) {
-	target, err := NormTarget(target)
+	target, err := importsheet.NormTarget(target)
 	if err != nil {
 		return nil, err
 	}
@@ -126,13 +127,13 @@ func (s *Service) Preview(ctx context.Context, tx pgx.Tx, actor engine.Actor, in
 		return nil, err
 	}
 	preview := make([]PreviewRow, 0, 20)
-	for _, r := range a.rows {
+	for _, r := range a.Rows {
 		if len(preview) == 20 {
 			break
 		}
 		preview = append(preview, r.PreviewRow)
 	}
-	errs := a.errors
+	errs := a.Errors
 	if len(errs) > 200 {
 		errs = errs[:200]
 	}
@@ -148,8 +149,8 @@ func (s *Service) Preview(ctx context.Context, tx pgx.Tx, actor engine.Actor, in
 	}
 	id := db.NewID()
 	if err := structuresql.New(tx).InsertPreviewRun(ctx, structuresql.InsertPreviewRunParams{ID: id, ProfileID: sqlval.OptionalString(profileID),
-		Target: target, FileName: name, FileSha256: fileSHA(in.CSV), RowsTotal: int32(a.total), RowsOk: int32(len(a.rows) - a.duplicates),
-		RowsError: int32(a.errorRows()), RowsDuplicate: int32(a.duplicates), Errors: errsJSON, Preview: prevJSON, Mapping: mapJSON,
+		Target: target, FileName: name, FileSha256: fileSHA(in.CSV), RowsTotal: int32(a.Total), RowsOk: int32(len(a.Rows) - a.Duplicates),
+		RowsError: int32(a.ErrorRows()), RowsDuplicate: int32(a.Duplicates), Errors: errsJSON, Preview: prevJSON, Mapping: mapJSON,
 		CreatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
@@ -171,15 +172,15 @@ func (s *Service) mappingOf(ctx context.Context, tx pgx.Tx, in ImportInput) (str
 	if in.Mapping == nil {
 		return "", Mapping{}, "", engine.Required("profile_id", "indica un profilo o una mappatura")
 	}
-	target, err := NormTarget(in.Target)
+	target, err := importsheet.NormTarget(in.Target)
 	if err != nil {
 		return "", Mapping{}, "", err
 	}
-	return target, *in.Mapping, "", in.Mapping.validate(target)
+	return target, *in.Mapping, "", in.Mapping.Validate(target)
 }
 
 // analyzeFor analizza il file secondo il target.
-func (s *Service) analyzeFor(ctx context.Context, tx pgx.Tx, actor engine.Actor, target string, m Mapping, content string) (*analysis, error) {
+func (s *Service) analyzeFor(ctx context.Context, tx pgx.Tx, actor engine.Actor, target string, m Mapping, content string) (*importsheet.Analysis, error) {
 	if target == TargetHours {
 		return s.analyzeHours(ctx, tx, actor, m, content)
 	}
@@ -222,38 +223,38 @@ func (s *Service) Confirm(ctx context.Context, tx pgx.Tx, actor engine.Actor, ru
 	if err != nil {
 		return nil, err
 	}
-	if len(a.errors) > 0 && !in.SkipErrors {
-		return nil, engine.InvalidParams("validation.finance.import_rows_with_errors", "csv", map[string]any{"n": a.errorRows()}, "%d righe con errori: correggile o conferma ignorandole", a.errorRows())
+	if len(a.Errors) > 0 && !in.SkipErrors {
+		return nil, engine.InvalidParams("validation.finance.import_rows_with_errors", "csv", map[string]any{"n": a.ErrorRows()}, "%d righe con errori: correggile o conferma ignorandole", a.ErrorRows())
 	}
 	var inserted int64
 	if target == TargetHours {
-		inserted, err = s.insertHours(ctx, tx, actor, runID, a.rows)
+		inserted, err = s.insertHours(ctx, tx, actor, runID, a.Rows)
 	} else {
-		inserted, err = insertCosts(ctx, tx, actor, runID, a.rows)
+		inserted, err = insertCosts(ctx, tx, actor, runID, a.Rows)
 		// Lo sforamento del budget si segnala anche per le voci importate, una volta per elemento.
 		done := map[string]bool{}
-		for _, r := range a.rows {
-			if err != nil || r.Duplicate || done[r.elementID] {
+		for _, r := range a.Rows {
+			if err != nil || r.Duplicate || done[r.ElementID] {
 				continue
 			}
-			done[r.elementID] = true
-			_, err = s.noteOverrun(ctx, tx, actor, r.elementID)
+			done[r.ElementID] = true
+			_, err = s.noteOverrun(ctx, tx, actor, r.ElementID)
 		}
 	}
 	if err != nil {
 		return nil, err
 	}
-	dups := len(a.rows) - int(inserted)
-	errsJSON, _ := json.Marshal(a.errors)
-	if a.errors == nil {
+	dups := len(a.Rows) - int(inserted)
+	errsJSON, _ := json.Marshal(a.Errors)
+	if a.Errors == nil {
 		errsJSON = []byte("[]")
 	}
-	if err := q.FinishRun(ctx, structuresql.FinishRunParams{ID: runID, RowsTotal: int32(a.total), RowsOk: int32(inserted), RowsError: int32(a.errorRows()),
+	if err := q.FinishRun(ctx, structuresql.FinishRunParams{ID: runID, RowsTotal: int32(a.Total), RowsOk: int32(inserted), RowsError: int32(a.ErrorRows()),
 		RowsDuplicate: int32(dups), Errors: errsJSON}); err != nil {
 		return nil, err
 	}
-	if err := s.audTyped(ctx, tx, actor, "import.confirm", "import_run", runID, importConfirmAudit{RowsTotal: a.total, RowsOK: inserted,
-		RowsDuplicate: dups, RowsError: a.errorRows(), FileSHA256: hex.EncodeToString(sha)}); err != nil {
+	if err := s.audTyped(ctx, tx, actor, "import.confirm", "import_run", runID, importConfirmAudit{RowsTotal: a.Total, RowsOK: inserted,
+		RowsDuplicate: dups, RowsError: a.ErrorRows(), FileSHA256: hex.EncodeToString(sha)}); err != nil {
 		return nil, err
 	}
 	return s.run(ctx, tx, runID)
@@ -262,18 +263,18 @@ func (s *Service) Confirm(ctx context.Context, tx pgx.Tx, actor engine.Actor, ru
 // insertCosts scrive in un solo insert le righe nuove (un array per colonna); i riferimenti
 // già presenti sono ignorati. Unità e fornitori mancanti viaggiano con un array di indicatori,
 // perché un array di testo tipizzato non ammette elementi nulli.
-func insertCosts(ctx context.Context, tx pgx.Tx, actor engine.Actor, runID string, rows []parsedRow) (int64, error) {
+func insertCosts(ctx context.Context, tx pgx.Tx, actor engine.Actor, runID string, rows []importsheet.ParsedRow) (int64, error) {
 	p := structuresql.InsertImportedCostsParams{RunID: runID, CreatedBy: sqlval.OptionalString(actor.MemberID)}
 	for _, r := range rows {
 		if r.Duplicate {
 			continue
 		}
-		p.Elements, p.Categories, p.Refs, p.Currencies = append(p.Elements, r.elementID), append(p.Categories, r.categoryID), append(p.Refs, r.SourceRef), append(p.Currencies, r.Currency)
-		p.Descriptions, p.Kinds, p.Rates = append(p.Descriptions, r.Description), append(p.Kinds, r.Kind), append(p.Rates, r.fxRate)
-		p.Units, p.UnitNulls = append(p.Units, sqlval.Deref(r.orgUnitID)), append(p.UnitNulls, r.orgUnitID == nil)
-		p.Suppliers, p.SupplierNulls = append(p.Suppliers, sqlval.Deref(r.supplier)), append(p.SupplierNulls, r.supplier == nil)
-		p.Dates, p.Orders = append(p.Dates, r.date), append(p.Orders, r.orderID)
-		p.Amounts, p.Bases, p.Caps = append(p.Amounts, r.AmountCents), append(p.Bases, r.AmountBaseCents), append(p.Caps, r.capitalizable)
+		p.Elements, p.Categories, p.Refs, p.Currencies = append(p.Elements, r.ElementID), append(p.Categories, r.CategoryID), append(p.Refs, r.SourceRef), append(p.Currencies, r.Currency)
+		p.Descriptions, p.Kinds, p.Rates = append(p.Descriptions, r.Description), append(p.Kinds, r.Kind), append(p.Rates, r.FxRate)
+		p.Units, p.UnitNulls = append(p.Units, sqlval.Deref(r.OrgUnitID)), append(p.UnitNulls, r.OrgUnitID == nil)
+		p.Suppliers, p.SupplierNulls = append(p.Suppliers, sqlval.Deref(r.Supplier)), append(p.SupplierNulls, r.Supplier == nil)
+		p.Dates, p.Orders = append(p.Dates, r.Date), append(p.Orders, r.OrderID)
+		p.Amounts, p.Bases, p.Caps = append(p.Amounts, r.AmountCents), append(p.Bases, r.AmountBaseCents), append(p.Caps, r.Capitalizable)
 	}
 	if len(p.Elements) == 0 {
 		return 0, nil

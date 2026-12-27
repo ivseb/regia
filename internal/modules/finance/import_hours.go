@@ -6,14 +6,13 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"math/big"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/finance/internal/importsheet"
 	"regia/internal/modules/finance/internal/structuresql"
 	"regia/internal/modules/work"
 	"regia/internal/platform/sqlval"
@@ -27,60 +26,8 @@ import (
 // maxDayMinutes: una riga non supera le 24 ore (come l'inserimento normale).
 const maxDayMinutes = 24 * 60
 
-// validateHours controlla la mappatura delle ore; seen sono i campi con una colonna.
-func (m *Mapping) validateHours(seen map[string]bool) error {
-	if !seen["work_date"] {
-		return engine.Required("mapping.columns", "manca la colonna per il campo %q", hoursFields["work_date"])
-	}
-	if !seen["element"] && m.Defaults["element"] == "" {
-		return engine.Required("mapping.columns", "serve la colonna dell'attività o dell'elemento o una chiave di default")
-	}
-	if !seen["member"] && m.Defaults["member"] == "" {
-		return engine.Required("mapping.columns", "serve la colonna della persona o un'email di default")
-	}
-	if seen["hours"] == seen["minutes"] {
-		return engine.InvalidCode("validation.finance.mapping_hours_or_minutes", "mapping.columns", "mappa una sola colonna tra ore e minuti")
-	}
-	return nil
-}
-
-// parseHours legge le ore ("1,5", "0.25", "1h30", "1:30") e restituisce i minuti.
-// decimal è il separatore decimale del profilo ("," di default).
-func parseHours(v, decimal string) (int, error) {
-	orig := v
-	if strings.ContainsAny(v, ":hHmMgG") { // durata scritta a mano
-		n, err := work.ParseMinutes(v)
-		if err != nil {
-			return 0, fmt.Errorf("ore %q non valide", orig)
-		}
-		return n, nil
-	}
-	if decimal == "" {
-		decimal = ","
-	}
-	v = strings.NewReplacer(" ", "", " ", "", "'", "").Replace(v)
-	if decimal == "," {
-		v = strings.ReplaceAll(strings.ReplaceAll(v, ".", ""), ",", ".")
-	} else {
-		v = strings.ReplaceAll(v, ",", "")
-	}
-	r, ok := new(big.Rat).SetString(v)
-	if v == "" || !ok {
-		return 0, fmt.Errorf("ore %q non valide", orig)
-	}
-	r.Mul(r, big.NewRat(60, 1))
-	f, _ := r.Float64()
-	if f > 1e9 || f < -1e9 {
-		return 0, fmt.Errorf("ore %q fuori misura", orig)
-	}
-	if f < 0 {
-		return int(f - 0.5), nil
-	}
-	return int(f + 0.5), nil
-}
-
-func (s *Service) analyzeHours(ctx context.Context, tx pgx.Tx, actor engine.Actor, m Mapping, content string) (*analysis, error) {
-	sh, err := openSheet(m, content)
+func (s *Service) analyzeHours(ctx context.Context, tx pgx.Tx, actor engine.Actor, m Mapping, content string) (*importsheet.Analysis, error) {
+	sh, err := importsheet.Open(m, content)
 	if err != nil {
 		return nil, err
 	}
@@ -96,23 +43,23 @@ func (s *Service) analyzeHours(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	hi := &hoursImport{s: s, ctx: ctx, tx: tx, actor: actor, m: m, q: q, sh: sh, people: people,
 		elements: map[string]*engine.Element{}, roles: map[string]*string{}, open: map[string]string{},
-		layout: dateLayouts[m.DateFormat], refs: map[string]bool{}}
-	a := &analysis{}
-	err = sh.each(a, func(line int, get func(f string) string, fail func(field, msg string)) error {
+		layout: importsheet.DateLayouts[m.DateFormat], refs: map[string]bool{}}
+	a := &importsheet.Analysis{}
+	err = sh.Each(a, func(line int, get func(f string) string, fail func(field, msg string)) error {
 		return hi.row(a, line, get, fail)
 	})
 	if err != nil {
 		return nil, err
 	}
 	// Ore già importate (anche da file precedenti).
-	if len(a.rows) > 0 {
+	if len(a.Rows) > 0 {
 		if err := hi.markImported(a); err != nil {
 			return nil, err
 		}
 	}
-	for _, r := range a.rows {
+	for _, r := range a.Rows {
 		if r.Duplicate {
-			a.duplicates++
+			a.Duplicates++
 		}
 	}
 	return a, nil
@@ -130,7 +77,7 @@ type hoursImport struct {
 	actor    engine.Actor
 	m        Mapping
 	q        *structuresql.Queries
-	sh       *sheet
+	sh       *importsheet.Sheet
 	people   map[string]hoursPerson
 	elements map[string]*engine.Element
 	roles    map[string]*string // spazio|persona → ruolo nel team
@@ -140,8 +87,8 @@ type hoursImport struct {
 }
 
 // row analizza una riga del file: se valida la aggiunge all'analisi, altrimenti segnala gli errori con fail.
-func (hi *hoursImport) row(a *analysis, line int, get func(f string) string, fail func(field, msg string)) error {
-	var p parsedRow
+func (hi *hoursImport) row(a *importsheet.Analysis, line int, get func(f string) string, fail func(field, msg string)) error {
+	var p importsheet.ParsedRow
 	p.Row = line
 	ok := true
 	el, err := hi.lookupElement(strings.ToUpper(get("element")), fail)
@@ -151,12 +98,12 @@ func (hi *hoursImport) row(a *analysis, line int, get func(f string) string, fai
 	if el == nil {
 		ok = false
 	} else {
-		p.elementID, p.ElementKey = el.ID, el.Key
+		p.ElementID, p.ElementKey = el.ID, el.Key
 	}
 	// Persona.
 	email := strings.ToLower(get("member"))
 	if pe, found := hi.people[email]; found {
-		p.memberID, p.Person = pe.id, pe.name
+		p.MemberID, p.Person = pe.id, pe.name
 	} else {
 		fail("member", fmt.Sprintf("la persona %q non è un membro dell'organizzazione", email))
 		ok = false
@@ -180,7 +127,7 @@ func (hi *hoursImport) row(a *analysis, line int, get func(f string) string, fai
 	if ref := get("source_ref"); ref != "" {
 		p.SourceRef = "ref:" + ref
 	} else {
-		sum := sha256.Sum256([]byte(strings.Join([]string{p.elementID, p.memberID, p.EntryDate, fmt.Sprint(p.Minutes),
+		sum := sha256.Sum256([]byte(strings.Join([]string{p.ElementID, p.MemberID, p.EntryDate, fmt.Sprint(p.Minutes),
 			p.ActivityType, p.Description}, "\x1f")))
 		p.SourceRef = "sha:" + hex.EncodeToString(sum[:16])
 	}
@@ -188,7 +135,7 @@ func (hi *hoursImport) row(a *analysis, line int, get func(f string) string, fai
 		p.Duplicate = true
 	}
 	hi.refs[p.SourceRef] = true
-	a.rows = append(a.rows, p)
+	a.Rows = append(a.Rows, p)
 	return nil
 }
 
@@ -213,21 +160,21 @@ func (hi *hoursImport) lookupElement(key string, fail func(field, msg string)) (
 }
 
 // rowValues legge e controlla data, durata, tipo di attività, capitalizzabile e testo; false se qualcosa non va.
-func (hi *hoursImport) rowValues(p *parsedRow, get func(f string) string, fail func(field, msg string)) bool {
+func (hi *hoursImport) rowValues(p *importsheet.ParsedRow, get func(f string) string, fail func(field, msg string)) bool {
 	ok := true
 	// Data.
 	if d, err := time.Parse(hi.layout, get("work_date")); err != nil {
-		fail("work_date", fmt.Sprintf("data %q non valida (formato %s)", get("work_date"), dateFormatName(hi.m.DateFormat)))
+		fail("work_date", fmt.Sprintf("data %q non valida (formato %s)", get("work_date"), importsheet.DateFormatName(hi.m.DateFormat)))
 		ok = false
 	} else {
-		p.date, p.EntryDate = d, d.Format(time.DateOnly)
+		p.Date, p.EntryDate = d, d.Format(time.DateOnly)
 	}
 	// Ore (decimali) o minuti: una sola delle due colonne è mappata.
 	mf := "hours"
-	if _, isMin := hi.sh.fieldCol["minutes"]; isMin {
+	if hi.sh.HasColumn("minutes") {
 		mf = "minutes"
 	}
-	switch n, err := parseDuration(mf, get(mf), hi.m.Decimal); {
+	switch n, err := importsheet.ParseDuration(mf, get(mf), hi.m.Decimal); {
 	case err != nil:
 		fail(mf, err.Error())
 		ok = false
@@ -252,7 +199,7 @@ func (hi *hoursImport) rowValues(p *parsedRow, get func(f string) string, fail f
 	switch strings.ToLower(get("capitalizable")) {
 	case "", "no", "n", "false", "0":
 	case "si", "sì", "s", "yes", "y", "true", "1":
-		p.capitalizable = true
+		p.Capitalizable = true
 	default:
 		fail("capitalizable", "valore non riconosciuto (sì o no)")
 		ok = false
@@ -266,11 +213,11 @@ func (hi *hoursImport) rowValues(p *parsedRow, get func(f string) string, fail f
 }
 
 // dayOpenMessage dice perché la settimana del timesheet della riga non accetta ore ("" se è ancora aperta); il verdetto si ricorda per settimana.
-func (hi *hoursImport) dayOpenMessage(p *parsedRow) (string, error) {
-	wk := p.memberID + "|" + p.EntryDate
+func (hi *hoursImport) dayOpenMessage(p *importsheet.ParsedRow) (string, error) {
+	wk := p.MemberID + "|" + p.EntryDate
 	msg, done := hi.open[wk]
 	if !done {
-		if err := work.CheckDayOpen(hi.ctx, hi.tx, p.memberID, p.date); err != nil {
+		if err := work.CheckDayOpen(hi.ctx, hi.tx, p.MemberID, p.Date); err != nil {
 			var ve *engine.ValidationError
 			if !errors.As(err, &ve) {
 				return "", err
@@ -283,22 +230,22 @@ func (hi *hoursImport) dayOpenMessage(p *parsedRow) (string, error) {
 }
 
 // snapshotRole fotografa il ruolo con cui la persona ha lavorato (quello nel team dello spazio), come nelle ore normali.
-func (hi *hoursImport) snapshotRole(p *parsedRow, el *engine.Element) error {
-	rk := el.SpaceID + "|" + p.memberID
+func (hi *hoursImport) snapshotRole(p *importsheet.ParsedRow, el *engine.Element) error {
+	rk := el.SpaceID + "|" + p.MemberID
 	role, seen := hi.roles[rk]
 	if !seen {
 		var err error
-		if role, err = hi.q.TeamRoleOf(hi.ctx, structuresql.TeamRoleOfParams{SpaceID: &el.SpaceID, MemberID: p.memberID}); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		if role, err = hi.q.TeamRoleOf(hi.ctx, structuresql.TeamRoleOfParams{SpaceID: &el.SpaceID, MemberID: p.MemberID}); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
 		hi.roles[rk] = role
 	}
-	p.roleKey = role
+	p.RoleKey = role
 	return nil
 }
 
 // markImported segna come duplicate le righe i cui riferimenti risultano già importati da file precedenti.
-func (hi *hoursImport) markImported(a *analysis) error {
+func (hi *hoursImport) markImported(a *importsheet.Analysis) error {
 	all := make([]string, 0, len(hi.refs))
 	for r := range hi.refs {
 		all = append(all, r)
@@ -311,39 +258,27 @@ func (hi *hoursImport) markImported(a *analysis) error {
 	for _, r := range found {
 		existing[sqlval.Deref(r)] = true
 	}
-	for i := range a.rows {
-		if existing[a.rows[i].SourceRef] {
-			a.rows[i].Duplicate = true
+	for i := range a.Rows {
+		if existing[a.Rows[i].SourceRef] {
+			a.Rows[i].Duplicate = true
 		}
 	}
 	return nil
 }
 
-// parseDuration legge la durata di una riga: ore (decimali o scritte a mano) o minuti interi.
-func parseDuration(field, v, decimal string) (int, error) {
-	if field == "hours" {
-		return parseHours(v, decimal)
-	}
-	n, err := strconv.Atoi(strings.TrimSpace(v))
-	if err != nil {
-		return 0, fmt.Errorf("minuti %q non validi", v)
-	}
-	return n, nil
-}
-
 // insertHours scrive le ore nuove in un solo insert; i riferimenti già presenti sono
 // ignorati. Poi calcola il costo delle ore appena scritte, se le impostazioni hanno la
 // categoria dei costi del lavoro.
-func (s *Service) insertHours(ctx context.Context, tx pgx.Tx, actor engine.Actor, runID string, rows []parsedRow) (int64, error) {
+func (s *Service) insertHours(ctx context.Context, tx pgx.Tx, actor engine.Actor, runID string, rows []importsheet.ParsedRow) (int64, error) {
 	p := structuresql.InsertImportedHoursParams{RunID: runID, CreatedBy: sqlval.OptionalString(actor.MemberID)}
 	for _, r := range rows {
 		if r.Duplicate {
 			continue
 		}
-		p.Elements, p.Members, p.Refs, p.Activities = append(p.Elements, r.elementID), append(p.Members, r.memberID), append(p.Refs, r.SourceRef), append(p.Activities, r.ActivityType)
-		p.Texts, p.Dates = append(p.Texts, r.Description), append(p.Dates, r.date)
-		p.Roles, p.RoleNulls = append(p.Roles, sqlval.Deref(r.roleKey)), append(p.RoleNulls, r.roleKey == nil)
-		p.Minutes, p.Caps = append(p.Minutes, int32(r.Minutes)), append(p.Caps, r.capitalizable)
+		p.Elements, p.Members, p.Refs, p.Activities = append(p.Elements, r.ElementID), append(p.Members, r.MemberID), append(p.Refs, r.SourceRef), append(p.Activities, r.ActivityType)
+		p.Texts, p.Dates = append(p.Texts, r.Description), append(p.Dates, r.Date)
+		p.Roles, p.RoleNulls = append(p.Roles, sqlval.Deref(r.RoleKey)), append(p.RoleNulls, r.RoleKey == nil)
+		p.Minutes, p.Caps = append(p.Minutes, int32(r.Minutes)), append(p.Caps, r.Capitalizable)
 	}
 	if len(p.Elements) == 0 {
 		return 0, nil

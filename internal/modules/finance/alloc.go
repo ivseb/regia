@@ -11,6 +11,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/finance/internal/allocsql"
+	"regia/internal/modules/finance/internal/shares"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
@@ -236,10 +237,10 @@ func shareCosts(parts []*workMoney, spent, orders int64) {
 	if total == 0 {
 		weights[0] = 1
 	}
-	for i, v := range splitProportional(spent, weights) {
+	for i, v := range shares.Split(spent, weights) {
 		parts[i].spent = v
 	}
-	for i, v := range splitProportional(orders, weights) {
+	for i, v := range shares.Split(orders, weights) {
 		parts[i].orders = v
 	}
 }
