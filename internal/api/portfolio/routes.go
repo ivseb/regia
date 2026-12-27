@@ -19,6 +19,7 @@ func Register(mux *http.ServeMux, state *shared.State) {
 	mux.HandleFunc("GET /api/v1/portfolio/ranking", shared.InTenant(s.getRanking))
 	mux.HandleFunc("GET /api/v1/portfolio/ranking.csv", shared.InTenant(s.rankingCSV))
 	mux.HandleFunc("PUT /api/v1/portfolio/ranking/{ref}", shared.InTenant(s.moveInRanking))
+	mux.HandleFunc("GET /api/v1/portfolio/areas", shared.InTenant(shared.InternalOnly(s.getAreas)))
 	mux.HandleFunc("PUT /api/v1/portfolio/settings", shared.InTenant(s.updatePortfolioSettings))
 	mux.HandleFunc("GET /api/v1/elements/{ref}/outcome", shared.InTenant(s.outcome))
 	mux.HandleFunc("POST /api/v1/elements/{ref}/outcome", shared.InTenant(s.outcome))

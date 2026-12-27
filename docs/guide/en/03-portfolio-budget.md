@@ -15,7 +15,7 @@
 
 - You need requests that are already assessed, with a score and a cost estimate: chapter 2 takes one request to approval, here we see three competing.
 - You need a fiscal year with its budget and a part already assigned to the area (here the "Banca digitale" area, 2027, 100,000 EUR).
-- The budget of an area is seen by people in Finance and by the manager of that area. In the example Davide Costa, of the PMO, is the owner of the area.
+- The budget of an area is seen by people in Finance, by the manager of that area and by whoever governs the portfolio, that is the PMO, who reads it in **Portfolio** without being able to change it. In the example Davide Costa, of the PMO, is the owner of the area.
 
 ## The case
 
@@ -55,12 +55,15 @@ In all, **135,000 EUR** are needed and there are 100,000. The first two cost 90,
 - With the whole portfolio the budget is the fiscal year's, linked to Finance.
 - Why: the PMO must compare requests from different areas with the same yardstick.
 
+- Above the ranking, **Area budgets** shows for each area how much it was assigned, how much is already approved, how much awaits approval and how much is free. An area over its budget is in red, and its name stays visible even when you close the panel.
+- The panel shows amounts only: which work uses that money is for Finance and the area lead to read. It appears once Finance has assigned the budget to the areas.
+
 **Step 2. An area and a period.**
-- Where: the **Area** ("Banca digitale") and **Period** (2027) selectors.
+- Where: the area name in **Area budgets**, or the **Area** ("Banca digitale") and **Period** (2027) selectors.
 - Why: with an area chosen only its requests appear, and the budget is no longer the whole year's but what the area has left.
 
 **Step 3. The area's budget.**
-- The **Available budget** panel says 100 k EUR: "Left for Banca digitale, 2027".
+- The **Available budget** panel says 100 k EUR: "Left for Banca digitale, 2027", out of what it was assigned. If part of it is already requested and awaiting approval, it says so.
 - Inside: 2 of 3. To be covered: 90 k EUR. Remaining budget: 10 k EUR.
 - Why: two requests fit, the third does not. This is where the discussion starts.
 

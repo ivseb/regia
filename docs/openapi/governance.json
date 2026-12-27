@@ -5172,6 +5172,14 @@
           "has_allocation": {
             "type": "boolean"
           },
+          "over_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "pending_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
           "period": {
             "type": "string"
           },
@@ -5192,6 +5200,8 @@
         "required": [
           "allocated_cents",
           "has_allocation",
+          "over_cents",
+          "pending_cents",
           "residual_cents",
           "unit",
           "unit_id"

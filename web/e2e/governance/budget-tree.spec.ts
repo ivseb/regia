@@ -318,6 +318,35 @@ test("graduatoria per area e periodo: «cosa entra» usa il residuo dello stanzi
   await expect(page.getByText(new RegExp(`Dal budget di ${s.area.name}`))).toBeVisible();
 });
 
+test("chi governa il portafoglio legge il budget delle aree e da lì arriva alle loro richieste", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const s = await setup(await admin(playwright, baseURL!), { repAmount: 10_000_000 });
+  await login(page, "pmo");
+  await page.goto("/control-room");
+  const areas = page.getByTestId("budget-aree");
+  await scegli(areas.getByRole("combobox", { name: "Periodo" }), new RegExp(s.fyName));
+  const area = areas.locator(`[data-area="${s.area.name}"]`);
+  await expect(area).toContainText("400.000");
+  await expect(areas.locator(`[data-area="${s.rep.name}"]`)).toContainText("100.000");
+  await area.getByRole("link", { name: s.area.name }).click();
+  await expect(page.locator("#cabina-origine")).toContainText(`Quanto resta a ${s.area.name}`);
+  await expect(page.getByTestId("budget-aree")).toHaveCount(0);
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/control-room");
+  await expect(page.getByTestId("budget-aree").getByRole("table")).toBeVisible();
+  await expectNoHorizontalScroll(page);
+
+  // Chi non governa il portafoglio né segue la finanza non trova il riquadro.
+  await login(page, "dm");
+  await page.goto("/control-room");
+  await expect(page.locator("[data-cabina-ranking]")).toBeVisible();
+  await expect(page.getByTestId("budget-aree")).toHaveCount(0);
+});
+
 test("a 375 px le aree si leggono e si aprono senza scorrimento orizzontale", async ({ page, playwright, baseURL }) => {
   const s = await setup(await admin(playwright, baseURL!), { repAmount: 10_000_000 });
   await page.setViewportSize({ width: 375, height: 812 });

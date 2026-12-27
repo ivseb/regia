@@ -14,6 +14,7 @@ Chi guida l'unità trova l'elemento tra le sue cose senza che nessuno glielo ass
 
 - **Panoramica**: quanto è ancora libero nell'anno, che cosa guardare per primo e una riga per ogni lavoro. Quando la richiesta diventa progetto i soldi restano sulla stessa riga.
 - **Aree**: il budget dell'anno si divide in una tabella sola e si assegna con un solo salvataggio. Chi guida un'area ci trova i suoi soldi, li divide tra i reparti e ne chiede altri.
+- **Budget delle aree nel Portafoglio**: il PMO legge quanto ha ogni area e quanto le resta, e dal nome dell'area passa alle sue richieste. Vede solo gli importi: cambiarli resta alla Finanza.
 - **Costi**: una fattura scala il suo ordine, così gli stessi soldi non si contano due volte. Il foglio Excel che hai già si importa senza doverlo preparare.
 - **Budget di una richiesta**: lo scrive chi fa la richiesta, nella sua pagina, vedendo quanto resta all'area che paga. Se i soldi non bastano li chiede da lì. Chi approva non cambia.
 - **Rispetto al piano**: l'earned value si legge nel progetto, a parole: quanto lavoro è fatto, se è in ritardo, quanto costerà alla fine di questo passo. Resta facoltativo.

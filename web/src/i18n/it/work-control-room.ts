@@ -20,7 +20,11 @@ export default {
   "work.cabina.budgetLess": "Togli {amount} k€",
   "work.cabina.budgetMore": "Aggiungi {amount} k€",
   "work.cabina.plafond": "Budget {name}: {envelope} · approvato {allocated} · restano {residual}",
-  "work.cabina.src.allocation": "Quanto resta a {unit}, {period}: {amount}.",
+  "work.cabina.src.allocation": "Quanto resta a {unit}, {period}: {amount} su {total}.",
+  "work.cabina.src.areaPending": "Di questi, {amount} sono già chiesti e aspettano una firma.",
+  "work.cabina.src.areaOver": "{unit}, {period}: {amount} oltre il suo budget di {total}.",
+  "work.cabina.src.areaNoBudget":
+    "{unit} non ha ancora un budget per {period}: puoi scrivere qui un importo per provare.",
   "work.cabina.src.fiscalYear": "Budget dell'esercizio {name}, collegato alla Finanza.",
   "work.cabina.src.plafond":
     "Si parte da quanto resta del budget {name} ({amount}): il Portafoglio non è ancora collegato alla Finanza.",
@@ -28,10 +32,15 @@ export default {
   "work.cabina.src.simulation": "Simulazione: il budget salvato non cambia.",
   "work.cabina.src.none": "Nessun budget: scrivilo o collega un esercizio in Finanza.",
   "work.cabina.src.areaNone":
-    "{unit} non ha un budget per {period}, oppure lo vedono solo chi guida l'area e Finanza: puoi scrivere qui un importo per provare.",
+    "{unit} non ha un budget per {period}, oppure lo vedono solo chi guida l'area, Finanza e il PMO: puoi scrivere qui un importo per provare.",
   "work.cabina.src.areaNoPeriod": "Scegli un periodo per confrontare le richieste di {unit} con il suo budget.",
   "work.cabina.src.link": "Collega il Portafoglio al budget dell'anno",
   "work.cabina.src.useCeiling": "Usa quanto resta del budget ({amount})",
+
+  // Budget delle aree
+  "work.areas.title": "Budget delle aree, {period}",
+  "work.areas.help": "Premi il nome di un'area per confrontare le sue richieste con quanto le resta.",
+  "work.areas.over": "Oltre il budget: {names}",
 
   // Esito
   "work.cabina.stat.inside": "Dentro",

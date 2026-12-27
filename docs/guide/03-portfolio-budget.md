@@ -15,7 +15,7 @@
 
 - Servono le richieste già valutate con un punteggio e una stima di costo: il capitolo 2 porta una richiesta fino all'approvazione, qui ne vediamo tre in competizione.
 - Serve un esercizio con il suo budget e una parte già assegnata all'area (qui l'area «Banca digitale», 2027, 100.000 €).
-- Il budget di un'area lo vede chi lavora in Finanza e chi guida quell'area. Nell'esempio Davide Costa, della PMO, è il responsabile dell'area.
+- Il budget di un'area lo vedono chi lavora in Finanza, chi guida quell'area e chi governa il portafoglio, cioè il PMO, che lo legge nel **Portafoglio** senza poterlo cambiare. Nell'esempio Davide Costa, della PMO, è il responsabile dell'area.
 
 ## Il caso
 
@@ -55,12 +55,15 @@ In tutto servono **135.000 €**, e ce ne sono 100.000. Le prime due costano 90.
 - Con tutto il portafoglio il budget è quello dell'esercizio, collegato alla Finanza.
 - Perché: la PMO deve poter confrontare richieste di aree diverse con lo stesso metro.
 
+- Sopra la graduatoria, **Budget delle aree** dice per ogni area quanto le è assegnato, quanto è già approvato, quanto aspetta una firma e quanto è libero. Un'area oltre il suo budget è in rosso, e il suo nome resta scritto anche se chiudi il riquadro.
+- Il riquadro mostra solo importi: quali lavori usano quei soldi lo leggono la Finanza e chi guida l'area. Compare quando la Finanza ha assegnato il budget alle aree.
+
 **Passo 2. Un'area e un periodo.**
-- Dove: i selettori **Area** («Banca digitale») e **Periodo** (2027).
+- Dove: il nome dell'area in **Budget delle aree**, oppure i selettori **Area** («Banca digitale») e **Periodo** (2027).
 - Perché: con un'area scelta compaiono solo le sue richieste e il budget non è più quello di tutto l'esercizio, ma ciò che resta all'area.
 
 **Passo 3. Il budget dell'area.**
-- Il riquadro **Budget disponibile** dice 100 k€: «Quanto resta a Banca digitale, 2027».
+- Il riquadro **Budget disponibile** dice 100 k€: «Quanto resta a Banca digitale, 2027», su quanto le è assegnato. Se una parte è già stata chiesta e aspetta una firma, lo dice.
 - Dentro: 2 di 3. Da coprire: 90 k€. Budget residuo: 10 k€.
 - Perché: due richieste entrano, la terza no. Questo è il punto da cui parte la discussione.
 

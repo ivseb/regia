@@ -20,7 +20,10 @@ export default {
   "work.cabina.budgetLess": "Remove {amount} k€",
   "work.cabina.budgetMore": "Add {amount} k€",
   "work.cabina.plafond": "Budget {name}: {envelope} · approved {allocated} · {residual} left",
-  "work.cabina.src.allocation": "Left for {unit}, {period}: {amount}.",
+  "work.cabina.src.allocation": "Left for {unit}, {period}: {amount} of {total}.",
+  "work.cabina.src.areaPending": "Of this, {amount} is already requested and awaiting approval.",
+  "work.cabina.src.areaOver": "{unit}, {period}: {amount} over its budget of {total}.",
+  "work.cabina.src.areaNoBudget": "{unit} has no budget for {period} yet: you can type an amount here to try.",
   "work.cabina.src.fiscalYear": "Budget of fiscal year {name}, linked to Finance.",
   "work.cabina.src.plafond":
     "Starting from the remaining budget of fiscal year {name} ({amount}): the Portfolio isn't linked to Finance yet.",
@@ -28,10 +31,14 @@ export default {
   "work.cabina.src.simulation": "Simulation: the saved budget doesn't change.",
   "work.cabina.src.none": "No budget: type one or link a fiscal year in Finance.",
   "work.cabina.src.areaNone":
-    "{unit} has no budget for {period}, or only the area lead and Finance can see it: you can type an amount here to try.",
+    "{unit} has no budget for {period}, or only the area lead, Finance and the PMO can see it: you can type an amount here to try.",
   "work.cabina.src.areaNoPeriod": "Choose a period to compare the requests of {unit} with its budget.",
   "work.cabina.src.link": "Link the Portfolio to the budget",
   "work.cabina.src.useCeiling": "Use the remaining budget ({amount})",
+
+  "work.areas.title": "Area budgets, {period}",
+  "work.areas.help": "Select an area to compare its requests with what it has left.",
+  "work.areas.over": "Over budget: {names}",
 
   "work.cabina.stat.inside": "Inside",
   "work.cabina.stat.insideOf": "{n} of {total}",

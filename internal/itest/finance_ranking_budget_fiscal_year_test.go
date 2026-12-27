@@ -135,3 +135,93 @@ func TestAreaRankingNeverUsesCompanyBudget(t *testing.T) {
 		t.Fatalf("il valore di prova resta: %v", rk["budget_cents"])
 	}
 }
+
+// Chi governa il portafoglio legge il budget di ogni area senza leggere la finanza: solo gli importi, solo dopo che la finanza
+// lo ha assegnato, e lo stesso numero sta dietro la linea di taglio dell'area.
+func TestPortfolioManagerReadsAreaBudgets(t *testing.T) {
+	e := newBudgetEnv(t, "pmoar")
+	if _, err := tenant.AddMember(context.Background(), e.d, tenant.MemberInput{TenantSlug: e.slug, Email: "pmo@" + e.slug + ".test", Name: "pmo",
+		Password: testPassword, Roles: []string{"portfolio_manager"}}); err != nil {
+		t.Fatal(err)
+	}
+	pmo := login(t, e.url, "pmo@"+e.slug+".test", testPassword)
+	period, ids := e.baseTree()
+	r := e.admin.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Rinnovo delle casse", "sponsor_id": e.sponsor.member,
+		"requesting_unit_id": e.dsv}, http.StatusCreated)
+	e.forwardUntilPrioritization(r["id"].(string))
+	b := e.newBudget(r["key"].(string), e.categories()["CONS"], 1_000_000, nil)
+	e.fin.do("POST", "/api/v1/finance/budgets/"+b["id"].(string)+"/submit", nil, http.StatusOK)
+
+	areas := func(u *user) (map[string]map[string]any, map[string]any) {
+		t.Helper()
+		got := u.do("GET", "/api/v1/portfolio/areas?period="+period, nil, http.StatusOK)
+		out := map[string]map[string]any{}
+		for _, it := range asList(got["items"]) {
+			out[asObj(it)["label"].(string)] = asObj(it)
+		}
+		return out, got
+	}
+	got, full := areas(pmo)
+	if d := pmo.do("GET", "/api/v1/portfolio/areas", nil, http.StatusOK); d["period_id"] != period || len(asList(d["periods"])) != 1 || len(asList(d["items"])) != 4 {
+		t.Fatalf("senza un periodo scelto: %v", d)
+	}
+	dev, it := got["Sviluppo"], got["Direzione IT"]
+	if len(got) != 4 || i64(dev["allocated_cents"]) != 15_000_000 || i64(dev["pending_cents"]) != 1_000_000 || i64(dev["free_cents"]) != 14_000_000 {
+		t.Fatalf("aree per chi governa il portafoglio: %v", full)
+	}
+	if dev["parent_id"] != ids["it"] || it["parent_id"] != nil || i64(it["free_cents"]) != 39_000_000 {
+		t.Fatalf("la divisione contiene il reparto: %v", full)
+	}
+	if un := asObj(full["unassigned"]); i64(un["allocated_cents"]) != 40_000_000 || i64(un["free_cents"]) != 40_000_000 {
+		t.Fatalf("budget che nessuna area ha ricevuto: %v", un)
+	}
+	if raw := fmt.Sprint(full); strings.Contains(raw, "Rinnovo") || strings.Contains(raw, r["key"].(string)) {
+		t.Fatalf("l'elenco delle aree non dice quali lavori usano i soldi: %v", raw)
+	}
+	e.decideInbox(e.sponsor, "Budget 2026 · v1", "approved")
+	if got, _ = areas(pmo); i64(got["Sviluppo"]["approved_cents"]) != 1_000_000 || i64(got["Sviluppo"]["pending_cents"]) != 0 {
+		t.Fatalf("dopo l'approvazione: %v", got["Sviluppo"])
+	}
+
+	// Scelta l'area, la linea di taglio usa ciò che le resta, e la richiesta già finanziata non si conta due volte.
+	q := "?unit=" + e.dsv + "&period=" + period
+	cab := pmo.do("GET", "/api/v1/portfolio/control-room"+q, nil, http.StatusOK)
+	if rk := asObj(cab["ranking"]); cab["budget_origin"] != "allocation" || i64(rk["budget_cents"]) != 14_000_000 || i64(rk["total_cents"]) != 0 {
+		t.Fatalf("cabina sull'area: %v %v", cab["budget_origin"], rk)
+	}
+	sum := pmo.do("GET", "/api/v1/elements/"+r["key"].(string)+"/summary", nil, http.StatusOK)
+	if a := asObj(asObj(sum["rank"])["area"]); a["has_allocation"] != true || i64(a["residual_cents"]) != 14_000_000 || a["budget_approved"] != true {
+		t.Fatalf("la sintesi della richiesta dice gli stessi soldi: %v", sum["rank"])
+	}
+
+	// Il resto della finanza resta chiuso, e chi non governa il portafoglio non riceve l'elenco.
+	pmo.do("GET", "/api/v1/finance/overview", nil, http.StatusForbidden)
+	if tree := e.tree(pmo, period); len(tree) != 0 {
+		t.Fatalf("la pagina delle aree resta della finanza e di chi le guida: %v", tree)
+	}
+	pmo.do("PUT", "/api/v1/budget/allocations/"+ids["mkt"]+"/amount", map[string]any{"amount_cents": 1}, http.StatusNotFound)
+	for _, u := range []*user{e.pm, e.area} {
+		u.do("GET", "/api/v1/portfolio/areas?period="+period, nil, http.StatusForbidden)
+	}
+	if fin, _ := areas(e.fin); len(fin) != 4 {
+		t.Fatalf("la finanza legge le stesse aree: %v", fin)
+	}
+	pmo.do("GET", "/api/v1/portfolio/areas?period=x", nil, http.StatusBadRequest)
+
+	// Finché la finanza non lo assegna, un budget è una bozza sua.
+	nextYear := e.fiscalYear("2099", "2099-01-01", "2099-12-31", 0)
+	next := e.periods(nextYear)[0]["id"].(string)
+	e.fin.do("PUT", "/api/v1/budget/periods/"+next+"/areas", map[string]any{"envelope_cents": 10_000_000, "areas": []any{
+		map[string]any{"org_unit_id": e.it, "amount_cents": 5_000_000}}}, http.StatusOK)
+	if d := pmo.do("GET", "/api/v1/portfolio/areas?period="+next, nil, http.StatusOK); len(asList(d["items"])) != 0 || d["unassigned"] != nil || len(asList(d["periods"])) != 1 {
+		t.Fatalf("la bozza della finanza: %v", d)
+	}
+	// Assegnato, si può scegliere; si propone per primo se è l'esercizio che alimenta il portafoglio.
+	e.fin.do("PUT", "/api/v1/budget/periods/"+next+"/areas", map[string]any{"assign": true}, http.StatusOK)
+	for fy, want := range map[string]string{e.fy: period, nextYear: next} {
+		e.fin.do("PUT", "/api/v1/finance/settings", map[string]any{"portfolio_fiscal_year_id": fy}, http.StatusOK)
+		if d := pmo.do("GET", "/api/v1/portfolio/areas", nil, http.StatusOK); d["period_id"] != want || len(asList(d["periods"])) != 2 {
+			t.Fatalf("periodo proposto con l'esercizio %s: %v", fy, d)
+		}
+	}
+}

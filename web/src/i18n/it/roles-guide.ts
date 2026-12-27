@@ -20,7 +20,8 @@ export default {
   "roles.guide.desc.requester": "Apre richieste dal portale e segue le proprie.",
   "roles.guide.desc.process_admin": "Configura processi, fasi, gate e regole, e le valutazioni con i questionari.",
   "roles.guide.desc.architect": "Gestisce il catalogo di applicazioni, asset logici e team, e lavora sugli elementi.",
-  "roles.guide.desc.portfolio_manager": "Configura scorecard, graduatoria e organi di governance.",
+  "roles.guide.desc.portfolio_manager":
+    "Configura scorecard, graduatoria e organi di governance; legge il budget delle aree.",
   "roles.guide.desc.assessor":
     "Legge, chiede chiarimenti e registra i pareri. Quali pareri dà una persona dipende dal reparto in cui sta.",
   "roles.guide.desc.fields_admin": "Crea e modifica i campi personalizzati.",

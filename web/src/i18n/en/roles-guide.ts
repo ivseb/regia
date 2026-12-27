@@ -21,7 +21,7 @@ export default {
   "roles.guide.desc.requester": "Opens requests from the portal and follows their own.",
   "roles.guide.desc.process_admin": "Configures processes, phases, gates and rules, and reviews with questionnaires.",
   "roles.guide.desc.architect": "Manages the catalogue of applications, logical assets and teams, and works on items.",
-  "roles.guide.desc.portfolio_manager": "Configures scorecards, ranking and governance bodies.",
+  "roles.guide.desc.portfolio_manager": "Configures scorecards, ranking and governance bodies; reads the area budgets.",
   "roles.guide.desc.assessor":
     "Reads, asks for clarifications and records opinions. Which opinions a person gives depends on their department.",
   "roles.guide.desc.fields_admin": "Creates and edits custom fields.",

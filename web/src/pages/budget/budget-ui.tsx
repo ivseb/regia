@@ -77,7 +77,7 @@ export function PeriodStatusLabel({ status }: { status: PeriodStatus }) {
 }
 
 /** Periodi raggruppati per esercizio (per la scelta in testa alle pagine). */
-export function periodOptions(periods: BudgetPeriod[]) {
+export function periodOptions(periods: Pick<BudgetPeriod, "id" | "name" | "fiscal_year">[]) {
   return periods.map((p) => ({
     value: p.id,
     label: p.fiscal_year === p.name ? p.name : `${p.fiscal_year} · ${p.name}`,

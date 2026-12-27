@@ -134,7 +134,8 @@ func BudgetParam(w http.ResponseWriter, r *http.Request) (*int64, bool) {
 }
 
 // RankingScoped calcola la graduatoria, ristretta a ?unit= e ?period= se presenti. Con un'area e un periodo
-// il budget è il residuo dello stanziamento dell'area (la RLS decide se lo si vede); senza stanziamento
+// il budget è il residuo dello stanziamento dell'area: lo vedono chi guida l'area, la finanza e chi governa il
+// portafoglio (SeeingAreas); senza stanziamento
 // visibile non c'è un budget con cui confrontarla. ?budget_cents= ha la precedenza (simulazione).
 func (s *Server) RankingScoped(r *http.Request, p *auth.Principal, tx pgx.Tx, budget *int64) (*portfolio.Ranking, error) {
 	return s.RankingScopedIn(r, p, tx, budget, "")
@@ -142,7 +143,15 @@ func (s *Server) RankingScoped(r *http.Request, p *auth.Principal, tx pgx.Tx, bu
 
 // RankingScopedIn è rankingScoped con il budget che è il residuo di un esercizio (plafond proposto, non ancora
 // collegato): le richieste con un budget già approvato in quell'esercizio sono «dentro» e non entrano nel cumulato.
-func (s *Server) RankingScopedIn(r *http.Request, p *auth.Principal, tx pgx.Tx, budget *int64, residualFY string) (*portfolio.Ranking, error) {
+func (s *Server) RankingScopedIn(r *http.Request, p *auth.Principal, tx pgx.Tx, budget *int64, residualFY string) (rk *portfolio.Ranking, err error) {
+	err = SeeingAreas(r, p, tx, func() error {
+		rk, err = s.rankingIn(r, p, tx, budget, residualFY)
+		return err
+	})
+	return rk, err
+}
+
+func (s *Server) rankingIn(r *http.Request, p *auth.Principal, tx pgx.Tx, budget *int64, residualFY string) (*portfolio.Ranking, error) {
 	ctx := r.Context()
 	f := portfolio.RankFilter{UnitID: r.URL.Query().Get("unit"), PeriodID: r.URL.Query().Get("period"), ResidualFiscalYearID: residualFY}
 	var sc *portfolio.Scope
@@ -172,6 +181,7 @@ func (s *Server) RankingScopedIn(r *http.Request, p *auth.Principal, tx pgx.Tx, 
 			if err == nil {
 				if n, err := s.Finance.Node(ctx, tx, shared.ActorOf(r, p), id); err == nil {
 					sc.HasAllocation, sc.AllocationID, sc.AllocatedCents, sc.ResidualCents = true, n.ID, n.AllocatedCents, max(n.ResidualCents, 0)
+					sc.OverCents, sc.PendingCents = max(-n.ResidualCents, 0), n.PendingCents
 					if budget == nil {
 						b := sc.ResidualCents
 						budget = &b

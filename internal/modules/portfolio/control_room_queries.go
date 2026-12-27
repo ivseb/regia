@@ -151,3 +151,26 @@ func UnitName(ctx context.Context, tx pgx.Tx, id string) (string, error) {
 func AllocationOf(ctx context.Context, tx pgx.Tx, periodID, unitID string) (string, error) {
 	return portfoliosql.New(tx).AllocationOf(ctx, portfoliosql.AllocationOfParams{PeriodID: periodID, UnitID: unitID})
 }
+
+// AreaPeriod è un periodo in cui la finanza ha assegnato un budget ad almeno un'area.
+type AreaPeriod struct {
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	FiscalYear string `json:"fiscal_year"`
+}
+
+// AreaPeriods elenca i periodi con un budget assegnato alle aree e quello da proporre per primo (vuoto se non ce ne sono).
+func AreaPeriods(ctx context.Context, tx pgx.Tx) (periods []AreaPeriod, first string, err error) {
+	rows, err := portfoliosql.New(tx).AreaPeriods(ctx)
+	if err != nil {
+		return nil, "", err
+	}
+	periods = make([]AreaPeriod, len(rows))
+	for i, r := range rows {
+		periods[i] = AreaPeriod{ID: r.ID, Name: r.Name, FiscalYear: r.FiscalYear}
+		if r.Preference == 1 {
+			first = r.ID
+		}
+	}
+	return periods, first, nil
+}

@@ -19,6 +19,7 @@ import {
   type ControlRoomRow,
   type PortfolioScenario,
   type RankItem,
+  type RankScope,
   type RequestWindow,
 } from "../../api";
 import { fmtNumber } from "../../i18n/format";
@@ -37,6 +38,7 @@ import { ScorecardConfig } from "./ScorecardConfig";
 import { moduleOn } from "../../modules";
 import { RoadmapChart } from "../programs/Roadmap";
 import { ZoomSwitch, type Zoom } from "../../components/timeline";
+import { AreaBudgets } from "./AreaBudgets";
 import { ControlRoomMeeting } from "./ControlRoomMeeting";
 import { SimulatePortfolio } from "./SimulatePortfolio";
 import {
@@ -86,7 +88,10 @@ export function CabinaPage({
   view?: "portfolio" | "scorecard";
 }) {
   const t = useT();
-  const projectsOn = moduleOn(useMe().data, "projects");
+  const me = useMe().data;
+  const projectsOn = moduleOn(me, "projects");
+  const perms = me?.active_tenant?.permissions ?? [];
+  const seesAreas = ["*", "portfolio.admin", "finance.read"].some((p) => perms.includes(p));
   const q = useQuery({
     queryKey: ["cabina", unit ?? "", period ?? ""],
     queryFn: () => portfolioApi.cabina(unit, period),
@@ -159,6 +164,7 @@ export function CabinaPage({
             <AreaPicker unit={unit} period={period} />
             <div ref={setSlot} className="contents" />
           </div>
+          {!unit && seesAreas && <AreaBudgets />}
           {q.data && <Body key={`${unit}|${period}`} cab={q.data} unit={unit} period={period} slot={slot} />}
           <ControlRoomMeeting />
         </div>
@@ -411,11 +417,7 @@ function BudgetPanel(props: {
   const origin = props.override != null ? "simulation" : cab.budget_origin;
   const source =
     origin === "allocation" && cab.ranking.scope
-      ? t("work.cabina.src.allocation", {
-          unit: cab.ranking.scope.unit,
-          period: cab.ranking.scope.period ?? "",
-          amount: euro(cab.ranking.scope.residual_cents),
-        })
+      ? areaSource(t, cab.ranking.scope)
       : origin === "fiscal_year" && pl
         ? t("work.cabina.src.fiscalYear", { name: pl.name })
         : origin === "ceiling" && pl
@@ -426,7 +428,10 @@ function BudgetPanel(props: {
               ? t("work.cabina.src.simulation")
               : origin === "area_none" && cab.ranking.scope
                 ? cab.ranking.scope.period
-                  ? t("work.cabina.src.areaNone", { unit: cab.ranking.scope.unit, period: cab.ranking.scope.period })
+                  ? t(cab.ranking.can_admin ? "work.cabina.src.areaNoBudget" : "work.cabina.src.areaNone", {
+                      unit: cab.ranking.scope.unit,
+                      period: cab.ranking.scope.period,
+                    })
                   : t("work.cabina.src.areaNoPeriod", { unit: cab.ranking.scope.unit })
                 : t("work.cabina.src.none");
   const [simula, setSimulate] = useRicordato("portafoglio.simula", false);
@@ -642,6 +647,14 @@ function BudgetPanel(props: {
       </div>
     </section>
   );
+}
+
+/** Da dove viene il budget di un'area: quanto le resta, quanto di quel resto è già chiesto, o di quanto è oltre. */
+function areaSource(t: ReturnType<typeof useT>, s: RankScope) {
+  const p = { unit: s.unit, period: s.period ?? "", total: euro(s.allocated_cents) };
+  if (s.over_cents > 0) return t("work.cabina.src.areaOver", { ...p, amount: euro(s.over_cents) });
+  const left = t("work.cabina.src.allocation", { ...p, amount: euro(s.residual_cents) });
+  return s.pending_cents > 0 ? `${left} ${t("work.cabina.src.areaPending", { amount: euro(s.pending_cents) })}` : left;
 }
 
 function Warn() {

@@ -132,7 +132,11 @@ func (s *Server) requestArea(r *http.Request, p *auth.Principal, tx pgx.Tx, requ
 	// ricalcola senza ricontarli (altrimenti «sotto la linea» confronta il cumulato intero con il residuo).
 	if rk.Scope.HasAllocation && rk.BudgetCents != nil {
 		res := rk.Scope.ResidualCents
-		rk2, err := s.Portfolio.RankingFor(ctx, tx, shared.ActorOf(r2, p), &res, portfolio.RankFilter{UnitID: unitID, PeriodID: period, ResidualAllocationID: rk.Scope.AllocationID})
+		var rk2 *portfolio.Ranking
+		err := portfoliohttp.SeeingAreas(r2, p, tx, func() (err error) {
+			rk2, err = s.Portfolio.RankingFor(ctx, tx, shared.ActorOf(r2, p), &res, portfolio.RankFilter{UnitID: unitID, PeriodID: period, ResidualAllocationID: rk.Scope.AllocationID})
+			return err
+		})
 		if err != nil {
 			return nil, err
 		}

@@ -38,7 +38,7 @@ Il modulo `finance` tiene tutto ciò che riguarda il denaro: esercizi, categorie
 - **Permessi:** `finance.read` (tariffe, singole voci, pagina Finanza), `finance.write` (budget, tariffe, import, plafond, periodi); `tenant.admin` governa come la finanza (`CanGovern`). Il revisore ha solo la lettura.
 
 ## Regole
-- **Riservatezza:** le funzioni su tariffe e voci lavorano in una transazione aperta con `db.TenantOpts{Finance: true}`, che l'API apre solo dopo il controllo di `finance.read`. Senza, la RLS non restituisce nulla. Chi non ha il permesso vede soltanto aggregati. Un budget di una richiesta riservata mostra importi e stato ma non di chi è (`Restricted`).
+- **Riservatezza:** le funzioni su tariffe e voci lavorano in una transazione aperta con `db.TenantOpts{Finance: true}`, che l'API apre solo dopo il controllo di `finance.read`. Senza, la RLS non restituisce nulla. Chi non ha il permesso vede soltanto aggregati. Un budget di una richiesta riservata mostra importi e stato ma non di chi è (`Restricted`). Chi governa il portafoglio (`portfolio.admin`) legge gli importi delle aree, e solo quelli, da `GET /portfolio/areas` e dalla graduatoria di un'area: passano da `SeeingAreas`, in `internal/api/portfolio`.
 - **Importi:** interi in centesimi (`*_cents`); nessun importo di nodo si scrive a mano, è la somma dei suoi movimenti. Valuta ISO a tre lettere; senza il cambio della data l'operazione è rifiutata («inserisci il cambio»).
 - **Versioni del budget:**
   - si modificano solo le bozze; l'approvato si rivede con una nuova versione (`revised`);

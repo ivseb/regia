@@ -99,6 +99,10 @@ type Scope struct {
 	AllocationID   string `json:"allocation_id,omitempty"`
 	AllocatedCents int64  `json:"allocated_cents"`
 	ResidualCents  int64  `json:"residual_cents"`
+	// OverCents: di quanto l'area è oltre il suo budget (allora ResidualCents è zero). PendingCents: la parte del residuo già
+	// chiesta da budget che aspettano una firma.
+	OverCents    int64 `json:"over_cents"`
+	PendingCents int64 `json:"pending_cents"`
 	// HasAllocation è falso quando l'area non ha uno stanziamento nel periodo (o non si vede).
 	HasAllocation bool `json:"has_allocation"`
 }

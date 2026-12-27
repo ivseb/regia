@@ -54,3 +54,15 @@ select name from org_units where id::text = sqlc.arg(id)::text;
 
 -- name: AllocationOf :one
 select id::text from budget_allocations where period_id::text = sqlc.arg(period_id)::text and org_unit_id::text = sqlc.arg(unit_id)::text and not archived limit 1;
+
+-- name: AreaPeriods :many
+-- I periodi già assegnati in cui almeno un'area ha un budget. Il primo per preference è quello da proporre: nell'esercizio
+-- che alimenta il portafoglio, altrimenti quello in corso, altrimenti il più recente ancora aperto.
+select p.id::text as id, p.name, f.name as fiscal_year,
+       row_number() over (order by coalesce(f.id = fs.portfolio_fiscal_year_id, false) desc, (current_date between p.start_date and p.end_date) desc,
+                                   (p.status <> 'closed') desc, p.start_date desc) as preference
+from budget_periods p join fiscal_years f on f.tenant_id = p.tenant_id and f.id = p.fiscal_year_id
+left join finance_settings fs on fs.tenant_id = p.tenant_id
+where p.status <> 'planning'
+  and exists (select 1 from budget_allocations a where a.tenant_id = p.tenant_id and a.period_id = p.id and a.org_unit_id is not null and not a.archived)
+order by p.start_date, p.name;
