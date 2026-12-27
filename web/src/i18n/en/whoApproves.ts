@@ -22,7 +22,7 @@ export default {
   "whoApproves.approva.area.processNone": "Stage “{phase}”",
   "whoApproves.approva.area.kb_document": "Controlled documents · stage “{phase}”",
   "whoApproves.approva.area.budget": "Budget",
-  "whoApproves.approva.area.budget_transfer": "Budget transfers",
+  "whoApproves.approva.area.budget_transfer": "Moves between the items of a budget",
   "whoApproves.approva.area.risk_acceptance": "Risk acceptance",
   "whoApproves.approva.area.exception": "Requirement waivers",
   "whoApproves.approva.area.vuln_exception": "Vulnerability waivers",

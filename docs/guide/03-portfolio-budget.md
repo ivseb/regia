@@ -14,8 +14,8 @@
 ## Prima di cominciare
 
 - Servono le richieste già valutate con un punteggio e una stima di costo: il capitolo 2 porta una richiesta fino all'approvazione, qui ne vediamo tre in competizione.
-- Serve un esercizio con il suo plafond e un periodo con lo stanziamento dell'area (qui l'area «Banca digitale», 2027, 100.000 €).
-- Chi guarda lo stanziamento di un'area deve poterlo vedere: lo vede chi ha il permesso della finanza o chi è responsabile di quell'area. Nell'esempio Davide Costa, della PMO, è il responsabile dell'area.
+- Serve un esercizio con il suo budget e una parte già assegnata all'area (qui l'area «Banca digitale», 2027, 100.000 €).
+- Il budget di un'area lo vede chi lavora in Finanza e chi guida quell'area. Nell'esempio Davide Costa, della PMO, è il responsabile dell'area.
 
 ## Il caso
 
@@ -92,16 +92,16 @@ Apri **Simula** nel budget per provare un importo diverso. Espandi **Scenari** p
 - Poi il residuo, le richieste dentro e fuori e i team in sovraccarico.
 - Perché: il comitato decide guardando i due casi in una pagina.
 
-### 3. La Finanza alza lo stanziamento
+### 3. La Finanza dà più soldi all'area
 
-**Passo 9. L'albero del budget.**
-- Chi: Giulia Bassi, Finanza. Dove: menu **Demand** → **Finanza** → «Budget per area», periodo 2027. La riga «Banca digitale» (responsabile Davide Costa) ha 100.000 € stanziati, 0 impegnati.
-- Perché: lo stanziamento dell'area lo gestisce la Finanza, non la PMO.
+**Passo 9. Le aree.**
+- Chi: Giulia Bassi, Finanza. Dove: **Finanza** → **Aree**, esercizio 2027. La riga «Banca digitale», guidata da Davide Costa, ha 100.000 €: accanto si legge quanto è già approvato e quanto è libero.
+- Perché: il budget delle aree lo assegna la Finanza, non la PMO.
 
-**Passo 10. Modifica in linea.**
-- Dove: nella riga, il valore stanziato («Modifica lo stanziato di Banca digitale»): scrive 140000 e preme **Salva**.
-- Perché: il comitato sostiene i pagamenti; 140.000 € coprono tutti e tre (135.000 €). Il campo mostra la riserva che resta al padre («Riserva di «Plafond 2027»»): Regia non lascia stanziare più di quanto c'è.
-- Dopo: il nodo ha 140.000 € e la riga lo mostra subito.
+**Passo 10. Cambiare gli importi.**
+- Dove: **Cambia gli importi**. Nella riga dell'area scrive 140.000 e preme **Salva gli importi**.
+- Perché: il comitato sostiene i pagamenti; 140.000 € coprono tutti e tre (135.000 €). Sotto la tabella si legge quanto resta non assegnato: Regia non lascia dare più di quanto c'è.
+- Dopo: chi guida l'area riceve un avviso con il nuovo importo.
 
 **Passo 11. Il portafoglio cambia.**
 - Chi: di nuovo Davide Costa. Dove: **Portafoglio**, area «Banca digitale», periodo 2027.
@@ -148,8 +148,8 @@ In **Sintesi → Benefici e risultati** della richiesta, lo sponsor o chi gestis
 Quello che hai visto è l'esempio di **questa** organizzazione: punteggi, soglie e approvatori sono i suoi. Che cosa si può cambiare, e dove:
 
 - **Criteri, pesi e scale della scorecard**: la scheda **Scorecard** del Portafoglio. Ogni criterio ha una scala di livelli e un peso, il punteggio è la media pesata; si sceglie anche chi può valutare.
-- **Impostazioni del budget**: in «Budget per area», il link **Impostazioni del budget**: periodi dell'esercizio (anno, semestre, trimestre, mese), cosa succede a ciò che non si usa a fine periodo, giorni di preavviso della chiusura, soglia dei trasferimenti e organo che li approva ([API del budget](../budget-api.md)).
-- **Chi approva budget e trasferimenti**: **Finanza** → **Struttura** → «Chi approva», con le stesse soglie e gli stessi passi delle richieste ([Approvazioni](../approvals.md)).
+- **Regole dell'anno**: **Finanza** → **Impostazioni**: ogni quanto si divide l'anno, che cosa succede ai soldi non usati a fine periodo, con quanti giorni di anticipo arriva l'avviso di chiusura. Fino a quale importo la Finanza sposta i soldi tra le aree senza chiedere, e chi decide sopra, sta in **Aree** → **Regole** ([API del budget](../budget-api.md)).
+- **Chi approva un budget**: **Finanza** → **Impostazioni** → «Chi approva», con le stesse soglie e gli stessi passi delle richieste ([Approvazioni](../approvals.md)).
 - **Chi vede gli stanziamenti e chi può cambiarli**: responsabili di unità e referenti finanziari, e se i responsabili possono stanziare in autonomia (impostazione `free_allocation`, attiva di partenza) ([API del budget](../budget-api.md)).
 - **Chi gestisce la configurazione**: si può nominare un responsabile per area o per singolo oggetto, senza dare il permesso su tutto ([Responsabili della configurazione](../config-owners.md)).
 - **Quattro occhi**: le modifiche a «Chi approva» preparate da un responsabile aspettano l'approvazione di un'altra persona, in **Modifiche da approvare** ([Quattro occhi](../four-eyes.md)).

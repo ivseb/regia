@@ -21,7 +21,7 @@ export default {
   "whoApproves.approva.area.processNone": "Fase «{phase}»",
   "whoApproves.approva.area.kb_document": "Documenti controllati · fase «{phase}»",
   "whoApproves.approva.area.budget": "Budget",
-  "whoApproves.approva.area.budget_transfer": "Trasferimenti di budget",
+  "whoApproves.approva.area.budget_transfer": "Spostamenti tra le voci di un budget",
   "whoApproves.approva.area.risk_acceptance": "Accettazione dei rischi",
   "whoApproves.approva.area.exception": "Deroghe ai requisiti",
   "whoApproves.approva.area.vuln_exception": "Eccezioni sulle vulnerabilità",

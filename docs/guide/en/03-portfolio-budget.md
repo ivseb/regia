@@ -14,8 +14,8 @@
 ## Before you start
 
 - You need requests that are already assessed, with a score and a cost estimate: chapter 2 takes one request to approval, here we see three competing.
-- You need a fiscal year with its ceiling and a period with the area's allocation (here the "Banca digitale" area, 2027, 100,000 EUR).
-- Whoever looks at an area's allocation must be able to see it: finance permission, or being the owner of that area. In the example Davide Costa, of the PMO, is the owner of the area.
+- You need a fiscal year with its budget and a part already assigned to the area (here the "Banca digitale" area, 2027, 100,000 EUR).
+- The budget of an area is seen by people in Finance and by the manager of that area. In the example Davide Costa, of the PMO, is the owner of the area.
 
 ## The case
 
@@ -92,16 +92,16 @@ Open **Simulate** in the budget panel to try a different amount. Expand **Scenar
 - Then the remainder, requests inside and outside, and overloaded teams.
 - Why: the committee decides looking at both cases on one page.
 
-### 3. Finance raises the allocation
+### 3. Finance gives the area more money
 
-**Step 9. The budget tree.**
-- Who: Giulia Bassi, Finance. Where: **Demand** menu → **Finance** → "Budget by area", period 2027. The "Banca digitale" row (owner Davide Costa) has 100,000 EUR allocated, 0 committed.
-- Why: an area's allocation is managed by Finance, not by the PMO.
+**Step 9. The areas.**
+- Who: Giulia Bassi, Finance. Where: **Finance** → **Areas**, fiscal year 2027. The "Banca digitale" row, led by Davide Costa, has 100,000 EUR: next to it you read how much is already approved and how much is free.
+- Why: Finance assigns the budget of the areas, not the PMO.
 
-**Step 10. Edit in place.**
-- Where: in the row, the allocated value ("Edit the allocation of Banca digitale"): she types 140000 and presses **Save**.
-- Why: the committee backs the payments; 140,000 EUR cover all three (135,000 EUR). The field shows the reserve left to the parent ("Reserve of "Plafond 2027""): Regia does not let you allocate more than there is.
-- After: the node has 140,000 EUR and the row shows it at once.
+**Step 10. Change the amounts.**
+- Where: **Change the amounts**. In the row of the area she types 140,000 and presses **Save the amounts**.
+- Why: the committee backs the payments; 140,000 EUR cover all three (135,000 EUR). Under the table you read how much is still unassigned: Regia does not let you give more than there is.
+- After: the manager of the area gets a notice with the new amount.
 
 **Step 11. The portfolio changes.**
 - Who: Davide Costa again. Where: **Portfolio**, area "Banca digitale", period 2027.
@@ -148,8 +148,8 @@ In the request summary, open **Benefits and outcomes**. The sponsor or portfolio
 What you saw is the example of **this** organisation: scores, thresholds and approvers are its own. What can be changed, and where:
 
 - **Scorecard criteria, weights and scales**: the **Scorecard** tab of the Portfolio. Each criterion has a scale of levels and a weight, the score is the weighted average; you also choose who can score.
-- **Budget settings**: in "Budget by area", the **Budget settings** link: the periods of the fiscal year (year, half-year, quarter, month), what happens to what is unused at period end, days of notice before closing, the transfer threshold and the body that approves them ([Budget API](../../budget-api.md), in Italian).
-- **Who approves budget and transfers**: **Finance** → **Setup** → "Who approves", with the same thresholds and steps as requests ([Approvals](../../approvals.md), in Italian).
+- **Rules of the year**: **Finance** → **Settings**: how the year is divided, what happens to money unused at the end of a period, and how many days ahead the closing notice arrives. Up to what amount Finance moves money between areas without asking, and who decides above it, is in **Areas** → **Rules** ([Budget API](../../budget-api.md), in Italian).
+- **Who approves a budget**: **Finance** → **Settings** → "Who approves", with the same thresholds and steps as requests ([Approvals](../../approvals.md), in Italian).
 - **Who sees allocations and who can change them**: unit owners and finance contacts, and whether owners may allocate on their own (the `free_allocation` setting, on by default) ([Budget API](../../budget-api.md), in Italian).
 - **Who manages the configuration**: you can name an owner per area or per single object, without granting the permission on everything ([Configuration owners](../../config-owners.md), in Italian).
 - **Four eyes**: changes to "Who approves" prepared by an owner wait for another person's approval, in **Changes to approve** ([Four eyes](../../four-eyes.md), in Italian).

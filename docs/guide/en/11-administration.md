@@ -64,10 +64,10 @@ In **Roles** or **Groups**, open **Coverage and responsibilities** and check for
 - Where: **Configuration** → **Who approves**. One page with every approval flow: requests, projects, budgets, risks, exceptions, gates. Who signs, in which order, above which amount.
 - The rules you can manage have an **Edit** button; the others are read-only.
 
-**Step 8. Budget transfers.**
-- The «Budget transfers» flow is managed by Finanza. Up to €10,000 nobody signs; above it, the PMO does.
+**Step 8. Moves between the items of a budget.**
+- The «Moves between the items of a budget» flow is managed by Finanza. Up to €10,000 nobody signs; above it, the PMO does.
 
-Expand **Budget transfers** and check the active rule before choosing **Edit**.
+Expand **Moves between the items of a budget** and check the active rule before choosing **Edit**.
 
 **Step 9. Add a threshold.**
 - **Edit** opens the selectors. **Add a threshold** inserts a row before «Above», with the same approvers as the last one. Type 50000 in the amount field.

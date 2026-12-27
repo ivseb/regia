@@ -2,12 +2,11 @@
 import type { Source } from "../types";
 
 export default {
-  "budget.crumb.finance": "finanza / budget delle richieste",
+  "budget.crumb.finance": "finanza",
   "budget.finance.title": "Finanza",
   "budget.versions.plain": "v{version}",
   "budget.versions.revised": "v{version} (revisione)",
   "budget.versions.forecast": "v{version} (previsione)",
-  "budget.financeView.portfolioBudget": "Budget del portafoglio",
   "budget.sourceLink.auto": "Proposto dall'unità richiedente: {unit}.",
   "budget.sourceLink.change": "Cambia",
   "budget.sourceLink.no_unit": "La richiesta non ha un'unità richiedente: il nodo si sceglie a mano.",

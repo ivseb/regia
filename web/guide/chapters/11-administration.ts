@@ -153,13 +153,13 @@ film(F, async (s) => {
     },
   );
   const transfers = s.page.getByRole("region", {
-    name: s.t("Budget transfers", "Trasferimenti di budget"),
+    name: s.t("Moves between the items of a budget", "Spostamenti tra le voci di un budget"),
     exact: true,
   });
   await s.step(
     {
-      en: "Take budget transfers: up to 10,000 € nobody signs, above it the PMO does. Finance manages this flow.",
-      it: "Prendiamo i trasferimenti di budget: fino a 10.000 € non firma nessuno, sopra firma la PMO. Lo gestisce la Finanza.",
+      en: "Take the moves between the items of a budget: up to 10,000 € nobody signs, above it the PMO does. Finance manages this flow.",
+      it: "Prendiamo gli spostamenti tra le voci di un budget: fino a 10.000 € non firma nessuno, sopra firma la PMO. Lo gestisce la Finanza.",
     },
     async () => {
       await mid(transfers);

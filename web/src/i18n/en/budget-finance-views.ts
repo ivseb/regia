@@ -3,12 +3,11 @@ import type { Translation } from "../types";
 import type it from "../it/budget-finance-views";
 
 export default {
-  "budget.crumb.finance": "finance / request budgets",
+  "budget.crumb.finance": "finance",
   "budget.finance.title": "Finance",
   "budget.versions.plain": "v{version}",
   "budget.versions.revised": "v{version} (revision)",
   "budget.versions.forecast": "v{version} (forecast)",
-  "budget.financeView.portfolioBudget": "Portfolio budget",
   "budget.sourceLink.auto": "Proposed from the requesting unit: {unit}.",
   "budget.sourceLink.change": "Change",
   "budget.sourceLink.no_unit": "The request has no requesting unit: pick the node by hand.",

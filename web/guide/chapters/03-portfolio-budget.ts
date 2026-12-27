@@ -300,15 +300,12 @@ film(F, async (s) => {
 
   // ---- Giulia Bassi, Finanza
   await s.login("finanza", `/budget?period=${per.id}`);
-  await s.page
-    .getByRole("heading", { level: 1, name: s.t("Budget by area", "Budget per area"), exact: true })
-    .waitFor();
-  const areaRow = s.page.locator(`[data-node="${AREA}"]`);
+  const areaRow = s.page.locator(`tr[data-area="${AREA}"]`);
   await areaRow.waitFor();
   await s.step(
     {
-      en: "The scenario goes to Giulia Bassi, in Finance. This is the 2027 budget tree: the Digital banking area has 100 k€.",
-      it: "Lo scenario arriva a Giulia Bassi, della Finanza. È l'albero del budget 2027: l'area Banca digitale ha 100 k€.",
+      en: "The scenario goes to Giulia Bassi, in Finance. These are the areas of the 2027 budget: the Digital banking area has 100 k€.",
+      it: "Lo scenario arriva a Giulia Bassi, della Finanza. Sono le aree del budget 2027: l'area Banca digitale ha 100 k€.",
     },
     async () => {
       await mid(areaRow);
@@ -318,18 +315,18 @@ film(F, async (s) => {
 
   await s.step(
     {
-      en: "The committee backs the payments. Giulia edits the allocation in place and raises it to 140 k€.",
-      it: "Il comitato sostiene i pagamenti. Giulia modifica lo stanziato direttamente nella riga e lo porta a 140 k€.",
+      en: "The committee backs the payments. Giulia changes the amounts and gives the area 140 k€.",
+      it: "Il comitato sostiene i pagamenti. Giulia cambia gli importi e dà all'area 140 k€.",
     },
     async () => {
-      await s.click(areaRow.getByRole("button", { name: s.t(/Edit the allocation of/, /Modifica lo stanziato di/) }));
-      const input = s.page.getByLabel(s.t(`New allocation of ${AREA}`, `Nuovo stanziato di ${AREA}`));
+      await s.click(s.page.getByRole("button", { name: s.t("Change the amounts", "Cambia gli importi") }));
+      const input = s.page.getByLabel(s.t(`Amount of ${AREA}`, `Importo di ${AREA}`), { exact: true });
       await input.fill("");
       await s.type(input, "140000");
       const salvato = s.page.waitForResponse(
-        (r) => r.request().method() !== "GET" && r.url().includes("/api/v1/budget/allocations/") && r.ok(),
+        (r) => r.request().method() !== "GET" && r.url().includes("/api/v1/budget/") && r.ok(),
       );
-      await s.click(s.page.getByRole("button", { name: s.t("Save", "Salva"), exact: true }));
+      await s.click(s.page.getByRole("button", { name: s.t("Save the amounts", "Salva gli importi") }));
       await salvato;
       await input.waitFor({ state: "detached" });
       await s.spot(areaRow);

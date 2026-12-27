@@ -66,10 +66,10 @@ In **Ruoli** o **Gruppi** apri [Copertura e responsabilità](../who-does-what.md
 - Dove: **Configurazione** → **Chi approva**. Una pagina sola con ogni flusso di approvazione: richieste, progetti, budget, rischi, eccezioni, gate. Chi firma, in che ordine, sopra quale importo.
 - Le regole che puoi gestire hanno il pulsante **Modifica**; le altre sono in sola lettura.
 
-**Passo 8. Trasferimenti di budget.**
-- Il flusso «Trasferimenti di budget» è gestito dalla Finanza. Fino a 10.000 € nessuno firma; sopra, firma la PMO.
+**Passo 8. Spostamenti tra le voci di un budget.**
+- Il flusso «Spostamenti tra le voci di un budget» è gestito dalla Finanza. Fino a 10.000 € nessuno firma; sopra, firma la PMO.
 
-Espandi la riga **Trasferimenti di budget** e controlla la regola in vigore prima di scegliere **Modifica**.
+Espandi la riga **Spostamenti tra le voci di un budget** e controlla la regola in vigore prima di scegliere **Modifica**.
 
 **Passo 9. Aggiungere una soglia.**
 - **Modifica** apre i selettori. **Aggiungi una soglia** inserisce una riga prima di «Oltre», con gli stessi approvatori dell'ultima. Si scrive 50000 nel campo dell'importo.

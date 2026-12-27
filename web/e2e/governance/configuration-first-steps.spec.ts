@@ -59,8 +59,8 @@ test("finanza: una categoria si rinomina, un cambio sbagliato si toglie", async 
     rate_to_base: 0.007,
   });
   await page.goto("/finance?tab=structure");
-  await page.getByRole("button", { name: `Rinomina la categoria ${name}` }).click();
-  const form = page.getByRole("form", { name: `Rinomina la categoria ${name}` });
+  await page.getByRole("button", { name: `Modifica la voce di spesa ${name}` }).click();
+  const form = page.getByRole("form", { name: `Modifica la voce di spesa ${name}` });
   await form.getByLabel("Nome").fill(`${name} nuova`);
   await form.getByRole("button", { name: "Salva" }).click();
   await expect(page.getByRole("cell", { name: `${name} nuova`, exact: true })).toBeVisible();

@@ -11,6 +11,7 @@ Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida 
 - **Costi**: una fattura scala il suo ordine, così gli stessi soldi non si contano due volte. Il foglio Excel che hai già si importa senza doverlo preparare.
 - **Budget di una richiesta**: lo scrive chi fa la richiesta, nella sua pagina, vedendo quanto resta all'area che paga. Se i soldi non bastano li chiede da lì. Chi approva non cambia.
 - **Rispetto al piano**: l'earned value si legge nel progetto, a parole: quanto lavoro è fatto, se è in ritardo, quanto costerà alla fine di questo passo. Resta facoltativo.
+- **Impostazioni**: esercizi, chi approva, avvisi, voci di spesa, altre valute e chi mette i soldi stanno in una pagina sola, ognuno con il suo **Modifica**.
 
 Leggi [Portafoglio e budget](guide/03-portfolio-budget.md) e [Progetti](guide/04-projects.md).
 
