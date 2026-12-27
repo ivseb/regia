@@ -348,6 +348,7 @@ var (
 	RunOf                  = element.RunOf
 	TagsOf                 = element.TagsOf
 	WritesElement          = element.WritesElement
+	OwnerUnit              = element.OwnerUnit
 )
 
 // Tipi del pacchetto automation che il resto di Regia usa attraverso il modulo.

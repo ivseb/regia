@@ -312,6 +312,8 @@ func (s *Service) Application(ctx context.Context, tx pgx.Tx, id string) (*Appli
 
 // ApplicationInput è la creazione o la modifica di un'applicazione: un campo nil resta invariato, una stringa vuota lo svuota.
 type ApplicationInput struct {
+	// UnitID: l'unità che ne risponde. Si legge solo alla creazione; poi si cambia dalla condivisione della scheda.
+	UnitID             string  `json:"unit_id"`
 	Name               *string `json:"name"`
 	Description        *string `json:"description"`
 	Code               *string `json:"code"`
@@ -434,7 +436,8 @@ func CreateApplicationElement(ctx context.Context, tx pgx.Tx, eng *engine.Servic
 	if in.Description != nil {
 		desc = *in.Description
 	}
-	el, err := eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: SpaceKey, TypeKey: AppType, Title: *in.Name, BodyText: desc, DeferStart: true})
+	el, err := eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: SpaceKey, TypeKey: AppType, Title: *in.Name, BodyText: desc,
+		UnitID: in.UnitID, DeferStart: true})
 	if err != nil {
 		return "", err
 	}

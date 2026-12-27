@@ -51,9 +51,9 @@ func (q *Queries) ElementUnitAccess(ctx context.Context, elementID string) (Elem
 
 const insertElement = `-- name: InsertElement :exec
 insert into elements (tenant_id, id, space_id, type_id, number, title, body_text, state_id,
-                      assignee_id, reporter_id, parent_id, fields, created_by, updated_by)
+                      assignee_id, reporter_id, parent_id, unit_id, fields, created_by, updated_by)
     values (app_tenant(), $1::uuid, $2::uuid, $3::uuid, $4::bigint, $5::text, $6::text, $7::uuid,
-            $8::uuid, $9::uuid, $10::uuid, $11::jsonb, $9::uuid, $9::uuid)
+            $8::uuid, $9::uuid, $10::uuid, $11::uuid, $12::jsonb, $9::uuid, $9::uuid)
 `
 
 type InsertElementParams struct {
@@ -67,6 +67,7 @@ type InsertElementParams struct {
 	AssigneeID *string
 	MemberID   *string
 	ParentID   *string
+	UnitID     *string
 	Fields     []byte
 }
 
@@ -82,6 +83,7 @@ func (q *Queries) InsertElement(ctx context.Context, arg InsertElementParams) er
 		arg.AssigneeID,
 		arg.MemberID,
 		arg.ParentID,
+		arg.UnitID,
 		arg.Fields,
 	)
 	return err
@@ -96,6 +98,17 @@ func (q *Queries) IsElementTypeArchived(ctx context.Context, typeID string) (boo
 	var archived bool
 	err := row.Scan(&archived)
 	return archived, err
+}
+
+const isOwnerUnit = `-- name: IsOwnerUnit :one
+select exists (select from org_units where id = $1::uuid and kind <> 'supplier' and not archived)
+`
+
+func (q *Queries) IsOwnerUnit(ctx context.Context, unitID string) (bool, error) {
+	row := q.db.QueryRow(ctx, isOwnerUnit, unitID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const nextSpaceAuxNumber = `-- name: NextSpaceAuxNumber :one

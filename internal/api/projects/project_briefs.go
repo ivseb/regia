@@ -63,6 +63,7 @@ type briefImport struct {
 	Target      string       `json:"target"`
 	Revision    int          `json:"revision"`
 	Mode        string       `json:"mode"`
+	UnitID      string       `json:"unit_id,omitempty"` // l'unità che risponde del progetto nuovo
 }
 
 type briefResult struct {
@@ -388,7 +389,7 @@ func (s *Server) loadBriefTarget(ctx context.Context, tx pgx.Tx, actor engine.Ac
 }
 
 // createBriefProject crea il progetto nuovo dal documento, con riassunto, fase dichiarata e riferimento di origine nel testo.
-func (s *Server) createBriefProject(ctx context.Context, tx pgx.Tx, actor engine.Actor, d *ProjectBrief) (*engine.Element, error) {
+func (s *Server) createBriefProject(ctx context.Context, tx pgx.Tx, actor engine.Actor, d *ProjectBrief, unitID string) (*engine.Element, error) {
 	body := d.Summary
 	if d.Phase != "" {
 		body += "\n\nFase dichiarata all’importazione · " + d.Phase
@@ -396,7 +397,7 @@ func (s *Server) createBriefProject(ctx context.Context, tx pgx.Tx, actor engine
 	if d.Origin != "" {
 		body += "\nRiferimento di origine · " + d.Origin
 	}
-	return s.Projects.CreateProject(ctx, tx, actor, projects.ProjectInput{Title: d.Title, BodyText: strings.TrimSpace(body)})
+	return s.Projects.CreateProject(ctx, tx, actor, projects.ProjectInput{Title: d.Title, BodyText: strings.TrimSpace(body), UnitID: unitID})
 }
 
 func (s *Server) processBrief(ctx context.Context, tx pgx.Tx, actor engine.Actor, in briefImport) (*briefResult, error) {
@@ -434,7 +435,7 @@ func (s *Server) processBrief(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		if in.Revision != 0 {
 			return nil, engine.ErrConflict
 		}
-		project, err = s.createBriefProject(ctx, tx, actor, d)
+		project, err = s.createBriefProject(ctx, tx, actor, d, in.UnitID)
 		if err != nil {
 			return nil, err
 		}

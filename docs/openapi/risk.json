@@ -1791,6 +1791,9 @@
               "string",
               "null"
             ]
+          },
+          "unit_id": {
+            "type": "string"
           }
         },
         "required": [
@@ -1811,7 +1814,8 @@
           "recurring",
           "reputational",
           "resolved_at",
-          "title"
+          "title",
+          "unit_id"
         ],
         "type": "object"
       },
@@ -3276,6 +3280,9 @@
               "string",
               "null"
             ]
+          },
+          "unit_id": {
+            "type": "string"
           }
         },
         "required": [
@@ -3292,7 +3299,8 @@
           "title",
           "treatment",
           "treatment_due",
-          "treatment_plan"
+          "treatment_plan",
+          "unit_id"
         ],
         "type": "object"
       },

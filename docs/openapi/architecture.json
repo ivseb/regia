@@ -237,6 +237,9 @@
               "string",
               "null"
             ]
+          },
+          "unit_id": {
+            "type": "string"
           }
         },
         "required": [
@@ -250,7 +253,8 @@
           "rpo_minutes",
           "rto_minutes",
           "supports_critical_function",
-          "team_id"
+          "team_id",
+          "unit_id"
         ],
         "type": "object"
       },

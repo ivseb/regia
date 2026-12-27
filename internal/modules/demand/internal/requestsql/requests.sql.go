@@ -39,20 +39,6 @@ func (q *Queries) ApprovedAmount(ctx context.Context, elementID *string) (*int64
 	return amount_cents, err
 }
 
-const AssignUnit = `-- name: AssignUnit :exec
-update elements set unit_id = $2 where id = $1
-`
-
-type AssignUnitParams struct {
-	ID     string
-	UnitID *string
-}
-
-func (q *Queries) AssignUnit(ctx context.Context, arg AssignUnitParams) error {
-	_, err := q.db.Exec(ctx, AssignUnit, arg.ID, arg.UnitID)
-	return err
-}
-
 const CountSponsors = `-- name: CountSponsors :one
 select count(*) from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
 where sh.element_id = $1 and r.key = 'sponsor'

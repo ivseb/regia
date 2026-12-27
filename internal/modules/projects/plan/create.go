@@ -53,6 +53,8 @@ type ProjectInput struct {
 	NoPhases bool `json:"no_phases"`
 	// ManagerID: il project manager scelto alla creazione; vuoto = chi crea.
 	ManagerID string `json:"manager_id"`
+	// UnitID: l'unità che ne risponde, facoltativa; un progetto nato da una richiesta prende la sua.
+	UnitID string `json:"unit_id"`
 	// Solo per i progetti nati da una richiesta riservata. Non impostabile via API.
 	confidentialParent string
 }
@@ -151,7 +153,7 @@ func (s *Service) createProject(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 	}
 	el, err := s.Eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: core.SpaceKey, TypeKey: core.TypeProject, Title: in.Title,
-		BodyText: in.BodyText, ParentID: in.confidentialParent, DeferStart: true})
+		BodyText: in.BodyText, ParentID: in.confidentialParent, UnitID: in.UnitID, DeferStart: true})
 	if err != nil {
 		return nil, err
 	}

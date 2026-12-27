@@ -297,3 +297,21 @@ func (q *Queries) SetChangeElement(ctx context.Context, arg SetChangeElementPara
 	_, err := q.db.Exec(ctx, setChangeElement, arg.ID, arg.ElementID)
 	return err
 }
+
+const takeApplicationsUnit = `-- name: TakeApplicationsUnit :exec
+update elements e set unit_id = a.unit_id
+from (select min(x.unit_id::text)::uuid as unit_id from elements x join org_units u on u.id = x.unit_id and not u.archived
+      where x.id::text = any($2::text[]) having count(distinct x.unit_id) = 1) a
+where e.id = $1::uuid and e.unit_id is null
+`
+
+type TakeApplicationsUnitParams struct {
+	ElementID string
+	Apps      []string
+}
+
+// Un change senza unità prende quella delle applicazioni toccate, se è una sola ed è attiva.
+func (q *Queries) TakeApplicationsUnit(ctx context.Context, arg TakeApplicationsUnitParams) error {
+	_, err := q.db.Exec(ctx, takeApplicationsUnit, arg.ElementID, arg.Apps)
+	return err
+}

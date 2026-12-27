@@ -49,6 +49,47 @@ func (q *Queries) IsRequestUnit(ctx context.Context, arg IsRequestUnitParams) (b
 	return exists, err
 }
 
+const ListHomeUnits = `-- name: ListHomeUnits :many
+with recursive up as (
+  select u.id, u.parent_id, u.kind from org_units u
+  where not u.archived and u.kind <> 'supplier' and (u.manager_id = $1::uuid
+     or exists (select from unit_members um where um.tenant_id = u.tenant_id and um.unit_id = u.id and um.member_id = $1::uuid))
+  union
+  select p.id, p.parent_id, p.kind from up join org_units p on p.id = up.parent_id
+  where up.kind not in ('division', 'department', 'company')
+)
+select u.id::text as id, u.name from org_units u
+where u.kind in ('division', 'department') and not u.archived and u.id in (select id from up)
+order by u.name
+`
+
+type ListHomeUnitsRow struct {
+	ID   string
+	Name string
+}
+
+// Le divisioni e i reparti attivi di cui la persona fa parte o risponde; di un team o di un programma vale il
+// reparto che lo contiene.
+func (q *Queries) ListHomeUnits(ctx context.Context, memberID string) ([]ListHomeUnitsRow, error) {
+	rows, err := q.db.Query(ctx, ListHomeUnits, memberID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListHomeUnitsRow{}
+	for rows.Next() {
+		var i ListHomeUnitsRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const ListRequestUnits = `-- name: ListRequestUnits :many
 select id::text, name from org_units
 where id = any($1::uuid[]) and kind = any($2::text[]) and not archived
@@ -83,6 +124,24 @@ func (q *Queries) ListRequestUnits(ctx context.Context, arg ListRequestUnitsPara
 		return nil, err
 	}
 	return items, nil
+}
+
+const OwnerUnitShape = `-- name: OwnerUnitShape :one
+select exists (select from org_units where kind in ('division', 'department') and not archived) as asks,
+  coalesce((select min(id::text) from org_units where kind = 'company' and not archived having count(*) = 1), '')::text as company_id
+`
+
+type OwnerUnitShapeRow struct {
+	Asks      bool
+	CompanyID string
+}
+
+// Ci sono divisioni o reparti a cui dare un elemento, e la società (vuota se manca o se ce n'è più d'una).
+func (q *Queries) OwnerUnitShape(ctx context.Context) (OwnerUnitShapeRow, error) {
+	row := q.db.QueryRow(ctx, OwnerUnitShape)
+	var i OwnerUnitShapeRow
+	err := row.Scan(&i.Asks, &i.CompanyID)
+	return i, err
 }
 
 const SearchOrgUnits = `-- name: SearchOrgUnits :many

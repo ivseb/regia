@@ -797,6 +797,7 @@ export type NewProject = {
   program_id?: string;
   no_phases?: boolean;
   manager_id?: string;
+  unit_id?: string;
 };
 
 export type DepInput = { ref: string; kind?: DepKind; lag?: number };
@@ -995,7 +996,7 @@ export const projectsApi = {
     call<{ items: ProgramSummary[] }>("GET", `/programs${closed ? "?closed=true" : ""}`).then((r) => ({
       items: r.items.map((p) => ({ ...p, next_milestone: p.next_milestone && veil(p.next_milestone) })),
     })),
-  createProgram: (p: { title: string; body_text?: string }) => call<Element>("POST", "/programs", p),
+  createProgram: (p: { title: string; body_text?: string; unit_id?: string }) => call<Element>("POST", "/programs", p),
   program: (ref: string) =>
     call<ProgramView>("GET", `/programs/${q(ref)}`).then((v) => ({
       ...v,

@@ -65,6 +65,13 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor core.Actor, in el
 	if err != nil {
 		return nil, err
 	}
+	if in.UnitID != "" {
+		if unit, err := element.OwnerUnit(ctx, tx, in.UnitID); err != nil {
+			return nil, err
+		} else if unit == "" {
+			return nil, core.InvalidCode("validation.org_unit_not_found", "unit_id", "unità organizzativa inesistente")
+		}
+	}
 	id := db.NewID()
 	fieldsJSON, err := element.JsonObject(values)
 	if err != nil {
@@ -72,7 +79,7 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor core.Actor, in el
 	}
 	err = q.InsertElement(ctx, elementsql.InsertElementParams{ID: id, SpaceID: spaceID, TypeID: t.ID, Number: number, Title: in.Title,
 		BodyText: in.BodyText, StateID: stateID, AssigneeID: sqlval.OptionalString(in.AssigneeID), MemberID: sqlval.OptionalString(actor.MemberID),
-		ParentID: sqlval.OptionalString(in.ParentID), Fields: fieldsJSON})
+		ParentID: sqlval.OptionalString(in.ParentID), UnitID: sqlval.OptionalString(in.UnitID), Fields: fieldsJSON})
 	if err != nil {
 		return nil, err
 	}

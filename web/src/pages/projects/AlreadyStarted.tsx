@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { OwnerUnitField, useOwnerUnit } from "../../components/OwnerUnitField";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { call } from "../../api";
@@ -18,6 +19,7 @@ export function AlreadyStarted() {
   const t = useT();
   const [values, set] = useState({ title: "", origin: "", summary: "", phase: "" });
   const [result, show] = useState<Match>();
+  const unit = useOwnerUnit();
   const phases = useQuery({
     queryKey: ["brief-phases", tenant, null],
     queryFn: async () => {
@@ -32,6 +34,7 @@ export function AlreadyStarted() {
     mutationFn: () =>
       call<Match>("POST", "/projects/brief", {
         tenant,
+        unit_id: unit.unitId,
         mode: result?.status === "new" ? "save" : "check",
         document: {
           ...values,
@@ -111,6 +114,7 @@ export function AlreadyStarted() {
             onChange={(e) => update("summary", e.target.value)}
           />
         </label>
+        <OwnerUnitField unit={unit} />
       </fieldset>
       {result && (
         <p className="m-0 border-l-2 border-accent pl-3" role="status">

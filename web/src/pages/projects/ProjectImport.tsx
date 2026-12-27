@@ -11,6 +11,7 @@ import { moduleOn } from "../../modules";
 import { plandocApi } from "../../api/docplanApi";
 import { EntitySelect, Select } from "../../components/select";
 import { ErrorNote } from "../../components/ui";
+import { OwnerUnitField, useOwnerUnit } from "../../components/OwnerUnitField";
 import { useT } from "../../i18n/react";
 
 type Props = {
@@ -190,6 +191,9 @@ function ImportForm({
     (meta.source === "demand" && (!meta.requestID || !demand)) ||
     (meta.source === "external" && !meta.origin.trim()) ||
     (!!meta.phase && !phases.data?.includes(meta.phase));
+  const unit = useOwnerUnit();
+  // Un progetto nuovo dice di quale unità è; uno che c'è già la sua ce l'ha.
+  const noUnit = unit.missing && !out?.key && !target;
   const execute = async (mode: "save" | "simulate" | "check") => {
     if (busy || incomplete) return;
     setBusy(true);
@@ -198,6 +202,7 @@ function ImportForm({
     try {
       const reply = await call<Outcome>("POST", "/projects/brief", {
         tenant: data.tenant,
+        unit_id: unit.unitId,
         mode,
         document: { ...doc, phase: meta.phase, origin: meta.source === "external" ? meta.origin.trim() : "" },
         request_id: meta.source === "demand" ? meta.requestID : undefined,
@@ -500,6 +505,7 @@ function ImportForm({
       )}
       {ready && (
         <>
+          {!out?.key && !target && <OwnerUnitField unit={unit} className="mb-2 max-w-[640px]" />}
           {review && (
             <label className="flex items-center gap-2 font-semibold">
               <input type="checkbox" checked={confirmed} disabled={busy} onChange={(e) => confirm(e.target.checked)} />
@@ -510,7 +516,7 @@ function ImportForm({
             <button
               className="btn"
               type="button"
-              disabled={busy || incomplete || needVerifier || (review && !confirmed)}
+              disabled={busy || incomplete || needVerifier || noUnit || (review && !confirmed)}
               onClick={() => execute("simulate")}
             >
               {t("work.br.p.simulate")}
@@ -518,7 +524,7 @@ function ImportForm({
             <button
               className="btn btn-primary"
               type="button"
-              disabled={busy || incomplete || needVerifier || (review && !confirmed)}
+              disabled={busy || incomplete || needVerifier || noUnit || (review && !confirmed)}
               onClick={() => execute("save")}
             >
               {t(review ? "work.br.p.revision" : "work.br.p.createP")}

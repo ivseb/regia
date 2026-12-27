@@ -121,6 +121,8 @@ type activeTenant struct {
 	ManagesUnits bool `json:"manages_units,omitempty"`
 	// RequestUnits: dove apre richieste chi modifica solo per incarico su unità (demand/request_units.go).
 	RequestUnits []demand.RequestUnit `json:"request_units,omitempty"`
+	// OwnerUnits: le unità da proporre quando si crea un elemento; assente dove non ci sono divisioni o reparti.
+	OwnerUnits *demand.OwnerUnits `json:"owner_units,omitempty"`
 }
 
 func meView(p *auth.Principal) me {

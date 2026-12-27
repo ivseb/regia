@@ -107,6 +107,8 @@ export type RiskView = {
   can: { edit: boolean; treat: boolean; request_acceptance: boolean };
 };
 export type RiskInput = Partial<{
+  /** Solo alla creazione. */
+  unit_id: string;
   title: string;
   description: string;
   category: string;
@@ -398,6 +400,8 @@ export type IncidentView = {
   privacy?: IncidentPrivacy | null;
 };
 export type IncidentInput = Partial<{
+  /** Solo alla creazione. */
+  unit_id: string;
   title: string;
   description: string;
   detected_at: string;

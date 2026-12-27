@@ -219,6 +219,10 @@ export async function expectNoHorizontalScroll(page: Page) {
     .toBeLessThanOrEqual(0);
 }
 
+/** Alla domanda «Unità responsabile» di un modulo di creazione risponde che l'elemento è di tutta la società. */
+export const wholeCompany = (scope: Page | Locator) =>
+  scope.getByTestId("owner-unit").getByRole("button", { name: "È di tutta la società" }).click();
+
 /**
  * Sceglie una voce dal selettore comune (web/src/components/select.tsx) al posto di `selectOption`.
  * `voce`: testo esatto (o espressione) della voce, `{ value }` per il valore, `{ index }` per la posizione.

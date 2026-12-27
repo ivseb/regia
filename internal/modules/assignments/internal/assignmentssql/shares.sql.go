@@ -72,6 +72,8 @@ func (q *Queries) ListShares(ctx context.Context, elementID string) ([]ListShare
 const moveElementUnit = `-- name: MoveElementUnit :exec
 with recursive sub(id) as (
 	  select $2::uuid union select e.id from elements e join sub on e.parent_id = sub.id
+	), asset as ( -- l'asset logico mostra la stessa unità anche in Architettura
+	  update ext_logical_asset set owner_unit_id = $1::uuid where element_id = $2::uuid
 	) update elements e set unit_id = $1::uuid from sub
 	where e.id = sub.id and (e.id = $2::uuid or e.unit_id is not distinct from $3::uuid)
 `

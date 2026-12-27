@@ -337,6 +337,7 @@ export default {
   "work.newrequest.ownerUnit": "Unità responsabile",
   "work.newrequest.ownerUnitHint": "La richiesta nasce in quest'unità: la vede e la segue chi ci lavora.",
   "work.newrequest.noUnit": "— nessuna —",
+  "work.newrequest.sameUnit": "La stessa unità responsabile",
   "work.newrequest.driver": "Motivazione principale",
   "work.newrequest.desired": "Data desiderata di go-live",
   "work.newrequest.mandatory": "È un obbligo normativo",

@@ -143,6 +143,12 @@ func (s *Service) newRequestProject(ctx context.Context, tx pgx.Tx, actor engine
 	if req.Confidential {
 		in.confidentialParent = req.ID
 	}
+	// Il progetto resta al reparto che risponde della richiesta: senza, non sarebbe di nessuno.
+	unit, err := engine.OwnerUnit(ctx, tx, sqlval.Deref(req.UnitID))
+	if err != nil {
+		return nil, err
+	}
+	in.UnitID = unit
 	proj, err := s.createProject(ctx, tx, actor, in)
 	if err != nil {
 		return nil, err

@@ -11,6 +11,7 @@ import { PageHeader, useMe } from "../../shell";
 import { EntitySelect } from "../../components/select";
 import { EmptyState } from "../../components/emptyState";
 import { ErrorNote, Loading, date, useSingleSubmission } from "../../components/ui";
+import { OwnerUnitField, useOwnerUnit } from "../../components/OwnerUnitField";
 import { plandocApi } from "../../api/docplanApi";
 import {
   projectKeys,
@@ -366,8 +367,10 @@ function ProgramsTab({
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
+  const unit = useOwnerUnit();
   const create = useSingleSubmission({
-    mutationFn: () => projectsApi.createProgram({ title: title.trim(), body_text: body.trim() || undefined }),
+    mutationFn: () =>
+      projectsApi.createProgram({ title: title.trim(), body_text: body.trim() || undefined, unit_id: unit.unitId }),
     onSuccess: (el) => {
       qc.invalidateQueries({ queryKey: projectKeys.programs });
       nav({ to: "/e/$key", params: { key: el.key } });
@@ -430,6 +433,7 @@ function ProgramsTab({
               onChange={(e) => setBody(e.target.value)}
             />
           </div>
+          <OwnerUnitField unit={unit} />
           <ErrorNote error={create.error} />
           <div className="flex flex-wrap gap-3">
             <button type="submit" className="btn btn-primary touch-44" disabled={create.isPending || !title.trim()}>
@@ -550,6 +554,7 @@ export function NewProjectPage() {
   const meId = useMe().data?.active_tenant?.member_id ?? "";
   const [pm, setPm] = useState("");
   const pmValue = pm || meId;
+  const unit = useOwnerUnit();
   const settings = useQuery({
     queryKey: ["project-settings-default"],
     queryFn: () => projectsApi.settings(),
@@ -579,6 +584,7 @@ export function NewProjectPage() {
         end: end || undefined,
         deadline: deadline || undefined,
         manager_id: pmValue || undefined,
+        unit_id: unit.unitId,
       }),
     onSuccess: (el) => {
       qc.invalidateQueries({ queryKey: projectKeys.list });
@@ -645,6 +651,7 @@ export function NewProjectPage() {
           />
           <span className="text-[12px] text-muted">{t("roles.create.pmHelp")}</span>
         </div>
+        <OwnerUnitField unit={unit} />
         <fieldset className="m-0 flex flex-col gap-1 border-0 p-0">
           <legend className="label mb-1 p-0 text-muted">{t("projects.new.template")}</legend>
           <p className="m-0 mb-1 text-[12.5px] text-muted">{t("projects.new.templateHint")}</p>

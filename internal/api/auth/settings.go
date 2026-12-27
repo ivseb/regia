@@ -132,6 +132,9 @@ func loadMemberResponsibilities(ctx context.Context, tx pgx.Tx, p *auth.Principa
 		}
 	}
 	a := engine.Actor{MemberID: p.MemberID, Permissions: p.Permissions, Units: p.UnitPermissions}
+	if active.OwnerUnits, err = demand.OwnerUnitsOf(ctx, tx, p.MemberID); err != nil {
+		return err
+	}
 	active.RequestUnits, err = demand.RequestUnits(ctx, tx, a)
 	return err
 }

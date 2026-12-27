@@ -299,6 +299,7 @@ func (s *Service) Programs(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 type ProgramInput struct {
 	Title    string `json:"title"`
 	BodyText string `json:"body_text"`
+	UnitID   string `json:"unit_id"` // l'unità che ne risponde, facoltativa
 }
 
 // CreateProgram crea un programma (chi può scrivere gli elementi); chi lo crea ne è il program manager.
@@ -307,7 +308,7 @@ func (s *Service) CreateProgram(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, engine.ErrForbidden
 	}
 	el, err := s.Eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: core.SpaceKey, TypeKey: core.TypeProgram, Title: in.Title,
-		BodyText: in.BodyText, DeferStart: true})
+		BodyText: in.BodyText, UnitID: in.UnitID, DeferStart: true})
 	if err != nil {
 		return nil, err
 	}

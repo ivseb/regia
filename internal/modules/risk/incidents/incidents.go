@@ -84,6 +84,8 @@ type Postmortem struct {
 
 // IncidentInput crea o modifica un incidente. Nella modifica solo i campi valorizzati cambiano.
 type IncidentInput struct {
+	// UnitID: l'unità che ne risponde. Si legge solo alla creazione; poi si cambia dalla condivisione della scheda.
+	UnitID          string   `json:"unit_id"`
 	Title           *string  `json:"title"`
 	Description     *string  `json:"description"`
 	DetectedAt      *string  `json:"detected_at"`
@@ -189,7 +191,7 @@ func (s *Service) CreateIncident(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, err
 	}
 	el, err := s.Eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: core.IncidentSpace, TypeKey: core.IncidentType, Title: *in.Title,
-		BodyText: sqlval.Deref(in.Description), DeferStart: true})
+		BodyText: sqlval.Deref(in.Description), UnitID: in.UnitID, DeferStart: true})
 	if err != nil {
 		return nil, err
 	}

@@ -49,6 +49,10 @@ left join org_units u on u.tenant_id = x.tenant_id and u.id = x.owner_unit_id wh
 update ext_logical_asset set kind = $2 where element_id = $1;
 
 -- name: SetLogicalAssetOwner :one
--- Restituisce il nome dell'unità, vuoto se non ne risponde più nessuna.
+-- Restituisce il nome dell'unità, vuoto se non ne risponde più nessuna. L'unità della scheda, che decide chi vede e
+-- modifica l'asset, è la stessa.
+with el as (
+  update elements e set unit_id = sqlc.narg(owner_unit_id)::uuid where e.id = sqlc.arg(element_id)
+)
 update ext_logical_asset x set owner_unit_id = sqlc.narg(owner_unit_id)::uuid where x.element_id = sqlc.arg(element_id)
 returning coalesce((select u.name from org_units u where u.tenant_id = x.tenant_id and u.id = sqlc.narg(owner_unit_id)::uuid), '')::text as owner_unit;

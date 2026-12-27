@@ -4,7 +4,7 @@
 // questionario salva l'ultima risposta uscendo, i filtri dei registri restano con «indietro»,
 // l'eliminazione torna all'elenco di provenienza.
 import { test, expect, type Page } from "@playwright/test";
-import { apiAs, openSection, call, login, newRequest, scegli, uniq, chosenValue } from "../fixtures";
+import { apiAs, openSection, call, login, newRequest, scegli, uniq, chosenValue, wholeCompany } from "../fixtures";
 
 /** Passa alla scheda «Attività» dell'elemento e torna a quella di prima. */
 async function switchTabAndReturn(page: Page) {
@@ -175,6 +175,7 @@ test("doppio clic su «Crea il progetto» e su «Crea» di una nuova applicazion
   await page.goto("/projects/new");
   const title = uniq("Progetto doppio clic");
   await page.getByLabel("Titolo").fill(title);
+  await wholeCompany(page);
   await page.getByRole("button", { name: "Crea il progetto" }).dblclick();
   await expect(page).toHaveURL(/\/e\/PRJ-\d+/);
   await page.waitForTimeout(1500);
@@ -185,6 +186,7 @@ test("doppio clic su «Crea il progetto» e su «Crea» di una nuova applicazion
   await page.getByRole("button", { name: /^Nuova applicazione/ }).click();
   const name = uniq("App doppio clic");
   await page.getByLabel("Nome", { exact: true }).fill(name);
+  await wholeCompany(page);
   await page.getByRole("button", { name: "Crea", exact: true }).dblclick();
   const howMany = async () =>
     (await call<{ items: { name: string }[] }>(req, "GET", "/api/v1/architecture/applications")).items.filter(

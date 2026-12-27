@@ -13,6 +13,7 @@ import { riskApi } from "./api/riskApi";
 import { testingApi } from "./api/testingApi";
 import { Dialog } from "./components/work-ui";
 import { Select } from "./components/select";
+import { OwnerUnitField, useOwnerUnit } from "./components/OwnerUnitField";
 import { ErrorNote, useSingleSubmission } from "./components/ui";
 import { useT } from "./i18n/react";
 import { getLang, tr } from "./i18n/core";
@@ -238,7 +239,18 @@ export function CreateDialog({
   const withSpace = isWork || current === "document" || current === "test_case" || requestUnits.length > 0;
   // La segnalazione di un rischio ha il suo modulo (descrizione, categoria, valutazione): si apre quello.
   const report = current === "risk_report";
-  const spaceKey = spaceList.some((s) => s.key === space) ? space : (spaceList[0]?.key ?? "");
+  const home = me?.active_tenant?.owner_units?.mine ?? [];
+  const spaceKey =
+    [space, ...(requestUnits.length ? home.map((u) => u.id) : []), spaceList[0]?.key].find((k) =>
+      spaceList.some((s) => s.key === k),
+    ) ?? "";
+  // Ciò che non sta in uno spazio né sotto un altro elemento: si chiede di quale unità è.
+  const unit = useOwnerUnit();
+  const asksUnit =
+    current === "risk" ||
+    current === "incident" ||
+    current === "application" ||
+    (current === "request" && !requestUnits.length);
   const hasDescription = current === "request" || current === "risk" || current === "incident";
 
   const label = useKindLabel();
@@ -252,7 +264,7 @@ export function CreateDialog({
           const el = await api.createRequest({
             title: name,
             description: text,
-            ...(requestUnits.length ? { unit_id: spaceKey } : {}),
+            unit_id: requestUnits.length ? spaceKey : unit.unitId,
           });
           qc.invalidateQueries({ queryKey: ["ai-status"] });
           return { key: el.key };
@@ -262,15 +274,15 @@ export function CreateDialog({
           return { key: p.page.key, document: true };
         }
         case "risk": {
-          const r = await riskApi.createRisk({ title: name, description: text || undefined });
+          const r = await riskApi.createRisk({ title: name, description: text || undefined, unit_id: unit.unitId });
           return { key: r.key };
         }
         case "incident": {
-          const r = await riskApi.createIncident({ title: name, description: text || undefined });
+          const r = await riskApi.createIncident({ title: name, description: text || undefined, unit_id: unit.unitId });
           return { key: r.key };
         }
         case "application": {
-          const a = await api.createApplication({ name });
+          const a = await api.createApplication({ name, unit_id: unit.unitId });
           return { key: a.key };
         }
         case "test_case": {
@@ -300,7 +312,12 @@ export function CreateDialog({
     if (!report && title.trim() && current && (spaceList.length === 0 || spaceKey) && !create.isPending)
       create.mutate();
   };
-  const canSubmit = !!current && !report && !!title.trim() && (!withSpace || !!spaceKey);
+  const canSubmit =
+    !!current &&
+    !report &&
+    !!title.trim() &&
+    (!withSpace || !!spaceKey) &&
+    !(asksUnit && unit.missing && current !== "incident");
 
   return (
     <Dialog title={t("keyboard.create.title")} onClose={onClose}>
@@ -392,6 +409,13 @@ export function CreateDialog({
             </label>
           )}
           {isWork && <PlanSelect value={plan} set={setPlan} creation />}
+          {asksUnit && (
+            <OwnerUnitField
+              unit={unit}
+              optional={current === "incident"}
+              restricted={current === "risk" || current === "incident"}
+            />
+          )}
           <ErrorNote error={create.error} />
           <div className={`flex items-center gap-2 ${report ? "hidden" : ""}`}>
             <button className="btn btn-primary" disabled={!canSubmit || create.isPending}>

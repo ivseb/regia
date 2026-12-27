@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { apiAs, call, login, uniq, expectNoHorizontalScroll } from "../fixtures";
+import { apiAs, call, login, uniq, expectNoHorizontalScroll, wholeCompany } from "../fixtures";
 
 test("due responsabili, due titoli, stesso BR e revisioni concorrenti", async ({ playwright, baseURL }) => {
   const [a, b] = await Promise.all(["lead", "dm"].map((w) => apiAs(playwright, baseURL!, w)));
@@ -100,6 +100,8 @@ test("importazione T0 e prova annullata nella pagina di progetto", async ({ page
     .getByRole("option", { name: /sicurezza/i })
     .first()
     .click();
+  await expect(btn("Prova senza salvare")).toBeDisabled();
+  await wholeCompany(box);
   await btn("Prova senza salvare").click();
   await expect(box.getByText(/Prova riuscita/)).toBeVisible();
   await btn("Ripeti la verifica").click();

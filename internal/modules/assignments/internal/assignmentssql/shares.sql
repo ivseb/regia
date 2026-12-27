@@ -33,5 +33,7 @@ delete from element_shares where element_id = sqlc.arg(element_id) and unit_id::
 -- name: MoveElementUnit :exec
 with recursive sub(id) as (
 	  select sqlc.arg(element_id)::uuid union select e.id from elements e join sub on e.parent_id = sub.id
+	), asset as ( -- l'asset logico mostra la stessa unità anche in Architettura
+	  update ext_logical_asset set owner_unit_id = sqlc.arg(unit_id)::uuid where element_id = sqlc.arg(element_id)::uuid
 	) update elements e set unit_id = sqlc.arg(unit_id)::uuid from sub
 	where e.id = sub.id and (e.id = sqlc.arg(element_id)::uuid or e.unit_id is not distinct from sqlc.narg(previous_unit_id)::uuid);

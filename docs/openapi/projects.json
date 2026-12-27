@@ -4418,11 +4418,15 @@
           },
           "title": {
             "type": "string"
+          },
+          "unit_id": {
+            "type": "string"
           }
         },
         "required": [
           "body_text",
-          "title"
+          "title",
+          "unit_id"
         ],
         "type": "object"
       },
@@ -4799,6 +4803,9 @@
           },
           "title": {
             "type": "string"
+          },
+          "unit_id": {
+            "type": "string"
           }
         },
         "required": [
@@ -4810,7 +4817,8 @@
           "program_id",
           "start",
           "template",
-          "title"
+          "title",
+          "unit_id"
         ],
         "type": "object"
       },
@@ -6060,6 +6068,9 @@
             "type": "string"
           },
           "tenant": {
+            "type": "string"
+          },
+          "unit_id": {
             "type": "string"
           }
         },

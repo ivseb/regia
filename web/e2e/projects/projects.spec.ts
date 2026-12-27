@@ -11,6 +11,7 @@ import {
   newRequest,
   openSection,
   uniq,
+  wholeCompany,
 } from "../fixtures";
 import { budgetApprovato } from "../budget";
 
@@ -142,6 +143,7 @@ test("Nuovo progetto misto: Panoramica vuota con le fasi", async ({ page }) => {
   const title = uniq("Archivio documentale");
   await page.getByLabel("Titolo").fill(title);
   await page.getByRole("radio", { name: /Misto/ }).check();
+  await wholeCompany(page);
   await page.getByRole("button", { name: "Crea il progetto" }).click();
   await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
   await expect(page.getByText("Il piano non ha ancora voci")).toBeVisible();

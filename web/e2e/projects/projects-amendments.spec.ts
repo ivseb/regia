@@ -2,7 +2,7 @@
 // un'accettazione, invitare il contatto del fornitore, scadenza del progetto, cose che
 // non tornano e «Collega una richiesta». Dati via API come amministratore; date lontane.
 import { test, expect, type APIRequestContext } from "@playwright/test";
-import { apiAs, openSection, call, login, uniq } from "../fixtures";
+import { apiAs, openSection, call, login, uniq, wholeCompany } from "../fixtures";
 
 type Item = { id: string; key: string; title: string };
 
@@ -119,6 +119,7 @@ test("un progetto nato da zero chiede la scadenza; la Panoramica la mostra, la c
   await page.getByLabel("Titolo").fill(title);
   await expect(page.getByText("Entro quando deve essere finito")).toBeVisible();
   await page.getByLabel("Scadenza del progetto").fill("2032-03-31");
+  await wholeCompany(page);
   await page.getByRole("button", { name: "Crea il progetto" }).click();
   await expect(page).toHaveURL(/\/e\/PRJ-\d+/);
   const key = /\/e\/(PRJ-\d+)/.exec(page.url())![1];

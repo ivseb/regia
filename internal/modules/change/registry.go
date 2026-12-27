@@ -115,13 +115,16 @@ func (s *Service) linkApplications(ctx context.Context, tx pgx.Tx, elementID, ch
 	return s.attachApplications(ctx, tx, elementID, apps)
 }
 
-// attachApplications: relazione «riguarda» verso ogni applicazione e responsabile copiato dall'applicazione.
+// attachApplications: relazione «riguarda» verso ogni applicazione, con responsabile e unità copiati dall'applicazione.
 func (s *Service) attachApplications(ctx context.Context, tx pgx.Tx, elementID string, apps []string) error {
 	if len(apps) == 0 {
 		return nil
 	}
 	q := changemgmtsql.New(tx)
 	if err := q.RelateApplications(ctx, changemgmtsql.RelateApplicationsParams{ElementID: elementID, Apps: apps, RelationKey: RelConcerns}); err != nil {
+		return err
+	}
+	if err := q.TakeApplicationsUnit(ctx, changemgmtsql.TakeApplicationsUnitParams{ElementID: elementID, Apps: apps}); err != nil {
 		return err
 	}
 	role := RoleApplicationOwn

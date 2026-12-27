@@ -11,6 +11,7 @@ import { PageHeader, useMe } from "../../shell";
 import { reads, type ModuleRead } from "../../lib/reads";
 import { useRegulations } from "../../lib/regulations";
 import { ErrorNote, SectionTitle, date, Loading, useSingleSubmission } from "../../components/ui";
+import { OwnerUnitField, useOwnerUnit } from "../../components/OwnerUnitField";
 import {
   riskApi,
   SUBSTITUTABILITY,
@@ -767,6 +768,7 @@ function NewRisk({ onDone, admin, forKey }: { onDone: () => void; admin: boolean
   const [app, setApp] = useState("");
   // Chiave del rischio appena segnalato da chi non lo amministra: al posto del modulo, la conferma.
   const [reported, setReported] = useState("");
+  const unit = useOwnerUnit();
   const m = cfg.data?.matrices.find((x) => x.key === matrix) ?? cfg.data?.matrices[0];
   const create = useSingleSubmission({
     mutationFn: () =>
@@ -777,6 +779,7 @@ function NewRisk({ onDone, admin, forKey }: { onDone: () => void; admin: boolean
         matrix: m?.key,
         ...(l && i ? { inherent_likelihood: l, inherent_impact: i } : {}),
         owner_id: admin ? owner || undefined : undefined,
+        unit_id: unit.unitId,
         targets: [app, forKey].filter((x): x is string => !!x).length
           ? [app, forKey].filter((x): x is string => !!x)
           : undefined,
@@ -893,6 +896,7 @@ function NewRisk({ onDone, admin, forKey }: { onDone: () => void; admin: boolean
           <EntitySelect kind="application" noneLabel="—" className="field" value={app} onChange={(v) => setApp(v)} />
         </label>
       </div>
+      <OwnerUnitField unit={unit} restricted className="max-w-[640px]" />
       {forKey && (
         <p className="m-0 text-[13px]" data-testid="rischio-per">
           {tr("projects.manageables.risk.per", { key: forKey })}
@@ -1331,9 +1335,16 @@ function NewIncident({ onDone, proposal }: { onDone: () => void; proposal?: SNPr
   const [desc, setDesc] = useState(proposal?.description ?? "");
   const [detected, setDetected] = useState(() => toLocalInput(proposal?.detected_at ?? new Date().toISOString()));
   const [picked, setPicked] = useState<string[]>(proposal?.impacted ?? []);
+  const unit = useOwnerUnit();
   const create = useSingleSubmission({
     mutationFn: () => {
-      const body = { title, description: desc, detected_at: fromLocalInput(detected), impacted: picked };
+      const body = {
+        title,
+        description: desc,
+        detected_at: fromLocalInput(detected),
+        impacted: picked,
+        unit_id: unit.unitId,
+      };
       // Da una proposta di ServiceNow: crea l'incidente di Regia e lo collega al record.
       return proposal
         ? servicenowApi.promote(
@@ -1420,6 +1431,7 @@ function NewIncident({ onDone, proposal }: { onDone: () => void; proposal?: SNPr
           ))}
         </div>
       </fieldset>
+      <OwnerUnitField unit={unit} optional restricted className="max-w-[640px]" />
       <div className="flex gap-2">
         <button className="btn btn-primary" disabled={create.isPending}>
           {proposal ? tr("servicenow.prop.promote") : tr("governance.risks.record_the_incident")}

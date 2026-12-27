@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { EntitySelect } from "../../components/select";
+import { useMe } from "../../shell";
 import { useDoc } from "./documentText";
 import { useD, type Desk, type Entry } from "./model";
 import { useN, useSaveEntry } from "./notebook";
@@ -17,7 +18,8 @@ export function RequestSend({ d, entry, close }: { d: Desk; entry: Entry; close:
   const r = useR();
   const reaches = reachesToSend(d.view.lookups).slice(0, 3);
   const [reach, bring] = useState(reaches.slice(0, 1).map((l) => l.id));
-  const [v, set] = useState({ unit: "", sponsor: "", private: true, consent: false });
+  const home = useMe().data?.active_tenant?.owner_units?.mine ?? [];
+  const [v, set] = useState({ unit: home.length === 1 ? home[0].id : "", sponsor: "", private: true, consent: false });
   return (
     <form
       className="ds-inset ds-stack"

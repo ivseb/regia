@@ -215,7 +215,7 @@ type NewRequest struct {
 	// I campi personalizzati e i loro tipi sono definiti dall’organizzazione.
 	Fields map[string]any `json:"fields"`
 	// UnitID: l'unità responsabile della richiesta. Chi modifica solo per incarico su unità la sceglie tra
-	// quelle che RequestUnits gli dà; chi modifica sull'organizzazione può lasciarla vuota.
+	// quelle che RequestUnits gli dà; vuota, è quella che chiede.
 	UnitID string `json:"unit_id"`
 	Data
 }
@@ -287,21 +287,22 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, in 
 	if err := in.Data.validate(ctx); err != nil {
 		return nil, err
 	}
+	// Una domanda sola basta: chi dice soltanto il reparto che chiede (portale, Discovery) o soltanto quello che ne
+	// risponde li indica entrambi, finché la richiesta non passa a un altro.
+	if in.UnitID == "" {
+		unit, err := engine.OwnerUnit(ctx, tx, sqlval.Deref(in.RequestingUnitID))
+		if err != nil {
+			return nil, err
+		}
+		in.UnitID = unit
+	} else if in.RequestingUnitID == nil {
+		in.RequestingUnitID = &in.UnitID
+	}
 	el, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{
-		SpaceKey: SpaceKey, TypeKey: TypeKey, Title: in.Title, BodyText: in.Description, Fields: in.Fields, DeferStart: true,
+		SpaceKey: SpaceKey, TypeKey: TypeKey, Title: in.Title, BodyText: in.Description, Fields: in.Fields, UnitID: in.UnitID, DeferStart: true,
 	})
 	if err != nil {
 		return nil, err
-	}
-	if in.UnitID != "" {
-		// Prima dei dati e del processo, così le regole del processo vedono l'unità responsabile.
-		if err := requestsql.New(tx).AssignUnit(ctx, requestsql.AssignUnitParams{ID: el.ID, UnitID: &in.UnitID}); err != nil {
-			return nil, err
-		}
-		el.UnitID = &in.UnitID
-		if in.Data.RequestingUnitID == nil {
-			in.Data.RequestingUnitID = &in.UnitID
-		}
 	}
 	if err := requestsql.New(tx).CreateData(ctx, el.ID); err != nil {
 		return nil, err

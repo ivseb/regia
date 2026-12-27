@@ -1,5 +1,6 @@
 // Le due strade per riempire il catalogo: un'applicazione a mano o un file.
 import { EntitySelect, Select } from "../../components/select";
+import { OwnerUnitField, useOwnerUnit } from "../../components/OwnerUnitField";
 import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, type ImportReport } from "../../api";
@@ -28,6 +29,7 @@ export function NewApplication({ open: start = false }: { open?: boolean }) {
     data: "",
     origin: "internal",
   });
+  const unit = useOwnerUnit();
   const create = useSingleSubmission({
     mutationFn: () =>
       api.createApplication({
@@ -38,6 +40,7 @@ export function NewApplication({ open: start = false }: { open?: boolean }) {
         supports_critical_function: f.critical,
         data_classification: f.data || undefined,
         origin: f.origin,
+        unit_id: unit.unitId,
       } as never),
     onSuccess: () => {
       setF({ name: "", code: "", criticality: "", team_id: "", critical: false, data: "", origin: "internal" });
@@ -96,6 +99,7 @@ export function NewApplication({ open: start = false }: { open?: boolean }) {
           ))}
         </Select>
       </label>
+      <OwnerUnitField unit={unit} className="basis-full max-w-[640px]" />
       {/* Tipi di dati come scelta guidata. */}
       <div className="basis-full">
         <DataKindsPicker value={f.data} onChange={(v) => setF({ ...f, data: v })} compact />

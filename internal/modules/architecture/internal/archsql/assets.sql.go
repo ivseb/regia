@@ -250,6 +250,9 @@ func (q *Queries) SetLogicalAssetKind(ctx context.Context, arg SetLogicalAssetKi
 }
 
 const setLogicalAssetOwner = `-- name: SetLogicalAssetOwner :one
+with el as (
+  update elements e set unit_id = $1::uuid where e.id = $2
+)
 update ext_logical_asset x set owner_unit_id = $1::uuid where x.element_id = $2
 returning coalesce((select u.name from org_units u where u.tenant_id = x.tenant_id and u.id = $1::uuid), '')::text as owner_unit
 `
@@ -259,7 +262,8 @@ type SetLogicalAssetOwnerParams struct {
 	ElementID   string
 }
 
-// Restituisce il nome dell'unità, vuoto se non ne risponde più nessuna.
+// Restituisce il nome dell'unità, vuoto se non ne risponde più nessuna. L'unità della scheda, che decide chi vede e
+// modifica l'asset, è la stessa.
 func (q *Queries) SetLogicalAssetOwner(ctx context.Context, arg SetLogicalAssetOwnerParams) (string, error) {
 	row := q.db.QueryRow(ctx, setLogicalAssetOwner, arg.OwnerUnitID, arg.ElementID)
 	var owner_unit string

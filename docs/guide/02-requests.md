@@ -214,6 +214,10 @@ Nella demo le fasi e i pulsanti sono in italiano anche con l'interfaccia in ingl
 
 In **Nuova richiesta** seleziona **Richiesta essenziale**. Inserisci il titolo e descrivi il risultato desiderato. Il referente proposto sei tu e puoi cambiarlo. Puoi allegare il materiale di partenza se hai il permesso. Verifica gli eventuali campi obbligatori dell’organizzazione e salva. Se l’allegato fallisce, apri la scheda già creata e riprova da lì per evitare duplicati.
 
+## Di quale reparto è
+
+**Nuova richiesta** chiede l'**Unità responsabile**: chi la guida trova la richiesta tra le cose della sua unità e può modificarla. Se lavori in un solo reparto è già compilata; se ne hai più d'uno scegli; se non è di nessuno in particolare premi **È di tutta la società**, e la legge chi fa parte della società. L'**Unità richiedente** si indica solo quando a chiedere è un altro reparto. Il progetto che nasce dalla richiesta è della stessa unità. Dalla scheda si cambia in **Unità e condivisione**. La stessa domanda compare quando crei un progetto, un programma, un rischio, un incidente, un'applicazione o un asset; dove l'organizzazione non ha divisioni né reparti non compare.
+
 ## Confrontare le risposte comuni
 
 Nel modello collega una domanda al dato del dossier con lo stesso significato e un tipo compatibile. Le voci locali senza un collegamento esplicito conservano la risposta propria. Apri **Valutazioni**, controlla la versione e la fonte e scegli **Solo differenze e dati mancanti**. Torna a tutte le domande per completare quelle locali. Decide il referente previsto dal processo. Se un dato cambia dopo la decisione, il referente rivede la valutazione e registra la motivazione.

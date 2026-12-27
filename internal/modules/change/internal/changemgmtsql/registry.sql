@@ -37,6 +37,13 @@ select app_tenant(), sqlc.arg(element_id)::uuid, sh.role_id, sh.member_id, sh.gr
 join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = sqlc.arg(role_key)
 where sh.element_id::text = any(sqlc.arg(apps)::text[]) on conflict do nothing;
 
+-- name: TakeApplicationsUnit :exec
+-- Un change senza unità prende quella delle applicazioni toccate, se è una sola ed è attiva.
+update elements e set unit_id = a.unit_id
+from (select min(x.unit_id::text)::uuid as unit_id from elements x join org_units u on u.id = x.unit_id and not u.archived
+      where x.id::text = any(sqlc.arg(apps)::text[]) having count(distinct x.unit_id) = 1) a
+where e.id = sqlc.arg(element_id)::uuid and e.unit_id is null;
+
 -- name: FirstRelease :one
 select sv.name, r.version, coalesce(en.name, '')::text as environment from releases r
 join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id

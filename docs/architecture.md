@@ -176,7 +176,7 @@ Se conosci il metodo e il percorso, cerca la registrazione in `internal/api/<are
 4. [`modules/demand/request_units.go`](../internal/modules/demand/request_units.go) spiega il primo controllo. Con `unit_id`, `checkCreate` verifica `element.write` sull’unità e interroga `org_units` per controllare che sia una società, una divisione o un reparto attivo. Senza unità richiede `element.write` sull’organizzazione oppure `portal.submit`.
 5. [`modules/demand/internal/requestsql/requests.sql`](../internal/modules/demand/internal/requestsql/requests.sql) contiene `AssignUnit`, `CreateData` e `UpdateData`. Sono le tre query chiamate dopo che il nucleo ha assegnato il numero e salvato i campi comuni. Le funzioni Go corrispondenti sono generate da sqlc.
 
-Torna a `demand.go`. Il modulo assegna l’eventuale unità responsabile, inserisce la riga in `ext_demand` e completa i dati con `writeData`. Dopo aver assegnato i ruoli chiama `StartProcess`, così le regole iniziali vedono già i dati della richiesta. In `createRequest` la risposta è `201 Created` con `Location` e l’elemento. La prova d’integrazione è `TestDemandVerticalSlice`.
+Torna a `demand.go`. Il modulo crea l’elemento con l’unità responsabile (quella indicata o quella che chiede), inserisce la riga in `ext_demand` e completa i dati con `writeData`. Dopo aver assegnato i ruoli chiama `StartProcess`, così le regole iniziali vedono già i dati della richiesta. In `createRequest` la risposta è `201 Created` con `Location` e l’elemento. La prova d’integrazione è `TestDemandVerticalSlice`.
 
 ### Firmare un passo di approvazione
 

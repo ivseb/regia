@@ -9515,6 +9515,9 @@
               "string",
               "null"
             ]
+          },
+          "unit_id": {
+            "type": "string"
           }
         },
         "required": [
@@ -9535,7 +9538,8 @@
           "recurring",
           "reputational",
           "resolved_at",
-          "title"
+          "title",
+          "unit_id"
         ],
         "type": "object"
       },

@@ -5,7 +5,7 @@
 // parte dalle applicazioni, continuità nella scheda dell'applicazione con il titolare della BIA,
 // documento controllato in testa alla pagina, «Nuovo documento», «+ Crea» con «Segnala un rischio».
 import { test, expect } from "@playwright/test";
-import { apiAs, call, login, memberId, scegli, uniq } from "../fixtures";
+import { apiAs, call, login, memberId, scegli, uniq, wholeCompany } from "../fixtures";
 
 test("admin: i ruoli dicono a cosa servono e quelli per le macchine stanno a parte", async ({ page }) => {
   await login(page, "admin");
@@ -217,6 +217,7 @@ test("«+ Crea»: un editor segnala un rischio dal modulo giusto; chi gestisce i
   await expect(crea.getByRole("combobox", { name: "Che cosa" })).toContainText("Applicazione");
   const nome = uniq("Sportello rapido");
   await crea.getByLabel("Titolo").fill(nome);
+  await wholeCompany(crea);
   await crea.getByRole("button", { name: "Crea", exact: true }).click();
   await expect(page).toHaveURL(/\/e\/ARC-\d+$/);
   await expect(page.getByRole("heading", { name: nome, level: 1 })).toBeVisible();

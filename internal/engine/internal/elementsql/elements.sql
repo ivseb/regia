@@ -25,9 +25,12 @@ update spaces set next_aux_number = next_aux_number + 1
 
 -- name: InsertElement :exec
 insert into elements (tenant_id, id, space_id, type_id, number, title, body_text, state_id,
-                      assignee_id, reporter_id, parent_id, fields, created_by, updated_by)
+                      assignee_id, reporter_id, parent_id, unit_id, fields, created_by, updated_by)
     values (app_tenant(), @id::uuid, @space_id::uuid, @type_id::uuid, @number::bigint, @title::text, @body_text::text, sqlc.narg(state_id)::uuid,
-            sqlc.narg(assignee_id)::uuid, sqlc.narg(member_id)::uuid, sqlc.narg(parent_id)::uuid, @fields::jsonb, sqlc.narg(member_id)::uuid, sqlc.narg(member_id)::uuid);
+            sqlc.narg(assignee_id)::uuid, sqlc.narg(member_id)::uuid, sqlc.narg(parent_id)::uuid, sqlc.narg(unit_id)::uuid, @fields::jsonb, sqlc.narg(member_id)::uuid, sqlc.narg(member_id)::uuid);
+
+-- name: IsOwnerUnit :one
+select exists (select from org_units where id = @unit_id::uuid and kind <> 'supplier' and not archived);
 
 -- name: CountPendingApprovals :one
 select count(*) from approval_requests where element_id = @element_id::uuid and status = 'pending';

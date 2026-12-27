@@ -97,6 +97,8 @@ test.describe("Elenco e asset logici", () => {
     const form = page.getByRole("form", { name: "Nuovo asset logico" });
     await form.getByRole("textbox").first().fill("Area agenzie");
     await form.getByLabel("Che cos'è (facoltativo)").fill("Tutto quello che usano le agenzie.");
+    // Qui non ci sono divisioni né reparti: non c'è un'unità da chiedere.
+    await expect(form.getByTestId("owner-unit")).toHaveCount(0);
     await form.getByRole("button", { name: "Aggiungi" }).click();
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Area agenzie");
     await expect(page.getByTestId("asset-composition")).toContainText("Ancora nessuna applicazione");

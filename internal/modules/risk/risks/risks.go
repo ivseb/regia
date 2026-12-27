@@ -105,6 +105,8 @@ func loadRisk(ctx context.Context, tx pgx.Tx, id string, lock bool) (*riskRow, e
 
 // RiskInput crea o modifica un rischio. Nella modifica solo i campi valorizzati cambiano.
 type RiskInput struct {
+	// UnitID: l'unità che ne risponde. Si legge solo alla creazione; poi si cambia dalla condivisione della scheda.
+	UnitID             string   `json:"unit_id"`
 	Title              *string  `json:"title"`
 	Description        *string  `json:"description"`
 	Category           *string  `json:"category"`
@@ -180,7 +182,8 @@ func (s *Service) CreateRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	desc := sqlval.Deref(in.Description)
-	el, err := s.Eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: core.RiskSpace, TypeKey: core.RiskType, Title: *in.Title, BodyText: desc, DeferStart: true})
+	el, err := s.Eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: core.RiskSpace, TypeKey: core.RiskType, Title: *in.Title, BodyText: desc,
+		UnitID: in.UnitID, DeferStart: true})
 	if err != nil {
 		return nil, err
 	}

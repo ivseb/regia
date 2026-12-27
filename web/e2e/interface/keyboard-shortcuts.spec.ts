@@ -2,7 +2,7 @@
 // «+ Crea» globale, ⌘K che trova persone, unità, pagine della configurazione ed elementi con azioni
 // dirette; filtro per tipo e colonne della lista richieste. Telefono a 375 px e una vista in inglese.
 import { test, expect, type Page } from "@playwright/test";
-import { apiAs, call, expectNoHorizontalScroll, login, newRequest, scegli, uniq } from "../fixtures";
+import { apiAs, call, expectNoHorizontalScroll, login, newRequest, scegli, uniq, wholeCompany } from "../fixtures";
 import { networkStalled } from "../fixtures";
 
 const palette = (page: Page) => page.getByRole("dialog", { name: "Palette dei comandi" });
@@ -71,6 +71,7 @@ test("«+ Crea» crea una richiesta e una story con un dialogo breve", async ({ 
   await expect(crea).toBeVisible();
   await crea.getByLabel("Titolo").fill(titolo);
   await crea.getByLabel(/Descrizione/).fill("Creata con il dialogo breve.");
+  await wholeCompany(crea);
   await crea.getByRole("button", { name: "Crea", exact: true }).click();
   await expect(page).toHaveURL(/\/e\/DEM-\d+$/);
   await expect(page.getByRole("heading", { name: titolo, level: 1 })).toBeVisible();

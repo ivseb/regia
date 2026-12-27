@@ -1170,6 +1170,9 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "unit_id": {
+            "type": "string"
           }
         },
         "required": [
@@ -1192,7 +1195,8 @@
           "reputational",
           "resolved_at",
           "title",
-          "treatment_ids"
+          "treatment_ids",
+          "unit_id"
         ],
         "type": "object"
       },

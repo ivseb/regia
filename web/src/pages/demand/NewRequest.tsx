@@ -1,6 +1,7 @@
 import { GuidedEntry } from "../guided/GuidedEntry";
 import { BriefEntry, appendBrief, appendBriefText } from "../brief/BriefEntry";
 import { EntitySelect, Select } from "../../components/select";
+import { OwnerUnitField, useOwnerUnit } from "../../components/OwnerUnitField";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -52,7 +53,14 @@ export function NewRequest() {
   const canCreate =
     !perms || opensRequestsAnywhere(me.data) || perms.includes("portal.submit") || unitChoices.length > 0;
   const [unitId, setUnitId] = useState("");
-  const ownerUnit = unitChoices.some((u) => u.id === unitId) ? unitId : (unitChoices[0]?.id ?? "");
+  // Chi apre richieste ovunque dice di quale unità è; gli altri scelgono tra le loro, partendo dal proprio reparto.
+  const owner = useOwnerUnit();
+  const asksOwner = opensRequestsAnywhere(me.data) && owner.asks;
+  const home = me.data?.active_tenant?.owner_units?.mine ?? [];
+  const inUnits = [unitId, ...home.map((u) => u.id), unitChoices[0]?.id].find((id) =>
+    unitChoices.some((u) => u.id === id),
+  );
+  const ownerUnit = asksOwner ? owner.unitId : inUnits;
   const [f, setF] = useState({
     title: "",
     description: "",
@@ -201,6 +209,7 @@ export function NewRequest() {
         <Field label={t("work.newrequest.need")} hint={t("work.newrequest.needHint")} wide>
           <textarea required={quick} className="field min-h-32" value={f.description} onChange={set("description")} />
         </Field>
+        {asksOwner && <OwnerUnitField unit={owner} />}
         {unitChoices.length > 0 && (
           <Field label={t("work.newrequest.ownerUnit")} hint={t("work.newrequest.ownerUnitHint")}>
             <Select className="field" required value={ownerUnit} onChange={(e) => setUnitId(e.target.value)}>
@@ -261,7 +270,7 @@ export function NewRequest() {
               <EntitySelect
                 kind="unit"
                 className="field"
-                noneLabel={t("work.newrequest.noUnit")}
+                noneLabel={t(ownerUnit ? "work.newrequest.sameUnit" : "work.newrequest.noUnit")}
                 value={f.requesting_unit_id}
                 onChange={(v) => setF((x) => ({ ...x, requesting_unit_id: v }))}
               />

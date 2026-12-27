@@ -69,6 +69,8 @@ export type Me = {
     manages_units?: boolean;
     /** Società, divisioni e reparti in cui apre richieste chi non può farlo sull'intera organizzazione. */
     request_units?: { id: string; name: string }[];
+    /** Unità da proporre quando si crea un elemento: quelle della persona e la società; manca senza divisioni o reparti. */
+    owner_units?: { mine: { id: string; name: string }[]; company_id?: string };
   } | null;
 };
 
@@ -460,7 +462,7 @@ export type NewRequest = {
   sponsor_id?: string;
   business_owner_id?: string;
   requesting_unit_id?: string;
-  /** Unità responsabile: la sceglie chi crea solo nelle sue unità (request_units di /me). */
+  /** Unità responsabile (components/OwnerUnitField.tsx, o request_units di /me per chi crea solo nelle sue unità). */
   unit_id?: string;
   driver?: string;
   is_mandatory?: boolean;
@@ -678,7 +680,7 @@ export const api = {
     call<{ id: string }>("POST", "/teams", { name, lead_id, ...board }),
   updateTeam: (id: string, name: string, lead_id?: string) => call<void>("PATCH", `/teams/${id}`, { name, lead_id }),
   assets: () => call<{ items: Asset[] }>("GET", "/architecture/assets"),
-  createAsset: (a: { name: string; description?: string; kind?: string }) =>
+  createAsset: (a: { name: string; description?: string; kind?: string; owner_unit_id?: string }) =>
     call<{ id: string }>("POST", "/architecture/assets", a),
   updateAsset: (id: string, change: { kind?: string; owner_unit_id?: string }) =>
     call<void>("PATCH", `/architecture/assets/${id}`, change),
@@ -693,8 +695,9 @@ export const api = {
     ),
   updateApplication: (id: string, in_: ApplicationInput) =>
     call<Application>("PATCH", `/architecture/applications/${q(id)}`, in_),
-  createApplication: (a: Partial<Omit<Application, "id" | "key" | "state" | "state_category" | "team" | "assets">>) =>
-    call<Application>("POST", "/architecture/applications", a),
+  createApplication: (
+    a: Partial<Omit<Application, "id" | "key" | "state" | "state_category" | "team" | "assets">> & { unit_id?: string },
+  ) => call<Application>("POST", "/architecture/applications", a),
   importApplications: (csv: string, dryRun: boolean) =>
     call<ImportReport>("POST", `/architecture/applications/import${dryRun ? "?dry_run=true" : ""}`, { csv }),
   analysis: (ref: string) => call<Analysis>("GET", `/demand/requests/${q(ref)}/analysis`),

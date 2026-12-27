@@ -108,7 +108,8 @@ func (s *Service) createAsset(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if !assetKinds[in.Kind] {
 		return "", engine.InvalidValue("kind", "tipo non ammesso (product, service, channel, capability, other)")
 	}
-	el, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: SpaceKey, TypeKey: AssetType, Title: in.Name, BodyText: in.Description, DeferStart: true})
+	el, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: SpaceKey, TypeKey: AssetType, Title: in.Name, BodyText: in.Description,
+		UnitID: strings.TrimSpace(in.OwnerUnitID), DeferStart: true})
 	if err != nil {
 		return "", err
 	}

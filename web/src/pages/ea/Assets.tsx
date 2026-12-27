@@ -7,6 +7,7 @@ import { api, type Asset } from "../../api";
 import { canReadMap, eaApi } from "../../api/eaApi";
 import { Select } from "../../components/select";
 import { ErrorNote, useSingleSubmission } from "../../components/ui";
+import { OwnerUnitField, useOwnerUnit } from "../../components/OwnerUnitField";
 import { useT } from "../../i18n/react";
 import { useMe } from "../../shell";
 import { ASSET_KINDS, assetKindName } from "./assetKinds";
@@ -126,8 +127,9 @@ function NewAsset() {
   const [name, setName] = useState("");
   const [kind, setKind] = useState("product");
   const [description, setDescription] = useState("");
+  const unit = useOwnerUnit();
   const create = useSingleSubmission({
-    mutationFn: () => api.createAsset({ name, kind, description }),
+    mutationFn: () => api.createAsset({ name, kind, description, owner_unit_id: unit.unitId }),
     onSuccess: async (made) => {
       qc.invalidateQueries({ queryKey: ["assets"] });
       qc.invalidateQueries({ queryKey: ["ea"] });
@@ -175,6 +177,7 @@ function NewAsset() {
         <span className="label">{t("ea.catalog.assets.what")}</span>
         <input className="field" value={description} onChange={(e) => setDescription(e.target.value)} />
       </label>
+      <OwnerUnitField unit={unit} className="basis-full max-w-[640px]" />
       <button className="btn btn-primary" disabled={create.isPending}>
         {t("governance.compliance.add")}
       </button>

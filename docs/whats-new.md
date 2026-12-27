@@ -2,6 +2,12 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 27 dicembre 2026 · Ogni cosa nuova dice di quale reparto è
+
+Quando crei una richiesta, un progetto, un programma, un rischio, un'applicazione o un asset, Regia chiede l'**Unità responsabile**. Se lavori in un solo reparto la trovi già compilata; se ne hai più d'uno scegli tu; se non è di nessuno in particolare premi **È di tutta la società**. Per un incidente puoi indicarla dopo.
+
+Chi guida l'unità trova l'elemento tra le sue cose senza che nessuno glielo assegni. Un progetto nato da una richiesta e un change su un'applicazione prendono l'unità da lì. Dove non ci sono divisioni né reparti la domanda non compare. Leggi [Richieste](guide/02-requests.md).
+
 ## 27 dicembre 2026 · La Finanza si legge in cinque parole, e il budget si scrive nella richiesta
 
 **Finanza** parla di soldi sempre con le stesse parole: **Stima**, **Approvato**, **Ordinato**, **Speso**, **Resta**. Valgono nella Panoramica, sulle aree, su ogni richiesta e sul suo progetto, e i numeri sono gli stessi ovunque.

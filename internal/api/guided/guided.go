@@ -395,6 +395,9 @@ func (s *Server) guidePublish(ctx context.Context, tx pgx.Tx, a engine.Actor, d 
 	if by := d.Answers[neededBy]; by != "" {
 		request.DesiredDate = &by
 	}
+	if request.UnitID, err = demand.HomeUnit(ctx, tx, a.MemberID); err != nil {
+		return nil, "publish", err
+	}
 	created, err = s.Demand.Create(ctx, tx, a, request)
 	if err != nil {
 		return nil, "publish", err

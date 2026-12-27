@@ -15,3 +15,23 @@ order by name;
 -- name: IsRequestUnit :one
 select exists (select from org_units
 where id::text = sqlc.arg(id) and kind = any(sqlc.arg(kinds)::text[]) and not archived);
+
+-- name: ListHomeUnits :many
+-- Le divisioni e i reparti attivi di cui la persona fa parte o risponde; di un team o di un programma vale il
+-- reparto che lo contiene.
+with recursive up as (
+  select u.id, u.parent_id, u.kind from org_units u
+  where not u.archived and u.kind <> 'supplier' and (u.manager_id = sqlc.arg(member_id)::uuid
+     or exists (select from unit_members um where um.tenant_id = u.tenant_id and um.unit_id = u.id and um.member_id = sqlc.arg(member_id)::uuid))
+  union
+  select p.id, p.parent_id, p.kind from up join org_units p on p.id = up.parent_id
+  where up.kind not in ('division', 'department', 'company')
+)
+select u.id::text as id, u.name from org_units u
+where u.kind in ('division', 'department') and not u.archived and u.id in (select id from up)
+order by u.name;
+
+-- name: OwnerUnitShape :one
+-- Ci sono divisioni o reparti a cui dare un elemento, e la società (vuota se manca o se ce n'è più d'una).
+select exists (select from org_units where kind in ('division', 'department') and not archived) as asks,
+  coalesce((select min(id::text) from org_units where kind = 'company' and not archived having count(*) = 1), '')::text as company_id;

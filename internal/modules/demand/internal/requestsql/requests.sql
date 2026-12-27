@@ -17,9 +17,6 @@ left join ext_demand d on d.tenant_id = e.tenant_id and d.element_id = e.id
 left join org_units u on u.tenant_id = d.tenant_id and u.id = d.requesting_unit_id
 where e.id = any(sqlc.arg(ids)::uuid[]);
 
--- name: AssignUnit :exec
-update elements set unit_id = $2 where id = $1;
-
 -- name: CreateData :exec
 insert into ext_demand (tenant_id, element_id) values (app_tenant(), $1);
 
