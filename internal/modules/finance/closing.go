@@ -1,18 +1,18 @@
 package finance
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
-	"sort"
-	"strings"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
 	"regia/internal/modules/finance/internal/budgetsql"
+	"regia/internal/modules/finance/internal/closeplan"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
@@ -24,19 +24,21 @@ import (
 // ClosureLine è l'effetto della chiusura su un nodo: la politica applicata (return, carry o lapse) e da dove viene (organizzazione o nodo),
 // il non impegnato e non ripartito che ne risulta e quanto va restituito, riportato o decade, in centesimi.
 type ClosureLine struct {
-	AllocationID   string   `json:"allocation_id"`
-	Label          string   `json:"label"`
-	Depth          int      `json:"depth"`
-	Kind           string   `json:"kind"`
-	Policy         string   `json:"policy"`        // return | carry | lapse
-	PolicySource   string   `json:"policy_source"` // tenant | node
-	AllocatedCents int64    `json:"allocated_cents"`
-	CommittedCents int64    `json:"committed_cents"`
-	RemainderCents int64    `json:"remainder_cents"` // non impegnato e non ripartito del nodo
-	ReturnCents    int64    `json:"return_cents"`    // movimenti del nodo (anche per effetto dei discendenti)
-	CarryCents     int64    `json:"carry_cents"`
-	LapseCents     int64    `json:"lapse_cents"`
-	Warnings       []string `json:"warnings"`
+	AllocationID   string `json:"allocation_id"`
+	Label          string `json:"label"`
+	Depth          int    `json:"depth"`
+	Kind           string `json:"kind"`
+	Policy         string `json:"policy"`        // return | carry | lapse
+	PolicySource   string `json:"policy_source"` // tenant | node
+	AllocatedCents int64  `json:"allocated_cents"`
+	CommittedCents int64  `json:"committed_cents"`
+	RemainderCents int64  `json:"remainder_cents"` // non impegnato e non ripartito del nodo
+	ReturnCents    int64  `json:"return_cents"`    // movimenti del nodo (anche per effetto dei discendenti)
+	CarryCents     int64  `json:"carry_cents"`
+	LapseCents     int64  `json:"lapse_cents"`
+	// La chiusura non tocca né gli ordini ancora da fatturare di chi usa i soldi di questo nodo né ciò che supera il suo budget.
+	OpenOrdersCents int64 `json:"open_orders_cents"`
+	OverCents       int64 `json:"over_cents"`
 }
 
 // ClosurePreview è l'anteprima della chiusura di un periodo: una riga per nodo e i totali da restituire, riportare e lasciar decadere.
@@ -51,206 +53,49 @@ type ClosurePreview struct {
 	CarryCents     int64         `json:"carry_cents"`
 	LapseCents     int64         `json:"lapse_cents"`
 	OpenCommitment int           `json:"open_commitments"` // nodi con ordini aperti o sforamento
-	Warnings       []string      `json:"warnings"`
-	NeedsApproval  bool          `json:"needs_approval"` // c'è un riporto: va confermato in modo esplicito
-	CanConfirm     bool          `json:"can_confirm"`
+	// NextPeriodMissing è vero se ci sono soldi da passare al periodo dopo e il periodo dopo non c'è: va creato prima di chiudere.
+	NextPeriodMissing bool `json:"next_period_missing"`
+	NeedsApproval     bool `json:"needs_approval"` // c'è un riporto: va confermato in modo esplicito
+	CanConfirm        bool `json:"can_confirm"`
 	// Interni: i movimenti da scrivere.
-	moves []closureMove
+	moves []closeplan.Move
 }
 
-type closureMove struct {
-	alloc  string
-	kind   string
-	amount int64 // positivo: quanto esce dal nodo
-}
-
-// planClosure calcola cosa torna, cosa si riporta e cosa decade, nodo per nodo, dal basso.
-func (s *Service) planClosure(ctx context.Context, tx pgx.Tx, p *Period, nodes []*Node, children map[string][]*Node) (*ClosurePreview, error) {
+// planClosure prepara l'anteprima della chiusura con il calcolo di closeplan, nell'ordine dell'albero.
+func (s *Service) planClosure(ctx context.Context, tx pgx.Tx, p *Period, nodes []*Node) (*ClosurePreview, error) {
 	st, err := GetBudgetSettings(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	pv := &ClosurePreview{PeriodID: p.ID, DefaultPolicy: st.EndPolicy, Lines: []ClosureLine{}, Warnings: []string{}}
+	pv := &ClosurePreview{PeriodID: p.ID, DefaultPolicy: st.EndPolicy, Lines: []ClosureLine{}}
 	nx, err := budgetsql.New(tx).NextPeriod(ctx, p.start)
 	if err == nil {
 		pv.NextPeriodID, pv.NextPeriod = &nx.ID, &nx.Name
 	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
-	cp := newClosurePlanner(st.EndPolicy, pv, nodes, children)
-	for _, n := range cp.ordered {
-		if n.ParentID == nil || cp.byID[*n.ParentID] == nil {
-			cp.post(n)
-		}
-	}
-	cp.collectMoves()
-	cp.collectLines()
-	finishClosurePreview(pv, p)
-	return pv, nil
-}
-
-// closurePlanner tiene lo stato del calcolo di chiusura: gli stanziamenti che si vanno riducendo, le righe
-// dell'anteprima e i movimenti accumulati per nodo e tipo.
-type closurePlanner struct {
-	pv       *ClosurePreview
-	children map[string][]*Node
-	byID     map[string]*Node
-	ordered  []*Node
-	alloc    map[string]int64
-	lines    map[string]*ClosureLine
-	out      map[string]*closureMove // chiave alloc|kind
-}
-
-// newClosurePlanner prepara righe e stanziamenti di partenza di ogni nodo, con la politica di fine periodo effettiva.
-func newClosurePlanner(defaultPolicy string, pv *ClosurePreview, nodes []*Node, children map[string][]*Node) *closurePlanner {
-	byID := map[string]*Node{}
-	for _, n := range nodes {
-		byID[n.ID] = n
-	}
-	alloc := map[string]int64{}
-	for _, n := range nodes {
-		alloc[n.ID] = n.AllocatedCents
-	}
 	ordered, _ := forest(nodes)
-	lines := map[string]*ClosureLine{}
-	for _, n := range ordered {
-		pol, src := defaultPolicy, "tenant"
+	in := make([]closeplan.Node, len(ordered))
+	for i, n := range ordered {
+		own, _ := n.ownTotals()
+		in[i] = closeplan.Node{ID: n.ID, Parent: sqlval.Deref(n.ParentID), Policy: cmp.Or(sqlval.Deref(n.EndPolicy), st.EndPolicy), Root: n.Kind == "root",
+			Element: n.Kind == "element", Allocated: n.AllocatedCents, Committed: n.CommittedCents, OpenOrders: own.orders}
+	}
+	plan := closeplan.Compute(in)
+	for i, n := range ordered {
+		e, src := plan.Effects[n.ID], "tenant"
 		if n.EndPolicy != nil {
-			pol, src = *n.EndPolicy, "node"
+			src = "node"
 		}
-		lines[n.ID] = &ClosureLine{AllocationID: n.ID, Label: n.Label, Depth: n.Depth, Kind: n.Kind, Policy: pol, PolicySource: src,
-			AllocatedCents: n.AllocatedCents, CommittedCents: n.CommittedCents, Warnings: []string{}}
+		pv.Lines = append(pv.Lines, ClosureLine{AllocationID: n.ID, Label: n.Label, Depth: n.Depth, Kind: n.Kind, Policy: in[i].Policy, PolicySource: src,
+			AllocatedCents: n.AllocatedCents, CommittedCents: n.CommittedCents, RemainderCents: e.Remainder, ReturnCents: e.Return, CarryCents: e.Carry,
+			LapseCents: e.Lapse, OpenOrdersCents: e.OpenOrders, OverCents: e.Over})
 	}
-	return &closurePlanner{pv: pv, children: children, byID: byID, ordered: ordered, alloc: alloc, lines: lines, out: map[string]*closureMove{}}
-}
-
-// add somma un movimento di chiusura al nodo per il tipo indicato.
-func (cp *closurePlanner) add(id, kind string, v int64) {
-	k := id + "|" + kind
-	if cp.out[k] == nil {
-		cp.out[k] = &closureMove{alloc: id, kind: kind}
-	}
-	cp.out[k].amount += v
-}
-
-// post visita il nodo dopo i suoi figli (dal basso) e decide che cosa del suo non impegnato torna, si riporta o decade.
-func (cp *closurePlanner) post(n *Node) {
-	var kids, kidsCommitted int64
-	for _, c := range cp.children[n.ID] {
-		cp.post(c)
-		kids += cp.alloc[c.ID]
-		kidsCommitted += c.CommittedCents
-	}
-	l := cp.lines[n.ID]
-	own := cp.ownCommitted(n, l, kidsCommitted)
-	rem := cp.alloc[n.ID] - kids - own
-	if rem <= 0 {
-		return
-	}
-	l.RemainderCents = rem
-	cp.settle(n, l, rem)
-}
-
-// ownCommitted dice quanto è impegnato sul nodo stesso (non dai figli) e, per un elemento, segnala ordini aperti e sforamenti.
-func (cp *closurePlanner) ownCommitted(n *Node, l *ClosureLine, kidsCommitted int64) int64 {
-	var own int64
-	if n.Kind != "element" {
-		// I budget approvati che attingono direttamente da un'area (non da un figlio) sono impegnati sul nodo:
-		// alla chiusura non tornano al padre, tornerebbe denaro già impegnato e il residuo diventerebbe negativo.
-		own = max(n.CommittedCents-kidsCommitted, 0)
-	}
-	if n.Kind == "element" {
-		own = n.CommittedCents
-		if open := n.OrdersCents; open > 0 {
-			l.Warnings = append(l.Warnings, fmt.Sprintf("ordini aperti per %s", money(open)))
-			cp.pv.OpenCommitment++
-		}
-		if n.CommittedCents > n.AllocatedCents {
-			l.Warnings = append(l.Warnings, fmt.Sprintf("approvato o speso oltre il budget di %s", money(n.CommittedCents-n.AllocatedCents)))
-			cp.pv.OpenCommitment++
-		}
-	}
-	return own
-}
-
-// settle applica la politica di fine periodo al non impegnato del nodo: ritorno al padre, riporto o decadenza.
-func (cp *closurePlanner) settle(n *Node, l *ClosureLine, rem int64) {
-	switch l.Policy {
-	case "return":
-		if n.Kind == "root" {
-			return // il non impegnato della radice resta nel plafond del periodo
-		}
-		cp.alloc[n.ID] -= rem
-		cp.add(n.ID, MoveReturn, rem)
-	case "carry", "lapse":
-		kind := MoveCarry
-		if l.Policy == "lapse" {
-			kind = MoveLapse
-		}
-		// Il denaro lascia il periodo: esce dal nodo e da tutti gli antenati, che altrimenti
-		// resterebbero con uno stanziamento che nessuno può più usare.
-		for x := n; x != nil; {
-			cp.alloc[x.ID] -= rem
-			cp.add(x.ID, kind, rem)
-			if x.ParentID == nil || cp.byID[*x.ParentID] == nil {
-				break
-			}
-			x = cp.byID[*x.ParentID]
-		}
-	}
-}
-
-// collectMoves riporta i movimenti accumulati sulle righe e nell'elenco dei movimenti da scrivere.
-func (cp *closurePlanner) collectMoves() {
-	pv := cp.pv
-	for _, m := range cp.out {
-		l := cp.lines[m.alloc]
-		switch m.kind {
-		case MoveReturn:
-			l.ReturnCents += m.amount
-			pv.ReturnCents += m.amount
-		case MoveCarry:
-			l.CarryCents += m.amount
-		case MoveLapse:
-			l.LapseCents += m.amount
-		}
-		pv.moves = append(pv.moves, *m)
-	}
-}
-
-// collectLines calcola i totali di riporto e decadenza, ordina i movimenti e consegna le righe nell'ordine dell'albero.
-func (cp *closurePlanner) collectLines() {
-	pv := cp.pv
-	// I totali di riporto e decadenza contano una volta il denaro (nella radice che lo contiene).
-	for _, n := range cp.ordered {
-		if n.Kind == "root" || n.ParentID == nil || cp.byID[*n.ParentID] == nil {
-			pv.CarryCents += cp.lines[n.ID].CarryCents
-			pv.LapseCents += cp.lines[n.ID].LapseCents
-		}
-	}
-	for _, n := range cp.ordered {
-		pv.Lines = append(pv.Lines, *cp.lines[n.ID])
-	}
-	sort.Slice(pv.moves, func(i, j int) bool {
-		if pv.moves[i].alloc != pv.moves[j].alloc {
-			return pv.moves[i].alloc < pv.moves[j].alloc
-		}
-		return pv.moves[i].kind < pv.moves[j].kind
-	})
-}
-
-// finishClosurePreview decide se la chiusura va approvata e se si può confermare, con gli avvisi del caso.
-func finishClosurePreview(pv *ClosurePreview, p *Period) {
+	pv.ReturnCents, pv.CarryCents, pv.LapseCents, pv.OpenCommitment, pv.moves = plan.Return, plan.Carry, plan.Lapse, plan.Attention, plan.Moves
 	pv.NeedsApproval = pv.CarryCents > 0
-	pv.CanConfirm = true
-	if pv.CarryCents > 0 && pv.NextPeriodID == nil {
-		pv.CanConfirm = false
-		pv.Warnings = append(pv.Warnings, "ci sono soldi da passare al periodo dopo, ma il periodo dopo non c'è: crealo prima di chiudere")
-	}
-	if p.Status == "planning" || p.Status == "closed" {
-		pv.CanConfirm = false
-		pv.Warnings = append(pv.Warnings, "il periodo deve essere aperto o in chiusura")
-	}
+	pv.NextPeriodMissing = pv.CarryCents > 0 && pv.NextPeriodID == nil
+	pv.CanConfirm = !pv.NextPeriodMissing && (p.Status == "open" || p.Status == "closing")
+	return pv, nil
 }
 
 // ClosePreview mostra area per area cosa tornerebbe, si riporterebbe o decadrebbe. Nessuna scrittura.
@@ -266,11 +111,10 @@ func (s *Service) ClosePreview(ctx context.Context, tx pgx.Tx, a engine.Actor, p
 	if err != nil {
 		return nil, err
 	}
-	children, err := s.computeNumbers(ctx, tx, p, nodes)
-	if err != nil {
+	if _, err := s.computeNumbers(ctx, tx, p, nodes); err != nil {
 		return nil, err
 	}
-	return s.planClosure(ctx, tx, p, nodes, children)
+	return s.planClosure(ctx, tx, p, nodes)
 }
 
 // StartClosing porta il periodo in chiusura: da qui solo la finanza modifica gli stanziamenti.
@@ -374,11 +218,10 @@ func (s *Service) ClosePeriod(ctx context.Context, tx pgx.Tx, a engine.Actor, pe
 	if err != nil {
 		return nil, err
 	}
-	children, err := s.computeNumbers(ctx, tx, p, nodes)
-	if err != nil {
+	if _, err := s.computeNumbers(ctx, tx, p, nodes); err != nil {
 		return nil, err
 	}
-	pv, err := s.planClosure(ctx, tx, p, nodes, children)
+	pv, err := s.planClosure(ctx, tx, p, nodes)
 	if err != nil {
 		return nil, err
 	}
@@ -426,10 +269,10 @@ func (s *Service) ClosePeriod(ctx context.Context, tx pgx.Tx, a engine.Actor, pe
 	return s.closure(ctx, tx, closureID)
 }
 
-// checkClosureConfirmable rifiuta la chiusura se l'anteprima ha avvisi bloccanti o se il riporto non è stato approvato.
+// checkClosureConfirmable rifiuta la chiusura se manca il periodo che riceve i soldi o se il riporto non è stato approvato.
 func checkClosureConfirmable(pv *ClosurePreview, in CloseInput) error {
-	if !pv.CanConfirm {
-		return engine.InvalidParams("validation.finance.period_warnings", "period", map[string]any{"detail": strings.Join(pv.Warnings, "; ")}, "%s", strings.Join(pv.Warnings, "; "))
+	if pv.NextPeriodMissing {
+		return engine.InvalidCode("validation.finance.next_period_missing", "period", "ci sono soldi da passare al periodo dopo, ma il periodo dopo non c'è: crealo prima di chiudere")
 	}
 	if pv.NeedsApproval && !in.ApproveCarry {
 		return engine.InvalidParams("validation.finance.carry_needs_approval", "approve_carry", map[string]any{"amount": money(pv.CarryCents)}, "il riporto di %s al periodo successivo richiede la tua approvazione esplicita", money(pv.CarryCents))
@@ -456,7 +299,7 @@ func (s *Service) Closures(ctx context.Context, tx pgx.Tx, periodID string) ([]C
 	return out, err
 }
 
-// UndoClose annulla l'ultima chiusura del periodo finché il periodo successivo non ha
+// UndoClose annulla l'ultima chiusura del periodo; se dei soldi sono passati al periodo successivo, solo finché lì non ci sono
 // ripartizioni: scrive i movimenti opposti (il registro non si modifica) e riapre il periodo.
 func (s *Service) UndoClose(ctx context.Context, tx pgx.Tx, a engine.Actor, periodID string) (*Period, error) {
 	if err := requireWrite(a); err != nil {
@@ -478,14 +321,15 @@ func (s *Service) UndoClose(ctx context.Context, tx pgx.Tx, a engine.Actor, peri
 		return nil, err
 	}
 	cid, next := last.ID, last.NextPeriodID
-	if next != nil {
-		if err := s.checkNextPeriodUndoable(ctx, tx, q, *next); err != nil {
-			return nil, err
-		}
-	}
 	ms, err := q.ClosureMovements(ctx, &cid)
 	if err != nil {
 		return nil, err
+	}
+	// Senza un riporto il periodo dopo non è stato toccato: i suoi importi non impediscono di tornare indietro.
+	if next != nil && slices.ContainsFunc(ms, func(m budgetsql.ClosureMovementsRow) bool { return m.PeriodID == *next }) {
+		if err := s.checkNextPeriodUndoable(ctx, tx, q, *next); err != nil {
+			return nil, err
+		}
 	}
 	batch := db.NewID()
 	var touched []string
@@ -558,20 +402,20 @@ func (s *Service) writeClosureMoves(ctx context.Context, tx pgx.Tx, a engine.Act
 	cache := map[string]string{}
 	touched := []string{}
 	for _, m := range pv.moves {
-		mv := move{alloc: m.alloc, kind: m.kind, amount: -m.amount, batch: batch, closure: closureID,
-			reason: map[string]string{MoveReturn: "Restituzione di fine periodo", MoveCarry: "Riporto al periodo successivo", MoveLapse: "Decadenza di fine periodo"}[m.kind]}
-		if m.kind == MoveReturn {
-			if n := byID[m.alloc]; n != nil && n.ParentID != nil {
+		mv := move{alloc: m.Node, kind: m.Kind, amount: -m.Amount, batch: batch, closure: closureID,
+			reason: map[string]string{MoveReturn: "Restituzione di fine periodo", MoveCarry: "Riporto al periodo successivo", MoveLapse: "Decadenza di fine periodo"}[m.Kind]}
+		if m.Kind == MoveReturn {
+			if n := byID[m.Node]; n != nil && n.ParentID != nil {
 				mv.counterpart = *n.ParentID
 			}
 		}
-		if m.kind == MoveCarry {
-			mid, err := s.mirror(ctx, tx, a, next, byID[m.alloc], byID, cache)
+		if m.Kind == MoveCarry {
+			mid, err := s.mirror(ctx, tx, a, next, byID[m.Node], byID, cache)
 			if err != nil {
 				return nil, err
 			}
 			mv.counterpart = mid
-			if err := s.addMove(ctx, tx, a, next.ID, move{alloc: mid, counterpart: m.alloc, kind: MoveCarry, amount: m.amount, batch: batch, closure: closureID,
+			if err := s.addMove(ctx, tx, a, next.ID, move{alloc: mid, counterpart: m.Node, kind: MoveCarry, amount: m.Amount, batch: batch, closure: closureID,
 				reason: "Riporto dal periodo " + p.Name}); err != nil {
 				return nil, err
 			}
@@ -580,7 +424,7 @@ func (s *Service) writeClosureMoves(ctx context.Context, tx pgx.Tx, a engine.Act
 		if err := s.addMove(ctx, tx, a, p.ID, mv); err != nil {
 			return nil, err
 		}
-		touched = append(touched, m.alloc)
+		touched = append(touched, m.Node)
 	}
 	return touched, nil
 }

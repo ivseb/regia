@@ -1534,7 +1534,7 @@ export type Budget = {
   fiscal_year: string;
   kind: BudgetKind;
   version: number;
-  status: "draft" | "submitted" | "approved" | "superseded";
+  status: "draft" | "submitted" | "approved" | "superseded" | "released";
   note: string;
   decision_note: string | null;
   based_on_id: string | null;
@@ -2716,7 +2716,9 @@ export type ClosureLine = {
   return_cents: number;
   carry_cents: number;
   lapse_cents: number;
-  warnings: string[];
+  /** Ordini ancora da fatturare e soldi oltre il budget: la chiusura non li tocca. */
+  open_orders_cents: number;
+  over_cents: number;
 };
 export type ClosurePreview = {
   period_id: string;
@@ -2728,7 +2730,8 @@ export type ClosurePreview = {
   carry_cents: number;
   lapse_cents: number;
   open_commitments: number;
-  warnings: string[];
+  /** Ci sono soldi da passare al periodo dopo, ma il periodo dopo non c'è. */
+  next_period_missing: boolean;
   /** C'è un riporto: la conferma richiede approve_carry. */
   needs_approval: boolean;
   can_confirm: boolean;

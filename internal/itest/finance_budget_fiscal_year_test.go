@@ -126,6 +126,35 @@ func TestBudgetClosureKeepsCommitted(t *testing.T) {
 	}
 }
 
+// La chiusura dell'anno avvisa anche per le aree: ordini senza fattura e spese oltre il budget; e senza un riporto si annulla
+// anche se l'anno dopo le aree hanno già i loro soldi.
+func TestClosureWarnsOnAreasAndCanBeUndone(t *testing.T) {
+	e := newBudgetEnv(t, "bclw")
+	period, ids := e.baseTree()
+	key, _ := e.approvedOnArea("App per i clienti", ids["dev"], 12_000_000)
+	e.fin.do("POST", "/api/v1/finance/costs", map[string]any{"element": key, "cost_category_id": e.categories()["CONS"], "kind": "committed", "source": "purchase_order",
+		"source_ref": "PO-1", "supplier": "Alfa", "entry_date": "2026-03-10", "amount_cents": 16_000_000}, http.StatusCreated)
+	pv := e.fin.do("GET", "/api/v1/budget/periods/"+period+"/close-preview", nil, http.StatusOK)
+	for _, it := range pv["lines"].([]any) {
+		l := it.(map[string]any)
+		if l["label"] == "Sviluppo" && (i64(l["open_orders_cents"]) != 16_000_000 || i64(l["over_cents"]) != 1_000_000) {
+			t.Fatalf("Sviluppo ha un ordine aperto da 160.000 e supera di 10.000 il suo budget: %v", l)
+		}
+	}
+	if pv["open_commitments"] != float64(1) {
+		t.Fatalf("un'area sola da guardare: %v", pv["open_commitments"])
+	}
+	next := e.periods(e.fiscalYear("2027", "2027-01-01", "2027-12-31", 50_000_000))
+	e.openPeriods(e.periods(e.fy))
+	e.openPeriods(next)
+	e.alloc(e.fin, next[0]["id"].(string), next[0]["root_id"].(string), map[string]any{"org_unit_id": e.it, "amount_cents": 1_000_000}, http.StatusCreated)
+	e.fin.do("POST", "/api/v1/budget/periods/"+period+"/close", map[string]any{}, http.StatusOK)
+	e.fin.do("POST", "/api/v1/budget/periods/"+period+"/undo-close", nil, http.StatusOK)
+	if got := e.allocated(period, "Sviluppo"); got != 15_000_000 {
+		t.Fatalf("la chiusura annullata riporta gli importi di prima: %d", got)
+	}
+}
+
 // Un costo con data in un periodo chiuso è rifiutato: si riapre il periodo o si usa una data successiva.
 func TestCostInClosedPeriodRejected(t *testing.T) {
 	e := newBudgetEnv(t, "bcpc")

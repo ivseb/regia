@@ -71,6 +71,7 @@ linters:
             - "!${base-path}/internal/modules/emergency/*.go"
             - "!${base-path}/internal/modules/externals/*.go"
             - "!${base-path}/internal/modules/finance/*.go"
+            - "!${base-path}/internal/modules/finance/internal/closeplan/*.go"
             - "!${base-path}/internal/modules/finance/internal/evplan/*.go"
             - "!${base-path}/internal/modules/finance/internal/importsheet/*.go"
             - "!${base-path}/internal/modules/finance/internal/shares/*.go"
@@ -303,6 +304,7 @@ linters:
             - regia/internal/modules/finance/internal/allocsql$ # Stanziamenti, costi, tariffe e valore guadagnato.
             - regia/internal/modules/finance/internal/budgetsql$ # Budget, trasferimenti, chiusure e restituzioni.
             - regia/internal/modules/finance/internal/structuresql$ # Impostazioni, esercizi, categorie, unità e importazioni.
+            - regia/internal/modules/finance/internal/closeplan$ # Calcolo dei soldi non usati alla chiusura di un periodo.
             - regia/internal/modules/finance/internal/evplan$ # Piano e avanzamento per il valore guadagnato.
             - regia/internal/modules/finance/internal/importsheet$ # Lettura dei fogli di costi e ore.
             - regia/internal/modules/finance/internal/shares$ # Divisione di un importo in parti intere.
@@ -313,6 +315,10 @@ linters:
           deny: *moduleImports
           allow:
             - regia/internal/modules/finance/internal/allocsql$ # Legge impostazioni, budget di riferimento e impatti del progetto.
+        finance-closeplan:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/finance/internal/closeplan/*.go"]
+          deny: *moduleImports
         finance-shares:
           list-mode: lax
           files: ["${base-path}/internal/modules/finance/internal/shares/*.go"]

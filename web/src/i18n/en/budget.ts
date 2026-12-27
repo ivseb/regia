@@ -76,12 +76,11 @@ export default {
 
   "budget.close.heading": "Closing {name}",
   "budget.close.intro":
-    "Here you see, area by area, how much unused money goes back to the area above, how much moves to the next period and how much is lost. Nothing changes until you confirm. Afterwards you can still undo it, as long as nobody has divided the money of the next period.",
+    "Here you see what happens to the unused money of each area. Nothing changes until you confirm. You can still undo it later; if money moved to the next period, only until someone divides it there.",
   "budget.close.caption": "What happens to the money of each area",
-  "budget.close.policy": "Rule",
   "budget.close.nodePolicy": "only for this area",
-  "budget.close.remainder": "Unused",
   "budget.close.return": "Back to the area above",
+  "budget.close.totalReturn": "Back to the budget of the year",
   "budget.close.carry": "To the next period",
   "budget.close.lapse": "Lost",
   "budget.close.openCommitments": {
@@ -89,14 +88,18 @@ export default {
     other: "{count} areas have orders without an invoice or spending over budget: closing does not touch them.",
   },
   "budget.close.next": "The next period is “{name}”.",
+  "budget.close.noNextPeriod":
+    "There is money to move to the next period, but there is no next period: first create the new fiscal year in Settings.",
+  "budget.close.root": "Whole period",
+  "budget.close.openOrders": "Orders without an invoice: {amount}",
+  "budget.close.over": "Over budget: {amount}",
   "budget.close.startHelp":
     "Once you start the close, only finance can change the amounts. The close itself is confirmed in the next step.",
   "budget.close.start": "Start the close",
   "budget.close.approveCarry": "I agree that {amount} moves to the next period.",
   "budget.close.confirm": "Confirm the close",
-  "budget.close.cannotConfirm": "Solve the problems above before confirming.",
   "budget.close.done":
-    "Period closed. {ret} goes back to the area above, {carry} moves to the next period, {lapse} is lost.",
+    "Period closed. {ret} goes back to the budget of the year, {carry} moves to the next period, {lapse} is lost.",
   "budget.close.undo": "Undo the close",
 
   "budget.org.path": "configuration / organization",
@@ -390,6 +393,7 @@ export default {
   "budget.fui.status.draft": "draft",
   "budget.fui.status.failed": "failed",
   "budget.fui.status.pending": "pending",
+  "budget.fui.status.released": "freed",
   "budget.fui.status.preview": "preview",
   "budget.fui.status.rejected": "rejected",
   "budget.fui.status.rolled_back": "undone",

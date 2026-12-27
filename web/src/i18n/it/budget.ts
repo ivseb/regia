@@ -82,12 +82,11 @@ export default {
   // Chiusura guidata
   "budget.close.heading": "Chiusura di {name}",
   "budget.close.intro":
-    "Qui vedi, area per area, quanti soldi non usati tornano all'area sopra, quanti passano al periodo dopo e quanti si perdono. Non cambia niente finché non confermi. Dopo puoi ancora annullare, finché nel periodo dopo nessuno ha diviso i soldi.",
+    "Qui vedi che cosa succede ai soldi non usati di ogni area. Non cambia niente finché non confermi. Dopo puoi ancora annullare; se dei soldi sono passati al periodo dopo, solo finché lì nessuno li ha divisi.",
   "budget.close.caption": "Che cosa succede ai soldi di ogni area",
-  "budget.close.policy": "Regola",
   "budget.close.nodePolicy": "solo per quest'area",
-  "budget.close.remainder": "Non usati",
   "budget.close.return": "Tornano all'area sopra",
+  "budget.close.totalReturn": "Tornano nel budget dell'anno",
   "budget.close.carry": "Passano al periodo dopo",
   "budget.close.lapse": "Si perdono",
   "budget.close.openCommitments": {
@@ -95,14 +94,18 @@ export default {
     other: "{count} aree hanno ordini senza fattura o spese oltre il budget: la chiusura non li tocca.",
   },
   "budget.close.next": "Il periodo dopo è «{name}».",
+  "budget.close.noNextPeriod":
+    "Ci sono soldi da passare al periodo dopo, ma il periodo dopo non c'è: crea prima il nuovo esercizio nelle Impostazioni.",
+  "budget.close.root": "Tutto il periodo",
+  "budget.close.openOrders": "Ordini senza fattura: {amount}",
+  "budget.close.over": "Oltre il budget: {amount}",
   "budget.close.startHelp":
     "Da quando avvii la chiusura solo la finanza può cambiare gli importi. La chiusura vera si conferma nel passo dopo.",
   "budget.close.start": "Avvia la chiusura",
   "budget.close.approveCarry": "Va bene che {amount} passino al periodo dopo.",
   "budget.close.confirm": "Conferma la chiusura",
-  "budget.close.cannotConfirm": "Prima di confermare vanno risolti i problemi qui sopra.",
   "budget.close.done":
-    "Periodo chiuso. {ret} tornano all'area sopra, {carry} passano al periodo dopo, {lapse} si perdono.",
+    "Periodo chiuso. {ret} tornano nel budget dell'anno, {carry} passano al periodo dopo, {lapse} si perdono.",
   "budget.close.undo": "Annulla la chiusura",
 
   // Organizzazione
@@ -402,6 +405,7 @@ export default {
   "budget.fui.status.draft": "bozza",
   "budget.fui.status.failed": "non riuscito",
   "budget.fui.status.pending": "in attesa",
+  "budget.fui.status.released": "tornato libero",
   "budget.fui.status.preview": "anteprima",
   "budget.fui.status.rejected": "respinto",
   "budget.fui.status.rolled_back": "annullato",

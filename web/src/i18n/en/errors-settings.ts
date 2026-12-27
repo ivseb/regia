@@ -160,7 +160,8 @@ export default {
   "errors.validation.finance.period_not_planning": "The period isn't in planning.",
   "errors.validation.finance.period_only_open_to_closing": "Only an open period can move to closing.",
   "errors.validation.finance.period_outside_year": "The period falls outside the fiscal year.",
-  "errors.validation.finance.period_warnings": "{detail}",
+  "errors.validation.finance.next_period_missing":
+    "There is money to move to the next period, but there is no next period: create it before closing.",
   "errors.validation.finance.ranking_none": "No ranked requests for these units.",
   "errors.validation.finance.exchange_rate_in_use":
     "The rate is already used by recorded costs, so it can't be removed. To correct it, save a new value for the same day.",

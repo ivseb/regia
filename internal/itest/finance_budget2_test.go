@@ -119,7 +119,7 @@ func TestBudgetClosure(t *testing.T) {
 
 	// 1. Restituzione (predefinita): il non impegnato torna al padre, risalendo fino alla radice.
 	pv := e.fin.do("GET", "/api/v1/budget/periods/"+s1+"/close-preview", nil, http.StatusOK)
-	if pv["default_policy"] != "return" || i64(pv["return_cents"]) != 40_000_000 || i64(pv["carry_cents"]) != 0 || pv["can_confirm"] != true {
+	if pv["default_policy"] != "return" || i64(pv["return_cents"]) != 30_000_000 || i64(pv["carry_cents"]) != 0 || pv["can_confirm"] != true {
 		t.Fatalf("anteprima restituzione: %v", pv)
 	}
 	if get(s1, "Sviluppo") != 10_000_000 {

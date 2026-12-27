@@ -177,7 +177,8 @@ export default {
   "errors.validation.finance.period_not_planning": "Il periodo non è in pianificazione.",
   "errors.validation.finance.period_only_open_to_closing": "Solo un periodo aperto passa in chiusura.",
   "errors.validation.finance.period_outside_year": "Il periodo è fuori dall'esercizio.",
-  "errors.validation.finance.period_warnings": "{detail}",
+  "errors.validation.finance.next_period_missing":
+    "Ci sono soldi da passare al periodo dopo, ma il periodo dopo non c'è: crealo prima di chiudere.",
   "errors.validation.finance.ranking_none": "Nessuna richiesta in graduatoria per queste unità.",
   "errors.validation.finance.exchange_rate_in_use":
     "Il cambio è già usato da costi registrati: non si toglie. Per correggerlo salva un valore nuovo per lo stesso giorno.",
