@@ -89,6 +89,27 @@ func TestInvoiceDrawsItsOrder(t *testing.T) {
 	e.totals("tutto eliminato", 0, 0)
 }
 
+// Un ordine in dollari si salda in dollari: il cambio diverso delle fatture non lascia aperta una parte che nessuno fatturerà.
+func TestForeignOrderIsDrawnInItsCurrency(t *testing.T) {
+	e := newOrderEnv(t, "ordv")
+	for day, rate := range map[string]float64{"2026-01-01": 0.9, "2026-04-01": 0.8} {
+		e.fin.do("PUT", "/api/v1/finance/exchange-rates", map[string]any{"currency": "USD", "valid_on": day, "rate_to_base": rate}, http.StatusOK)
+	}
+	usd := e.cost(map[string]any{"source": "purchase_order", "source_ref": "PO-8", "supplier": "Beta", "amount_cents": 1_000_000, "currency": "USD"}, http.StatusCreated)["id"].(string)
+	e.totals("due ordini", 0, 20_900_000)
+	first := e.cost(map[string]any{"order_id": usd, "source_ref": "1", "amount_cents": 400_000, "currency": "USD", "entry_date": "2026-04-10"}, http.StatusCreated)["id"].(string)
+	e.totals("prima fattura, a un cambio più basso", 320_000, 20_540_000)
+	e.cost(map[string]any{"order_id": usd, "source_ref": "2", "amount_cents": 600_000, "currency": "USD", "entry_date": "2026-04-20"}, http.StatusCreated)
+	e.totals("ordine in dollari tutto fatturato", 800_000, 20_000_000)
+	e.fin.do("PUT", "/api/v1/finance/costs/"+usd, map[string]any{"element": e.key, "cost_category_id": e.categories()["CONS"], "source_ref": "PO-8", "supplier": "Beta",
+		"amount_cents": 1_500_000, "currency": "USD", "entry_date": "2026-04-05"}, http.StatusOK)
+	e.totals("ordine cresciuto e spostato a un altro cambio", 800_000, 20_400_000)
+	e.fin.do("DELETE", "/api/v1/finance/costs/"+first, nil, http.StatusNoContent)
+	e.totals("prima fattura eliminata", 480_000, 20_720_000)
+	e.cost(map[string]any{"order_id": usd, "source_ref": "3", "amount_cents": 100_000}, http.StatusCreated)
+	e.totals("una fattura in euro vale il suo importo", 580_000, 20_620_000)
+}
+
 // Un ordine chiuso libera ciò che resta e non riceve altre fatture; le liste separano ordini aperti e spese senza ordine.
 func TestOrderCloseAndLists(t *testing.T) {
 	e := newOrderEnv(t, "ordc")
