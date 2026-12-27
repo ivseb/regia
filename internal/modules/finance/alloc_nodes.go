@@ -228,7 +228,7 @@ func errParams(pairs ...string) map[string]any {
 // approvati che attingono direttamente da lui devono stare nel suo importo. Si chiama solo sui nodi a cui la modifica
 // toglie disponibilità, così un'area già in rosso si può sempre rimettere a posto aumentandola.
 func (s *Service) checkPromised(ctx context.Context, tx pgx.Tx, ids ...string) error {
-	return withFinance(ctx, tx, func() error {
+	return WithFinance(ctx, tx, func() error {
 		q := allocsql.New(tx)
 		for _, id := range ids {
 			own, err := q.OwnApprovedSum(ctx, id)

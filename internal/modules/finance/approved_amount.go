@@ -170,7 +170,7 @@ func (s *Service) AllocationForDecision(ctx context.Context, tx pgx.Tx, actor en
 		return nil, err
 	}
 	out := &AllocationDecision{}
-	err = withFinance(ctx, tx, func() error {
+	err = WithFinance(ctx, tx, func() error {
 		// Le stesse somme di ElementAllocations, ma per il nodo del budget (anche se non è quello proposto dall'unità richiedente).
 		row, err := budgetsql.New(tx).DecisionAllocation(ctx, budgetsql.DecisionAllocationParams{
 			RestrictedLabel: engine.ConfLabel(ctx), BudgetID: budgetID, AllocationID: *allocID})

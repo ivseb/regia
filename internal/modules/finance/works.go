@@ -116,7 +116,7 @@ func (y *YearMoney) add(r allocsql.WorksMoneyRow) {
 // aree e quello della panoramica sono lo stesso numero. È un aggregato: vale per chiunque veda la radice.
 func (s *Service) outsideAreas(ctx context.Context, tx pgx.Tx, p *Period, root *Node) (workTotals, error) {
 	var out workTotals
-	err := withFinance(ctx, tx, func() error {
+	err := WithFinance(ctx, tx, func() error {
 		rows, err := allocsql.New(tx).WorksMoney(ctx, allocsql.WorksMoneyParams{YearStart: p.start, YearEnd: p.end, FiscalYearID: p.FiscalYearID})
 		for _, r := range rows {
 			out.spent += r.SpentCents

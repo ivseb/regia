@@ -28,7 +28,7 @@ import (
 // Se invece i soldi vengono direttamente da un'area non c'è niente da spostare: il budget del lavoro torna libero
 // (release.go) e all'area resta impegnato solo ciò che è già ordinato o speso.
 //
-// L'anteprima e la conferma girano con il permesso della finanza (withFinance): chi chiude un progetto
+// L'anteprima e la conferma girano con il permesso della finanza (WithFinance): chi chiude un progetto
 // non vede l'albero sopra il suo nodo. Chi può chiamarle lo decide il chiamante (modulo ritorno).
 
 // I tipi della restituzione stanno in returnplan, con il raggruppamento per chi riceve.
@@ -120,7 +120,7 @@ func (s *Service) returnLinesOf(ctx context.Context, tx pgx.Tx, q *budgetsql.Que
 // ElementReturnPreview: cosa tornerebbe chiudendo gli elementi indicati (il progetto e le sue richieste).
 func (s *Service) ElementReturnPreview(ctx context.Context, tx pgx.Tx, elementIDs []string) (*ReturnPreview, error) {
 	var out *ReturnPreview
-	err := withFinance(ctx, tx, func() error {
+	err := WithFinance(ctx, tx, func() error {
 		var err error
 		out, _, err = s.planReturn(ctx, tx, elementIDs, false)
 		return err
@@ -155,7 +155,7 @@ func (s *Service) returnNodes(ctx context.Context, tx pgx.Tx, a engine.Actor, el
 // comunque: il budget di un progetto chiuso non impegna più il suo nodo.
 func (s *Service) ReturnUnused(ctx context.Context, tx pgx.Tx, a engine.Actor, elementIDs []string, reason string) (*ReturnResult, error) {
 	res := &ReturnResult{}
-	err := withFinance(ctx, tx, func() error {
+	err := WithFinance(ctx, tx, func() error {
 		if err := s.returnNodes(ctx, tx, a, elementIDs, cmp.Or(strings.TrimSpace(reason), "Restituzione del budget non impegnato"), res); err != nil {
 			return err
 		}
@@ -186,7 +186,7 @@ func (s *Service) SaveProjectReturn(ctx context.Context, tx pgx.Tx, a engine.Act
 	if err != nil {
 		return err
 	}
-	return withFinance(ctx, tx, func() error {
+	return WithFinance(ctx, tx, func() error {
 		return budgetsql.New(tx).InsertProjectReturn(ctx, budgetsql.InsertProjectReturnParams{ID: db.NewID(), ProjectID: projectID, ReturnID: returnID,
 			BatchID: res.BatchID, Reason: reason, TotalCents: res.TotalCents, Lines: lines, CreatedBy: sqlval.OptionalString(a.MemberID)})
 	})
@@ -195,7 +195,7 @@ func (s *Service) SaveProjectReturn(ctx context.Context, tx pgx.Tx, a engine.Act
 // ProjectReturns elenca le restituzioni del progetto, la più recente prima. Chi chiama ha già il permesso.
 func (s *Service) ProjectReturns(ctx context.Context, tx pgx.Tx, projectID string) ([]ProjectReturnRecord, error) {
 	out := []ProjectReturnRecord{}
-	err := withFinance(ctx, tx, func() error {
+	err := WithFinance(ctx, tx, func() error {
 		rows, err := budgetsql.New(tx).ProjectReturns(ctx, projectID)
 		if err != nil {
 			return err

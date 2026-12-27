@@ -522,7 +522,7 @@ func (s *Service) addMove(ctx context.Context, tx pgx.Tx, a engine.Actor, period
 func (s *Service) verify(ctx context.Context, tx pgx.Tx, ids ...string) error {
 	// Il controllo guarda l'intero albero, anche i nodi che chi scrive non vede (il padre del
 	// suo nodo, per esempio): è un controllo di integrità, non una lettura per l'utente.
-	return withFinance(ctx, tx, func() error { return s.verifyAll(ctx, tx, ids...) })
+	return WithFinance(ctx, tx, func() error { return s.verifyAll(ctx, tx, ids...) })
 }
 
 func (s *Service) verifyAll(ctx context.Context, tx pgx.Tx, ids ...string) error {

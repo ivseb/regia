@@ -150,7 +150,7 @@ func (s *Service) RequestSheetOf(ctx context.Context, tx pgx.Tx, a engine.Actor,
 		return nil, engine.ErrForbidden
 	}
 	var out *RequestSheet
-	err = withFinance(ctx, tx, func() (err error) {
+	err = WithFinance(ctx, tx, func() (err error) {
 		out, err = s.requestSheet(ctx, tx, a, el, fyID, can)
 		return err
 	})
@@ -389,7 +389,7 @@ func (s *Service) SaveRequestSheet(ctx context.Context, tx pgx.Tx, a engine.Acto
 	}
 	var out *RequestSheet
 	// Chi scrive la richiesta di solito non vede i budget delle aree: qui si controlla che scelga tra quelle che gli spettano.
-	err = withFinance(ctx, tx, func() (err error) {
+	err = WithFinance(ctx, tx, func() (err error) {
 		if out, err = s.requestSheet(ctx, tx, a, el, in.FiscalYearID, true); err != nil {
 			return err
 		}

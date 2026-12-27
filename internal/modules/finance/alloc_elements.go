@@ -16,10 +16,10 @@ import (
 // Collegamento con i budget di progetto
 // ---------------------------------------------------------------------
 
-// withFinance esegue fn con la visibilità della finanza: serve a chi decide un'approvazione
+// WithFinance esegue fn con la visibilità della finanza: serve a chi decide un'approvazione
 // (sponsor, organo) e non vede gli stanziamenti ma deve poterli impegnare o spostare.
 // L'azione è già autorizzata dall'approvazione; il valore precedente viene ripristinato.
-func withFinance(ctx context.Context, tx pgx.Tx, fn func() error) error {
+func WithFinance(ctx context.Context, tx pgx.Tx, fn func() error) error {
 	q := allocsql.New(tx)
 	prev, err := q.FinanceVisibility(ctx)
 	if err != nil {
@@ -44,7 +44,7 @@ func (s *Service) commitCheck(ctx context.Context, tx pgx.Tx, budgetID, allocID 
 
 // commitCheckWith è commitCheck per un budget che sta per crescere di extra.
 func (s *Service) commitCheckWith(ctx context.Context, tx pgx.Tx, budgetID, allocID string, extra int64) error {
-	return withFinance(ctx, tx, func() error {
+	return WithFinance(ctx, tx, func() error {
 		q := allocsql.New(tx)
 		head, err := q.AllocationForCommit(ctx, allocsql.AllocationForCommitParams{AllocationID: allocID, HiddenLabel: engine.ConfLabel(ctx)})
 		if err != nil {
@@ -116,7 +116,7 @@ type allocationProposal struct {
 // (la finanza decide il collegamento); non sposta nulla e non controlla se il budget ci sta (lo fa l'invio).
 func (s *Service) proposeAllocation(ctx context.Context, tx pgx.Tx, elementID, fyID string) (*allocationProposal, error) {
 	p := &allocationProposal{}
-	err := withFinance(ctx, tx, func() error {
+	err := WithFinance(ctx, tx, func() error {
 		q := allocsql.New(tx)
 		unit, err := q.RequestingUnit(ctx, elementID)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {

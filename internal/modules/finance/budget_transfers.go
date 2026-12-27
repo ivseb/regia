@@ -216,7 +216,7 @@ func (s *Service) decideTransfer(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	if status == "approved" {
 		if elementID, err := q.BudgetTransferElement(ctx, id); err == nil {
-			if err := withFinance(ctx, tx, func() error { return s.settleWork(ctx, tx, actor, elementID) }); err != nil { // se chi riceve è già finito tiene solo ciò che gli serve
+			if err := WithFinance(ctx, tx, func() error { return s.settleWork(ctx, tx, actor, elementID) }); err != nil { // se chi riceve è già finito tiene solo ciò che gli serve
 				return err
 			}
 			if err := s.changed(ctx, tx, actor, elementID); err != nil {
@@ -251,7 +251,7 @@ func (s *Service) closeTransfer(ctx context.Context, tx pgx.Tx, actor engine.Act
 // prima della decisione (approval.Service.Withdraw). Non è respinto: risulta ritirato e non conta.
 func (s *Service) withdrawTransfer(ctx context.Context, tx pgx.Tx, actor engine.Actor, reqID, reason string) error {
 	var ids []string
-	err := withFinance(ctx, tx, func() error {
+	err := WithFinance(ctx, tx, func() error {
 		q := budgetsql.New(tx)
 		var err error
 		if ids, err = q.CancelBudgetTransfers(ctx, budgetsql.CancelBudgetTransfersParams{ApprovalRequestID: &reqID,

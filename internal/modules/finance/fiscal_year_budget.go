@@ -16,7 +16,7 @@ import (
 // il plafond. Senza plafond impostato non controlla nulla. Il budget approvato dello stesso elemento non conta: la
 // nuova versione lo sostituisce. Chiamata all'invio e alla chiusura della catena di approvazione.
 func (s *Service) ceilingCheck(ctx context.Context, tx pgx.Tx, budgetID string) error {
-	return withFinance(ctx, tx, func() error {
+	return WithFinance(ctx, tx, func() error {
 		in, err := budgetsql.New(tx).CeilingInputs(ctx, budgetID)
 		if err != nil {
 			return err
@@ -61,7 +61,7 @@ type YearTotals struct {
 // YearTotalsOf calcola i totali dell'esercizio con l'elenco dei budget approvati senza area.
 func (s *Service) YearTotalsOf(ctx context.Context, tx pgx.Tx, fyID string) (*YearTotals, error) {
 	out := &YearTotals{FiscalYearID: fyID, Unassigned: []UnassignedBudget{}}
-	err := withFinance(ctx, tx, func() error {
+	err := WithFinance(ctx, tx, func() error {
 		q := budgetsql.New(tx)
 		env, err := q.YearEnvelope(ctx, fyID)
 		if err != nil {

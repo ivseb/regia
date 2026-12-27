@@ -55,7 +55,7 @@ func (s *Service) askFor(ctx context.Context, tx pgx.Tx, a engine.Actor, nodeID 
 	sc.finance = sc.finance || allowed
 	var id string
 	// Il nodo superiore di solito non è visibile a chi chiede: serve solo a sapere a chi arriva la richiesta.
-	err = withFinance(ctx, tx, func() (err error) {
+	err = WithFinance(ctx, tx, func() (err error) {
 		id, err = s.askAbove(ctx, tx, a, sc, periodID, nodeID, in)
 		return err
 	})

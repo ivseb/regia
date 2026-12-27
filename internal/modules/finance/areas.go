@@ -312,7 +312,7 @@ func (e *areasEdit) finish(ctx context.Context, tx pgx.Tx, assign bool) (*AreasR
 	if res.Period.Status == "planning" || len(tell) == 0 {
 		return res, nil
 	}
-	return res, withFinance(ctx, tx, func() error { return e.notifyManagers(ctx, tx, tell, res) })
+	return res, WithFinance(ctx, tx, func() error { return e.notifyManagers(ctx, tx, tell, res) })
 }
 
 // areaNotice è il contenuto dell'avviso a chi guida un'area.

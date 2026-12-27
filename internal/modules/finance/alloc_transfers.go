@@ -387,7 +387,7 @@ func (s *Service) allocTransfer(ctx context.Context, tx pgx.Tx, id string) (*All
 // regola «figli entro il padre». Gira con la visibilità della finanza: chi decide può essere
 // un organo o un responsabile che non vede tutti i nodi.
 func (s *Service) applyAllocTransfer(ctx context.Context, tx pgx.Tx, a engine.Actor, id, outcome, note string) error {
-	return withFinance(ctx, tx, func() error {
+	return WithFinance(ctx, tx, func() error {
 		q := budgetsql.New(tx)
 		row, err := q.AllocationTransferForUpdate(ctx, id)
 		if err != nil {
@@ -482,7 +482,7 @@ func (s *Service) writeTransferMoves(ctx context.Context, tx pgx.Tx, a engine.Ac
 func (s *Service) closeAllocTransfer(ctx context.Context, tx pgx.Tx, actor engine.Actor, reqID, outcome, comment string) (bool, error) {
 	var id string
 	// Chi decide (un organo, un responsabile) può non vedere i nodi: la richiesta si cerca con la visibilità della finanza.
-	err := withFinance(ctx, tx, func() error {
+	err := WithFinance(ctx, tx, func() error {
 		var err error
 		id, err = budgetsql.New(tx).PendingAllocationTransferByRequest(ctx, reqID)
 		return err

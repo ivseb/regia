@@ -77,7 +77,7 @@ func (s *Service) budgetScope(ctx context.Context, tx pgx.Tx, elementID string) 
 // project manager, sponsor e referente di business.
 func (s *Service) noteOverrun(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID string) (*Overrun, error) {
 	var out *Overrun
-	err := withFinance(ctx, tx, func() error {
+	err := WithFinance(ctx, tx, func() error {
 		ids, err := s.budgetScope(ctx, tx, elementID)
 		if err != nil || len(ids) == 0 {
 			return err

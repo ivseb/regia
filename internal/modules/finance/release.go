@@ -23,7 +23,7 @@ func (s *Service) afterTransition(ctx context.Context, tx pgx.Tx, ev engine.Tran
 	if ev.Element.TypeKey != requestType && ev.Element.TypeKey != projectType {
 		return nil
 	}
-	return withFinance(ctx, tx, func() error {
+	return WithFinance(ctx, tx, func() error {
 		q := budgetsql.New(tx)
 		cat, err := q.PhaseCategories(ctx, budgetsql.PhaseCategoriesParams{ElementID: ev.Element.ID, FromPhase: ev.From})
 		if err != nil {
