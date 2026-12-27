@@ -71,6 +71,7 @@ linters:
             - "!${base-path}/internal/modules/emergency/*.go"
             - "!${base-path}/internal/modules/externals/*.go"
             - "!${base-path}/internal/modules/finance/*.go"
+            - "!${base-path}/internal/modules/finance/internal/evplan/*.go"
             - "!${base-path}/internal/modules/governance/*.go"
             - "!${base-path}/internal/modules/grc/**"
             - "!${base-path}/internal/modules/guided/*.go"
@@ -300,7 +301,14 @@ linters:
             - regia/internal/modules/finance/internal/allocsql$ # Stanziamenti, costi, tariffe e valore guadagnato.
             - regia/internal/modules/finance/internal/budgetsql$ # Budget, trasferimenti, chiusure e restituzioni.
             - regia/internal/modules/finance/internal/structuresql$ # Impostazioni, esercizi, categorie, unità e importazioni.
+            - regia/internal/modules/finance/internal/evplan$ # Piano e avanzamento per il valore guadagnato.
             - regia/internal/modules/work$ # L’importazione delle ore interpreta le durate e verifica che la giornata sia aperta.
+        finance-evplan:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/finance/internal/evplan/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/finance/internal/allocsql$ # Legge impostazioni, budget di riferimento e impatti del progetto.
         # La radice registra il modulo sul motore e riesporta i sottopacchetti, che non importano
         # la radice e dichiarano ciascuno le aree esterne che usano.
         grc:

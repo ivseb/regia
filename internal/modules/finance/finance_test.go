@@ -162,46 +162,12 @@ func TestCompact(t *testing.T) {
 }
 
 func TestPtrHelpers(t *testing.T) {
-	a, a2, b, empty := "a", "a", "b", ""
-	eq := []struct {
-		x, y *string
-		want bool
-	}{
-		{nil, nil, true},
-		{&a, &a2, true},
-		{&a, &b, false},
-		{nil, &a, false},
-		{&a, nil, false},
-		{nil, &empty, false},
-	}
-	for i, c := range eq {
-		if got := ptrEq(c.x, c.y); got != c.want {
-			t.Errorf("ptrEq caso %d = %v; atteso %v", i, got, c.want)
-		}
-	}
+	a, empty := "a", ""
 	if blankNil(nil) != nil || blankNil(&empty) != nil {
 		t.Error("blankNil: nil e vuoto diventano nil")
 	}
 	if got := blankNil(&a); got != &a {
 		t.Error("blankNil deve restituire lo stesso puntatore quando il testo c'è")
-	}
-}
-
-func TestFirstNonEmpty(t *testing.T) {
-	cases := []struct {
-		in   []string
-		want string
-	}{
-		{nil, ""},
-		{[]string{"", "  ", "\t"}, ""},
-		{[]string{"", "b", "c"}, "b"},
-		{[]string{"a", "b"}, "a"},
-		{[]string{" ", " x "}, " x "}, // il valore si restituisce com'è, non ripulito
-	}
-	for _, c := range cases {
-		if got := firstNonEmpty(c.in...); got != c.want {
-			t.Errorf("firstNonEmpty(%q) = %q; atteso %q", c.in, got, c.want)
-		}
 	}
 }
 
@@ -223,3 +189,5 @@ func TestPeriodClosedErr(t *testing.T) {
 		t.Errorf("errore inatteso: %+v", ve)
 	}
 }
+
+func str(s string) *string { return &s }
