@@ -158,6 +158,9 @@ var CostEntries = struct {
 	Supplier          Column
 	FxRate            Column
 	UpdatedAt         Column
+	OrderID           Column
+	InvoicedBaseCents Column
+	OrderClosed       Column
 }{
 	TableName:         "cost_entries",
 	TenantID:          Column{"tenant_id", "uuid", false},
@@ -183,6 +186,9 @@ var CostEntries = struct {
 	Supplier:          Column{"supplier", "text", true},
 	FxRate:            Column{"fx_rate", "numeric(18,8)", false},
 	UpdatedAt:         Column{"updated_at", "timestamp with time zone", false},
+	OrderID:           Column{"order_id", "uuid", true},
+	InvoicedBaseCents: Column{"invoiced_base_cents", "bigint", false},
+	OrderClosed:       Column{"order_closed", "boolean", false},
 }
 
 // CostRollups descrive public.cost_rollups.

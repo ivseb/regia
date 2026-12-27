@@ -12,7 +12,7 @@ left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 where a.period_id::text = sqlc.arg(period_id)::text;
 
 -- name: NodeLinkedBudgets :many
-select b.allocation_id,
+select b.allocation_id, case when a.kind = 'element' then a.element_id::text else (select min(w.id::text) from finance_work(b.element_id) w(id)) end::text as work,
        coalesce(sum((l.amount_cents
 	+ coalesce((select sum(t.amount_cents) from budget_transfers t where t.to_line_id = l.id and t.status = 'approved'), 0)
 	- coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'approved'), 0))) filter (where b.kind <> 'forecast'), 0)::bigint as approved_cents,
@@ -20,9 +20,10 @@ select b.allocation_id,
 	+ coalesce((select sum(t.amount_cents) from budget_transfers t where t.to_line_id = l.id and t.status = 'approved'), 0)
 	- coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'approved'), 0))) filter (where b.kind = 'forecast'), 0)::bigint as forecast_cents
 from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
-where b.allocation_id in (select id from budget_allocations where period_id = sqlc.arg(period_id)) and b.status = 'approved'
+join budget_allocations a on a.tenant_id = b.tenant_id and a.id = b.allocation_id
+where a.period_id = sqlc.arg(period_id) and b.status = 'approved'
   and (l.period is null or (l.period >= date_trunc('month', sqlc.arg(period_start)::date)::date and l.period <= sqlc.arg(period_end)::date))
-group by b.allocation_id;
+group by b.allocation_id, a.kind, a.element_id, b.element_id;
 
 -- name: NodePendingBudgets :many
 select b.allocation_id, coalesce(sum(l.amount_cents), 0)::bigint as pending_cents
@@ -31,13 +32,35 @@ where b.allocation_id in (select id from budget_allocations where period_id = sq
   and (l.period is null or (l.period >= date_trunc('month', sqlc.arg(period_start)::date)::date and l.period <= sqlc.arg(period_end)::date))
 group by b.allocation_id;
 
--- name: NodeSpent :many
-select a.id, coalesce(sum(r.amount_base_cents) filter (where r.kind = 'actual'), 0)::bigint as spent_cents,
+-- Speso e ordini ancora da fatturare dei nodi di una richiesta o di un progetto: contano la sua famiglia.
+-- name: ElementNodeSpent :many
+select a.id as node, a.element_id::text as work, coalesce(sum(r.amount_base_cents) filter (where r.kind = 'actual'), 0)::bigint as spent_cents,
        coalesce(sum(r.amount_base_cents) filter (where r.kind = 'committed'), 0)::bigint as orders_cents
 from budget_allocations a
 join lateral finance_family(a.element_id) f(id) on true
 join cost_rollups r on r.element_id = f.id and r.period >= date_trunc('month', sqlc.arg(period_start)::date)::date and r.period <= sqlc.arg(period_end)::date
-where a.period_id = sqlc.arg(period_id) and a.kind = 'element' group by a.id;
+where a.period_id = sqlc.arg(period_id) and a.kind = 'element' group by a.id, a.element_id;
+
+-- Speso e ordini dei lavori che attingono da un'area. La richiesta e il suo progetto sono un lavoro solo (finance_work),
+-- con il nome del primo id: ogni costo si conta una volta, e mai se sta già nel nodo di una richiesta o di un progetto.
+-- name: AreaWorkSpent :many
+with works as (
+  select distinct (select min(w.id::text)::uuid from finance_work(b.element_id) w(id)) as work
+  from budget_allocations a
+  join budgets b on b.tenant_id = a.tenant_id and b.allocation_id = a.id and b.status = 'approved' and b.kind <> 'forecast'
+  where a.period_id = sqlc.arg(period_id) and a.kind <> 'element'
+), family as (
+  select distinct on (f.id) w.work, f.id as element_id
+  from works w join lateral finance_work(w.work) m(id) on true join lateral finance_family(m.id) f(id) on true
+  where not exists (select 1 from budget_allocations a join lateral finance_family(a.element_id) o(id) on true
+    where a.period_id = sqlc.arg(period_id) and a.kind = 'element' and o.id = f.id)
+  order by f.id, (f.id = m.id) desc, w.work
+)
+select f.work::text as work, coalesce(sum(r.amount_base_cents) filter (where r.kind = 'actual'), 0)::bigint as spent_cents,
+       coalesce(sum(r.amount_base_cents) filter (where r.kind = 'committed'), 0)::bigint as orders_cents
+from family f
+join cost_rollups r on r.element_id = f.element_id and r.period >= date_trunc('month', sqlc.arg(period_start)::date)::date and r.period <= sqlc.arg(period_end)::date
+group by f.work;
 
 -- name: ManagedOrgUnits :many
 select managed_org_units(sqlc.arg(member_id)::uuid)::text as org_unit_id;

@@ -133,7 +133,9 @@ func (s *Service) planDistribution(ctx context.Context, tx pgx.Tx, a engine.Acto
 	if in.Mode != DistEqual && in.Mode != DistPercent && in.Mode != DistPrevious && in.Mode != DistRequests {
 		return nil, nil, engine.InvalidValue("mode", "modo non ammesso (equal, percent, previous, requests)")
 	}
-	total := node.AllocatedCents
+	// I soldi già promessi a chi attinge direttamente dal nodo non si dividono.
+	_, own := node.ownTotals()
+	total := max(node.AllocatedCents-own, 0)
 	if in.TotalCents != nil {
 		if *in.TotalCents < 0 {
 			return nil, nil, engine.InvalidCode("validation.not_negative", "total_cents", "il totale non può essere negativo")
@@ -266,7 +268,7 @@ func (ds *distState) resolveDistTarget(t DistTarget) (*Node, DistTarget, error) 
 		return nil, t, engine.InvalidCode("validation.finance.target_unit_or_item", "targets", "ogni destinatario è un'unità oppure un elemento")
 	default:
 		for _, c := range ds.children[ds.node.ID] {
-			if ptrEq(c.OrgUnitID, t.OrgUnitID) && ptrEq(c.ElementID, t.ElementID) && ptrEq(blankNil(c.Nature), blankNil(t.Nature)) && ptrEq(c.FundingSourceID, blankNil(t.FundingSourceID)) {
+			if !c.Archived && ptrEq(c.OrgUnitID, t.OrgUnitID) && ptrEq(c.ElementID, t.ElementID) && ptrEq(blankNil(c.Nature), blankNil(t.Nature)) && ptrEq(c.FundingSourceID, blankNil(t.FundingSourceID)) {
 				existing = c
 				break
 			}
@@ -410,7 +412,8 @@ func summarizeDistribution(pv *DistPreview, node *Node, children map[string][]*N
 		}
 	}
 	pv.DistributedAfter += others
-	pv.ReserveAfter = node.AllocatedCents - pv.DistributedAfter
+	_, own := node.ownTotals()
+	pv.ReserveAfter = node.AllocatedCents - pv.DistributedAfter - own
 	if pv.ReserveAfter < 0 {
 		pv.ExceedsCents = -pv.ReserveAfter
 		pv.Warnings = append(pv.Warnings, fmt.Sprintf("la ripartizione supera di %s lo stanziamento del nodo (%s)", money(pv.ExceedsCents), money(node.AllocatedCents)))
@@ -455,7 +458,8 @@ func (s *Service) Distribute(ctx context.Context, tx pgx.Tx, a engine.Actor, nod
 		}
 		return nil, err
 	}
-	if _, err := s.writablePeriod(ctx, tx, a, periodID); err != nil {
+	p, err := s.writablePeriod(ctx, tx, a, periodID)
+	if err != nil {
 		return nil, err
 	}
 	sc, err := s.scope(ctx, tx, a)
@@ -498,6 +502,9 @@ func (s *Service) Distribute(ctx context.Context, tx pgx.Tx, a engine.Actor, nod
 			continue
 		}
 		kind := MoveAllocate
+		if err := s.checkThreshold(ctx, tx, p, l.CurrentCents, l.DeltaCents); err != nil {
+			return nil, err
+		}
 		if l.DeltaCents < 0 {
 			kind = MoveAdjust
 		}
@@ -508,6 +515,9 @@ func (s *Service) Distribute(ctx context.Context, tx pgx.Tx, a engine.Actor, nod
 		touched = append(touched, id)
 	}
 	if err := s.verify(ctx, tx, touched...); err != nil {
+		return nil, err
+	}
+	if err := s.checkPromised(ctx, tx, touched...); err != nil {
 		return nil, err
 	}
 	if err := audTyped(ctx, tx, a, "budget.distribute", "budget_allocation", node.ID, struct {

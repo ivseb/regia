@@ -131,6 +131,9 @@ func (s *Service) CreateNode(ctx context.Context, tx pgx.Tx, a engine.Actor, in 
 	if err := s.verify(ctx, tx, id, parent.ID); err != nil {
 		return nil, err
 	}
+	if err := s.checkPromised(ctx, tx, parent.ID); err != nil {
+		return nil, err
+	}
 	if err := allocAudit(ctx, tx, a, "budget.node.create", "budget_allocation", id, nodeCreateAudit{PeriodID: in.PeriodID, ParentID: parent.ID,
 		OrgUnitID: in.OrgUnitID, ElementID: in.ElementID, AmountCents: in.AmountCents}); err != nil {
 		return nil, err
@@ -176,6 +179,9 @@ func (s *Service) insertNode(ctx context.Context, tx pgx.Tx, a engine.Actor, par
 			}
 		}
 	}
+	if id, err := s.restoreNode(ctx, tx, a, q, parent, unit, el, in); err != nil || id != "" {
+		return id, err
+	}
 	id := db.NewID()
 	err := q.AddAllocation(ctx, allocsql.AddAllocationParams{ID: id, PeriodID: in.PeriodID, ParentID: &parent.ID, Kind: kind, OrgUnitID: unit, ElementID: el,
 		Nature: presentOrNil(in.Nature), FundingSourceID: presentOrNil(in.FundingSourceID), CostCategoryID: presentOrNil(in.CostCategoryID),
@@ -190,6 +196,77 @@ func (s *Service) insertNode(ctx context.Context, tx pgx.Tx, a engine.Actor, par
 		return "", err
 	}
 	return id, nil
+}
+
+// restoreNode rimette nell'albero il nodo che era stato tolto per lo stesso destinatario, natura e fonte; vuoto se non
+// ce n'è. Senza, un'area tolta per sbaglio non si poteva più aggiungere: la riga di prima occupa ancora il suo posto.
+func (s *Service) restoreNode(ctx context.Context, tx pgx.Tx, a engine.Actor, q *allocsql.Queries, parent *Node, unit, el *string, in NodeInput) (string, error) {
+	id, err := q.ArchivedAllocation(ctx, allocsql.ArchivedAllocationParams{PeriodID: in.PeriodID, ParentID: &parent.ID, OrgUnitID: unit, ElementID: el,
+		Nature: presentOrNil(in.Nature), FundingSourceID: presentOrNil(in.FundingSourceID)})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if err := q.RestoreAllocation(ctx, allocsql.RestoreAllocationParams{ID: id, Note: strings.TrimSpace(in.Note), CostCategoryID: presentOrNil(in.CostCategoryID)}); err != nil {
+		return "", err
+	}
+	return id, allocAudit(ctx, tx, a, "budget.node.restore", "budget_allocation", id, nil)
+}
+
+// errParams compone i valori di un messaggio d'errore da coppie nome, testo.
+func errParams(pairs ...string) map[string]any {
+	out := map[string]any{}
+	for i := 0; i+1 < len(pairs); i += 2 {
+		out[pairs[i]] = pairs[i+1]
+	}
+	return out
+}
+
+// checkPromised rifiuta una modifica che lascia un nodo senza i soldi già promessi: ripartito ai figli e budget
+// approvati che attingono direttamente da lui devono stare nel suo importo. Si chiama solo sui nodi a cui la modifica
+// toglie disponibilità, così un'area già in rosso si può sempre rimettere a posto aumentandola.
+func (s *Service) checkPromised(ctx context.Context, tx pgx.Tx, ids ...string) error {
+	return withFinance(ctx, tx, func() error {
+		q := allocsql.New(tx)
+		for _, id := range ids {
+			own, err := q.OwnApprovedSum(ctx, id)
+			if err != nil {
+				return err
+			}
+			if own == 0 {
+				continue
+			}
+			n, err := q.VerifyNode(ctx, allocsql.VerifyNodeParams{ID: id, HiddenLabel: engine.ConfLabel(ctx)})
+			if err != nil {
+				return err
+			}
+			if missing := own + n.ChildrenCents - n.AmountCents; missing > 0 {
+				return engine.InvalidParams("validation.finance.approved_exceeded", "amount_cents",
+					errParams("label", n.Label, "approved", money(own), "missing", money(missing)),
+					"«%s» ha già %s approvati a richieste e progetti: ne mancherebbero %s", n.Label, money(own), money(missing))
+			}
+		}
+		return nil
+	})
+}
+
+// checkThreshold rifiuta di togliere a mano, a periodo aperto, più della soglia a un nodo che ha già dei soldi: togliere
+// qui e dare là è uno spostamento, e sopra la soglia lo decide l'organo. In pianificazione si divide liberamente.
+func (s *Service) checkThreshold(ctx context.Context, tx pgx.Tx, p *Period, cur, delta int64) error {
+	if p.Status == "planning" || delta >= 0 || cur <= 0 {
+		return nil
+	}
+	st, err := GetBudgetSettings(ctx, tx)
+	if err != nil {
+		return err
+	}
+	if t := st.TransferThresholdCents; t != nil && -delta > *t {
+		return engine.InvalidParams("validation.finance.over_threshold", "amount_cents", errParams("threshold", money(*t)),
+			"a budget assegnato si tolgono al massimo %s per volta: sopra, chiedi uno spostamento", money(*t))
+	}
+	return nil
 }
 
 // SetAmount cambia lo stanziamento di un nodo con un movimento di rettifica (o iniziale per la
@@ -245,6 +322,11 @@ func (s *Service) setAmount(ctx context.Context, tx pgx.Tx, a engine.Actor, id s
 			return 0, err
 		}
 	}
+	if kind != "root" {
+		if err := s.checkThreshold(ctx, tx, p, cur, delta); err != nil {
+			return 0, err
+		}
+	}
 	mk, cp, err := s.amountMoveKind(ctx, tx, kind, id, parent, cur, delta)
 	if err != nil {
 		return 0, err
@@ -257,6 +339,14 @@ func (s *Service) setAmount(ctx context.Context, tx pgx.Tx, a engine.Actor, id s
 		toCheck = append(toCheck, *parentID)
 	}
 	if err := s.verify(ctx, tx, toCheck...); err != nil {
+		return 0, err
+	}
+	// Chi perde disponibilità: il nodo se l'importo scende, il padre se sale.
+	loser := id
+	if delta > 0 && parentID != nil {
+		loser = *parentID
+	}
+	if err := s.checkPromised(ctx, tx, loser); err != nil {
 		return 0, err
 	}
 	if kind == "root" {
@@ -315,6 +405,7 @@ type NodePatch struct {
 	EndPolicy      *string `json:"end_policy"` // "" = come il tenant
 	Note           *string `json:"note"`
 	Archived       *bool   `json:"archived"`
+	Nature         *string `json:"nature"` // capex | opex | "" = non distinta
 	CostCategoryID *string `json:"cost_category_id"`
 }
 
@@ -352,6 +443,9 @@ func (s *Service) PatchNode(ctx context.Context, tx pgx.Tx, a engine.Actor, id s
 	if in.EndPolicy != nil && *in.EndPolicy != "" && !endPolicies[*in.EndPolicy] {
 		return nil, engine.InvalidValue("end_policy", "valore non ammesso (return, carry, lapse)")
 	}
+	if in.Nature != nil && *in.Nature != "" && *in.Nature != "capex" && *in.Nature != "opex" {
+		return nil, engine.InvalidValue("nature", "natura non ammessa (capex, opex)")
+	}
 	if in.Archived != nil && *in.Archived {
 		if err := s.checkArchivable(ctx, tx, a, q, id); err != nil {
 			return nil, err
@@ -360,7 +454,10 @@ func (s *Service) PatchNode(ctx context.Context, tx pgx.Tx, a engine.Actor, id s
 	patch, fields := nodePatchParams(id, in)
 	if fields > 0 {
 		if err := q.PatchAllocation(ctx, patch); err != nil {
-			if strings.Contains(err.Error(), "23503") {
+			switch {
+			case isUnique(err):
+				return nil, engine.Duplicate("nature", "c'è già una riga per questo destinatario con questo tipo di spesa")
+			case strings.Contains(err.Error(), "23503"):
 				return nil, engine.NotFound("cost_category_id", "", "categoria inesistente")
 			}
 			return nil, err
@@ -410,6 +507,10 @@ func nodePatchParams(id string, in NodePatch) (allocsql.PatchAllocationParams, i
 	}
 	if in.Archived != nil {
 		patch.SetArchived, patch.Archived = true, *in.Archived
+		fields++
+	}
+	if in.Nature != nil {
+		patch.SetNature, patch.Nature = true, presentOrNil(in.Nature)
 		fields++
 	}
 	if in.CostCategoryID != nil {

@@ -84,6 +84,18 @@ export default {
   "errors.validation.demand.period_from_plan":
     "Le date della richiesta vengono dal piano degli impatti: si spostano dal piano.",
   "errors.validation.finance.allocation_negative": "Lo stanziamento di «{label}» non può diventare negativo.",
+  "errors.validation.finance.approved_exceeded":
+    "«{label}» ha già {approved} approvati a richieste e progetti: ne mancherebbero {missing}.",
+  "errors.validation.finance.over_threshold":
+    "A budget assegnato si tolgono al massimo {threshold} per volta. Per spostare di più usa «Porta qui altri soldi» nell'area che li riceve: decide chi approva gli spostamenti.",
+  "errors.validation.finance.budget_area_all_divided":
+    "«{label}» ha già diviso tutto il suo budget tra i suoi reparti. Per {budget} scegli il reparto che paga, oppure lascia qualcosa non diviso.",
+  "errors.validation.finance.order_not_found": "Questo ordine non c'è più.",
+  "errors.validation.finance.order_closed": "L'ordine è chiuso: riaprilo prima di registrare altre fatture.",
+  "errors.validation.finance.order_only_invoices": "Solo una fattura o una spesa può scalare un ordine.",
+  "errors.validation.finance.order_has_invoices":
+    "Questo ordine ha già delle fatture: il lavoro che paga non si cambia.",
+  "errors.validation.finance.cost_from_hours": "Questo costo viene dalle ore: si cambia dalle ore.",
   "errors.validation.finance.amount_not_positive": "L'importo deve essere positivo.",
   "errors.validation.approval.no_conditions":
     "Questa approvazione non si può condizionare: approva, oppure respingi e scrivi perché.",
@@ -182,8 +194,6 @@ export default {
   "errors.validation.finance.targets_too_many": "Al massimo 300 destinatari per volta.",
   "errors.validation.finance.threshold_not_positive":
     "La soglia deve essere positiva: per toglierla usa l'azione apposita.",
-  "errors.validation.finance.transfer_ancestor":
-    "Un nodo e quelli sotto di lui non si scambiano denaro con un trasferimento: usa la ripartizione.",
   "errors.validation.finance.transfer_available":
     "«{label}» ha disponibili {amount} (riserva e residuo, meno i trasferimenti in attesa).",
   "errors.validation.finance.transfer_insufficient":
@@ -199,7 +209,6 @@ export default {
   "errors.validation.finance.transfer_nodes_same_period": "I nodi devono essere dello stesso periodo.",
   "errors.validation.finance.transfer_only_approved_lines":
     "Si trasferisce solo tra righe di budget approvati correnti.",
-  "errors.validation.finance.transfer_root": "La radice non si trasferisce.",
   "errors.validation.finance.unit_archived": "L'unità è archiviata.",
   "errors.validation.finance.unit_has_children": "Archivia prima le unità che stanno sotto: sono {n}.",
   "errors.validation.finance.unit_is_supplier":

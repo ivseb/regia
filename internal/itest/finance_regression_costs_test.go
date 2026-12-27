@@ -21,6 +21,31 @@ var financeRegressionCostCases = []financeRegressionCase{
 				}
 			}}
 	}},
+	{route: "PUT /api/v1/finance/costs/{id}", prepare: func(f *financeRegressionEnv) financeRegressionCall {
+		key := f.requestKey()
+		id := f.a.fin.do("POST", "/api/v1/finance/costs", f.costBody(key), http.StatusCreated)["id"].(string)
+		body := f.costBody(key)
+		body["amount_cents"] = 200_000
+		return financeRegressionCall{method: "PUT", path: "/api/v1/finance/costs/" + id, body: body, status: http.StatusOK, denied: financeRegressionNoWrite(),
+			verify: func() {
+				if n := i64(f.a.fin.do("GET", "/api/v1/finance/costs?element="+key, nil, http.StatusOK)["actual_base_cents"]); n != 200_000 {
+					f.t.Fatalf("speso dopo la correzione: %d", n)
+				}
+			}}
+	}},
+	{route: "PUT /api/v1/finance/costs/{id}/closed", prepare: func(f *financeRegressionEnv) financeRegressionCall {
+		key := f.requestKey()
+		body := f.costBody(key)
+		body["source"] = "purchase_order"
+		id := f.a.fin.do("POST", "/api/v1/finance/costs", body, http.StatusCreated)["id"].(string)
+		return financeRegressionCall{method: "PUT", path: "/api/v1/finance/costs/" + id + "/closed", body: map[string]any{"closed": true}, status: http.StatusOK,
+			denied: financeRegressionNoWrite(),
+			verify: func() {
+				if n := i64(f.a.fin.do("GET", "/api/v1/finance/costs?element="+key, nil, http.StatusOK)["committed_base_cents"]); n != 0 {
+					f.t.Fatalf("ordinato dopo la chiusura: %d", n)
+				}
+			}}
+	}},
 	{route: "DELETE /api/v1/finance/costs/{id}", prepare: func(f *financeRegressionEnv) financeRegressionCall {
 		key := f.requestKey()
 		id := f.a.fin.do("POST", "/api/v1/finance/costs", f.costBody(key), http.StatusCreated)["id"].(string)

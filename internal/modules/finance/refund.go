@@ -169,7 +169,7 @@ func (s *Service) returnLinesOf(ctx context.Context, tx pgx.Tx, q *budgetsql.Que
 		if n == nil || n.ParentID == nil {
 			continue
 		}
-		used := max(n.OrdersCents, n.SpentCents)
+		used := n.OrdersCents + n.SpentCents
 		rem := n.AllocatedCents - n.DistributedCents - used
 		l := ReturnLine{AllocationID: n.ID, Label: n.Label, PeriodID: p.ID, Period: p.Name, FiscalYear: p.FiscalYear, ParentID: *n.ParentID,
 			AllocatedCents: n.AllocatedCents, DistributedCents: n.DistributedCents, UsedCents: used, Warnings: []string{}}

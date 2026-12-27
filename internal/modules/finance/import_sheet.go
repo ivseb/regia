@@ -159,6 +159,7 @@ type PreviewRow struct {
 	Description     string `json:"description"`
 	SourceRef       string `json:"source_ref"`
 	Duplicate       bool   `json:"duplicate"`
+	OrderRef        string `json:"order_ref,omitempty"` // il numero dell'ordine che la riga scala
 	// Solo per le ore (target work_logs).
 	Person       string `json:"person,omitempty"`
 	Minutes      int    `json:"minutes,omitempty"`
@@ -173,6 +174,7 @@ type parsedRow struct {
 	fxRate                string
 	date                  time.Time
 	capitalizable         bool
+	orderID               string  // l'ordine che la riga scala, vuoto se nessuno
 	memberID              string  // ore: la persona
 	roleKey               *string // ore: il ruolo con cui ha lavorato, fotografato
 }

@@ -1,0 +1,181 @@
+//go:build devtools
+
+package itest
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"strings"
+	"testing"
+)
+
+// orderEnv ha una richiesta con 330.000 € approvati e un ordine da 200.000 €.
+type orderEnv struct {
+	*budgetEnv
+	key, order string
+}
+
+func newOrderEnv(t *testing.T, slug string) *orderEnv {
+	t.Helper()
+	e := &orderEnv{budgetEnv: newBudgetEnv(t, slug)}
+	e.baseTree()
+	e.key, _ = e.request("App per i clienti")
+	b := e.newBudget(e.key, e.categories()["CONS"], 33_000_000, nil)
+	if _, err := e.d.Owner.Exec(context.Background(), `update budgets set status = 'approved', approved_at = now() where id = $1`, b["id"]); err != nil {
+		t.Fatal(err)
+	}
+	e.order = e.cost(map[string]any{"source": "purchase_order", "source_ref": "PO-7", "supplier": "Studio Alfa", "amount_cents": 20_000_000}, http.StatusCreated)["id"].(string)
+	return e
+}
+
+func (e *orderEnv) cost(over map[string]any, want int) map[string]any {
+	e.t.Helper()
+	body := map[string]any{"entry_date": "2026-03-10", "source": "invoice"}
+	if over["order_id"] == nil {
+		body["element"], body["cost_category_id"] = e.key, e.categories()["CONS"]
+	}
+	for k, v := range over {
+		body[k] = v
+	}
+	return e.fin.do("POST", "/api/v1/finance/costs", body, want)
+}
+
+// totals controlla speso e ordinato della richiesta.
+func (e *orderEnv) totals(what string, spent, ordered int64) {
+	e.t.Helper()
+	p := e.fin.do("GET", "/api/v1/finance/costs?element="+e.key, nil, http.StatusOK)
+	if i64(p["actual_base_cents"]) != spent || i64(p["committed_base_cents"]) != ordered {
+		e.t.Fatalf("%s: speso %d, ordinato %d; attesi %d e %d", what, i64(p["actual_base_cents"]), i64(p["committed_base_cents"]), spent, ordered)
+	}
+	var s, c int64
+	if err := e.d.Owner.QueryRow(context.Background(), `select coalesce(sum(r.amount_base_cents) filter (where r.kind = 'actual'), 0)::bigint,
+		coalesce(sum(r.amount_base_cents) filter (where r.kind = 'committed'), 0)::bigint
+		from cost_rollups r join elements e on e.tenant_id = r.tenant_id and e.id = r.element_id where r.tenant_id = $1 and e.ref = $2`, e.tenantID, e.key).Scan(&s, &c); err != nil {
+		e.t.Fatal(err)
+	}
+	if s != spent || c != ordered {
+		e.t.Fatalf("%s, aggregati: speso %d, ordinato %d; attesi %d e %d", what, s, c, spent, ordered)
+	}
+}
+
+// Una fattura scala il suo ordine: gli stessi soldi non si contano due volte e non nasce uno sforamento che non c'è.
+func TestInvoiceDrawsItsOrder(t *testing.T) {
+	e := newOrderEnv(t, "ordi")
+	e.totals("solo l'ordine", 0, 20_000_000)
+	inv := e.cost(map[string]any{"order_id": e.order, "source_ref": "12/2026", "amount_cents": 12_000_000}, http.StatusCreated)
+	if inv["element_key"] != e.key || inv["supplier"] != "Studio Alfa" || inv["order_ref"] != "PO-7" || inv["budget_overrun"] != nil {
+		t.Fatalf("la fattura prende dall'ordine ciò che manca: %v", inv)
+	}
+	e.totals("prima fattura", 12_000_000, 8_000_000)
+	second := e.cost(map[string]any{"order_id": e.order, "source_ref": "13/2026", "amount_cents": 8_000_000}, http.StatusCreated)
+	if second["budget_overrun"] != nil {
+		t.Fatalf("sforamento che non c'è: %v", second["budget_overrun"])
+	}
+	e.totals("ordine tutto fatturato", 20_000_000, 0)
+	url := "/api/v1/finance/costs/" + second["id"].(string)
+	body := map[string]any{"order_id": e.order, "entry_date": "2026-03-10", "source_ref": "13/2026", "amount_cents": 9_000_000}
+	e.fin.do("PUT", url, body, http.StatusOK)
+	e.totals("fattura oltre l'ordine", 21_000_000, 0)
+	body["order_id"], body["element"], body["cost_category_id"] = nil, e.key, e.categories()["CONS"]
+	e.fin.do("PUT", url, body, http.StatusOK)
+	e.totals("fattura staccata dall'ordine", 21_000_000, 8_000_000)
+	e.fin.do("DELETE", "/api/v1/finance/costs/"+inv["id"].(string), nil, http.StatusNoContent)
+	e.totals("fattura eliminata", 9_000_000, 20_000_000)
+	e.fin.do("DELETE", url, nil, http.StatusNoContent)
+	e.fin.do("DELETE", "/api/v1/finance/costs/"+e.order, nil, http.StatusNoContent)
+	e.totals("tutto eliminato", 0, 0)
+}
+
+// Un ordine chiuso libera ciò che resta e non riceve altre fatture; le liste separano ordini aperti e spese senza ordine.
+func TestOrderCloseAndLists(t *testing.T) {
+	e := newOrderEnv(t, "ordc")
+	inv := e.cost(map[string]any{"order_id": e.order, "source_ref": "1", "amount_cents": 5_000_000}, http.StatusCreated)
+	loose := e.cost(map[string]any{"source_ref": "1", "supplier": "Beta", "amount_cents": 1_000_000}, http.StatusCreated)
+	e.cost(map[string]any{"source_ref": "1", "supplier": "beta", "amount_cents": 1_000_000}, http.StatusUnprocessableEntity)
+	list := func(q string, ids ...any) {
+		t.Helper()
+		items := e.fin.do("GET", "/api/v1/finance/costs?"+q, nil, http.StatusOK)["items"].([]any)
+		if len(items) != len(ids) {
+			t.Fatalf("%s: %d voci, attese %d", q, len(items), len(ids))
+		}
+		for i, it := range items {
+			if it.(map[string]any)["id"] != ids[i] {
+				t.Fatalf("%s: %v", q, it)
+			}
+		}
+	}
+	list("view=open_orders", e.order)
+	list("view=no_order", loose["id"])
+	list("orders="+e.order, inv["id"])
+	e.fin.do("GET", "/api/v1/finance/costs?orders=x", nil, http.StatusUnprocessableEntity)
+	e.fin.do("PUT", "/api/v1/finance/costs/"+e.order+"/closed", map[string]any{"closed": true}, http.StatusOK)
+	e.totals("ordine chiuso", 6_000_000, 0)
+	list("view=open_orders")
+	if r := e.fin.doRaw("POST", "/api/v1/finance/costs", map[string]any{"order_id": e.order, "source": "invoice", "entry_date": "2026-03-11", "amount_cents": 100}); !strings.Contains(r.body, "order_closed") {
+		t.Fatalf("fattura su un ordine chiuso: %d %s", r.status, r.body)
+	}
+	e.fin.do("PUT", "/api/v1/finance/costs/"+inv["id"].(string), map[string]any{"order_id": e.order, "entry_date": "2026-03-10", "source_ref": "1/bis", "amount_cents": 5_000_000}, http.StatusOK)
+	e.fin.do("PUT", "/api/v1/finance/costs/"+e.order+"/closed", map[string]any{"closed": false}, http.StatusOK)
+	e.totals("ordine riaperto", 6_000_000, 15_000_000)
+	other, _ := e.request("Altro lavoro")
+	if r := e.fin.doRaw("PUT", "/api/v1/finance/costs/"+e.order, map[string]any{"element": other, "cost_category_id": e.categories()["CONS"], "entry_date": "2026-03-10", "amount_cents": 20_000_000}); !strings.Contains(r.body, "order_has_invoices") {
+		t.Fatalf("ordine con fatture spostato: %d %s", r.status, r.body)
+	}
+}
+
+// Le fatture importate da un file scalano l'ordine che nominano, e l'annullo dell'importazione lo rimette com'era.
+func TestImportedInvoicesDrawTheirOrder(t *testing.T) {
+	e := newOrderEnv(t, "ordf")
+	profile := e.fin.do("POST", "/api/v1/finance/import-profiles", map[string]any{"name": "Fatture", "mapping": map[string]any{"decimal": ",", "date_format": "GG/MM/AAAA",
+		"columns": map[string]string{"Data": "entry_date", "Importo": "amount", "Numero": "source_ref", "N. ordine": "order", "Lavoro": "element", "Voce": "category"}}}, http.StatusCreated)["id"]
+	csv := fmt.Sprintf("Data;Importo;Numero;N. ordine;Lavoro;Voce\n15/03/2026;50.000,00;F-1;PO-7;;\n16/03/2026;30.000,00;F-2;;%s;CONS\n17/03/2026;10,00;F-3;PO-99;;\n", e.key)
+	run := e.fin.do("POST", "/api/v1/finance/imports", map[string]any{"profile_id": profile, "file_name": "f.csv", "csv": csv}, http.StatusCreated)
+	if errs := run["errors"].([]any); len(errs) == 0 || !strings.Contains(errs[0].(map[string]any)["message"].(string), "PO-99") {
+		t.Fatalf("l'ordine che non c'è va detto: %v", run["errors"])
+	}
+	url := "/api/v1/finance/imports/" + run["id"].(string)
+	e.fin.do("POST", url+"/confirm", map[string]any{"csv": csv, "skip_errors": true}, http.StatusOK)
+	e.totals("dopo l'importazione", 8_000_000, 15_000_000)
+	e.fin.do("POST", url+"/rollback", nil, http.StatusOK)
+	e.totals("dopo l'annullo", 0, 20_000_000)
+}
+
+// Il quadro dell'esercizio: una riga per lavoro (richiesta e progetto insieme), chi è oltre il budget davanti, e ciò che
+// resta libero al netto di speso, ordinato, approvato da spendere e in approvazione.
+func TestYearMoneyByWork(t *testing.T) {
+	e := newOrderEnv(t, "ordw")
+	var reqID string
+	if err := e.d.Owner.QueryRow(context.Background(), `select id from elements where tenant_id = $1 and ref = $2`, e.tenantID, e.key).Scan(&reqID); err != nil {
+		t.Fatal(err)
+	}
+	p := e.admin.do("POST", "/api/v1/projects", map[string]any{"title": "Progetto app", "template": "mixed"}, http.StatusCreated)
+	if _, err := e.d.Owner.Exec(context.Background(), `insert into project_requests (tenant_id, project_id, request_id) values ($1, $2, $3)`, e.tenantID, p["id"], reqID); err != nil {
+		t.Fatal(err)
+	}
+	e.cost(map[string]any{"element": p["key"], "amount_cents": 3_000_000}, http.StatusCreated)
+	loose, _ := e.request("Ricerca di mercato")
+	e.cost(map[string]any{"element": loose, "amount_cents": 1_000_000}, http.StatusCreated)
+	y := e.fin.do("GET", "/api/v1/finance/works?fiscal_year="+e.fy, nil, http.StatusOK)
+	works := y["works"].([]any)
+	if len(works) != 2 {
+		t.Fatalf("lavori: %v", works)
+	}
+	first, second := works[0].(map[string]any), works[1].(map[string]any)
+	if first["element_key"] != loose || i64(first["left_cents"]) != -1_000_000 {
+		t.Fatalf("davanti la spesa senza budget: %v", first)
+	}
+	if second["element_key"] != p["key"] || second["budget_key"] != e.key || i64(second["approved_cents"]) != 33_000_000 || i64(second["spent_cents"]) != 3_000_000 ||
+		i64(second["ordered_cents"]) != 20_000_000 || i64(second["left_cents"]) != 10_000_000 {
+		t.Fatalf("richiesta e progetto su una riga: %v", second)
+	}
+	if i64(y["to_spend_cents"]) != 10_000_000 || i64(y["free_cents"]) != i64(y["envelope_cents"])-34_000_000 {
+		t.Fatalf("il quadro: %v", y)
+	}
+	empty, _ := e.request("Senza soldi")
+	one := e.fin.do("GET", "/api/v1/finance/works?fiscal_year="+e.fy+"&element="+empty, nil, http.StatusOK)["works"].([]any)
+	if len(one) != 1 || one[0].(map[string]any)["element_key"] != empty || i64(one[0].(map[string]any)["approved_cents"]) != 0 {
+		t.Fatalf("un lavoro ancora senza soldi: %v", one)
+	}
+	e.team.do("GET", "/api/v1/finance/works", nil, http.StatusForbidden)
+}

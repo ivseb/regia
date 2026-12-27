@@ -54,6 +54,18 @@ values (app_tenant(), $1, $2, 'root', $3, $4);
 -- name: AllocatedSum :one
 select coalesce(sum(amount_cents), 0)::bigint as total from budget_movements where allocation_id::text = $1;
 
+-- Budget approvati (non le previsioni) che attingono direttamente dal nodo, nei mesi del suo periodo.
+-- name: OwnApprovedSum :one
+select coalesce(sum(l.amount_cents
+	+ coalesce((select sum(t.amount_cents) from budget_transfers t where t.to_line_id = l.id and t.status = 'approved'), 0)
+	- coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'approved'), 0)), 0)::bigint as total
+from budget_allocations a
+join budget_periods p on p.tenant_id = a.tenant_id and p.id = a.period_id
+join budgets b on b.tenant_id = a.tenant_id and b.allocation_id = a.id and b.status = 'approved' and b.kind <> 'forecast'
+join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
+  and (l.period is null or (l.period >= date_trunc('month', p.start_date)::date and l.period <= p.end_date))
+where a.id = sqlc.arg(id)::uuid;
+
 -- name: DistributedSum :one
 select coalesce(sum(m.amount_cents), 0)::bigint as total from budget_movements m
 join budget_allocations c on c.tenant_id = m.tenant_id and c.id = m.allocation_id where c.parent_id::text = sqlc.arg(id)::text;
@@ -70,6 +82,16 @@ select (sqlc.arg(unit)::uuid in (select org_subtree(sqlc.arg(parent_unit)::uuid)
 -- name: AddAllocation :exec
 insert into budget_allocations (tenant_id, id, period_id, parent_id, kind, org_unit_id, element_id, nature, funding_source_id, cost_category_id, note, created_by)
 values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11);
+
+-- Il nodo tolto dall'albero per lo stesso destinatario, natura e fonte: chi lo riaggiunge ritrova la sua storia.
+-- name: ArchivedAllocation :one
+select id from budget_allocations
+where period_id = sqlc.arg(period_id) and parent_id = sqlc.arg(parent_id) and archived
+  and org_unit_id is not distinct from sqlc.narg(org_unit_id) and element_id is not distinct from sqlc.narg(element_id)
+  and nature is not distinct from sqlc.narg(nature) and funding_source_id is not distinct from sqlc.narg(funding_source_id);
+
+-- name: RestoreAllocation :exec
+update budget_allocations set archived = false, note = sqlc.arg(note), cost_category_id = sqlc.narg(cost_category_id) where id = sqlc.arg(id);
 
 -- name: AllocationHead :one
 select period_id, kind, parent_id from budget_allocations where id::text = $1;
@@ -99,5 +121,6 @@ update budget_allocations set
 	end_policy = case when sqlc.arg(set_end_policy)::boolean then sqlc.narg(end_policy)::text else end_policy end,
 	note = case when sqlc.arg(set_note)::boolean then sqlc.arg(note)::text else note end,
 	archived = case when sqlc.arg(set_archived)::boolean then sqlc.arg(archived)::boolean else archived end,
+	nature = case when sqlc.arg(set_nature)::boolean then sqlc.narg(nature)::text else nature end,
 	cost_category_id = case when sqlc.arg(set_cost_category)::boolean then sqlc.narg(cost_category_id)::uuid else cost_category_id end
 where id::text = sqlc.arg(id)::text;

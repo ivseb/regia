@@ -31,6 +31,7 @@ var importFields = map[string]string{
 	"category":      "categoria (codice o nome)",
 	"kind":          "tipo (consuntivo/impegnato)",
 	"source_ref":    "riferimento (numero del documento)",
+	"order":         "ordine da scalare (numero)",
 	"description":   "descrizione",
 	"supplier":      "fornitore",
 	"org_unit":      "centro di costo",
@@ -124,10 +125,10 @@ func (m *Mapping) validate(target string) error {
 				return engine.Required("mapping.columns", "manca la colonna per il campo %q", importFields[need])
 			}
 		}
-		if !seen["element"] && m.Defaults["element"] == "" {
+		if !seen["element"] && !seen["order"] && m.Defaults["element"] == "" {
 			return engine.Required("mapping.columns", "serve la colonna dell'elemento o un elemento di default")
 		}
-		if !seen["category"] && m.Defaults["category"] == "" {
+		if !seen["category"] && !seen["order"] && m.Defaults["category"] == "" {
 			return engine.Required("mapping.columns", "serve la colonna della categoria o una categoria di default")
 		}
 	}
@@ -174,7 +175,8 @@ func (s *Service) analyze(ctx context.Context, tx pgx.Tx, actor engine.Actor, m 
 		units[strings.ToLower(u.Name)] = u.ID
 	}
 	ci := &costImport{s: s, ctx: ctx, tx: tx, actor: actor, m: m, base: base, cats: cats, units: units,
-		elements: map[string]*engine.Element{}, fx: map[string]string{}, refs: map[string]bool{}, layout: dateLayouts[m.DateFormat]}
+		elements: map[string]*engine.Element{}, fx: map[string]string{}, refs: map[string]bool{},
+		orders: map[string][]structuresql.OrdersByRefRow{}, layout: dateLayouts[m.DateFormat]}
 	a := &analysis{}
 	err = sh.each(a, func(line int, get func(f string) string, fail func(field, msg string)) error {
 		return ci.row(a, line, get, fail)
@@ -210,6 +212,7 @@ type costImport struct {
 	elements map[string]*engine.Element
 	fx       map[string]string // valuta|data → errore o ""
 	refs     map[string]bool
+	orders   map[string][]structuresql.OrdersByRefRow // numero → ordini con quel numero
 	layout   string
 }
 
@@ -217,9 +220,15 @@ type costImport struct {
 func (ci *costImport) row(a *analysis, line int, get func(f string) string, fail func(field, msg string)) error {
 	var p parsedRow
 	p.Row = line
-	ok := true
-	// Elemento
+	order, ok, err := ci.order(&p, get, fail)
+	if err != nil {
+		return err
+	}
+	// Elemento: quello della colonna, o quello dell'ordine che la riga scala.
 	key := strings.ToUpper(get("element"))
+	if key == "" && order != nil {
+		key = order.ElementID
+	}
 	el, seen := ci.elements[key]
 	if !seen {
 		if e, err := ci.s.eng.Get(ci.ctx, ci.tx, ci.actor, key); err == nil {
@@ -232,10 +241,13 @@ func (ci *costImport) row(a *analysis, line int, get func(f string) string, fail
 	if el == nil {
 		fail("element", fmt.Sprintf("elemento %q inesistente o non visibile", key))
 		ok = false
+	} else if order != nil && el.ID != order.ElementID {
+		fail("order", fmt.Sprintf("l'ordine %q non è di %s", get("order"), el.Key))
+		ok = false
 	} else {
 		p.elementID, p.ElementKey = el.ID, el.Key
 	}
-	rowOK, err := ci.rowValues(&p, get, fail)
+	rowOK, err := ci.rowValues(&p, order, get, fail)
 	if err != nil {
 		return err
 	}
@@ -275,9 +287,47 @@ func (ci *costImport) row(a *analysis, line int, get func(f string) string, fail
 	return nil
 }
 
+// order trova l'ordine indicato dalla riga; nullo se la riga non ne indica. Con lo stesso numero usato da più fornitori
+// decide il fornitore della riga. false se l'ordine non si può scalare: l'errore della riga è già segnalato.
+func (ci *costImport) order(p *parsedRow, get func(f string) string, fail func(field, msg string)) (*structuresql.OrdersByRefRow, bool, error) {
+	ref := get("order")
+	if ref == "" {
+		return nil, true, nil
+	}
+	found, seen := ci.orders[ref]
+	if !seen {
+		var err error
+		if found, err = structuresql.New(ci.tx).OrdersByRef(ci.ctx, ref); err != nil {
+			return nil, false, err
+		}
+		ci.orders[ref] = found
+	}
+	match := found
+	if supplier := get("supplier"); len(found) > 1 && supplier != "" {
+		match = nil
+		for _, o := range found {
+			if strings.EqualFold(sqlval.Deref(o.Supplier), supplier) {
+				match = append(match, o)
+			}
+		}
+	}
+	switch {
+	case len(match) == 0:
+		fail("order", fmt.Sprintf("ordine %q non trovato: registralo o importalo prima delle sue fatture", ref))
+	case len(match) > 1:
+		fail("order", fmt.Sprintf("più ordini hanno il numero %q: indica il fornitore", ref))
+	case match[0].OrderClosed:
+		fail("order", fmt.Sprintf("l'ordine %q è chiuso", ref))
+	default:
+		p.orderID, p.OrderRef = match[0].ID, ref
+		return &match[0], true, nil
+	}
+	return nil, false, nil
+}
+
 // rowValues legge e controlla data, importo, valuta, categoria, tipo, centro di costo, capitalizzabile, descrizione e
 // fornitore; false se qualche valore non va.
-func (ci *costImport) rowValues(p *parsedRow, get func(f string) string, fail func(field, msg string)) (bool, error) {
+func (ci *costImport) rowValues(p *parsedRow, order *structuresql.OrdersByRefRow, get func(f string) string, fail func(field, msg string)) (bool, error) {
 	ok := true
 	// Data
 	if d, err := time.Parse(ci.layout, get("entry_date")); err != nil {
@@ -309,6 +359,8 @@ func (ci *costImport) rowValues(p *parsedRow, get func(f string) string, fail fu
 	// Categoria
 	if c, found := ci.cats[strings.ToLower(get("category"))]; found {
 		p.categoryID, p.Category = c[0], c[1]
+	} else if order != nil && get("category") == "" {
+		p.categoryID, p.Category = order.CostCategoryID, order.Category
 	} else {
 		fail("category", fmt.Sprintf("categoria %q inesistente", get("category")))
 		ok = false
@@ -323,6 +375,13 @@ func (ci *costImport) rowValues(p *parsedRow, get func(f string) string, fail fu
 		fail("kind", fmt.Sprintf("tipo %q non riconosciuto (consuntivo o impegnato)", get("kind")))
 		ok = false
 	}
+	if order != nil && p.Kind == "committed" {
+		fail("order", "solo una fattura o una spesa può scalare un ordine")
+		ok = false
+	}
+	if order != nil {
+		p.orgUnitID, p.supplier, p.capitalizable = order.OrgUnitID, order.Supplier, order.Capitalizable
+	}
 	if u := get("org_unit"); u != "" {
 		if id, found := ci.units[strings.ToLower(u)]; found {
 			p.orgUnitID = &id
@@ -332,7 +391,9 @@ func (ci *costImport) rowValues(p *parsedRow, get func(f string) string, fail fu
 		}
 	}
 	switch strings.ToLower(get("capitalizable")) {
-	case "", "no", "n", "false", "0":
+	case "":
+	case "no", "n", "false", "0":
+		p.capitalizable = false
 	case "si", "sì", "s", "yes", "y", "true", "1":
 		p.capitalizable = true
 	default:

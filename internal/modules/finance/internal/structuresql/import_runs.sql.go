@@ -126,13 +126,13 @@ func (q *Queries) GetRun(ctx context.Context, id string) ([]GetRunRow, error) {
 
 const insertImportedCosts = `-- name: InsertImportedCosts :execrows
 insert into cost_entries (tenant_id, id, element_id, cost_category_id, org_unit_id, source, source_ref, entry_date, kind,
-	amount_cents, currency, amount_base_cents, fx_rate, capitalizable, description, supplier, import_run_id, created_by)
-select app_tenant(), gen_random_uuid(), e, c, case when un then null else u::uuid end, 'import', r, d, k, a, cur, b, x::numeric, cap, de, case when sn then null else su end, $1::uuid, $2::uuid
+	amount_cents, currency, amount_base_cents, fx_rate, capitalizable, description, supplier, import_run_id, created_by, order_id)
+select app_tenant(), gen_random_uuid(), e, c, case when un then null else u::uuid end, 'import', r, d, k, a, cur, b, x::numeric, cap, de, case when sn then null else su end, $1::uuid, $2::uuid, nullif(o, '')::uuid
 from unnest($3::uuid[], $4::uuid[], $5::text[], $6::bool[], $7::text[], $8::date[],
             $9::text[], $10::bigint[], $11::text[], $12::bigint[], $13::text[],
-            $14::bool[], $15::text[], $16::text[], $17::bool[])
-     as t(e, c, u, un, r, d, k, a, cur, b, x, cap, de, su, sn)
-on conflict (tenant_id, source, source_ref) where source_ref is not null and source <> 'work_log' do nothing
+            $14::bool[], $15::text[], $16::text[], $17::bool[], $18::text[])
+     as t(e, c, u, un, r, d, k, a, cur, b, x, cap, de, su, sn, o)
+on conflict (tenant_id, source_ref) where source = 'import' and source_ref is not null do nothing
 `
 
 type InsertImportedCostsParams struct {
@@ -153,6 +153,7 @@ type InsertImportedCostsParams struct {
 	Descriptions  []string
 	Suppliers     []string
 	SupplierNulls []bool
+	Orders        []string
 }
 
 func (q *Queries) InsertImportedCosts(ctx context.Context, arg InsertImportedCostsParams) (int64, error) {
@@ -174,6 +175,7 @@ func (q *Queries) InsertImportedCosts(ctx context.Context, arg InsertImportedCos
 		arg.Descriptions,
 		arg.Suppliers,
 		arg.SupplierNulls,
+		arg.Orders,
 	)
 	if err != nil {
 		return 0, err

@@ -161,7 +161,7 @@ func (cp *closurePlanner) ownCommitted(n *Node, l *ClosureLine, kidsCommitted in
 	}
 	if n.Kind == "element" {
 		own = n.CommittedCents
-		if open := n.OrdersCents - n.SpentCents; open > 0 {
+		if open := n.OrdersCents; open > 0 {
 			l.Warnings = append(l.Warnings, fmt.Sprintf("ordini aperti per %s", money(open)))
 			cp.pv.OpenCommitment++
 		}

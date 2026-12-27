@@ -72,6 +72,17 @@ export default {
   "errors.validation.demand.period_from_plan":
     "The request's dates come from the plan of its impacts: move them from the plan.",
   "errors.validation.finance.allocation_negative": "The allocation of “{label}” can't go negative.",
+  "errors.validation.finance.approved_exceeded":
+    "“{label}” already has {approved} approved for requests and projects: {missing} would be missing.",
+  "errors.validation.finance.over_threshold":
+    "Once the budget is assigned, you can take away at most {threshold} at a time. To move more, use “Bring more money here” in the area that receives it: whoever approves moves decides.",
+  "errors.validation.finance.budget_area_all_divided":
+    "“{label}” has already split its whole budget among its departments. For {budget}, choose the department that pays, or leave some of it unsplit.",
+  "errors.validation.finance.order_not_found": "This order no longer exists.",
+  "errors.validation.finance.order_closed": "The order is closed: reopen it before recording more invoices.",
+  "errors.validation.finance.order_only_invoices": "Only an invoice or an expense can draw on an order.",
+  "errors.validation.finance.order_has_invoices": "This order already has invoices: the work it pays for can't change.",
+  "errors.validation.finance.cost_from_hours": "This cost comes from hours: change it there.",
   "errors.validation.finance.amount_not_positive": "The amount must be positive.",
   "errors.validation.approval.no_conditions":
     "This approval cannot have conditions: approve it, or reject it and say why.",
@@ -164,8 +175,6 @@ export default {
   "errors.validation.finance.targets_too_many": "At most 300 recipients at a time.",
   "errors.validation.finance.threshold_not_positive":
     "The threshold must be positive. To remove it, use the dedicated action.",
-  "errors.validation.finance.transfer_ancestor":
-    "A node and the nodes below it can't exchange money by transfer. Use an allocation instead.",
   "errors.validation.finance.transfer_available":
     "“{label}” has {amount} available (reserve and remainder, minus pending transfers).",
   "errors.validation.finance.transfer_insufficient": "Not enough available on the source line ({available}).",
@@ -179,7 +188,6 @@ export default {
   "errors.validation.finance.transfer_nodes_same_period": "The nodes must belong to the same period.",
   "errors.validation.finance.transfer_only_approved_lines":
     "You can only transfer between lines of current approved budgets.",
-  "errors.validation.finance.transfer_root": "The root can't be transferred.",
   "errors.validation.finance.unit_archived": "The unit is archived.",
   "errors.validation.finance.unit_has_children": "Archive the units below it first. There are {n}.",
   "errors.validation.finance.unit_is_supplier":

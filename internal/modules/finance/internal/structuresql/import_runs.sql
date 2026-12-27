@@ -39,13 +39,13 @@ delete from work_logs where import_run_id = $1;
 
 -- name: InsertImportedCosts :execrows
 insert into cost_entries (tenant_id, id, element_id, cost_category_id, org_unit_id, source, source_ref, entry_date, kind,
-	amount_cents, currency, amount_base_cents, fx_rate, capitalizable, description, supplier, import_run_id, created_by)
-select app_tenant(), gen_random_uuid(), e, c, case when un then null else u::uuid end, 'import', r, d, k, a, cur, b, x::numeric, cap, de, case when sn then null else su end, sqlc.arg(run_id)::uuid, sqlc.narg(created_by)::uuid
+	amount_cents, currency, amount_base_cents, fx_rate, capitalizable, description, supplier, import_run_id, created_by, order_id)
+select app_tenant(), gen_random_uuid(), e, c, case when un then null else u::uuid end, 'import', r, d, k, a, cur, b, x::numeric, cap, de, case when sn then null else su end, sqlc.arg(run_id)::uuid, sqlc.narg(created_by)::uuid, nullif(o, '')::uuid
 from unnest(sqlc.arg(elements)::uuid[], sqlc.arg(categories)::uuid[], sqlc.arg(units)::text[], sqlc.arg(unit_nulls)::bool[], sqlc.arg(refs)::text[], sqlc.arg(dates)::date[],
             sqlc.arg(kinds)::text[], sqlc.arg(amounts)::bigint[], sqlc.arg(currencies)::text[], sqlc.arg(bases)::bigint[], sqlc.arg(rates)::text[],
-            sqlc.arg(caps)::bool[], sqlc.arg(descriptions)::text[], sqlc.arg(suppliers)::text[], sqlc.arg(supplier_nulls)::bool[])
-     as t(e, c, u, un, r, d, k, a, cur, b, x, cap, de, su, sn)
-on conflict (tenant_id, source, source_ref) where source_ref is not null and source <> 'work_log' do nothing;
+            sqlc.arg(caps)::bool[], sqlc.arg(descriptions)::text[], sqlc.arg(suppliers)::text[], sqlc.arg(supplier_nulls)::bool[], sqlc.arg(orders)::text[])
+     as t(e, c, u, un, r, d, k, a, cur, b, x, cap, de, su, sn, o)
+on conflict (tenant_id, source_ref) where source = 'import' and source_ref is not null do nothing;
 
 -- name: InsertImportedHours :many
 insert into work_logs (tenant_id, id, element_id, member_id, work_date, minutes, role_key, activity_type, capitalizable,

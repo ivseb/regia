@@ -264,16 +264,14 @@ func (s *Service) checkTransferNodes(ctx context.Context, tx pgx.Tx, a engine.Ac
 	if from == nil || to == nil {
 		return nil, engine.InvalidCode("validation.finance.transfer_nodes_not_visible", "to_allocation_id", "i due nodi devono essere visibili a chi chiede il trasferimento: per spostare denaro tra aree diverse lo chiede la finanza")
 	}
-	if from.Kind == "root" || to.Kind == "root" {
-		return nil, engine.InvalidCode("validation.finance.transfer_root", "from_allocation_id", "la radice non si trasferisce")
-	}
 	fromChain, toChain := ancestors(from, byID), ancestors(to, byID)
 	lca := commonNode(fromChain, toChain)
 	if lca == nil {
 		return nil, engine.InvalidCode("validation.finance.transfer_no_common_node", "to_allocation_id", "i nodi non hanno un nodo in comune")
 	}
-	if lca.ID == from.ID || lca.ID == to.ID {
-		return nil, engine.InvalidCode("validation.finance.transfer_ancestor", "to_allocation_id", "un nodo e quelli sotto di lui non si scambiano denaro con un trasferimento: usa la ripartizione")
+	// Da o verso un nodo superiore si muove ciò che non è ancora diviso: la radice è la parte non assegnata dell'anno.
+	if (from.Kind == "root" || to.Kind == "root") && !sc.finance {
+		return nil, engine.ErrForbidden
 	}
 	if !sc.finance {
 		managed := false
@@ -291,6 +289,13 @@ func (s *Service) checkTransferNodes(ctx context.Context, tx pgx.Tx, a engine.Ac
 		return nil, err
 	}
 	avail := min(from.ReserveCents, from.ResidualCents) - pending
+	if from.Kind == "root" {
+		un, err := s.unassignedInPeriod(ctx, tx, p.FiscalYearID, p.start, p.end)
+		if err != nil {
+			return nil, err
+		}
+		avail -= un // i budget approvati senza area pesano su ciò che non è assegnato
+	}
 	if in.AmountCents > avail {
 		return nil, engine.InvalidParams("validation.finance.transfer_available", "amount_cents", map[string]any{"label": from.Label, "amount": money(max(avail, 0))}, "«%s» ha disponibili %s (riserva e residuo, meno i trasferimenti in attesa)", from.Label, money(max(avail, 0)))
 	}
@@ -470,7 +475,7 @@ func (s *Service) writeTransferMoves(ctx context.Context, tx pgx.Tx, a engine.Ac
 	if err := s.verify(ctx, tx, touched...); err != nil {
 		return err
 	}
-	return nil
+	return s.checkPromised(ctx, tx, fromID)
 }
 
 // closeAllocTransfer applica l'esito di una richiesta di approvazione di un trasferimento di

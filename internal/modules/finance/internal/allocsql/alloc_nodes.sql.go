@@ -21,6 +21,108 @@ func (q *Queries) AllocationPeriodID(ctx context.Context, id string) (string, er
 	return period_id, err
 }
 
+const areaWorkSpent = `-- name: AreaWorkSpent :many
+with works as (
+  select distinct (select min(w.id::text)::uuid from finance_work(b.element_id) w(id)) as work
+  from budget_allocations a
+  join budgets b on b.tenant_id = a.tenant_id and b.allocation_id = a.id and b.status = 'approved' and b.kind <> 'forecast'
+  where a.period_id = $3 and a.kind <> 'element'
+), family as (
+  select distinct on (f.id) w.work, f.id as element_id
+  from works w join lateral finance_work(w.work) m(id) on true join lateral finance_family(m.id) f(id) on true
+  where not exists (select 1 from budget_allocations a join lateral finance_family(a.element_id) o(id) on true
+    where a.period_id = $3 and a.kind = 'element' and o.id = f.id)
+  order by f.id, (f.id = m.id) desc, w.work
+)
+select f.work::text as work, coalesce(sum(r.amount_base_cents) filter (where r.kind = 'actual'), 0)::bigint as spent_cents,
+       coalesce(sum(r.amount_base_cents) filter (where r.kind = 'committed'), 0)::bigint as orders_cents
+from family f
+join cost_rollups r on r.element_id = f.element_id and r.period >= date_trunc('month', $1::date)::date and r.period <= $2::date
+group by f.work
+`
+
+type AreaWorkSpentParams struct {
+	PeriodStart time.Time
+	PeriodEnd   time.Time
+	PeriodID    string
+}
+
+type AreaWorkSpentRow struct {
+	Work        string
+	SpentCents  int64
+	OrdersCents int64
+}
+
+// Speso e ordini dei lavori che attingono da un'area. La richiesta e il suo progetto sono un lavoro solo (finance_work),
+// con il nome del primo id: ogni costo si conta una volta, e mai se sta già nel nodo di una richiesta o di un progetto.
+func (q *Queries) AreaWorkSpent(ctx context.Context, arg AreaWorkSpentParams) ([]AreaWorkSpentRow, error) {
+	rows, err := q.db.Query(ctx, areaWorkSpent, arg.PeriodStart, arg.PeriodEnd, arg.PeriodID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AreaWorkSpentRow{}
+	for rows.Next() {
+		var i AreaWorkSpentRow
+		if err := rows.Scan(&i.Work, &i.SpentCents, &i.OrdersCents); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const elementNodeSpent = `-- name: ElementNodeSpent :many
+select a.id as node, a.element_id::text as work, coalesce(sum(r.amount_base_cents) filter (where r.kind = 'actual'), 0)::bigint as spent_cents,
+       coalesce(sum(r.amount_base_cents) filter (where r.kind = 'committed'), 0)::bigint as orders_cents
+from budget_allocations a
+join lateral finance_family(a.element_id) f(id) on true
+join cost_rollups r on r.element_id = f.id and r.period >= date_trunc('month', $1::date)::date and r.period <= $2::date
+where a.period_id = $3 and a.kind = 'element' group by a.id, a.element_id
+`
+
+type ElementNodeSpentParams struct {
+	PeriodStart time.Time
+	PeriodEnd   time.Time
+	PeriodID    string
+}
+
+type ElementNodeSpentRow struct {
+	Node        string
+	Work        string
+	SpentCents  int64
+	OrdersCents int64
+}
+
+// Speso e ordini ancora da fatturare dei nodi di una richiesta o di un progetto: contano la sua famiglia.
+func (q *Queries) ElementNodeSpent(ctx context.Context, arg ElementNodeSpentParams) ([]ElementNodeSpentRow, error) {
+	rows, err := q.db.Query(ctx, elementNodeSpent, arg.PeriodStart, arg.PeriodEnd, arg.PeriodID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ElementNodeSpentRow{}
+	for rows.Next() {
+		var i ElementNodeSpentRow
+		if err := rows.Scan(
+			&i.Node,
+			&i.Work,
+			&i.SpentCents,
+			&i.OrdersCents,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const loadNodes = `-- name: LoadNodes :many
 select a.id, a.period_id, a.parent_id, a.kind, a.org_unit_id, a.element_id,
        coalesce(u.name, case when (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id) or conf_shared_ok(e.shared_read, conf_viewer())) then nullif(coalesce(e.ref, '') || ' ' || coalesce(e.title, ''), ' ') else $1::text end, a.name, '')::text as label, (not coalesce((e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id) or conf_shared_ok(e.shared_read, conf_viewer())), false))::boolean as restricted,
@@ -185,7 +287,7 @@ func (q *Queries) NodeBudgets(ctx context.Context, arg NodeBudgetsParams) ([]Nod
 }
 
 const nodeLinkedBudgets = `-- name: NodeLinkedBudgets :many
-select b.allocation_id,
+select b.allocation_id, case when a.kind = 'element' then a.element_id::text else (select min(w.id::text) from finance_work(b.element_id) w(id)) end::text as work,
        coalesce(sum((l.amount_cents
 	+ coalesce((select sum(t.amount_cents) from budget_transfers t where t.to_line_id = l.id and t.status = 'approved'), 0)
 	- coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'approved'), 0))) filter (where b.kind <> 'forecast'), 0)::bigint as approved_cents,
@@ -193,9 +295,10 @@ select b.allocation_id,
 	+ coalesce((select sum(t.amount_cents) from budget_transfers t where t.to_line_id = l.id and t.status = 'approved'), 0)
 	- coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'approved'), 0))) filter (where b.kind = 'forecast'), 0)::bigint as forecast_cents
 from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
-where b.allocation_id in (select id from budget_allocations where period_id = $1) and b.status = 'approved'
+join budget_allocations a on a.tenant_id = b.tenant_id and a.id = b.allocation_id
+where a.period_id = $1 and b.status = 'approved'
   and (l.period is null or (l.period >= date_trunc('month', $2::date)::date and l.period <= $3::date))
-group by b.allocation_id
+group by b.allocation_id, a.kind, a.element_id, b.element_id
 `
 
 type NodeLinkedBudgetsParams struct {
@@ -206,6 +309,7 @@ type NodeLinkedBudgetsParams struct {
 
 type NodeLinkedBudgetsRow struct {
 	AllocationID  *string
+	Work          string
 	ApprovedCents int64
 	ForecastCents int64
 }
@@ -219,7 +323,12 @@ func (q *Queries) NodeLinkedBudgets(ctx context.Context, arg NodeLinkedBudgetsPa
 	items := []NodeLinkedBudgetsRow{}
 	for rows.Next() {
 		var i NodeLinkedBudgetsRow
-		if err := rows.Scan(&i.AllocationID, &i.ApprovedCents, &i.ForecastCents); err != nil {
+		if err := rows.Scan(
+			&i.AllocationID,
+			&i.Work,
+			&i.ApprovedCents,
+			&i.ForecastCents,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -259,47 +368,6 @@ func (q *Queries) NodePendingBudgets(ctx context.Context, arg NodePendingBudgets
 	for rows.Next() {
 		var i NodePendingBudgetsRow
 		if err := rows.Scan(&i.AllocationID, &i.PendingCents); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const nodeSpent = `-- name: NodeSpent :many
-select a.id, coalesce(sum(r.amount_base_cents) filter (where r.kind = 'actual'), 0)::bigint as spent_cents,
-       coalesce(sum(r.amount_base_cents) filter (where r.kind = 'committed'), 0)::bigint as orders_cents
-from budget_allocations a
-join lateral finance_family(a.element_id) f(id) on true
-join cost_rollups r on r.element_id = f.id and r.period >= date_trunc('month', $1::date)::date and r.period <= $2::date
-where a.period_id = $3 and a.kind = 'element' group by a.id
-`
-
-type NodeSpentParams struct {
-	PeriodStart time.Time
-	PeriodEnd   time.Time
-	PeriodID    string
-}
-
-type NodeSpentRow struct {
-	ID          string
-	SpentCents  int64
-	OrdersCents int64
-}
-
-func (q *Queries) NodeSpent(ctx context.Context, arg NodeSpentParams) ([]NodeSpentRow, error) {
-	rows, err := q.db.Query(ctx, nodeSpent, arg.PeriodStart, arg.PeriodEnd, arg.PeriodID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []NodeSpentRow{}
-	for rows.Next() {
-		var i NodeSpentRow
-		if err := rows.Scan(&i.ID, &i.SpentCents, &i.OrdersCents); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -961,6 +961,10 @@
               "null"
             ]
           },
+          "invoiced_base_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
           "kind": {
             "type": "string"
           },
@@ -972,6 +976,31 @@
           },
           "nature": {
             "type": "string"
+          },
+          "open_base_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "order_closed": {
+            "type": "boolean"
+          },
+          "order_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "order_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "order_supplier": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "org_unit": {
             "type": [
@@ -1016,9 +1045,15 @@
           "hours",
           "id",
           "import_run_id",
+          "invoiced_base_cents",
           "kind",
           "member",
           "nature",
+          "open_base_cents",
+          "order_closed",
+          "order_id",
+          "order_ref",
+          "order_supplier",
           "org_unit",
           "source",
           "source_ref",
@@ -1053,6 +1088,12 @@
           "kind": {
             "type": "string"
           },
+          "order_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "org_unit_id": {
             "type": [
               "string",
@@ -1084,6 +1125,7 @@
           "element",
           "entry_date",
           "kind",
+          "order_id",
           "org_unit_id",
           "source",
           "source_ref",
@@ -2001,6 +2043,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "approved_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
           "archived": {
             "type": "boolean"
           },
@@ -2131,6 +2177,7 @@
         },
         "required": [
           "allocated_cents",
+          "approved_cents",
           "archived",
           "can_allocate",
           "can_edit",
@@ -2289,6 +2336,12 @@
               "null"
             ]
           },
+          "nature": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "note": {
             "type": [
               "string",
@@ -2300,6 +2353,7 @@
           "archived",
           "cost_category_id",
           "end_policy",
+          "nature",
           "note"
         ],
         "type": "object"
@@ -2755,6 +2809,9 @@
           "minutes": {
             "format": "int64",
             "type": "integer"
+          },
+          "order_ref": {
+            "type": "string"
           },
           "person": {
             "type": "string"
@@ -4524,6 +4581,17 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "orderClosedInput": {
+        "properties": {
+          "closed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "closed"
         ],
         "type": "object"
       },
@@ -7724,6 +7792,14 @@
           },
           {
             "in": "query",
+            "name": "orders",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "q",
             "required": false,
             "schema": {
@@ -7741,6 +7817,14 @@
           {
             "in": "query",
             "name": "to",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "view",
             "required": false,
             "schema": {
               "type": "string"
@@ -7943,6 +8027,206 @@
           }
         },
         "summary": "Elimina una voce di costo",
+        "tags": [
+          "finance"
+        ]
+      },
+      "put": {
+        "operationId": "finance_updateCost",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CostInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CostEntry"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Corregge una voce di costo",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/finance/costs/{id}/closed": {
+      "put": {
+        "operationId": "finance_setOrderClosed",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/orderClosedInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CostEntry"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Chiude un ordine che non riceverà altre fatture, o lo riapre",
         "tags": [
           "finance"
         ]

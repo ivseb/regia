@@ -71,6 +71,10 @@ func (s *Service) commitCheck(ctx context.Context, tx pgx.Tx, budgetID, allocID 
 		if forecast {
 			return nil // la previsione non impegna
 		}
+		if mine > 0 && distributed > 0 && allocated-others <= 0 {
+			return engine.InvalidParams("validation.finance.budget_area_all_divided", "allocation_id", errParams("label", label, "budget", money(mine)),
+				"«%s» ha già diviso tutto il suo budget tra i suoi reparti: per %s scegli il reparto che paga, oppure lascia qualcosa non diviso", label, money(mine))
+		}
 		if others+mine > allocated {
 			return engine.InvalidParams("validation.finance.budget_exceeds_allocation", "allocation_id", map[string]any{"budget": money(mine), "label": label, "available": money(max(allocated-others, 0)), "allocated": money(allocated)}, "il budget (%s) supera lo stanziamento di «%s»: disponibili %s su %s",
 				money(mine), label, money(max(allocated-others, 0)), money(allocated))

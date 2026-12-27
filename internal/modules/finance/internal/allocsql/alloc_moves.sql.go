@@ -190,6 +190,37 @@ func (q *Queries) AllocationUsage(ctx context.Context, id string) (AllocationUsa
 	return i, err
 }
 
+const archivedAllocation = `-- name: ArchivedAllocation :one
+select id from budget_allocations
+where period_id = $1 and parent_id = $2 and archived
+  and org_unit_id is not distinct from $3 and element_id is not distinct from $4
+  and nature is not distinct from $5 and funding_source_id is not distinct from $6
+`
+
+type ArchivedAllocationParams struct {
+	PeriodID        string
+	ParentID        *string
+	OrgUnitID       *string
+	ElementID       *string
+	Nature          *string
+	FundingSourceID *string
+}
+
+// Il nodo tolto dall'albero per lo stesso destinatario, natura e fonte: chi lo riaggiunge ritrova la sua storia.
+func (q *Queries) ArchivedAllocation(ctx context.Context, arg ArchivedAllocationParams) (string, error) {
+	row := q.db.QueryRow(ctx, archivedAllocation,
+		arg.PeriodID,
+		arg.ParentID,
+		arg.OrgUnitID,
+		arg.ElementID,
+		arg.Nature,
+		arg.FundingSourceID,
+	)
+	var id string
+	err := row.Scan(&id)
+	return id, err
+}
+
 const distributedSum = `-- name: DistributedSum :one
 select coalesce(sum(m.amount_cents), 0)::bigint as total from budget_movements m
 join budget_allocations c on c.tenant_id = m.tenant_id and c.id = m.allocation_id where c.parent_id::text = $1::text
@@ -312,13 +343,34 @@ func (q *Queries) OrgUnitBelow(ctx context.Context, arg OrgUnitBelowParams) (boo
 	return below, err
 }
 
+const ownApprovedSum = `-- name: OwnApprovedSum :one
+select coalesce(sum(l.amount_cents
+	+ coalesce((select sum(t.amount_cents) from budget_transfers t where t.to_line_id = l.id and t.status = 'approved'), 0)
+	- coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'approved'), 0)), 0)::bigint as total
+from budget_allocations a
+join budget_periods p on p.tenant_id = a.tenant_id and p.id = a.period_id
+join budgets b on b.tenant_id = a.tenant_id and b.allocation_id = a.id and b.status = 'approved' and b.kind <> 'forecast'
+join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
+  and (l.period is null or (l.period >= date_trunc('month', p.start_date)::date and l.period <= p.end_date))
+where a.id = $1::uuid
+`
+
+// Budget approvati (non le previsioni) che attingono direttamente dal nodo, nei mesi del suo periodo.
+func (q *Queries) OwnApprovedSum(ctx context.Context, id string) (int64, error) {
+	row := q.db.QueryRow(ctx, ownApprovedSum, id)
+	var total int64
+	err := row.Scan(&total)
+	return total, err
+}
+
 const patchAllocation = `-- name: PatchAllocation :exec
 update budget_allocations set
 	end_policy = case when $1::boolean then $2::text else end_policy end,
 	note = case when $3::boolean then $4::text else note end,
 	archived = case when $5::boolean then $6::boolean else archived end,
-	cost_category_id = case when $7::boolean then $8::uuid else cost_category_id end
-where id::text = $9::text
+	nature = case when $7::boolean then $8::text else nature end,
+	cost_category_id = case when $9::boolean then $10::uuid else cost_category_id end
+where id::text = $11::text
 `
 
 type PatchAllocationParams struct {
@@ -328,6 +380,8 @@ type PatchAllocationParams struct {
 	Note            string
 	SetArchived     bool
 	Archived        bool
+	SetNature       bool
+	Nature          *string
 	SetCostCategory bool
 	CostCategoryID  *string
 	ID              string
@@ -343,10 +397,27 @@ func (q *Queries) PatchAllocation(ctx context.Context, arg PatchAllocationParams
 		arg.Note,
 		arg.SetArchived,
 		arg.Archived,
+		arg.SetNature,
+		arg.Nature,
 		arg.SetCostCategory,
 		arg.CostCategoryID,
 		arg.ID,
 	)
+	return err
+}
+
+const restoreAllocation = `-- name: RestoreAllocation :exec
+update budget_allocations set archived = false, note = $1, cost_category_id = $2 where id = $3
+`
+
+type RestoreAllocationParams struct {
+	Note           string
+	CostCategoryID *string
+	ID             string
+}
+
+func (q *Queries) RestoreAllocation(ctx context.Context, arg RestoreAllocationParams) error {
+	_, err := q.db.Exec(ctx, restoreAllocation, arg.Note, arg.CostCategoryID, arg.ID)
 	return err
 }
 

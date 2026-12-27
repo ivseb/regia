@@ -3,6 +3,7 @@ package finance
 import (
 	"net/http"
 	"strconv"
+	"strings"
 
 	pgx "github.com/jackc/pgx/v5"
 
@@ -44,8 +45,11 @@ func (s *Server) financeRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/finance/transfers", fr(s.createTransfer))
 	mux.HandleFunc("POST /api/v1/finance/transfers/preview", fr(s.previewTransfer))
 
+	mux.HandleFunc("GET /api/v1/finance/works", fr(s.listWorks))
 	mux.HandleFunc("GET /api/v1/finance/costs", fr(s.listCosts))
 	mux.HandleFunc("POST /api/v1/finance/costs", fr(s.createCost))
+	mux.HandleFunc("PUT /api/v1/finance/costs/{id}", fr(s.updateCost))
+	mux.HandleFunc("PUT /api/v1/finance/costs/{id}/closed", fr(s.setOrderClosed))
 	mux.HandleFunc("DELETE /api/v1/finance/costs/{id}", fr(s.deleteCost))
 	mux.HandleFunc("GET /api/v1/finance/work-logs", fr(s.listWorkLogs))
 	mux.HandleFunc("POST /api/v1/finance/work-logs", fr(s.createWorkLog))
@@ -354,9 +358,20 @@ func (s *Server) listCosts(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	q := r.URL.Query()
 	limit, _ := strconv.Atoi(q.Get("limit"))
 	f := finance.CostFilter{Element: q.Get("element"), CategoryID: q.Get("category"), Kind: q.Get("kind"), Source: q.Get("source"),
-		From: q.Get("from"), To: q.Get("to"), Text: q.Get("q"), Cursor: q.Get("cursor"), Limit: limit}
+		From: q.Get("from"), To: q.Get("to"), Text: q.Get("q"), Cursor: q.Get("cursor"), Limit: limit, View: q.Get("view")}
+	if v := q.Get("orders"); v != "" {
+		f.OrderIDs = strings.Split(v, ",")
+	}
 	financeJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*finance.CostPage, error) {
 		return s.Finance.Costs(r.Context(), tx, shared.ActorOf(r, p), f)
+	})
+}
+
+// listWorks restituisce i soldi dell'esercizio (?fiscal_year=, quello di oggi se manca) e di ogni lavoro; con ?element= solo il suo.
+func (s *Server) listWorks(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	q := r.URL.Query()
+	financeJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*finance.YearMoney, error) {
+		return s.Finance.YearMoneyOf(r.Context(), tx, shared.ActorOf(r, p), q.Get("fiscal_year"), q.Get("element"))
 	})
 }
 
@@ -368,6 +383,33 @@ func (s *Server) createCost(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	}
 	financeJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (*finance.CostEntry, error) {
 		return s.Finance.CreateCost(r.Context(), tx, shared.ActorOf(r, p), in)
+	})
+}
+
+// updateCost corregge una voce di costo.
+func (s *Server) updateCost(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in finance.CostInput
+	if !shared.DecodeJSON(w, r, &in) {
+		return
+	}
+	financeJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*finance.CostEntry, error) {
+		return s.Finance.UpdateCost(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), in)
+	})
+}
+
+// orderClosedInput chiude o riapre un ordine.
+type orderClosedInput struct {
+	Closed bool `json:"closed"`
+}
+
+// setOrderClosed chiude un ordine che non riceverà altre fatture, o lo riapre.
+func (s *Server) setOrderClosed(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in orderClosedInput
+	if !shared.DecodeJSON(w, r, &in) {
+		return
+	}
+	financeJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*finance.CostEntry, error) {
+		return s.Finance.SetOrderClosed(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), in.Closed)
 	})
 }
 

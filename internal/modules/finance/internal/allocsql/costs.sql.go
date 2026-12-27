@@ -12,8 +12,8 @@ import (
 
 const addCostEntry = `-- name: AddCostEntry :exec
 insert into cost_entries (tenant_id, id, element_id, cost_category_id, org_unit_id, source, source_ref, entry_date, kind,
-	amount_cents, currency, amount_base_cents, fx_rate, capitalizable, description, supplier, created_by)
-values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::text::numeric, $13, $14, $15, $16)
+	amount_cents, currency, amount_base_cents, fx_rate, capitalizable, description, supplier, created_by, order_id)
+values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::text::numeric, $13, $14, $15, $16, $17)
 `
 
 type AddCostEntryParams struct {
@@ -33,6 +33,7 @@ type AddCostEntryParams struct {
 	Description     string
 	Supplier        *string
 	CreatedBy       *string
+	OrderID         *string
 }
 
 func (q *Queries) AddCostEntry(ctx context.Context, arg AddCostEntryParams) error {
@@ -53,6 +54,7 @@ func (q *Queries) AddCostEntry(ctx context.Context, arg AddCostEntryParams) erro
 		arg.Description,
 		arg.Supplier,
 		arg.CreatedBy,
+		arg.OrderID,
 	)
 	return err
 }
@@ -68,12 +70,47 @@ func (q *Queries) ClosedPeriodOn(ctx context.Context, startDate time.Time) (stri
 	return name, err
 }
 
+const costForUpdate = `-- name: CostForUpdate :one
+select id, element_id, source, kind, entry_date, amount_base_cents, invoiced_base_cents, order_id, (work_log_id is not null)::boolean as from_hours
+from cost_entries where id::text = $1 for update
+`
+
+type CostForUpdateRow struct {
+	ID                string
+	ElementID         string
+	Source            string
+	Kind              string
+	EntryDate         time.Time
+	AmountBaseCents   int64
+	InvoicedBaseCents int64
+	OrderID           *string
+	FromHours         bool
+}
+
+func (q *Queries) CostForUpdate(ctx context.Context, id string) (CostForUpdateRow, error) {
+	row := q.db.QueryRow(ctx, costForUpdate, id)
+	var i CostForUpdateRow
+	err := row.Scan(
+		&i.ID,
+		&i.ElementID,
+		&i.Source,
+		&i.Kind,
+		&i.EntryDate,
+		&i.AmountBaseCents,
+		&i.InvoicedBaseCents,
+		&i.OrderID,
+		&i.FromHours,
+	)
+	return i, err
+}
+
 const costList = `-- name: CostList :many
 select c.id::text as id, case when (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id) or conf_shared_ok(e.shared_read, conf_viewer())) then c.element_id::text else '' end::text as element_id, case when (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id) or conf_shared_ok(e.shared_read, conf_viewer())) then coalesce(e.ref, '') else '' end::text as element_key, case when (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id) or conf_shared_ok(e.shared_read, conf_viewer())) then e.title else '' end::text as element_title,
 	(not coalesce((e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id) or conf_shared_ok(e.shared_read, conf_viewer())), false))::boolean as restricted, c.cost_category_id::text as cost_category_id, cc.name as category, cc.nature, u.name as org_unit,
 	c.source, c.source_ref, c.entry_date, c.kind, c.amount_cents, c.currency, c.amount_base_cents, c.fx_rate::float8 as fx_rate,
 	c.capitalizable, case when (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id) or conf_shared_ok(e.shared_read, conf_viewer())) then c.description else '' end::text as description, c.supplier, m.display_name as member, w.minutes as minutes, r.hourly_cents,
-	c.import_run_id, c.created_at
+	c.import_run_id, c.created_at, c.order_id, c.order_closed, c.invoiced_base_cents,
+	cost_entry_weight(c.kind, c.amount_base_cents, c.invoiced_base_cents, c.order_closed) as open_base_cents, o.source_ref as order_ref, o.supplier as order_supplier
 from cost_entries c
 join elements e on e.tenant_id = c.tenant_id and e.id = c.element_id
 join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
@@ -82,13 +119,17 @@ left join org_units u on u.tenant_id = c.tenant_id and u.id = c.org_unit_id
 left join work_logs w on w.tenant_id = c.tenant_id and w.id = c.work_log_id
 left join members m on m.tenant_id = w.tenant_id and m.id = w.member_id
 left join rates r on r.tenant_id = c.tenant_id and r.id = c.rate_id
+left join cost_entries o on o.tenant_id = c.tenant_id and o.id = c.order_id
 where ($1::uuid is null or c.element_id in (select id from finance_family($1::uuid)))
 	and ($2::text = '' or c.cost_category_id::text = $2::text) and ($3::text = '' or c.kind = $3::text) and ($4::text = '' or c.source = $4::text)
 	and ($5::date is null or c.entry_date >= $5::date) and ($6::date is null or c.entry_date <= $6::date)
 	and ($7::text = '' or (c.description ilike '%' || $7::text || '%' and exists (select 1 from elements ce where ce.tenant_id = c.tenant_id and ce.id = c.element_id and (ce.confidential_root_id is null or conf_viewer_ok(ce.confidential_root_id) or conf_shared_ok(ce.shared_read, conf_viewer()))))
 		or c.supplier ilike '%' || $7::text || '%' or c.source_ref ilike '%' || $7::text || '%')
-	and ($8::text = '' or c.id::text = $8::text) and ($9::date is null or (c.entry_date, c.id) < ($9::date, $10::uuid))
-order by c.entry_date desc, c.id desc limit $11::bigint
+	and ($8::text = '' or c.id::text = $8::text)
+	and ($9::text = '' or ($9::text = 'open_orders' and c.kind = 'committed' and cost_entry_weight(c.kind, c.amount_base_cents, c.invoiced_base_cents, c.order_closed) <> 0)
+		or ($9::text = 'no_order' and c.kind = 'actual' and c.order_id is null))
+	and ($10::uuid[] is null or c.order_id = any ($10::uuid[])) and ($11::date is null or (c.entry_date, c.id) < ($11::date, $12::uuid))
+order by c.entry_date desc, c.id desc limit $13::bigint
 `
 
 type CostListParams struct {
@@ -100,37 +141,45 @@ type CostListParams struct {
 	ToDate     *time.Time
 	Search     string
 	EntryID    string
+	View       string
+	OrderIds   []string
 	CursorDate *time.Time
 	CursorID   *string
 	RowLimit   int64
 }
 
 type CostListRow struct {
-	ID              string
-	ElementID       string
-	ElementKey      string
-	ElementTitle    string
-	Restricted      bool
-	CostCategoryID  string
-	Category        string
-	Nature          string
-	OrgUnit         *string
-	Source          string
-	SourceRef       *string
-	EntryDate       time.Time
-	Kind            string
-	AmountCents     int64
-	Currency        string
-	AmountBaseCents int64
-	FxRate          float64
-	Capitalizable   bool
-	Description     string
-	Supplier        *string
-	Member          *string
-	Minutes         *int32
-	HourlyCents     *int64
-	ImportRunID     *string
-	CreatedAt       time.Time
+	ID                string
+	ElementID         string
+	ElementKey        string
+	ElementTitle      string
+	Restricted        bool
+	CostCategoryID    string
+	Category          string
+	Nature            string
+	OrgUnit           *string
+	Source            string
+	SourceRef         *string
+	EntryDate         time.Time
+	Kind              string
+	AmountCents       int64
+	Currency          string
+	AmountBaseCents   int64
+	FxRate            float64
+	Capitalizable     bool
+	Description       string
+	Supplier          *string
+	Member            *string
+	Minutes           *int32
+	HourlyCents       *int64
+	ImportRunID       *string
+	CreatedAt         time.Time
+	OrderID           *string
+	OrderClosed       bool
+	InvoicedBaseCents int64
+	OpenBaseCents     int64
+	OrderRef          *string
+	OrderSupplier     *string
 }
 
 func (q *Queries) CostList(ctx context.Context, arg CostListParams) ([]CostListRow, error) {
@@ -143,6 +192,8 @@ func (q *Queries) CostList(ctx context.Context, arg CostListParams) ([]CostListR
 		arg.ToDate,
 		arg.Search,
 		arg.EntryID,
+		arg.View,
+		arg.OrderIds,
 		arg.CursorDate,
 		arg.CursorID,
 		arg.RowLimit,
@@ -180,6 +231,12 @@ func (q *Queries) CostList(ctx context.Context, arg CostListParams) ([]CostListR
 			&i.HourlyCents,
 			&i.ImportRunID,
 			&i.CreatedAt,
+			&i.OrderID,
+			&i.OrderClosed,
+			&i.InvoicedBaseCents,
+			&i.OpenBaseCents,
+			&i.OrderRef,
+			&i.OrderSupplier,
 		); err != nil {
 			return nil, err
 		}
@@ -192,15 +249,18 @@ func (q *Queries) CostList(ctx context.Context, arg CostListParams) ([]CostListR
 }
 
 const costTotals = `-- name: CostTotals :one
-select count(*) as total, coalesce(sum(amount_base_cents), 0)::bigint as total_base,
+select count(*) as total, coalesce(sum(cost_entry_weight(kind, amount_base_cents, invoiced_base_cents, order_closed)), 0)::bigint as total_base,
 	coalesce(sum(amount_base_cents) filter (where kind = 'actual'), 0)::bigint as actual,
-	coalesce(sum(amount_base_cents) filter (where kind = 'committed'), 0)::bigint as committed
+	coalesce(sum(cost_entry_weight(kind, amount_base_cents, invoiced_base_cents, order_closed)) filter (where kind = 'committed'), 0)::bigint as committed
 from cost_entries c where ($1::uuid is null or c.element_id in (select id from finance_family($1::uuid)))
 	and ($2::text = '' or c.cost_category_id::text = $2::text) and ($3::text = '' or c.kind = $3::text) and ($4::text = '' or c.source = $4::text)
 	and ($5::date is null or c.entry_date >= $5::date) and ($6::date is null or c.entry_date <= $6::date)
 	and ($7::text = '' or (c.description ilike '%' || $7::text || '%' and exists (select 1 from elements ce where ce.tenant_id = c.tenant_id and ce.id = c.element_id and (ce.confidential_root_id is null or conf_viewer_ok(ce.confidential_root_id) or conf_shared_ok(ce.shared_read, conf_viewer()))))
 		or c.supplier ilike '%' || $7::text || '%' or c.source_ref ilike '%' || $7::text || '%')
 	and ($8::text = '' or c.id::text = $8::text)
+	and ($9::text = '' or ($9::text = 'open_orders' and c.kind = 'committed' and cost_entry_weight(c.kind, c.amount_base_cents, c.invoiced_base_cents, c.order_closed) <> 0)
+		or ($9::text = 'no_order' and c.kind = 'actual' and c.order_id is null))
+	and ($10::uuid[] is null or c.order_id = any ($10::uuid[]))
 `
 
 type CostTotalsParams struct {
@@ -212,6 +272,8 @@ type CostTotalsParams struct {
 	ToDate     *time.Time
 	Search     string
 	EntryID    string
+	View       string
+	OrderIds   []string
 }
 
 type CostTotalsRow struct {
@@ -232,6 +294,8 @@ func (q *Queries) CostTotals(ctx context.Context, arg CostTotalsParams) (CostTot
 		arg.ToDate,
 		arg.Search,
 		arg.EntryID,
+		arg.View,
+		arg.OrderIds,
 	)
 	var i CostTotalsRow
 	err := row.Scan(
@@ -258,4 +322,101 @@ func (q *Queries) DeleteManualCost(ctx context.Context, id string) (DeleteManual
 	var i DeleteManualCostRow
 	err := row.Scan(&i.Source, &i.ElementID, &i.AmountBaseCents)
 	return i, err
+}
+
+const orderForInvoice = `-- name: OrderForInvoice :one
+select id, element_id, cost_category_id, org_unit_id, supplier, capitalizable, amount_base_cents, invoiced_base_cents, order_closed
+from cost_entries where id::text = $1 and kind = 'committed' for update
+`
+
+type OrderForInvoiceRow struct {
+	ID                string
+	ElementID         string
+	CostCategoryID    string
+	OrgUnitID         *string
+	Supplier          *string
+	Capitalizable     bool
+	AmountBaseCents   int64
+	InvoicedBaseCents int64
+	OrderClosed       bool
+}
+
+// L'ordine che una fattura salda: bloccato, perché due fatture insieme ne leggano lo stesso residuo.
+func (q *Queries) OrderForInvoice(ctx context.Context, id string) (OrderForInvoiceRow, error) {
+	row := q.db.QueryRow(ctx, orderForInvoice, id)
+	var i OrderForInvoiceRow
+	err := row.Scan(
+		&i.ID,
+		&i.ElementID,
+		&i.CostCategoryID,
+		&i.OrgUnitID,
+		&i.Supplier,
+		&i.Capitalizable,
+		&i.AmountBaseCents,
+		&i.InvoicedBaseCents,
+		&i.OrderClosed,
+	)
+	return i, err
+}
+
+const setOrderClosed = `-- name: SetOrderClosed :execrows
+update cost_entries set order_closed = $1, updated_at = now() where id::text = $2::text and kind = 'committed'
+`
+
+type SetOrderClosedParams struct {
+	Closed bool
+	ID     string
+}
+
+func (q *Queries) SetOrderClosed(ctx context.Context, arg SetOrderClosedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setOrderClosed, arg.Closed, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const updateCostEntry = `-- name: UpdateCostEntry :exec
+update cost_entries set element_id = $1, cost_category_id = $2, org_unit_id = $3,
+	source_ref = $4, entry_date = $5, amount_cents = $6, currency = $7,
+	amount_base_cents = $8, fx_rate = $9::text::numeric, capitalizable = $10,
+	description = $11, supplier = $12, order_id = $13, updated_at = now()
+where id = $14
+`
+
+type UpdateCostEntryParams struct {
+	ElementID       string
+	CostCategoryID  string
+	OrgUnitID       *string
+	SourceRef       *string
+	EntryDate       time.Time
+	AmountCents     int64
+	Currency        string
+	AmountBaseCents int64
+	FxRate          string
+	Capitalizable   bool
+	Description     string
+	Supplier        *string
+	OrderID         *string
+	ID              string
+}
+
+func (q *Queries) UpdateCostEntry(ctx context.Context, arg UpdateCostEntryParams) error {
+	_, err := q.db.Exec(ctx, updateCostEntry,
+		arg.ElementID,
+		arg.CostCategoryID,
+		arg.OrgUnitID,
+		arg.SourceRef,
+		arg.EntryDate,
+		arg.AmountCents,
+		arg.Currency,
+		arg.AmountBaseCents,
+		arg.FxRate,
+		arg.Capitalizable,
+		arg.Description,
+		arg.Supplier,
+		arg.OrderID,
+		arg.ID,
+	)
+	return err
 }

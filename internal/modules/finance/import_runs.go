@@ -272,7 +272,7 @@ func insertCosts(ctx context.Context, tx pgx.Tx, actor engine.Actor, runID strin
 		p.Descriptions, p.Kinds, p.Rates = append(p.Descriptions, r.Description), append(p.Kinds, r.Kind), append(p.Rates, r.fxRate)
 		p.Units, p.UnitNulls = append(p.Units, sqlval.Deref(r.orgUnitID)), append(p.UnitNulls, r.orgUnitID == nil)
 		p.Suppliers, p.SupplierNulls = append(p.Suppliers, sqlval.Deref(r.supplier)), append(p.SupplierNulls, r.supplier == nil)
-		p.Dates = append(p.Dates, r.date)
+		p.Dates, p.Orders = append(p.Dates, r.date), append(p.Orders, r.orderID)
 		p.Amounts, p.Bases, p.Caps = append(p.Amounts, r.AmountCents), append(p.Bases, r.AmountBaseCents), append(p.Caps, r.capitalizable)
 	}
 	if len(p.Elements) == 0 {

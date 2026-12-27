@@ -394,11 +394,10 @@ func TestBudgetTransfers(t *testing.T) {
 	if r["status"] != "approved" || r["approval_kind"] != "none" || amount("Sviluppo") != 13_000_000 || amount("Infrastruttura") != 12_000_000 {
 		t.Fatalf("trasferimento libero: %v", r)
 	}
-	// Senza motivazione, oltre la disponibilità, verso sé stesso, con un discendente, chi non li vede: no.
+	// Senza motivazione, oltre la disponibilità, verso sé stesso, chi non li vede: no.
 	e.area.do("POST", "/api/v1/budget/transfers", map[string]any{"from_allocation_id": ids["dev"], "to_allocation_id": ids["inf"], "amount_cents": 1}, http.StatusUnprocessableEntity)
 	tr(e.area, "dev", "inf", 99_000_000, http.StatusUnprocessableEntity)
 	tr(e.area, "dev", "dev", 1, http.StatusUnprocessableEntity)
-	tr(e.area, "it", "dev", 1, http.StatusUnprocessableEntity)
 	tr(e.mk, "dev", "inf", 1, http.StatusUnprocessableEntity)
 	tr(e.team, "dev", "inf", 1, http.StatusUnprocessableEntity)
 	tr(e.infra, "inf", "dev", 1, http.StatusUnprocessableEntity) // Infrastruttura non vede Sviluppo

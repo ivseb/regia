@@ -178,6 +178,54 @@ func (q *Queries) MembersByEmail(ctx context.Context) ([]MembersByEmailRow, erro
 	return items, nil
 }
 
+const ordersByRef = `-- name: OrdersByRef :many
+select o.id, o.element_id, o.cost_category_id, c.name as category, o.org_unit_id, o.supplier, o.capitalizable, o.order_closed
+from cost_entries o join cost_categories c on c.tenant_id = o.tenant_id and c.id = o.cost_category_id
+where o.kind = 'committed' and (o.source_ref = $1::text or o.source_ref = 'ref:' || $1::text)
+order by o.order_closed, o.entry_date, o.id
+`
+
+type OrdersByRefRow struct {
+	ID             string
+	ElementID      string
+	CostCategoryID string
+	Category       string
+	OrgUnitID      *string
+	Supplier       *string
+	Capitalizable  bool
+	OrderClosed    bool
+}
+
+// Gli ordini con quel numero; quelli arrivati da un file hanno il prefisso con cui l'importazione riconosce le righe.
+func (q *Queries) OrdersByRef(ctx context.Context, ref string) ([]OrdersByRefRow, error) {
+	rows, err := q.db.Query(ctx, ordersByRef, ref)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OrdersByRefRow{}
+	for rows.Next() {
+		var i OrdersByRefRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ElementID,
+			&i.CostCategoryID,
+			&i.Category,
+			&i.OrgUnitID,
+			&i.Supplier,
+			&i.Capitalizable,
+			&i.OrderClosed,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const orgUnitNames = `-- name: OrgUnitNames :many
 select id, name from org_units
 `

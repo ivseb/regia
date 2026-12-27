@@ -32,3 +32,10 @@ select id::text as id, display_name, lower(email)::text as email from members wh
 select m.job_profile from unit_members um join org_units t on t.tenant_id = um.tenant_id and t.id = um.unit_id
 join members m on m.tenant_id = um.tenant_id and m.id = um.member_id
 where t.kind = 'team' and t.space_id = $1 and um.member_id = $2 limit 1;
+
+-- Gli ordini con quel numero; quelli arrivati da un file hanno il prefisso con cui l'importazione riconosce le righe.
+-- name: OrdersByRef :many
+select o.id, o.element_id, o.cost_category_id, c.name as category, o.org_unit_id, o.supplier, o.capitalizable, o.order_closed
+from cost_entries o join cost_categories c on c.tenant_id = o.tenant_id and c.id = o.cost_category_id
+where o.kind = 'committed' and (o.source_ref = sqlc.arg(ref)::text or o.source_ref = 'ref:' || sqlc.arg(ref)::text)
+order by o.order_closed, o.entry_date, o.id;

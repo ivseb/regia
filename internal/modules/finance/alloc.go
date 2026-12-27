@@ -22,11 +22,12 @@ import (
 // Numbers sono i numeri di un nodo, calcolati sempre dalla stessa funzione (computeNumbers).
 //
 //   - stanziato: somma dei movimenti del nodo;
-//   - ripartito: somma dello stanziato dei figli; riserva = stanziato - ripartito;
-//   - impegnato: per un elemento, il maggiore tra budget approvato collegato, ordini aperti e speso;
-//     per un'unità, la somma dei figli;
-//   - speso: consuntivo da cost_rollups nei mesi del periodo (elemento e suoi figli); per
-//     un'unità, la somma dei figli;
+//   - approvato: budget approvati di richieste e progetti che attingono dal nodo o da uno sotto;
+//   - impegnato: per ogni lavoro il maggiore tra budget approvato e speso più ordini ancora da fatturare,
+//     sommato sui lavori del nodo e sui figli: chi spende oltre il suo budget toglie soldi all'area;
+//   - ripartito: somma dello stanziato dei figli; riserva = stanziato - ripartito - impegnato dei lavori che
+//     attingono direttamente dal nodo (soldi già promessi, che non si possono più dividere né spostare);
+//   - speso e ordini: da cost_rollups nei mesi del periodo, per i lavori del nodo e per i figli;
 //   - residuo: stanziato - impegnato (negativo = sforamento);
 //   - forecast a fine periodo: la previsione pubblicata, altrimenti lo speso proiettato
 //     linearmente sul periodo, mai sotto l'impegnato; per un'unità, la somma dei figli.
@@ -34,15 +35,42 @@ type Numbers struct {
 	AllocatedCents   int64 `json:"allocated_cents"`
 	DistributedCents int64 `json:"distributed_cents"`
 	ReserveCents     int64 `json:"reserve_cents"`
+	ApprovedCents    int64 `json:"approved_cents"`
 	CommittedCents   int64 `json:"committed_cents"`
-	OrdersCents      int64 `json:"orders_cents"`
+	OrdersCents      int64 `json:"orders_cents"` // ordini ancora da fatturare
 	SpentCents       int64 `json:"spent_cents"`
 	ResidualCents    int64 `json:"residual_cents"`
 	ForecastCents    int64 `json:"forecast_cents"`
 	// PendingCents: budget inviati e non ancora decisi sul nodo (e sotto di lui), non ancora impegnati.
 	PendingCents int64 `json:"pending_cents"`
-	// own: impegnato proprio del nodo (budget collegati, ordini, speso), senza i figli
-	ownBudget, ownOrders, ownSpent, ownForecast, ownPending int64
+	// works: i lavori (richieste e progetti) che attingono direttamente dal nodo, senza quelli dei figli.
+	works                   map[string]*workMoney
+	ownForecast, ownPending int64
+}
+
+// workMoney sono i soldi di un lavoro su un nodo: budget approvato, speso e ordini ancora da fatturare.
+type workMoney struct{ budget, spent, orders int64 }
+
+// used è quanto il lavoro toglie al nodo: il budget approvato, o di più se tra speso e ordini lo supera.
+func (w workMoney) used() int64 { return max(w.budget, w.spent+w.orders) }
+
+// work trova o aggiunge il lavoro sul nodo.
+func (n *Numbers) work(id string) *workMoney {
+	if n.works == nil {
+		n.works = map[string]*workMoney{}
+	}
+	if n.works[id] == nil {
+		n.works[id] = &workMoney{}
+	}
+	return n.works[id]
+}
+
+// ownTotals somma i lavori che attingono direttamente dal nodo.
+func (n *Numbers) ownTotals() (sum workMoney, used int64) {
+	for _, w := range n.works {
+		sum.budget, sum.spent, sum.orders, used = sum.budget+w.budget, sum.spent+w.spent, sum.orders+w.orders, used+w.used()
+	}
+	return sum, used
 }
 
 // Node è un nodo dell'albero del budget di un periodo: la radice, un'unità organizzativa o un elemento (richiesta o progetto).
@@ -155,6 +183,67 @@ func forest(nodes []*Node) (ordered []*Node, children map[string][]*Node) {
 	return ordered, children
 }
 
+// loadWorks mette su ogni nodo i lavori che ne usano i soldi: i budget approvati collegati (e le previsioni) nei mesi del
+// periodo, e speso e ordini letti dagli aggregati, mai dalle singole voci.
+func (s *Service) loadWorks(ctx context.Context, q *allocsql.Queries, p *Period, byID map[string]*Node) error {
+	linked, err := q.NodeLinkedBudgets(ctx, allocsql.NodeLinkedBudgetsParams{PeriodID: p.ID, PeriodStart: p.start, PeriodEnd: p.end})
+	if err != nil {
+		return err
+	}
+	areas := map[string][]*workMoney{} // i pezzi dello stesso lavoro nelle aree che lo pagano
+	for _, r := range linked {
+		n := byID[sqlval.Deref(r.AllocationID)]
+		if n == nil {
+			continue
+		}
+		n.ownForecast += r.ForecastCents
+		if _, known := n.works[r.Work]; !known && n.Kind != "element" {
+			areas[r.Work] = append(areas[r.Work], n.work(r.Work))
+		}
+		n.work(r.Work).budget += r.ApprovedCents
+	}
+	nodes, err := q.ElementNodeSpent(ctx, allocsql.ElementNodeSpentParams{PeriodID: p.ID, PeriodStart: p.start, PeriodEnd: p.end})
+	if err != nil {
+		return err
+	}
+	for _, r := range nodes {
+		if n := byID[r.Node]; n != nil {
+			w := n.work(r.Work)
+			w.spent, w.orders = r.SpentCents, r.OrdersCents
+		}
+	}
+	works, err := q.AreaWorkSpent(ctx, allocsql.AreaWorkSpentParams{PeriodID: p.ID, PeriodStart: p.start, PeriodEnd: p.end})
+	if err != nil {
+		return err
+	}
+	for _, r := range works {
+		shareCosts(areas[r.Work], r.SpentCents, r.OrdersCents)
+	}
+	return nil
+}
+
+// shareCosts divide speso e ordini di un lavoro tra le aree che lo pagano, in proporzione al budget che ciascuna ha dato:
+// un progetto nato dalle richieste di due aree non pesa tutto su una.
+func shareCosts(parts []*workMoney, spent, orders int64) {
+	if len(parts) == 0 {
+		return
+	}
+	weights, total := make([]float64, len(parts)), int64(0)
+	for i, w := range parts {
+		weights[i] = float64(max(w.budget, 0))
+		total += max(w.budget, 0)
+	}
+	if total == 0 {
+		weights[0] = 1
+	}
+	for i, v := range splitProportional(spent, weights) {
+		parts[i].spent = v
+	}
+	for i, v := range splitProportional(orders, weights) {
+		parts[i].orders = v
+	}
+}
+
 // computeNumbers è l'unica funzione che calcola i numeri dei nodi di un periodo:
 // la usano l'albero, l'anteprima della chiusura, i controlli di impegno e
 // gli avvisi. I nodi devono arrivare da loadNodes.
@@ -165,15 +254,8 @@ func (s *Service) computeNumbers(ctx context.Context, tx pgx.Tx, p *Period, node
 		byID[n.ID] = n
 	}
 	q := allocsql.New(tx)
-	// Budget di progetto collegati: approvati correnti e previsioni, nei mesi del periodo.
-	linked, err := q.NodeLinkedBudgets(ctx, allocsql.NodeLinkedBudgetsParams{PeriodID: p.ID, PeriodStart: p.start, PeriodEnd: p.end})
-	if err != nil {
+	if err := s.loadWorks(ctx, q, p, byID); err != nil {
 		return nil, err
-	}
-	for _, r := range linked {
-		if n := byID[sqlval.Deref(r.AllocationID)]; n != nil {
-			n.ownBudget, n.ownForecast = r.ApprovedCents, r.ForecastCents
-		}
 	}
 	// Budget inviati e non ancora decisi: il dato «in approvazione» del nodo.
 	pending, err := q.NodePendingBudgets(ctx, allocsql.NodePendingBudgetsParams{PeriodID: p.ID, PeriodStart: p.start, PeriodEnd: p.end})
@@ -185,49 +267,29 @@ func (s *Service) computeNumbers(ctx context.Context, tx pgx.Tx, p *Period, node
 			n.ownPending = r.PendingCents
 		}
 	}
-	// Consuntivo e ordini: aggregati per mese, mai le singole voci.
-	spent, err := q.NodeSpent(ctx, allocsql.NodeSpentParams{PeriodID: p.ID, PeriodStart: p.start, PeriodEnd: p.end})
-	if err != nil {
-		return nil, err
-	}
-	for _, r := range spent {
-		if n := byID[r.ID]; n != nil {
-			n.ownSpent, n.ownOrders = r.SpentCents, r.OrdersCents
-		}
-	}
 	now := today()
 	total := p.end.Sub(p.start).Hours()/24 + 1
 	elapsed := now.Sub(p.start).Hours()/24 + 1
 	var calc func(n *Node)
 	calc = func(n *Node) {
-		var kidsAlloc, kidsCommitted, kidsSpent, kidsForecast, kidsOrders, kidsPending int64
+		own, used := n.ownTotals()
+		n.SpentCents, n.OrdersCents, n.ApprovedCents, n.CommittedCents, n.PendingCents = own.spent, own.orders, own.budget, used, n.ownPending
+		n.ForecastCents = max(n.ownForecast, used)
+		if n.Kind == "element" && n.ownForecast == 0 && elapsed >= 1 && elapsed < total {
+			n.ForecastCents = max(int64(float64(own.spent)*total/elapsed), used)
+		}
+		n.DistributedCents = 0
 		for _, c := range children[n.ID] {
 			calc(c)
-			kidsPending += c.PendingCents
-			kidsAlloc += c.AllocatedCents
-			kidsCommitted += c.CommittedCents
-			kidsSpent += c.SpentCents
-			kidsForecast += c.ForecastCents
-			kidsOrders += c.OrdersCents
+			n.DistributedCents += c.AllocatedCents
+			n.SpentCents += c.SpentCents
+			n.OrdersCents += c.OrdersCents
+			n.ApprovedCents += c.ApprovedCents
+			n.CommittedCents += c.CommittedCents
+			n.PendingCents += c.PendingCents
+			n.ForecastCents += c.ForecastCents
 		}
-		n.PendingCents = n.ownPending + kidsPending
-		n.DistributedCents = kidsAlloc
-		n.ReserveCents = n.AllocatedCents - kidsAlloc
-		if n.Kind == "element" {
-			n.SpentCents, n.OrdersCents = n.ownSpent, n.ownOrders
-			n.CommittedCents = max(n.ownBudget, n.ownOrders, n.ownSpent)
-			proj := n.ownSpent
-			if elapsed >= 1 && elapsed < total {
-				proj = int64(float64(n.ownSpent) * total / elapsed)
-			}
-			fc := proj
-			if n.ownForecast > 0 {
-				fc = n.ownForecast
-			}
-			n.ForecastCents = max(fc, n.CommittedCents)
-		} else {
-			n.SpentCents, n.OrdersCents, n.CommittedCents, n.ForecastCents = kidsSpent, kidsOrders, kidsCommitted+n.ownBudget, kidsForecast+max(n.ownForecast, n.ownBudget)
-		}
+		n.ReserveCents = n.AllocatedCents - n.DistributedCents - used
 		n.ResidualCents = n.AllocatedCents - n.CommittedCents
 	}
 	for _, n := range ordered {
@@ -308,9 +370,11 @@ func (s *Service) Tree(ctx context.Context, tx pgx.Tx, a engine.Actor, periodID 
 		} else if un != 0 {
 			for _, n := range ordered {
 				if n.Kind == "root" {
+					n.ApprovedCents += un
 					n.CommittedCents += un
 					n.ForecastCents += un
 					n.ResidualCents -= un
+					n.ReserveCents -= un
 				}
 			}
 		}
