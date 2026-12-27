@@ -200,13 +200,14 @@ func TestConfigManagersWorkAlone(t *testing.T) {
 }
 
 // Un controllo si apre con la lettura della conformità da ogni strada: non basta leggere gli elementi. Chi gestisce i
-// rischi legge i controlli che li mitigano.
+// rischi legge i controlli che li mitigano, non il resto della conformità.
 func TestControlsNeedComplianceRead(t *testing.T) {
 	e := newU5Env(t, map[string]tenant.MemberInput{
 		"co": {Roles: []string{"compliance_officer"}}, "rm": {Roles: []string{"risk_manager"}}, "lettore": {Roles: []string{"viewer"}},
 	})
 	key := u5Str(e.users["co"].do("POST", "/api/v1/grc/controls", map[string]any{"title": "Doppia firma dei pagamenti"}, http.StatusCreated), "key")
 	e.users["rm"].do("GET", "/api/v1/elements/"+key, nil, http.StatusOK)
+	e.users["rm"].do("GET", "/api/v1/grc/controls", nil, http.StatusForbidden)
 	e.users["lettore"].do("GET", "/api/v1/elements/"+key, nil, http.StatusForbidden)
 	if body := e.users["lettore"].doRaw("GET", "/api/v1/elements?q=doppia", nil).body; strings.Contains(body, key) {
 		t.Fatalf("la ricerca mostra un controllo a un lettore: %s", body)

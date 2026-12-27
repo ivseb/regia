@@ -204,6 +204,7 @@ test("un solo budget: il nodo si propone dall'unità richiedente, si dichiara e 
 }) => {
   const req = (await apiAs(playwright, baseURL!, "finanza")).req;
   const dm = (await apiAs(playwright, baseURL!, "dm")).req;
+  const admin = (await apiAs(playwright, baseURL!, "admin")).req; // l'organigramma non lo cambia la Finanza
   const fyName = uniq("ES");
   const year = freshYear();
   const fy = await call<{ id: string }>(req, "POST", "/api/v1/finance/fiscal-years", {
@@ -220,7 +221,7 @@ test("un solo budget: il nodo si propone dall'unità richiedente, si dichiara e 
   const period = items[0];
   if (period.status === "planning") await call(req, "POST", `/api/v1/budget/periods/${period.id}/open`);
   const unitName = uniq("Reparto");
-  const unit = await call<{ id: string }>(req, "POST", "/api/v1/org/units", { name: unitName, kind: "department" });
+  const unit = await call<{ id: string }>(admin, "POST", "/api/v1/org/units", { name: unitName, kind: "department" });
   const node = await call<{ id: string }>(req, "POST", "/api/v1/budget/allocations", {
     period_id: period.id,
     parent_id: period.root_id,

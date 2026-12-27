@@ -46,8 +46,7 @@ func init() {
 		Description: "Consulta le vulnerabilità aperte, le eccezioni e i rimedi. Senza, restano i numeri d'insieme e le vulnerabilità assegnate a sé."}
 
 	// Chi gestisce legge: nessun ruolo esistente perde la lettura di ciò che amministra.
-	// Chi gestisce i rischi sceglie i controlli che li mitigano: legge anche quelli.
-	Implied[RiskAdmin] = append(Implied[RiskAdmin], RiskRead, ProviderRead, GRCRead)
+	Implied[RiskAdmin] = append(Implied[RiskAdmin], RiskRead, ProviderRead)
 	Implied[IncidentManage] = append(Implied[IncidentManage], IncidentRead)
 	Implied[DevsecopsVuln] = append(Implied[DevsecopsVuln], VulnRead)
 	Implied[DevsecopsAdmin] = append(Implied[DevsecopsAdmin], VulnRead)

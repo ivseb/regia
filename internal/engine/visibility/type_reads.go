@@ -36,31 +36,37 @@ import (
 // organizzazioni possono essere create mentre altre richieste leggono il registro.
 var (
 	typeReadsMu sync.RWMutex
-	typeReads   = map[string]string{}
+	typeReads   = map[string][]string{}
 )
 
-// ProtectType dichiara che gli elementi del tipo si leggono con il permesso indicato.
-func ProtectType(typeKey, perm string) {
+// ProtectType dichiara che gli elementi del tipo si leggono con il permesso indicato. Quelli in also aprono anche
+// loro: servono a chi usa questi elementi nel proprio lavoro senza leggere tutto il modulo.
+func ProtectType(typeKey, perm string, also ...string) {
 	typeReadsMu.Lock()
 	defer typeReadsMu.Unlock()
-	typeReads[typeKey] = perm
+	typeReads[typeKey] = append([]string{perm}, also...)
 }
 
 // ReadPermissionOf è il permesso di lettura del tipo ("" se basta element.read).
 func ReadPermissionOf(typeKey string) string {
 	typeReadsMu.RLock()
 	defer typeReadsMu.RUnlock()
-	return typeReads[typeKey]
+	if perms := typeReads[typeKey]; len(perms) > 0 {
+		return perms[0]
+	}
+	return ""
 }
 
 // CanReadType dice se l'attore legge per permesso tutti gli elementi del tipo. Falso non vuol dire
 // «nessuno»: restano quelli in cui è coinvolto.
 func CanReadType(actor core.Actor, typeKey string) bool {
-	return canReadWith(actor, ReadPermissionOf(typeKey))
+	typeReadsMu.RLock()
+	defer typeReadsMu.RUnlock()
+	return canReadWith(actor, typeReads[typeKey])
 }
 
-func canReadWith(actor core.Actor, perm string) bool {
-	return perm == "" || !actor.Person || actor.Has(perm) || actor.Has(config.PermTenantAdminKey)
+func canReadWith(actor core.Actor, perms []string) bool {
+	return len(perms) == 0 || !actor.Person || slices.ContainsFunc(perms, actor.Has) || actor.Has(config.PermTenantAdminKey)
 }
 
 // HiddenTypes sono i tipi che l'attore non legge per permesso (in ordine, per le prove). Nil per chi
@@ -72,8 +78,8 @@ func HiddenTypes(actor core.Actor) []string {
 	typeReadsMu.RLock()
 	defer typeReadsMu.RUnlock()
 	var out []string
-	for k, perm := range typeReads {
-		if !canReadWith(actor, perm) {
+	for k, perms := range typeReads {
+		if !canReadWith(actor, perms) {
 			out = append(out, k)
 		}
 	}

@@ -15,7 +15,7 @@ Un riesame di chi vede che cosa ha chiuso alcune strade laterali e ne ha aperta 
 - il reparto che ha chiesto una richiesta la legge anche quando ne risponde un altro, e riceve i suoi avvisi;
 - il motivo di un'assenza (malattia, permesso) e la nota li legge solo chi la può registrare: gli altri vedono che la persona è assente;
 - una scheda riservata non compare più nella board, né si legge il nome di un fornitore o di un'applicazione riservata dentro incidenti, contratti e test di sicurezza; e non si affida a chi non la può aprire;
-- controlli ed evidenze si aprono solo con la lettura della conformità; i codici delle vulnerabilità solo con quella delle vulnerabilità;
+- controlli ed evidenze si aprono solo con la lettura della conformità, e i controlli anche con quella dei rischi; i codici delle vulnerabilità solo con quella delle vulnerabilità;
 - chi fa solo il revisore legge e basta, anche ciò che è di tutta la società;
 - nessuno nomina sé stesso sponsor della richiesta di un altro, né prende un ruolo passando da un gruppo di cui fa parte;
 - **Gestore approvazioni** e **Gestore organi** lavorano da soli, senza bisogno di un altro ruolo.

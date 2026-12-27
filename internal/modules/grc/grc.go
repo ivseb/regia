@@ -45,8 +45,9 @@ func Register(eng *engine.Service) *Service {
 	eng.Facts(core.AppType, s.AppFacts, "regulations")
 	eng.FactModule(core.AppType, modules.GRC, "regulations")
 	eng.InputFacts(core.ControlType, "owner", "frequency", "effectiveness")
-	// Controlli ed evidenze li legge chi legge la conformità, anche dalla ricerca e dalla scheda dell'elemento.
-	engine.ProtectType(core.ControlType, rbac.GRCRead)
+	// Controlli ed evidenze li legge chi legge la conformità, anche dalla ricerca e dalla scheda dell'elemento. Chi legge
+	// i rischi apre anche i controlli, che li mitigano, ma non il resto della conformità.
+	engine.ProtectType(core.ControlType, rbac.GRCRead, rbac.RiskRead)
 	engine.ProtectType(core.EvidenceType, rbac.GRCRead)
 	eng.DescribeFacts(core.ControlType,
 		engine.FactInfo{Key: "owner", Name: "Responsabile del controllo", Kind: "text"},
