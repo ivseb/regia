@@ -7,9 +7,7 @@ with recursive cost as (
          coalesce(sum(r.amount_base_cents) filter (where r.kind = 'committed'), 0) as orders
   from cost_rollups r where r.period >= date_trunc('month', sqlc.arg(year_start)::date)::date and r.period <= sqlc.arg(year_end)::date group by r.element_id
 ), budget as (
-  select b.element_id, coalesce(sum(l.amount_cents
-      + coalesce((select sum(t.amount_cents) from budget_transfers t where t.to_line_id = l.id and t.status = 'approved'), 0)
-      - coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'approved'), 0)) filter (where b.status = 'approved'), 0) as approved,
+  select b.element_id, coalesce(sum(budget_line_effective(l.id, l.amount_cents)) filter (where b.status = 'approved'), 0) as approved,
          coalesce(sum(l.amount_cents) filter (where b.status = 'submitted'), 0) as pending,
          bool_or(b.status = 'submitted') as revised
   from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id

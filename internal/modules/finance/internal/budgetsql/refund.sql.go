@@ -12,9 +12,7 @@ import (
 
 const areaBudgetsOf = `-- name: AreaBudgetsOf :many
 select a.id as allocation_id, a.period_id, (select min(w.id::text) from finance_work(b.element_id) w(id))::text as work, min(e.ref)::text as element_key,
-       coalesce(sum((l.amount_cents
-	+ coalesce((select sum(t.amount_cents) from budget_transfers t where t.to_line_id = l.id and t.status = 'approved'), 0)
-	- coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'approved'), 0))), 0)::bigint as cents
+       coalesce(sum(budget_line_effective(l.id, l.amount_cents)), 0)::bigint as cents
 from budgets b join budget_allocations a on a.tenant_id = b.tenant_id and a.id = b.allocation_id and a.kind <> 'element'
 join budget_periods p on p.tenant_id = a.tenant_id and p.id = a.period_id and p.status <> 'closed'
 join elements e on e.tenant_id = b.tenant_id and e.id = b.element_id

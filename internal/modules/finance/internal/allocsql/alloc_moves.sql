@@ -56,9 +56,7 @@ select coalesce(sum(amount_cents), 0)::bigint as total from budget_movements whe
 
 -- Budget approvati (non le previsioni) che attingono direttamente dal nodo, nei mesi del suo periodo.
 -- name: OwnApprovedSum :one
-select coalesce(sum(l.amount_cents
-	+ coalesce((select sum(t.amount_cents) from budget_transfers t where t.to_line_id = l.id and t.status = 'approved'), 0)
-	- coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'approved'), 0)), 0)::bigint as total
+select coalesce(sum(budget_line_effective(l.id, l.amount_cents)), 0)::bigint as total
 from budget_allocations a
 join budget_periods p on p.tenant_id = a.tenant_id and p.id = a.period_id
 join budgets b on b.tenant_id = a.tenant_id and b.allocation_id = a.id and b.status = 'approved' and b.kind <> 'forecast'

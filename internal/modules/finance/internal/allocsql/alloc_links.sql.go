@@ -127,15 +127,11 @@ func (q *Queries) BudgetForLink(ctx context.Context, id string) (BudgetForLinkRo
 
 const commitTotals = `-- name: CommitTotals :one
 select
-	coalesce((select sum((l.amount_cents
-	+ coalesce((select sum(t.amount_cents) from budget_transfers t where t.to_line_id = l.id and t.status = 'approved'), 0)
-	- coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'approved'), 0))) from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
+	coalesce((select sum(budget_line_effective(l.id, l.amount_cents)) from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
 	          where b.allocation_id = $1 and b.status = 'approved' and b.kind <> 'forecast' and b.id <> $2
 	            and not exists (select 1 from budgets me where me.id = $2 and me.element_id = b.element_id and me.fiscal_year_id = b.fiscal_year_id)
 	            and (l.period is null or (l.period >= date_trunc('month', $3::date)::date and l.period <= $4::date))), 0)::bigint as others,
-	coalesce((select sum(l.amount_cents
-	+ coalesce((select sum(t.amount_cents) from budget_transfers t where t.to_line_id = l.id and t.status = 'approved'), 0)
-	- coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'approved'), 0)) from budget_lines l where l.budget_id = $2
+	coalesce((select sum(budget_line_effective(l.id, l.amount_cents)) from budget_lines l where l.budget_id = $2
 	          and (l.period is null or (l.period >= date_trunc('month', $3::date)::date and l.period <= $4::date))), 0)::bigint as mine
 `
 
@@ -170,9 +166,7 @@ with recursive chain(id, parent_id, depth) as (
 		union all select o.id, o.parent_id, c.depth + 1 from org_units o join chain c on o.id = c.parent_id)
 select a.id, p.id as period_id, p.name as period, coalesce((select sum(m.amount_cents) from budget_movements m where m.allocation_id = a.id), 0)::bigint as allocated_cents,
 	f.name as fiscal_year, f.id as fiscal_year_id, p.status as period_status, p.start_date, p.end_date,
-	coalesce((select sum((l.amount_cents
-	+ coalesce((select sum(t.amount_cents) from budget_transfers t where t.to_line_id = l.id and t.status = 'approved'), 0)
-	- coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'approved'), 0))) from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
+	coalesce((select sum(budget_line_effective(l.id, l.amount_cents)) from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
 	          where b.allocation_id = a.id and b.status = 'approved' and b.kind <> 'forecast' and b.id::text <> $1::text
 	            and not exists (select 1 from budgets me where me.id::text = $1::text and me.element_id = b.element_id and me.fiscal_year_id = b.fiscal_year_id)
 	            and (l.period is null or (l.period >= date_trunc('month', p.start_date)::date and l.period <= p.end_date))), 0)::bigint as others_cents,
@@ -182,9 +176,7 @@ select a.id, p.id as period_id, p.name as period, coalesce((select sum(m.amount_
 	coalesce((select sum(m.amount_cents) from budget_movements m join budget_allocations c on c.tenant_id = m.tenant_id and c.id = m.allocation_id
 	          where c.parent_id = a.id), 0)::bigint as distributed_cents,
 	coalesce((select c.depth from chain c where c.id = a.org_unit_id), -1)::int as depth,
-	coalesce((select sum((l.amount_cents
-	+ coalesce((select sum(t.amount_cents) from budget_transfers t where t.to_line_id = l.id and t.status = 'approved'), 0)
-	- coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'approved'), 0))) from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
+	coalesce((select sum(budget_line_effective(l.id, l.amount_cents)) from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
 	          where b.allocation_id = a.id and b.status = 'submitted' and b.kind <> 'forecast' and b.id::text <> $1::text
 	            and not exists (select 1 from budgets me where me.id::text = $1::text and me.element_id = b.element_id and me.fiscal_year_id = b.fiscal_year_id)
 	            and (l.period is null or (l.period >= date_trunc('month', p.start_date)::date and l.period <= p.end_date))), 0)::bigint as pending_cents

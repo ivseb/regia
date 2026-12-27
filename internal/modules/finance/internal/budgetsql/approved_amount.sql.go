@@ -40,16 +40,12 @@ select coalesce(u.name, case when (e.confidential_root_id is null or conf_viewer
   coalesce((select sum(m.amount_cents) from budget_movements m where m.allocation_id = a.id), 0)::bigint as allocated,
   coalesce((select sum(m.amount_cents) from budget_movements m join budget_allocations c on c.tenant_id = m.tenant_id and c.id = m.allocation_id
             where c.parent_id = a.id), 0)::bigint as distributed,
-  coalesce((select sum((l.amount_cents
-      + coalesce((select sum(t.amount_cents) from budget_transfers t where t.to_line_id = l.id and t.status = 'approved'), 0)
-      - coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'approved'), 0)))
+  coalesce((select sum(budget_line_effective(l.id, l.amount_cents))
             from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
             where b.allocation_id = a.id and b.status = 'approved' and b.kind <> 'forecast' and b.id::text <> $2::text
               and not exists (select 1 from budgets me where me.id::text = $2::text and me.element_id = b.element_id and me.fiscal_year_id = b.fiscal_year_id)
               and (l.period is null or (l.period >= date_trunc('month', p.start_date)::date and l.period <= p.end_date))), 0)::bigint as others,
-  coalesce((select sum((l.amount_cents
-      + coalesce((select sum(t.amount_cents) from budget_transfers t where t.to_line_id = l.id and t.status = 'approved'), 0)
-      - coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'approved'), 0)))
+  coalesce((select sum(budget_line_effective(l.id, l.amount_cents))
             from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
             where b.allocation_id = a.id and b.status = 'submitted' and b.kind <> 'forecast' and b.id::text <> $2::text
               and not exists (select 1 from budgets me where me.id::text = $2::text and me.element_id = b.element_id and me.fiscal_year_id = b.fiscal_year_id)

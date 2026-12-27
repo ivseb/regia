@@ -15,11 +15,7 @@ select b.id, (case when (not $1::bool or (e.confidential_root_id is null or conf
   (not (not $1::bool or (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id) or conf_shared_ok(e.shared_read, conf_viewer()))))::bool as restricted, b.fiscal_year_id, f.name as fiscal_year, b.kind, b.version, b.status,
   (case when (not $1::bool or (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id) or conf_shared_ok(e.shared_read, conf_viewer()))) then b.note else '' end)::text as note, case when (not $1::bool or (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id) or conf_shared_ok(e.shared_read, conf_viewer()))) then b.decision_note end as decision_note, b.based_on_id,
   coalesce((select sum(l.amount_cents) from budget_lines l where l.tenant_id = b.tenant_id and l.budget_id = b.id), 0)::bigint as total_cents,
-  (coalesce((select sum(l.amount_cents) from budget_lines l where l.tenant_id = b.tenant_id and l.budget_id = b.id), 0)
-    + coalesce((select sum(t.amount_cents) from budget_transfers t join budget_lines l on l.tenant_id = t.tenant_id and l.id = t.to_line_id
-                where l.budget_id = b.id and t.status = 'approved'), 0)
-    - coalesce((select sum(t.amount_cents) from budget_transfers t join budget_lines l on l.tenant_id = t.tenant_id and l.id = t.from_line_id
-                where l.budget_id = b.id and t.status = 'approved'), 0))::bigint as effective_cents,
+  coalesce((select sum(budget_line_effective(l.id, l.amount_cents)) from budget_lines l where l.tenant_id = b.tenant_id and l.budget_id = b.id), 0)::bigint as effective_cents,
   b.approval_request_id, ar.status as approval_status,
   case when true then coalesce((select gb.name from approval_steps st join governance_bodies gb on gb.tenant_id = st.tenant_id and gb.id = st.approver_body_id
             where st.tenant_id = b.tenant_id and st.request_id = b.approval_request_id and st.decision in ('approved', 'approved_with_conditions')
@@ -116,11 +112,7 @@ select b.id, (case when (not $1::bool or (e.confidential_root_id is null or conf
   (not (not $1::bool or (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id) or conf_shared_ok(e.shared_read, conf_viewer()))))::bool as restricted, b.fiscal_year_id, f.name as fiscal_year, b.kind, b.version, b.status,
   (case when (not $1::bool or (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id) or conf_shared_ok(e.shared_read, conf_viewer()))) then b.note else '' end)::text as note, case when (not $1::bool or (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id) or conf_shared_ok(e.shared_read, conf_viewer()))) then b.decision_note end as decision_note, b.based_on_id,
   coalesce((select sum(l.amount_cents) from budget_lines l where l.tenant_id = b.tenant_id and l.budget_id = b.id), 0)::bigint as total_cents,
-  (coalesce((select sum(l.amount_cents) from budget_lines l where l.tenant_id = b.tenant_id and l.budget_id = b.id), 0)
-    + coalesce((select sum(t.amount_cents) from budget_transfers t join budget_lines l on l.tenant_id = t.tenant_id and l.id = t.to_line_id
-                where l.budget_id = b.id and t.status = 'approved'), 0)
-    - coalesce((select sum(t.amount_cents) from budget_transfers t join budget_lines l on l.tenant_id = t.tenant_id and l.id = t.from_line_id
-                where l.budget_id = b.id and t.status = 'approved'), 0))::bigint as effective_cents,
+  coalesce((select sum(budget_line_effective(l.id, l.amount_cents)) from budget_lines l where l.tenant_id = b.tenant_id and l.budget_id = b.id), 0)::bigint as effective_cents,
   b.approval_request_id, ar.status as approval_status,
   case when true then coalesce((select gb.name from approval_steps st join governance_bodies gb on gb.tenant_id = st.tenant_id and gb.id = st.approver_body_id
             where st.tenant_id = b.tenant_id and st.request_id = b.approval_request_id and st.decision in ('approved', 'approved_with_conditions')

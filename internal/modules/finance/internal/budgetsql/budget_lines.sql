@@ -1,9 +1,7 @@
 -- name: BudgetLines :many
 -- Righe di una versione con l'importo effettivo (trasferimenti approvati) e l'uscita in attesa.
 select l.id, l.cost_category_id, c.name as category, c.nature, l.org_unit_id, u.name as org_unit, l.funding_source_id, fs.name as funding_source,
-  l.period, l.amount_cents, (l.amount_cents
-      + coalesce((select sum(t.amount_cents) from budget_transfers t where t.to_line_id = l.id and t.status = 'approved'), 0)
-      - coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'approved'), 0))::bigint as effective_cents,
+  l.period, l.amount_cents, budget_line_effective(l.id, l.amount_cents)::bigint as effective_cents,
   coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'pending'), 0)::bigint as pending_out_cents,
   l.note
 from budget_lines l
@@ -27,8 +25,6 @@ delete from budget_lines where budget_id = $1;
 -- Copia le righe di una versione con i trasferimenti approvati già applicati.
 insert into budget_lines (tenant_id, id, budget_id, cost_category_id, org_unit_id, funding_source_id, period, amount_cents, currency, note)
 select l.tenant_id, gen_random_uuid(), sqlc.arg(new_budget_id), l.cost_category_id, l.org_unit_id, l.funding_source_id, l.period,
-       greatest((l.amount_cents
-      + coalesce((select sum(t.amount_cents) from budget_transfers t where t.to_line_id = l.id and t.status = 'approved'), 0)
-      - coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'approved'), 0)), 0),
+       greatest(budget_line_effective(l.id, l.amount_cents), 0),
        l.currency, l.note
 from budget_lines l where l.budget_id = sqlc.arg(source_budget_id);

@@ -15,15 +15,9 @@ where a.period_id::text = sqlc.arg(period_id)::text;
 -- share_cents, che li comprende, dice come dividere lo speso tra le aree di uno stesso lavoro.
 -- name: NodeLinkedBudgets :many
 select b.allocation_id, case when a.kind = 'element' then a.element_id::text else (select min(w.id::text) from finance_work(b.element_id) w(id)) end::text as work,
-       coalesce(sum((l.amount_cents
-	+ coalesce((select sum(t.amount_cents) from budget_transfers t where t.to_line_id = l.id and t.status = 'approved'), 0)
-	- coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'approved'), 0))) filter (where b.kind <> 'forecast' and b.status = 'approved'), 0)::bigint as approved_cents,
-       coalesce(sum((l.amount_cents
-	+ coalesce((select sum(t.amount_cents) from budget_transfers t where t.to_line_id = l.id and t.status = 'approved'), 0)
-	- coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'approved'), 0))) filter (where b.kind <> 'forecast'), 0)::bigint as share_cents,
-       coalesce(sum((l.amount_cents
-	+ coalesce((select sum(t.amount_cents) from budget_transfers t where t.to_line_id = l.id and t.status = 'approved'), 0)
-	- coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'approved'), 0))) filter (where b.kind = 'forecast' and b.status = 'approved'), 0)::bigint as forecast_cents
+       coalesce(sum(budget_line_effective(l.id, l.amount_cents)) filter (where b.kind <> 'forecast' and b.status = 'approved'), 0)::bigint as approved_cents,
+       coalesce(sum(budget_line_effective(l.id, l.amount_cents)) filter (where b.kind <> 'forecast'), 0)::bigint as share_cents,
+       coalesce(sum(budget_line_effective(l.id, l.amount_cents)) filter (where b.kind = 'forecast' and b.status = 'approved'), 0)::bigint as forecast_cents
 from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
 join budget_allocations a on a.tenant_id = b.tenant_id and a.id = b.allocation_id
 where a.period_id = sqlc.arg(period_id) and b.status in ('approved', 'released')
@@ -78,9 +72,7 @@ select managed_org_units(sqlc.arg(member_id)::uuid)::text as org_unit_id;
 
 -- name: NodeBudgets :many
 select b.allocation_id, b.id, b.kind, b.version, b.status,
-       coalesce((select sum((l.amount_cents
-	+ coalesce((select sum(t.amount_cents) from budget_transfers t where t.to_line_id = l.id and t.status = 'approved'), 0)
-	- coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'approved'), 0))) from budget_lines l where l.budget_id = b.id
+       coalesce((select sum(budget_line_effective(l.id, l.amount_cents)) from budget_lines l where l.budget_id = b.id
                  and (l.period is null or (l.period >= date_trunc('month', sqlc.arg(period_start)::date)::date and l.period <= sqlc.arg(period_end)::date))), 0)::bigint as total_cents,
        case when (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id) or conf_shared_ok(e.shared_read, conf_viewer())) then coalesce(e.ref, '') else '' end::text as element_key, case when (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id) or conf_shared_ok(e.shared_read, conf_viewer())) then coalesce(e.title, '') else '' end::text as element_title, (not coalesce((e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id) or conf_shared_ok(e.shared_read, conf_viewer())), false))::boolean as restricted
 from budgets b
