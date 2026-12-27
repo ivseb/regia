@@ -31,7 +31,7 @@ export function WorkFigures({
     [over ? "over" : "left", eur(Math.abs(w.left_cents)), over ? "over" : "left"],
   ] as const;
   return (
-    <dl className="m-0 grid grid-cols-2 gap-x-5 gap-y-3 sm:grid-cols-3 lg:grid-cols-5" data-testid="cinque-numeri">
+    <dl className="m-0 grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-x-5 gap-y-3" data-testid="cinque-numeri">
       {figures.map(([word, value, hint]) => (
         <div key={word} className="flex min-w-0 flex-col">
           <dt className="text-[12.5px]">{t(`money.word.${word}`)}</dt>

@@ -77,7 +77,8 @@ export default {
   "budgetAreas.yr.usedOutside": "{amount} used by work without an area",
   "budgetAreas.yr.over": "{amount} over",
   "budgetAreas.bar": "Approved {approved}, awaiting approval {pending}, out of {total}",
-  "budgetAreas.barHelp": "In the bar: dark is approved, light is awaiting approval, the rest is free.",
+  "budgetAreas.barHelp":
+    "In the bar: the solid part is approved, the faded part is awaiting approval, the rest is free.",
   "budgetAreas.panel.uses": "Requests using the money of {area}",
   "budgetAreas.panel.none": "None yet.",
   "budgetAreas.panel.uncovered": "{amount} spent without a budget to cover them.",
