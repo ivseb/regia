@@ -4,7 +4,7 @@
 // referente conta nel team; il fondo della pagina libero a 375 px; il CSV del registro con chiave e titolo.
 import { test, expect, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
-import { apiAs, call, createTenant, login, memberId, newRequest, uniq, openSection } from "../fixtures";
+import { apiAs, call, createTenant, login, memberId, newRequest, scegli, uniq, openSection } from "../fixtures";
 import { networkStalled } from "../fixtures";
 
 const SHOTS = process.env.E2E_SHOTS ?? "test-results/schermate/voltaria-j";
@@ -169,6 +169,13 @@ test("un team con il solo referente non è «senza persone»", async ({ page, pl
   await expect(sez).toBeVisible();
   await expect(sez).toContainText("solo il referente");
   await expect(sez).not.toContainText("senza persone");
+  // Aggiunto anche fra le persone resta il referente, e la riga lo dice.
+  const people = await call<{ items: { id: string; display_name: string }[] }>(admin.req, "GET", "/api/v1/members");
+  const me = people.items.find((m) => m.id === admin.me.active_tenant!.member_id)!.display_name;
+  await scegli(sez.getByRole("combobox", { name: "Aggiungi una persona" }), me);
+  await sez.getByRole("button", { name: "Aggiungi", exact: true }).click();
+  await expect(sez.getByRole("combobox", { name: `Ruolo di ${me}` })).toContainText("Referente");
+  await expect(sez.getByTestId(`team-referente-${t.id}`)).toContainText(me);
   await admin.req.dispose();
 });
 

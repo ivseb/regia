@@ -80,6 +80,8 @@ func TestTempoETeam(t *testing.T) {
 	admin.do("PUT", "/api/v1/work/teams/"+teamID+"/members", map[string]any{"member_id": dev2.member, "allocation_pct": 50}, http.StatusOK)
 	// Il responsabile gestisce il proprio team.
 	lead.do("PUT", "/api/v1/work/teams/"+teamID+"/members", map[string]any{"member_id": dev2.member, "allocation_pct": 75}, http.StatusOK)
+	// Il referente salvato fra le persone senza dire altro resta referente: lo perde solo se lo si chiede.
+	admin.do("PUT", "/api/v1/work/teams/"+teamID+"/members", map[string]any{"member_id": lead.member, "allocation_pct": 100}, http.StatusOK)
 	teams = dev.do("GET", "/api/v1/work/teams", nil, http.StatusOK)["items"].([]any)
 	tv := teams[0].(map[string]any)
 	if len(tv["members"].([]any)) != 3 || tv["lead_id"] != lead.member {

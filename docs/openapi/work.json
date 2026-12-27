@@ -2716,7 +2716,10 @@
             ]
           },
           "lead": {
-            "type": "boolean"
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "member_id": {
             "type": "string"

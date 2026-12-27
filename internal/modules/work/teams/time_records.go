@@ -3,7 +3,7 @@ package teams
 // teamMemberAudit è il registro di un cambio di persona nel team.
 type teamMemberAudit struct {
 	MemberID   string `json:"member_id"`
-	Lead       bool   `json:"lead"`
+	Lead       *bool  `json:"lead,omitempty"`
 	Allocation int    `json:"allocation_pct"`
 }
 

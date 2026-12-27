@@ -182,7 +182,7 @@ test("revisione degli accessi: voce di menu e «Indica l'owner» porta al team o
   const owner = page.getByTestId("team-owner");
   await owner.getByRole("button", { name: "Assegna" }).click();
   await scegli(owner.getByRole("combobox", { name: "Team owner" }), team.name, { cerca: team.name });
-  await expect(owner).toContainText(`responsabile: ${team.lead}`);
+  await expect(owner).toContainText(`referente: ${team.lead}`);
   await page.goto("/settings/access-reviews?tab=applications");
   await expect(page.getByRole("listitem").filter({ hasText: appName })).toContainText(`owner: ${team.lead}`);
 });

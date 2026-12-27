@@ -82,7 +82,7 @@ export default {
   "work.teamspage.absentToday": "assente oggi",
   "work.teamspage.roleOf": "Ruolo di {name}",
   "work.teamspage.roleMember": "Membro",
-  "work.teamspage.roleLead": "Responsabile",
+  "work.teamspage.roleLead": "Referente",
   "work.teamspage.functionPlaceholder": "backend, analista…",
   "work.teamspage.functionOf": "Funzione di {name}",
   "work.teamspage.allocationOf": "Allocazione di {name}, per cento",
@@ -90,7 +90,7 @@ export default {
   "work.teamspage.remove": "Togli",
   "work.teamspage.absences": "Assenze",
   "work.teamspage.absencesHelp":
-    "Ferie, malattia e permessi riducono la capacità delle settimane (carico dei team e timesheet). Ognuno scrive le proprie; il responsabile quelle del suo team.",
+    "Ferie, malattia e permessi riducono la capacità delle settimane (carico dei team e timesheet). Ognuno scrive le proprie; il referente quelle del suo team.",
   "work.teamspage.absPerson": "Persona",
   "work.teamspage.absMe": "Io",
   "work.teamspage.absFrom": "Dal",

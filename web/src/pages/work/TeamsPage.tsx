@@ -248,7 +248,8 @@ function TeamSection({
           )}
         </span>
       </div>
-      <TeamContact team={t} />
+      {/* Il referente si cambia anche dalla riga della persona: con la chiave il campo mostra sempre quello attuale. */}
+      <TeamContact key={t.lead_id ?? ""} team={t} />
       {t.members.length > 0 && (
         <div role="table" aria-label={tr("work.teamspage.peopleOf", { team: t.name })} className="flex flex-col">
           <div

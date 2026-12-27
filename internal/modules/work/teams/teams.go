@@ -108,10 +108,11 @@ func canManageTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor, teamID st
 	return timesql.New(tx).ManagesTeam(ctx, timesql.ManagesTeamParams{TeamID: teamID, MemberID: actor.MemberID})
 }
 
-// TeamMemberInput aggiunge o aggiorna una persona nel team.
+// TeamMemberInput aggiunge o aggiorna una persona nel team. Senza lead il referente del team resta com'è:
+// chi è già referente e viene aggiunto fra le persone non deve perdere l'incarico.
 type TeamMemberInput struct {
 	MemberID   string `json:"member_id"`
-	Lead       bool   `json:"lead"`
+	Lead       *bool  `json:"lead"`
 	Role       string `json:"role"`
 	Allocation *int   `json:"allocation_pct"`
 }
@@ -157,9 +158,11 @@ func (s *Service) SaveTeamMember(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			return err
 		}
 	}
-	if in.Lead {
+	switch {
+	case in.Lead == nil:
+	case *in.Lead:
 		err = q.SetTeamLead(ctx, timesql.SetTeamLeadParams{TeamID: teamID, MemberID: in.MemberID})
-	} else {
+	default:
 		err = q.ClearTeamLead(ctx, timesql.ClearTeamLeadParams{TeamID: teamID, MemberID: in.MemberID})
 	}
 	if err != nil {
