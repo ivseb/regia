@@ -159,6 +159,8 @@ test("un ambiente con applicazioni installate e senza regole si vede, e da lì s
   await expect(open).toContainText("produzione · 2 applicazioni installate");
   await open.getByRole("button", { name: "Scrivi le regole di «production-e2e»" }).click();
   await expect(page.getByRole("tab", { selected: true })).toContainText("Production-e2e");
+  // La pagina può rileggere la configurazione mentre la prova finisce.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
 });
 
 test("a 375 px la pagina del gate non scorre in orizzontale", async ({ page, playwright, baseURL }) => {
