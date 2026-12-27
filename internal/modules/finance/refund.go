@@ -20,13 +20,13 @@ import (
 //
 // Per ogni stanziamento dell'elemento (nodo «element» dell'albero, in un periodo non chiuso) la parte
 // che non serve più torna al padre con un movimento «return», tutti nello stesso batch e con la
-// motivazione. «Impegnato», qui, è quello che il modulo già chiama consumato o ordinato: il maggiore tra
-// gli ordini aperti (cost_rollups «committed») e il consuntivo (cost_rollups «actual»), come per i nodi
+// motivazione. «Impegnato», qui, è quello che il modulo già chiama consumato o ordinato: la somma di
+// ordini ancora da fatturare (cost_rollups «committed») e consuntivo (cost_rollups «actual»), come per i nodi
 // nell'albero (computeNumbers) ma SENZA il budget di progetto approvato: quello è il piano che si
 // abbandona, non un impegno. Per questo, alla conferma, i budget collegati agli stanziamenti si scollegano
 // (come «Scollega» dalla pagina del budget): non impegnano più un nodo che si è ristretto.
 //
-//	restituibile = stanziato - ripartito ai figli - max(ordini, consuntivo)
+//	restituibile = stanziato - ripartito ai figli - (ordini da fatturare + consuntivo)
 //
 // L'anteprima e la conferma girano con il permesso della finanza (withFinance): chi chiude un progetto
 // non vede l'albero sopra il suo nodo. Chi può chiamarle lo decide il chiamante (modulo ritorno).

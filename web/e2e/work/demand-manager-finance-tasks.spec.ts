@@ -144,7 +144,7 @@ test("finanza: il budget proposto parte dalla stima della richiesta e dopo l'inv
   const form = page.getByTestId("nuovo-budget");
   await expect(form).toBeVisible();
   await expect(form.getByTestId("budget-stima")).toContainText("Stima della richiesta: 20–30 k€");
-  await expect(form.getByLabel(/^Importo/)).toHaveValue("30000");
+  await expect(form.getByLabel(/^Importo/)).toHaveValue("30.000");
   await form.getByRole("button", { name: "Crea e invia in approvazione" }).click();
   await expect(form).toHaveCount(0);
 

@@ -89,7 +89,7 @@ Il plafond dell'esercizio (`fiscal_years.envelope_cents`, usato dalla graduatori
 - i **numeri**, calcolati dalla stessa funzione ovunque: `allocated_cents` (stanziato = somma dei movimenti), `distributed_cents` (ripartito ai figli), `reserve_cents` (riserva = stanziato − ripartito), `committed_cents` (impegnato), `orders_cents`, `spent_cents` (speso, da `cost_rollups` nei mesi del periodo), `residual_cents` (residuo = stanziato − impegnato; negativo = sforamento), `forecast_cents`;
 - `can_allocate`, `can_edit`, e per gli elementi `budgets[]` (budget di progetto che attingono dal nodo).
 
-Definizioni: per un elemento l'impegnato è il maggiore tra il budget approvato collegato (le linee del periodo), gli ordini aperti e lo speso; per un'unità è la somma dei figli. Il forecast è la previsione pubblicata, altrimenti lo speso proiettato linearmente sul periodo, mai sotto l'impegnato; per un'unità è la somma dei figli.
+Definizioni: per un elemento l'impegnato è il maggiore tra il budget approvato collegato (le linee del periodo) e la somma di speso e ordini ancora da fatturare; per un'unità è la somma dei figli e dei budget che attingono da lei. Un «lavoro» è la richiesta con il progetto che la porta (`finance_work`): i costi di entrambi pesano sullo stesso budget e, se paga più di un'area, si dividono in proporzione al budget. Il forecast è la previsione pubblicata, altrimenti lo speso proiettato linearmente sul periodo, mai sotto l'impegnato; per un'unità è la somma dei figli.
 
 | metodo e percorso | note |
 | --- | --- |

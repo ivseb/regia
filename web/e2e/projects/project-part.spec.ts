@@ -55,7 +55,7 @@ test("la parte del progetto: il referente la accetta, nomina chi la segue, la st
 
   await page.goto(`/e/${wp.key}?tab=finance`);
   const conti = page.getByTestId("parte-conti");
-  const stima = conti.getByRole("spinbutton", { name: "Stima di costo" });
+  const stima = conti.getByRole("textbox", { name: "Stima di costo" });
   await stima.fill("12000");
   // Il salvataggio parte all'uscita dal campo: si aspetta la risposta prima di cambiare scheda.
   await Promise.all([
@@ -63,7 +63,7 @@ test("la parte del progetto: il referente la accetta, nomina chi la segue, la st
     stima.blur(),
   ]);
   await expect(conti.getByText("Non ancora assegnata")).toBeVisible();
-  await expect(conti.getByRole("spinbutton", { name: "Quota di budget" })).toHaveCount(0);
+  await expect(conti.getByRole("textbox", { name: "Quota di budget" })).toHaveCount(0);
   await expect(page.getByTestId("parte-conti-vuoti")).toBeVisible();
 
   await page.goto(`/e/${wp.key}?tab=plan`);
@@ -94,10 +94,8 @@ test("la parte del progetto: il referente la accetta, nomina chi la segue, la st
   // Chi coordina assegna la quota sulla parte e la ritrova nel quadro del progetto.
   await login(page, "admin");
   await page.goto(`/e/${wp.key}?tab=finance`);
-  const quota = page.getByTestId("parte-conti").getByRole("spinbutton", { name: "Quota di budget" });
-  await expect(page.getByTestId("parte-conti").getByRole("spinbutton", { name: "Stima di costo" })).toHaveValue(
-    "12000",
-  );
+  const quota = page.getByTestId("parte-conti").getByRole("textbox", { name: "Quota di budget" });
+  await expect(page.getByTestId("parte-conti").getByRole("textbox", { name: "Stima di costo" })).toHaveValue("12.000");
   await quota.fill("15000");
   await quota.blur();
   await expect(page.getByTestId("parte-conti").getByText("Resta")).toBeVisible();

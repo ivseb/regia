@@ -45,7 +45,9 @@ export function CostsTab({ ov, richiesta }: { ov: FinOverview; richiesta?: strin
           {doing === "import" ? (
             <ImportTab ov={ov} />
           ) : (
-            <CostForm key={doing} ov={ov} kind={doing} orders={orders.data?.items ?? []} work={richiesta} />
+            !orders.isPending && (
+              <CostForm key={doing} ov={ov} kind={doing} orders={orders.data?.items ?? []} work={richiesta} />
+            )
           )}
         </section>
       )}

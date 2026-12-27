@@ -484,7 +484,7 @@ export default {
   "budget.fin.alreadyPresent": "Già presenti",
   "budget.fin.hoursLogged": "Ore registrate",
   "budget.fin.hoursUnit": "h",
-  "budget.fin.recentImports": "Import recenti",
+  "budget.fin.recentImports": "Importazioni recenti",
   "budget.fin.imported": "Importate",
   "budget.fin.importo": "Importo",
   "budget.fin.impostazioni": "Impostazioni",

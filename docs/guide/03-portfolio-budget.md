@@ -114,7 +114,18 @@ Apri **Simula** nel budget per provare un importo diverso. Espandi **Scenari** p
 
 Dalla scheda del progetto, **Chiudi e restituisci il budget non impegnato** mostra prima l'anteprima («tornano 74 k€ a Direzione Sinistri») e chiede la motivazione. Alla conferma il progetto si annulla, la richiesta si chiude (se non ha altri progetti in corso) e per ogni stanziamento nasce un movimento di tipo «restituzione», tutti nello stesso lotto, con la motivazione. Serve il permesso sulla finanza oppure il ruolo di project manager o PMO; i periodi già chiusi non si toccano.
 
-**Che cosa vuol dire «impegnato».** È il maggiore tra gli ordini aperti e il consuntivo già registrato sul progetto. Non conta il budget approvato: quello è il piano che si abbandona. Ciò che resta dello stanziamento, tolto quanto è già distribuito ai livelli sotto, torna al nodo padre. I budget del progetto collegati agli stanziamenti si scollegano, così non risultano impegnati oltre il nuovo limite.
+**Che cosa vuol dire «impegnato».** È ciò che è già stato speso più gli ordini ancora da fatturare. Non conta il budget approvato: quello è il piano che si abbandona. Ciò che resta dello stanziamento, tolto quanto è già distribuito ai livelli sotto, torna al nodo padre. I budget del progetto collegati agli stanziamenti si scollegano, così non risultano impegnati oltre il nuovo limite.
+
+### 5. Registrare fatture e ordini
+
+- Chi: chi gestisce la Finanza. Dove: **Finanza** → **Costi**.
+- **Ordine o contratto**: scegli la richiesta o il progetto, il fornitore e l'importo. Da quel momento i soldi risultano ordinati. Mentre scrivi, Regia dice quanto resta nel budget o di quanto lo si supera.
+- **Fattura o spesa**: scegli per quale ordine è. La fattura **scala il suo ordine**: lo speso sale e la parte ancora da fatturare scende, così gli stessi soldi non si contano due volte. Una spesa senza ordine si registra scegliendo **Nessun ordine** e il lavoro che la paga.
+- **Ordini aperti** elenca gli ordini con le loro fatture. Se un ordine non riceverà altre fatture, **Chiudi l'ordine** libera ciò che resta; si può riaprire.
+- **Correggi** cambia una voce sul posto, anche per collegare a un ordine una fattura registrata senza.
+- **Importa da Excel** legge il foglio che hai già (.xlsx o CSV). Le colonne si riconoscono dal nome, compreso il numero dell'ordine; cambia solo quelle riconosciute male, e la volta dopo Regia se ne ricorda. Prima di salvare leggi quali righe non entrano e perché. Un'importazione si annulla da **Importazioni recenti**.
+
+Una spesa oltre il budget si registra lo stesso: l'avviso va a chi segue la richiesta o il progetto.
 
 ## Dal confronto alla verifica dei risultati
 

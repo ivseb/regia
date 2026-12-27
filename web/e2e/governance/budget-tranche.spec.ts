@@ -130,7 +130,7 @@ test("budget a tranche: la scelta in configurazione, chi governa il budget sbloc
   await expect(blocco).toContainText("Le tranche le sblocca chi governa il budget");
   await page.goto(`/e/${wp.key}?tab=finance`);
   const conti = page.getByTestId("parte-conti");
-  const quota = conti.getByRole("spinbutton", { name: "Quota di budget" });
+  const quota = conti.getByRole("textbox", { name: "Quota di budget" });
   await expect(conti).toContainText("dentro il budget sbloccato");
   await quota.fill("3000");
   await quota.blur();

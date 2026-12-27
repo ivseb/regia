@@ -114,7 +114,18 @@ Open **Simulate** in the budget panel to try a different amount. Expand **Scenar
 
 From the project, choose **Close and return the uncommitted budget**. Read the preview before giving a reason. Confirming cancels the project, closes the request (if it has no other projects in progress) and records each return in the same batch. This requires finance permission or the project manager or PMO role. Closed periods stay unchanged.
 
-The committed amount is the higher of open orders and recorded actuals. After accounting for allocations to lower levels, the remainder returns to the parent. The project budgets are unlinked from the allocations.
+The committed amount is what has already been spent plus the orders still to be invoiced. After accounting for allocations to lower levels, the remainder returns to the parent. The project budgets are unlinked from the allocations.
+
+### 5. Recording invoices and orders
+
+- Who: whoever manages Finance. Where: **Finance** → **Costs**.
+- **Order or contract**: choose the request or project, the supplier and the amount. From then on the money counts as ordered. As you type, Regia tells you how much is left in the budget, or by how much you exceed it.
+- **Invoice or expense**: choose which order it is for. The invoice **draws from its order**: spending goes up and the part still to be invoiced goes down, so the same money is never counted twice. To record an expense without an order, choose **No order** and the work that pays for it.
+- **Open orders** lists each order with its invoices. If no more invoices are coming, **Close the order** frees what is left; you can reopen it.
+- **Correct** changes an entry in place, including linking an invoice to an order afterwards.
+- **Import from Excel** reads the sheet you already have (.xlsx or CSV). Columns are recognised by name, including the order number; change only the ones it got wrong, and Regia remembers them next time. Before saving, you see which rows are left out and why. You can undo an import from **Recent imports**.
+
+An expense over budget can still be recorded: whoever follows the request or project is notified.
 
 ## From comparing scenarios to measuring outcomes
 
