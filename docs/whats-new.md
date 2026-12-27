@@ -19,6 +19,7 @@ Un riesame di chi vede che cosa ha chiuso alcune strade laterali e ne ha aperta 
 - chi fa solo il revisore legge e basta, anche ciò che è di tutta la società;
 - chi fa parte solo della società legge e commenta ciò che è di tutta la società e apre richieste, ma non modifica quelle degli altri: corregge le sue finché non sono prese in carico, e lavora su ciò che gli è affidato. Se preferisci come prima, in **Organizzazione** apri la società e scegli «Collaboratore» come ruolo di chi ne fa parte;
 - nessuno nomina sé stesso sponsor della richiesta di un altro, né prende un ruolo passando da un gruppo di cui fa parte;
+- chi apre una richiesta non può esserne lo sponsor né approvarne il budget: serve un'altra persona. Un'organizzazione piccola può permetterlo in **Configurazione → Persone → Ruoli**. Leggi [Approvazioni](approvals.md#chi-apre-una-richiesta-non-la-approva);
 - **Gestore approvazioni** e **Gestore organi** lavorano da soli, senza bisogno di un altro ruolo.
 
 ## 27 dicembre 2026 · Il timesheet si può spegnere da solo

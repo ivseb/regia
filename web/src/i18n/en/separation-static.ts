@@ -10,6 +10,10 @@ export default {
   "separation.mode.warn": "Warn and assign anyway",
   "separation.mode.block": "Block: only administrators can go ahead, with a reason",
   "separation.mode.saved": "Saved.",
+  "separation.opener.title": "Who opens a request and who approves it",
+  "separation.opener.help":
+    "By default the person who opens a request can't be its sponsor, nor approve it or its budget: it takes someone else. If the same person asks and decides, for example in a very small group, you can allow it.",
+  "separation.opener.allow": "The person who opens a request can be its sponsor and approve its budget",
   "separation.role.title": "Incompatible with",
   "separation.role.help": "The same person should not have this role and one of the chosen ones over the same scopes.",
   "separation.role.none": "There are no other roles.",

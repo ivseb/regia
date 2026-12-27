@@ -10,6 +10,10 @@ export default {
   "separation.mode.warn": "Avvisa e assegna comunque",
   "separation.mode.block": "Blocca: passa solo chi amministra, con un motivo",
   "separation.mode.saved": "Salvato.",
+  "separation.opener.title": "Chi apre una richiesta e chi la approva",
+  "separation.opener.help":
+    "Di partenza chi apre una richiesta non può esserne lo sponsor né approvarla o approvarne il budget: serve un'altra persona. Se chi chiede e chi decide è lo stesso, per esempio in un gruppo molto piccolo, puoi permetterlo.",
+  "separation.opener.allow": "Chi apre una richiesta può esserne lo sponsor e approvarne il budget",
   "separation.role.title": "Incompatibile con",
   "separation.role.help":
     "La stessa persona non dovrebbe avere questo ruolo e uno di quelli scelti sugli stessi ambiti.",

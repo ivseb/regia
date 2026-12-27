@@ -1491,10 +1491,30 @@
         ],
         "type": "object"
       },
+      "SeparationChange": {
+        "properties": {
+          "mode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "opener_may_sign": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "SeparationView": {
         "properties": {
           "mode": {
             "type": "string"
+          },
+          "opener_may_sign": {
+            "type": "boolean"
           },
           "pairs": {
             "items": {
@@ -1508,6 +1528,7 @@
         },
         "required": [
           "mode",
+          "opener_may_sign",
           "pairs"
         ],
         "type": "object"
@@ -5363,20 +5384,13 @@
         ]
       },
       "put": {
-        "operationId": "admin_adminSetSeparationMode",
+        "description": "Un campo assente resta com'è.",
+        "operationId": "admin_adminSetSeparation",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "properties": {
-                  "mode": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "mode"
-                ],
-                "type": "object"
+                "$ref": "#/components/schemas/SeparationChange"
               }
             }
           },
@@ -5437,7 +5451,7 @@
             "description": "Errore"
           }
         },
-        "summary": "Imposta la modalità di separazione dei ruoli",
+        "summary": "Cambia la separazione dei compiti: `mode` per i ruoli incompatibili, `opener_may_sign` per dire se chi apre una richiesta può esserne lo sponsor e approvarla",
         "tags": [
           "admin"
         ]

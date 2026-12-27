@@ -114,6 +114,7 @@ const candidatesSQL = `
 const (
 	ExcludedContributor = "contributor" // partecipa al lavoro sottoposto a verifica
 	ExcludedRequested   = "requested"   // ha chiesto l'approvazione
+	ExcludedOpened      = "opened"      // ha aperto la richiesta che si approva
 	ExcludedDecided     = "decided"     // ha deciso un altro passo
 )
 
@@ -145,11 +146,12 @@ func registerPreparerRule(subject string, rule preparerRule) {
 	preparersSQL[subject] = rule
 }
 
-// excludedBase: chi non può decidere il passo $1, con il motivo.
+// excludedBase: chi non può decidere il passo $1, con il motivo. Chi ha chiesto l'approvazione e chi ha aperto la
+// richiesta li dà approval_requesters_barred (migrazione 0630), la stessa regola della casella e delle richieste ferme.
 const excludedBase = `
-	select rq.requested_by, 'requested' from approval_steps st
-	join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
-	where st.id = $1 and rq.requested_by is not null
+	select b.member_id, b.why from approval_steps st
+	cross join lateral approval_requesters_barred(st.request_id) b
+	where st.id = $1
  union all
  select coalesce(sg.signed_by,sg.member_id), 'decided' from approval_steps st
  join approval_steps o on o.tenant_id=st.tenant_id and o.request_id=st.request_id and o.id<>st.id
@@ -176,7 +178,8 @@ func excludedQuery() string {
 	select p.member_id, '` + preparersSQL[k].reason + `' from approval_steps st
 	join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id and rq.subject = '` + strings.ReplaceAll(k, "'", "''") + `'
 	cross join lateral (` + preparersSQL[k].sql + `) p(member_id)
-	where st.id = $1 and p.member_id is not null`
+	where st.id = $1 and p.member_id is not null
+	  and not (p.member_id is not distinct from approval_request_opener(rq.id) and request_opener_may_sign())`
 	}
 	return q
 }

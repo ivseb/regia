@@ -330,7 +330,7 @@ export default {
   "work.newrequest.need": "Bisogno e obiettivo",
   "work.newrequest.needHint": "Problema di oggi, risultato atteso, cosa è dentro e fuori dal perimetro.",
   "work.newrequest.sponsor": "Sponsor",
-  "work.newrequest.sponsorHint": "Chi finanzia e approva entro la sua soglia.",
+  "work.newrequest.sponsorHint": "Chi finanzia e approva entro la sua soglia. Di norma non è chi apre la richiesta.",
   "work.newrequest.tbd": "— da definire —",
   "work.newrequest.owner": "Referente di business",
   "work.newrequest.unit": "Unità richiedente",

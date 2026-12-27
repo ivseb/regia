@@ -26,6 +26,41 @@ func (q *Queries) ActiveStagePolicy(ctx context.Context, stage string) (ActiveSt
 	return i, err
 }
 
+const activeStepsOfBarredOpeners = `-- name: ActiveStepsOfBarredOpeners :many
+select st.id::text as step_id, st.request_id::text as request_id, b.member_id::text as opener_id
+from unnest($1::uuid[]) as r(id)
+cross join lateral approval_requesters_barred(r.id) b
+join approval_steps st on st.request_id = r.id and st.decision = 'pending'
+  and st.ordinal = (select min(o.ordinal) from approval_steps o where o.request_id = r.id and o.decision = 'pending')
+where b.why = 'opened' and (select count(*) from members where status = 'active') > 1
+`
+
+type ActiveStepsOfBarredOpenersRow struct {
+	StepID    string
+	RequestID string
+	OpenerID  string
+}
+
+func (q *Queries) ActiveStepsOfBarredOpeners(ctx context.Context, requestIds []string) ([]ActiveStepsOfBarredOpenersRow, error) {
+	rows, err := q.db.Query(ctx, activeStepsOfBarredOpeners, requestIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ActiveStepsOfBarredOpenersRow{}
+	for rows.Next() {
+		var i ActiveStepsOfBarredOpenersRow
+		if err := rows.Scan(&i.StepID, &i.RequestID, &i.OpenerID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const ambiguousBodies = `-- name: AmbiguousBodies :many
 select kind, id::text as id, name from governance_bodies b
 where kind = any($1::text[]) and not archived
@@ -174,6 +209,17 @@ func (q *Queries) IsInBody(ctx context.Context, arg IsInBodyParams) (bool, error
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const openerMaySign = `-- name: OpenerMaySign :one
+select request_opener_may_sign()::boolean
+`
+
+func (q *Queries) OpenerMaySign(ctx context.Context) (bool, error) {
+	row := q.db.QueryRow(ctx, openerMaySign)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const pendingStepIDs = `-- name: PendingStepIDs :many

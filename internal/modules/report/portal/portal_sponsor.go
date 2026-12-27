@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/approval"
 	"regia/internal/modules/report/internal/portalsql"
 	"regia/internal/modules/report/status"
 	"regia/internal/platform/audit"
@@ -68,7 +69,7 @@ func (s *Service) Support(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 func sponsorText(mode string) string {
 	switch mode {
 	case "unit_manager":
-		return "Lo sponsor sarà il responsabile dell'unità richiedente."
+		return "Lo sponsor sarà il responsabile dell'unità richiedente o, se la richiesta è sua, quello dell'unità sopra."
 	case "member":
 		return "Lo sponsor è già stabilito per questo tipo di richiesta."
 	case "requester":
@@ -83,6 +84,15 @@ func activeMember(ctx context.Context, tx pgx.Tx, id string) (bool, error) {
 		return false, nil
 	}
 	return portalsql.New(tx).ActiveStandardMember(ctx, id)
+}
+
+// openerToSkip: chi ha aperto la richiesta, da non proporre come sponsor; nil se l'organizzazione lo permette.
+func openerToSkip(ctx context.Context, tx pgx.Tx, el *engine.Element) (*string, error) {
+	allowed, err := approval.OpenerMaySign(ctx, tx)
+	if err != nil || allowed {
+		return nil, err
+	}
+	return el.ReporterID, nil
 }
 
 // applySponsor applica la regola dello sponsor della voce. La scelta del richiedente sostituisce quella di
@@ -107,6 +117,9 @@ func (s *Service) applySponsor(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		if !ok {
 			return engine.InvalidCode("validation.portal.sponsor_member", "sponsor_id", "scegli la persona che fa da sponsor")
 		}
+		if err := approval.CheckSponsor(ctx, tx, actor, el, "sponsor_id", id); err != nil {
+			return err
+		}
 		member, replace = id, true
 	case "unit_manager":
 		if has {
@@ -123,7 +136,11 @@ func (s *Service) applySponsor(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		if !status.UuidOK(unit) {
 			return nil
 		}
-		mgr, err := q.UnitManager(ctx, unit)
+		skip, err := openerToSkip(ctx, tx, el)
+		if err != nil {
+			return err
+		}
+		mgr, err := q.UnitManager(ctx, portalsql.UnitManagerParams{UnitID: unit, Skip: skip})
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
@@ -138,6 +155,10 @@ func (s *Service) applySponsor(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		ok, err := activeMember(ctx, tx, rule.MemberID)
 		if err != nil || !ok {
 			return err
+		}
+		skip, err := openerToSkip(ctx, tx, el)
+		if err != nil || sqlval.Deref(skip) == rule.MemberID {
+			return err // la richiesta è sua: lo sponsor lo indicherà il demand manager
 		}
 		member = rule.MemberID
 	default:
@@ -164,7 +185,7 @@ func (s *Service) PortalPeople(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		text = text[:100]
 	}
 	like := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(text) + "%"
-	rows, err := portalsql.New(tx).PortalPeople(ctx, like)
+	rows, err := portalsql.New(tx).PortalPeople(ctx, portalsql.PortalPeopleParams{Pattern: like, MemberID: actor.MemberID})
 	if err != nil {
 		return nil, err
 	}

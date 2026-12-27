@@ -107,6 +107,31 @@ func SetMode(ctx context.Context, tx pgx.Tx, ev audit.Event, mode string) error 
 	return audit.Append(ctx, tx, ev)
 }
 
+// OpenerMaySign dice se l'organizzazione permette a chi apre una richiesta di esserne lo sponsor e di approvarla: di
+// partenza no.
+func OpenerMaySign(ctx context.Context, tx pgx.Tx) (bool, error) {
+	allowed, err := separationsql.New(tx).OpenerMaySign(ctx)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	return allowed, err
+}
+
+// SetOpenerMaySign salva la scelta dell'organizzazione e la registra.
+func SetOpenerMaySign(ctx context.Context, tx pgx.Tx, ev audit.Event, allowed bool) error {
+	if err := separationsql.New(tx).UpsertOpenerMaySign(ctx, separationsql.UpsertOpenerMaySignParams{Allowed: allowed,
+		UpdatedBy: sqlval.OptionalString(ev.ActorMemberID)}); err != nil {
+		return err
+	}
+	ev.Action, ev.EntityType = "role.opener_may_sign", "tenant"
+	return audit.AppendPayload(ctx, tx, ev, openerPayload{Allowed: allowed})
+}
+
+// openerPayload è la voce del registro della scelta.
+type openerPayload struct {
+	Allowed bool `json:"allowed"`
+}
+
 // Check cerca le persone che, con l'incarico nuovo, avrebbero due ruoli incompatibili in ambiti che si
 // sovrappongono. Guarda gli incarichi attivi, anche quelli che la persona ha tramite un gruppo o
 // un'unità, e per un gruppo o un'unità titolare ogni suo membro attivo.

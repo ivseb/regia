@@ -354,17 +354,19 @@ var SecurityTestChecklist = struct {
 
 // SeparationSettings descrive public.separation_settings.
 var SeparationSettings = struct {
-	TableName string
-	TenantID  Column
-	Mode      Column
-	UpdatedBy Column
-	UpdatedAt Column
+	TableName     string
+	TenantID      Column
+	Mode          Column
+	UpdatedBy     Column
+	UpdatedAt     Column
+	OpenerMaySign Column
 }{
-	TableName: "separation_settings",
-	TenantID:  Column{"tenant_id", "uuid", false},
-	Mode:      Column{"mode", "text", false},
-	UpdatedBy: Column{"updated_by", "uuid", true},
-	UpdatedAt: Column{"updated_at", "timestamp with time zone", false},
+	TableName:     "separation_settings",
+	TenantID:      Column{"tenant_id", "uuid", false},
+	Mode:          Column{"mode", "text", false},
+	UpdatedBy:     Column{"updated_by", "uuid", true},
+	UpdatedAt:     Column{"updated_at", "timestamp with time zone", false},
+	OpenerMaySign: Column{"opener_may_sign", "boolean", false},
 }
 
 // ServiceCommits descrive public.service_commits.

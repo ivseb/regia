@@ -16,6 +16,8 @@ export default {
   "errors.validation.assignment.holder": "Choose an active person, a group or a unit.",
   "errors.validation.assignment.dates": "Invalid dates: the end can't come before the start.",
   "errors.validation.assignment.reason": "Write the reason for the assignment.",
+  "errors.validation.sponsor_opener":
+    "The person who opened the request can't be its sponsor, because they would approve the budget they ask for. Choose someone else. An administrator can allow it in Configuration → People → Roles.",
   "errors.validation.sponsor_self":
     "You can't name yourself sponsor of someone else's request: the person who opened it, a colleague or an administrator does it.",
   "errors.validation.assignment.self_through":

@@ -40,10 +40,18 @@ func checkSeparation(ctx context.Context, tx pgx.Tx, roleID, memberID, groupID, 
 	return warnings, nil
 }
 
-// SeparationView è l'impostazione dell'organizzazione e le coppie di ruoli incompatibili.
+// SeparationView è l'impostazione dell'organizzazione, le coppie di ruoli incompatibili e se chi apre una richiesta può
+// esserne lo sponsor e approvarla.
 type SeparationView struct {
-	Mode  string      `json:"mode"`
-	Pairs [][2]string `json:"pairs"`
+	Mode          string      `json:"mode"`
+	Pairs         [][2]string `json:"pairs"`
+	OpenerMaySign bool        `json:"opener_may_sign"`
+}
+
+// SeparationChange è ciò che si cambia della regola: un campo assente resta com'è.
+type SeparationChange struct {
+	Mode          *string `json:"mode,omitempty"`
+	OpenerMaySign *bool   `json:"opener_may_sign,omitempty"`
 }
 
 // Separation legge la regola dell'organizzazione e le coppie dichiarate.
@@ -52,6 +60,9 @@ func (s *Service) Separation(ctx context.Context, tenantID string) (*SeparationV
 	err := s.read(ctx, tenantID, func(tx pgx.Tx) error {
 		var err error
 		if out.Mode, err = separation.Mode(ctx, tx); err != nil {
+			return err
+		}
+		if out.OpenerMaySign, err = separation.OpenerMaySign(ctx, tx); err != nil {
 			return err
 		}
 		rows, err := rolesql.New(tx).RoleIncompatiblePairs(ctx)
@@ -67,13 +78,22 @@ func (s *Service) Separation(ctx context.Context, tenantID string) (*SeparationV
 	return out, err
 }
 
-// SetSeparationMode sceglie fra avviso e blocco.
-func (s *Service) SetSeparationMode(ctx context.Context, a Actor, mode string) error {
-	if mode != separation.ModeWarn && mode != separation.ModeBlock {
+// SetSeparation cambia la regola: fra avviso e blocco per i ruoli incompatibili, e se chi apre una richiesta può
+// approvarla.
+func (s *Service) SetSeparation(ctx context.Context, a Actor, in SeparationChange) error {
+	if in.Mode == nil && in.OpenerMaySign == nil || in.Mode != nil && *in.Mode != separation.ModeWarn && *in.Mode != separation.ModeBlock {
 		return invalid("mode", "scegli avviso o blocco")
 	}
 	return s.tx(ctx, a, func(tx pgx.Tx) error {
-		return separation.SetMode(ctx, tx, a.event(), mode)
+		if in.Mode != nil {
+			if err := separation.SetMode(ctx, tx, a.event(), *in.Mode); err != nil {
+				return err
+			}
+		}
+		if in.OpenerMaySign == nil {
+			return nil
+		}
+		return separation.SetOpenerMaySign(ctx, tx, a.event(), *in.OpenerMaySign)
 	})
 }
 

@@ -184,16 +184,22 @@ func (q *Queries) ObjectRoleExists(ctx context.Context, key string) (bool, error
 const portalPeople = `-- name: PortalPeople :many
 select id::text as key, display_name as name from members
 where status = 'active' and member_type = 'standard' and display_name ilike $1
+  and (id <> $2::uuid or request_opener_may_sign())
 order by display_name limit 20
 `
+
+type PortalPeopleParams struct {
+	Pattern  string
+	MemberID string
+}
 
 type PortalPeopleRow struct {
 	Key  string
 	Name string
 }
 
-func (q *Queries) PortalPeople(ctx context.Context, pattern string) ([]PortalPeopleRow, error) {
-	rows, err := q.db.Query(ctx, portalPeople, pattern)
+func (q *Queries) PortalPeople(ctx context.Context, arg PortalPeopleParams) ([]PortalPeopleRow, error) {
+	rows, err := q.db.Query(ctx, portalPeople, arg.Pattern, arg.MemberID)
 	if err != nil {
 		return nil, err
 	}
@@ -284,12 +290,24 @@ func (q *Queries) TeamLead(ctx context.Context, id string) (*string, error) {
 }
 
 const unitManager = `-- name: UnitManager :one
-select u.manager_id from org_units u join members m on m.tenant_id = u.tenant_id and m.id = u.manager_id and m.status = 'active'
-where u.id = $1
+with recursive up(id, parent_id, manager_id, depth) as (
+	select u.id, u.parent_id, u.manager_id, 0 from org_units u where u.id = $2::uuid
+	union all
+	select p.id, p.parent_id, p.manager_id, up.depth + 1 from up join org_units p on p.id = up.parent_id
+	where up.manager_id = $1::uuid and up.depth < 50
+)
+select up.manager_id from up join members m on m.id = up.manager_id and m.status = 'active'
+where up.manager_id is distinct from $1::uuid order by up.depth limit 1
 `
 
-func (q *Queries) UnitManager(ctx context.Context, id string) (*string, error) {
-	row := q.db.QueryRow(ctx, unitManager, id)
+type UnitManagerParams struct {
+	Skip   *string
+	UnitID string
+}
+
+// Il responsabile dell'unità o, se è la persona da saltare (chi ha aperto la richiesta), il primo diverso sopra di lei.
+func (q *Queries) UnitManager(ctx context.Context, arg UnitManagerParams) (*string, error) {
+	row := q.db.QueryRow(ctx, unitManager, arg.Skip, arg.UnitID)
 	var manager_id *string
 	err := row.Scan(&manager_id)
 	return manager_id, err

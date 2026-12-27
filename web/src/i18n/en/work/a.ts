@@ -333,7 +333,8 @@ export default {
   "work.newrequest.need": "Need and goal",
   "work.newrequest.needHint": "Today's problem, expected outcome, what is in and out of scope.",
   "work.newrequest.sponsor": "Sponsor",
-  "work.newrequest.sponsorHint": "Who funds it and approves within their threshold.",
+  "work.newrequest.sponsorHint":
+    "Who funds it and approves within their threshold. Normally not the person opening the request.",
   "work.newrequest.tbd": "— to be defined —",
   "work.newrequest.owner": "Business owner",
   "work.newrequest.unit": "Requesting unit",

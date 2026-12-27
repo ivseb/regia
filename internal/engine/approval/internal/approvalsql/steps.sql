@@ -77,5 +77,16 @@ order by kind, lower(name), id;
 -- name: BodyName :one
 select name from governance_bodies where id::text = $1;
 
+-- name: OpenerMaySign :one
+select request_opener_may_sign()::boolean;
+
+-- name: ActiveStepsOfBarredOpeners :many
+select st.id::text as step_id, st.request_id::text as request_id, b.member_id::text as opener_id
+from unnest(sqlc.arg(request_ids)::uuid[]) as r(id)
+cross join lateral approval_requesters_barred(r.id) b
+join approval_steps st on st.request_id = r.id and st.decision = 'pending'
+  and st.ordinal = (select min(o.ordinal) from approval_steps o where o.request_id = r.id and o.decision = 'pending')
+where b.why = 'opened' and (select count(*) from members where status = 'active') > 1;
+
 -- name: CountActiveMembers :one
 select count(*) from members where status = 'active';

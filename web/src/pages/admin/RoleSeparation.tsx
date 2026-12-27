@@ -1,5 +1,5 @@
 // Separazione dei compiti sui ruoli (internal/platform/separation): la regola dell'organizzazione e, per ogni
-// ruolo, con quali altri non dovrebbe stare sulla stessa persona. Si legge e si cambia dove si vedono i ruoli.
+// ruolo, con quali altri non dovrebbe stare sulla stessa persona; e se chi apre una richiesta può approvarla. Si legge e si cambia dove si vedono i ruoli.
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AdminRole } from "../../api/adminApi";
@@ -39,6 +39,37 @@ export function SeparationRule() {
           {t(`separation.mode.${m}`)}
         </label>
       ))}
+      <ErrorNote error={save.error} />
+    </fieldset>
+  );
+}
+
+/** Se chi apre una richiesta può esserne lo sponsor e approvarla: di partenza no. */
+export function OpenerRule() {
+  const t = useT();
+  const qc = useQueryClient();
+  const sep = useQuery({ queryKey: KEY, queryFn: separationApi.get });
+  const save = useMutation({
+    mutationFn: separationApi.setOpenerMaySign,
+    onSuccess: () => qc.invalidateQueries({ queryKey: KEY }),
+  });
+  if (!sep.data) return null;
+  return (
+    <fieldset
+      className="m-0 mx-4 mt-4 flex max-w-3xl flex-col gap-1.5 border-0 p-0 text-[13px] md:mx-7"
+      data-testid="opener-rule"
+    >
+      <legend className="label mb-1 p-0">{t("separation.opener.title")}</legend>
+      <p className="m-0 text-muted">{t("separation.opener.help")}</p>
+      <label className="flex min-h-11 items-center gap-2">
+        <input
+          type="checkbox"
+          checked={sep.data.opener_may_sign}
+          disabled={save.isPending}
+          onChange={(e) => save.mutate(e.target.checked)}
+        />
+        {t("separation.opener.allow")}
+      </label>
       <ErrorNote error={save.error} />
     </fieldset>
   );

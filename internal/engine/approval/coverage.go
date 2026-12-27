@@ -62,7 +62,11 @@ func (s *Service) Preview(ctx context.Context, tx pgx.Tx, actor engine.Actor, el
 	if err != nil || !ok {
 		return nil, err
 	}
-	route, err := inspectRule(ctx, tx, el.ID, actor.MemberID, r)
+	barred, err := barredFrom(ctx, tx, actor, el, stage)
+	if err != nil {
+		return nil, err
+	}
+	route, err := inspectRule(ctx, tx, el.ID, barred, r)
 	if err == nil {
 		route.Limit = r.When.AmountLTE
 	}
@@ -105,7 +109,7 @@ func (s *Service) PreviewCases(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		}
 		path := cache[cacheKey]
 		if path == nil {
-			path, e = inspectRule(ctx, tx, el.ID, actor.MemberID, rule)
+			path, e = inspectRule(ctx, tx, el.ID, []string{actor.MemberID}, rule)
 			if e != nil {
 				return nil, e
 			}
@@ -116,11 +120,11 @@ func (s *Service) PreviewCases(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	return out, nil
 }
 
-func inspectRule(ctx context.Context, tx pgx.Tx, element, requester string, r Rule) (*Route, error) {
+func inspectRule(ctx context.Context, tx pgx.Tx, element string, barred []string, r Rule) (*Route, error) {
 	out := &Route{Entries: []Destination{}}
 	for i, st := range r.Steps {
 		for _, a := range st.Approvers {
-			d, err := destination(ctx, tx, element, requester, a, st.excluded)
+			d, err := destination(ctx, tx, element, barred, a, st.excluded)
 			if err != nil {
 				return nil, err
 			}
@@ -201,7 +205,7 @@ func independent(slots [][]string) bool {
 	return true
 }
 
-func destination(ctx context.Context, tx pgx.Tx, element, requester string, a Approver, excluded []string) (Destination, error) {
+func destination(ctx context.Context, tx pgx.Tx, element string, barred []string, a Approver, excluded []string) (Destination, error) {
 	d := Destination{Names: []string{}, Substitutes: []string{}}
 	a, err := deciding(ctx, tx, a)
 	if err != nil {
@@ -227,7 +231,7 @@ func destination(ctx context.Context, tx pgx.Tx, element, requester string, a Ap
 		if d.Label, err = roleDisplayName(ctx, tx, a.Role); err != nil {
 			return d, err
 		}
-		return roleDestination(ctx, tx, d, element, requester, excluded)
+		return roleDestination(ctx, tx, d, element, barred, excluded)
 	case a.Group != "":
 		d.Kind = "group"
 		d.Label, _, err = engine.GroupWho(ctx, tx, a.Group)
@@ -241,12 +245,12 @@ func destination(ctx context.Context, tx pgx.Tx, element, requester string, a Ap
 	if err != nil {
 		return d, err
 	}
-	return d, countDestination(ctx, tx, &d, ids, requester, excluded, a.Body == "")
+	return d, countDestination(ctx, tx, &d, ids, barred, excluded, a.Body == "")
 }
 
 // roleDestination: chi ha il ruolo al livello più vicino; se lì nessuno può firmare, il primo livello sopra
 // dove qualcuno può, come farà il passo una volta aperto (signer_climb.go).
-func roleDestination(ctx context.Context, tx pgx.Tx, d Destination, element, requester string, excluded []string) (Destination, error) {
+func roleDestination(ctx context.Context, tx pgx.Tx, d Destination, element string, barred, excluded []string) (Destination, error) {
 	rows, err := policysql.New(tx).RoleSignerHolders(ctx, policysql.RoleSignerHoldersParams{ElementID: sqlval.OptionalString(element), RoleKey: d.Role})
 	if err != nil {
 		return d, err
@@ -260,13 +264,13 @@ func roleDestination(ctx context.Context, tx pgx.Tx, d Destination, element, req
 		levels[len(levels)-1] = append(levels[len(levels)-1], r.MemberID)
 	}
 	if len(levels) == 0 {
-		return d, countDestination(ctx, tx, &d, nil, requester, excluded, true)
+		return d, countDestination(ctx, tx, &d, nil, barred, excluded, true)
 	}
 	base := d
 	for _, ids := range levels {
 		d = base
 		d.Names, d.Substitutes = []string{}, []string{}
-		if err := countDestination(ctx, tx, &d, ids, requester, excluded, true); err != nil || !d.Gap {
+		if err := countDestination(ctx, tx, &d, ids, barred, excluded, true); err != nil || !d.Gap {
 			return d, err
 		}
 	}
@@ -274,7 +278,7 @@ func roleDestination(ctx context.Context, tx pgx.Tx, d Destination, element, req
 }
 
 // countDestination conta chi può firmare tra ids (e i loro sostituti, se withSubstitutes) e chi ne è escluso.
-func countDestination(ctx context.Context, tx pgx.Tx, d *Destination, ids []string, requester string, excluded []string, withSubstitutes bool) error {
+func countDestination(ctx context.Context, tx pgx.Tx, d *Destination, ids []string, barred, excluded []string, withSubstitutes bool) error {
 	rows, err := policysql.New(tx).SignersAmong(ctx, policysql.SignersAmongParams{Ids: ids, WithSubstitutes: withSubstitutes})
 	if err != nil {
 		return err
@@ -283,7 +287,7 @@ func countDestination(ctx context.Context, tx pgx.Tx, d *Destination, ids []stri
 		if d.Kind == "member" && r.Direct {
 			d.Label = r.DisplayName
 		}
-		if r.ID == requester {
+		if slices.Contains(barred, r.ID) {
 			d.Excluded++
 			continue
 		}
@@ -302,7 +306,7 @@ func countDestination(ctx context.Context, tx pgx.Tx, d *Destination, ids []stri
 	return nil
 }
 
-func checkCoverage(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, rule Rule) error {
+func checkCoverage(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, subject string, rule Rule) error {
 	if engine.ActsAsAdmin(actor) || len(rule.Steps) == 0 {
 		return nil
 	}
@@ -310,7 +314,11 @@ func checkCoverage(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engin
 	if err != nil || (!opt.Coverage && !hasIndependent(rule)) {
 		return err
 	}
-	path, err := inspectRule(ctx, tx, el.ID, actor.MemberID, rule)
+	barred, err := barredFrom(ctx, tx, actor, el, subject)
+	if err != nil {
+		return err
+	}
+	path, err := inspectRule(ctx, tx, el.ID, barred, rule)
 	if err != nil {
 		return err
 	}
@@ -342,7 +350,7 @@ func publicationCoverage(ctx context.Context, tx pgx.Tx, actor engine.Actor, p P
 				if a.Role != "" {
 					continue
 				} // Dipende dall'oggetto, si risolve all'invio.
-				d, e := destination(ctx, tx, "", "", a, nil)
+				d, e := destination(ctx, tx, "", nil, a, nil)
 				if e != nil {
 					return e
 				}
@@ -365,7 +373,7 @@ func (s *Service) PreviewRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil || !ok {
 		return nil, err
 	}
-	return inspectRule(ctx, tx, el.ID, actor.MemberID, r)
+	return inspectRule(ctx, tx, el.ID, []string{actor.MemberID}, r)
 }
 
 // pendingSigners usa le stesse sorgenti della firma effettiva. Si calcola sui

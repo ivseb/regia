@@ -151,6 +151,8 @@ var (
 	ErrNotYourTurn = errors.New("questo passo non è ancora attivo: si attende il passo precedente")
 	// ErrSelfApproval: separazione dei compiti, chi ha chiesto non decide.
 	ErrSelfApproval = fmt.Errorf("%w: chi ha chiesto l'approvazione non può deciderla (separazione dei compiti)", engine.ErrForbidden)
+	// ErrOwnRequest: separazione dei compiti, chi ha aperto la richiesta non la approva e non ne approva il budget.
+	ErrOwnRequest = fmt.Errorf("%w: chi ha aperto la richiesta non può approvarla (separazione dei compiti)", engine.ErrForbidden)
 	// ErrOtherStep: separazione dei passi, chi ha deciso un passo non ne decide un altro della stessa richiesta.
 	ErrOtherStep = fmt.Errorf("%w: hai già deciso un altro passo di questa approvazione: questo lo decidono gli altri del passo o il loro sostituto", engine.ErrForbidden)
 )

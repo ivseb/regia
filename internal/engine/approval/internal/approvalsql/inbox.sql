@@ -60,7 +60,7 @@ join approval_steps st on st.id = mine.step_id and st.decision = 'pending'
 join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id and rq.status = 'pending'
 -- separazione dei passi, salvo che nell'organizzazione ci sia una sola persona attiva; chi amministra
 -- li riceve lo stesso e li decide d'ufficio (ByAdmin)
-cross join lateral (select ((select count(*) from members where status = 'active') > 1 and (rq.requested_by is not distinct from sqlc.arg(member_id)::uuid
+cross join lateral (select ((select count(*) from members where status = 'active') > 1 and (exists (select from approval_requesters_barred(rq.id) b where b.member_id = sqlc.arg(member_id)::uuid)
 	or exists (select 1 from approval_steps o where o.tenant_id = st.tenant_id and o.request_id = st.request_id and o.id <> st.id
 		and o.decided_by = sqlc.arg(member_id)::uuid and o.meeting_id is null and o.decision not in ('pending', 'skipped')))) as excluded) x
 left join elements e on e.tenant_id = rq.tenant_id and e.id = rq.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))

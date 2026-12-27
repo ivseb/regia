@@ -174,6 +174,34 @@ func TestPortalSponsorReturn(t *testing.T) {
 	if sp := sponsorOf(key3); len(sp) != 1 || sp[0] != "Marta Unità" {
 		t.Fatalf("sponsor dal responsabile dell'unità: %v", sp)
 	}
+	// La richiesta l'apre proprio il responsabile: lo sponsor è quello dell'unità sopra, mai lui.
+	var sub string
+	run(func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `insert into org_units (tenant_id, name, manager_id, parent_id) values (app_tenant(), 'Vendite nord', $1, $2) returning id::text`, ids["dm"], unit).Scan(&sub)
+	})
+	sponsorIn := func(key string) []string {
+		var out []string
+		for _, p := range list(man.do("GET", "/api/v1/portal/requests/"+key, nil, http.StatusOK)["followed_by"]) {
+			if obj(p)["role"] == "Sponsor" {
+				out = append(out, obj(p)["name"].(string))
+			}
+		}
+		return out
+	}
+	_, own := submit(man, "Furgoni nuovi", map[string]any{"description": "Furgoni.", "requesting_unit_id": sub})
+	if sp := sponsorIn(own); len(sp) != 1 || sp[0] != "Marta Unità" {
+		t.Fatalf("sponsor di chi risponde dell'unità e apre la richiesta: %v", sp)
+	}
+	// Persona fissa: se la richiesta è sua lo sponsor resta da indicare.
+	setSponsor(map[string]any{"mode": "member", "member_id": ids["dm"]}, http.StatusOK)
+	_, own = submit(man, "Pneumatici", map[string]any{"description": "Pneumatici.", "requesting_unit_id": sub})
+	if sp := sponsorIn(own); len(sp) != 0 {
+		t.Fatalf("chi apre la richiesta non ne è lo sponsor: %v", sp)
+	}
+	// Nella ricerca dello sponsor chi scrive non trova sé stesso.
+	if got := list(man.do("GET", "/api/v1/portal/people?q=Dario", nil, http.StatusOK)["items"]); len(got) != 0 {
+		t.Fatalf("chi apre la richiesta non si propone come sponsor: %v", got)
+	}
 	setSponsor(map[string]any{"mode": "requester"}, http.StatusOK)
 
 	// --- Rimandata al richiedente con il commento ----------------------------------------

@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"regia/internal/api/shared"
+	"regia/internal/platform/admin"
 	"regia/internal/platform/auth"
 )
 
@@ -11,7 +12,7 @@ import (
 // dell'organizzazione e le coppie di ruoli incompatibili.
 func (s *Server) separationRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/admin/role-separation", shared.AdminOnly(s.adminSeparation))
-	mux.HandleFunc("PUT /api/v1/admin/role-separation", shared.AdminSession(s.adminSetSeparationMode))
+	mux.HandleFunc("PUT /api/v1/admin/role-separation", shared.AdminSession(s.adminSetSeparation))
 	mux.HandleFunc("PUT /api/v1/admin/roles/{id}/incompatible", shared.AdminSession(s.adminSetIncompatible))
 }
 
@@ -25,15 +26,14 @@ func (s *Server) adminSeparation(w http.ResponseWriter, r *http.Request, p *auth
 	shared.WriteJSON(w, http.StatusOK, v)
 }
 
-// adminSetSeparationMode imposta la modalità di separazione dei ruoli.
-func (s *Server) adminSetSeparationMode(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Mode string `json:"mode"`
-	}
+// adminSetSeparation cambia la separazione dei compiti: `mode` per i ruoli incompatibili, `opener_may_sign` per dire se
+// chi apre una richiesta può esserne lo sponsor e approvarla. Un campo assente resta com'è.
+func (s *Server) adminSetSeparation(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in admin.SeparationChange
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
-	if err := s.Administration.Admin.SetSeparationMode(r.Context(), shared.AdminActor(r, p), in.Mode); err != nil {
+	if err := s.Administration.Admin.SetSeparation(r.Context(), shared.AdminActor(r, p), in); err != nil {
 		s.AdminError(w, r, err)
 		return
 	}

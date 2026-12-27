@@ -200,9 +200,9 @@ export type Step = {
   on_behalf_of?: string | null;
   /**
    * Saresti tra chi decide il passo ma non puoi (separazione dei passi, engine/approval/approval.go): hai
-   * chiesto l'approvazione («requested») o ne hai deciso un altro passo («decided»).
+   * chiesto l'approvazione («requested»), hai aperto la richiesta («opened») o ne hai deciso un altro passo («decided»).
    */
-  not_you?: "requested" | "decided" | "contributor";
+  not_you?: "requested" | "opened" | "decided" | "contributor";
   /** Puoi decidere il passo solo d'ufficio, da amministratore dell'organizzazione: resta nell'audit. */
   by_admin?: boolean;
   /** «all» (devono firmare tutti), «any» (ne basta uno) o assente (richiesta aperta prima della scelta). */

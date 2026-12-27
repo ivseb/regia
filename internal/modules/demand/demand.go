@@ -321,6 +321,9 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, in 
 	if err := set("requester", actor.MemberID, ""); err != nil {
 		return nil, err
 	}
+	if err := approval.CheckSponsor(ctx, tx, actor, el, "sponsor_id", in.SponsorID); err != nil {
+		return nil, err
+	}
 	if err := set("sponsor", in.SponsorID, ""); err != nil {
 		return nil, err
 	}

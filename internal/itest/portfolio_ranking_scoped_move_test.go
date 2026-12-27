@@ -24,7 +24,7 @@ func TestPortfolioMoveInScopedRanking(t *testing.T) {
 	keys := map[string]string{}
 	// Senza punteggio l'ordine automatico è quello di creazione. L'iniziale del titolo dice la divisione.
 	for _, name := range []string{"BM", "B1", "B2", "A1", "B3", "A2", "B4", "A3"} {
-		body := map[string]any{"title": name, "sponsor_id": pmo.member, "requesting_unit_id": units[name[:1]]}
+		body := map[string]any{"title": name, "sponsor_id": admin.member, "requesting_unit_id": units[name[:1]]}
 		if name == "BM" {
 			body["is_mandatory"], body["driver"], body["regulatory_deadline"] = true, "regulatory", "2027-03-31"
 		}

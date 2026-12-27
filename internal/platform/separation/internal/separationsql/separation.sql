@@ -6,6 +6,14 @@ insert into separation_settings (tenant_id, mode, updated_by, updated_at)
 values (app_tenant(), sqlc.arg(mode), sqlc.narg(updated_by)::uuid, now()) on conflict (tenant_id) do update set mode = excluded.mode,
 updated_by = excluded.updated_by, updated_at = now();
 
+-- name: OpenerMaySign :one
+select opener_may_sign from separation_settings;
+
+-- name: UpsertOpenerMaySign :exec
+insert into separation_settings (tenant_id, opener_may_sign, updated_by, updated_at)
+values (app_tenant(), sqlc.arg(allowed)::boolean, sqlc.narg(updated_by)::uuid, now()) on conflict (tenant_id) do update
+set opener_may_sign = excluded.opener_may_sign, updated_by = excluded.updated_by, updated_at = now();
+
 -- name: Conflicts :many
 with who as (
   select m.id, m.display_name from members m where m.status = 'active' and (

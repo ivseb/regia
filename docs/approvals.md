@@ -83,6 +83,12 @@ Ci sono alcune regole:
 
 Puoi revocare una sostituzione in qualsiasi momento: se è in corso finisce subito, se deve ancora iniziare si cancella. Chi amministra l'organizzazione può fare le stesse cose per un collega, dalla sua scheda in **Configurazione → Persone**.
 
+## Chi apre una richiesta non la approva
+
+Chi apre una richiesta non può esserne lo sponsor, né approvarla o approvarne il budget, anche quando la manda in approvazione un collega. Se nel portale lo sponsor è il responsabile del reparto e la richiesta l'ha aperta proprio lui, Regia propone il responsabile del reparto sopra; se non c'è, lo sponsor lo indica il demand manager.
+
+Dove chi chiede e chi decide sono la stessa persona, l'amministratore lo permette in **Configurazione → Persone → Ruoli**, con **Chi apre una richiesta può esserne lo sponsor e approvarne il budget**. Se nell'organizzazione c'è una sola persona non serve. In ogni caso l'amministratore può indicare sé stesso come sponsor delle richieste che apre e decidere d'ufficio, con un motivo che resta nella storia.
+
 ## Riassegnare un passo fermo
 
 A volte un'approvazione si blocca: lo sponsor ha lasciato l'azienda, l'organo non si riunisce, nessuno risponde. Chi amministra quell'iter può affidare il passo a un'altra persona. Servono gli stessi permessi di «Chi approva»: per le fasi dei processi l'amministrazione dei processi, per budget e trasferimenti la finanza, per i rischi la gestione dei rischi. L'amministratore dell'organizzazione può sempre.

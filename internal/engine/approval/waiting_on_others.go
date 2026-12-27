@@ -64,7 +64,7 @@ func (s *Service) WaitingOn(ctx context.Context, tx pgx.Tx, actor engine.Actor) 
 			return nil, err
 		}
 		if out[i].OnMe && !AdminDecides(actor) {
-			if out[i].OnMe, err = aloneInOrg(ctx, tx); err != nil {
+			if out[i].OnMe, err = mayDecideOwn(ctx, tx, out[i].RequestID, actor.MemberID); err != nil {
 				return nil, err
 			}
 		}
@@ -72,9 +72,10 @@ func (s *Service) WaitingOn(ctx context.Context, tx pgx.Tx, actor engine.Actor) 
 	return out, nil
 }
 
-// aloneInOrg: nell'organizzazione c'è una sola persona attiva, e la separazione dei passi non si applica (excludedWhy).
-func aloneInOrg(ctx context.Context, tx pgx.Tx) (bool, error) {
-	return policysql.New(tx).OnlyOneActiveMember(ctx)
+// mayDecideOwn: chi ha chiesto l'approvazione può anche deciderla, perché nell'organizzazione c'è una sola persona
+// attiva o perché chi apre le richieste può approvarle (excludedWhy).
+func mayDecideOwn(ctx context.Context, tx pgx.Tx, requestID, memberID string) (bool, error) {
+	return policysql.New(tx).MayDecideOwnRequest(ctx, policysql.MayDecideOwnRequestParams{RequestID: requestID, MemberID: memberID})
 }
 
 // actorAmong dice se la persona è tra chi deve decidere: per nome, per un suo gruppo o per un organo in cui vota.

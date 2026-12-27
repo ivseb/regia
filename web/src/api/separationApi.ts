@@ -19,8 +19,16 @@ export type AssignmentCheck = {
   impact: { elements: number; new_read: number; new_write: number; people: number };
 };
 
+export type SeparationRules = {
+  mode: SeparationMode;
+  pairs: [string, string][];
+  /** Chi apre una richiesta può esserne lo sponsor e approvarla: di partenza no. */
+  opener_may_sign: boolean;
+};
+
 export const separationApi = {
-  get: () => call<{ mode: SeparationMode; pairs: [string, string][] }>("GET", "/admin/role-separation"),
+  get: () => call<SeparationRules>("GET", "/admin/role-separation"),
+  setOpenerMaySign: (allowed: boolean) => call<void>("PUT", "/admin/role-separation", { opener_may_sign: allowed }),
   setMode: (mode: SeparationMode) => call<void>("PUT", "/admin/role-separation", { mode }),
   setIncompatible: (role: string, role_ids: string[]) =>
     call<void>("PUT", `/admin/roles/${q(role)}/incompatible`, { role_ids }),

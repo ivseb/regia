@@ -129,7 +129,16 @@ func (s *Service) Open(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Op
 		if !CanAdministerIn(scope, actor, policyID, policyStage, it.Subject, typeKey) {
 			continue
 		}
-		switch {
+		out = append(out, it)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if err := withoutOpeners(ctx, tx, out); err != nil {
+		return nil, err
+	}
+	for i := range out {
+		switch it := &out[i]; {
 		case it.Deciders == 0:
 			it.Why = StuckNobody
 		case it.DueAt != nil && it.DueAt.Before(now):
@@ -137,10 +146,6 @@ func (s *Service) Open(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Op
 		default:
 			it.Why = StuckWaiting
 		}
-		out = append(out, it)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
 	}
 	return urgentFirst(out), nil
 }

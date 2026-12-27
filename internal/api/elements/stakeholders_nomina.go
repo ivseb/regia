@@ -9,6 +9,7 @@ import (
 	pgx "github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/approval"
 	"regia/internal/platform/sqlval"
 )
 
@@ -88,9 +89,16 @@ func notAppointerOr(perm rolePerm, role string) error {
 }
 
 // sponsorNotSelf: lo sponsor firma il budget, quindi nella richiesta di un altro nessuno nomina sé stesso, né da solo né
-// con un gruppo di cui fa parte. Chi ha aperto la richiesta lo sceglie già quando la crea; chi amministra passa.
+// con un gruppo di cui fa parte; chi amministra passa. Chi ha aperto la richiesta non è mai lo sponsor, se
+// l'organizzazione non lo permette (approval.CheckSponsor).
 func sponsorNotSelf(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, perm rolePerm, role string, in setStakeholderRequest) error {
-	if role != "sponsor" || perm.admin || sqlval.Deref(el.ReporterID) == actor.MemberID {
+	if role != "sponsor" {
+		return nil
+	}
+	if err := approval.CheckSponsor(ctx, tx, actor, el, "member_id", in.MemberID); err != nil {
+		return err
+	}
+	if perm.admin || sqlval.Deref(el.ReporterID) == actor.MemberID {
 		return nil
 	}
 	self := in.MemberID == actor.MemberID

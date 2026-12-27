@@ -8,6 +8,8 @@ export default {
     "Questo passo non è tuo: lo decidi d'ufficio, da amministratore. La decisione resta segnata così nella storia e nell'audit.",
   "separation.byAdmin.requested":
     "L'approvazione l'hai chiesta tu: da amministratore la puoi decidere lo stesso, d'ufficio. La decisione resta segnata così nella storia e nell'audit.",
+  "separation.byAdmin.opened":
+    "La richiesta l'hai aperta tu: da amministratore puoi decidere lo stesso, d'ufficio. La decisione resta segnata così nella storia e nell'audit.",
   "separation.byAdmin.contributor":
     "Risulti coinvolto nel lavoro della fase. Come amministratore puoi decidere d’ufficio. La motivazione e la decisione restano nella storia e nel registro di audit.",
   "separation.byAdmin.decided":
@@ -30,6 +32,7 @@ export default {
     "Questa verifica spetta a una persona indipendente. Risulti tra gli esecutori della fase o nel gruppo che ha attestato il lavoro.",
   "separation.notYou.decided":
     "Hai già deciso un altro passo di questa approvazione: questo lo decidono gli altri del passo o il loro sostituto.",
+  "separation.notYou.opened": "Hai aperto tu questa richiesta: la approva un'altra persona.",
   "separation.notYou.requested":
     "Hai chiesto tu questa approvazione: la decidono gli altri del passo o il loro sostituto.",
 } satisfies Source;

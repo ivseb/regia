@@ -145,6 +145,17 @@ func (q *Queries) Mode(ctx context.Context) (string, error) {
 	return mode, err
 }
 
+const openerMaySign = `-- name: OpenerMaySign :one
+select opener_may_sign from separation_settings
+`
+
+func (q *Queries) OpenerMaySign(ctx context.Context) (bool, error) {
+	row := q.db.QueryRow(ctx, openerMaySign)
+	var opener_may_sign bool
+	err := row.Scan(&opener_may_sign)
+	return opener_may_sign, err
+}
+
 const upsertMode = `-- name: UpsertMode :exec
 insert into separation_settings (tenant_id, mode, updated_by, updated_at)
 values (app_tenant(), $1, $2::uuid, now()) on conflict (tenant_id) do update set mode = excluded.mode,
@@ -158,5 +169,21 @@ type UpsertModeParams struct {
 
 func (q *Queries) UpsertMode(ctx context.Context, arg UpsertModeParams) error {
 	_, err := q.db.Exec(ctx, upsertMode, arg.Mode, arg.UpdatedBy)
+	return err
+}
+
+const upsertOpenerMaySign = `-- name: UpsertOpenerMaySign :exec
+insert into separation_settings (tenant_id, opener_may_sign, updated_by, updated_at)
+values (app_tenant(), $1::boolean, $2::uuid, now()) on conflict (tenant_id) do update
+set opener_may_sign = excluded.opener_may_sign, updated_by = excluded.updated_by, updated_at = now()
+`
+
+type UpsertOpenerMaySignParams struct {
+	Allowed   bool
+	UpdatedBy *string
+}
+
+func (q *Queries) UpsertOpenerMaySign(ctx context.Context, arg UpsertOpenerMaySignParams) error {
+	_, err := q.db.Exec(ctx, upsertOpenerMaySign, arg.Allowed, arg.UpdatedBy)
 	return err
 }

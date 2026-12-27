@@ -39,7 +39,7 @@ import { useT } from "../../i18n/react";
 import { Trans } from "../../i18n/Trans";
 import { tr, type Key } from "../../i18n/core";
 import { SuspensionWithDeliveries } from "./Handover";
-import { RoleIncompatibility, SeparationRule } from "./RoleSeparation";
+import { OpenerRule, RoleIncompatibility, SeparationRule } from "./RoleSeparation";
 import { SeparationWarnings } from "./SeparationWarnings";
 import type { SeparationWarning } from "../../api/separationApi";
 import { SeparationOverride } from "./SeparationOverride";
@@ -809,6 +809,7 @@ function RolesTab({ selected, onSelect }: { selected?: string; onSelect: (id?: s
         </button>
       </div>
       <SeparationRule />
+      <OpenerRule />
       {kept.length > 0 && (
         <div
           className="mx-4 mt-3 max-w-3xl border-l-2 border-flag pl-3 text-[13px] md:mx-7"

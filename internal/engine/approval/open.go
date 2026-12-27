@@ -137,7 +137,7 @@ func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		}
 	}
 	if tg.Note == "" {
-		if e := checkCoverage(ctx, tx, actor, el, rule); e != nil {
+		if e := checkCoverage(ctx, tx, actor, el, subject, rule); e != nil {
 			return "", false, e
 		}
 	}

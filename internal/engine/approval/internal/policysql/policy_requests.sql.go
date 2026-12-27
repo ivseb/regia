@@ -143,12 +143,18 @@ func (q *Queries) MarkReminded(ctx context.Context, id string) error {
 	return err
 }
 
-const onlyOneActiveMember = `-- name: OnlyOneActiveMember :one
-select count(*) <= 1 from members where status = 'active'
+const mayDecideOwnRequest = `-- name: MayDecideOwnRequest :one
+select ((select count(*) from members where status = 'active') <= 1
+  or not exists (select from approval_requesters_barred($1::uuid) b where b.member_id = $2::uuid))::boolean
 `
 
-func (q *Queries) OnlyOneActiveMember(ctx context.Context) (bool, error) {
-	row := q.db.QueryRow(ctx, onlyOneActiveMember)
+type MayDecideOwnRequestParams struct {
+	RequestID string
+	MemberID  string
+}
+
+func (q *Queries) MayDecideOwnRequest(ctx context.Context, arg MayDecideOwnRequestParams) (bool, error) {
+	row := q.db.QueryRow(ctx, mayDecideOwnRequest, arg.RequestID, arg.MemberID)
 	var column_1 bool
 	err := row.Scan(&column_1)
 	return column_1, err

@@ -16,6 +16,8 @@ export default {
   "errors.validation.assignment.holder": "Indica una persona attiva, un gruppo o un'unità.",
   "errors.validation.assignment.dates": "Date non valide: la fine non può venire prima dell'inizio.",
   "errors.validation.assignment.reason": "Scrivi il motivo dell'incarico.",
+  "errors.validation.sponsor_opener":
+    "Chi ha aperto la richiesta non può esserne lo sponsor, perché approverebbe da solo il budget che chiede. Scegli un'altra persona. Chi amministra può permetterlo in Configurazione → Persone → Ruoli.",
   "errors.validation.sponsor_self":
     "Nella richiesta di un'altra persona non puoi nominare te stesso sponsor: lo fa chi l'ha aperta, un collega o chi amministra.",
   "errors.validation.assignment.self_through":

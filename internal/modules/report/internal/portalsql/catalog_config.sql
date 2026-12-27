@@ -44,11 +44,19 @@ where sh.element_id = sqlc.arg(element_id)::uuid and r.key = 'sponsor');
 -- name: RequestingUnit :one
 select coalesce(requesting_unit_id::text, '') from ext_demand where element_id = $1;
 
+-- Il responsabile dell'unità o, se è la persona da saltare (chi ha aperto la richiesta), il primo diverso sopra di lei.
 -- name: UnitManager :one
-select u.manager_id from org_units u join members m on m.tenant_id = u.tenant_id and m.id = u.manager_id and m.status = 'active'
-where u.id = $1;
+with recursive up(id, parent_id, manager_id, depth) as (
+	select u.id, u.parent_id, u.manager_id, 0 from org_units u where u.id = sqlc.arg(unit_id)::uuid
+	union all
+	select p.id, p.parent_id, p.manager_id, up.depth + 1 from up join org_units p on p.id = up.parent_id
+	where up.manager_id = sqlc.narg(skip)::uuid and up.depth < 50
+)
+select up.manager_id from up join members m on m.id = up.manager_id and m.status = 'active'
+where up.manager_id is distinct from sqlc.narg(skip)::uuid order by up.depth limit 1;
 
 -- name: PortalPeople :many
 select id::text as key, display_name as name from members
 where status = 'active' and member_type = 'standard' and display_name ilike sqlc.arg(pattern)
+  and (id <> sqlc.arg(member_id)::uuid or request_opener_may_sign())
 order by display_name limit 20;

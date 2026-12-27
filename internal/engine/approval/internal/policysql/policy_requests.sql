@@ -77,8 +77,9 @@ select
 	or exists (select 1 from governance_body_groups bg where bg.voting and bg.group_id in (select member_groups(sqlc.arg(member_id)::uuid)) and bg.body_id::text = any(sqlc.arg(bodies)::text[]))
 	as among;
 
--- name: OnlyOneActiveMember :one
-select count(*) <= 1 from members where status = 'active';
+-- name: MayDecideOwnRequest :one
+select ((select count(*) from members where status = 'active') <= 1
+  or not exists (select from approval_requesters_barred(sqlc.arg(request_id)::uuid) b where b.member_id = sqlc.arg(member_id)::uuid))::boolean;
 
 -- name: ProjectManagerOfDocumented :one
 select exists (

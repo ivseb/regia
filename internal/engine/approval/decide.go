@@ -190,6 +190,8 @@ func (s *Service) authorizeDecision(ctx context.Context, tx pgx.Tx, actor engine
 		denied = fmt.Errorf("%w: la verifica richiede una persona indipendente dal lavoro della fase", engine.ErrForbidden)
 	case why == ExcludedRequested:
 		denied = ErrSelfApproval
+	case why == ExcludedOpened:
+		denied = ErrOwnRequest
 	case why == ExcludedDecided:
 		denied = ErrOtherStep
 	case !ok:
