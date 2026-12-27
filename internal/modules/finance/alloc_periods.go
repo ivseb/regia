@@ -3,13 +3,13 @@ package finance
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
 	"regia/internal/modules/finance/internal/allocsql"
+	"regia/internal/modules/finance/internal/yearsplit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
@@ -205,33 +205,6 @@ func (s *Service) period(ctx context.Context, tx pgx.Tx, id string) (*Period, er
 	return &p, nil
 }
 
-var monthNames = []string{"gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"}
-
-// splitFiscalYear divide l'esercizio nei periodi della granularità: l'ultimo termina con
-// l'esercizio anche se è più corto.
-func splitFiscalYear(name string, start, end time.Time, granShort string) []Period {
-	step := map[string]int{"year": 0, "semester": 6, "quarter": 3, "month": 1}[granShort]
-	var out []Period
-	if step == 0 {
-		return []Period{{Name: name, Ordinal: 1, start: start, end: end}}
-	}
-	label := map[string]string{"semester": "S", "quarter": "Q"}[granShort]
-	from := start
-	for i := 1; !from.After(end); i++ {
-		to := from.AddDate(0, step, 0).AddDate(0, 0, -1)
-		if to.After(end) {
-			to = end
-		}
-		n := fmt.Sprintf("%s%d %s", label, i, name)
-		if granShort == "month" {
-			n = fmt.Sprintf("%s %d", monthNames[from.Month()-1], from.Year())
-		}
-		out = append(out, Period{Name: n, Ordinal: i, start: from, end: to})
-		from = to.AddDate(0, 0, 1)
-	}
-	return out
-}
-
 // EnsurePeriods genera i periodi di un esercizio con la granularità indicata (quella del
 // tenant se vuota). Se l'esercizio ha già periodi con la stessa suddivisione non fa nulla;
 // se la suddivisione cambia li rigenera solo quando nessuno ha stanziamenti.
@@ -262,14 +235,14 @@ func (s *Service) ensurePeriods(ctx context.Context, tx pgx.Tx, a engine.Actor, 
 		return nil, err
 	}
 	name, start, end, status := fy.Name, fy.StartDate, fy.EndDate, fy.Status
-	want := splitFiscalYear(name, start, end, granShort)
+	want := yearsplit.Split(name, start, end, granShort)
 	have, err := s.Periods(ctx, tx, fyID)
 	if err != nil {
 		return nil, err
 	}
 	same := len(have) == len(want)
 	for i := 0; same && i < len(have); i++ {
-		same = have[i].start.Equal(want[i].start) && have[i].end.Equal(want[i].end)
+		same = have[i].start.Equal(want[i].Start) && have[i].end.Equal(want[i].End)
 	}
 	if same {
 		return have, nil
@@ -312,18 +285,18 @@ func clearPeriodsForRegeneration(ctx context.Context, q *allocsql.Queries, fyID 
 }
 
 // addFiscalYearPeriods inserisce i periodi calcolati con lo stato che dipende da quello dell'esercizio e dalla data di oggi.
-func addFiscalYearPeriods(ctx context.Context, q *allocsql.Queries, fyID, status string, want []Period) error {
+func addFiscalYearPeriods(ctx context.Context, q *allocsql.Queries, fyID, status string, want []yearsplit.Span) error {
 	now := today()
 	for _, p := range want {
 		st := "planning"
 		switch {
 		case status == "closed":
 			st = "closed"
-		case status == "open" && !p.start.After(now):
+		case status == "open" && !p.Start.After(now):
 			st = "open"
 		}
 		if err := q.AddBudgetPeriod(ctx, allocsql.AddBudgetPeriodParams{ID: db.NewID(), FiscalYearID: fyID, Name: p.Name, Ordinal: int32(p.Ordinal),
-			StartDate: p.start, EndDate: p.end, Status: st}); err != nil {
+			StartDate: p.Start, EndDate: p.End, Status: st}); err != nil {
 			return err
 		}
 	}
