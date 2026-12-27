@@ -94,7 +94,7 @@ test("nuovo budget: le righe e il totale restano cambiando scheda", async ({ pag
     .getByLabel(/^Importo/)
     .first()
     .fill("1500");
-  await form.getByRole("button", { name: "Aggiungi una riga" }).click();
+  await form.getByRole("button", { name: "Aggiungi una voce" }).click();
   await form
     .getByLabel(/^Importo/)
     .nth(1)

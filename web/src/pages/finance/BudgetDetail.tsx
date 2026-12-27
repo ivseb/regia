@@ -1,13 +1,13 @@
 import { financeApi, type Budget, type BudgetKind, type FinOverview } from "../../api";
 import { useEffect, useState } from "react";
-import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useT } from "../../i18n/react";
+import { ConfirmButton } from "../../components/adminUi";
 import { SubmitError } from "../approvals/SubmitError";
 import { ErrorNote, useSingleSubmission } from "../../components/ui";
 import { BudgetSource } from "../budget/BudgetSource";
 import { moneyExact } from "../../lib/money";
-import { fmtMonth, versionLabel, money } from "../../components/finance-ui";
+import { fmtMonth } from "../../components/finance-ui";
 import { WithdrawApproval } from "../approvals/WithdrawApproval";
 import { BudgetChiDecide } from "../budget/BudgetChiDecide";
 import { Markdown } from "../../components/markdown";
@@ -69,6 +69,11 @@ export function BudgetDetail({
   if (b.error) return <ErrorNote error={b.error} />;
   if (!b.data || !lines) return null;
   const d: Budget = b.data;
+  const has = {
+    month: !!d.lines?.some((l) => l.period),
+    source: !!d.lines?.some((l) => l.funding_source),
+    moves: !!d.lines?.some((l) => l.effective_cents !== l.amount_cents || l.pending_out_cents > 0),
+  };
   return (
     <section
       aria-label={t("budget.fin.budgetDetail", { key: d.element_key, version: d.version })}
@@ -76,14 +81,7 @@ export function BudgetDetail({
     >
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h3 className="m-0 text-[17px] font-bold">
-          <Link
-            to="/e/$key"
-            params={{ key: d.element_key }}
-            className="font-mono text-accent no-underline hover:underline"
-          >
-            {d.element_key}
-          </Link>{" "}
-          {versionLabel(d.version, d.kind)}
+          {t(d.kind === "forecast" ? "budgetVersions.forecastN" : "budgetVersions.budgetN", { n: d.version })}
         </h3>
         <Status s={d.status} />
         <OutcomeTag b={d as WithOutcome} />
@@ -148,41 +146,43 @@ export function BudgetDetail({
             >
               {d.kind === "forecast" ? t("budget.fin.publishForecast") : t("budget.fin.sendApproval")}
             </button>
-            <button type="button" className="btn btn-danger" disabled={del.isPending} onClick={() => del.mutate()}>
-              {t("budget.fin.deleteDraft")}
-            </button>
+            <ConfirmButton
+              label={t("requestBudget.delete")}
+              confirm={t("requestBudget.delete")}
+              pending={del.isPending}
+              danger
+              onConfirm={() => del.mutate()}
+            />
           </div>
         </form>
       ) : (
         <Table
           head={
             <>
-              <Th>{t("budget.fin.categoria")}</Th>
-              <Th hide="hidden sm:table-cell">{t("budget.fin.mese")}</Th>
-              <Th hide="hidden md:table-cell">{t("budget.fin.fonte")}</Th>
-              <Th right>{t("budget.fin.importo")}</Th>
-              <Th right>{t("budget.fin.real")}</Th>
+              <Th>{t("budgetVersions.what")}</Th>
+              {has.month && <Th>{t("budgetVersions.month")}</Th>}
+              {has.source && <Th>{t("budgetVersions.source")}</Th>}
+              <Th right>{t("budgetVersions.amount")}</Th>
+              {has.moves && <Th right>{t("budgetVersions.after")}</Th>}
             </>
           }
         >
           {d.lines?.map((l) => (
             <tr key={l.id} className="border-b border-hair">
-              <Td>
-                {l.category} <span className="font-mono text-[10.5px] text-muted uppercase">{l.nature}</span>
-              </Td>
-              <Td hide="hidden sm:table-cell">{l.period ? fmtMonth(l.period) : t("budget.fin.wholeYear")}</Td>
-              <Td hide="hidden md:table-cell">{l.funding_source ?? "—"}</Td>
-              <Td right mono>
-                {money(l.amount_cents, cur, true)}
-              </Td>
-              <Td right mono className={l.effective_cents !== l.amount_cents ? "font-semibold" : "text-muted"}>
-                {money(l.effective_cents, cur, true)}
-                {l.pending_out_cents > 0 && (
-                  <span className="block text-[11px] font-normal text-accent">
-                    −{money(l.pending_out_cents, cur, true)} {t("budget.fin.pendingLabel")}
-                  </span>
-                )}
-              </Td>
+              <Td>{l.category}</Td>
+              {has.month && <Td>{l.period ? fmtMonth(l.period) : t("budgetVersions.wholeYear")}</Td>}
+              {has.source && <Td>{l.funding_source ?? "—"}</Td>}
+              <Td right>{moneyExact(l.amount_cents, cur)}</Td>
+              {has.moves && (
+                <Td right className={l.effective_cents !== l.amount_cents ? "font-semibold" : "text-muted"}>
+                  {moneyExact(l.effective_cents, cur)}
+                  {l.pending_out_cents > 0 && (
+                    <span className="block text-[12px] font-normal text-muted">
+                      {t("budgetVersions.waiting", { amount: moneyExact(l.pending_out_cents, cur) })}
+                    </span>
+                  )}
+                </Td>
+              )}
             </tr>
           ))}
         </Table>
@@ -191,12 +191,13 @@ export function BudgetDetail({
         <div className="flex flex-wrap gap-2">
           {d.kind !== "forecast" && (
             <button className="btn" disabled={derive.isPending} onClick={() => derive.mutate("revised")}>
-              {t("budget.fin.newReview")}
+              {t("budgetVersions.revise")}
             </button>
           )}
           <button className="btn" disabled={derive.isPending} onClick={() => derive.mutate("forecast")}>
-            {t("budget.fin.newForecastToFinish")}
+            {t("budgetVersions.forecast")}
           </button>
+          <p className="m-0 w-full text-[12.5px] text-muted">{t("budgetVersions.forecastHelp")}</p>
         </div>
       )}
       <SubmitError

@@ -12,8 +12,7 @@ export default {
 
   "errors.validation.element.in_approval": "{key} is in approval: to edit it, withdraw the approval request.",
 
-  "errors.validation.finance.allocation_wrong_node":
-    "The allocation must be the node of the budget's item or of a unit, in a period of the same fiscal year.",
+  "errors.validation.finance.allocation_wrong_node": "The paying area must have a budget in the same fiscal year.",
 
   "errors.validation.devsecops.service_unknown": "Unknown service: {service}.",
   "errors.validation.devsecops.change_other_request": "Change {change} is already linked to another request.",

@@ -29,7 +29,7 @@ export function LinesEditor({
           key={i}
           className="grid grid-cols-2 gap-2 border-b border-hair pb-2 sm:grid-cols-[minmax(0,2fr)_9rem_minmax(0,1.3fr)_8rem_auto] sm:items-end"
         >
-          <Field label={t("budget.fin.categoria")}>
+          <Field label={t("budgetVersions.what")}>
             <Select
               className="field"
               value={l.cost_category_id}
@@ -37,12 +37,12 @@ export function LinesEditor({
             >
               {cats.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.name} · {c.nature.toUpperCase()}
+                  {c.name}
                 </option>
               ))}
             </Select>
           </Field>
-          <Field label={t("budget.fin.mese")}>
+          <Field label={t("budgetVersions.month")}>
             <input
               className="field"
               type="month"
@@ -50,7 +50,7 @@ export function LinesEditor({
               onChange={(e) => set(i, { period: e.target.value })}
             />
           </Field>
-          <Field label={t("budget.fin.fonte")}>
+          <Field label={t("budgetVersions.source")}>
             <Select
               className="field"
               value={l.funding_source_id}
@@ -72,7 +72,7 @@ export function LinesEditor({
           <button
             type="button"
             className="btn btn-danger justify-center"
-            aria-label={t("budget.fin.removeLineN", { n: i + 1 })}
+            aria-label={t("budgetVersions.removeLine", { n: i + 1 })}
             onClick={() => setLines(lines.filter((_, j) => j !== i))}
           >
             {t("budget.fin.remove")}
@@ -90,7 +90,7 @@ export function LinesEditor({
             ])
           }
         >
-          {t("budget.fin.addLine")}
+          {t("budgetVersions.addLine")}
         </button>
         <span className="text-[12.5px]">
           {t("budget.fin.totale")}{" "}

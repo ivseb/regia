@@ -7,16 +7,14 @@ export default {
   "budget.versions.plain": "v{version}",
   "budget.versions.revised": "v{version} (revisione)",
   "budget.versions.forecast": "v{version} (previsione)",
-  "budget.sourceLink.auto": "Proposto dall'unità richiedente: {unit}.",
-  "budget.sourceLink.change": "Cambia",
-  "budget.sourceLink.no_unit": "La richiesta non ha un'unità richiedente: il nodo si sceglie a mano.",
+  "budget.sourceLink.auto": "Proposta dal reparto della richiesta: {unit}.",
+  "budget.sourceLink.no_unit": "La richiesta non dice da quale reparto parte: scegli tu l'area.",
   "budget.sourceLink.no_node":
-    "Né l'unità richiedente né quelle sopra di lei hanno un nodo di budget in questo esercizio: il nodo si sceglie a mano.",
+    "Né il reparto della richiesta né chi gli sta sopra ha un budget in questo esercizio: scegli tu l'area.",
   "budget.sourceLink.no_room":
-    "Il nodo dell'unità richiedente non ha abbastanza residuo per questo budget: riducilo, scegli un altro nodo o chiedi un trasferimento.",
-  "budget.sourceLink.distributed": "Già dato ai nodi sotto",
+    "Al reparto della richiesta non restano abbastanza soldi: riduci il budget, scegli un'altra area o porta lì altri soldi da «Aree».",
   "budget.sourceLinkAuto.noNodes":
-    "In questo esercizio non c'è nessun nodo da cui attingere: il budget si crea senza, oppure prima si crea il nodo in «Budget per area».",
+    "In questo esercizio nessuna area ha ancora un budget. La bozza si può scrivere lo stesso; il budget alle aree si assegna in «Aree».",
 
   // Budget proposto dalla richiesta: la stima come prima riga, e chi decide dopo l'invio.
   "budget.whoDecides.estimate": "Stima della richiesta: {range}.",

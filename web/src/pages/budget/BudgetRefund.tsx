@@ -70,7 +70,7 @@ export function BudgetRefund({ refKey, onDone }: { refKey: string; onDone: () =>
                 <li key={x.parent_id}>
                   {t("sendback.close.target", {
                     amount: moneyShort(x.cents),
-                    target: x.parent_label,
+                    target: x.parent_label || t("budgetAreas.envelopeYear"),
                     period: x.fiscal_year || x.period,
                   })}
                 </li>

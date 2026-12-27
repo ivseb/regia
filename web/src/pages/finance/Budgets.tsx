@@ -1,11 +1,12 @@
-import { financeApi, type FinOverview } from "../../api";
+import { api, financeApi, type Budget, type FinOverview } from "../../api";
+import { moneyExact } from "../../lib/money";
 import { Select } from "../../components/select";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useT } from "../../i18n/react";
 import { ErrorNote, SectionTitle, date } from "../../components/ui";
-import { ConfidentialEntry, versionLabel, money } from "../../components/finance-ui";
+import { ConfidentialEntry } from "../../components/finance-ui";
 import { Field, OutcomeTag, Status, Table, Td, Th, today, type WithOutcome } from "./finance-parts";
 import { BudgetDetail } from "./BudgetDetail";
 import { useBudgetGuide } from "./budget-guide";
@@ -36,6 +37,12 @@ export function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta: strin
     if (guide.fiscalYearId) setFY(guide.fiscalYearId);
     setSelected(guide.openBudgetId);
   }, [guide, richiesta]);
+  const el = useQuery({
+    queryKey: ["element", richiesta],
+    queryFn: () => api.element(richiesta),
+    retry: false,
+  });
+  const project = el.data?.element.type === "project";
   const budgets = useQuery({
     queryKey: ["finance", "budgets", fyID, richiesta],
     queryFn: () => financeApi.budgets({ fiscal_year: fyID, element: richiesta }),
@@ -75,75 +82,25 @@ export function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta: strin
         <section className="flex flex-col gap-3">
           <SectionTitle
             aside={
-              <Link to="/finance" search={{}} className="text-[12px] text-accent underline">
-                {t("budget.fin.allRequests")}
+              <Link to="/e/$key" params={{ key: richiesta }} className="text-[13px] text-accent underline">
+                {t(project ? "budgetVersions.backProject" : "budgetVersions.back")}
               </Link>
             }
           >
-            {t("budget.fin.budgetOf", { name: fy.name })}
-            {` · ${richiesta}`}
+            {t("budgetVersions.title", { year: fy.name, title: el.data?.element.title ?? richiesta })}
           </SectionTitle>
           <ErrorNote error={budgets.error} />
-          <Table
-            cards
-            head={
-              <>
-                <Th>{t("budget.fin.elemento")}</Th>
-                <Th>{t("budget.fin.versione")}</Th>
-                <Th>{t("budget.fin.stato")}</Th>
-                <Th right>{t("budget.fin.totale")}</Th>
-                <Th right hide="hidden md:table-cell">
-                  {t("budget.fin.withTransfers")}
-                </Th>
-                <Th hide="hidden xl:table-cell">{t("budget.fin.approvedBy")}</Th>
-              </>
-            }
-            empty={budgets.data && budgets.data.items.length === 0 ? t("budget.fin.noBudgets") : undefined}
-          >
-            {budgets.data?.items.map((b) => (
-              <tr
-                key={b.id}
-                className={
-                  b.restricted
-                    ? "border-b border-hair"
-                    : `cursor-pointer border-b border-hair hover:bg-sel ${selected === b.id ? "bg-sel" : ""}`
-                }
-                onClick={b.restricted ? undefined : () => setSelected(selected === b.id ? null : b.id)}
-              >
-                <Td>
-                  {b.restricted ? (
-                    <ConfidentialEntry />
-                  ) : (
-                    <span className="flex min-w-0 flex-col">
-                      <button
-                        className="touch-44 self-start text-left font-mono text-[12px] text-accent"
-                        aria-expanded={selected === b.id}
-                      >
-                        {b.element_key}
-                      </button>
-                      <span className="min-w-0 break-words">{b.element_title}</span>
-                    </span>
-                  )}
-                </Td>
-                <Td mono>
-                  <span className="mr-2 font-sans text-muted md:hidden">{t("budget.fin.versione")}</span>
-                  {versionLabel(b.version, b.kind)}
-                </Td>
-                <Td>
-                  <Status s={b.status} />
-                  <OutcomeTag b={b as WithOutcome} />
-                </Td>
-                <Td right mono>
-                  <span className="mr-2 font-sans text-muted md:hidden">{t("budget.fin.totale")}</span>
-                  {money(b.total_cents, cur)}
-                </Td>
-                <Td right mono hide="hidden md:table-cell">
-                  {b.effective_cents !== b.total_cents ? money(b.effective_cents, cur) : "—"}
-                </Td>
-                <Td hide="hidden xl:table-cell">{b.approved_by ? `${b.approved_by} · ${date(b.approved_at)}` : "—"}</Td>
-              </tr>
-            ))}
-          </Table>
+          {budgets.data?.items.length === 0 && !ov.can_write && (
+            <p className="m-0 text-muted">{t("budgetVersions.empty")}</p>
+          )}
+          {!!budgets.data?.items.length && (
+            <VersionTable
+              items={budgets.data.items}
+              cur={cur}
+              selected={selected}
+              onSelect={(id) => setSelected(selected === id ? null : id)}
+            />
+          )}
           {selected && (
             <BudgetDetail
               key={selected}
@@ -154,7 +111,7 @@ export function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta: strin
               onSelect={setSelected}
             />
           )}
-          {ov.can_write && (
+          {ov.can_write && budgets.data && !budgets.data.items.some((b) => b.kind !== "forecast") && (
             <NewBudget
               key={`${fy.id}-${richiesta}`}
               ov={ov}
@@ -171,7 +128,70 @@ export function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta: strin
           )}
         </section>
       )}
-      {fy && <LineMoves ov={ov} fyID={fy.id} budgets={budgets.data?.items ?? []} />}
+      {fy && <LineMoves key={`${fy.id}-${richiesta}`} ov={ov} fyID={fy.id} budgets={budgets.data?.items ?? []} />}
     </>
+  );
+}
+
+function VersionTable({
+  items,
+  cur,
+  selected,
+  onSelect,
+}: {
+  items: Budget[];
+  cur: string;
+  selected: string | null;
+  onSelect: (id: string) => void;
+}) {
+  const t = useT();
+  const moved = items.some((b) => b.effective_cents !== b.total_cents);
+  return (
+    <Table
+      cards
+      head={
+        <>
+          <Th>{t("budgetVersions.version")}</Th>
+          <Th>{t("budget.fin.stato")}</Th>
+          <Th right>{t("budget.fin.totale")}</Th>
+          {moved && <Th right>{t("budgetVersions.after")}</Th>}
+          <Th hide="hidden md:table-cell">{t("budget.fin.approvedBy")}</Th>
+        </>
+      }
+    >
+      {items.map((b) => (
+        <tr key={b.id} className={`border-b border-hair ${selected === b.id ? "bg-sel" : ""}`}>
+          <Td>
+            {b.restricted ? (
+              <ConfidentialEntry />
+            ) : (
+              <button
+                type="button"
+                className="touch-44 text-left text-accent underline"
+                aria-expanded={selected === b.id}
+                onClick={() => onSelect(b.id)}
+              >
+                {t(b.kind === "forecast" ? "budgetVersions.forecastN" : "budgetVersions.budgetN", { n: b.version })}
+              </button>
+            )}
+          </Td>
+          <Td>
+            <Status s={b.status} />
+            <OutcomeTag b={b as WithOutcome} />
+          </Td>
+          <Td right>
+            <span className="mr-2 text-muted md:hidden">{t("budget.fin.totale")}</span>
+            {moneyExact(b.total_cents, cur)}
+          </Td>
+          {moved && (
+            <Td right>
+              <span className="mr-2 text-muted md:hidden">{t("budgetVersions.after")}</span>
+              {moneyExact(b.effective_cents, cur)}
+            </Td>
+          )}
+          <Td hide="hidden md:table-cell">{b.approved_by ? `${b.approved_by}, ${date(b.approved_at)}` : "—"}</Td>
+        </tr>
+      ))}
+    </Table>
   );
 }

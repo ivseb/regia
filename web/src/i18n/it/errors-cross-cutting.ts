@@ -14,8 +14,7 @@ export default {
     "{key} è in approvazione: per modificarla ritira la richiesta di approvazione.",
 
   // Errori di «un solo budget»: internal/modules/finance/alloc.go.
-  "errors.validation.finance.allocation_wrong_node":
-    "Lo stanziamento deve essere il nodo dell'elemento del budget o di un'unità, in un periodo dello stesso esercizio.",
+  "errors.validation.finance.allocation_wrong_node": "L'area che paga deve avere un budget nello stesso esercizio.",
 
   // Errori dei rilasci pianificati e degli elementi collegati a mano
   // (internal/modules/devsecops/plan/plans.go e certification.go).

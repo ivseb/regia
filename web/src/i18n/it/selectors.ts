@@ -42,8 +42,6 @@ export default {
     "Regia non conosce un change con il numero {number}: i test entrano nella certificazione e nel gate solo quando la pipeline lo invia. Controlla che sia scritto bene.",
   "selectors.ciclo.vaBene": "Il numero è giusto",
   "selectors.seduta.cerca": "Cerca richiesta o progetto per titolo",
-  "selectors.budget.elemento": "Richiesta o progetto",
-  "selectors.budget.guida": "Budget della richiesta per l'esercizio {fy}: aggiungi le righe e mandalo in approvazione.",
   "selectors.budget.createAndSend": "Crea e invia in approvazione",
   "selectors.seduta.punto": "Richiesta o progetto da aggiungere",
 } satisfies Source;

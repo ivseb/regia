@@ -5,7 +5,7 @@ import type it from "../it/budget-caps";
 export default {
   "budget.tetti.pending": "Pending approval from others",
   "budget.tetti.pendingExceeds":
-    "With the budgets already pending approval, the area would go over its allocation by {amount}: if they are approved first, this one will be rejected.",
+    "Other budgets are waiting for approval on the same money: if they go first, this one is {amount} short.",
   "budget.tetti.outcome.rejected": "rejected",
   "budget.tetti.outcome.deferred": "deferred",
   "budget.tetti.outcome.withdrawn": "withdrawn",

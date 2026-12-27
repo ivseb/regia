@@ -28,7 +28,7 @@ Richieste di esempio in varie fasi dello stage-gate: `scripts/dev-demo-data.sh h
 - [Discovery](development/discovery.md): interviste, Vision e candidati prima del demand, accesso per persona, fonti private, pubblicazione come richiesta o progetto, assistente AI; la logica sta in `internal/api/discovery/`.
 - [Valutazione, budget e governo](development/governance.md): graduatoria, governance, budget e costi, sintesi di scheda.
 - [Organi, sedute e agenda](development/governance-bodies.md): modulo `governance`, organi collegiali, quorum, sedute, decisioni, verbale, correzioni, ratifica fuori seduta, proposte al comitato, agenda prenotabile.
-- [Budget collegato all'albero](development/budget-link.md): «Attinge da» nel budget di un elemento, disponibile del nodo, budget di progetto nella scheda del nodo.
+- [L'area che paga un budget](development/budget-link.md): scelta dell'area nel budget di una richiesta o di un progetto e soldi che le restano.
 - [Budget e costi](development/finance.md): modulo `finance`, versioni del budget e catena di approvazione, plafond, costi riservati, ore, valute, earned value, budget gerarchico con periodi, ripartizione e chiusura.
 - [Architettura enterprise](development/enterprise-architecture.md): capacità, applicazioni, dipendenze, diagrammi.
 - [Accessi e persone](development/access.md): OIDC, token API, MFA, webhook, permessi lungo i gruppi, moduli per tenant.

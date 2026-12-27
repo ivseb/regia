@@ -1,4 +1,4 @@
-// Budget di progetto collegato a un nodo dell'albero dei budget, dall'interfaccia: «Attinge da» in creazione e nel
+// L'area che paga un budget, dall'interfaccia: scelta in creazione e nel
 // dettaglio, residuo e avviso prima dell'invio, scollegamento con conferma, elenco nel pannello del nodo, 375 px.
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, newRequest, scegli, uniq } from "../fixtures";
@@ -44,7 +44,7 @@ async function setup(req: APIRequestContext) {
 
 async function newBudget(page: import("@playwright/test").Page, s: Awaited<ReturnType<typeof setup>>) {
   await openNewBudget(page, s.key, s.fyName);
-  return page.getByRole("region", { name: "Attinge da" });
+  return page.getByRole("region", { name: "Area che paga" });
 }
 
 // Il budget salvato sul server, collegato al nodo: «data-linked» compare già nel modulo di
@@ -92,7 +92,7 @@ test("collega un budget a un nodo in creazione, vede il residuo e l'avviso, scol
   await expect(src.getByTestId("link-exceeds")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Crea la bozza" }).click();
-  const det = page.getByRole("region", { name: "Attinge da" });
+  const det = page.getByRole("region", { name: "Area che paga" });
   await expect(det).toHaveAttribute("data-linked", "yes");
   await expect(det.getByTestId("link-numbers").locator('[data-k="allocated"]')).toContainText(/3\.?000/);
 
@@ -100,11 +100,11 @@ test("collega un budget a un nodo in creazione, vede il residuo e l'avviso, scol
   await savedOnNode(req, s);
 
   // Scollega, con conferma: annullando non cambia nulla.
-  await det.getByRole("button", { name: "Scollega" }).click();
+  await det.getByRole("button", { name: "Togli l'area" }).click();
   await det.getByRole("button", { name: "Annulla" }).click();
   await expect(det).toHaveAttribute("data-linked", "yes");
-  await det.getByRole("button", { name: "Scollega" }).click();
-  await det.getByRole("button", { name: "Sì, scollega" }).click();
+  await det.getByRole("button", { name: "Togli l'area" }).click();
+  await det.getByRole("button", { name: "Sì, togli l'area" }).click();
   await expect(det).toHaveAttribute("data-linked", "no");
   const dopo = await call<{ items: { allocation_id: string | null }[] }>(
     req,
@@ -134,10 +134,10 @@ test("un budget oltre il nodo mostra l'avviso e l'invio viene rifiutato", async 
   await scegli(src.getByRole("combobox"), new RegExp(s.fyName));
   await page.getByLabel(/^Importo/).fill("4000");
   await page.getByRole("button", { name: "Crea la bozza" }).click();
-  const det = page.getByRole("region", { name: "Attinge da" });
+  const det = page.getByRole("region", { name: "Area che paga" });
   await expect(det.getByTestId("link-exceeds")).toBeVisible();
   await page.getByRole("button", { name: /Invia in approvazione/ }).click();
-  await expect(page.getByRole("alert").filter({ hasText: /supera lo stanziamento/ })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: /non ha abbastanza soldi/ })).toBeVisible();
 });
 
 test("a 375 px il collegamento si legge senza scorrimento orizzontale", async ({ page, playwright, baseURL }) => {
@@ -151,7 +151,7 @@ test("a 375 px il collegamento si legge senza scorrimento orizzontale", async ({
   await expect(src.getByTestId("link-numbers")).toBeVisible();
   await expectNoHorizontalScroll(page);
   await page.getByRole("button", { name: "Crea la bozza" }).click();
-  await expect(page.getByRole("region", { name: "Attinge da" })).toHaveAttribute("data-linked", "yes");
+  await expect(page.getByRole("region", { name: "Area che paga" })).toHaveAttribute("data-linked", "yes");
   await savedOnNode(req, s);
   await expectNoHorizontalScroll(page);
 
@@ -219,10 +219,10 @@ test("un solo budget: il nodo si propone dall'unità richiedente, si dichiara e 
 
   await login(page, "finanza");
   await openNewBudget(page, r.key, fyName);
-  const src = page.getByRole("region", { name: "Attinge da" });
+  const src = page.getByRole("region", { name: "Area che paga" });
   // Il nodo dell'unità è già scelto, e lo dice.
   await expect(src).toHaveAttribute("data-linked", "yes");
-  await expect(src.getByTestId("link-auto")).toContainText(`Proposto dall'unità richiedente: ${unitName}`);
+  await expect(src.getByTestId("link-auto")).toContainText(`Proposta dal reparto della richiesta: ${unitName}`);
   await expect(src.getByTestId("link-numbers").locator('[data-k="available"]')).toContainText(/50\.?000/);
   await page.getByLabel(/^Importo/).fill("1000");
   await page.getByRole("button", { name: "Crea la bozza" }).click();
@@ -240,10 +240,10 @@ test("un solo budget: il nodo si propone dall'unità richiedente, si dichiara e 
     )
     .toBe(`${node.id}|true`);
   // Nel dettaglio la dichiarazione resta; scollegando scompare.
-  const det = page.getByRole("region", { name: "Attinge da" });
+  const det = page.getByRole("region", { name: "Area che paga" });
   await expect(det.getByTestId("link-auto")).toBeVisible();
-  await det.getByRole("button", { name: "Scollega" }).click();
-  await det.getByRole("button", { name: "Sì, scollega" }).click();
+  await det.getByRole("button", { name: "Togli l'area" }).click();
+  await det.getByRole("button", { name: "Sì, togli l'area" }).click();
   await expect(det).toHaveAttribute("data-linked", "no");
   await expect(det.getByTestId("link-auto")).toHaveCount(0);
   await req.dispose();

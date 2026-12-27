@@ -259,7 +259,7 @@ test("chiusura guidata del periodo: anteprima, conferma e annullamento", async (
   await page.goto(`/budget?period=${s.periodId}`);
   await page.getByRole("button", { name: "Chiudi il periodo" }).click();
   const wiz = page.getByRole("region", { name: /^Chiusura di / });
-  await expect(wiz.getByText("Torna all'unità sopra").first()).toBeVisible();
+  await expect(wiz.getByText("Tornano all'area sopra").first()).toBeVisible();
   await expect(wiz.getByRole("row", { name: new RegExp(s.rep.name) })).toBeVisible();
   await wiz.getByRole("button", { name: "Avvia la chiusura" }).click();
   await wiz.getByRole("button", { name: "Conferma la chiusura" }).click();
@@ -315,7 +315,7 @@ test("graduatoria per area e periodo: «cosa entra» usa il residuo dello stanzi
   // La scheda della richiesta ha unità e periodo, e propone lo stanziamento.
   await page.goto(`/e/${inArea.key}`);
   await page.getByRole("tab", { name: "Dati, stima e budget" }).click();
-  await expect(page.getByText(new RegExp(`Attinge da «${s.area.name}»`))).toBeVisible();
+  await expect(page.getByText(new RegExp(`Dal budget di ${s.area.name}`))).toBeVisible();
 });
 
 test("a 375 px le aree si leggono e si aprono senza scorrimento orizzontale", async ({ page, playwright, baseURL }) => {

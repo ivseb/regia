@@ -99,11 +99,11 @@ test("chi chiude la catena approva un importo più basso: albero, avviso degli a
   // L'avviso «In approvazione da altri»: 70.000 € più i 40.000 € in attesa superano i 100.000 € del nodo.
   await login(page, "admin");
   await openNewBudget(page, b.key, fyName);
-  const src = page.getByRole("region", { name: "Attinge da" });
+  const src = page.getByRole("region", { name: "Area che paga" });
   await page.getByLabel(/^Importo/).fill("70000");
   await expect(src.getByTestId("link-numbers").locator('[data-k="pending"]')).toContainText(/40\.?000/);
   const avviso = src.getByTestId("link-pending-exceeds");
-  await expect(avviso).toContainText("oltre lo stanziamento");
+  await expect(avviso).toContainText("aspettano una firma sugli stessi soldi");
   await expect(avviso).toContainText(/10\.?000/);
   await photo(page, "avviso-in-approvazione", src);
   await page.getByLabel(/^Importo/).fill("30000");
@@ -156,7 +156,7 @@ test("chi chiude la catena approva un importo più basso: albero, avviso degli a
   await page.context().clearCookies();
   await login(page, "finanza");
   await page.goto(`/finance?tab=budget&request=${a.key}`);
-  await page.getByRole("button", { name: a.key, exact: true }).click();
+  await page.getByRole("button", { name: "Budget 1" }).click();
   await expect(page.getByTestId("budget-ridotto").first()).toContainText(/Presentato .*40\.?000.*approvato .*25\.?000/);
   await photo(page, "budget-ridotto", page.getByTestId("budget-ridotto").first());
 

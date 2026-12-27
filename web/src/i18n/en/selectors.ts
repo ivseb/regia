@@ -42,8 +42,6 @@ export default {
     "Regia knows no change numbered {number}: the tests count for the certification and the gate only once the pipeline sends it. Check the spelling.",
   "selectors.ciclo.vaBene": "The number is right",
   "selectors.seduta.cerca": "Search request or project by title",
-  "selectors.budget.elemento": "Request or project",
-  "selectors.budget.guida": "Budget of the request for the fiscal year {fy}: add the lines and submit it for approval.",
   "selectors.budget.createAndSend": "Create and submit for approval",
   "selectors.seduta.punto": "Request or project to add",
 } satisfies Translation<typeof it>;

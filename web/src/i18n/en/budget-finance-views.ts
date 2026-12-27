@@ -8,16 +8,14 @@ export default {
   "budget.versions.plain": "v{version}",
   "budget.versions.revised": "v{version} (revision)",
   "budget.versions.forecast": "v{version} (forecast)",
-  "budget.sourceLink.auto": "Proposed from the requesting unit: {unit}.",
-  "budget.sourceLink.change": "Change",
-  "budget.sourceLink.no_unit": "The request has no requesting unit: pick the node by hand.",
+  "budget.sourceLink.auto": "Proposed from the unit of the request: {unit}.",
+  "budget.sourceLink.no_unit": "The request does not say which unit it comes from: choose the area yourself.",
   "budget.sourceLink.no_node":
-    "Neither the requesting unit nor the units above it have a budget node in this fiscal year: pick the node by hand.",
+    "Neither the unit of the request nor the ones above it have a budget in this fiscal year: choose the area yourself.",
   "budget.sourceLink.no_room":
-    "The requesting unit's node does not have enough left for this budget: reduce it, pick another node, or ask for a transfer.",
-  "budget.sourceLink.distributed": "Already given to the nodes below",
+    "The unit of the request does not have enough money left: reduce the budget, choose another area or move money there from “Areas”.",
   "budget.sourceLinkAuto.noNodes":
-    "This fiscal year has no node to draw from: the budget is created without one, or create the node first in «Budget by area».",
+    "No area has a budget in this fiscal year yet. You can still write the draft; budgets are assigned to areas in “Areas”.",
 
   "budget.whoDecides.estimate": "Request estimate: {range}.",
   "budget.whoDecides.estimateUsed":

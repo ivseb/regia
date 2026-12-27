@@ -5,44 +5,40 @@ import { useT } from "../../i18n/react";
 import { ErrorNote, euroRange, useModuleDraft, useSingleSubmission } from "../../components/ui";
 import { BudgetSource, NO_NODE } from "../budget/BudgetSource";
 import { amountText } from "../../lib/money";
-import { ElementPick } from "../budget/ElementPick";
-import { Field, useInvalidate } from "./finance-parts";
+import { useInvalidate } from "./finance-parts";
 import { type EditLine, fromEdit, sourceLines } from "./budget-lines";
 import { LinesEditor } from "./BudgetLines";
 
-type NewBudgetDraft = { open: boolean; element: string; lines: EditLine[]; allocId: string };
+type NewBudgetDraft = { open: boolean; lines: EditLine[]; allocId: string };
 
+/** Il budget nuovo di un lavoro: parte dalla stima della richiesta e si può mandare subito in approvazione. */
 export function NewBudget({
   ov,
   fyID,
-  richiesta,
+  richiesta: element,
   startOpen,
   onCreated,
 }: {
   ov: FinOverview;
   fyID: string;
-  richiesta?: string;
+  richiesta: string;
   startOpen?: boolean;
   onCreated: (id: string, error?: unknown) => void;
 }) {
   const t = useT();
-  // Il modulo aperto, l'elemento e le righe restano cambiando scheda; uscendo dalla pagina con
-  // righe scritte si chiede conferma (useBozzaModulo).
+  // Il modulo aperto e le voci restano cambiando scheda; uscendo dalla pagina con
+  // voci scritte si chiede conferma.
   const bozza = useModuleDraft<NewBudgetDraft>(
-    { open: false, element: richiesta ?? "", lines: [], allocId: "" },
-    `nuovo-budget.${fyID}.${richiesta ?? ""}`,
+    { open: false, lines: [], allocId: "" },
+    `nuovo-budget.${fyID}.${element}`,
     {
       modified: (d) =>
         d.open &&
-        (d.lines.length > 1 ||
-          d.lines.some((l) => l.amount.trim() !== "" || l.note.trim() !== "") ||
-          d.element !== (richiesta ?? "") ||
-          d.allocId !== ""),
+        (d.lines.length > 1 || d.lines.some((l) => l.amount.trim() !== "" || l.note.trim() !== "") || d.allocId !== ""),
     },
   );
-  const { open, element, lines, allocId } = bozza.draft;
+  const { open, lines, allocId } = bozza.draft;
   const setOpen = (v: boolean) => (v ? bozza.patch({ open: true }) : bozza.discard());
-  const setElement = (v: string) => bozza.patch({ element: v });
   const setLines = (v: EditLine[]) => bozza.patch({ lines: v });
   const setAllocId = (v: string) => bozza.patch({ allocId: v });
   const invalidate = useInvalidate();
@@ -62,7 +58,7 @@ export function NewBudget({
   const el = useQuery({
     queryKey: ["element", element],
     queryFn: () => api.element(element),
-    enabled: open && !!element,
+    enabled: open,
     retry: false,
   });
   const dm = el.data?.demand;
@@ -104,7 +100,7 @@ export function NewBudget({
   if (!open)
     return (
       <button className="btn self-start" onClick={start}>
-        {t("budget.fin.newBudget")}
+        {t("budgetVersions.new")}
       </button>
     );
   const fy = ov.fiscal_years.find((f) => f.id === fyID);
@@ -117,23 +113,8 @@ export function NewBudget({
         create.mutate(false);
       }}
     >
-      <h3 className="label m-0">{t("budget.fin.newProposedBudget")}</h3>
-      {richiesta && (
-        <p className="m-0 text-[12.5px] text-muted">{t("selectors.budget.guida", { fy: fy?.name ?? "" })}</p>
-      )}
-      <Field label={t("selectors.budget.elemento")}>
-        <ElementPick
-          className="field max-w-md"
-          required
-          value={element}
-          onChange={(v) => {
-            setElement(v);
-            setAllocId("");
-          }}
-          aria-label={t("selectors.budget.elemento")}
-          data-testid="budget-elemento"
-        />
-      </Field>
+      <h3 className="m-0 text-[17px] font-bold">{t("budgetVersions.newTitle", { year: fy?.name ?? "" })}</h3>
+      <p className="m-0 text-[13px] text-muted">{t("budgetVersions.newHelp")}</p>
       {dm && (
         <p className="m-0 flex flex-col gap-0.5 border-l-2 border-accent pl-3 text-[13px]" data-testid="budget-stima">
           {estimate != null ? (
@@ -163,12 +144,12 @@ export function NewBudget({
         <button
           type="button"
           className="btn btn-primary"
-          disabled={create.isPending || !element || lines.length === 0}
+          disabled={create.isPending || lines.length === 0}
           onClick={() => create.mutate(true)}
         >
           {t("selectors.budget.createAndSend")}
         </button>
-        <button className="btn" disabled={create.isPending || !element}>
+        <button className="btn" disabled={create.isPending}>
           {t("budget.fin.createDraft")}
         </button>
         <button type="button" className="btn" onClick={() => setOpen(false)}>
