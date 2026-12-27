@@ -26,7 +26,9 @@ type RequestSheet struct {
 	// Budget: la versione che si sta scrivendo o decidendo, altrimenti quella approvata; nullo se non c'è ancora niente.
 	Budget *Budget `json:"budget"`
 	// ApprovedCents: il budget approvato in vigore, che una revisione sostituirebbe.
-	ApprovedCents *int64        `json:"approved_cents"`
+	ApprovedCents *int64 `json:"approved_cents"`
+	// ReleasedCents: quanto era approvato ed è tornato libero perché il lavoro è stato annullato; nullo se c'è un budget.
+	ReleasedCents *int64        `json:"released_cents"`
 	Categories    []SheetChoice `json:"categories"`
 	// Areas: le aree da cui possono venire i soldi; solo per chi scrive il budget o vede la finanza. AreaID è quella del budget
 	// o, se non è ancora scelta, quella proposta.
@@ -166,7 +168,7 @@ func (s *Service) requestSheet(ctx context.Context, tx pgx.Tx, a engine.Actor, e
 			return nil, err
 		}
 	}
-	if err := s.sheetYears(ctx, tx, out, fyID, can); err != nil {
+	if err := s.sheetYears(ctx, tx, out, fyID, can && el.StateCategory != "cancelled"); err != nil {
 		return nil, err
 	}
 	if fyID != "" && out.FiscalYearID == "" {
@@ -223,13 +225,17 @@ func (s *Service) sheetYears(ctx context.Context, tx pgx.Tx, out *RequestSheet, 
 
 // sheetBudget mette la versione in lavorazione, o quella approvata, e quanto è approvato oggi.
 func (s *Service) sheetBudget(ctx context.Context, tx pgx.Tx, a engine.Actor, el *engine.Element, out *RequestSheet) error {
-	list, err := s.Budgets(ctx, tx, BudgetFilter{ElementID: el.ID, FiscalYearID: out.FiscalYearID, CurrentOnly: true})
+	list, err := s.Budgets(ctx, tx, BudgetFilter{ElementID: el.ID, FiscalYearID: out.FiscalYearID})
 	if err != nil {
 		return err
 	}
 	id := ""
 	for _, b := range list {
-		if b.Kind == "forecast" {
+		if b.Kind == "forecast" || b.Status == "superseded" {
+			continue
+		}
+		if b.Status == "released" {
+			out.ReleasedCents = &b.EffectiveCents
 			continue
 		}
 		if b.Status == "approved" {
@@ -241,6 +247,7 @@ func (s *Service) sheetBudget(ctx context.Context, tx pgx.Tx, a engine.Actor, el
 		}
 	}
 	if id != "" {
+		out.ReleasedCents = nil
 		out.Budget, err = s.Budget(ctx, tx, a, id)
 	}
 	return err

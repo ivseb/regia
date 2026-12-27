@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"fmt"
 	"sort"
 	"strings"
 	"time"
@@ -30,24 +29,27 @@ import (
 //
 //	restituibile = stanziato - ripartito ai figli - (ordini da fatturare + consuntivo)
 //
+// Se invece i soldi vengono direttamente da un'area non c'è niente da spostare: il budget del lavoro torna libero
+// (release.go) e all'area resta impegnato solo ciò che è già ordinato o speso.
+//
 // L'anteprima e la conferma girano con il permesso della finanza (withFinance): chi chiude un progetto
 // non vede l'albero sopra il suo nodo. Chi può chiamarle lo decide il chiamante (modulo ritorno).
 
 // ReturnLine è un nodo dell'elemento da cui qualcosa torna al padre.
 type ReturnLine struct {
-	AllocationID     string   `json:"allocation_id"`
-	ElementKey       string   `json:"element_key"`
-	Label            string   `json:"label"`
-	PeriodID         string   `json:"period_id"`
-	Period           string   `json:"period"`
-	FiscalYear       string   `json:"fiscal_year"`
-	ParentID         string   `json:"parent_id"`
-	ParentLabel      string   `json:"parent_label"`
-	AllocatedCents   int64    `json:"allocated_cents"`
-	DistributedCents int64    `json:"distributed_cents"`
-	UsedCents        int64    `json:"used_cents"` // impegnato: ordini o consuntivo, il maggiore
-	ReturnCents      int64    `json:"return_cents"`
-	Warnings         []string `json:"warnings"`
+	AllocationID     string `json:"allocation_id"`
+	ElementKey       string `json:"element_key"`
+	Label            string `json:"label"`
+	PeriodID         string `json:"period_id"`
+	Period           string `json:"period"`
+	FiscalYear       string `json:"fiscal_year"`
+	ParentID         string `json:"parent_id"`
+	ParentLabel      string `json:"parent_label"`
+	AllocatedCents   int64  `json:"allocated_cents"`
+	DistributedCents int64  `json:"distributed_cents"`
+	UsedCents        int64  `json:"used_cents"` // già ordinato o speso
+	ReturnCents      int64  `json:"return_cents"`
+	OverCents        int64  `json:"over_cents"` // approvato o speso oltre il budget: niente da restituire
 }
 
 // ReturnTarget: il padre che riceve e quanto.
@@ -65,9 +67,14 @@ type ReturnPreview struct {
 	TotalCents int64        `json:"total_cents"`
 	// ByTarget: quanto torna a ciascun padre («74 k€ al plafond 2027 della Direzione Sinistri»).
 	ByTarget []ReturnTarget `json:"by_target"`
-	// UnlinkedBudgets: budget collegati agli stanziamenti che si scollegano alla conferma.
-	UnlinkedBudgets int      `json:"unlinked_budgets"`
-	Warnings        []string `json:"warnings"`
+	// SkippedPeriods: i periodi chiusi o in chiusura, dove non si restituisce niente.
+	SkippedPeriods []SkippedPeriod `json:"skipped_periods"`
+}
+
+// SkippedPeriod è un periodo in cui non si restituisce niente; Status è closing o closed.
+type SkippedPeriod struct {
+	Name   string `json:"name"`
+	Status string `json:"status"`
 }
 
 // ReturnResult è l'esito della conferma.
@@ -78,7 +85,7 @@ type ReturnResult struct {
 
 // planReturn calcola le righe; con lock blocca prima i periodi coinvolti (in ordine, per non incrociare le attese).
 func (s *Service) planReturn(ctx context.Context, tx pgx.Tx, elementIDs []string, lock bool) (*ReturnPreview, map[string]string, error) {
-	pv := &ReturnPreview{Lines: []ReturnLine{}, ByTarget: []ReturnTarget{}, Warnings: []string{}}
+	pv := &ReturnPreview{Lines: []ReturnLine{}, ByTarget: []ReturnTarget{}, SkippedPeriods: []SkippedPeriod{}}
 	periods := map[string]string{} // id nodo -> id periodo, per i movimenti
 	if len(elementIDs) == 0 {
 		return pv, periods, nil
@@ -108,25 +115,17 @@ func (s *Service) planReturn(ctx context.Context, tx pgx.Tx, elementIDs []string
 			return nil, nil, err
 		}
 		if p.Status == "closed" || p.Status == "closing" {
-			pv.Warnings = append(pv.Warnings, fmt.Sprintf("il periodo %s è %s: lì non si restituisce niente", p.Name, map[string]string{"closed": "chiuso", "closing": "in chiusura"}[p.Status]))
+			pv.SkippedPeriods = append(pv.SkippedPeriods, SkippedPeriod{Name: p.Name, Status: p.Status})
 			continue
 		}
 		if err := s.returnLinesOf(ctx, tx, q, p, byPeriod[pid], pv, periods); err != nil {
 			return nil, nil, err
 		}
 	}
+	if err := s.areaReturnLines(ctx, tx, elementIDs, pv); err != nil {
+		return nil, nil, err
+	}
 	pv.ByTarget = returnTargets(pv.Lines)
-	var linked []string
-	for _, m := range all {
-		linked = append(linked, m.ID)
-	}
-	if len(linked) > 0 {
-		n, err := q.CountLinkedBudgets(ctx, linked)
-		if err != nil {
-			return nil, nil, err
-		}
-		pv.UnlinkedBudgets = int(n)
-	}
 	return pv, periods, nil
 }
 
@@ -155,16 +154,9 @@ func returnTargets(lines []ReturnLine) []ReturnTarget {
 
 // returnLinesOf calcola le righe di restituzione dei nodi indicati di un periodo (non chiuso) e le aggiunge all'anteprima.
 func (s *Service) returnLinesOf(ctx context.Context, tx pgx.Tx, q *budgetsql.Queries, p *Period, ids []string, pv *ReturnPreview, periods map[string]string) error {
-	nodes, err := s.loadNodes(ctx, tx, p.ID)
+	byID, err := s.numberedNodes(ctx, tx, p)
 	if err != nil {
 		return err
-	}
-	if _, err := s.computeNumbers(ctx, tx, p, nodes); err != nil {
-		return err
-	}
-	byID := map[string]*Node{}
-	for _, n := range nodes {
-		byID[n.ID] = n
 	}
 	for _, id := range ids {
 		n := byID[id]
@@ -174,7 +166,7 @@ func (s *Service) returnLinesOf(ctx context.Context, tx pgx.Tx, q *budgetsql.Que
 		used := n.OrdersCents + n.SpentCents
 		rem := n.AllocatedCents - n.DistributedCents - used
 		l := ReturnLine{AllocationID: n.ID, Label: n.Label, PeriodID: p.ID, Period: p.Name, FiscalYear: p.FiscalYear, ParentID: *n.ParentID,
-			AllocatedCents: n.AllocatedCents, DistributedCents: n.DistributedCents, UsedCents: used, Warnings: []string{}}
+			AllocatedCents: n.AllocatedCents, DistributedCents: n.DistributedCents, UsedCents: used, ReturnCents: max(rem, 0), OverCents: max(-rem, 0)}
 		if n.ElementID != nil {
 			if key, err := q.ElementKeyIfVisible(ctx, *n.ElementID); err == nil {
 				l.ElementKey = key
@@ -182,12 +174,6 @@ func (s *Service) returnLinesOf(ctx context.Context, tx pgx.Tx, q *budgetsql.Que
 		}
 		if path, err := s.nodePath(ctx, tx, n.ID); err == nil && len(path) > 0 {
 			l.ParentLabel = path[len(path)-1]
-		}
-		switch {
-		case rem > 0:
-			l.ReturnCents = rem
-		case rem < 0:
-			l.Warnings = append(l.Warnings, fmt.Sprintf("approvato o speso oltre il budget di %s", money(-rem)))
 		}
 		if l.ReturnCents > 0 {
 			periods[n.ID] = p.ID
@@ -223,7 +209,7 @@ func (s *Service) ReturnUnused(ctx context.Context, tx pgx.Tx, a engine.Actor, e
 		res.BatchID = db.NewID()
 		var touched []string
 		for _, l := range pv.Lines {
-			if l.ReturnCents == 0 {
+			if periods[l.AllocationID] == "" { // niente da restituire, o soldi di un'area: restano suoi e basta liberarli
 				continue
 			}
 			if err := s.addMove(ctx, tx, a, periods[l.AllocationID], move{alloc: l.AllocationID, counterpart: l.ParentID, kind: MoveReturn,
@@ -239,17 +225,19 @@ func (s *Service) ReturnUnused(ctx context.Context, tx pgx.Tx, a engine.Actor, e
 			if err := budgetsql.New(tx).UnlinkElementBudgets(ctx, elementIDs); err != nil {
 				return err
 			}
+			if err := s.releaseBudgets(ctx, tx, a, elementIDs); err != nil {
+				return err
+			}
 		}
 		first := ""
 		if len(elementIDs) > 0 {
 			first = elementIDs[0]
 		}
 		return audTyped(ctx, tx, a, "budget.return_unused", "budget_allocation", first, struct {
-			BatchID         string   `json:"batch_id"`
-			ReturnCents     int64    `json:"return_cents"`
-			Elements        []string `json:"elements"`
-			UnlinkedBudgets int      `json:"unlinked_budgets"`
-		}{res.BatchID, pv.TotalCents, elementIDs, pv.UnlinkedBudgets})
+			BatchID     string   `json:"batch_id"`
+			ReturnCents int64    `json:"return_cents"`
+			Elements    []string `json:"elements"`
+		}{res.BatchID, pv.TotalCents, elementIDs})
 	})
 	return res, err
 }

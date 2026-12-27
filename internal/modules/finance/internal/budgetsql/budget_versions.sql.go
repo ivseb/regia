@@ -269,7 +269,7 @@ func (q *Queries) OpenVersionExists(ctx context.Context, arg OpenVersionExistsPa
 
 const previousBudgetID = `-- name: PreviousBudgetID :one
 select id from budgets where element_id = $1 and fiscal_year_id = $2 and id <> $3
-  and status in ('approved', 'superseded') and (kind = 'forecast') = ($4::text = 'forecast') and version < $5::int
+  and status in ('approved', 'superseded', 'released') and (kind = 'forecast') = ($4::text = 'forecast') and version < $5::int
 order by version desc limit 1
 `
 

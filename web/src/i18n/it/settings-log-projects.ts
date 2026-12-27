@@ -37,6 +37,8 @@ export default {
   "settings.audit.action.budget.lines": "Righe del budget modificate",
   "settings.audit.action.budget.submit": "Budget inviato per approvazione",
   "settings.audit.action.budget.approve": "Budget approvato",
+  "settings.audit.action.budget.release": "Budget tornato libero con il lavoro annullato",
+  "settings.audit.action.budget.restore": "Budget ripreso con il lavoro ripartito",
   "settings.audit.action.budget.returned": "Budget rimandato indietro",
   "settings.audit.action.budget.transfer": "Trasferimento di budget richiesto",
   "settings.audit.action.budget.transfer.approved": "Trasferimento di budget approvato",

@@ -10,15 +10,53 @@ import (
 	"time"
 )
 
-const countLinkedBudgets = `-- name: CountLinkedBudgets :one
-select count(*)::int from budgets where allocation_id::text = any($1::text[]) and status <> 'superseded'
+const areaBudgetsOf = `-- name: AreaBudgetsOf :many
+select a.id as allocation_id, a.period_id, (select min(w.id::text) from finance_work(b.element_id) w(id))::text as work, min(e.ref)::text as element_key,
+       coalesce(sum((l.amount_cents
+	+ coalesce((select sum(t.amount_cents) from budget_transfers t where t.to_line_id = l.id and t.status = 'approved'), 0)
+	- coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'approved'), 0))), 0)::bigint as cents
+from budgets b join budget_allocations a on a.tenant_id = b.tenant_id and a.id = b.allocation_id and a.kind <> 'element'
+join budget_periods p on p.tenant_id = a.tenant_id and p.id = a.period_id and p.status <> 'closed'
+join elements e on e.tenant_id = b.tenant_id and e.id = b.element_id
+join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
+  and (l.period is null or (l.period >= date_trunc('month', p.start_date)::date and l.period <= p.end_date))
+where b.element_id::text = any($1::text[]) and b.status in ('approved', 'released') and b.kind <> 'forecast'
+group by 1, 2, 3 order by 2, 1, 3
 `
 
-func (q *Queries) CountLinkedBudgets(ctx context.Context, allocationIds []string) (int32, error) {
-	row := q.db.QueryRow(ctx, countLinkedBudgets, allocationIds)
-	var column_1 int32
-	err := row.Scan(&column_1)
-	return column_1, err
+type AreaBudgetsOfRow struct {
+	AllocationID string
+	PeriodID     string
+	Work         string
+	ElementKey   string
+	Cents        int64
+}
+
+// Le aree che pagano i lavori che si chiudono: quanto era approvato, area per area, nei periodi ancora aperti.
+func (q *Queries) AreaBudgetsOf(ctx context.Context, elementIds []string) ([]AreaBudgetsOfRow, error) {
+	rows, err := q.db.Query(ctx, areaBudgetsOf, elementIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AreaBudgetsOfRow{}
+	for rows.Next() {
+		var i AreaBudgetsOfRow
+		if err := rows.Scan(
+			&i.AllocationID,
+			&i.PeriodID,
+			&i.Work,
+			&i.ElementKey,
+			&i.Cents,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const elementKeyIfVisible = `-- name: ElementKeyIfVisible :one
@@ -96,6 +134,30 @@ func (q *Queries) InsertProjectReturn(ctx context.Context, arg InsertProjectRetu
 	return err
 }
 
+const phaseCategories = `-- name: PhaseCategories :one
+select coalesce(o.category, '')::text as now_category,
+       coalesce((select p.category from options p where p.option_set_id = o.option_set_id and lower(p.name) = lower($1::text) limit 1), '')::text as from_category
+from elements e join options o on o.tenant_id = e.tenant_id and o.id = e.state_id where e.id = $2::uuid
+`
+
+type PhaseCategoriesParams struct {
+	FromPhase string
+	ElementID string
+}
+
+type PhaseCategoriesRow struct {
+	NowCategory  string
+	FromCategory string
+}
+
+// La categoria della fase in cui è un elemento e di quella, dello stesso processo, da cui arriva.
+func (q *Queries) PhaseCategories(ctx context.Context, arg PhaseCategoriesParams) (PhaseCategoriesRow, error) {
+	row := q.db.QueryRow(ctx, phaseCategories, arg.FromPhase, arg.ElementID)
+	var i PhaseCategoriesRow
+	err := row.Scan(&i.NowCategory, &i.FromCategory)
+	return i, err
+}
+
 const projectReturns = `-- name: ProjectReturns :many
 select id, return_id, batch_id, reason, total_cents, lines, created_at
 from project_budget_returns where project_id::text = $1 order by created_at desc
@@ -132,6 +194,113 @@ func (q *Queries) ProjectReturns(ctx context.Context, projectID string) ([]Proje
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const releaseBudgets = `-- name: ReleaseBudgets :many
+update budgets b set status = 'released' from fiscal_years f
+where f.tenant_id = b.tenant_id and f.id = b.fiscal_year_id and f.status <> 'closed' and b.element_id::text = any($1::text[]) and b.status = 'approved'
+  and not exists (select 1 from budget_allocations a join budget_periods p on p.tenant_id = a.tenant_id and p.id = a.period_id where a.id = b.allocation_id and p.status = 'closed')
+returning b.id, b.fiscal_year_id
+`
+
+type ReleaseBudgetsRow struct {
+	ID           string
+	FiscalYearID string
+}
+
+// Un esercizio o un periodo chiuso non cambia più: i suoi budget restano com'erano.
+func (q *Queries) ReleaseBudgets(ctx context.Context, elementIds []string) ([]ReleaseBudgetsRow, error) {
+	rows, err := q.db.Query(ctx, releaseBudgets, elementIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReleaseBudgetsRow{}
+	for rows.Next() {
+		var i ReleaseBudgetsRow
+		if err := rows.Scan(&i.ID, &i.FiscalYearID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const releasedBudgets = `-- name: ReleasedBudgets :many
+select distinct on (b.fiscal_year_id, b.kind = 'forecast') b.id, b.fiscal_year_id, b.kind, b.allocation_id
+from budgets b join fiscal_years f on f.tenant_id = b.tenant_id and f.id = b.fiscal_year_id and f.status <> 'closed'
+where b.element_id = $1::uuid and b.status = 'released'
+  and not exists (select 1 from budgets x where x.element_id = b.element_id and x.fiscal_year_id = b.fiscal_year_id and x.status = 'approved' and (x.kind = 'forecast') = (b.kind = 'forecast'))
+order by b.fiscal_year_id, b.kind = 'forecast', b.version desc
+`
+
+type ReleasedBudgetsRow struct {
+	ID           string
+	FiscalYearID string
+	Kind         string
+	AllocationID *string
+}
+
+// L'ultimo budget tornato libero di ogni esercizio, se nel frattempo non ne è stato approvato un altro.
+func (q *Queries) ReleasedBudgets(ctx context.Context, elementID string) ([]ReleasedBudgetsRow, error) {
+	rows, err := q.db.Query(ctx, releasedBudgets, elementID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReleasedBudgetsRow{}
+	for rows.Next() {
+		var i ReleasedBudgetsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.FiscalYearID,
+			&i.Kind,
+			&i.AllocationID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const restoreBudget = `-- name: RestoreBudget :exec
+update budgets set status = 'approved' where id = $1
+`
+
+func (q *Queries) RestoreBudget(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, restoreBudget, id)
+	return err
+}
+
+const submittedRequests = `-- name: SubmittedRequests :many
+select approval_request_id::text as id from budgets where element_id = $1::uuid and status = 'submitted' and approval_request_id is not null
+`
+
+func (q *Queries) SubmittedRequests(ctx context.Context, elementID string) ([]string, error) {
+	rows, err := q.db.Query(ctx, submittedRequests, elementID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

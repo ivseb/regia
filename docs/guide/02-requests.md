@@ -151,7 +151,7 @@ Il business (chi ha aperto la richiesta, lo sponsor, chi ha il ruolo di responsa
 
 - **Prosegui con un'alternativa**: la richiesta torna dov'era e il progetto continua.
 - **Chiedi una variazione**: più budget o più tempo; la richiesta torna in Approvazione con la variazione.
-- **Chiudi**: il progetto si annulla, la richiesta si chiude e il budget non impegnato torna indietro (vedi il capitolo sul budget). La nota è obbligatoria. Se la richiesta ha altri progetti in corso non si chiude: riprende da dov'era.
+- **Chiudi**: il progetto si annulla, la richiesta si chiude e i soldi non ancora ordinati o spesi tornano liberi (vedi il capitolo sul budget). La nota è obbligatoria. Se la richiesta ha altri progetti in corso non si chiude: riprende da dov'era.
 
 Decisione, nota e autore restano nella storia. L'amministratore può decidere d'ufficio, con la motivazione. Per le organizzazioni che già esistono la fase di ritorno non c'è: chi amministra la sceglie nelle impostazioni del portale («Quando il progetto dice così non si può»); finché non è scelta, l'azione lo dice chiaramente.
 

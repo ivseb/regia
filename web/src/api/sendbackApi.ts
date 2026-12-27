@@ -42,15 +42,15 @@ export type RestituzioneLine = {
   distributed_cents: number;
   used_cents: number;
   return_cents: number;
-  warnings: string[];
+  over_cents: number;
 };
 
 export type RestituzionePreview = {
   lines: RestituzioneLine[];
   total_cents: number;
   by_target: { parent_id: string; parent_label: string; period: string; fiscal_year: string; cents: number }[];
-  unlinked_budgets: number;
-  warnings: string[];
+  /** I periodi chiusi o in chiusura, dove non si restituisce niente. */
+  skipped_periods: { name: string; status: "closing" | "closed" }[];
 };
 
 export type RestituzioneRecord = {

@@ -596,6 +596,10 @@
           "label": {
             "type": "string"
           },
+          "over_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
           "parent_id": {
             "type": "string"
           },
@@ -615,12 +619,6 @@
           "used_cents": {
             "format": "int64",
             "type": "integer"
-          },
-          "warnings": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
           }
         },
         "required": [
@@ -630,13 +628,13 @@
           "element_key",
           "fiscal_year",
           "label",
+          "over_cents",
           "parent_id",
           "parent_label",
           "period",
           "period_id",
           "return_cents",
-          "used_cents",
-          "warnings"
+          "used_cents"
         ],
         "type": "object"
       },
@@ -654,27 +652,22 @@
             },
             "type": "array"
           },
+          "skipped_periods": {
+            "items": {
+              "$ref": "#/components/schemas/SkippedPeriod"
+            },
+            "type": "array"
+          },
           "total_cents": {
             "format": "int64",
             "type": "integer"
-          },
-          "unlinked_budgets": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "warnings": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
           }
         },
         "required": [
           "by_target",
           "lines",
-          "total_cents",
-          "unlinked_budgets",
-          "warnings"
+          "skipped_periods",
+          "total_cents"
         ],
         "type": "object"
       },
@@ -695,28 +688,23 @@
             },
             "type": "array"
           },
+          "skipped_periods": {
+            "items": {
+              "$ref": "#/components/schemas/SkippedPeriod"
+            },
+            "type": "array"
+          },
           "total_cents": {
             "format": "int64",
             "type": "integer"
-          },
-          "unlinked_budgets": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "warnings": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
           }
         },
         "required": [
           "batch_id",
           "by_target",
           "lines",
-          "total_cents",
-          "unlinked_budgets",
-          "warnings"
+          "skipped_periods",
+          "total_cents"
         ],
         "type": "object"
       },
@@ -772,6 +760,21 @@
           "note",
           "outcome_label",
           "title"
+        ],
+        "type": "object"
+      },
+      "SkippedPeriod": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "status"
         ],
         "type": "object"
       },

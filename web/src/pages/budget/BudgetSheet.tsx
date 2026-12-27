@@ -42,7 +42,7 @@ export function BudgetSheet({
   const { budget } = sheet;
   const approved = budget?.status === "approved";
   const writing = sheet.can_edit && (!budget || budget.status === "draft" || (approved && revising));
-  if (!writing && !budget && !sheet.can_edit && sheet.years.length < 2)
+  if (!writing && !budget && !sheet.can_edit && sheet.released_cents == null && sheet.years.length < 2)
     return <p className="m-0 text-[13px] text-muted">{t("requestBudget.none")}</p>;
   const done = (next?: RequestSheet) => {
     setRevising(false);
@@ -70,6 +70,11 @@ export function BudgetSheet({
           </Field>
         )}
       </div>
+      {sheet.released_cents != null && (
+        <p className="m-0 text-[13.5px]" role="note">
+          {t("requestBudget.released", { amount: moneyExact(sheet.released_cents, sheet.currency) })}
+        </p>
+      )}
       {writing ? (
         <BudgetSheetForm
           key={sheet.fiscal_year_id}
@@ -98,7 +103,10 @@ export function BudgetSheet({
 function ReadSheet({ sheet, project }: { sheet: RequestSheet; project?: boolean }) {
   const t = useT();
   const { budget, currency } = sheet;
-  if (!budget) return <p className="m-0 text-[13px] text-muted">{t("requestBudget.none")}</p>;
+  if (!budget)
+    return sheet.released_cents == null ? (
+      <p className="m-0 text-[13px] text-muted">{t("requestBudget.none")}</p>
+    ) : null;
   const lines = budgetLines(budget, sheet.categories);
   const area = sheet.areas.find((a) => a.id === sheet.area_id);
   return (

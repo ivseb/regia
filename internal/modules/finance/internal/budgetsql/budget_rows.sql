@@ -30,7 +30,7 @@ left join approval_requests ar on ar.tenant_id = b.tenant_id and ar.id = b.appro
 left join members m on m.tenant_id = b.tenant_id and m.id = b.approved_by
 where e.deleted_at is null and (sqlc.arg(fiscal_year_id)::text = '' or b.fiscal_year_id::text = sqlc.arg(fiscal_year_id)::text)
   and (sqlc.arg(element_id)::text = '' or b.element_id::text = sqlc.arg(element_id)::text)
-  and (not sqlc.arg(current_only)::bool or b.status <> 'superseded')
+  and (not sqlc.arg(current_only)::bool or b.status not in ('superseded', 'released'))
 order by f.start_date desc, e.number, b.version desc limit 1000;
 
 -- name: GetBudget :one

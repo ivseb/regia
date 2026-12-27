@@ -110,11 +110,13 @@ Apri **Simula** nel budget per provare un importo diverso. Espandi **Scenari** p
 **Passo 12. Una frase finale.**
 - Il video chiude ricordando che criteri, pesi, soglie e chi approva sono dell'organizzazione e si cambiano nelle impostazioni, senza programmare. Ne parla la sezione che segue.
 
-### 4. Chiudere un progetto e restituire il budget non impegnato
+### 4. Quando un lavoro si annulla
 
-Dalla scheda del progetto, **Chiudi e restituisci il budget non impegnato** mostra prima l'anteprima («tornano 74 k€ a Direzione Sinistri») e chiede la motivazione. Alla conferma il progetto si annulla, la richiesta si chiude (se non ha altri progetti in corso) e per ogni stanziamento nasce un movimento di tipo «restituzione», tutti nello stesso lotto, con la motivazione. Serve il permesso sulla finanza oppure il ruolo di project manager o PMO; i periodi già chiusi non si toccano.
+I soldi di un lavoro annullato tornano liberi: l'area che lo pagava, il budget dell'anno e il portafoglio smettono di contarlo. All'area resta solo il peso di ciò che è già ordinato o speso. Vale per una richiesta respinta o ritirata e per un progetto annullato; se il suo budget aspettava ancora una decisione, l'approvazione si ritira da sola.
 
-**Che cosa vuol dire «impegnato».** È ciò che è già stato speso più gli ordini ancora da fatturare. Non conta il budget approvato: quello è il piano che si abbandona. Ciò che resta dello stanziamento, tolto quanto è già distribuito ai livelli sotto, torna al nodo padre. I budget del progetto collegati agli stanziamenti si scollegano, così non risultano impegnati oltre il nuovo limite.
+Se il lavoro riparte, il suo budget torna in vigore da solo, purché i soldi ci siano ancora. Se nel frattempo li ha presi un altro lavoro, si scrive un budget nuovo e lo si manda in approvazione.
+
+Per un progetto in corso usa **Chiudi il progetto e libera i suoi soldi**: prima di confermare vedi quanto torna e a chi, e scrivi il perché. Alla conferma il progetto si annulla e la richiesta si chiude, se non ha altri progetti in corso. Lo fa chi segue la finanza, chi guida il progetto o il PMO. Gli anni e i periodi già chiusi non cambiano.
 
 ### 5. Scrivere il budget di una richiesta
 

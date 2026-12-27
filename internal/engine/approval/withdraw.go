@@ -102,6 +102,21 @@ func (s *Service) Withdraw(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if reason == "" {
 		return engine.Required("reason", "scrivi perché ritiri la richiesta di approvazione: resta nella storia")
 	}
+	return s.withdraw(ctx, tx, actor, w, reason)
+}
+
+// WithdrawWithElement ritira una richiesta perché il lavoro di cui parla è stato annullato: non c'è più niente da decidere. Lo
+// chiama il modulo che la possiede, dopo un passaggio che la persona poteva fare; se nel frattempo è stata decisa non fa niente.
+func (s *Service) WithdrawWithElement(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestID, reason string) error {
+	w, err := loadWithdraw(ctx, tx, requestID, true)
+	if err != nil || w.status != "pending" {
+		return err
+	}
+	return s.withdraw(ctx, tx, actor, w, reason)
+}
+
+// withdraw chiude la richiesta come annullata, avvisa chi doveva decidere e lascia al modulo il resto.
+func (s *Service) withdraw(ctx context.Context, tx pgx.Tx, actor engine.Actor, w withdrawInfo, reason string) error {
 	// Chi doveva decidere adesso: riceve l'avviso del ritiro (lo si legge prima di chiudere i passi).
 	q := approvalsql.New(tx)
 	assignees, err := q.PendingAssignees(ctx, w.id)

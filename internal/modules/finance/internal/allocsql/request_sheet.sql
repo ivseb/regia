@@ -3,7 +3,7 @@
 -- name: RequestBudgetYear :one
 select coalesce(
   (select f.id::text from budgets b join fiscal_years f on f.tenant_id = b.tenant_id and f.id = b.fiscal_year_id
-    where b.element_id = sqlc.arg(element_id)::uuid and b.kind <> 'forecast' and b.status in ('draft', 'submitted', 'approved')
+    where b.element_id = sqlc.arg(element_id)::uuid and b.kind <> 'forecast' and b.status in ('draft', 'submitted', 'approved', 'released')
     order by f.start_date desc limit 1),
   (select f.id::text from ext_demand d join budget_periods p on p.tenant_id = d.tenant_id and p.id = d.budget_period_id
     join fiscal_years f on f.tenant_id = p.tenant_id and f.id = p.fiscal_year_id

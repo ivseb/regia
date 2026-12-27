@@ -49,8 +49,9 @@ type Numbers struct {
 	ownForecast, ownPending int64
 }
 
-// workMoney sono i soldi di un lavoro su un nodo: budget approvato, speso e ordini ancora da fatturare.
-type workMoney struct{ budget, spent, orders int64 }
+// workMoney sono i soldi di un lavoro su un nodo: budget approvato, speso e ordini ancora da fatturare. share è il budget dato
+// al lavoro anche se nel frattempo è stato annullato e il budget è tornato libero: dice come dividerne le spese tra le aree.
+type workMoney struct{ budget, spent, orders, share int64 }
 
 // used è quanto il lavoro toglie al nodo: il budget approvato, o di più se tra speso e ordini lo supera.
 func (w workMoney) used() int64 { return max(w.budget, w.spent+w.orders) }
@@ -201,7 +202,8 @@ func (s *Service) loadWorks(ctx context.Context, q *allocsql.Queries, p *Period,
 		if _, known := n.works[r.Work]; !known && n.Kind != "element" {
 			areas[r.Work] = append(areas[r.Work], n.work(r.Work))
 		}
-		n.work(r.Work).budget += r.ApprovedCents
+		w := n.work(r.Work)
+		w.budget, w.share = w.budget+r.ApprovedCents, w.share+r.ShareCents
 	}
 	nodes, err := q.ElementNodeSpent(ctx, allocsql.ElementNodeSpentParams{PeriodID: p.ID, PeriodStart: p.start, PeriodEnd: p.end})
 	if err != nil {
@@ -231,8 +233,8 @@ func shareCosts(parts []*workMoney, spent, orders int64) {
 	}
 	weights, total := make([]float64, len(parts)), int64(0)
 	for i, w := range parts {
-		weights[i] = float64(max(w.budget, 0))
-		total += max(w.budget, 0)
+		weights[i] = float64(max(w.share, 0))
+		total += max(w.share, 0)
 	}
 	if total == 0 {
 		weights[0] = 1

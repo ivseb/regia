@@ -877,6 +877,14 @@
             "format": "int64",
             "type": "integer"
           },
+          "open_orders_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "over_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
           "policy": {
             "type": "string"
           },
@@ -890,12 +898,6 @@
           "return_cents": {
             "format": "int64",
             "type": "integer"
-          },
-          "warnings": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
           }
         },
         "required": [
@@ -907,11 +909,12 @@
           "kind",
           "label",
           "lapse_cents",
+          "open_orders_cents",
+          "over_cents",
           "policy",
           "policy_source",
           "remainder_cents",
-          "return_cents",
-          "warnings"
+          "return_cents"
         ],
         "type": "object"
       },
@@ -952,6 +955,9 @@
               "null"
             ]
           },
+          "next_period_missing": {
+            "type": "boolean"
+          },
           "open_commitments": {
             "format": "int64",
             "type": "integer"
@@ -962,12 +968,6 @@
           "return_cents": {
             "format": "int64",
             "type": "integer"
-          },
-          "warnings": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
           }
         },
         "required": [
@@ -979,10 +979,10 @@
           "needs_approval",
           "next_period",
           "next_period_id",
+          "next_period_missing",
           "open_commitments",
           "period_id",
-          "return_cents",
-          "warnings"
+          "return_cents"
         ],
         "type": "object"
       },
@@ -3130,6 +3130,13 @@
           "no_area": {
             "type": "string"
           },
+          "released_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "years": {
             "items": {
               "$ref": "#/components/schemas/SheetYear"
@@ -3148,6 +3155,7 @@
           "fiscal_year",
           "fiscal_year_id",
           "no_area",
+          "released_cents",
           "years"
         ],
         "type": "object"

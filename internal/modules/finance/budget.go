@@ -28,7 +28,7 @@ type Budget struct {
 	FiscalYear      string     `json:"fiscal_year"`
 	Kind            string     `json:"kind"` // requested | revised | forecast
 	Version         int        `json:"version"`
-	Status          string     `json:"status"` // draft | submitted | approved | superseded
+	Status          string     `json:"status"` // draft | submitted | approved | superseded | released (il lavoro è stato annullato)
 	Note            string     `json:"note"`
 	DecisionNote    *string    `json:"decision_note"`
 	BasedOnID       *string    `json:"based_on_id"`

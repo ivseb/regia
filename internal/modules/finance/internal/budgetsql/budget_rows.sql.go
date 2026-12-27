@@ -140,7 +140,7 @@ left join approval_requests ar on ar.tenant_id = b.tenant_id and ar.id = b.appro
 left join members m on m.tenant_id = b.tenant_id and m.id = b.approved_by
 where e.deleted_at is null and ($2::text = '' or b.fiscal_year_id::text = $2::text)
   and ($3::text = '' or b.element_id::text = $3::text)
-  and (not $4::bool or b.status <> 'superseded')
+  and (not $4::bool or b.status not in ('superseded', 'released'))
 order by f.start_date desc, e.number, b.version desc limit 1000
 `
 

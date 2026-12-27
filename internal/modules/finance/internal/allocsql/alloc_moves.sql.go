@@ -175,7 +175,7 @@ func (q *Queries) AllocationParent(ctx context.Context, id string) (AllocationPa
 
 const allocationUsage = `-- name: AllocationUsage :one
 select (select count(*) from budget_allocations where parent_id = $1::uuid and not archived) as children,
-       (select count(*) from budgets where allocation_id = $1::uuid and status <> 'superseded') as budgets
+       (select count(*) from budgets where allocation_id = $1::uuid and status not in ('superseded', 'released')) as budgets
 `
 
 type AllocationUsageRow struct {

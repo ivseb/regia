@@ -37,6 +37,8 @@ export type RequestSheet = {
   /** La versione che si sta scrivendo o decidendo, altrimenti quella approvata. */
   budget: Budget | null;
   approved_cents: number | null;
+  /** Quanto era approvato ed è tornato libero perché il lavoro è stato annullato. */
+  released_cents: number | null;
   categories: { id: string; name: string }[];
   areas: SheetArea[];
   area_id: string;

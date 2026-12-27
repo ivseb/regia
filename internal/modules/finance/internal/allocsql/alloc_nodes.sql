@@ -11,17 +11,22 @@ left join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id
 left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 where a.period_id::text = sqlc.arg(period_id)::text;
 
+-- I budget dei lavori annullati (released) non contano più, ma i lavori restano: ciò che hanno già speso pesa ancora sull'area.
+-- share_cents, che li comprende, dice come dividere lo speso tra le aree di uno stesso lavoro.
 -- name: NodeLinkedBudgets :many
 select b.allocation_id, case when a.kind = 'element' then a.element_id::text else (select min(w.id::text) from finance_work(b.element_id) w(id)) end::text as work,
        coalesce(sum((l.amount_cents
 	+ coalesce((select sum(t.amount_cents) from budget_transfers t where t.to_line_id = l.id and t.status = 'approved'), 0)
-	- coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'approved'), 0))) filter (where b.kind <> 'forecast'), 0)::bigint as approved_cents,
+	- coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'approved'), 0))) filter (where b.kind <> 'forecast' and b.status = 'approved'), 0)::bigint as approved_cents,
        coalesce(sum((l.amount_cents
 	+ coalesce((select sum(t.amount_cents) from budget_transfers t where t.to_line_id = l.id and t.status = 'approved'), 0)
-	- coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'approved'), 0))) filter (where b.kind = 'forecast'), 0)::bigint as forecast_cents
+	- coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'approved'), 0))) filter (where b.kind <> 'forecast'), 0)::bigint as share_cents,
+       coalesce(sum((l.amount_cents
+	+ coalesce((select sum(t.amount_cents) from budget_transfers t where t.to_line_id = l.id and t.status = 'approved'), 0)
+	- coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'approved'), 0))) filter (where b.kind = 'forecast' and b.status = 'approved'), 0)::bigint as forecast_cents
 from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
 join budget_allocations a on a.tenant_id = b.tenant_id and a.id = b.allocation_id
-where a.period_id = sqlc.arg(period_id) and b.status = 'approved'
+where a.period_id = sqlc.arg(period_id) and b.status in ('approved', 'released')
   and (l.period is null or (l.period >= date_trunc('month', sqlc.arg(period_start)::date)::date and l.period <= sqlc.arg(period_end)::date))
 group by b.allocation_id, a.kind, a.element_id, b.element_id;
 
@@ -47,7 +52,7 @@ where a.period_id = sqlc.arg(period_id) and a.kind = 'element' group by a.id, a.
 with works as (
   select distinct (select min(w.id::text)::uuid from finance_work(b.element_id) w(id)) as work
   from budget_allocations a
-  join budgets b on b.tenant_id = a.tenant_id and b.allocation_id = a.id and b.status = 'approved' and b.kind <> 'forecast'
+  join budgets b on b.tenant_id = a.tenant_id and b.allocation_id = a.id and b.status in ('approved', 'released') and b.kind <> 'forecast'
   where a.period_id = sqlc.arg(period_id) and a.kind <> 'element'
 ), family as (
   select distinct on (f.id) w.work, f.id as element_id
@@ -75,7 +80,7 @@ select b.allocation_id, b.id, b.kind, b.version, b.status,
 from budgets b
 left join elements e on e.tenant_id = b.tenant_id and e.id = b.element_id
 left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-where b.allocation_id in (select id from budget_allocations where period_id = sqlc.arg(period_id)) and b.status <> 'superseded'
+where b.allocation_id in (select id from budget_allocations where period_id = sqlc.arg(period_id)) and b.status not in ('superseded', 'released')
 order by b.version;
 
 -- name: AllocationPeriodID :one

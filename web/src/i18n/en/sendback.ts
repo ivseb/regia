@@ -14,7 +14,7 @@ export default {
   "sendback.action.fromReview": "Send back to the request",
   "sendback.action.open": "Send back to the request",
   "sendback.action.others": "Other actions",
-  "sendback.action.close": "Close and return the uncommitted budget",
+  "sendback.action.close": "Close the project and free its money",
   "sendback.action.hint":
     '"Send back to the request" tells the business it cannot be done this way: the request moves to "{phase}" and the project stays as it is, waiting for the business\'s decision.',
   "sendback.waiting.title": "Waiting for the business's decision",
@@ -47,26 +47,22 @@ export default {
   "sendback.form.addAlt": "Add an alternative",
   "sendback.form.submit": "Send back to the request",
   "sendback.form.cancel": "Cancel",
-  "sendback.close.title": "Close and return the uncommitted budget",
+  "sendback.close.title": "Close the project and free its money",
   "sendback.close.intro":
-    "The project is cancelled and whatever is not committed yet goes back to whoever allocated it. If the request has no other projects in progress, it is closed too. Before confirming you see how much and to whom.",
+    "The project is cancelled and the money not yet ordered or spent goes back to whoever gave it. If the request has no other projects in progress, it is closed too. Before confirming you see how much and to whom.",
   "sendback.close.waiting":
     "The request is waiting for the business's decision: the business decides on closing from the portal.",
   "sendback.close.waitingAdmin":
     "The request is waiting for the business's decision. Closing by office overrides it: it stays in the history, with your reason.",
   "sendback.close.total": "{amount} goes back",
   "sendback.close.target": "{amount} to {target} ({period})",
-  "sendback.close.col.node": "Allocation",
-  "sendback.close.col.allocated": "Allocated",
-  "sendback.close.col.used": "Already committed",
+  "sendback.close.col.node": "What for",
+  "sendback.close.col.allocated": "Budget",
+  "sendback.close.col.used": "Already ordered or spent",
   "sendback.close.col.returns": "Goes back",
-  "sendback.close.committedNote":
-    '"Already committed" is what was ordered or spent (the larger of the two): it does not go back.',
-  "sendback.close.nothing": "There is no budget to return: nothing was allocated, or it is all committed already.",
-  "sendback.close.unlink": {
-    one: "{count} budget is unlinked from the allocation.",
-    other: "{count} budgets are unlinked from the allocations.",
-  },
+  "sendback.close.nothing": "There is no money to return: there is no budget, or it is all ordered or spent already.",
+  "sendback.close.skipped.closing": "The period {period} is closing: nothing goes back there.",
+  "sendback.close.skipped.closed": "The period {period} is closed: nothing goes back there.",
   "sendback.close.requests": "The request is closed too: {keys}.",
   "sendback.close.requestsStay": "The request stays open, because it has other projects in progress: {keys}.",
   "sendback.close.reason": "Why it is closed",

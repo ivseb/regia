@@ -112,7 +112,7 @@ select period_id, parent_id from budget_allocations where id::text = $1;
 
 -- name: AllocationUsage :one
 select (select count(*) from budget_allocations where parent_id = sqlc.arg(id)::uuid and not archived) as children,
-       (select count(*) from budgets where allocation_id = sqlc.arg(id)::uuid and status <> 'superseded') as budgets;
+       (select count(*) from budgets where allocation_id = sqlc.arg(id)::uuid and status not in ('superseded', 'released')) as budgets;
 
 -- Ogni colonna ha il suo indicatore: senza indicatore resta com'è. La modifica è una sola istruzione
 -- per qualunque combinazione di campi.

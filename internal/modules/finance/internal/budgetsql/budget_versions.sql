@@ -70,5 +70,5 @@ select id from budgets where approval_request_id = sqlc.arg(request_id)::uuid;
 
 -- name: PreviousBudgetID :one
 select id from budgets where element_id = sqlc.arg(element_id) and fiscal_year_id = sqlc.arg(fiscal_year_id) and id <> sqlc.arg(budget_id)
-  and status in ('approved', 'superseded') and (kind = 'forecast') = (sqlc.arg(kind)::text = 'forecast') and version < sqlc.arg(version)::int
+  and status in ('approved', 'superseded', 'released') and (kind = 'forecast') = (sqlc.arg(kind)::text = 'forecast') and version < sqlc.arg(version)::int
 order by version desc limit 1;

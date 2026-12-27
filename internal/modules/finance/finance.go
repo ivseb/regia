@@ -32,6 +32,7 @@ const (
 	subjectBudget  = "budget"
 	subjectTrans   = "budget_transfer"
 	requestType    = "business_request"
+	projectType    = "project"
 )
 
 // Service gestisce il denaro: esercizi, categorie, budget e trasferimenti, budget gerarchico per periodi, costi, ore e tariffe, earned value.
@@ -66,6 +67,7 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 	approval.RegisterPreparers(subjectBudget, `select b.created_by from budgets b where b.approval_request_id = rq.id`)
 	ap.Together(s.togetherNote)
 	eng.Facts(requestType, s.facts)
+	eng.OnTransition(s.afterTransition) // un lavoro annullato lascia liberi i suoi soldi (release.go)
 	return s
 }
 

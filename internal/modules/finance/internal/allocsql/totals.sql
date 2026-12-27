@@ -14,7 +14,7 @@ select sc.owner_id::text as owner_id, b.id::text as id, case when (e.confidentia
 from scope sc join budgets b on b.element_id = sc.element_id join fiscal_years f on f.tenant_id = b.tenant_id and f.id = b.fiscal_year_id
 join elements e on e.tenant_id = b.tenant_id and e.id = b.element_id
 join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-where b.status <> 'superseded'
+where b.status not in ('superseded', 'released')
 order by f.start_date, b.element_id = sc.owner_id desc, e.number, b.kind = 'forecast', b.version;
 
 -- name: TotalsByCategory :many

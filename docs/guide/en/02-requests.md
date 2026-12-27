@@ -151,7 +151,7 @@ The business (who opened the request, the sponsor, whoever holds the business ow
 
 - **Go on with an alternative**: the request goes back where it was and the project continues.
 - **Ask for a variation**: more budget or more time; the request goes back to Approval with the variation.
-- **Close**: the project is cancelled, the request is closed and the uncommitted budget is returned (see the budget chapter). The note is mandatory. If the request has other projects in progress it is not closed: it resumes from where it was.
+- **Close**: the project is cancelled, the request is closed and the money not yet ordered or spent becomes free again (see the budget chapter). The note is mandatory. If the request has other projects in progress it is not closed: it resumes from where it was.
 
 Decision, note and author stay in the history. The administrator can decide ex officio, with a reason. Organizations that already exist do not have the return phase: the administrator picks it in the portal settings ("When the project says this cannot be done"); until it is picked, the action says so plainly.
 

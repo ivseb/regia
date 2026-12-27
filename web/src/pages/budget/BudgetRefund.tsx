@@ -106,17 +106,13 @@ export function BudgetRefund({ refKey, onDone }: { refKey: string; onDone: () =>
                 ))}
               </tbody>
             </table>
-            <p className="m-0 text-[12.5px] text-muted">{t("sendback.close.committedNote")}</p>
           </>
         ) : (
           <p className="m-0 text-[13.5px]">{t("sendback.close.nothing")}</p>
         )}
-        {b.unlinked_budgets > 0 && (
-          <p className="m-0 text-[12.5px] text-muted">{t("sendback.close.unlink", { count: b.unlinked_budgets })}</p>
-        )}
-        {[...b.warnings, ...b.lines.flatMap((l) => l.warnings)].map((w, i) => (
-          <p key={i} className="m-0 text-[12.5px] text-flag">
-            {w}
+        {b.skipped_periods.map((p) => (
+          <p key={p.name} className="m-0 text-[12.5px] text-flag">
+            {t(`sendback.close.skipped.${p.status}`, { period: p.name })}
           </p>
         ))}
       </div>

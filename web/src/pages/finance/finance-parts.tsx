@@ -142,7 +142,7 @@ export function OutcomeTag({ b }: { b: WithOutcome }) {
 
 export function Status({ s }: { s: string }) {
   const strong = s === "approved" || s === "done";
-  const weak = s === "superseded" || s === "rolled_back" || s === "rejected";
+  const weak = s === "superseded" || s === "released" || s === "rolled_back" || s === "rejected";
   return (
     <span
       className={`whitespace-nowrap ${strong ? "font-semibold" : weak ? "text-muted" : s === "submitted" || s === "pending" || s === "preview" ? "text-accent" : ""}`}
