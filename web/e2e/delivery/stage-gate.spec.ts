@@ -27,8 +27,8 @@ test("stage-gate: gate della stima bloccato con il motivo, poi avanzamento", asy
   // Il demand manager inserisce la stima: il gate si sblocca e la richiesta avanza.
   await page.getByRole("tab", { name: "Dati, stima e budget" }).click();
   await page.getByRole("button", { name: "Aggiorna la stima" }).click();
-  await page.getByLabel("Minimo k€").fill("40");
-  await page.getByLabel("Massimo k€").fill("60");
+  await page.getByLabel("Stima minima (€)").fill("40.000");
+  await page.getByLabel("Stima massima (€)").fill("60.000");
   await page.getByRole("button", { name: "Salva", exact: true }).click();
   await expect(page.getByText(/40\.000\s*€.*60\.000\s*€|40.*60.*k€/).first()).toBeVisible();
   await expect(next).toBeEnabled();

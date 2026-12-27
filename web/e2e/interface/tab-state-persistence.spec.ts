@@ -42,13 +42,13 @@ test("dati della richiesta: il testo resta cambiando scheda, uscendo dalla pagin
   await page.goto(`/e/${key}?tab=details`);
   await page.locator('[data-rimedio="estimate"]').getByRole("button", { name: "Modifica", exact: true }).click();
   const form = page.getByRole("form", { name: "Modifica i dati" });
-  await form.getByLabel("Minimo k€").fill("12");
-  await form.getByLabel("Massimo k€").fill("18");
+  await form.getByLabel("Stima minima (€)").fill("12.000");
+  await form.getByLabel("Stima massima (€)").fill("18.000");
 
   await switchTabAndReturn(page);
   await expect(form).toBeVisible();
-  await expect(form.getByLabel("Minimo k€")).toHaveValue("12");
-  await expect(form.getByLabel("Massimo k€")).toHaveValue("18");
+  await expect(form.getByLabel("Stima minima (€)")).toHaveValue("12.000");
+  await expect(form.getByLabel("Stima massima (€)")).toHaveValue("18.000");
 
   // Uscendo verso un'altra pagina: «hai modifiche non salvate»; annullando si resta.
   const nav = page.getByRole("navigation", { name: "Navigazione principale" });
@@ -60,7 +60,7 @@ test("dati della richiesta: il testo resta cambiando scheda, uscendo dalla pagin
   await nav.getByRole("link", { name: "Richieste", exact: true }).click();
   await expect.poll(() => domanda).toContain("modifiche non salvate");
   await expect(page).toHaveURL(new RegExp(`/e/${key}`));
-  await expect(form.getByLabel("Minimo k€")).toHaveValue("12");
+  await expect(form.getByLabel("Stima minima (€)")).toHaveValue("12.000");
   // Confermando si esce.
   page.once("dialog", (d) => void d.accept());
   await nav.getByRole("link", { name: "Richieste", exact: true }).click();

@@ -2,11 +2,12 @@
 // Nella pagina del work package: chi segue la parte (con la nomina, per chi può nominare), i conti (stima di costo,
 // quota di budget, consumato) e le milestone della parte. Nella scheda del progetto: il quadro delle parti con le somme.
 // Chi può cosa lo dice il server: can_plan (pianifica la parte), can_assign (assegna le quote), can_see_money.
+import { MoneyInput } from "../../components/MoneyInput";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { EntitySelect } from "../../components/select";
 import { ErrorNote, SectionTitle, date } from "../../components/ui";
-import { moneyExact } from "../../lib/money";
+import { amountText, moneyExact, parseAmount } from "../../lib/money";
 import { useT } from "../../i18n/react";
 import { ItemLink } from "./shared";
 import { QuotaError } from "./UnlockedBudget";
@@ -34,26 +35,22 @@ function EuroField({
   disabled: boolean;
   onSave: (cents: number | null) => void;
 }) {
-  const shown = cents == null ? "" : String(Math.round(cents / 100));
+  const shown = amountText(cents);
   const [text, setText] = useState(shown);
   useEffect(() => setText(shown), [shown]);
   const commit = () => {
-    const n = text.trim() === "" ? null : Number(text.replace(",", "."));
-    if (n != null && (!Number.isFinite(n) || n < 0)) return setText(shown);
-    const next = n == null ? null : Math.round(n * 100);
+    const next = parseAmount(text);
+    // Un importo che non si legge resta nel campo con il suo avviso: non si salva e non svuota quello di prima.
+    if (text.trim() !== "" && (next == null || next < 0)) return;
     if (next !== cents) onSave(next);
   };
   return (
-    <input
-      type="number"
-      inputMode="decimal"
-      min={0}
-      step="any"
-      className="field tabular w-36"
+    <MoneyInput
+      className="w-36"
       aria-label={label}
       disabled={disabled}
       value={text}
-      onChange={(e) => setText(e.target.value)}
+      onValue={setText}
       onBlur={commit}
       onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
     />

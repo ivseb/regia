@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useT } from "../../i18n/react";
-import { fmtNumber, loc } from "../../i18n/format";
+import { fmtNumber } from "../../i18n/format";
 import { GROUP_ALWAYS, moneyExact } from "../../lib/money";
 import { financeApi, type AllocationNode, type BudgetPeriod, type PeriodStatus } from "../../api";
 import { useMe } from "../../shell";
@@ -36,30 +36,6 @@ export function mnyPrecise(cents: number | null | undefined, currency = "EUR"): 
 /** Differenza con il segno. */
 export function signed(cents: number, currency = "EUR"): string {
   return `${cents > 0 ? "+" : ""}${mny(cents, currency)}`;
-}
-
-/** Importo da scrivere in un campo: centinaia di euro senza raggruppamento, nella lingua corrente. */
-export function toInput(cents: number | null | undefined): string {
-  return cents == null ? "" : (cents / 100).toLocaleString(loc(), { maximumFractionDigits: 2, useGrouping: false });
-}
-
-/** Legge un importo scritto come «1.234,50» o «1,234.50» o «1234.5» in centesimi; null se non valido. */
-export function fromInput(s: string): number | null {
-  const t = s.replace(/[\s€$£]/g, "");
-  if (!t) return null;
-  const lastComma = t.lastIndexOf(",");
-  const lastDot = t.lastIndexOf(".");
-  let norm = t;
-  if (lastComma >= 0 && lastDot >= 0) {
-    // L'ultimo separatore è il decimale, l'altro raggruppa.
-    norm = lastComma > lastDot ? t.replace(/\./g, "").replace(",", ".") : t.replace(/,/g, "");
-  } else if (lastComma >= 0) {
-    norm = /,\d{1,2}$/.test(t) ? t.replace(/\./g, "").replace(",", ".") : t.replace(/,/g, "");
-  } else if (lastDot >= 0 && /\.\d{3}$/.test(t) && t.split(".").length > 2) {
-    norm = t.replace(/\./g, "");
-  }
-  const n = Number(norm);
-  return Number.isFinite(n) ? Math.round(n * 100) : null;
 }
 
 export const pctText = (v: number) => `${fmtNumber(v, { maximumFractionDigits: 1 })}%`;

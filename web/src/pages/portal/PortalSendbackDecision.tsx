@@ -1,19 +1,14 @@
 // Portale: il progetto ha detto «così non si può» e la richiesta è tornata al business. Qui il business vede
 // l'esito, la motivazione, i vincoli e le alternative e decide: prosegue con un'alternativa, chiede una
 // variazione (più budget o più tempo) oppure chiude.
+import { MoneyInput } from "../../components/MoneyInput";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ErrorNote, date } from "../../components/ui";
-import { moneyExact } from "../../lib/money";
+import { moneyExact, parseAmount } from "../../lib/money";
 import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
 import { returnApi, returnKeys, type ReturnDecision, type ReturnRecord } from "../../api/sendbackApi";
-
-const toCents = (s: string): number => {
-  const clean = s.replace(/[^\d,.]/g, "").replace(",", ".");
-  const n = Number(clean);
-  return clean && Number.isFinite(n) ? Math.round(n * 100) : 0;
-};
 
 export function PortalSendbackDecision({ refKey, ended = false }: { refKey: string; ended?: boolean }) {
   const t = useT();
@@ -92,7 +87,7 @@ function DecideForm({ refKey, r, byAdmin }: { refKey: string; r: ReturnRecord; b
         decision: choice,
         alternative: choice === "proceed" && alt != null ? alt : undefined,
         note: note.trim(),
-        extra_budget_cents: choice === "variation" ? toCents(budget) : undefined,
+        extra_budget_cents: choice === "variation" ? (parseAmount(budget) ?? 0) : undefined,
         extra_days: choice === "variation" && days ? Number(days) : undefined,
       }),
     onSuccess: () => {
@@ -102,7 +97,7 @@ function DecideForm({ refKey, r, byAdmin }: { refKey: string; r: ReturnRecord; b
   });
   const needsAlt = choice === "proceed" && r.alternatives.length > 0 && alt == null;
   const needsNote = (choice === "close" || byAdmin) && !note.trim();
-  const needsVar = choice === "variation" && !toCents(budget) && !Number(days);
+  const needsVar = choice === "variation" && !parseAmount(budget) && !Number(days);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!needsAlt && !needsNote && !needsVar && !decide.isPending) decide.mutate();
@@ -154,13 +149,7 @@ function DecideForm({ refKey, r, byAdmin }: { refKey: string; r: ReturnRecord; b
         <div className="flex flex-wrap gap-3">
           <label className="flex w-40 flex-col gap-1">
             <span className="label text-muted">{t("sendback.portal.extraBudget")}</span>
-            <input
-              className="field tabular"
-              inputMode="decimal"
-              value={budget}
-              onChange={(e) => setBudget(e.target.value)}
-              data-testid="ritorno-extra-budget"
-            />
+            <MoneyInput value={budget} onValue={setBudget} data-testid="ritorno-extra-budget" />
           </label>
           <label className="flex w-32 flex-col gap-1">
             <span className="label text-muted">{t("sendback.portal.extraDays")}</span>

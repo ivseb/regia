@@ -8,6 +8,7 @@ import { ApiError, type ChangeEffects, type ElementDetail } from "../api";
 import { loc } from "../i18n/format";
 import { tr } from "../i18n/core";
 import { moneyExact } from "../lib/money";
+import { MoneyValueInput } from "./MoneyInput";
 import { localName } from "../i18n/localName";
 import { useLang } from "../i18n/react";
 import { compiled, evalCondition, type Facts } from "../lib/condition";
@@ -358,7 +359,6 @@ type EditorProps = {
 /** Controllo adatto al tipo del campo. Il valore è nella forma accettata dall'API. */
 export function FieldEditor(p: EditorProps) {
   const { f, value, onChange, autoFocus, id } = p;
-  const num = (s: string) => (s.trim() === "" ? null : Number(s.replace(",", ".")));
   switch (f.data_type) {
     case "enum":
     case "version":
@@ -443,23 +443,12 @@ export function FieldEditor(p: EditorProps) {
       const currency = m.currency ?? f.settings.currency ?? p.baseCurrency ?? "EUR";
       return (
         <span className="flex max-w-[280px] gap-1.5">
-          <input
+          <MoneyValueInput
             id={id}
-            className="field tabular"
-            inputMode="decimal"
             autoFocus={autoFocus}
             aria-label={tr("fields.amount", { name: f.name })}
-            value={m.amount == null ? "" : String(m.amount)}
-            onChange={(e) => {
-              const a = num(e.target.value);
-              onChange(
-                a == null || Number.isNaN(a)
-                  ? e.target.value
-                    ? { amount: e.target.value, currency }
-                    : null
-                  : { amount: a, currency },
-              );
-            }}
+            amount={m.amount}
+            onAmount={(a) => onChange(a == null ? null : { amount: a, currency })}
           />
           <input
             className="field w-[76px] shrink-0 font-mono uppercase"

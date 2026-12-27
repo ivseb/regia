@@ -1,13 +1,14 @@
 // Le righe del budget per chi lo decide (internal/api/budget_approvals.go):
 // lo sponsor non ha il permesso della finanza, ma vede le voci della versione in decisione e cosa cambia
 // rispetto alla precedente.
+import { MoneyInput } from "../../components/MoneyInput";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { call, type Budget } from "../../api";
 import { ErrorNote, Loading } from "../../components/ui";
-import { moneyExact } from "../../lib/money";
+import { amountText, moneyExact, parseAmount } from "../../lib/money";
 import { useT } from "../../i18n/react";
-import { centsToInput, fmtMonth, parseMoney, versionLabel } from "../../components/finance-ui";
+import { fmtMonth, versionLabel } from "../../components/finance-ui";
 
 type BudgetReview = {
   /** Chi guarda decide l'ultimo passo e può indicare un importo approvato più basso. */
@@ -33,7 +34,7 @@ function ApprovedAmount({ stepId, review }: { stepId: string; review: BudgetRevi
   const qc = useQueryClient();
   const presented = review.budget.total_cents;
   const target = review.budget.approved_target_cents ?? null;
-  const [text, setText] = useState(target != null ? centsToInput(target) : "");
+  const [text, setText] = useState(target != null ? amountText(target) : "");
   const [msg, setMsg] = useState("");
   const save = useMutation({
     mutationFn: (cents: number | null) => setApprovedAmount(stepId, cents),
@@ -46,7 +47,7 @@ function ApprovedAmount({ stepId, review }: { stepId: string; review: BudgetRevi
       save.mutate(null);
       return;
     }
-    const cents = parseMoney(text);
+    const cents = parseAmount(text);
     if (cents == null || cents <= 0) return setMsg(t("budget.importo.invalid"));
     if (cents > presented) return setMsg(t("budget.importo.tooHigh", { presented: moneyExact(presented) }));
     save.mutate(cents);
@@ -58,14 +59,13 @@ function ApprovedAmount({ stepId, review }: { stepId: string; review: BudgetRevi
         {t("budget.importo.label")}
       </label>
       <div className="flex flex-wrap items-center gap-2">
-        <input
+        <MoneyInput
           id={inputId}
-          inputMode="decimal"
-          className="w-40 border border-rule bg-bg px-2 py-1 text-right font-mono max-md:min-h-11"
+          className="w-40 border border-rule bg-bg px-2 py-1 font-mono max-md:min-h-11"
           value={text}
-          placeholder={centsToInput(presented)}
+          placeholder={amountText(presented)}
           aria-describedby={`${inputId}-h`}
-          onChange={(e) => setText(e.target.value)}
+          onValue={setText}
         />
         <button
           type="button"

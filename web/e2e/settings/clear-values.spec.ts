@@ -32,7 +32,7 @@ test("richiesta: la stima cancellata si svuota; dalla Prioritizzazione la massim
   // In Valutazione nessun controllo ha ancora chiesto la stima: minima e giornate si svuotano.
   await sezione.getByRole("button", { name: "Modifica", exact: true }).click();
   await expect(form.getByTestId("serve-estimate_max")).toHaveCount(0);
-  await form.getByLabel("Minimo k€").fill("");
+  await form.getByLabel("Stima minima (€)").fill("");
   await form.getByLabel("Giorni/persona").fill("");
   await form.getByRole("button", { name: "Salva" }).click();
   await expect(sezione.getByTestId("dati-salvati")).toContainText("Salvato");
@@ -50,7 +50,7 @@ test("richiesta: la stima cancellata si svuota; dalla Prioritizzazione la massim
   await expect(form.getByTestId("serve-estimate_max")).toContainText(
     "Serve da «Prioritizzazione» in poi: si cambia, non si svuota.",
   );
-  await form.getByLabel("Massimo k€").fill("");
+  await form.getByLabel("Stima massima (€)").fill("");
   await form.getByRole("button", { name: "Salva" }).click();
   const errore = form.getByTestId("serve-errore");
   await expect(errore).toContainText("«Stima massima» non si può svuotare.");
@@ -58,7 +58,7 @@ test("richiesta: la stima cancellata si svuota; dalla Prioritizzazione la massim
   await expect(errore.getByRole("button", { name: /correggi la fase verso «Valutazione»/ })).toBeVisible();
   expect((await stime()).estimate_high_cents).toBe(3_000_000);
   // Cambiarla si può.
-  await form.getByLabel("Massimo k€").fill("35");
+  await form.getByLabel("Stima massima (€)").fill("35.000");
   await form.getByRole("button", { name: "Salva" }).click();
   await expect(sezione.getByTestId("dati-salvati")).toContainText("Salvato");
   expect((await stime()).estimate_high_cents).toBe(3_500_000);

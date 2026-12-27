@@ -57,7 +57,7 @@ test("stima bloccata dall'Approvazione: motivo, «Correggi la fase» e sblocco",
   await expect(dati.getByRole("button", { name: "Modifica" })).toBeVisible();
   await expect(dati.getByText(/^Bloccato:/)).toHaveCount(0);
   await dati.getByRole("button", { name: "Modifica" }).click();
-  await dati.getByLabel("Massimo k€").fill("40");
+  await dati.getByLabel("Stima massima (€)").fill("40.000");
   await dati.getByLabel(/Perché cambi i dati/).fill("Preventivo aggiornato del fornitore");
   await dati.getByRole("button", { name: "Salva", exact: true }).click();
   await expect(dati.getByText("20–40 k€")).toBeVisible();

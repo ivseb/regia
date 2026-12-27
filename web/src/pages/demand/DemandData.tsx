@@ -2,6 +2,8 @@
 // la creazione (unità richiedente, motivazione, obbligo normativo, scadenza normativa, data desiderata, stima), le date si
 // svuotano. Cambiare l'obbligo chiede il perché; dopo l'approvazione anche cambiare la stima, e se supera
 // l'importo approvato il modulo lo dice prima di salvare: serve una nuova approvazione.
+import { amountText, parseAmount } from "../../lib/money";
+import { MoneyInput } from "../../components/MoneyInput";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { call, type ElementDetail } from "../../api";
@@ -38,9 +40,6 @@ type DemandPatch = {
 const patchDemand = (id: string, d: DemandPatch) =>
   call<void>("PATCH", `/demand/requests/${encodeURIComponent(id)}`, d);
 
-/** k€ con la virgola o il punto → centesimi; vuoto → undefined. */
-const kToCents = (v: string) => (v.trim() ? Math.round(Number(v.replace(",", ".")) * 100_000) : undefined);
-const centsToK = (c: number | null | undefined) => (c == null ? "" : String(c / 100_000));
 const day = (iso: string | null | undefined) => (iso ? iso.slice(0, 10) : "");
 
 /** Importo dell'ultima approvazione di fase della richiesta, se c'è. */
@@ -91,8 +90,8 @@ const fromDemand = (d: NonNullable<ElementDetail["demand"]>): Form => ({
   desired: day(d.desired_date),
   from: d.period_from ?? "",
   to: d.period_to ?? "",
-  low: centsToK(d.estimate_low_cents),
-  high: centsToK(d.estimate_high_cents),
+  low: amountText(d.estimate_low_cents),
+  high: amountText(d.estimate_high_cents),
   days: d.estimate_effort_days != null ? String(d.estimate_effort_days) : "",
   reason: "",
 });
@@ -151,8 +150,8 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
         p.period_from = f.from;
         p.period_to = f.to;
       }
-      const low = kToCents(f.low),
-        high = kToCents(f.high);
+      const low = parseAmount(f.low) ?? undefined,
+        high = parseAmount(f.high) ?? undefined;
       if (low !== undefined && low !== d?.estimate_low_cents) p.estimate_low_cents = low;
       if (high !== undefined && high !== d?.estimate_high_cents) p.estimate_high_cents = high;
       if (f.days.trim() && Number(f.days.replace(",", ".")) !== d?.estimate_effort_days)
@@ -193,10 +192,9 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
   }
   const refKey = detail.element.key || detail.element.id;
   const approved = approvedAmount(detail);
-  const newHigh = kToCents(f.high);
+  const newHigh = parseAmount(f.high);
   const estimateChanged =
-    (kToCents(f.low) ?? null) !== (d.estimate_low_cents ?? null) ||
-    (newHigh ?? null) !== (d.estimate_high_cents ?? null);
+    parseAmount(f.low) !== (d.estimate_low_cents ?? null) || newHigh !== (d.estimate_high_cents ?? null);
   const over = approved != null && newHigh != null && newHigh > approved ? newHigh - approved : 0;
   // Mentre si corregge un dato bloccato il motivo lo chiede il dialogo, con l'effetto della correzione.
   const needReason = f.mandatory !== d.is_mandatory || (approved != null && estimateChanged);
@@ -382,30 +380,16 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
       id: "low",
       lock: locks.estimate_min,
       need: needed.estimate_min,
-      label: t("work.elementsections.minK"),
-      control: (
-        <input
-          className="field tabular"
-          inputMode="decimal"
-          value={f.low}
-          disabled={shut(locks.estimate_min)}
-          onChange={set("low")}
-        />
-      ),
+      label: t("work.elementsections.estimateMin"),
+      control: <MoneyInput value={f.low} disabled={shut(locks.estimate_min)} onValue={(low) => setF({ ...f, low })} />,
     },
     {
       id: "high",
       lock: locks.estimate_max,
       need: needed.estimate_max,
-      label: t("work.elementsections.maxK"),
+      label: t("work.elementsections.estimateMax"),
       control: (
-        <input
-          className="field tabular"
-          inputMode="decimal"
-          value={f.high}
-          disabled={shut(locks.estimate_max)}
-          onChange={set("high")}
-        />
+        <MoneyInput value={f.high} disabled={shut(locks.estimate_max)} onValue={(high) => setF({ ...f, high })} />
       ),
     },
     {

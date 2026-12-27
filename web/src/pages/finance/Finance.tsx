@@ -1,3 +1,4 @@
+import { MoneyInput } from "../../components/MoneyInput";
 import { DecisionPath } from "../approvals/DecisionPath";
 import { call } from "../../api";
 import { EntitySelect, Select } from "../../components/select";
@@ -34,18 +35,16 @@ import { ErrorNote, SectionTitle, date, euroRange, useModuleDraft, useSingleSubm
 import { BudgetSettingsForm } from "../budget/BudgetSettingsForm";
 import { WhoApproves } from "../whoApproves/WhoApproves";
 import { BudgetSource, NO_NODE, type SourceLine } from "../budget/BudgetSource";
-import { moneyExact } from "../../lib/money";
+import { amountText, moneyExact, parseAmount } from "../../lib/money";
 import {
   METHOD_KEYS,
   SOURCE_KEYS,
   SCurve,
   ConfidentialEntry,
-  centsToInput,
   fmtMonth,
   versionLabel,
   methodLabel,
   money,
-  parseMoney,
   pct,
   ratio,
   sourceLabel,
@@ -525,12 +524,12 @@ function BudgetTab({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
 function EnvelopeEditor({ fyID, value, currency }: { fyID: string; value: number | null; currency: string }) {
   const t = useT();
   const hintId = useId();
-  const [text, setText] = useState(centsToInput(value));
-  useEffect(() => setText(centsToInput(value)), [value]);
+  const [text, setText] = useState(amountText(value));
+  useEffect(() => setText(amountText(value)), [value]);
   const invalidate = useInvalidate();
   const save = useMutation({
     mutationFn: () => {
-      const c = parseMoney(text);
+      const c = parseAmount(text);
       return financeApi.updateFiscalYear(fyID, c == null ? { clear_envelope: true } : { envelope_cents: c });
     },
     onSuccess: invalidate,
@@ -544,22 +543,16 @@ function EnvelopeEditor({ fyID, value, currency }: { fyID: string; value: number
       }}
     >
       <Field label={t("budget.fin.envelopeLabel", { currency })}>
-        <input
-          className="field w-32 text-right tabular"
-          inputMode="decimal"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          aria-describedby={`${hintId}`}
-        />
+        <MoneyInput className="w-32" value={text} onValue={setText} aria-describedby={`${hintId}`} />
         <span
           id={hintId}
           className="text-right font-mono text-[12px] text-muted tabular"
           data-testid="envelope-formatted"
         >
-          {parseMoney(text) != null ? money(parseMoney(text), currency, true) : " "}
+          {parseAmount(text) != null ? money(parseAmount(text), currency, true) : " "}
         </span>
       </Field>
-      <button className="btn" disabled={save.isPending || text === centsToInput(value)}>
+      <button className="btn" disabled={save.isPending || text === amountText(value)}>
         {t("budget.fin.salva")}
       </button>
       <ErrorNote error={save.error} />
@@ -650,7 +643,7 @@ function NewFiscalYear({ ov, onDone }: { ov: FinOverview; onDone: (id: string) =
   const invalidate = useInvalidate();
   const save = useSingleSubmission({
     mutationFn: () =>
-      financeApi.createFiscalYear({ name, start_date: start, end_date: end, envelope_cents: parseMoney(env) }),
+      financeApi.createFiscalYear({ name, start_date: start, end_date: end, envelope_cents: parseAmount(env) }),
     onSuccess: (f) => {
       invalidate();
       setOpen(false);
@@ -682,12 +675,7 @@ function NewFiscalYear({ ov, onDone }: { ov: FinOverview; onDone: (id: string) =
         <input className="field" type="date" required value={end} onChange={(e) => setEnd(e.target.value)} />
       </Field>
       <Field label={t("budget.fin.envelopeLabel", { currency: ov.settings.base_currency })}>
-        <input
-          className="field text-right tabular"
-          inputMode="decimal"
-          value={env}
-          onChange={(e) => setEnv(e.target.value)}
-        />
+        <MoneyInput value={env} onValue={setEnv} />
       </Field>
       <div className="flex gap-2">
         <button className="btn btn-primary" disabled={save.isPending}>
@@ -715,19 +703,19 @@ const toEdit = (l: {
   cost_category_id: l.cost_category_id,
   funding_source_id: l.funding_source_id ?? "",
   period: l.period ? l.period.slice(0, 7) : "",
-  amount: centsToInput(l.amount_cents),
+  amount: amountText(l.amount_cents),
   note: l.note ?? "",
 });
 const fromEdit = (l: EditLine): LineInput => ({
   cost_category_id: l.cost_category_id,
   funding_source_id: l.funding_source_id || null,
   period: l.period || null,
-  amount_cents: parseMoney(l.amount) ?? 0,
+  amount_cents: parseAmount(l.amount) ?? 0,
   note: l.note || null,
 });
 
 const sourceLines = (ls: EditLine[]): SourceLine[] =>
-  ls.map((l) => ({ period: l.period, cents: parseMoney(l.amount) ?? 0 }));
+  ls.map((l) => ({ period: l.period, cents: parseAmount(l.amount) ?? 0 }));
 
 /** Righe del budget: categoria, mese (vuoto = intero esercizio), fonte, importo. */
 function LinesEditor({
@@ -743,7 +731,7 @@ function LinesEditor({
   const cats = ov.categories.filter((c) => c.active);
   const set = (i: number, patch: Partial<EditLine>) =>
     setLines(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
-  const total = lines.reduce((s, l) => s + (parseMoney(l.amount) ?? 0), 0);
+  const total = lines.reduce((s, l) => s + (parseAmount(l.amount) ?? 0), 0);
   return (
     <div className="flex flex-col gap-2">
       {lines.map((l, i) => (
@@ -789,13 +777,7 @@ function LinesEditor({
             </Select>
           </Field>
           <Field label={t("budget.fin.amountLabel", { currency: ov.settings.base_currency })}>
-            <input
-              className="field text-right tabular"
-              inputMode="decimal"
-              required
-              value={l.amount}
-              onChange={(e) => set(i, { amount: e.target.value })}
-            />
+            <MoneyInput required value={l.amount} onValue={(text) => set(i, { amount: text })} />
           </Field>
           <button
             type="button"
@@ -1119,8 +1101,7 @@ function NewBudget({
   useEffect(() => {
     if (!open || estimate == null || prefilled.current === element) return;
     prefilled.current = element;
-    if (lines.length === 1 && lines[0].amount.trim() === "")
-      setLines([{ ...lines[0], amount: centsToInput(estimate) }]);
+    if (lines.length === 1 && lines[0].amount.trim() === "") setLines([{ ...lines[0], amount: amountText(estimate) }]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, estimate, element]);
   // «Crea e invia»: la bozza nasce e va subito in approvazione, un passo invece di due.
@@ -1240,7 +1221,7 @@ function Transfers({ ov, fyID, budgets }: { ov: FinOverview; fyID: string; budge
   const [toL, setToL] = useState("");
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
-  const cents = parseMoney(amount) ?? 0;
+  const cents = parseAmount(amount) ?? 0;
   const route = useQuery({
     queryKey: ["finance", "transfer-preview", fromL, cents],
     enabled: !!fromL && cents > 0,
@@ -1262,7 +1243,7 @@ function Transfers({ ov, fyID, budgets }: { ov: FinOverview; fyID: string; budge
       financeApi.createTransfer({
         from_line_id: fromL,
         to_line_id: toL,
-        amount_cents: parseMoney(amount) ?? 0,
+        amount_cents: parseAmount(amount) ?? 0,
         reason,
       }),
     onSuccess: () => {
@@ -1387,13 +1368,7 @@ function Transfers({ ov, fyID, budgets }: { ov: FinOverview; fyID: string; budge
             </Select>
           </Field>
           <Field label={t("budget.fin.amountLabel", { currency: cur })}>
-            <input
-              className="field text-right tabular"
-              inputMode="decimal"
-              required
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-            />
+            <MoneyInput required value={amount} onValue={setAmount} />
           </Field>
           <Field label={t("budget.fin.reasonRequiredInAudit")} wide>
             <input className="field" required value={reason} onChange={(e) => setReason(e.target.value)} />
@@ -1636,7 +1611,7 @@ function NewCost({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
         source: f.source,
         kind: f.kind,
         entry_date: f.entry_date,
-        amount_cents: parseMoney(f.amount) ?? 0,
+        amount_cents: parseAmount(f.amount) ?? 0,
         currency: f.currency,
         description: f.description,
         supplier: f.supplier || null,
@@ -1713,13 +1688,7 @@ function NewCost({ ov, richiesta }: { ov: FinOverview; richiesta?: string }) {
         />
       </Field>
       <Field label={t("budget.fin.importo")}>
-        <input
-          className="field text-right tabular"
-          inputMode="decimal"
-          required
-          value={f.amount}
-          onChange={(e) => setF({ ...f, amount: e.target.value })}
-        />
+        <MoneyInput required value={f.amount} onValue={(text) => setF({ ...f, amount: text })} />
       </Field>
       <Field label={t("budget.fin.valuta")}>
         <input
@@ -2449,7 +2418,7 @@ function RateForm({ rate, currency, onDone }: { rate: Rate | null; currency: str
   const [subject, setSubject] = useState<"role" | "member">(rate?.member_id ? "member" : "role");
   const [role, setRole] = useState(rate?.role_key ?? "");
   const [member, setMember] = useState(rate?.member_id ?? "");
-  const [hourly, setHourly] = useState(rate ? centsToInput(rate.hourly_cents) : "");
+  const [hourly, setHourly] = useState(rate ? amountText(rate.hourly_cents) : "");
   const [cur, setCur] = useState(rate?.currency ?? currency);
   const [from, setFrom] = useState(rate?.valid_from ?? today());
   const [to, setTo] = useState(rate?.valid_to ?? "");
@@ -2460,7 +2429,7 @@ function RateForm({ rate, currency, onDone }: { rate: Rate | null; currency: str
       const r = {
         member_id: subject === "member" ? member : null,
         role_key: subject === "role" ? role : null,
-        hourly_cents: parseMoney(hourly) ?? 0,
+        hourly_cents: parseAmount(hourly) ?? 0,
         currency: cur,
         valid_from: from,
         valid_to: to || null,
@@ -2510,13 +2479,7 @@ function RateForm({ rate, currency, onDone }: { rate: Rate | null; currency: str
         </Field>
       )}
       <Field label={t("budget.fin.hourlyRate")}>
-        <input
-          className="field text-right tabular"
-          inputMode="decimal"
-          required
-          value={hourly}
-          onChange={(e) => setHourly(e.target.value)}
-        />
+        <MoneyInput required value={hourly} onValue={setHourly} />
       </Field>
       <Field label={t("budget.fin.valuta")}>
         <input

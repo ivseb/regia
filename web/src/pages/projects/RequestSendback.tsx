@@ -1,22 +1,16 @@
 // «Riporta alla richiesta» nella scheda del progetto: quando così non si può fare, il PM riporta la richiesta
 // al business con l'esito, la motivazione, i vincoli e le alternative. Qui si vede anche lo stato («in attesa
 // della decisione del business»), la storia delle decisioni e la chiusura con restituzione del budget.
+import { MoneyInput } from "../../components/MoneyInput";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Select } from "../../components/select";
 import { ErrorNote, SectionTitle, date } from "../../components/ui";
-import { moneyExact } from "../../lib/money";
+import { moneyExact, parseAmount } from "../../lib/money";
 import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
 import { returnApi, returnKeys, type ReturnProject, type ReturnRecord } from "../../api/sendbackApi";
 import { BudgetRefund } from "../budget/BudgetRefund";
-
-const toCents = (s: string): number | null => {
-  const clean = s.replace(/[^\d,.]/g, "").replace(",", ".");
-  if (!clean) return null;
-  const n = Number(clean);
-  return Number.isFinite(n) ? Math.round(n * 100) : null;
-};
 
 type Row = { text: string; cost: string; days: string };
 
@@ -213,7 +207,7 @@ function ReturnForm({
           .filter((r) => r.text.trim())
           .map((r) => ({
             text: r.text.trim(),
-            cost_cents: toCents(r.cost),
+            cost_cents: parseAmount(r.cost),
             days: r.days.trim() ? Number(r.days) : null,
           })),
       }),
@@ -304,12 +298,7 @@ function ReturnForm({
             </label>
             <label className="flex w-28 flex-col gap-1">
               <span className="label text-muted">{t("sendback.form.cost")}</span>
-              <input
-                className="field tabular"
-                inputMode="decimal"
-                value={r.cost}
-                onChange={(e) => set(i, { cost: e.target.value })}
-              />
+              <MoneyInput value={r.cost} onValue={(text) => set(i, { cost: text })} />
             </label>
             <label className="flex w-20 flex-col gap-1">
               <span className="label text-muted">{t("sendback.form.time")}</span>

@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { EVProject } from "../api";
 import { lookup, tr } from "../i18n/core";
 import { loc } from "../i18n/format";
-import { fromInput } from "../pages/budget/budget-ui";
 import { moneyExact, moneyShort } from "../lib/money";
 import { useT } from "../i18n/react";
 
@@ -26,15 +25,6 @@ export function fmtMonth(period: string): string {
 /** Importo in centesimi: breve (k, M) per i totali, esatto (`precise`) per le voci. */
 export function money(cents: number | null | undefined, currency = "EUR", precise = false): string {
   return precise ? moneyExact(cents, currency) : moneyShort(cents, currency);
-}
-
-/** Legge un importo scritto come "1.234,50", "1,234.50" o "1234.5" in centesimi; null se non valido. */
-export function parseMoney(s: string): number | null {
-  return fromInput(s);
-}
-
-export function centsToInput(c: number | null | undefined): string {
-  return c == null ? "" : (c / 100).toLocaleString(loc(), { maximumFractionDigits: 2, useGrouping: false });
 }
 
 export function pct(v: number | null | undefined, digits = 0): string {

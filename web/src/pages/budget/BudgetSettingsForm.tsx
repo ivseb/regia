@@ -1,5 +1,7 @@
 // Impostazioni del budget gerarchico, nella configurazione della finanza:
 // granularità dei periodi, politica di fine periodo, soglia dei trasferimenti, ripartizione libera, giorni di avviso.
+import { amountText, parseAmount } from "../../lib/money";
+import { MoneyInput } from "../../components/MoneyInput";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -13,7 +15,7 @@ import {
 import { useT } from "../../i18n/react";
 import { OptionSelect } from "../../components/select";
 import { ErrorNote, SectionTitle } from "../../components/ui";
-import { Field, fromInput, toInput } from "./budget-ui";
+import { Field } from "./budget-ui";
 
 const GRAN: BudgetGranularity[] = ["year", "semester", "quarter", "month"];
 const POLICIES: EndPolicy[] = ["return", "carry", "lapse"];
@@ -47,7 +49,7 @@ export function BudgetSettingsForm({ canWrite, currency }: { canWrite: boolean; 
     if (!s) return;
     setGran(s.period_granularity);
     setPolicy(s.end_policy);
-    setThreshold(toInput(s.transfer_threshold_cents));
+    setThreshold(amountText(s.transfer_threshold_cents));
     setBody(s.transfer_body_kind);
     setFree(s.free_allocation);
     setWarn(String(s.warn_days));
@@ -55,7 +57,7 @@ export function BudgetSettingsForm({ canWrite, currency }: { canWrite: boolean; 
   }, [s]);
   const save = useMutation({
     mutationFn: () => {
-      const cents = fromInput(threshold);
+      const cents = parseAmount(threshold);
       const input: BudgetSettingsInput & { approval_mode: ApprovalMode } = {
         period_granularity: granShort,
         end_policy: policy,
@@ -88,7 +90,7 @@ export function BudgetSettingsForm({ canWrite, currency }: { canWrite: boolean; 
       free !== s.free_allocation ||
       mode !== (s.approval_mode ?? "together") ||
       warn !== String(s.warn_days) ||
-      fromInput(threshold) !== s.transfer_threshold_cents);
+      parseAmount(threshold) !== s.transfer_threshold_cents);
   return (
     <section className="flex flex-col gap-3" aria-label={t("budget.settings.title")}>
       <SectionTitle>{t("budget.settings.title")}</SectionTitle>
@@ -133,13 +135,12 @@ export function BudgetSettingsForm({ canWrite, currency }: { canWrite: boolean; 
             <span className="text-[11.5px] text-muted">{t("budget.settings.warnDaysHelp")}</span>
           </Field>
           <Field label={t("budget.settings.threshold", { currency })}>
-            <input
-              className="field w-40 text-right tabular"
-              inputMode="decimal"
+            <MoneyInput
+              className="w-40"
               disabled={!canWrite}
               placeholder={t("budget.settings.thresholdNone")}
               value={threshold}
-              onChange={(e) => setThreshold(e.target.value)}
+              onValue={setThreshold}
             />
             <span className="text-[11.5px] text-muted">{t("budget.settings.thresholdHelp")}</span>
           </Field>

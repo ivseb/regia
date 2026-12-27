@@ -1,6 +1,8 @@
 // Budget → Albero (passo 2): esercizio e periodo in testa, tabella ad albero con una barra
 // per nodo e i numeri, modifica in linea dell'importo, «Ripartisci» con anteprima, storia, trasferimenti
 // e chiusura guidata. Sul telefono: carte con discesa nell'albero.
+import { amountText, parseAmount } from "../../lib/money";
+import { MoneyInput } from "../../components/MoneyInput";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,7 +17,7 @@ import { ConfidentialEntry, versionLabel } from "../../components/finance-ui";
 import { BudgetSource, NodeBudgets } from "./BudgetSource";
 import { AddChild, Distribute, History, NodeDetails, TransferForm } from "./NodePanels";
 import { ClosePeriod, UndoClose } from "./ClosePeriod";
-import { Field, NodeBar, PeriodStatusLabel, defaultPeriod, fromInput, mny, toInput, useCurrency } from "./budget-ui";
+import { Field, NodeBar, PeriodStatusLabel, defaultPeriod, mny, useCurrency } from "./budget-ui";
 import { FinanceTabs } from "../../components/portfolio-ui";
 import { OpenApproval, DecideTransfer } from "./BudgetChiDecide";
 
@@ -423,7 +425,7 @@ function RootForm({ period, cur, existing }: { period: BudgetPeriod; cur: string
   const qc = useQueryClient();
   const [amount, setAmount] = useState("");
   const save = useMutation({
-    mutationFn: () => budgetApi.setRoot(period.id, fromInput(amount) ?? 0, undefined),
+    mutationFn: () => budgetApi.setRoot(period.id, parseAmount(amount) ?? 0, undefined),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["budget"] });
       qc.invalidateQueries({ queryKey: ["finance"] });
@@ -443,13 +445,7 @@ function RootForm({ period, cur, existing }: { period: BudgetPeriod; cur: string
         {existing ? t("budget.root.zero") : t("budget.root.none", { name: period.name })}
       </p>
       <Field label={t("budget.root.amount", { currency: cur })}>
-        <input
-          className="field w-40 text-right tabular"
-          inputMode="decimal"
-          required
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-        />
+        <MoneyInput className="w-40" required value={amount} onValue={setAmount} />
       </Field>
       <button className="btn btn-primary" disabled={save.isPending || !amount.trim()}>
         {t("budget.root.save")}
@@ -512,7 +508,7 @@ function AmountEdit({
         className="touch-44 -mx-1 px-1 text-right font-mono underline decoration-dotted underline-offset-4 hover:bg-sel"
         aria-label={t("budget.edit.start", { name: node.label, amount: mny(node.allocated_cents, cur) })}
         onClick={() => {
-          setText(toInput(node.allocated_cents));
+          setText(amountText(node.allocated_cents));
           setEditing({ id: node.id, cents: node.allocated_cents });
           save.reset();
         }}
@@ -521,7 +517,7 @@ function AmountEdit({
       </button>
     );
   }
-  const cents = fromInput(text);
+  const cents = parseAmount(text);
   const reserveAfter = parent && cents != null ? parent.reserve_cents + node.allocated_cents - cents : null;
   const belowChildren = cents != null && cents < node.distributed_cents;
   return (
@@ -532,15 +528,14 @@ function AmountEdit({
         if (cents != null) save.mutate(cents);
       }}
     >
-      <input
-        className="field w-32 text-right tabular"
-        inputMode="decimal"
+      <MoneyInput
+        className="w-32"
         autoFocus
         aria-label={t("budget.edit.amount", { name: node.label })}
         value={text}
-        onChange={(e) => {
-          setText(e.target.value);
-          setEditing({ id: node.id, cents: fromInput(e.target.value) });
+        onValue={(text) => {
+          setText(text);
+          setEditing({ id: node.id, cents: parseAmount(text) });
         }}
         onKeyDown={(e) => {
           if (e.key === "Escape") setEditing(null);

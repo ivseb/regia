@@ -1,5 +1,7 @@
 // Pannelli di un nodo dell'albero dei budget: storia dei movimenti, «Ripartisci» con anteprima,
 // «Chiedi trasferimento», aggiunta di un figlio e dettagli.
+import { amountText, parseAmount } from "../../lib/money";
+import { MoneyInput } from "../../components/MoneyInput";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -16,7 +18,7 @@ import { fmtDateTime, fmtNumber } from "../../i18n/format";
 import { useT } from "../../i18n/react";
 import { EntitySelect, OptionSelect } from "../../components/select";
 import { ErrorNote, Loading, useSingleSubmission } from "../../components/ui";
-import { Field, fromInput, mny, signed, toInput } from "./budget-ui";
+import { Field, mny, signed } from "./budget-ui";
 
 const MODES: DistMode[] = ["equal", "percent", "previous", "requests"];
 
@@ -85,12 +87,12 @@ export function Distribute({ node, cur, onDone }: { node: AllocationNode; cur: s
   const t = useT();
   const qc = useQueryClient();
   const [mode, setMode] = useState<DistMode>("equal");
-  const [total, setTotal] = useState(toInput(node.allocated_cents));
+  const [total, setTotal] = useState(amountText(node.allocated_cents));
   // Il pannello può aprirsi mentre l'albero si aggiorna (subito dopo una modifica in linea dello
   // stanziato): finché la persona non scrive un importo, segue lo stanziato del nodo.
   const [totalTouched, setTotalTouched] = useState(false);
   useEffect(() => {
-    if (!totalTouched) setTotal(toInput(node.allocated_cents));
+    if (!totalTouched) setTotal(amountText(node.allocated_cents));
   }, [node.allocated_cents, totalTouched]);
   const [reason, setReason] = useState("");
   const [targets, setTargets] = useState<PctTarget[]>([]);
@@ -98,7 +100,7 @@ export function Distribute({ node, cur, onDone }: { node: AllocationNode; cur: s
   const [done, setDone] = useState<DistPreview | null>(null);
 
   const body = () => {
-    const totalCents = fromInput(total);
+    const totalCents = parseAmount(total);
     return {
       mode,
       total_cents: totalCents ?? undefined,
@@ -117,7 +119,7 @@ export function Distribute({ node, cur, onDone }: { node: AllocationNode; cur: s
 
   const seed = useMutation({
     mutationFn: () =>
-      budgetApi.distributePreview(node.id, { mode: "equal", total_cents: fromInput(total) ?? undefined }),
+      budgetApi.distributePreview(node.id, { mode: "equal", total_cents: parseAmount(total) ?? undefined }),
     onSuccess: (p) => {
       const n = Math.max(p.lines.length, 1);
       setTargets(
@@ -173,13 +175,11 @@ export function Distribute({ node, cur, onDone }: { node: AllocationNode; cur: s
           />
         </Field>
         <Field label={t("budget.dist.total")}>
-          <input
-            className="field text-right tabular"
-            inputMode="decimal"
+          <MoneyInput
             value={total}
-            onChange={(e) => {
+            onValue={(text) => {
               setTotalTouched(true);
-              setTotal(e.target.value);
+              setTotal(text);
               stale();
             }}
           />
@@ -384,7 +384,7 @@ export function TransferForm({
       budgetApi.requestTransfer({
         from_allocation_id: node.id,
         to_allocation_id: to,
-        amount_cents: fromInput(amount) ?? 0,
+        amount_cents: parseAmount(amount) ?? 0,
         reason,
       }),
     onSuccess: () => {
@@ -406,13 +406,7 @@ export function TransferForm({
         <OptionSelect value={to} onChange={setTo} options={options} placeholder={t("budget.transfer.pick")} />
       </Field>
       <Field label={t("budget.transfer.amount")}>
-        <input
-          className="field text-right tabular"
-          inputMode="decimal"
-          required
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-        />
+        <MoneyInput required value={amount} onValue={setAmount} />
       </Field>
       <Field label={t("budget.transfer.reason")}>
         <input className="field" required value={reason} onChange={(e) => setReason(e.target.value)} />
@@ -465,7 +459,7 @@ export function AddChild({
     .filter((u) => !taken.has(u.id))
     .map((u) => ({ value: u.id, label: u.path, detail: u.code ?? undefined }));
   const reserve = node.reserve_cents;
-  const cents = fromInput(amount) ?? 0;
+  const cents = parseAmount(amount) ?? 0;
   const add = useSingleSubmission({
     mutationFn: () =>
       budgetApi.createNode({
@@ -523,13 +517,7 @@ export function AddChild({
         />
       </Field>
       <Field label={t("budget.add.amount")}>
-        <input
-          className="field text-right tabular"
-          inputMode="decimal"
-          required
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-        />
+        <MoneyInput required value={amount} onValue={setAmount} />
       </Field>
       <Field label={t("budget.add.reason")} className="sm:col-span-2">
         <input className="field" value={reason} onChange={(e) => setReason(e.target.value)} />

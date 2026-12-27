@@ -2,11 +2,12 @@
 // conti delle parti: quanto del budget approvato è sbloccato, l'elenco delle tranche e, per chi governa il budget,
 // il modulo «Sblocca una tranche». Il blocco c'è solo se l'organizzazione ha scelto il budget a tranche, se chi
 // guarda vede gli importi del progetto e se il progetto ha un budget approvato. Chi può cosa lo dice il server.
+import { MoneyInput } from "../../components/MoneyInput";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../api";
 import { ErrorNote, SectionTitle, date } from "../../components/ui";
-import { moneyExact } from "../../lib/money";
+import { moneyExact, parseAmount } from "../../lib/money";
 import { useT } from "../../i18n/react";
 import { projectKeys } from "../../api/projectsApi";
 import { trancheApi, trancheKeys, type Tranches } from "../../api/trancheApi";
@@ -100,8 +101,8 @@ function UnlockForm({ refKey, room }: { refKey: string; room: string }) {
   const qc = useQueryClient();
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
-  const cents = Math.round(Number(amount.replace(",", ".")) * 100);
-  const valid = amount.trim() !== "" && Number.isFinite(cents) && cents > 0;
+  const cents = parseAmount(amount) ?? 0;
+  const valid = cents > 0;
   const unlock = useMutation({
     mutationFn: () => trancheApi.unlock(refKey, cents, note.trim()),
     onSuccess: async (x) => {
@@ -131,17 +132,13 @@ function UnlockForm({ refKey, room }: { refKey: string; room: string }) {
           <span className="text-[12.5px] text-muted">
             {t("projects.tranche.form.amount")} ({t("projects.parte.money.unit")})
           </span>
-          <input
-            type="number"
-            inputMode="decimal"
-            min={0}
-            step="any"
-            className="field tabular w-40"
+          <MoneyInput
+            className="w-40"
             value={amount}
             disabled={unlock.isPending}
-            onChange={(e) => {
+            onValue={(text) => {
               unlock.reset();
-              setAmount(e.target.value);
+              setAmount(text);
             }}
           />
         </label>

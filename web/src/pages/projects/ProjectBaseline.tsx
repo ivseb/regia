@@ -5,6 +5,8 @@
 // (o resta da inviare, con il motivo, se l'approvazione non può partire). Passo 5: anche il budget oltre la
 // tolleranza e le voci aggiunte o tolte dopo la baseline aprono la change request; quella in approvazione si
 // ritira; le tolleranze del singolo progetto si cambiano qui.
+import { parseAmount } from "../../lib/money";
+import { MoneyInput } from "../../components/MoneyInput";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -450,8 +452,8 @@ function AskForm({
   const [reason, setReason] = useState("");
   const [end, setEnd] = useState("");
   const [budget, setBudget] = useState("");
-  const euros = budget.trim() === "" ? null : Number(budget.replace(",", "."));
-  const budgetOk = euros == null || (Number.isFinite(euros) && euros >= 0);
+  const cents = parseAmount(budget);
+  const budgetOk = budget.trim() === "" || (cents != null && cents >= 0);
   return (
     <form
       className="flex flex-col gap-2 border border-hair p-3"
@@ -463,7 +465,7 @@ function AskForm({
           title: title.trim(),
           reason: reason.trim(),
           ...(end ? { proposed_end: end } : {}),
-          ...(euros != null ? { proposed_budget_cents: Math.round(euros * 100) } : {}),
+          ...(cents != null ? { proposed_budget_cents: cents } : {}),
         });
       }}
     >
@@ -498,17 +500,7 @@ function AskForm({
         </label>
         <label className="flex min-w-0 flex-col gap-1">
           <span className="label">{t("projects.governance.cr.proposedBudget")}</span>
-          <input
-            type="number"
-            inputMode="decimal"
-            min={0}
-            step="0.01"
-            className="field tabular"
-            value={budget}
-            onChange={(e) => setBudget(e.target.value)}
-            aria-describedby="cr-budget-help"
-            aria-invalid={!budgetOk}
-          />
+          <MoneyInput value={budget} onValue={setBudget} aria-describedby="cr-budget-help" />
           <span id="cr-budget-help" className="text-[12px] text-muted">
             {t("projects.governance.cr.budgetHelp")}
           </span>

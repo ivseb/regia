@@ -4,13 +4,14 @@
 // Il server calcola l'avanzamento e dice chi può fare cosa (can_edit, can_decide, can_revoke, can_declare):
 // qui si mostra.: decide solo il PM o il PMO, un'accettazione sbagliata
 // si annulla con il motivo, il contatto si invita da qui.
+import { MoneyInput } from "../../components/MoneyInput";
 import { useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api";
 import { EntitySelect, Select } from "../../components/select";
 import { ErrorNote, Loading, SectionTitle, date, useModuleDraft } from "../../components/ui";
-import { moneyExact } from "../../lib/money";
+import { amountText, moneyExact, parseAmount } from "../../lib/money";
 import { useT } from "../../i18n/react";
 import { useTypeNames } from "../../api/typesApi";
 import { projectKeys, projectsApi, type Claim, type Deliverable, type SupplierView } from "../../api/projectsApi";
@@ -129,7 +130,7 @@ function Contract({ v, busy, run }: { v: SupplierView; busy: boolean; run: Run }
   const bozza = useModuleDraft(
     {
       ref: v.contract.own_ref ?? "",
-      amount: own == null ? "" : String(own / 100),
+      amount: amountText(own),
       currency: v.contract.currency || "EUR",
     },
     edit ? `fornitore.${v.item_id}.contratto` : null,
@@ -140,15 +141,15 @@ function Contract({ v, busy, run }: { v: SupplierView; busy: boolean; run: Run }
   const setAmount = (x: string) => bozza.patch({ amount: x });
   const setCurrency = (x: string) => bozza.patch({ currency: x });
   const linked = v.contract.linked;
-  const n = amount.trim() === "" ? null : Number(amount.replace(",", "."));
-  const amountOk = n == null || (Number.isFinite(n) && n >= 0);
+  const cents = parseAmount(amount);
+  const amountOk = amount.trim() === "" || (cents != null && cents >= 0);
   const contact = v.contacts[0] ?? null;
   const save = () => {
     const p: Parameters<typeof projectsApi.updateSupplier>[1] = { contract_ref: ref.trim() };
     if (v.amounts_visible) {
       p.contract_currency = currency.trim().toUpperCase() || "EUR";
-      if (n == null) p.clear_amount = true;
-      else p.contract_amount_cents = Math.round(n * 100);
+      if (cents == null) p.clear_amount = true;
+      else p.contract_amount_cents = cents;
     }
     void run(() => projectsApi.updateSupplier(v.item_id, p));
   };
@@ -177,16 +178,7 @@ function Contract({ v, busy, run }: { v: SupplierView; busy: boolean; run: Run }
             <>
               <label className="flex flex-col gap-1">
                 <span className="label">{t("projects.fornitori.contractAmount")}</span>
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  min={0}
-                  step="0.01"
-                  className="field tabular"
-                  value={amount}
-                  placeholder={linked?.annual_cost_cents != null ? String(linked.annual_cost_cents / 100) : ""}
-                  onChange={(e) => setAmount(e.target.value)}
-                />
+                <MoneyInput value={amount} placeholder={amountText(linked?.annual_cost_cents)} onValue={setAmount} />
               </label>
               <label className="flex flex-col gap-1">
                 <span className="label">{t("projects.fornitori.currency")}</span>
@@ -528,16 +520,16 @@ function ClaimForm({ v, busy, run, itemId }: { v: SupplierView; busy: boolean; r
   const setNote = (x: string) => bozza.patch({ note: x });
   const setAccept = (x: boolean) => bozza.patch({ accept: x });
   const p = percent.trim() === "" ? null : Number(percent.replace(",", "."));
-  const a = amount.trim() === "" ? null : Number(amount.replace(",", "."));
+  const a = parseAmount(amount);
   const pOk = p == null || (Number.isFinite(p) && p >= 0 && p <= 100);
-  const aOk = a == null || (Number.isFinite(a) && a >= 0);
+  const aOk = amount.trim() === "" || (a != null && a >= 0);
   const valid = pOk && aOk && (p != null || a != null);
   const submit = () => {
     if (!valid) return;
     void run(async () => {
       const next = await projectsApi.createClaim(itemId, {
         ...(p != null ? { percent: p } : {}),
-        ...(a != null ? { amount_cents: Math.round(a * 100) } : {}),
+        ...(a != null ? { amount_cents: a } : {}),
         ...(period ? { period_end: period } : {}),
         ...(note.trim() ? { note: note.trim() } : {}),
         ...(accept && v.can_decide ? { accept: true } : {}),
@@ -576,16 +568,7 @@ function ClaimForm({ v, busy, run, itemId }: { v: SupplierView; busy: boolean; r
         {v.amounts_visible && (
           <label className="flex flex-col gap-1">
             <span className="label">{t("projects.fornitori.claims.amountLabel")}</span>
-            <input
-              type="number"
-              inputMode="decimal"
-              min={0}
-              step="0.01"
-              className="field tabular"
-              data-testid="sal-amount"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-            />
+            <MoneyInput data-testid="sal-amount" value={amount} onValue={setAmount} />
           </label>
         )}
         <label className="flex flex-col gap-1">

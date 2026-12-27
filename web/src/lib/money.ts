@@ -70,3 +70,36 @@ export function moneyShortRange(
   const ub = b.replace(/^[-\d.,\s ]+/, "");
   return ua && ua === ub ? `${a.slice(0, a.length - ua.length).trim()}–${b}` : `${a}–${b}`;
 }
+
+const MULTIPLIERS: Record<string, number> = { k: 1000, mila: 1000, mln: 1_000_000, m: 1_000_000 };
+
+/**
+ * Legge un importo scritto a mano e lo dà in centesimi; null se il campo è vuoto o se non si capisce. Accetta le due
+ * grafie («430.000» e «430,000» sono migliaia, «12,50» e «12.50» decimali) e «200mila», «200k», «1,5 mln».
+ * Un separatore seguito da tre cifre raggruppa sempre: un importo non ha tre decimali, e leggere «430.000» come 430 euro
+ * salverebbe mille volte meno. Ciò che resta ambiguo o sbagliato («1.2345», «12,3,4») non si indovina.
+ */
+export function parseAmount(text: string): number | null {
+  let s = text.toLowerCase().replace(/[\s'’€$£]|eur$/g, "");
+  const unit = /(mila|mln|k|m)$/.exec(s)?.[1];
+  if (unit) s = s.slice(0, -unit.length);
+  const sign = s.startsWith("-") ? -1 : 1;
+  if (/^[-+]/.test(s)) s = s.slice(1);
+  let plainNumber: string;
+  if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(s)) plainNumber = s.replace(/\./g, "").replace(",", ".");
+  else if (/^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(s)) plainNumber = s.replace(/,/g, "");
+  else if (/^\d+([.,]\d{1,2})?$/.test(s)) plainNumber = s.replace(",", ".");
+  else return null;
+  return sign * Math.round(Number(plainNumber) * 100 * (unit ? MULTIPLIERS[unit] : 1));
+}
+
+/** L'importo come si scrive in un campo: «430.000», con i centesimi solo se ci sono. Vuoto se manca. */
+export function amountText(cents: number | null | undefined): string {
+  if (cents == null) return "";
+  const digits = Math.round(cents) % 100 === 0 ? 0 : 2;
+  return (cents / 100).toLocaleString(loc(), {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+    useGrouping: GROUP_ALWAYS,
+  });
+}
