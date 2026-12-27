@@ -128,6 +128,11 @@ function ReadSheet({ sheet, project }: { sheet: RequestSheet; project?: boolean 
           </div>
         )}
       </dl>
+      {budget.status !== "approved" && sheet.approved_cents != null && (
+        <p className="m-0 text-[13.5px]">
+          {t("requestBudget.replaces", { amount: moneyExact(sheet.approved_cents, currency) })}
+        </p>
+      )}
       {area ? (
         <p className="m-0 text-[13.5px]">{t("requestBudget.fromChosen", { area: area.name })}</p>
       ) : (

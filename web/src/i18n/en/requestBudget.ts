@@ -60,6 +60,7 @@ export default {
     "Neither the request's department nor the ones above it have a budget in {year}: finance assigns it.",
   "requestBudget.assign": "Assign the budget to areas",
   "requestBudget.none": "The budget has not been written yet.",
+  "requestBudget.replaces": "If approved, it replaces today's {amount}.",
   "requestBudget.released": "The approved {amount} became free again when the work was cancelled.",
   "requestBudget.orders": "Orders and invoices",
   "requestBudget.versions": "All versions",

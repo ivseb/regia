@@ -35,3 +35,16 @@ func Split(total int64, w []float64) []int64 {
 	}
 	return out
 }
+
+// ByAmount divide total in proporzione agli importi dati; se nessuno ha dato niente tocca tutto al primo.
+func ByAmount(total int64, given []int64) []int64 {
+	w, sum := make([]float64, len(given)), 0.0
+	for i, g := range given {
+		w[i] = float64(max(g, 0))
+		sum += w[i]
+	}
+	if sum == 0 && len(w) > 0 {
+		w[0] = 1
+	}
+	return Split(total, w)
+}

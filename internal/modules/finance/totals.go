@@ -242,10 +242,11 @@ func addCosts(ctx context.Context, q *allocsql.Queries, out map[string]*Totals, 
 	return nil
 }
 
-// forecastFrom: se l'earned value è attivo, l'EAC dell'ultima fotografia fa da previsione (se manca quella pubblicata).
+// forecastFrom: se l'earned value è attivo, l'EAC dell'ultima fotografia fa da previsione (se manca quella pubblicata). La
+// fotografia può essere vecchia: un lavoro non finisce mai sotto ciò che ha già speso e ordinato.
 func (t *Totals) forecastFrom(ev allocsql.ProjectsEarnedValueRow) {
 	if ev.EvEnabled && t.ForecastCents == nil && ev.BacCents != nil && ev.EvCents != nil && ev.AcCents != nil && *ev.EvCents > 0 && *ev.AcCents > 0 {
-		eac := int64(float64(*ev.BacCents) * float64(*ev.AcCents) / float64(*ev.EvCents)) // BAC / CPI
+		eac := max(int64(float64(*ev.BacCents)*float64(*ev.AcCents)/float64(*ev.EvCents)), t.ActualCents+t.CommittedCents) // BAC / CPI
 		src := "eac"
 		t.ForecastCents, t.ForecastSource = &eac, &src
 	}

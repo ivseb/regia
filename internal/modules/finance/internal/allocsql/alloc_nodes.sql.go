@@ -389,26 +389,34 @@ func (q *Queries) NodeLinkedBudgets(ctx context.Context, arg NodeLinkedBudgetsPa
 }
 
 const nodePendingBudgets = `-- name: NodePendingBudgets :many
-select b.allocation_id, coalesce(sum(l.amount_cents), 0)::bigint as pending_cents
+select b.allocation_id, case when a.kind = 'element' then a.element_id::text else (select min(w.id::text) from finance_work(b.element_id) w(id)) end::text as work,
+       coalesce(sum(l.amount_cents), 0)::bigint as pending_cents,
+       coalesce((select sum(budget_line_effective(k.id, k.amount_cents)) from budgets c join budget_lines k on k.tenant_id = c.tenant_id and k.budget_id = c.id
+         where c.element_id = b.element_id and c.allocation_id = b.allocation_id and c.status = 'approved' and c.kind <> 'forecast'
+           and (k.period is null or (k.period >= date_trunc('month', $1::date)::date and k.period <= $2::date))), 0)::bigint as replaced_cents
 from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
-where b.allocation_id in (select id from budget_allocations where period_id = $1) and b.status = 'submitted' and b.kind <> 'forecast'
-  and (l.period is null or (l.period >= date_trunc('month', $2::date)::date and l.period <= $3::date))
-group by b.allocation_id
+join budget_allocations a on a.tenant_id = b.tenant_id and a.id = b.allocation_id
+where a.period_id = $3 and b.status = 'submitted' and b.kind <> 'forecast'
+  and (l.period is null or (l.period >= date_trunc('month', $1::date)::date and l.period <= $2::date))
+group by b.allocation_id, a.kind, a.element_id, b.element_id
 `
 
 type NodePendingBudgetsParams struct {
-	PeriodID    string
 	PeriodStart time.Time
 	PeriodEnd   time.Time
+	PeriodID    string
 }
 
 type NodePendingBudgetsRow struct {
-	AllocationID *string
-	PendingCents int64
+	AllocationID  *string
+	Work          string
+	PendingCents  int64
+	ReplacedCents int64
 }
 
+// I budget in attesa, lavoro per lavoro. replaced_cents è il budget approvato che ne verrebbe sostituito nella stessa area.
 func (q *Queries) NodePendingBudgets(ctx context.Context, arg NodePendingBudgetsParams) ([]NodePendingBudgetsRow, error) {
-	rows, err := q.db.Query(ctx, nodePendingBudgets, arg.PeriodID, arg.PeriodStart, arg.PeriodEnd)
+	rows, err := q.db.Query(ctx, nodePendingBudgets, arg.PeriodStart, arg.PeriodEnd, arg.PeriodID)
 	if err != nil {
 		return nil, err
 	}
@@ -416,7 +424,12 @@ func (q *Queries) NodePendingBudgets(ctx context.Context, arg NodePendingBudgets
 	items := []NodePendingBudgetsRow{}
 	for rows.Next() {
 		var i NodePendingBudgetsRow
-		if err := rows.Scan(&i.AllocationID, &i.PendingCents); err != nil {
+		if err := rows.Scan(
+			&i.AllocationID,
+			&i.Work,
+			&i.PendingCents,
+			&i.ReplacedCents,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

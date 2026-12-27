@@ -1,5 +1,6 @@
 -- I soldi di ogni lavoro in un esercizio. Ogni budget e ogni costo sale alla prima richiesta o al primo progetto sopra di
 -- lui (gli interventi alla loro richiesta) e da lì al suo lavoro (finance_work): richiesta e progetto stanno su una riga.
+-- replaced_cents è il budget approvato che quello in attesa sostituirebbe.
 -- name: WorksMoney :many
 with recursive cost as (
   select r.element_id, coalesce(sum(r.amount_base_cents) filter (where r.kind = 'actual'), 0) as spent,
@@ -9,7 +10,8 @@ with recursive cost as (
   select b.element_id, coalesce(sum(l.amount_cents
       + coalesce((select sum(t.amount_cents) from budget_transfers t where t.to_line_id = l.id and t.status = 'approved'), 0)
       - coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'approved'), 0)) filter (where b.status = 'approved'), 0) as approved,
-         coalesce(sum(l.amount_cents) filter (where b.status = 'submitted'), 0) as pending
+         coalesce(sum(l.amount_cents) filter (where b.status = 'submitted'), 0) as pending,
+         bool_or(b.status = 'submitted') as revised
   from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
   where b.fiscal_year_id = sqlc.arg(fiscal_year_id) and b.kind <> 'forecast' and b.status in ('approved', 'submitted')
     and (l.period is null or (l.period >= date_trunc('month', sqlc.arg(year_start)::date)::date and l.period <= sqlc.arg(year_end)::date)) group by b.element_id
@@ -28,6 +30,7 @@ with recursive cost as (
   select r.id as root, (select min(w.id::text)::uuid from finance_work(r.id) w(id)) as work from (select distinct id from root) r
 )
 select m.work::text as work, sum(coalesce(b.approved, 0))::bigint as approved_cents, sum(coalesce(b.pending, 0))::bigint as pending_cents,
+       sum(case when b.revised then b.approved else 0 end)::bigint as replaced_cents,
        sum(coalesce(c.spent, 0))::bigint as spent_cents, sum(coalesce(c.orders, 0))::bigint as orders_cents
 from root r join member m on m.root = r.id
 left join cost c on c.element_id = r.seed left join budget b on b.element_id = r.seed

@@ -227,7 +227,9 @@ function Works(p: { ov: FinOverview; y: YearMoney; open: string; onOpen: (key: s
         {w.approved_cents ? eur(w.approved_cents) : <span className="text-muted">{t("money.none")}</span>}
         {w.pending_cents > 0 && (
           <span className="block text-[12px] text-muted">
-            {t("money.overview.pendingOf", { amount: eur(w.pending_cents) })}
+            {t(w.approved_cents ? "money.overview.becomes" : "money.overview.pendingOf", {
+              amount: eur(w.pending_cents),
+            })}
           </span>
         )}
       </Td>

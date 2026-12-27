@@ -59,6 +59,7 @@ export default {
     "Né il reparto della richiesta né chi gli sta sopra ha un budget nel {year}: lo assegna la finanza.",
   "requestBudget.assign": "Assegna il budget alle aree",
   "requestBudget.none": "Il budget non è ancora stato scritto.",
+  "requestBudget.replaces": "Se approvato, prende il posto dei {amount} di oggi.",
   "requestBudget.released": "I {amount} approvati sono tornati liberi quando il lavoro è stato annullato.",
   "requestBudget.orders": "Ordini e fatture",
   "requestBudget.versions": "Tutte le versioni",

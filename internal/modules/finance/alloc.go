@@ -42,19 +42,24 @@ type Numbers struct {
 	SpentCents       int64 `json:"spent_cents"`
 	ResidualCents    int64 `json:"residual_cents"`
 	ForecastCents    int64 `json:"forecast_cents"`
-	// PendingCents: budget inviati e non ancora decisi sul nodo (e sotto di lui), non ancora impegnati.
+	// PendingCents: quanto toglierebbero in più al nodo (e sotto di lui) i budget inviati e non ancora decisi.
 	PendingCents int64 `json:"pending_cents"`
 	// works: i lavori (richieste e progetti) che attingono direttamente dal nodo, senza quelli dei figli.
-	works                   map[string]*workMoney
-	ownForecast, ownPending int64
+	works       map[string]*workMoney
+	ownForecast int64
 }
 
-// workMoney sono i soldi di un lavoro su un nodo: budget approvato, speso e ordini ancora da fatturare. share è il budget dato
-// al lavoro anche se nel frattempo è stato annullato e il budget è tornato libero: dice come dividerne le spese tra le aree.
-type workMoney struct{ budget, spent, orders, share int64 }
+// workMoney sono i soldi di un lavoro su un nodo. share è il budget dato, anche se tornato libero: divide le spese tra le aree.
+// pending è il budget che aspetta una decisione, replaced la parte di quello approvato che ne verrebbe sostituita.
+type workMoney struct{ budget, spent, orders, share, pending, replaced int64 }
 
 // used è quanto il lavoro toglie al nodo: il budget approvato, o di più se tra speso e ordini lo supera.
 func (w workMoney) used() int64 { return max(w.budget, w.spent+w.orders) }
+
+// more è quanto il lavoro toglierebbe in più se il budget in attesa fosse approvato: una revisione non si somma a ciò che sostituisce.
+func (w workMoney) more() int64 {
+	return max(max(w.budget-w.replaced+w.pending, w.spent+w.orders)-w.used(), 0)
+}
 
 // work trova o aggiunge il lavoro sul nodo.
 func (n *Numbers) work(id string) *workMoney {
@@ -71,6 +76,7 @@ func (n *Numbers) work(id string) *workMoney {
 func (n *Numbers) ownTotals() (sum workMoney, used int64) {
 	for _, w := range n.works {
 		sum.budget, sum.spent, sum.orders, used = sum.budget+w.budget, sum.spent+w.spent, sum.orders+w.orders, used+w.used()
+		sum.pending += w.more()
 	}
 	return sum, used
 }
@@ -231,19 +237,13 @@ func shareCosts(parts []*workMoney, spent, orders int64) {
 	if len(parts) == 0 {
 		return
 	}
-	weights, total := make([]float64, len(parts)), int64(0)
+	given := make([]int64, len(parts))
 	for i, w := range parts {
-		weights[i] = float64(max(w.share, 0))
-		total += max(w.share, 0)
+		given[i] = w.share
 	}
-	if total == 0 {
-		weights[0] = 1
-	}
-	for i, v := range shares.Split(spent, weights) {
-		parts[i].spent = v
-	}
-	for i, v := range shares.Split(orders, weights) {
-		parts[i].orders = v
+	spentParts, orderParts := shares.ByAmount(spent, given), shares.ByAmount(orders, given)
+	for i, w := range parts {
+		w.spent, w.orders = spentParts[i], orderParts[i]
 	}
 }
 
@@ -267,7 +267,8 @@ func (s *Service) computeNumbers(ctx context.Context, tx pgx.Tx, p *Period, node
 	}
 	for _, r := range pending {
 		if n := byID[sqlval.Deref(r.AllocationID)]; n != nil {
-			n.ownPending = r.PendingCents
+			w := n.work(r.Work)
+			w.pending, w.replaced = w.pending+r.PendingCents, w.replaced+r.ReplacedCents
 		}
 	}
 	now := today()
@@ -276,7 +277,7 @@ func (s *Service) computeNumbers(ctx context.Context, tx pgx.Tx, p *Period, node
 	var calc func(n *Node)
 	calc = func(n *Node) {
 		own, used := n.ownTotals()
-		n.SpentCents, n.OrdersCents, n.ApprovedCents, n.CommittedCents, n.PendingCents = own.spent, own.orders, own.budget, used, n.ownPending
+		n.SpentCents, n.OrdersCents, n.ApprovedCents, n.CommittedCents, n.PendingCents = own.spent, own.orders, own.budget, used, own.pending
 		n.ForecastCents = max(n.ownForecast, used)
 		if n.Kind == "element" && n.ownForecast == 0 && elapsed >= 1 && elapsed < total {
 			n.ForecastCents = max(int64(float64(own.spent)*total/elapsed), used)

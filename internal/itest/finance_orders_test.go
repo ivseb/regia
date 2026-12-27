@@ -220,7 +220,7 @@ func (e *orderEnv) sameFreeInAreas(loose string) {
 		if n["kind"] != "root" {
 			continue
 		}
-		if got := i64(n["residual_cents"]) - i64(n["pending_cents"]); got != free || free != 100_000_000-36_000_000 {
+		if got := i64(n["residual_cents"]) - i64(n["pending_cents"]); got != free || free != 100_000_000-35_000_000 { // i 10.000 € già spesi stanno dentro i 20.000 chiesti
 			e.t.Fatalf("libero nelle aree %d, nel quadro %d (%s: %v)", got, free, label, n)
 		}
 	}

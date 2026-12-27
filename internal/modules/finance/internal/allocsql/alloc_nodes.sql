@@ -30,12 +30,18 @@ where a.period_id = sqlc.arg(period_id) and b.status in ('approved', 'released')
   and (l.period is null or (l.period >= date_trunc('month', sqlc.arg(period_start)::date)::date and l.period <= sqlc.arg(period_end)::date))
 group by b.allocation_id, a.kind, a.element_id, b.element_id;
 
+-- I budget in attesa, lavoro per lavoro. replaced_cents è il budget approvato che ne verrebbe sostituito nella stessa area.
 -- name: NodePendingBudgets :many
-select b.allocation_id, coalesce(sum(l.amount_cents), 0)::bigint as pending_cents
+select b.allocation_id, case when a.kind = 'element' then a.element_id::text else (select min(w.id::text) from finance_work(b.element_id) w(id)) end::text as work,
+       coalesce(sum(l.amount_cents), 0)::bigint as pending_cents,
+       coalesce((select sum(budget_line_effective(k.id, k.amount_cents)) from budgets c join budget_lines k on k.tenant_id = c.tenant_id and k.budget_id = c.id
+         where c.element_id = b.element_id and c.allocation_id = b.allocation_id and c.status = 'approved' and c.kind <> 'forecast'
+           and (k.period is null or (k.period >= date_trunc('month', sqlc.arg(period_start)::date)::date and k.period <= sqlc.arg(period_end)::date))), 0)::bigint as replaced_cents
 from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
-where b.allocation_id in (select id from budget_allocations where period_id = sqlc.arg(period_id)) and b.status = 'submitted' and b.kind <> 'forecast'
+join budget_allocations a on a.tenant_id = b.tenant_id and a.id = b.allocation_id
+where a.period_id = sqlc.arg(period_id) and b.status = 'submitted' and b.kind <> 'forecast'
   and (l.period is null or (l.period >= date_trunc('month', sqlc.arg(period_start)::date)::date and l.period <= sqlc.arg(period_end)::date))
-group by b.allocation_id;
+group by b.allocation_id, a.kind, a.element_id, b.element_id;
 
 -- Speso e ordini ancora da fatturare dei nodi di una richiesta o di un progetto: contano la sua famiglia.
 -- name: ElementNodeSpent :many

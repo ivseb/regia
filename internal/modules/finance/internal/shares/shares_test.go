@@ -53,3 +53,12 @@ func TestSplitKeepsTotal(t *testing.T) {
 		}
 	}
 }
+
+func TestByAmount(t *testing.T) {
+	if got := ByAmount(10, []int64{30, 10}); got[0] != 8 || got[1] != 2 {
+		t.Errorf("in proporzione: %v", got)
+	}
+	if got := ByAmount(10, []int64{0, -5}); got[0] != 10 || got[1] != 0 {
+		t.Errorf("senza importi tocca al primo: %v", got)
+	}
+}

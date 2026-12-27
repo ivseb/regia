@@ -99,10 +99,14 @@ func (s *Service) YearMoneyOf(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	return out, err
 }
 
+func moneyOf(r allocsql.WorksMoneyRow) workMoney {
+	return workMoney{budget: r.ApprovedCents, spent: r.SpentCents, orders: r.OrdersCents, pending: r.PendingCents, replaced: r.ReplacedCents}
+}
+
 func (y *YearMoney) add(r allocsql.WorksMoneyRow) {
 	y.SpentCents += r.SpentCents
 	y.OrderedCents += r.OrdersCents
-	y.PendingCents += r.PendingCents
+	y.PendingCents += moneyOf(r).more()
 	y.ToSpendCents += max(r.ApprovedCents-r.SpentCents-r.OrdersCents, 0)
 }
 
@@ -117,8 +121,8 @@ func (s *Service) outsideAreas(ctx context.Context, tx pgx.Tx, p *Period, root *
 			out.spent += r.SpentCents
 			out.orders += r.OrdersCents
 			out.approved += r.ApprovedCents
-			out.pending += r.PendingCents
-			out.used += max(r.ApprovedCents, r.SpentCents+r.OrdersCents)
+			out.pending += moneyOf(r).more()
+			out.used += moneyOf(r).used()
 		}
 		return err
 	})

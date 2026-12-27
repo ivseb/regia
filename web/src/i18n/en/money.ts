@@ -52,6 +52,7 @@ export default {
   "money.overview.noWorks": "No request has a budget or an expense in this fiscal year yet.",
   "money.overview.work": "Work",
   "money.overview.pendingOf": "{amount} to approve",
+  "money.overview.becomes": "{amount} if the change is approved",
   "money.overview.paidBy": "Paid by: {areas}",
   "money.overview.paidByNobody": "No area pays for this work.",
   "money.overview.ordersAndInvoices": "Orders and invoices",

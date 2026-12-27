@@ -144,3 +144,29 @@ func TestMovingMoneyChecksTheReceivingArea(t *testing.T) {
 		}
 	}
 }
+
+// Una revisione in attesa conta solo per quanto aggiunge: non si somma al budget che sostituirebbe, né a ciò che è già speso.
+func TestPendingRevisionCountsWhatItAdds(t *testing.T) {
+	e := newBudgetEnv(t, "brev")
+	period, ids := e.baseTree()
+	key, _ := e.approvedOnArea("App per i clienti", ids["dev"], 10_000_000)
+	b := e.newBudget(key, e.categories()["CONS"], 13_000_000, map[string]any{"allocation_id": ids["dev"], "kind": "revised"})
+	if _, err := e.d.Owner.Exec(context.Background(), `update budgets set status = 'submitted' where id = $1`, b["id"]); err != nil {
+		t.Fatal(err)
+	}
+	check := func(what string, more, used int64) {
+		t.Helper()
+		y := e.fin.do("GET", "/api/v1/finance/works?fiscal_year="+e.fy, nil, http.StatusOK)
+		n := e.nodeOf(period, "Sviluppo")
+		if i64(y["pending_cents"]) != more || i64(n["pending_cents"]) != more || i64(y["free_cents"]) != i64(y["envelope_cents"])-used-more {
+			t.Fatalf("%s: anno %v, area %v, liberi %v; in più attesi %d", what, y["pending_cents"], n["pending_cents"], y["free_cents"], more)
+		}
+		if w := y["works"].([]any)[0].(map[string]any); i64(w["pending_cents"]) != 13_000_000 {
+			t.Fatalf("la riga dice quanto è stato chiesto: %v", w)
+		}
+	}
+	check("revisione", 3_000_000, 10_000_000)
+	e.fin.do("POST", "/api/v1/finance/costs", map[string]any{"element": key, "cost_category_id": e.categories()["CONS"], "source": "invoice",
+		"entry_date": "2026-03-10", "amount_cents": 12_000_000}, http.StatusCreated)
+	check("già speso oltre il budget", 1_000_000, 12_000_000)
+}

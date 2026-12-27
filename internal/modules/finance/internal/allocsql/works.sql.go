@@ -112,7 +112,8 @@ with recursive cost as (
   select b.element_id, coalesce(sum(l.amount_cents
       + coalesce((select sum(t.amount_cents) from budget_transfers t where t.to_line_id = l.id and t.status = 'approved'), 0)
       - coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'approved'), 0)) filter (where b.status = 'approved'), 0) as approved,
-         coalesce(sum(l.amount_cents) filter (where b.status = 'submitted'), 0) as pending
+         coalesce(sum(l.amount_cents) filter (where b.status = 'submitted'), 0) as pending,
+         bool_or(b.status = 'submitted') as revised
   from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
   where b.fiscal_year_id = $3 and b.kind <> 'forecast' and b.status in ('approved', 'submitted')
     and (l.period is null or (l.period >= date_trunc('month', $1::date)::date and l.period <= $2::date)) group by b.element_id
@@ -131,6 +132,7 @@ with recursive cost as (
   select r.id as root, (select min(w.id::text)::uuid from finance_work(r.id) w(id)) as work from (select distinct id from root) r
 )
 select m.work::text as work, sum(coalesce(b.approved, 0))::bigint as approved_cents, sum(coalesce(b.pending, 0))::bigint as pending_cents,
+       sum(case when b.revised then b.approved else 0 end)::bigint as replaced_cents,
        sum(coalesce(c.spent, 0))::bigint as spent_cents, sum(coalesce(c.orders, 0))::bigint as orders_cents
 from root r join member m on m.root = r.id
 left join cost c on c.element_id = r.seed left join budget b on b.element_id = r.seed
@@ -147,12 +149,14 @@ type WorksMoneyRow struct {
 	Work          string
 	ApprovedCents int64
 	PendingCents  int64
+	ReplacedCents int64
 	SpentCents    int64
 	OrdersCents   int64
 }
 
 // I soldi di ogni lavoro in un esercizio. Ogni budget e ogni costo sale alla prima richiesta o al primo progetto sopra di
 // lui (gli interventi alla loro richiesta) e da lì al suo lavoro (finance_work): richiesta e progetto stanno su una riga.
+// replaced_cents è il budget approvato che quello in attesa sostituirebbe.
 func (q *Queries) WorksMoney(ctx context.Context, arg WorksMoneyParams) ([]WorksMoneyRow, error) {
 	rows, err := q.db.Query(ctx, worksMoney, arg.YearStart, arg.YearEnd, arg.FiscalYearID)
 	if err != nil {
@@ -166,6 +170,7 @@ func (q *Queries) WorksMoney(ctx context.Context, arg WorksMoneyParams) ([]Works
 			&i.Work,
 			&i.ApprovedCents,
 			&i.PendingCents,
+			&i.ReplacedCents,
 			&i.SpentCents,
 			&i.OrdersCents,
 		); err != nil {

@@ -51,6 +51,7 @@ export default {
   "money.overview.noWorks": "Nessuna richiesta ha ancora un budget o una spesa in questo esercizio.",
   "money.overview.work": "Lavoro",
   "money.overview.pendingOf": "{amount} da approvare",
+  "money.overview.becomes": "{amount} se si approva la modifica",
   "money.overview.paidBy": "Paga: {areas}",
   "money.overview.paidByNobody": "Nessuna area paga questo lavoro.",
   "money.overview.ordersAndInvoices": "Ordini e fatture",
