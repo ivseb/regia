@@ -111,9 +111,14 @@ var sharedPrefixes = map[string][]string{
 	"devsecops/alm": {modules.Devsecops, modules.Testing},
 }
 
-// sharedBy dice a quali moduli serve l'area di un percorso, se serve a più d'uno.
+// sharedBy dice a quali moduli serve l'area di un percorso, se serve a più d'uno. Ore e tariffe della finanza
+// sono del solo timesheet: domanda e progetti non le tengono accese.
 func sharedBy(path string) []string {
-	parts := strings.SplitN(strings.TrimPrefix(path, "/api/v1/"), "/", 3)
+	rest := strings.TrimPrefix(path, "/api/v1/")
+	if timesheetPath(rest) {
+		return nil
+	}
+	parts := strings.SplitN(rest, "/", 3)
 	if len(parts) > 1 {
 		if mods, ok := sharedPrefixes[parts[0]+"/"+parts[1]]; ok {
 			return mods
@@ -171,10 +176,17 @@ func ModuleForRequest(method, path string) string {
 }
 
 // timesheetPath dice se il percorso (senza /api/v1/) registra, approva o conta le ore. Team, assenze e capacità
-// stanno sotto lo stesso «work» ma servono anche a board e piani: seguono il delivery.
+// stanno sotto lo stesso «work» ma servono anche a board e piani: seguono il delivery. In finanza le ore e le
+// tariffe esistono solo per dare un costo al lavoro registrato: seguono il timesheet.
 func timesheetPath(rest string) bool {
 	parts := strings.Split(rest, "/")
-	if len(parts) < 2 || parts[0] != "work" {
+	if len(parts) < 2 {
+		return false
+	}
+	if parts[0] == "finance" {
+		return parts[1] == "work-logs" || parts[1] == "rates"
+	}
+	if parts[0] != "work" {
 		return false
 	}
 	return parts[1] == "timesheet" || parts[1] == "time" || (parts[1] == "elements" && len(parts) == 4 && parts[3] == "time")

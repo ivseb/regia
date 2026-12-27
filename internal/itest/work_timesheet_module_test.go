@@ -47,6 +47,12 @@ func TestTimesheetModuleOff(t *testing.T) {
 			t.Fatalf("%s: %v", path, p)
 		}
 	}
+	for _, path := range []string{"/finance/work-logs", "/finance/rates"} {
+		if p := admin.do("GET", "/api/v1"+path, nil, http.StatusNotFound); p["code"] != "module.disabled" {
+			t.Fatalf("%s: %v", path, p)
+		}
+	}
+	admin.do("GET", "/api/v1/finance/overview", nil, http.StatusOK)
 	dev.do("POST", "/api/v1/work/elements/"+key+"/time", map[string]any{"duration": "1h"}, http.StatusNotFound)
 	dev.do("GET", "/api/v1/work/spaces/WEB/board", nil, http.StatusOK)
 	dev.do("GET", "/api/v1/work/teams", nil, http.StatusOK)

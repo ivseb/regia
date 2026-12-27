@@ -388,6 +388,7 @@ const DEFS: Def[] = [
     search: { tab: "rates" },
     perms: ["finance.read"],
     editPerms: ["finance.write"],
+    modules: ["timesheet"],
   },
   { id: "dsoSettings", goal: "devsecops", to: "/settings/devsecops", perms: ["devsecops.admin", "tenant.admin"] },
   {

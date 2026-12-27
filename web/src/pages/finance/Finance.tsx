@@ -67,6 +67,9 @@ const TABS: FinTab[] = ["budget", "costs", "import", "rates", "ev", "structure"]
 export function Finance({ tab, richiesta }: { tab: FinTab; richiesta?: string }) {
   const t = useT();
   const ov = useQuery({ queryKey: ["finance", "overview"], queryFn: financeApi.overview, retry: false });
+  // Le tariffe servono solo a dare un costo alle ore: a timesheet spento la scheda non c'è.
+  const hoursOn = moduleOn(useMe().data, "timesheet");
+  const active = tab === "rates" && !hoursOn ? "budget" : tab;
   const forbidden = ov.error instanceof ApiError && ov.error.status === 403;
   return (
     <>
@@ -74,15 +77,15 @@ export function Finance({ tab, richiesta }: { tab: FinTab; richiesta?: string })
       <FinanceTabs
         sub={
           <div role="tablist" aria-label={t("budget.fin.sezione")} className="flex shrink-0 items-end gap-x-5">
-            {TABS.map((k) => (
+            {TABS.filter((k) => k !== "rates" || hoursOn).map((k) => (
               <Link
                 key={k}
                 to="/finance"
                 search={{ tab: k === "budget" ? undefined : k, request: richiesta }}
                 role="tab"
-                aria-selected={tab === k}
+                aria-selected={active === k}
                 activeOptions={subTabActive}
-                className={subTabClass(tab === k)}
+                className={subTabClass(active === k)}
               >
                 {t(`budget.fin.tab.${k}`)}
               </Link>
@@ -92,10 +95,10 @@ export function Finance({ tab, richiesta }: { tab: FinTab; richiesta?: string })
       />
       <div className="flex flex-col gap-6 px-4 py-5 md:px-7">
         {forbidden ? <p className="text-muted">{t("budget.fin.forbidden")}</p> : <ErrorNote error={ov.error} />}
-        {ov.data && tab === "budget" && <BudgetTab ov={ov.data} richiesta={richiesta} />}
+        {ov.data && active === "budget" && <BudgetTab ov={ov.data} richiesta={richiesta} />}
         {ov.data && tab === "costs" && <CostsTab ov={ov.data} richiesta={richiesta} />}
         {ov.data && tab === "import" && <ImportTab ov={ov.data} />}
-        {ov.data && tab === "rates" && <RatesTab ov={ov.data} richiesta={richiesta} />}
+        {ov.data && active === "rates" && <RatesTab ov={ov.data} richiesta={richiesta} />}
         {ov.data && tab === "ev" && <EVTab ov={ov.data} richiesta={richiesta} />}
         {ov.data && tab === "structure" && <StructureTab ov={ov.data} />}
       </div>

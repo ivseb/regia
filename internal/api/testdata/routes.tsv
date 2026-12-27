@@ -62,8 +62,8 @@ DELETE /api/v1/finance/budgets/{id}	demand	fr	tenant-actor
 DELETE /api/v1/finance/costs/{id}	demand	fr	tenant-actor
 DELETE /api/v1/finance/exchange-rates/{currency}/{valid_on}	demand	fr	tenant-actor
 DELETE /api/v1/finance/import-profiles/{id}	demand	fr	tenant-actor
-DELETE /api/v1/finance/rates/{id}	demand	fr	tenant-actor
-DELETE /api/v1/finance/work-logs/{id}	demand	fr	tenant-actor
+DELETE /api/v1/finance/rates/{id}	timesheet	fr	tenant-actor
+DELETE /api/v1/finance/work-logs/{id}	timesheet	fr	tenant-actor
 DELETE /api/v1/governance/calendar-feed	demand	personalTenant	tenant-actor
 DELETE /api/v1/governance/meetings/{id}/items/{element}	demand	inTenant	tenant-actor
 DELETE /api/v1/grc/controls/{ref}/proposal/rule	grc	inTenant	tenant-actor
@@ -468,9 +468,9 @@ GET /api/v1/finance/imports	demand	fr	tenant-actor
 GET /api/v1/finance/imports/{id}	demand	fr	tenant-actor
 GET /api/v1/finance/overview	demand	fr	tenant-actor
 GET /api/v1/finance/projects	demand	fr	tenant-actor
-GET /api/v1/finance/rates	demand	fr	tenant-actor
+GET /api/v1/finance/rates	timesheet	fr	tenant-actor
 GET /api/v1/finance/transfers	demand	fr	tenant-actor
-GET /api/v1/finance/work-logs	demand	fr	tenant-actor
+GET /api/v1/finance/work-logs	timesheet	fr	tenant-actor
 GET /api/v1/governance/bodies	demand	inTenant	tenant-actor
 GET /api/v1/governance/bodies/{id}/slots	demand	inTenant	tenant-actor
 GET /api/v1/governance/bodies/{id}/to-ratify	demand	inTenant	tenant-actor
@@ -866,7 +866,7 @@ PATCH /api/v1/fields/{ref}	core	inTenant	tenant-actor
 PATCH /api/v1/finance/categories/{id}	demand	fr	tenant-actor
 PATCH /api/v1/finance/fiscal-years/{id}	demand	fr	tenant-actor
 PATCH /api/v1/finance/funding-sources/{id}	demand	fr	tenant-actor
-PATCH /api/v1/finance/rates/{id}	demand	fr	tenant-actor
+PATCH /api/v1/finance/rates/{id}	timesheet	fr	tenant-actor
 PATCH /api/v1/governance/bodies/{id}	demand	inTenant	tenant-actor
 PATCH /api/v1/governance/meetings/{id}	demand	inTenant	tenant-actor
 PATCH /api/v1/grc/audit/engagements/{id}	grc	inTenant	tenant-actor
@@ -1233,11 +1233,11 @@ POST /api/v1/finance/import-profiles	demand	fr	tenant-actor
 POST /api/v1/finance/imports	demand	fr	tenant-actor
 POST /api/v1/finance/imports/{id}/confirm	demand	fr	tenant-actor
 POST /api/v1/finance/imports/{id}/rollback	demand	fr	tenant-actor
-POST /api/v1/finance/rates	demand	fr	tenant-actor
+POST /api/v1/finance/rates	timesheet	fr	tenant-actor
 POST /api/v1/finance/transfers	demand	fr	tenant-actor
 POST /api/v1/finance/transfers/preview	demand	fr	tenant-actor
-POST /api/v1/finance/work-logs	demand	fr	tenant-actor
-POST /api/v1/finance/work-logs/recompute	demand	fr	tenant-actor
+POST /api/v1/finance/work-logs	timesheet	fr	tenant-actor
+POST /api/v1/finance/work-logs/recompute	timesheet	fr	tenant-actor
 POST /api/v1/governance/bodies	demand	inTenant	tenant-actor
 POST /api/v1/governance/bodies/{id}/merge	demand	inTenant	tenant-actor
 POST /api/v1/governance/bodies/{id}/slots	demand	inTenant	tenant-actor
