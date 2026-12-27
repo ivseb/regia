@@ -52,6 +52,7 @@ func (s *Server) budgetRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/budget/fiscal-years/{id}/periods", shared.InTenant(s.generatePeriods))
 	mux.HandleFunc("POST /api/v1/budget/periods/{id}/open", shared.InTenant(s.openPeriod))
 	mux.HandleFunc("POST /api/v1/budget/periods/{id}/root", shared.InTenant(s.periodRoot))
+	mux.HandleFunc("PUT /api/v1/budget/periods/{id}/areas", shared.InTenant(s.saveAreas))
 	mux.HandleFunc("GET /api/v1/budget/periods/{id}/close-preview", shared.InTenant(s.closePreview))
 	mux.HandleFunc("POST /api/v1/budget/periods/{id}/start-closing", shared.InTenant(s.startClosing))
 	mux.HandleFunc("POST /api/v1/budget/periods/{id}/close", shared.InTenant(s.closePeriod))
@@ -62,9 +63,8 @@ func (s *Server) budgetRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/budget/allocations/{id}", shared.InTenant(s.getAllocation))
 	mux.HandleFunc("PATCH /api/v1/budget/allocations/{id}", shared.InTenant(s.patchAllocation))
 	mux.HandleFunc("PUT /api/v1/budget/allocations/{id}/amount", shared.InTenant(s.setAllocationAmount))
+	mux.HandleFunc("POST /api/v1/budget/allocations/{id}/ask", shared.InTenant(s.askMoney))
 	mux.HandleFunc("GET /api/v1/budget/allocations/{id}/movements", shared.InTenant(s.allocationMovements))
-	mux.HandleFunc("POST /api/v1/budget/allocations/{id}/distribute/preview", shared.InTenant(s.distributePreview))
-	mux.HandleFunc("POST /api/v1/budget/allocations/{id}/distribute", shared.InTenant(s.distribute))
 	mux.HandleFunc("GET /api/v1/budget/transfers", shared.InTenant(s.listAllocTransfers))
 	mux.HandleFunc("POST /api/v1/budget/transfers", shared.InTenant(s.createAllocTransfer))
 	mux.HandleFunc("GET /api/v1/budget/element-allocations", shared.InTenant(s.elementAllocations))
@@ -259,6 +259,29 @@ func (s *Server) periodRoot(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// saveAreas salva insieme il budget dell'anno e gli importi delle aree; se richiesto li assegna e avvisa chi le guida.
+func (s *Server) saveAreas(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in finance.AreasInput
+	if !shared.DecodeJSON(w, r, &in) {
+		return
+	}
+	in.PeriodID = r.PathValue("id")
+	BudgetJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*finance.AreasResult, error) {
+		return s.Finance.SaveAreas(r.Context(), tx, shared.ActorOf(r, p), in)
+	})
+}
+
+// askMoney chiede altri soldi per un'area a chi sta sopra di lei.
+func (s *Server) askMoney(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in finance.AskInput
+	if !shared.DecodeJSON(w, r, &in) {
+		return
+	}
+	BudgetJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (*finance.AllocTransfer, error) {
+		return s.Finance.AskMoney(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), in)
+	})
+}
+
 // closePreview mostra che cosa comporta la chiusura di un periodo, senza chiuderlo.
 func (s *Server) closePreview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	BudgetJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*finance.ClosurePreview, error) {
@@ -383,28 +406,6 @@ func (s *Server) allocationMovements(w http.ResponseWriter, r *http.Request, p *
 	BudgetJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Finance.Movements(shared.LangCtx(r.Context(), tx, p), tx, r.PathValue("id"))
 		return listOf(items), err
-	})
-}
-
-// distributePreview mostra come verrebbe distribuito l'importo di un'allocazione tra le figlie, senza applicarlo.
-func (s *Server) distributePreview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in finance.DistInput
-	if !shared.DecodeJSON(w, r, &in) {
-		return
-	}
-	BudgetJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*finance.DistPreview, error) {
-		return s.Finance.DistributePreview(shared.LangCtx(r.Context(), tx, p), tx, shared.ActorOf(r, p), r.PathValue("id"), in)
-	})
-}
-
-// distribute distribuisce l'importo di un'allocazione tra le figlie e restituisce la distribuzione applicata.
-func (s *Server) distribute(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in finance.DistInput
-	if !shared.DecodeJSON(w, r, &in) {
-		return
-	}
-	BudgetJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*finance.DistPreview, error) {
-		return s.Finance.Distribute(shared.LangCtx(r.Context(), tx, p), tx, shared.ActorOf(r, p), r.PathValue("id"), in)
 	})
 }
 

@@ -109,10 +109,13 @@ with recursive cost as (
          coalesce(sum(r.amount_base_cents) filter (where r.kind = 'committed'), 0) as orders
   from cost_rollups r where r.period >= date_trunc('month', $1::date)::date and r.period <= $2::date group by r.element_id
 ), budget as (
-  select b.element_id, coalesce(sum(l.amount_cents) filter (where b.status = 'approved'), 0) as approved,
+  select b.element_id, coalesce(sum(l.amount_cents
+      + coalesce((select sum(t.amount_cents) from budget_transfers t where t.to_line_id = l.id and t.status = 'approved'), 0)
+      - coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'approved'), 0)) filter (where b.status = 'approved'), 0) as approved,
          coalesce(sum(l.amount_cents) filter (where b.status = 'submitted'), 0) as pending
   from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
-  where b.fiscal_year_id = $3 and b.kind <> 'forecast' and b.status in ('approved', 'submitted') group by b.element_id
+  where b.fiscal_year_id = $3 and b.kind <> 'forecast' and b.status in ('approved', 'submitted')
+    and (l.period is null or (l.period >= date_trunc('month', $1::date)::date and l.period <= $2::date)) group by b.element_id
 ), up as (
   select s.element_id as seed, e.id, e.parent_id, 0 as depth,
          exists (select 1 from ext_demand d where d.element_id = e.id) or exists (select 1 from ext_project p where p.element_id = e.id) as is_work

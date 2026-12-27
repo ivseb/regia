@@ -122,7 +122,7 @@ func TestOreCheFannoSforare(t *testing.T) {
 	}
 }
 
-// Un trasferimento fra aree senza responsabile sopra e senza soglia vale subito, ma il
+// Uno spostamento della finanza senza una soglia vale subito, tra aree diverse come dentro la stessa divisione, ma il
 // responsabile dell'unità che cede lo viene a sapere.
 func TestTransferWithoutApprovalWarnsGiver(t *testing.T) {
 	e := newBudgetEnv(t, "btrs")
@@ -130,7 +130,7 @@ func TestTransferWithoutApprovalWarnsGiver(t *testing.T) {
 	e.request("Aggancio per le approvazioni")
 	r := e.fin.do("POST", "/api/v1/budget/transfers", map[string]any{"from_allocation_id": ids["dev"], "to_allocation_id": ids["mkt"], "amount_cents": 1_000_000, "reason": "Spostamento"}, http.StatusCreated)
 	if r["status"] != "approved" || r["approval_kind"] != "none" {
-		t.Fatalf("senza soglia e senza responsabile vale subito: %v", r)
+		t.Fatalf("senza soglia vale subito: %v", r)
 	}
 	ev := e.eventi(e.dev, "transfer_done")
 	if len(ev) != 1 || i64(ev[0]["amount_cents"]) != 1_000_000 || ev[0]["from"] != "Sviluppo" || ev[0]["to"] != "Marketing" {
@@ -139,9 +139,14 @@ func TestTransferWithoutApprovalWarnsGiver(t *testing.T) {
 	if len(e.eventi(e.mk, "transfer_done")) != 0 {
 		t.Fatal("riceve l'avviso solo il responsabile dell'unità che cede")
 	}
-	// Con un responsabile sopra, chi non è lui passa dall'approvazione e non c'è avviso di trasferimento già fatto.
+	// Dentro la stessa divisione è lo stesso. Sopra la soglia si aspetta il sì, e non c'è avviso di trasferimento già fatto.
 	r = e.fin.do("POST", "/api/v1/budget/transfers", map[string]any{"from_allocation_id": ids["dev"], "to_allocation_id": ids["inf"], "amount_cents": 100_000, "reason": "Spostamento"}, http.StatusCreated)
-	if r["status"] != "pending" || r["approval_kind"] != "manager" || len(e.eventi(e.dev, "transfer_done")) != 1 {
-		t.Fatalf("con un responsabile sopra: %v", r)
+	if r["status"] != "approved" || len(e.eventi(e.dev, "transfer_done")) != 2 {
+		t.Fatalf("dentro la divisione: %v", r)
+	}
+	e.approveTransfersAbove(50_000)
+	r = e.fin.do("POST", "/api/v1/budget/transfers", map[string]any{"from_allocation_id": ids["dev"], "to_allocation_id": ids["inf"], "amount_cents": 100_000, "reason": "Spostamento"}, http.StatusCreated)
+	if r["status"] != "pending" || r["approval_kind"] != "body" || len(e.eventi(e.dev, "transfer_done")) != 2 {
+		t.Fatalf("sopra la soglia: %v", r)
 	}
 }

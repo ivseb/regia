@@ -28,7 +28,8 @@ Scrittura:
 | struttura (unità, persone, import) | `tenant.admin` o l'incarico «Gestore organizzazione» |
 | plafond (radice), politica di fine periodo di un nodo, impostazioni, periodi, chiusura | `finance.write` |
 | creare nodi, cambiare importi, ripartire sotto un nodo | `finance.write`, oppure il **responsabile** di quell'unità se `free_allocation` è attiva |
-| chiedere un trasferimento | `finance.write`, oppure il responsabile di un'unità sopra o uguale al nodo di partenza (vedendo entrambi i nodi) |
+| spostare budget tra due aree | `finance.write`, oppure il responsabile di un'unità sopra o uguale al nodo di partenza (vedendo entrambi i nodi) |
+| chiedere altri soldi per un'area | il responsabile di quell'area o di una sopra, e `finance.write` |
 | collegare un budget di progetto a un nodo | `finance.write` |
 
 I campi `can_allocate` e `can_edit` di ogni nodo dicono già cosa può fare chi chiama.
@@ -63,7 +64,7 @@ Funzioni SQL (security invoker, usabili nelle policy): `org_subtree(unit)`, `man
 | `period_granularity` (`year`, `semester`, `quarter`, `month`) | `year` |
 | `end_policy` (`return`, `carry`, `lapse`) | `return` |
 | `transfer_threshold_cents` (`clear_threshold: true` per toglierla) | nessuna |
-| `transfer_body_kind` (tipo di organo di governance) | `investment_committee` |
+| `transfer_body_kind` (tipo di organo di governance, oppure `finance`: decide la finanza) | `investment_committee` |
 | `free_allocation` | `true` |
 | `warn_days` | 30 |
 
@@ -106,15 +107,16 @@ Regole (le stesse del database, che le ripete a fine transazione come rete di si
 - le scritture sullo stesso albero sono serializzate (blocco del periodo): richieste concorrenti non superano mai la riserva;
 - in `planning` e `open` scrivono tutti gli autorizzati, in `closing` solo la finanza, in `closed` nessuno.
 
-## «Ripartisci»
+## Dividere l'anno tra le aree
 
-Su un nodo di unità o sulla radice.
+`PUT /api/v1/budget/periods/{id}/areas` salva insieme il budget dell'anno e gli importi delle aree: o valgono tutti, o nessuno.
 
-- `POST /api/v1/budget/allocations/{id}/distribute/preview` e `POST .../distribute` con lo stesso corpo `{mode, total_cents?, targets?, reason?}`.
-- `mode`: `equal` (parti uguali, il resto in centesimi ai primi), `percent` (`targets[].percent`, somma ≤ 100, il resto resta di riserva), `previous` (importi del periodo precedente, senza i movimenti di chiusura), `requests` (in proporzione alle richieste in graduatoria dell'unità: stima alta o bassa delle richieste con `rank` e unità richiedente nel sottoalbero).
-- `total_cents`: da ripartire; predefinito lo stanziato del nodo.
-- `targets`: figli esistenti (`allocation_id`) o nuovi (`org_unit_id`/`element_id`, con `nature`, `funding_source_id`); se manca, i figli attuali, oppure le unità sotto quella del nodo.
-- L'anteprima non scrive: `lines[]` (attuale, proposto, differenza, impegnato, avvisi, `new`), `distributed_after`, `reserve_after`, `exceeds_cents` e `valid`. La conferma ricalcola con il periodo bloccato e rifiuta (422) ciò che l'anteprima segnala come non valido (superamento del nodo, importo sotto l'impegnato o sotto il ripartito ai figli).
+- Corpo: `{envelope_cents?, areas: [{allocation_id | org_unit_id, nature?, amount_cents}], assign?}`. `envelope_cents` assente lascia il budget com'è; un'area senza nodo si crea dall'unità, sotto la più vicina delle unità superiori che ha già un nodo, o sotto la radice. Il budget dell'anno lo cambia solo la finanza; chi guida un'area scrive gli importi di ciò che ha sotto.
+- `assign: true` apre un periodo in `planning` e avvisa chi guida le aree con un budget (notifica `budget` con `event: "area_assigned"`, che sta anche in «Da fare» finché le unità sotto non hanno importi). Con il periodo già aperto l'avviso parte per ogni importo cambiato.
+- Risposta: `{period, notified, without_manager}`: chi è stato avvisato e quali aree con un budget non hanno un responsabile.
+- Rifiuta (422) un'area che supera quella sopra o che scende sotto ciò che ha già diviso o approvato.
+
+Il budget dell'anno tiene conto anche dei lavori senza area: il residuo della radice, qui e nella panoramica della Finanza, è al netto dei loro budget approvati e delle loro spese.
 
 ## Budget di progetto
 
@@ -141,14 +143,16 @@ Politiche, nodo per nodo dal basso: il «residuo» di un nodo è stanziato − r
 
 Dopo la chiusura il vecchio `envelope_cents` dell'esercizio segue la somma delle radici.
 
-## Trasferimenti
+## Spostamenti e richieste di altri soldi
 
 - `GET /api/v1/budget/transfers?period_id=`: quelli che si vedono (`status`: `pending`, `approved`, `rejected`; `approval_kind`: `none`, `manager`, `body`).
-- `POST /api/v1/budget/transfers` `{from_allocation_id, to_allocation_id, amount_cents, reason}` → 201. Stesso periodo; i nodi non stanno uno sotto l'altro; chi chiede deve vederli entrambi (per spostare denaro tra aree che il responsabile non vede lo chiede la finanza). Disponibile = min(riserva, residuo) del nodo di partenza meno i trasferimenti in attesa.
-- Approvazione, con il motore esistente (`GET /approvals/inbox`, stage «Trasferimento di stanziamento»):
-  - importo sopra `transfer_threshold_cents`: l'organo `transfer_body_kind`;
-  - altrimenti il responsabile del nodo comune più vicino (risalendo fino al primo nodo con un responsabile): se è chi chiede, e `free_allocation` è attiva, si applica subito; se nessuno ha un responsabile e chi chiede è la finanza, si applica subito;
-  - se il nodo di partenza o di arrivo è un elemento, la richiesta di approvazione si aggancia a quello (`approval_element`); tra due aree sta da sola, con il titolo «Da → A»: si decide da «Budget per area» (il campo `approval` dell'elenco, con i passi) e da «Da fare», e nessun'altra richiesta resta bloccata. Non si approva «con condizioni», perché non c'è un elemento dove leggerle. Se decide un organo, non entra nell'ordine del giorno di una seduta: lo decidono i membri da «Da fare».
+- `POST /api/v1/budget/transfers` `{from_allocation_id, to_allocation_id, amount_cents, reason}` → 201. Stesso periodo; chi chiede deve vedere entrambi i nodi (tra aree che il responsabile non vede sposta la finanza). Da o verso un nodo superiore si muove ciò che non è ancora diviso: con la radice, la parte non assegnata dell'anno, può farlo solo la finanza. Disponibile = min(riserva, residuo) del nodo di partenza meno gli spostamenti in attesa.
+- `POST /api/v1/budget/allocations/{id}/ask` `{amount_cents, reason}` → 201: altri soldi per un'area, chiesti a chi guida quella sopra o, se non c'è, alla finanza. È uno spostamento dal nodo superiore che vale solo dopo il sì. La disponibilità si controlla quando si approva, perché chi chiede non la vede.
+- Chi decide, con il motore delle approvazioni (`GET /approvals/inbox`, passo «Spostamento di budget»):
+  - importo sopra `transfer_threshold_cents`: l'organo `transfer_body_kind`, o la finanza se vale `finance`;
+  - fino alla soglia, se sposta la finanza vale subito, e chi guida l'area che cede riceve un avviso (`event: "transfer_done"`);
+  - fino alla soglia, se sposta un responsabile, decide quello del nodo comune più vicino (risalendo fino al primo nodo con un responsabile): se è la stessa persona, e `free_allocation` è attiva, vale subito;
+  - se il nodo di partenza o di arrivo è un elemento, l'approvazione si aggancia a quello (`approval_element`); tra due aree sta da sola, con il titolo «Da → A»: si decide dalla scheda «Aree» della Finanza (il campo `approval` dell'elenco, con i passi) e da «Da fare», e nessun'altra richiesta resta bloccata. Non si approva «con condizioni», perché non c'è un elemento dove leggerle. Se decide un organo, non entra nell'ordine del giorno di una seduta: lo decidono i membri da «Da fare».
 - All'approvazione si scrivono i movimenti `transfer` sul percorso dai due nodi fino al nodo comune (−X da una parte, +X dall'altra): nessun nodo di mezzo viola la regola dei figli.
 
 ## Avvisi

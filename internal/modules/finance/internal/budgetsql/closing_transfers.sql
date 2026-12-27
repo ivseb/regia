@@ -55,3 +55,11 @@ update allocation_transfers set status = $2, decided_by = $3, decided_at = now()
 
 -- name: PendingAllocationTransferByRequest :one
 select id from allocation_transfers where approval_request_id = sqlc.arg(request_id)::uuid and status = 'pending' for update;
+
+-- Chi può decidere una richiesta di altri soldi rivolta alla finanza: chi ha il permesso di suo o con un gruppo.
+-- name: MembersWithPermission :many
+select distinct m.id::text from members m
+where m.status = 'active' and exists (
+	select 1 from role_assignments ra join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id
+	where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null
+	  and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id) and sqlc.arg(permission)::text = any(ro.permissions));

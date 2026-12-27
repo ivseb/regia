@@ -24,13 +24,3 @@ select b.id, b.kind, b.version,
 from budgets b left join elements e on e.tenant_id = b.tenant_id and e.id = b.element_id
 where b.fiscal_year_id::text = $1 and b.status = 'approved' and b.kind <> 'forecast' and b.allocation_id is null
 order by 7 desc, b.id;
-
--- name: UnassignedInPeriod :one
--- Quota, nei mesi del periodo, dei budget approvati senza nodo (stesso filtro delle righe dell'albero).
-select coalesce(sum((l.amount_cents
-      + coalesce((select sum(t.amount_cents) from budget_transfers t where t.to_line_id = l.id and t.status = 'approved'), 0)
-      - coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'approved'), 0))), 0)::bigint as cents
-from budgets b
-join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
-where b.fiscal_year_id::text = sqlc.arg(fiscal_year_id)::text and b.status = 'approved' and b.kind <> 'forecast' and b.allocation_id is null
-  and (l.period is null or (l.period >= date_trunc('month', sqlc.arg(period_start)::date)::date and l.period <= sqlc.arg(period_end)::date));

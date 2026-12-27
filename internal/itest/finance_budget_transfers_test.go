@@ -13,6 +13,7 @@ import (
 func TestTransferBetweenAreasLeavesRequests(t *testing.T) {
 	e := newBudgetEnv(t, "btnr")
 	period, ids := e.baseTree()
+	e.approveTransfersAbove(50_000)
 	_, id := e.request("Una richiesta che non c'entra")
 	storia := func(elID string) (n int) {
 		if err := e.d.Owner.QueryRow(context.Background(), `select count(*) from activities where element_id = $1 and kind in ('approval', 'meeting')`, elID).Scan(&n); err != nil {
@@ -40,7 +41,7 @@ func TestTransferBetweenAreasLeavesRequests(t *testing.T) {
 	if len(asList(scheda(id)["approvals"])) != 0 || storia(id) != prima || fase() != st {
 		t.Fatal("la richiesta che non c'entra non porta niente del trasferimento")
 	}
-	e.decideInbox(e.area, "Trasferimento di stanziamento", "approved")
+	e.decideInbox(e.admin, "Spostamento di budget", "approved")
 	if storia(id) != prima || fase() != st {
 		t.Fatal("nemmeno dopo la decisione")
 	}

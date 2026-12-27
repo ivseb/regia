@@ -18,6 +18,9 @@ import (
 // un elemento: la notifica ha element_id nullo.
 const KindBudget = "budget"
 
+// AreaAssignedEvent è l'avviso a chi guida un'area: ha ricevuto un budget, o il suo importo è cambiato.
+const AreaAssignedEvent = "area_assigned"
+
 func init() { Kinds = append(Kinds, KindBudget) }
 
 func describeBudget(lang string, it Item) string {
@@ -57,9 +60,16 @@ func describeBudget(lang string, it Item) string {
 		// Trasferimento tra aree valso subito, senza approvazione (finance.CreateAllocTransfer).
 		amt, _ := it.Payload["amount_cents"].(float64)
 		if en {
-			return fmt.Sprintf("%s moved from “%s” to “%s” without approval: no threshold is set and no manager sits above the two areas", euroEn(int64(amt)), str("from"), str("to"))
+			return fmt.Sprintf("Finance moved %s from “%s” to “%s”", euroEn(int64(amt)), str("from"), str("to"))
 		}
-		return fmt.Sprintf("%s trasferiti da «%s» a «%s» senza approvazione: nessuna soglia configurata e nessun responsabile sopra le due aree", euro(int64(amt)), str("from"), str("to"))
+		return fmt.Sprintf("La finanza ha spostato %s da «%s» a «%s»", euro(int64(amt)), str("from"), str("to"))
+	case AreaAssignedEvent:
+		// Budget assegnato a chi guida un'area, o cambiato (finance.SaveAreas).
+		amt, _ := it.Payload["amount_cents"].(float64)
+		if en {
+			return fmt.Sprintf("Budget %s of “%s”: %s", str("period"), str("node"), euroEn(int64(amt)))
+		}
+		return fmt.Sprintf("Budget %s di «%s»: %s", str("period"), str("node"), euro(int64(amt)))
 	case "period_closing":
 		days, _ := it.Payload["days"].(float64)
 		cents, _ := it.Payload["residual_cents"].(float64)

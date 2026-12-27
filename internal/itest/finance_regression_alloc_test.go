@@ -49,23 +49,6 @@ var financeRegressionAllocationCases = []financeRegressionCase{
 				}
 			}}
 	}},
-	{route: "POST /api/v1/budget/allocations/{id}/distribute/preview", prepare: func(f *financeRegressionEnv) financeRegressionCall {
-		_, ids := f.base()
-		return financeRegressionCall{method: "POST", path: "/api/v1/budget/allocations/" + ids["it"] + "/distribute/preview",
-			body: map[string]any{"mode": "equal"}, status: http.StatusOK, readOnly: true,
-			denied: []financeRegressionDenial{{who: "mk", status: http.StatusNotFound}, {who: "dev", status: http.StatusNotFound}, {who: "team", status: http.StatusNotFound}}}
-	}},
-	{route: "POST /api/v1/budget/allocations/{id}/distribute", prepare: func(f *financeRegressionEnv) financeRegressionCall {
-		_, ids := f.base()
-		return financeRegressionCall{method: "POST", path: "/api/v1/budget/allocations/" + ids["it"] + "/distribute",
-			body: map[string]any{"mode": "equal", "reason": "Piano"}, status: http.StatusOK,
-			denied: []financeRegressionDenial{{who: "mk", status: http.StatusNotFound}, {who: "dev", status: http.StatusNotFound}, {who: "team", status: http.StatusNotFound}},
-			verify: func() {
-				if a, b := f.nodeAmount(ids["dev"]), f.nodeAmount(ids["inf"]); a != 20_000_000 || b != 20_000_000 {
-					f.t.Fatalf("parti uguali: %d %d", a, b)
-				}
-			}}
-	}},
 	{route: "POST /api/v1/budget/transfers", prepare: func(f *financeRegressionEnv) financeRegressionCall {
 		_, ids := f.base()
 		body := map[string]any{"from_allocation_id": ids["dev"], "to_allocation_id": ids["inf"], "amount_cents": 100_000, "reason": "Spostamento"}
@@ -75,9 +58,20 @@ var financeRegressionAllocationCases = []financeRegressionCase{
 			denied:  []financeRegressionDenial{{who: "mk", status: 422}, {who: "team", status: 422}, {who: "sponsor", status: 422}},
 			foreign: 422,
 			verify: func() {
-				// Il trasferimento attende la decisione: gli importi dei nodi non si sono ancora mossi.
-				if a, b := f.nodeAmount(ids["dev"]), f.nodeAmount(ids["inf"]); a != fromBefore || b != toBefore {
-					f.t.Fatalf("importi prima della decisione: %d %d", a, b)
+				// Chiesto dalla finanza senza una soglia: vale subito.
+				if a, b := f.nodeAmount(ids["dev"]), f.nodeAmount(ids["inf"]); a != fromBefore-100_000 || b != toBefore+100_000 {
+					f.t.Fatalf("importi dopo lo spostamento: %d %d", a, b)
+				}
+			}}
+	}},
+	{route: "POST /api/v1/budget/allocations/{id}/ask", prepare: func(f *financeRegressionEnv) financeRegressionCall {
+		_, ids := f.base()
+		before := f.nodeAmount(ids["dev"])
+		return financeRegressionCall{method: "POST", path: "/api/v1/budget/allocations/" + ids["dev"] + "/ask", body: map[string]any{"amount_cents": 100_000, "reason": "Serve di più"},
+			status: http.StatusCreated, denied: []financeRegressionDenial{{who: "mk", status: 404}, {who: "team", status: 404}, {who: "sponsor", status: 404}},
+			verify: func() {
+				if got := f.nodeAmount(ids["dev"]); got != before {
+					f.t.Fatalf("importo prima della decisione: %d", got)
 				}
 			}}
 	}},
@@ -115,6 +109,7 @@ func TestRegressionFinanceAllocationIsolated(t *testing.T) {
 func TestRegressionFinanceTransferNeedsApproval(t *testing.T) {
 	e := newBudgetEnv(t, "frtr")
 	_, ids := e.baseTree()
+	e.approveTransfersAbove(50_000)
 	amount := func(id string) int64 {
 		return i64(e.fin.do("GET", "/api/v1/budget/allocations/"+id, nil, http.StatusOK)["allocated_cents"])
 	}
@@ -134,13 +129,13 @@ func TestRegressionFinanceTransferNeedsApproval(t *testing.T) {
 		t.Fatal("prima della decisione non si deve muovere nulla")
 	}
 	var step string
-	for _, it := range e.area.do("GET", "/api/v1/approvals/inbox", nil, http.StatusOK)["items"].([]any) {
-		if m := it.(map[string]any); m["stage"] == "Trasferimento di stanziamento" {
+	for _, it := range e.admin.do("GET", "/api/v1/approvals/inbox", nil, http.StatusOK)["items"].([]any) {
+		if m := it.(map[string]any); m["stage"] == "Spostamento di budget" {
 			step = m["step_id"].(string)
 		}
 	}
 	if step == "" {
-		t.Fatal("il passo da decidere non è nella posta del responsabile")
+		t.Fatal("il passo da decidere non è nella posta di chi decide")
 	}
 	for _, u := range []*user{e.team, e.mk, e.fin} {
 		if r := u.doRaw("POST", "/api/v1/approvals/steps/"+step+"/decision", map[string]any{"decision": "approved", "comment": "ok"}); r.status < 400 {
@@ -150,7 +145,7 @@ func TestRegressionFinanceTransferNeedsApproval(t *testing.T) {
 	if amount(ids["dev"]) != dev0 || amount(ids["inf"]) != inf0 || movements() != mv0 {
 		t.Fatal("una decisione negata ha mosso importi")
 	}
-	e.area.do("POST", "/api/v1/approvals/steps/"+step+"/decision", map[string]any{"decision": "approved", "comment": "ok"}, http.StatusNoContent)
+	e.admin.do("POST", "/api/v1/approvals/steps/"+step+"/decision", map[string]any{"decision": "approved", "comment": "ok"}, http.StatusNoContent)
 	if amount(ids["dev"]) != dev0-100_000 || amount(ids["inf"]) != inf0+100_000 || movements() != mv0+2 {
 		t.Fatalf("dopo la decisione: %d %d %d movimenti", amount(ids["dev"]), amount(ids["inf"]), movements()-mv0)
 	}

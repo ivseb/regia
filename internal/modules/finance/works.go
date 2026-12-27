@@ -106,6 +106,44 @@ func (y *YearMoney) add(r allocsql.WorksMoneyRow) {
 	y.ToSpendCents += max(r.ApprovedCents-r.SpentCents-r.OrdersCents, 0)
 }
 
+// outsideAreas dice quanto del periodo usano i lavori fuori da ogni area: budget approvati o in approvazione senza area e
+// spese di chi non ha un budget. È la differenza tra tutti i lavori e ciò che la radice già conta, così il libero delle
+// aree e quello della panoramica sono lo stesso numero. È un aggregato: vale per chiunque veda la radice.
+func (s *Service) outsideAreas(ctx context.Context, tx pgx.Tx, p *Period, root *Node) (workTotals, error) {
+	var out workTotals
+	err := withFinance(ctx, tx, func() error {
+		rows, err := allocsql.New(tx).WorksMoney(ctx, allocsql.WorksMoneyParams{YearStart: p.start, YearEnd: p.end, FiscalYearID: p.FiscalYearID})
+		for _, r := range rows {
+			out.spent += r.SpentCents
+			out.orders += r.OrdersCents
+			out.approved += r.ApprovedCents
+			out.pending += r.PendingCents
+			out.used += max(r.ApprovedCents, r.SpentCents+r.OrdersCents)
+		}
+		return err
+	})
+	out.spent -= root.SpentCents
+	out.orders -= root.OrdersCents
+	out.approved -= root.ApprovedCents
+	out.pending -= root.PendingCents
+	out.used -= root.CommittedCents
+	return out, err
+}
+
+// workTotals somma i soldi di più lavori; used è il più grande tra approvato e già ordinato o speso, lavoro per lavoro.
+type workTotals struct{ spent, orders, approved, pending, used int64 }
+
+func (n *Node) addOutside(o workTotals) {
+	n.SpentCents += o.spent
+	n.OrdersCents += o.orders
+	n.ApprovedCents += o.approved
+	n.PendingCents += o.pending
+	n.CommittedCents += o.used
+	n.ForecastCents += o.used
+	n.ResidualCents -= o.used
+	n.ReserveCents -= o.used
+}
+
 // onlyWork tiene il solo lavoro dell'elemento, o una riga a zero se non ha ancora né budget né costi.
 func (s *Service) onlyWork(ctx context.Context, tx pgx.Tx, actor engine.Actor, q *allocsql.Queries, rows []allocsql.WorksMoneyRow, element string) ([]allocsql.WorksMoneyRow, error) {
 	el, err := s.eng.Get(ctx, tx, actor, element)

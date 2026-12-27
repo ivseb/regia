@@ -2,7 +2,6 @@ package finance
 
 import (
 	"context"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -90,16 +89,4 @@ func (s *Service) YearTotalsOf(ctx context.Context, tx pgx.Tx, fyID string) (*Ye
 		out.Unassigned = []UnassignedBudget{}
 	}
 	return out, err
-}
-
-// unassignedInPeriod è la quota, nei mesi del periodo, dei budget approvati senza area (stesso filtro delle righe
-// dell'albero): serve a far tornare l'impegnato della radice con il plafond dell'esercizio.
-func (s *Service) unassignedInPeriod(ctx context.Context, tx pgx.Tx, fyID string, ps, pe time.Time) (int64, error) {
-	var v int64
-	err := withFinance(ctx, tx, func() error {
-		var err error
-		v, err = budgetsql.New(tx).UnassignedInPeriod(ctx, budgetsql.UnassignedInPeriodParams{FiscalYearID: fyID, PeriodStart: ps, PeriodEnd: pe})
-		return err
-	})
-	return v, err
 }

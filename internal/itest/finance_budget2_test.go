@@ -4,7 +4,9 @@ package itest
 
 import (
 	"context"
+	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -90,107 +92,6 @@ func TestBudgetCommitment(t *testing.T) {
 	if len(items) != 1 || items[0].(map[string]any)["id"] != proj {
 		t.Fatalf("nodi dell'elemento: %v", items)
 	}
-}
-
-// ---------------------------------------------------------------------
-// «Ripartisci»: anteprima e conferma, ogni modo
-// ---------------------------------------------------------------------
-
-func TestBudgetRipartisci(t *testing.T) {
-	e := newBudgetEnv(t, "brip")
-	// Esercizio precedente, per il modo «come il periodo precedente».
-	fy25 := e.fiscalYear("2025", "2025-01-01", "2025-12-31", 90_000_000)
-	p25 := e.periods(fy25)[0]
-	it25 := e.alloc(e.fin, p25["id"].(string), p25["root_id"].(string), map[string]any{"org_unit_id": e.it, "amount_cents": 30_000_000}, http.StatusCreated)["id"].(string)
-	e.alloc(e.fin, p25["id"].(string), it25, map[string]any{"org_unit_id": e.dsv, "amount_cents": 12_000_000}, http.StatusCreated)
-	e.alloc(e.fin, p25["id"].(string), it25, map[string]any{"org_unit_id": e.dinf, "amount_cents": 8_000_000}, http.StatusCreated)
-
-	period, ids := e.baseTree() // IT 40M: Sviluppo 15M, Infrastruttura 10M
-	prev := func(u *user, mode string, body map[string]any, want int) map[string]any {
-		body["mode"] = mode
-		return u.do("POST", "/api/v1/budget/allocations/"+ids["it"]+"/distribute/preview", body, want)
-	}
-	line := func(pv map[string]any, label string) map[string]any {
-		for _, l := range pv["lines"].([]any) {
-			if m := l.(map[string]any); m["label"] == label {
-				return m
-			}
-		}
-		t.Fatalf("riga %q assente: %v", label, pv)
-		return nil
-	}
-	// Parti uguali: l'anteprima non scrive.
-	pv := prev(e.area, "equal", map[string]any{}, http.StatusOK)
-	if pv["valid"] != true || i64(line(pv, "Sviluppo")["proposed_cents"]) != 20_000_000 || i64(line(pv, "Infrastruttura")["delta_cents"]) != 10_000_000 ||
-		i64(pv["reserve_after"]) != 0 || i64(pv["distributed_after"]) != 40_000_000 {
-		t.Fatalf("parti uguali: %v", pv)
-	}
-	if i64(e.tree(e.fin, period)["Sviluppo"]["allocated_cents"]) != 15_000_000 {
-		t.Fatal("l'anteprima ha scritto")
-	}
-	// Percentuali: il resto resta di riserva; oltre il 100% no.
-	pv = prev(e.area, "percent", map[string]any{"targets": []map[string]any{{"allocation_id": ids["dev"], "percent": 60}, {"allocation_id": ids["inf"], "percent": 30}}}, http.StatusOK)
-	if i64(line(pv, "Sviluppo")["proposed_cents"]) != 24_000_000 || i64(line(pv, "Infrastruttura")["proposed_cents"]) != 12_000_000 || i64(pv["reserve_after"]) != 4_000_000 {
-		t.Fatalf("percentuali: %v", pv)
-	}
-	prev(e.area, "percent", map[string]any{"targets": []map[string]any{{"allocation_id": ids["dev"], "percent": 70}, {"allocation_id": ids["inf"], "percent": 40}}}, http.StatusUnprocessableEntity)
-	prev(e.area, "percent", map[string]any{"targets": []map[string]any{{"allocation_id": ids["dev"]}}}, http.StatusUnprocessableEntity)
-	// Superamento: evidenziato nell'anteprima, rifiutato alla conferma.
-	pv = prev(e.area, "equal", map[string]any{"total_cents": 50_000_000}, http.StatusOK)
-	if pv["valid"] != false || i64(pv["exceeds_cents"]) != 10_000_000 {
-		t.Fatalf("superamento: %v", pv)
-	}
-	e.area.do("POST", "/api/v1/budget/allocations/"+ids["it"]+"/distribute", map[string]any{"mode": "equal", "total_cents": 50_000_000}, http.StatusUnprocessableEntity)
-	// Come il periodo precedente.
-	pv = prev(e.area, "previous", map[string]any{}, http.StatusOK)
-	if i64(line(pv, "Sviluppo")["proposed_cents"]) != 12_000_000 || i64(line(pv, "Infrastruttura")["proposed_cents"]) != 8_000_000 {
-		t.Fatalf("periodo precedente: %v", pv)
-	}
-	// In proporzione alle richieste in graduatoria dell'area.
-	for _, rq := range []struct {
-		unit  string
-		cents int64
-	}{{e.dsv, 3_000_000}, {e.dsv, 3_000_000}, {e.dinf, 2_000_000}} {
-		_, id := e.request("Richiesta " + rq.unit[:8])
-		if _, err := e.d.Owner.Exec(context.Background(), `update ext_demand set requesting_unit_id = $2, rank = 1, estimate_high_cents = $3 where element_id = $1`, id, rq.unit, rq.cents); err != nil {
-			t.Fatal(err)
-		}
-	}
-	pv = prev(e.area, "requests", map[string]any{}, http.StatusOK)
-	if i64(line(pv, "Sviluppo")["weight_cents"]) != 6_000_000 || i64(line(pv, "Sviluppo")["proposed_cents"]) != 30_000_000 ||
-		i64(line(pv, "Infrastruttura")["proposed_cents"]) != 10_000_000 || line(pv, "Sviluppo")["percent"].(float64) != 75 {
-		t.Fatalf("richieste in graduatoria: %v", pv)
-	}
-	// Conferma: chi non gestisce il nodo non ripartisce; il responsabile sì, e ci sono i movimenti.
-	e.mk.do("POST", "/api/v1/budget/allocations/"+ids["it"]+"/distribute", map[string]any{"mode": "equal"}, http.StatusNotFound)
-	e.dev.do("POST", "/api/v1/budget/allocations/"+ids["it"]+"/distribute", map[string]any{"mode": "equal"}, http.StatusNotFound)
-	done := e.area.do("POST", "/api/v1/budget/allocations/"+ids["it"]+"/distribute", map[string]any{"mode": "requests", "reason": "Piano 2026"}, http.StatusOK)
-	if i64(done["distributed_after"]) != 40_000_000 {
-		t.Fatalf("conferma: %v", done)
-	}
-	tr := e.tree(e.fin, period)
-	if i64(tr["Sviluppo"]["allocated_cents"]) != 30_000_000 || i64(tr["Infrastruttura"]["allocated_cents"]) != 10_000_000 || i64(tr["Direzione IT"]["reserve_cents"]) != 0 {
-		t.Fatalf("dopo la conferma: %v", tr)
-	}
-	mv := e.fin.do("GET", "/api/v1/budget/allocations/"+ids["dev"]+"/movements", nil, http.StatusOK)["items"].([]any)
-	if len(mv) != 2 || mv[1].(map[string]any)["reason"] != "Piano 2026" || i64(mv[1].(map[string]any)["amount_cents"]) != 15_000_000 {
-		t.Fatalf("movimenti della ripartizione: %v", mv)
-	}
-	// Un destinatario nuovo (unità sotto l'area) nasce con la ripartizione; l'uguale divide fra tre.
-	qa := e.admin.do("POST", "/api/v1/org/units", map[string]any{"name": "Qualità", "parent_id": e.it}, http.StatusCreated)["id"].(string)
-	body := map[string]any{"mode": "equal", "targets": []map[string]any{{"allocation_id": ids["dev"]}, {"allocation_id": ids["inf"]}, {"org_unit_id": qa}}}
-	pv = e.area.do("POST", "/api/v1/budget/allocations/"+ids["it"]+"/distribute/preview", body, http.StatusOK)
-	nq := line(pv, "Qualità")
-	if nq["new"] != true || i64(nq["proposed_cents"]) != 13_333_333 || i64(line(pv, "Sviluppo")["proposed_cents"]) != 13_333_334 {
-		t.Fatalf("destinatario nuovo: %v", pv)
-	}
-	e.area.do("POST", "/api/v1/budget/allocations/"+ids["it"]+"/distribute", body, http.StatusOK)
-	if n := e.tree(e.area, period)["Qualità"]; n == nil || i64(n["allocated_cents"]) != 13_333_333 {
-		t.Fatalf("nodo creato dalla ripartizione: %v", n)
-	}
-	// Un'unità fuori dall'area non è un destinatario ammesso.
-	e.area.do("POST", "/api/v1/budget/allocations/"+ids["it"]+"/distribute", map[string]any{"mode": "equal", "total_cents": 1,
-		"targets": []map[string]any{{"org_unit_id": e.marketing}}}, http.StatusUnprocessableEntity)
 }
 
 // ---------------------------------------------------------------------
@@ -394,31 +295,37 @@ func TestBudgetTransfers(t *testing.T) {
 	if r["status"] != "approved" || r["approval_kind"] != "none" || amount("Sviluppo") != 13_000_000 || amount("Infrastruttura") != 12_000_000 {
 		t.Fatalf("trasferimento libero: %v", r)
 	}
-	// Senza motivazione, oltre la disponibilità, verso sé stesso, chi non li vede: no.
-	e.area.do("POST", "/api/v1/budget/transfers", map[string]any{"from_allocation_id": ids["dev"], "to_allocation_id": ids["inf"], "amount_cents": 1}, http.StatusUnprocessableEntity)
+	// Oltre la disponibilità, verso sé stesso, chi non li vede: no.
 	tr(e.area, "dev", "inf", 99_000_000, http.StatusUnprocessableEntity)
 	tr(e.area, "dev", "dev", 1, http.StatusUnprocessableEntity)
 	tr(e.mk, "dev", "inf", 1, http.StatusUnprocessableEntity)
 	tr(e.team, "dev", "inf", 1, http.StatusUnprocessableEntity)
 	tr(e.infra, "inf", "dev", 1, http.StatusUnprocessableEntity) // Infrastruttura non vede Sviluppo
 
-	// Chiesto dalla finanza: lo approva il responsabile del nodo comune più vicino (Direzione IT).
-	r = tr(e.fin, "dev", "inf", 1_000_000, http.StatusCreated)
-	if r["status"] != "pending" || r["approval_kind"] != "manager" || r["approver_member_id"] != e.area.member || r["approval_request_id"] == nil || amount("Sviluppo") != 13_000_000 {
-		t.Fatalf("trasferimento da approvare: %v", r)
+	// Chiesto dalla finanza: senza una soglia vale subito, anche senza motivo, e chi guida l'area che cede lo viene a sapere.
+	r = e.fin.do("POST", "/api/v1/budget/transfers", map[string]any{"from_allocation_id": ids["dev"], "to_allocation_id": ids["inf"], "amount_cents": 1_000_000}, http.StatusCreated)
+	if r["status"] != "approved" || r["approval_kind"] != "none" {
+		t.Fatalf("trasferimento della finanza: %v", r)
 	}
-	e.decideInbox(e.area, "Trasferimento di stanziamento", "approved")
+	if !strings.Contains(fmt.Sprint(e.dev.do("GET", "/api/v1/notifications", nil, http.StatusOK)), "transfer_done") {
+		t.Fatal("chi guida l'area che cede riceve un avviso")
+	}
 	if amount("Sviluppo") != 12_000_000 || amount("Infrastruttura") != 13_000_000 {
 		t.Fatalf("dopo l'approvazione: %d %d", amount("Sviluppo"), amount("Infrastruttura"))
 	}
 	mv := e.fin.do("GET", "/api/v1/budget/allocations/"+ids["dev"]+"/movements", nil, http.StatusOK)["items"].([]any)
 	last := mv[len(mv)-1].(map[string]any)
-	if last["kind"] != "transfer" || i64(last["amount_cents"]) != -1_000_000 || last["approval_request_id"] == nil || last["transfer_id"] == nil {
+	if last["kind"] != "transfer" || i64(last["amount_cents"]) != -1_000_000 || last["transfer_id"] == nil {
 		t.Fatalf("movimento del trasferimento: %v", last)
 	}
-	// Respinto: nessun movimento.
-	tr(e.fin, "dev", "inf", 500_000, http.StatusCreated)
-	e.decideInbox(e.area, "Trasferimento di stanziamento", "rejected")
+	// Respinto: nessun movimento. Sopra la soglia, se decide la finanza, serve il motivo e il sì di un'altra persona.
+	e.fin.do("PUT", "/api/v1/budget/settings", map[string]any{"transfer_threshold_cents": 100_000, "transfer_body_kind": "finance"}, http.StatusOK)
+	e.fin.do("POST", "/api/v1/budget/transfers", map[string]any{"from_allocation_id": ids["dev"], "to_allocation_id": ids["inf"], "amount_cents": 500_000}, http.StatusUnprocessableEntity)
+	if r = tr(e.fin, "dev", "inf", 500_000, http.StatusCreated); r["status"] != "pending" || r["approval_kind"] != "manager" {
+		t.Fatalf("sopra soglia decide la finanza: %v", r)
+	}
+	e.decideInbox(e.admin, "Spostamento di budget", "rejected")
+	e.fin.do("PUT", "/api/v1/budget/settings", map[string]any{"clear_threshold": true, "transfer_body_kind": "investment_committee"}, http.StatusOK)
 	if amount("Sviluppo") != 12_000_000 {
 		t.Fatal("un trasferimento respinto non sposta nulla")
 	}
@@ -446,7 +353,7 @@ func TestBudgetTransfers(t *testing.T) {
 	if r["status"] != "pending" || r["approval_kind"] != "body" || amount("Sviluppo") != 11_000_000 {
 		t.Fatalf("sopra soglia: %v", r)
 	}
-	e.decideInbox(e.admin, "Trasferimento di stanziamento", "approved")
+	e.decideInbox(e.admin, "Spostamento di budget", "approved")
 	if amount("Sviluppo") != 14_000_000 || amount("Infrastruttura") != 10_000_000 {
 		t.Fatalf("dopo l'organo: %d %d", amount("Sviluppo"), amount("Infrastruttura"))
 	}

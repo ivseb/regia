@@ -74,6 +74,37 @@ func BudgetAsks(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Item, err
 	return out, nil
 }
 
+// BudgetWork: il budget della propria area da dividere, poi i budget da preparare che altri aspettano.
+func BudgetWork(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Item, error) {
+	areas, err := AreaBudgets(ctx, tx, actor)
+	if err != nil {
+		return nil, err
+	}
+	asks, err := BudgetAsks(ctx, tx, actor)
+	return append(areas, asks...), err
+}
+
+// AreaBudgetKind: la voce di «Da fare» per chi ha ricevuto il budget di un'area e può dividerlo tra le unità sotto.
+const AreaBudgetKind = "area_budget"
+
+// AreaBudgets: i budget ricevuti dall'attore come responsabile di un'area e non ancora divisi. L'ID è quello dell'avviso:
+// chi non vuole dividere lo segna come letto e la voce se ne va.
+func AreaBudgets(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Item, error) {
+	if actor.MemberID == "" {
+		return nil, nil
+	}
+	rows, err := todosql.New(tx).AreaBudgets(ctx, todosql.AreaBudgetsParams{MemberID: actor.MemberID, Kind: notify.KindBudget, Event: notify.AreaAssignedEvent})
+	if err != nil {
+		return nil, err
+	}
+	var out []Item
+	for _, r := range rows {
+		at, amount := r.CreatedAt, r.AmountCents
+		out = append(out, Item{Kind: AreaBudgetKind, ID: r.ID, Title: r.Unit, Context: r.Period, ContextID: r.PeriodID, Amount: &amount, Since: &at})
+	}
+	return out, nil
+}
+
 // BudgetAskNote decide se «Budget da preparare» resta in «Da fare» e con quale nota, secondo come
 // si è chiusa l'ultima richiesta di approvazione del budget in bozza: respinto non è più da
 // preparare (la decisione c'è stata), rinviato resta e lo dice, ritirato o mai inviato resta

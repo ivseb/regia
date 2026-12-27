@@ -185,6 +185,26 @@ func costWorkbook(t *testing.T) []byte {
 	return b.Bytes()
 }
 
+// sameFreeInAreas controlla che il libero delle aree sia quello del quadro anche con lavori senza area: una spesa senza
+// budget, un budget approvato senza area e uno in approvazione.
+func (e *orderEnv) sameFreeInAreas(loose string) {
+	e.t.Helper()
+	b := e.newBudget(loose, e.categories()["CONS"], 2_000_000, nil)
+	if _, err := e.d.Owner.Exec(context.Background(), `update budgets set status = 'submitted' where id = $1`, b["id"]); err != nil {
+		e.t.Fatal(err)
+	}
+	period := e.periods(e.fy)[0]["id"].(string)
+	free := i64(e.fin.do("GET", "/api/v1/finance/works?fiscal_year="+e.fy, nil, http.StatusOK)["free_cents"])
+	for label, n := range e.tree(e.fin, period) {
+		if n["kind"] != "root" {
+			continue
+		}
+		if got := i64(n["residual_cents"]) - i64(n["pending_cents"]); got != free || free != 100_000_000-36_000_000 {
+			e.t.Fatalf("libero nelle aree %d, nel quadro %d (%s: %v)", got, free, label, n)
+		}
+	}
+}
+
 // Il quadro dell'esercizio: una riga per lavoro (richiesta e progetto insieme), chi è oltre il budget davanti, e ciò che
 // resta libero al netto di speso, ordinato, approvato da spendere e in approvazione.
 func TestYearMoneyByWork(t *testing.T) {
@@ -216,6 +236,7 @@ func TestYearMoneyByWork(t *testing.T) {
 	if i64(y["to_spend_cents"]) != 10_000_000 || i64(y["free_cents"]) != i64(y["envelope_cents"])-34_000_000 {
 		t.Fatalf("il quadro: %v", y)
 	}
+	e.sameFreeInAreas(loose)
 	empty, _ := e.request("Senza soldi")
 	one := e.fin.do("GET", "/api/v1/finance/works?fiscal_year="+e.fy+"&element="+empty, nil, http.StatusOK)["works"].([]any)
 	if len(one) != 1 || one[0].(map[string]any)["element_key"] != empty || i64(one[0].(map[string]any)["approved_cents"]) != 0 {

@@ -1,10 +1,12 @@
 package finance
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -225,7 +227,7 @@ func (s *Service) ReturnUnused(ctx context.Context, tx pgx.Tx, a engine.Actor, e
 				continue
 			}
 			if err := s.addMove(ctx, tx, a, periods[l.AllocationID], move{alloc: l.AllocationID, counterpart: l.ParentID, kind: MoveReturn,
-				amount: -l.ReturnCents, batch: res.BatchID, reason: firstNonEmpty(reason, "Restituzione del budget non impegnato")}); err != nil {
+				amount: -l.ReturnCents, batch: res.BatchID, reason: cmp.Or(strings.TrimSpace(reason), "Restituzione del budget non impegnato")}); err != nil {
 				return err
 			}
 			touched = append(touched, l.AllocationID, l.ParentID)

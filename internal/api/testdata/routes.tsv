@@ -999,8 +999,7 @@ POST /api/v1/auth/oauth/requests/{id}	core	personal	account
 POST /api/v1/auth/password-reset/{token}	core	s.resetPassword	one-time-token
 POST /api/v1/auth/setup	core	s.initialSetup	setup-code
 POST /api/v1/budget/allocations	core	inTenant	tenant-actor
-POST /api/v1/budget/allocations/{id}/distribute	core	inTenant	tenant-actor
-POST /api/v1/budget/allocations/{id}/distribute/preview	core	inTenant	tenant-actor
+POST /api/v1/budget/allocations/{id}/ask	core	inTenant	tenant-actor
 POST /api/v1/budget/fiscal-years/{id}/periods	core	inTenant	tenant-actor
 POST /api/v1/budget/periods/{id}/close	core	inTenant	tenant-actor
 POST /api/v1/budget/periods/{id}/open	core	inTenant	tenant-actor
@@ -1596,6 +1595,7 @@ PUT /api/v1/architecture/diagrams/{id}	architecture	inTenant	tenant-actor
 PUT /api/v1/architecture/settings	architecture	inTenant	tenant-actor
 PUT /api/v1/automation/settings	core	pa	tenant-actor
 PUT /api/v1/budget/allocations/{id}/amount	core	inTenant	tenant-actor
+PUT /api/v1/budget/periods/{id}/areas	core	inTenant	tenant-actor
 PUT /api/v1/budget/settings	core	inTenant	tenant-actor
 PUT /api/v1/calendars/{id}	core	inTenant	tenant-actor
 PUT /api/v1/change-blackouts/{id}	devsecops	inTenant	tenant-actor

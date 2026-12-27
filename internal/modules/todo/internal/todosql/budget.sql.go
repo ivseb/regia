@@ -10,6 +10,65 @@ import (
 	"time"
 )
 
+const areaBudgets = `-- name: AreaBudgets :many
+select distinct on (a.id) n.id::text as id, u.name as unit, p.id::text as period_id, p.name as period, n.created_at,
+	coalesce((select sum(v.amount_cents) from budget_movements v where v.allocation_id = a.id), 0)::bigint as amount_cents
+from notifications n
+join budget_allocations a on a.tenant_id = n.tenant_id and a.id = (n.payload->>'node_id')::uuid and not a.archived
+join budget_periods p on p.tenant_id = a.tenant_id and p.id = a.period_id and p.status = 'open'
+join org_units u on u.tenant_id = a.tenant_id and u.id = a.org_unit_id and u.manager_id = n.member_id
+where n.member_id = $1 and n.kind = $2 and n.payload->>'event' = $3::text and n.read_at is null
+	and exists (select 1 from org_units c where c.tenant_id = u.tenant_id and c.parent_id = u.id and not c.archived)
+	and not exists (select 1 from budget_allocations c join budget_movements v on v.tenant_id = c.tenant_id and v.allocation_id = c.id
+		where c.parent_id = a.id and c.kind = 'unit' and not c.archived)
+order by a.id, n.created_at desc
+limit 50
+`
+
+type AreaBudgetsParams struct {
+	MemberID string
+	Kind     string
+	Event    string
+}
+
+type AreaBudgetsRow struct {
+	ID          string
+	Unit        string
+	PeriodID    string
+	Period      string
+	CreatedAt   time.Time
+	AmountCents int64
+}
+
+// Il budget ricevuto da chi guida un'area con altre unità sotto, finché non lo divide o non segna l'avviso come letto
+// (può anche non dividerlo). Un'area senza unità sotto non ha niente da fare: le basta l'avviso.
+func (q *Queries) AreaBudgets(ctx context.Context, arg AreaBudgetsParams) ([]AreaBudgetsRow, error) {
+	rows, err := q.db.Query(ctx, areaBudgets, arg.MemberID, arg.Kind, arg.Event)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AreaBudgetsRow{}
+	for rows.Next() {
+		var i AreaBudgetsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Unit,
+			&i.PeriodID,
+			&i.Period,
+			&i.CreatedAt,
+			&i.AmountCents,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const budgetAskedRecently = `-- name: BudgetAskedRecently :one
 select exists (select 1 from notifications where element_id = $1::uuid and kind = $2
 	and payload->>'event' = $3::text and created_at > now() - make_interval(secs => $4::float8))::boolean as asked

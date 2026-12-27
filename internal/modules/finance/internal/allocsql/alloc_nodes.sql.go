@@ -10,6 +10,48 @@ import (
 	"time"
 )
 
+const allocationManagers = `-- name: AllocationManagers :many
+select a.id::text as id, u.name as unit, coalesce(m.id::text, '')::text as member_id, coalesce(m.display_name, '')::text as member
+from budget_allocations a
+join org_units u on u.tenant_id = a.tenant_id and u.id = a.org_unit_id
+left join members m on m.tenant_id = u.tenant_id and m.id = u.manager_id and m.status = 'active'
+where a.id = any($1::uuid[])
+order by array_position($1::uuid[], a.id)
+`
+
+type AllocationManagersRow struct {
+	ID       string
+	Unit     string
+	MemberID string
+	Member   string
+}
+
+// Chi guida le unità di un gruppo di nodi, per avvisarlo del budget ricevuto.
+func (q *Queries) AllocationManagers(ctx context.Context, ids []string) ([]AllocationManagersRow, error) {
+	rows, err := q.db.Query(ctx, allocationManagers, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AllocationManagersRow{}
+	for rows.Next() {
+		var i AllocationManagersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Unit,
+			&i.MemberID,
+			&i.Member,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const allocationPeriodID = `-- name: AllocationPeriodID :one
 select period_id from budget_allocations where id::text = $1
 `
@@ -368,6 +410,36 @@ func (q *Queries) NodePendingBudgets(ctx context.Context, arg NodePendingBudgets
 	for rows.Next() {
 		var i NodePendingBudgetsRow
 		if err := rows.Scan(&i.AllocationID, &i.PendingCents); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const orgUnitParents = `-- name: OrgUnitParents :many
+select id::text as id, coalesce(parent_id::text, '')::text as parent_id from org_units where not archived
+`
+
+type OrgUnitParentsRow struct {
+	ID       string
+	ParentID string
+}
+
+// Le unità dell'organigramma con quella che hanno sopra: serve a sapere sotto quale area va una nuova.
+func (q *Queries) OrgUnitParents(ctx context.Context) ([]OrgUnitParentsRow, error) {
+	rows, err := q.db.Query(ctx, orgUnitParents)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OrgUnitParentsRow{}
+	for rows.Next() {
+		var i OrgUnitParentsRow
+		if err := rows.Scan(&i.ID, &i.ParentID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

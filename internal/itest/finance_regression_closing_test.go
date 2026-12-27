@@ -62,6 +62,17 @@ var financeRegressionClosingCases = []financeRegressionCase{
 				}
 			}}
 	}},
+	{route: "PUT /api/v1/budget/periods/{id}/areas", prepare: func(f *financeRegressionEnv) financeRegressionCall {
+		fy, p := f.year()
+		id := p["id"].(string)
+		return financeRegressionCall{method: "PUT", path: "/api/v1/budget/periods/" + id + "/areas", body: map[string]any{"envelope_cents": 70_000_000},
+			status: http.StatusOK, denied: financeRegressionNoPeriodWrite(),
+			verify: func() {
+				if got := f.allocatedIn(id, "Plafond"); got != 70_000_000 {
+					f.t.Fatalf("budget dell'anno %s: %d", fy, got)
+				}
+			}}
+	}},
 	{route: "POST /api/v1/budget/periods/{id}/start-closing", prepare: func(f *financeRegressionEnv) financeRegressionCall {
 		fy, p := f.openYear()
 		id := p["id"].(string)

@@ -16,7 +16,7 @@ Schema in `migrations/0000_baseline.sql`; query in `internal/modules/finance/int
 ## Flussi principali
 
 - **Budget di una richiesta e approvazione:** `internal/api/finance/finance.go` (`createBudget`, `saveBudgetLines`, `submitBudget`), `internal/modules/finance/budget.go`, `chain.go` (catena unica con la richiesta), `approved_amount.go`.
-- **Budget gerarchico e chiusura del periodo:** `internal/api/finance/budget.go`, `internal/modules/finance/alloc.go`, `closing.go` (ripartizione e chiusura), `refund.go`.
+- **Budget gerarchico e chiusura del periodo:** `internal/api/finance/budget.go`, `internal/modules/finance/alloc.go`, `areas.go` (divisione dell'anno), `alloc_transfers.go` e `alloc_ask.go` (spostamenti e richieste di altri soldi), `closing.go` (chiusura), `refund.go`.
 - **Costi, ore e import CSV:** `internal/api/finance/finance.go` (`createCost`, `createWorkLog`, `previewImport`, `confirmImport`), `internal/modules/finance/costs.go`, `importcsv.go`, `import_hours.go`.
 - **Totali, sforamenti ed earned value:** `internal/api/finance/finance.go` (`/ev`), `internal/modules/finance/totals.go`, `overrun.go`, `ev.go`.
 
@@ -51,5 +51,5 @@ Lavori misurati con `telemetry.Job`: `earned_value` e `budget_alerts` compaiono 
 ## Prove
 
 - Unitarie: `go test ./internal/modules/finance/...`
-- D'integrazione: `go test -tags devtools -run '^(TestFinance|TestBudgetOrganization|TestBudgetCommitment|TestBudgetRipartisci|TestBudgetClosure|TestBudgetEndOfPeriodAlerts|TestBudgetTransfers|TestBudgetApprovesLowerAmount|TestChainDefaultTogether|TestBudgetCeilingFiscalYear|TestBudgetATranche|TestFundingSources|TestImportOre)$' ./internal/itest`
+- D'integrazione: `go test -tags devtools -run '^(TestFinance|TestBudgetOrganization|TestBudgetCommitment|TestAreasDraftAssignAndDivide|TestAreasKeepThresholdOnceAssigned|TestAskMoreMoneyGoesUp|TestBudgetClosure|TestBudgetEndOfPeriodAlerts|TestBudgetTransfers|TestBudgetApprovesLowerAmount|TestChainDefaultTogether|TestBudgetCeilingFiscalYear|TestBudgetATranche|TestFundingSources|TestImportOre)$' ./internal/itest`
 - Dal browser: `web/e2e/governance/budget-*.spec.ts` (per esempio `budget-tree.spec.ts`, `budget-chain.spec.ts`) e `web/e2e/governance/admin-budget.spec.ts`.

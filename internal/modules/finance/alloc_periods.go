@@ -80,7 +80,7 @@ type BudgetSettingsInput struct {
 var (
 	granularities = map[string]bool{"year": true, "semester": true, "quarter": true, "month": true}
 	endPolicies   = map[string]bool{"return": true, "carry": true, "lapse": true}
-	bodyKinds     = map[string]bool{"investment_committee": true, "steering": true, "architecture_board": true, "cab": true, "other": true}
+	bodyKinds     = map[string]bool{"investment_committee": true, "steering": true, "architecture_board": true, "cab": true, "other": true, decidedByFinance: true}
 )
 
 // UpdateBudgetSettings salva le regole del budget; serve il permesso di scrittura sulla finanza. Restituisce le regole aggiornate.

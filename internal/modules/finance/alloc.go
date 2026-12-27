@@ -341,6 +341,9 @@ func (s *Service) Tree(ctx context.Context, tx pgx.Tx, a engine.Actor, periodID 
 	if err != nil {
 		return nil, err
 	}
+	if p.Status == "planning" && !a.Has("finance.read") {
+		return []*Node{}, nil // finché non è assegnata alle aree, la divisione è una bozza della finanza
+	}
 	nodes, err := s.loadNodes(ctx, tx, periodID)
 	if err != nil {
 		return nil, err
@@ -362,21 +365,13 @@ func (s *Service) Tree(ctx context.Context, tx pgx.Tx, a engine.Actor, periodID 
 	if err := s.attachBudgets(ctx, tx, p, ordered); err != nil {
 		return nil, err
 	}
-	// I budget approvati senza area non stanno in nessun nodo ma pesano sul plafond: la radice li conta come impegnati,
-	// così residuo dell'albero e residuo di «Finanza» sono lo stesso numero per chiunque veda l'albero (è un aggregato).
-	{
-		if un, err := s.unassignedInPeriod(ctx, tx, p.FiscalYearID, p.start, p.end); err != nil {
-			return nil, err
-		} else if un != 0 {
-			for _, n := range ordered {
-				if n.Kind == "root" {
-					n.ApprovedCents += un
-					n.CommittedCents += un
-					n.ForecastCents += un
-					n.ResidualCents -= un
-					n.ReserveCents -= un
-				}
+	for _, n := range ordered {
+		if n.Kind == "root" {
+			out, err := s.outsideAreas(ctx, tx, p, n)
+			if err != nil {
+				return nil, err
 			}
+			n.addOutside(out)
 		}
 	}
 	for _, n := range ordered {

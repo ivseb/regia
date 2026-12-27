@@ -7,7 +7,6 @@ package budgetsql
 
 import (
 	"context"
-	"time"
 )
 
 const ceilingInputs = `-- name: CeilingInputs :one
@@ -88,30 +87,6 @@ func (q *Queries) UnassignedBudgets(ctx context.Context, fiscalYearID string) ([
 		return nil, err
 	}
 	return items, nil
-}
-
-const unassignedInPeriod = `-- name: UnassignedInPeriod :one
-select coalesce(sum((l.amount_cents
-      + coalesce((select sum(t.amount_cents) from budget_transfers t where t.to_line_id = l.id and t.status = 'approved'), 0)
-      - coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'approved'), 0))), 0)::bigint as cents
-from budgets b
-join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
-where b.fiscal_year_id::text = $1::text and b.status = 'approved' and b.kind <> 'forecast' and b.allocation_id is null
-  and (l.period is null or (l.period >= date_trunc('month', $2::date)::date and l.period <= $3::date))
-`
-
-type UnassignedInPeriodParams struct {
-	FiscalYearID string
-	PeriodStart  time.Time
-	PeriodEnd    time.Time
-}
-
-// Quota, nei mesi del periodo, dei budget approvati senza nodo (stesso filtro delle righe dell'albero).
-func (q *Queries) UnassignedInPeriod(ctx context.Context, arg UnassignedInPeriodParams) (int64, error) {
-	row := q.db.QueryRow(ctx, unassignedInPeriod, arg.FiscalYearID, arg.PeriodStart, arg.PeriodEnd)
-	var cents int64
-	err := row.Scan(&cents)
-	return cents, err
 }
 
 const yearEnvelope = `-- name: YearEnvelope :one

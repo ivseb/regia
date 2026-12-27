@@ -77,8 +77,8 @@ func (s *Server) collectSections(ctx context.Context, tx pgx.Tx, off map[string]
 	c := &out.Counts
 	for _, sec := range []section{
 		{!off["demand"], func() ([]todoItem, error) {
-			// Prima i budget da preparare che altri aspettano (todo_budget.go), poi le richieste da far avanzare.
-			asks, err := todo.BudgetAsks(ctx, tx, actor)
+			// Prima il budget della propria area da dividere e i budget da preparare che altri aspettano (todo_budget.go), poi le richieste da far avanzare.
+			asks, err := todo.BudgetWork(ctx, tx, actor)
 			if err != nil {
 				return nil, err
 			}

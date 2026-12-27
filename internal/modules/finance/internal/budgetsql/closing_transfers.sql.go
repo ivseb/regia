@@ -205,6 +205,35 @@ func (q *Queries) ListAllocationTransfers(ctx context.Context, arg ListAllocatio
 	return items, nil
 }
 
+const membersWithPermission = `-- name: MembersWithPermission :many
+select distinct m.id::text from members m
+where m.status = 'active' and exists (
+	select 1 from role_assignments ra join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id
+	where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null
+	  and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id) and $1::text = any(ro.permissions))
+`
+
+// Chi può decidere una richiesta di altri soldi rivolta alla finanza: chi ha il permesso di suo o con un gruppo.
+func (q *Queries) MembersWithPermission(ctx context.Context, permission string) ([]string, error) {
+	rows, err := q.db.Query(ctx, membersWithPermission, permission)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var m_id string
+		if err := rows.Scan(&m_id); err != nil {
+			return nil, err
+		}
+		items = append(items, m_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const pendingAllocationOutflow = `-- name: PendingAllocationOutflow :one
 select coalesce(sum(amount_cents), 0)::bigint from allocation_transfers where from_allocation_id = $1 and status = 'pending'
 `

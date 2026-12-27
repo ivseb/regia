@@ -272,6 +272,8 @@ func (m *Mailer) itemLink(it Item) string {
 		return m.baseURL + TimesheetLink(mem, wk)
 	case m.baseURL != "" && it.Kind == KindApproval:
 		return m.baseURL + "/budget" // un trasferimento tra due aree: si decide lì
+	case m.baseURL != "" && it.Kind == KindBudget && it.Payload["event"] == AreaAssignedEvent:
+		return m.baseURL + "/budget"
 	case m.baseURL != "" && it.Kind == KindProgram:
 		return m.baseURL + "/portal/programs"
 	case m.baseURL != "" && it.Kind == KindAccess:

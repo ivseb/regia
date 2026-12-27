@@ -80,10 +80,10 @@ func TestTransferThresholdCannotBeBypassed(t *testing.T) {
 	e.openPeriods(e.periods(e.fy))
 	e.fin.do("PUT", "/api/v1/budget/settings", map[string]any{"transfer_threshold_cents": 1_000_000}, http.StatusOK)
 	e.amountError(ids["mkt"], 15_000_000, "over_threshold")
-	r := e.fin.doRaw("POST", "/api/v1/budget/allocations/"+ids["it"]+"/distribute", map[string]any{"mode": "percent",
-		"targets": []map[string]any{{"allocation_id": ids["dev"], "percent": 10}, {"allocation_id": ids["inf"], "percent": 60}}})
+	r := e.fin.doRaw("PUT", "/api/v1/budget/periods/"+period+"/areas", map[string]any{"areas": []map[string]any{
+		{"allocation_id": ids["dev"], "amount_cents": 4_000_000}, {"allocation_id": ids["inf"], "amount_cents": 24_000_000}}})
 	if r.status != http.StatusUnprocessableEntity || !strings.Contains(r.body, "over_threshold") {
-		t.Fatalf("la ripartizione aggira la soglia: %d %s", r.status, r.body)
+		t.Fatalf("la divisione tra le aree aggira la soglia: %d %s", r.status, r.body)
 	}
 	e.fin.do("PUT", "/api/v1/budget/allocations/"+ids["mkt"]+"/amount", map[string]any{"amount_cents": 19_000_000}, http.StatusOK)
 	// Dai non assegnati a un'area e ritorno, sotto soglia: vale subito.

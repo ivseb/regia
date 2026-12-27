@@ -96,6 +96,12 @@ func (e *budgetEnv) returnPair(title string, period, devNode string) (reqKey, re
 	return
 }
 
+// approveTransfersAbove: sopra l'importo gli spostamenti tra aree li decide il comitato investimenti.
+func (e *budgetEnv) approveTransfersAbove(cents int64) {
+	e.t.Helper()
+	e.fin.do("PUT", "/api/v1/budget/settings", map[string]any{"transfer_threshold_cents": cents, "transfer_body_kind": "investment_committee"}, http.StatusOK)
+}
+
 // decideInbox decide il primo passo in attesa il cui stage è quello indicato.
 func (e *budgetEnv) decideInbox(u *user, stage, decision string) {
 	e.t.Helper()

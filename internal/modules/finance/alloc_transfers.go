@@ -3,6 +3,7 @@ package finance
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -148,13 +149,10 @@ func transferPeriod(ctx context.Context, q *budgetsql.Queries, in AllocTransferI
 }
 
 // CreateAllocTransfer chiede il trasferimento di un importo da un nodo a un altro dello stesso
-// periodo. Lo approva il responsabile del nodo comune più vicino (subito, se è chi lo chiede e
-// la ripartizione libera è attiva); sopra la soglia del tenant lo approva l'organo indicato.
+// periodo. Fino alla soglia vale subito se lo chiede la finanza o il responsabile del nodo comune più vicino (con la
+// ripartizione libera attiva), altrimenti lo approva quel responsabile; sopra la soglia decide chi è indicato nelle regole.
 func (s *Service) CreateAllocTransfer(ctx context.Context, tx pgx.Tx, a engine.Actor, in AllocTransferInput) (*AllocTransfer, error) {
 	in.Reason = strings.TrimSpace(in.Reason)
-	if in.Reason == "" {
-		return nil, engine.Required("reason", "serve una motivazione")
-	}
 	if in.AmountCents <= 0 {
 		return nil, engine.InvalidCode("validation.finance.amount_not_positive", "amount_cents", "l'importo deve essere positivo")
 	}
@@ -180,6 +178,9 @@ func (s *Service) CreateAllocTransfer(ctx context.Context, tx pgx.Tx, a engine.A
 	if err != nil {
 		return nil, err
 	}
+	if rule != nil && in.Reason == "" {
+		return nil, engine.Required("reason", "serve una motivazione") // la legge chi decide
+	}
 	if err := q.InsertAllocationTransfer(ctx, budgetsql.InsertAllocationTransferParams{ID: id, PeriodID: periodID, FromAllocationID: from.ID, ToAllocationID: to.ID,
 		AmountCents: in.AmountCents, Reason: in.Reason, ApprovalKind: kind, ApproverMemberID: sqlval.OptionalString(approver), CreatedBy: sqlval.OptionalString(a.MemberID)}); err != nil {
 		return nil, err
@@ -190,7 +191,7 @@ func (s *Service) CreateAllocTransfer(ctx context.Context, tx pgx.Tx, a engine.A
 		if err != nil {
 			return nil, err
 		}
-		reqID, err := s.ap.OpenSubjectRule(ctx, tx, a, anchor, subjectTrans, "Trasferimento di stanziamento", in.AmountCents, *rule)
+		reqID, err := s.ap.OpenSubjectRule(ctx, tx, a, anchor, subjectTrans, "Spostamento di budget", in.AmountCents, *rule)
 		if err != nil {
 			return nil, err
 		}
@@ -207,7 +208,6 @@ func (s *Service) CreateAllocTransfer(ctx context.Context, tx pgx.Tx, a engine.A
 			return nil, err
 		}
 		if noOwner {
-			// Nessuno ha approvato: il responsabile dell'unità che cede lo viene a sapere.
 			if err := s.notifyTransferDone(ctx, tx, a, from, to, in.AmountCents, in.Reason, ancestors(from, byID)); err != nil {
 				return nil, err
 			}
@@ -273,16 +273,9 @@ func (s *Service) checkTransferNodes(ctx context.Context, tx pgx.Tx, a engine.Ac
 	if (from.Kind == "root" || to.Kind == "root") && !sc.finance {
 		return nil, engine.ErrForbidden
 	}
-	if !sc.finance {
-		managed := false
-		for _, n := range fromChain {
-			if n.OrgUnitID != nil && sc.managed[*n.OrgUnitID] {
-				managed = true
-			}
-		}
-		if !managed {
-			return nil, engine.ErrForbidden
-		}
+	manages := func(n *Node) bool { return n.OrgUnitID != nil && sc.managed[*n.OrgUnitID] }
+	if !sc.finance && !slices.ContainsFunc(fromChain, manages) {
+		return nil, engine.ErrForbidden
 	}
 	pending, err := q.PendingAllocationOutflow(ctx, from.ID)
 	if err != nil {
@@ -290,11 +283,11 @@ func (s *Service) checkTransferNodes(ctx context.Context, tx pgx.Tx, a engine.Ac
 	}
 	avail := min(from.ReserveCents, from.ResidualCents) - pending
 	if from.Kind == "root" {
-		un, err := s.unassignedInPeriod(ctx, tx, p.FiscalYearID, p.start, p.end)
+		out, err := s.outsideAreas(ctx, tx, p, from)
 		if err != nil {
 			return nil, err
 		}
-		avail -= un // i budget approvati senza area pesano su ciò che non è assegnato
+		avail -= out.used + out.pending // i lavori senza area pesano su ciò che non è assegnato
 	}
 	if in.AmountCents > avail {
 		return nil, engine.InvalidParams("validation.finance.transfer_available", "amount_cents", map[string]any{"label": from.Label, "amount": money(max(avail, 0))}, "«%s» ha disponibili %s (riserva e residuo, meno i trasferimenti in attesa)", from.Label, money(max(avail, 0)))
@@ -303,13 +296,22 @@ func (s *Service) checkTransferNodes(ctx context.Context, tx pgx.Tx, a engine.Ac
 }
 
 // transferApprover decide chi approva il trasferimento: l'organo sopra soglia, il responsabile del nodo comune, o nessuno
-// (valso subito); noOwner dice che non c'è alcun responsabile né soglia.
+// (vale subito); noOwner dice che nessuno l'ha approvato e va detto a chi cede.
 func (s *Service) transferApprover(ctx context.Context, tx pgx.Tx, a engine.Actor, sc *actorScope, st BudgetSettings, in AllocTransferInput, lca *Node, byID map[string]*Node) (kind, approver string, rule *approval.Rule, noOwner bool, err error) {
 	kind = "none"
 	switch {
 	case st.TransferThresholdCents != nil && in.AmountCents > *st.TransferThresholdCents:
+		if st.TransferBodyKind == decidedByFinance {
+			who, err := s.financeDeciders(ctx, tx, a)
+			if err != nil {
+				return kind, approver, rule, noOwner, err
+			}
+			return "manager", "", anyOf(who), false, nil
+		}
 		kind = "body"
 		rule = &approval.Rule{Steps: []approval.Step{{Approvers: []approval.Approver{{Body: st.TransferBodyKind}}}}}
+	case sc.finance:
+		noOwner = true // vale subito: chi guida l'area che cede lo viene a sapere
 	default:
 		approver, err = s.approverOf(ctx, tx, lca.chainFrom(byID))
 		if err != nil {
@@ -317,12 +319,9 @@ func (s *Service) transferApprover(ctx context.Context, tx pgx.Tx, a engine.Acto
 		}
 		switch {
 		case approver == "":
-			if !sc.finance {
-				return kind, approver, rule, noOwner, engine.InvalidCode("validation.finance.transfer_no_approver", "approval", "nessun responsabile può approvare il trasferimento: chiedilo alla finanza")
-			}
-			noOwner = st.TransferThresholdCents == nil
+			return kind, approver, rule, noOwner, engine.InvalidCode("validation.finance.transfer_no_approver", "approval", "nessun responsabile può approvare il trasferimento: chiedilo alla finanza")
 		case approver == a.MemberID:
-			if !sc.free && !sc.finance {
+			if !sc.free {
 				return kind, approver, rule, noOwner, engine.InvalidCode("validation.finance.free_allocation_off", "approval", "la ripartizione libera è disattivata: serve l'approvazione della finanza")
 			}
 			approver = ""

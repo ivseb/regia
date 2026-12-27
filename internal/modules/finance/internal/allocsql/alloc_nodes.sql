@@ -80,3 +80,16 @@ order by b.version;
 
 -- name: AllocationPeriodID :one
 select period_id from budget_allocations where id::text = $1;
+
+-- Le unità dell'organigramma con quella che hanno sopra: serve a sapere sotto quale area va una nuova.
+-- name: OrgUnitParents :many
+select id::text as id, coalesce(parent_id::text, '')::text as parent_id from org_units where not archived;
+
+-- Chi guida le unità di un gruppo di nodi, per avvisarlo del budget ricevuto.
+-- name: AllocationManagers :many
+select a.id::text as id, u.name as unit, coalesce(m.id::text, '')::text as member_id, coalesce(m.display_name, '')::text as member
+from budget_allocations a
+join org_units u on u.tenant_id = a.tenant_id and u.id = a.org_unit_id
+left join members m on m.tenant_id = u.tenant_id and m.id = u.manager_id and m.status = 'active'
+where a.id = any(sqlc.arg(ids)::uuid[])
+order by array_position(sqlc.arg(ids)::uuid[], a.id);

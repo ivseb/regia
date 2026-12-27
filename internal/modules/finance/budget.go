@@ -438,3 +438,10 @@ func money(c int64) string {
 	}
 	return out
 }
+
+func blankNil(p *string) *string {
+	if p == nil || *p == "" {
+		return nil
+	}
+	return p
+}
