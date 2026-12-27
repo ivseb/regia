@@ -612,6 +612,7 @@ GET /api/v1/portal/requests/{ref}/clarifications	demand	inTenant	tenant-actor
 GET /api/v1/portal/requests/{ref}/return	demand	inTenant	tenant-actor
 GET /api/v1/portal/settings	demand	inTenant	tenant-actor
 GET /api/v1/portal/similar	demand	inTenant	tenant-actor
+GET /api/v1/portfolio/areas	demand	inTenant+internalOnly	tenant-internal
 GET /api/v1/portfolio/checkpoints	demand	inTenant	tenant-actor
 GET /api/v1/portfolio/control-room	demand	inTenant	tenant-actor
 GET /api/v1/portfolio/meetings/{id}/pack	demand	inTenant	tenant-actor
