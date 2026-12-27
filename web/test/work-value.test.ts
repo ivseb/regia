@@ -39,6 +39,14 @@ test("final cost is told only when it can be computed", () => {
   assert.equal(view(snap(50, 600, 500, 600, 1200))?.extra, 100);
 });
 
+test("final cost is never below what the work has already spent and ordered", () => {
+  const latest = snap(50, 600, 500, 600, 1200);
+  const v = valueView({ bac_cents: 1000, plan_start: "2026-01-01", latest }, 1500);
+  assert.deepEqual(v?.end, { total: 1500, over: 500 });
+  assert.equal(v?.spent, 600);
+  assert.equal(v?.month, "2026-12-31");
+});
+
 test("percent reads comma, dot and sign; refuses text and values over 100", () => {
   assert.equal(parsePercent("42,5 %"), 42.5);
   assert.equal(parsePercent("0"), 0);

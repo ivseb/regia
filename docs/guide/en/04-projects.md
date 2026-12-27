@@ -100,7 +100,7 @@ Davide has to turn the decision into a plan: phases, milestones, one work packag
 
 ### The work against the plan and the money
 
-- Who: whoever runs the project, or Finance. Where: the project → **Overview** → **More details** → **Budget and costs**.
+- Who: whoever runs the project, or Finance. Where: the project → **Overview** → **Budget and costs**.
 - With an approved budget, **Follow progress** appears. From then on Regia tells every month how much work is done compared with the plan, whether it cost more or less than it is worth in the budget, and what it will cost in the end at this pace.
 - **Change** sets how the work done is measured: from the plan activities, or with a percentage written by hand.
 - **Chart and months** holds the values of each month and the earned value indexes (CPI and SPI), for those who use them.

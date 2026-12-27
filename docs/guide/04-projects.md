@@ -100,7 +100,7 @@ Davide deve trasformare la decisione in un piano: fasi, milestone, un work packa
 
 ### Il lavoro rispetto al piano e ai soldi
 
-- Chi: chi guida il progetto o la Finanza. Dove: il progetto → **Panoramica** → **Altri dettagli** → **Budget e costi**.
+- Chi: chi guida il progetto o la Finanza. Dove: il progetto → **Panoramica** → **Budget e costi**.
 - Con un budget approvato compare **Segui l'andamento**. Da lì Regia dice ogni mese quanto lavoro è fatto rispetto al piano, se è costato più o meno di quanto vale nel budget e quanto costerà alla fine di questo passo.
 - Con **Cambia** si sceglie come si misura il lavoro fatto: dalle attività del piano, oppure con una percentuale scritta a mano.
 - In **Grafico e mesi** ci sono i valori di ogni mese e gli indici dell'earned value (CPI e SPI), per chi li usa.

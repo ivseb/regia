@@ -9,7 +9,6 @@ import {
   expectNoHorizontalScroll,
   login,
   newRequest,
-  openSection,
   uniq,
   wholeCompany,
 } from "../fixtures";
@@ -122,7 +121,6 @@ test("richiesta approvata: il progetto, la Panoramica e i work package agili", a
 
   // Chiuderlo non chiude la richiesta, che va avanti con il primo progetto, e lo dice prima di confermare.
   await nato.last().getByRole("link", { name: "Apri il progetto" }).click();
-  await openSection(page, "Altri dettagli");
   await page.getByTestId("ritorno-chiudi").click();
   const close = page.getByTestId("restituzione-form");
   await expect(close).toContainText(`La richiesta resta aperta, perché ha altri progetti in corso: ${key}.`);

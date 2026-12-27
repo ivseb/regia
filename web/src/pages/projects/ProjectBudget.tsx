@@ -70,7 +70,14 @@ export function ProjectBudget({ data, refKey }: { data: Overview; refKey: string
         </ul>
       )}
       {own && <BudgetSheet refKey={refKey} project />}
-      {b && <WorkValue refKey={refKey} cur={b.currency} planned={data.numbers.by_mode.length > 0} />}
+      {b && (
+        <WorkValue
+          refKey={refKey}
+          cur={b.currency}
+          used={b.spent_cents + b.committed_cents}
+          planned={data.numbers.by_mode.length > 0}
+        />
+      )}
     </section>
   );
 }

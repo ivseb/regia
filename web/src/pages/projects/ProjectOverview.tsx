@@ -79,10 +79,8 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
     emptyBlocks.roles && t("projects.overview.roles"),
     emptyBlocks.byMode && t("projects.overview.byMode"),
   ].filter(Boolean) as string[];
-  // Quante cose contiene «Altri dettagli»: programma, budget, scadenza e richieste, status report, modi di consegna.
-  // Senza piano restano programma e budget.
-  const moreCount =
-    (q.data.project.program ? 1 : 0) + (n.budget_visible ? 1 : 0) + (empty ? 0 : 3 + (emptyBlocks.byMode ? 0 : 1));
+  // Quante cose contiene «Altri dettagli»: programma, scadenza e richieste, status report, modi di consegna.
+  const moreCount = (q.data.project.program ? 1 : 0) + 3 + (emptyBlocks.byMode ? 0 : 1);
   return (
     <div className="flex max-w-[1000px] flex-col gap-7">
       {/* Stato: se la richiesta è tornata al business e si attende la sua decisione, si vede subito; il resto sta in fondo. */}
@@ -288,36 +286,43 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
       )}
       {/* Le fasi stanno nella scheda «Piano»: qui solo quella in corso, in una riga. */}
       <CurrentPhase data={q.data} onTab={onTab} />
-      {/* Il resto, chiuso: serve di rado o sta già in una scheda. */}
-      <Details title={t("projects.overview.more")} count={moreCount} testId="panoramica-altri-dettagli">
-        <ProgramRow data={q.data} refKey={refKey} />
-        {/* I soldi si vedono anche senza un piano: budget e fatture arrivano spesso prima delle attività. */}
-        {moduleOn(enabled, "demand") && n.budget_visible && <ProjectBudget data={q.data} refKey={refKey} />}
-        {!empty && <ProjectFrame data={q.data} refKey={refKey} part="rest" />}
-        {!empty && <ReportsBlock refKey={refKey} onTab={onTab} />}
-        {!empty && !emptyBlocks.byMode && (
-          <Block title={t("projects.overview.byMode")}>
-            <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
-              {n.by_mode.map((m) => (
-                <li key={m.mode} className="flex flex-col gap-1">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <span className="font-semibold">{t(`projects.common.mode.${m.mode}`)}</span>
-                    <span className="tabular text-[12.5px] text-muted">
-                      {t("projects.overview.byModeCount", { count: m.count })} · {Math.round(m.progress)}%
-                    </span>
-                  </div>
-                  <ProgressBar percent={m.progress} />
-                </li>
-              ))}
-            </ul>
-            <button type="button" className="btn mt-1 self-start touch-44" onClick={() => onTab("wp")}>
-              {t("projects.overview.openWp")}
-            </button>
-          </Block>
-        )}
-        {/* «Richiesta e budget» e «Altre azioni»: azioni e storia del ritorno alla richiesta. */}
-        <RequestSendback refKey={refKey} part="resto" />
-      </Details>
+      {/* I soldi si vedono anche senza un piano: budget e fatture arrivano spesso prima delle attività. */}
+      {moduleOn(enabled, "demand") && n.budget_visible && <ProjectBudget data={q.data} refKey={refKey} />}
+      {/* Il resto, chiuso: serve di rado o sta già in una scheda. Senza piano resta così poco che non serve un contenitore. */}
+      {empty ? (
+        <>
+          <ProgramRow data={q.data} refKey={refKey} />
+          <RequestSendback refKey={refKey} part="resto" />
+        </>
+      ) : (
+        <Details title={t("projects.overview.more")} count={moreCount} testId="panoramica-altri-dettagli">
+          <ProgramRow data={q.data} refKey={refKey} />
+          <ProjectFrame data={q.data} refKey={refKey} part="rest" />
+          <ReportsBlock refKey={refKey} onTab={onTab} />
+          {!emptyBlocks.byMode && (
+            <Block title={t("projects.overview.byMode")}>
+              <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+                {n.by_mode.map((m) => (
+                  <li key={m.mode} className="flex flex-col gap-1">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="font-semibold">{t(`projects.common.mode.${m.mode}`)}</span>
+                      <span className="tabular text-[12.5px] text-muted">
+                        {t("projects.overview.byModeCount", { count: m.count })} · {Math.round(m.progress)}%
+                      </span>
+                    </div>
+                    <ProgressBar percent={m.progress} />
+                  </li>
+                ))}
+              </ul>
+              <button type="button" className="btn mt-1 self-start touch-44" onClick={() => onTab("wp")}>
+                {t("projects.overview.openWp")}
+              </button>
+            </Block>
+          )}
+          {/* «Richiesta e budget» e «Altre azioni»: azioni e storia del ritorno alla richiesta. */}
+          <RequestSendback refKey={refKey} part="resto" />
+        </Details>
+      )}
     </div>
   );
 }

@@ -6,7 +6,9 @@ export type ValueView = {
   done: number;
   planned: number | null;
   pace: "late" | "ahead" | "onTime" | null;
-  /** Quanto vale nel budget il lavoro fatto, quanto si è speso e la differenza (positiva se è costato di più). */
+  /** Quanto vale nel budget il lavoro fatto, quanto si è speso fino al mese della misura e la differenza (positiva se è
+   *  costato di più). Le fatture dei mesi dopo restano fuori, quindi il mese si dice. */
+  month: string;
   worth: number;
   spent: number;
   extra: number;
@@ -17,20 +19,23 @@ export type ValueView = {
 /** Uno scarto di un punto sta nell'arrotondamento: si dice «in ritardo» solo da due punti in su. */
 const SLACK = 1;
 
-export function valueView(d: Pick<EVProject, "bac_cents" | "plan_start" | "latest">): ValueView | null {
+/** `used` è quanto il lavoro ha già speso e ordinato in tutto: la previsione non può stare sotto. */
+export function valueView(d: Pick<EVProject, "bac_cents" | "plan_start" | "latest">, used = 0): ValueView | null {
   const l = d.latest;
   if (!l || l.bac_cents <= 0) return null;
   const done = Math.round(l.percent_complete);
   const planned = d.plan_start ? Math.round((l.pv_cents / l.bac_cents) * 100) : null;
+  const total = l.eac_cents == null ? null : Math.max(l.eac_cents, used);
   const gap = planned == null ? null : done - planned;
   return {
     done,
     planned,
     pace: gap == null ? null : gap < -SLACK ? "late" : gap > SLACK ? "ahead" : "onTime",
+    month: l.period_end,
     worth: l.ev_cents,
     spent: l.ac_cents,
     extra: l.ac_cents - l.ev_cents,
-    end: l.eac_cents == null ? null : { total: l.eac_cents, over: l.eac_cents - l.bac_cents },
+    end: total == null ? null : { total, over: total - l.bac_cents },
   };
 }
 

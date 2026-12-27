@@ -44,11 +44,13 @@ test("il PM scrive lo status report del progetto partendo dai numeri; la Panoram
   await expect(page.getByText("Avvio regolare, nessun problema aperto.").first()).toBeVisible();
 
   await page.goto(`/e/${p.key}?tab=overview`);
+  // I soldi si leggono senza aprire niente.
+  await expect(page.getByTestId("panoramica-budget")).toBeVisible();
+  await expect(page.getByTestId("panoramica-budget")).toContainText("Budget e costi");
   await openSection(page, "Altri dettagli");
   const box = page.getByTestId("panoramica-report");
   await expect(box).toContainText("Avvio regolare");
   await expect(box).toContainText("da vedere");
-  await expect(page.getByTestId("panoramica-budget")).toContainText("Budget e costi");
   await req.dispose();
 });
 

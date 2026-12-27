@@ -13,9 +13,11 @@ export default {
   "workValue.onTime": "È quanto prevede il piano a oggi.",
   "workValue.noDates": "Nel piano mancano le date, quindi non si sa se è in ritardo.",
   "workValue.noSpend": "Fino a questo mese non ci sono spese.",
-  "workValue.costMore": "Si sono spesi {spent} per un lavoro che nel budget vale {worth}: {diff} in più.",
-  "workValue.costLess": "Si sono spesi {spent} per un lavoro che nel budget vale {worth}: {diff} in meno.",
-  "workValue.costSame": "Si sono spesi {spent}, quanto vale nel budget il lavoro fatto.",
+  "workValue.costMore":
+    "Fino a {month} si sono spesi {spent} per un lavoro che nel budget vale {worth}: {diff} in più.",
+  "workValue.costLess":
+    "Fino a {month} si sono spesi {spent} per un lavoro che nel budget vale {worth}: {diff} in meno.",
+  "workValue.costSame": "Fino a {month} si sono spesi {spent}, quanto vale nel budget il lavoro fatto.",
   "workValue.endOver": "Di questo passo alla fine costerà {total}, {diff} oltre il budget.",
   "workValue.endUnder": "Di questo passo alla fine costerà {total}, {diff} meno del budget.",
   "workValue.endSame": "Di questo passo alla fine costerà quanto il budget, {total}.",

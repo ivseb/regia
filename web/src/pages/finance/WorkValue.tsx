@@ -18,7 +18,17 @@ const METHODS: Method[] = ["percent_complete", "work_packages", "milestones"];
  * Il lavoro rispetto al piano e al budget (earned value), detto in parole: è facoltativo, e lo accende chi segue il progetto.
  * Chi non lo può accendere non vede niente finché non c'è.
  */
-export function WorkValue({ refKey, cur, planned }: { refKey: string; cur: string; planned?: boolean }) {
+export function WorkValue({
+  refKey,
+  cur,
+  used,
+  planned,
+}: {
+  refKey: string;
+  cur: string;
+  used: number;
+  planned?: boolean;
+}) {
   const t = useT();
   const qc = useQueryClient();
   const [editing, setEditing] = useState(false);
@@ -52,7 +62,7 @@ export function WorkValue({ refKey, cur, planned }: { refKey: string; cur: strin
       </div>
     );
   }
-  const view = valueView(d);
+  const view = valueView(d, used);
   return (
     <div className="flex flex-col gap-3" data-testid="rispetto-al-piano">
       <div className="flex flex-wrap items-baseline gap-3">
@@ -98,7 +108,12 @@ function InWords({ v, cur }: { v: ValueView; cur: string }) {
       <p className="m-0">
         {v.spent === 0
           ? t("workValue.noSpend")
-          : t(`workValue.${cost}`, { spent: eur(v.spent), worth: eur(v.worth), diff: eur(v.extra) })}
+          : t(`workValue.${cost}`, {
+              month: fmtMonth(v.month, true),
+              spent: eur(v.spent),
+              worth: eur(v.worth),
+              diff: eur(v.extra),
+            })}
       </p>
       {v.end && end && (
         <p className={`m-0 ${v.end.over > 0 ? "font-semibold text-danger" : ""}`}>

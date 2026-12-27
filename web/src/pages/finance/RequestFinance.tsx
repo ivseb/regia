@@ -70,7 +70,7 @@ export function RequestFinance({ detail }: { detail: ElementDetail }) {
       <BudgetSheet refKey={key} unit={detail.demand?.requesting_unit} onSaved={alignPeriod} />
       <MoneyByCategory rows={d.by_category} cur={d.currency} />
       {/* Si accende nel progetto: qui c'è solo per una richiesta che lo segue già. */}
-      {d.ev_enabled && <WorkValue refKey={key} cur={d.currency} />}
+      {d.ev_enabled && <WorkValue refKey={key} cur={d.currency} used={d.actual_cents + d.committed_cents} />}
     </section>
   );
 }
