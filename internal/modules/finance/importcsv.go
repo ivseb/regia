@@ -14,6 +14,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/finance/internal/structuresql"
 	"regia/internal/platform/sqlval"
+	"regia/internal/platform/xlsx"
 )
 
 // Import CSV delle voci di costo (demand.md §10): profili di mappatura salvati, prova senza
@@ -230,7 +231,7 @@ func (ci *costImport) row(a *analysis, line int, get func(f string) string, fail
 		key = order.ElementID
 	}
 	el, seen := ci.elements[key]
-	if !seen {
+	if !seen && key != "" {
 		if e, err := ci.s.eng.Get(ci.ctx, ci.tx, ci.actor, key); err == nil {
 			el = e
 		} else if !errors.Is(err, engine.ErrNotFound) {
@@ -238,7 +239,13 @@ func (ci *costImport) row(a *analysis, line int, get func(f string) string, fail
 		}
 		ci.elements[key] = el
 	}
-	if el == nil {
+	if key == "" {
+		// Con un ordine sbagliato il lavoro manca per quello: si dice un errore solo.
+		if get("order") == "" {
+			fail("element", "manca la richiesta o il progetto")
+		}
+		ok = false
+	} else if el == nil {
 		fail("element", fmt.Sprintf("elemento %q inesistente o non visibile", key))
 		ok = false
 	} else if order != nil && el.ID != order.ElementID {
@@ -330,7 +337,7 @@ func (ci *costImport) order(p *parsedRow, get func(f string) string, fail func(f
 func (ci *costImport) rowValues(p *parsedRow, order *structuresql.OrdersByRefRow, get func(f string) string, fail func(field, msg string)) (bool, error) {
 	ok := true
 	// Data
-	if d, err := time.Parse(ci.layout, get("entry_date")); err != nil {
+	if d, err := parseSheetDate(ci.layout, get("entry_date")); err != nil {
 		fail("entry_date", fmt.Sprintf("data %q non valida (formato %s)", get("entry_date"), dateFormatName(ci.m.DateFormat)))
 		ok = false
 	} else {
@@ -367,12 +374,12 @@ func (ci *costImport) rowValues(p *parsedRow, order *structuresql.OrdersByRefRow
 	}
 	// Tipo
 	switch strings.ToLower(get("kind")) {
-	case "", "actual", "consuntivo", "fattura", "speso":
+	case "", "actual", "consuntivo", "fattura", "speso", "spesa", "invoice", "spent":
 		p.Kind = "actual"
-	case "committed", "impegnato", "impegno", "ordine":
+	case "committed", "impegnato", "impegno", "ordine", "contratto", "order", "contract":
 		p.Kind = "committed"
 	default:
-		fail("kind", fmt.Sprintf("tipo %q non riconosciuto (consuntivo o impegnato)", get("kind")))
+		fail("kind", fmt.Sprintf("tipo %q non riconosciuto (fattura o ordine)", get("kind")))
 		ok = false
 	}
 	if order != nil && p.Kind == "committed" {
@@ -405,6 +412,17 @@ func (ci *costImport) rowValues(p *parsedRow, order *structuresql.OrdersByRefRow
 		p.supplier = &v
 	}
 	return ok, nil
+}
+
+// parseSheetDate legge una data nel formato del file; una cella di Excel arriva come numero di giorni.
+func parseSheetDate(layout, text string) (time.Time, error) {
+	d, err := time.Parse(layout, text)
+	if err != nil {
+		if day, ok := xlsx.Date(text, time.UTC); ok && day.Year() >= 1990 {
+			return day.Truncate(24 * time.Hour), nil
+		}
+	}
+	return d, err
 }
 
 // markImported segna come duplicate le righe i cui riferimenti risultano già importati da file precedenti.

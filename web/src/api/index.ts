@@ -1621,6 +1621,46 @@ export type CostEntry = {
   hourly_cents: number | null;
   import_run_id: string | null;
   created_at: string;
+  /** Di una fattura: l'ordine che salda. */
+  order_id: string | null;
+  order_ref: string | null;
+  order_supplier: string | null;
+  /** Di un ordine: chiuso, già fatturato, ancora da fatturare. */
+  order_closed: boolean;
+  invoiced_base_cents: number;
+  open_base_cents: number;
+};
+/** I soldi di un lavoro (richiesta e progetto insieme) in un esercizio. */
+export type WorkMoney = {
+  element_id: string;
+  element_key: string;
+  element_title: string;
+  restricted?: boolean;
+  is_project: boolean;
+  /** La richiesta (o il progetto) su cui si chiede il budget. */
+  budget_key: string;
+  /** 0 = nessuna stima. */
+  estimate_low_cents: number;
+  estimate_high_cents: number;
+  approved_cents: number;
+  pending_cents: number;
+  ordered_cents: number;
+  spent_cents: number;
+  /** Negativo se il lavoro è oltre il suo budget. */
+  left_cents: number;
+  areas: string;
+};
+export type YearMoney = {
+  fiscal_year_id: string;
+  fiscal_year: string;
+  currency: string;
+  envelope_cents: number | null;
+  spent_cents: number;
+  ordered_cents: number;
+  to_spend_cents: number;
+  pending_cents: number;
+  free_cents: number | null;
+  works: WorkMoney[];
 };
 export type CostPage = {
   items: CostEntry[];
@@ -1638,10 +1678,16 @@ export type CostFilter = {
   from?: string;
   to?: string;
   q?: string;
+  /** Ordini con qualcosa da fatturare, o spese senza ordine. */
+  view?: "open_orders" | "no_order";
+  /** Le fatture di questi ordini (id separati da virgola). */
+  orders?: string;
 };
 export type CostInput = {
-  element: string;
-  cost_category_id: string;
+  /** Con un ordine non servono: il lavoro e la categoria sono i suoi. */
+  element?: string;
+  cost_category_id?: string;
+  order_id?: string | null;
   source?: string;
   source_ref?: string | null;
   entry_date: string;
@@ -1724,6 +1770,8 @@ export type ImportPreviewRow = {
   description: string;
   source_ref: string;
   duplicate: boolean;
+  /** Il numero dell'ordine che la riga scala. */
+  order_ref?: string;
   // Solo per le ore (target work_logs).
   person?: string;
   minutes?: number;
@@ -1888,6 +1936,11 @@ export const financeApi = {
 
   costs: (f: CostFilter, cursor?: string) => call<CostPage>("GET", `/finance/costs?${qs({ ...f, cursor })}`),
   createCost: (c: CostInput) => call<CostEntry>("POST", "/finance/costs", c),
+  updateCost: (id: string, c: CostInput) => call<CostEntry>("PUT", `/finance/costs/${q(id)}`, c),
+  /** Chiude un ordine che non riceverà altre fatture, o lo riapre. */
+  setOrderClosed: (id: string, closed: boolean) => call<CostEntry>("PUT", `/finance/costs/${q(id)}/closed`, { closed }),
+  works: (fiscal_year?: string, element?: string) =>
+    call<YearMoney>("GET", `/finance/works?${qs({ fiscal_year, element })}`),
   deleteCost: (id: string) => call<void>("DELETE", `/finance/costs/${q(id)}`),
   workLogs: (element?: string) => call<{ items: WorkLog[] }>("GET", `/finance/work-logs?${qs({ element })}`),
   createWorkLog: (w: WorkLogInput) => call<WorkLog>("POST", "/finance/work-logs", w),
@@ -1913,6 +1966,12 @@ export const financeApi = {
   importRun: (id: string) => call<ImportRun>("GET", `/finance/imports/${q(id)}`),
   previewImport: (i: { profile_id?: string; mapping?: ImportMapping; file_name: string; csv: string }) =>
     call<ImportRun>("POST", "/finance/imports", i),
+  /** Le righe di un foglio Excel, senza salvarle. */
+  readSheet: (file: File) => {
+    const body = new FormData();
+    body.append("file", file);
+    return call<{ rows: string[][] }>("POST", "/finance/imports/sheet", body);
+  },
   confirmImport: (id: string, csv: string, skip_errors: boolean) =>
     call<ImportRun>("POST", `/finance/imports/${q(id)}/confirm`, { csv, skip_errors }),
   rollbackImport: (id: string) => call<ImportRun>("POST", `/finance/imports/${q(id)}/rollback`),

@@ -253,8 +253,8 @@ func (sh *sheet) each(a *analysis, fn func(line int, get func(f string) string, 
 			a.total++
 			continue
 		}
-		if len(rec) == 1 && strings.TrimSpace(rec[0]) == "" {
-			continue // riga vuota
+		if strings.TrimSpace(strings.Join(rec, "")) == "" {
+			continue // riga vuota, o fatta di sole celle vuote come le lascia Excel
 		}
 		a.total++
 		if a.total > maxImportRows {

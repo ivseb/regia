@@ -67,6 +67,7 @@ func (s *Server) financeRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/finance/imports", fr(s.listImports))
 	mux.HandleFunc("GET /api/v1/finance/imports/{id}", fr(s.getImport))
 	mux.HandleFunc("POST /api/v1/finance/imports", fr(s.previewImport))
+	mux.HandleFunc("POST /api/v1/finance/imports/sheet", fr(s.readSheet))
 	mux.HandleFunc("POST /api/v1/finance/imports/{id}/confirm", fr(s.confirmImport))
 	mux.HandleFunc("POST /api/v1/finance/imports/{id}/rollback", fr(s.rollbackImport))
 

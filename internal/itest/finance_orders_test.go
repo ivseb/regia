@@ -3,6 +3,8 @@
 package itest
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"fmt"
 	"net/http"
@@ -139,6 +141,48 @@ func TestImportedInvoicesDrawTheirOrder(t *testing.T) {
 	e.totals("dopo l'importazione", 8_000_000, 15_000_000)
 	e.fin.do("POST", url+"/rollback", nil, http.StatusOK)
 	e.totals("dopo l'annullo", 0, 20_000_000)
+}
+
+// Un foglio Excel si legge senza salvare niente; le sue date sono numeri di giorni e le righe vuote non contano.
+func TestCostsFromExcel(t *testing.T) {
+	e := newOrderEnv(t, "ordx")
+	got := uploadSheets(t, e.fin, "/api/v1/finance/imports/sheet", nil, [][]byte{costWorkbook(t)}, http.StatusOK)
+	if s := fmt.Sprint(got["rows"]); s != "[[Data Importo] [46097 1200.5]]" {
+		t.Fatalf("righe del foglio: %s", s)
+	}
+	uploadSheets(t, e.fin, "/api/v1/finance/imports/sheet", nil, [][]byte{[]byte("non è un foglio")}, http.StatusUnprocessableEntity)
+	csv := fmt.Sprintf("entry_date;amount;element\n46097;1200.50;%s\n;;\n", e.key)
+	mapping := map[string]any{"columns": map[string]string{"entry_date": "entry_date", "amount": "amount", "element": "element"}, "delimiter": ";", "decimal": ".",
+		"date_format": "GG/MM/AAAA", "defaults": map[string]string{"category": "CONS"}}
+	run := e.fin.do("POST", "/api/v1/finance/imports", map[string]any{"mapping": mapping, "file_name": "f.xlsx", "csv": csv}, http.StatusCreated)
+	if i64(run["rows_ok"]) != 1 || i64(run["rows_error"]) != 0 || run["preview"].([]any)[0].(map[string]any)["entry_date"] != "2026-03-16" {
+		t.Fatalf("prova: %v", run)
+	}
+}
+
+func costWorkbook(t *testing.T) []byte {
+	t.Helper()
+	const ns = `xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"`
+	var b bytes.Buffer
+	z := zip.NewWriter(&b)
+	for name, body := range map[string]string{
+		"xl/workbook.xml":            `<workbook ` + ns + `><sheets><sheet name="Costi" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+		"xl/_rels/workbook.xml.rels": `<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>`,
+		"xl/worksheets/sheet1.xml": `<worksheet ` + ns + `><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Data</t></is></c><c r="B1" t="inlineStr"><is><t>Importo</t></is></c></row>
+			<row r="2"><c r="A2"><v>46097</v></c><c r="B2"><v>1200.5</v></c></row></sheetData></worksheet>`,
+	} {
+		w, err := z.Create(name)
+		if err == nil {
+			_, err = w.Write([]byte(body))
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := z.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
 }
 
 // Il quadro dell'esercizio: una riga per lavoro (richiesta e progetto insieme), chi è oltre il budget davanti, e ciò che

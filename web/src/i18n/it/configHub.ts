@@ -201,11 +201,10 @@ export default {
   "configHub.import.help.applications":
     "Una riga per applicazione. Serve almeno «nome»; con «codice» le righe già presenti si aggiornano. Team e asset mancanti si creano.",
   "configHub.import.help.costs":
-    "Una riga per voce di costo. Le intestazioni si collegano ai campi con un profilo di mappatura: il modello usa quelle consigliate.",
+    "Una riga per fattura o per ordine. Le colonne si riconoscono dal nome: il modello usa i nomi consigliati, ma va bene anche il foglio che hai già.",
   "configHub.import.help.organization":
     "Una riga per unità. Il padre si indica con il codice o il nome di un'unità già presente o del file. Prima si vede l'anteprima, poi si conferma.",
-  "configHub.import.costsNote":
-    "I costi si importano con un profilo di mappatura salvato; le voci importate si vedono in {link}.",
+  "configHub.import.costsNote": "Le voci importate si vedono in {link}.",
   "configHub.import.costsLink": "Finanza, costi",
   "configHub.import.apps.title": "Applicazioni da CSV",
   "configHub.import.apps.help": "Scegli il file: prima si fa una prova senza scrivere nulla, poi confermi.",

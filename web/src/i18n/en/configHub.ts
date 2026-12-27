@@ -200,10 +200,10 @@ export default {
   "configHub.import.help.applications":
     "One row per application. At least “nome” (name) is needed; with “codice” (code) existing rows are updated. Missing teams and assets are created.",
   "configHub.import.help.costs":
-    "One row per cost entry. Headers are linked to fields with a mapping profile: the template uses the suggested ones.",
+    "One row per invoice or order. Columns are recognised by name: the template uses the suggested names, but the sheet you already have works too.",
   "configHub.import.help.organization":
     "One row per unit. The parent is the code or name of a unit that already exists or is in the file. You see a preview first, then confirm.",
-  "configHub.import.costsNote": "Costs are imported with a saved mapping profile; imported entries show up in {link}.",
+  "configHub.import.costsNote": "Imported entries show up in {link}.",
   "configHub.import.costsLink": "Finance, costs",
   "configHub.import.apps.title": "Applications from CSV",
   "configHub.import.apps.help": "Pick the file: a dry run comes first and writes nothing, then you confirm.",

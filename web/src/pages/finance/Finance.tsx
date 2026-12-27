@@ -9,18 +9,15 @@ import { FinanceTabs, subTabActive, subTabClass } from "../../components/portfol
 import { BudgetTab } from "./Budgets";
 import { CostsTab } from "./Costs";
 import { EVTab } from "./EarnedValue";
-import { ImportTab } from "./ImportCosts";
 import { RatesTab } from "./Rates";
 import { StructureTab } from "./Structure";
 
-// Pagina Finanza: le schede, per chi ha finance.read; le modifiche chiedono finance.write (il server verifica).
-
 // Pagina Finanza (docs/development/demand.md §9-10): esercizi, budget e trasferimenti;
-// voci di costo con filtri; import CSV in due tempi; tariffe e ore; earned value; struttura.
+// costi, ordini e importazione; tariffe e ore; earned value; struttura.
 // Solo per chi ha finance.read; le modifiche chiedono finance.write (il server verifica).
-export type FinTab = "budget" | "costs" | "import" | "rates" | "ev" | "structure";
+export type FinTab = "budget" | "costs" | "rates" | "ev" | "structure";
 
-const TABS: FinTab[] = ["budget", "costs", "import", "rates", "ev", "structure"];
+const TABS: FinTab[] = ["budget", "costs", "rates", "ev", "structure"];
 
 export function Finance({ tab, richiesta }: { tab: FinTab; richiesta?: string }) {
   const t = useT();
@@ -55,7 +52,6 @@ export function Finance({ tab, richiesta }: { tab: FinTab; richiesta?: string })
         {forbidden ? <p className="text-muted">{t("budget.fin.forbidden")}</p> : <ErrorNote error={ov.error} />}
         {ov.data && active === "budget" && <BudgetTab ov={ov.data} richiesta={richiesta} />}
         {ov.data && tab === "costs" && <CostsTab ov={ov.data} richiesta={richiesta} />}
-        {ov.data && tab === "import" && <ImportTab ov={ov.data} />}
         {ov.data && active === "rates" && <RatesTab ov={ov.data} richiesta={richiesta} />}
         {ov.data && tab === "ev" && <EVTab ov={ov.data} richiesta={richiesta} />}
         {ov.data && tab === "structure" && <StructureTab ov={ov.data} />}

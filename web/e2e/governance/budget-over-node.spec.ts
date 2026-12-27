@@ -16,11 +16,13 @@ test("una voce che porta speso e impegnato oltre il budget approvato lo dice a c
 
   await login(page, "admin");
   await page.goto("/finance?tab=costs");
-  await page.getByRole("button", { name: "Nuova voce" }).click();
-  const form = page.locator("form").filter({ hasText: "Nuova voce di costo" });
-  await scegli(form.getByRole("combobox", { name: "Richiesta" }), new RegExp(r.key), { cerca: r.key });
+  const form = page.getByRole("form", { name: "Fattura o spesa" });
+  // Se nell'organizzazione di prova c'è un ordine aperto il modulo lo propone: questa spesa non ne ha.
+  const order = form.getByLabel("Per quale ordine");
+  if (await order.isVisible()) await scegli(order, "Nessun ordine");
+  await scegli(form.getByRole("combobox", { name: "Richiesta o progetto" }), new RegExp(r.key), { cerca: r.key });
   await form.getByLabel("Importo").fill("12500");
-  await form.getByLabel("Descrizione").fill("Fornitura casse");
+  await form.getByLabel("Fornitore").fill("Fornitura casse");
   await form.getByRole("button", { name: "Registra", exact: true }).click();
   const avviso = page.getByTestId("voce-sforamento");
   await expect(avviso).toContainText(r.key);

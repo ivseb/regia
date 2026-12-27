@@ -129,6 +129,8 @@ export default {
   "errors.validation.finance.csv_rows_with_errors":
     "Ci sono {n} righe con errori: correggi il file e rifai l'anteprima.",
   "errors.validation.finance.csv_too_many_rows": "Il file può avere al massimo {max} righe.",
+  "errors.validation.finance.sheet_unreadable": "Il foglio non si legge: salvalo di nuovo come .xlsx o come CSV.",
+  "errors.finance.sheet_too_large": "Il foglio supera 20 MB: importalo in più volte.",
   "errors.validation.finance.csv_unreadable": "Il file è vuoto o non si legge come CSV.",
   "errors.validation.finance.date_not_future": "La data non può essere futura.",
   "errors.validation.finance.end_before_start": "La fine deve seguire l'inizio.",

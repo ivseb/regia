@@ -113,6 +113,8 @@ export default {
   "errors.validation.finance.csv_row_unreadable": "Row {row} of the file can't be read.",
   "errors.validation.finance.csv_rows_with_errors": "{n} rows have errors. Fix the file and preview it again.",
   "errors.validation.finance.csv_too_many_rows": "The file can have at most {max} rows.",
+  "errors.validation.finance.sheet_unreadable": "The sheet can't be read: save it again as .xlsx or CSV.",
+  "errors.finance.sheet_too_large": "The sheet exceeds 20 MB: import it in several rounds.",
   "errors.validation.finance.csv_unreadable": "The file is empty or can't be read as CSV.",
   "errors.validation.finance.date_not_future": "The date can't be in the future.",
   "errors.validation.finance.end_before_start": "The end must come after the start.",

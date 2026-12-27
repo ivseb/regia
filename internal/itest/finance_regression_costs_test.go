@@ -166,6 +166,11 @@ var financeRegressionCostCases = []financeRegressionCase{
 				}
 			}}
 	}},
+	// Senza file chi può riceve l'errore sul file; chi non può si ferma prima.
+	{route: "POST /api/v1/finance/imports/sheet", prepare: func(f *financeRegressionEnv) financeRegressionCall {
+		return financeRegressionCall{method: "POST", path: "/api/v1/finance/imports/sheet", status: http.StatusBadRequest, denied: financeRegressionNoWrite(),
+			foreign: http.StatusBadRequest, readOnly: true}
+	}},
 	{route: "POST /api/v1/finance/imports/{id}/confirm", prepare: func(f *financeRegressionEnv) financeRegressionCall {
 		run, csv, key := f.importPreview()
 		return financeRegressionCall{method: "POST", path: "/api/v1/finance/imports/" + run + "/confirm", body: map[string]any{"csv": csv}, status: http.StatusOK,

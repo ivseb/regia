@@ -1,21 +1,32 @@
-import { Select } from "../../components/select";
-import { useEffect, useMemo, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { financeApi, type FinOverview, type ImportMapping, type ImportRun, type ImportTarget } from "../../api";
-import { fmtDuration } from "../../i18n/format";
+import { documentNumber } from "./cost-effect";
+import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { financeApi, type FinOverview, type ImportRun, type ImportTarget } from "../../api";
 import { useT } from "../../i18n/react";
+import { decodeCsv, isWorkbook, parseCsv } from "../../lib/csv";
 import { moduleOn } from "../../modules";
 import { useMe } from "../../shell";
-import { ErrorNote, SectionTitle, date, useSingleSubmission } from "../../components/ui";
-import { money } from "../../components/finance-ui";
-import { Field, Status, Table, Td, Th, useInvalidate } from "./finance-parts";
+import { Select } from "../../components/select";
+import { ErrorNote, date, useSingleSubmission } from "../../components/ui";
+import { moneyExact } from "../../lib/money";
+import {
+  COST_FIELDS,
+  costCsv,
+  dropTitleRows,
+  guessColumns,
+  missingFields,
+  rememberColumns,
+  type ColumnMap,
+  type CostField,
+} from "./cost-file";
+import { Field, Table, Td, Th, useInvalidate } from "./finance-parts";
+import { ImportHours } from "./ImportHours";
+import { ImportRuns } from "./ImportRuns";
 
-// Importazione da file in due tempi (prova, poi conferma): costi e, con le ore accese, ore.
+// Importazione dei costi da Excel o CSV: si sceglie il file e Regia riconosce le colonne dal nome. Prima di salvare si
+// legge che cosa entrerà e quali righe vanno corrette.
 
-// Import CSV in due tempi
-const DATE_FORMATS = ["AAAA-MM-GG", "GG/MM/AAAA", "GG.MM.AAAA", "GG-MM-AAAA", "MM/GG/AAAA"];
-
-/** Import CSV: si sceglie che cosa si importa (costi od ore), poi lo stesso flusso. */
+/** Che cosa si importa: con le ore accese si sceglie tra costi e ore. */
 export function ImportTab({ ov }: { ov: FinOverview }) {
   const t = useT();
   const [target, setTarget] = useState<ImportTarget>("cost_entries");
@@ -42,481 +53,271 @@ export function ImportTab({ ov }: { ov: FinOverview }) {
           ))}
         </nav>
       )}
-      {target === "work_logs" && <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("import.ore.help")}</p>}
-      <ImportFlow key={target} ov={ov} target={target} />
+      {hoursOn && target === "work_logs" ? <ImportHours ov={ov} /> : <CostFile ov={ov} />}
     </>
   );
 }
 
-function ImportFlow({ ov, target }: { ov: FinOverview; target: ImportTarget }) {
+const MEMORY = "regia.costs.columns";
+function remembered(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(MEMORY) ?? "{}") as Record<string, string>;
+  } catch {
+    return {};
+  }
+}
+function remember(columns: Record<string, string>) {
+  try {
+    localStorage.setItem(MEMORY, JSON.stringify({ ...remembered(), ...columns }));
+  } catch {
+    // Senza spazio nel browser la prossima volta si riconosce di nuovo dal nome.
+  }
+}
+
+type Sheet = {
+  name: string;
+  rows: string[][];
+  /** Righe di titolo saltate, per dire il numero di riga vero. */ skipped: number;
+};
+
+async function readFile(file: File): Promise<Sheet> {
+  const bytes = await file.arrayBuffer();
+  const rows = isWorkbook(bytes) ? (await financeApi.readSheet(file)).rows : parseCsv(decodeCsv(bytes));
+  return { name: file.name, ...dropTitleRows(rows) };
+}
+
+function CostFile({ ov }: { ov: FinOverview }) {
   const t = useT();
-  const hours = target === "work_logs";
-  const cur = ov.settings.base_currency;
-  const profiles = useQuery({ queryKey: ["finance", "profiles", target], queryFn: () => financeApi.profiles(target) });
-  const runs = useQuery({ queryKey: ["finance", "imports", target], queryFn: () => financeApi.imports(target) });
-  // Etichetta di un campo della mappatura: per le ore dal catalogo, per i costi dal server.
-  const fieldLabel = (k: string) =>
-    hours ? t(`import.ore.field.${k}` as "import.ore.field.element") : (ov.import_fields[k] ?? k);
-  const [profileID, setProfileID] = useState("");
-  const [file, setFile] = useState<{ name: string; text: string } | null>(null);
-  const [run, setRun] = useState<ImportRun | null>(null);
-  const [skip, setSkip] = useState(false);
-  const [editing, setEditing] = useState(false);
   const invalidate = useInvalidate();
-  useEffect(() => {
-    if (!profileID && profiles.data?.items[0]) setProfileID(profiles.data.items[0].id);
-  }, [profiles.data, profileID]);
-  const header = useMemo(() => {
-    if (!file) return [] as string[];
-    const first = file.text.replace(/^﻿/, "").split(/\r?\n/)[0] ?? "";
-    const delim =
-      (first.match(/;/g)?.length ?? 0) > (first.match(/,/g)?.length ?? 0) ? ";" : first.includes("\t") ? "\t" : ",";
-    return first
-      .split(delim)
-      .map((h) => h.trim().replace(/^"|"$/g, ""))
-      .filter(Boolean);
-  }, [file]);
-  const preview = useMutation({
-    mutationFn: () => financeApi.previewImport({ profile_id: profileID, file_name: file!.name, csv: file!.text }),
-    onSuccess: (r) => {
-      setRun(r);
-      setSkip(false);
+  const [sheet, setSheet] = useState<Sheet | null>(null);
+  const [map, setMap] = useState<ColumnMap>({});
+  const [category, setCategory] = useState("");
+  const categories = ov.categories.filter((c) => c.active);
+  // Il server riconosce la voce dal codice o, se non ne ha uno, dal nome.
+  const first = categories.find((c) => c.code === "CONS") ?? categories[0];
+  const defaultCategory = category || first?.code || first?.name || "";
+  const test = useMutation({
+    mutationFn: (v: { sheet: Sheet; map: ColumnMap; category: string }) => {
+      const { csv, mapping } = costCsv(v.sheet.rows, v.map, v.category);
+      return financeApi.previewImport({ mapping, file_name: v.sheet.name, csv }).then((run) => ({ run, csv }));
+    },
+  });
+  const save = useSingleSubmission({
+    mutationFn: () => financeApi.confirmImport(test.data!.run.id, test.data!.csv, true),
+    onSuccess: () => {
+      remember(rememberColumns(sheet!.rows[0] ?? [], map));
+      setSheet(null);
+      test.reset();
       invalidate();
     },
   });
-  const confirm = useSingleSubmission({
-    mutationFn: () => financeApi.confirmImport(run!.id, file!.text, skip),
-    onSuccess: (r) => {
-      setRun(r);
-      invalidate();
+  // La prova parte da sola a ogni scelta: non salva niente.
+  const check = (s: Sheet, m: ColumnMap, c = defaultCategory) => {
+    setMap(m);
+    save.reset();
+    if (missingFields(m).length === 0 && s.rows.length > 1) test.mutate({ sheet: s, map: m, category: c });
+    else test.reset();
+  };
+  const read = useMutation({
+    mutationFn: readFile,
+    onSuccess: (s) => {
+      setSheet(s);
+      check(s, guessColumns(s.rows[0] ?? [], remembered()));
     },
   });
-  const rollback = useMutation({
-    mutationFn: financeApi.rollbackImport,
-    onSuccess: (r) => {
-      if (run?.id === r.id) setRun(r);
-      invalidate();
-    },
-  });
-  const profile = profiles.data?.items.find((p) => p.id === profileID);
-
+  const missing = sheet && sheet.rows.length > 1 ? missingFields(map) : [];
   return (
-    <>
-      <section className="flex flex-col gap-3">
-        <SectionTitle>{t("budget.fin.1Test")}</SectionTitle>
-        <div className="flex flex-wrap items-end gap-3">
-          <Field label={t("budget.fin.mappingProfile")}>
-            <Select className="field w-auto min-w-52" value={profileID} onChange={(e) => setProfileID(e.target.value)}>
-              {profiles.data?.items.length === 0 && <option value="">{t("budget.fin.noProfile")}</option>}
-              {profiles.data?.items.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          {ov.can_write && (
-            <button className="text-[12.5px] text-accent underline" onClick={() => setEditing((v) => !v)}>
-              {editing
-                ? t("budget.fin.closeProfile")
-                : profile
-                  ? t("budget.fin.editOrNewProfile")
-                  : t("budget.fin.newProfile")}
-            </button>
-          )}
-          <Field label={t("budget.fin.fileCsv")}>
-            <input
-              className="field w-auto"
-              type="file"
-              accept=".csv,text/csv,text/plain"
-              onChange={async (e) => {
-                const f = e.target.files?.[0];
-                setRun(null);
-                setFile(f ? { name: f.name, text: await f.text() } : null);
-              }}
-            />
-          </Field>
-          <button
-            className="btn btn-primary"
-            disabled={!file || !profileID || preview.isPending || !ov.can_write}
-            onClick={() => preview.mutate()}
-          >
-            {t("budget.fin.tryNoSave")}
-          </button>
-        </div>
-        {editing && (
-          <ProfileEditor
-            target={target}
-            fields={profiles.data?.fields ?? ov.import_fields}
-            fieldLabel={fieldLabel}
-            header={header}
-            profile={profile}
-            onSaved={(id) => {
-              setProfileID(id);
-              setEditing(false);
-            }}
-          />
-        )}
-        <ErrorNote error={preview.error} />
-      </section>
-
-      {run && (
-        <section className="flex flex-col gap-3" aria-live="polite">
-          <SectionTitle aside={<Status s={run.status} />}>
-            {t("budget.fin.outcomeOf", { name: run.file_name })}
-          </SectionTitle>
-          <dl className="ux-money m-0">
-            {(
-              [
-                ["rows", t("budget.fin.rowsCap"), run.rows_total],
-                ["ok", run.status === "preview" ? t("budget.fin.toImport") : t("budget.fin.imported"), run.rows_ok],
-                ["dup", t("budget.fin.alreadyPresent"), run.rows_duplicate],
-                ["err", t("budget.fin.withErrors"), run.rows_error],
-              ] as const
-            ).map(([id, label, v]) => (
-              <div key={id} className="flex flex-col">
-                <dt className="label text-muted">{label}</dt>
-                <dd
-                  className={`m-0 font-mono text-[17px] font-semibold tabular ${id === "err" && Number(v) > 0 ? "text-danger" : ""}`}
-                >
-                  {v}
-                </dd>
-              </div>
-            ))}
-          </dl>
-          {run.errors.length > 0 && (
-            <Table
-              head={
-                <>
-                  <Th>{t("budget.fin.riga")}</Th>
-                  <Th>{t("budget.fin.campo")}</Th>
-                  <Th>{t("budget.fin.errore")}</Th>
-                </>
-              }
-            >
-              {run.errors.slice(0, 50).map((e, i) => (
-                <tr key={i} className="border-b border-hair">
-                  <Td mono>{e.row}</Td>
-                  <Td>{e.field ? fieldLabel(e.field) : "—"}</Td>
-                  <Td className="text-danger">{e.message}</Td>
-                </tr>
-              ))}
-            </Table>
-          )}
-          {run.preview.length > 0 && (
-            <>
-              <h3 className="label m-0 text-muted">{t("budget.fin.previewFirst", { count: run.preview.length })}</h3>
-              {hours ? (
-                <Table
-                  head={
-                    <>
-                      <Th>{t("budget.fin.riga")}</Th>
-                      <Th>{t("budget.fin.data")}</Th>
-                      <Th>{t("import.ore.col.activity")}</Th>
-                      <Th>{t("import.ore.col.person")}</Th>
-                      <Th right>{t("import.ore.col.hours")}</Th>
-                      <Th hide="hidden md:table-cell">{t("import.ore.col.type")}</Th>
-                      <Th hide="hidden lg:table-cell">{t("budget.fin.descrizione")}</Th>
-                    </>
-                  }
-                >
-                  {run.preview.map((p) => (
-                    <tr key={p.row} className={`border-b border-hair ${p.duplicate ? "text-muted" : ""}`}>
-                      <Td mono>{p.row}</Td>
-                      <Td mono>{date(p.entry_date)}</Td>
-                      <Td mono>
-                        {p.element_key}
-                        {p.duplicate && (
-                          <span className="ml-1.5 font-sans text-[11px]">{t("import.ore.alreadyImported")}</span>
-                        )}
-                      </Td>
-                      <Td>{p.person}</Td>
-                      <Td right mono>
-                        {fmtDuration(p.minutes ?? 0)}
-                      </Td>
-                      <Td hide="hidden md:table-cell">{p.activity_type}</Td>
-                      <Td hide="hidden lg:table-cell">
-                        <span className="block max-w-72 break-words">{p.description || "—"}</span>
-                      </Td>
-                    </tr>
-                  ))}
-                </Table>
-              ) : (
-                <Table
-                  head={
-                    <>
-                      <Th>{t("budget.fin.riga")}</Th>
-                      <Th>{t("budget.fin.data")}</Th>
-                      <Th>{t("budget.fin.richiesta")}</Th>
-                      <Th hide="hidden md:table-cell">{t("budget.fin.categoria")}</Th>
-                      <Th hide="hidden lg:table-cell">{t("budget.fin.descrizione")}</Th>
-                      <Th right>{t("budget.fin.importo")}</Th>
-                      <Th right hide="hidden sm:table-cell">
-                        In {cur}
-                      </Th>
-                    </>
-                  }
-                >
-                  {run.preview.map((p) => (
-                    <tr key={p.row} className={`border-b border-hair ${p.duplicate ? "text-muted" : ""}`}>
-                      <Td mono>{p.row}</Td>
-                      <Td mono>{date(p.entry_date)}</Td>
-                      <Td mono>
-                        {p.element_key}
-                        {p.duplicate && (
-                          <span className="ml-1.5 font-sans text-[11px]">{t("budget.fin.alreadyImported")}</span>
-                        )}
-                      </Td>
-                      <Td hide="hidden md:table-cell">{p.category}</Td>
-                      <Td hide="hidden lg:table-cell">
-                        <span className="block max-w-72 break-words">{p.description || "—"}</span>
-                      </Td>
-                      <Td right mono>
-                        {money(p.amount_cents, p.currency, true)}
-                      </Td>
-                      <Td right mono hide="hidden sm:table-cell">
-                        {money(p.amount_base_cents, cur, true)}
-                      </Td>
-                    </tr>
-                  ))}
-                </Table>
-              )}
-            </>
-          )}
-          {run.status === "preview" && ov.can_write && (
-            <div className="flex flex-wrap items-center gap-3">
-              {run.rows_error > 0 && (
-                <label className="flex items-center gap-2">
-                  <input type="checkbox" checked={skip} onChange={(e) => setSkip(e.target.checked)} />
-                  {t("budget.fin.skipErrors", { count: run.rows_error })}
-                </label>
-              )}
-              <button
-                className="btn btn-primary"
-                disabled={confirm.isPending || !file || (run.rows_error > 0 && !skip) || run.rows_ok === 0}
-                onClick={() => confirm.mutate()}
+    <div className="flex flex-col gap-4" data-testid="importa-costi">
+      <Field label={t("costs.import.file")}>
+        <input
+          className="field w-auto max-w-md"
+          type="file"
+          accept=".xlsx,.csv,text/csv,text/plain"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            setSheet(null);
+            test.reset();
+            save.reset();
+            if (f) read.mutate(f);
+            // Lo stesso file, corretto e salvato, si deve poter scegliere di nuovo.
+            e.target.value = "";
+          }}
+        />
+      </Field>
+      <ErrorNote error={read.error} />
+      {sheet && sheet.rows.length < 2 && <p className="m-0">{t("costs.import.empty", { name: sheet.name })}</p>}
+      {sheet && sheet.rows.length > 1 && (
+        <>
+          <p className="m-0 text-[13px]">
+            {t("costs.import.read", { count: sheet.rows.length - 1, name: sheet.name })}
+          </p>
+          <Columns sheet={sheet} map={map} onChange={(m) => check(sheet, m)} />
+          {!Object.values(map).includes("category") && (
+            <Field label={t("costs.import.category")}>
+              <Select
+                className="field w-auto max-w-md"
+                value={defaultCategory}
+                onChange={(e) => {
+                  setCategory(e.target.value);
+                  check(sheet, map, e.target.value);
+                }}
               >
-                {t("budget.fin.confirmImport", { count: run.rows_ok })}
-              </button>
-            </div>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.code || c.name}>
+                    {c.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
           )}
-          <ErrorNote error={confirm.error} />
-        </section>
+          {missing.length > 0 && (
+            <p className="m-0 text-[13px] font-semibold text-flag" role="status">
+              {t("costs.import.missing", { list: missing.map((f) => t(`costs.col.${f}`)).join(", ") })}
+            </p>
+          )}
+        </>
       )}
+      <ErrorNote error={test.error} />
+      {sheet && test.data && (
+        <Outcome
+          run={test.data.run}
+          skipped={sheet.skipped}
+          currency={ov.settings.base_currency}
+          pending={save.isPending || test.isPending}
+          onImport={() => save.mutate()}
+        />
+      )}
+      <ErrorNote error={save.error} />
+      {save.data && (
+        <p role="status" className="m-0 text-[13px] font-semibold">
+          {t("costs.import.done", { count: save.data.rows_ok })}
+        </p>
+      )}
+      <ImportRuns ov={ov} target="cost_entries" />
+    </div>
+  );
+}
 
-      <section className="flex flex-col gap-3">
-        <SectionTitle>{t("budget.fin.recentImports")}</SectionTitle>
-        <ErrorNote error={runs.error ?? rollback.error} />
+/** Excel tiene le date come numero di giorni: nell'esempio si legge la data. */
+function example(value: string, field?: CostField) {
+  const days = Number(value);
+  if (field !== "entry_date" || !Number.isFinite(days) || days < 1) return value;
+  return date(new Date(Date.UTC(1899, 11, 30) + Math.floor(days) * 86_400_000).toISOString().slice(0, 10));
+}
+
+/** Le colonne del file con ciò che contengono; si cambia solo quella riconosciuta male. */
+function Columns({ sheet, map, onChange }: { sheet: Sheet; map: ColumnMap; onChange: (m: ColumnMap) => void }) {
+  const t = useT();
+  const [header, ...body] = sheet.rows;
+  const set = (column: string, field: string) => {
+    // Un campo sta in una colonna sola: sceglierlo qui lo toglie dall'altra.
+    const next = Object.fromEntries(Object.entries(map).filter(([c, f]) => c !== column && f !== field)) as ColumnMap;
+    if (field) next[column] = field as CostField;
+    onChange(next);
+  };
+  return (
+    <div className="max-w-3xl">
+      <Table
+        head={
+          <>
+            <Th>{t("costs.import.column")}</Th>
+            <Th hide="hidden sm:table-cell">{t("costs.import.example")}</Th>
+            <Th>{t("costs.import.contains")}</Th>
+          </>
+        }
+      >
+        {header.map((c, i) =>
+          c && header.indexOf(c) === i ? (
+            <tr key={c} className="border-b border-hair">
+              <Td className="font-semibold [overflow-wrap:anywhere]">{c}</Td>
+              <Td hide="hidden sm:table-cell" className="text-muted">
+                <span className="block max-w-60 truncate">{example(body.find((r) => r[i])?.[i] ?? "", map[c])}</span>
+              </Td>
+              <Td>
+                <Select
+                  className="field"
+                  aria-label={t("costs.import.containsOf", { column: c })}
+                  value={map[c] ?? ""}
+                  onChange={(e) => set(c, e.target.value)}
+                >
+                  <option value="">{t("costs.import.ignore")}</option>
+                  {COST_FIELDS.map((f) => (
+                    <option key={f} value={f}>
+                      {t(`costs.col.${f}`)}
+                    </option>
+                  ))}
+                </Select>
+              </Td>
+            </tr>
+          ) : null,
+        )}
+      </Table>
+    </div>
+  );
+}
+
+function Outcome(p: { run: ImportRun; skipped: number; currency: string; pending: boolean; onImport: () => void }) {
+  const t = useT();
+  const { run } = p;
+  const label = (f: string) => ((COST_FIELDS as readonly string[]).includes(f) ? t(`costs.col.${f as CostField}`) : f);
+  return (
+    <section className="flex max-w-3xl flex-col gap-3" aria-live="polite" data-testid="importa-esito">
+      {run.rows_error > 0 && (
+        <>
+          <p className="m-0 text-[13px] font-semibold text-danger">
+            {t("costs.import.toFix", { count: run.rows_error })}
+          </p>
+          <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]">
+            {run.errors.slice(0, 50).map((e, i) => (
+              <li key={i}>
+                <strong>{t("costs.import.row", { row: e.row + p.skipped })}</strong>
+                {e.field ? ` · ${label(e.field)}` : ""}: {e.message}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {run.rows_duplicate > 0 && (
+        <p className="m-0 text-[13px] text-muted">{t("costs.import.already", { count: run.rows_duplicate })}</p>
+      )}
+      {run.preview.length > 0 && (
         <Table
           head={
             <>
-              <Th>{t("budget.fin.data")}</Th>
-              <Th>{t("budget.fin.file")}</Th>
-              <Th hide="hidden md:table-cell">{t("budget.fin.profilo")}</Th>
-              <Th>{t("budget.fin.stato")}</Th>
-              <Th right>{t("budget.fin.imported")}</Th>
-              <Th right hide="hidden sm:table-cell">
-                {t("budget.fin.alreadyPresent")}
-              </Th>
-              <Th />
+              <Th>{t("costs.date")}</Th>
+              <Th>{t("costs.work")}</Th>
+              <Th hide="hidden sm:table-cell">{t("costs.order")}</Th>
+              <Th right>{t("costs.amount")}</Th>
             </>
           }
-          empty={runs.data && runs.data.items.length === 0 ? t("budget.fin.noImports") : undefined}
         >
-          {runs.data?.items.map((r) => (
-            <tr key={r.id} className="border-b border-hair">
-              <Td mono className="whitespace-nowrap">
-                {date(r.created_at)}
-              </Td>
+          {run.preview.map((r) => (
+            <tr key={r.row} className={`border-b border-hair ${r.duplicate ? "text-muted line-through" : ""}`}>
+              <Td className="whitespace-nowrap">{date(r.entry_date)}</Td>
               <Td>
-                <span className="block max-w-56 [overflow-wrap:anywhere]">{r.file_name}</span>
+                {r.element_key}
+                <span className="block text-[12px] text-muted">
+                  {[r.kind === "committed" ? t("costs.order") : "", documentNumber(r.source_ref), r.description]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
               </Td>
-              <Td hide="hidden md:table-cell">{r.profile ?? "—"}</Td>
-              <Td>
-                <Status s={r.status} />
-              </Td>
-              <Td right mono>
-                {r.status === "preview" ? "—" : r.rows_ok}
-              </Td>
-              <Td right mono hide="hidden sm:table-cell">
-                {r.rows_duplicate}
-              </Td>
-              <Td right>
-                {r.status === "done" && ov.can_write && (
-                  <button
-                    className="text-[12px] text-muted underline hover:text-danger"
-                    onClick={() => rollback.mutate(r.id)}
-                  >
-                    {t("budget.fin.annulla")}
-                  </button>
-                )}
+              <Td hide="hidden sm:table-cell">{r.order_ref}</Td>
+              <Td right className="whitespace-nowrap">
+                {moneyExact(r.amount_base_cents, p.currency)}
               </Td>
             </tr>
           ))}
         </Table>
-      </section>
-    </>
-  );
-}
-
-function ProfileEditor({
-  target,
-  fields,
-  fieldLabel,
-  header,
-  profile,
-  onSaved,
-}: {
-  target: ImportTarget;
-  fields: Record<string, string>;
-  fieldLabel: (k: string) => string;
-  header: string[];
-  profile?: { id: string; name: string; mapping: ImportMapping };
-  onSaved: (id: string) => void;
-}) {
-  const t = useT();
-  const [asNew, setAsNew] = useState(!profile);
-  const [name, setName] = useState(profile?.name ?? "");
-  const [m, setM] = useState<ImportMapping>(
-    profile?.mapping ?? { columns: {}, date_format: "GG/MM/AAAA", decimal: ",", delimiter: ";", defaults: {} },
-  );
-  // Colonne: quelle del profilo più quelle lette dal file scelto.
-  const cols = Array.from(new Set([...Object.keys(m.columns), ...header]));
-  const invalidate = useInvalidate();
-  const save = useSingleSubmission({
-    mutationFn: () => financeApi.saveProfile(asNew ? null : profile!.id, name, m, target),
-    onSuccess: (p) => {
-      invalidate();
-      onSaved(p.id);
-    },
-  });
-  const setCol = (c: string, f: string) => {
-    const next = { ...m.columns };
-    if (f) next[c] = f;
-    else delete next[c];
-    setM({ ...m, columns: next });
-  };
-  const setDef = (f: string, v: string) => setM({ ...m, defaults: { ...(m.defaults ?? {}), [f]: v } });
-  return (
-    <form
-      className="flex flex-col gap-3 border-l-2 border-accent pl-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        save.mutate();
-      }}
-    >
-      <div className="grid gap-3 sm:grid-cols-4">
-        <Field label={t("budget.fin.profileName")}>
-          <input className="field" required value={name} onChange={(e) => setName(e.target.value)} />
-        </Field>
-        <Field label={t("budget.fin.separator")}>
-          <Select
-            className="field"
-            value={m.delimiter ?? ""}
-            onChange={(e) => setM({ ...m, delimiter: e.target.value })}
-          >
-            <option value="">{t("budget.fin.automatico")}</option>
-            <option value=";">{t("budget.fin.semicolon")}</option>
-            <option value=",">{t("budget.fin.comma")}</option>
-            <option value={"\t"}>{t("budget.fin.tabulation")}</option>
-          </Select>
-        </Field>
-        <Field label={t("budget.fin.dateFormat")}>
-          <Select
-            className="field"
-            value={m.date_format ?? ""}
-            onChange={(e) => setM({ ...m, date_format: e.target.value })}
-          >
-            {DATE_FORMATS.map((d) => (
-              <option key={d} value={d}>
-                {d}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label={t("budget.fin.decimalSeparator")}>
-          <Select className="field" value={m.decimal ?? ","} onChange={(e) => setM({ ...m, decimal: e.target.value })}>
-            <option value=",">{t("budget.fin.commaDecimal")}</option>
-            <option value=".">{t("budget.fin.dotDecimal")}</option>
-          </Select>
-        </Field>
-      </div>
-      <h4 className="label m-0 text-muted">{t("budget.fin.fileColumnsFields")}</h4>
-      {cols.length === 0 && <p className="m-0 text-[12.5px] text-muted">{t("budget.fin.chooseAFileThe")}</p>}
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {cols.map((c) => (
-          <label key={c} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] items-center gap-2">
-            <span className="min-w-0 font-mono text-[12.5px] [overflow-wrap:anywhere]" title={c}>
-              {c}
-            </span>
-            <Select className="field" value={m.columns[c] ?? ""} onChange={(e) => setCol(c, e.target.value)}>
-              <option value="">{t("budget.fin.doNotImport")}</option>
-              {Object.keys(fields).map((k) => (
-                <option key={k} value={k}>
-                  {fieldLabel(k)}
-                </option>
-              ))}
-            </Select>
-          </label>
-        ))}
-      </div>
-      {target === "work_logs" ? (
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Field label={t("import.ore.defaultElement")}>
-            <input
-              className="field font-mono"
-              placeholder="PRJ-12"
-              value={m.defaults?.element ?? ""}
-              onChange={(e) => setDef("element", e.target.value.toUpperCase())}
-            />
-          </Field>
-          <Field label={t("import.ore.defaultMember")}>
-            <input
-              className="field"
-              type="email"
-              value={m.defaults?.member ?? ""}
-              onChange={(e) => setDef("member", e.target.value)}
-            />
-          </Field>
-        </div>
-      ) : (
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Field label={t("budget.fin.elementIfColumn")}>
-            <input
-              className="field font-mono"
-              placeholder="DEM-12"
-              value={m.defaults?.element ?? ""}
-              onChange={(e) => setDef("element", e.target.value.toUpperCase())}
-            />
-          </Field>
-          <Field label={t("budget.fin.categoryIfNoCode")}>
-            <input
-              className="field font-mono"
-              placeholder="CONS"
-              value={m.defaults?.category ?? ""}
-              onChange={(e) => setDef("category", e.target.value)}
-            />
-          </Field>
-          <Field label={t("budget.fin.typeIfMissing")}>
-            <Select className="field" value={m.defaults?.kind ?? ""} onChange={(e) => setDef("kind", e.target.value)}>
-              <option value="">{t("budget.fin.consuntivo")}</option>
-              <option value="committed">{t("budget.fin.impegnato")}</option>
-            </Select>
-          </Field>
-        </div>
       )}
-      <div className="flex flex-wrap items-center gap-3">
-        {profile && (
-          <label className="flex items-center gap-2 text-[12.5px]">
-            <input type="checkbox" checked={asNew} onChange={(e) => setAsNew(e.target.checked)} />{" "}
-            {t("budget.fin.saveAsNewProfile")}
-          </label>
-        )}
-        <button className="btn btn-primary" disabled={save.isPending}>
-          {t("budget.fin.saveProfile")}
-        </button>
-      </div>
-      <ErrorNote error={save.error} />
-    </form>
+      <button
+        type="button"
+        className="btn btn-primary self-start"
+        disabled={p.pending || run.rows_ok === 0}
+        onClick={p.onImport}
+      >
+        {t("costs.import.go", { count: run.rows_ok })}
+      </button>
+    </section>
   );
 }
