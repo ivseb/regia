@@ -38,7 +38,9 @@ func (q *Queries) ConfidentialRoot(ctx context.Context, elementID string) (*stri
 }
 
 const elementAssignedCan = `-- name: ElementAssignedCan :one
-select element_assigned_can($1::uuid, $2::uuid, 'element.write') as ok
+select (element_assigned_can($1::uuid, $2::uuid, 'element.write')
+  or exists (select from elements e where e.id = $1::uuid and e.assignee_id = $2::uuid
+    and member_internal($2::uuid) and not member_only_reviews($2::uuid)))::boolean as ok
 `
 
 type ElementAssignedCanParams struct {

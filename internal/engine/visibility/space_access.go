@@ -128,7 +128,8 @@ func (s *Service) WriteBySpace(ctx context.Context, tx pgx.Tx, actor core.Actor,
 	return assignedWrite(ctx, tx, actor, el.ID)
 }
 
-// assignedWrite: un incarico sull'elemento o su un suo contenitore con un ruolo che modifica.
+// assignedWrite: l'elemento è affidato alla persona (chi ci lavora lo modifica, anche se altrove legge soltanto), oppure
+// c'è un incarico sull'elemento o su un suo contenitore con un ruolo che modifica.
 func assignedWrite(ctx context.Context, tx pgx.Tx, actor core.Actor, elementID string) (bool, error) {
 	if actor.MemberID == "" || elementID == "" {
 		return false, nil

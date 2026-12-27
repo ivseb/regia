@@ -6,7 +6,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, collab, type NewRequest as NewRequestBody } from "../../api";
 import { PageHeader, useMe } from "../../shell";
-import { writesWholeOrg } from "../../lib/orgReach";
+import { opensRequestsAnywhere } from "../../lib/orgReach";
 import { DRIVERS, ErrorNote, mainPath, useSingleSubmission } from "../../components/ui";
 import { fieldsApi } from "../../api/fieldsApi";
 import { useTypeNames } from "../../api/typesApi";
@@ -40,16 +40,17 @@ export function NewRequest() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const tn = useTypeNames();
-  // Il server crea una richiesta con la modifica sull'organizzazione, con il portale, o nelle unità di
-  // request_units (chi modifica solo lì sceglie l'unità responsabile): senza, una pagina che lo dice.
+  // Il server crea una richiesta per chi le apre sull'organizzazione, con il portale, o nelle unità di
+  // request_units (allora si sceglie l'unità responsabile): senza, una pagina che lo dice.
   const me = useMe();
   const perms = me.data?.active_tenant?.permissions;
-  const unitChoices = writesWholeOrg(me.data) ? [] : (me.data?.active_tenant?.request_units ?? []);
+  const unitChoices = opensRequestsAnywhere(me.data) ? [] : (me.data?.active_tenant?.request_units ?? []);
   const [quick, setQuick] = useState(false);
   const [file, setFile] = useState<File>();
   const [partial, setPartial] = useState<{ key: string; error: unknown }>();
   const canAttach = perms?.some((k) => ["*", "element.write", "comment.write"].includes(k));
-  const canCreate = !perms || writesWholeOrg(me.data) || perms.includes("portal.submit") || unitChoices.length > 0;
+  const canCreate =
+    !perms || opensRequestsAnywhere(me.data) || perms.includes("portal.submit") || unitChoices.length > 0;
   const [unitId, setUnitId] = useState("");
   const ownerUnit = unitChoices.some((u) => u.id === unitId) ? unitId : (unitChoices[0]?.id ?? "");
   const [f, setF] = useState({

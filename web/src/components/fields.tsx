@@ -13,7 +13,6 @@ import { useLang } from "../i18n/react";
 import { compiled, evalCondition, type Facts } from "../lib/condition";
 import { canCorrect, type FieldLock } from "../api/blocksApi";
 import { fieldsApi, type FieldView, type Money, type OptionView, type RefLabel } from "../api/fieldsApi";
-import { useMe } from "../shell";
 import { EntitySelect, Select, type EntityKind, type Opt } from "./select";
 import { Markdown } from "./markdown";
 import { BlockError, CorrectButton, LockNote } from "./Blocks";
@@ -510,13 +509,9 @@ export function isClosedElement(detail: ElementDetail): boolean {
   return detail.element.state_category === "done" || detail.element.state_category === "cancelled";
 }
 
-/** Il permesso di scrittura, senza guardare se l'elemento è chiuso. */
-function useWritePermission(detail: ElementDetail): boolean {
-  const me = useMe().data?.active_tenant;
-  const perms = me?.permissions ?? [];
-  if (perms.includes("*") || perms.includes("element.write")) return true;
-  return detail.element.reporter_id === me?.member_id && detail.element.state_category === "todo";
-}
+/** Il permesso di scrittura, senza guardare se l'elemento è chiuso. Lo dice il server: i permessi in /me uniscono quelli
+ *  di tutte le unità e offrirebbero comandi rifiutati su un elemento di un'altra. */
+const writePermission = (detail: ElementDetail): boolean => detail.can_write;
 
 /** Perché la scheda è in sola lettura: chiusa, una richiesta con l'approvazione in attesa (si ritira prima), oppure
  *  una richiesta in portafoglio di cui si cambia solo il budget (scelta dell'organizzazione). */
@@ -533,12 +528,12 @@ export function readOnlyReason(detail: ElementDetail): ReadOnlyReason | null {
 
 /** Il permesso di scrivere, con l'elemento aperto: vale per ruoli, lavoro e simili, che in approvazione restano liberi. */
 export function useCanWrite(detail: ElementDetail): boolean {
-  return useWritePermission(detail) && !isClosedElement(detail);
+  return writePermission(detail) && !isClosedElement(detail);
 }
 
 /** Il permesso di modificare i dati (titolo, descrizione, campi, dati della domanda, valutazione): non in sola lettura. */
 export function useCanEditData(detail: ElementDetail): boolean {
-  return useWritePermission(detail) && readOnlyReason(detail) === null;
+  return writePermission(detail) && readOnlyReason(detail) === null;
 }
 
 /** Chi guarda può correggere un dato bloccato: l'elemento non è chiuso né in approvazione. In portafoglio sì:
@@ -550,7 +545,7 @@ export function canCorrectNow(detail: ElementDetail, lock: FieldLock | null | un
 
 /** Per chi potrebbe modificare: perché non può (chiuso o in approvazione). La scheda lo dice una volta sola, in testata. */
 export function useReadOnlyReason(detail: ElementDetail): ReadOnlyReason | null {
-  const may = useWritePermission(detail);
+  const may = writePermission(detail);
   return may ? readOnlyReason(detail) : null;
 }
 

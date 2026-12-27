@@ -21,8 +21,8 @@ await setLang("it", false);
 const { buildNav, menuTrimmed, navPages } = await import("../src/nav.ts");
 const { configEntries, ownEntries } = await import("../src/configHub/configIndex.ts");
 
-// Ciò che l'appartenenza alla società dà a chiunque: legge e scrive nella propria unità.
-const FROM_UNITS = ["element.read", "element.write", "backlog.rank", "comment.write"];
+// Ciò che l'appartenenza alla società dà a chiunque: legge, commenta e apre richieste.
+const FROM_UNITS = ["element.read", "comment.write", "request.open"];
 const me = (org: string[], more: object = {}): Me =>
   ({
     active_tenant: {

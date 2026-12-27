@@ -15,6 +15,7 @@ var permissionInfo = map[string]PermissionInfo{
 	ElementWrite:   {Name: "Creare e modificare elementi", Area: "Lavoro", Description: "Crea elementi, ne modifica i campi e li fa avanzare di fase dove il processo lo consente."},
 	BacklogRank:    {Name: "Ordinare il backlog", Area: "Lavoro", Description: "Cambia l'ordine degli elementi nel backlog dei team, senza pianificarli negli sprint né modificarli."},
 	CommentWrite:   {Name: "Commentare", Area: "Lavoro", Description: "Scrive commenti e allega file sugli elementi che può vedere."},
+	RequestOpen:    {Name: "Aprire richieste", Area: "Lavoro", Description: "Apre nuove richieste, sull'organizzazione o nell'unità in cui vale. Le corregge finché non sono prese in carico; non modifica quelle degli altri."},
 	PortalSubmit:   {Name: "Aprire richieste dal portale", Area: "Lavoro", Description: "Apre nuove richieste e segue le proprie."},
 	FinanceRead:    {Name: "Vedere tariffe e costi", Area: "Finanza", Sensitive: true, Description: "Vede le tariffe del personale e le singole voci di costo (dati riservati, protetti anche nel database)."},
 	FinanceWrite:   {Name: "Gestire budget e costi", Area: "Finanza", Sensitive: true, Description: "Prepara e rivede i budget, registra e importa i costi, gestisce le tariffe."},

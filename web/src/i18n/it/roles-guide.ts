@@ -60,6 +60,8 @@ export default {
   "roles.guide.desc.unit_manager":
     "Chi guida l'unità: legge, modifica e commenta il lavoro dell'unità e delle sotto-unità.",
   "roles.guide.desc.contributor": "Chi fa parte dell'unità: legge, modifica e commenta il lavoro dell'unità.",
+  "roles.guide.desc.company_member":
+    "Chi fa parte della società: legge e commenta ciò che è della società e apre richieste. Modifica solo ciò che ha aperto, finché non è preso in carico, e ciò che gli è affidato.",
   // Gestori d'area: il potere viene dall'area che configurano, non da un permesso.
   "roles.guide.desc.config_processes": "Configura i processi: fasi, cancelli e regole.",
   "roles.guide.desc.config_reviews": "Configura modelli e tipi di valutazione.",

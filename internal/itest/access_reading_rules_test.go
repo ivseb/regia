@@ -18,12 +18,12 @@ func orgRole(t *testing.T, e *tracEnv, u *user, key string) *user {
 	return u
 }
 
-// companyOf crea la società, dove chi arriva dopo entra da solo come collaboratore.
+// companyOf crea la società, dove chi arriva dopo entra da solo.
 func companyOf(t *testing.T, e *tracEnv) string {
 	t.Helper()
 	var id string
 	if err := testDB.Owner.QueryRow(context.Background(), `insert into org_units (tenant_id, name, kind, member_role_id) values ($1, 'Assicurazioni', 'company', $2) returning id::text`,
-		e.tenantID, spRole(t, e, "contributor")).Scan(&id); err != nil {
+		e.tenantID, spRole(t, e, "company_member")).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
 	return id
@@ -114,15 +114,52 @@ func TestAuditorDoesNotWrite(t *testing.T) {
 	e := newTracEnv(t)
 	req := e.admin.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Richiesta della società", "sponsor_id": e.admin.member}, http.StatusCreated)["id"].(string)
 	e.admin.do("PUT", "/api/v1/elements/"+req+"/unit", map[string]any{"unit_id": companyOf(t, e), "reason": "È di tutti"}, http.StatusNoContent)
-	auditor, colleague := orgRole(t, e, unitMember(t, e, "revisore"), "auditor"), unitMember(t, e, "collega")
+	auditor := orgRole(t, e, unitMember(t, e, "revisore"), "auditor")
 	el := auditor.do("GET", "/api/v1/elements/"+req, nil, http.StatusOK)["element"].(map[string]any)
 	auditor.do("PATCH", "/api/v1/elements/"+req, map[string]any{"version": el["version"], "title": "Ritocco"}, http.StatusForbidden)
 	auditor.do("POST", "/api/v1/elements/"+req+"/comments", map[string]any{"body": "Una nota"}, http.StatusForbidden)
-	colleague.do("PATCH", "/api/v1/elements/"+req, map[string]any{"version": el["version"], "title": "Ritocco"}, http.StatusOK)
+	auditor.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Richiesta del revisore"}, http.StatusForbidden)
+	e.admin.do("PUT", "/api/v1/work/elements/"+req+"/assignee", map[string]any{"member_id": auditor.member}, http.StatusOK)
+	auditor.do("PATCH", "/api/v1/elements/"+req, map[string]any{"version": el["version"], "title": "Ritocco"}, http.StatusForbidden)
 	// Con un ruolo che modifica torna a modificare: il divieto è di chi fa solo il revisore.
 	orgRole(t, e, auditor, "editor")
 	el = auditor.do("GET", "/api/v1/elements/"+req, nil, http.StatusOK)["element"].(map[string]any)
 	auditor.do("PATCH", "/api/v1/elements/"+req, map[string]any{"version": el["version"], "title": "Ritocco del revisore"}, http.StatusOK)
+}
+
+// Chi appartiene solo alla società legge e commenta ciò che è della società e apre richieste; modifica quelle che ha
+// aperto finché non partono, e ciò che gli è affidato. La scheda lo dice elemento per elemento.
+func TestCompanyMemberReadsAndOpensRequests(t *testing.T) {
+	e := newTracEnv(t)
+	company := companyOf(t, e)
+	person, other := orgRole(t, e, unitMember(t, e, "impiegata"), "viewer"), unitMember(t, e, "collega")
+	units := person.do("GET", "/api/v1/me", nil, http.StatusOK)["active_tenant"].(map[string]any)["request_units"].([]any)
+	if len(units) != 1 || units[0].(map[string]any)["id"] != company {
+		t.Fatalf("la persona non può aprire richieste nella società: %v", units)
+	}
+	edit := func(u *user, id, title string, want int) {
+		t.Helper()
+		d := u.do("GET", "/api/v1/elements/"+id, nil, http.StatusOK)
+		if d["can_write"] != (want == http.StatusOK) {
+			t.Fatalf("la scheda dice can_write %v, il server risponde %d", d["can_write"], want)
+		}
+		u.do("PATCH", "/api/v1/elements/"+id, map[string]any{"version": d["element"].(map[string]any)["version"], "title": title}, want)
+	}
+	theirs := e.admin.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Richiesta di tutti", "unit_id": company}, http.StatusCreated)["id"].(string)
+	edit(person, theirs, "Ritocco", http.StatusForbidden)
+	person.do("PATCH", "/api/v1/demand/requests/"+theirs, map[string]any{"driver": "efficiency"}, http.StatusForbidden)
+	person.do("POST", "/api/v1/elements/"+theirs+"/comments", map[string]any{"body": "Una nota"}, http.StatusCreated)
+
+	mine := person.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Nuovo badge", "unit_id": company}, http.StatusCreated)["id"].(string)
+	edit(person, mine, "Nuovo badge aziendale", http.StatusOK)
+	person.do("PATCH", "/api/v1/demand/requests/"+mine, map[string]any{"driver": "efficiency"}, http.StatusNoContent)
+	edit(other, mine, "Ritocco", http.StatusForbidden)
+
+	e.admin.do("PUT", "/api/v1/work/elements/"+theirs+"/assignee", map[string]any{"member_id": person.member}, http.StatusOK)
+	edit(person, theirs, "Richiesta affidata", http.StatusOK)
+	person.do("PATCH", "/api/v1/demand/requests/"+theirs, map[string]any{"driver": "efficiency"}, http.StatusNoContent)
+	e.admin.do("PUT", "/api/v1/work/elements/"+theirs+"/assignee", map[string]any{"member_id": ""}, http.StatusOK)
+	edit(person, theirs, "Ancora", http.StatusForbidden)
 }
 
 // Il motivo di un'assenza lo legge chi la può registrare; agli altri restano le date.

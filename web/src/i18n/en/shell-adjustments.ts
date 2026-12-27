@@ -15,5 +15,8 @@ export default {
   "shell.tweaks.portale.viewOnly.title": "Your role cannot open requests",
   "shell.tweaks.portale.viewOnly.testo":
     "With the Reader role you can look but not open requests from the portal. To do so, ask the organisation's administrator to change your role. If someone asked you to decide on a request, it will appear below, under \"To decide\": if you don't see it, nothing is waiting for you.",
+  "shell.tweaks.portale.elsewhere.title": 'Open requests from "New request"',
+  "shell.tweaks.portale.elsewhere.testo":
+    'The portal is for people who do not work in Regia every day. You open requests from Demand and follow them there. If someone asked you to decide on a request, it appears below, under "To decide".',
   "shell.tweaks.team.onlyContact": "lead only",
 } satisfies Translation<typeof it>;

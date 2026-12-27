@@ -2928,6 +2928,9 @@
             },
             "type": "array"
           },
+          "can_write": {
+            "type": "boolean"
+          },
           "confidential": {
             "oneOf": [
               {
@@ -3023,6 +3026,7 @@
         },
         "required": [
           "approvals",
+          "can_write",
           "confidential",
           "custom_fields",
           "element",

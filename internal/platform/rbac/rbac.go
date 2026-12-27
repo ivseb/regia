@@ -11,9 +11,11 @@ const (
 	ElementWrite = "element.write" // creare e modificare elementi
 	CommentWrite = "comment.write"
 	AuditRead    = "audit.read"
-	FinanceRead  = "finance.read"       // tariffe e singole voci di costo (apre app.finance)
-	FinanceWrite = "finance.write"      // budget, tariffe, import dei costi
-	PortalSubmit = "portal.submit"      // aprire richieste dal portale
+	FinanceRead  = "finance.read"  // tariffe e singole voci di costo (apre app.finance)
+	FinanceWrite = "finance.write" // budget, tariffe, import dei costi
+	PortalSubmit = "portal.submit" // aprire richieste dal portale
+	// RequestOpen: aprire richieste, sull'organizzazione o nella propria unità, senza modificare gli altri elementi.
+	RequestOpen  = "request.open"
 	ProcessAdmin = "process.admin"      // processi, gate, regole; non serve essere tenant admin
 	ArchWrite    = "architecture.write" // catalogo di asset logici, applicazioni e team
 	// PortfolioAdmin: scorecard, impostazioni della graduatoria e organi di governance.
@@ -41,7 +43,7 @@ const (
 var Known = []string{
 	ElementRead, ElementWrite, CommentWrite, AuditRead, FinanceRead, FinanceWrite,
 	PortalSubmit, ProcessAdmin, ArchWrite, TenantAdmin, FieldsAdmin, ReleaseRead,
-	DevsecopsWrite, DevsecopsGate, BacklogRank,
+	DevsecopsWrite, DevsecopsGate, BacklogRank, RequestOpen,
 }
 
 // SystemRole è un ruolo creato con ogni nuovo tenant.
@@ -93,10 +95,12 @@ var UnitRoles = []SystemRole{
 
 // ImplicitUnitRoles sono i ruoli che una persona ha su un'unità per il solo fatto di guidarla
 // (unit_manager) o di farne parte (il ruolo d'appartenenza dell'unità, di partenza contributor per
-// team e programmi). Valgono anche sulle sotto-unità.
+// team e programmi). Valgono anche sulle sotto-unità. company_member è l'appartenenza alla società: ci sta
+// chiunque, quindi legge, commenta e apre richieste ma non modifica, e vale solo nella società.
 var ImplicitUnitRoles = []SystemRole{
 	{"unit_manager", "Responsabile d'unità", []string{ElementRead, ElementWrite, BacklogRank, CommentWrite}},
 	{"contributor", "Collaboratore", []string{ElementRead, ElementWrite, BacklogRank, CommentWrite}},
+	{"company_member", "Persona della società", []string{ElementRead, CommentWrite, RequestOpen}},
 }
 
 // SupplierRole è il ruolo dell'affidamento: un'unità fornitore lo tiene su un'applicazione, con scadenza.

@@ -45,7 +45,7 @@ func TestScenarioNewTenantHasSingleCompanyUnit(t *testing.T) {
 		from org_units u where u.tenant_id = $1`, ten.TenantID).Scan(&memberRole, &inside, &members); err != nil {
 		t.Fatal(err)
 	}
-	if memberRole != "contributor" || inside != members || members != 3 {
+	if memberRole != "company_member" || inside != members || members != 3 {
 		t.Fatalf("ruolo d'appartenenza %q; %d persone nella società su %d attive", memberRole, inside, members)
 	}
 }

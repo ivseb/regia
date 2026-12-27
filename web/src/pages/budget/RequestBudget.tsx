@@ -5,7 +5,6 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, budgetApi, orgApi, type ElementDetail } from "../../api";
 import { useT } from "../../i18n/react";
 import { OptionSelect } from "../../components/select";
-import { useMe } from "../../shell";
 import { ErrorNote } from "../../components/ui";
 import { useRefreshElement } from "../elements/ElementSections";
 import { Field, mny, useCurrency } from "./budget-ui";
@@ -17,8 +16,7 @@ export function RequestBudget({ detail, hasBudget }: { detail: ElementDetail; ha
   const d = detail.demand;
   const key = detail.element.key || detail.element.id;
   const refresh = useRefreshElement(key);
-  const perms = useMe().data?.active_tenant?.permissions ?? [];
-  const canEdit = perms.includes("*") || perms.includes("element.write");
+  const canEdit = detail.can_write;
   const periods = useQuery({ queryKey: ["budget", "periods"], queryFn: () => budgetApi.periods(), retry: false });
   const [err, setErr] = useState<unknown>(null);
   const save = useMutation({

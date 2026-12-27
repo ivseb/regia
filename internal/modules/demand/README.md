@@ -37,7 +37,7 @@ Lavoro periodico: solleciti della campagna, `Campaigns.RunReminders` (`campaign_
 
 ## Permessi
 
-- `element.write` o `portal.submit` per aprire una richiesta (`request_units.go`); `element.read` per leggere e vedere le campagne.
+- `element.write`, `request.open` o `portal.submit` per aprire una richiesta (`request_units.go`); `element.read` per leggere e vedere le campagne.
 - `portfolio.admin` (`rbac.PortfolioAdmin`, ruolo «Governo del portafoglio»): gestire le campagne (`canManage` in `campaign.go`).
 - Coinvolgere un team (`/api/v1/involve`) richiede `architecture.write` o `tenant.admin`.
 - Azioni nel registro: `demand.update`, `demand.settings`, `demand.estimate_over_approved`, `org_unit.create`.

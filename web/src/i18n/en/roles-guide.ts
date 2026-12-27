@@ -57,6 +57,8 @@ export default {
   "roles.guide.desc.unit_manager":
     "Whoever leads the unit: reads, edits and comments on the work of the unit and its sub-units.",
   "roles.guide.desc.contributor": "Whoever belongs to the unit: reads, edits and comments on the unit's work.",
+  "roles.guide.desc.company_member":
+    "Whoever belongs to the company: reads and comments on company items and opens requests. Edits only what they opened, until it is taken on, and what is assigned to them.",
   "roles.guide.desc.config_processes": "Configures processes: phases, gates and rules.",
   "roles.guide.desc.config_reviews": "Configures assessment templates and types.",
   "roles.guide.desc.config_requirements": "Configures the requirement catalogues.",

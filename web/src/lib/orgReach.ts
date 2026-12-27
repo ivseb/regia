@@ -27,10 +27,16 @@ export function writesWholeOrg(me: Me | undefined): boolean {
   return perms.includes("*") || perms.includes("element.write");
 }
 
-/** Chi apre richieste: chi modifica sull'organizzazione, o chi modifica in una società, divisione o
- * reparto (request_units), che sceglie l'unità responsabile. Il portale ha la sua strada. */
+/** Chi apre richieste in tutta l'organizzazione, senza dover scegliere una delle sue unità. */
+export function opensRequestsAnywhere(me: Me | undefined): boolean {
+  const t = me?.active_tenant;
+  return writesWholeOrg(me) || (t?.org_permissions ?? t?.permissions ?? []).includes("request.open");
+}
+
+/** Chi apre richieste: in tutta l'organizzazione, o in una società, divisione o reparto dove modifica o di cui fa
+ * parte (request_units), e allora sceglie l'unità responsabile. Il portale ha la sua strada. */
 export function createsRequests(me: Me | undefined): boolean {
-  return writesWholeOrg(me) || (me?.active_tenant?.request_units?.length ?? 0) > 0;
+  return opensRequestsAnywhere(me) || (me?.active_tenant?.request_units?.length ?? 0) > 0;
 }
 
 /** Le fonti di «Crea grafico» che il server apre a chi guarda. I progetti si contano anche nella sola propria unità;

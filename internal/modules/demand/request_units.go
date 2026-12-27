@@ -2,6 +2,7 @@ package demand
 
 import (
 	"context"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 
@@ -9,7 +10,13 @@ import (
 	"regia/internal/modules/demand/internal/requestsql"
 )
 
-const permWrite = "element.write"
+const (
+	permWrite = "element.write"
+	permOpen  = "request.open"
+)
+
+// opens: apre richieste sull'organizzazione. Chi usa il portale ha la sua strada, con le stesse regole.
+func opens(actor engine.Actor) bool { return actor.Has(permWrite) || actor.Has(permOpen) }
 
 // requestUnitKinds: le unità in cui si apre una richiesta. Team e programmi no: lì si lavora sugli
 // elementi che ci sono, e i fornitori non ne aprono per l'organizzazione.
@@ -21,12 +28,12 @@ type RequestUnit struct {
 	Name string `json:"name"`
 }
 
-// RequestUnits dà le unità in cui apre richieste chi modifica solo per incarico su unità (un direttore
-// nella sua divisione): società, divisioni e reparti del suo perimetro di modifica. Chi modifica
-// sull'organizzazione non ne ha bisogno e riceve un elenco vuoto.
+// RequestUnits dà le unità in cui la persona apre richieste perché ci modifica (un direttore nella sua
+// divisione) o perché ne fa parte e può aprirne (chiunque, nella società): società, divisioni e reparti. Chi
+// le apre sull'organizzazione non ne ha bisogno e riceve un elenco vuoto.
 func RequestUnits(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]RequestUnit, error) {
-	ids := actor.Units[permWrite]
-	if actor.Has(permWrite) || len(ids) == 0 {
+	ids := slices.Concat(actor.Units[permWrite], actor.Units[permOpen])
+	if opens(actor) || len(ids) == 0 {
 		return nil, nil
 	}
 	rows, err := requestsql.New(tx).ListRequestUnits(ctx, requestsql.ListRequestUnitsParams{Ids: ids, Kinds: requestUnitKinds})
@@ -42,24 +49,24 @@ func RequestUnits(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Request
 
 // CanOpenRequests dice se la persona può aprire richieste, sull'organizzazione, dal portale o in una sua unità.
 func CanOpenRequests(ctx context.Context, tx pgx.Tx, actor engine.Actor) (bool, error) {
-	if actor.Has(permWrite) || actor.Has("portal.submit") {
+	if opens(actor) || actor.Has("portal.submit") {
 		return true, nil
 	}
 	units, err := RequestUnits(ctx, tx, actor)
 	return len(units) > 0, err
 }
 
-// checkCreate decide chi apre una richiesta. Senza unità: chi modifica sull'organizzazione o chi usa il
-// portale. Con un'unità: dev'essere una società, una divisione o un reparto attivo in cui la persona
-// modifica (chi modifica sull'organizzazione le può scegliere tutte).
+// checkCreate decide chi apre una richiesta. Senza unità: chi modifica o apre richieste
+// sull'organizzazione, o chi usa il portale. Con un'unità: dev'essere una società, una divisione o un reparto
+// attivo in cui la persona modifica o apre richieste.
 func checkCreate(ctx context.Context, tx pgx.Tx, actor engine.Actor, unitID string) error {
 	if unitID == "" {
-		if actor.Has(permWrite) || actor.Has("portal.submit") {
+		if opens(actor) || actor.Has("portal.submit") {
 			return nil
 		}
 		return engine.ErrForbidden
 	}
-	if !actor.HasOn(permWrite, unitID) {
+	if !actor.HasOn(permWrite, unitID) && !actor.HasOn(permOpen, unitID) {
 		return engine.ErrForbidden
 	}
 	ok, err := requestsql.New(tx).IsRequestUnit(ctx, requestsql.IsRequestUnitParams{ID: unitID, Kinds: requestUnitKinds})

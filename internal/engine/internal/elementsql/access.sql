@@ -77,7 +77,9 @@ select w.id::text as id, a.restricted, a.perms from wanted w join access a on a.
 select program_allows_edit(@element_id::uuid, @member_id::uuid) as ok;
 
 -- name: ElementAssignedCan :one
-select element_assigned_can(@element_id::uuid, @member_id::uuid, 'element.write') as ok;
+select (element_assigned_can(@element_id::uuid, @member_id::uuid, 'element.write')
+  or exists (select from elements e where e.id = @element_id::uuid and e.assignee_id = @member_id::uuid
+    and member_internal(@member_id::uuid) and not member_only_reviews(@member_id::uuid)))::boolean as ok;
 
 -- name: LastStateChange :one
 select case when true then (select max(created_at) from activities where element_id = @element_id::uuid and kind = 'state') end as last_change;

@@ -45,4 +45,6 @@ test("apre richieste chi modifica sull'organizzazione o in una sua divisione, no
   assert.equal(createsRequests(director), true);
   assert.equal(createsRequests(me(["element.write"], [])), false);
   assert.equal(createsRequests(me(["element.write"], ["element.write"])), true);
+  assert.equal(createsRequests(me(["request.open"], ["request.open"])), true);
+  assert.equal(createsRequests(me(["request.open"], [])), false);
 });

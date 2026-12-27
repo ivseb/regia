@@ -73,7 +73,7 @@ var bodyAreas = map[string][]string{
 }
 
 // implicitRoles arrivano dall'organigramma, senza che nessuno li assegni.
-var implicitRoles = []string{"contributor", "unit_manager"}
+var implicitRoles = []string{"contributor", "company_member", "unit_manager"}
 
 // MenuRole è un ruolo che la persona ha, con ciò che serve a dire quali aree la riguardano.
 type MenuRole struct {

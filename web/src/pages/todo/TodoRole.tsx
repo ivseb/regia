@@ -8,6 +8,7 @@ import { useId, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { todoApi, type BodyRole, type MyProfile, type Todo } from "../../api/todoApi";
+import { createsRequests } from "../../lib/orgReach";
 import { useMe } from "../../shell";
 import { moduleOn, type ModuleKey } from "../../modules";
 import { useT } from "../../i18n/react";
@@ -223,10 +224,9 @@ export function WhoYouAreForRegia({ todo }: { todo?: Todo }) {
   if (!q.data) return null;
   const data: MyProfile = q.data;
   const bodies = data.bodies ?? [];
-  // «Richiedente» invita ad aprire una richiesta: lo vede solo chi può farlo (la stessa regola del
-  // portale). Chi è richiedente di una richiesta altrui ma è solo Lettore non riceve l'invito.
+  // «Richiedente» invita ad aprire una richiesta: lo vede solo chi può farlo. Chi è richiedente di una richiesta altrui ma è solo Lettore non riceve l'invito.
   const perms = me?.active_tenant?.permissions;
-  const canSubmit = !perms || perms.includes("*") || perms.includes("element.write") || perms.includes("portal.submit");
+  const canSubmit = !perms || createsRequests(me) || perms.includes("portal.submit");
   const list = data.profiles.filter(
     (p) =>
       PROFILES[p] &&

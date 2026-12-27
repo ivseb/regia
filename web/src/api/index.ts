@@ -67,7 +67,7 @@ export type Me = {
     leads_team?: boolean;
     /** Guida almeno un'unità: vede «Organizzazione» per assegnare gli incarichi delegabili. */
     manages_units?: boolean;
-    /** Società, divisioni e reparti in cui apre richieste chi modifica solo per incarico su unità. */
+    /** Società, divisioni e reparti in cui apre richieste chi non può farlo sull'intera organizzazione. */
     request_units?: { id: string; name: string }[];
   } | null;
 };
@@ -236,6 +236,8 @@ export type ElementDetail = {
   project_led?: boolean;
   /** La richiesta è in portafoglio e da lì si cambia solo il budget (scelta dell'organizzazione): niente comandi di modifica del contenuto. */
   frozen?: boolean;
+  /** Chi guarda può modificare questo elemento: lo decide il server, elemento per elemento. */
+  can_write: boolean;
   approvals: ApprovalRequest[];
   phases: State[];
   process: ProcessRef | null;

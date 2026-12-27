@@ -14,5 +14,8 @@ export default {
   "shell.tweaks.portale.viewOnly.title": "Il tuo ruolo non può aprire richieste",
   "shell.tweaks.portale.viewOnly.testo":
     "Con il ruolo di Lettore puoi guardare ma non aprire richieste dal portale. Per poterlo fare chiedi all'amministratore dell'organizzazione di cambiarti il ruolo. Se qualcuno ti ha chiesto di decidere su una richiesta, comparirà qui sotto, in «Da decidere»: se non la vedi, non c'è niente che aspetta te.",
+  "shell.tweaks.portale.elsewhere.title": "Apri le richieste da «Nuova richiesta»",
+  "shell.tweaks.portale.elsewhere.testo":
+    "Il portale serve a chi non lavora in Regia ogni giorno. Tu apri le richieste da Demand e le segui da lì. Se qualcuno ti ha chiesto di decidere su una richiesta, compare qui sotto, in «Da decidere».",
   "shell.tweaks.team.onlyContact": "solo il referente",
 } satisfies Source;

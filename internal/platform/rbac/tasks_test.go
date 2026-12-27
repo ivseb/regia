@@ -5,7 +5,7 @@ import "testing"
 // I permessi che non sono lavoro di tutti i giorni: configurazione, macchine (token API) e
 // amministrazione. Tutti gli altri devono stare in «Chi fa cosa».
 var notDuties = map[string]bool{
-	ElementRead: true, CommentWrite: true, AuditRead: true, FinanceRead: true, PortalSubmit: true,
+	ElementRead: true, CommentWrite: true, AuditRead: true, FinanceRead: true, PortalSubmit: true, RequestOpen: true,
 	ProcessAdmin: true, FieldsAdmin: true, RequirementsAdmin: true, TenantAdmin: true,
 	ReleaseRead: true, DevsecopsWrite: true, DevsecopsGate: true, GRCCollect: true, AccessImport: true,
 	GRCRead: true, PrivacyRead: true, RiskReport: true, ContinuityAdmin: true,

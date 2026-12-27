@@ -331,7 +331,8 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, in 
 	return s.eng.StartProcess(ctx, tx, actor, el)
 }
 
-// UpdateData modifica i dati della domanda: chi può scrivere l'elemento, oppure un ruolo che modifica la domanda (di partenza demand manager e PMO).
+// UpdateData modifica i dati della domanda: chi può scrivere l'elemento (anche chi l'ha aperta, finché non è presa in
+// carico, e chi ce l'ha affidata), oppure un ruolo che modifica la domanda (di partenza demand manager e PMO).
 func (s *Service) UpdateData(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID string, d Data) error {
 	el, err := s.eng.Get(ctx, tx, actor, elementID)
 	if err != nil {
@@ -341,6 +342,11 @@ func (s *Service) UpdateData(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return engine.ErrNotFound
 	}
 	allowed := engine.WritesOn(actor, el.UnitID, el.SharedWrite)
+	if !allowed {
+		if allowed, err = s.eng.WriteBySpace(ctx, tx, actor, el); err != nil {
+			return err
+		}
+	}
 	if !allowed {
 		if allowed, err = engine.HasRoleWith(ctx, tx, el.ID, actor.MemberID, engine.CapEditsDemand); err != nil {
 			return err

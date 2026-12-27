@@ -12,7 +12,7 @@ insert into groups (tenant_id, id, name, system_kind) values (sqlc.arg(tenant_id
 
 -- name: InsertCompanyUnit :exec
 insert into org_units (tenant_id, name, kind, member_role_id)
-select sqlc.arg(tenant_id), sqlc.arg(name), 'company', id from roles where tenant_id = sqlc.arg(tenant_id) and key = 'contributor';
+select sqlc.arg(tenant_id), sqlc.arg(name), 'company', id from roles where tenant_id = sqlc.arg(tenant_id) and key = 'company_member';
 
 -- name: InsertAdminMember :exec
 insert into members (tenant_id, id, account_id, display_name, email)

@@ -206,7 +206,7 @@ func (q *Queries) InsertAllMembersGroup(ctx context.Context, arg InsertAllMember
 
 const insertCompanyUnit = `-- name: InsertCompanyUnit :exec
 insert into org_units (tenant_id, name, kind, member_role_id)
-select $1, $2, 'company', id from roles where tenant_id = $1 and key = 'contributor'
+select $1, $2, 'company', id from roles where tenant_id = $1 and key = 'company_member'
 `
 
 type InsertCompanyUnitParams struct {

@@ -22,6 +22,7 @@ import {
   type PortalDraftFile,
   type PortalRequest,
 } from "../../api/reportApi";
+import { createsRequests, writesWholeOrg } from "../../lib/orgReach";
 import { useMe } from "../../shell";
 import { ErrorNote, SectionTitle, ago, date, Loading } from "../../components/ui";
 import { Attachments, Comments } from "../collab/Collaboration";
@@ -96,10 +97,12 @@ function Steps({ step, steps, phase }: { step: number; steps: number; phase: str
 export function PortalHome() {
   const t = useT();
   const me = useMe().data;
-  // Il server apre il portale a chi può scrivere o ha portal.submit: un Lettore non può aprire richieste, ma può
-  // dover decidere su quelle di altri («Da decidere» usa la posta delle approvazioni, aperta a tutti).
-  const perms = me?.active_tenant?.permissions;
-  const canSubmit = !perms || perms.includes("*") || perms.includes("element.write") || perms.includes("portal.submit");
+  // Il server apre il portale a chi modifica in tutta l'organizzazione o ha portal.submit: gli altri possono dover
+  // decidere su richieste altrui («Da decidere» usa la posta delle approvazioni, aperta a tutti), e se ne aprono
+  // nella società o in una loro unità lo fanno da «Nuova richiesta».
+  const org = me?.active_tenant?.org_permissions ?? me?.active_tenant?.permissions;
+  const canSubmit = !org || writesWholeOrg(me) || org.includes("portal.submit");
+  const elsewhere = createsRequests(me);
   const portal = useQuery({ queryKey: ["portal"], queryFn: reportApi.portal, enabled: canSubmit });
   const p = portal.data;
   const returned = p?.requests.filter(waitsForMe) ?? [];
@@ -153,8 +156,17 @@ export function PortalHome() {
             aria-label={t("shell.tweaks.portale.viewOnly.title")}
             data-testid="portale-solo-lettura"
           >
-            <h2 className="m-0 text-[17px] font-bold">{t("shell.tweaks.portale.viewOnly.title")}</h2>
-            <p className="m-0 text-muted">{t("shell.tweaks.portale.viewOnly.testo")}</p>
+            <h2 className="m-0 text-[17px] font-bold">
+              {t(elsewhere ? "shell.tweaks.portale.elsewhere.title" : "shell.tweaks.portale.viewOnly.title")}
+            </h2>
+            <p className="m-0 text-muted">
+              {t(elsewhere ? "shell.tweaks.portale.elsewhere.testo" : "shell.tweaks.portale.viewOnly.testo")}
+            </p>
+            {elsewhere && (
+              <Link to="/requests/new" className="btn btn-primary mt-2 self-start no-underline">
+                {t("todo.ruolo.requester.link")}
+              </Link>
+            )}
           </section>
         )}
         {/* Le approvazioni che aspettano la sua decisione (è sponsor): prima di tutto. */}

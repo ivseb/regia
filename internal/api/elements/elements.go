@@ -115,6 +115,9 @@ type elementDetail struct {
 	// (demand/frozen.go): la pagina toglie i comandi di modifica del contenuto e lo dice. Falso per chi amministra,
 	// che modifica d'ufficio.
 	Frozen bool `json:"frozen,omitempty"`
+	// CanWrite: chi guarda può modificare questo elemento (organizzazione, unità, spazio, incarico, ciò che ha aperto o
+	// gli è affidato). La pagina offre i comandi solo a lui: i permessi in /me non dicono su quale elemento valgono.
+	CanWrite bool `json:"can_write"`
 	// PreviousKeys: chiavi che l'elemento aveva prima (rinumerazione per tipo, engine/keys.go).
 	PreviousKeys []string `json:"previous_keys,omitempty"`
 }
@@ -155,6 +158,9 @@ func (s *Server) getElement(w http.ResponseWriter, r *http.Request, p *auth.Prin
 			return err
 		}
 		out.Element = el
+		if out.CanWrite, err = s.Engine.WriteBySpace(ctx, tx, actor, el); err != nil {
+			return err
+		}
 		if hidden = modules.Hidden(off, el.TypeKey); hidden {
 			return nil
 		}

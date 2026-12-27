@@ -27,7 +27,7 @@ import {
   type ItemAction,
 } from "./shortcuts";
 import { useWorkTypes } from "./api/typesApi";
-import { writesWholeOrg } from "./lib/orgReach";
+import { opensRequestsAnywhere } from "./lib/orgReach";
 import { startVisita, VISITA_STEPS } from "./pages/guided/visita";
 import { DOCS_COME_FUNZIONA } from "./components/help";
 
@@ -223,7 +223,8 @@ export function CreateDialog({
 
   const isWork = isWorkKind(current);
   // Chi crea richieste solo nelle sue unità sceglie l'unità responsabile, come nel modulo completo.
-  const requestUnits = current === "request" && !writesWholeOrg(me) ? (me?.active_tenant?.request_units ?? []) : [];
+  const requestUnits =
+    current === "request" && !opensRequestsAnywhere(me) ? (me?.active_tenant?.request_units ?? []) : [];
   const spaceList = requestUnits.length
     ? requestUnits.map((u) => ({ key: u.id, name: u.name }))
     : isWork

@@ -32,6 +32,7 @@ export default {
   "profile.perm.audit.read": "Read the audit log",
   "profile.perm.finance.read": "See rates and costs",
   "profile.perm.finance.write": "Manage budgets and costs",
+  "profile.perm.request.open": "Open requests",
   "profile.perm.portal.submit": "Open requests from the portal",
   "profile.perm.process.admin": "Configure processes",
   "profile.perm.architecture.write": "Manage the architecture catalog",

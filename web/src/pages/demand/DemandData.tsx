@@ -5,7 +5,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { call, type ElementDetail } from "../../api";
-import { useMe } from "../../shell";
 import { EditLink, canCorrectNow, readOnlyReason } from "../../components/fields";
 import { SectionTitle, date, euro, euroRange, firma, useModuleDraft } from "../../components/ui";
 import { EntitySelect, Select } from "../../components/select";
@@ -101,10 +100,9 @@ const fromDemand = (d: NonNullable<ElementDetail["demand"]>): Form => ({
 export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: () => void }) {
   const t = useT();
   const d = detail.demand;
-  const perms = useMe().data?.active_tenant?.permissions ?? [];
   // Il server verifica comunque (anche demand manager e PMO della richiesta): qui si evita di offrire un'azione rifiutata.
   // Chiusa o in approvazione la richiesta è in sola lettura: lo dice la testata (fields.tsx, readOnlyReason).
-  const canEdit = (perms.includes("*") || perms.includes("element.write")) && readOnlyReason(detail) === null;
+  const canEdit = detail.can_write && readOnlyReason(detail) === null;
   const ref = useRef<HTMLElement>(null);
   // Il modulo aperto e ciò che si sta scrivendo restano cambiando scheda; uscendo dalla pagina
   // con modifiche si chiede conferma (useBozzaModulo).
