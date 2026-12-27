@@ -8,7 +8,7 @@ I tredici capitoli seguono una richiesta dall’idea alla produzione. Puoi comin
 
 1. [Primo sguardo](01-first-look.md) · Trova le priorità in Da fare e cerca una chiave con Ctrl+K o ⌘K.
 2. [Dalla richiesta all'approvazione](02-requests.md) · Invia dal portale Business, distingui verifiche e interventi e controlla il progetto dopo la firma dello sponsor.
-3. [Portafoglio e budget](03-portfolio-budget.md) · Confronta scenari, capacità e stanziamenti. Misura i benefici dopo la consegna.
+3. [Portafoglio e budget](03-portfolio-budget.md) · Confronta scenari, capacità e budget delle aree. Misura i benefici dopo la consegna.
 4. [Progetti: dal piano ai work package](04-projects.md) · Dagli impatti assegna i work package. Controlla copertura delle firme e verifica indipendente.
 5. [Il lavoro dei team: board, sprint e ore](05-team-work.md) · Dall’epic pianifica le storie, avvia lo sprint e registra le ore.
 6. [Rilasci e sicurezza](06-releases-security.md) · Segui le decisioni di sicurezza, pianifica una versione e verifica la consegna e la certificazione in due filmati.

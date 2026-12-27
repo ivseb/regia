@@ -13,7 +13,7 @@
 
 ## Prima di cominciare
 
-- Parti dalla [decisione sulla richiesta](02-requests.md) e controlla lo [stanziamento](03-portfolio-budget.md). La creazione del progetto può essere automatica o manuale.
+- Parti dalla [decisione sulla richiesta](02-requests.md) e controlla il [budget dell'area](03-portfolio-budget.md). La creazione del progetto può essere automatica o manuale.
 - Nell'esempio chi agisce è Davide Costa, project manager (ruolo «pmo»), e Paolo Riva, responsabile del team dell'app mobile.
 - Nella demo due modifiche generano due work package. Prima di aggiungerne uno a mano controlla team e tipo di modifica in [Analisi](02-requests.md). Le sole verifiche e le aree da valutare restano nella richiesta. Se la stima sul work package è diversa, rivedi date e costi con il team.
 - Ogni applicazione ha un team di riferimento: è quello che troverai come proprietario del work package.

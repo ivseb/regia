@@ -7,10 +7,10 @@ Questa pagina spiega come si fa in Regia il ciclo annuale del demand: dalla racc
 Ogni anno il business propone le sue iniziative, che si mettono a punto, si stimano e si ordinano per importanza. Poi si tengono quelle che stanno nel budget dell'anno. La **campagna** raccoglie questo lavoro in un posto solo, per un esercizio:
 - le fasi, con le date;
 - chi deve proporre cosa ed entro quando;
-- quante richieste stanno nel plafond;
+- quante richieste stanno nel budget dell'anno;
 - alla fine, la fotografia del portafoglio.
 
-La campagna non chiede dati nuovi. Usa le richieste, la graduatoria e il plafond dell'esercizio che Regia ha già.
+La campagna non chiede dati nuovi. Usa le richieste, la graduatoria e il budget dell'anno che Regia ha già.
 
 Si trova in **Portafoglio → Campagne**, la scheda tra Portafoglio e Comitati. La crea e la gestisce chi ha il permesso di amministrare il portafoglio.
 
@@ -43,16 +43,16 @@ Nella fase di messa a punto, le richieste di un gruppo si portano all'ordine del
 ## Il censimento
 
 La scheda **Censimento** mette le richieste nell'ordine della graduatoria: prima le obbligatorie, poi per punteggio. Di ogni richiesta conta:
-- il budget approvato dell'esercizio, se c'è;
+- il budget approvato dell'esercizio, se c'è, con i soldi spostati da o verso altri lavori;
 - altrimenti la stima alta.
 
-Regia somma gli importi e traccia **la linea del plafond**: sopra la linea le richieste che ci stanno, sotto quelle che lo superano. Il censimento dice anche quanto resta e quali richieste non hanno ancora una stima. Le richieste ancora in bozza non sono in graduatoria e compaiono a parte.
+Regia somma gli importi e traccia **la linea del budget**: sopra la linea le richieste che ci stanno, sotto quelle che lo superano. Il censimento dice anche quanto resta e quali richieste non hanno ancora una stima. Le richieste ancora in bozza non sono in graduatoria e compaiono a parte.
 
 ## Chiusura e baseline
 
 Dalla fase di consolidamento la campagna si chiude. La chiusura scrive la **baseline del portafoglio**: la fotografia del censimento, con data e autore, che non si modifica più. Si può prendere una baseline nuova in seguito: quella vecchia resta.
 
-La chiusura non sposta le richieste. Se si sceglie, quelle oltre il plafond passano a una fase del processo, ma solo se quel passaggio esiste.
+La chiusura non sposta le richieste. Se si sceglie, quelle oltre il budget passano a una fase del processo, ma solo se quel passaggio esiste.
 
 ## Per chi sviluppa
 

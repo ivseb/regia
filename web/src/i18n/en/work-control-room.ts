@@ -19,8 +19,8 @@ export default {
   "work.cabina.budget": "Available budget",
   "work.cabina.budgetLess": "Remove {amount} k€",
   "work.cabina.budgetMore": "Add {amount} k€",
-  "work.cabina.plafond": "Fiscal-year budget {name}: {envelope} · approved {allocated} · remaining {residual}",
-  "work.cabina.src.allocation": "Remaining allocation of {unit}, {period}: {amount}.",
+  "work.cabina.plafond": "Budget {name}: {envelope} · approved {allocated} · {residual} left",
+  "work.cabina.src.allocation": "Left for {unit}, {period}: {amount}.",
   "work.cabina.src.fiscalYear": "Budget of fiscal year {name}, linked to Finance.",
   "work.cabina.src.plafond":
     "Starting from the remaining budget of fiscal year {name} ({amount}): the Portfolio isn't linked to Finance yet.",

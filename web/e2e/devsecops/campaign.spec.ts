@@ -83,7 +83,7 @@ test("campagna: creazione, apertura, censimento con la linea, chiusura con la ba
   await expect(page.getByTestId("stato-campagna")).toHaveText("Chiusa");
   await page.getByTestId("scheda-baseline").click();
   const base = page.getByTestId("elenco-baseline").locator("li").first();
-  await expect(base).toContainText("4 richieste, 3 dentro il plafond");
+  await expect(base).toContainText("4 richieste, 3 dentro il budget");
   await base.getByRole("button", { name: "Vedi le righe" }).click();
   await expect(page.getByTestId("righe-baseline").locator("li")).toHaveCount(4);
   await page.setViewportSize({ width: 375, height: 900 });

@@ -33,7 +33,7 @@ export default {
   "budget.col.committed": "Used",
   "budget.col.spent": "Spent",
   "budget.col.residual": "Free",
-  "budget.bar.label": "{used}% of the allocation committed",
+  "budget.bar.label": "{used}% of the budget used",
 
   "budget.history.caption": "Movements of {name}",
   "budget.history.empty": "No movements.",
@@ -74,7 +74,7 @@ export default {
   "budget.node.archiveHelp":
     "Only an area at zero, with no active units below and no budgets using its money, can be archived.",
 
-  "budget.close.heading": "Closing {name}",
+  "budget.close.heading": "Closing period {name}",
   "budget.close.intro":
     "Here you see what happens to the unused money of each area. Nothing changes until you confirm. You can still undo it later; if money moved to the next period, only until someone divides it there.",
   "budget.close.caption": "What happens to the money of each area",
@@ -207,9 +207,9 @@ export default {
   "budget.rank.area.all": "Whole portfolio",
   "budget.rank.area.period": "Period",
   "budget.rank.area.anyPeriod": "Any period",
-  "budget.rank.area.help": "Choose an area to see only its requests and compare them with its allocation.",
+  "budget.rank.area.help": "Choose an area to see only its requests and compare them with its budget.",
   "budget.rank.area.helpScoped":
-    "You see the requests of the area and the units below it, plus those with no assigned period. “What fits” uses the residual of the area's allocation.",
+    "You see the requests of the area and the units below it, plus those with no assigned period. “What fits” uses what is left of the area's budget.",
   "budget.rank.budgetSlider": "Available budget (slider)",
   "budget.rank.saveBudget": "Save as budget",
   "budget.rank.backTo": "Back to {amount}",
@@ -260,7 +260,7 @@ export default {
   "budget.fin.dotDecimal": "dot (1,234.56)",
   "budget.fin.editOrNewProfile": "Edit or new profile",
   "budget.fin.elimina": "Delete",
-  "budget.fin.envelopeLabel": "Budget ({currency})",
+  "budget.fin.envelopeLabel": "Budget of the year ({currency})",
   "budget.fin.errore": "Error",
   "budget.fin.esercizio": "Fiscal year",
   "budget.fin.file": "File",
@@ -301,11 +301,11 @@ export default {
   "budget.fin.stato.closed": "Closed",
   "budget.fin.close.titolo": "Close the fiscal year “{name}”?",
   "budget.fin.close.effect":
-    "No new budgets can be created in this year; the existing ones stay. It no longer feeds the ranking on its own and the cap no longer moves allocations. You can reopen it any time.",
+    "No new budgets can be created in this year; the existing ones stay. It no longer feeds the ranking on its own and the budget of the year can no longer be changed. You can reopen it any time.",
   "budget.fin.close.vai": "Yes, close the year",
   "budget.fin.riapri.titolo": "Reopen the fiscal year “{name}”?",
   "budget.fin.riapri.effect":
-    "New budgets can be created in this year again and you can change the cap, which moves allocations again.",
+    "New budgets can be created in this year again and you can change the budget of the year.",
   "budget.fin.riapri.vai": "Yes, reopen the year",
   "budget.fin.nome": "Name",
   "budget.fin.profileName": "Profile name",
@@ -373,7 +373,7 @@ export default {
   "budget.fui.evShort": "done",
   "budget.fui.acShort": "spent",
   "budget.fui.bac": "Budget",
-  "budget.fui.barLabel": "Actual {pct} of the budget",
+  "budget.fui.barLabel": "Spent {pct} of the budget",
   "budget.fui.ev": "Work done",
   "budget.fui.kind.forecast": "forecast",
   "budget.fui.kind.requested": "proposed",
@@ -404,16 +404,16 @@ export default {
   "budget.reqfin.byCategory": "By category ({count})",
   "budget.reqfin.category": "Category",
   "budget.notif.label": "Budget",
-  "budget.notif.hint": "Notice before a period closes, with the uncommitted residual of your unit",
+  "budget.notif.hint": "Notice before a period closes, with the money your unit has not used yet",
   "budget.notif.closing": "Budget closing:",
   "budget.notif.requested": "{actor} asks for the budget of {key}: prepare it in Finance",
   "budget.notif.overrunLabel": "Budget exceeded:",
-  "budget.notif.overrun": "Budget exceeded on {key}: {exposure} spent and committed against {approved} approved.",
+  "budget.notif.overrun": "Budget exceeded on {key}: {exposure} spent and ordered against {approved} approved.",
   "budget.notif.transferDoneLabel": "Money moved by Finance:",
   "budget.notif.transferDone": "{amount} from “{from}” to “{to}”.",
   "budget.notif.reduced": "Budget approved for {approved} instead of the {presented} submitted.",
   "budget.notif.text": {
-    one: "You have {amount} uncommitted in “{period}” ({node}): the period closes in {count} day.",
-    other: "You have {amount} uncommitted in “{period}” ({node}): the period closes in {count} days.",
+    one: "You have {amount} left to use in “{period}” ({node}): the period closes in {count} day.",
+    other: "You have {amount} left to use in “{period}” ({node}): the period closes in {count} days.",
   },
 } satisfies Translation<typeof it>;

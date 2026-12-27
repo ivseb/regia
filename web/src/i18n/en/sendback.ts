@@ -22,7 +22,7 @@ export default {
     "Request {request} went back to the business on {day} by {who}. The project stays as it is until the business decides.",
   "sendback.waiting.adminHint":
     "The business decides on closing from the portal. An administrator can close it by office, with a reason.",
-  "sendback.returned": "Uncommitted budget returned: {amount} on {day}",
+  "sendback.returned": "Unused money returned: {amount} on {day}",
   "sendback.status.open": "{request}: waiting for the business's decision",
   "sendback.status.proceed": "{request}: the business decided to go on",
   "sendback.status.variation": "{request}: the business asked for a variation",
@@ -87,7 +87,7 @@ export default {
   "sendback.portal.choiceHint.variation":
     "More budget or more time is needed: the request goes back to approval with the variation.",
   "sendback.portal.choiceHint.close":
-    "The project is cancelled and the budget not yet committed goes back to whoever allocated it. The request is closed, unless it has other projects in progress.",
+    "The project is cancelled and the money not used yet goes back to the area that gave it. The request is closed, unless it has other projects in progress.",
   "sendback.portal.alternatives": "With which alternative?",
   "sendback.portal.extraBudget": "Extra budget (€)",
   "sendback.portal.extraDays": "Extra days",

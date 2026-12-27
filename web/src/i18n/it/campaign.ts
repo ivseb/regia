@@ -5,12 +5,12 @@ export default {
   "campaign.crumb": "Demand",
   "campaign.title": "Campagne",
   "campaign.intro":
-    "Il ciclo annuale del demand per un esercizio: le fasi con le date, le scadenze per programma, gli inviti al portale, il censimento fino alla capienza del plafond e, alla chiusura, la baseline del portafoglio.",
+    "Il ciclo annuale del demand per un esercizio: le fasi con le date, le scadenze per programma, gli inviti al portale, il censimento fino a esaurire il budget dell'anno e, alla chiusura, la baseline del portafoglio.",
   "campaign.nuova": "Nuova campagna",
   "campaign.tutte": "Tutte le campagne",
   "campaign.vuoto.title": "Nessuna campagna",
   "campaign.vuoto.text":
-    "Una campagna raccoglie le richieste di un esercizio e le mette in fila contro il plafond. Si crea dall'esercizio, si invitano le persone del business e si apre.",
+    "Una campagna raccoglie le richieste di un esercizio e le mette in fila sul budget dell'anno. Si crea dall'esercizio, si invitano le persone del business e si apre.",
   "campaign.esercizio": "Esercizio {year}",
   "campaign.richieste": { one: "{count} richiesta", other: "{count} richieste" },
   "campaign.currentStage": "Fase corrente",
@@ -27,14 +27,14 @@ export default {
   "campaign.stato.open": "Aperta",
   "campaign.stato.closed": "Chiusa",
 
-  "campaign.plafond.nessuno": "L'esercizio non ha un plafond",
-  "campaign.plafond.impegnato": "impegnati {used}",
-  "campaign.plafond.di": "{used} impegnati su {envelope} di plafond",
-  "campaign.plafond.beyond": "{over} oltre il plafond",
+  "campaign.plafond.nessuno": "L'esercizio non ha un budget",
+  "campaign.plafond.impegnato": "richiesti {used}",
+  "campaign.plafond.di": "{used} richiesti su {envelope} di budget",
+  "campaign.plafond.beyond": "{over} oltre il budget",
 
   "campaign.form.esercizio": "Esercizio",
   "campaign.form.chooseFiscalYear": "Scegli l'esercizio",
-  "campaign.form.withCeiling": "con plafond",
+  "campaign.form.withCeiling": "con budget",
   "campaign.form.titolo": "Titolo",
   "campaign.form.proposedTitle": "Campagna {year}",
   "campaign.form.gruppo": "Raggruppa per (per esempio il programma)",
@@ -91,7 +91,7 @@ export default {
   "campaign.cand.nessuna":
     "Nessuna richiesta nella campagna: portane dentro dalla sezione qui sotto, o apri la campagna e quelle del portale ci entrano da sole.",
   "campaign.cand.noGroup": "Senza gruppo",
-  "campaign.cand.insideBeyond": "{inside} dentro il plafond, {over} oltre",
+  "campaign.cand.insideBeyond": "{inside} dentro il budget, {over} oltre",
   "campaign.cand.noEstimate": { one: "{count} senza stima", other: "{count} senza stima" },
 
   "campaign.inv.titolo": "Persone invitate al portale",
@@ -137,9 +137,9 @@ export default {
   "campaign.ws.esito": "{added} richieste portate all'ordine del giorno, {already} già presenti.",
 
   "campaign.census.riepilogo": "Riepilogo del censimento",
-  "campaign.census.plafond": "Plafond",
-  "campaign.census.inside": "Dentro il plafond",
-  "campaign.census.beyond": "Oltre il plafond",
+  "campaign.census.plafond": "Budget dell'anno",
+  "campaign.census.inside": "Dentro il budget",
+  "campaign.census.beyond": "Oltre il budget",
   "campaign.census.resta": "Resta",
   "campaign.census.noEstimate": "Senza stima",
   "campaign.census.noEstimateHelp": "contano zero",
@@ -164,13 +164,13 @@ export default {
   "campaign.census.cumulativeOf": "cumulato {value}",
   "campaign.census.insideTag": "Dentro",
   "campaign.census.beyondTag": "Oltre",
-  "campaign.census.linea": "Linea del plafond: {plafond}. Sotto, le richieste restano fuori.",
+  "campaign.census.linea": "Il budget finisce qui: {plafond}. Sotto, le richieste restano fuori.",
   "campaign.census.outside": {
     one: "{count} richiesta non ancora in graduatoria",
     other: "{count} richieste non ancora in graduatoria",
   },
   "campaign.census.outsideHelp":
-    "Sono ancora in Bozza o in una fase che la graduatoria non considera: non contano nel plafond.",
+    "Sono ancora in Bozza o in una fase che la graduatoria non considera: non contano nel budget.",
 
   "campaign.base.titolo": "Baseline del portafoglio",
   "campaign.base.aiuto":
@@ -178,7 +178,7 @@ export default {
   "campaign.base.nessuna": "Nessuna baseline.",
   "campaign.base.noneOpen": "Nessuna baseline ancora: la prima si scrive alla chiusura, oppure da qui.",
   "campaign.base.da": "di {name}",
-  "campaign.base.sintesi": "{items} richieste, {inside} dentro il plafond, {total} in tutto",
+  "campaign.base.sintesi": "{items} richieste, {inside} dentro il budget, {total} in tutto",
   "campaign.base.dettaglio": "Vedi le righe",
   "campaign.base.hide": "Nascondi",
   "campaign.base.righe": "Righe della baseline",
@@ -190,10 +190,10 @@ export default {
   "campaign.close.testo":
     "La chiusura scrive la baseline, cioè la fotografia del censimento di oggi, e non si può disfare. Le richieste non si spostano da sole.",
   "campaign.close.nota": "Nota sulla baseline (facoltativa)",
-  "campaign.close.sposta": "Le richieste oltre il plafond passano a",
+  "campaign.close.sposta": "Le richieste oltre il budget passano a",
   "campaign.close.remain": "Restano dove sono",
   "campaign.close.moveHelp":
-    "Passano solo quelle per cui il processo ha un passaggio valido, con la motivazione «Oltre il plafond della campagna {year}».",
+    "Passano solo quelle per cui il processo ha un passaggio valido, con la motivazione «Oltre il budget della campagna {year}».",
   "campaign.close.conferma": "Chiudi e scrivi la baseline",
 
   "campaign.fascia.etichetta": "Campagna di demand",

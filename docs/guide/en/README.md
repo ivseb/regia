@@ -8,7 +8,7 @@ The thirteen chapters follow a request from idea to production. Start with the t
 
 1. [A first look](01-first-look.md) · Find your priorities in To do and search for a key with Ctrl+K or ⌘K.
 2. [From request to approval](02-requests.md) · Submit from the Business portal, distinguish checks from planned work and follow the project after the sponsor signs.
-3. [Portfolio and budget](03-portfolio-budget.md) · Compare scenarios, capacity and allocations. Measure benefits after delivery.
+3. [Portfolio and budget](03-portfolio-budget.md) · Compare scenarios, capacity and area budgets. Measure benefits after delivery.
 4. [Projects: from plan to work packages](04-projects.md) · Assign work packages from impacts. Check signer coverage and independent review.
 5. [Team work: board, sprints and time](05-team-work.md) · Plan stories from the epic, start the sprint and log time.
 6. [Releases and security](06-releases-security.md) · Follow security decisions, plan a version and check delivery and certification in two videos.

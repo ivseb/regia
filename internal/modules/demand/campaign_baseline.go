@@ -97,7 +97,7 @@ func (c *Campaigns) Close(ctx context.Context, tx pgx.Tx, actor engine.Actor, id
 	}
 	res := &CloseResult{Baseline: b, Moved: []string{}, Skipped: []string{}}
 	if to := strings.TrimSpace(in.MoveOverTo); to != "" {
-		reason := fmt.Sprintf("Oltre il plafond della campagna %s", x.FiscalYear)
+		reason := fmt.Sprintf("Oltre il budget della campagna %s", x.FiscalYear)
 		for _, it := range cen.Items {
 			if !it.Ranked || it.Inside {
 				continue

@@ -18,7 +18,7 @@ export default {
   "correction.yes": "yes",
   "correction.no": "no",
   "correction.effect.unit": "From now on, new budgets for this request draw on “{to}”.",
-  "correction.effect.noUnit": "Without a requesting unit, new budgets have no allocation to draw on.",
+  "correction.effect.noUnit": "Without a requesting unit, new budgets have no area to pay for them.",
   "correction.effect.linked": "The budget already linked to “{names}” does not move by itself: Finance moves it.",
   "correction.effect.linkedHidden": "The budget already linked does not move by itself: Finance moves it.",
   "correction.open": "Correct",

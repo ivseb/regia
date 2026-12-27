@@ -67,11 +67,9 @@ Approfondimento: [capitolo 3, Portafoglio e budget](03-portfolio-budget.md).
 
 ## 4. Il budget dell'anno
 
-Alberto Vitale, finanza, ha aperto l'esercizio 2026 con un plafond di 6 milioni e lo ha ripartito per area: 2,8 milioni alla rete dei negozi, 1,3 ai sistemi informativi, 1 al marketing, 400 mila alla logistica, 200 mila al servizio clienti, 300 mila di riserva.
+Alberto Vitale, finanza, ha aperto l'esercizio 2026 con un budget di 6 milioni e lo ha diviso tra le aree: 2,8 milioni alla rete dei negozi, 1,3 ai sistemi informativi, 1 al marketing, 400 mila alla logistica, 200 mila al servizio clienti, 300 mila di riserva.
 
-Ogni richiesta approvata impegna lo stanziamento della sua area. La pagina mostra per ogni area stanziato, impegnato, speso e residuo, e non nasconde i problemi: qui il residuo del plafond è **negativo di 330 mila euro**, perché il budget del data warehouse (1,1 milioni) è stato approvato senza un'area. Regia lo segnala in cima alla pagina, con il collegamento per sistemarlo.
-
-![Budget per area: plafond, stanziato, impegnato, residuo per ogni area, e l'avviso sul budget senza area](img/voltaria/budget.jpg)
+Ogni richiesta approvata usa i soldi della sua area. La pagina mostra per ogni area quanto ha ricevuto, quanto è approvato, ordinato e speso e quanto resta, e non nasconde i problemi: qui il budget dell'anno è **negativo di 330 mila euro**, perché il budget del data warehouse (1,1 milioni) è stato approvato senza un'area. Regia lo segnala in cima alla pagina, con il collegamento per sistemarlo.
 
 ## 5. Chi decide: sponsor, PMO, comitato
 

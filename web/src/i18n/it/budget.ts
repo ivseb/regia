@@ -35,7 +35,7 @@ export default {
   "budget.col.committed": "Usati",
   "budget.col.spent": "Speso",
   "budget.col.residual": "Libero",
-  "budget.bar.label": "Impegnato {used}% dello stanziato",
+  "budget.bar.label": "Usato il {used}% del budget",
 
   // Storia
   "budget.history.caption": "Movimenti di {name}",
@@ -80,7 +80,7 @@ export default {
     "Si archivia solo un'area a zero, senza reparti attivi sotto né budget che usano i suoi soldi.",
 
   // Chiusura guidata
-  "budget.close.heading": "Chiusura di {name}",
+  "budget.close.heading": "Chiusura del periodo {name}",
   "budget.close.intro":
     "Qui vedi che cosa succede ai soldi non usati di ogni area. Non cambia niente finché non confermi. Dopo puoi ancora annullare; se dei soldi sono passati al periodo dopo, solo finché lì nessuno li ha divisi.",
   "budget.close.caption": "Che cosa succede ai soldi di ogni area",
@@ -218,9 +218,9 @@ export default {
   "budget.rank.area.all": "Tutto il portafoglio",
   "budget.rank.area.period": "Periodo",
   "budget.rank.area.anyPeriod": "Qualsiasi periodo",
-  "budget.rank.area.help": "Scegli un'area per vedere solo le sue richieste e confrontarle con il suo stanziamento.",
+  "budget.rank.area.help": "Scegli un'area per vedere solo le sue richieste e confrontarle con il suo budget.",
   "budget.rank.area.helpScoped":
-    "Si vedono le richieste dell'area e delle unità sotto, e quelle senza periodo assegnato. «Cosa entra» usa il residuo dello stanziamento dell'area.",
+    "Si vedono le richieste dell'area e delle unità sotto, e quelle senza periodo assegnato. «Cosa entra» usa ciò che resta del budget dell'area.",
   "budget.rank.budgetSlider": "Budget disponibile (cursore)",
   "budget.rank.saveBudget": "Salva come budget",
   "budget.rank.backTo": "Torna a {amount}",
@@ -272,7 +272,7 @@ export default {
   "budget.fin.dotDecimal": "punto (1,234.56)",
   "budget.fin.editOrNewProfile": "Modifica o nuovo profilo",
   "budget.fin.elimina": "Elimina",
-  "budget.fin.envelopeLabel": "Plafond ({currency})",
+  "budget.fin.envelopeLabel": "Budget dell'anno ({currency})",
   "budget.fin.errore": "Errore",
   "budget.fin.esercizio": "Esercizio",
   "budget.fin.file": "File",
@@ -313,11 +313,10 @@ export default {
   "budget.fin.stato.closed": "Chiuso",
   "budget.fin.close.titolo": "Chiudere l'esercizio «{name}»?",
   "budget.fin.close.effect":
-    "Non si potranno più creare budget in questo esercizio; quelli che ci sono restano. Non alimenta più da solo la graduatoria e il plafond non muove più gli stanziamenti. Lo puoi riaprire quando vuoi.",
+    "Non si potranno più creare budget in questo esercizio; quelli che ci sono restano. Non alimenta più da solo la graduatoria e il budget dell'anno non si cambia più. Lo puoi riaprire quando vuoi.",
   "budget.fin.close.vai": "Sì, chiudi l'esercizio",
   "budget.fin.riapri.titolo": "Riaprire l'esercizio «{name}»?",
-  "budget.fin.riapri.effect":
-    "Si possono di nuovo creare budget in questo esercizio e cambiare il plafond, che torna a muovere gli stanziamenti.",
+  "budget.fin.riapri.effect": "Si possono di nuovo creare budget in questo esercizio e cambiare il budget dell'anno.",
   "budget.fin.riapri.vai": "Sì, riapri l'esercizio",
   "budget.fin.nome": "Nome",
   "budget.fin.profileName": "Nome del profilo",
@@ -385,7 +384,7 @@ export default {
   "budget.fui.evShort": "fatto",
   "budget.fui.acShort": "speso",
   "budget.fui.bac": "Budget",
-  "budget.fui.barLabel": "Consuntivo {pct} del budget",
+  "budget.fui.barLabel": "Speso {pct} del budget",
   "budget.fui.ev": "Lavoro fatto",
   "budget.fui.kind.forecast": "previsione",
   "budget.fui.kind.requested": "proposto",
@@ -417,16 +416,16 @@ export default {
   "budget.reqfin.category": "Categoria",
   // Notifiche
   "budget.notif.label": "Budget",
-  "budget.notif.hint": "Avviso prima della chiusura di un periodo, con il residuo non impegnato della tua unità",
+  "budget.notif.hint": "Avviso prima della chiusura di un periodo, con i soldi che la tua unità non ha ancora usato",
   "budget.notif.closing": "Budget in chiusura:",
   "budget.notif.requested": "{actor} chiede il budget di {key}: preparalo in Finanza",
   "budget.notif.overrunLabel": "Budget superato:",
-  "budget.notif.overrun": "Budget superato su {key}: speso e impegnato {exposure} su {approved} approvati.",
+  "budget.notif.overrun": "Budget superato su {key}: {exposure} tra speso e ordinato su {approved} approvati.",
   "budget.notif.transferDoneLabel": "Soldi spostati dalla finanza:",
   "budget.notif.transferDone": "{amount} da «{from}» a «{to}».",
   "budget.notif.reduced": "Budget approvato per {approved} invece dei {presented} presentati.",
   "budget.notif.text": {
-    one: "Ti restano {amount} non impegnati in «{period}» ({node}): il periodo si chiude tra {count} giorno.",
-    other: "Ti restano {amount} non impegnati in «{period}» ({node}): il periodo si chiude tra {count} giorni.",
+    one: "Ti restano {amount} da usare in «{period}» ({node}): il periodo si chiude tra {count} giorno.",
+    other: "Ti restano {amount} da usare in «{period}» ({node}): il periodo si chiude tra {count} giorni.",
   },
 } satisfies Source;

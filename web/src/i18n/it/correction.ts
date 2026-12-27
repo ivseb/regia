@@ -18,7 +18,7 @@ export default {
   "correction.yes": "sì",
   "correction.no": "no",
   "correction.effect.unit": "Da qui in poi i budget nuovi di questa richiesta attingono da «{to}».",
-  "correction.effect.noUnit": "Senza unità richiedente i budget nuovi non hanno uno stanziamento da cui attingere.",
+  "correction.effect.noUnit": "Senza unità richiedente i budget nuovi non hanno un'area che li paga.",
   "correction.effect.linked": "Il budget già collegato a «{names}» non si sposta da solo: lo sposta la Finanza.",
   "correction.effect.linkedHidden": "Il budget già collegato non si sposta da solo: lo sposta la Finanza.",
   "correction.open": "Correggi",

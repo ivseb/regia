@@ -47,7 +47,7 @@ export default {
   "projects.overview.reason.missing_roles": "Mancano ruoli obbligatori",
   "projects.overview.reason.over_tolerance": "Lo scostamento dalla baseline supera le tolleranze",
   "projects.overview.reason.budget_over_tolerance": "Il budget previsto supera la tolleranza sulla baseline",
-  "projects.overview.reason.budget_overrun": "Speso e impegnato superano il budget approvato",
+  "projects.overview.reason.budget_overrun": "Speso e ordinato superano il budget approvato",
   "projects.overview.progress": "Avanzamento",
   "projects.overview.progressSub": "{done} di {total} work package completati",
   "projects.overview.nextMilestone": "Prossima milestone",
@@ -57,8 +57,6 @@ export default {
   "projects.overview.budget": "Budget",
   "projects.overview.budgetOf": "speso su {approved} approvati",
   "projects.overview.budgetNoApproved": "speso, senza budget approvato",
-  "projects.overview.budgetCommitted": "Impegnato {amount}",
-  "projects.overview.budgetNone": "Nessun budget collegato",
   "projects.overview.margin": "Margine sulla scadenza",
   "projects.overview.marginPlus": {
     one: "{count} giorno lavorativo di margine",

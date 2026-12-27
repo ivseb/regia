@@ -12,7 +12,7 @@ export default {
   "settings.audit.action.budget.reduce": "Budget ridotto all'importo approvato",
 
   // Registro di audit: etichette delle azioni (dossier, piano documentale, ritorno alla richiesta).
-  "settings.audit.action.budget.return_unused": "Budget non impegnato restituito",
+  "settings.audit.action.budget.return_unused": "Soldi non usati restituiti alle aree",
   "settings.audit.action.demand.return": "Richiesta riportata al business",
   "settings.audit.action.demand.return.decide": "Decisione del business sul ritorno",
   "settings.audit.action.demand.settings": "Impostazioni del demand modificate",

@@ -21,7 +21,7 @@ export default {
   "auditPhrases.phrases.tipo.api_token": "Token API",
   "auditPhrases.phrases.tipo.tenant": "Organizzazione",
   "auditPhrases.phrases.tipo.org_unit": "Unità organizzativa",
-  "auditPhrases.phrases.tipo.budget_allocation": "Stanziamento di budget",
+  "auditPhrases.phrases.tipo.budget_allocation": "Budget di un'area",
   "auditPhrases.phrases.tipo.budget_period": "Periodo di budget",
   "auditPhrases.phrases.tipo.access_campaign": "Campagna di verifica degli accessi",
   "auditPhrases.phrases.tipo.integration": "Integrazione",

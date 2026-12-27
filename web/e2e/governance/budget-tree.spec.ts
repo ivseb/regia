@@ -258,7 +258,7 @@ test("chiusura guidata del periodo: anteprima, conferma e annullamento", async (
   await login(page, "finanza");
   await page.goto(`/budget?period=${s.periodId}`);
   await page.getByRole("button", { name: "Chiudi il periodo" }).click();
-  const wiz = page.getByRole("region", { name: /^Chiusura di / });
+  const wiz = page.getByRole("region", { name: /^Chiusura del periodo / });
   await expect(wiz.getByText("Tornano all'area sopra").first()).toBeVisible();
   await expect(wiz.getByRole("row", { name: new RegExp(s.rep.name) })).toBeVisible();
   await wiz.getByRole("button", { name: "Avvia la chiusura" }).click();

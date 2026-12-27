@@ -67,11 +67,9 @@ More: [chapter 3, Portfolio and budget](03-portfolio-budget.md).
 
 ## 4. The year's budget
 
-Alberto Vitale, in finance, opened fiscal year 2026 with a ceiling of 6 million and split it by area: 2.8 million to the shop network, 1.3 to IT, 1 to marketing, 400 thousand to logistics, 200 thousand to customer service, 300 thousand in reserve.
+Alberto Vitale, in finance, opened fiscal year 2026 with a budget of 6 million and split it by area: 2.8 million to the shop network, 1.3 to IT, 1 to marketing, 400 thousand to logistics, 200 thousand to customer service, 300 thousand in reserve.
 
-Every approved request commits the allocation of its area. For each area the page shows allocated, committed, spent and remaining, and it does not hide problems: here the remaining ceiling is **330 thousand euros negative**, because the data warehouse budget (1.1 million) was approved without an area. Regia flags it at the top of the page, with the link to fix it.
-
-![Budget by area: ceiling, allocated, committed, remaining per area, and the warning about the budget without an area](../img/voltaria/budget.jpg)
+Every approved request uses the money of its area. For each area the page shows what it received, what is approved, ordered and spent and what is left, and it does not hide problems: here the budget of the year is **330 thousand euros negative**, because the data warehouse budget (1.1 million) was approved without an area. Regia flags it at the top of the page, with the link to fix it.
 
 ## 5. Who decides: sponsor, PMO, committee
 

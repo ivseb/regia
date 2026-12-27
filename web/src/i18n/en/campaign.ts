@@ -6,12 +6,12 @@ export default {
   "campaign.crumb": "Demand",
   "campaign.title": "Campaigns",
   "campaign.intro":
-    "The yearly demand cycle for a fiscal year: phases with dates, deadlines per program, portal invitations, the census up to the envelope and, at closing, the portfolio baseline.",
+    "The yearly demand cycle for a fiscal year: phases with dates, deadlines per program, portal invitations, the census until the budget of the year runs out and, at closing, the portfolio baseline.",
   "campaign.nuova": "New campaign",
   "campaign.tutte": "All campaigns",
   "campaign.vuoto.title": "No campaigns",
   "campaign.vuoto.text":
-    "A campaign gathers the requests of a fiscal year and lines them up against the envelope. Create it from the year, invite the business people and open it.",
+    "A campaign gathers the requests of a fiscal year and lines them up against the budget of the year. Create it from the year, invite the business people and open it.",
   "campaign.esercizio": "Fiscal year {year}",
   "campaign.richieste": { one: "{count} request", other: "{count} requests" },
   "campaign.currentStage": "Current phase",
@@ -28,14 +28,14 @@ export default {
   "campaign.stato.open": "Open",
   "campaign.stato.closed": "Closed",
 
-  "campaign.plafond.nessuno": "The fiscal year has no envelope",
-  "campaign.plafond.impegnato": "{used} committed",
-  "campaign.plafond.di": "{used} committed out of a {envelope} envelope",
-  "campaign.plafond.beyond": "{over} over the envelope",
+  "campaign.plafond.nessuno": "The fiscal year has no budget",
+  "campaign.plafond.impegnato": "{used} requested",
+  "campaign.plafond.di": "{used} requested out of a {envelope} budget",
+  "campaign.plafond.beyond": "{over} over the budget",
 
   "campaign.form.esercizio": "Fiscal year",
   "campaign.form.chooseFiscalYear": "Pick the fiscal year",
-  "campaign.form.withCeiling": "with envelope",
+  "campaign.form.withCeiling": "with budget",
   "campaign.form.titolo": "Title",
   "campaign.form.proposedTitle": "Campaign {year}",
   "campaign.form.gruppo": "Group by (for example the program)",
@@ -92,7 +92,7 @@ export default {
   "campaign.cand.nessuna":
     "No requests in the campaign: bring them in from the section below, or open the campaign so that portal requests join on their own.",
   "campaign.cand.noGroup": "No group",
-  "campaign.cand.insideBeyond": "{inside} inside the envelope, {over} over",
+  "campaign.cand.insideBeyond": "{inside} within the budget, {over} over",
   "campaign.cand.noEstimate": { one: "{count} without an estimate", other: "{count} without an estimate" },
 
   "campaign.inv.titolo": "People invited to the portal",
@@ -141,9 +141,9 @@ export default {
   "campaign.ws.esito": "{added} requests put on the agenda, {already} already there.",
 
   "campaign.census.riepilogo": "Census summary",
-  "campaign.census.plafond": "Envelope",
-  "campaign.census.inside": "Inside the envelope",
-  "campaign.census.beyond": "Over the envelope",
+  "campaign.census.plafond": "Budget of the year",
+  "campaign.census.inside": "Within the budget",
+  "campaign.census.beyond": "Over the budget",
   "campaign.census.resta": "Remaining",
   "campaign.census.noEstimate": "No estimate",
   "campaign.census.noEstimateHelp": "count as zero",
@@ -168,13 +168,13 @@ export default {
   "campaign.census.cumulativeOf": "cumulative {value}",
   "campaign.census.insideTag": "Inside",
   "campaign.census.beyondTag": "Over",
-  "campaign.census.linea": "Envelope line: {plafond}. Below it, requests stay out.",
+  "campaign.census.linea": "The budget runs out here: {plafond}. Below it, requests stay out.",
   "campaign.census.outside": {
     one: "{count} request not yet in the ranking",
     other: "{count} requests not yet in the ranking",
   },
   "campaign.census.outsideHelp":
-    "They are still in Draft or in a phase the ranking ignores: they do not count against the envelope.",
+    "They are still in Draft or in a phase the ranking ignores: they do not count against the budget.",
 
   "campaign.base.titolo": "Portfolio baseline",
   "campaign.base.aiuto":
@@ -182,7 +182,7 @@ export default {
   "campaign.base.nessuna": "No baselines.",
   "campaign.base.noneOpen": "No baseline yet: the first is written at closing, or from here.",
   "campaign.base.da": "by {name}",
-  "campaign.base.sintesi": "{items} requests, {inside} inside the envelope, {total} in all",
+  "campaign.base.sintesi": "{items} requests, {inside} within the budget, {total} in all",
   "campaign.base.dettaglio": "See the rows",
   "campaign.base.hide": "Hide",
   "campaign.base.righe": "Baseline rows",
@@ -194,10 +194,10 @@ export default {
   "campaign.close.testo":
     "Closing writes the baseline, the snapshot of today's census, and cannot be undone. Requests do not move on their own.",
   "campaign.close.nota": "Baseline note (optional)",
-  "campaign.close.sposta": "Requests over the envelope move to",
+  "campaign.close.sposta": "Requests over the budget move to",
   "campaign.close.remain": "They stay where they are",
   "campaign.close.moveHelp":
-    'Only requests for which the process has a valid transition move, with the reason "Over the envelope of the {year} campaign".',
+    'Only requests for which the process has a valid transition move, with the reason "Over the budget of the {year} campaign".',
   "campaign.close.conferma": "Close and take the baseline",
 
   "campaign.fascia.etichetta": "Demand campaign",

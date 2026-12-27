@@ -24,7 +24,7 @@ export default {
     "La richiesta {request} è tornata al business il {day} per mano di {who}. Il progetto resta com'è finché il business non decide.",
   "sendback.waiting.adminHint":
     "La chiusura la decide il business dal portale. Chi amministra può chiudere d'ufficio, con la motivazione.",
-  "sendback.returned": "Budget non impegnato restituito: {amount} il {day}",
+  "sendback.returned": "Soldi non usati restituiti: {amount} il {day}",
   "sendback.status.open": "{request}: in attesa della decisione del business",
   "sendback.status.proceed": "{request}: il business ha deciso di proseguire",
   "sendback.status.variation": "{request}: il business ha chiesto una variazione",
@@ -89,7 +89,7 @@ export default {
   "sendback.portal.choiceHint.variation":
     "Serve più budget o più tempo: la richiesta torna in approvazione con la variazione.",
   "sendback.portal.choiceHint.close":
-    "Il progetto si annulla e il budget non ancora impegnato torna a chi l'aveva stanziato. La richiesta si chiude, a meno che abbia altri progetti in corso.",
+    "Il progetto si annulla e i soldi non ancora usati tornano all'area che li aveva dati. La richiesta si chiude, a meno che abbia altri progetti in corso.",
   "sendback.portal.alternatives": "Con quale alternativa?",
   "sendback.portal.extraBudget": "Budget in più (€)",
   "sendback.portal.extraDays": "Giorni in più",

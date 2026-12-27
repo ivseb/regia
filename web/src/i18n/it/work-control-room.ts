@@ -19,19 +19,19 @@ export default {
   "work.cabina.budget": "Budget disponibile",
   "work.cabina.budgetLess": "Togli {amount} k€",
   "work.cabina.budgetMore": "Aggiungi {amount} k€",
-  "work.cabina.plafond": "Plafond {name}: {envelope} · approvato {allocated} · residuo {residual}",
-  "work.cabina.src.allocation": "Residuo dello stanziamento di {unit}, {period}: {amount}.",
+  "work.cabina.plafond": "Budget {name}: {envelope} · approvato {allocated} · restano {residual}",
+  "work.cabina.src.allocation": "Quanto resta a {unit}, {period}: {amount}.",
   "work.cabina.src.fiscalYear": "Budget dell'esercizio {name}, collegato alla Finanza.",
   "work.cabina.src.plafond":
-    "Si parte dal residuo del plafond dell'esercizio {name} ({amount}): il Portafoglio non è ancora collegato alla Finanza.",
+    "Si parte da quanto resta del budget {name} ({amount}): il Portafoglio non è ancora collegato alla Finanza.",
   "work.cabina.src.manual": "Valore impostato a mano.",
   "work.cabina.src.simulation": "Simulazione: il budget salvato non cambia.",
   "work.cabina.src.none": "Nessun budget: scrivilo o collega un esercizio in Finanza.",
   "work.cabina.src.areaNone":
     "{unit} non ha un budget per {period}, oppure lo vedono solo chi guida l'area e Finanza: puoi scrivere qui un importo per provare.",
   "work.cabina.src.areaNoPeriod": "Scegli un periodo per confrontare le richieste di {unit} con il suo budget.",
-  "work.cabina.src.link": "Collega il Portafoglio al plafond",
-  "work.cabina.src.useCeiling": "Usa il residuo del plafond ({amount})",
+  "work.cabina.src.link": "Collega il Portafoglio al budget dell'anno",
+  "work.cabina.src.useCeiling": "Usa quanto resta del budget ({amount})",
 
   // Esito
   "work.cabina.stat.inside": "Dentro",

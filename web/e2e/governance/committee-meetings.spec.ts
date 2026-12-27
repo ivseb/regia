@@ -149,9 +149,7 @@ test("seduta: contesto del budget, avviso di conflitto con conferma e verbale co
   // il budget in decisione, quanto resta nell'area, le decisioni dei passi precedenti.
   const ctx = punto.getByTestId("punto-contesto");
   await expect(ctx.getByTestId("punto-budget")).toContainText("Budget in decisione: 300.000");
-  await expect(ctx.getByTestId("punto-budget")).toContainText(
-    /Disponibile nell'area .*: 500\.000\s€\ssu 500\.000\s€\sstanziati/,
-  );
+  await expect(ctx.getByTestId("punto-budget")).toContainText(/Disponibile nell'area .*: 500\.000\s€\ssu 500\.000\s€/);
   await expect(ctx.getByTestId("punto-precedenti")).toContainText("Decisioni già prese su questa richiesta");
   await expect(ctx.getByTestId("punto-precedenti")).toContainText("Marta Ferri");
   await expect(ctx.getByTestId("punto-precedenti")).toContainText("Le casse servono entro l'estate");

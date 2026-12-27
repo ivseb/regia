@@ -7,9 +7,9 @@
 ## In questo capitolo
 
 - Leggere la graduatoria delle richieste e la linea di taglio.
-- Scegliere un'area e un periodo e vedere che cosa copre il suo stanziamento.
+- Scegliere un'area e un periodo e vedere che cosa copre il suo budget.
 - Spostare la linea di taglio, salvare due scenari e confrontarli.
-- Alzare lo stanziamento dell'area da «Finanza» e vedere l'effetto sul portafoglio.
+- Alzare il budget dell'area da «Finanza» e vedere l'effetto sul portafoglio.
 
 ## Prima di cominciare
 
@@ -19,7 +19,7 @@
 
 ## Il caso
 
-Demo S.p.A., la banca del capitolo precedente, ha tre richieste per la stessa area, «Banca digitale», e un solo stanziamento per il 2027: **100.000 €**.
+Demo S.p.A., la banca del capitolo precedente, ha tre richieste per la stessa area, «Banca digitale», e un solo budget per il 2027: **100.000 €**.
 
 - **Apertura del conto a distanza**: punteggio 77,5, stima 45-50.000 €.
 - **Carte virtuali per i giovani**: punteggio 66,3, stima 35-40.000 €.
@@ -33,7 +33,7 @@ In tutto servono **135.000 €**, e ce ne sono 100.000. Le prime due costano 90.
 | --- | --- | --- | --- |
 | Lettura | Davide Costa, PMO | Legge la graduatoria e il budget dell'area | **Portafoglio** |
 | Scenari | Davide Costa, PMO | Sposta la linea di taglio, salva e confronta due scenari | **Portafoglio** → **Scenari** |
-| Stanziamento | Giulia Bassi, Finanza | Alza lo stanziato dell'area | **Finanza** |
+| Budget dell'area | Giulia Bassi, Finanza | Alza il budget dell'area | **Finanza** |
 | Verifica | Davide Costa, PMO | Rilegge il portafoglio con il nuovo budget | **Portafoglio** |
 
 ## Come si legge la graduatoria
@@ -57,10 +57,10 @@ In tutto servono **135.000 €**, e ce ne sono 100.000. Le prime due costano 90.
 
 **Passo 2. Un'area e un periodo.**
 - Dove: i selettori **Area** («Banca digitale») e **Periodo** (2027).
-- Perché: con un'area scelta compaiono solo le sue richieste e il budget non è più quello di tutto l'esercizio, ma il residuo dello stanziamento dell'area.
+- Perché: con un'area scelta compaiono solo le sue richieste e il budget non è più quello di tutto l'esercizio, ma ciò che resta all'area.
 
 **Passo 3. Il budget dell'area.**
-- Il riquadro **Budget disponibile** dice 100 k€: «Residuo dello stanziamento di Banca digitale, 2027».
+- Il riquadro **Budget disponibile** dice 100 k€: «Quanto resta a Banca digitale, 2027».
 - Dentro: 2 di 3. Da coprire: 90 k€. Budget residuo: 10 k€.
 - Perché: due richieste entrano, la terza no. Questo è il punto da cui parte la discussione.
 
@@ -124,7 +124,7 @@ Per un progetto in corso usa **Chiudi il progetto e libera i suoi soldi**: prima
 - **Quanto costa** e **Per che cosa**: una voce, o più di una con **Aggiungi una voce**. Va bene scrivere «60.000», «60000» o «60mila»; se Regia non legge l'importo lo dice subito.
 - **Da dove vengono i soldi**: Regia propone l'area del reparto da cui parte la richiesta e mostra quanto ha ricevuto, chi ne ha già preso una parte e quanto resta. Il conto si aggiorna mentre scrivi. Con **Cambia** scegli un'altra area tra quelle possibili.
 - Se i soldi ci sono, **Manda in approvazione**. Se ne mancano, il pulsante chiede la differenza a chi guida l'area di sopra; intanto la bozza resta salvata. Il budget non si approva finché i soldi non ci sono.
-- Per cambiare un budget già approvato usa **Chiedi una modifica del budget**: quello approvato resta valido finché la modifica non lo è.
+- Per cambiare un budget già approvato usa **Chiedi una modifica del budget**: quello approvato resta valido finché la modifica non lo è. Nei conti dell'anno la modifica in attesa pesa solo per quanto aggiunge.
 
 In cima ci sono i cinque numeri del lavoro: **Stima**, **Approvato**, **Ordinato**, **Speso** e **Resta**. Quando la richiesta diventa un progetto i numeri sono gli stessi in tutti e due i posti, perché i soldi sono quelli. Chi approva non cambia: lo decidono le regole dell'organizzazione. Se non ce ne sono, decide la Finanza.
 
@@ -139,6 +139,15 @@ In cima ci sono i cinque numeri del lavoro: **Stima**, **Approvato**, **Ordinato
 
 Una spesa oltre il budget si registra lo stesso: l'avviso va a chi segue la richiesta o il progetto.
 
+Un ordine in un'altra valuta si salda nella sua valuta: se la fattura arriva a un cambio diverso, l'ordine risulta comunque chiuso.
+
+### 7. Chiudere l'anno
+
+- Chi: chi gestisce la Finanza. Dove: **Finanza** → **Aree**, in fondo alla pagina: **Chiudi il periodo**.
+- Prima di confermare leggi, area per area, che cosa succede ai soldi non usati: tornano nel budget dell'anno, passano al periodo dopo o si perdono. Lo decide la regola scelta nelle **Impostazioni**.
+- Accanto a un'area compare un avviso se ha **ordini senza fattura** o se è **oltre il budget**. Conviene guardarli prima: in un periodo chiuso non si registrano più costi.
+- Se hai chiuso troppo presto puoi annullare. Se dei soldi sono passati al periodo dopo, solo finché lì nessuno li ha divisi.
+
 ## Dal confronto alla verifica dei risultati
 
 Per verificare le date, apri **Simula uno spostamento**, scegli una richiesta e indica le settimane di anticipo o ritardo. Controlla precedenze, capacità dei team, conflitti e attività senza date. **Salva la simulazione** conserva le ipotesi. Prima di cambiare il piano, concorda il nuovo calendario con i team e aggiorna le date nel [progetto](04-projects.md).
@@ -152,22 +161,22 @@ Quello che hai visto è l'esempio di **questa** organizzazione: punteggi, soglie
 - **Criteri, pesi e scale della scorecard**: la scheda **Scorecard** del Portafoglio. Ogni criterio ha una scala di livelli e un peso, il punteggio è la media pesata; si sceglie anche chi può valutare.
 - **Regole dell'anno**: **Finanza** → **Impostazioni**: ogni quanto si divide l'anno, che cosa succede ai soldi non usati a fine periodo, con quanti giorni di anticipo arriva l'avviso di chiusura. Fino a quale importo la Finanza sposta i soldi tra le aree senza chiedere, e chi decide sopra, sta in **Aree** → **Regole** ([API del budget](../budget-api.md)).
 - **Chi approva un budget**: **Finanza** → **Impostazioni** → «Chi approva», con le stesse soglie e gli stessi passi delle richieste ([Approvazioni](../approvals.md)).
-- **Chi vede gli stanziamenti e chi può cambiarli**: responsabili di unità e referenti finanziari, e se i responsabili possono stanziare in autonomia (impostazione `free_allocation`, attiva di partenza) ([API del budget](../budget-api.md)).
+- **Chi vede i budget delle aree e chi può cambiarli**: responsabili di unità e referenti finanziari, e se i responsabili possono dividere il loro in autonomia (impostazione `free_allocation`, attiva di partenza) ([API del budget](../budget-api.md)).
 - **Chi gestisce la configurazione**: si può nominare un responsabile per area o per singolo oggetto, senza dare il permesso su tutto ([Responsabili della configurazione](../config-owners.md)).
 - **Quattro occhi**: le modifiche a «Chi approva» preparate da un responsabile aspettano l'approvazione di un'altra persona, in **Modifiche da approvare** ([Quattro occhi](../four-eyes.md)).
 
 ## Buono a sapersi
 
-- Il budget del pannello è una **simulazione** finché non cambi lo stanziamento in Finanza: spostare la linea o i k€ non salva nulla, salvare uno scenario sì.
+- Il budget del pannello è una **simulazione** finché non cambi il budget dell'area in Finanza: spostare la linea o i k€ non salva nulla, salvare uno scenario sì.
 - Gli scenari sono del tenant: li vedono anche gli altri e si possono eliminare con la x accanto al nome.
 - Sotto gli scenari c'è il **Pacchetto della seduta**, che prepara l'ordine del giorno di un comitato con le richieste, la posizione e le valutazioni (non è mostrato nel video).
 - Chi non è della finanza né responsabile dell'area vede il budget dell'esercizio e non quello dell'area: se i numeri sembrano quelli sbagliati, controlla questo.
 
 ## Se qualcosa non va
 
-- **Il budget dell'area è quello di tutto l'esercizio**: controlla di aver scelto sia l'area sia il periodo, e che l'area abbia uno stanziamento in quel periodo.
+- **Il budget dell'area è quello di tutto l'esercizio**: controlla di aver scelto sia l'area sia il periodo, e che l'area abbia un budget in quel periodo.
 - **Una richiesta non compare**: l'area mostra le richieste della sua unità e di quelle sotto; una richiesta di un'altra unità non c'è.
-- **Non riesci a modificare lo stanziato**: serve il permesso della finanza o essere responsabile dell'area con lo stanziamento libero attivo.
+- **Non riesci a cambiare il budget di un'area**: serve il permesso della finanza, o guidare l'area che le sta sopra.
 
 ## Per approfondire
 

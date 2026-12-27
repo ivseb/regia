@@ -13,7 +13,7 @@
 
 ## Before you start
 
-- Start with the [request decision](02-requests.md) and check the [allocation](03-portfolio-budget.md). Project creation can be automatic or manual.
+- Start with the [request decision](02-requests.md) and check the [area budget](03-portfolio-budget.md). Project creation can be automatic or manual.
 - In the example the people acting are Davide Costa, project manager (role "pmo"), and Paolo Riva, lead of the mobile app team.
 - The two changes in the demo generate two work packages. Before adding one manually, check the team and kind of change in [Analysis](02-requests.md). Checks and areas awaiting assessment stay on the request. If the work package estimate differs, review dates and costs with the team.
 - Each application has a reference team: it is the one you will find as the work package's owner.

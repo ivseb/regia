@@ -12,7 +12,9 @@ Per chi traduce i testi (passo 2 di `replica/lingua.md`). L'italiano è la sorge
 | Governance                                | Governance                       | nome della sezione di menu e delle sue pagine                                                                      |
 | organo                                    | board (governance body)          | «board» da solo è anche la lavagna del lavoro: nelle pagine di governance scrivere «governance board» al primo uso |
 | graduatoria                               | ranking                          |                                                                                                                    |
-| plafond dell'esercizio                    | fiscal-year budget               |                                                                                                                    |
+| budget dell'anno                          | budget of the year               | il totale di un esercizio; non «plafond»                                                                           |
+| budget dell'area                          | area budget                      | i soldi assegnati a una divisione o a un reparto; non «stanziamento»                                               |
+| approvato, ordinato, speso, resta         | approved, ordered, spent, left   | le quattro parole dei soldi di un lavoro, sempre queste; non «impegnato», «consuntivo», «residuo»                  |
 | impatto                                   | impact                           | solo per l'analisi d'impatto, non come nome di un elemento                                                         |
 | Solo se…                                  | Only if…                         | condizioni di processi e regole                                                                                    |
 | fase                                      | stage                            | del processo di un elemento; non «status» né «state»                                                               |

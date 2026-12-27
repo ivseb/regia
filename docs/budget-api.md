@@ -130,10 +130,10 @@ Il budget dell'anno tiene conto anche dei lavori senza area: il residuo della ra
 
 | metodo e percorso | note |
 | --- | --- |
-| `GET /api/v1/budget/periods/{id}/close-preview` | nodo per nodo: `policy`, `policy_source` (`tenant`/`node`), `remainder_cents`, `return_cents`, `carry_cents`, `lapse_cents`, avvisi; totali, `open_commitments`, `needs_approval`, `can_confirm`, `next_period` |
+| `GET /api/v1/budget/periods/{id}/close-preview` | nodo per nodo: `policy`, `policy_source` (`tenant`/`node`), `remainder_cents`, `return_cents`, `carry_cents`, `lapse_cents`, `open_orders_cents` (ordini senza fattura), `over_cents` (soldi oltre il budget); totali, che contano una volta gli stessi soldi anche se salgono di più livelli; `open_commitments` (quante aree hanno ordini aperti o sono oltre il budget), `needs_approval`, `next_period_missing` (c'è un riporto ma manca il periodo dopo), `can_confirm`, `next_period` |
 | `POST /api/v1/budget/periods/{id}/start-closing` | `open` → `closing`: da qui solo la finanza modifica gli stanziamenti |
 | `POST /api/v1/budget/periods/{id}/close` | `{approve_carry?}`; con un riporto serve `approve_carry: true` (altrimenti 422) |
-| `POST /api/v1/budget/periods/{id}/undo-close` | annulla l'ultima chiusura con movimenti opposti, finché il periodo successivo non ha ripartizioni (`allocate`, `transfer`, `adjust`) |
+| `POST /api/v1/budget/periods/{id}/undo-close` | annulla l'ultima chiusura con movimenti opposti; se aveva passato dei soldi al periodo successivo, solo finché lì non ci sono ripartizioni (`allocate`, `transfer`, `adjust`) |
 | `GET /api/v1/budget/periods/{id}/closures` | chiusure del periodo (`confirmed`/`undone`) |
 
 Politiche, nodo per nodo dal basso: il «residuo» di un nodo è stanziato − ripartito ai figli (dopo le loro restituzioni) − impegnato proprio.

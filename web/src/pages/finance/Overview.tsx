@@ -223,7 +223,7 @@ function Works(p: { ov: FinOverview; y: YearMoney; open: string; onOpen: (key: s
   const eur = (v: number) => moneyExact(v, y.currency);
   const cells = (w: WorkMoney) => (
     <>
-      <Td right className="whitespace-nowrap">
+      <Td right hide="hidden sm:table-cell" className="whitespace-nowrap">
         {w.approved_cents ? eur(w.approved_cents) : <span className="text-muted">{t("money.none")}</span>}
         {w.pending_cents > 0 && (
           <span className="block text-[12px] text-muted">
@@ -255,7 +255,9 @@ function Works(p: { ov: FinOverview; y: YearMoney; open: string; onOpen: (key: s
           head={
             <>
               <Th>{t("money.overview.work")}</Th>
-              <Th right>{t("money.word.approved")}</Th>
+              <Th right hide="hidden sm:table-cell">
+                {t("money.word.approved")}
+              </Th>
               <Th right hide="hidden sm:table-cell">
                 {t("money.word.ordered")}
               </Th>

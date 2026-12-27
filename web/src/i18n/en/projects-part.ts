@@ -20,7 +20,7 @@ export default {
   "projects.parte.money.budgetHelp": "Assigned by whoever coordinates the project, within the approved budget.",
   "projects.parte.money.noBudget": "Not assigned yet",
   "projects.parte.money.actual": "Spent",
-  "projects.parte.money.committed": "plus {amount} committed",
+  "projects.parte.money.committed": "plus {amount} ordered",
   "projects.parte.money.left": "Left",
   "projects.parte.money.over": "Over the share by {amount}",
   "projects.parte.money.unit": "euro",

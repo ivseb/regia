@@ -7,9 +7,9 @@
 ## In this chapter
 
 - Read the ranking of requests and the cut line.
-- Choose an area and a period and see what its allocation covers.
+- Choose an area and a period and see what its budget covers.
 - Move the cut line, save two scenarios and compare them.
-- Raise the area's allocation from "Finance" and see the effect on the portfolio.
+- Raise the area's budget from "Finance" and see the effect on the portfolio.
 
 ## Before you start
 
@@ -19,7 +19,7 @@
 
 ## The case
 
-Demo S.p.A., the bank from the previous chapter, has three requests for the same area, "Banca digitale", and a single allocation for 2027: **100,000 EUR**.
+Demo S.p.A., the bank from the previous chapter, has three requests for the same area, "Banca digitale", and a single budget for 2027: **100,000 EUR**.
 
 - **Digital onboarding of new customers**: score 77.5, estimate 45-50,000 EUR.
 - **Virtual cards for young customers**: score 66.3, estimate 35-40,000 EUR.
@@ -33,7 +33,7 @@ In all, **135,000 EUR** are needed and there are 100,000. The first two cost 90,
 | --- | --- | --- | --- |
 | Reading | Davide Costa, PMO | Reads the ranking and the area's budget | **Portfolio** |
 | Scenarios | Davide Costa, PMO | Moves the cut line, saves and compares two scenarios | **Portfolio** → **Scenarios** |
-| Allocation | Giulia Bassi, Finance | Raises the area's allocation | **Finance** |
+| Area budget | Giulia Bassi, Finance | Raises the area's budget | **Finance** |
 | Check | Davide Costa, PMO | Reads the portfolio again with the new budget | **Portfolio** |
 
 ## How to read the ranking
@@ -57,10 +57,10 @@ In all, **135,000 EUR** are needed and there are 100,000. The first two cost 90,
 
 **Step 2. An area and a period.**
 - Where: the **Area** ("Banca digitale") and **Period** (2027) selectors.
-- Why: with an area chosen only its requests appear, and the budget is no longer the whole year's but the residual of the area's allocation.
+- Why: with an area chosen only its requests appear, and the budget is no longer the whole year's but what the area has left.
 
 **Step 3. The area's budget.**
-- The **Available budget** panel says 100 k EUR: "Residual of the allocation of Banca digitale, 2027".
+- The **Available budget** panel says 100 k EUR: "Left for Banca digitale, 2027".
 - Inside: 2 of 3. To be covered: 90 k EUR. Remaining budget: 10 k EUR.
 - Why: two requests fit, the third does not. This is where the discussion starts.
 
@@ -124,7 +124,7 @@ For a project in progress use **Close the project and free its money**: before c
 - **How much it costs** and **What for**: one item, or more with **Add an item**. You can write “60,000”, “60000” or “60k”; if Regia cannot read the amount it says so at once.
 - **Where the money comes from**: Regia proposes the area of the department the request comes from and shows how much it was given, who has already taken part of it and how much is left. The figures update while you type. **Change** picks another of the possible areas.
 - If the money is there, **Send for approval**. If some is missing, the button asks for the difference from whoever leads the area above; the draft stays saved. The budget cannot be approved until the money is there.
-- To change an approved budget use **Ask to change the budget**: the approved one stays valid until the change is approved.
+- To change an approved budget use **Ask to change the budget**: the approved one stays valid until the change is approved. In the figures of the year a pending change counts only for what it adds.
 
 At the top are the five figures of the work: **Estimate**, **Approved**, **Ordered**, **Spent** and **Left**. When the request becomes a project the figures are the same in both places, because the money is the same. Who approves does not change: the organization's rules decide. If there are none, Finance decides.
 
@@ -139,6 +139,15 @@ At the top are the five figures of the work: **Estimate**, **Approved**, **Order
 
 An expense over budget can still be recorded: whoever follows the request or project is notified.
 
+An order in another currency is settled in its own currency: if the invoice arrives at a different rate, the order is still closed.
+
+### 7. Closing the year
+
+- Who: whoever manages Finance. Where: **Finance** → **Areas**, at the bottom of the page: **Close the period**.
+- Before confirming you read, area by area, what happens to the unused money: it goes back to the budget of the year, moves to the next period or is lost. The rule chosen in **Settings** decides.
+- A note appears next to an area that has **orders without an invoice** or is **over budget**. Look at those first: no more costs can be recorded in a closed period.
+- If you closed too early you can undo it. If money moved to the next period, only until someone divides it there.
+
 ## From comparing scenarios to measuring outcomes
 
 Open **Simulate a shift**, choose a request and enter the number of weeks earlier or later. Check dependencies, team capacity, conflicts and work with missing dates. **Save simulation** keeps the assumptions. Agree any new dates with the teams and update the live [project plan](04-projects.md) separately.
@@ -152,22 +161,22 @@ What you saw is the example of **this** organisation: scores, thresholds and app
 - **Scorecard criteria, weights and scales**: the **Scorecard** tab of the Portfolio. Each criterion has a scale of levels and a weight, the score is the weighted average; you also choose who can score.
 - **Rules of the year**: **Finance** → **Settings**: how the year is divided, what happens to money unused at the end of a period, and how many days ahead the closing notice arrives. Up to what amount Finance moves money between areas without asking, and who decides above it, is in **Areas** → **Rules** ([Budget API](../../budget-api.md), in Italian).
 - **Who approves a budget**: **Finance** → **Settings** → "Who approves", with the same thresholds and steps as requests ([Approvals](../../approvals.md), in Italian).
-- **Who sees allocations and who can change them**: unit owners and finance contacts, and whether owners may allocate on their own (the `free_allocation` setting, on by default) ([Budget API](../../budget-api.md), in Italian).
+- **Who sees area budgets and who can change them**: unit owners and finance contacts, and whether owners may divide theirs on their own (the `free_allocation` setting, on by default) ([Budget API](../../budget-api.md), in Italian).
 - **Who manages the configuration**: you can name an owner per area or per single object, without granting the permission on everything ([Configuration owners](../../config-owners.md), in Italian).
 - **Four eyes**: changes to "Who approves" prepared by an owner wait for another person's approval, in **Changes to approve** ([Four eyes](../../four-eyes.md), in Italian).
 
 ## Good to know
 
-- The panel's budget is a **simulation** until you change the allocation in Finance: moving the line or the k EUR saves nothing, saving a scenario does.
+- The panel's budget is a **simulation** until you change the area's budget in Finance: moving the line or the k EUR saves nothing, saving a scenario does.
 - Scenarios belong to the tenant: others see them too and they can be deleted with the x beside the name.
 - Under the scenarios there is the **Meeting pack**, which prepares a committee's agenda with the requests, their position and their reviews (not shown in the video).
 - Whoever is neither in finance nor the area's owner sees the year's budget, not the area's: if the numbers look wrong, check this.
 
 ## If something is not working
 
-- **The area's budget is the whole year's**: check you chose both the area and the period, and that the area has an allocation in that period.
+- **The area's budget is the whole year's**: check you chose both the area and the period, and that the area has a budget in that period.
 - **A request does not appear**: the area shows the requests of its unit and of those below; a request from another unit is not there.
-- **You cannot edit the allocation**: you need finance permission, or to be the area's owner with free allocation on.
+- **You cannot change an area's budget**: you need finance permission, or to lead the area above it.
 
 ## Learn more
 
