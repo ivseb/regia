@@ -302,7 +302,7 @@ func TestAdminApprovesOwnTransfers(t *testing.T) {
 	period, ids := e.baseTree()
 	dem, _ := e.request("Una richiesta che non c'entra")
 	chiedi := func(u *user) map[string]any {
-		return u.do("POST", "/api/v1/budget/transfers", map[string]any{"from_allocation_id": ids["dev"], "to_allocation_id": ids["inf"], "amount_cents": 100_000, "reason": "Spostamento"}, http.StatusCreated)
+		return u.do("POST", "/api/v1/budget/allocations/"+ids["inf"]+"/ask", map[string]any{"amount_cents": 100_000, "reason": "Spostamento"}, http.StatusCreated)
 	}
 	riga := func(u *user, id any) map[string]any {
 		return entriesOf(u.do("GET", "/api/v1/budget/transfers?period_id="+period, nil, http.StatusOK)["items"], "id", id.(string))[0]
@@ -321,7 +321,7 @@ func TestAdminApprovesOwnTransfers(t *testing.T) {
 		for _, x := range asList(u.do("GET", "/api/v1/notifications", nil, http.StatusOK)["items"]) {
 			p := asObj(asObj(x)["payload"])
 			ev, _ := p["event"].(string)
-			if asObj(x)["kind"] == "approval" && ev == event && p["title"] == "Sviluppo → Infrastruttura" && asObj(x)["read_at"] == nil {
+			if asObj(x)["kind"] == "approval" && ev == event && p["title"] == "Direzione IT → Infrastruttura" && asObj(x)["read_at"] == nil {
 				n++
 			}
 		}
@@ -340,17 +340,17 @@ func TestAdminApprovesOwnTransfers(t *testing.T) {
 	if s["can_decide"] != true || s["by_admin"] != true || len(posta(e.admin, s["id"])) != 0 {
 		t.Fatalf("passo per l'amministratore: %v", s)
 	}
-	if d := posta(e.area, s["id"]); len(d) != 1 || d[0]["title"] != "Sviluppo → Infrastruttura" || d[0]["element_key"] != "" || avvisi(e.area, "") != 1 {
+	if d := posta(e.area, s["id"]); len(d) != 1 || d[0]["title"] != "Direzione IT → Infrastruttura" || d[0]["element_key"] != "" || avvisi(e.area, "") != 1 {
 		t.Fatalf("al responsabile dell'area: %v", d)
 	}
 	decisioni := asList(e.area.do("GET", "/api/v1/todo", nil, http.StatusOK)["decisions"])
 	if d := entriesOf(decisioni, "step_id", s["id"].(string)); len(d) != 1 || asObj(d[0]["context"])["reason"] != "Spostamento" {
 		t.Fatalf("in «Da fare»: %v", decisioni)
 	}
-	if c := jsonString(e.admin.do("GET", "/api/v1/todo", nil, http.StatusOK)["waiting"]); !strings.Contains(c, "Sviluppo → Infrastruttura") {
+	if c := jsonString(e.admin.do("GET", "/api/v1/todo", nil, http.StatusOK)["waiting"]); !strings.Contains(c, "Direzione IT → Infrastruttura") {
 		t.Fatalf("in attesa di altri: %v", c)
 	}
-	if o := jsonString(e.admin.do("GET", "/api/v1/approvals/open", nil, http.StatusOK)["items"]); !strings.Contains(o, "Sviluppo → Infrastruttura") {
+	if o := jsonString(e.admin.do("GET", "/api/v1/approvals/open", nil, http.StatusOK)["items"]); !strings.Contains(o, "Direzione IT → Infrastruttura") {
 		t.Fatalf("tra le approvazioni aperte: %v", o)
 	}
 	decideNow := func(u *user, id any, want int) {
