@@ -35,6 +35,27 @@ var financeRegressionBudgetCases = []financeRegressionCase{
 				}
 			}}
 	}},
+	{route: "PUT /api/v1/demand/requests/{ref}/budget", prepare: func(f *financeRegressionEnv) financeRegressionCall {
+		f.base()
+		key, _ := f.a.request(f.name("Richiesta con il suo budget"))
+		path := "/api/v1/demand/requests/" + key + "/budget"
+		body := map[string]any{"fiscal_year_id": f.a.fy, "lines": []map[string]any{{"cost_category_id": f.a.categories()["CONS"], "amount_cents": 1_000_000}}}
+		return financeRegressionCall{method: "PUT", path: path, body: body, status: http.StatusOK,
+			denied: financeRegressionNoWrite(),
+			verify: func() {
+				b, _ := f.a.fin.do("GET", path, nil, http.StatusOK)["budget"].(map[string]any)
+				if b == nil || i64(b["total_cents"]) != 1_000_000 || b["status"] != "draft" {
+					f.t.Fatalf("budget della richiesta: %v", b)
+				}
+			}}
+	}},
+	{route: "DELETE /api/v1/demand/requests/{ref}/budget", prepare: func(f *financeRegressionEnv) financeRegressionCall {
+		key, id := f.draftBudget()
+		path := "/api/v1/demand/requests/" + key + "/budget?fiscal_year_id=" + f.a.fy
+		return financeRegressionCall{method: "DELETE", path: path, status: http.StatusNoContent,
+			denied: financeRegressionNoWrite(),
+			verify: func() { f.a.fin.do("GET", "/api/v1/finance/budgets/"+id, nil, http.StatusNotFound) }}
+	}},
 	{route: "POST /api/v1/finance/budgets/{id}/submit", prepare: func(f *financeRegressionEnv) financeRegressionCall {
 		_, id := f.draftBudget()
 		return financeRegressionCall{method: "POST", path: "/api/v1/finance/budgets/" + id + "/submit", status: http.StatusOK,

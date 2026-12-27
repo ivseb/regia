@@ -7,12 +7,13 @@
 // destra della scheda, in ogni scheda: «Compila il campo» non cambia scheda, porta in vista il campo e ne
 // apre l'editor (ElementPage, useFieldRemedy).
 //
-// Il budget si prepara nella finanza: chi la apre (finance.read) ci va; chi non la apre chiede il budget
+// Il budget si scrive nella pagina della richiesta: chi può farlo ci va; gli altri lo chiedono
 // a chi lo prepara («Chiedi il budget alla finanza», internal/api/todo_budget.go).
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { call } from "../api";
+import { budgetSheetApi } from "../api/budgetSheetApi";
 import { projectKeys, projectsApi } from "../api/projectsApi";
 import { lookup } from "../i18n/core";
 import { useT } from "../i18n/react";
@@ -54,7 +55,7 @@ export function remedyLabel(r: Remedy, t: ReturnType<typeof useT>): string {
 /** Scheda in cui si rimedia (per i rimedi della pagina della richiesta). I campi stanno nella colonna di destra: nessuna. */
 export function remedyTab(r: Remedy | undefined | null, _gateKey?: string): string | undefined {
   if (r?.kind === "tab") return r.target;
-  if (r?.kind === "estimate") return "details";
+  if (r?.kind === "estimate" || r?.kind === "budget") return "details";
   // Il modulo «Valuta e tratta» del rischio sta nella scheda Dettagli (RiskDetail, data-rimedio).
   if (r?.kind === "risk_assessment" || r?.kind === "incident_postmortem" || r?.kind === "incident_notifications")
     return "details";
@@ -119,21 +120,23 @@ export function RemedyButton({
 }) {
   const t = useT();
   const navigate = useNavigate();
-  const finance = useFinanceReader();
   const r: Remedy | null =
     remedy ?? (gateKey === "required_fields" || gateKey === "outcome_fields" ? { kind: "field" } : null);
+  const sheet = useQuery({
+    queryKey: ["finance", "sheet", elementKey, ""],
+    queryFn: () => budgetSheetApi.get(elementKey),
+    enabled: r?.kind === "budget",
+    retry: false,
+  });
   if (!r) return null;
-  // Il budget: chi non apre la finanza lo chiede a chi lo prepara.
-  if (r.kind === "budget" && !finance) return <AskBudget elementKey={elementKey} className={className} />;
+  // Il budget: chi non lo può scrivere lo chiede a chi lo prepara.
+  if (r.kind === "budget" && !sheet.data?.can_edit)
+    return sheet.isLoading ? null : <AskBudget elementKey={elementKey} className={className} />;
   // Il progetto nato dalla richiesta: non c'è niente da compilare qui, si va a vedere a che punto è.
   if (r.kind === "project") return <OpenProject elementKey={elementKey} className={className} />;
   // Le stime degli impatti: chi deve darle, con il sollecito (l'analisi è la scheda dove spesso si è già).
   if (r.kind === "impacts") return <EstimatesAwaited elementKey={elementKey} />;
   const go = () => {
-    if (r.kind === "budget") {
-      void navigate({ to: "/finance", search: { tab: "budget", request: elementKey } });
-      return;
-    }
     if (r.kind === "link" && r.target?.startsWith("/")) {
       void navigate({ to: r.target as never });
       return;

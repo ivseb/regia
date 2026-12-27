@@ -114,6 +114,5 @@ test("l'unità richiedente si cambia nei dati della domanda, non nel budget", as
   await page.locator('[data-rimedio="estimate"]').getByRole("button", { name: "Modifica", exact: true }).click();
   const form = page.getByRole("form", { name: "Modifica i dati" });
   await expect(form.getByLabel("Unità richiedente")).toBeVisible();
-  const budget = page.getByRole("region", { name: "Budget di competenza" });
-  await expect(budget.getByText("Si cambia in «Dati della domanda», qui sopra.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Budget e costi" }).getByLabel("Unità richiedente")).toHaveCount(0);
 });

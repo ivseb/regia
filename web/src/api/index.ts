@@ -1862,7 +1862,6 @@ export type EVProject = {
   snapshots?: EVSnapshot[];
   curve?: { date: string; pv_cents: number }[];
   can_edit: boolean;
-  message?: string;
 };
 
 const qs = (o: Record<string, string | undefined>) =>
@@ -1878,9 +1877,6 @@ export const financeApi = {
     ref: string,
     p: { ev_enabled?: boolean; ev_method?: string; percent_complete?: number; baseline_budget_id?: string },
   ) => call<EVProject>("PUT", `/demand/requests/${q(ref)}/ev`, p),
-  snapshot: (ref: string, as_of?: string, percent_complete?: number) =>
-    call<EVProject>("POST", `/demand/requests/${q(ref)}/ev/snapshots`, { as_of, percent_complete }),
-  projects: () => call<{ items: EVProject[] }>("GET", "/finance/projects"),
 
   overview: () => call<FinOverview>("GET", "/finance/overview"),
   saveSettings: (s: Partial<FinSettings> & { clear_portfolio?: boolean }) =>

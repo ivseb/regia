@@ -64,12 +64,23 @@ func (s *Service) commitCheck(ctx context.Context, tx pgx.Tx, budgetID, allocID 
 			return err
 		}
 		others, mine := sums.Others, sums.Mine
-		forecast, err := q.BudgetIsForecast(ctx, budgetID)
+		b, err := q.BudgetForCommit(ctx, budgetID)
 		if err != nil {
 			return err
 		}
-		if forecast {
+		if b.Forecast {
 			return nil // la previsione non impegna
+		}
+		work, err := q.WorkOfElement(ctx, b.ElementID)
+		if err != nil {
+			return err
+		}
+		nodes, err := s.periodNodes(ctx, tx, periodID)
+		if err != nil {
+			return err
+		}
+		if n := nodes[allocID]; n != nil {
+			others += n.overspent(work, b.ElementID) // chi ha speso oltre il suo budget ha già preso quei soldi
 		}
 		if mine > 0 && distributed > 0 && allocated-others <= 0 {
 			return engine.InvalidParams("validation.finance.budget_area_all_divided", "allocation_id", errParams("label", label, "budget", money(mine)),
@@ -123,15 +134,22 @@ func (s *Service) proposeAllocation(ctx context.Context, tx pgx.Tx, elementID, f
 
 // SetBudgetAllocation collega un budget di progetto a uno stanziamento (o lo scollega).
 func (s *Service) SetBudgetAllocation(ctx context.Context, tx pgx.Tx, a engine.Actor, budgetID string, allocID *string) error {
-	if err := requireWrite(a); err != nil {
-		return err
-	}
 	q := allocsql.New(tx)
 	link, err := q.BudgetForLink(ctx, budgetID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return engine.ErrNotFound
 	}
 	if err != nil {
+		return err
+	}
+	if !CanGovern(a) && link.Status != "draft" {
+		return engine.ErrForbidden // un budget già deciso cambia area solo con la finanza
+	}
+	el, err := s.eng.Get(ctx, tx, a, link.ElementID)
+	if err != nil {
+		return err
+	}
+	if err := s.requireBudgetWrite(ctx, tx, a, el); err != nil {
 		return err
 	}
 	elementID, fyID, status := link.ElementID, link.FiscalYearID, link.Status
@@ -299,7 +317,7 @@ func allocationOptionItems(rows []allocsql.ElementAllocationOptionsRow) []Elemen
 		depth := int(r.Depth)
 		o.Available = o.Allocated - o.Distributed - o.Others
 		// Il nodo proposto: quello dell'unità più vicina alla richiesta (a parità, il primo periodo non chiuso).
-		if o.Kind == "unit" && o.PeriodStatus != "closed" && (bestDepth < 0 || depth < bestDepth) {
+		if o.Kind == "unit" && depth >= 0 && o.PeriodStatus != "closed" && (bestDepth < 0 || depth < bestDepth) {
 			bestDepth = depth
 			for i := range items {
 				items[i].Proposed = false

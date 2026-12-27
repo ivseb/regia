@@ -161,28 +161,26 @@ test("a 375 px il collegamento si legge senza scorrimento orizzontale", async ({
   await expectNoHorizontalScroll(page);
 });
 
-test("dalla scheda della richiesta si sceglie il nodo da cui attinge il budget e si scollega", async ({
-  page,
-  playwright,
-  baseURL,
-}) => {
+test("dalla scheda della richiesta si cambia l'area che paga", async ({ page, playwright, baseURL }) => {
   const req = (await apiAs(playwright, baseURL!, "finanza")).req;
   const s = await setup(req);
   await call(req, "POST", "/api/v1/finance/budgets", { element: s.key, fiscal_year_id: s.fyId, kind: "requested" });
+  const { years } = await call<{ years: { id: string; period_id: string }[] }>(
+    req,
+    "GET",
+    `/api/v1/demand/requests/${s.key}/budget?fiscal_year_id=${s.fyId}`,
+  );
+  expect(years.find((y) => y.id === s.fyId)?.period_id).toBe(s.periodId);
   await login(page, "finanza");
   await page.goto(`/e/${s.key}?tab=details`);
-  const box = page.getByRole("region", { name: "Budget e nodo da cui attinge" });
-  const src = box.getByRole("region", { name: "Attinge da" });
-  await expect(src).toHaveAttribute("data-linked", "no");
-  await scegli(src.getByRole("combobox"), new RegExp(s.fyName));
-  await expect(src).toHaveAttribute("data-linked", "yes");
-  await expect(src.getByTestId("link-numbers").locator('[data-k="available"]')).toContainText(/3\.?000/);
+  const form = page.getByRole("form", { name: `Budget ${s.fyName}` });
+  await scegli(form.getByRole("combobox", { name: "Area che paga" }), /^Portale/);
+  await expect(form.getByTestId("resta-area")).toHaveText(/3\.000/);
+  await form.getByLabel("Quanto costa").fill("1000");
+  await scegli(form.getByRole("combobox", { name: "Per che cosa" }), /Consulenz/);
+  await form.getByRole("button", { name: "Salva la bozza" }).click();
+  await expect(form.getByText("Bozza salvata.")).toBeVisible();
   await savedOnNode(req, s);
-
-  await src.getByRole("button", { name: "Scollega" }).click();
-  await src.getByRole("button", { name: "Sì, scollega" }).click();
-  await expect(src).toHaveAttribute("data-linked", "no");
-  await expect(box.getByRole("link", { name: "Apri in Finanza" })).toBeVisible();
 });
 
 test("un solo budget: il nodo si propone dall'unità richiedente, si dichiara e si cambia", async ({

@@ -2,7 +2,6 @@ package finance
 
 import (
 	"context"
-	"errors"
 
 	"github.com/jackc/pgx/v5"
 
@@ -75,7 +74,8 @@ type BudgetRef struct {
 }
 
 // RequestTotals dà i totali di una richiesta o di un progetto (stima del demand, budget approvato e in lavorazione, consuntivo, impegnato, previsione).
-// Sono sempre aggregati: mai voci singole, persone o tariffe.
+// La richiesta e il progetto che la realizza danno gli stessi numeri, perché sono un lavoro solo. Sono sempre aggregati: mai
+// voci singole, persone o tariffe.
 func (s *Service) RequestTotals(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*Totals, error) {
 	el, err := s.eng.Get(ctx, tx, actor, ref)
 	if err != nil {
@@ -85,22 +85,15 @@ func (s *Service) RequestTotals(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil {
 		return nil, err
 	}
-	totals, err := s.totalsOf(ctx, tx, actor, st, map[string][]string{el.ID: nil})
+	work, err := allocsql.New(tx).WorkElements(ctx, el.ID)
 	if err != nil {
 		return nil, err
 	}
-	t := totals[el.ID]
-	est, err := allocsql.New(tx).DemandEstimate(ctx, el.ID)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	totals, err := s.totalsOf(ctx, tx, actor, st, map[string][]string{el.ID: work})
+	if err != nil {
 		return nil, err
 	}
-	if err == nil {
-		t.EstimateLowCents, t.EstimateHighCents, t.EstimateCurrency = est.EstimateLowCents, est.EstimateHighCents, est.Currency
-	}
-	if t.EstimateCurrency == "" {
-		t.EstimateCurrency = st.BaseCurrency
-	}
-	return t, nil
+	return totals[el.ID], nil
 }
 
 // ProjectTotals sono i totali di ogni progetto (docs/development/projects.md): i budget del progetto e quelli
@@ -112,11 +105,7 @@ func (s *Service) ProjectTotals(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil {
 		return nil, err
 	}
-	totals, err := s.totalsOf(ctx, tx, actor, st, requests)
-	for _, t := range totals {
-		t.EstimateCurrency = st.BaseCurrency
-	}
-	return totals, err
+	return s.totalsOf(ctx, tx, actor, st, requests)
 }
 
 // sumBudgetKinds somma i budget per genere: approvati, in approvazione e previsione pubblicata.
@@ -167,7 +156,7 @@ func (s *Service) totalsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 	out := make(map[string]*Totals, len(owned))
 	var owners, pairOwners, pairElements []string
 	for owner, ids := range owned {
-		out[owner] = &Totals{Currency: st.BaseCurrency, AlertThresholds: st.AlertThresholds, CanSeeDetails: CanRead(actor), CanEdit: actor.Has("finance.write"),
+		out[owner] = &Totals{Currency: st.BaseCurrency, EstimateCurrency: st.BaseCurrency, AlertThresholds: st.AlertThresholds, CanSeeDetails: CanRead(actor), CanEdit: actor.Has("finance.write"),
 			ByCategory: []CatTotal{}, ByMonth: []MonthTotal{}, Budgets: []BudgetRef{}}
 		owners = append(owners, owner)
 		for _, id := range append([]string{owner}, ids...) {
@@ -191,7 +180,10 @@ func (s *Service) totalsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 	if err := addCosts(ctx, q, out, pairOwners, pairElements); err != nil {
 		return nil, err
 	}
-	values, err := q.ProjectsEarnedValue(ctx, owners)
+	if err := addEstimates(ctx, q, out, pairOwners, pairElements); err != nil {
+		return nil, err
+	}
+	values, err := q.ProjectsEarnedValue(ctx, pairElements)
 	if err != nil {
 		return nil, err
 	}
@@ -202,9 +194,27 @@ func (s *Service) totalsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 	for owner, t := range out {
 		t.sumBudgetKinds()
 		t.setConsumption()
-		t.setEarnedValue(earned[owner])
+		t.EVEnabled = earned[owner].EvEnabled
+		// La previsione vale per tutto il lavoro: la richiesta legge quella del suo progetto e viceversa.
+		for _, id := range append([]string{owner}, owned[owner]...) {
+			t.forecastFrom(earned[id])
+		}
 	}
 	return out, nil
+}
+
+// addEstimates somma le stime delle richieste del lavoro. Valute diverse non si sommano: resta quella di base, o la prima.
+func addEstimates(ctx context.Context, q *allocsql.Queries, out map[string]*Totals, owners, elements []string) error {
+	rows, err := q.WorkEstimates(ctx, allocsql.WorkEstimatesParams{OwnerIds: owners, ElementIds: elements})
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		if t := out[r.OwnerID]; t.EstimateHighCents == nil || r.Currency == t.Currency {
+			t.EstimateLowCents, t.EstimateHighCents, t.EstimateCurrency = &r.LowCents, &r.HighCents, r.Currency
+		}
+	}
+	return nil
 }
 
 // addCosts aggiunge consuntivo e impegnato dagli aggregati (elemento, impatti e figli), per categoria e per mese.
@@ -232,9 +242,8 @@ func addCosts(ctx context.Context, q *allocsql.Queries, out map[string]*Totals, 
 	return nil
 }
 
-// setEarnedValue: se l'earned value è attivo, l'EAC dell'ultima fotografia fa da previsione (se manca quella pubblicata).
-func (t *Totals) setEarnedValue(ev allocsql.ProjectsEarnedValueRow) {
-	t.EVEnabled = ev.EvEnabled
+// forecastFrom: se l'earned value è attivo, l'EAC dell'ultima fotografia fa da previsione (se manca quella pubblicata).
+func (t *Totals) forecastFrom(ev allocsql.ProjectsEarnedValueRow) {
 	if ev.EvEnabled && t.ForecastCents == nil && ev.BacCents != nil && ev.EvCents != nil && ev.AcCents != nil && *ev.EvCents > 0 && *ev.AcCents > 0 {
 		eac := int64(float64(*ev.BacCents) * float64(*ev.AcCents) / float64(*ev.EvCents)) // BAC / CPI
 		src := "eac"

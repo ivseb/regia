@@ -1,7 +1,7 @@
 import { moduleOn } from "../../modules";
 // «Panoramica» del PM: semaforo con i motivi, avanzamento, prossima milestone,
 // baseline, budget e margine; sotto, ciò che chiede attenzione. Tutti i numeri li calcola il server.
-import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Select } from "../../components/select";
@@ -9,9 +9,9 @@ import type { TabKey } from "../elements/ElementPage";
 import { projectKeys, projectsApi, type ItemRef, type Overview } from "../../api/projectsApi";
 import { todoApi } from "../../api/todoApi";
 import { EmptyState } from "../../components/emptyState";
-import { ErrorNote, Loading, SectionTitle, date, euro } from "../../components/ui";
-import { moneyExact } from "../../lib/money";
+import { ErrorNote, Loading, SectionTitle, date } from "../../components/ui";
 import { useT } from "../../i18n/react";
+import { ProjectBudget } from "./ProjectBudget";
 import { ItemLink, ProgressBar, SignalMark, useConflictText } from "./shared";
 import { WaitingList } from "./WaitingAcceptance";
 import { currentPhase } from "./PhaseControls";
@@ -19,7 +19,6 @@ import { useMe } from "../../shell";
 import { RAG_LABEL, reportsOf, type RAG } from "../../api/reportApi";
 import { RagMark } from "../demand/StatusReports";
 import { AssignRoleButton } from "../elements/PeopleRoles";
-import { statusLabel, versionLabel } from "../../components/finance-ui";
 import { ProjectFrame } from "./Consistency";
 import { BusinessRequest } from "../demand/WhatIsAsked";
 import { RisksList, useCanManageRisks } from "./ProjectRisks";
@@ -29,9 +28,6 @@ import { TermHint, type TermKey } from "../../components/help";
 import { daysSince } from "../../lib/dates";
 
 // «Attinge da» (docs/development/budget-link.md) per chi vede la finanza: lo stesso componente della richiesta.
-const BudgetSourceList = lazy(() =>
-  import("../budget/RequestBudgetSource").then((m) => ({ default: m.RequestBudgetSource })),
-);
 const projectReports = reportsOf("project");
 
 export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: TabKey) => void }) {
@@ -83,10 +79,10 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
     emptyBlocks.roles && t("projects.overview.roles"),
     emptyBlocks.byMode && t("projects.overview.byMode"),
   ].filter(Boolean) as string[];
-  // Quante cose contiene «Altri dettagli»: programma, numero di spesa, budget, scadenza e richieste, status report, modi di consegna.
+  // Quante cose contiene «Altri dettagli»: programma, budget, scadenza e richieste, status report, modi di consegna.
   // Senza piano restano programma e budget.
   const moreCount =
-    (q.data.project.program ? 1 : 0) + (n.budget_visible ? 1 : 0) + (empty ? 0 : 4 + (emptyBlocks.byMode ? 0 : 1));
+    (q.data.project.program ? 1 : 0) + (n.budget_visible ? 1 : 0) + (empty ? 0 : 3 + (emptyBlocks.byMode ? 0 : 1));
   return (
     <div className="flex max-w-[1000px] flex-col gap-7">
       {/* Stato: se la richiesta è tornata al business e si attende la sua decisione, si vede subito; il resto sta in fondo. */}
@@ -295,9 +291,8 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
       {/* Il resto, chiuso: serve di rado o sta già in una scheda. */}
       <Details title={t("projects.overview.more")} count={moreCount} testId="panoramica-altri-dettagli">
         <ProgramRow data={q.data} refKey={refKey} />
-        {!empty && <HeadMore data={q.data} />}
         {/* I soldi si vedono anche senza un piano: budget e fatture arrivano spesso prima delle attività. */}
-        {moduleOn(enabled, "demand") && n.budget_visible && <BudgetBlock data={q.data} refKey={refKey} />}
+        {moduleOn(enabled, "demand") && n.budget_visible && <ProjectBudget data={q.data} refKey={refKey} />}
         {!empty && <ProjectFrame data={q.data} refKey={refKey} part="rest" />}
         {!empty && <ReportsBlock refKey={refKey} onTab={onTab} />}
         {!empty && !emptyBlocks.byMode && (
@@ -594,43 +589,6 @@ function Head({ data, refKey }: { data: Overview; refKey: string }) {
   );
 }
 
-/** Il numero di spesa della testata (Budget), in «Altri dettagli». */
-function HeadMore({ data }: { data: Overview }) {
-  const t = useT();
-  const b = data.numbers.budget;
-  return (
-    <dl className="m-0 grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
-      <Stat label={t("projects.overview.budget")}>
-        {b ? (
-          <>
-            <span className="tabular text-[18px] font-semibold">{euro(b.spent_cents)}</span>
-            <span className="text-[12.5px] text-muted">
-              {b.approved_cents != null
-                ? t("projects.overview.budgetOf", { approved: euro(b.approved_cents) })
-                : t("projects.overview.budgetNoApproved")}
-            </span>
-            {b.approved_cents != null && b.approved_cents > 0 && (
-              <ProgressBar percent={(b.spent_cents / b.approved_cents) * 100} />
-            )}
-            {b.unlocked_cents != null && (
-              <span className="tabular text-[12.5px] text-muted">
-                {t("projects.tranche.overview.unlocked", { amount: euro(b.unlocked_cents) })}
-              </span>
-            )}
-            {b.committed_cents > 0 && (
-              <span className="tabular text-[12.5px] text-muted">
-                {t("projects.overview.budgetCommitted", { amount: euro(b.committed_cents) })}
-              </span>
-            )}
-          </>
-        ) : (
-          <span className="text-muted">{t("projects.overview.budgetNone")}</span>
-        )}
-      </Stat>
-    </dl>
-  );
-}
-
 /** Gruppo chiuso con titolo e conteggio; una volta aperto dall'utente resta aperto. */
 function Details({
   title,
@@ -765,121 +723,6 @@ function LateRow({ item }: { item: ItemRef }) {
         {t("projects.common.daysLate", { count: item.days_late })}
       </span>
     </li>
-  );
-}
-
-/**
- * «Budget e costi» del progetto (passo 5): i budget del progetto e delle sue richieste, dalla Finanza.
- * Previsto (approvato), in lavorazione, impegnato, speso e previsione a finire; per chi vede la finanza
- * il campo «Attinge da» di ogni budget e il collegamento per crearne uno nuovo in Finanza.
- */
-function BudgetBlock({ data, refKey }: { data: Overview; refKey: string }) {
-  const t = useT();
-  const perms = useMe().data?.active_tenant?.permissions ?? [];
-  const finance = perms.includes("*") || perms.includes("finance.read");
-  const b = data.numbers.budget;
-  const list = b?.budgets ?? [];
-  const sources = [...new Set(list.map((v) => v.element_key))];
-  return (
-    <section
-      className="flex min-w-0 flex-col gap-3"
-      aria-label={t("projects.passo5.budget.title")}
-      data-testid="panoramica-budget"
-    >
-      <SectionTitle
-        aside={
-          finance ? (
-            <Link
-              to="/finance"
-              search={{ request: sources[0] ?? refKey }}
-              className="text-[12px] text-accent underline"
-            >
-              {t("projects.passo5.budget.openFinance")}
-            </Link>
-          ) : undefined
-        }
-      >
-        {t("projects.passo5.budget.title")}
-      </SectionTitle>
-      {!b ? (
-        <None text={t("projects.passo5.budget.none")} />
-      ) : (
-        <>
-          <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
-            <Stat label={t("projects.passo5.budget.approved")}>
-              <span className="tabular text-[16px] font-semibold">
-                {b.approved_cents != null ? euro(b.approved_cents) : "—"}
-              </span>
-              {b.unlocked_cents != null && (
-                <span className="tabular text-[12px] text-muted">
-                  {t("projects.tranche.overview.unlocked", { amount: euro(b.unlocked_cents) })}
-                </span>
-              )}
-              {b.pending_cents != null && (
-                <span className="tabular text-[12px] text-muted">
-                  {t("projects.passo5.budget.pending", { amount: euro(b.pending_cents) })}
-                </span>
-              )}
-            </Stat>
-            <Stat label={t("projects.passo5.budget.committed")}>
-              <span className="tabular text-[16px] font-semibold">{euro(b.committed_cents)}</span>
-            </Stat>
-            <Stat label={t("projects.passo5.budget.spent")}>
-              <span
-                className={`tabular text-[16px] font-semibold ${b.consumption_pct != null && b.consumption_pct > 100 ? "text-danger" : ""}`}
-              >
-                {euro(b.spent_cents)}
-              </span>
-              {b.consumption_pct != null && (
-                <span className="tabular text-[12px] text-muted">
-                  {t("projects.passo5.budget.consumption", { pct: Math.round(b.consumption_pct) })}
-                </span>
-              )}
-            </Stat>
-            <Stat label={t("projects.passo5.budget.forecast")}>
-              <span className="tabular text-[16px] font-semibold">
-                {b.forecast_cents != null ? euro(b.forecast_cents) : "—"}
-              </span>
-            </Stat>
-          </dl>
-          {b.overrun_cents != null && b.overrun_cents > 0 && (
-            <p role="alert" className="m-0 text-[13px] font-semibold text-danger" data-testid="budget-sforato">
-              {t("projects.passo5.budget.overrun", {
-                amount: moneyExact(b.overrun_cents, b.currency),
-                pct: Math.round(b.exposure_pct ?? 0),
-              })}
-            </p>
-          )}
-          {list.length > 0 && (
-            <ul className="m-0 list-none p-0 text-[13px]" aria-label={t("projects.passo5.budget.versions")}>
-              {list.map((v) => (
-                <li key={v.id} className="flex flex-wrap items-baseline gap-x-3 border-b border-hair py-1">
-                  <ItemLink itemKey={v.element_key} />
-                  <span>
-                    {t("projects.passo5.budget.version", {
-                      year: v.fiscal_year,
-                      version: versionLabel(v.version, v.kind),
-                    })}
-                  </span>
-                  <span className="text-muted">· {statusLabel(v.status)}</span>
-                  <span className="tabular ml-auto">{euro(v.total_cents)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
-      )}
-      {finance && (
-        <Suspense fallback={null}>
-          {/* Il nodo da cui attinge è quello della richiesta a cui il budget appartiene. */}
-          {sources.length === 0 ? (
-            <BudgetSourceList elementKey={refKey} emptyText={t("projects.overviewBudget.emptyProject")} />
-          ) : (
-            sources.map((k) => <BudgetSourceList key={k} elementKey={k} />)
-          )}
-        </Suspense>
-      )}
-    </section>
   );
 }
 

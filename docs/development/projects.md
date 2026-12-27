@@ -205,10 +205,10 @@ Per distinguere una fase ancora da autorizzare da una carenza di firmatari, conf
 
 ## Budget del progetto (passo 5)
 
-- Il budget del progetto è costruito sulla finanza: i budget con `element_id` del progetto (si creano in Finanza con la chiave del progetto, «Attinge da» compreso) più quelli delle richieste di cui porta il budget (`carries_request_scope`); consuntivo e impegnato vengono da `cost_rollups` sull'unione delle famiglie (`finance_family`) di progetto e richieste, contati una volta sola. Lo calcola `finance.ProjectTotals`, che il server passa al modulo come `BudgetFunc(ctx, tx, actor, projectID, requestIDs)`.
+- Il budget del progetto è costruito sulla finanza: i budget con `element_id` del progetto (si scrivono nella Panoramica del progetto o in Finanza) più quelli delle richieste di cui porta il budget (`carries_request_scope`); consuntivo e impegnato vengono da `cost_rollups` sull'unione delle famiglie (`finance_family`) di progetto e richieste, contati una volta sola. Lo calcola `finance.ProjectTotals`, che il server passa al modulo come `BudgetFunc(ctx, tx, actor, projectID, requestIDs)`.
 - `Numbers.budget`: previsto (`approved_cents`), in approvazione (`pending_cents`), impegnato, speso, previsione a finire, consumo, e l'elenco delle versioni in vigore (`budgets`, con la chiave dell'elemento). `budget_visible` dice se l'attore vede il budget anche quando non c'è ancora.
 - **Chi lo vede:** `finance.read`, chi pianifica il progetto, chi ha sul progetto un ruolo tra sponsor, business owner, PMO, program manager e responsabile operations, il program manager o lo sponsor del programma, chi legge una delle richieste di cui il progetto porta il budget. Il team e il contatto del fornitore no.
-- **Panoramica:** blocco «Budget e costi» con i numeri, le versioni, «Apri in Finanza» e, per chi ha `finance.read`, il campo «Attinge da» di ogni budget (`RequestBudgetSource` sull'elemento del progetto).
+- **Panoramica:** blocco «Budget e costi» (`ProjectBudget`) con stima, approvato, ordinato, speso e resta, uguali a quelli della richiesta: li calcola lo stesso codice (`totals.go`, sull'unione degli elementi del lavoro). Il budget si scrive nella richiesta; qui solo se il progetto non ne ha una.
 - **Programma:** il budget di ogni progetto nella tabella (`ProgramProject.budget`, solo a chi lo vede) e la somma nei numeri del programma, come prima.
 - La baseline fotografa il budget del progetto così calcolato (prima solo quello delle richieste).
 

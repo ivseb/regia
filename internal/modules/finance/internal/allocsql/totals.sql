@@ -1,6 +1,3 @@
--- name: DemandEstimate :one
-select estimate_low_cents, estimate_high_cents, currency from ext_demand where element_id = $1;
-
 -- name: TotalsBudgets :many
 -- owner_ids ed element_ids vanno in coppia: a chi si sommano i numeri (la richiesta o il progetto) e un elemento che gli appartiene.
 with scope as (

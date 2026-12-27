@@ -34,6 +34,7 @@ DELETE /api/v1/demand/campaigns/{id}/invites/{member}	demand	inTenant	tenant-act
 DELETE /api/v1/demand/campaigns/{id}/requests/{ref}	demand	inTenant	tenant-actor
 DELETE /api/v1/demand/guides/{id}	demand	inTenant	tenant-actor
 DELETE /api/v1/demand/requests/{ref}/assets/{asset}	demand	inTenant	tenant-actor
+DELETE /api/v1/demand/requests/{ref}/budget	demand	inTenant	tenant-actor
 DELETE /api/v1/devsecops/alm/integrations/{id}	devsecops	adminSession	tenant-admin
 DELETE /api/v1/devsecops/cab/meetings/{id}/items/{element}	devsecops	inTenant	tenant-actor
 DELETE /api/v1/devsecops/gate/policies/{env}	devsecops	inTenant	tenant-actor
@@ -268,6 +269,7 @@ GET /api/v1/demand/guides/{id}	demand	inTenant	tenant-actor
 GET /api/v1/demand/requests/{ref}/ai-impacts	demand	inTenant	tenant-actor
 GET /api/v1/demand/requests/{ref}/ai-intake	demand	inTenant	tenant-actor
 GET /api/v1/demand/requests/{ref}/analysis	demand	inTenant	tenant-actor
+GET /api/v1/demand/requests/{ref}/budget	demand	inTenant	tenant-actor
 GET /api/v1/demand/requests/{ref}/ev	demand	inTenant	tenant-actor
 GET /api/v1/demand/requests/{ref}/evaluation	demand	inTenant	tenant-actor
 GET /api/v1/demand/requests/{ref}/finance	demand	inTenant	tenant-actor
@@ -1609,6 +1611,7 @@ PUT /api/v1/continuity/settings	continuity	inTenant	tenant-actor
 PUT /api/v1/continuity/tests/{ref}	continuity	inTenant	tenant-actor
 PUT /api/v1/dashboard/portfolio/layout	demand	inTenant	tenant-actor
 PUT /api/v1/deliverables/{id}/author	projects	inTenant	tenant-actor
+PUT /api/v1/demand/requests/{ref}/budget	demand	inTenant	tenant-actor
 PUT /api/v1/demand/requests/{ref}/ev	demand	inTenant	tenant-actor
 PUT /api/v1/demand/requests/{ref}/impacts/order	demand	inTenant	tenant-actor
 PUT /api/v1/demand/requests/{ref}/schedule	demand	inTenant	tenant-actor

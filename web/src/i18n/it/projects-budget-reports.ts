@@ -3,11 +3,6 @@
 import type { Source } from "../types";
 
 export default {
-  "projects.contesto.costi": "Totale progetto {key}",
-  "projects.contesto.richiesta": "Solo richiesta {key} e relativi impatti",
-  "projects.contesto.counted":
-    "Include le richieste collegate e il lavoro delle aree. Ogni costo è contato una sola volta.",
-  "projects.contesto.resto": "Di cui {amount} fuori da questa richiesta",
   "projects.contesto.stima":
     "Gli impatti descrivono il perimetro e le stime iniziali. Date e avanzamento si gestiscono nelle parti del progetto.",
   "projects.contesto.open": "Apri il piano di {key}",
@@ -16,16 +11,8 @@ export default {
   "projects.overview.reason.scope_changed": "Voci aggiunte o tolte rispetto alla baseline",
 
   "projects.passo5.budget.title": "Budget e costi",
-  "projects.passo5.budget.none":
-    "Nessun budget e nessun costo per ora. Il budget del progetto si crea in Finanza, con la chiave del progetto; contano anche quelli delle richieste confluite.",
-  "projects.passo5.budget.openFinance": "Apri in Finanza",
-  "projects.passo5.budget.approved": "Previsto (approvato)",
+  "projects.passo5.budget.none": "Nessun budget e nessun costo per ora.",
   "projects.passo5.budget.pending": "{amount} in approvazione",
-  "projects.passo5.budget.committed": "Impegnato",
-  "projects.passo5.budget.spent": "Speso",
-  "projects.passo5.budget.consumption": "{pct}% del previsto",
-  "projects.passo5.budget.overrun": "Speso e impegnato superano il previsto di {amount} ({pct}% del previsto).",
-  "projects.passo5.budget.forecast": "Previsione a finire",
   "projects.passo5.budget.versions": "Versioni di budget del progetto e delle richieste",
   "projects.passo5.budget.version": "Budget {year} · {version}",
   "projects.passo5.budget.ofApproved": "su {amount}",

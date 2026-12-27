@@ -10,23 +10,6 @@ import (
 	"time"
 )
 
-const demandEstimate = `-- name: DemandEstimate :one
-select estimate_low_cents, estimate_high_cents, currency from ext_demand where element_id = $1
-`
-
-type DemandEstimateRow struct {
-	EstimateLowCents  *int64
-	EstimateHighCents *int64
-	Currency          string
-}
-
-func (q *Queries) DemandEstimate(ctx context.Context, elementID string) (DemandEstimateRow, error) {
-	row := q.db.QueryRow(ctx, demandEstimate, elementID)
-	var i DemandEstimateRow
-	err := row.Scan(&i.EstimateLowCents, &i.EstimateHighCents, &i.Currency)
-	return i, err
-}
-
 const projectsEarnedValue = `-- name: ProjectsEarnedValue :many
 select p.element_id::text as project_id, p.ev_enabled, s.bac_cents, s.ev_cents, s.ac_cents
 from ext_project p

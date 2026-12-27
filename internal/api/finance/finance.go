@@ -16,6 +16,9 @@ import (
 
 func (s *Server) financeRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/demand/requests/{ref}/finance", shared.InTenant(s.requestFinance))
+	mux.HandleFunc("GET /api/v1/demand/requests/{ref}/budget", shared.InTenant(s.requestBudget))
+	mux.HandleFunc("PUT /api/v1/demand/requests/{ref}/budget", shared.InTenant(s.saveRequestBudget))
+	mux.HandleFunc("DELETE /api/v1/demand/requests/{ref}/budget", shared.InTenant(s.deleteRequestBudget))
 	mux.HandleFunc("GET /api/v1/demand/requests/{ref}/ev", shared.InTenant(s.getProjectEV))
 	mux.HandleFunc("PUT /api/v1/demand/requests/{ref}/ev", shared.InTenant(s.saveProjectEV))
 	mux.HandleFunc("POST /api/v1/demand/requests/{ref}/ev/snapshots", shared.InTenant(s.takeEVSnapshot))
@@ -106,16 +109,12 @@ func decodeLargeJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
 	return shared.DecodeJSONLimit(w, r, dst, maxImportBody)
 }
 
-// requestFinance restituisce i totali economici di una richiesta.
-func (s *Server) requestFinance(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*finance.Totals, error) {
-		return s.Finance.RequestTotals(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
-	})
-}
-
 // getProjectEV restituisce i dati di valore guadagnato (EV) del progetto di una richiesta.
 func (s *Server) getProjectEV(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*finance.Project, error) {
+		if err := s.requireMoneyVisible(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref")); err != nil {
+			return nil, err
+		}
 		return s.Finance.Project(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }

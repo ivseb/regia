@@ -23,8 +23,8 @@ select
 	coalesce((select sum(l.amount_cents) from budget_lines l where l.budget_id = sqlc.arg(budget_id)
 	          and (l.period is null or (l.period >= date_trunc('month', sqlc.arg(period_start)::date)::date and l.period <= sqlc.arg(period_end)::date))), 0)::bigint as mine;
 
--- name: BudgetIsForecast :one
-select (kind = 'forecast')::boolean as forecast from budgets where id = $1;
+-- name: BudgetForCommit :one
+select element_id, (kind = 'forecast')::boolean as forecast from budgets where id = $1;
 
 -- name: RequestingUnit :one
 select requesting_unit_id from ext_demand where element_id::text = $1;
@@ -90,9 +90,9 @@ select a.id, p.id as period_id, p.name as period, coalesce((select sum(m.amount_
 from budget_allocations a join budget_periods p on p.tenant_id = a.tenant_id and p.id = a.period_id
 join fiscal_years f on f.tenant_id = p.tenant_id and f.id = p.fiscal_year_id
 left join org_units u on u.tenant_id = a.tenant_id and u.id = a.org_unit_id
-where (a.element_id::text = sqlc.arg(element_id)::text or (a.kind = 'unit' and a.org_unit_id in (select id from chain)))
+where (a.element_id::text = sqlc.arg(element_id)::text or (a.kind = 'unit' and (sqlc.arg(all_units)::bool or a.org_unit_id in (select id from chain))))
   and (sqlc.arg(fiscal_year)::text = '' or f.id::text = sqlc.arg(fiscal_year)::text) and (a.id::text = sqlc.arg(linked_id)::text or (not a.archived and p.status <> 'closed'))
-order by (a.kind = 'unit'), coalesce((select c.depth from chain c where c.id = a.org_unit_id), 0), p.start_date;
+order by (a.kind = 'unit'), coalesce((select c.depth from chain c where c.id = a.org_unit_id), 1000), u.name, p.start_date;
 
 -- name: BudgetAllocationAuto :one
 select allocation_auto from budgets where id::text = $1;

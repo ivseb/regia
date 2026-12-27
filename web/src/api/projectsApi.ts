@@ -261,6 +261,9 @@ export type BudgetRef = {
 /** Budget del progetto (passo 5): previsto (approvato), in lavorazione, impegnato, speso, previsione a finire. */
 export type Budget = {
   currency: string;
+  /** La stima data dalle richieste, prima di decidere il budget. */
+  estimate_low_cents?: number | null;
+  estimate_high_cents?: number | null;
   approved_cents: number | null;
   /** Con il budget a tranche: quanto dell'approvato è sbloccato (trancheApi.ts). */
   unlocked_cents?: number | null;

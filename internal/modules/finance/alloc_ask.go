@@ -25,6 +25,12 @@ type AskInput struct {
 // spostamento dal nodo superiore che vale solo dopo il sì. Non si controlla quanto resta sopra: chi chiede non lo vede, e
 // chi decide può prima trovare i soldi.
 func (s *Service) AskMoney(ctx context.Context, tx pgx.Tx, a engine.Actor, nodeID string, in AskInput) (*AllocTransfer, error) {
+	return s.askFor(ctx, tx, a, nodeID, in, false)
+}
+
+// askFor è AskMoney con la domanda «può chiederli?» già risolta (allowed): chi scrive il budget di una richiesta chiede i
+// soldi che mancano all'area che la paga, anche se non la guida.
+func (s *Service) askFor(ctx context.Context, tx pgx.Tx, a engine.Actor, nodeID string, in AskInput, allowed bool) (*AllocTransfer, error) {
 	in.Reason = strings.TrimSpace(in.Reason)
 	if in.Reason == "" {
 		return nil, engine.Required("reason", "serve una motivazione")
@@ -46,6 +52,7 @@ func (s *Service) AskMoney(ctx context.Context, tx pgx.Tx, a engine.Actor, nodeI
 	if err != nil {
 		return nil, err
 	}
+	sc.finance = sc.finance || allowed
 	var id string
 	// Il nodo superiore di solito non è visibile a chi chiede: serve solo a sapere a chi arriva la richiesta.
 	err = withFinance(ctx, tx, func() (err error) {

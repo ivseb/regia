@@ -92,6 +92,22 @@ func (q *Queries) BudgetAllocationLink(ctx context.Context, id string) (BudgetAl
 	return i, err
 }
 
+const budgetForCommit = `-- name: BudgetForCommit :one
+select element_id, (kind = 'forecast')::boolean as forecast from budgets where id = $1
+`
+
+type BudgetForCommitRow struct {
+	ElementID string
+	Forecast  bool
+}
+
+func (q *Queries) BudgetForCommit(ctx context.Context, id string) (BudgetForCommitRow, error) {
+	row := q.db.QueryRow(ctx, budgetForCommit, id)
+	var i BudgetForCommitRow
+	err := row.Scan(&i.ElementID, &i.Forecast)
+	return i, err
+}
+
 const budgetForLink = `-- name: BudgetForLink :one
 select element_id, fiscal_year_id, status from budgets where id::text = $1 for update
 `
@@ -107,17 +123,6 @@ func (q *Queries) BudgetForLink(ctx context.Context, id string) (BudgetForLinkRo
 	var i BudgetForLinkRow
 	err := row.Scan(&i.ElementID, &i.FiscalYearID, &i.Status)
 	return i, err
-}
-
-const budgetIsForecast = `-- name: BudgetIsForecast :one
-select (kind = 'forecast')::boolean as forecast from budgets where id = $1
-`
-
-func (q *Queries) BudgetIsForecast(ctx context.Context, id string) (bool, error) {
-	row := q.db.QueryRow(ctx, budgetIsForecast, id)
-	var forecast bool
-	err := row.Scan(&forecast)
-	return forecast, err
 }
 
 const commitTotals = `-- name: CommitTotals :one
@@ -184,15 +189,16 @@ select a.id, p.id as period_id, p.name as period, coalesce((select sum(m.amount_
 from budget_allocations a join budget_periods p on p.tenant_id = a.tenant_id and p.id = a.period_id
 join fiscal_years f on f.tenant_id = p.tenant_id and f.id = p.fiscal_year_id
 left join org_units u on u.tenant_id = a.tenant_id and u.id = a.org_unit_id
-where (a.element_id::text = $3::text or (a.kind = 'unit' and a.org_unit_id in (select id from chain)))
-  and ($4::text = '' or f.id::text = $4::text) and (a.id::text = $2::text or (not a.archived and p.status <> 'closed'))
-order by (a.kind = 'unit'), coalesce((select c.depth from chain c where c.id = a.org_unit_id), 0), p.start_date
+where (a.element_id::text = $3::text or (a.kind = 'unit' and ($4::bool or a.org_unit_id in (select id from chain))))
+  and ($5::text = '' or f.id::text = $5::text) and (a.id::text = $2::text or (not a.archived and p.status <> 'closed'))
+order by (a.kind = 'unit'), coalesce((select c.depth from chain c where c.id = a.org_unit_id), 1000), u.name, p.start_date
 `
 
 type ElementAllocationOptionsParams struct {
 	BudgetID   string
 	LinkedID   string
 	ElementID  string
+	AllUnits   bool
 	FiscalYear string
 }
 
@@ -221,6 +227,7 @@ func (q *Queries) ElementAllocationOptions(ctx context.Context, arg ElementAlloc
 		arg.BudgetID,
 		arg.LinkedID,
 		arg.ElementID,
+		arg.AllUnits,
 		arg.FiscalYear,
 	)
 	if err != nil {

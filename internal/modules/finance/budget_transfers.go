@@ -248,11 +248,6 @@ func (s *Service) withdrawTransfer(ctx context.Context, tx pgx.Tx, actor engine.
 	return nil
 }
 
-// commitCheckWithLines è commitCheck per una versione già caricata.
-func (s *Service) commitCheckWithLines(ctx context.Context, tx pgx.Tx, b *Budget) error {
-	return s.commitCheck(ctx, tx, b.ID, *b.AllocationID)
-}
-
 // PreviewTransfer dice, senza creare nulla, chi dovrà approvare il trasferimento; serve il permesso di scrittura sulla finanza e un importo positivo.
 // ErrNotFound se la riga di partenza non esiste.
 func (s *Service) PreviewTransfer(ctx context.Context, tx pgx.Tx, a engine.Actor, in TransferInput) (*approval.Route, error) {

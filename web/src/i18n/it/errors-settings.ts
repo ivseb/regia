@@ -101,6 +101,8 @@ export default {
     "Questa approvazione non si può condizionare: approva, oppure respingi e scrivi perché.",
   "errors.validation.finance.base_currency_no_rate": "La valuta base non ha un cambio.",
   "errors.validation.finance.budget_already_approved": "Il budget è già approvato: crea una revisione.",
+  "errors.validation.finance.ask_no_area": "Scegli prima l'area da cui vengono i soldi.",
+  "errors.validation.finance.ask_not_needed": "I soldi ci sono, oppure sono già stati chiesti.",
   "errors.validation.finance.budget_exceeds_allocation":
     "«{label}» non ha abbastanza soldi: servono {budget}, ne ha liberi {available} su {allocated}.",
   "errors.validation.finance.budget_needs_allocation":

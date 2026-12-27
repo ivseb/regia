@@ -116,7 +116,17 @@ Dalla scheda del progetto, **Chiudi e restituisci il budget non impegnato** most
 
 **Che cosa vuol dire «impegnato».** È ciò che è già stato speso più gli ordini ancora da fatturare. Non conta il budget approvato: quello è il piano che si abbandona. Ciò che resta dello stanziamento, tolto quanto è già distribuito ai livelli sotto, torna al nodo padre. I budget del progetto collegati agli stanziamenti si scollegano, così non risultano impegnati oltre il nuovo limite.
 
-### 5. Registrare fatture e ordini
+### 5. Scrivere il budget di una richiesta
+
+- Chi: chi ha aperto la richiesta, chi ne scrive i dati (il demand manager, per esempio) o la Finanza. Dove: la richiesta → **Dettagli** → **Budget e costi**.
+- **Quanto costa** e **Per che cosa**: una voce, o più di una con **Aggiungi una voce**. Va bene scrivere «60.000», «60000» o «60mila»; se Regia non legge l'importo lo dice subito.
+- **Da dove vengono i soldi**: Regia propone l'area del reparto da cui parte la richiesta e mostra quanto ha ricevuto, chi ne ha già preso una parte e quanto resta. Il conto si aggiorna mentre scrivi. Con **Cambia** scegli un'altra area tra quelle possibili.
+- Se i soldi ci sono, **Manda in approvazione**. Se ne mancano, il pulsante chiede la differenza a chi guida l'area di sopra; intanto la bozza resta salvata. Il budget non si approva finché i soldi non ci sono.
+- Per cambiare un budget già approvato usa **Chiedi una modifica del budget**: quello approvato resta valido finché la modifica non lo è.
+
+In cima ci sono i cinque numeri del lavoro: **Stima**, **Approvato**, **Ordinato**, **Speso** e **Resta**. Quando la richiesta diventa un progetto i numeri sono gli stessi in tutti e due i posti, perché i soldi sono quelli. Chi approva non cambia: lo decidono le regole dell'organizzazione. Se non ce ne sono, decide la Finanza.
+
+### 6. Registrare fatture e ordini
 
 - Chi: chi gestisce la Finanza. Dove: **Finanza** → **Costi**.
 - **Ordine o contratto**: scegli la richiesta o il progetto, il fornitore e l'importo. Da quel momento i soldi risultano ordinati. Mentre scrivi, Regia dice quanto resta nel budget o di quanto lo si supera.

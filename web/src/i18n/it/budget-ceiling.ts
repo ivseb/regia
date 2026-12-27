@@ -18,14 +18,5 @@ export default {
     "Sotto la linea di taglio: prima di questa ci sono richieste per {before}, nell'area restano {residual}",
 
   // Albero dei budget: plafond dell'esercizio e budget approvati senza area.
-  "budget.plafond.year.label": "Plafond dell'esercizio",
-  "budget.plafond.year.envelope": "Plafond",
-  "budget.plafond.year.approved": "Approvato (tutti i budget)",
-  "budget.plafond.year.residual": "Residuo",
-  "budget.plafond.unassigned.title": "Budget approvati senza area: {amount} ({count})",
-  "budget.plafond.unassigned.help":
-    "Pesano sul plafond ma non stanno in nessun nodo dell'albero. Assegna un'area a ciascuno perché i totali per area tornino con quelli dell'esercizio.",
-  "budget.plafond.unassigned.assign": "Assegna l'area",
   // Costi in un periodo chiuso e azioni non disponibili nel periodo chiuso.
-  "budget.plafond.closedNote": "Periodo chiuso il {date}: per ripartire o trasferire riapri il periodo.",
 } satisfies Source;

@@ -98,6 +98,13 @@ Davide deve trasformare la decisione in un piano: fasi, milestone, un work packa
     - *Dove:* panoramica del progetto.
     - *Che cosa vede:* l'avanzamento nasce dalle story che i team chiudono (nell'esempio due su tre del team dei pagamenti) e il semaforo dice come sta andando.
 
+### Il lavoro rispetto al piano e ai soldi
+
+- Chi: chi guida il progetto o la Finanza. Dove: il progetto → **Panoramica** → **Altri dettagli** → **Budget e costi**.
+- Con un budget approvato compare **Segui l'andamento**. Da lì Regia dice ogni mese quanto lavoro è fatto rispetto al piano, se è costato più o meno di quanto vale nel budget e quanto costerà alla fine di questo passo.
+- Con **Cambia** si sceglie come si misura il lavoro fatto: dalle attività del piano, oppure con una percentuale scritta a mano.
+- In **Grafico e mesi** ci sono i valori di ogni mese e gli indici dell'earned value (CPI e SPI), per chi li usa.
+
 ### La configurazione
 
 15. **Verifica le regole del progetto.** In **Configurazione → Progetto** leggi il modello di partenza, le fasi con cancello, i documenti e le firme. **Modifica** accanto a **Chi approva** porta alla regola, se sei autorizzato.

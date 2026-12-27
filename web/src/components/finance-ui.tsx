@@ -45,9 +45,7 @@ export function versionLabel(version: number, kind: string): string {
 }
 export const statusLabel = (k: string) => lookup(`budget.fui.status.${k}`) ?? k;
 export const sourceLabel = (k: string) => lookup(`budget.fui.source.${k}`) ?? k;
-export const methodLabel = (k: string) => lookup(`budget.fui.method.${k}`) ?? k;
 export const SOURCE_KEYS = ["manual", "invoice", "purchase_order", "recurring", "import", "work_log"] as const;
-export const METHOD_KEYS = ["percent_complete", "milestones", "work_packages"] as const;
 
 /**
  * Barra consumo/budget: traccia sottile, consuntivo in --fg, impegnato in --muted subito
@@ -122,7 +120,7 @@ export function SCurve({ project, currency }: { project: EVProject; currency: st
     return () => ro.disconnect();
   }, []);
   const H = W < 500 ? 220 : 280;
-  const pad = { l: 52, r: 34, t: 16, b: 28 };
+  const pad = { l: 52, r: 48, t: 16, b: 28 };
   const ref = useRef<SVGSVGElement>(null);
   const [hover, setHover] = useState<number | null>(null);
   const day = (s: string) => Date.parse(s + "T00:00:00Z");
@@ -194,9 +192,9 @@ export function SCurve({ project, currency }: { project: EVProject; currency: st
 
   const last = (pts: Pt[]) => (pts.length ? pts[pts.length - 1] : null);
   const labels = [
-    { key: "PV", p: last(data.pv), cls: "fill-muted" },
-    { key: "EV", p: last(data.ev), cls: "fill-accent" },
-    { key: "AC", p: last(data.ac), cls: "fill-fg" },
+    { key: t("budget.fui.pvShort"), p: last(data.pv), cls: "fill-muted" },
+    { key: t("budget.fui.evShort"), p: last(data.ev), cls: "fill-accent" },
+    { key: t("budget.fui.acShort"), p: last(data.ac), cls: "fill-fg" },
   ]
     .filter((l) => l.p)
     .sort((a, b) => y(a.p!.v) - y(b.p!.v));
@@ -230,7 +228,9 @@ export function SCurve({ project, currency }: { project: EVProject; currency: st
           </svg>
           {t("budget.fui.ac")}
         </span>
-        <span className="text-muted">BAC {money(project.bac_cents, currency)}</span>
+        <span className="text-muted">
+          {t("budget.fui.bac")} {money(project.bac_cents, currency)}
+        </span>
       </figcaption>
       <div className="relative" ref={box}>
         <svg
@@ -255,7 +255,7 @@ export function SCurve({ project, currency }: { project: EVProject; currency: st
                 strokeDasharray={i === 4 ? "2 3" : undefined}
               />
               <text x={pad.l - 6} y={y(v) + 3.5} textAnchor="end" className="fill-muted font-mono text-[10.5px]">
-                {i === 4 ? "BAC" : money(v, currency)}
+                {i === 4 ? t("budget.fui.bac") : money(v, currency)}
               </text>
             </g>
           ))}
@@ -336,11 +336,11 @@ export function SCurve({ project, currency }: { project: EVProject; currency: st
               })}
             </div>
             <dl className="m-0 mt-1 grid grid-cols-[auto_1fr] gap-x-3">
-              <dt className="text-muted">PV</dt>
+              <dt className="text-muted">{t("budget.fui.pv")}</dt>
               <dd className="m-0 text-right font-mono">{money(hv.pv_cents, currency)}</dd>
-              <dt className="text-muted">EV</dt>
+              <dt className="text-muted">{t("budget.fui.ev")}</dt>
               <dd className="m-0 text-right font-mono">{money(hv.ev_cents, currency)}</dd>
-              <dt className="text-muted">AC</dt>
+              <dt className="text-muted">{t("budget.fui.ac")}</dt>
               <dd className="m-0 text-right font-mono">{money(hv.ac_cents, currency)}</dd>
               <dt className="text-muted">CPI · SPI</dt>
               <dd className="m-0 text-right font-mono">

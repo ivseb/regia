@@ -1,5 +1,5 @@
 // Correzioni di usabilità dopo l'unione: la richiesta ferma per il budget compare in «Da fare» con il
-// motivo e il rimedio, e chi non apre la finanza chiede il budget a chi lo prepara, che lo trova nel suo
+// motivo e il rimedio, e il rimedio porta a scriverlo; il budget chiesto a chi lo prepara si trova nel suo
 // «Da fare»; «Avvia l'esecuzione» lanciato da «Da fare» chiede la stessa conferma della scheda.
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { advance, apiAs, call, login, memberId, showAllTodo, newRequest, uniq } from "../fixtures";
@@ -38,10 +38,13 @@ test("richiesta ferma per il budget: il demand manager lo chiede alla finanza, c
   const card = page.getByRole("listitem", { name: key, exact: true });
   await expect(card.getByText("Ferma: Chiedi l'approvazione")).toBeVisible();
   await expect(card.getByTestId("dafare-blocco")).toContainText("serve il budget approvato");
-  // Il demand manager non apre la finanza: il rimedio non porta lì, chiede il budget.
-  await expect(card.getByRole("button", { name: "Apri il budget" })).toHaveCount(0);
-  await card.getByRole("button", { name: "Chiedi il budget alla finanza" }).click();
-  await expect(card.getByText(/^Chiesto/)).toBeVisible();
+  // Il demand manager scrive i dati della richiesta, budget compreso: il rimedio porta al modulo, sulla richiesta.
+  await card.getByRole("button", { name: "Apri il budget" }).click();
+  await expect(page).toHaveURL(new RegExp(`/e/${key}\\?tab=details`));
+  await expect(page.getByRole("region", { name: "Budget e costi" })).toBeInViewport();
+  const lead = await apiAs(playwright, baseURL!, "dm");
+  await call(lead.req, "POST", `/api/v1/elements/${key}/budget-ask`);
+  await lead.req.dispose();
 
   await page.context().clearCookies();
   await login(page, "finanza");

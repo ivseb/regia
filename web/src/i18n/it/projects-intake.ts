@@ -2,8 +2,6 @@
 import type { Source } from "../types";
 
 export default {
-  "projects.overviewBudget.emptyProject":
-    "Questo progetto non ha ancora un budget: si crea in Finanza dalla sua richiesta, e lì si sceglie anche il nodo da cui attinge.",
   "projects.milestonesTable.openPlan": "Apri il Piano",
   "projects.planMode.lockedEpic": "Il modo di consegna non si cambia: l'epic è già sulla board del team.",
   "projects.planMode.lockedActivities": "Il modo di consegna non si cambia: il work package ha già delle attività.",

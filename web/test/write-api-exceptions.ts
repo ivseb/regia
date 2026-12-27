@@ -38,6 +38,8 @@ export const ECCEZIONI: Record<string, string> = {
   "POST /grc/evidence/automatic": PIPELINE,
 
   // La stessa cosa si fa da un'altra parte.
+  "POST /demand/requests/*/ev/snapshots":
+    "la fotografia del mese si aggiorna da sola ogni giorno e a ogni modifica; il comando serve agli script per i mesi passati",
   "POST /budget/allocations": AREE,
   "PUT /budget/allocations/*/amount": AREE,
   "POST /budget/periods/*/root": AREE,

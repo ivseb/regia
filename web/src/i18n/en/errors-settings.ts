@@ -88,6 +88,8 @@ export default {
     "This approval cannot have conditions: approve it, or reject it and say why.",
   "errors.validation.finance.base_currency_no_rate": "The base currency has no exchange rate.",
   "errors.validation.finance.budget_already_approved": "The budget is already approved. Create a revision.",
+  "errors.validation.finance.ask_no_area": "First choose the area the money comes from.",
+  "errors.validation.finance.ask_not_needed": "The money is there, or it has already been requested.",
   "errors.validation.finance.budget_exceeds_allocation":
     "“{label}” does not have enough money: {budget} needed, {available} free out of {allocated}.",
   "errors.validation.finance.budget_needs_allocation":

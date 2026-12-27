@@ -25,8 +25,11 @@ type ItemRef struct {
 // speso e previsione a finire, dai budget del progetto e delle richieste confluite. Solo aggregati,
 // senza voci né tariffe.
 type Budget struct {
-	Currency      string `json:"currency"`
-	ApprovedCents *int64 `json:"approved_cents"`
+	Currency string `json:"currency"`
+	// EstimateLowCents ed EstimateHighCents: la stima data dalle richieste, prima di decidere il budget.
+	EstimateLowCents  *int64 `json:"estimate_low_cents,omitempty"`
+	EstimateHighCents *int64 `json:"estimate_high_cents,omitempty"`
+	ApprovedCents     *int64 `json:"approved_cents"`
 	// UnlockedCents: con il budget a tranche (tranche.go), quanto dell'approvato è sbloccato.
 	UnlockedCents  *int64   `json:"unlocked_cents,omitempty"`
 	PendingCents   *int64   `json:"pending_cents,omitempty"`

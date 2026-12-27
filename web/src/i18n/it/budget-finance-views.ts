@@ -3,14 +3,10 @@ import type { Source } from "../types";
 
 export default {
   "budget.crumb.finance": "finanza / budget delle richieste",
-  "budget.crumb.budgetTree": "budget / budget per area",
   "budget.finance.title": "Finanza",
   "budget.versions.plain": "v{version}",
   "budget.versions.revised": "v{version} (revisione)",
   "budget.versions.forecast": "v{version} (previsione)",
-  "budget.financeView.feeds": "Questo esercizio alimenta il budget disponibile del portafoglio ({basis}).",
-  "budget.financeView.manualBudget": "Il portafoglio usa un budget impostato a mano.",
-  "budget.financeView.useForPortfolio": "Usa questo esercizio per il portafoglio",
   "budget.financeView.portfolioBudget": "Budget del portafoglio",
   "budget.sourceLink.auto": "Proposto dall'unità richiedente: {unit}.",
   "budget.sourceLink.change": "Cambia",

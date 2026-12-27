@@ -14,7 +14,7 @@ import (
 
 // Submit manda in approvazione una versione in bozza con il motore di approvazione
 // (politica "@budget", soglie sul totale). Senza politica, o con una regola senza passi,
-// la versione è approvata subito da chi la invia (che ha finance.write). La previsione a
+// la versione è approvata subito da chi la invia, se segue la finanza; altrimenti decide la finanza. La previsione a
 // finire non si approva: si pubblica.
 func (s *Service) Submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) (*Budget, error) {
 	b, _, _, err := s.draft(ctx, tx, actor, id)
@@ -71,7 +71,7 @@ func (s *Service) checkBudgetFits(ctx context.Context, tx pgx.Tx, b *Budget) err
 		// Vale anche per il nodo proposto dall'unità richiedente: un budget che non ci sta non parte, altrimenti
 		// proseguirebbe senza nodo e verrebbe approvato fuori dai tetti. Chi lo invia
 		// lo riduce, sceglie un altro nodo o chiede un trasferimento.
-		if err := s.commitCheckWithLines(ctx, tx, b); err != nil {
+		if err := s.commitCheck(ctx, tx, b.ID, *b.AllocationID); err != nil {
 			return err
 		}
 	}
@@ -97,7 +97,17 @@ func (s *Service) submitForApproval(ctx context.Context, tx pgx.Tx, actor engine
 		return false, err
 	}
 	if reqID == "" {
-		return false, nil
+		if CanGovern(actor) {
+			return false, nil
+		}
+		// Nessuna regola: chi segue la finanza lo approva inviandolo, ma chi ha scritto la richiesta non si approva i soldi da sé.
+		who, err := s.financeDeciders(ctx, tx, actor)
+		if err != nil {
+			return false, err
+		}
+		if reqID, err = s.ap.OpenSubjectRule(ctx, tx, actor, el, subjectBudget, label, b.TotalCents, *anyOf(who)); err != nil {
+			return false, err
+		}
 	}
 	if err := q.MarkBudgetSubmitted(ctx, budgetsql.MarkBudgetSubmittedParams{ID: b.ID, ApprovalRequestID: &reqID}); err != nil {
 		return false, err

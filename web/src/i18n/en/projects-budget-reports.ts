@@ -3,10 +3,6 @@ import type { Translation } from "../types";
 import type it from "../it/projects-budget-reports";
 
 export default {
-  "projects.contesto.costi": "Project total {key}",
-  "projects.contesto.richiesta": "Request {key} and its impacts only",
-  "projects.contesto.counted": "Includes linked requests and work from each area. Each cost is counted once.",
-  "projects.contesto.resto": "Of which {amount} is outside this request",
   "projects.contesto.stima":
     "Impacts describe the scope and initial estimates. Manage dates and progress in the project work packages.",
   "projects.contesto.open": "Open the plan for {key}",
@@ -15,16 +11,8 @@ export default {
   "projects.overview.reason.scope_changed": "Items added or removed compared with the baseline",
 
   "projects.passo5.budget.title": "Budget and costs",
-  "projects.passo5.budget.none":
-    "No budget and no costs yet. The project budget is created in Finance with the project key; the budgets of the merged requests count too.",
-  "projects.passo5.budget.openFinance": "Open in Finance",
-  "projects.passo5.budget.approved": "Planned (approved)",
+  "projects.passo5.budget.none": "No budget and no costs yet.",
   "projects.passo5.budget.pending": "{amount} awaiting approval",
-  "projects.passo5.budget.committed": "Committed",
-  "projects.passo5.budget.spent": "Spent",
-  "projects.passo5.budget.consumption": "{pct}% of planned",
-  "projects.passo5.budget.overrun": "Spent and committed exceed the plan by {amount} ({pct}% of planned).",
-  "projects.passo5.budget.forecast": "Forecast at completion",
   "projects.passo5.budget.versions": "Budget versions of the project and its requests",
   "projects.passo5.budget.version": "Budget {year} · {version}",
   "projects.passo5.budget.ofApproved": "of {amount}",

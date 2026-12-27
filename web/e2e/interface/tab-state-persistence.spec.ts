@@ -87,8 +87,7 @@ test("nuovo budget: le righe e il totale restano cambiando scheda", async ({ pag
   await call(admin.req, "PATCH", `/api/v1/demand/requests/${r.id}`, { budget_period_id: items[0].id });
 
   await login(page, "finanza");
-  await page.goto(`/e/${r.key}?tab=details`);
-  await page.getByTestId("prepara-budget").click();
+  await page.goto(`/finance?request=${r.key}`);
   const form = page.getByTestId("nuovo-budget");
   await expect(form).toBeVisible();
   await form

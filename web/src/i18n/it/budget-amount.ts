@@ -13,5 +13,4 @@ export default {
   "budget.importo.tooHigh": "L'importo approvato non può superare quello presentato ({presented}).",
   "budget.importo.invalid": "Scrivi un importo valido.",
   "budget.importo.reduced": "Presentato {presented}, approvato {approved}",
-  "budget.importo.pendingNote": "in approvazione: {amount}",
 } satisfies Source;

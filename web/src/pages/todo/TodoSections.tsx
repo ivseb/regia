@@ -18,7 +18,7 @@ import { todoApi, type Todo, type TodoItem, type TodoTransition } from "../../ap
 import { testingApi } from "../../api/testingApi";
 import { Card, CardRow, Chip, Section, SECTION_ID, useRefreshTodo, type DoneMsg } from "./TodoParts";
 import { SupplierDecide } from "../projects/WaitingAcceptance";
-import { RemedyButton } from "../../components/Remedy";
+import { announceRemedy, RemedyButton } from "../../components/Remedy";
 import { RemindApproval } from "../approvals/WithdrawApproval";
 import { dutyName } from "../../lib/whoDoesWhat";
 import { CloseAskedActions, MeetingProposalActions } from "./TodoClosing";
@@ -662,18 +662,17 @@ function Actions({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void 
     case "area_budget":
       return <AreaBudgetActions it={it} />;
     case "budget":
-      // La richiesta aspetta il budget: si prepara nella finanza, sulla richiesta.
+      // La richiesta aspetta il budget: si scrive nella sua pagina.
       return (
-        <div className="flex flex-wrap gap-2">
-          <Link
-            to="/finance"
-            search={{ tab: "budget", request: it.key }}
-            className="btn btn-primary touch-44 no-underline"
-          >
-            {t("todo.s.prepareBudget")}
-          </Link>
-          <Secondaria>{open("todo.s.open", true)}</Secondaria>
-        </div>
+        <Link
+          to="/e/$key"
+          params={{ key: it.key ?? "" }}
+          search={{ tab: "details" }}
+          className="btn btn-primary touch-44 no-underline"
+          onClick={() => announceRemedy({ kind: "budget" })}
+        >
+          {t("todo.s.prepareBudget")}
+        </Link>
       );
     case "project_setup":
       // Il progetto nato dalla richiesta non ha ancora PM o piano: si imposta prima di avviare il lavoro.
@@ -846,7 +845,7 @@ function StepAction({
         </button>
         {secondary}
       </div>
-      {/* Ferma: ogni controllo non superato con il suo rimedio (per il budget, chi non apre la finanza lo chiede). */}
+      {/* Ferma: ogni controllo non superato con il suo rimedio (chi non può scrivere il budget lo chiede). */}
       {blocked && (
         <ul
           id={`blocco-${it.id}`}

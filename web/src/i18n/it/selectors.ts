@@ -45,11 +45,5 @@ export default {
   "selectors.budget.elemento": "Richiesta o progetto",
   "selectors.budget.guida": "Budget della richiesta per l'esercizio {fy}: aggiungi le righe e mandalo in approvazione.",
   "selectors.budget.createAndSend": "Crea e invia in approvazione",
-  "selectors.budget.costi": "Costi",
-  "selectors.budget.prepara": "Prepara il budget",
-  "selectors.budget.prepareHelp":
-    "Apre il budget di questa richiesta con l'esercizio giusto: aggiungi le righe e mandalo in approvazione. Serve prima dell'Approvazione.",
-  "selectors.budget.completa": "Completa il budget",
-  "selectors.budget.completeHelp": "La proposta è ancora in bozza: completala e mandala in approvazione.",
   "selectors.seduta.punto": "Richiesta o progetto da aggiungere",
 } satisfies Source;

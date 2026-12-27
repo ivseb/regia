@@ -32,9 +32,10 @@ test("una voce che porta speso e impegnato oltre il budget approvato lo dice a c
   await page.screenshot({ path: test.info().outputPath("voce-sforamento.png"), fullPage: true });
 
   await page.goto(`/e/${r.key}?tab=details`);
-  await expect(page.getByTestId("richiesta-sforamento")).toContainText(/superano il budget approvato di .*2\.500/);
+  const figures = page.getByRole("region", { name: "Budget e costi" }).getByTestId("cinque-numeri");
+  await expect(figures).toContainText(/Oltre il budget\s*2\.500/);
   await page.setViewportSize({ width: 375, height: 800 });
-  await expect(page.getByTestId("richiesta-sforamento")).toBeVisible();
+  await expect(figures).toBeVisible();
   await expectNoHorizontalScroll(page);
   await page.screenshot({ path: test.info().outputPath("richiesta-sforamento-375.png") });
 

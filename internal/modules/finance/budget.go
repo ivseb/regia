@@ -112,21 +112,17 @@ func (s *Service) Budget(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 	}
 	b := new(Budget)
 	*b = budgetFromRow(row)
-	if ok, err := s.eng.CanRead(ctx, tx, actor, b.ElementID); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrNotFound)
+	el, err := s.eng.Get(ctx, tx, actor, b.ElementID)
+	if err != nil {
+		return nil, err
 	}
 	if b.Lines, err = lines(ctx, tx, b.ID); err != nil {
 		return nil, err
 	}
-	b.CanEdit = b.Status == "draft" && actor.Has("finance.write")
-	return b, nil
-}
-
-func firstErr(err, fallback error) error {
-	if err != nil {
-		return err
+	if b.Status == "draft" {
+		b.CanEdit, err = s.canWriteBudget(ctx, tx, actor, el)
 	}
-	return fallback
+	return b, err
 }
 
 func lines(ctx context.Context, tx pgx.Tx, budgetID string) ([]Line, error) {
@@ -168,11 +164,11 @@ type BudgetInput struct {
 //     trasferimenti già applicati);
 //   - forecast: la previsione a finire (si pubblica senza approvazione).
 func (s *Service) CreateBudget(ctx context.Context, tx pgx.Tx, actor engine.Actor, in BudgetInput) (*Budget, error) {
-	if err := requireWrite(actor); err != nil {
-		return nil, err
-	}
 	el, err := s.eng.Get(ctx, tx, actor, in.Element)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.requireBudgetWrite(ctx, tx, actor, el); err != nil {
 		return nil, err
 	}
 	q := budgetsql.New(tx)
@@ -348,9 +344,6 @@ func (s *Service) writeLines(ctx context.Context, tx pgx.Tx, budgetID string, fy
 
 // draft blocca una versione in bozza per modificarla.
 func (s *Service) draft(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) (*Budget, time.Time, time.Time, error) {
-	if err := requireWrite(actor); err != nil {
-		return nil, time.Time{}, time.Time{}, err
-	}
 	locked, err := budgetsql.New(tx).DraftForUpdate(ctx, id)
 	status, fyStart, fyEnd := locked.Status, locked.StartDate, locked.EndDate
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -362,6 +355,9 @@ func (s *Service) draft(ctx context.Context, tx pgx.Tx, actor engine.Actor, id s
 	b, err := s.Budget(ctx, tx, actor, id)
 	if err != nil {
 		return nil, fyStart, fyEnd, err
+	}
+	if status == "draft" && !b.CanEdit {
+		return nil, fyStart, fyEnd, engine.ErrForbidden
 	}
 	if status != "draft" {
 		return nil, fyStart, fyEnd, engine.InvalidCode("validation.finance.budget_only_draft_editable", "status", "si modificano solo le versioni in bozza: le approvate si rivedono con una nuova versione")

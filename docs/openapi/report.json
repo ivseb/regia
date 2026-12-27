@@ -195,6 +195,20 @@
           "currency": {
             "type": "string"
           },
+          "estimate_high_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "estimate_low_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "exposure_pct": {
             "type": [
               "number",

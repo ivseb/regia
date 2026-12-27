@@ -116,7 +116,17 @@ From the project, choose **Close and return the uncommitted budget**. Read the p
 
 The committed amount is what has already been spent plus the orders still to be invoiced. After accounting for allocations to lower levels, the remainder returns to the parent. The project budgets are unlinked from the allocations.
 
-### 5. Recording invoices and orders
+### 5. Write the budget of a request
+
+- Who: whoever opened the request, whoever writes its data (the demand manager, for example) or Finance. Where: the request → **Details** → **Budget and costs**.
+- **How much it costs** and **What for**: one item, or more with **Add an item**. You can write “60,000”, “60000” or “60k”; if Regia cannot read the amount it says so at once.
+- **Where the money comes from**: Regia proposes the area of the department the request comes from and shows how much it was given, who has already taken part of it and how much is left. The figures update while you type. **Change** picks another of the possible areas.
+- If the money is there, **Send for approval**. If some is missing, the button asks for the difference from whoever leads the area above; the draft stays saved. The budget cannot be approved until the money is there.
+- To change an approved budget use **Ask to change the budget**: the approved one stays valid until the change is approved.
+
+At the top are the five figures of the work: **Estimate**, **Approved**, **Ordered**, **Spent** and **Left**. When the request becomes a project the figures are the same in both places, because the money is the same. Who approves does not change: the organization's rules decide. If there are none, Finance decides.
+
+### 6. Recording invoices and orders
 
 - Who: whoever manages Finance. Where: **Finance** → **Costs**.
 - **Order or contract**: choose the request or project, the supplier and the amount. From then on the money counts as ordered. As you type, Regia tells you how much is left in the budget, or by how much you exceed it.

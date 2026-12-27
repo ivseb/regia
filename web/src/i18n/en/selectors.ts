@@ -45,11 +45,5 @@ export default {
   "selectors.budget.elemento": "Request or project",
   "selectors.budget.guida": "Budget of the request for the fiscal year {fy}: add the lines and submit it for approval.",
   "selectors.budget.createAndSend": "Create and submit for approval",
-  "selectors.budget.costi": "Costs",
-  "selectors.budget.prepara": "Prepare the budget",
-  "selectors.budget.prepareHelp":
-    "Opens this request's budget in the right fiscal year: add the lines and submit it for approval. It is needed before Approval.",
-  "selectors.budget.completa": "Complete the budget",
-  "selectors.budget.completeHelp": "The proposal is still a draft: complete it and submit it for approval.",
   "selectors.seduta.punto": "Request or project to add",
 } satisfies Translation<typeof it>;

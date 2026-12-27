@@ -291,8 +291,8 @@ const portfolioRoutes = [rankingRoute, controlRoomRoute, governanceRoute, meetin
 
 // Budget e costi: pagina riservata a finance.read, caricata alla prima visita.
 const Finance = lazyRouteComponent(() => import("./pages/finance/Finance"), "Finance");
-type FinTabKey = "budget" | "costs" | "rates" | "ev" | "structure";
-const FIN_TABS: FinTabKey[] = ["budget", "costs", "rates", "ev", "structure"];
+type FinTabKey = "budget" | "costs" | "rates" | "structure";
+const FIN_TABS: FinTabKey[] = ["budget", "costs", "rates", "structure"];
 export const financeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/finance",

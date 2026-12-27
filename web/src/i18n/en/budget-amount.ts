@@ -14,5 +14,4 @@ export default {
   "budget.importo.tooHigh": "The approved amount cannot exceed the submitted one ({presented}).",
   "budget.importo.invalid": "Enter a valid amount.",
   "budget.importo.reduced": "Submitted {presented}, approved {approved}",
-  "budget.importo.pendingNote": "pending approval: {amount}",
 } satisfies Translation<typeof it>;
