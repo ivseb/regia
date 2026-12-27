@@ -13,7 +13,7 @@ import { Trans } from "../../i18n/Trans";
 import { ImportPage } from "./Import";
 import { GroupImport } from "../admin/GroupImport";
 import { OrgImport } from "../organization/OrgImport";
-import { ImportTab as CostsImport } from "../finance/Finance";
+import { ImportTab as CostsImport } from "../finance/ImportCosts";
 import { csvModel, downloadCsv, type CsvKind } from "../../configHub/csvModels";
 import { IMPORT_KINDS, importKinds, openedImport } from "../../lib/importKinds";
 
