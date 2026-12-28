@@ -342,9 +342,11 @@ function defaultTab(d: ElementDetail, tabs: Tab[], memberId?: string): TabKey {
     has("details")
   )
     return "details";
+  // Chi ha chiesto segue l'andamento con gli status report; finché la richiesta non è partita non ce ne sono, e serve rileggerla.
   const mine = new Set(d.stakeholders.filter((s) => memberId && s.member_id === memberId).map((s) => s.role));
   if (
     d.element.type === "business_request" &&
+    d.element.state_category !== "todo" &&
     mine.size > 0 &&
     [...mine].every((r) => r === "requester" || r === "business_owner") &&
     has("status")
