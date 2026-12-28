@@ -25,11 +25,11 @@ If AI is on, select **Build the picture**. Regia reads the shared texts, looks a
 Three lines at the top say **The problem**, **What is asked** and **What is in the way**. Below there are four numbers: select one and you see only those things, one at a time. When you close one the number goes down and the next opens; closed ones stay under **Done**.
 
 1. **To decide**: things the material tells in different ways. Choose the right one and select **Save the decision**: it goes into the document.
-2. **To confirm**: what nobody said but the clues suggest. For example, a bridge between two systems that is needed and nobody mentioned. Read the clues and what would disprove it, then select **It’s right** or **It’s not so**. A discarded conclusion does not come back; a confirmed one moves to **Already known** and keeps its words. If later texts change it, it comes back here with the new version below: select **Use this one** or **Keep the previous one**.
+2. **To confirm**: what nobody said but the clues suggest. For example, a bridge between two systems that is needed and nobody mentioned. Each entry says what is needed or missing, how things are today and what changes if it is true. If you already know, select **It’s right** or **It’s not so**. If someone else knows the answer, the first button is **Ask…** with their name: Regia prepares the message, you adjust it and send it. Below are the clues and what would disprove it. A discarded conclusion does not come back; a confirmed one moves to **Already known** and keeps its words. If later texts change it, it comes back here with the new version below: select **Use this one** or **Keep the previous one**.
 3. **To ask**: the open questions, gathered by person. For each person there is a single message already written: adjust it, select **Copy and mark as asked** and paste it into an email or a chat. **Not needed** removes a question. When the answer comes, write it in a note and update the picture.
 4. **Already known**: the facts, by topic. Use **Correct** to write the right text and **Add to the document** to bring the topic into the document.
 
-If you cannot decide or confirm, select **I don’t know, I’ll ask**: Regia prepares the question and keeps it among the leads waiting for an answer.
+If you cannot decide or confirm, select **I don’t know, I’ll ask** or **Ask…**: Regia prepares the message and keeps it among the leads waiting for an answer.
 
 Under every sentence there is the name of its source: one click shows the exact words, and from there you open the text. Personal notes never enter the picture.
 

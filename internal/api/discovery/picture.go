@@ -84,6 +84,8 @@ type pictureRun struct {
 	refs    []dsc.AssistantSource
 	skipped []string
 	run     *dai.Run
+	// again: il quadro si riscrive dagli stessi testi, senza niente di nuovo.
+	again bool
 }
 
 // errTaken: lo stesso lavoro lo sta già facendo un altro.
@@ -193,7 +195,13 @@ func (r *pictureRun) gather(tx pgx.Tx) error {
 		return err
 	}
 	r.in.Reader = before.Name
+	r.again = before.News == 0
 	for _, x := range before.Items {
+		// Chi riscrive dagli stessi testi non è contento di come è scritto: il modello ricopierebbe le frasi di prima anche
+		// quando gli si chiede di no, quindi riceve solo le voci su cui una persona ha già detto qualcosa.
+		if r.again && x.Mark == "" {
+			continue
+		}
 		r.in.Before = append(r.in.Before, dai.PictureBefore{ID: x.ID, Kind: x.Kind, Text: x.Text, Settled: settledMark(x)})
 	}
 	state, err := dsc.LoadAssistant(e.ctx, tx, id)
@@ -339,6 +347,9 @@ func (r *pictureRun) save(tx pgx.Tx, found dai.Picture) error {
 		return err
 	}
 	c := dsc.PictureContent{Problem: found.Problem, Asked: found.Asked, Blocks: found.Blocks, Changes: found.Changes, Skipped: r.skipped}
+	if r.again {
+		c.Changes = []string{}
+	}
 	if c.Skipped == nil {
 		c.Skipped = []string{}
 	}
@@ -350,7 +361,7 @@ func (r *pictureRun) save(tx pgx.Tx, found dai.Picture) error {
 			item.Parts = append(item.Parts, dsc.PicturePart{Text: p.Text, Who: p.Who, Cites: r.cites(p.Refs)})
 		}
 		if item.ID == "" || used[item.ID] {
-			item.ID, item.New = db.NewID(), len(r.in.Before) > 0
+			item.ID, item.New = db.NewID(), !r.again && len(r.in.Before) > 0
 		}
 		used[item.ID] = true
 		c.Items = append(c.Items, item)

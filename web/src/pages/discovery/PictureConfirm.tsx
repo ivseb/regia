@@ -1,9 +1,11 @@
 import { useState } from "react";
+import { useMe } from "../../shell";
 import type { PictureItem } from "../../api/discoveryAssistantApi";
 import { AiMark } from "../../components/AiMark";
 import type { Desk } from "./model";
 import { useSaveEntry } from "./notebook";
 import { pictureChange, useP } from "./picture";
+import { buttonName } from "./pictureMessage";
 import { PictureAsk, PictureAsked } from "./PictureAsk";
 import type { Close } from "./PictureBoard";
 import { PictureCites } from "./PictureCites";
@@ -15,6 +17,7 @@ function Answer({ d, item, close }: { d: Desk; item: PictureItem; close: Close }
   const answer = useSaveEntry(d, () => close());
   const again = useSaveEntry(d);
   const [asking, ask] = useState(false);
+  const me = useMe().data?.display_name;
   if (asking) return <PictureAsk d={d} item={item} close={() => ask(false)} asked={close} />;
   const mark = (value: string) => pictureChange("mark", { items: [item.id], mark: value });
   if (item.mark === "kept" || item.mark === "dropped")
@@ -38,12 +41,25 @@ function Answer({ d, item, close }: { d: Desk; item: PictureItem; close: Close }
         <SaveError error={again.error} />
       </>
     );
+  // Se la risposta la sa qualcun altro, la mossa giusta è chiederla: confermare a caso porterebbe un errore nel documento.
+  const who = item.mark !== "asked" && item.who !== me ? (item.who ?? "").trim() : "";
+  const name = buttonName(who);
   return (
     <>
+      {item.mark !== "asked" && item.ask && (
+        <p>
+          <strong>{t("toKnow")}</strong> {item.ask}
+        </p>
+      )}
       <div className="ds-flex">
+        {who && (
+          <button type="button" className="btn btn-primary" onClick={() => ask(true)}>
+            {name ? t("askTo", { who: name }) : t("askSomeone")}
+          </button>
+        )}
         <button
           type="button"
-          className="btn btn-primary"
+          className={who ? "btn" : "btn btn-primary"}
           disabled={answer.busy}
           onClick={() => answer.mutate(mark("kept"))}
         >
@@ -52,7 +68,7 @@ function Answer({ d, item, close }: { d: Desk; item: PictureItem; close: Close }
         <button type="button" className="btn" disabled={answer.busy} onClick={() => answer.mutate(mark("dropped"))}>
           {t("drop")}
         </button>
-        {item.mark !== "asked" && (
+        {item.mark !== "asked" && !who && (
           <button type="button" className="ds-link" onClick={() => ask(true)}>
             {t("askInstead")}
           </button>

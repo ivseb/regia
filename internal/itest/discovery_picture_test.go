@@ -140,6 +140,32 @@ func TestDiscoveryPictureChoicesSurviveAnUpdate(t *testing.T) {
 	e.onPicture(e.editor, "picture_mark", map[string]any{"items": ids(insight[0]), "mark": ""}, 409)
 }
 
+// Riscrivere dagli stessi testi riparte da capo: al modello arriva solo ciò su cui una persona ha già scelto.
+func TestDiscoveryPictureRewriteStartsAfresh(t *testing.T) {
+	e := newPictureEnv(t, "dpre")
+	p := e.waitPicture("done", 1)
+	known, insight := ofKind(p, "known"), ofKind(p, "insight")
+	e.onPicture(e.editor, "picture_mark", map[string]any{"items": ids(known[0]), "mark": "fixed", "text": "Ogni pratica passa da tre uffici"}, 200)
+	e.send(e.editor, 1, "picture", map[string]any{"consent": true}, 200)
+	p = e.waitPicture("done", 2)
+	sent := fakeai.Requests("fake-deep")
+	last := sent[len(sent)-1].Messages[0].Text
+	if !strings.Contains(last, "[fatto] Ogni pratica passa da tre uffici") || strings.Contains(last, insight[0]["text"].(string)) {
+		t.Fatal("al modello devono arrivare le scelte delle persone, non le frasi da riscrivere", last)
+	}
+	if x := ofKind(p, "known"); len(x) != 2 || x[0]["text"] != "Ogni pratica passa da tre uffici" || x[0]["mark"] != "fixed" {
+		t.Fatal("la correzione si è persa", x)
+	}
+	for _, v := range p["items"].([]any) {
+		if x := v.(map[string]any); x["new"] != nil {
+			t.Fatal("senza testi nuovi non c'è niente di nuovo", x)
+		}
+	}
+	if len(p["changes"].([]any)) != 0 {
+		t.Fatal(p["changes"])
+	}
+}
+
 // Una deduzione confermata tiene le sue parole; se il materiale nuovo la cambia, una persona sceglie quale vale.
 func TestDiscoveryPictureOffersANewerInsight(t *testing.T) {
 	e := newPictureEnv(t, "dpicn")

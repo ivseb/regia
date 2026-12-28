@@ -64,6 +64,19 @@ test("Discovery · il quadro mette insieme il materiale e tiene le scelte delle 
 
   await expect(detail).toContainText("nessuno l’ha detto");
   await expect(detail.getByRole("listitem").first()).toBeVisible();
+  // Se la risposta la sa qualcun altro, il comando principale è chiederla, con il messaggio già scritto.
+  await expect(detail).toContainText("Per saperlo basta chiedere: Esiste già un passaggio che fa questo?");
+  await shot(page, "14-da-confermare");
+  await shot(page, "14-telefono", 375);
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await detail.getByRole("button", { name: "Chiedi a chi lo sa" }).click();
+  await expect(detail.getByLabel("Il messaggio")).toHaveValue(
+    /^Ciao,\nmi serve un aiuto per «[^]*»:\n- Esiste già un passaggio che fa questo\?\nGrazie!$/,
+  );
+  await detail.getByLabel("A chi").fill("Fabio Quaranti");
+  await expect(detail.getByLabel("Il messaggio")).toHaveValue(/^Ciao Fabio,\n/);
+  await shot(page, "15-chiedi");
+  await detail.getByRole("button", { name: "Annulla" }).click();
   await detail.getByRole("button", { name: "Non è così" }).click();
   await expect(group("Da confermare")).toHaveText("0Da confermare");
 

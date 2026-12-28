@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { PictureItem } from "../src/api/discoveryAssistantApi.ts";
 import { countOf, firstGroup, nextEntry, pictureEntries } from "../src/pages/discovery/pictureItems.ts";
-import { composeMessage, firstName, toggleQuestion } from "../src/pages/discovery/pictureMessage.ts";
+import { buttonName, composeMessage, firstName, toggleQuestion } from "../src/pages/discovery/pictureMessage.ts";
 
 const item = (id: string, over: Partial<PictureItem> = {}): PictureItem => ({
   id,
@@ -96,4 +96,13 @@ test("a message greets people by name and keeps hand-made changes when a questio
   assert.equal(toggleQuestion(edited, "Uno?", false), "Ciao Marta,\nmi serve sapere:\n- Due?\nA domani");
   assert.equal(toggleQuestion(edited, "Tre?", true), edited.replace("A domani", "- Tre?\nA domani"));
   assert.equal(toggleQuestion(edited, "Due?", true), edited);
+});
+
+test("the ask button names whoever knows only when the name reads well there", () => {
+  assert.equal(buttonName("Fabio Quaranti"), "Fabio Quaranti");
+  assert.equal(buttonName("Ufficio legale"), "Ufficio legale");
+  assert.equal(buttonName("Ilaria Conti"), "Ilaria Conti");
+  assert.equal(buttonName("I tecnici"), "");
+  assert.equal(buttonName("L’ufficio legale"), "");
+  assert.equal(buttonName("Persone che si occupano dei collegamenti fra i sistemi"), "");
 });

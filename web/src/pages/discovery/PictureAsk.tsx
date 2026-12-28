@@ -2,7 +2,8 @@ import { useState } from "react";
 import type { PictureItem } from "../../api/discoveryAssistantApi";
 import type { Desk } from "./model";
 import { useN, useSaveEntry } from "./notebook";
-import { pictureChange, useP } from "./picture";
+import { pictureChange, useMessage, useP } from "./picture";
+import { questionOf } from "./pictureMessage";
 import { SaveError } from "./SaveError";
 
 /** Chiedere a una persona: la domanda si copia per mandarla, e Regia ricorda che si aspetta la risposta. */
@@ -21,7 +22,9 @@ export function PictureAsk({
   const tr = useN();
   const save = useSaveEntry(d, () => asked(t("copied")));
   const [who, setWho] = useState(item.who ?? "");
-  const [text, setText] = useState(item.ask || item.text);
+  const [edited, edit] = useState<string>();
+  const compose = useMessage(d.view.space.title);
+  const text = edited ?? compose(who, [questionOf(item)]);
   return (
     <form
       className="ds-stack"
@@ -44,14 +47,14 @@ export function PictureAsk({
         />
       </label>
       <label>
-        {t("askText")}
+        {t("message")}
         <textarea
           className="field"
           required
-          rows={3}
+          rows={6}
           maxLength={2000}
           value={text}
-          onChange={(ev) => setText(ev.target.value)}
+          onChange={(ev) => edit(ev.target.value)}
         />
       </label>
       <SaveError error={save.error} />
@@ -75,7 +78,7 @@ export function PictureAsked({ item }: { item: PictureItem }) {
       <span className="ds-hold" role="status">
         {t("asked", { who: item.who ?? "" })}
       </span>
-      {item.ask && item.ask !== item.text && <small>«{item.ask}»</small>}
+      {item.ask && item.ask !== item.text && <p className="dn-sent">{item.ask}</p>}
       <small>{t("askedNext")}</small>
     </div>
   );

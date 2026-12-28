@@ -13,6 +13,10 @@ export function firstName(who: string): string {
   return named ? words[0] : "";
 }
 
+/** Il nome da scrivere sul pulsante; vuoto se è una descrizione, che lì suonerebbe male o non ci starebbe. */
+export const buttonName = (who: string) =>
+  who.length > 40 || /^(il|lo|la|i|gli|le|l’|l'|chi|the|who|whoever)(\s|(?<=[’']))/iu.test(who) ? "" : who;
+
 const line = (question: string) => "- " + question;
 
 /** Il messaggio pronto per una persona: saluto, a che cosa serve, una domanda per riga. */

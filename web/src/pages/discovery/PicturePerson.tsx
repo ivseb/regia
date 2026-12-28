@@ -2,12 +2,12 @@ import { useState } from "react";
 import type { PictureItem } from "../../api/discoveryAssistantApi";
 import type { Desk } from "./model";
 import { useSaveEntry } from "./notebook";
-import { pictureChange, useP } from "./picture";
+import { pictureChange, useMessage, useP } from "./picture";
 import { PictureAsked } from "./PictureAsk";
 import type { Close } from "./PictureBoard";
 import { PictureCites } from "./PictureCites";
 import type { Entry } from "./pictureItems";
-import { composeMessage, firstName, questionOf, toggleQuestion } from "./pictureMessage";
+import { questionOf, toggleQuestion } from "./pictureMessage";
 import { SaveError } from "./SaveError";
 
 /** Una domanda del messaggio: si può lasciare fuori per ora, o dire che non serve. */
@@ -61,15 +61,8 @@ function Message({ d, entry, close }: { d: Desk; entry: Entry; close: Close }) {
   // Domande senza un nome non sono per forza per la stessa persona: si parte dalla prima.
   const [off, setOff] = useState(() => (entry.title ? [] : entry.items.slice(1).map((x) => x.id)));
   const chosen = entry.items.filter((x) => !off.includes(x.id));
-  const name = firstName(who);
-  const text =
-    edited ??
-    composeMessage(
-      name ? t("hello", { name }) : t("helloAll"),
-      t("intro", { title: d.view.space.title }),
-      chosen.map(questionOf),
-      t("thanks"),
-    );
+  const compose = useMessage(d.view.space.title);
+  const text = edited ?? compose(who, chosen.map(questionOf));
   const toggle = (x: PictureItem, on: boolean) => {
     setOff((old) => (on ? old.filter((id) => id !== x.id) : [...old, x.id]));
     if (edited !== undefined) edit(toggleQuestion(edited, questionOf(x), on));
