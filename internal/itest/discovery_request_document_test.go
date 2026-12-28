@@ -3,6 +3,7 @@
 package itest
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"testing"
@@ -204,6 +205,23 @@ func TestDiscoveryDocumentKeepsTheTextOfAnExistingRequest(t *testing.T) {
 	e.waitPicture("done", 1)
 	e.write(1)
 	e.onDocument(e.owner, "document_request", map[string]any{"request": "INESISTENTE-1"}, 404)
+	// In uno spazio ad accesso ristretto il testo resta lì, anche se chi lo porta lo può leggere.
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := testDB.Owner.Exec(context.Background(), sql, append([]any{e.tenantID, old["id"]}, args...)...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	space := func(access string) {
+		t.Helper()
+		exec(`update spaces set settings = settings || jsonb_build_object('access', $3::text)
+			where tenant_id = $1 and id = (select space_id from elements where id = $2)`, access)
+	}
+	exec(`insert into role_assignments (tenant_id, role_id, member_id, space_id)
+		select $1, r.id, $3, el.space_id from roles r, elements el where r.tenant_id = $1 and r.key = 'editor' and el.id = $2`, e.owner.member)
+	space("restricted")
+	e.onDocument(e.owner, "document_request", map[string]any{"request": key}, http.StatusUnprocessableEntity)
+	space("open")
 	id := e.onDocument(e.owner, "document_request", map[string]any{"request": key}, 200)["id"].(string)
 	view := e.owner.do("GET", e.url, nil, 200)
 	draft := rowWith(view["records"], "id", id)

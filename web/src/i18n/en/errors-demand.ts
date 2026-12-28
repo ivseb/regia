@@ -55,7 +55,8 @@ export default {
   "errors.validation.discovery.document_app": "Name the application and what happens to it.",
   "errors.validation.discovery.document_apps": "The document already has too many applications: remove one.",
   "errors.validation.discovery.document_long": "The text is too long for a request: shorten a few parts.",
-  "errors.validation.discovery.attach_private": "This request is confidential: its text cannot enter a Discovery.",
+  "errors.validation.discovery.attach_private":
+    "This request is confidential, or sits in a space with restricted access: its text cannot enter a Discovery.",
   "errors.validation.discovery.attach_closed":
     "This request has already been assessed or closed: its text no longer changes.",
   "errors.validation.discovery.reach_code": "Regia cannot read the code of these applications.",

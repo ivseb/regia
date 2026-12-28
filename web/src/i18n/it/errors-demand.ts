@@ -59,7 +59,7 @@ export default {
   "errors.validation.discovery.document_apps": "Il documento ha già troppe applicazioni: togline una.",
   "errors.validation.discovery.document_long": "Il testo è troppo lungo per una richiesta: accorcia qualche parte.",
   "errors.validation.discovery.attach_private":
-    "Questa richiesta è riservata: il suo testo non può entrare in una Discovery.",
+    "Questa richiesta è riservata, o sta in uno spazio ad accesso ristretto: il suo testo non può entrare in una Discovery.",
   "errors.validation.discovery.attach_closed":
     "Questa richiesta è già stata valutata o chiusa: il suo testo non si cambia più.",
   "errors.validation.discovery.reach_code": "Di queste applicazioni Regia non può leggere il codice.",

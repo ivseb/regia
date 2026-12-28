@@ -91,7 +91,7 @@ I testi precedenti restano in **Versioni precedenti**, nella scheda dell’argom
 Con **Crea la richiesta** il documento diventa una bozza. Scegli dove va:
 
 - **In una richiesta nuova**: nasce già compilata con il testo del documento.
-- **In una richiesta che c’è già**: Regia ti mostra quelle che si somigliano. Il testo che la richiesta ha adesso resta e il documento si aggiunge sotto. Vedi prima che cosa cambia. Si può fare finché la richiesta non è stata valutata, chiusa o trasformata in progetto.
+- **In una richiesta che c’è già**: Regia ti mostra quelle che si somigliano. Il testo che la richiesta ha adesso resta e il documento si aggiunge sotto. Vedi prima che cosa cambia. Si può fare finché la richiesta non è stata valutata, chiusa o trasformata in progetto. Il testo di una richiesta riservata, o in uno spazio ad accesso ristretto, non entra in una Discovery.
 
 In Demand non cambia niente finché non premi **Manda in Demand** o **Aggiorna la richiesta**. Le applicazioni da creare o cambiare che sono in Architettura arrivano fra gli impatti proposti, e le conferma chi analizza la richiesta. Se poi correggi il documento, **Riporta nella richiesta** prepara la versione nuova della stessa bozza.
 

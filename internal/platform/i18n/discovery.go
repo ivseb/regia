@@ -34,7 +34,7 @@ func init() {
 		"validation.discovery.document_app":     {It: "Indica l’applicazione e che cosa le succede.", En: "Name the application and what happens to it."},
 		"validation.discovery.document_apps":    {It: "Il documento ha già troppe applicazioni: togline una.", En: "The document already has too many applications: remove one."},
 		"validation.discovery.document_long":    {It: "Il testo è troppo lungo per una richiesta: accorcia qualche parte.", En: "The text is too long for a request: shorten a few parts."},
-		"validation.discovery.attach_private":   {It: "Questa richiesta è riservata: il suo testo non può entrare in una Discovery.", En: "This request is confidential: its text cannot enter a Discovery."},
+		"validation.discovery.attach_private":   {It: "Questa richiesta è riservata, o sta in uno spazio ad accesso ristretto: il suo testo non può entrare in una Discovery.", En: "This request is confidential, or sits in a space with restricted access: its text cannot enter a Discovery."},
 		"validation.discovery.attach_closed":    {It: "Questa richiesta è già stata valutata o chiusa: il suo testo non si cambia più.", En: "This request has already been assessed or closed: its text no longer changes."},
 	})
 }

@@ -83,7 +83,7 @@ Earlier texts stay under **Previous versions** on the topic page.
 **Create the request** turns the document into a draft. Choose where it goes:
 
 - **Into a new request**: it starts already filled in with the text of the document.
-- **Into a request that already exists**: Regia shows similar ones. The text the request has now stays and the document is added below. You see what changes first. This works until the request has been assessed, closed or turned into a project.
+- **Into a request that already exists**: Regia shows similar ones. The text the request has now stays and the document is added below. You see what changes first. This works until the request has been assessed, closed or turned into a project. The text of a confidential request, or one in a space with restricted access, cannot enter a Discovery.
 
 Nothing changes in Demand until you select **Send to Demand** or **Update the request**. Applications to create or change that are in Architecture arrive among the proposed impacts, and whoever analyses the request confirms them. If you correct the document later, **Bring into the request** prepares the new version of the same draft.
 

@@ -328,8 +328,13 @@ func (s *Server) attachRequest(tx pgx.Tx, e *discoveryEnv, h discoveryHead, ref 
 	if req.TypeKey != "business_request" {
 		return out, engine.ErrNotFound
 	}
-	if req.Confidential {
-		return out, engine.InvalidCode("validation.discovery.attach_private", "request", "Questa richiesta è riservata: il suo testo non può entrare in una Discovery.")
+	space, err := s.Engine.Rights(e.ctx, tx, e.actor, req.SpaceID)
+	if err != nil {
+		return out, err
+	}
+	// Chi partecipa alla Discovery leggerebbe il testo anche senza poter aprire la richiesta.
+	if req.Confidential || space.Restricted {
+		return out, engine.InvalidCode("validation.discovery.attach_private", "request", "Questa richiesta è riservata, o sta in uno spazio ad accesso ristretto: il suo testo non può entrare in una Discovery.")
 	}
 	blocked, err := dsc.RequestBlocked(e.ctx, tx, req.ID)
 	if err != nil {
