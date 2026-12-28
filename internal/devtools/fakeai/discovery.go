@@ -20,6 +20,7 @@ var (
 	codeHit      = regexp.MustCompile(`(?m)^(\S+?):(\d+): `)
 	pictureLine  = regexp.MustCompile(`(?m)^(\d+\.\d+): (.+)$`)
 	pictureOld   = regexp.MustCompile(`(?m)^(Q\d+) \[([a-z]+)\] (.+)$`)
+	pictureShut  = regexp.MustCompile(`(?m)^N\d+ \[([a-z]+)\] `)
 	askDocLine   = regexp.MustCompile(`(?m)^\[(\d+)\] (.+)$`)
 )
 
@@ -226,7 +227,8 @@ func discoveryRead(text string) Step {
 }
 
 // discoveryPicture mette insieme tutte le righe: «Secondo X: …» sono posizioni diverse sulla stessa scelta, una domanda
-// è una cosa che manca, il resto sono fatti. Con due fatti c'è anche una deduzione. Una voce di prima dello stesso tipo continua.
+// è una cosa che manca, il resto sono fatti. Con due fatti c'è anche una deduzione. Una voce di prima dello stesso tipo continua,
+// e ciò che è già chiuso non si ripropone.
 func discoveryPicture(text string) Step {
 	old := map[string][]string{}
 	for _, m := range pictureOld.FindAllStringSubmatch(text, -1) {
@@ -239,6 +241,10 @@ func discoveryPicture(text string) Step {
 		code := old[kind][0]
 		old[kind] = old[kind][1:]
 		return code
+	}
+	shut := map[string]bool{}
+	for _, m := range pictureShut.FindAllStringSubmatch(text, -1) {
+		shut[m[1]] = true
 	}
 	reply := pictureReply{Problem: "Si lavora ancora a mano.", Asked: "Un’app per seguire le pratiche.", Blocks: "Non c’è accordo su quando partire.",
 		Changes: []string{"È arrivato materiale nuovo."}}
@@ -256,10 +262,10 @@ func discoveryPicture(text string) Step {
 			clues = append(clues, row{Text: m[2], Refs: refs})
 		}
 	}
-	if len(sides) > 1 {
+	if len(sides) > 1 && !shut["disaccordo"] {
 		reply.Conflicts = []pictureRow{{Was: was("disaccordo"), Area: "Tempi e costi", Question: "Quando si parte?", Sides: sides}}
 	}
-	if len(clues) > 1 {
+	if len(clues) > 1 && !shut["deduzione"] {
 		code, said, seen := was("deduzione"), "Serve un passaggio in più che oggi nessuno ha nominato.", clues[:2]
 		// Una deduzione che continua, con materiale nuovo, si precisa e poggia anche sull'ultima cosa arrivata.
 		if strings.HasPrefix(code, "Q") && len(clues) > 2 {

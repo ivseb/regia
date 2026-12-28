@@ -104,12 +104,14 @@ test("Discovery · il quadro mette insieme il materiale e tiene le scelte delle 
   const redo = desk(page).getByRole("group", { name: "Riscrivi il quadro" });
   await expect(redo).toContainText("Decisioni, correzioni e scarti restano");
   await shot(page, "13-riscrivi");
-  const [asked] = await Promise.all([
-    page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/discovery/")),
-    redo.getByRole("button", { name: "Riscrivi il quadro" }).click(),
-  ]);
-  expect(asked.ok()).toBe(true);
-  await expect(button(page, "Riscrivi il quadro")).toBeVisible({ timeout: 60000 });
+  const id = new URL(page.url()).searchParams.get("id");
+  const built = async () =>
+    (await call<{ picture: { built: string } }>(page.request, "GET", `/api/v1/discovery/${id}`)).picture.built;
+  const before = await built();
+  await redo.getByRole("button", { name: "Riscrivi il quadro" }).click();
+  await expect.poll(built, { timeout: 60000 }).not.toBe(before);
+  await page.reload();
+  await expect(button(page, "Riscrivi il quadro")).toBeVisible();
   await expect(group("Da decidere")).toHaveText("0Da decidere");
   await expect(group("Da confermare")).toHaveText("0Da confermare");
 
