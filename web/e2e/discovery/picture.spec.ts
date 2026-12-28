@@ -149,3 +149,46 @@ test("Discovery · il quadro mette insieme il materiale e tiene le scelte delle 
   expect(messages.at(-1)!.refs).toMatchObject([{ type: "discovery", title }]);
   await reader.context().close();
 });
+
+test("Discovery · i testi nuovi propongono un’altra frase a chi ha confermato una deduzione @readability", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  page.setDefaultTimeout(15000);
+  const { path, slug, send } = await newNotebook(page);
+  await turnOnAi(page, slug);
+  const note = (title: string, text: string) =>
+    send("source", { rev: 1, kind: "note", title, text, private: false, consent: true });
+  await note("Primo incontro", first);
+  await page.goto(path);
+  const start = desk(page).getByTestId("discovery-picture-start");
+  await start.getByRole("button", { name: "Fammi il quadro" }).click();
+  await start.getByRole("button", { name: "Va bene, procedi" }).click();
+  const picture = desk(page).getByTestId("discovery-picture");
+  const confirm = picture.getByRole("button", { name: /^\d+ ?Da confermare$/ });
+  const detail = picture.getByTestId("picture-detail");
+  await expect(picture).toContainText("Che cosa blocca", { timeout: 60000 });
+  await confirm.click();
+  await detail.getByRole("button", { name: "È giusto" }).click();
+  await expect(confirm).toHaveText("0Da confermare");
+
+  await note("Secondo incontro", "Le foto pesano più di quanto si pensava");
+  await page.reload();
+  await button(page, "Aggiorna il quadro").click();
+  await expect(picture).toContainText("È arrivato materiale nuovo", { timeout: 60000 });
+  await expect(confirm).toHaveText("1Da confermare");
+  await confirm.click();
+  await expect(detail.getByRole("heading", { level: 2 })).toHaveText(/che oggi nessuno ha nominato/);
+  const newer = detail.getByTestId("picture-newer");
+  await expect(newer).toContainText("che regga anche ciò che è arrivato dopo");
+  expect(await axeSevere(page)).toEqual([]);
+  await shot(page, "12-versione-nuova");
+  await shot(page, "12-telefono", 375);
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await newer.getByRole("button", { name: "Usa questa" }).click();
+  await expect(confirm).toHaveText("0Da confermare");
+  await picture.getByRole("button", { name: /Sappiamo già$/ }).click();
+  await expect(
+    picture.getByTestId("picture-fact").filter({ hasText: "che regga anche ciò che è arrivato dopo" }),
+  ).toBeVisible();
+});

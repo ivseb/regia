@@ -91,7 +91,8 @@ func pictureItems(tx pgx.Tx, e *discoveryEnv, id string, ids []string) ([]dsc.Pi
 	return out, nil
 }
 
-// markPicture segna una voce: ha senso, no, corretta. Un segno vuoto la riporta com'era.
+// markPicture segna una voce: ha senso, no, corretta. Un segno vuoto la riporta com'era. Confermare di nuovo una
+// deduzione tiene le sue parole, o prende quelle della versione nuova se il testo che arriva è proprio quello proposto.
 func markPicture(tx pgx.Tx, e *discoveryEnv, id string, items []dsc.PictureItem, c pictureChoice) error {
 	x := items[0]
 	switch {
@@ -106,6 +107,11 @@ func markPicture(tx pgx.Tx, e *discoveryEnv, id string, items []dsc.PictureItem,
 			return engine.InvalidValue("text", "Scrivi il testo corretto, in 600 caratteri al massimo.")
 		}
 		x.Text = c.Text
+	case c.Mark == "kept" && x.Kind == "insight" && c.Text != "":
+		if x.Newer == nil || x.Newer.Text != c.Text {
+			return engine.ErrConflict
+		}
+		x.Text, x.Why = x.Newer.Text, x.Newer.Why
 	case c.Mark == "kept" && x.Kind == "insight", c.Mark == "dropped":
 	default:
 		return engine.ErrNotFound

@@ -33,7 +33,7 @@ Se l’AI è attiva, premi **Fammi il quadro**. Regia legge i testi comuni, li g
 In cima tre righe dicono **Il problema**, che cosa **Si chiede** e **Che cosa blocca**. Sotto ci sono quattro numeri: premine uno e vedi solo quelle cose, una alla volta. Quando ne chiudi una il numero scende e si apre la successiva; quelle chiuse restano in **Fatte**.
 
 1. **Da decidere**: le cose su cui il materiale dice versioni diverse. Scegli quella giusta e premi **Salva la decisione**: finisce nel documento.
-2. **Da confermare**: ciò che nessuno ha detto ma che gli indizi fanno capire. Ad esempio, un ponte fra due sistemi che serve e che nessuno ha nominato. Leggi gli indizi e che cosa la smentirebbe, poi premi **È giusto** oppure **Non è così**. Una deduzione scartata non torna; una confermata passa in **Sappiamo già**.
+2. **Da confermare**: ciò che nessuno ha detto ma che gli indizi fanno capire. Ad esempio, un ponte fra due sistemi che serve e che nessuno ha nominato. Leggi gli indizi e che cosa la smentirebbe, poi premi **È giusto** oppure **Non è così**. Una deduzione scartata non torna; una confermata passa in **Sappiamo già** e tiene le sue parole. Se testi arrivati dopo la cambiano, torna qui con la versione nuova sotto: scegli **Usa questa** o **Tieni quella di prima**.
 3. **Da chiedere**: le domande senza risposta, raccolte per persona. Per ognuna c’è un messaggio solo già scritto: lo ritocchi, premi **Copia e segna come chiesto** e lo incolli in una mail o in chat. Con **Non serve** togli una domanda. Quando arriva la risposta scrivila in una nota e aggiorna il quadro.
 4. **Sappiamo già**: i fatti, per argomento. Con **Correggi** scrivi il testo giusto; con **Aggiungi al documento** porti l’argomento nel documento.
 

@@ -7,6 +7,9 @@ export type PictureGroup = (typeof pictureGroups)[number];
 /** Una riga dell'elenco: una voce sola, le domande per una persona o i fatti di un argomento. */
 export type Entry = { id: string; title: string; items: PictureItem[]; done: boolean; fresh: boolean };
 
+/** Una voce è a posto quando una persona ha risposto e non c'è una versione nuova da guardare. */
+const settled = (x: PictureItem) => !!x.mark && !x.newer;
+
 const entry = (id: string, title: string, items: PictureItem[], done = false): Entry => ({
   id,
   title,
@@ -38,7 +41,7 @@ export function pictureEntries(items: PictureItem[]): Record<PictureGroup, Entry
   const single = (kind: PictureItem["kind"]) =>
     items
       .filter((x) => x.kind === kind)
-      .map((x) => entry(x.id, x.text, [x], !!x.mark))
+      .map((x) => entry(x.id, x.text, [x], settled(x)))
       .sort((a, b) => Number(a.done) - Number(b.done));
   const gaps = items.filter((x) => x.kind === "gap");
   const known = items.filter((x) => (x.kind === "known" && x.mark !== "dropped") || confirmed(x));

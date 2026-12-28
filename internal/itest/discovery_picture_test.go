@@ -140,6 +140,44 @@ func TestDiscoveryPictureChoicesSurviveAnUpdate(t *testing.T) {
 	e.onPicture(e.editor, "picture_mark", map[string]any{"items": ids(insight[0]), "mark": ""}, 409)
 }
 
+// Una deduzione confermata tiene le sue parole; se il materiale nuovo la cambia, una persona sceglie quale vale.
+func TestDiscoveryPictureOffersANewerInsight(t *testing.T) {
+	e := newPictureEnv(t, "dpicn")
+	insight := ofKind(e.waitPicture("done", 1), "insight")[0]
+	mark := func(text string, status int) {
+		t.Helper()
+		e.onPicture(e.editor, "picture_mark", map[string]any{"items": ids(insight), "mark": "kept", "text": text}, status)
+	}
+	mark("Una frase qualsiasi", 409)
+	mark("", 200)
+	update := func(rev float64, text string) map[string]any {
+		t.Helper()
+		e.send(e.owner, 1, "source", map[string]any{"kind": "note", "title": "Un altro incontro", "text": text, "consent": true, "rev": 1}, 200)
+		e.send(e.editor, 1, "picture", map[string]any{"consent": true}, 200)
+		return ofKind(e.waitPicture("done", rev), "insight")[0]
+	}
+	got := update(2, "Le foto pesano più di quanto si pensava")
+	newer, _ := got["newer"].(map[string]any)
+	if got["text"] != insight["text"] || got["mark"] != "kept" || newer == nil || newer["text"] == insight["text"] {
+		t.Fatal(got)
+	}
+	// Tenere la propria frase chiude la proposta finché non arriva altro.
+	mark("", 200)
+	if got = ofKind(e.picture(e.owner), "insight")[0]; got["newer"] != nil || got["text"] != insight["text"] {
+		t.Fatal(got)
+	}
+	got = update(3, "Il lunedì mattina ci sono più pratiche")
+	newer, _ = got["newer"].(map[string]any)
+	if newer == nil {
+		t.Fatal(got)
+	}
+	mark("Una frase qualsiasi", 409)
+	mark(newer["text"].(string), 200)
+	if got = ofKind(e.picture(e.owner), "insight")[0]; got["newer"] != nil || got["text"] != newer["text"] || got["mark"] != "kept" {
+		t.Fatal(got)
+	}
+}
+
 // Più domande alla stessa persona partono in un messaggio solo: una pista in attesa, e ogni domanda resta segnata.
 func TestDiscoveryPictureAsksOnePersonOnce(t *testing.T) {
 	e := newPictureEnv(t, "dpica1")

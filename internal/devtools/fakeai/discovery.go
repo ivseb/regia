@@ -258,8 +258,13 @@ func discoveryPicture(text string) Step {
 		reply.Conflicts = []pictureRow{{Was: was("disaccordo"), Area: "Tempi e costi", Question: "Quando si parte?", Sides: sides}}
 	}
 	if len(clues) > 1 {
-		reply.Insights = []pictureRow{{Was: was("deduzione"), Area: "Come funziona oggi", Text: "Serve un passaggio in più che oggi nessuno ha nominato.", Why: "Il lavoro è più grande di come è descritto.",
-			Clues: clues[:2], WrongIf: "Se quel passaggio c’è già.", Ask: "Esiste già un passaggio che fa questo?", Who: "I tecnici"}}
+		code, said, seen := was("deduzione"), "Serve un passaggio in più che oggi nessuno ha nominato.", clues[:2]
+		// Una deduzione che continua, con materiale nuovo, si precisa e poggia anche sull'ultima cosa arrivata.
+		if strings.HasPrefix(code, "Q") && len(clues) > 2 {
+			said, seen = "Serve un passaggio in più, che regga anche ciò che è arrivato dopo.", []row{clues[0], clues[len(clues)-1]}
+		}
+		reply.Insights = []pictureRow{{Was: code, Area: "Come funziona oggi", Text: said, Why: "Il lavoro è più grande di come è descritto.",
+			Clues: seen, WrongIf: "Se quel passaggio c’è già.", Ask: "Esiste già un passaggio che fa questo?", Who: "I tecnici"}}
 	}
 	return jsonStep(reply)
 }

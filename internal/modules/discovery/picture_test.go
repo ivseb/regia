@@ -34,3 +34,32 @@ func TestConfirmedInsightKeepsItsWords(t *testing.T) {
 		t.Errorf("una deduzione ancora aperta segue il quadro nuovo: %+v", got[1])
 	}
 }
+
+// Una deduzione confermata si ripropone solo quando c'è sotto un testo che chi l'ha confermata non aveva.
+func TestConfirmedInsightOffersTheVersionFromNewSources(t *testing.T) {
+	on := func(text string, sources ...string) PictureItem {
+		x := PictureItem{ID: "a", Kind: "insight", Text: text}
+		for _, s := range sources {
+			x.Parts = append(x.Parts, PicturePart{Text: s, Cites: []PictureCite{{SourceID: s}}})
+		}
+		return x
+	}
+	for name, c := range map[string]struct {
+		now   PictureItem
+		mark  string
+		offer bool
+	}{
+		"testo nuovo sotto":     {on("Riscritta", "uno", "due"), "kept", true},
+		"solo parole diverse":   {on("Riscritta", "uno"), "kept", false},
+		"stesse parole":         {on("Confermata", "uno", "due"), "kept", false},
+		"già nel documento":     {on("Riscritta", "uno", "due"), "done", false},
+		"scartata: non ritorna": {on("Riscritta", "uno", "due"), "dropped", false},
+	} {
+		mark := on("Confermata", "uno")
+		mark.Mark = c.mark
+		got := applyMarks([]PictureItem{c.now}, []PictureItem{mark})[0]
+		if (got.Newer != nil) != c.offer || c.offer && (got.Newer.Text != "Riscritta" || got.Text != "Confermata") {
+			t.Errorf("%s: %+v", name, got)
+		}
+	}
+}

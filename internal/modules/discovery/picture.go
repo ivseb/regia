@@ -45,10 +45,18 @@ type PictureItem struct {
 	Parts   []PicturePart `json:"parts"`
 	// New è vero se la voce non c'era nel quadro di prima.
 	New bool `json:"new,omitempty"`
+	// Newer è come l'AI direbbe adesso una deduzione già confermata, quando poggia su testi arrivati dopo la conferma.
+	Newer *PictureNewer `json:"newer,omitempty"`
 
 	Mark     string     `json:"mark,omitempty"`
 	MarkedBy string     `json:"marked_by,omitempty"`
 	MarkedAt *time.Time `json:"marked_at,omitempty"`
+}
+
+// PictureNewer è la versione nuova di una deduzione confermata: vale solo se una persona la sceglie.
+type PictureNewer struct {
+	Text string `json:"text"`
+	Why  string `json:"why,omitempty"`
 }
 
 // PictureContent è ciò che si salva di un quadro. Problem, Asked e Blocks sono le tre righe in cima: che cosa non va
@@ -173,7 +181,7 @@ func PictureMarks(ctx context.Context, tx pgx.Tx, id string) ([]PictureItem, err
 
 // SetPictureMark scrive che cosa ha deciso chi chiama su una voce, con la voce com'è adesso.
 func SetPictureMark(ctx context.Context, tx pgx.Tx, id, mark string, item PictureItem) error {
-	item.Mark, item.MarkedBy, item.MarkedAt, item.New = "", "", nil, false
+	item.Mark, item.MarkedBy, item.MarkedAt, item.New, item.Newer = "", "", nil, false, nil
 	body, err := json.Marshal(item)
 	if err != nil {
 		return err
@@ -205,6 +213,9 @@ func applyMarks(items, marks []PictureItem) []PictureItem {
 		}
 		// Chi ha confermato una deduzione ha detto di sì a quella frase, non a come l'AI la riscrive dopo.
 		if m.Kind == "insight" && (m.Mark == "kept" || m.Mark == "done") {
+			if m.Mark == "kept" && out[i].Text != m.Text && hasNewSource(out[i], m) {
+				out[i].Newer = &PictureNewer{Text: out[i].Text, Why: out[i].Why}
+			}
 			out[i].Text, out[i].Why = m.Text, m.Why
 		}
 		// A chi si è chiesto, e che cosa, lo ha scritto una persona: il suggerimento dell'AI non lo sostituisce.
@@ -214,6 +225,20 @@ func applyMarks(items, marks []PictureItem) []PictureItem {
 		out[i].Mark, out[i].MarkedBy, out[i].MarkedAt = m.Mark, m.MarkedBy, m.MarkedAt
 	}
 	return out
+}
+
+// hasNewSource dice se una deduzione poggia su una fonte che non c'era quando è stata confermata. L'AI cambia qualche
+// parola a ogni aggiornamento: senza un testo nuovo sotto non c'è niente da richiedere a chi ha già risposto.
+func hasNewSource(now, then PictureItem) bool {
+	known := map[string]bool{}
+	for _, p := range then.Parts {
+		for _, c := range p.Cites {
+			known[c.SourceID] = true
+		}
+	}
+	return slices.ContainsFunc(now.Parts, func(p PicturePart) bool {
+		return slices.ContainsFunc(p.Cites, func(c PictureCite) bool { return !known[c.SourceID] })
+	})
 }
 
 // standing toglie i passaggi di fonti non più comuni, e le voci che restano senza niente sotto.

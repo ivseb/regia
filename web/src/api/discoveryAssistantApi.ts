@@ -131,6 +131,8 @@ export type PictureItem = {
   parts: PicturePart[];
   /** Non c'era nel quadro di prima. */
   new?: boolean;
+  /** Come l'AI direbbe adesso una deduzione confermata, da quando ci sono testi che chi l'ha confermata non aveva. */
+  newer?: { text: string; why?: string };
   mark?: "kept" | "fixed" | "asked" | "done" | "dropped";
   marked_by?: string;
   marked_at?: string;

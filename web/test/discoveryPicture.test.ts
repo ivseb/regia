@@ -41,6 +41,23 @@ test("the picture counts what is waiting and keeps the rest below", () => {
   assert.equal(firstGroup(pictureEntries([item("a")])), "known");
 });
 
+test("a confirmed insight waits again only when there is a newer version to look at", () => {
+  const all = pictureEntries([
+    item("i1", { kind: "insight", mark: "kept" }),
+    item("i2", { kind: "insight", mark: "kept", newer: { text: "Più precisa" } }),
+  ]);
+  assert.deepEqual(
+    all.confirm.map((x) => [x.id, x.done]),
+    [
+      ["i2", false],
+      ["i1", true],
+    ],
+  );
+  assert.equal(countOf(all.confirm), 1);
+  // Finché nessuno sceglie, fra le cose che si sanno resta la frase confermata.
+  assert.deepEqual(ids(all.known[0].items), ["i1", "i2"]);
+});
+
 test("questions are gathered by person, with the unknown ones last", () => {
   const gap = (id: string, who?: string, over: Partial<PictureItem> = {}) => item(id, { kind: "gap", who, ...over });
   const { ask } = pictureEntries([

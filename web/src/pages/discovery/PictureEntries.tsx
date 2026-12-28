@@ -7,6 +7,7 @@ function useNote() {
   return (group: PictureGroup, x: Entry) => {
     const [first] = x.items;
     if (group === "known") return t("facts", { count: x.items.length });
+    if (first.newer && group === "confirm") return t("newerShort");
     if (!x.done) return group === "ask" ? t("questions", { count: x.items.length }) : "";
     if (first.mark === "asked") return group === "ask" ? t("waiting") : t("askedShort", { who: first.who ?? "" });
     if (group === "decide") return t("decidedShort");
