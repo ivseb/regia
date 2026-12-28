@@ -184,7 +184,6 @@ export default {
   "programs.orgChart": "Org chart",
   "programs.orgHome": "Organization and access",
   "programs.personalHint": "Commitments across your whole scope",
-  "programs.whole": "Entire organization",
   "programs.unavailable": "Scope unavailable",
   "programs.people": "People",
   "programs.groups": "Groups",

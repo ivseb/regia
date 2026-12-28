@@ -185,7 +185,6 @@ export default {
   "programs.orgChart": "Organigramma",
   "programs.orgHome": "Organizzazione e accessi",
   "programs.personalHint": "Impegni di tutto il perimetro",
-  "programs.whole": "Intera organizzazione",
   "programs.unavailable": "Perimetro non disponibile",
   "programs.people": "Persone",
   "programs.groups": "Gruppi",

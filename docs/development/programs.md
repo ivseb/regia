@@ -13,7 +13,7 @@ Un’organizzazione resta il confine dei dati. Un programma è un’unità dell�
 
 ## Scegliere dove lavorare
 
-Nella testata, anche con menu compatto, sul telefono e nel portale, **Mostra il lavoro di** (il perimetro: un programma o un’unità) conserva la scelta per persona e scheda del browser. Il cambio aggiorna gli elenchi senza lasciare la pagina. Togliendo la scelta si ritrova anche il lavoro fuori dai programmi. In **Programmi**, la vista dell’intera organizzazione comprende anche le sintesi pubblicate.
+Nella testata, anche con menu compatto, sul telefono e nel portale, **Mostra il lavoro di** (il perimetro: un programma o un’unità) conserva la scelta per persona e scheda del browser. Le unità proposte sono quelle che riguardano la persona; l’elenco intero va a chi guarda tutta la società per lavoro ([permessi](access.md)). Se non c’è nulla da scegliere il selettore non compare. Il cambio aggiorna gli elenchi senza lasciare la pagina. Togliendo la scelta si ritrova anche il lavoro fuori dai programmi. In **Programmi**, la vista dell’intera organizzazione comprende anche le sintesi pubblicate.
 
 La scelta restringe le ricerche, le richieste, i progetti, il portafoglio, le board e i backlog, la documentazione, i test, le applicazioni e gli elenchi collegati di rischi, cambiamenti e rilasci. Il filtro usa le pubblicazioni e le partecipazioni dei progetti e delle richieste, i team, gli spazi e le applicazioni del programma; per un’unità, il lavoro della sua parte di albero. Un bug condiviso segue il proprio programma anche se il team lavora per più programmi. Le applicazioni non associate e gli spazi senza collegamento restano raggiungibili togliendo il filtro.
 

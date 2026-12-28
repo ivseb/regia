@@ -6,6 +6,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"regia/internal/engine"
 	"regia/internal/modules/programs/internal/programsql"
+	"regia/internal/platform/rbac"
 	"regia/internal/platform/sqlval"
 	"strings"
 )
@@ -20,51 +21,18 @@ func Configuration(ctx context.Context, tx pgx.Tx, a engine.Actor) (json.RawMess
 	return data, err
 }
 
-// focusUnits: le unità che la persona può scegliere come perimetro, nell'ordine dell'albero. Chi amministra
-// e chi, interno, legge tutta l'organizzazione le ha tutte; gli altri quelle di cui fa parte, che guida o su
-// cui ha un incarico. Scegliere un'unità restringe soltanto gli elenchi, quindi non serve altro controllo.
-const focusUnits = `array(with recursive tree(id, name, kind, depth, path) as (
- select id, name, kind, 0, array[name::text] from org_units where parent_id is null and kind <> 'program' and not archived
- union all
- select u.id, u.name, u.kind, t.depth + 1, t.path || u.name::text from org_units u join tree t on u.parent_id = t.id
- where u.kind <> 'program' and not u.archived)
- select json_build_object('id', id, 'name', name, 'kind', kind, 'depth', depth) from tree
- where $2 or ($3 and member_internal($1)) or id in (select unit_id from unit_grants($1))
- or id in (select unit_id from unit_members where member_id = $1 and (valid_to is null or valid_to >= current_date))
- order by path)`
-
-// Overview resta SQL testuale: sqlc 1.30 va in errore interno sulle espressioni array(...) che leggono le
-// tabelle temporanee (CTE) della query, e il documento è composto interamente dal database.
+// Overview è il quadro della pagina Programmi per chi chiama: i programmi visibili con i suoi incarichi, le prove e le
+// riserve che lo riguardano e le unità che può scegliere come perimetro. Scegliere un'unità restringe soltanto gli
+// elenchi, quindi quelle proposte dipendono da che cosa serve alla persona e non da che cosa può leggere.
 func Overview(ctx context.Context, tx pgx.Tx, a engine.Actor) (json.RawMessage, error) {
-	var data json.RawMessage
-	err := tx.QueryRow(ctx, `with mine as materialized(select * from program_duties($1)), accessible as (
- select w.* from live_programs() w where $2 or id in(select program_id from mine)
- )
- select json_build_object('admin',$2,'explore',$3 and exists(select from members where id=$1 and member_type='standard'),
- 'planning',exists(select from program_applications x join mine m on x.program_id=m.program_id
- where x.planner_id=$1 and m.duty in ('test','business','coordinate')),
- 'shared',$3 and exists(select from members where id=$1 and member_type='standard') and exists(
- select from program_publications p join live_programs() w on w.id=p.program_id
- where w.visibility='open' or w.visibility='summary' and p.published),
- 'conditions',array(select json_build_object('id',c.id,'name',d.external_id,'cycle',c.cycle_id,'app',e.title,'application',e.id,
- 'due',c.due_on,'target',c.target_version,'canClose',(c.verifier_id=$1 or $2) and not d.open,'workaround',c.workaround)
- from acceptance_conditions c join test_sets s on s.id=c.cycle_id and s.acceptance_status='signed'
- join test_defects d on d.id=c.defect_id join elements e on e.id=s.application_element_id and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
- where c.closed_at is null and ($2 or c.verifier_id=$1 or c.owner_id=$1 or s.acceptance_signed_by=$1 or (c.due_on<current_date and exists(
- select from acceptance_targets t join program_duties($1) a on a.program_id=t.program_id and a.duty='coordinate'
- join org_units w on w.id=t.program_id where t.cycle_id=c.cycle_id and w.manager_id=$1))) order by c.due_on),
- 'tasks',array(select distinct jsonb_build_object('id',i.id,'name',e.title,'cycle',s.name,'version',s.release)
- from test_set_items i join test_sets s on i.test_set_id=s.id and s.origin='native' and s.status='open'
- join acceptance_targets t on t.cycle_id=s.id join mine m on m.program_id=t.program_id and m.duty in ('test','business','coordinate')
- join elements e on e.id=i.test_case_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
- where i.assignee_id=$1 and s.acceptance_status not in ('signed','requested') and i.status not in ('passed','na')),
- 'programs',array(select json_build_object('name',w.name,'id',w.id,'mode',w.visibility,
- 'duties',array(select duty from mine where program_id=w.id),
- 'apps',array(select json_build_object('id',e.id,'name',e.title) from program_applications x join elements e on e.id=x.application_id
- where x.program_id=w.id and e.deleted_at is null and e.confidential_root_id is null and ($2 or exists(select from mine where program_id=w.id and duty in ('business','test','coordinate'))) order by e.title)
- ) from accessible w order by w.name),
- 'units',`+focusUnits+`)`, sqlval.Nullable(a.MemberID), a.Has("tenant.admin"), a.Has("element.read")).Scan(&data)
-	return data, err
+	q, viewer := programsql.New(tx), sqlval.OptionalString(a.MemberID)
+	units, err := q.FocusUnits(ctx, programsql.FocusUnitsParams{Viewer: viewer, Admin: a.Has("tenant.admin"),
+		Whole: rbac.WatchesCompany(a.Permissions)})
+	if err != nil {
+		return nil, err
+	}
+	return q.ProgramsOverview(ctx, programsql.ProgramsOverviewParams{Viewer: viewer, Admin: a.Has("tenant.admin"),
+		Reads: a.Has("element.read"), Units: units})
 }
 
 // Publication è l'assegnazione di una richiesta o di un progetto (Ref) a un programma, con i partecipanti e,

@@ -29,6 +29,43 @@ func (q *Queries) ClearProgramParticipants(ctx context.Context, element string) 
 	return err
 }
 
+const focusUnits = `-- name: FocusUnits :one
+with recursive held(id, sub) as materialized (
+ select g.unit_id, g.include_sub from unit_grant_sources($1::uuid) g where g.source <> 'membership'
+ union all select m.unit_id, false from unit_members m where m.member_id = $1::uuid and (m.valid_to is null or m.valid_to >= current_date)),
+ sole(id) as materialized (select min(c.id::text)::uuid from org_units c where c.kind = 'company' and not c.archived having count(*) = 1),
+ tree(id, name, kind, shown, sub, depth, path) as (
+ select u.id, u.name, u.kind, (g.every or g.own) and not g.sole, g.every or g.below, 0, array[u.name::text]
+ from org_units u cross join lateral (select $2::boolean or $3::boolean and member_internal($1::uuid) as every,
+ exists(select from held h where h.id = u.id) as own, exists(select from held h where h.id = u.id and h.sub) as below,
+ exists(select from sole s where s.id = u.id) as sole) g
+ where u.parent_id is null and u.kind <> 'program' and not u.archived
+ union all
+ select u.id, u.name, u.kind, (t.sub or g.own) and not g.sole, t.sub or g.below, t.depth + t.shown::int, t.path || u.name::text
+ from org_units u join tree t on u.parent_id = t.id cross join lateral (select exists(select from held h where h.id = u.id) as own,
+ exists(select from held h where h.id = u.id and h.sub) as below, exists(select from sole s where s.id = u.id) as sole) g
+ where u.kind <> 'program' and not u.archived)
+select coalesce(json_agg(json_build_object('id', x.id, 'name', x.name, 'kind', x.kind, 'depth', x.depth) order by x.path), '[]')::json as units
+ from tree x where x.shown
+`
+
+type FocusUnitsParams struct {
+	Viewer *string
+	Admin  bool
+	Whole  bool
+}
+
+// Le unità che la persona può scegliere come perimetro, nell'ordine dell'albero. Chi lavora sull'azienda intera
+// (whole) le ha tutte; gli altri quelle di cui fanno parte, che guidano o su cui hanno un incarico, con quelle sotto
+// quando le guidano o l'incarico le comprende. L'unica società non si propone: sceglierla equivale a non scegliere. La
+// profondità conta solo le unità sopra che sono nell'elenco, così il rientro resta giusto anche in un elenco parziale.
+func (q *Queries) FocusUnits(ctx context.Context, arg FocusUnitsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, focusUnits, arg.Viewer, arg.Admin, arg.Whole)
+	var units []byte
+	err := row.Scan(&units)
+	return units, err
+}
+
 const insertProgramParticipant = `-- name: InsertProgramParticipant :exec
 insert into program_participants values(app_tenant(),$1::uuid,$2::uuid)
 `
@@ -107,6 +144,57 @@ func (q *Queries) ProgramsItems(ctx context.Context, arg ProgramsItemsParams) ([
 	var coalesce []byte
 	err := row.Scan(&coalesce)
 	return coalesce, err
+}
+
+const programsOverview = `-- name: ProgramsOverview :one
+with mine as materialized (select pd.program_id, pd.duty from program_duties($2::uuid) pd), accessible as (
+ select w.id, w.name, w.visibility from live_programs() w where $1::boolean or w.id in (select m.program_id from mine m)
+ ), standard as materialized (select ($4::boolean and m.member_type = 'standard') as ok from members m where m.id = $2::uuid)
+select json_build_object('admin', $1::boolean, 'explore', exists(select from standard s where s.ok),
+ 'planning', exists(select from program_applications x join mine m on x.program_id = m.program_id
+ where x.planner_id = $2::uuid and m.duty in ('test','business','coordinate')),
+ 'shared', exists(select from standard s where s.ok) and exists(
+ select from program_publications p join live_programs() w on w.id = p.program_id
+ where w.visibility = 'open' or w.visibility = 'summary' and p.published),
+ 'conditions', (select coalesce(json_agg(json_build_object('id', c.id, 'name', d.external_id, 'cycle', c.cycle_id, 'app', e.title, 'application', e.id,
+ 'due', c.due_on, 'target', c.target_version, 'canClose', (c.verifier_id = $2::uuid or $1::boolean) and not d.open, 'workaround', c.workaround) order by c.due_on), '[]')
+ from acceptance_conditions c join test_sets s on s.id = c.cycle_id and s.acceptance_status = 'signed'
+ join test_defects d on d.id = c.defect_id join elements e on e.id = s.application_element_id and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+ where c.closed_at is null and ($1::boolean or c.verifier_id = $2::uuid or c.owner_id = $2::uuid or s.acceptance_signed_by = $2::uuid or (c.due_on < current_date and exists(
+ select from acceptance_targets t join mine a on a.program_id = t.program_id and a.duty = 'coordinate'
+ join org_units w on w.id = t.program_id where t.cycle_id = c.cycle_id and w.manager_id = $2::uuid)))),
+ 'tasks', (select coalesce(json_agg(distinct jsonb_build_object('id', i.id, 'name', e.title, 'cycle', s.name, 'version', s.release)), '[]')
+ from test_set_items i join test_sets s on i.test_set_id = s.id and s.origin = 'native' and s.status = 'open'
+ join acceptance_targets t on t.cycle_id = s.id join mine m on m.program_id = t.program_id and m.duty in ('test','business','coordinate')
+ join elements e on e.id = i.test_case_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+ where i.assignee_id = $2::uuid and s.acceptance_status not in ('signed','requested') and i.status not in ('passed','na')),
+ 'programs', (select coalesce(json_agg(json_build_object('name', w.name, 'id', w.id, 'mode', w.visibility,
+ 'duties', (select coalesce(json_agg(m.duty), '[]') from mine m where m.program_id = w.id),
+ 'apps', (select coalesce(json_agg(json_build_object('id', e.id, 'name', e.title) order by e.title), '[]') from program_applications x join elements e on e.id = x.application_id
+ where x.program_id = w.id and e.deleted_at is null and e.confidential_root_id is null
+ and ($1::boolean or exists(select from mine m where m.program_id = w.id and m.duty in ('business','test','coordinate'))))
+ ) order by w.name), '[]') from accessible w),
+ 'units', $3::json)::json as overview
+`
+
+type ProgramsOverviewParams struct {
+	Admin  bool
+	Viewer *string
+	Units  []byte
+	Reads  bool
+}
+
+// La conversione finale a json serve al generatore: sqlc 1.30 va in errore interno su json_build_object da solo.
+func (q *Queries) ProgramsOverview(ctx context.Context, arg ProgramsOverviewParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, programsOverview,
+		arg.Admin,
+		arg.Viewer,
+		arg.Units,
+		arg.Reads,
+	)
+	var overview []byte
+	err := row.Scan(&overview)
+	return overview, err
 }
 
 const publishableElement = `-- name: PublishableElement :one

@@ -458,11 +458,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
             {menuOpen ? t("shell.menu.close") : t("shell.menu.open")}
           </button>
         </header>
-        {!desktop && member && (
-          <div className="border-b border-hair px-3 py-1">
-            <ScopePicker member={member} path={path} />
-          </div>
-        )}
+        {!desktop && member && <ScopePicker member={member} path={path} bar="border-b border-hair px-3 py-1" />}
       </div>
       <nav
         id="menu-principale"
@@ -1816,9 +1812,11 @@ function PortalShell({ me, children }: { me: Me; children: ReactNode }) {
           </span>
         </header>
         {allowed && me.active_tenant && (
-          <div className="border-b border-hair px-3 py-1 md:px-7 print:hidden">
-            <ScopePicker member={me.active_tenant.member_id} path={path} />
-          </div>
+          <ScopePicker
+            member={me.active_tenant.member_id}
+            path={path}
+            bar="border-b border-hair px-3 py-1 md:px-7 print:hidden"
+          />
         )}
       </div>
       <main className="flex min-w-0 flex-1 flex-col">

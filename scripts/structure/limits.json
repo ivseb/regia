@@ -312,7 +312,6 @@
     "internal/modules/devsecops/scenarios": 1,
     "internal/modules/devsecops/vulns": 28,
     "internal/modules/importer": 7,
-    "internal/modules/programs": 1,
     "internal/modules/reorg": 2,
     "internal/modules/report/dashboard": 16,
     "internal/modules/requirements": 1,
