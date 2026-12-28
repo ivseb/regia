@@ -4,12 +4,19 @@ package itest
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"mime/multipart"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/jackc/pgx/v5"
+
+	"regia/internal/modules/discovery"
+	"regia/internal/platform/db"
 	"regia/internal/platform/tenant"
 )
 
@@ -175,6 +182,17 @@ func TestDiscoveryNotebookMaterial(t *testing.T) {
 	e.file(e.editor, "vuoto.txt", "   ", map[string]string{"kind": "document", "consent": "true"}, 422)
 	vtt := "WEBVTT\n\n00:12:40.000 --> 00:12:44.000\n<v Sara Villa>Lo stesso fornitore ha due prezzi.</v>\n"
 	call := e.file(e.editor, "call.vtt", vtt, map[string]string{"kind": "minutes", "consent": "true", "meeting": meeting}, 201)
+	// La trascrizione è dell'incontro: per l'assistente ha la sua data, non quella in cui è stata caricata.
+	if err := needDB(t).InTenant(context.Background(), e.tenantID, db.TenantOpts{Member: e.owner.member}, func(tx pgx.Tx) error {
+		sources, err := discovery.SourcesForAssistant(context.Background(), tx, strings.TrimPrefix(e.url, "/api/v1/discovery/"), false)
+		at := slices.IndexFunc(sources, func(s discovery.AssistantSource) bool { return s.ID == call })
+		if at < 0 || sources[at].HeldAt == nil || sources[at].HeldAt.UTC().Format(time.DateOnly) != "2027-01-12" {
+			t.Errorf("la trascrizione non ha la data dell'incontro: %+v", sources)
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
 	private := e.file(e.owner, "riservato.txt", "Contratto segretissima clausola", map[string]string{"kind": "document", "private": "true"}, 201)
 	if got := e.reader.raw(e.url+"/files/"+call, 200); got != vtt {
 		t.Fatalf("originale diverso: %q", got)

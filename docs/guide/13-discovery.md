@@ -56,9 +56,9 @@ Se un collega modifica lo stesso testo mentre scrivi, il tuo non va perso: leggi
 
 ## Incontri e materiale
 
-Con **Aggiungi** prepari un incontro, carichi un file o incolli un testo.
+Sopra l’elenco trovi **Carica un file**, **Prepara un incontro** e **Incolla un testo**. Dalle altre pagine della Discovery ci arrivi con **Aggiungi materiale**, in alto a destra.
 
-- **Un incontro** ha le persone, l’area, la data e le domande da fare, da spuntare mentre parlate. Le note si scrivono nella stessa pagina. Se la call è stata trascritta, carica lì il file `.vtt`: i minuti e chi parla restano nel testo.
+- **Un incontro** ha le persone, l’area, la data e le domande da fare, da spuntare mentre parlate. Le note si scrivono nella stessa pagina. Se la call è stata trascritta, carica lì il file `.vtt`: i minuti e chi parla restano nel testo, e la trascrizione prende la data dell’incontro.
 - **Un file** può essere Word, PDF, testo o trascrizione, fino a 16 MB. L’originale resta disponibile accanto al testo estratto. Le immagini e i PDF fatti di sole scansioni non diventano testo.
 - **Cerca** trova una parola in tutto il materiale che puoi leggere e apre il punto esatto. Puoi filtrare per tipo e per persona.
 

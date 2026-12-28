@@ -12,7 +12,11 @@ export function useSourceTitle(d: Desk) {
     return s.kind === "interview" && people ? t("meeting.title", { people }) : s.title;
   };
 }
-export const sourceDate = (d: Desk, s: Source) => materialOf(d, s.id).held_at ?? s.at;
+/** Quando è successo ciò che il testo racconta: la trascrizione di un incontro prende la data dell'incontro. */
+export const sourceDate = (d: Desk, s: Source) => {
+  const { held_at, meeting_id } = materialOf(d, s.id);
+  return held_at ?? (meeting_id ? materialOf(d, meeting_id).held_at : null) ?? s.at;
+};
 
 export function SourceLine({ d, source, passage }: { d: Desk; source: Source; passage?: string }) {
   const t = useN();

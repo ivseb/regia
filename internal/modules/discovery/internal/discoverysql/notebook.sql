@@ -85,5 +85,6 @@ select s.id::text as id, (case when position(lower(sqlc.arg(query)::text) in low
  then substr(s.body,greatest(1,position(lower(sqlc.arg(query)::text) in lower(s.body))-90),240) else '' end)::text as passage
 from (select distinct on(id) id,title,body,added from discovery_sources where discovery_id=sqlc.arg(discovery_id)::uuid order by id,version desc) s
 left join discovery_materials m on m.discovery_id=sqlc.arg(discovery_id)::uuid and m.source_id=s.id
+left join discovery_materials g on g.discovery_id=m.discovery_id and g.source_id=m.meeting_id
 where position(lower(sqlc.arg(query)::text) in lower(s.title||' '||coalesce(m.people,'')||' '||coalesce(m.area,'')||' '||s.body))>0
-order by coalesce(m.held_at,s.added) desc,s.id limit 200;
+order by coalesce(m.held_at,g.held_at,s.added) desc,s.id limit 200;

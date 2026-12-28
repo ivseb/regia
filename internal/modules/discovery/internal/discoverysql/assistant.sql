@@ -2,10 +2,12 @@
 select version, title, kind, body, private, (author_id=app_member())::boolean as mine from discovery_sources
 where discovery_id=sqlc.arg(discovery_id)::uuid and id=sqlc.arg(id)::uuid order by version desc limit 1;
 
+-- La trascrizione di un incontro ha la data dell'incontro, non quella in cui è stata caricata.
 -- name: SourcesForAssistant :many
 select distinct on(s.id) s.id::text as id, s.version, s.title, s.kind, s.body, s.private, s.added as at,
- m.held_at, coalesce(m.people,'')::text as people, coalesce(m.area,'')::text as area, coalesce(m.topic_id::text,'')::text as topic_id, coalesce(m.meeting_id::text,'')::text as meeting_id
+ coalesce(m.held_at,g.held_at) as held_at, coalesce(m.people,'')::text as people, coalesce(m.area,'')::text as area, coalesce(m.topic_id::text,'')::text as topic_id, coalesce(m.meeting_id::text,'')::text as meeting_id
 from discovery_sources s left join discovery_materials m on m.discovery_id=s.discovery_id and m.source_id=s.id
+left join discovery_materials g on g.discovery_id=m.discovery_id and g.source_id=m.meeting_id
 where s.discovery_id=sqlc.arg(discovery_id)::uuid and s.body<>'' and (not s.private or sqlc.arg(own_notes)::boolean and s.author_id=app_member())
 order by s.id, s.version desc;
 

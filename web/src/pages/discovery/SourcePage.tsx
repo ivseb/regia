@@ -14,7 +14,7 @@ import { SourceBody } from "./SourceBody";
 import { ReachPage } from "./ReachPage";
 import { SourceEditor } from "./SourceEditor";
 import { SourceFooter } from "./SourceFooter";
-import { useSourceTitle } from "./SourceLine";
+import { sourceDate, useSourceTitle } from "./SourceLine";
 import { noteTitle } from "./today";
 import { TopicSelect } from "./TopicSelect";
 
@@ -107,7 +107,7 @@ export function SourcePage({ d, source }: { d: Desk; source: Source }) {
                 ? material.held_at
                   ? fmtDateTime(material.held_at)
                   : t("meeting.noDate")
-                : t(`kind.${source.kind}`) + " · " + source.name + " · " + fmtDateTime(source.at),
+                : t(`kind.${source.kind}`) + " · " + source.name + " · " + fmtDateTime(sourceDate(d, source)),
               material.area,
               source.private && t("private"),
             ]

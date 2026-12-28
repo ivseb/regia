@@ -5,6 +5,7 @@ import { ErrorNote } from "../../components/ui";
 import { discoveryNotebookApi, type SourceKind } from "../../api/discoveryNotebookApi";
 import { fmtDate } from "../../i18n/format";
 import { useDebounced } from "../../lib/useDebounced";
+import { AddMaterial } from "./AddMaterial";
 import { AssistantSettings } from "./AssistantSettings";
 import { LookupLine } from "./Lookups";
 import type { Desk, Source } from "./model";
@@ -45,6 +46,7 @@ export function MaterialPage({ d }: { d: Desk }) {
     return (
       <div className="ds-stack dn-page">
         <p>{t("list.empty")}</p>
+        <AddMaterial d={d} />
         {looking}
         <AssistantSettings d={d} />
       </div>
@@ -71,6 +73,7 @@ export function MaterialPage({ d }: { d: Desk }) {
   );
   return (
     <div className="ds-stack dn-page">
+      <AddMaterial d={d} />
       <ReadAll d={d} />
       <input
         type="search"

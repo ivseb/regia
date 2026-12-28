@@ -71,7 +71,7 @@ test("Discovery · dal primo giorno alle piste, senza AI @readability", async ({
 test("Discovery · incontro con domande, note, trascrizione e ricerca @readability", async ({ page }) => {
   const { path } = await newNotebook(page);
   await page.goto(path);
-  await button(page, "Aggiungi").first().click();
+  await button(page, "Aggiungi materiale").click();
   await button(page, /^Prepara un incontro/).click();
   await desk(page).getByLabel("Con chi").fill("Sara Villa, Acquisti");
   const soon = new Date(Date.now() + 86400000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
@@ -107,6 +107,14 @@ test("Discovery · incontro con domande, note, trascrizione e ricerca @readabili
 
   await button(page, "Incontri e materiale").click();
   await expect(desk(page).getByRole("heading", { name: "In programma" })).toBeVisible();
+  // La trascrizione sta con il suo incontro, non sotto il giorno in cui è stata caricata.
+  const day = new Date(Date.now() + 86400000);
+  await expect(button(page, /^call .*prezzi/)).toContainText(
+    [day.getDate(), day.getMonth() + 1].map((n) => String(n).padStart(2, "0")).join("/") + "/" + day.getFullYear(),
+  );
+  for (const name of ["Carica un file", "Prepara un incontro", "Incolla un testo"])
+    await expect(button(page, name)).toBeVisible();
+  await expect(button(page, "Aggiungi materiale")).toHaveCount(0);
   await desk(page).getByRole("searchbox").fill("due prezzi");
   await expect(button(page, /Incontro con Sara Villa/)).toHaveCount(0);
   await expect(button(page, /^call .*prezzi/)).toContainText("ha due prezzi");
@@ -172,7 +180,7 @@ test("Discovery · due persone insieme, note personali e sola lettura @readabili
 
   const reader = await openAs(browser, "pmo", slug, view);
   await expect(desk(reader).getByText("Il testo di Anna")).toBeVisible();
-  for (const name of [/^Modifica/, "Aggiungi", "Scrivi una nota", "Elimina", "Salva la nota"])
+  for (const name of [/^Modifica/, "Aggiungi", "Aggiungi materiale", "Scrivi una nota", "Elimina", "Salva la nota"])
     await expect(button(reader, name)).toHaveCount(0);
   await shot(reader, "07-lettore");
   await reader.context().close();
@@ -219,7 +227,16 @@ test("Discovery · ordine, ipotesi, eliminazione, archivio e accesso d’ufficio
   for (const view of ["", "&view=home&item=" + topic.id, "&view=sources", "&view=document"]) {
     await page.goto(path + view);
     await expect(desk(page)).toContainText("Archiviata");
-    for (const name of ["Aggiungi", "Scrivi una nota", "Salva la nota", "Elimina", /^Modifica/, /^Riapri/])
+    for (const name of [
+      "Aggiungi",
+      "Aggiungi materiale",
+      "Carica un file",
+      "Scrivi una nota",
+      "Salva la nota",
+      "Elimina",
+      /^Modifica/,
+      /^Riapri/,
+    ])
       await expect(button(page, name)).toHaveCount(0);
   }
 

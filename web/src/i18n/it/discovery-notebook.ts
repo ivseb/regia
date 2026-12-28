@@ -4,6 +4,7 @@ export default {
   "discovery.notebook.tab.sources": "Incontri e materiale",
   "discovery.notebook.tab.document": "Documento",
   "discovery.notebook.add": "Aggiungi",
+  "discovery.notebook.addMaterial": "Aggiungi materiale",
   "discovery.notebook.close": "Chiudi",
   "discovery.notebook.save": "Salva",
   "discovery.notebook.cancel": "Annulla",

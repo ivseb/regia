@@ -48,9 +48,9 @@ If a colleague changes the same text while you are writing, yours is kept: read 
 
 ## Meetings and material
 
-Use **Add** to prepare a meeting, upload a file or paste text.
+Above the list you find **Upload a file**, **Prepare a meeting** and **Paste a text**. From the other pages of the discovery use **Add material**, at the top right.
 
-- **A meeting** holds the people, the area, the date and the questions to ask, which you tick off as you talk. Write notes on the same page. If the call was transcribed, upload its `.vtt` file there: times and speakers are kept in the text.
+- **A meeting** holds the people, the area, the date and the questions to ask, which you tick off as you talk. Write notes on the same page. If the call was transcribed, upload its `.vtt` file there: times and speakers are kept in the text, and the transcript takes the date of the meeting.
 - **A file** can be Word, PDF, text or a transcript, up to 16 MB. The original stays available next to the extracted text. Pictures and scanned PDFs are not turned into text.
 - **Search** finds a word in all the material you can read and opens the exact place. You can filter by type and by person.
 

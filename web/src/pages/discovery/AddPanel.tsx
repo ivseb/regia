@@ -213,7 +213,7 @@ export function AddPanel({ d, seed, close }: FormProps) {
   return (
     <section className="ds-card ds-stack" data-testid="discovery-add">
       <div className="ds-line">
-        <h2>{t(seed.kind === "menu" ? "add" : `add.${seed.kind}`)}</h2>
+        <h2>{t(seed.kind === "menu" ? "addMaterial" : `add.${seed.kind}`)}</h2>
         <button type="button" className="btn" onClick={close}>
           {t("close")}
         </button>

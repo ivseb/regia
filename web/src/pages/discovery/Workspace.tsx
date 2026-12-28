@@ -232,14 +232,17 @@ export function Workspace({ tenant, member, id, page, item }: Session & { id: st
           )}
           {d.edit && (
             <>
-              <button
-                type="button"
-                className="btn"
-                aria-expanded={!!adding}
-                onClick={() => add(adding ? undefined : { kind: "menu" })}
-              >
-                {n("add")}
-              </button>
+              {/* Sopra l'elenco del materiale i tre modi di aggiungerne ci sono già. */}
+              {(page !== "sources" || item) && (
+                <button
+                  type="button"
+                  className="btn"
+                  aria-expanded={!!adding}
+                  onClick={() => add(adding ? undefined : { kind: "menu" })}
+                >
+                  {n("addMaterial")}
+                </button>
+              )}
               {(page !== "home" || item || hasPicture(d)) && (
                 <button type="button" className="btn" onClick={() => writeNote()}>
                   {n("note.write")}
