@@ -43,15 +43,22 @@ type PictureItem struct {
 	Who     string        `json:"who,omitempty"`
 	Cites   []PictureCite `json:"cites"`
 	Parts   []PicturePart `json:"parts"`
+	// New è vero se la voce non c'era nel quadro di prima.
+	New bool `json:"new,omitempty"`
 
 	Mark     string     `json:"mark,omitempty"`
 	MarkedBy string     `json:"marked_by,omitempty"`
 	MarkedAt *time.Time `json:"marked_at,omitempty"`
 }
 
-// PictureContent è ciò che si salva di un quadro. Skipped sono le fonti che non è stato possibile guardare.
+// PictureContent è ciò che si salva di un quadro. Problem, Asked e Blocks sono le tre righe in cima: che cosa non va
+// oggi, che cosa si chiede, che cosa lo ferma. Brief è il riassunto dei quadri che non le hanno ancora. Skipped sono
+// le fonti che non è stato possibile guardare.
 type PictureContent struct {
-	Brief   string        `json:"brief"`
+	Problem string        `json:"problem,omitempty"`
+	Asked   string        `json:"asked,omitempty"`
+	Blocks  string        `json:"blocks,omitempty"`
+	Brief   string        `json:"brief,omitempty"`
 	Changes []string      `json:"changes"`
 	Items   []PictureItem `json:"items"`
 	Skipped []string      `json:"skipped"`
@@ -138,7 +145,7 @@ func LoadPicture(ctx context.Context, tx pgx.Tx, id string) (Picture, error) {
 		shared[refSource(s.Ref)] = true
 	}
 	if slices.ContainsFunc(r.Sources, func(ref string) bool { return !shared[refSource(ref)] }) {
-		out.Gone, out.Brief, out.Changes = true, "", []string{}
+		out.Gone, out.Problem, out.Asked, out.Blocks, out.Brief, out.Changes = true, "", "", "", "", []string{}
 	}
 	marks, err := PictureMarks(ctx, tx, id)
 	if err != nil {
@@ -166,7 +173,7 @@ func PictureMarks(ctx context.Context, tx pgx.Tx, id string) ([]PictureItem, err
 
 // SetPictureMark scrive che cosa ha deciso chi chiama su una voce, con la voce com'è adesso.
 func SetPictureMark(ctx context.Context, tx pgx.Tx, id, mark string, item PictureItem) error {
-	item.Mark, item.MarkedBy, item.MarkedAt = "", "", nil
+	item.Mark, item.MarkedBy, item.MarkedAt, item.New = "", "", nil, false
 	body, err := json.Marshal(item)
 	if err != nil {
 		return err
@@ -303,8 +310,10 @@ func Mentioning(ctx context.Context, tx pgx.Tx, terms []string) (map[string]int,
 // una deduzione, una cosa che manca. Le voci scartate da una persona restano fuori.
 func PictureText(p Picture) string {
 	var b strings.Builder
-	if p.Brief != "" {
-		b.WriteString("In breve: " + p.Brief + "\n")
+	for _, l := range [][2]string{{"In breve", p.Brief}, {"Il problema", p.Problem}, {"Si chiede", p.Asked}, {"Che cosa blocca", p.Blocks}} {
+		if l[1] != "" {
+			b.WriteString(l[0] + ": " + l[1] + "\n")
+		}
 	}
 	for _, x := range p.Items {
 		if x.Mark == "dropped" || x.Kind == "conflict" && x.Mark == "done" {

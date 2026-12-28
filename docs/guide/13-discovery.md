@@ -1,6 +1,6 @@
 # Discovery
 
-*Capitolo 13 · Per chi deve capire che cosa chiedere, da solo o in gruppo*
+_Capitolo 13 · Per chi deve capire che cosa chiedere, da solo o in gruppo_
 
 [![Guarda il video di Discovery](video/13-discovery.it.jpg)](video/13-discovery.it.mp4)
 
@@ -30,22 +30,25 @@ La Discovery si apre su **Il quadro**. La prima volta ti propone di cominciare d
 
 Se l’AI è attiva, premi **Fammi il quadro**. Regia legge i testi comuni, li guarda tutti insieme e scrive una pagina sola. Con molto materiale servono alcuni minuti: intanto puoi fare altro, anche chiudere la pagina.
 
-1. **In breve** dice in poche righe che cosa volete ottenere e a che punto siete.
-2. **Dove non siete d’accordo** mette fianco a fianco le versioni diverse. Premi **Scrivi la decisione** quando avete scelto: finisce nel documento. Se manca una risposta usa **Chiedilo a qualcuno**.
-3. **Che cosa ne deduco** raccoglie ciò che nessuno ha detto ma che gli indizi fanno capire. Ad esempio, un ponte fra due sistemi che serve e che nessuno ha nominato. Apri gli indizi, leggi che cosa la smentirebbe, poi premi **Ha senso** oppure **No**. Una deduzione scartata non torna.
-4. **Che cosa manca e a chi chiederlo** elenca le domande senza risposta. **Chiedilo a qualcuno** prepara la domanda da incollare in una mail o in chat, e Regia la segna fra le piste in attesa.
-5. **Che cosa sappiamo** raccoglie i fatti per argomento. Con **Correggi** scrivi il testo giusto; con **Aggiungi al documento** porti un argomento nel documento.
+In cima tre righe dicono **Il problema**, che cosa **Si chiede** e **Che cosa blocca**. Sotto ci sono quattro numeri: premine uno e vedi solo quelle cose, una alla volta. Quando ne chiudi una il numero scende e si apre la successiva; quelle chiuse restano in **Fatte**.
+
+1. **Da decidere**: le cose su cui il materiale dice versioni diverse. Scegli quella giusta e premi **Salva la decisione**: finisce nel documento.
+2. **Da confermare**: ciò che nessuno ha detto ma che gli indizi fanno capire. Ad esempio, un ponte fra due sistemi che serve e che nessuno ha nominato. Leggi gli indizi e che cosa la smentirebbe, poi premi **È giusto** oppure **Non è così**. Una deduzione scartata non torna; una confermata passa in **Sappiamo già**.
+3. **Da chiedere**: le domande senza risposta, raccolte per persona. Per ognuna c’è un messaggio solo già scritto: lo ritocchi, premi **Copia e segna come chiesto** e lo incolli in una mail o in chat. Con **Non serve** togli una domanda. Quando arriva la risposta scrivila in una nota e aggiorna il quadro.
+4. **Sappiamo già**: i fatti, per argomento. Con **Correggi** scrivi il testo giusto; con **Aggiungi al documento** porti l’argomento nel documento.
+
+Se non sai decidere o confermare, premi **Non lo so, lo chiedo**: Regia prepara la domanda e la segna fra le piste in attesa.
 
 Sotto ogni frase c’è il nome della fonte: un clic mostra le parole esatte, e da lì si apre il testo. Le note personali non entrano mai nel quadro.
 
-Quando arriva materiale nuovo, premi **Aggiorna il quadro**. Correzioni, decisioni e scarti restano, e in cima leggi che cosa è cambiato. Se è acceso **Leggi in automatico il materiale nuovo**, il quadro si aggiorna da solo.
+Quando arriva materiale nuovo, premi **Aggiorna il quadro**. Correzioni, decisioni e scarti restano, in cima leggi che cosa è cambiato e le voci che prima non c’erano hanno scritto **Nuova**. Se è acceso **Leggi in automatico il materiale nuovo**, il quadro si aggiorna da solo.
 
 ### Argomenti, piste e note
 
-Senza AI il lavoro si fa qui a mano; quando c’è il quadro, questa parte si apre in fondo alla pagina. In alto scrivi una nota in qualunque momento: basta il testo, la prima riga fa da titolo.
+Senza AI il lavoro si fa a mano nella prima pagina; quando c’è il quadro, questa parte sta in **Documento**, in fondo. **Scrivi una nota**, in alto, funziona da ogni pagina: basta il testo, la prima riga fa da titolo.
 
 1. In **Che cosa volete capire** scrivi le domande a cui volete rispondere, una per volta. Ad esempio, «Chi decide che cosa è urgente?». Con **Cambia l’ordine** metti in cima le più importanti.
-2. Apri una domanda per scrivere **Quello che sappiamo** e indicare a che punto siete: *Ne sappiamo poco*, *Da decidere* o *Chiaro*.
+2. Apri una domanda per scrivere **Quello che sappiamo** e indicare a che punto siete: _Ne sappiamo poco_, _Da decidere_ o _Chiaro_.
 3. In **Le piste** segna che cosa provare: una persona, un ufficio, un fornitore, un ex collega, un documento o un’ipotesi vostra. Dopo averci provato scegli **Com’è andata?** e indica se è fatta, se aspetti una risposta o se ti hanno mandato da qualcun altro. In questo caso la nuova pista resta collegata a quella che l’ha suggerita.
 4. **Per te oggi** ricorda gli incontri vicini, le risposte che aspetti da giorni e le scelte da fare. **Ultime novità** mostra che cosa hanno cambiato i colleghi.
 
@@ -63,7 +66,7 @@ Una nota con **La vedo solo io** resta tua. Tutto il resto è del gruppo, compre
 
 ## Il documento
 
-**Documento** è il risultato della Discovery: una pagina sola, che si legge dal primo giorno. Ogni cosa da capire è una parte, nell’ordine scelto in **Il quadro**.
+**Documento** è il risultato della Discovery: una pagina sola, che si legge dal primo giorno. Ogni cosa da capire è una parte, nell’ordine scelto in **Che cosa volete capire**.
 
 1. Il testo è lo stesso di **Quello che sappiamo**: lo scrivi nel documento o nella scheda dell’argomento. Sotto, in **Da dove viene**, indichi le fonti. Il documento le cita con l’area e la data, ad esempio «Sinistri, 18 novembre», mai con il nome delle persone. L’area si scrive nell’incontro o nella fonte.
 2. Un’ipotesi ancora aperta fra le piste compare con la scritta **Ipotesi, da confermare**.

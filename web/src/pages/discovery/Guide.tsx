@@ -107,6 +107,11 @@ export function Guide({
     write(value);
     box.current?.focus();
   };
+  // Una domanda pronta parte da sola quando il consenso c'è già.
+  const quick = (value: string) => {
+    fill(value);
+    if (consent) ask.mutate(value);
+  };
   const save = (value: string) => {
     close();
     note(value);
@@ -123,7 +128,7 @@ export function Guide({
         )}
       </div>
       {!id && (
-        <GuideStart d={d} scope={scope} change={setScope} consent={consent} allow={allow} fill={fill} open={open} />
+        <GuideStart d={d} scope={scope} change={setScope} consent={consent} allow={allow} fill={quick} open={open} />
       )}
       {id && talk.isPending && <Loading />}
       {id && <ErrorNote error={talk.error} />}

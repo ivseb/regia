@@ -4,14 +4,10 @@ import { AskAi } from "./AskAi";
 import { isPaused, isWorking, useFailure } from "./assistant";
 import type { Desk } from "./model";
 import { useSaveEntry } from "./notebook";
-import { useP } from "./picture";
-import { PictureConflicts } from "./PictureConflicts";
-import { PictureGaps } from "./PictureGaps";
-import { PictureInsights } from "./PictureInsights";
-import { PictureKnown } from "./PictureKnown";
+import { hasPicture, useP } from "./picture";
+import { PictureBoard } from "./PictureBoard";
+import { PictureHead } from "./PictureHead";
 import { SaveError } from "./SaveError";
-
-export const hasPicture = (d: Desk) => !!d.view.picture.built;
 
 /** A che punto è il quadro, e il comando per scriverlo o aggiornarlo. */
 function Status({ d }: { d: Desk }) {
@@ -71,35 +67,15 @@ function Status({ d }: { d: Desk }) {
   );
 }
 
-/** Il quadro: tutto il materiale guardato insieme, in una pagina che si legge dall'alto. */
+/** Il quadro: tre righe per capire, quattro numeri per sapere che cosa fare, una cosa alla volta. */
 export function PicturePanel({ d }: { d: Desk }) {
-  const t = useP();
-  const { picture: p } = d.view;
   return (
     <>
       <Status d={d} />
       {hasPicture(d) && (
-        <div className="ds-stack dn-page" data-testid="discovery-picture">
-          {p.brief && (
-            <section className="ds-stack dn-tight">
-              <h2>{t("brief")}</h2>
-              <p className="dn-brief">{p.brief}</p>
-            </section>
-          )}
-          {!!p.changes.length && (
-            <section className="ds-inset ds-stack dn-tight">
-              <h3>{t("changes")}</h3>
-              <ul>
-                {p.changes.map((x) => (
-                  <li key={x}>{x}</li>
-                ))}
-              </ul>
-            </section>
-          )}
-          <PictureConflicts d={d} />
-          <PictureInsights d={d} />
-          <PictureGaps d={d} />
-          <PictureKnown d={d} />
+        <div className="ds-stack" data-testid="discovery-picture">
+          <PictureHead d={d} />
+          <PictureBoard d={d} />
         </div>
       )}
     </>

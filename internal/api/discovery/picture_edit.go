@@ -22,7 +22,11 @@ type pictureChoice struct {
 	Side  *int     `json:"side"`
 }
 
-const maxPictureChoice = 30
+const (
+	maxPictureChoice = 30
+	// maxPictureMessage è quanto può essere lungo il messaggio con tutte le domande per una persona.
+	maxPictureMessage = 4000
+)
 
 // editPicture chiede il quadro o decide su una sua voce; handled dice se l'azione era una di queste.
 func (s *Server) editPicture(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryRequest, result *editResult) (handled, saved bool, err error) {
@@ -148,16 +152,18 @@ func decidePicture(tx pgx.Tx, e *discoveryEnv, id string, items []dsc.PictureIte
 	return dsc.SetPictureMark(e.ctx, tx, id, "done", x)
 }
 
-// askAboutPicture segna che si aspetta una risposta: nasce una pista in attesa, che ricorda a chi e che cosa si è chiesto.
+// askAboutPicture segna che si aspetta una risposta. Più domande alla stessa persona partono in un messaggio solo: nasce
+// una pista in attesa sola, che ricorda a chi e che cosa si è chiesto.
 func askAboutPicture(tx pgx.Tx, e *discoveryEnv, id string, items []dsc.PictureItem, c pictureChoice) error {
-	x := items[0]
-	if x.Kind == "known" || x.Mark == "asked" || x.Mark == "done" {
-		return engine.ErrConflict
-	}
-	if !dsc.Valid(c.Who, 240) || !dsc.Valid(c.Text, 2000) {
+	if !dsc.Valid(c.Who, 240) || !dsc.Valid(c.Text, maxPictureMessage) {
 		return engine.InvalidValue("who", "Indica a chi chiedere e la domanda.")
 	}
-	topic, _, err := pictureTopic(tx, e, id, x)
+	for _, x := range items {
+		if x.Kind == "known" || x.Mark == "asked" || x.Mark == "done" {
+			return engine.ErrConflict
+		}
+	}
+	topic, _, err := pictureTopic(tx, e, id, items[0])
 	if err != nil {
 		return err
 	}
@@ -168,8 +174,16 @@ func askAboutPicture(tx pgx.Tx, e *discoveryEnv, id string, items []dsc.PictureI
 	if err != nil {
 		return err
 	}
-	x.Who, x.Ask = c.Who, c.Text
-	return dsc.SetPictureMark(e.ctx, tx, id, "asked", x)
+	for _, x := range items {
+		x.Who = c.Who
+		if len(items) == 1 {
+			x.Ask = c.Text
+		}
+		if err := dsc.SetPictureMark(e.ctx, tx, id, "asked", x); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // usePicture porta fatti e deduzioni nel documento, ognuno sotto il suo argomento e con le sue fonti. Una deduzione

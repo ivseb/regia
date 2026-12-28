@@ -28,10 +28,11 @@ import {
 import { useN } from "./notebook";
 import { seedNote } from "./NoteForm";
 import { NowPage } from "./NowPage";
-import { hasPicture } from "./PicturePanel";
+import { hasPicture, workPage } from "./picture";
 import { RequestPage } from "./RequestPage";
 import { SourcePage } from "./SourcePage";
 import { TopicPage } from "./TopicPage";
+import { WorkBelow } from "./Work";
 
 /** Segna la Discovery come letta quando resta aperta sullo schermo. */
 function useSeen(id: string, tenant: string, rev: number) {
@@ -73,11 +74,17 @@ function NotebookPage({ d, page, item, noteKey }: { d: Desk; page: Page; item?: 
   const t = useN();
   const tr = useDoc();
   if (page === "people") return <People d={d} />;
-  if (page === "document") return <DocumentPage d={d} item={item} />;
+  const written = (
+    <div className="ds-stack">
+      <DocumentPage d={d} item={page === "document" ? item : undefined} />
+      {hasPicture(d) && <WorkBelow key={noteKey} d={d} noteKey={noteKey} />}
+    </div>
+  );
+  if (page === "document") return written;
   if (page === "requests") {
     const entry = d.view.records.find((r) => r.id === item);
     if (entry) return <RequestPage key={entry.id} d={d} entry={entry} />;
-    if (!item) return <DocumentPage d={d} />;
+    if (!item) return written;
   } else if (page === "sources") {
     const source = d.view.sources.find((s) => s.id === item);
     if (source) return <SourcePage key={source.id} d={d} source={source} />;
@@ -97,9 +104,9 @@ function NotebookPage({ d, page, item, noteKey }: { d: Desk; page: Page; item?: 
   );
 }
 
-function Tabs({ page, d, label }: { page: Page; d: Desk; label: string }) {
+function Tabs({ page, item, d, label }: { page: Page; item?: string; d: Desk; label: string }) {
   const t = useN();
-  const current = page === "requests" ? "document" : page;
+  const current = page === "requests" ? "document" : page === "home" && item ? workPage(d) : page;
   const tabs = ["home", "sources", "document"] as const;
   return (
     <nav className="ds-tabs" aria-label={label}>
@@ -170,7 +177,7 @@ export function Workspace({ tenant, member, id, page, item }: Session & { id: st
   function writeNote(text = "") {
     if (text) seedNote(d, text);
     renewNote(noteKey + 1);
-    open("home");
+    open(workPage(d));
     requestAnimationFrame(() => document.getElementById("discovery-note")?.focus());
   }
   const h = v.space;
@@ -255,7 +262,7 @@ export function Workspace({ tenant, member, id, page, item }: Session & { id: st
           />,
           panel.host,
         )}
-      <Tabs page={page} d={d} label={t("name")} />
+      <Tabs page={page} item={item} d={d} label={t("name")} />
       {msg && (
         <span className="ds-ok ds-fit" role="status">
           {msg}

@@ -1,6 +1,6 @@
 # Discovery
 
-*Chapter 13 · For anyone who needs to work out what to ask for, alone or in a group*
+_Chapter 13 · For anyone who needs to work out what to ask for, alone or in a group_
 
 [![Watch the Discovery walkthrough](../video/13-discovery.en.jpg)](../video/13-discovery.en.mp4)
 
@@ -22,19 +22,22 @@ A discovery opens on **The picture**. The first time it suggests starting from w
 
 If AI is on, select **Build the picture**. Regia reads the shared texts, looks at them all together and writes a single page. With a lot of material it takes a few minutes: you can do something else meanwhile, or close the page.
 
-1. **In short** says in a few lines what you want to achieve and how far you have got.
-2. **Where you disagree** puts the different versions side by side. Select **Write the decision** once you have chosen: it goes into the document. If an answer is missing, use **Ask someone**.
-3. **What I conclude from it** holds what nobody said but the clues suggest. For example, a bridge between two systems that is needed and nobody mentioned. Open the clues, read what would disprove it, then select **Makes sense** or **No**. A discarded conclusion does not come back.
-4. **What is missing and who to ask** lists the open questions. **Ask someone** prepares the question to paste into an email or a chat, and Regia keeps it among the leads waiting for an answer.
-5. **What we know** groups the facts by topic. Use **Correct** to write the right text and **Add to the document** to bring a topic into the document.
+Three lines at the top say **The problem**, **What is asked** and **What is in the way**. Below there are four numbers: select one and you see only those things, one at a time. When you close one the number goes down and the next opens; closed ones stay under **Done**.
+
+1. **To decide**: things the material tells in different ways. Choose the right one and select **Save the decision**: it goes into the document.
+2. **To confirm**: what nobody said but the clues suggest. For example, a bridge between two systems that is needed and nobody mentioned. Read the clues and what would disprove it, then select **It’s right** or **It’s not so**. A discarded conclusion does not come back; a confirmed one moves to **Already known**.
+3. **To ask**: the open questions, gathered by person. For each person there is a single message already written: adjust it, select **Copy and mark as asked** and paste it into an email or a chat. **Not needed** removes a question. When the answer comes, write it in a note and update the picture.
+4. **Already known**: the facts, by topic. Use **Correct** to write the right text and **Add to the document** to bring the topic into the document.
+
+If you cannot decide or confirm, select **I don’t know, I’ll ask**: Regia prepares the question and keeps it among the leads waiting for an answer.
 
 Under every sentence there is the name of its source: one click shows the exact words, and from there you open the text. Personal notes never enter the picture.
 
-When new material arrives, select **Update the picture**. Corrections, decisions and discarded entries stay, and the top of the page says what changed. If **Read new material automatically** is on, the picture updates by itself.
+When new material arrives, select **Update the picture**. Corrections, decisions and discarded entries stay, the top of the page says what changed and entries that were not there before are marked **New**. If **Read new material automatically** is on, the picture updates by itself.
 
 ### Topics, leads and notes
 
-Without AI the work is done here by hand; once there is a picture, this part opens at the bottom of the page. Write a note at the top at any time: text is enough and the first line becomes the title.
+Without AI the work is done by hand on the first page; once there is a picture, this part sits at the bottom of **Document**. **Write a note**, at the top, works from every page: text is enough and the first line becomes the title.
 
 1. Under **What you want to understand** write the questions you need to answer, one at a time. For example, “Who decides what is urgent?”. Use **Change the order** to put the important ones first.
 2. Open a question to write **What we know** and say how far you have got.
@@ -55,7 +58,7 @@ A note marked as visible only to you stays yours. Everything else belongs to the
 
 ## The document
 
-**Document** is the outcome of the discovery: a single page you can read from day one. Each thing you want to understand is a part, in the order chosen under **The picture**.
+**Document** is the outcome of the discovery: a single page you can read from day one. Each thing you want to understand is a part, in the order chosen under **What you want to understand**.
 
 1. The text is the same as **What we know**: write it in the document or on the topic page. Use **Where it comes from** to choose the sources. The document names them by area and date, for example “Claims, 18 November”, never by person. Set the area on the meeting or source.
 2. A lead that is still an open hypothesis appears as **Hypothesis, to be confirmed**.

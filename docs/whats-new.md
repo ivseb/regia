@@ -2,6 +2,12 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 28 dicembre 2026 · Il quadro di una Discovery si capisce a colpo d'occhio
+
+**Il quadro** non è più una pagina lunga da scorrere. In cima tre righe dicono il problema, che cosa si chiede e che cosa blocca. Sotto, quattro numeri dicono quante cose sono da decidere, da confermare e da chiedere, e quante ne sapete già: ne premi uno e le guardi una alla volta.
+
+Le domande sono raccolte per persona, con un messaggio già scritto da copiare. Argomenti, piste e note stanno in **Documento**. Le scelte già fatte restano dove le avevi lasciate. Leggi [Discovery](guide/13-discovery.md).
+
 ## 28 dicembre 2026 · Una Discovery comincia da un racconto, non da un titolo
 
 Nella pagina iniziale di **Discovery** c'è una domanda sola: **Da dove partiamo?** Racconti che cosa non va come lo diresti a un collega, aggiungi subito i file che hai già e premi **Comincia**. Puoi partire anche dai soli file.

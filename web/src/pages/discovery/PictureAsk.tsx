@@ -6,22 +6,30 @@ import { pictureChange, useP } from "./picture";
 import { SaveError } from "./SaveError";
 
 /** Chiedere a una persona: la domanda si copia per mandarla, e Regia ricorda che si aspetta la risposta. */
-export function PictureAsk({ d, item, close }: { d: Desk; item: PictureItem; close: () => void }) {
+export function PictureAsk({
+  d,
+  item,
+  close,
+  asked,
+}: {
+  d: Desk;
+  item: PictureItem;
+  close: () => void;
+  asked: (said: string) => void;
+}) {
   const t = useP();
   const tr = useN();
-  const save = useSaveEntry(d);
+  const save = useSaveEntry(d, () => asked(t("copied")));
   const [who, setWho] = useState(item.who ?? "");
   const [text, setText] = useState(item.ask || item.text);
   return (
     <form
-      className="ds-inset ds-stack"
+      className="ds-stack"
       onSubmit={(ev) => {
         ev.preventDefault();
         // La copia deve partire dal clic: dopo il salvataggio il browser non la permetterebbe più.
         void navigator.clipboard?.writeText(text.trim()).catch(() => undefined);
-        save.mutate(pictureChange("ask", { items: [item.id], who: who.trim(), text: text.trim() }), {
-          onSuccess: close,
-        });
+        save.mutate(pictureChange("ask", { items: [item.id], who: who.trim(), text: text.trim() }));
       }}
     >
       <label>
@@ -68,6 +76,7 @@ export function PictureAsked({ item }: { item: PictureItem }) {
         {t("asked", { who: item.who ?? "" })}
       </span>
       {item.ask && item.ask !== item.text && <small>«{item.ask}»</small>}
+      <small>{t("askedNext")}</small>
     </div>
   );
 }

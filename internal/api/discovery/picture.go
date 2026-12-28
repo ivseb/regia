@@ -182,6 +182,7 @@ func (r *pictureRun) gather(tx pgx.Tx) error {
 	if err != nil {
 		return err
 	}
+	r.in.Reader = before.Name
 	for _, x := range before.Items {
 		r.in.Before = append(r.in.Before, dai.PictureBefore{ID: x.ID, Kind: x.Kind, Text: x.Text, Settled: settledMark(x)})
 	}
@@ -319,7 +320,7 @@ func (r *pictureRun) save(tx pgx.Tx, found dai.Picture) error {
 	if _, err := e.writable(tx, id, false); err != nil {
 		return err
 	}
-	c := dsc.PictureContent{Brief: found.Brief, Changes: found.Changes, Skipped: r.skipped}
+	c := dsc.PictureContent{Problem: found.Problem, Asked: found.Asked, Blocks: found.Blocks, Changes: found.Changes, Skipped: r.skipped}
 	if c.Skipped == nil {
 		c.Skipped = []string{}
 	}
@@ -331,7 +332,7 @@ func (r *pictureRun) save(tx pgx.Tx, found dai.Picture) error {
 			item.Parts = append(item.Parts, dsc.PicturePart{Text: p.Text, Who: p.Who, Cites: r.cites(p.Refs)})
 		}
 		if item.ID == "" || used[item.ID] {
-			item.ID = db.NewID()
+			item.ID, item.New = db.NewID(), len(r.in.Before) > 0
 		}
 		used[item.ID] = true
 		c.Items = append(c.Items, item)

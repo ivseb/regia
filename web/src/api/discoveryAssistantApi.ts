@@ -129,6 +129,8 @@ export type PictureItem = {
   who?: string;
   cites: PictureCite[];
   parts: PicturePart[];
+  /** Non c'era nel quadro di prima. */
+  new?: boolean;
   mark?: "kept" | "fixed" | "asked" | "done" | "dropped";
   marked_by?: string;
   marked_at?: string;
@@ -142,7 +144,11 @@ export type Picture = {
   /** Quante fonti comuni sono arrivate o cambiate dopo. */
   news: number;
   rev: number;
-  brief: string;
+  /** Le tre righe in cima; un quadro scritto prima che esistessero ha solo il riassunto. */
+  problem?: string;
+  asked?: string;
+  blocks?: string;
+  brief?: string;
   changes: string[];
   items: PictureItem[];
   skipped: string[];

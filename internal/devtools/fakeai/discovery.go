@@ -82,7 +82,9 @@ type (
 		Clues    []row    `json:"clues,omitempty"`
 	}
 	pictureReply struct {
-		Brief     string       `json:"brief"`
+		Problem   string       `json:"problem"`
+		Asked     string       `json:"asked"`
+		Blocks    string       `json:"blocks"`
 		Changes   []string     `json:"changes"`
 		Known     []pictureRow `json:"known"`
 		Conflicts []pictureRow `json:"conflicts"`
@@ -165,7 +167,7 @@ func discoverySummary(content string) string {
 		if t, ok := strings.CutPrefix(line, "titolo: "); ok {
 			title = t
 		}
-		if t, ok := strings.CutPrefix(line, "In breve: "); ok {
+		if t, ok := strings.CutPrefix(line, "Che cosa blocca: "); ok {
 			brief = t
 		}
 	}
@@ -236,7 +238,8 @@ func discoveryPicture(text string) Step {
 		old[kind] = old[kind][1:]
 		return code
 	}
-	reply := pictureReply{Brief: "Si lavora ancora a mano e non c’è accordo su quando partire.", Changes: []string{"È arrivato materiale nuovo."}}
+	reply := pictureReply{Problem: "Si lavora ancora a mano.", Asked: "Un’app per seguire le pratiche.", Blocks: "Non c’è accordo su quando partire.",
+		Changes: []string{"È arrivato materiale nuovo."}}
 	var sides, clues []row
 	for _, m := range pictureLine.FindAllStringSubmatch(text, -1) {
 		refs := []string{m[1]}

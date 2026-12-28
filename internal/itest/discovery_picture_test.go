@@ -70,6 +70,9 @@ func TestDiscoveryPictureChoicesSurviveAnUpdate(t *testing.T) {
 	if len(known) != 2 || len(conflict) != 1 || len(insight) != 1 || len(gap) != 1 || p["read"] != 1.0 || p["news"] != 0.0 {
 		t.Fatal(p)
 	}
+	if p["problem"] == nil || p["asked"] == nil || p["blocks"] == nil || known[0]["new"] != nil {
+		t.Fatal("mancano le tre righe in cima, o è nuova una voce del primo quadro", p)
+	}
 	cite := known[0]["cites"].([]any)[0].(map[string]any)
 	if cite["quote"] != "Ogni pratica passa da quattro uffici" {
 		t.Fatal(cite)
@@ -118,7 +121,7 @@ func TestDiscoveryPictureChoicesSurviveAnUpdate(t *testing.T) {
 		t.Fatal(last)
 	}
 	known = ofKind(p, "known")
-	if len(known) != 3 || known[0]["text"] != "Ogni pratica passa da tre uffici" || known[0]["mark"] != "done" || known[2]["mark"] != nil {
+	if len(known) != 3 || known[0]["text"] != "Ogni pratica passa da tre uffici" || known[0]["mark"] != "done" || known[2]["mark"] != nil || known[2]["new"] != true || known[1]["new"] != nil {
 		t.Fatal(known)
 	}
 	if x := ofKind(p, "gap"); len(x) != 1 || x[0]["mark"] != "asked" || x[0]["who"] != "Il centralino" || x[0]["id"] != gap[0]["id"] {
@@ -137,6 +140,27 @@ func TestDiscoveryPictureChoicesSurviveAnUpdate(t *testing.T) {
 	e.onPicture(e.editor, "picture_mark", map[string]any{"items": ids(insight[0]), "mark": ""}, 409)
 }
 
+// Più domande alla stessa persona partono in un messaggio solo: una pista in attesa, e ogni domanda resta segnata.
+func TestDiscoveryPictureAsksOnePersonOnce(t *testing.T) {
+	e := newPictureEnv(t, "dpica1")
+	p := e.waitPicture("done", 1)
+	gap, insight, known := ofKind(p, "gap"), ofKind(p, "insight"), ofKind(p, "known")
+	text := "Ciao Marta,\n- Chi risponde il sabato sera?\n- Esiste già un passaggio che fa questo?"
+	e.onPicture(e.editor, "picture_ask", map[string]any{"items": ids(gap[0], known[0]), "who": "Marta", "text": text}, 409)
+	e.onPicture(e.editor, "picture_ask", map[string]any{"items": ids(gap[0], insight[0]), "who": "Marta", "text": text}, 200)
+	leads := e.list(e.owner, "leads")
+	if l := leads[0].(map[string]any); len(leads) != 1 || l["title"] != "Marta" || l["note"] != text || l["state"] != "waiting" {
+		t.Fatal(leads)
+	}
+	p = e.picture(e.owner)
+	for _, x := range append(ofKind(p, "gap"), ofKind(p, "insight")...) {
+		if x["mark"] != "asked" || x["who"] != "Marta" || x["ask"] == text {
+			t.Fatal(x)
+		}
+	}
+	e.onPicture(e.editor, "picture_ask", map[string]any{"items": ids(gap[0]), "who": "Marta", "text": text}, 409)
+}
+
 // Il quadro poggia solo su fonti comuni: se una torna personale, le sue parole spariscono per tutti.
 func TestDiscoveryPictureForgetsAPrivateSource(t *testing.T) {
 	e := newPictureEnv(t, "dpicp")
@@ -145,7 +169,7 @@ func TestDiscoveryPictureForgetsAPrivateSource(t *testing.T) {
 	e.send(e.owner, 1, "source_visibility", map[string]any{"id": source["id"], "version": source["version"], "private": true}, 200)
 	for _, u := range []*user{e.owner, e.editor, e.reader} {
 		p := e.picture(u)
-		if p["gone"] != true || p["brief"] != "" || len(p["items"].([]any)) != 0 {
+		if p["gone"] != true || p["problem"] != nil || p["blocks"] != nil || len(p["items"].([]any)) != 0 {
 			t.Fatal(p)
 		}
 	}
@@ -180,7 +204,7 @@ func TestAssistantReadsOwnDiscoveries(t *testing.T) {
 		return list[len(list)-1].(map[string]any)
 	}
 	got := ask(e.reader)
-	if !strings.Contains(got["text"].(string), "non c’è accordo su quando partire") {
+	if !strings.Contains(got["text"].(string), "on c’è accordo su quando partire") {
 		t.Fatal(got)
 	}
 	if refs := got["refs"].([]any); len(refs) != 1 || refs[0].(map[string]any)["type"] != "discovery" || !strings.HasSuffix(e.url, refs[0].(map[string]any)["id"].(string)) {

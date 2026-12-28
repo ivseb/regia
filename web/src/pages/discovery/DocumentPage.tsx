@@ -6,6 +6,7 @@ import { DocumentTopic } from "./DocumentTopic";
 import { useDoc } from "./documentText";
 import type { Desk } from "./model";
 import { useN, useSaveEntry } from "./notebook";
+import { hasPicture, useP } from "./picture";
 import { SaveError } from "./SaveError";
 import { documentRows, draftFrom, type Row } from "./today";
 
@@ -70,6 +71,7 @@ function Requests({ d }: { d: Desk }) {
 export function DocumentPage({ d, item }: { d: Desk; item?: string }) {
   const t = useDoc();
   const tr = useN();
+  const p = useP();
   const save = useSaveEntry(d);
   const [chosen, choose] = useState<string[]>();
   const { topics, needs, space } = d.view;
@@ -81,7 +83,7 @@ export function DocumentPage({ d, item }: { d: Desk; item?: string }) {
   if (!rows.length)
     return (
       <div className="ds-stack">
-        <p>{t("start")}</p>
+        <p>{hasPicture(d) ? p("documentEmpty") : t("start")}</p>
         {d.edit && (
           <button type="button" className="btn ds-fit" onClick={() => d.go("home")}>
             {tr("back.home")}

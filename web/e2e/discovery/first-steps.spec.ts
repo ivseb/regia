@@ -76,13 +76,11 @@ test("Discovery · dal problema ai file letti, senza configurare niente @readabi
   await desk(page).getByRole("button", { name: "Il quadro", exact: true }).click();
   await expect(desk(page).getByTestId("discovery-quick")).toHaveCount(0);
   await desk(page).getByRole("button", { name: "Fammi il quadro" }).click();
-  await expect(desk(page).getByTestId("discovery-picture")).toContainText("In breve", { timeout: 60000 });
-  // Sotto, le domande pronte aprono la chat.
-  await desk(page)
-    .getByTestId("discovery-quick")
-    .getByRole("button", { name: /Che cosa ne esce, in breve/ })
-    .click();
+  await expect(desk(page).getByTestId("discovery-picture")).toContainText("Che cosa blocca", { timeout: 60000 });
+  // Le domande pronte stanno nella chat.
+  await page.getByTestId("discovery-guide").click();
   const chat = page.getByTestId("discovery-chat");
+  await chat.getByRole("button", { name: /Che cosa ne esce, in breve/ }).click();
   await expect(chat.getByTestId("discovery-text")).toHaveCount(1);
   await expect(chat).toContainText("Che cosa ne esce, in breve?");
 });

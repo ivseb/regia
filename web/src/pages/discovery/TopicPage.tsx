@@ -9,6 +9,7 @@ import { LeadForm } from "./LeadForm";
 import { LeadItem } from "./LeadItem";
 import { NoteForm } from "./NoteForm";
 import { materialOf, topicChange, useN, useSaveEntry } from "./notebook";
+import { hasPicture, workPage } from "./picture";
 import { SaveError } from "./SaveError";
 import { SourceLine } from "./SourceLine";
 import { TidyPanel } from "./TidyPanel";
@@ -18,14 +19,14 @@ export function TopicPage({ d, topic }: { d: Desk; topic: Topic }) {
   const t = useN();
   const tr = useDoc();
   const save = useSaveEntry(d);
-  const remove = useSaveEntry(d, () => d.go("home"));
+  const remove = useSaveEntry(d, () => d.go(workPage(d)));
   const leads = d.view.leads.filter((l) => l.topic_id === topic.id);
   const linked = d.view.sources.filter((s) => s.kind !== "code" && materialOf(d, s.id).topic_id === topic.id);
   const states: TopicState[] = ["open", "undecided", "clear"];
   return (
     <div className="ds-stack dn-page">
-      <button type="button" className="ds-link ds-fit" onClick={() => d.go("home")}>
-        ← {t("back.home")}
+      <button type="button" className="ds-link ds-fit" onClick={() => d.go(workPage(d))}>
+        ← {hasPicture(d) ? tr("back") : t("back.home")}
       </button>
       <div className="ds-line dn-head">
         <h2>{topic.title}</h2>
