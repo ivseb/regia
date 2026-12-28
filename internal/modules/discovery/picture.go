@@ -203,6 +203,10 @@ func applyMarks(items, marks []PictureItem) []PictureItem {
 		if m.Kind == "known" && (m.Mark == "fixed" || m.Mark == "done") {
 			out[i].Text = m.Text
 		}
+		// Chi ha confermato una deduzione ha detto di sì a quella frase, non a come l'AI la riscrive dopo.
+		if m.Kind == "insight" && (m.Mark == "kept" || m.Mark == "done") {
+			out[i].Text, out[i].Why = m.Text, m.Why
+		}
 		// A chi si è chiesto, e che cosa, lo ha scritto una persona: il suggerimento dell'AI non lo sostituisce.
 		if m.Mark == "asked" {
 			out[i].Who, out[i].Ask = m.Who, m.Ask

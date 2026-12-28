@@ -22,3 +22,15 @@ func TestPictureTextReadsOldAndNewPictures(t *testing.T) {
 		t.Errorf("di troppo in:\n%s", text)
 	}
 }
+
+func TestConfirmedInsightKeepsItsWords(t *testing.T) {
+	items := []PictureItem{{ID: "a", Kind: "insight", Text: "Riscritta", Why: "Altro motivo"}, {ID: "b", Kind: "insight", Text: "Riscritta anche questa"}}
+	marks := []PictureItem{{ID: "a", Kind: "insight", Text: "Manca un servizio", Why: "Cambia i tempi", Mark: "kept"}, {ID: "b", Kind: "insight", Text: "Era diversa", Mark: "asked"}}
+	got := applyMarks(items, marks)
+	if got[0].Text != "Manca un servizio" || got[0].Why != "Cambia i tempi" || got[0].Mark != "kept" {
+		t.Errorf("la deduzione confermata ha cambiato parole: %+v", got[0])
+	}
+	if got[1].Text != "Riscritta anche questa" {
+		t.Errorf("una deduzione ancora aperta segue il quadro nuovo: %+v", got[1])
+	}
+}
