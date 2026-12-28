@@ -38,6 +38,8 @@ test("uscite cambiate: avviso nell'editor e proposta nell'anteprima", async ({ p
 
   // Nell'editor: senza modifiche nessun avviso; con un passaggio nuovo da Ritirata, l'avviso.
   await page.goto(`/processes/${key}`);
+  // Il salvataggio automatico può arrivare prima del clic su «Salva bozza» e spegnere il pulsante: qui si salva a mano.
+  await page.getByRole("checkbox", { name: "salvataggio automatico" }).uncheck();
   const nodo = page
     .getByRole("group", { name: "Diagramma delle fasi e dei passaggi" })
     .getByRole("button", { name: /^Ritirata/ });
