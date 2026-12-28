@@ -63,12 +63,12 @@ export function remedyTab(r: Remedy | undefined | null, _gateKey?: string): stri
 }
 
 // Il rimedio annunciato mentre la scheda giusta non è ancora disegnata: chi compare dopo lo raccoglie
-// (takeRemedy) entro pochi secondi.
+// (takeRemedy) entro 15 secondi, perché con una rete lenta la scheda ci mette un po’ ad arrivare.
 let pending: { r: Remedy; at: number } | null = null;
 
 /** Il rimedio in attesa di questo tipo, se annunciato da poco; lo consuma. */
 export function takeRemedy(kind: string): Remedy | null {
-  if (!pending || pending.r.kind !== kind || Date.now() - pending.at > 3000) return null;
+  if (!pending || pending.r.kind !== kind || Date.now() - pending.at > 15_000) return null;
   const r = pending.r;
   pending = null;
   return r;

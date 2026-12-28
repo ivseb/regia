@@ -118,6 +118,11 @@ test("manca lo sponsor: «Crea e invia» lo dice e porta ad assegnarlo", async (
     .fill("1000");
   await page.getByRole("button", { name: "Crea e invia in approvazione" }).click();
   await expect(page.getByRole("alert")).toContainText("manca «Sponsor»");
+  // Con una rete lenta i ruoli arrivano dopo qualche secondo: la sezione si apre lo stesso su quello da assegnare.
+  await page.route(`**/elements/${key}/roles`, async (route) => {
+    await new Promise((done) => setTimeout(done, 4000));
+    await route.continue();
+  });
   await page.getByTestId("assegna-ruolo").click();
   await expect(page).toHaveURL(new RegExp(`/e/${key}`));
   await expect(page.getByTestId("persone-e-ruoli").locator('[data-role="sponsor"]')).toBeVisible();
