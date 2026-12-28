@@ -1,6 +1,6 @@
 # L'organigramma e chi dà i pareri
 
-L'organigramma sta in **Configurazione → Organizzazione → Organigramma**. Lo legge ogni persona dell'organizzazione. Lo modifica chi amministra o chi è nominato **Gestore organizzazione** in **Persone → Responsabili**; chi gestisce i budget lo legge e basta. Chi guida un reparto trova il suo in **Le mie unità**, nel menu.
+L'organigramma sta in **Configurazione → Organizzazione → Organigramma**. Lo legge ogni persona dell'organizzazione. Lo modifica chi amministra o chi è nominato **Gestore organizzazione** in **Persone → Responsabili**; chi gestisce i budget lo legge e basta. Chi guida un reparto trova il suo in **Il mio reparto**, nel menu **Personale**: la scheda si apre da sola, con le persone, gli incarichi e i ruoli che può dare. Se ne guida più d'uno la voce è **I miei reparti**.
 
 L'organigramma dà anche dei permessi: chi guida un reparto ne modifica le richieste. Per questo il gestore può nominare gli altri ma non sé stesso, e chi vede il lavoro di un reparto lo decide solo chi amministra.
 

@@ -55,6 +55,30 @@ func (q *Queries) AssignableRoles(ctx context.Context, arg AssignableRolesParams
 	return items, nil
 }
 
+const ledUnitKinds = `-- name: LedUnitKinds :many
+select kind from org_units where manager_id = $1::uuid and not archived order by kind, id
+`
+
+func (q *Queries) LedUnitKinds(ctx context.Context, memberID string) ([]string, error) {
+	rows, err := q.db.Query(ctx, ledUnitKinds, memberID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var kind string
+		if err := rows.Scan(&kind); err != nil {
+			return nil, err
+		}
+		items = append(items, kind)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listForMember = `-- name: ListForMember :many
 select ra.id::text as id, r.id::text as role_id, r.name as role_name,
 	(case when ra.member_id is not null then 'member' when ra.group_id is not null then 'group' else 'unit' end)::text as holder_kind,
@@ -238,17 +262,6 @@ func (q *Queries) ListForUnit(ctx context.Context, arg ListForUnitParams) ([]Lis
 		return nil, err
 	}
 	return items, nil
-}
-
-const managesUnits = `-- name: ManagesUnits :one
-select exists (select from org_units where manager_id = $1::uuid and not archived)::boolean as managed
-`
-
-func (q *Queries) ManagesUnits(ctx context.Context, memberID string) (bool, error) {
-	row := q.db.QueryRow(ctx, managesUnits, memberID)
-	var managed bool
-	err := row.Scan(&managed)
-	return managed, err
 }
 
 const unitIsManaged = `-- name: UnitIsManaged :one

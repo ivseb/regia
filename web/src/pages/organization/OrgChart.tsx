@@ -10,6 +10,8 @@ import { UnitCard } from "./UnitCard";
 const OPEN_ALL_UNDER = 60;
 
 type Props = {
+  /** Il nome dell'elenco quando mostra solo una parte dell'organigramma. */
+  label?: string;
   layout: OrgLayout;
   total: number;
   areas: AdviceArea[];
@@ -86,7 +88,7 @@ export function OrgChart(props: Props) {
 
   if (layout.companies.length + layout.loose.length === 0) return null;
   return (
-    <section aria-label={t("organization.chart.title")} className="grid min-w-0 gap-8">
+    <section aria-label={props.label ?? t("organization.chart.title")} className="grid min-w-0 gap-8">
       {layout.companies.map((c) => (
         <div key={c.unit.id} className="grid min-w-0 gap-4">
           <div className="max-w-xl">{card(c.unit, true)}</div>
@@ -96,7 +98,7 @@ export function OrgChart(props: Props) {
       {layout.loose.length > 0 && (
         <div className="grid min-w-0 gap-3">
           {layout.companies.length > 0 && <h2 className="label m-0 text-muted">{t("organization.chart.loose")}</h2>}
-          {columns(layout.loose, t("organization.chart.loose"))}
+          {columns(layout.loose, props.label ?? t("organization.chart.loose"))}
         </div>
       )}
       {layout.suppliers > 0 && (

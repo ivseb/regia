@@ -88,7 +88,8 @@ func AssignableRoles(ctx context.Context, tx pgx.Tx, a engine.Actor, unitID stri
 	return out, nil
 }
 
-// ManagesUnits dice se la persona guida almeno un'unità non archiviata.
-func ManagesUnits(ctx context.Context, tx pgx.Tx, memberID string) (bool, error) {
-	return assignmentssql.New(tx).ManagesUnits(ctx, memberID)
+// LedUnitKinds dà il tipo di ogni unità non archiviata che la persona guida (reparto, team, programma…): una voce per
+// unità, vuoto se non ne guida nessuna.
+func LedUnitKinds(ctx context.Context, tx pgx.Tx, memberID string) ([]string, error) {
+	return assignmentssql.New(tx).LedUnitKinds(ctx, memberID)
 }

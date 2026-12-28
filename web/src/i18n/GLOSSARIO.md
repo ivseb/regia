@@ -27,6 +27,7 @@ Per chi traduce i testi (passo 2 di `replica/lingua.md`). L'italiano è la sorge
 | prescrizione                              | directive                        |                                                                                                                    |
 | programma                                 | programme                        | unità che riunisce il lavoro di più unità attorno a un obiettivo; non «area di lavoro»                             |
 | perimetro                                 | scope                            | il programma o l'unità che si sceglie in testata per restringere gli elenchi                                       |
+| Il mio reparto / I miei reparti           | My department / My departments   | le unità che la persona guida, anche divisioni o team; «Il mio programma» se guida solo programmi                  |
 | incarico                                  | assignment                       | un ruolo dato a una persona, a un gruppo o a un'unità, su organizzazione, unità o oggetto; non «permesso»          |
 | unità principale                          | primary unit                     | l'unità di cui una persona fa parte per prima; può arrivare dal reparto dell'IdP                                   |
 | team valutatore                           | reviewing team                   | l'unità dell'albero che dà le valutazioni di un tipo: valuta chi ne fa parte; non «gruppo»                         |

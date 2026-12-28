@@ -54,8 +54,22 @@ test("la finanza vede richieste, budget e progetti; non DevSecOps, board né con
     "/settings/calendars",
   ])
     assert.ok(!pages.includes(to), to);
-  // Guida un'unità: la sua pagina è lavoro suo.
-  assert.ok(pages.includes("/settings/organization"));
+  // Guida un'unità: la sua pagina è lavoro suo, l'organigramma intero no.
+  assert.ok(pages.includes("/my-units"));
+  assert.ok(!pages.includes("/settings/organization"));
+});
+
+test("chi guida un'unità legge «Il mio reparto», chi ne guida più d'una «I miei reparti», chi gestisce tutto l'organigramma nessuna delle due", () => {
+  const label = (more: object) =>
+    buildNav(me(["element.read"], more), {}, undefined, { areas: COMMON, all: false, path: "/todo" })
+      .flatMap((s) => s.items)
+      .find((i) => i.to === "/my-units")?.label;
+  assert.equal(label({ manages_units: true, led_unit_kinds: ["department"] }), "Il mio reparto");
+  assert.equal(label({ manages_units: true, led_unit_kinds: ["division", "team"] }), "I miei reparti");
+  assert.equal(label({ manages_units: true, led_unit_kinds: ["program"] }), "Il mio programma");
+  assert.equal(label({}), undefined);
+  const config = [{ area: "organization", all: true, objects: [] }];
+  assert.equal(label({ manages_units: true, led_unit_kinds: ["department"], config }), undefined);
 });
 
 test("ciò che non è nel menu si trova con «Mostra tutto il menu», cercando e aprendo l'indirizzo", () => {

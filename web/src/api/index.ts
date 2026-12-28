@@ -65,8 +65,10 @@ export type Me = {
     own_risks?: boolean;
     /** Referente di almeno un team: il menu gli lascia «Vulnerabilità», dove trova quelle del suo team. */
     leads_team?: boolean;
-    /** Guida almeno un'unità: vede «Organizzazione» per assegnare gli incarichi delegabili. */
+    /** Guida almeno un'unità: vede «Il mio reparto» per assegnare gli incarichi delegabili. */
     manages_units?: boolean;
+    /** Il tipo di ognuna delle unità che guida: ne segue il nome della voce di menu. */
+    led_unit_kinds?: string[];
     /** Società, divisioni e reparti in cui apre richieste chi non può farlo sull'intera organizzazione. */
     request_units?: { id: string; name: string }[];
     /** Unità da proporre quando si crea un elemento: quelle della persona e la società; manca senza divisioni o reparti. */

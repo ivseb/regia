@@ -330,6 +330,15 @@ const orgConfigRoute = createRoute({
     return <OrganizationPage {...orgConfigRoute.useSearch()} />;
   },
 });
+const MyUnitsPage = lazyRouteComponent(() => import("./pages/organization/MyUnitsPage"), "MyUnitsPage");
+const myUnitsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/my-units",
+  validateSearch: (s: Record<string, unknown>): { unit?: string } => ({ unit: searchText(s.unit) }),
+  component: function MyUnitsRoute() {
+    return <MyUnitsPage {...myUnitsRoute.useSearch()} />;
+  },
+});
 const Reorgs = lazyRouteComponent(() => import("./pages/organization/Reorgs"), "Reorgs");
 const reorgsRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -2303,6 +2312,7 @@ export const router = createRouter({
     financeRoute,
     budgetRoute,
     orgConfigRoute,
+    myUnitsRoute,
     reorgsRoute,
     calendarsRoute,
     criticalityConfigRoute,

@@ -8,14 +8,20 @@ export type OrgLayout = { companies: Branch[]; loose: Branch[]; suppliers: numbe
 /** I fornitori hanno la loro pagina: qui si contano soltanto. */
 export function layoutOf(items: OrgUnitNode[]): OrgLayout {
   const own = items.filter((u) => u.kind !== "supplier");
-  const branches = new Map(own.map((u) => [u.id, { unit: u, children: [] as Branch[] }]));
-  const roots: Branch[] = [];
-  for (const u of own) (branches.get(u.parent_id ?? "")?.children ?? roots).push(branches.get(u.id)!);
+  const roots = branchesOf(own);
   return {
     companies: roots.filter((b) => b.unit.kind === "company"),
     loose: roots.filter((b) => b.unit.kind !== "company"),
     suppliers: items.length - own.length,
   };
+}
+
+/** Le unità date, ognuna con sotto le sue; in cima quelle il cui padre non è nell'elenco. */
+export function branchesOf(items: OrgUnitNode[]): Branch[] {
+  const branches = new Map(items.map((u) => [u.id, { unit: u, children: [] as Branch[] }]));
+  const roots: Branch[] = [];
+  for (const u of items) (branches.get(u.parent_id ?? "")?.children ?? roots).push(branches.get(u.id)!);
+  return roots;
 }
 
 export const countBelow = (b: Branch): number => b.children.reduce((n, c) => n + 1 + countBelow(c), 0);

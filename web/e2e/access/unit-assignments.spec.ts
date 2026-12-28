@@ -79,15 +79,17 @@ test("a unit manager without administration finds their units and gives a delega
   const lead = items.find((m) => m.display_name === "Paolo Riva")!;
   const helper = items.find((m) => m.display_name !== "Paolo Riva" && m.id !== admin.me.active_tenant!.member_id)!;
   const name = uniq("Reparto liquidazioni");
-  await call(admin.req, "POST", "/api/v1/org/units", { name, kind: "department", manager_id: lead.id });
+  // Due reparti: l'organizzazione è condivisa fra le prove, così il nome della voce non dipende dalle altre.
+  for (const n of [name, uniq("Reparto perizie")])
+    await call(admin.req, "POST", "/api/v1/org/units", { name: n, kind: "department", manager_id: lead.id });
 
   await login(page, "lead");
   await page.goto("/requests");
   const nav = page.getByRole("navigation", { name: "Navigazione principale" });
-  await nav.getByRole("link", { name: "Le mie unità", exact: true }).click();
-  await expect(page).toHaveURL(/\/settings\/organization/);
+  await nav.getByRole("link", { name: "I miei reparti", exact: true }).click();
+  await expect(page).toHaveURL(/\/my-units/);
   await page.locator(`[data-unit="${name}"]`).click();
-  const chart = page.getByRole("region", { name, exact: true });
+  const chart = page.getByRole("article", { name, exact: true });
   await expect(chart.getByRole("button", { name: "Modifica" })).toHaveCount(0);
   const section = chart.getByRole("region", { name: "Incarichi" });
   await expect(section).toContainText("Puoi assegnare i ruoli delegabili");
@@ -151,7 +153,11 @@ test("an administrator assigns a role from the person's card, choosing the unit"
   await dialog.getByLabel("Motivo").fill("Segue gli incassi");
   await dialog.getByRole("button", { name: "Assegna", exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  const assigned = page.getByRole("listitem").filter({ hasText: name });
+  // Lo stesso incarico compare anche fra le consegne da passare: qui conta la riga che si gestisce.
+  const assigned = page
+    .getByRole("listitem")
+    .filter({ hasText: name })
+    .filter({ has: page.getByRole("link", { name: "Gestisci l’incarico nell’unità" }) });
   await expect(assigned).toContainText("Editor");
   // La scheda dice dove vale l'incarico, da dove arriva e dove si cambia.
   await expect(assigned).toContainText(`${name} e le sotto-unità`);

@@ -34,6 +34,11 @@ export default {
     one: "Si sposta anche {count} reparto che sta sotto.",
     other: "Si spostano anche i {count} reparti che stanno sotto.",
   },
+  "organization.mine.units": { one: "Il mio reparto", other: "I miei reparti" },
+  "organization.mine.programs": { one: "Il mio programma", other: "I miei programmi" },
+  "organization.mine.below": "Sotto a {name}",
+  "organization.mine.wholeChart": "Vedi tutto l'organigramma",
+  "organization.mine.none": "Non guidi nessun reparto. Chi guida che cosa si legge nell'organigramma.",
   "organization.advice.title": "Chi dà i pareri",
   "organization.advice.intro":
     "Alcune richieste hanno bisogno di un parere. Per ognuno scegli il reparto che lo dà. Finché è da assegnare la richiesta aspetta e Regia avvisa chi amministra.",

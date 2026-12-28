@@ -124,6 +124,12 @@ The video predates this page. People who follow requests, projects, releases or 
 
 Hours follow the rules of the hours report: everyone sees their own, team leads also see their team's, people in finance or administration see everyone's. Only people with access to rates see the cost of hours; the budget spent is visible to those who can read the project's budget.
 
+## Your department and the work you see
+
+- **My department** appears in the **Personal** menu for people who lead a department. It opens its card: who belongs to it, who has an assignment and the roles you can give. If you lead more than one, the entry is **My departments** and you choose which to open. A link at the top leads to the whole organization chart, read-only.
+- **Show work for**, in the header, narrows the lists to one programme or department. It offers only the ones that concern you: those you belong to, lead or have an assignment on. People who watch the whole company for work (Finance, PMO, risks and controls, auditors, administrators) find them all. If there is nothing to choose, it does not appear.
+- It is a filter: it does not change what you can open. Clear the choice and everything is back.
+
 ## You can configure this
 
 What you saw is **this example's configuration**. Every organisation adapts it, without programming:

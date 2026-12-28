@@ -58,5 +58,5 @@ where 'unit' = any(r.scopes) and not r.permissions && array['*', 'tenant.admin',
 and (sqlc.arg(acts_as_admin)::boolean or (r.delegable and sqlc.arg(unit_id)::uuid in (select managed_org_units(sqlc.narg(member_id)::uuid))))
 order by r.name;
 
--- name: ManagesUnits :one
-select exists (select from org_units where manager_id = sqlc.arg(member_id)::uuid and not archived)::boolean as managed;
+-- name: LedUnitKinds :many
+select kind from org_units where manager_id = sqlc.arg(member_id)::uuid and not archived order by kind, id;

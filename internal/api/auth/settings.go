@@ -127,9 +127,10 @@ func loadMemberResponsibilities(ctx context.Context, tx pgx.Tx, p *auth.Principa
 		}
 	}
 	if p.MemberID != "" && !p.Can(rbac.TenantAdmin) {
-		if active.ManagesUnits, err = assignments.ManagesUnits(ctx, tx, p.MemberID); err != nil {
+		if active.LedUnitKinds, err = assignments.LedUnitKinds(ctx, tx, p.MemberID); err != nil {
 			return err
 		}
+		active.ManagesUnits = len(active.LedUnitKinds) > 0
 	}
 	a := engine.Actor{MemberID: p.MemberID, Permissions: p.Permissions, Units: p.UnitPermissions}
 	if active.OwnerUnits, err = demand.OwnerUnitsOf(ctx, tx, p.MemberID); err != nil {

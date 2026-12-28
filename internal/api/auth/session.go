@@ -116,9 +116,11 @@ type activeTenant struct {
 	// LeadsTeam: la persona è referente di almeno un team. Il menu le lascia «Vulnerabilità» anche se non le
 	// legge tutte: lì trova quelle del suo team.
 	LeadsTeam bool `json:"leads_team"`
-	// ManagesUnits: la persona guida almeno un'unità. Il menu le dà «Organizzazione», dove assegna gli
+	// ManagesUnits: la persona guida almeno un'unità. Il menu le dà «Il mio reparto», dove assegna gli
 	// incarichi delegabili del suo sottoalbero.
 	ManagesUnits bool `json:"manages_units,omitempty"`
+	// LedUnitKinds: il tipo di ognuna delle unità che guida; il nome della voce di menu segue quante e quali sono.
+	LedUnitKinds []string `json:"led_unit_kinds,omitempty"`
 	// RequestUnits: dove apre richieste chi modifica solo per incarico su unità (demand/request_units.go).
 	RequestUnits []demand.RequestUnit `json:"request_units,omitempty"`
 	// OwnerUnits: le unità da proporre quando si crea un elemento; assente dove non ci sono divisioni o reparti.

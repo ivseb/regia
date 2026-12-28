@@ -3,6 +3,7 @@
 import type { Me } from "./api";
 import { createsRequests, readsWholeOrg, writesWholeOrg } from "./lib/orgReach";
 import { managesAny } from "./pages/configuration/ownersModel";
+import { ledUnitsLabel } from "./pages/organization/ledUnits";
 import { tr } from "./i18n/core";
 import { moduleOn, pathVisible } from "./modules";
 import { reads, seesRiskArea } from "./lib/reads";
@@ -382,9 +383,10 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
     { to: "/todo", label: tr("todo.nav.todo"), count: c.todo, more: c.todoMore, hot: true },
     { to: "/notifications", label: tr("todo.nav.activity"), count: c.activity },
     ...(c.home ? [{ to: "/charts", label: tr("charts.mine"), match: "/charts" }] : []),
-    // Chi guida un'unità ne assegna gli incarichi: è lavoro suo, non configurazione dell'organizzazione.
+    // Chi guida un'unità ne assegna gli incarichi: è lavoro suo, non configurazione dell'organizzazione. Chi gestisce
+    // l'organigramma intero lo trova in Configurazione.
     ...(me.active_tenant?.manages_units && !managesAny(me, "organization")
-      ? [{ to: "/settings/organization", label: tr("shell.nav.myUnits") }]
+      ? [{ to: "/my-units", label: tr(...ledUnitsLabel(me.active_tenant.led_unit_kinds ?? [])) }]
       : []),
     // Il referente di un team trova qui che cosa gli chiede la sicurezza e che cosa scade.
     ...(me.active_tenant?.leads_team ? [{ to: "/my-applications", label: tr("posture.m.title") }] : []),

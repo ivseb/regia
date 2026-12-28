@@ -75,6 +75,8 @@ export function UnitPeople({
       )}
     </li>
   );
+  // Chi non può aggiungere nessuno non ha niente da fare in un elenco vuoto.
+  if (!canEdit && list.data && items.length === 0) return null;
   return (
     <section className="grid gap-3" aria-label={t("budget.org.peopleOf", { name: unit.name })}>
       <h3 className="m-0 text-base font-semibold">{t("budget.org.people")}</h3>

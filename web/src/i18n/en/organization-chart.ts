@@ -34,6 +34,11 @@ export default {
     one: "{count} department below moves too.",
     other: "The {count} departments below move too.",
   },
+  "organization.mine.units": { one: "My department", other: "My departments" },
+  "organization.mine.programs": { one: "My programme", other: "My programmes" },
+  "organization.mine.below": "Under {name}",
+  "organization.mine.wholeChart": "See the whole organization chart",
+  "organization.mine.none": "You don't lead any department. The organization chart shows who leads what.",
   "organization.advice.title": "Who gives opinions",
   "organization.advice.intro":
     "Some requests need an opinion. For each one choose the department that gives it. While it is unassigned the request waits and Regia notifies the administrators.",
