@@ -588,6 +588,14 @@
   border-radius: 3px;
   padding: 1px 2px;
 }
+::highlight(discovery-quote) {
+  background-color: var(--sel);
+  color: var(--fg);
+}
+::highlight(discovery-focus) {
+  background-color: var(--accent);
+  color: var(--accent-fg, var(--bg));
+}
 .ds mark[data-focus] {
   outline: 2px solid var(--accent);
 }

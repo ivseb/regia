@@ -3,6 +3,7 @@ import type { PictureCite } from "../../api/discoveryAssistantApi";
 import type { Desk } from "./model";
 import { useP } from "./picture";
 import { useSourceTitle } from "./SourceLine";
+import { plain } from "./today";
 
 /** Da dove viene una frase: il nome della fonte, e con un clic le parole esatte. */
 export function PictureCites({ d, cites }: { d: Desk; cites: PictureCite[] }) {
@@ -35,7 +36,8 @@ export function PictureCites({ d, cites }: { d: Desk; cites: PictureCite[] }) {
         <div className="ds-inset ds-stack dn-tight" data-testid="picture-quote">
           {shown.quotes.map((c) => (
             <blockquote className="dn-quote" key={c.quote}>
-              «{c.quote.replace(/^\[[\d:.]+\]\s*/, "")}»{c.moment && <small>{t("moment", { at: c.moment })}</small>}
+              «{plain(c.quote.replace(/^\[[\d:.]+\]\s*/, ""))}»
+              {c.moment && <small>{t("moment", { at: c.moment })}</small>}
             </blockquote>
           ))}
           <button type="button" className="ds-link ds-fit" onClick={() => d.go("sources", shown.source.id)}>

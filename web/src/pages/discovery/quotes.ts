@@ -1,4 +1,5 @@
 import type { Suggestion } from "../../api/discoveryAssistantApi";
+import { plain } from "./today.ts";
 
 export type Piece = { text: string; quote?: string };
 
@@ -24,6 +25,14 @@ export function markQuotes(body: string, quotes: string[]): Piece[] {
   }
   if (at < body.length) out.push({ text: body.slice(at) });
   return out;
+}
+
+/** Dove sta una citazione nel testo già impaginato, dove i segni del Markdown e gli a capo non ci sono più. */
+export function findRendered(shown: string, quote: string): { from: number; to: number } | undefined {
+  const words = plain(quote).split(" ").filter(Boolean);
+  if (!words.length) return undefined;
+  const m = new RegExp(words.map(escape).join("\\s*")).exec(shown);
+  return m ? { from: m.index, to: m.index + m[0].length } : undefined;
 }
 
 /** Prima ciò che aspetta una decisione, poi ciò che è stato deciso; dentro, nell'ordine in cui è stato detto. */

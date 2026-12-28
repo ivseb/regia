@@ -119,6 +119,13 @@ func instant(t pgtype.Timestamptz) *time.Time {
 	return &t.Time
 }
 
+func timestamp(t *time.Time) pgtype.Timestamptz {
+	if t == nil {
+		return pgtype.Timestamptz{}
+	}
+	return pgtype.Timestamptz{Time: *t, Valid: true}
+}
+
 // LoadNotebook legge cose da capire, piste e dati delle fonti visibili alla persona.
 func LoadNotebook(ctx context.Context, tx pgx.Tx, id string) (Notebook, error) {
 	q := discoverysql.New(tx)
@@ -248,16 +255,13 @@ func SaveMaterial(ctx context.Context, tx pgx.Tx, id string, m Material) (bool, 
 	if err != nil {
 		return false, err
 	}
-	held := pgtype.Timestamptz{}
-	if m.HeldAt != nil {
-		held = pgtype.Timestamptz{Time: *m.HeldAt, Valid: true}
-	}
 	n, err := discoverysql.New(tx).SaveMaterial(ctx, discoverysql.SaveMaterialParams{DiscoveryID: id, SourceID: m.SourceID, TopicID: m.TopicID,
-		HeldAt: held, People: m.People, Area: m.Area, Questions: questions, Rev: rev})
+		HeldAt: timestamp(m.HeldAt), People: m.People, Area: m.Area, Questions: questions, Rev: rev})
 	return n == 1, err
 }
 
 // SaveMaterialFile collega alla fonte il file originale già salvato nell'archivio e, se c'è, l'incontro da cui viene.
+// Fuori da un incontro propone come data quella scritta nel nome del file.
 func SaveMaterialFile(ctx context.Context, tx pgx.Tx, id, source, meeting string, f MaterialFile) error {
 	sum, err := hex.DecodeString(f.SHA256)
 	if err != nil {
@@ -269,7 +273,11 @@ func SaveMaterialFile(ctx context.Context, tx pgx.Tx, id, source, meeting string
 			return err
 		}
 	}
-	return q.SaveMaterialFile(ctx, discoverysql.SaveMaterialFileParams{DiscoveryID: id, SourceID: source, MeetingID: meeting, FileName: f.Name,
+	var held *time.Time
+	if meeting == "" {
+		held = dateInName(f.Name, time.Now())
+	}
+	return q.SaveMaterialFile(ctx, discoverysql.SaveMaterialFileParams{DiscoveryID: id, SourceID: source, MeetingID: meeting, HeldAt: timestamp(held), FileName: f.Name,
 		FileMime: f.Mime, FileSize: f.Size, FileSha256: sum})
 }
 

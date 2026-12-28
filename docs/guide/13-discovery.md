@@ -60,6 +60,7 @@ Sopra l’elenco trovi **Carica un file**, **Prepara un incontro** e **Incolla u
 
 - **Un incontro** ha le persone, l’area, la data e le domande da fare, da spuntare mentre parlate. Le note si scrivono nella stessa pagina. Se la call è stata trascritta, carica lì il file `.vtt`: i minuti e chi parla restano nel testo, e la trascrizione prende la data dell’incontro.
 - **Un file** può essere Word, PDF, testo o trascrizione, fino a 16 MB. L’originale resta disponibile accanto al testo estratto. Le immagini e i PDF fatti di sole scansioni non diventano testo.
+  Se nel nome c’è una data, come «Verbale 5 maggio», Regia la usa per mettere il file al posto giusto nel tempo. Aprilo e premi **Cambia la data** o **Indica la data** per correggerla. Conta anche per l’AI, che così sa che cosa è venuto prima.
 - **Cerca** trova una parola in tutto il materiale che puoi leggere e apre il punto esatto. Puoi filtrare per tipo e per persona.
 
 Una nota con **La vedo solo io** resta tua. Tutto il resto è del gruppo, compreso chi verrà invitato dopo. In fondo a ciò che hai scritto trovi **Condividi con il gruppo**, **Rendi visibile solo a me** ed **Elimina**. Per divulgare solo una parte di un colloquio privato scrivi una nota separata.

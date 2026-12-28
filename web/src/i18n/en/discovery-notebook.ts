@@ -145,6 +145,12 @@ export default {
   "discovery.notebook.file.done": "{name}: uploaded",
   "discovery.notebook.file.duplicate": "{name}: already there",
   "discovery.notebook.file.original": "Download the original",
+  "discovery.notebook.when.added": "added by {name} on {when}",
+  "discovery.notebook.when.change": "Change the date",
+  "discovery.notebook.when.set": "Set the date",
+  "discovery.notebook.when.label": "What day it is from",
+  "discovery.notebook.when.hint":
+    "The date of the call or document. The AI uses it to tell what came first. If empty, the day it was added counts.",
   "discovery.notebook.kind.interview": "Meeting",
   "discovery.notebook.kind.note": "Note",
   "discovery.notebook.kind.document": "Document",

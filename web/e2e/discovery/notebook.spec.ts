@@ -127,6 +127,37 @@ test("Discovery · incontro con domande, note, trascrizione e ricerca @readabili
   await expect(desk(page).getByTestId("discovery-today")).toContainText("Domani alle");
 });
 
+test("Discovery · un file ha la sua data e si legge impaginato @readability", async ({ page }) => {
+  const { path } = await newNotebook(page);
+  await page.goto(path + "&view=sources");
+  await button(page, "Carica un file").click();
+  const text =
+    "# Appunti\n\n**Che cosa serve**\n- mandare le foto\n- **chi decide?** Fabio aspetta\n\n| Mese | Reclami |\n|---|---|\n| Luglio | 52 |\n";
+  await desk(page)
+    .getByLabel("Scegli i file")
+    .setInputFiles({ name: "Appunti 5 maggio 2025.md", mimeType: "text/markdown", buffer: Buffer.from(text) });
+  // Un file solo si apre subito, con la data presa dal nome.
+  await expect(desk(page)).toContainText("05/05/2025 · aggiunto da");
+  const body = desk(page).getByTestId("discovery-markdown");
+  await expect(body.getByRole("heading", { name: "Appunti" })).toBeVisible();
+  await expect(body.getByRole("listitem")).toHaveCount(2);
+  await expect(body.getByRole("cell", { name: "52" })).toBeVisible();
+  await expect(body).not.toContainText("**");
+  await button(page, "Cambia la data").click();
+  await desk(page).getByLabel("Di che giorno è").fill("2025-05-12");
+  await shot(page, "08-data-del-file");
+  await shot(page, "08-telefono", 375);
+  await button(page, "Salva").click();
+  await expect(desk(page)).toContainText("12/05/2025 · aggiunto da");
+  // Senza data vale il giorno in cui è stato aggiunto.
+  await button(page, "Cambia la data").click();
+  await desk(page).getByLabel("Di che giorno è").fill("");
+  await button(page, "Salva").click();
+  await expect(button(page, "Indica la data")).toBeVisible();
+  await expect(desk(page)).not.toContainText("aggiunto da");
+  await shot(page, "09-file");
+});
+
 test("Discovery · due persone insieme, note personali e sola lettura @readability", async ({ page, browser }) => {
   const { path, slug, send } = await newNotebook(page);
   const topic = await send("topic", {

@@ -5,6 +5,7 @@ import { useA, verdictChange } from "./assistant";
 import type { Desk } from "./model";
 import { useN, useSaveEntry } from "./notebook";
 import { SaveError } from "./SaveError";
+import { plain } from "./today";
 
 /** La scelta di aprire una cosa da capire nuova, col titolo proposto. */
 const FRESH = "new";
@@ -82,7 +83,7 @@ export function Finding({ d, item, show }: { d: Desk; item: Suggestion; show?: (
       {item.why && <p>{item.why}</p>}
       {item.quote && (
         <blockquote className="dn-quote">
-          {t("quoted", { text: item.quote })}{" "}
+          {t("quoted", { text: plain(item.quote) })}{" "}
           {show && (
             <button type="button" className="ds-link" onClick={() => show(item.quote)}>
               {item.moment ? t("finding.moment", { moment: item.moment.replace(/^00:0?/, "") }) : t("finding.inText")}

@@ -358,8 +358,8 @@ func (q *Queries) SaveMaterial(ctx context.Context, arg SaveMaterialParams) (int
 }
 
 const saveMaterialFile = `-- name: SaveMaterialFile :exec
-insert into discovery_materials(discovery_id,source_id,meeting_id,file_name,file_mime,file_size,file_sha256)
-values($1::uuid,$2::uuid,nullif($3::text,'')::uuid,$4::text,$5::text,$6::bigint,$7::bytea)
+insert into discovery_materials(discovery_id,source_id,meeting_id,held_at,file_name,file_mime,file_size,file_sha256)
+values($1::uuid,$2::uuid,nullif($3::text,'')::uuid,$4::timestamptz,$5::text,$6::text,$7::bigint,$8::bytea)
 on conflict(tenant_id,discovery_id,source_id) do update set file_name=excluded.file_name,file_mime=excluded.file_mime,file_size=excluded.file_size,
  file_sha256=excluded.file_sha256,rev=discovery_materials.rev+1
 `
@@ -368,6 +368,7 @@ type SaveMaterialFileParams struct {
 	DiscoveryID string
 	SourceID    string
 	MeetingID   string
+	HeldAt      pgtype.Timestamptz
 	FileName    string
 	FileMime    string
 	FileSize    int64
@@ -379,6 +380,7 @@ func (q *Queries) SaveMaterialFile(ctx context.Context, arg SaveMaterialFilePara
 		arg.DiscoveryID,
 		arg.SourceID,
 		arg.MeetingID,
+		arg.HeldAt,
 		arg.FileName,
 		arg.FileMime,
 		arg.FileSize,

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Lead, Material, Need, Topic } from "../src/api/discoveryNotebookApi.ts";
-import { markQuotes } from "../src/pages/discovery/quotes.ts";
+import { findRendered, markQuotes } from "../src/pages/discovery/quotes.ts";
 import {
   byState,
   childLeads,
@@ -210,4 +210,17 @@ test("sources with the same name are told apart by arrival order", () => {
     b: "un verbale, 5 gennaio (2)",
     c: "Finanza, 5 gennaio",
   });
+});
+
+test("frasi citate da un file Markdown: si ritrovano nel testo impaginato, senza segni e senza a capo", () => {
+  // Come si legge la pagina quando due voci di un elenco stanno una dopo l'altra.
+  const shown = "dubbiversioni vecchie: CHI LO DECIDE <- Fabio aspettasenza campo: Noemi sì";
+  const at = (quote: string) => {
+    const f = findRendered(shown, quote);
+    return f && shown.slice(f.from, f.to);
+  };
+  assert.equal(at("- **versioni vecchie: CHI LO DECIDE** <- Fabio"), "versioni vecchie: CHI LO DECIDE <- Fabio");
+  assert.equal(at("Fabio aspetta\n- senza campo"), "Fabio aspettasenza campo");
+  assert.equal(at("mai scritto"), undefined);
+  assert.equal(at(" ** "), undefined);
 });

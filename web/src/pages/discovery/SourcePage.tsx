@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ErrorNote, Loading } from "../../components/ui";
 import { discoveryNotebookApi, type SourceText } from "../../api/discoveryNotebookApi";
-import { fmtDateTime } from "../../i18n/format";
+import { fmtDate, fmtDateTime } from "../../i18n/format";
 import { lookupOf, useA } from "./assistant";
 import { AreaField } from "./AreaField";
 import { Findings, hasFindings } from "./Findings";
@@ -15,6 +15,7 @@ import { ReachPage } from "./ReachPage";
 import { SourceEditor } from "./SourceEditor";
 import { SourceFooter } from "./SourceFooter";
 import { sourceDate, useSourceTitle } from "./SourceLine";
+import { SourceWhen } from "./SourceWhen";
 import { noteTitle } from "./today";
 import { TopicSelect } from "./TopicSelect";
 
@@ -88,6 +89,8 @@ export function SourcePage({ d, source }: { d: Desk; source: Source }) {
   const topic = d.view.topics.find((x) => x.id === material.topic_id);
   const current = text.data?.sources[0];
   const lookup = lookupOf(d, source.id);
+  const happened = sourceDate(d, source);
+  const datable = (source.kind === "document" || source.kind === "minutes") && !meeting && canWrite(d, source);
   const written = source.kind === "note" || source.kind === "interview";
   return (
     <div className="ds-stack dn-page">
@@ -107,13 +110,18 @@ export function SourcePage({ d, source }: { d: Desk; source: Source }) {
                 ? material.held_at
                   ? fmtDateTime(material.held_at)
                   : t("meeting.noDate")
-                : t(`kind.${source.kind}`) + " · " + source.name + " · " + fmtDateTime(sourceDate(d, source)),
+                : t(`kind.${source.kind}`),
+              source.kind !== "interview" &&
+                (happened === source.at
+                  ? source.name + " · " + fmtDateTime(source.at)
+                  : fmtDate(happened) + " · " + t("when.added", { name: source.name, when: fmtDate(source.at) })),
               material.area,
               source.private && t("private"),
             ]
               .filter(Boolean)
               .join(" · ")}
           </small>
+          {datable && <SourceWhen key={material.rev} d={d} material={material} />}
           {topic && (
             <button type="button" className="ds-link" onClick={() => d.go("home", topic.id)}>
               {topic.title}

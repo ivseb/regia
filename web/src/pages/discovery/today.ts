@@ -112,7 +112,7 @@ export function noteTitle(text: string): string {
   return first.length > 90 ? first.slice(0, 89).trimEnd() + "…" : first;
 }
 /** Il testo senza i segni della formattazione Markdown, che in un elenco sono solo rumore. */
-const plain = (text: string) =>
+export const plain = (text: string) =>
   text
     .replace(/^\s*(#{1,6}|>|[-*+])\s+/gm, "")
     .replace(/\*\*|__|`/g, "")

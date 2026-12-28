@@ -193,6 +193,23 @@ func TestDiscoveryNotebookMaterial(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	// Fuori da un incontro la data la propone il nome del file, e chi l'ha caricato la corregge.
+	dated := e.file(e.editor, "Verbale 5 maggio 2025.txt", "Si decide a giugno", map[string]string{"kind": "document", "consent": "true"}, 201)
+	held := func() any {
+		for _, m := range e.list(e.reader, "materials") {
+			if m := m.(map[string]any); m["source_id"] == dated {
+				return m["held_at"]
+			}
+		}
+		return nil
+	}
+	if got, _ := held().(string); !strings.HasPrefix(got, "2025-05-05") {
+		t.Fatalf("data dal nome del file: %v", got)
+	}
+	e.entry(e.editor, "material", "material", map[string]any{"source_id": dated, "rev": 1, "held_at": "2025-05-12T12:00:00Z"}, 200)
+	if got, _ := held().(string); !strings.HasPrefix(got, "2025-05-12") {
+		t.Fatalf("data corretta a mano: %v", got)
+	}
 	private := e.file(e.owner, "riservato.txt", "Contratto segretissima clausola", map[string]string{"kind": "document", "private": "true"}, 201)
 	if got := e.reader.raw(e.url+"/files/"+call, 200); got != vtt {
 		t.Fatalf("originale diverso: %q", got)

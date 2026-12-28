@@ -53,8 +53,8 @@ on conflict(tenant_id,discovery_id,source_id) do update set topic_id=excluded.to
  area=excluded.area,questions=excluded.questions,rev=discovery_materials.rev+1 where discovery_materials.rev=sqlc.arg(rev)::int;
 
 -- name: SaveMaterialFile :exec
-insert into discovery_materials(discovery_id,source_id,meeting_id,file_name,file_mime,file_size,file_sha256)
-values(sqlc.arg(discovery_id)::uuid,sqlc.arg(source_id)::uuid,nullif(sqlc.arg(meeting_id)::text,'')::uuid,sqlc.arg(file_name)::text,sqlc.arg(file_mime)::text,sqlc.arg(file_size)::bigint,sqlc.arg(file_sha256)::bytea)
+insert into discovery_materials(discovery_id,source_id,meeting_id,held_at,file_name,file_mime,file_size,file_sha256)
+values(sqlc.arg(discovery_id)::uuid,sqlc.arg(source_id)::uuid,nullif(sqlc.arg(meeting_id)::text,'')::uuid,sqlc.narg(held_at)::timestamptz,sqlc.arg(file_name)::text,sqlc.arg(file_mime)::text,sqlc.arg(file_size)::bigint,sqlc.arg(file_sha256)::bytea)
 on conflict(tenant_id,discovery_id,source_id) do update set file_name=excluded.file_name,file_mime=excluded.file_mime,file_size=excluded.file_size,
  file_sha256=excluded.file_sha256,rev=discovery_materials.rev+1;
 

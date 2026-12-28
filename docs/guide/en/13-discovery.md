@@ -52,6 +52,7 @@ Above the list you find **Upload a file**, **Prepare a meeting** and **Paste a t
 
 - **A meeting** holds the people, the area, the date and the questions to ask, which you tick off as you talk. Write notes on the same page. If the call was transcribed, upload its `.vtt` file there: times and speakers are kept in the text, and the transcript takes the date of the meeting.
 - **A file** can be Word, PDF, text or a transcript, up to 16 MB. The original stays available next to the extracted text. Pictures and scanned PDFs are not turned into text.
+  If the name contains a date, such as “Minutes 5 May”, Regia uses it to place the file in time. Open the file and select **Change the date** or **Set the date** to correct it. The AI uses it too, to know what came first.
 - **Search** finds a word in all the material you can read and opens the exact place. You can filter by type and by person.
 
 A note marked as visible only to you stays yours. Everything else belongs to the group, including people invited later. At the bottom of what you wrote you can share it, make it visible only to you or delete it. Write a separate note if only part of a private conversation should be shared.

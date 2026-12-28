@@ -149,6 +149,12 @@ export default {
   "discovery.notebook.file.done": "{name}: caricato",
   "discovery.notebook.file.duplicate": "{name}: c’era già",
   "discovery.notebook.file.original": "Scarica l’originale",
+  "discovery.notebook.when.added": "aggiunto da {name} il {when}",
+  "discovery.notebook.when.change": "Cambia la data",
+  "discovery.notebook.when.set": "Indica la data",
+  "discovery.notebook.when.label": "Di che giorno è",
+  "discovery.notebook.when.hint":
+    "La data della call o del documento. L’AI la usa per capire che cosa è venuto prima. Vuota, vale il giorno in cui l’hai aggiunto.",
   "discovery.notebook.kind.interview": "Incontro",
   "discovery.notebook.kind.note": "Nota",
   "discovery.notebook.kind.document": "Documento",

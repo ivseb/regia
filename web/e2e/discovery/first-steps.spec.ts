@@ -54,7 +54,7 @@ test("Discovery · dal problema ai file letti, senza configurare niente @readabi
         "01-call_clienti.vtt",
         "WEBVTT\n\n00:01:05.000 --> 00:01:12.000\nMarta: I clienti chiamano tre volte al giorno.\n",
       ),
-      file("reclami-estate.txt", "I reclami di luglio parlano quasi tutti delle foto."),
+      file("reclami-estate.md", "I reclami di luglio parlano quasi tutti delle foto."),
     ]);
   // Il nome del file diventa un titolo leggibile e la trascrizione si riconosce da sola.
   await expect(desk(page).getByRole("button", { name: /^01 call clienti/ })).toContainText("Trascrizione");
@@ -71,6 +71,10 @@ test("Discovery · dal problema ai file letti, senza configurare niente @readabi
     .getByRole("button", { name: /reclami estate/ })
     .click();
   await expect(desk(page).getByTestId("discovery-finding")).toHaveCount(1);
+  // Anche in un file Markdown, già impaginato, la frase citata si ritrova evidenziata.
+  await desk(page).getByTestId("discovery-finding").getByRole("button", { name: "Leggi nel testo" }).click();
+  await expect(desk(page).getByTestId("discovery-markdown")).toContainText("parlano quasi tutti delle foto");
+  expect(await page.evaluate(() => CSS.highlights.get("discovery-focus")?.size)).toBe(1);
 
   // Il quadro mette insieme i due testi; chi ha già detto di sì non deve ripeterlo.
   await desk(page).getByRole("button", { name: "Il quadro", exact: true }).click();

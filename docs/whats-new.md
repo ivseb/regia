@@ -6,7 +6,9 @@ Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida 
 
 **Il quadro** non è più una pagina lunga da scorrere. In cima tre righe dicono il problema, che cosa si chiede e che cosa blocca. Sotto, quattro numeri dicono quante cose sono da decidere, da confermare e da chiedere, e quante ne sapete già: ne premi uno e le guardi una alla volta.
 
-Le domande sono raccolte per persona, con un messaggio già scritto da copiare. Argomenti, piste e note stanno in **Documento**. Le scelte già fatte restano dove le avevi lasciate. Leggi [Discovery](guide/13-discovery.md).
+Le domande sono raccolte per persona, con un messaggio già scritto da copiare. Argomenti, piste e note stanno in **Documento**. Le scelte già fatte restano dove le avevi lasciate.
+
+In **Incontri e materiale** i pulsanti per aggiungere stanno sopra l'elenco. La trascrizione di un incontro prende la sua data, un file quella scritta nel nome, e la cambi quando vuoi. I file Markdown si leggono con titoli, elenchi e tabelle. Leggi [Discovery](guide/13-discovery.md).
 
 ## 28 dicembre 2026 · Una Discovery comincia da un racconto, non da un titolo
 

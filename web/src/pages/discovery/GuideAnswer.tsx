@@ -5,6 +5,7 @@ import { DiscoveryText } from "./DiscoveryText";
 import type { Desk } from "./model";
 import { leadChange, topicChange, useSaveEntry } from "./notebook";
 import { SaveError } from "./SaveError";
+import { plain } from "./today";
 import { TopicSelect } from "./TopicSelect";
 
 /** Il testo di una risposta senza i numeri delle citazioni, per riusarlo altrove. */
@@ -37,7 +38,7 @@ function Cite({ d, cite, close }: { d: Desk; cite: ChatCite; close: () => void }
       ) : (
         <span>{label}</span>
       )}
-      {cite.quote && <blockquote className="dn-quote">{t("quoted", { text: cite.quote })}</blockquote>}
+      {cite.quote && <blockquote className="dn-quote">{t("quoted", { text: plain(cite.quote) })}</blockquote>}
     </li>
   );
 }

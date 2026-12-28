@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { SourceText } from "../../api/discoveryNotebookApi";
 import { readingOf, useA, useSuggestions } from "./assistant";
 import { Findings, hasFindings } from "./Findings";
+import { isMarkdown, MarkdownText } from "./MarkdownText";
+import { materialOf } from "./notebook";
 import { markQuotes } from "./quotes";
 import type { Desk, Source } from "./model";
 
@@ -15,10 +17,18 @@ function OriginalText({ d, source, text, focus }: { d: Desk; source: Source; tex
     text.body ?? "",
     used.map((x) => x.quote),
   );
+  const markdown = isMarkdown(materialOf(d, source.id));
   const marked = pieces.some((p) => p.quote);
   useEffect(() => {
-    if (focus && marked) target.current?.scrollIntoView({ block: "center" });
-  }, [focus, marked]);
+    if (focus && marked && !markdown) target.current?.scrollIntoView({ block: "center" });
+  }, [focus, marked, markdown]);
+  if (markdown)
+    return (
+      <>
+        {marked && <small>{t("text.marked")}</small>}
+        <MarkdownText text={text.body ?? ""} quotes={used.map((x) => x.quote)} focus={focus} />
+      </>
+    );
   return (
     <>
       {marked && <small>{t("text.marked")}</small>}
@@ -59,7 +69,11 @@ export function SourceBody({
     return (
       <>
         {hasFindings(d, source, text.body ?? "") && <Findings d={d} source={source} />}
-        <div className="ds-read dn-text">{text.body}</div>
+        {isMarkdown(materialOf(d, source.id)) ? (
+          <MarkdownText text={text.body ?? ""} />
+        ) : (
+          <div className="ds-read dn-text">{text.body}</div>
+        )}
         {tools}
       </>
     );
