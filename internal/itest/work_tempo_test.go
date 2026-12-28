@@ -25,6 +25,18 @@ import (
 	"regia/internal/platform/tenant"
 )
 
+// teamCapacity è la capacità di un team nella prima settimana del periodo, in giorni.
+func teamCapacity(u *user, team, from, to string) float64 {
+	u.t.Helper()
+	for _, x := range u.do("GET", "/api/v1/teams/load?from="+from+"&to="+to, nil, http.StatusOK)["items"].([]any) {
+		if x.(map[string]any)["name"] == team {
+			return x.(map[string]any)["weeks"].([]any)[0].(map[string]any)["capacity_days"].(float64)
+		}
+	}
+	u.t.Fatalf("team %s senza carico", team)
+	return 0
+}
+
 // Tempo e team: timesheet settimanale con celle, copia, invio e approvazione,
 // periodo chiuso; report per persona e spazio con riservatezza dei costi; comandi in blocco con
 // anteprima, blocchi motivati e annullamento; membri dei team con capacità e assenze.
@@ -286,6 +298,7 @@ func TestTempoETeam(t *testing.T) {
 	}
 
 	// --- Assenze e capacità ------------------------------------------------------------------------------
+	full := teamCapacity(admin, "Web", w1, day(w1, 6))
 	dev.do("POST", "/api/v1/work/absences", map[string]any{"member_id": dev2.member, "from": day(w1, 0), "to": day(w1, 0)}, http.StatusForbidden)
 	dev.do("POST", "/api/v1/work/absences", map[string]any{"from": day(w1, 1), "to": day(w1, 2), "kind": "vacation"}, http.StatusCreated)
 	lead.do("POST", "/api/v1/work/absences", map[string]any{"member_id": dev.member, "from": day(w1, 3), "hours_per_day": 4, "kind": "leave"}, http.StatusCreated)
@@ -295,15 +308,10 @@ func TestTempoETeam(t *testing.T) {
 	if days[1].(map[string]any)["capacity"].(float64) != 0 || days[3].(map[string]any)["absence"].(float64) != 240 {
 		t.Fatalf("assenze nella capacità: %v", days)
 	}
-	// Il carico dei team usa la capacità (90 ore = 11,25 giorni a settimana) meno le assenze.
-	var week map[string]any
-	for _, x := range admin.do("GET", "/api/v1/teams/load?from="+w1+"&to="+day(w1, 6), nil, http.StatusOK)["items"].([]any) {
-		if x.(map[string]any)["name"] == "Web" {
-			week = x.(map[string]any)["weeks"].([]any)[0].(map[string]any)
-		}
-	}
-	if week == nil || week["capacity_days"].(float64) >= 11.25 || week["capacity_days"].(float64) <= 8 {
-		t.Fatalf("carico dei team: %v", week)
+	// Il carico dei team usa la capacità (90 ore = 11,25 giorni a settimana, meno le feste) tolte le assenze. Si confronta
+	// con la stessa settimana prima delle assenze, perché può contenere una festa.
+	if left := teamCapacity(admin, "Web", w1, day(w1, 6)); full <= 0 || full > 11.25 || left <= 0 || left >= full || full-left > 2.51 {
+		t.Fatalf("carico dei team: %v prima delle assenze, %v dopo", full, left)
 	}
 
 	// --- Comandi in blocco ---------------------------------------------------------------------------------
