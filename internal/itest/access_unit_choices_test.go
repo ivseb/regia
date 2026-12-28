@@ -68,10 +68,14 @@ func TestUnitChoicesFollowThePerson(t *testing.T) {
 			t.Errorf("%s: %q, atteso %q", name, got, want)
 		}
 	}
-	for _, role := range []string{"finance", "portfolio_manager", "risk_manager", "compliance_officer", "auditor"} {
+	for _, role := range []string{"finance", "portfolio_manager", "risk_manager", "compliance_officer", "auditor",
+		"security_ops", "architect", "release_manager", "test_manager"} {
 		if got := unitChoices(e.createMember("chi"+strings.ReplaceAll(role, "_", ""), role)); got != all {
 			t.Errorf("%s: %q, atteso %q", role, got, all)
 		}
+	}
+	if got := unitChoices(e.createMember("chiprova", "tester")); got != "" {
+		t.Errorf("tester: %q, atteso nessuna scelta", got)
 	}
 	if got := unitChoices(e.admin); got != all {
 		t.Errorf("amministratore: %q, atteso %q", got, all)

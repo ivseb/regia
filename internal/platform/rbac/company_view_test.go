@@ -6,7 +6,8 @@ func TestWatchesCompanyFollowsTheWork(t *testing.T) {
 	want := map[string]bool{
 		"tenant_admin": true, "finance": true, "portfolio_manager": true, "auditor": true, "risk_manager": true,
 		"incident_manager": true, "compliance_officer": true, "dpo": true, "continuity_manager": true, "access_manager": true,
-		"viewer": false, "editor": false, "assessor": false, "architect": false, "tester": false, "requester": false,
+		"devsecops_admin": true, "security_ops": true, "architect": true, "release_manager": true, "test_manager": true,
+		"viewer": false, "editor": false, "assessor": false, "tester": false, "requester": false,
 	}
 	seen := 0
 	for _, r := range SystemRoles {

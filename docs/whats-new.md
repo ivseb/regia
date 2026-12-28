@@ -12,7 +12,7 @@ Il nome lo propone Regia, e se non hai scritto niente propone anche il problema 
 
 Nel menu **Personale**, chi guida un reparto trova **Il mio reparto** e arriva direttamente sulla sua scheda: chi ne fa parte, chi ha un incarico e quali ruoli può dare. Chi ne guida più d'uno trova **I miei reparti** e sceglie da lì. L'organigramma intero resta a un clic, in sola lettura. Per chi amministra e per il **Gestore organizzazione** non cambia nulla.
 
-In testata, **Mostra il lavoro di** elenca solo i programmi e i reparti che ti riguardano: quelli di cui fai parte, che guidi o su cui hai un incarico. Se c'è una scelta sola non compare. L'elenco intero resta a chi guarda tutta la società per lavoro, come la Finanza, il PMO, chi segue rischi e controlli e chi amministra. Cambia solo che cosa si può scegliere: quello che puoi leggere è lo stesso di prima. Leggi [Primo sguardo a Regia](guide/01-first-look.md).
+In testata, **Mostra il lavoro di** elenca solo i programmi e i reparti che ti riguardano: quelli di cui fai parte, che guidi o su cui hai un incarico. Se c'è una scelta sola non compare. L'elenco intero resta a chi guarda tutta la società per lavoro, come la Finanza, il PMO, chi segue rischi e controlli, i responsabili di sicurezza, architettura, rilasci e test e chi amministra. Cambia solo che cosa si può scegliere: quello che puoi leggere è lo stesso di prima. Leggi [Primo sguardo a Regia](guide/01-first-look.md).
 
 ## 27 dicembre 2026 · Ogni cosa nuova dice di quale reparto è
 

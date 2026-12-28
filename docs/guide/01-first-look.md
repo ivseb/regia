@@ -127,7 +127,7 @@ Le ore seguono le regole del report ore: ognuno vede le proprie, chi guida un te
 ## Il tuo reparto e il lavoro che vedi
 
 - **Il mio reparto** compare nel menu **Personale** a chi guida un reparto. Apre la sua scheda: chi ne fa parte, chi ha un incarico e i ruoli che puoi dare. Chi ne guida più d'uno trova **I miei reparti** e sceglie quale aprire. In alto c'è il link all'organigramma intero, da leggere.
-- **Mostra il lavoro di**, in testata, restringe gli elenchi a un programma o a un reparto. Propone solo quelli che ti riguardano: di cui fai parte, che guidi o su cui hai un incarico. Chi guarda tutta la società per lavoro (Finanza, PMO, rischi e controlli, revisori, chi amministra) li trova tutti. Se non c'è nulla da scegliere non compare.
+- **Mostra il lavoro di**, in testata, restringe gli elenchi a un programma o a un reparto. Propone solo quelli che ti riguardano: di cui fai parte, che guidi o su cui hai un incarico. Chi guarda tutta la società per lavoro (Finanza, PMO, rischi e controlli, revisori, responsabili di sicurezza, architettura, rilasci e test, chi amministra) li trova tutti. Se non c'è nulla da scegliere non compare.
 - È un filtro: non cambia che cosa puoi aprire. Togliendo la scelta ritrovi tutto.
 
 ## Si può configurare
