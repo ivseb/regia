@@ -37,6 +37,7 @@ type viewResponse struct {
 	Assistant    dsc.AssistantState `json:"assistant"`
 	Lookups      []dsc.Lookup       `json:"lookups"`
 	Picture      dsc.Picture        `json:"picture"`
+	Document     dsc.DocumentState  `json:"document"`
 	AI           bool               `json:"ai"`
 	AIReason     string             `json:"ai_reason"`
 	Configure    bool               `json:"configure"`

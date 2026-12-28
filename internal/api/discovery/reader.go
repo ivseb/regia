@@ -55,6 +55,7 @@ func RunReadings(state *shared.State) func(context.Context, time.Duration, *slog
 				// Una ricerca nel codice o un quadro possono durare minuti: non devono fermare le letture.
 				s.lookSoon(ctx)
 				s.pictureSoon(ctx)
+				s.documentSoon(ctx)
 				s.nameSoon(ctx)
 			}
 		}

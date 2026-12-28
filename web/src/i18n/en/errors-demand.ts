@@ -49,6 +49,15 @@ export default {
   "errors.validation.portal.field_required": "The field “{field}” is required.",
   "errors.validation.portal.support_text": "Write a line saying you have the same need.",
   "errors.validation.discovery.reach_start": "Choose one to five applications where the work starts.",
+  "errors.validation.discovery.document_picture": "Update the picture first: the document is written from it.",
+  "errors.validation.discovery.document_parts": "The document already has too many parts: remove one.",
+  "errors.validation.discovery.document_text": "Write the text of this part, up to 6,000 characters.",
+  "errors.validation.discovery.document_app": "Name the application and what happens to it.",
+  "errors.validation.discovery.document_apps": "The document already has too many applications: remove one.",
+  "errors.validation.discovery.document_long": "The text is too long for a request: shorten a few parts.",
+  "errors.validation.discovery.attach_private": "This request is confidential: its text cannot enter a Discovery.",
+  "errors.validation.discovery.attach_closed":
+    "This request has already been assessed or closed: its text no longer changes.",
   "errors.validation.discovery.reach_code": "Regia cannot read the code of these applications.",
   "errors.validation.discovery.creators":
     "One of the chosen people, groups or departments no longer exists or cannot use Discovery. Remove it and save again.",

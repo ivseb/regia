@@ -57,7 +57,7 @@ func (s *Server) addReachLink(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *d
 
 // proposeReach mette le applicazioni da cambiare fra gli impatti proposti della richiesta. Le conferma chi ne fa
 // l'analisi: qui non nasce nessun impatto.
-func (s *Server) proposeReach(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in discoveryRequest, requestID string) error {
+func (s *Server) proposeReach(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in discoveryRequest, apps []dsc.ProposalApp, requestID string) error {
 	if len(in.Reach) > maxOpenLookups {
 		return engine.InvalidValue("reach", "Scegli al massimo cinque ricerche.")
 	}
@@ -77,6 +77,16 @@ func (s *Server) proposeReach(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in di
 			if a.Verdict == dsc.ReachChange && a.Type == architecture.AppType {
 				hints = append(hints, dai.ImpactHint{ApplicationID: a.ID, Reason: a.Note})
 			}
+		}
+	}
+	for _, a := range apps {
+		el, err := s.Engine.Get(e.ctx, tx, e.actor, a.ID)
+		if ignoreGone(err) != nil {
+			return err
+		}
+		twice := slices.ContainsFunc(hints, func(h dai.ImpactHint) bool { return h.ApplicationID == a.ID })
+		if err == nil && el.TypeKey == architecture.AppType && el.StateCategory != "cancelled" && !twice {
+			hints = append(hints, dai.ImpactHint{ApplicationID: el.ID, Reason: a.Reason})
 		}
 	}
 	return dai.ProposeImpacts(e.ctx, tx, requestID, e.p.MemberID, hints)

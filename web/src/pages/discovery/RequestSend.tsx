@@ -6,6 +6,7 @@ import { useD, type Desk, type Entry } from "./model";
 import { useN, useSaveEntry } from "./notebook";
 import { useR } from "./reach";
 import { reachesToSend, withVerdict } from "./reachPath";
+import { usePaper } from "./requestDocument";
 import { SaveError } from "./SaveError";
 
 /** L'ultimo passo prima di Demand: chi chiede, chi la vedrà e il via a far uscire il testo dalla Discovery. */
@@ -13,6 +14,7 @@ export function RequestSend({ d, entry, close }: { d: Desk; entry: Entry; close:
   const t = useD();
   const tr = useDoc();
   const n = useN();
+  const paper = usePaper();
   const save = useSaveEntry(d);
   const first = !d.view.links.some((l) => l.id === entry.id);
   const r = useR();
@@ -32,7 +34,7 @@ export function RequestSend({ d, entry, close }: { d: Desk; entry: Entry; close:
       }}
     >
       <h3>{tr(first ? "request.send" : "request.update")}</h3>
-      <p>{tr("request.sendHint")}</p>
+      <p>{entry.content.document ? paper("request.sendHint") : tr("request.sendHint")}</p>
       {first && (
         <>
           <div className="ds-pair">

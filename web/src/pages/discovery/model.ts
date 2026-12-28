@@ -2,6 +2,7 @@ import type it from "../../i18n/it/discovery";
 import { useT } from "../../i18n/react";
 import { call } from "../../api";
 import type { AssistantState, Lookup, Picture, Reading } from "../../api/discoveryAssistantApi";
+import type { DocumentState } from "../../api/discoveryDocumentApi";
 import type { Decision, Lead, Material, Need, SourceKind, Topic } from "../../api/discoveryNotebookApi";
 
 type Key = keyof typeof it;
@@ -66,6 +67,10 @@ export type Proposal = {
   tasks?: Task[];
   /** Le cose che servono da cui la bozza è nata. */
   needs?: string[];
+  /** Il testo viene dal documento; `base` è quello che la richiesta aveva già, `apps` le applicazioni da proporre. */
+  document?: boolean;
+  base?: string;
+  apps?: { id: string; name: string; reason: string }[];
 };
 /** Una versione di una bozza di richiesta. */
 export type Entry = { id: string; kind: "candidate"; version: number; content: Proposal; name: string; at: string };
@@ -110,6 +115,7 @@ export type View = {
   assistant: AssistantState;
   lookups: Lookup[];
   picture: Picture;
+  document: DocumentState;
 };
 export type Change = { action: string; [k: string]: unknown };
 export type Result = { id: string; requests?: string[]; duplicate?: boolean; project?: string };

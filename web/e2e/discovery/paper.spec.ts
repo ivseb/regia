@@ -1,0 +1,155 @@
+import { expect, test, type Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { call, expectNoHorizontalScroll, login } from "../fixtures";
+import { misuraLeggibilita } from "../readability";
+import { axeSevere } from "../sdlc-regulated-helpers";
+import { newNotebook, openAs, turnOnAi } from "./notebookHelpers";
+
+// Il controllo di accessibilità inserisce uno script nella pagina.
+test.use({ bypassCSP: true });
+
+const evidence = process.env.DISCOVERY_EVIDENCE;
+const desk = (page: Page) => page.getByTestId("discovery");
+const button = (page: Page, name: string | RegExp) =>
+  desk(page).getByRole("button", { name, exact: typeof name === "string" });
+async function shot(page: Page, name: string, width = 1400) {
+  await page.setViewportSize({ width, height: 900 });
+  await page.evaluate(() => document.fonts.ready);
+  if (evidence) await page.screenshot({ path: `${evidence}/${name}.png`, fullPage: true, animations: "disabled" });
+  await expectNoHorizontalScroll(page);
+  expect(await page.evaluate(misuraLeggibilita)).toEqual([]);
+}
+
+const meeting =
+  "Ogni pratica passa da quattro uffici\nIl gestore pratiche si usa solo dagli uffici\nSecondo la direzione: si parte a giugno\nSecondo i tecnici: prima di settembre non si parte\nChi risponde il sabato sera?";
+
+/** Una Discovery con il quadro già scritto e un'applicazione registrata in Architettura. */
+async function withPicture(page: Page) {
+  const book = await newNotebook(page, "App per i clienti");
+  const api = page.request;
+  await turnOnAi(page, book.slug);
+  await login(page, "admin", book.slug);
+  await call(api, "PUT", "/api/v1/tenant/modules", {
+    modules: { discovery: true, architecture: true, demand: true, projects: true },
+  });
+  await call(api, "POST", "/api/v1/architecture/applications", { name: "Gestore pratiche" });
+  await login(page, "dm", book.slug);
+  await book.send("source", { rev: 1, kind: "note", title: "Primo incontro", text: meeting, consent: true });
+  await book.send("picture", { rev: 1, consent: true });
+  await expect
+    .poll(async () => (await call(api, "GET", "/api/v1/discovery/" + book.id)).picture.state, { timeout: 60000 })
+    .toBe("done");
+  return book;
+}
+
+async function write(page: Page) {
+  const start = desk(page).getByTestId("discovery-paper-start");
+  await start.getByRole("button", { name: "Scrivi il documento" }).click();
+  await start.getByRole("button", { name: "Va bene, procedi" }).click();
+  await expect(desk(page).getByTestId("discovery-paper")).toBeVisible({ timeout: 60000 });
+}
+
+test("Discovery · il documento si legge, si corregge e diventa una richiesta @readability", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(120000);
+  page.setDefaultTimeout(15000);
+  const { path, slug } = await withPicture(page);
+  await page.goto(path + "&view=document");
+  await write(page);
+  const paper = desk(page).getByTestId("discovery-paper");
+  const part = (title: string) => paper.getByTestId("paper-part").filter({ hasText: title });
+  await expect(paper).toContainText("Una cosa da decidere");
+  await expect(part("In breve")).toContainText("Perché. Si lavora ancora a mano.");
+  await expect(part("Tempi e costi").getByRole("cell", { name: "Entro l’estate" })).toBeVisible();
+
+  // L'applicazione registrata porta con sé ciò che ne sa Architettura; quella nuova dice che non c'è.
+  const app = (name: string) => paper.getByTestId("paper-app").filter({ hasText: name });
+  await expect(app("Gestore pratiche")).toContainText("da cambiare");
+  await app("Gestore pratiche").getByText("Gestore pratiche", { exact: true }).click();
+  await expect(app("Gestore pratiche")).toContainText("Non guardato: nessun repository collegato.");
+  await expect(app("Gestore pratiche").getByRole("link", { name: "Apri in Architettura" })).toBeVisible();
+  await app("App per i clienti").getByText("App per i clienti", { exact: true }).click();
+  await expect(app("App per i clienti")).toContainText("Non è registrata.");
+  await shot(page, "20-documento");
+  expect(await axeSevere(page)).toEqual([]);
+  await shot(page, "20-documento-telefono", 375);
+  await page.setViewportSize({ width: 1400, height: 900 });
+
+  // Un testo si corregge come testo, una tabella casella per casella.
+  await button(page, "Modifica: Aree coinvolte").click();
+  await part("Aree coinvolte").getByLabel("Testo").fill("- Assistenza clienti\n- Privacy");
+  await part("Aree coinvolte").getByRole("button", { name: "Salva", exact: true }).click();
+  await expect(part("Aree coinvolte")).toContainText("Scritto da Anna Neri");
+  await button(page, "Modifica: Che cosa ci aspettiamo").click();
+  await part("Che cosa ci aspettiamo").getByLabel("Obiettivo").fill("10");
+  await shot(page, "21-tabella");
+  await part("Che cosa ci aspettiamo").getByRole("button", { name: "Salva", exact: true }).click();
+  await expect(part("Che cosa ci aspettiamo").getByRole("cell", { name: "10", exact: true })).toBeVisible();
+  await button(page, "Non c’entra: App per i clienti").click();
+  await expect(app("App per i clienti")).toHaveCount(0);
+  await paper.getByText("Una cosa tolta").click();
+  await button(page, "Rimetti: App per i clienti").click();
+  await expect(app("App per i clienti")).toHaveCount(1);
+
+  const download = page.waitForEvent("download");
+  await button(page, "Scarica in Word").click();
+  expect((await readFile(await (await download).path())).subarray(0, 2).toString()).toBe("PK");
+
+  const reader = await openAs(browser, "pmo", slug, path + "&view=document");
+  await expect(desk(reader).getByTestId("discovery-paper")).toContainText("Assistenza clienti");
+  for (const name of [/^Modifica/, /^Non c’entra/, "Aggiungi una parte", "Crea la richiesta", "Aggiorna il documento"])
+    await expect(button(reader, name)).toHaveCount(0);
+  await reader.context().close();
+
+  await button(page, "Crea la richiesta").click();
+  await shot(page, "22-dove-va");
+  await button(page, "Prepara la bozza").click();
+  await expect(desk(page).getByRole("heading", { name: "Applicazioni toccate" })).toBeVisible();
+  await button(page, "Manda in Demand").click();
+  await desk(page)
+    .getByLabel(/^Ho riletto il testo/)
+    .check();
+  await button(page, "Manda la bozza").click();
+  const link = desk(page).locator('.ds-status a[href^="/requests/"]');
+  await expect(link).toBeVisible();
+  await page.goto((await link.getAttribute("href"))!);
+  await expect(page.getByRole("main")).toContainText("Entro l’estate");
+  await expect(page.getByRole("cell", { name: "10", exact: true })).toBeVisible();
+  await shot(page, "23-richiesta");
+});
+
+test("Discovery · il documento arricchisce una richiesta che c’era già, senza toccarne il testo @readability", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  page.setDefaultTimeout(15000);
+  const { path } = await withPicture(page);
+  const old = await call(page.request, "POST", "/api/v1/demand/requests", {
+    title: "App per i clienti dei sinistri",
+    description: "La vuole la direzione commerciale.",
+  });
+  await page.goto(path + "&view=document");
+  await write(page);
+  await button(page, "Crea la richiesta").click();
+  await desk(page)
+    .getByRole("button", { name: new RegExp(old.key) })
+    .click();
+  await expect(desk(page).getByLabel(/^In una richiesta che c’è già/)).toBeChecked();
+  await shot(page, "24-richiesta-esistente");
+  await button(page, "Prepara la bozza").click();
+  await expect(desk(page).getByTestId("request-base")).toContainText("La vuole la direzione commerciale.");
+  await expect(desk(page)).toContainText("Che cosa si aggiunge");
+  await shot(page, "25-che-cosa-cambia");
+  await button(page, "Aggiorna la richiesta").click();
+  await desk(page)
+    .getByLabel(/^Ho riletto il testo/)
+    .check();
+  await button(page, "Aggiorna in Demand").click();
+  await expect(button(page, "Aggiorna in Demand")).toHaveCount(0);
+  await expect(desk(page)).toContainText("Mandata in Demand");
+  const { element } = await call(page.request, "GET", "/api/v1/elements/" + old.key);
+  expect(element.title).toBe("App per i clienti dei sinistri");
+  expect(element.body_text).toMatch(/^La vuole la direzione commerciale\.\n\n## In breve/);
+});

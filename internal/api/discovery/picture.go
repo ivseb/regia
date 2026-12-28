@@ -86,7 +86,8 @@ type pictureRun struct {
 	run     *dai.Run
 }
 
-var errPictureTaken = errors.New("il quadro lo sta già scrivendo un altro")
+// errTaken: lo stesso lavoro lo sta già facendo un altro.
+var errTaken = errors.New("lavoro già preso da un altro")
 
 // pictureOne scrive un quadro. Un esito negativo si scrive sul quadro: l'errore restituito è solo del servizio.
 func (s *Server) pictureOne(ctx context.Context, d dsc.DuePicture) error {
@@ -104,20 +105,28 @@ func (s *Server) pictureOne(ctx context.Context, d dsc.DuePicture) error {
 		r.e = &discoveryEnv{ctx: i18n.WithLang(ctx, lang), actor: actor, p: &auth.Principal{TenantID: d.TenantID, MemberID: d.MemberID, AccountID: actor.AccountID, MemberType: "standard"}}
 		err = r.write()
 	}
-	if err == nil || errors.Is(err, errPictureTaken) {
+	return s.closeRun(ctx, r.e, r.run, "picture", d.DiscoveryID, err,
+		func(ctx context.Context, reason string) error { return dsc.PausePicture(ctx, s.DB.Owner, d, reason) },
+		func(ctx context.Context, reason string) error { return dsc.FailPicture(ctx, s.DB.Owner, d, reason) })
+}
+
+// closeRun chiude un lavoro lungo che non è riuscito: registra la spesa, poi lo rimette in attesa se il servizio AI non
+// risponde, altrimenti lo chiude con il motivo. L'errore restituito è solo del servizio.
+func (s *Server) closeRun(ctx context.Context, e *discoveryEnv, run *dai.Run, kind, id string, err error, pause, fail func(context.Context, string) error) error {
+	if err == nil || errors.Is(err, errTaken) {
 		return nil
 	}
 	ctx = context.WithoutCancel(ctx)
-	if r.run.Tokens > 0 {
-		r.e.ctx = ctx
-		if err := s.discoveryTx(r.e, false, func(tx pgx.Tx) error {
-			return dsc.AddUse(ctx, tx, d.DiscoveryID, "picture", r.run.Cost, r.run.Tokens)
+	if run.Tokens > 0 {
+		e.ctx = ctx
+		if err := s.discoveryTx(e, false, func(tx pgx.Tx) error {
+			return dsc.AddUse(ctx, tx, id, kind, run.Cost, run.Tokens)
 		}); ignoreGone(err) != nil {
 			return err
 		}
 	}
-	if waitsForAI(err, r.run) {
-		if err := dsc.PausePicture(ctx, s.DB.Owner, d, failureCode(err)); err != nil {
+	if waitsForAI(err, run) {
+		if err := pause(ctx, failureCode(err)); err != nil {
 			return err
 		}
 		return errAiDown
@@ -126,7 +135,7 @@ func (s *Server) pictureOne(ctx context.Context, d dsc.DuePicture) error {
 	if ignoreGone(err) == nil || errors.Is(err, ai.ErrForbidden) {
 		reason = "access"
 	}
-	return dsc.FailPicture(ctx, s.DB.Owner, d, reason)
+	return fail(ctx, reason)
 }
 
 // write prende il quadro, raccoglie i testi, chiama il modello e salva.
@@ -152,7 +161,7 @@ func (r *pictureRun) gather(tx pgx.Tx) error {
 	}
 	if ok, err := dsc.ClaimPicture(e.ctx, tx, id); err != nil || !ok {
 		if err == nil {
-			err = errPictureTaken
+			err = errTaken
 		}
 		return err
 	}
@@ -165,7 +174,8 @@ func (r *pictureRun) gather(tx pgx.Tx) error {
 	if err != nil {
 		return err
 	}
-	r.choose(sources, points)
+	picked := pickTexts(sources, points)
+	r.in.Texts, r.refs, r.skipped = picked.texts, picked.refs, picked.skipped
 	book, err := dsc.LoadNotebook(e.ctx, tx, id)
 	if err != nil {
 		return err
@@ -197,9 +207,16 @@ func settledMark(x dsc.PictureItem) bool {
 	return x.Mark == "dropped" || x.Mark == "done" && x.Kind == "conflict"
 }
 
-// choose decide che cosa mandare. Se tutto ci sta, i testi vanno interi. Altrimenti ogni fonte entra con i passaggi già
+// pickedTexts sono i testi scelti per il modello: refs le fonti nello stesso ordine, skipped quelle rimaste fuori.
+type pickedTexts struct {
+	texts   []dai.PictureText
+	refs    []dsc.AssistantSource
+	skipped []string
+}
+
+// pickTexts decide che cosa mandare. Se tutto ci sta, i testi vanno interi. Altrimenti ogni fonte entra con i passaggi già
 // ricavati dalla lettura, e lo spazio che resta va ai testi interi da cui è uscito di più.
-func (r *pictureRun) choose(sources []dsc.AssistantSource, found []dsc.Suggestion) {
+func pickTexts(sources []dsc.AssistantSource, found []dsc.Suggestion) (out pickedTexts) {
 	slices.SortStableFunc(sources, func(a, b dsc.AssistantSource) int { return heldAt(a).Compare(heldAt(b)) })
 	points := map[string][]dai.PicturePoint{}
 	for _, g := range found {
@@ -234,12 +251,13 @@ func (r *pictureRun) choose(sources []dsc.AssistantSource, found []dsc.Suggestio
 		case len(points[src.ID]) > 0:
 			text.Points, text.Short = points[src.ID], short
 		default:
-			r.skipped = append(r.skipped, src.ID)
+			out.skipped = append(out.skipped, src.ID)
 			continue
 		}
-		r.in.Texts = append(r.in.Texts, text)
-		r.refs = append(r.refs, src)
+		out.texts = append(out.texts, text)
+		out.refs = append(out.refs, src)
 	}
+	return out
 }
 
 // fitPoints fa stare i punti di tutte le fonti nello spazio, togliendo prima le parole esatte, che servono solo a chi

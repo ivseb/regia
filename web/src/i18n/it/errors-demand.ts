@@ -52,6 +52,16 @@ export default {
   "errors.validation.portal.field_required": "Il campo «{field}» è obbligatorio.",
   "errors.validation.portal.support_text": "Scrivi una riga per dire che hai la stessa esigenza.",
   "errors.validation.discovery.reach_start": "Scegli da una a cinque applicazioni da cui parte il lavoro.",
+  "errors.validation.discovery.document_picture": "Prima aggiorna il quadro: il documento nasce da lì.",
+  "errors.validation.discovery.document_parts": "Il documento ha già troppe parti: togline una.",
+  "errors.validation.discovery.document_text": "Scrivi il testo della parte, in 6.000 caratteri al massimo.",
+  "errors.validation.discovery.document_app": "Indica l’applicazione e che cosa le succede.",
+  "errors.validation.discovery.document_apps": "Il documento ha già troppe applicazioni: togline una.",
+  "errors.validation.discovery.document_long": "Il testo è troppo lungo per una richiesta: accorcia qualche parte.",
+  "errors.validation.discovery.attach_private":
+    "Questa richiesta è riservata: il suo testo non può entrare in una Discovery.",
+  "errors.validation.discovery.attach_closed":
+    "Questa richiesta è già stata valutata o chiusa: il suo testo non si cambia più.",
   "errors.validation.discovery.reach_code": "Di queste applicazioni Regia non può leggere il codice.",
   "errors.validation.discovery.creators":
     "Una delle persone, dei gruppi o dei reparti scelti non c’è più, o non può usare Discovery. Toglila e salva di nuovo.",

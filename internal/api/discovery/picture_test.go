@@ -23,18 +23,16 @@ func TestPictureChoosesWhatFits(t *testing.T) {
 		}
 		return
 	}
-	small := &pictureRun{}
-	small.choose([]dsc.AssistantSource{src("breve", 1000), src("lunga", 60000)}, found("lunga", 3))
-	if len(small.in.Texts) != 2 || small.in.Texts[0].Body == "" || small.in.Texts[1].Body == "" {
+	small := pickTexts([]dsc.AssistantSource{src("breve", 1000), src("lunga", 60000)}, found("lunga", 3))
+	if len(small.texts) != 2 || small.texts[0].Body == "" || small.texts[1].Body == "" {
 		t.Fatal("con poco materiale i testi vanno interi")
 	}
-	big := &pictureRun{}
 	discarded := dsc.Suggestion{SourceID: "ricca", Text: "Scartato", State: "discarded"}
-	big.choose([]dsc.AssistantSource{src("povera", 140000), src("ricca", 90000), src("mai letta", 150000)}, append(append(found("povera", 1), found("ricca", 9)...), discarded))
-	if len(big.in.Texts) != 2 || len(big.skipped) != 1 || big.skipped[0] != "mai letta" {
-		t.Fatalf("testi %d, lasciati fuori %v", len(big.in.Texts), big.skipped)
+	big := pickTexts([]dsc.AssistantSource{src("povera", 140000), src("ricca", 90000), src("mai letta", 150000)}, append(append(found("povera", 1), found("ricca", 9)...), discarded))
+	if len(big.texts) != 2 || len(big.skipped) != 1 || big.skipped[0] != "mai letta" {
+		t.Fatalf("testi %d, lasciati fuori %v", len(big.texts), big.skipped)
 	}
-	if big.in.Texts[0].Body != "" || len(big.in.Texts[0].Points) != 1 || big.in.Texts[1].Body == "" {
+	if big.texts[0].Body != "" || len(big.texts[0].Points) != 1 || big.texts[1].Body == "" {
 		t.Fatal("lo spazio non è andato alla fonte più ricca")
 	}
 }

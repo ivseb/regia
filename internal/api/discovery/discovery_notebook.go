@@ -31,7 +31,8 @@ const maxTopics = 100
 // scrivere insieme cose diverse, quindi la revisione dell'intera Discovery non le ferma.
 var entryActions = []string{"source", "note", "topic", "topic_delete", "topic_order", "lead", "lead_delete", "material", "source_delete", "source_visibility",
 	"decision", "decision_delete", "need", "need_delete", "read", "assistant", "verdict", "verdict_all", "lookup", "lookup_delete", "reach_link",
-	"picture", "picture_mark", "picture_decide", "picture_ask", "picture_use", "intent"}
+	"picture", "picture_mark", "picture_decide", "picture_ask", "picture_use", "intent",
+	"document", "document_part", "document_app", "document_drop", "document_restore", "document_request"}
 
 // editNotebook salva o elimina una voce del quaderno; handled dice se l'azione era una di queste.
 func (s *Server) editNotebook(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryRequest, result *editResult) (handled bool, err error) {
@@ -72,7 +73,9 @@ func (s *Server) editNotebook(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *d
 		if handled, saved, err = editDocument(tx, e, h, in, result); !handled {
 			if handled, saved, err = s.editAssistant(tx, e, h, in, result); !handled {
 				if handled, saved, err = s.editPicture(tx, e, h, in, result); !handled {
-					return false, nil
+					if handled, saved, err = s.editRequestDocument(tx, e, h, in, result); !handled {
+						return false, nil
+					}
 				}
 			}
 		}

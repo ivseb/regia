@@ -1,6 +1,31 @@
 {
   "components": {
     "schemas": {
+      "CensusLink": {
+        "properties": {
+          "data": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "protocol": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "source",
+          "target"
+        ],
+        "type": "object"
+      },
       "Creator": {
         "properties": {
           "id": {
@@ -17,6 +42,112 @@
           "id",
           "kind",
           "name"
+        ],
+        "type": "object"
+      },
+      "DocumentApp": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "by": {
+            "type": "string"
+          },
+          "cites": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "differs": {
+            "type": "string"
+          },
+          "effect": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "piece": {
+            "type": "string"
+          },
+          "said": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cites",
+          "effect",
+          "name",
+          "note",
+          "piece"
+        ],
+        "type": "object"
+      },
+      "DocumentPart": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "by": {
+            "type": "string"
+          },
+          "cites": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "key": {
+            "type": "string"
+          },
+          "newer": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cites",
+          "key",
+          "text"
+        ],
+        "type": "object"
+      },
+      "DocumentPiece": {
+        "properties": {
+          "by": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "piece": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "by",
+          "name",
+          "piece"
         ],
         "type": "object"
       },
@@ -71,6 +202,71 @@
           "status",
           "title",
           "type"
+        ],
+        "type": "object"
+      },
+      "RequestDocument": {
+        "properties": {
+          "apps": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentApp"
+            },
+            "type": "array"
+          },
+          "built": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error": {
+            "type": "string"
+          },
+          "gone": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentPart"
+            },
+            "type": "array"
+          },
+          "removed": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentPiece"
+            },
+            "type": "array"
+          },
+          "rev": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "sources": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "apps",
+          "built",
+          "gone",
+          "name",
+          "parts",
+          "removed",
+          "rev",
+          "sources",
+          "stale",
+          "state"
         ],
         "type": "object"
       },
@@ -150,6 +346,75 @@
           "own_notes",
           "tenant",
           "text"
+        ],
+        "type": "object"
+      },
+      "documentApp": {
+        "properties": {
+          "code": {
+            "type": "boolean"
+          },
+          "code_note": {
+            "type": "string"
+          },
+          "criticality": {
+            "type": "string"
+          },
+          "data": {
+            "type": "string"
+          },
+          "exposure": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/CensusLink"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "team": {
+            "type": "string"
+          },
+          "verdict": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "id",
+          "key",
+          "links",
+          "name"
+        ],
+        "type": "object"
+      },
+      "documentResponse": {
+        "properties": {
+          "census": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/documentApp"
+            },
+            "type": "object"
+          },
+          "document": {
+            "$ref": "#/components/schemas/RequestDocument"
+          }
+        },
+        "required": [
+          "census",
+          "document"
         ],
         "type": "object"
       },
@@ -615,6 +880,77 @@
           }
         },
         "summary": "Legge una conversazione di chi chiede con domande e risposte",
+        "tags": [
+          "discovery"
+        ]
+      }
+    },
+    "/api/v1/discovery/{id}/document": {
+      "get": {
+        "operationId": "discovery_getDocument",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/documentResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Dà il documento di una Discovery e, per ogni applicazione del catalogo, ciò che chi guarda ne può sapere",
         "tags": [
           "discovery"
         ]

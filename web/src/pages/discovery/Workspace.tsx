@@ -9,7 +9,6 @@ import { ErrorNote, Loading } from "../../components/ui";
 import { People } from "./Access";
 import { AddPanel } from "./AddPanel";
 import { isWorking } from "./assistant";
-import { DocumentPage } from "./DocumentPage";
 import { useDoc } from "./documentText";
 import { Guide } from "./Guide";
 import { Intent } from "./Intent";
@@ -32,7 +31,7 @@ import { hasPicture, workPage } from "./picture";
 import { RequestPage } from "./RequestPage";
 import { SourcePage } from "./SourcePage";
 import { TopicPage } from "./TopicPage";
-import { WorkBelow } from "./Work";
+import { Written } from "./Written";
 
 /** Segna la Discovery come letta quando resta aperta sullo schermo. */
 function useSeen(id: string, tenant: string, rev: number) {
@@ -50,9 +49,9 @@ function useSeen(id: string, tenant: string, rev: number) {
   }, [rev, id, tenant]);
 }
 
-/** L'AI sta leggendo, cercando, scrivendo il quadro o scegliendo il nome. */
+/** L'AI sta leggendo, cercando, scrivendo il quadro o il documento, o scegliendo il nome. */
 const working = (v?: View) =>
-  !!v && ((v.space.naming && v.ai) || [...v.readings, ...v.lookups, v.picture].some(isWorking));
+  !!v && ((v.space.naming && v.ai) || [...v.readings, ...v.lookups, v.picture, v.document].some(isWorking));
 
 /** Registra la chat di questa Discovery nel pannello dell'assistente, e la toglie quando si esce. */
 function useGuidePanel(scope: string) {
@@ -74,12 +73,7 @@ function NotebookPage({ d, page, item, noteKey }: { d: Desk; page: Page; item?: 
   const t = useN();
   const tr = useDoc();
   if (page === "people") return <People d={d} />;
-  const written = (
-    <div className="ds-stack">
-      <DocumentPage d={d} item={page === "document" ? item : undefined} />
-      {hasPicture(d) && <WorkBelow key={noteKey} d={d} noteKey={noteKey} />}
-    </div>
-  );
+  const written = <Written d={d} item={page === "document" ? item : undefined} noteKey={noteKey} />;
   if (page === "document") return written;
   if (page === "requests") {
     const entry = d.view.records.find((r) => r.id === item);

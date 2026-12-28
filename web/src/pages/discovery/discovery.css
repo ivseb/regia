@@ -57,6 +57,10 @@
 .ds p {
   color: var(--muted);
 }
+/* Il testo del documento è ciò che si viene a leggere: paragrafi ed elenchi hanno lo stesso colore. */
+.ds .dn-prose p {
+  color: var(--fg);
+}
 .ds button:not(:disabled),
 .ds summary,
 .ds select {
@@ -548,6 +552,48 @@
   margin-top: 4px;
   width: 18px;
   height: 18px;
+}
+/* Applicazioni del documento: nome e che cosa le succede sempre a vista, il resto a richiesta. */
+.dn-app > summary {
+  cursor: pointer;
+}
+.dn-app .dn-note {
+  display: block;
+  font-weight: 400;
+  margin-top: 4px;
+}
+.dn-app[open] > summary {
+  margin-bottom: 12px;
+}
+.dn-facts {
+  display: grid;
+  gap: 4px 18px;
+  margin: 0;
+}
+.dn-facts dt {
+  color: var(--muted);
+}
+.dn-facts dd {
+  margin: 0 0 8px;
+}
+.dn-facts p {
+  margin: 0 0 4px;
+}
+.ds .dn-cells {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+}
+@container (min-width: 700px) {
+  .dn-facts {
+    grid-template-columns: 130px minmax(0, 1fr);
+  }
+  .dn-cells {
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  }
+  .dn-cells > button {
+    grid-column: 1 / -1;
+  }
 }
 .dn-bar {
   position: sticky;

@@ -2,6 +2,48 @@
 
 package schema
 
+// DiscoveryTransfers descrive public.discovery_transfers.
+var DiscoveryTransfers = struct {
+	TableName string
+	TenantID  Column
+	RequestID Column
+	ProjectID Column
+	Version   Column
+	Mapping   Column
+	At        Column
+}{
+	TableName: "discovery_transfers",
+	TenantID:  Column{"tenant_id", "uuid", false},
+	RequestID: Column{"request_id", "uuid", false},
+	ProjectID: Column{"project_id", "uuid", false},
+	Version:   Column{"version", "integer", false},
+	Mapping:   Column{"mapping", "jsonb", true},
+	At:        Column{"at", "timestamp with time zone", false},
+}
+
+// DiscoveryUses descrive public.discovery_uses.
+var DiscoveryUses = struct {
+	TableName   string
+	TenantID    Column
+	DiscoveryID Column
+	ID          Column
+	MemberID    Column
+	Kind        Column
+	Cost        Column
+	Tokens      Column
+	At          Column
+}{
+	TableName:   "discovery_uses",
+	TenantID:    Column{"tenant_id", "uuid", false},
+	DiscoveryID: Column{"discovery_id", "uuid", false},
+	ID:          Column{"id", "uuid", false},
+	MemberID:    Column{"member_id", "uuid", false},
+	Kind:        Column{"kind", "text", false},
+	Cost:        Column{"cost", "numeric(12,6)", false},
+	Tokens:      Column{"tokens", "bigint", false},
+	At:          Column{"at", "timestamp with time zone", false},
+}
+
 // DocumentPlanRows descrive public.document_plan_rows.
 var DocumentPlanRows = struct {
 	TableName       string

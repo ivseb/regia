@@ -421,6 +421,7 @@ GET /api/v1/discovery/settings	discovery	inTenant	tenant-actor
 GET /api/v1/discovery/{id}	discovery	inTenant	tenant-actor
 GET /api/v1/discovery/{id}/chats	discovery	inTenant	tenant-actor
 GET /api/v1/discovery/{id}/chats/{chat}	discovery	inTenant	tenant-actor
+GET /api/v1/discovery/{id}/document	discovery	inTenant	tenant-actor
 GET /api/v1/discovery/{id}/files/{source}	discovery	inTenant	tenant-actor
 GET /api/v1/discovery/{id}/history/{entry}	discovery	inTenant	tenant-actor
 GET /api/v1/discovery/{id}/search	discovery	inTenant	tenant-actor

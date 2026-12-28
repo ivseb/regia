@@ -200,7 +200,13 @@ func pictureText(in PictureInput) (text string, lines pictureLines, codes map[st
 			fmt.Fprintf(&b, "%s [%s] %s\n", code, pictureKinds[x.Kind], clip.Runes(x.Text, 400))
 		}
 	}
-	for i, t := range in.Texts {
+	lines = writeTexts(&b, in.Texts)
+	return b.String(), lines, codes
+}
+
+// writeTexts scrive i testi con le righe numerate e restituisce le righe, per ritrovare quelle citate.
+func writeTexts(b *strings.Builder, texts []PictureText) (lines pictureLines) {
+	for i, t := range texts {
 		b.WriteString("\nTesto " + strconv.Itoa(i+1) + " · " + t.Title)
 		if t.Body == "" {
 			b.WriteString(" (solo i punti già ricavati)")
@@ -215,12 +221,12 @@ func pictureText(in PictureInput) (text string, lines pictureLines, codes map[st
 					line += " — «" + r.Quote + "»"
 				}
 			}
-			fmt.Fprintf(&b, "%d.%d: %s\n", i+1, j+1, line)
+			fmt.Fprintf(b, "%d.%d: %s\n", i+1, j+1, line)
 			rows[j].Text = i
 		}
 		lines = append(lines, rows)
 	}
-	return b.String(), lines, codes
+	return lines
 }
 
 var pictureKinds = map[string]string{"known": "fatto", "conflict": "disaccordo", "insight": "deduzione", "gap": "manca"}

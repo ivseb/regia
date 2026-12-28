@@ -67,22 +67,41 @@ Una nota con **La vedo solo io** resta tua. Tutto il resto è del gruppo, compre
 
 ## Il documento
 
-**Documento** è il risultato della Discovery: una pagina sola, che si legge dal primo giorno. Ogni cosa da capire è una parte, nell’ordine scelto in **Che cosa volete capire**.
+**Documento** è il risultato della Discovery: due o tre pagine con cui chi decide capisce che cosa si chiede, che cosa tocca e che cosa manca. Si legge in Regia; **Scarica in Word** ne dà una copia.
 
-1. Il testo è lo stesso di **Quello che sappiamo**: lo scrivi nel documento o nella scheda dell’argomento. Sotto, in **Da dove viene**, indichi le fonti. Il documento le cita con l’area e la data, ad esempio «Sinistri, 18 novembre», mai con il nome delle persone. L’area si scrive nell’incontro o nella fonte.
+Quando il quadro c’è, premi **Scrivi il documento**. L’AI lo scrive dal quadro, dagli appunti del gruppo e dai testi. Ci vogliono alcuni minuti e puoi fare altro. Trovi, una dopo l’altra, le parti _In breve_, _Che cosa si chiede_, _Applicazioni toccate_, _Aree coinvolte_, _Che cosa è già fermo_, _Tempi e costi_, _Da decidere prima di mandarla_, _Da chiarire poi, nel progetto_ e _Che cosa ci aspettiamo_. Una parte senza niente da dire non compare.
+
+- **Correggi dove leggi.** Con **Modifica**, accanto a ogni parte, cambi il testo o le caselle della tabella. Puoi togliere una parte, rimetterla, o aggiungerne una tua con **Aggiungi una parte**.
+- **Le applicazioni.** L’AI riconosce nei testi quelle registrate in Architettura, anche se sono chiamate in un altro modo. Premi un nome per vedere che cosa ne sa già Architettura, che cosa ne dicono i testi e se il codice è stato guardato. Se una non c’entra premi **Non c’entra**. Se una non è registrata, con **Modifica** puoi indicare quale applicazione di Architettura è.
+- **Aggiornarlo.** Se il quadro cambia, il documento lo dice: premi **Aggiorna il documento**. Quello che hai scritto tu resta. Se con il materiale nuovo l’AI scriverebbe altro, vedi la sua versione e scegli **Usa questa** o **Tieni la mia**. Ciò che hai tolto non torna.
+
+### Gli appunti del gruppo
+
+Sotto il documento ci sono gli **Appunti del gruppo**: quello che scrivete lì entra nel documento al prossimo aggiornamento. Senza AI il documento sono loro. Ogni cosa da capire è una parte, nell’ordine scelto in **Che cosa volete capire**.
+
+1. Il testo è lo stesso di **Quello che sappiamo**: lo scrivi qui o nella scheda dell’argomento. Sotto, in **Da dove viene**, indichi le fonti. Regia le cita con l’area e la data, ad esempio «Sinistri, 18 novembre», mai con il nome delle persone. L’area si scrive nell’incontro o nella fonte.
 2. Un’ipotesi ancora aperta fra le piste compare con la scritta **Ipotesi, da confermare**.
 3. Con **Segna una scelta da fare** metti a confronto due o più idee e chi le chiede. Quando avete deciso premi **Scegliamo questa**: restano la data, chi ha deciso e le idee lasciate. **Riapri** rimette la scelta in discussione. La può prendere chiunque possa modificare la Discovery.
 4. In **Che cosa serve** elenca ciò che chiederete. Da qui nascono le richieste.
 
-I testi precedenti restano in **Versioni precedenti**, nella scheda dell’argomento. **Scarica in Word** dà il documento così com’è a schermo.
+I testi precedenti restano in **Versioni precedenti**, nella scheda dell’argomento.
 
 ## Dal documento alle richieste
+
+Con **Crea la richiesta** il documento diventa una bozza. Scegli dove va:
+
+- **In una richiesta nuova**: nasce già compilata con il testo del documento.
+- **In una richiesta che c’è già**: Regia ti mostra quelle che si somigliano. Il testo che la richiesta ha adesso resta e il documento si aggiunge sotto. Vedi prima che cosa cambia. Si può fare finché la richiesta non è stata valutata, chiusa o trasformata in progetto.
+
+In Demand non cambia niente finché non premi **Manda in Demand** o **Aggiorna la richiesta**. Le applicazioni da creare o cambiare che sono in Architettura arrivano fra gli impatti proposti, e le conferma chi analizza la richiesta. Se poi correggi il documento, **Riporta nella richiesta** prepara la versione nuova della stessa bozza.
+
+Per una richiesta più piccola, con una parte sola delle cose, parti dagli appunti del gruppo:
 
 1. Scegli **Crea una richiesta da qui**, segna le cose che servono e premi **Crea la bozza**. Il testo riprende quello che avete capito sugli argomenti toccati. Prepara una bozza per ciascuna decisione indipendente.
 2. Correggi la bozza con **Modifica**. In **Altro** puoi aggiungere criteri di accettazione, applicazioni, stima e attività con le date.
 3. Con **Manda in Demand** scegli unità, sponsor e riservatezza e confermi di avere riletto il testo. Serve il permesso di pubblicare. La richiesta arriva in Demand come bozza: completa i campi obbligatori e segui le regole aziendali per stime, budget e approvazioni.
 
-Le note, gli incontri, i nomi delle fonti e l’elenco dei partecipanti restano nella Discovery. Le richieste nate da qui compaiono in fondo al documento con il loro stato.
+Le note, gli incontri e l’elenco dei partecipanti restano nella Discovery. I nomi scritti nel testo del documento, invece, arrivano in Demand: rileggilo prima di mandarlo. Le richieste nate da qui compaiono in fondo al documento con il loro stato.
 
 ## Farsi aiutare dall’AI
 

@@ -59,22 +59,41 @@ A note marked as visible only to you stays yours. Everything else belongs to the
 
 ## The document
 
-**Document** is the outcome of the discovery: a single page you can read from day one. Each thing you want to understand is a part, in the order chosen under **What you want to understand**.
+**Document** is the result of the discovery: two or three pages that tell those who decide what is asked for, what it affects and what is missing. You read it in Regia; **Download as Word** gives you a copy.
+
+Once the picture is there, select **Write the document**. AI writes it from the picture, the group notes and the texts. It takes a few minutes and you can do something else. You find, one after the other, _In brief_, _What is asked for_, _Applications affected_, _Areas involved_, _What is already settled_, _Time and cost_, _To decide before sending it_, _To clarify later, in the project_ and _What we expect_. A part with nothing to say is not shown.
+
+- **Correct where you read.** **Edit**, next to each part, changes the text or the cells of a table. You can remove a part, put it back, or add your own with **Add a part**.
+- **Applications.** AI recognises in the texts those recorded in Architecture, even when they go by another name. Press a name to see what Architecture already knows, what the texts say and whether the code was checked. Select **Not related** to remove one. If one is not recorded, **Edit** lets you say which Architecture application it is.
+- **Updating it.** When the picture changes the document says so: select **Update the document**. What you wrote stays. If AI would write something else with the new material, you see its version and choose **Use this one** or **Keep mine**. What you removed does not come back.
+
+### Group notes
+
+**Group notes** sit below the document: what you write there enters the document at the next update. Without AI they are the document. Each thing to understand is one part, in the order chosen under **What you want to understand**.
 
 1. The text is the same as **What we know**: write it in the document or on the topic page. Use **Where it comes from** to choose the sources. The document names them by area and date, for example “Claims, 18 November”, never by person. Set the area on the meeting or source.
 2. A lead that is still an open hypothesis appears as **Hypothesis, to be confirmed**.
 3. **Add a choice to make** compares two or more ideas and who asks for them. When you decide, select **Choose this one**: the date, who decided and the other ideas are kept. **Reopen** puts the choice back on the table. Anyone who can edit the discovery can decide.
 4. List what you will ask for under **What is needed**. Requests start here.
 
-Earlier texts stay under **Previous versions** on the topic page. **Download as Word** gives you the document as you see it.
+Earlier texts stay under **Previous versions** on the topic page.
 
 ## From the document to requests
+
+**Create the request** turns the document into a draft. Choose where it goes:
+
+- **Into a new request**: it starts already filled in with the text of the document.
+- **Into a request that already exists**: Regia shows similar ones. The text the request has now stays and the document is added below. You see what changes first. This works until the request has been assessed, closed or turned into a project.
+
+Nothing changes in Demand until you select **Send to Demand** or **Update the request**. Applications to create or change that are in Architecture arrive among the proposed impacts, and whoever analyses the request confirms them. If you correct the document later, **Bring into the request** prepares the new version of the same draft.
+
+For a smaller request, with only some of the things, start from the group notes:
 
 1. Select **Create a request from here**, tick the items and select **Create the draft**. The text comes from what you know about those topics. Prepare one draft for each independent decision.
 2. Use **Edit** to correct the draft. **More** holds acceptance criteria, applications, an estimate and tasks with dates.
 3. **Send to Demand** asks for the unit, the sponsor and confidentiality, and for confirmation that you read the text again. It needs permission to publish. The request arrives in Demand as a draft: complete the mandatory fields and follow the usual submission, budget and approval process.
 
-Notes, meetings, source names and the list of participants stay in the discovery. Requests created from here are listed at the end of the document with their status.
+Notes, meetings and the list of participants stay in the discovery. Names written in the document itself do reach Demand: read it again before sending it. Requests created from here are listed at the end of the document with their status.
 
 ## Getting help from AI
 

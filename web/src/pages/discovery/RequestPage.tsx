@@ -5,6 +5,7 @@ import { Cites } from "./Cites";
 import { useDoc } from "./documentText";
 import type { Desk, Entry } from "./model";
 import { useN, useVersions } from "./notebook";
+import { usePaper } from "./requestDocument";
 import { RequestEditor } from "./RequestEditor";
 import { RequestOutcome } from "./RequestOutcome";
 import { RequestSend } from "./RequestSend";
@@ -33,11 +34,13 @@ function Versions({ d, entry }: { d: Desk; entry: Entry }) {
 export function RequestPage({ d, entry }: { d: Desk; entry: Entry }) {
   const t = useDoc();
   const tr = useN();
+  const paper = usePaper();
   const [mode, setMode] = useState<"" | "edit" | "send">("");
   const link = d.view.links.find((l) => l.id === entry.id);
   const c = entry.content;
   const editable = d.edit && !link?.project && (!c.confirmed || d.publish);
   const sendable = d.edit && (!link || (!link.locked && entry.version > link.version));
+  const behind = !!link && sendable;
   const close = () => setMode("");
   return (
     <div className="ds-stack dn-page">
@@ -46,7 +49,13 @@ export function RequestPage({ d, entry }: { d: Desk; entry: Entry }) {
       </button>
       <div>
         <h2>{c.title}</h2>
-        <small>{[t(link ? "request.sent" : "request.draft"), entry.name, fmtDateTime(entry.at)].join(" · ")}</small>
+        <small>
+          {[
+            behind ? paper("request.behind") : t(link ? "request.sent" : "request.draft"),
+            entry.name,
+            fmtDateTime(entry.at),
+          ].join(" · ")}
+        </small>
       </div>
       {link && <RequestOutcome d={d} l={link} />}
       {mode === "edit" ? (
@@ -65,8 +74,8 @@ export function RequestPage({ d, entry }: { d: Desk; entry: Entry }) {
                 </button>
               )}
               {editable && (
-                <button type="button" className="btn" onClick={() => setMode("edit")}>
-                  {tr("edit")}
+                <button type="button" className="btn" onClick={() => (c.document ? d.go("document") : setMode("edit"))}>
+                  {c.document ? paper("request.correct") : tr("edit")}
                 </button>
               )}
             </div>
