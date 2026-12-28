@@ -98,6 +98,21 @@ test("Discovery · il quadro mette insieme il materiale e tiene le scelte delle 
   const fixed = picture.getByTestId("picture-fact").filter({ hasText: "tre uffici" });
   await expect(fixed).toContainText("Corretto da Anna Neri");
 
+  // Senza materiale nuovo si può riscrivere lo stesso: prima dice che cosa succede, e le scelte restano.
+  await expect(button(page, "Aggiorna il quadro")).toHaveCount(0);
+  await button(page, "Riscrivi il quadro").click();
+  const redo = desk(page).getByRole("group", { name: "Riscrivi il quadro" });
+  await expect(redo).toContainText("Decisioni, correzioni e scarti restano");
+  await shot(page, "13-riscrivi");
+  const [asked] = await Promise.all([
+    page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/discovery/")),
+    redo.getByRole("button", { name: "Riscrivi il quadro" }).click(),
+  ]);
+  expect(asked.ok()).toBe(true);
+  await expect(button(page, "Riscrivi il quadro")).toBeVisible({ timeout: 60000 });
+  await expect(group("Da decidere")).toHaveText("0Da decidere");
+  await expect(group("Da confermare")).toHaveText("0Da confermare");
+
   // Arriva un altro incontro: si aggiorna, le scelte sono ancora lì e ciò che è nuovo si riconosce.
   await note("Secondo incontro", "Le foto pesano più di quanto si pensava");
   await page.reload();
@@ -135,7 +150,7 @@ test("Discovery · il quadro mette insieme il materiale e tiene le scelte delle 
     for (const act of [/^Correggi/, /^Salva la decisione/, /^È giusto/, /^Copia/, /^Aggiungi al documento/])
       await expect(button(reader, act)).toHaveCount(0);
   }
-  await expect(button(reader, "Aggiorna il quadro")).toHaveCount(0);
+  for (const act of ["Aggiorna il quadro", "Riscrivi il quadro"]) await expect(button(reader, act)).toHaveCount(0);
 
   // La chat di Regia conosce la Discovery di chi chiede e porta alla sua pagina.
   const title = await reader.getByRole("heading", { level: 1 }).innerText();

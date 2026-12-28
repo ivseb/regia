@@ -16,11 +16,12 @@ function Status({ d }: { d: Desk }) {
   const save = useSaveEntry(d);
   const { picture: p, assistant, readings, sources } = d.view;
   const pending = readings.filter(isWorking).length;
-  const go = (label: string, primary: boolean) => (
+  const go = (label: string, primary: boolean, explain?: string) => (
     <AskAi
       d={d}
       primary={primary}
       label={label}
+      explain={explain}
       disabled={save.busy}
       run={() => save.mutate({ action: "picture", consent: true })}
     />
@@ -57,7 +58,7 @@ function Status({ d }: { d: Desk }) {
           {t("built", { when: fmtRelative(p.built), count: p.read })}{" "}
           {p.news > 0 && t(assistant.reading ? "newsAuto" : "news", { count: p.news })}
         </p>
-        {can && (stale || p.state === "failed") && go(t("update"), stale)}
+        {can && (stale || p.state === "failed" ? go(t("update"), stale) : go(t("redo"), false, t("redoHint")))}
       </div>
       {p.gone && <p role="status">{t("gone")}</p>}
       {!!p.skipped.length && <p>{t("skipped", { count: p.skipped.length })}</p>}

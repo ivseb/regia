@@ -5,6 +5,9 @@ export default {
     "L’AI guarda insieme tutti i testi comuni e scrive una pagina sola: il problema, che cosa resta da decidere, da confermare e da chiedere, e ciò che sapete già. Ogni frase dice da dove viene.",
   "discovery.picture.go": "Fammi il quadro",
   "discovery.picture.update": "Aggiorna il quadro",
+  "discovery.picture.redo": "Riscrivi il quadro",
+  "discovery.picture.redoHint":
+    "L’AI lo riscrive dagli stessi testi. Ci vogliono alcuni minuti. Decisioni, correzioni e scarti restano; il resto può cambiare.",
   "discovery.picture.working":
     "Sto guardando tutto insieme. Ci vogliono alcuni minuti: puoi fare altro, resta anche se chiudi la pagina.",
   "discovery.picture.reading": {

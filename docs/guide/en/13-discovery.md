@@ -35,6 +35,8 @@ Under every sentence there is the name of its source: one click shows the exact 
 
 When new material arrives, select **Update the picture**. Corrections, decisions and discarded entries stay, the top of the page says what changed and entries that were not there before are marked **New**. If **Read new material automatically** is on, the picture updates by itself.
 
+If the picture does not convince you, select **Rewrite the picture**, next to when it was written: AI starts again from the same texts, and what you decided, corrected or discarded stays.
+
 ### Topics, leads and notes
 
 Without AI the work is done by hand on the first page; once there is a picture, this part sits at the bottom of **Document**. **Write a note**, at the top, works from every page: text is enough and the first line becomes the title.

@@ -6,6 +6,9 @@ export default {
     "The AI looks at all the shared texts together and writes a single page: the problem, what is left to decide, confirm and ask, and what you already know. Every sentence says where it comes from.",
   "discovery.picture.go": "Build the picture",
   "discovery.picture.update": "Update the picture",
+  "discovery.picture.redo": "Rewrite the picture",
+  "discovery.picture.redoHint":
+    "AI writes it again from the same texts. It takes a few minutes. Decisions, corrections and discarded entries stay; the rest may change.",
   "discovery.picture.working":
     "Looking at everything together. It takes a few minutes: you can do something else, it carries on even if you close the page.",
   "discovery.picture.reading": {

@@ -43,6 +43,8 @@ Sotto ogni frase c’è il nome della fonte: un clic mostra le parole esatte, e 
 
 Quando arriva materiale nuovo, premi **Aggiorna il quadro**. Correzioni, decisioni e scarti restano, in cima leggi che cosa è cambiato e le voci che prima non c’erano hanno scritto **Nuova**. Se è acceso **Leggi in automatico il materiale nuovo**, il quadro si aggiorna da solo.
 
+Se il quadro non ti convince, premi **Riscrivi il quadro**, accanto a quando è stato scritto: l’AI riparte dagli stessi testi, e ciò che avete deciso, corretto o scartato resta.
+
 ### Argomenti, piste e note
 
 Senza AI il lavoro si fa a mano nella prima pagina; quando c’è il quadro, questa parte sta in **Documento**, in fondo. **Scrivi una nota**, in alto, funziona da ogni pagina: basta il testo, la prima riga fa da titolo.

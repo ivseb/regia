@@ -11,6 +11,7 @@ export function AskAi({
   working,
   disabled,
   primary,
+  explain,
   run,
 }: {
   d: Desk;
@@ -19,6 +20,8 @@ export function AskAi({
   working?: string;
   disabled?: boolean;
   primary?: boolean;
+  /** Che cosa succede premendo: il comando è un collegamento e chiede sempre conferma. */
+  explain?: string;
   run: () => void;
 }) {
   const t = useA();
@@ -34,7 +37,8 @@ export function AskAi({
   if (asking)
     return (
       <div className="ds-inset ds-stack" role="group" aria-label={label}>
-        <p>{t("consent")}</p>
+        {explain && <p>{explain}</p>}
+        {!consent.given && <p>{t("consent")}</p>}
         <div className="ds-flex">
           <button
             type="button"
@@ -46,7 +50,7 @@ export function AskAi({
               run();
             }}
           >
-            {t("consent.go")}
+            {consent.given ? label : t("consent.go")}
           </button>
           <button type="button" className="btn" onClick={() => ask(false)}>
             {tr("cancel")}
@@ -57,9 +61,9 @@ export function AskAi({
   return (
     <button
       type="button"
-      className={primary ? "btn btn-primary ds-fit" : "btn ds-fit"}
+      className={explain ? "ds-link" : primary ? "btn btn-primary ds-fit" : "btn ds-fit"}
       disabled={disabled}
-      onClick={() => (consent.given ? run() : ask(true))}
+      onClick={() => (consent.given && !explain ? run() : ask(true))}
     >
       <AiMark /> {label}
     </button>
