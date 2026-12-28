@@ -106,6 +106,8 @@ func discoveryRules(req ai.Request) (step Step, ok bool) {
 			{Text: "Quante volte è successo nell’ultimo mese?", Why: "Dà un numero a quello che oggi è un’impressione."},
 			{Text: "Chi decide quando il caso è fuori dal normale?", Why: "Oggi non risulta scritto da nessuna parte."},
 		}}), true
+	case strings.HasPrefix(req.System, dai.NamingMarker):
+		return discoveryName(text), true
 	case strings.HasPrefix(req.System, dai.AskMarker):
 		return discoveryAsk(text), true
 	}
@@ -119,6 +121,22 @@ func discoveryRules(req ai.Request) (step Step, ok bool) {
 		return discoveryCode(text, req.Messages[len(req.Messages)-1]), true
 	}
 	return Step{}, false
+}
+
+// discoveryName dà un nome riconoscibile: le ultime tre parole del racconto, o il problema preso dal primo testo.
+func discoveryName(text string) Step {
+	reply := struct {
+		Title string `json:"title"`
+		Goal  string `json:"goal"`
+	}{}
+	if story, ok := strings.CutPrefix(text, "Racconto:\n"); ok {
+		words := strings.Fields(strings.TrimRight(story, ". \n"))
+		reply.Title = "Nome: " + strings.Join(words[max(0, len(words)-3):], " ")
+	} else {
+		lines := strings.Split(strings.TrimSpace(text), "\n")
+		reply.Title, reply.Goal = "Nome dai file", "Dai file: "+lines[len(lines)-1]
+	}
+	return jsonStep(reply)
 }
 
 // discoveryCode cerca la parola più lunga della domanda e risponde con la prima riga trovata.

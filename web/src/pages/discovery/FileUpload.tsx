@@ -4,6 +4,9 @@ import { ErrorNote } from "../../components/ui";
 import type { Desk } from "./model";
 import { useN, useUpload } from "./notebook";
 
+/** I tipi di file da cui Regia sa ricavare il testo. */
+export const fileTypes = ".docx,.pdf,.txt,.md,.vtt";
+
 /** Carica uno o più file, uno alla volta: se uno non si legge, gli altri restano caricati. */
 export function FileUpload({
   d,
@@ -46,7 +49,7 @@ export function FileUpload({
         <input
           type="file"
           multiple
-          accept=".docx,.pdf,.txt,.md,.vtt"
+          accept={fileTypes}
           disabled={upload.isPending}
           onChange={(ev) => {
             const files = [...(ev.target.files ?? [])];

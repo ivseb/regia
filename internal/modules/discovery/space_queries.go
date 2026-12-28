@@ -22,6 +22,19 @@ type Head struct {
 	Archived bool      `json:"archived"`
 	Changed  time.Time `json:"changed"`
 	Unread   bool      `json:"unread"`
+	// TitleBy e GoalBy dicono chi ha scritto il testo: «person», «ai» se l'ha proposto Regia, «text» se il nome sono le prime parole.
+	TitleBy string `json:"title_by"`
+	GoalBy  string `json:"goal_by"`
+	// Naming è vero finché si aspetta la proposta di Regia.
+	Naming bool `json:"naming"`
+}
+
+// Purpose dice all'AI che cosa vuole ottenere la Discovery, anche quando nessuno lo ha ancora scritto.
+func (h Head) Purpose() string {
+	if h.Goal == "" {
+		return "non ancora scritto: si ricava dal materiale"
+	}
+	return h.Title + ". " + h.Goal
 }
 
 // Person è chi ha accesso a un'area di lavoro: il proprietario, un titolare di incarico (persona, gruppo o unità)
@@ -77,7 +90,7 @@ func LoadHead(ctx context.Context, tx pgx.Tx, id string, lock bool) (Head, error
 }
 
 func headOf(r discoverysql.LoadHeadRow) Head {
-	return Head{ID: r.ID, Title: r.Title, Goal: r.Goal, Access: r.Access, Rev: int(r.Rev), Archived: r.Archived, Changed: r.Changed, Unread: r.Unread}
+	return Head{ID: r.ID, Title: r.Title, Goal: r.Goal, Access: r.Access, Rev: int(r.Rev), Archived: r.Archived, Changed: r.Changed, Unread: r.Unread, TitleBy: r.TitleBy, GoalBy: r.GoalBy, Naming: r.Naming}
 }
 
 // CreateAndRepositories dice se la persona può creare aree di lavoro e quali archivi sono configurati; requests dice
@@ -149,8 +162,13 @@ func CurrentMemberStillActive(ctx context.Context, tx pgx.Tx) (bool, error) {
 
 // CreateSpace crea un'area di lavoro se la persona può farlo; senza diritto non restituisce righe. requests dice se può
 // aprire una richiesta.
+// Senza titolo prende un nome provvisorio e aspetta la proposta di Regia.
 func CreateSpace(ctx context.Context, tx pgx.Tx, title, goal string, admin, requests bool) (string, error) {
-	return discoverysql.New(tx).CreateSpace(ctx, discoverysql.CreateSpaceParams{Title: title, Goal: goal, Admin: admin, Requests: requests})
+	by := "person"
+	if title == "" {
+		title, by = firstWords(ctx, goal), "text"
+	}
+	return discoverysql.New(tx).CreateSpace(ctx, discoverysql.CreateSpaceParams{Title: title, Goal: goal, TitleBy: by, Admin: admin, Requests: requests})
 }
 
 // UpsertOverride apre o rinnova l'accesso d'emergenza dell'amministratore per quindici minuti.

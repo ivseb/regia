@@ -536,29 +536,39 @@ var Diagrams = struct {
 
 // Discoveries descrive public.discoveries.
 var Discoveries = struct {
-	TableName string
-	TenantID  Column
-	ID        Column
-	OwnerID   Column
-	Title     Column
-	Goal      Column
-	Rev       Column
-	Archived  Column
-	Changed   Column
-	ReaderID  Column
-	AILimit   Column
+	TableName   string
+	TenantID    Column
+	ID          Column
+	OwnerID     Column
+	Title       Column
+	Goal        Column
+	Rev         Column
+	Archived    Column
+	Changed     Column
+	ReaderID    Column
+	AILimit     Column
+	TitleBy     Column
+	GoalBy      Column
+	NamingSince Column
+	NamingTries Column
+	NamingLease Column
 }{
-	TableName: "discoveries",
-	TenantID:  Column{"tenant_id", "uuid", false},
-	ID:        Column{"id", "uuid", false},
-	OwnerID:   Column{"owner_id", "uuid", false},
-	Title:     Column{"title", "text", false},
-	Goal:      Column{"goal", "text", false},
-	Rev:       Column{"rev", "integer", false},
-	Archived:  Column{"archived", "boolean", false},
-	Changed:   Column{"changed", "timestamp with time zone", false},
-	ReaderID:  Column{"reader_id", "uuid", true},
-	AILimit:   Column{"ai_limit", "numeric(8,2)", false},
+	TableName:   "discoveries",
+	TenantID:    Column{"tenant_id", "uuid", false},
+	ID:          Column{"id", "uuid", false},
+	OwnerID:     Column{"owner_id", "uuid", false},
+	Title:       Column{"title", "text", false},
+	Goal:        Column{"goal", "text", false},
+	Rev:         Column{"rev", "integer", false},
+	Archived:    Column{"archived", "boolean", false},
+	Changed:     Column{"changed", "timestamp with time zone", false},
+	ReaderID:    Column{"reader_id", "uuid", true},
+	AILimit:     Column{"ai_limit", "numeric(8,2)", false},
+	TitleBy:     Column{"title_by", "text", false},
+	GoalBy:      Column{"goal_by", "text", false},
+	NamingSince: Column{"naming_since", "timestamp with time zone", true},
+	NamingTries: Column{"naming_tries", "integer", false},
+	NamingLease: Column{"naming_lease", "timestamp with time zone", true},
 }
 
 // DiscoveryChats descrive public.discovery_chats.
@@ -584,17 +594,4 @@ var DiscoveryChats = struct {
 	Company:     Column{"company", "boolean", false},
 	Added:       Column{"added", "timestamp with time zone", false},
 	Changed:     Column{"changed", "timestamp with time zone", false},
-}
-
-// DiscoveryConfig descrive public.discovery_config.
-var DiscoveryConfig = struct {
-	TableName    string
-	TenantID     Column
-	Repositories Column
-	CreatorMode  Column
-}{
-	TableName:    "discovery_config",
-	TenantID:     Column{"tenant_id", "uuid", false},
-	Repositories: Column{"repositories", "text[]", false},
-	CreatorMode:  Column{"creator_mode", "text", false},
 }

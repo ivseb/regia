@@ -49,6 +49,7 @@ type discoveryRequest struct {
 	Picture    pictureChoice     `json:"picture"`
 	Reach      []string          `json:"reach"`
 	Link       reachLinkRequest  `json:"link"`
+	Intent     intentRequest     `json:"intent"`
 }
 
 type discoveryHead = dsc.Head
@@ -169,6 +170,8 @@ func (s *Server) discoveryHTTP(w http.ResponseWriter, r *http.Request, p *auth.P
 		return
 	}
 	switch in.Action {
+	case "create":
+		s.nameSoon(r.Context())
 	case "read":
 		s.readSoon(r.Context())
 	case "lookup":
@@ -225,8 +228,9 @@ func (e *discoveryEnv) start(tx pgx.Tx, in discoveryRequest) (any, error) {
 	if in.Action != "create" {
 		return nil, engine.ErrForbidden
 	}
-	if !dsc.Valid(in.Title, 160) || !dsc.Valid(in.Text, 2400) {
-		return nil, engine.InvalidValue("title", "Indica titolo e obiettivo.")
+	// Si comincia da un racconto oppure dai soli file, che arrivano subito dopo: «files» lo dichiara.
+	if in.Title != "" && !dsc.Valid(in.Title, 160) || !dsc.Valid(in.Text, 2400) && (in.Kind != "files" || strings.TrimSpace(in.Text) != "") {
+		return nil, engine.InvalidValue("text", "Racconta da dove si parte.")
 	}
 	requests, err := demand.CanOpenRequests(e.ctx, tx, e.actor)
 	if err != nil {

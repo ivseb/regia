@@ -108,7 +108,7 @@ func (a *assistRun) prepare() (prepareResponse, error) {
 }
 
 func meetingInput(h discoveryHead, source dsc.AssistantSource, book dsc.Notebook) dai.PrepareInput {
-	in := dai.PrepareInput{Goal: h.Title + ". " + h.Goal, Title: source.Title}
+	in := dai.PrepareInput{Goal: h.Purpose(), Title: source.Title}
 	topic := ""
 	for _, m := range book.Materials {
 		if m.SourceID != source.ID {

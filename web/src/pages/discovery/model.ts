@@ -30,6 +30,11 @@ export type Head = {
   changed: string;
   archived: boolean;
   unread: boolean;
+  /** Chi ha scritto nome e problema; `text` è un nome provvisorio preso dalle prime parole. */
+  title_by: "person" | "ai" | "text";
+  goal_by: "person" | "ai";
+  /** Si aspetta la proposta di Regia. */
+  naming: boolean;
 };
 export type Index = {
   items: Head[];

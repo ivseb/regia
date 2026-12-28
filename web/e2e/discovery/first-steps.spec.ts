@@ -28,9 +28,18 @@ test("Discovery · dal problema ai file letti, senza configurare niente @readabi
   await page.goto("/discovery");
   // La prima volta non c'è niente da cercare: si vede subito il modulo per cominciare.
   await expect(page.getByRole("searchbox", { name: "Cerca Discovery" })).toHaveCount(0);
-  await page.getByLabel("Quale problema vuoi risolvere?").fill("I clienti chiamano per sapere a che punto sono.");
-  await page.getByLabel("Come la chiami?").fill("App per i clienti");
-  await page.getByRole("button", { name: "Crea e comincia" }).click();
+  await expect(page.getByRole("button", { name: "Comincia", exact: true })).toBeDisabled();
+  await page.getByLabel("Da dove partiamo?").fill("I clienti chiamano per sapere a che punto sono.");
+  await page.getByRole("button", { name: "Comincia", exact: true }).click();
+  // Il nome non si chiede: lo propone Regia e si cambia dove si legge.
+  const intent = desk(page).getByTestId("discovery-intent");
+  await expect(intent.getByRole("heading", { level: 1 })).toHaveText("Nome: che punto sono", { timeout: 20000 });
+  await expect(intent).toContainText("Nome proposto da Regia");
+  await intent.getByRole("button", { name: "Cambia nome e problema" }).click();
+  await desk(page).getByLabel("Come la chiami?").fill("App per i clienti");
+  await desk(page).getByRole("button", { name: "Salva", exact: true }).click();
+  await expect(intent.getByRole("heading", { level: 1 })).toHaveText("App per i clienti");
+  await expect(intent).not.toContainText("proposto da Regia");
   const begin = desk(page).getByTestId("discovery-begin");
   await expect(begin).toContainText("Comincia da quello che hai già");
   await expectNoHorizontalScroll(page);
@@ -78,6 +87,37 @@ test("Discovery · dal problema ai file letti, senza configurare niente @readabi
   await expect(chat).toContainText("Che cosa ne esce, in breve?");
 });
 
+test("Discovery · si comincia dai soli file, e un file che non entra non ferma gli altri", async ({ page }) => {
+  test.setTimeout(90000);
+  page.setDefaultTimeout(15000);
+  await newTenant(page);
+  await page.goto("/discovery");
+  const start = page.getByRole("button", { name: "Comincia", exact: true });
+  const picker = page.getByLabel("File da cui partire").and(page.locator("input"));
+  await picker.setInputFiles([
+    { name: "reclami.txt", mimeType: "text/plain", buffer: Buffer.from("Le foto si rifanno due volte su tre.") },
+    { name: "rotto.pdf", mimeType: "application/pdf", buffer: Buffer.from("non è un pdf") },
+    { name: "di-troppo.txt", mimeType: "text/plain", buffer: Buffer.from("Questo lo tolgo.") },
+  ]);
+  await page.getByRole("button", { name: "Togli di-troppo.txt" }).click();
+  await expect(page.getByRole("list", { name: "File da cui partire" }).getByRole("listitem")).toHaveCount(2);
+  expect(await axeSevere(page)).toEqual([]);
+  await start.click();
+  const refused = page.getByRole("alert").filter({ hasText: "questi file non sono entrati" });
+  await expect(refused).toContainText("rotto.pdf");
+  await expect(refused).not.toContainText("reclami.txt");
+  await refused.getByRole("button", { name: "Vai avanti" }).click();
+  // Senza AI resta un nome generico e il problema si scrive a mano, quando si vuole.
+  const intent = desk(page).getByTestId("discovery-intent");
+  await expect(intent.getByRole("heading", { level: 1 })).toHaveText("Nuova Discovery");
+  await intent.getByRole("button", { name: "Scrivi qual è il problema" }).click();
+  await desk(page).getByLabel("Quale problema vuoi risolvere?").fill("Le foto dei sinistri si rifanno troppo spesso.");
+  await desk(page).getByRole("button", { name: "Salva", exact: true }).click();
+  await expect(intent).toContainText("Le foto dei sinistri si rifanno troppo spesso.");
+  await desk(page).getByRole("button", { name: "Incontri e materiale", exact: true }).click();
+  await expect(desk(page).getByRole("button", { name: /^reclami/ })).toBeVisible();
+});
+
 test("Discovery · chi può crearla si sceglie in Configurazione", async ({ page, browser }) => {
   test.setTimeout(90000);
   page.setDefaultTimeout(15000);
@@ -98,7 +138,7 @@ test("Discovery · chi può crearla si sceglie in Configurazione", async ({ page
   await page.getByRole("button", { name: "Salva", exact: true }).click();
   await expect(page.getByText("Salvato.")).toBeVisible();
   await reader.reload();
-  await expect(reader.getByRole("button", { name: "Crea e comincia" })).toBeVisible();
+  await expect(reader.getByRole("button", { name: "Comincia", exact: true })).toBeVisible();
   const owner = await openAs(browser, "dm", slug, "/discovery");
   await expect(owner.getByText("Per crearne una chiedi a chi amministra")).toBeVisible();
 });

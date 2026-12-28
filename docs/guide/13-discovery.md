@@ -8,7 +8,9 @@
 
 ## Parti da un problema
 
-In **Personale → Discovery** scegli **Nuova Discovery**. Racconta il problema con parole tue, dalle un nome e premi **Crea e comincia**. Ad esempio, «I clienti chiamano per sapere a che punto è la loro pratica». All’inizio la vedi solo tu.
+In **Personale → Discovery** scegli **Nuova Discovery**. Sotto **Da dove partiamo?** racconta il problema con parole tue, come lo diresti a un collega. Ad esempio, «I clienti chiamano per sapere a che punto è la loro pratica». Con **Aggiungi file** porti subito call, mail e documenti; puoi partire anche solo da quelli. Poi premi **Comincia**. All’inizio la vedi solo tu.
+
+Il nome lo propone Regia, e se sei partito solo dai file propone anche il problema. Premi **Va bene** per tenerli o **Cambia** per scriverli tu: puoi farlo in ogni momento, e ciò che scrivi tu Regia non lo tocca più. Se l’AI è spenta il nome sono le prime parole del tuo racconto.
 
 Può crearne una chiunque possa aprire una richiesta. Se non trovi il modulo, chi amministra l’organizzazione lo accende in **Configurazione → Moduli**: non serve altro. Chi preferisce riservare la creazione a gruppi, reparti o persone lo fa in **Configurazione → Discovery**.
 

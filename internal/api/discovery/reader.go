@@ -55,6 +55,7 @@ func RunReadings(state *shared.State) func(context.Context, time.Duration, *slog
 				// Una ricerca nel codice o un quadro possono durare minuti: non devono fermare le letture.
 				s.lookSoon(ctx)
 				s.pictureSoon(ctx)
+				s.nameSoon(ctx)
 			}
 		}
 	}
@@ -184,7 +185,7 @@ func (s *Server) claimReading(e *discoveryEnv, d dsc.DueReading) (in dai.ReadInp
 		if ok, err = dsc.ClaimReading(e.ctx, tx, d); err != nil || !ok {
 			return err
 		}
-		in = dai.ReadInput{Goal: h.Title + ". " + h.Goal, Title: source.Title, Body: source.Body}
+		in = dai.ReadInput{Goal: h.Purpose(), Title: source.Title, Body: source.Body}
 		book, err := dsc.LoadNotebook(e.ctx, tx, d.DiscoveryID)
 		if err != nil {
 			return err

@@ -12,6 +12,7 @@ import { isWorking } from "./assistant";
 import { DocumentPage } from "./DocumentPage";
 import { useDoc } from "./documentText";
 import { Guide } from "./Guide";
+import { Intent } from "./Intent";
 import { MaterialPage } from "./MaterialPage";
 import {
   isPublish,
@@ -48,8 +49,9 @@ function useSeen(id: string, tenant: string, rev: number) {
   }, [rev, id, tenant]);
 }
 
-/** L'AI sta leggendo, cercando o scrivendo il quadro. */
-const working = (v?: View) => !!v && [...v.readings, ...v.lookups, v.picture].some(isWorking);
+/** L'AI sta leggendo, cercando, scrivendo il quadro o scegliendo il nome. */
+const working = (v?: View) =>
+  !!v && ((v.space.naming && v.ai) || [...v.readings, ...v.lookups, v.picture].some(isWorking));
 
 /** Registra la chat di questa Discovery nel pannello dell'assistente, e la toglie quando si esce. */
 function useGuidePanel(scope: string) {
@@ -214,10 +216,7 @@ export function Workspace({ tenant, member, id, page, item }: Session & { id: st
         </div>
       </div>
       <div className="ds-line ds-top">
-        <div>
-          <h1>{h.title}</h1>
-          <p>{h.goal}</p>
-        </div>
+        <Intent d={d} />
         <div className="ds-flex">
           {panel && (
             <button className="btn" data-testid="discovery-guide" onClick={panel.open} type="button">

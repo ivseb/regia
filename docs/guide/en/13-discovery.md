@@ -8,7 +8,9 @@
 
 ## Start with a question
 
-Open **Personal → Discovery** and select **New Discovery**. Describe the problem in your own words, give it a name and select **Create and start**. For example, “Customers call to know how their claim is going”. At first only you can see it.
+Open **Personal → Discovery** and select **New Discovery**. Under **Where do we start?** describe the problem in your own words, the way you would tell a colleague. For example, “Customers call to know how their claim is going”. Use **Add files** to bring in calls, emails and documents straight away; you can start from those alone. Then select **Start**. At first only you can see it.
+
+Regia suggests the name and, if you started only from files, the problem too. Select **Looks good** to keep them or **Change** to write your own: you can do it at any time, and Regia never touches what you wrote. If AI is off, the name is the first words of your description.
 
 Anyone who can open a request can create one. If you cannot find the module, an administrator turns it on under **Configuration → Modules**: nothing else is needed. To reserve creation to chosen groups, departments or people, use **Configuration → Discovery**.
 

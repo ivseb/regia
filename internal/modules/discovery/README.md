@@ -4,9 +4,9 @@ L'area è lo spazio che precede il demand: interviste, documenti e note raccolti
 
 ## Entità e tabelle
 
-Schema in `migrations/0000_baseline.sql`; query in `internal/modules/discovery/internal/discoverysql/*.sql` (`assistant.sql`, `chat.sql`, `document.sql`, `lookup.sql`, `notebook.sql`, `notes.sql`, `people.sql`, `picture.sql`, `publish.sql`, `space.sql`, `suggestions.sql`).
+Schema in `migrations/0000_baseline.sql`; query in `internal/modules/discovery/internal/discoverysql/*.sql` (`assistant.sql`, `chat.sql`, `document.sql`, `lookup.sql`, `naming.sql`, `notebook.sql`, `notes.sql`, `people.sql`, `picture.sql`, `publish.sql`, `space.sql`, `suggestions.sql`).
 
-- Discovery → `discoveries` (titolo, obiettivo, proprietario, revisione, archiviata); impostazioni → `discovery_config` (chi può creare, repository ammessi) e `discovery_creators` (persone, gruppi e reparti scelti).
+- Discovery → `discoveries` (titolo, obiettivo e chi li ha scritti, proprietario, revisione, archiviata); impostazioni → `discovery_config` (chi può creare, repository ammessi) e `discovery_creators` (persone, gruppi e reparti scelti).
 - Fonti → `discovery_sources` (interviste, note, documenti, verbali; versionate, con riservatezza); dati di una fonte → `discovery_materials`.
 - Documento → `discovery_topics` (cose da capire, con il testo e le fonti citate), `discovery_topic_versions`, `discovery_leads` (piste), `discovery_decisions`, `discovery_needs`; bozze di richiesta → `discovery_notes`.
 - Accessi → incarichi in `role_assignments` con i ruoli di sistema `discovery_reader`, `discovery_editor`, `discovery_publisher` (`assignments.go`); accesso d'emergenza → `discovery_overrides`.
@@ -21,7 +21,7 @@ Schema in `migrations/0000_baseline.sql`; query in `internal/modules/discovery/i
 - **Fonti e note:** `internal/api/discovery/discovery_edit.go` (azioni `source`, `note`), `internal/modules/discovery/discovery.go` (`Proposal`, `Valid`), `edit_queries.go`, `topics.go`.
 - **Quaderno e documento:** `internal/api/discovery/discovery_notebook.go`, `discovery_document.go`; `internal/modules/discovery/notebook.go`, `document.go`.
 - **Dal candidato alla richiesta o al progetto:** `internal/api/discovery/discovery_publish.go` (azioni `publish`, `project`, `transfer`), `internal/modules/discovery/publish_queries.go`.
-- **Assistente:** `internal/api/discovery/assistant_edit.go`, `reader.go`, `picture.go`, `picture_edit.go`, `lookup.go`, `reach.go`, `discovery_ai.go`; `internal/modules/discovery/assistant.go`, `picture.go`, `reach.go`; il lavoro con il modello è in `internal/ai/discovery`.
+- **Assistente:** `internal/api/discovery/assistant_edit.go`, `reader.go`, `picture.go`, `picture_edit.go`, `naming.go`, `lookup.go`, `reach.go`, `discovery_ai.go`; `internal/modules/discovery/assistant.go`, `picture.go`, `reach.go`; il lavoro con il modello è in `internal/ai/discovery`.
 
 ## Punti d'ingresso
 
@@ -57,5 +57,5 @@ Il lavoro `discovery_readings` compare nelle serie `regia_job_*`. Per il resto v
 ## Prove
 
 - Unitarie: `go test ./internal/modules/discovery/... ./internal/api/discovery/...`
-- D'integrazione: `go test -tags devtools -run '^(TestDiscoveryIsolationAndPublication|TestDiscoveryBranches|TestDiscoveryContextRevocation|TestDiscoveryWithoutCatalogCode|TestDiscoveryAccessIsAssignment|TestDiscoveryNotebook.*|TestDiscoveryReadingAndVerdicts|TestDiscoverySpendLimit|TestDiscoveryConversations|TestDiscoveryTidyAndPrepare|TestDiscoveryLookup|TestDiscoveryReach.*|TestDiscoveryPicture.*|TestDiscoveryDocument|TestDiscoveryTransferKeepsEverything)$' ./internal/itest`
+- D'integrazione: `go test -tags devtools -run '^(TestDiscoveryIsolationAndPublication|TestDiscoveryBranches|TestDiscoveryContextRevocation|TestDiscoveryWithoutCatalogCode|TestDiscoveryAccessIsAssignment|TestDiscoveryNotebook.*|TestDiscoveryReadingAndVerdicts|TestDiscoverySpendLimit|TestDiscoveryConversations|TestDiscoveryTidyAndPrepare|TestDiscoveryLookup|TestDiscoveryReach.*|TestDiscoveryPicture.*|TestDiscoveryName.*|TestDiscoveryDocument|TestDiscoveryTransferKeepsEverything)$' ./internal/itest`
 - Dal browser: `web/e2e/discovery/` (`notebook.spec.ts`, `document.spec.ts`, `assistant.spec.ts`, `reach.spec.ts`, `discovery.spec.ts`, `brief.spec.ts`, `project-brief.spec.ts`).

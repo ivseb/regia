@@ -2,6 +2,12 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 28 dicembre 2026 · Una Discovery comincia da un racconto, non da un titolo
+
+Nella pagina iniziale di **Discovery** c'è una domanda sola: **Da dove partiamo?** Racconti che cosa non va come lo diresti a un collega, aggiungi subito i file che hai già e premi **Comincia**. Puoi partire anche dai soli file.
+
+Il nome lo propone Regia, e se non hai scritto niente propone anche il problema dopo aver letto i file. Tutti e due si cambiano quando vuoi, dove li leggi. Leggi [Discovery](guide/13-discovery.md).
+
 ## 27 dicembre 2026 · Ogni cosa nuova dice di quale reparto è
 
 Quando crei una richiesta, un progetto, un programma, un rischio, un'applicazione o un asset, Regia chiede l'**Unità responsabile**. Se lavori in un solo reparto la trovi già compilata; se ne hai più d'uno scegli tu; se non è di nessuno in particolare premi **È di tutta la società**. Per un incidente puoi indicarla dopo.

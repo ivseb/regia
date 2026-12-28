@@ -58,12 +58,15 @@ func (q *Queries) CreateAndRepositories(ctx context.Context, requests bool) (Cre
 }
 
 const createSpace = `-- name: CreateSpace :one
-insert into discoveries(owner_id,title,goal) select app_member(),$1,$2 where $3::boolean or discovery_can_create(app_member(), $4::boolean) returning id::text
+insert into discoveries(owner_id,title,goal,title_by,naming_since)
+select app_member(),$1,$2,$3,case when $3::text<>'person' then now() end
+where $4::boolean or discovery_can_create(app_member(), $5::boolean) returning id::text
 `
 
 type CreateSpaceParams struct {
 	Title    string
 	Goal     string
+	TitleBy  string
 	Admin    bool
 	Requests bool
 }
@@ -72,6 +75,7 @@ func (q *Queries) CreateSpace(ctx context.Context, arg CreateSpaceParams) (strin
 	row := q.db.QueryRow(ctx, createSpace,
 		arg.Title,
 		arg.Goal,
+		arg.TitleBy,
 		arg.Admin,
 		arg.Requests,
 	)
@@ -184,7 +188,7 @@ const listHeads = `-- name: ListHeads :many
 select d.id::text as id, d.title, left(d.goal,200)::text as goal, (case
  when exists(select from discovery_overrides o where o.discovery_id=d.id and o.member_id=app_member() and o.session_hash=current_setting('regia.discovery_override',true) and o.expires>now()) then 'admin'
  when d.owner_id=app_member() then 'owner'
- else discovery_access_of(d.id, app_member()) end)::text as access, d.rev, d.archived, d.changed,
+ else discovery_access_of(d.id, app_member()) end)::text as access, d.rev, d.archived, d.changed, d.title_by, d.goal_by, coalesce(d.naming_since>now()-interval '3 days',false)::boolean as naming,
  (coalesce((select r.rev from discovery_reads r where r.discovery_id=d.id and r.member_id=app_member()),0)<d.rev)::boolean as unread
 from discoveries d where discovery_visible(d.id) and position(lower($1::text) in lower(d.title))>0
 order by d.archived,d.changed desc,d.id limit 51 offset $2::bigint
@@ -203,6 +207,9 @@ type ListHeadsRow struct {
 	Rev      int32
 	Archived bool
 	Changed  time.Time
+	TitleBy  string
+	GoalBy   string
+	Naming   bool
 	Unread   bool
 }
 
@@ -223,6 +230,9 @@ func (q *Queries) ListHeads(ctx context.Context, arg ListHeadsParams) ([]ListHea
 			&i.Rev,
 			&i.Archived,
 			&i.Changed,
+			&i.TitleBy,
+			&i.GoalBy,
+			&i.Naming,
 			&i.Unread,
 		); err != nil {
 			return nil, err
@@ -239,7 +249,7 @@ const loadHead = `-- name: LoadHead :one
 select d.id::text as id, d.title, d.goal, (case
  when exists(select from discovery_overrides o where o.discovery_id=d.id and o.member_id=app_member() and o.session_hash=current_setting('regia.discovery_override',true) and o.expires>now()) then 'admin'
  when d.owner_id=app_member() then 'owner'
- else discovery_access_of(d.id, app_member()) end)::text as access, d.rev, d.archived, d.changed,
+ else discovery_access_of(d.id, app_member()) end)::text as access, d.rev, d.archived, d.changed, d.title_by, d.goal_by, coalesce(d.naming_since>now()-interval '3 days',false)::boolean as naming,
  (coalesce((select r.rev from discovery_reads r where r.discovery_id=d.id and r.member_id=app_member()),0)<d.rev)::boolean as unread
 from discoveries d where d.id=$1::uuid and discovery_visible(d.id)
 `
@@ -252,6 +262,9 @@ type LoadHeadRow struct {
 	Rev      int32
 	Archived bool
 	Changed  time.Time
+	TitleBy  string
+	GoalBy   string
+	Naming   bool
 	Unread   bool
 }
 
@@ -266,6 +279,9 @@ func (q *Queries) LoadHead(ctx context.Context, id string) (LoadHeadRow, error) 
 		&i.Rev,
 		&i.Archived,
 		&i.Changed,
+		&i.TitleBy,
+		&i.GoalBy,
+		&i.Naming,
 		&i.Unread,
 	)
 	return i, err
@@ -275,7 +291,7 @@ const loadHeadForUpdate = `-- name: LoadHeadForUpdate :one
 select d.id::text as id, d.title, d.goal, (case
  when exists(select from discovery_overrides o where o.discovery_id=d.id and o.member_id=app_member() and o.session_hash=current_setting('regia.discovery_override',true) and o.expires>now()) then 'admin'
  when d.owner_id=app_member() then 'owner'
- else discovery_access_of(d.id, app_member()) end)::text as access, d.rev, d.archived, d.changed,
+ else discovery_access_of(d.id, app_member()) end)::text as access, d.rev, d.archived, d.changed, d.title_by, d.goal_by, coalesce(d.naming_since>now()-interval '3 days',false)::boolean as naming,
  (coalesce((select r.rev from discovery_reads r where r.discovery_id=d.id and r.member_id=app_member()),0)<d.rev)::boolean as unread
 from discoveries d where d.id=$1::uuid and discovery_visible(d.id) for update
 `
@@ -288,6 +304,9 @@ type LoadHeadForUpdateRow struct {
 	Rev      int32
 	Archived bool
 	Changed  time.Time
+	TitleBy  string
+	GoalBy   string
+	Naming   bool
 	Unread   bool
 }
 
@@ -302,6 +321,9 @@ func (q *Queries) LoadHeadForUpdate(ctx context.Context, id string) (LoadHeadFor
 		&i.Rev,
 		&i.Archived,
 		&i.Changed,
+		&i.TitleBy,
+		&i.GoalBy,
+		&i.Naming,
 		&i.Unread,
 	)
 	return i, err

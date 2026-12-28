@@ -156,7 +156,7 @@ func (r *pictureRun) gather(tx pgx.Tx) error {
 		}
 		return err
 	}
-	r.in.Goal = h.Title + ". " + h.Goal
+	r.in.Goal = h.Purpose()
 	sources, err := dsc.SourcesForAssistant(e.ctx, tx, id, false)
 	if err != nil {
 		return err

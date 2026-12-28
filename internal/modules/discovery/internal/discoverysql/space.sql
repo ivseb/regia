@@ -5,7 +5,7 @@ select set_config('regia.discovery_override', sqlc.arg(session)::text, true);
 select d.id::text as id, d.title, d.goal, (case
  when exists(select from discovery_overrides o where o.discovery_id=d.id and o.member_id=app_member() and o.session_hash=current_setting('regia.discovery_override',true) and o.expires>now()) then 'admin'
  when d.owner_id=app_member() then 'owner'
- else discovery_access_of(d.id, app_member()) end)::text as access, d.rev, d.archived, d.changed,
+ else discovery_access_of(d.id, app_member()) end)::text as access, d.rev, d.archived, d.changed, d.title_by, d.goal_by, coalesce(d.naming_since>now()-interval '3 days',false)::boolean as naming,
  (coalesce((select r.rev from discovery_reads r where r.discovery_id=d.id and r.member_id=app_member()),0)<d.rev)::boolean as unread
 from discoveries d where d.id=sqlc.arg(id)::uuid and discovery_visible(d.id);
 
@@ -13,7 +13,7 @@ from discoveries d where d.id=sqlc.arg(id)::uuid and discovery_visible(d.id);
 select d.id::text as id, d.title, d.goal, (case
  when exists(select from discovery_overrides o where o.discovery_id=d.id and o.member_id=app_member() and o.session_hash=current_setting('regia.discovery_override',true) and o.expires>now()) then 'admin'
  when d.owner_id=app_member() then 'owner'
- else discovery_access_of(d.id, app_member()) end)::text as access, d.rev, d.archived, d.changed,
+ else discovery_access_of(d.id, app_member()) end)::text as access, d.rev, d.archived, d.changed, d.title_by, d.goal_by, coalesce(d.naming_since>now()-interval '3 days',false)::boolean as naming,
  (coalesce((select r.rev from discovery_reads r where r.discovery_id=d.id and r.member_id=app_member()),0)<d.rev)::boolean as unread
 from discoveries d where d.id=sqlc.arg(id)::uuid and discovery_visible(d.id) for update;
 
@@ -25,7 +25,7 @@ select discovery_can_create(app_member(), sqlc.arg(requests)::boolean) as can_cr
 select d.id::text as id, d.title, left(d.goal,200)::text as goal, (case
  when exists(select from discovery_overrides o where o.discovery_id=d.id and o.member_id=app_member() and o.session_hash=current_setting('regia.discovery_override',true) and o.expires>now()) then 'admin'
  when d.owner_id=app_member() then 'owner'
- else discovery_access_of(d.id, app_member()) end)::text as access, d.rev, d.archived, d.changed,
+ else discovery_access_of(d.id, app_member()) end)::text as access, d.rev, d.archived, d.changed, d.title_by, d.goal_by, coalesce(d.naming_since>now()-interval '3 days',false)::boolean as naming,
  (coalesce((select r.rev from discovery_reads r where r.discovery_id=d.id and r.member_id=app_member()),0)<d.rev)::boolean as unread
 from discoveries d where discovery_visible(d.id) and position(lower(sqlc.arg(query)::text) in lower(d.title))>0
 order by d.archived,d.changed desc,d.id limit 51 offset sqlc.arg(row_offset)::bigint;
@@ -56,7 +56,9 @@ select exists(select from members where id=sqlc.arg(id)::uuid and status='active
 select exists(select from members where id=app_member() and member_type='standard' and status='active' and (access_until is null or access_until>now()));
 
 -- name: CreateSpace :one
-insert into discoveries(owner_id,title,goal) select app_member(),sqlc.arg(title),sqlc.arg(goal) where sqlc.arg(admin)::boolean or discovery_can_create(app_member(), sqlc.arg(requests)::boolean) returning id::text;
+insert into discoveries(owner_id,title,goal,title_by,naming_since)
+select app_member(),sqlc.arg(title),sqlc.arg(goal),sqlc.arg(title_by),case when sqlc.arg(title_by)::text<>'person' then now() end
+where sqlc.arg(admin)::boolean or discovery_can_create(app_member(), sqlc.arg(requests)::boolean) returning id::text;
 
 -- name: SaveConfig :exec
 insert into discovery_config(creator_mode,repositories) values(sqlc.arg(creator_mode),sqlc.arg(repositories)::text[])

@@ -2,6 +2,19 @@
 
 package schema
 
+// DiscoveryConfig descrive public.discovery_config.
+var DiscoveryConfig = struct {
+	TableName    string
+	TenantID     Column
+	Repositories Column
+	CreatorMode  Column
+}{
+	TableName:    "discovery_config",
+	TenantID:     Column{"tenant_id", "uuid", false},
+	Repositories: Column{"repositories", "text[]", false},
+	CreatorMode:  Column{"creator_mode", "text", false},
+}
+
 // DiscoveryCreators descrive public.discovery_creators.
 var DiscoveryCreators = struct {
 	TableName    string

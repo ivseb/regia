@@ -1,17 +1,15 @@
 import { useEffect, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { call } from "../../api";
 import { PageHeader } from "../../shell";
 import { ErrorNote, Loading } from "../../components/ui";
 import { NewDiscovery } from "./NewDiscovery";
-import { useD, day, url, type Change, type Index, type Result, type Session } from "./model";
+import { useD, day, url, type Index, type Session } from "./model";
 
 /** L'elenco delle Discovery di cui si fa parte, con la creazione. */
 export function Directory({ tenant, member }: Session) {
-  const t = useD(),
-    go = useNavigate(),
-    cache = useQueryClient();
+  const t = useD();
   const [offset, setOffset] = useState(0);
   const [show, newForm] = useState(false),
     [query, setQ] = useState(""),
@@ -31,14 +29,6 @@ export function Directory({ tenant, member }: Session) {
     gcTime: 0,
     refetchInterval: 15000,
   });
-  const save = useMutation({
-    mutationFn: (ch: Change) => call<Result>("POST", "/discovery", { ...ch, tenant }),
-    onSuccess(r) {
-      void cache.invalidateQueries({ queryKey: ["discovery", tenant] });
-      void cache.invalidateQueries({ queryKey: ["me"] });
-      void go({ to: "/discovery", search: { id: r.id } });
-    },
-  });
   const data = index.data;
   // Senza nessuna Discovery non c'è niente da cercare: si comincia subito dalla prima.
   const alone = !!data && !data.items.length && !filter && !query && !offset;
@@ -56,12 +46,12 @@ export function Directory({ tenant, member }: Session) {
         </div>
         {(show || (alone && data?.create)) && (
           <NewDiscovery
-            busy={save.isPending}
-            save={(ch) => save.mutate(ch)}
+            session={{ tenant, member }}
+            begun={() => newForm(true)}
             close={alone ? undefined : () => newForm(false)}
           />
         )}
-        <ErrorNote error={save.error ?? index.error} />
+        <ErrorNote error={index.error} />
         {data && !alone && (
           <input
             type="search"

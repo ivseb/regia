@@ -262,6 +262,16 @@
   color: var(--flag);
   font-weight: 600;
 }
+.ds .ds-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+.ds-intent {
+  gap: 6px;
+}
 .ds-pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

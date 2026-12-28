@@ -5,6 +5,7 @@ func init() {
 		"validation.devsecops.repository_role":    {It: "Scegli un ruolo valido per il repository.", En: "Choose a valid repository role."},
 		"validation.devsecops.repository_version": {It: "Il ruolo del repository esclude questa operazione sulle versioni. Verifica la configurazione nel catalogo applicativo.", En: "The repository role excludes this version operation. Check the application catalog."},
 		"discovery.settings.current":              {It: "Regia · Configurazione effettiva dell’organizzazione", En: "Regia · Effective organisation settings"},
+		"discovery.unnamed":                       {It: "Nuova Discovery", En: "New Discovery"},
 		"discovery.picture.name":                  {It: "Il quadro", En: "The picture"},
 		"discovery.picture.insight":               {It: "Deduzione da confermare: {text}", En: "Conclusion to confirm: {text}"},
 		"discovery.reach.change":                  {It: "da cambiare", En: "to be changed"},

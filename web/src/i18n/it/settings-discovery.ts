@@ -42,6 +42,8 @@ export default {
   "settings.audit.action.discovery.assistant": "Uso dell’AI in una Discovery cambiato",
   "settings.audit.action.discovery.verdict_all": "Proposte dell’AI di una fonte confermate insieme in Discovery",
   "settings.audit.action.discovery.verdict": "Proposta dell’AI valutata in Discovery",
+  "settings.audit.action.discovery.intent": "Nome o problema della Discovery cambiati",
+  "settings.audit.action.discovery.ai.name": "Nome della Discovery proposto dall’AI",
   "settings.audit.action.discovery.lookup": "Ricerca nel codice chiesta in Discovery",
   "settings.audit.action.discovery.lookup_delete": "Ricerca nel codice eliminata dalla Discovery",
 } satisfies Source;

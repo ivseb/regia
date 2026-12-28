@@ -154,7 +154,7 @@ func (a *assistRun) ask() (askResponse, error) {
 		if err != nil {
 			return err
 		}
-		in.Goal = h.Title + ". " + h.Goal
+		in.Goal = h.Purpose()
 		var past []dsc.Exchange
 		if a.in.Chat != "" {
 			if !engine.IsUUID(a.in.Chat) {

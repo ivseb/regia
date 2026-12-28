@@ -37,6 +37,8 @@ func (s *Server) discoveryEdit(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in d
 			return nil, engine.ErrForbidden
 		}
 		err = dsc.SetArchived(ctx, tx, id, in.Action == "archive")
+	case "intent":
+		err = editIntent(tx, e, h, &in.Intent)
 	case "invite", "revoke":
 		if !managesDiscovery(h) {
 			return nil, engine.ErrForbidden

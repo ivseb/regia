@@ -285,7 +285,7 @@ func (r *lookupRun) prepare(tx pgx.Tx) error {
 	case tries > lookupTries:
 		return context.DeadlineExceeded
 	}
-	r.goal = h.Title + ". " + h.Goal
+	r.goal = h.Purpose()
 	if r.lookup.TopicID != "" {
 		topic, err := dsc.FindTopic(r.e.ctx, tx, h.ID, r.lookup.TopicID)
 		if err != nil {
