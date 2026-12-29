@@ -76,6 +76,8 @@ Quattro persone, quattro momenti: Luca Neri chiede, Sara Villa (demand manager) 
 - Dove: in alto la fase corrente; sotto il riquadro **Percorso** con le fasi in fila e il punto in cui è la richiesta, e **Cosa faccio adesso**.
 - Perché: dice che cosa tocca a lei, che cosa si aspetta dagli altri e perché una mossa è bloccata.
 
+**Come è fatta la pagina.** A sinistra c'è il testo a capitoli, di lato i dati che servono per decidere e **Che cosa manca**, con chi se ne deve occupare. Le **Domande aperte** restano fra le cose che mancano finché qualcuno risponde. Le altre schede stanno sotto **Analisi e costi** e **Storia e allegati**.
+
 **Passo 8. Avvia la valutazione.**
 - Dove: **Avvia la valutazione**. Dopo: la richiesta passa a «Valutazione» e da qui si possono interpellare i team.
 
@@ -180,6 +182,8 @@ Quello che hai visto è il processo **di questo esempio**: in Regia ogni organiz
 - **Sostituti e riassegnazione**: ogni persona può nominare un sostituto dal proprio Profilo; chi gestisce l'iter può riassegnare un passo fermo.
 - **Valutazioni e questionari**: menu **Valutazioni**: team che valutano, tipi, domande, quali sono obbligatorie. Si può anche spostare le valutazioni dalla richiesta al progetto, con il modello «Demand snello» ([Valutazioni](../assessments.md)).
 - **Campi richiesti per fase**: menu **Campi** per i campi personalizzati (come il piano di rilascio); con le «azioni pronte» si sceglie processo, fase e campo e da quel momento il campo va compilato per entrare in quella fase ([Azioni pronte](../ready-actions.md)).
+- **Campi compilati da una Discovery**: per ogni campo di testo della richiesta scegli quali parti del documento lo riempiono.
+- **Chi verifica la stima**: menu **Ruoli**, casella «Può verificare la stima» (di partenza il Referente IT). Se non la dai a nessun ruolo, la verifica non si chiede.
 - **Regole e automazioni**: nel processo, «quando… solo se… allora…», per esempio un avviso o un commento automatico sulle richieste ferme ([Automazioni](../automations.md)).
 - **Chi può configurare**: si può nominare un responsabile per un processo, un questionario o un iter, senza dare il permesso su tutto ([Responsabili della configurazione](../config-owners.md)).
 - **Quattro occhi**: le modifiche a «Chi approva» fatte da un responsabile non entrano in vigore finché un'altra persona non le approva, in **Modifiche da approvare** ([Quattro occhi](../four-eyes.md)).

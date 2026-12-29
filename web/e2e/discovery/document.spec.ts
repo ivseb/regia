@@ -141,14 +141,14 @@ test("Discovery · dalle cose che servono a due richieste in Demand e al progett
   await expect(desk(page)).toContainText("Chi propone si blocca sul modulo.");
   await expect(desk(page)).not.toContainText("Le segnalazioni arrivano due volte.");
   await expect(desk(page)).toContainText("serve il permesso di pubblicare");
-  await expect(button(page, "Manda in Demand")).toHaveCount(0);
+  await expect(button(page, "Crea la richiesta")).toHaveCount(0);
 
   const owner = { titled: "Riconciliare le segnalazioni per ambiente", other: "Una guida a domande" };
   await login(page, "dm", slug);
   await page.goto(document);
   await expect(desk(page).getByTestId("discovery-requests")).toContainText("Bozza, solo in questa Discovery");
   await draft(owner.titled);
-  await button(page, "Modifica").click();
+  await button(page, "Correggi il testo").click();
   await desk(page).getByText("Altro: criteri, applicazioni, stima, attività").click();
   await button(page, /Aggiungi work package/).click();
   await desk(page).getByLabel("Work package 1", { exact: true }).fill("Verifica con gli utenti");
@@ -158,13 +158,12 @@ test("Discovery · dalle cose che servono a due richieste in Demand e al progett
   await expect(desk(page)).toContainText("Verifica con gli utenti");
   await expect(desk(page).getByText("Versioni precedenti")).toBeVisible();
   const publish = async () => {
-    await button(page, "Manda in Demand").click();
-    await expect(button(page, "Manda la bozza")).toBeDisabled();
+    await expect(button(page, "Crea la richiesta")).toBeDisabled();
     await desk(page)
-      .getByLabel(/^Ho riletto il testo/)
+      .getByLabel(/^Ho riletto i dati e il testo/)
       .check();
     await shot(page, "12-invio");
-    await button(page, "Manda la bozza").click();
+    await button(page, "Crea la richiesta").click();
     await expect(desk(page).locator('.ds-status a[href^="/requests/"]')).toBeVisible();
   };
   await publish();

@@ -76,6 +76,7 @@ const benefitsHelp = "Risparmi, ricavi, riduzione del rischio: meglio se misurab
 // Aiuti dei campi che dicono «cosa si chiede» (testo impaginato in Markdown, nel form e nella scheda).
 const (
 	goalsHelp        = "Che cosa deve cambiare e per chi: uno o più obiettivi, meglio se verificabili."
+	inactionHelp     = "Che cosa resta com'è, quanto costa aspettare e quali scadenze si perdono."
 	requirementsHelp = "Che cosa deve saper fare la soluzione, dal punto di vista del business: un requisito per riga."
 	scopeHelp        = "Che cosa è dentro e che cosa è fuori, vincoli, scadenze e dipendenze note."
 )
@@ -200,35 +201,27 @@ func createExampleFields(ctx context.Context, q *requestsql.Queries, typeID stri
 		}
 	}
 	// I testi lunghi sono Markdown: la scheda li impagina nel riquadro «Cosa si chiede», insieme alla descrizione.
-	fields := []struct {
-		key, name, dataType string
-		optionSet           *string
-		help                string
-		markdown            bool
-	}{
-		{"urgenza", "Urgenza", "enum", &urgency, urgencyHelp, false},
-		{"obiettivi", "Obiettivi", "text", nil, goalsHelp, true},
-		{"requisiti_business", "Requisiti di business", "text", nil, requirementsHelp, true},
-		{"benefici_attesi", "Benefici attesi", "text", nil, benefitsHelp, true},
-		{"perimetro_vincoli", "Perimetro e vincoli", "text", nil, scopeHelp, true},
-	}
-	for i, f := range fields {
-		fid := db.NewID()
-		settings := "{}"
-		if f.markdown {
-			settings = `{"markdown": true}`
+	add := func(i int, dataType string, optionSet *string, f AskField) error {
+		settings, err := json.Marshal(engine.FieldSettings{Markdown: dataType == "text", FromDiscovery: f.Discovery})
+		if err != nil {
+			return err
 		}
+		fid := db.NewID()
 		if err := q.CreateField(ctx, requestsql.CreateFieldParams{
-			ID: fid, Key: f.key, Name: f.name, DataType: f.dataType,
-			OptionSetID: f.optionSet, Help: f.help, Settings: []byte(settings),
+			ID: fid, Key: f.Key, Name: f.Name, DataType: dataType, OptionSetID: optionSet, Help: f.Help, Settings: settings,
 		}); err != nil {
 			return err
 		}
-		if err := q.AttachField(ctx, requestsql.AttachFieldParams{ID: db.NewID(), TypeID: typeID, FieldID: fid, Ordinal: int32(i)}); err != nil {
+		return q.AttachField(ctx, requestsql.AttachFieldParams{ID: db.NewID(), TypeID: typeID, FieldID: fid, Ordinal: int32(i)})
+	}
+	if err := add(0, "enum", &urgency, AskField{Key: "urgenza", Name: "Urgenza", Help: urgencyHelp}); err != nil {
+		return err
+	}
+	for i, f := range AskFields() {
+		if err := add(i+1, "text", nil, f); err != nil {
 			return err
 		}
 	}
-
 	return nil
 }
 

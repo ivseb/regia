@@ -1,11 +1,13 @@
 package discovery
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
 	dai "regia/internal/ai/discovery"
+	"regia/internal/engine"
 	"regia/internal/modules/architecture"
 	dsc "regia/internal/modules/discovery"
 )
@@ -53,12 +55,42 @@ func TestDocumentTextIsSafeAndOrdered(t *testing.T) {
 	w := documentWriter{lang: "it", cites: func(...dai.DocumentRefs) []string { return []string{} }}
 	c := w.content(dai.Document{Asked: "Un'app", Inside: []string{"Vedere [la pratica](https://altrove.test)"}, Areas: []string{"Sinistri"},
 		Decide: []dai.DocumentRow{{Cells: [3]string{"iPhone | Android?", "Marta"}}}, Apps: []dai.DocumentApp{{Name: "Portale", Effect: "change", Note: "Va cambiato."}}})
-	body := documentBody("it", dsc.RequestDocument{DocumentContent: c})
-	if strings.Contains(body, "](") || !strings.Contains(body, "| iPhone / Android? | Marta |") {
-		t.Fatal(body)
+	doc := dsc.RequestDocument{DocumentContent: c}
+	// Nessun campo raccoglie i pezzi: il documento resta intero nella descrizione, tranne le cose da decidere.
+	got := splitDocument("it", doc, nil)
+	at := func(s string) int { return strings.Index(got.body, s) }
+	if strings.Contains(got.body, "](") || !(at("## In breve") == 0 && at("## Che cosa si chiede") < at("## Applicazioni toccate") && at("## Applicazioni toccate") < at("## Aree coinvolte")) {
+		t.Fatal(got.body)
 	}
-	at := func(s string) int { return strings.Index(body, s) }
-	if !(at("## In breve") == 0 && at("## Che cosa si chiede") < at("## Applicazioni toccate") && at("## Applicazioni toccate") < at("## Aree coinvolte")) {
-		t.Fatal(body)
+	if want := []dsc.ProposalQuestion{{Question: "iPhone / Android?", Who: "Marta"}}; !slices.Equal(got.questions, want) || strings.Contains(got.body, "Android") {
+		t.Fatal(got.questions, got.body)
+	}
+}
+
+// Ogni pezzo va nel campo che lo raccoglie, il perché apre la descrizione e niente si perde.
+func TestDocumentPiecesFindTheirField(t *testing.T) {
+	collects := func(key string, pieces ...string) engine.FieldView {
+		return engine.FieldView{Key: key, Settings: engine.FieldSettings{FromDiscovery: pieces}}
+	}
+	fields := []engine.FieldView{collects("obiettivi", "asked"), collects("requisiti", "inside"), collects("vincoli", "outside", "areas")}
+	doc := dsc.RequestDocument{DocumentContent: dsc.DocumentContent{Parts: []dsc.DocumentPart{
+		{Key: dsc.PartSummary, Text: "**Perché.** Si perde tempo.\n\n**Che cosa si chiede.** Un'app."},
+		{Key: dsc.PartScope, Text: "**Dentro**\n\n- foto\n\n**Fuori, per ora**\n\n- pagamenti"},
+		{Key: "areas", Text: "- Sinistri"},
+		{Key: "goals", Text: "Meno telefonate."},
+		{Key: dsc.PartDecide, Text: "Chi paga?\n- Quando si parte?"},
+	}}}
+	got := splitDocument("it", doc, fields)
+	if want := "Si perde tempo."; !strings.HasPrefix(got.body, want) || !strings.Contains(got.body, "Meno telefonate.") {
+		t.Errorf("descrizione: %q", got.body)
+	}
+	if got.fields["obiettivi"] != "Un'app." || got.fields["requisiti"] != "- foto" {
+		t.Errorf("campi: %q", got.fields)
+	}
+	if v := got.fields["vincoli"]; !strings.Contains(v, "- pagamenti") || !strings.Contains(v, "- Sinistri") || !strings.Contains(v, "**") {
+		t.Errorf("due pezzi nello stesso campo hanno il loro nome: %q", v)
+	}
+	if want := []dsc.ProposalQuestion{{Question: "Chi paga?"}, {Question: "Quando si parte?"}}; !slices.Equal(got.questions, want) {
+		t.Errorf("domande: %v", got.questions)
 	}
 }

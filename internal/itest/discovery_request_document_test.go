@@ -197,15 +197,24 @@ func TestDiscoveryDocumentOpensOrEnrichesARequest(t *testing.T) {
 	id := e.send(e.owner, 1, "document_request", map[string]any{}, 200)["id"].(string)
 	draft := record(id)["content"].(map[string]any)
 	body := draft["body"].(string)
-	if !strings.HasPrefix(body, "## In breve\n\n") || strings.Index(body, "## Applicazioni toccate") > strings.Index(body, "## Aree coinvolte") || !strings.Contains(body, "- **Gestore pratiche** (da cambiare)") {
-		t.Fatal(body)
+	// Il perché è la descrizione; il resto va nei campi della richiesta, ciascuno con i suoi pezzi, e nelle domande.
+	if body != "Si lavora ancora a mano." || len(draft["questions"].([]any)) == 0 {
+		t.Fatal(draft)
+	}
+	scope := rowWith(draft["fields"], "key", "perimetro_vincoli")["text"].(string)
+	if !strings.Contains(scope, "- **Gestore pratiche** (da cambiare)") || strings.Index(scope, "**Applicazioni toccate**") > strings.Index(scope, "**Aree coinvolte**") {
+		t.Fatal(scope)
 	}
 	e.publish(id)
 	link := e.list(e.owner, "links")[0].(map[string]any)
 	key := link["demand"].(string)
 	req := e.request(key)
-	if req["body_text"] != body {
-		t.Fatal(req["body_text"])
+	if req["body_text"] != body || req["fields"].(map[string]any)["perimetro_vincoli"] != scope {
+		t.Fatal(req)
+	}
+	asked := e.owner.do("GET", "/api/v1/demand/requests/"+key+"/questions", nil, 200)["items"].([]any)
+	if len(asked) != len(draft["questions"].([]any)) || asked[0].(map[string]any)["question"] != draft["questions"].([]any)[0].(map[string]any)["question"] {
+		t.Fatal(asked)
 	}
 	impacts := login(t, e.srv.URL, "admin@"+e.slug+".test", testPassword).do("GET", "/api/v1/demand/requests/"+key+"/ai-impacts", nil, 200)["proposals"].([]any)
 	if len(impacts) != 1 {
@@ -218,7 +227,7 @@ func TestDiscoveryDocumentOpensOrEnrichesARequest(t *testing.T) {
 		t.Fatal(again)
 	}
 	e.publish(id)
-	if req = e.request(key); !strings.HasPrefix(req["body_text"].(string), "## In breve\n\nIn breve, a mano") {
+	if req = e.request(key); !strings.HasPrefix(req["body_text"].(string), "In breve, a mano") {
 		t.Fatal(req["body_text"])
 	}
 }
@@ -253,7 +262,7 @@ func TestDiscoveryDocumentKeepsTheTextOfAnExistingRequest(t *testing.T) {
 	draft := rowWith(view["records"], "id", id)
 	link := rowWith(view["links"], "id", id)
 	body := draft["content"].(map[string]any)["body"].(string)
-	if link["demand"] != key || link["locked"] != false || draft["version"].(float64) <= link["version"].(float64) || !strings.HasPrefix(body, "La vuole la direzione.\n\n## In breve") {
+	if link["demand"] != key || link["locked"] != false || draft["version"].(float64) <= link["version"].(float64) || !strings.HasPrefix(body, "La vuole la direzione.\n\nSi lavora ancora a mano.") {
 		t.Fatal(link, draft)
 	}
 	// Finché non si manda, la richiesta resta com'era.

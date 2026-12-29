@@ -44,12 +44,31 @@ func validateSettings(ctx context.Context, tx pgx.Tx, dataType, key string, in F
 	}
 	if dataType == "text" {
 		out.Markdown = in.Markdown
+		if out.FromDiscovery, err = discoveryPieces(in.FromDiscovery); err != nil {
+			return out, err
+		}
 	}
 	if dataType == "duration" && in.HoursPerDay != 0 {
 		if in.HoursPerDay < 1 || in.HoursPerDay > 24 {
 			return out, core.OutOfRange("settings.hours_per_day", 1, 24, "ore per giornata tra 1 e 24")
 		}
 		out.HoursPerDay = in.HoursPerDay
+	}
+	return out, nil
+}
+
+// discoveryPieces controlla le parti del documento di Discovery che riempiono il campo e le mette in ordine di lettura.
+func discoveryPieces(in []string) ([]string, error) {
+	for _, k := range in {
+		if !slices.Contains(DiscoveryPieces, k) {
+			return nil, core.InvalidValue("settings.from_discovery", "parte del documento non prevista")
+		}
+	}
+	var out []string
+	for _, k := range DiscoveryPieces {
+		if slices.Contains(in, k) {
+			out = append(out, k)
+		}
 	}
 	return out, nil
 }

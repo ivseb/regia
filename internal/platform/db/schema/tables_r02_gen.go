@@ -29,6 +29,35 @@ var RequestClosures = struct {
 	AnswerNote:  Column{"answer_note", "text", false},
 }
 
+// RequestQuestions descrive public.request_questions.
+var RequestQuestions = struct {
+	TableName  string
+	TenantID   Column
+	ID         Column
+	ElementID  Column
+	Question   Column
+	Who        Column
+	MemberID   Column
+	AskedBy    Column
+	AskedAt    Column
+	Answer     Column
+	AnsweredBy Column
+	AnsweredAt Column
+}{
+	TableName:  "request_questions",
+	TenantID:   Column{"tenant_id", "uuid", false},
+	ID:         Column{"id", "uuid", false},
+	ElementID:  Column{"element_id", "uuid", false},
+	Question:   Column{"question", "text", false},
+	Who:        Column{"who", "text", false},
+	MemberID:   Column{"member_id", "uuid", true},
+	AskedBy:    Column{"asked_by", "uuid", true},
+	AskedAt:    Column{"asked_at", "timestamp with time zone", false},
+	Answer:     Column{"answer", "text", true},
+	AnsweredBy: Column{"answered_by", "uuid", true},
+	AnsweredAt: Column{"answered_at", "timestamp with time zone", true},
+}
+
 // RequirementCatalogs descrive public.requirement_catalogs.
 var RequirementCatalogs = struct {
 	TableName   string
@@ -543,33 +572,4 @@ var Roles = struct {
 	ExpiryMaxDays: Column{"expiry_max_days", "integer", true},
 	ConfigArea:    Column{"config_area", "text", true},
 	MenuAreas:     Column{"menu_areas", "text[]", true},
-}
-
-// RuleRuns descrive public.rule_runs.
-var RuleRuns = struct {
-	TableName  string
-	TenantID   Column
-	ID         Column
-	ProcessID  Column
-	VersionID  Column
-	RuleKey    Column
-	ElementID  Column
-	Occurrence Column
-	Event      Column
-	Status     Column
-	Note       Column
-	FiredAt    Column
-}{
-	TableName:  "rule_runs",
-	TenantID:   Column{"tenant_id", "uuid", false},
-	ID:         Column{"id", "uuid", false},
-	ProcessID:  Column{"process_id", "uuid", false},
-	VersionID:  Column{"version_id", "uuid", false},
-	RuleKey:    Column{"rule_key", "text", false},
-	ElementID:  Column{"element_id", "uuid", false},
-	Occurrence: Column{"occurrence", "text", false},
-	Event:      Column{"event", "text", false},
-	Status:     Column{"status", "text", false},
-	Note:       Column{"note", "text", false},
-	FiredAt:    Column{"fired_at", "timestamp with time zone", false},
 }

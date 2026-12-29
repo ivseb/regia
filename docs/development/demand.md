@@ -57,6 +57,12 @@ I moduli aggiungono campi con `eng.QueryField(engine.QueryField{...})`: nomi, so
 - politica di approvazione con le soglie di default (fino a 50 k€ lo sponsor; fino a 250 k€ sponsor e poi PMO; oltre anche il comitato);
 - esiti: approvata → Pianificazione, respinta → Respinta, rinviata → Prioritizzazione.
 
+### Domande aperte e verifica della stima
+
+- `request_questions` (`demand/questions.go`): una domanda ha chi risponde, una persona (che riceve l'avviso) o un nome a parole. Risponde quella persona o chi può modificare la richiesta; la risposta vuota riapre la domanda.
+- Verifica della stima (`demand/verify_estimate.go`): la fa chi ha sulla richiesta un ruolo con la capacità `verifies_estimate`. Vale per gli importi letti: se cambiano, va rifatta.
+- Nessuna delle due ferma la richiesta. Un processo può chiederle con i fatti `open_questions` e `estimate_verified`.
+
 ## Processi configurabili (sdlc.md §10)
 
 - **API:**

@@ -3,6 +3,7 @@
 // funzioni delle pagine che li mostrano per esteso. Un blocco che manca (null) non è leggibile dalla
 // persona o appartiene a un modulo spento.
 import { call, q } from "./";
+import type { EstimateCheck, RequestQuestions } from "./requestQuestionsApi";
 
 /** Cosa manca o richiede un'azione: il testo lo sceglie il client dal `kind`. */
 export type SummaryAction = {
@@ -132,6 +133,10 @@ export type RequestSummary = {
   missing: SummaryAction[];
   budget?: SumBudget | null;
   budget_check?: BudgetCheck | null;
+  questions: RequestQuestions;
+  estimate_check: EstimateCheck;
+  /** La Discovery da cui la richiesta è nata, se chi guarda può aprirla. */
+  origin?: { id: string; title: string };
 };
 
 export type App360Node = { key: string; code: string | null; name: string; criticality: string | null; via: string };

@@ -4,8 +4,8 @@ import type it from "../it/whatIsAsked";
 
 export default {
   "whatIsAsked.title": "What is being asked",
-  "whatIsAsked.description": "Description",
-  "whatIsAsked.addDescription": "Add the description",
+  "whatIsAsked.description": "Why it is needed",
+  "whatIsAsked.addDescription": "Write why it is needed",
   "whatIsAsked.addField": 'Add "{name}"',
   "whatIsAsked.edit": "Edit",
   "whatIsAsked.editName": 'Edit "{name}"',

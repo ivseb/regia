@@ -139,51 +139,59 @@ var ExtDeliverable = struct {
 
 // ExtDemand descrive public.ext_demand.
 var ExtDemand = struct {
-	TableName           string
-	TenantID            Column
-	ElementID           Column
-	RequestingUnitID    Column
-	Driver              Column
-	IsMandatory         Column
-	RegulatoryDeadline  Column
-	DesiredDate         Column
-	EstimateLowCents    Column
-	EstimateHighCents   Column
-	EstimateEffortDays  Column
-	Currency            Column
-	Score               Column
-	Rank                Column
-	MergedIntoElementID Column
-	ScoreScorecardID    Column
-	ScoredAt            Column
-	RankReason          Column
-	RankSetBy           Column
-	RankSetAt           Column
-	BudgetPeriodID      Column
-	CampaignID          Column
+	TableName                 string
+	TenantID                  Column
+	ElementID                 Column
+	RequestingUnitID          Column
+	Driver                    Column
+	IsMandatory               Column
+	RegulatoryDeadline        Column
+	DesiredDate               Column
+	EstimateLowCents          Column
+	EstimateHighCents         Column
+	EstimateEffortDays        Column
+	Currency                  Column
+	Score                     Column
+	Rank                      Column
+	MergedIntoElementID       Column
+	ScoreScorecardID          Column
+	ScoredAt                  Column
+	RankReason                Column
+	RankSetBy                 Column
+	RankSetAt                 Column
+	BudgetPeriodID            Column
+	CampaignID                Column
+	EstimateVerifiedBy        Column
+	EstimateVerifiedAt        Column
+	EstimateVerifiedLowCents  Column
+	EstimateVerifiedHighCents Column
 }{
-	TableName:           "ext_demand",
-	TenantID:            Column{"tenant_id", "uuid", false},
-	ElementID:           Column{"element_id", "uuid", false},
-	RequestingUnitID:    Column{"requesting_unit_id", "uuid", true},
-	Driver:              Column{"driver", "text", true},
-	IsMandatory:         Column{"is_mandatory", "boolean", false},
-	RegulatoryDeadline:  Column{"regulatory_deadline", "date", true},
-	DesiredDate:         Column{"desired_date", "date", true},
-	EstimateLowCents:    Column{"estimate_low_cents", "bigint", true},
-	EstimateHighCents:   Column{"estimate_high_cents", "bigint", true},
-	EstimateEffortDays:  Column{"estimate_effort_days", "numeric", true},
-	Currency:            Column{"currency", "character(3)", false},
-	Score:               Column{"score", "numeric", true},
-	Rank:                Column{"rank", "integer", true},
-	MergedIntoElementID: Column{"merged_into_element_id", "uuid", true},
-	ScoreScorecardID:    Column{"score_scorecard_id", "uuid", true},
-	ScoredAt:            Column{"scored_at", "timestamp with time zone", true},
-	RankReason:          Column{"rank_reason", "text", true},
-	RankSetBy:           Column{"rank_set_by", "uuid", true},
-	RankSetAt:           Column{"rank_set_at", "timestamp with time zone", true},
-	BudgetPeriodID:      Column{"budget_period_id", "uuid", true},
-	CampaignID:          Column{"campaign_id", "uuid", true},
+	TableName:                 "ext_demand",
+	TenantID:                  Column{"tenant_id", "uuid", false},
+	ElementID:                 Column{"element_id", "uuid", false},
+	RequestingUnitID:          Column{"requesting_unit_id", "uuid", true},
+	Driver:                    Column{"driver", "text", true},
+	IsMandatory:               Column{"is_mandatory", "boolean", false},
+	RegulatoryDeadline:        Column{"regulatory_deadline", "date", true},
+	DesiredDate:               Column{"desired_date", "date", true},
+	EstimateLowCents:          Column{"estimate_low_cents", "bigint", true},
+	EstimateHighCents:         Column{"estimate_high_cents", "bigint", true},
+	EstimateEffortDays:        Column{"estimate_effort_days", "numeric", true},
+	Currency:                  Column{"currency", "character(3)", false},
+	Score:                     Column{"score", "numeric", true},
+	Rank:                      Column{"rank", "integer", true},
+	MergedIntoElementID:       Column{"merged_into_element_id", "uuid", true},
+	ScoreScorecardID:          Column{"score_scorecard_id", "uuid", true},
+	ScoredAt:                  Column{"scored_at", "timestamp with time zone", true},
+	RankReason:                Column{"rank_reason", "text", true},
+	RankSetBy:                 Column{"rank_set_by", "uuid", true},
+	RankSetAt:                 Column{"rank_set_at", "timestamp with time zone", true},
+	BudgetPeriodID:            Column{"budget_period_id", "uuid", true},
+	CampaignID:                Column{"campaign_id", "uuid", true},
+	EstimateVerifiedBy:        Column{"estimate_verified_by", "uuid", true},
+	EstimateVerifiedAt:        Column{"estimate_verified_at", "timestamp with time zone", true},
+	EstimateVerifiedLowCents:  Column{"estimate_verified_low_cents", "bigint", true},
+	EstimateVerifiedHighCents: Column{"estimate_verified_high_cents", "bigint", true},
 }
 
 // ExtEvidence descrive public.ext_evidence.

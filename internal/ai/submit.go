@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/ai/internal/aisql"
+	"regia/internal/ai/internal/triage"
 	"regia/internal/ai/masking"
 	"regia/internal/ai/queue"
 	"regia/internal/ai/tools"
@@ -270,8 +271,8 @@ func intakeRiskRequestText(req *engine.Element, info aisql.IntakeRequestInfoRow)
 	var b strings.Builder
 	fmt.Fprintf(&b, "titolo: %s\n", clip.Runes(req.Title, 500))
 	if driver != "" {
-		if i := slices.IndexFunc(driverOptions, func(o engine.OptionView) bool { return o.ID == driver }); i >= 0 {
-			driver = driverOptions[i].Name
+		if i := slices.IndexFunc(triage.Drivers, func(o engine.OptionView) bool { return o.ID == driver }); i >= 0 {
+			driver = triage.Drivers[i].Name
 		}
 		fmt.Fprintf(&b, "driver: %s\n", driver)
 	}

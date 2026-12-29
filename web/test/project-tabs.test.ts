@@ -48,7 +48,24 @@ test("senza una scheda il gruppo sparisce; una scheda sconosciuta finisce nell'u
   assert.equal(groupOf(poche, "new")?.key, "storia");
 });
 
+test("la richiesta ha tre gruppi: che cosa si chiede, l'analisi, che cosa è successo", () => {
+  const all = ["summary", "details", "analysis", "assessments", "requirements", "plan", "gate"];
+  const later = ["activity", "approvals", "status", "attachments"];
+  const groups = group_by(
+    "business_request",
+    [...all, ...later].map((key) => ({ key })),
+  )!;
+  assert.deepEqual(
+    groups.map((g) => [g.key, g.tabs.map((x) => x.key)]),
+    [
+      ["richiesta", ["summary"]],
+      ["analisi", all.slice(1)],
+      ["seguito", later],
+    ],
+  );
+});
+
 test("gli altri tipi non si raggruppano", () => {
-  assert.equal(group_by("business_request", tabs), null);
+  assert.equal(group_by("risk", tabs), null);
   assert.equal(GRUPPI_PROGETTO.length, 3);
 });

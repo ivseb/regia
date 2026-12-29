@@ -149,6 +149,7 @@ export type RoleCapabilities = {
   creates_project?: boolean;
   manages_documents?: boolean;
   edits_demand?: boolean;
+  verifies_estimate?: boolean;
   plans_part?: boolean;
   /** Chiavi di ruolo, «body:<tipo organo>», «team_lead» o «admin». */
   appointed_by?: string[];

@@ -346,12 +346,14 @@ export const aiApi = {
     call<CardResult>("POST", "/ai/card", { element, action, draft, hint }),
   cardInsert: (element: string, draft: DraftKind, text: string) =>
     call<Proposal>("POST", "/ai/card/insert", { element, draft, text }),
-  triage: (type: string, title: string, description: string, fields?: TriageFormField[]) =>
+  /** `only: "fields"`: soltanto i valori del form, senza cercare duplicati e collegamenti. */
+  triage: (type: string, title: string, description: string, fields?: TriageFormField[], only?: "fields") =>
     call<TriageResult>("POST", "/ai/card/triage", {
       type,
       title,
       description,
       fields: fields?.filter((f) => f.options.length > 0),
+      only,
     }),
   cardLinks: (element: string, links: string[]) =>
     call<{ items: { key: string; ok: boolean; error?: string }[] }>("POST", "/ai/card/links", { element, links }),

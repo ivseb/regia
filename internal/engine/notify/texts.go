@@ -77,6 +77,8 @@ func textsMentions() map[string]i18n.Msg {
 		"notify.referent.clarify_answered":  {It: "{actor} ha risposto alla tua domanda su {key}: «{quote}»", En: "{actor} answered your question on {key}: “{quote}”"},
 		"notify.referent.return_answered":   {It: "{actor} ha risposto a quello che avevi chiesto su {key}: «{quote}»", En: "{actor} replied to what you asked on {key}: “{quote}”"},
 		"notify.referent.request_corrected": {It: "{actor} ha corretto {key} dopo averla inviata", En: "{actor} corrected {key} after sending it"},
+		"notify.referent.question_asked":    {It: "{actor} ti chiede di rispondere su {key}: «{quote}»", En: "{actor} asks you to answer on {key}: “{quote}”"},
+		"notify.referent.question_answered": {It: "{actor} ha risposto alla domanda aperta su {key}: «{quote}»", En: "{actor} answered the open question on {key}: “{quote}”"},
 		"notify.referent.estimate_nudge":    {It: "{actor} aspetta la stima dell'impatto {key} (richiesta {request})", En: "{actor} is waiting for the estimate of impact {key} (request {request})"},
 	}
 }

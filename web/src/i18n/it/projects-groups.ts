@@ -2,7 +2,10 @@
 import type { Source } from "../types";
 
 export default {
-  "projects.gruppi.aria": "Sezioni del progetto",
+  "projects.gruppi.aria": "Sezioni della scheda",
+  "projects.gruppi.richiesta": "Richiesta",
+  "projects.gruppi.analisi": "Analisi e costi",
+  "projects.gruppi.seguito": "Storia e allegati",
   "projects.gruppi.avanzamento": "Avanzamento",
   "projects.gruppi.piano": "Piano",
   "projects.gruppi.storia": "Storia",

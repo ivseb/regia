@@ -25,8 +25,8 @@ test("stage-gate: gate della stima bloccato con il motivo, poi avanzamento", asy
   await expect(page.getByText(/Passa alla prioritizzazione: .*serve una stima di costo/)).toBeVisible();
 
   // Il demand manager inserisce la stima: il gate si sblocca e la richiesta avanza.
-  await page.getByRole("tab", { name: "Dati, stima e budget" }).click();
-  await page.getByRole("button", { name: "Aggiorna la stima" }).click();
+  page.locator('[data-gruppo="analisi"]').click();
+  await page.getByRole("button", { name: "Compila i dati" }).click();
   await page.getByLabel("Stima minima (€)").fill("40.000");
   await page.getByLabel("Stima massima (€)").fill("60.000");
   await page.getByRole("button", { name: "Salva", exact: true }).click();
@@ -35,6 +35,7 @@ test("stage-gate: gate della stima bloccato con il motivo, poi avanzamento", asy
   await next.click();
   await expect(page.getByText("Fase attuale: Prioritizzazione")).toBeVisible();
   // La storia registra il passaggio.
+  page.locator('[data-gruppo="seguito"]').click();
   await page.getByRole("tab", { name: "Attività" }).click();
   await page.getByRole("radio", { name: "Tutto" }).click(); // l'attività si apre sui commenti
   await expect(

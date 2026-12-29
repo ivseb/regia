@@ -178,4 +178,6 @@ export default {
   "errors.validation.reviews.output_answer_type": "Il campo «{field}» non è compatibile con la domanda «{question}».",
   "errors.validation.reviews.output_answer_unknown": "La domanda «{question}» non esiste nel modello pubblicato.",
   "errors.validation.reviews.revisit_none": "La valutazione non è segnata da rivedere.",
+  "errors.validation.demand.questions_many": "Ci sono già troppe domande: rispondi o togline qualcuna.",
+  "errors.validation.demand.verify_empty": "Non c’è ancora una stima da verificare.",
 } satisfies Source;

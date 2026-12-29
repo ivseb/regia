@@ -1,5 +1,5 @@
 // Approvazioni e soldi.
-//   - un controllo bloccante porta dove si rimedia («Aggiorna la stima» apre il modulo dei dati);
+//   - un controllo bloccante porta dove si rimedia («Compila i dati» apre il modulo dei dati);
 //   - i dati della domanda si cambiano dopo la creazione;
 //   - un'approvazione chiesta per errore si ritira, con la motivazione, e la richiesta torna indietro;
 //   - la Sintesi avvisa «budget non approvato» e, a chi amministra il processo, mostra il controllo;
@@ -23,7 +23,7 @@ test("rimedio della stima, dati della domanda e ritiro dell'approvazione", async
   // senza stima il passaggio è bloccato e il pulsante porta al rimedio.
   const next = page.getByRole("button", { name: "Passa alla prioritizzazione" });
   await expect(next).toBeDisabled();
-  await page.getByRole("button", { name: "Aggiorna la stima" }).first().click();
+  await page.getByRole("button", { name: "Compila i dati" }).first().click();
   const form = page.getByRole("form", { name: "Modifica i dati" });
   await expect(form).toBeVisible();
   // stima e data desiderata dallo stesso modulo.

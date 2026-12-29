@@ -38,7 +38,39 @@ type Proposal struct {
 	Document bool          `json:"document,omitempty"`
 	Base     string        `json:"base,omitempty"`
 	Apps     []ProposalApp `json:"apps,omitempty"`
+	// Fields e Questions sono la parte del documento che nella richiesta non sta nella descrizione: i campi di testo
+	// che la raccolgono e le cose da decidere, ciascuna con chi risponde.
+	Fields    []ProposalField    `json:"fields,omitempty"`
+	Questions []ProposalQuestion `json:"questions,omitempty"`
 }
+
+// ProposalField è un campo della richiesta che il documento riempie. Base è il testo che la richiesta aveva già.
+type ProposalField struct {
+	Key  string `json:"key"`
+	Name string `json:"name"`
+	Base string `json:"base,omitempty"`
+	Text string `json:"text"`
+}
+
+// Full è il testo del campo come arriva nella richiesta: quello che c'era, poi quello del documento.
+func (f ProposalField) Full() string { return strings.TrimSpace(f.Base + "\n\n" + f.Text) }
+
+// ProposalQuestion è una cosa da decidere. Who è chi risponde, con le parole del documento.
+type ProposalQuestion struct {
+	Question string `json:"question"`
+	Who      string `json:"who,omitempty"`
+}
+
+const (
+	// MaxQuestions è quante domande accompagnano al più una richiesta.
+	MaxQuestions = 30
+	// MaxQuestion è la lunghezza massima di una domanda, in caratteri.
+	MaxQuestion = 600
+	// MaxWho è la lunghezza massima del nome di chi risponde.
+	MaxWho = 200
+	// maxFields è quanti campi può riempire un documento.
+	maxFields = 30
+)
 
 // ProposalApp è un'applicazione del catalogo da creare o cambiare, con il motivo.
 type ProposalApp struct {
@@ -91,7 +123,25 @@ func Valid(s string, max int) bool {
 // lunghezze dei testi, al più 15 requisiti,
 // 25 attività con titoli diversi, giorni tra 0 e 5000 e date coerenti.
 func (p Proposal) Valid(kind string) bool {
-	return p.withinLimits(kind) && p.validRequirements() && p.validTasks()
+	return p.withinLimits(kind) && p.validRequirements() && p.validTasks() && p.validForRequest()
+}
+
+// validForRequest controlla i campi e le domande che vengono dal documento.
+func (p Proposal) validForRequest() bool {
+	if len(p.Fields) > maxFields || len(p.Questions) > MaxQuestions {
+		return false
+	}
+	for _, f := range p.Fields {
+		if f.Key == "" || !within(f.Name, 200) || !within(f.Full(), maxBody) {
+			return false
+		}
+	}
+	for _, q := range p.Questions {
+		if !Valid(q.Question, MaxQuestion) || !within(q.Who, MaxWho) {
+			return false
+		}
+	}
+	return true
 }
 
 // withinLimits controlla il tipo e i limiti di lunghezza dei campi di testo e degli elenchi.
@@ -150,6 +200,24 @@ func (p Proposal) Publication() string {
 		}
 		if t.Days > 0 {
 			line += fmt.Sprintf(" · %g gg", t.Days)
+		}
+		parts = append(parts, line)
+	}
+	return strings.Join(parts, "\n\n")
+}
+
+// Brief è tutto ciò che la richiesta ha ricevuto, in un testo solo: la descrizione, i campi e le domande.
+func (p Proposal) Brief() string {
+	parts := []string{p.Publication()}
+	for _, f := range p.Fields {
+		if text := f.Full(); text != "" {
+			parts = append(parts, "## "+f.Name+"\n\n"+text)
+		}
+	}
+	for _, q := range p.Questions {
+		line := "- " + q.Question
+		if q.Who != "" {
+			line += " (" + q.Who + ")"
 		}
 		parts = append(parts, line)
 	}

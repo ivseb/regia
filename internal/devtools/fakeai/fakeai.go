@@ -359,6 +359,26 @@ func cardGaps(el string) Step {
 	return Step{Text: string(b)}
 }
 
+var (
+	dayRe  = regexp.MustCompile(`\b20\d\d-\d\d-\d\d\b`)
+	euroRe = regexp.MustCompile(`\b(\d+)(?:\.(\d{3}))? euro\b`)
+)
+
+// sayable legge dal testo una data o un importo, se il campo chiede quello.
+func sayable(asked, text string) string {
+	switch asked {
+	case "una data":
+		if day := dayRe.FindString(text); day != "" {
+			return day
+		}
+	case "un importo in euro":
+		if m := euroRe.FindStringSubmatch(text); m != nil {
+			return m[1] + m[2]
+		}
+	}
+	return ""
+}
+
 // cardTriage risponde all'analisi alla creazione: duplicati, campi e collegamenti dedotti dalle parole del testo.
 func cardTriage(bl map[string]string) Step {
 	nuovo := strings.ToLower(bl["nuovo elemento"])
@@ -377,6 +397,10 @@ func cardTriage(bl map[string]string) Step {
 		}
 	}
 	for _, m := range fieldLnRe.FindAllStringSubmatch(bl["fields"], -1) {
+		if v := sayable(strings.TrimSpace(m[2]), nuovo); v != "" {
+			fields = append(fields, map[string]string{"field": m[1], "value": v, "reason": "Il testo lo dice."})
+			continue
+		}
 		for _, o := range strings.Split(m[2], ",") {
 			o = strings.TrimSpace(o)
 			// Il valore si propone se il testo lo nomina: una parola, un nome di più parole

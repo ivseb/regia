@@ -195,16 +195,12 @@ test("Discovery · dove tocca un lavoro: la strada, il codice, i collegamenti ch
   const content = { title: "Videoperizia", body: "Uno stato nuovo della pratica", confirmed: true };
   const draft = await send("note", { rev: 5, kind: "candidate", content });
   await page.goto(path + "&view=requests&item=" + draft.id);
-  await desk(page).getByRole("button", { name: "Manda in Demand" }).click();
   await expect(desk(page).getByLabel(/^Proponi fra gli impatti le 3 applicazioni/)).toBeChecked();
   await shot(page, "54-richiesta");
   await desk(page)
     .getByLabel(/^Ho riletto/)
     .check();
-  await desk(page)
-    .getByRole("button", { name: /^Manda/ })
-    .last()
-    .click();
+  await desk(page).getByRole("button", { name: "Crea la richiesta" }).last().click();
   await expect.poll(() => sent).toEqual([source.id]);
 
   const curator = await openAs(browser, "arch", slug, "/");

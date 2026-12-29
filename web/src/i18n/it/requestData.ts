@@ -17,7 +17,8 @@ export default {
   "requestData.approved": "Importo approvato",
   "requestData.yes": "sì",
   "requestData.no": "no",
-  "requestData.clearHint": "Per togliere una data o una stima svuota il campo. Gli importi sono in migliaia di euro.",
+  "requestData.clearHint":
+    "Per togliere una data o una stima svuota il campo. Gli importi sono in euro: «200mila» vale 200.000.",
   "requestData.lockedTitle": "Bloccati in «{phase}»",
   "requestData.lockedUntil": "Si modifica fino a «{until}»",
   "requestData.over": "La nuova stima supera l'approvato ({approved}) di {amount}: serve una nuova approvazione.",

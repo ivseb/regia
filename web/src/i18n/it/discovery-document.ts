@@ -63,12 +63,8 @@ export default {
   "discovery.document.request.why": "Perché serve",
   "discovery.document.request.needs": "Che cosa serve, una cosa per riga",
   "discovery.document.request.more": "Altro: criteri, applicazioni, stima, attività",
-  "discovery.document.request.send": "Manda in Demand",
   "discovery.document.request.sendHint":
     "Demand riceve il testo che leggi qui sopra, come bozza. Note, incontri e nomi delle fonti restano nella Discovery.",
-  "discovery.document.request.private": "Richiesta riservata: la vedono referenti, amministratori e auditor",
-  "discovery.document.request.consent": "Ho riletto il testo e può uscire dalla Discovery",
-  "discovery.document.request.sendNow": "Manda la bozza",
   "discovery.document.request.update": "Aggiorna la richiesta",
   "discovery.document.request.updateNow": "Aggiorna in Demand",
   "discovery.document.request.noPublish":

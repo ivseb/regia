@@ -107,4 +107,8 @@ export default {
   "discovery.paper.notes": "Group notes",
   "discovery.paper.notesHint":
     "What you write here enters the document at the next update. From here you can also create a smaller request, with only some of the things.",
+  "discovery.paper.request.need": "Why it is needed",
+  "discovery.paper.request.questions": { one: "One thing to decide", other: "{count} things to decide" },
+  "discovery.paper.request.questionsHint": "On the request they stay among the missing items until someone answers.",
+  "discovery.paper.request.who": "{who} answers",
 } satisfies Translation<typeof it>;

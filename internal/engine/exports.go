@@ -240,6 +240,7 @@ type (
 const (
 	CapCreatesProject   = visibility.CapCreatesProject
 	CapEditsDemand      = visibility.CapEditsDemand
+	CapVerifiesEstimate = visibility.CapVerifiesEstimate
 	CapManagesDocuments = visibility.CapManagesDocuments
 	CapPlans            = visibility.CapPlans
 	CapPlansPart        = visibility.CapPlansPart
@@ -288,6 +289,7 @@ type (
 	FieldCatalog     = fields.FieldCatalog
 	FieldConfig      = fields.FieldConfig
 	FieldDef         = fields.FieldDef
+	FieldSettings    = fields.FieldSettings
 	FieldInput       = fields.FieldInput
 	FieldLock        = fields.FieldLock
 	FieldsBundle     = fields.FieldsBundle

@@ -53,6 +53,13 @@ type discoveryRequest struct {
 	Link       reachLinkRequest  `json:"link"`
 	Intent     intentRequest     `json:"intent"`
 	Document   documentChoice    `json:"document"`
+	Request    requestDetails    `json:"request"`
+}
+
+// requestDetails sono i dati che chi manda la richiesta completa o conferma: quelli della domanda e i campi.
+type requestDetails struct {
+	Data   demand.Data        `json:"data"`
+	Fields demand.FieldValues `json:"fields"`
 }
 
 type discoveryHead = dsc.Head

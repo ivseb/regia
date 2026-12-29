@@ -76,6 +76,8 @@ Four people, four moments: Luca Neri asks, Sara Villa (demand manager) puts thin
 - Where: at the top the current stage; below, the **Path** panel with the stages in a row and where the request is, and **What do I do now**.
 - Why: it says what is up to her, what is expected from others, and why a move is blocked.
 
+**How the page is laid out.** The text is on the left, in chapters; on the side are the data needed to decide and **What is missing**, with who has to deal with it. **Open questions** stay among the missing things until someone answers. The other tabs are under **Analysis and costs** and **History and attachments**.
+
 **Step 8. She starts the assessment.**
 - Where: **Avvia la valutazione**. After: the request moves to "Valutazione" and the teams can be asked.
 
@@ -180,6 +182,8 @@ What you saw is the process **of this example**: in Regia every organisation ada
 - **Substitutes and reassignment**: anyone can name a substitute in their Profile; whoever manages the route can reassign a stuck step.
 - **Reviews and questionnaires**: the **Reviews** menu: reviewing teams, types, questions, which ones are mandatory. You can also move reviews from the request to the project, with the "lean Demand" model ([Reviews](../../assessments.md), in Italian).
 - **Fields required per phase**: the **Fields** menu for custom fields (like the release plan); with the "ready actions" you choose process, phase and field, and from then on the field must be filled in to enter that phase ([Ready actions](../../ready-actions.md), in Italian).
+- **Fields filled in from a Discovery**: for each text field of the request you choose which parts of the document fill it in.
+- **Who checks the estimate**: **Roles** menu, "Can check the estimate" (the IT contact to begin with). If no role has it, nobody is asked to check.
 - **Rules and automations**: in the process, "when... only if... then...", for example an automatic notice or comment on stalled requests ([Automations](../../automations.md), in Italian).
 - **Who can configure**: you can name an owner for one process, one questionnaire or one route, without granting the permission on everything ([Configuration owners](../../config-owners.md), in Italian).
 - **Four eyes**: changes to "Who approves" prepared by an owner do not take effect until another person approves them, in **Modifiche da approvare** ([Four eyes](../../four-eyes.md), in Italian).

@@ -28,6 +28,9 @@ import {
 } from "../../components/fields";
 import { hasDataElsewhere } from "./FieldsElsewhere";
 import { WhatIsAsked, withoutAsk } from "../demand/WhatIsAsked";
+import { RequestQuestions } from "../demand/RequestQuestions";
+import { RequestSide } from "../demand/RequestSide";
+import { RequestOrigin } from "../demand/RequestOrigin";
 import { Markdown } from "../../components/markdown";
 import { EntitySelect, Select } from "../../components/select";
 import type { Key } from "../../i18n/core";
@@ -385,6 +388,8 @@ export function ElementPage({
   const detail = useQuery({ queryKey: ["element", refKey], queryFn: () => api.element(refKey) });
   const d = detail.data;
   const narrow = useNarrow();
+  // Una colonna sola: ciò che sta di lato scenderebbe in fondo alla pagina.
+  const small = useNarrow("(max-width: 1023px)");
   const me = useMe();
   // Il vecchio indirizzo ?tab=agenda porta alle prenotazioni, che ora stanno nelle approvazioni (Avanzamento).
   // Così ?tab=details di un'applicazione, che ora si cambia nella sua scheda: i collegamenti salvati restano buoni.
@@ -480,6 +485,7 @@ export function ElementPage({
             aria-label={t("work.elementpage.sidebarLabel")}
             className="order-2 flex min-w-0 flex-col gap-5 border-t border-hair px-4 py-5 md:px-7 lg:order-none lg:col-start-2 lg:row-start-1 lg:border-t-0 lg:border-l lg:px-5"
           >
+            {req && active === "summary" && !small && <RequestSide detail={d} onTab={onTab} />}
             <Sidebar
               detail={req && active === "summary" ? withoutAsk(d) : d}
               narrow={narrow}
@@ -494,7 +500,9 @@ export function ElementPage({
             {/* la descrizione è la prima cosa della Sintesi (le prime righe, il resto dietro «Mostra tutta la descrizione»),
               tranne quando c'è una decisione in attesa. */}
             {!app && d.element.key && moduleOn(me.data, "architecture") && <RelatedDiagrams refKey={d.element.key} />}
+            {req && active === "summary" && small && !decideHere && <RequestSide detail={d} onTab={onTab} />}
             {req && active === "summary" && !decideHere && <WhatIsAsked detail={d} />}
+            {req && active === "summary" && !decideHere && <RequestQuestions detail={d} />}
             {(req || d.element.type === "impact") && (
               <PathPanel
                 refKey={d.element.key || d.element.id}
@@ -545,7 +553,13 @@ export function ElementPage({
               {project && active === "overview" && <Description detail={d} clamp />}
               <TabBody detail={d} tab={active} onTab={onTab} />
             </div>
-            {req && active === "summary" && decideHere && <WhatIsAsked detail={d} />}
+            {req && active === "summary" && decideHere && (
+              <>
+                {small && <RequestSide detail={d} onTab={onTab} />}
+                <WhatIsAsked detail={d} />
+                <RequestQuestions detail={d} />
+              </>
+            )}
           </div>
         </div>
       </article>
@@ -723,6 +737,7 @@ function Header({
             )}
           </span>
           {el.type === "business_request" && <span> · {tn.name(el.type, el.type_name)}</span>}
+          {el.type === "business_request" && <RequestOrigin detail={detail} />}
           {detail.previous_keys && detail.previous_keys.length > 0 && (
             <span data-testid="chiavi-precedenti" title={t("keys.previous.spiega")}>
               {" · "}
@@ -1298,23 +1313,29 @@ function TabBar({
         const on = g.key === open.key;
         // Un conto sul gruppo chiuso: le approvazioni (la decisione in attesa si vede anche da qui).
         const count = g.tabs.reduce((n, x) => n + (x.count ?? 0), 0);
+        // Un gruppo con una scheda sola non ha un secondo livello: il suo nome è la scheda.
+        const lone = g.tabs.length === 1;
         return (
           <Fragment key={g.key}>
             <button
               type="button"
-              aria-current={on ? "true" : undefined}
+              {...(lone && on
+                ? {
+                    id: `tab-${g.tabs[0].key}`,
+                    "aria-controls": `scheda-${g.tabs[0].key}`,
+                    "aria-current": "page" as const,
+                  }
+                : { "aria-current": on ? ("true" as const) : undefined })}
               data-gruppo={g.key}
-              className={`shrink-0 pb-2.5 whitespace-nowrap ${on ? "text-[12.5px] font-semibold text-muted" : "text-muted hover:text-fg"} ${g !== groups[0] ? "border-l border-hair pl-5" : ""}`}
+              className={`shrink-0 pb-2.5 whitespace-nowrap ${on ? (lone ? "border-b-2 border-fg font-semibold" : "text-[12.5px] font-semibold text-muted") : "text-muted hover:text-fg"} ${g !== groups[0] ? "border-l border-hair pl-5" : ""}`}
               onClick={() => !on && onTab(g.tabs[0].key)}
             >
               {label(g.key)}
-              {on ? (
-                <span aria-hidden="true">:</span>
-              ) : (
-                !!count && <span className="ml-1.5 font-mono text-[11px] tabular">{count}</span>
-              )}
+              {on
+                ? !lone && <span aria-hidden="true">:</span>
+                : !!count && <span className="ml-1.5 font-mono text-[11px] tabular">{count}</span>}
             </button>
-            {on && (
+            {on && !lone && (
               <div role="tablist" aria-label={t("work.elementpage.tabs")} className="flex shrink-0 gap-5 md:contents">
                 {g.tabs.map((tb) => {
                   const sel = tb.key === active;

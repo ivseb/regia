@@ -2,7 +2,7 @@
 import type { Source } from "../types";
 
 export default {
-  "remedy.estimate": "Aggiorna la stima",
+  "remedy.estimate": "Compila i dati",
   "remedy.roles": "Assegna {role}",
   "remedy.field": "Compila il campo",
   "remedy.tab": "Apri {tab}",

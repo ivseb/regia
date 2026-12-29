@@ -18,7 +18,8 @@ export default {
   "requestData.approved": "Approved amount",
   "requestData.yes": "yes",
   "requestData.no": "no",
-  "requestData.clearHint": "To remove a date or an estimate, clear the field. Amounts are in thousands of euros.",
+  "requestData.clearHint":
+    "To remove a date or an estimate, clear the field. Amounts are in euros: “200k” means 200,000.",
   "requestData.lockedTitle": "Locked in “{phase}”",
   "requestData.lockedUntil": "Editable until “{until}”",
   "requestData.over": "The new estimate is {amount} above the approved amount ({approved}): a new approval is needed.",

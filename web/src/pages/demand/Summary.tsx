@@ -3,19 +3,18 @@
 // Una richiesta sola (summaryApi.ts): i numeri vengono dalle funzioni delle pagine che li mostrano.
 import { lazy, Suspense, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
 import type { ElementDetail } from "../../api";
-import { tabApi, type RequestSummary } from "../../api/summaryApi";
+import type { RequestSummary } from "../../api/summaryApi";
 import { ErrorNote, Loading, date, euro, euroRange } from "../../components/ui";
+import { useRequestSummary } from "./requestPage";
 import { periodLabel } from "./quarters";
 import { lookup } from "../../i18n/core";
 import { useT } from "../../i18n/react";
 import { fmtNumber } from "../../i18n/format";
 import { BudgetCheckBlock, DecisionNumbers } from "../budget/SummaryBudget";
 import { OpenConditions } from "../committees/OpenConditions";
-import { withoutBlocked } from "../../lib/block";
 import { Collapsible } from "../../components/Collapsible";
-import { Actions, Block, RemedyOpen, RiskList, Stat, ToTab, keyCls, link, type SummaryTab } from "./summaryParts";
+import { Block, RiskList, Stat, keyCls, link, type SummaryTab } from "./summaryParts";
 
 // «È nato il progetto»: il modulo dei progetti si carica a parte.
 const RequestProjectBanner = lazy(() =>
@@ -36,8 +35,7 @@ function NumbersBlock({ title, inView, children }: { title: string; inView: bool
 // Richiesta «decisione prima»
 
 export function RequestSummaryTab({ detail, onTab }: { detail: ElementDetail; onTab: (t: SummaryTab) => void }) {
-  const key = detail.element.key || detail.element.id;
-  const q = useQuery({ queryKey: ["element", key, "summary"], queryFn: () => tabApi.request(key) });
+  const q = useRequestSummary(detail);
   if (q.isPending) return <Loading className="text-muted" />;
   if (!q.data) return <ErrorNote error={q.error} />;
   return <RequestSummaryBody detail={detail} s={q.data} onTab={onTab} />;
@@ -59,7 +57,6 @@ function RequestSummaryBody({
   const area = rank?.area;
   const decision = s.decision;
   const stageName = (st: string) => lookup(`work.reviews.stage${st.charAt(0).toUpperCase()}${st.slice(1)}`) ?? st;
-  const missing = withoutBlocked(s.missing.filter((a) => a.kind !== "decision"));
   // I riquadri senza niente dentro («Nessun…») si raccolgono in una riga sola in fondo.
   const noReviews = !!s.reviews && s.reviews.items.length === 0;
   const noReqs = !!s.requirements && s.requirements.total === 0;
@@ -121,23 +118,6 @@ function RequestSummaryBody({
           </span>
         </p>
       )}
-
-      <Block title={t("summary.req.missing")}>
-        {/* I passaggi bloccati si leggono in cima, sotto i pulsanti e con il rimedio: qui solo un rimando. */}
-        {missing.blocked && <p className="m-0 text-[13px]">{t("summary.req.blockedTop")}</p>}
-        <Actions
-          items={missing.rest}
-          empty={missing.blocked ? "" : t("summary.req.missingNone")}
-          label={t("summary.req.missing")}
-          open={(a) =>
-            a.remedy ? (
-              <RemedyOpen a={a} elementKey={detail.element.key || detail.element.id} onTab={onTab} />
-            ) : (
-              <ToTab tab={a.tab} onTab={onTab} />
-            )
-          }
-        />
-      </Block>
 
       <NumbersBlock title={t("summary.req.numbers")} inView={!!decision}>
         <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-4 lg:grid-cols-4">

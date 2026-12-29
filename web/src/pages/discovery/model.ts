@@ -74,6 +74,10 @@ export type Proposal = {
   document?: boolean;
   base?: string;
   apps?: { id: string; name: string; reason: string }[];
+  /** I campi della richiesta che il documento compila; `base` è quello che il campo aveva già. */
+  fields?: { key: string; name: string; base?: string; text: string }[];
+  /** Le cose da decidere: sulla richiesta restano aperte finché qualcuno risponde. */
+  questions?: { question: string; who?: string }[];
 };
 /** Una versione di una bozza di richiesta. */
 export type Entry = { id: string; kind: "candidate"; version: number; content: Proposal; name: string; at: string };
@@ -162,6 +166,8 @@ export const send = <T>(d: Desk, ch: Change, assist = false, signal?: AbortSigna
 export const proposalText = (c: Proposal) =>
   [
     c.body.trim(),
+    ...(c.fields ?? []).map((f) => f.name + "\n" + f.text),
+    ...(c.questions ?? []).map((q) => [q.question, q.who].filter(Boolean).join(" · ")),
     c.requirements?.join("\n"),
     c.criteria,
     c.impacts,

@@ -24,11 +24,13 @@ test("chi non pianifica apre la richiesta sulla vista breve e passa a «Mostra t
   // «Mostra tutto»: le schede con i nomi nuovi; la scelta resta anche ricaricando.
   await sw.getByRole("button", { name: "Mostra tutto" }).click();
   await expect(brief).toHaveCount(0);
+  await page.locator('[data-gruppo="analisi"]').click();
   await expect(page.getByRole("tab", { name: "Dati, stima e budget" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Valutazioni dei team" })).toBeVisible();
+  await page.locator('[data-gruppo="seguito"]').click();
   await expect(page.getByRole("tab", { name: "Status report" })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("tab", { name: "Dati, stima e budget" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Status report" })).toBeVisible();
   // E si torna alla vista breve.
   await page.getByLabel("Altro: altre azioni").click();
   await page.getByRole("menuitem", { name: "Vista breve" }).click();
@@ -60,7 +62,7 @@ test("chi pianifica apre la vista completa; la fila delle fasi della richiesta c
   await login(page, "dm");
   await page.goto("/e/DEM-3");
   await expect(page.getByTestId("vista-breve")).toHaveCount(0);
-  await expect(page.getByRole("tab", { name: "Dati, stima e budget" })).toBeVisible();
+  await expect(page.locator('[data-gruppo="richiesta"]')).toHaveAttribute("aria-current", "page");
   await expect(page.getByText("Fase attuale: Pianificazione")).toBeVisible();
   // Le fasi stanno nel Percorso; la testata non ripete la barra.
   await expect(page.getByRole("group", { name: /^Fase: / })).toHaveCount(0);
@@ -72,6 +74,7 @@ test("richiesta appena inviata: Requisiti, Piano e Gate di rilascio non ci sono 
   const first = page.getByRole("table").getByRole("rowgroup").nth(1).getByRole("link").first();
   const key = (await first.textContent())!.trim();
   await page.goto(`/e/${key}`);
+  await page.locator('[data-gruppo="analisi"]').click();
   await expect(page.getByRole("tab", { name: "Dati, stima e budget" })).toBeVisible();
   for (const name of ["Requisiti", "Impatti nel tempo", "Gate di rilascio"])
     await expect(page.getByRole("tab", { name, exact: true })).toHaveCount(0);

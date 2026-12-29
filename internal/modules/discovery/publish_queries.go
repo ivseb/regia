@@ -15,6 +15,8 @@ type Publication struct {
 	Version     int
 	Request     string
 	Fingerprint string
+	// Fields sono i campi della richiesta scritti dalla pubblicazione: l'impronta comprende anche loro.
+	Fields []string
 }
 
 // LinkDecision è l'esito di un cancello di una richiesta nata da una proposta.
@@ -33,7 +35,7 @@ func LatestPublications(ctx context.Context, tx pgx.Tx, id string) ([]Publicatio
 	}
 	out := make([]Publication, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, Publication{ID: r.ID, Version: int(r.Version), Request: r.Request, Fingerprint: r.Fingerprint})
+		out = append(out, Publication{ID: r.ID, Version: int(r.Version), Request: r.Request, Fingerprint: r.Fingerprint, Fields: r.Fields})
 	}
 	return out, nil
 }
@@ -73,7 +75,7 @@ func CandidateRecord(ctx context.Context, tx pgx.Tx, discovery, id string, versi
 // LastPublication legge l'ultima pubblicazione di una proposta; senza pubblicazioni restituisce pgx.ErrNoRows.
 func LastPublication(ctx context.Context, tx pgx.Tx, discovery, candidate string) (Publication, error) {
 	r, err := discoverysql.New(tx).LastPublication(ctx, discoverysql.LastPublicationParams{DiscoveryID: discovery, CandidateID: candidate})
-	return Publication{Version: int(r.Version), Request: r.Request, Fingerprint: r.Fingerprint}, err
+	return Publication{Version: int(r.Version), Request: r.Request, Fingerprint: r.Fingerprint, Fields: r.Fields}, err
 }
 
 // LockElement blocca un elemento fino alla fine della transazione.
@@ -92,9 +94,13 @@ func RequestBlocked(ctx context.Context, tx pgx.Tx, request string) (bool, error
 }
 
 // InsertPublication registra la pubblicazione di una versione della proposta.
-func InsertPublication(ctx context.Context, tx pgx.Tx, discovery, candidate string, version int, request string, requestVersion int, fingerprint string) error {
+func InsertPublication(ctx context.Context, tx pgx.Tx, discovery, candidate string, requestVersion int, p Publication) error {
+	fields := p.Fields
+	if fields == nil {
+		fields = []string{}
+	}
 	return discoverysql.New(tx).InsertPublication(ctx, discoverysql.InsertPublicationParams{DiscoveryID: discovery, CandidateID: candidate,
-		Version: int32(version), RequestID: request, RequestVersion: int32(requestVersion), Fingerprint: fingerprint})
+		Version: int32(p.Version), RequestID: p.Request, RequestVersion: int32(requestVersion), Fingerprint: p.Fingerprint, Fields: fields})
 }
 
 // LockProjectBriefs serializza le scritture dei documenti di sintesi dei progetti dell'organizzazione.

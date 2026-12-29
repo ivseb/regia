@@ -8,16 +8,17 @@ import { apiAs, openSection, call, login, newRequest, scegli, uniq, chosenValue,
 
 /** Passa alla scheda «Attività» dell'elemento e torna a quella di prima. */
 async function switchTabAndReturn(page: Page) {
+  const altrove = page.locator('[data-gruppo="storia"], [data-gruppo="seguito"]');
   const prima = page.getByRole("tab", { selected: true }).first();
   const nome = (await prima.innerText()).trim();
   const groupBefore = page.locator("[data-gruppo][aria-current]");
   const gruppo = (await groupBefore.count()) > 0 ? await groupBefore.getAttribute("data-gruppo") : null;
   const attivita = page.getByRole("tab", { name: /^Attività/ }).first();
-  // Il progetto raggruppa le schede: «Attività» sta in «Storia».
-  if (!(await attivita.isVisible())) await page.locator('[data-gruppo="storia"]').click();
+  // Progetto e richiesta raggruppano le schede: «Attività» sta in «Storia» o in «Storia e allegati».
+  if (!(await attivita.isVisible())) await altrove.click();
   await attivita.click();
   await expect(attivita).toHaveAttribute("aria-selected", "true");
-  if (gruppo && gruppo !== "storia") await page.locator(`[data-gruppo="${gruppo}"]`).click();
+  if (gruppo && gruppo !== "storia" && gruppo !== "seguito") await page.locator(`[data-gruppo="${gruppo}"]`).click();
   await page.getByRole("tab").filter({ hasText: nome }).first().click();
 }
 

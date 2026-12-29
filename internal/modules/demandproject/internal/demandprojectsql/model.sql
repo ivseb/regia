@@ -23,7 +23,7 @@ select id::text as id from field_defs where key = sqlc.arg(key)::text;
 select exists (select 1 from field_defs where key = sqlc.arg(key)::text)::boolean as found;
 
 -- name: InsertMarkdownField :exec
-insert into field_defs (tenant_id, id, key, name, data_type, help, settings) values (app_tenant(), sqlc.arg(id)::uuid, sqlc.arg(key)::text, sqlc.arg(name)::text, 'text', sqlc.arg(help)::text, '{"markdown": true}'::jsonb);
+insert into field_defs (tenant_id, id, key, name, data_type, help, settings) values (app_tenant(), sqlc.arg(id)::uuid, sqlc.arg(key)::text, sqlc.arg(name)::text, 'text', sqlc.arg(help)::text, sqlc.arg(settings)::jsonb);
 
 -- name: MarkFieldMarkdown :exec
 update field_defs set settings = settings || '{"markdown": true}'::jsonb where id = sqlc.arg(id)::uuid and coalesce(settings->>'markdown', '') <> 'true';

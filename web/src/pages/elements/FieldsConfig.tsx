@@ -2,6 +2,7 @@
 // modifica (tipo di dato, opzioni con colori, multiplo, predefinito, aiuto, vincoli),
 // associazione ai tipi di elemento (obbligatorio, da una fase in poi, visibile se, sezione,
 // ordine), archiviazione, export e import in JSON. Serve fields.admin o tenant.admin.
+import { FromDiscovery } from "./FromDiscovery";
 import { Select } from "../../components/select";
 import { ConditionBuilder } from "../processEditor/ConditionBuilder";
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from "react";
@@ -796,6 +797,7 @@ function Constraints({
           {t("settings.fields.markdown")}
         </label>
       )}
+      {d.data_type === "text" && <FromDiscovery s={s} onChange={onChange} />}
       {d.data_type === "element" && (
         <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
           <legend className="label mb-1.5 p-0">{t("settings.fields.allowedElementTypes")}</legend>

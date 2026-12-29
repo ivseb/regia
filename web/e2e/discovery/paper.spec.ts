@@ -119,17 +119,39 @@ test("Discovery · il documento si legge, si corregge e diventa una richiesta @r
   await shot(page, "22-dove-va");
   await button(page, "Prepara la bozza").click();
   await expect(desk(page).getByRole("heading", { name: "Applicazioni toccate" })).toBeVisible();
-  await button(page, "Manda in Demand").click();
-  await desk(page)
-    .getByLabel(/^Ho riletto il testo/)
-    .check();
-  await button(page, "Manda la bozza").click();
+  // I dati, il testo e l'invio stanno in una pagina sola; ciò che il documento non dice resta «manca».
+  const form = desk(page).getByTestId("request-new");
+  await expect(form).toContainText("Si lavora ancora a mano.");
+  await expect(form.getByRole("heading", { name: "Perimetro e vincoli" })).toBeVisible();
+  await expect(form.getByTestId("request-questions")).toContainText("risponde La direzione");
+  await expect(form.getByLabel(/^Richiesta riservata/)).not.toBeChecked();
+  await expect(form.getByRole("button", { name: "Crea la richiesta" })).toBeDisabled();
+  await form.getByLabel("Data desiderata").fill("2027-06-30");
+  await shot(page, "22b-passaggio");
+  await shot(page, "22b-telefono", 375);
+  expect(await axeSevere(page)).toEqual([]);
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await form.getByLabel(/^Ho riletto i dati e il testo/).check();
+  await form.getByRole("button", { name: "Crea la richiesta" }).click();
   const link = desk(page).locator('.ds-status a[href^="/requests/"]');
   await expect(link).toBeVisible();
   await page.goto((await link.getAttribute("href"))!);
   await expect(page.getByRole("main")).toContainText("Entro l’estate");
   await expect(page.getByRole("cell", { name: "10", exact: true })).toBeVisible();
+  const facts = page.getByTestId("cosa-fatti");
+  await expect(facts).toContainText("30/06/2027");
+  await expect(facts).toContainText("Da indicare");
+  await expect(page.getByTestId("che-cosa-manca")).toContainText("domand");
+  await expect(page.getByTestId("nata-da").getByRole("link", { name: /App per i clienti/ })).toBeVisible();
+  // Una domanda aperta resta fra le cose che mancano finché qualcuno risponde.
+  const question = page.getByTestId("domanda").first();
+  await question.getByRole("button", { name: "Rispondi" }).click();
+  await question.getByRole("textbox").fill("Il servizio clienti");
+  await question.getByRole("button", { name: "Salva" }).click();
+  await expect(page.getByTestId("domande-richiesta")).toContainText("Una domanda con risposta");
   await shot(page, "23-richiesta");
+  await shot(page, "23-telefono", 375);
+  expect(await axeSevere(page)).toEqual([]);
 });
 
 test("Discovery · il documento arricchisce una richiesta che c’era già, senza toccarne il testo @readability", async ({
@@ -156,12 +178,12 @@ test("Discovery · il documento arricchisce una richiesta che c’era già, senz
   await shot(page, "25-che-cosa-cambia");
   await button(page, "Aggiorna la richiesta").click();
   await desk(page)
-    .getByLabel(/^Ho riletto il testo/)
+    .getByLabel(/^Ho riletto i dati e il testo/)
     .check();
   await button(page, "Aggiorna in Demand").click();
   await expect(button(page, "Aggiorna in Demand")).toHaveCount(0);
   await expect(desk(page)).toContainText("Mandata in Demand");
   const { element } = await call(page.request, "GET", "/api/v1/elements/" + old.key);
   expect(element.title).toBe("App per i clienti dei sinistri");
-  expect(element.body_text).toMatch(/^La vuole la direzione commerciale\.\n\n## In breve/);
+  expect(element.body_text).toMatch(/^La vuole la direzione commerciale\.\n\nSi lavora ancora a mano/);
 });

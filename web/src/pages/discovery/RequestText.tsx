@@ -5,17 +5,17 @@ import { useD, type Proposal } from "./model";
 import { usePaper } from "./requestDocument";
 import { Plan } from "./RequestWork";
 
-/** Una bozza che viene dal documento; se la richiesta c'era già, il suo testo si distingue da ciò che si aggiunge. */
-function PaperText({ c }: { c: Proposal }) {
+/** Un testo che arriva dal documento; se c'era già qualcosa, si distingue da ciò che si aggiunge. */
+function PaperText({ text, base }: { text: string; base?: string }) {
   const t = usePaper();
-  const base = c.base?.trim();
-  if (!base) return <PageMarkdown text={c.body} />;
-  const added = c.body.trim().slice(base.length).trim();
+  const before = base?.trim();
+  if (!before) return <PageMarkdown text={text} />;
+  const added = text.trim().slice(before.length).trim();
   return (
     <>
       <div className="ds-inset ds-stack" data-testid="request-base">
         <strong>{t("request.base")}</strong>
-        <PageMarkdown text={base} />
+        <PageMarkdown text={before} />
       </div>
       {added && (
         <>
@@ -27,15 +27,48 @@ function PaperText({ c }: { c: Proposal }) {
   );
 }
 
+/** Le cose da decidere, con chi risponde: sulla richiesta restano aperte. */
+function Questions({ c }: { c: Proposal }) {
+  const t = usePaper();
+  if (!c.questions?.length) return null;
+  return (
+    <section className="ds-stack dn-tight" data-testid="request-questions">
+      <h3>{t("request.questions", { count: c.questions.length })}</h3>
+      <small>{t("request.questionsHint")}</small>
+      <ul>
+        {c.questions.map((q) => (
+          <li key={q.question}>
+            {q.question}
+            {q.who && <small> · {t("request.who", { who: q.who })}</small>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** Il testo di una bozza, così come lo leggerà chi valuta la richiesta. */
 export function RequestText({ c }: { c: Proposal }) {
   const t = useD();
   const tr = useDoc();
+  const paper = usePaper();
   return (
     <div className="ds-stack">
       {c.document ? (
         <div className="ds-stack dn-prose">
-          <PaperText c={c} />
+          {c.body.trim() && (
+            <section className="ds-stack dn-tight">
+              <h3>{paper("request.need")}</h3>
+              <PaperText text={c.body} base={c.base} />
+            </section>
+          )}
+          {c.fields?.map((f) => (
+            <section key={f.key} className="ds-stack dn-tight">
+              <h3>{f.name}</h3>
+              <PaperText text={f.text} base={f.base} />
+            </section>
+          ))}
+          <Questions c={c} />
         </div>
       ) : (
         <DiscoveryText text={c.body} />

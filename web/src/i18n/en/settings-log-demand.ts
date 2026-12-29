@@ -81,4 +81,10 @@ export default {
   "settings.audit.action.scorecard.discard": "Scorecard draft discarded",
   "settings.audit.action.scorecard.publish": "Scorecard published",
   "settings.audit.action.scorecard.score": "Score given",
+  "settings.audit.action.demand.question_ask": "Open question added to the request",
+  "settings.audit.action.demand.question_change": "Open question changed",
+  "settings.audit.action.demand.question_answer": "Open question answered",
+  "settings.audit.action.demand.question_drop": "Open question removed",
+  "settings.audit.action.demand.estimate_verify": "Request estimate checked",
+  "settings.audit.action.demand.estimate_unverify": "Estimate check removed",
 } satisfies Translation<typeof it>;

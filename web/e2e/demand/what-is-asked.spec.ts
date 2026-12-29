@@ -53,20 +53,20 @@ test("cosa si chiede: documento impaginato, modifica sul posto, campo non doppio
     const box = page.getByTestId("cosa-si-chiede");
     await expect(page.getByRole("heading", { name: "Cosa si chiede", level: 3 })).toBeVisible();
     // Sezioni nell'ordine: descrizione, poi i campi; il testo è impaginato (titoli ed elenchi veri, niente «##»).
-    await expect(box.getByRole("heading", { name: "Descrizione", level: 4 })).toBeVisible();
+    await expect(box.getByRole("heading", { name: "Perché serve", level: 4 })).toBeVisible();
     await expect(box.getByRole("heading", { name: obiettivi.name, level: 4 })).toBeVisible();
     await expect(box.getByRole("heading", { name: "Contesto" })).toBeVisible();
     await expect(box.getByRole("heading", { name: "Risultati attesi" })).toBeVisible();
     await expect(box.getByRole("listitem")).toHaveCount(2);
     await expect(box.getByTestId("cosa-testo")).not.toContainText("##");
     await expect(box.getByTestId("cosa-testo")).toContainText("tre cartelle");
-    // La riga dei dati principali: solo ciò che c'è.
-    await expect(box.getByTestId("cosa-fatti")).toContainText("Sponsor");
-    await expect(box.getByTestId("cosa-fatti")).toContainText("Marta Ferri");
-    await expect(box.getByTestId("cosa-fatti")).toContainText("Unità richiedente");
-    await expect(box.getByTestId("cosa-fatti")).not.toContainText("Data desiderata");
-    // Il campo vuoto invita a scrivere.
-    await expect(box.getByRole("heading", { name: requisiti.name, level: 4 })).toBeVisible();
+    // Di lato i dati principali: ciò che manca si vede.
+    const facts = page.getByTestId("cosa-fatti");
+    await expect(facts.locator('[data-fact="sponsor"]')).toContainText("Marta Ferri");
+    await expect(facts.locator('[data-fact="unit"]')).not.toContainText("Da indicare");
+    await expect(facts.locator('[data-fact="desired"]')).toContainText("Da indicare");
+    // Il campo vuoto invita a scrivere, senza un titolo sopra il niente.
+    await expect(box.getByTestId("cosa-vuoti")).toContainText(requisiti.name);
 
     // Modifica sul posto: una sezione vuota si compila…
     await box.getByRole("button", { name: `Aggiungi «${requisiti.name}»` }).click();

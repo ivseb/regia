@@ -14,7 +14,7 @@ import (
 // I tipi di rimedio:
 //   - field: un campo della richiesta (Target = chiave del campo), si compila nel pannello Campi della
 //     colonna di destra, senza cambiare scheda;
-//   - estimate: «Aggiorna la stima» nei dati della domanda;
+//   - estimate: «Compila i dati» nei dati della domanda;
 //   - roles: Persone e ruoli (Target = chiave del ruolo da assegnare);
 //   - tab: una scheda della richiesta (Target = analisi, valutazioni, requisiti, dettagli…);
 //   - budget: il budget della richiesta nella finanza (chi non la apre lo chiede a chi lo prepara);

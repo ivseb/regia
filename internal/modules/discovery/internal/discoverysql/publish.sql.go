@@ -51,7 +51,7 @@ func (q *Queries) InsertBrief(ctx context.Context, arg InsertBriefParams) error 
 }
 
 const insertPublication = `-- name: InsertPublication :exec
-insert into discovery_publications(discovery_id,candidate_id,version,request_id,request_version,fingerprint) values($1::uuid,$2::uuid,$3::int,$4::uuid,$5::int,$6)
+insert into discovery_publications(discovery_id,candidate_id,version,request_id,request_version,fingerprint,fields) values($1::uuid,$2::uuid,$3::int,$4::uuid,$5::int,$6,$7::text[])
 `
 
 type InsertPublicationParams struct {
@@ -61,6 +61,7 @@ type InsertPublicationParams struct {
 	RequestID      string
 	RequestVersion int32
 	Fingerprint    string
+	Fields         []string
 }
 
 func (q *Queries) InsertPublication(ctx context.Context, arg InsertPublicationParams) error {
@@ -71,6 +72,7 @@ func (q *Queries) InsertPublication(ctx context.Context, arg InsertPublicationPa
 		arg.RequestID,
 		arg.RequestVersion,
 		arg.Fingerprint,
+		arg.Fields,
 	)
 	return err
 }
@@ -97,7 +99,7 @@ func (q *Queries) InsertTransfer(ctx context.Context, arg InsertTransferParams) 
 }
 
 const lastPublication = `-- name: LastPublication :one
-select version, request_id::text as request, fingerprint from discovery_publications
+select version, request_id::text as request, fingerprint, fields from discovery_publications
 where discovery_id=$1::uuid and candidate_id=$2::uuid order by version desc limit 1
 `
 
@@ -110,17 +112,23 @@ type LastPublicationRow struct {
 	Version     int32
 	Request     string
 	Fingerprint string
+	Fields      []string
 }
 
 func (q *Queries) LastPublication(ctx context.Context, arg LastPublicationParams) (LastPublicationRow, error) {
 	row := q.db.QueryRow(ctx, lastPublication, arg.DiscoveryID, arg.CandidateID)
 	var i LastPublicationRow
-	err := row.Scan(&i.Version, &i.Request, &i.Fingerprint)
+	err := row.Scan(
+		&i.Version,
+		&i.Request,
+		&i.Fingerprint,
+		&i.Fields,
+	)
 	return i, err
 }
 
 const latestPublications = `-- name: LatestPublications :many
-select distinct on(candidate_id) candidate_id::text as id, version, request_id::text as request, fingerprint
+select distinct on(candidate_id) candidate_id::text as id, version, request_id::text as request, fingerprint, fields
 from discovery_publications where discovery_id=$1::uuid order by candidate_id,version desc
 `
 
@@ -129,6 +137,7 @@ type LatestPublicationsRow struct {
 	Version     int32
 	Request     string
 	Fingerprint string
+	Fields      []string
 }
 
 func (q *Queries) LatestPublications(ctx context.Context, discoveryID string) ([]LatestPublicationsRow, error) {
@@ -145,6 +154,7 @@ func (q *Queries) LatestPublications(ctx context.Context, discoveryID string) ([
 			&i.Version,
 			&i.Request,
 			&i.Fingerprint,
+			&i.Fields,
 		); err != nil {
 			return nil, err
 		}

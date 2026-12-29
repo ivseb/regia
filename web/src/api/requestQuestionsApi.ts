@@ -1,0 +1,38 @@
+// Le domande aperte di una richiesta e la verifica della stima (internal/api/demand/questions.go). Si leggono con la
+// sintesi della richiesta (summaryApi.ts).
+import { call, q } from "./";
+
+export type RequestQuestion = {
+  id: string;
+  question: string;
+  who?: string;
+  member_id?: string;
+  asked_at: string;
+  answer?: string;
+  answered_by?: string;
+  answered_at?: string;
+  mine?: boolean;
+  can_answer?: boolean;
+};
+export type RequestQuestions = { items: RequestQuestion[]; can_edit: boolean };
+/** A che punto è la verifica della stima; `expected` è falso se nessun ruolo dell'organizzazione la fa. */
+export type EstimateCheck = {
+  expected: boolean;
+  verified: boolean;
+  by?: string;
+  at?: string;
+  who?: string;
+  can_verify: boolean;
+};
+export type NewQuestion = { question: string; who: string; member_id: string };
+
+const base = (key: string) => `/demand/requests/${q(key)}`;
+export const requestQuestionsApi = {
+  ask: (key: string, body: NewQuestion) => call<void>("POST", `${base(key)}/questions`, body),
+  change: (id: string, body: NewQuestion) => call<void>("PATCH", `/demand/questions/${q(id)}`, body),
+  answer: (id: string, answer: string) => call<void>("PUT", `/demand/questions/${q(id)}/answer`, { answer }),
+  drop: (id: string) => call<void>("DELETE", `/demand/questions/${q(id)}`),
+  /** Gli importi sono quelli che la persona ha letto: se sono cambiati il server lo dice. */
+  verify: (key: string, verified: boolean, low?: number | null, high?: number | null) =>
+    call<void>("PUT", `${base(key)}/estimate-check`, { verified, low_cents: low ?? null, high_cents: high ?? null }),
+};

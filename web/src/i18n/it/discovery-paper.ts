@@ -106,4 +106,8 @@ export default {
   "discovery.paper.notes": "Appunti del gruppo",
   "discovery.paper.notesHint":
     "Quello che scrivete qui entra nel documento al prossimo aggiornamento. Da qui si può anche creare una richiesta più piccola, con una parte sola delle cose.",
+  "discovery.paper.request.need": "Perché serve",
+  "discovery.paper.request.questions": { one: "Una cosa da decidere", other: "{count} cose da decidere" },
+  "discovery.paper.request.questionsHint": "Sulla richiesta restano fra le cose che mancano finché qualcuno risponde.",
+  "discovery.paper.request.who": "risponde {who}",
 } satisfies Source;

@@ -51,9 +51,14 @@ type FieldSettings struct {
 	HoursPerDay float64 `json:"hours_per_day,omitempty"`
 	// Markdown: per "text", il valore si mostra come Markdown (titoli, elenchi, grassetto, link).
 	Markdown bool `json:"markdown,omitempty"`
+	// FromDiscovery: per "text" sulla richiesta, le parti del documento di Discovery che lo riempiono (DiscoveryPieces).
+	FromDiscovery []string `json:"from_discovery,omitempty"`
 	// Formula: per "computed", come si ricava il valore dagli altri campi (fields_computed.go).
 	Formula *Formula `json:"formula,omitempty"`
 }
+
+// DiscoveryPieces sono le parti di un documento di Discovery che un campo di testo può raccogliere, nell'ordine di lettura.
+var DiscoveryPieces = []string{"why", "asked", "beyond", "inside", "outside", "apps", "areas", "settled", "times", "later", "goals"}
 
 // FieldDef è un campo personalizzato associato a un tipo, con le regole dell'associazione.
 type FieldDef struct {

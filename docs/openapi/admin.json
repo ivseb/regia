@@ -1285,6 +1285,9 @@
           },
           "single": {
             "type": "boolean"
+          },
+          "verifies_estimate": {
+            "type": "boolean"
           }
         },
         "type": "object"

@@ -113,32 +113,14 @@ func documentTitle(lang string, p dsc.DocumentPart) string {
 	return i18n.T(lang, "discovery.document.part."+p.Key)
 }
 
-// documentBody è tutto il documento in un testo solo, per la richiesta: le applicazioni stanno dopo il perimetro.
-func documentBody(lang string, d dsc.RequestDocument) string {
-	out := []string{}
-	apps := func() {
-		if len(d.Apps) == 0 {
-			return
+// appsText elenca le applicazioni con ciò che succede a ciascuna.
+func appsText(lang string, apps []dsc.DocumentApp) string {
+	lines := make([]string, len(apps))
+	for i, a := range apps {
+		lines[i] = "- **" + plainText(a.Name) + "** (" + i18n.T(lang, "discovery.document.effect."+a.Effect) + ")"
+		if text := strings.TrimSpace(a.Note + " " + a.Said); text != "" {
+			lines[i] += ": " + plainText(strings.ReplaceAll(text, "\n", " "))
 		}
-		lines := make([]string, len(d.Apps))
-		for i, a := range d.Apps {
-			lines[i] = "- **" + plainText(a.Name) + "** (" + i18n.T(lang, "discovery.document.effect."+a.Effect) + ")"
-			if text := strings.TrimSpace(a.Note + " " + a.Said); text != "" {
-				lines[i] += ": " + plainText(strings.ReplaceAll(text, "\n", " "))
-			}
-		}
-		out = append(out, "## "+i18n.T(lang, "discovery.document.part.apps")+"\n\n"+strings.Join(lines, "\n"))
 	}
-	shown := false
-	for _, p := range d.Parts {
-		if !shown && p.Key != dsc.PartSummary && p.Key != dsc.PartScope {
-			apps()
-			shown = true
-		}
-		out = append(out, "## "+documentTitle(lang, p)+"\n\n"+p.Text)
-	}
-	if !shown {
-		apps()
-	}
-	return strings.Join(out, "\n\n")
+	return strings.Join(lines, "\n")
 }

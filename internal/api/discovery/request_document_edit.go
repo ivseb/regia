@@ -10,6 +10,7 @@ import (
 	"regia/internal/api/shared"
 	"regia/internal/engine"
 	"regia/internal/modules/architecture"
+	"regia/internal/modules/demand"
 	dsc "regia/internal/modules/discovery"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
@@ -305,7 +306,16 @@ func (s *Server) requestFromDocument(tx pgx.Tx, e *discoveryEnv, h discoveryHead
 	}
 	c := draft.Content
 	c.Confirmed, c.Apps = false, []dsc.ProposalApp{}
-	c.Body = strings.TrimSpace(c.Base + "\n\n" + documentBody(i18n.Lang(e.ctx), d))
+	fields, err := s.Engine.TypeFields(e.ctx, tx, demand.TypeKey)
+	if err != nil {
+		return "", err
+	}
+	parts := splitDocument(i18n.Lang(e.ctx), d, fields)
+	c.Body = strings.TrimSpace(c.Base + "\n\n" + parts.body)
+	if c.Body == "" {
+		c.Body = c.Title // tutto è finito nei campi: la descrizione non resta vuota
+	}
+	c.Fields, c.Questions = fieldsOf(fields, parts.fields, draft.Content.Fields), parts.questions
 	for _, a := range d.Apps {
 		if a.ID != "" && a.Effect != "same" {
 			c.Apps = append(c.Apps, dsc.ProposalApp{ID: a.ID, Name: a.Name, Reason: a.Note})
@@ -314,10 +324,33 @@ func (s *Server) requestFromDocument(tx pgx.Tx, e *discoveryEnv, h discoveryHead
 	if !c.Valid("candidate") {
 		return "", engine.InvalidCode("validation.discovery.document_long", "text", "Il documento è troppo lungo per una richiesta: accorcia qualche parte.")
 	}
-	if draft.Version > 0 && c.Body == draft.Content.Body && slices.Equal(c.Apps, draft.Content.Apps) {
+	if draft.Version > 0 && sameRequest(c, draft.Content) {
 		return draft.ID, nil // il documento non è cambiato: la bozza c'è già
 	}
 	return draft.ID, dsc.InsertNote(e.ctx, tx, h.ID, draft.ID, draft.Version+1, "candidate", c)
+}
+
+func sameRequest(a, b dsc.Proposal) bool {
+	return a.Body == b.Body && slices.Equal(a.Apps, b.Apps) && slices.Equal(a.Fields, b.Fields) && slices.Equal(a.Questions, b.Questions)
+}
+
+// fieldsOf mette in fila i campi che il documento riempie, nell'ordine del modulo. Un campo già scritto dalla bozza di
+// prima resta anche se ora il documento non lo riempie più: torna al testo che la richiesta aveva.
+func fieldsOf(fields []engine.FieldView, texts map[string]string, before []dsc.ProposalField) []dsc.ProposalField {
+	var out []dsc.ProposalField
+	for _, f := range fields {
+		i := slices.IndexFunc(before, func(x dsc.ProposalField) bool { return x.Key == f.Key })
+		text, filled := texts[f.Key]
+		if i < 0 && !filled {
+			continue
+		}
+		x := dsc.ProposalField{Key: f.Key, Name: f.Name, Text: text}
+		if i >= 0 {
+			x.Base = before[i].Base
+		}
+		out = append(out, x)
+	}
+	return out
 }
 
 // attachRequest lega la bozza a una richiesta che c'è già. La prima versione della bozza è il testo di quella richiesta
@@ -354,11 +387,21 @@ func (s *Server) attachRequest(tx pgx.Tx, e *discoveryEnv, h discoveryHead, ref 
 	if strings.TrimSpace(req.BodyText) == "" {
 		out.Content.Body = req.Title
 	}
+	fields, err := s.Engine.TypeFields(e.ctx, tx, demand.TypeKey)
+	if err != nil {
+		return out, err
+	}
+	for _, f := range fields {
+		if len(f.Settings.FromDiscovery) > 0 {
+			text, _ := req.Fields[f.Key].(string)
+			out.Content.Fields = append(out.Content.Fields, dsc.ProposalField{Key: f.Key, Name: f.Name, Base: text})
+		}
+	}
 	if !out.Content.Valid("candidate") {
 		return out, engine.InvalidCode("validation.discovery.document_long", "text", "Il testo di questa richiesta è troppo lungo.")
 	}
 	if err := dsc.InsertNote(e.ctx, tx, h.ID, out.ID, 1, "candidate", out.Content); err != nil {
 		return out, err
 	}
-	return out, dsc.InsertPublication(e.ctx, tx, h.ID, out.ID, 1, req.ID, req.Version, dsc.Hash(req.Title+"\n"+req.BodyText))
+	return out, recordPublication(tx, e, h.ID, out.ID, 1, req, out.Content)
 }

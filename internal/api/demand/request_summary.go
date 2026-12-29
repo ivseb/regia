@@ -155,7 +155,12 @@ type requestSummaryOut struct {
 	DaysInStage  *int             `json:"days_in_stage"`
 	Missing      []SummaryAction  `json:"missing"`
 	// Budget e controllo del budget nel processo (summary_budget.go).
-	Budget      *sumBudget          `json:"budget"`
+	Budget *sumBudget `json:"budget"`
+	// Questions: le domande della richiesta; EstimateCheck: a che punto è la verifica della stima.
+	Questions     demand.Questions     `json:"questions"`
+	EstimateCheck demand.EstimateCheck `json:"estimate_check"`
+	// Origin: la Discovery da cui è nata, se chi guarda può aprirla.
+	Origin      *demand.Origin      `json:"origin,omitempty"`
 	BudgetCheck *engine.BudgetCheck `json:"budget_check"`
 }
 
@@ -201,16 +206,39 @@ func summaryDecision(apr []approval.RequestView, out *requestSummaryOut) {
 	}
 }
 
-// summaryMissingScoreAndEstimate segna come mancanti il punteggio e la stima di una richiesta aperta; con il progetto che porta avanti la richiesta il punteggio è facoltativo.
-func summaryMissingScoreAndEstimate(out *requestSummaryOut, dv *demand.View, closed, led bool) {
+// summaryMissingScoreAndEstimate segna come mancanti il punteggio e la stima di una richiesta aperta.
+func summaryMissingScoreAndEstimate(out *requestSummaryOut, dv *demand.View, closed, scoreOptional bool) {
 	if out.Score == nil || out.Score.Value == nil {
-		if !closed && !led {
+		if !closed && !scoreOptional {
 			out.Missing = append(out.Missing, SummaryAction{Kind: "score", Tab: "details"})
 		}
 	}
 	if !closed && dv.EstimateLowCents == nil && dv.EstimateHighCents == nil {
 		out.Missing = append(out.Missing, SummaryAction{Kind: "estimate", Tab: "details"})
 	}
+}
+
+// summaryQuestions aggiunge le domande e la verifica della stima. Ciò che aspetta una persona è fra le cose che mancano, ma
+// non ferma la richiesta: se la ferma, lo dice il controllo del processo.
+func (s *Server) summaryQuestions(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, closed bool, out *requestSummaryOut) (err error) {
+	if out.Questions, err = s.Demand.QuestionsOf(ctx, tx, actor, el); err != nil {
+		return err
+	}
+	if out.EstimateCheck, err = s.Demand.EstimateCheckOf(ctx, tx, actor, el); err != nil || closed {
+		return err
+	}
+	// Si chiede solo quando c'è chi può farlo: un ruolo rimasto vuoto non è una mancanza della richiesta.
+	if c := out.EstimateCheck; c.Expected && !c.Verified && c.Who != "" {
+		out.Missing = append(out.Missing, SummaryAction{Kind: "estimate_check", Tab: "summary", Who: c.Who, Mine: c.CanVerify && !engine.ActsAsAdmin(actor)})
+	}
+	if n := out.Questions.Open(); n > 0 {
+		mine := false
+		for _, q := range out.Questions.Items {
+			mine = mine || q.Mine && q.AnsweredAt == nil
+		}
+		out.Missing = append(out.Missing, SummaryAction{Kind: "questions", Tab: "summary", Count: n, Mine: mine})
+	}
+	return nil
 }
 
 func (s *Server) buildRequestSummary(r *http.Request, p *auth.Principal, tx pgx.Tx) (*requestSummaryOut, error) {
@@ -261,7 +289,22 @@ func (s *Server) buildRequestSummary(r *http.Request, p *auth.Principal, tx pgx.
 	// è una cosa che manca, a meno che un controllo del processo lo chieda (e allora lo dice il passaggio bloccato).
 	// I requisiti si accettano e si verificano sul progetto.
 	led := s.ProjectLed(ctx, tx, el)
-	summaryMissingScoreAndEstimate(out, dv, closed, led)
+	optional := led
+	if !optional {
+		// Il punteggio lo dà chi segue il portafoglio, quando la richiesta gli arriva: a chi la sta scrivendo non manca.
+		if optional, err = s.Engine.InInitialPhase(ctx, tx, el); err != nil {
+			return nil, err
+		}
+	}
+	summaryMissingScoreAndEstimate(out, dv, closed, optional)
+	if err := s.summaryQuestions(ctx, tx, actor, el, closed, out); err != nil {
+		return nil, err
+	}
+	if !off["discovery"] {
+		if out.Origin, err = demand.OriginOf(ctx, tx, el.ID); err != nil {
+			return nil, err
+		}
+	}
 
 	if !off["demand"] {
 		if err := s.summaryReviews(ctx, tx, actor, el, closed, out); err != nil {

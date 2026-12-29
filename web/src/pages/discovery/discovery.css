@@ -847,3 +847,29 @@
   font-size: 18px;
   line-height: 1;
 }
+/* I dati di una richiesta che sta per nascere: due colonne finché ci stanno. */
+.dn-entry {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 18px 24px;
+  align-items: start;
+}
+.dn-fact {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.dn-fact-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.dn-entry-wide {
+  grid-column: 1 / -1;
+}

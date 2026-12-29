@@ -1,0 +1,37 @@
+// La pagina di una richiesta: dati di lato, che cosa manca, domande aperte.
+import type it from "../it/requestPage";
+import type { Translation } from "../types";
+
+export default {
+  "requestPage.deadline": "Regulatory deadline: {date}",
+  "requestPage.verified": "Checked by {who} on {date}",
+  "requestPage.toVerify": "To be checked by {who}",
+  "requestPage.toVerifyNobody": "To be checked: say who knows the work in “People and roles”",
+  "requestPage.verify": "I have checked it, it is fine",
+  "requestPage.unverify": "Remove the check",
+  "requestPage.fill": "To be set: {name}",
+  "requestPage.toSet": "To be set",
+  "requestPage.compile": "Fill in",
+  "requestPage.missing": "What is missing",
+  "requestPage.goAnyway": "You can move on anyway: it can be completed later.",
+  "requestPage.seeAll": "See all ({count})",
+  "requestPage.questions": "Open questions",
+  "requestPage.question": "Question",
+  "requestPage.person": "Who answers",
+  "requestPage.nobody": "Nobody in Regia",
+  "requestPage.who": "Or write who",
+  "requestPage.answerTo": "Answer to: {question}",
+  "requestPage.answer": "Answer",
+  "requestPage.answered": "Answered by {who}, {date}",
+  "requestPage.whoMissing": "Not known yet who answers",
+  "requestPage.changeWho": "Change",
+  "requestPage.setWho": "Say who",
+  "requestPage.remove": "Remove",
+  "requestPage.drop": "Remove the question: {question}",
+  "requestPage.done": { one: "One answered question", other: "{count} answered questions" },
+  "requestPage.add": "Add an open question",
+  "requestPage.from": "from the Discovery “{title}”",
+  "requestPage.empty": "Still to write:",
+  "requestPage.notif.asked": "{actor} asks you to answer on {key}: “{quote}”",
+  "requestPage.notif.answered": "{actor} answered the open question on {key}: “{quote}”",
+} satisfies Translation<typeof it>;

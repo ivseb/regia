@@ -1433,6 +1433,12 @@
               }
             ]
           },
+          "from_discovery": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "group": {
             "type": "string"
           },

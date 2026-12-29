@@ -113,6 +113,7 @@ test("dettaglio: passo avanti in primo piano, attività sui commenti con gli eve
   await expect(await handoffToOther(page, /^Rimanda indietro/)).toBeVisible();
   await page.keyboard.press("Escape");
   // Attività (la richiesta si apre sulla «Sintesi»): i commenti per primi, gli eventi di sistema dietro un'etichetta con il numero.
+  page.locator('[data-gruppo="seguito"]').click();
   await page.getByRole("tab", { name: "Attività" }).click();
   await expect(page.getByRole("radio", { name: /^Commenti/ })).toHaveAttribute("aria-checked", "true");
   await expect(page.getByText("Primo commento di prova.")).toBeVisible();

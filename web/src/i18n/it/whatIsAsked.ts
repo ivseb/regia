@@ -4,8 +4,8 @@ import type { Source } from "../types";
 
 export default {
   "whatIsAsked.title": "Cosa si chiede",
-  "whatIsAsked.description": "Descrizione",
-  "whatIsAsked.addDescription": "Aggiungi la descrizione",
+  "whatIsAsked.description": "Perché serve",
+  "whatIsAsked.addDescription": "Scrivi perché serve",
   "whatIsAsked.addField": "Aggiungi «{name}»",
   "whatIsAsked.edit": "Modifica",
   "whatIsAsked.editName": "Modifica «{name}»",

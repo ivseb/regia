@@ -7,6 +7,7 @@ import type { Desk, Entry } from "./model";
 import { useN, useVersions } from "./notebook";
 import { usePaper } from "./requestDocument";
 import { RequestEditor } from "./RequestEditor";
+import { RequestNew } from "./RequestNew";
 import { RequestOutcome } from "./RequestOutcome";
 import { RequestSend } from "./RequestSend";
 import { RequestText } from "./RequestText";
@@ -41,6 +42,8 @@ export function RequestPage({ d, entry }: { d: Desk; entry: Entry }) {
   const editable = d.edit && !link?.project && (!c.confirmed || d.publish);
   const sendable = d.edit && (!link || (!link.locked && entry.version > link.version));
   const behind = !!link && sendable;
+  const canSend = sendable && d.publish && d.view.demand;
+  const correct = () => (c.document ? d.go("document") : setMode("edit"));
   const close = () => setMode("");
   return (
     <div className="ds-stack dn-page">
@@ -60,6 +63,8 @@ export function RequestPage({ d, entry }: { d: Desk; entry: Entry }) {
       {link && <RequestOutcome d={d} l={link} />}
       {mode === "edit" ? (
         <RequestEditor d={d} entry={entry} close={close} />
+      ) : canSend && !link ? (
+        <RequestNew key={entry.version} d={d} entry={entry} correct={correct} />
       ) : (
         <>
           <RequestText c={c} />
@@ -68,24 +73,22 @@ export function RequestPage({ d, entry }: { d: Desk; entry: Entry }) {
             <RequestSend d={d} entry={entry} close={close} />
           ) : (
             <div className="ds-flex">
-              {sendable && d.publish && d.view.demand && (
+              {canSend && (
                 <button type="button" className="btn btn-primary" onClick={() => setMode("send")}>
-                  {t(link ? "request.update" : "request.send")}
+                  {t("request.update")}
                 </button>
               )}
               {editable && (
-                <button type="button" className="btn" onClick={() => (c.document ? d.go("document") : setMode("edit"))}>
+                <button type="button" className="btn" onClick={correct}>
                   {c.document ? paper("request.correct") : tr("edit")}
                 </button>
               )}
             </div>
           )}
-          {sendable && !(d.publish && d.view.demand) && (
-            <p>{t(d.publish ? "request.noDemand" : "request.noPublish")}</p>
-          )}
-          {entry.version > 1 && <Versions d={d} entry={entry} />}
+          {sendable && !canSend && <p>{t(d.publish ? "request.noDemand" : "request.noPublish")}</p>}
         </>
       )}
+      {mode !== "edit" && entry.version > 1 && <Versions d={d} entry={entry} />}
     </div>
   );
 }

@@ -3,7 +3,7 @@ import type { Translation } from "../types";
 import type it from "../it/remedy";
 
 export default {
-  "remedy.estimate": "Update the estimate",
+  "remedy.estimate": "Fill in the data",
   "remedy.roles": "Assign {role}",
   "remedy.field": "Fill in the field",
   "remedy.tab": "Open {tab}",

@@ -3,6 +3,7 @@ package discovery
 import (
 	"encoding/json"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 
@@ -67,7 +68,7 @@ func (s *Server) publicationLink(tx pgx.Tx, e *discoveryEnv, item dsc.Publicatio
 	link.Demand = req.Key
 	link.Confidential = req.Confidential
 	link.State = req.State
-	link.Changed = item.Fingerprint != dsc.Hash(req.Title+"\n"+req.BodyText)
+	link.Changed = item.Fingerprint != requestPrint(req, item.Fields)
 	link.Decisions, err = dsc.RequestDecisions(e.ctx, tx, req.ID)
 	if err != nil {
 		return link, false, err
@@ -144,15 +145,14 @@ func (s *Server) publishCandidate(tx pgx.Tx, e *discoveryEnv, h discoveryHead, i
 	if item.Version, err = confirmCandidate(tx, e, h, in, item); err != nil {
 		return "", err
 	}
-	title, text := strings.TrimSpace(item.Content.Title), item.Content.Publication()
-	if !dsc.Valid(text, 18000) {
+	if !dsc.Valid(item.Content.Publication(), 18000) {
 		return "", engine.InvalidValue("text", "Riduci il testo della proposta.")
 	}
 	prev, err := dsc.LastPublication(ctx, tx, h.ID, id)
 	var req *engine.Element
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
-		req, err = s.createPublishedRequest(tx, e, in, title, text)
+		req, err = s.createPublishedRequest(tx, e, in, item.Content)
 		if err != nil {
 			return "", err
 		}
@@ -160,7 +160,7 @@ func (s *Server) publishCandidate(tx pgx.Tx, e *discoveryEnv, h discoveryHead, i
 		return "", err
 	default:
 		var unchanged bool
-		req, unchanged, err = s.updatePublishedRequest(tx, e, prev, item.Version, title, text)
+		req, unchanged, err = s.updatePublishedRequest(tx, e, prev, item)
 		if err != nil {
 			return "", err
 		}
@@ -168,10 +168,55 @@ func (s *Server) publishCandidate(tx pgx.Tx, e *discoveryEnv, h discoveryHead, i
 			return req.Key, s.proposeReach(tx, e, h, in, item.Content.Apps, req.ID)
 		}
 	}
-	if err = dsc.InsertPublication(ctx, tx, h.ID, id, item.Version, req.ID, req.Version, dsc.Hash(req.Title+"\n"+req.BodyText)); err != nil {
+	if err = recordPublication(tx, e, h.ID, id, item.Version, req, item.Content); err != nil {
+		return "", err
+	}
+	if err = s.Demand.AddQuestions(ctx, tx, e.actor, req, questionsToAsk(item.Content)); err != nil {
 		return "", err
 	}
 	return req.Key, s.proposeReach(tx, e, h, in, item.Content.Apps, req.ID)
+}
+
+// requestPrint è l'impronta di ciò che la pubblicazione ha scritto: titolo, descrizione e campi. Se cambia, qualcuno ha
+// corretto la richiesta a mano.
+func requestPrint(req *engine.Element, fields []string) string {
+	text := req.Title + "\n" + req.BodyText
+	for _, k := range fields {
+		v, _ := req.Fields[k].(string)
+		text += "\n" + k + "=" + v
+	}
+	return dsc.Hash(text)
+}
+
+func recordPublication(tx pgx.Tx, e *discoveryEnv, discovery, candidate string, version int, req *engine.Element, c dsc.Proposal) error {
+	keys := make([]string, len(c.Fields))
+	for i, f := range c.Fields {
+		keys[i] = f.Key
+	}
+	slices.Sort(keys)
+	return dsc.InsertPublication(e.ctx, tx, discovery, candidate, req.Version,
+		dsc.Publication{Version: version, Request: req.ID, Fingerprint: requestPrint(req, keys), Fields: keys})
+}
+
+// requestFields sono i campi della proposta come li scrive il motore; uno rimasto senza testo si svuota.
+func requestFields(c dsc.Proposal) demand.FieldValues {
+	out := demand.FieldValues{}
+	for _, f := range c.Fields {
+		if text := f.Full(); text != "" {
+			out[f.Key] = text
+		} else {
+			out[f.Key] = nil
+		}
+	}
+	return out
+}
+
+func questionsToAsk(c dsc.Proposal) []demand.NewQuestion {
+	out := make([]demand.NewQuestion, len(c.Questions))
+	for i, q := range c.Questions {
+		out[i] = demand.NewQuestion{Question: q.Question, Who: q.Who}
+	}
+	return out
 }
 
 // confirmCandidate segna come riletta la versione che si sta mandando e ne restituisce il numero. Vale solo per la
@@ -190,10 +235,14 @@ func confirmCandidate(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in discoveryR
 	return item.Version + 1, dsc.InsertNote(e.ctx, tx, h.ID, item.ID, item.Version+1, "candidate", item.Content)
 }
 
-// createPublishedRequest crea la richiesta di una proposta mai pubblicata, riservata se la ricerca è personale.
-func (s *Server) createPublishedRequest(tx pgx.Tx, e *discoveryEnv, in discoveryRequest, title, text string) (*engine.Element, error) {
+// createPublishedRequest crea la richiesta di una proposta mai pubblicata, con i dati scritti nel modulo; riservata se chi manda lo chiede.
+func (s *Server) createPublishedRequest(tx pgx.Tx, e *discoveryEnv, in discoveryRequest, c dsc.Proposal) (*engine.Element, error) {
 	ctx := e.ctx
-	draft := demand.NewRequest{Title: title, Description: text, SponsorID: in.Sponsor}
+	draft := demand.NewRequest{Title: strings.TrimSpace(c.Title), Description: c.Publication(), SponsorID: in.Sponsor, Data: in.Request.Data, Fields: demand.FieldValues{}}
+	// Ciò che la persona ha scritto nel modulo vale più di ciò che viene dal documento.
+	maps.Copy(draft.Fields, requestFields(c))
+	maps.Copy(draft.Fields, in.Request.Fields)
+	draft.RequestingUnitID = nil
 	if in.Unit != "" {
 		if !engine.IsUUID(in.Unit) {
 			return nil, engine.ErrNotFound
@@ -218,7 +267,7 @@ func (s *Server) createPublishedRequest(tx pgx.Tx, e *discoveryEnv, in discovery
 }
 
 // updatePublishedRequest aggiorna la richiesta già pubblicata, se nessuno l'ha cambiata a mano; unchanged dice che la versione era già quella.
-func (s *Server) updatePublishedRequest(tx pgx.Tx, e *discoveryEnv, prev dsc.Publication, version int, title, text string) (req *engine.Element, unchanged bool, err error) {
+func (s *Server) updatePublishedRequest(tx pgx.Tx, e *discoveryEnv, prev dsc.Publication, item dsc.Record) (req *engine.Element, unchanged bool, err error) {
 	ctx := e.ctx
 	if err = dsc.LockElement(ctx, tx, prev.Request); err != nil {
 		return nil, false, err
@@ -227,17 +276,18 @@ func (s *Server) updatePublishedRequest(tx pgx.Tx, e *discoveryEnv, prev dsc.Pub
 	if err != nil {
 		return nil, false, err
 	}
-	if version == prev.Version {
+	if item.Version == prev.Version {
 		return req, true, nil
 	}
 	blocked, err := dsc.RequestBlocked(ctx, tx, req.ID)
 	if err != nil {
 		return nil, false, err
 	}
-	if blocked || req.StateCategory == "cancelled" || req.StateCategory == "done" || prev.Fingerprint != dsc.Hash(req.Title+"\n"+req.BodyText) {
+	if blocked || req.StateCategory == "cancelled" || req.StateCategory == "done" || prev.Fingerprint != requestPrint(req, prev.Fields) {
 		return nil, false, engine.ErrConflict
 	}
-	req, err = s.Engine.Update(ctx, tx, e.actor, req.ID, engine.UpdateInput{Version: req.Version, Title: &title, BodyText: &text, Manual: true})
+	title, text := strings.TrimSpace(item.Content.Title), item.Content.Publication()
+	req, err = s.Engine.Update(ctx, tx, e.actor, req.ID, engine.UpdateInput{Version: req.Version, Title: &title, BodyText: &text, Fields: requestFields(item.Content), Manual: true})
 	return req, false, err
 }
 
@@ -451,7 +501,7 @@ func (s *Server) createTransferWorkPackages(tx pgx.Tx, e *discoveryEnv, in disco
 
 // transferBrief costruisce la scheda del progetto con i requisiti della proposta trasferita.
 func transferBrief(c dsc.Proposal, req *engine.Element) projectshttp.ProjectBrief {
-	brief := projectshttp.ProjectBrief{Title: c.Title, Summary: c.Body, Kind: "br", Origin: req.Key, Verifier: "role:business_owner", Sources: []projectshttp.BriefSource{{ID: 1, Text: c.Publication()}}, Requirements: []projectshttp.BriefRow{}, Systems: []projectshttp.BriefRow{}, Questions: []projectshttp.BriefRow{}}
+	brief := projectshttp.ProjectBrief{Title: c.Title, Summary: c.Body, Kind: "br", Origin: req.Key, Verifier: "role:business_owner", Sources: []projectshttp.BriefSource{{ID: 1, Text: c.Brief()}}, Requirements: []projectshttp.BriefRow{}, Systems: []projectshttp.BriefRow{}, Questions: []projectshttp.BriefRow{}}
 	for _, text := range c.Requirements {
 		brief.Requirements = append(brief.Requirements, projectshttp.BriefRow{Ref: 1, Text: text, Test: c.Criteria, Create: true})
 	}

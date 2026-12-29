@@ -148,6 +148,7 @@ test("condizioni: lo sponsor approva con condizioni, chi ha chiesto le trova in 
   // vanno a chi ha chiesto l'approvazione.
   await login(page, "sponsor");
   await page.goto(`/e/${key}`);
+  page.locator('[data-gruppo="seguito"]').click();
   await page.getByRole("tab", { name: /Approvazioni/ }).click();
   await page.getByRole("button", { name: "Con condizioni", exact: true }).click();
   const cond = page.getByTestId("condizioni-input");
@@ -171,6 +172,7 @@ test("condizioni: lo sponsor approva con condizioni, chi ha chiesto le trova in 
     .filter({ hasText: key });
   await expect(voce).toBeVisible();
   await voce.getByRole("link", { name: "Apri la richiesta" }).click();
+  page.locator('[data-gruppo="seguito"]').click();
   await page.getByRole("tab", { name: /Approvazioni/ }).click();
   const prima = page.getByTestId("condizione").filter({ hasText: "Contratto di manutenzione firmato" });
   await prima.getByRole("button", { name: "Segna come soddisfatta" }).click();

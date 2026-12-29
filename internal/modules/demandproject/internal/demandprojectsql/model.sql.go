@@ -176,14 +176,15 @@ func (q *Queries) InsertDefaultBudgetPolicy(ctx context.Context, arg InsertDefau
 }
 
 const insertMarkdownField = `-- name: InsertMarkdownField :exec
-insert into field_defs (tenant_id, id, key, name, data_type, help, settings) values (app_tenant(), $1::uuid, $2::text, $3::text, 'text', $4::text, '{"markdown": true}'::jsonb)
+insert into field_defs (tenant_id, id, key, name, data_type, help, settings) values (app_tenant(), $1::uuid, $2::text, $3::text, 'text', $4::text, $5::jsonb)
 `
 
 type InsertMarkdownFieldParams struct {
-	ID   string
-	Key  string
-	Name string
-	Help string
+	ID       string
+	Key      string
+	Name     string
+	Help     string
+	Settings []byte
 }
 
 func (q *Queries) InsertMarkdownField(ctx context.Context, arg InsertMarkdownFieldParams) error {
@@ -192,6 +193,7 @@ func (q *Queries) InsertMarkdownField(ctx context.Context, arg InsertMarkdownFie
 		arg.Key,
 		arg.Name,
 		arg.Help,
+		arg.Settings,
 	)
 	return err
 }

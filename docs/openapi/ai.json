@@ -1142,6 +1142,9 @@
             },
             "type": "array"
           },
+          "only": {
+            "type": "string"
+          },
           "title": {
             "type": "string"
           },

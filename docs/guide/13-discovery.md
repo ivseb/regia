@@ -97,16 +97,16 @@ I testi precedenti restano in **Versioni precedenti**, nella scheda dell’argom
 
 Con **Crea la richiesta** il documento diventa una bozza. Scegli dove va:
 
-- **In una richiesta nuova**: nasce già compilata con il testo del documento.
+- **In una richiesta nuova**: nasce già compilata. Il perché diventa la descrizione, le altre parti vanno nei campi della richiesta e le cose da decidere diventano **domande aperte**, ciascuna con chi deve rispondere.
 - **In una richiesta che c’è già**: Regia ti mostra quelle che si somigliano. Il testo che la richiesta ha adesso resta e il documento si aggiunge sotto. Vedi prima che cosa cambia. Si può fare finché la richiesta non è stata valutata, chiusa o trasformata in progetto. Il testo di una richiesta riservata, o in uno spazio ad accesso ristretto, non entra in una Discovery.
 
-In Demand non cambia niente finché non premi **Manda in Demand** o **Aggiorna la richiesta**. Le applicazioni da creare o cambiare che sono in Architettura arrivano fra gli impatti proposti, e le conferma chi analizza la richiesta. Se poi correggi il documento, **Riporta nella richiesta** prepara la versione nuova della stessa bozza.
+Prima di crearla vedi la richiesta com’è: i dati in alto, il testo sotto. Con l’AI accesa Regia propone quelli che il documento dice, e lo segna; accanto a quelli che mancano c’è scritto **manca**. Puoi crearla lo stesso e completarla dopo. In Demand non cambia niente finché non premi **Crea la richiesta** o **Aggiorna la richiesta**. Le applicazioni da creare o cambiare che sono in Architettura arrivano fra gli impatti proposti, e le conferma chi analizza la richiesta. Se poi correggi il documento, **Riporta nella richiesta** prepara la versione nuova della stessa bozza.
 
 Per una richiesta più piccola, con una parte sola delle cose, parti dagli appunti del gruppo:
 
 1. Scegli **Crea una richiesta da qui**, segna le cose che servono e premi **Crea la bozza**. Il testo riprende quello che avete capito sugli argomenti toccati. Prepara una bozza per ciascuna decisione indipendente.
-2. Correggi la bozza con **Modifica**. In **Altro** puoi aggiungere criteri di accettazione, applicazioni, stima e attività con le date.
-3. Con **Manda in Demand** scegli unità, sponsor e riservatezza e confermi di avere riletto il testo. Serve il permesso di pubblicare. La richiesta arriva in Demand come bozza: completa i campi obbligatori e segui le regole aziendali per stime, budget e approvazioni.
+2. Correggi la bozza con **Correggi il testo**. In **Altro** puoi aggiungere criteri di accettazione, applicazioni, stima e attività con le date.
+3. Completa i dati che sai, scegli se la richiesta è riservata, conferma di avere riletto e premi **Crea la richiesta**. Serve il permesso di pubblicare. La richiesta arriva in Demand come bozza: completa i campi obbligatori e segui le regole aziendali per stime, budget e approvazioni.
 
 Le note, gli incontri e l’elenco dei partecipanti restano nella Discovery. I nomi scritti nel testo del documento, invece, arrivano in Demand: rileggilo prima di mandarlo. Le richieste nate da qui compaiono in fondo al documento con il loro stato.
 

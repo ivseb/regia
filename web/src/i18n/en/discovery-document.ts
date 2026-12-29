@@ -64,12 +64,8 @@ export default {
   "discovery.document.request.why": "Why it is needed",
   "discovery.document.request.needs": "What is needed, one item per line",
   "discovery.document.request.more": "More: criteria, applications, estimate, tasks",
-  "discovery.document.request.send": "Send to Demand",
   "discovery.document.request.sendHint":
     "Demand receives the text you read above, as a draft. Notes, meetings and source names stay in the Discovery.",
-  "discovery.document.request.private": "Confidential request: visible to contacts, administrators and auditors",
-  "discovery.document.request.consent": "I have read the text again and it can leave the Discovery",
-  "discovery.document.request.sendNow": "Send the draft",
   "discovery.document.request.update": "Update the request",
   "discovery.document.request.updateNow": "Update in Demand",
   "discovery.document.request.noPublish":

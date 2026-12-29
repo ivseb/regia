@@ -44,6 +44,8 @@ export type FieldSettings = {
   max?: number;
   hours_per_day?: number;
   markdown?: boolean;
+  /** Per «text»: i pezzi del documento di una Discovery che finiscono in questo campo. */
+  from_discovery?: string[];
   /** Per «computed»: come si ricava il valore dagli altri campi. Nella scheda dell'elemento le celle non ci sono. */
   formula?: Formula;
 };

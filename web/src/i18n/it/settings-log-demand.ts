@@ -95,4 +95,10 @@ export default {
   "settings.audit.action.scorecard.discard": "Bozza della scheda di valutazione scartata",
   "settings.audit.action.scorecard.publish": "Scheda di valutazione pubblicata",
   "settings.audit.action.scorecard.score": "Punteggio assegnato",
+  "settings.audit.action.demand.question_ask": "Domanda aperta aggiunta alla richiesta",
+  "settings.audit.action.demand.question_change": "Domanda aperta cambiata",
+  "settings.audit.action.demand.question_answer": "Risposta a una domanda aperta",
+  "settings.audit.action.demand.question_drop": "Domanda aperta tolta",
+  "settings.audit.action.demand.estimate_verify": "Stima della richiesta verificata",
+  "settings.audit.action.demand.estimate_unverify": "Verifica della stima tolta",
 } satisfies Source;

@@ -26,6 +26,9 @@ func TestRoleCapsHasAndDefaults(t *testing.T) {
 	if got := rolesWith(DefaultRoleCaps, CapCreatesProject); !reflect.DeepEqual(got, []string{"demand_manager", "pmo", "project_manager"}) {
 		t.Errorf("creates_project = %v", got)
 	}
+	if got := rolesWith(DefaultRoleCaps, CapVerifiesEstimate); !reflect.DeepEqual(got, []string{"it_contact"}) {
+		t.Errorf("verifies_estimate = %v", got)
+	}
 	if got := rolesWith(DefaultRoleCaps, CapEditsDemand); !reflect.DeepEqual(got, []string{"demand_manager", "pmo"}) {
 		t.Errorf("edits_demand = %v", got)
 	}

@@ -33,6 +33,7 @@ DELETE /api/v1/demand/campaigns/{id}/deadlines/{deadline}	demand	inTenant	tenant
 DELETE /api/v1/demand/campaigns/{id}/invites/{member}	demand	inTenant	tenant-actor
 DELETE /api/v1/demand/campaigns/{id}/requests/{ref}	demand	inTenant	tenant-actor
 DELETE /api/v1/demand/guides/{id}	demand	inTenant	tenant-actor
+DELETE /api/v1/demand/questions/{id}	demand	inTenant	tenant-actor
 DELETE /api/v1/demand/requests/{ref}/assets/{asset}	demand	inTenant	tenant-actor
 DELETE /api/v1/demand/requests/{ref}/budget	demand	inTenant	tenant-actor
 DELETE /api/v1/devsecops/alm/integrations/{id}	devsecops	adminSession	tenant-admin
@@ -275,6 +276,7 @@ GET /api/v1/demand/requests/{ref}/evaluation	demand	inTenant	tenant-actor
 GET /api/v1/demand/requests/{ref}/finance	demand	inTenant	tenant-actor
 GET /api/v1/demand/requests/{ref}/plan	demand	inTenant	tenant-actor
 GET /api/v1/demand/requests/{ref}/project	demand	inTenant	tenant-actor
+GET /api/v1/demand/requests/{ref}/questions	demand	inTenant	tenant-actor
 GET /api/v1/demand/requests/{ref}/status-reports	demand	inTenant	tenant-actor
 GET /api/v1/demand/requests/{ref}/status-reports/prefill	demand	inTenant	tenant-actor
 GET /api/v1/demand/roadmap	demand	inTenant	tenant-actor
@@ -847,6 +849,7 @@ PATCH /api/v1/comments/{id}	core	inTenant	tenant-actor
 PATCH /api/v1/deliverables/{id}	projects	inTenant	tenant-actor
 PATCH /api/v1/demand/campaigns/{id}	demand	inTenant	tenant-actor
 PATCH /api/v1/demand/guides/{id}	demand	inTenant	tenant-actor
+PATCH /api/v1/demand/questions/{id}	demand	inTenant	tenant-actor
 PATCH /api/v1/demand/requests/{id}	demand	inTenant	tenant-actor
 PATCH /api/v1/devsecops/alm/integrations/{id}	devsecops	adminSession	tenant-admin
 PATCH /api/v1/devsecops/cab/bodies/{id}	devsecops	inTenant	tenant-actor
@@ -1060,6 +1063,7 @@ POST /api/v1/demand/requests/{ref}/evaluation	demand	inTenant	tenant-actor
 POST /api/v1/demand/requests/{ref}/impacts	demand	inTenant	tenant-actor
 POST /api/v1/demand/requests/{ref}/plan/auto	demand	inTenant	tenant-actor
 POST /api/v1/demand/requests/{ref}/project	demand	inTenant	tenant-actor
+POST /api/v1/demand/requests/{ref}/questions	demand	inTenant	tenant-actor
 POST /api/v1/demand/requests/{ref}/status-reports	demand	inTenant	tenant-actor
 POST /api/v1/demand/requests/{ref}/status-reports/ask-update	demand	inTenant	tenant-actor
 POST /api/v1/devsecops/actions/decisions	devsecops	inTenant	tenant-actor
@@ -1613,7 +1617,9 @@ PUT /api/v1/continuity/settings	continuity	inTenant	tenant-actor
 PUT /api/v1/continuity/tests/{ref}	continuity	inTenant	tenant-actor
 PUT /api/v1/dashboard/portfolio/layout	demand	inTenant	tenant-actor
 PUT /api/v1/deliverables/{id}/author	projects	inTenant	tenant-actor
+PUT /api/v1/demand/questions/{id}/answer	demand	inTenant	tenant-actor
 PUT /api/v1/demand/requests/{ref}/budget	demand	inTenant	tenant-actor
+PUT /api/v1/demand/requests/{ref}/estimate-check	demand	inTenant	tenant-actor
 PUT /api/v1/demand/requests/{ref}/ev	demand	inTenant	tenant-actor
 PUT /api/v1/demand/requests/{ref}/impacts/order	demand	inTenant	tenant-actor
 PUT /api/v1/demand/requests/{ref}/schedule	demand	inTenant	tenant-actor

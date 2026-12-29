@@ -47,8 +47,11 @@ test("scheda di una richiesta: cambiare scheda non riporta in cima, anche se la 
   await page.goto("/e/DEM-3");
   await networkStalled(page);
   await lento(page);
-  const tablist = page.getByRole("tablist", { name: "Schede" });
-  await barVisibleAfterClick(page, tablist, tablist.getByRole("tab", { name: /^Attività/ }), /tab=activity/);
+  const tablist = page.getByRole("navigation", { name: "Sezioni della scheda" });
+  await barVisibleAfterClick(page, tablist, page.locator('[data-gruppo="seguito"]'), /tab=activity/, [
+    "aria-current",
+    "true",
+  ]);
 });
 
 test("finanza: cambiare scheda non riporta in cima", async ({ page }) => {

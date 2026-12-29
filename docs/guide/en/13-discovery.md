@@ -89,16 +89,16 @@ Earlier texts stay under **Previous versions** on the topic page.
 
 **Create the request** turns the document into a draft. Choose where it goes:
 
-- **Into a new request**: it starts already filled in with the text of the document.
+- **Into a new request**: it starts already filled in. The reason becomes the description, the other parts go into the fields of the request, and what is still to be decided becomes **open questions**, each with who has to answer.
 - **Into a request that already exists**: Regia shows similar ones. The text the request has now stays and the document is added below. You see what changes first. This works until the request has been assessed, closed or turned into a project. The text of a confidential request, or one in a space with restricted access, cannot enter a Discovery.
 
-Nothing changes in Demand until you select **Send to Demand** or **Update the request**. Applications to create or change that are in Architecture arrive among the proposed impacts, and whoever analyses the request confirms them. If you correct the document later, **Bring into the request** prepares the new version of the same draft.
+Before creating it you see the request as it will be: the data at the top, the text below. With AI on, Regia proposes the data the document states, and says so; what is missing is marked **missing**. You can create it anyway and complete it later. Nothing changes in Demand until you select **Create the request** or **Update the request**. Applications to create or change that are in Architecture arrive among the proposed impacts, and whoever analyses the request confirms them. If you correct the document later, **Bring into the request** prepares the new version of the same draft.
 
 For a smaller request, with only some of the things, start from the group notes:
 
 1. Select **Create a request from here**, tick the items and select **Create the draft**. The text comes from what you know about those topics. Prepare one draft for each independent decision.
-2. Use **Edit** to correct the draft. **More** holds acceptance criteria, applications, an estimate and tasks with dates.
-3. **Send to Demand** asks for the unit, the sponsor and confidentiality, and for confirmation that you read the text again. It needs permission to publish. The request arrives in Demand as a draft: complete the mandatory fields and follow the usual submission, budget and approval process.
+2. Use **Correct the text** to change the draft. **More** holds acceptance criteria, applications, an estimate and tasks with dates.
+3. Fill in the data you know, choose whether the request is confidential, confirm that you read it again and select **Create the request**. It needs permission to publish. The request arrives in Demand as a draft: complete the mandatory fields and follow the usual submission, budget and approval process.
 
 Notes, meetings and the list of participants stay in the discovery. Names written in the document itself do reach Demand: read it again before sending it. Requests created from here are listed at the end of the document with their status.
 

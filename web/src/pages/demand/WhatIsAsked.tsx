@@ -96,7 +96,7 @@ function Documento({
   const save = useSaveField(detail);
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState<string[]>([]);
   const ctl = useId();
   const H = heading;
   const open = (s: Section) => {
@@ -117,10 +117,11 @@ function Documento({
     window.addEventListener(REMEDY_EVENT, on);
     return () => window.removeEventListener(REMEDY_EVENT, on);
   }, [can, sections]);
-  // Lungo: più di qualche capoverso; sotto resta intero.
-  const all = sections.map((s) => s.text).join("\n");
-  const long = all.length > 600 || all.split("\n").filter((r) => r.trim()).length > 10;
-  const chiuso = clamp && long && !expanded && editing === null;
+  // Un capitolo lungo mostra l'inizio e si apre da sé: gli altri restano a portata d'occhio.
+  const long = (x: Section) => x.text.length > 600 || x.text.split("\n").filter((r) => r.trim()).length > 10;
+  // I capitoli vuoti stanno in una riga sola: un invito, non una fila di titoli senza testo.
+  const written = sections.filter((s) => s.text || s.missing || editing === s.id);
+  const blank = sections.filter((s) => !written.includes(s));
   const submit = (s: Section) => {
     const patch = s.field ? { fields: { [s.field.key]: draft.trim() ? draft : null } } : { body_text: draft };
     save.mutate(patch, { onSuccess: () => setEditing(null) });
@@ -129,12 +130,8 @@ function Documento({
     <div className="flex min-w-0 flex-col gap-3">
       {sections.length > 0 && (
         <>
-          <div
-            id={ctl}
-            className={`flex min-w-0 flex-col gap-4 ${chiuso ? "max-h-72 overflow-hidden" : ""}`}
-            data-testid="cosa-testo"
-          >
-            {sections.map((s) => (
+          <div className="flex min-w-0 flex-col gap-5" data-testid="cosa-testo">
+            {written.map((s) => (
               <section
                 key={s.id}
                 id={s.id === "descrizione" ? "descrizione-scheda" : undefined}
@@ -190,12 +187,30 @@ function Documento({
                     <ErrorNote error={save.error} />
                   </form>
                 ) : s.text ? (
-                  <div
-                    className="min-w-0 max-w-full overflow-x-auto break-words leading-relaxed"
-                    data-testid="cosa-sezione-testo"
-                  >
-                    <PageMarkdown text={s.text} compact />
-                  </div>
+                  <>
+                    <div
+                      id={`${ctl}-x-${s.id}`}
+                      className={`min-w-0 max-w-full break-words leading-relaxed ${clamp && long(s) && !expanded.includes(s.id) ? "max-h-60 overflow-hidden" : "overflow-x-auto"}`}
+                      data-testid="cosa-sezione-testo"
+                    >
+                      <PageMarkdown text={s.text} compact />
+                    </div>
+                    {clamp && long(s) && (
+                      <button
+                        type="button"
+                        className="min-h-6 self-start text-[12.5px] text-accent underline"
+                        aria-expanded={expanded.includes(s.id)}
+                        aria-controls={`${ctl}-x-${s.id}`}
+                        aria-label={`${t(expanded.includes(s.id) ? "whatIsAsked.less" : "whatIsAsked.more")}: ${s.title}`}
+                        onClick={() =>
+                          setExpanded((v) => (v.includes(s.id) ? v.filter((k) => k !== s.id) : [...v, s.id]))
+                        }
+                        data-testid="cosa-mostra-tutto"
+                      >
+                        {t(expanded.includes(s.id) ? "whatIsAsked.less" : "whatIsAsked.more")}
+                      </button>
+                    )}
+                  </>
                 ) : (
                   <button
                     type="button"
@@ -208,17 +223,21 @@ function Documento({
               </section>
             ))}
           </div>
-          {clamp && long && editing === null && (
-            <button
-              type="button"
-              className="min-h-6 self-start text-[12.5px] text-accent underline"
-              aria-expanded={expanded}
-              aria-controls={ctl}
-              onClick={() => setExpanded((v) => !v)}
-              data-testid="cosa-mostra-tutto"
-            >
-              {expanded ? t("whatIsAsked.less") : t("whatIsAsked.more")}
-            </button>
+          {blank.length > 0 && (
+            <p className="m-0 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[13px]" data-testid="cosa-vuoti">
+              <span className="text-muted">{t("requestPage.empty")}</span>
+              {blank.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  className="min-h-6 text-left text-accent underline"
+                  aria-label={s.field ? t("whatIsAsked.addField", { name: s.title }) : t("whatIsAsked.addDescription")}
+                  onClick={() => open(s)}
+                >
+                  {s.title}
+                </button>
+              ))}
+            </p>
           )}
         </>
       )}
@@ -243,9 +262,9 @@ function Documento({
 /** Scheda della richiesta: il riquadro «Cosa si chiede», al posto della descrizione nuda. */
 export function WhatIsAsked({ detail }: { detail: ElementDetail }) {
   const t = useT();
-  const model = useModel(detail, true);
-  // Né contenuto né azioni: il riquadro non esiste.
-  if (model.sections.length === 0 && model.facts.length === 0) return null;
+  // I dati principali stanno di lato (RequestSide): qui c'è solo il testo. Senza testo né azioni il riquadro non esiste.
+  const model = { ...useModel(detail, true), facts: [] };
+  if (model.sections.length === 0) return null;
   return (
     <section className="flex flex-col gap-2" aria-label={t("whatIsAsked.title")} data-testid="cosa-si-chiede">
       <SectionTitle>{t("whatIsAsked.title")}</SectionTitle>

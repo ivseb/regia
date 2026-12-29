@@ -12,7 +12,7 @@ var demandRegressionExceptions = map[string]string{}
 // un'eccezione motivata.
 func TestRegressionDemandCoversWritingRoutes(t *testing.T) {
 	routes := demandRegressionRoutes(t, "../api/demand")
-	covered := demandRegressionRoutesOf(demandRegressionRequestCases(), demandRegressionCampaignCases(), demandRegressionAICases())
+	covered := demandRegressionRoutesOf(demandRegressionRequestCases(), demandRegressionQuestionCases(), demandRegressionCampaignCases(), demandRegressionAICases())
 	demandRegressionCheckCoverage(t, routes, covered, demandRegressionExceptions)
 	if len(routes) < 20 {
 		t.Errorf("l'estrazione delle rotte ha trovato solo %d rotte: l'espressione regolare non legge più i gestori", len(routes))

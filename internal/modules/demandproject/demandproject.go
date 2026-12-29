@@ -219,7 +219,11 @@ func applyFields(ctx context.Context, tx pgx.Tx, res *Result) error {
 		}
 		if isNew {
 			fieldID = db.NewID()
-			if err := q.InsertMarkdownField(ctx, demandprojectsql.InsertMarkdownFieldParams{ID: fieldID, Key: f.Key, Name: f.Name, Help: f.Help}); err != nil {
+			settings, err := json.Marshal(engine.FieldSettings{Markdown: true, FromDiscovery: f.Discovery})
+			if err != nil {
+				return err
+			}
+			if err := q.InsertMarkdownField(ctx, demandprojectsql.InsertMarkdownFieldParams{ID: fieldID, Key: f.Key, Name: f.Name, Help: f.Help, Settings: settings}); err != nil {
 				return err
 			}
 		} else if err := q.MarkFieldMarkdown(ctx, fieldID); err != nil {

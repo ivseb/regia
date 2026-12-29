@@ -212,7 +212,10 @@ func (q *Queries) ListColumns(ctx context.Context, ids []string) ([]ListColumnsR
 const ListFacts = `-- name: ListFacts :many
 select e.id, e.body_text, e.start_at, e.due_at, d.estimate_low_cents, d.estimate_high_cents,
        d.estimate_effort_days, d.driver, u.name as requesting_unit,
-       d.is_mandatory, d.regulatory_deadline, d.desired_date, d.currency, d.score
+       d.is_mandatory, d.regulatory_deadline, d.desired_date, d.currency, d.score,
+       (select count(*) from request_questions q where q.tenant_id = e.tenant_id and q.element_id = e.id and q.answer is null)::int as open_questions,
+       coalesce(d.estimate_verified_at is not null and d.estimate_verified_low_cents is not distinct from d.estimate_low_cents
+        and d.estimate_verified_high_cents is not distinct from d.estimate_high_cents, false)::boolean as estimate_verified
 from elements e
 left join ext_demand d on d.tenant_id = e.tenant_id and d.element_id = e.id
 left join org_units u on u.tenant_id = d.tenant_id and u.id = d.requesting_unit_id
@@ -234,6 +237,8 @@ type ListFactsRow struct {
 	DesiredDate        *time.Time
 	Currency           *string
 	Score              *float64
+	OpenQuestions      int32
+	EstimateVerified   bool
 }
 
 func (q *Queries) ListFacts(ctx context.Context, ids []string) ([]ListFactsRow, error) {
@@ -260,6 +265,8 @@ func (q *Queries) ListFacts(ctx context.Context, ids []string) ([]ListFactsRow, 
 			&i.DesiredDate,
 			&i.Currency,
 			&i.Score,
+			&i.OpenQuestions,
+			&i.EstimateVerified,
 		); err != nil {
 			return nil, err
 		}

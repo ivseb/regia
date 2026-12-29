@@ -2,6 +2,8 @@ package i18n
 
 func init() {
 	Register(map[string]Msg{
+		"validation.demand.questions_many": {It: "Ci sono già troppe domande: rispondi o togline qualcuna.", En: "There are too many questions already: answer or remove some."},
+		"validation.demand.verify_empty":   {It: "Non c'è ancora una stima da verificare.", En: "There is no estimate to check yet."},
 		"validation.demand.estimate_range": {It: "Il massimo è minore del minimo.", En: "The maximum is lower than the minimum."},
 
 		// Domande della guida quando il modello non ne fa una e manca ancora un punto importante.

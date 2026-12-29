@@ -371,7 +371,7 @@ func TestCustomFields(t *testing.T) {
 
 	// --- Isolamento tra tenant.
 	adminB.do("GET", "/api/v1/fields/canale", nil, http.StatusNotFound)
-	if items := adminB.do("GET", "/api/v1/fields", nil, http.StatusOK)["items"].([]any); len(items) != 5 { // urgenza e i quattro testi di «cosa si chiede»
+	if items := adminB.do("GET", "/api/v1/fields", nil, http.StatusOK)["items"].([]any); len(items) != 6 { // urgenza e i cinque testi di «cosa si chiede»
 		t.Fatalf("il tenant B vede solo i suoi campi: %d", len(items))
 	}
 	adminB.doRaw("GET", "/api/v1/elements?q="+url.QueryEscape("canale: Email"), nil).expect(t, http.StatusUnprocessableEntity)
@@ -391,7 +391,7 @@ func TestCustomFields(t *testing.T) {
 	if len(dry["created"].([]any)) < 10 {
 		t.Fatalf("import di prova: %v", dry)
 	}
-	if items := adminB.do("GET", "/api/v1/fields", nil, http.StatusOK)["items"].([]any); len(items) != 5 {
+	if items := adminB.do("GET", "/api/v1/fields", nil, http.StatusOK)["items"].([]any); len(items) != 6 {
 		t.Fatal("l'import di prova non lascia traccia")
 	}
 	rep := adminB.do("POST", "/api/v1/fields/import", bundle, http.StatusOK)["report"].(map[string]any)

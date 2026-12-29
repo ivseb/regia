@@ -24,6 +24,9 @@ export default {
   "roles.cap.edits_demand": "Can edit the request data",
   "roles.cap.edits_demand.aiuto":
     "Changes the title, estimates and other request data even without the edit permission.",
+  "roles.cap.verifies_estimate": "Can check the estimate",
+  "roles.cap.verifies_estimate.aiuto":
+    "Reads the estimate written by the requester and confirms it. If it changes later, they read it again.",
   "roles.nomina.titolo": "who appoints it",
   "roles.nomina.aiuto":
     "If you pick someone, only they can assign this role on an object; the administrator always can. If you pick nobody, the usual rule applies.",

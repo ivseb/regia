@@ -412,6 +412,7 @@ var DiscoveryPublications = struct {
 	RequestVersion Column
 	At             Column
 	Fingerprint    Column
+	Fields         Column
 }{
 	TableName:      "discovery_publications",
 	TenantID:       Column{"tenant_id", "uuid", false},
@@ -422,6 +423,7 @@ var DiscoveryPublications = struct {
 	RequestVersion: Column{"request_version", "integer", false},
 	At:             Column{"at", "timestamp with time zone", false},
 	Fingerprint:    Column{"fingerprint", "text", false},
+	Fields:         Column{"fields", "text[]", false},
 }
 
 // DiscoveryReadings descrive public.discovery_readings.

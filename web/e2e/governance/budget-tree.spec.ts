@@ -314,7 +314,7 @@ test("graduatoria per area e periodo: «cosa entra» usa il residuo dello stanzi
 
   // La scheda della richiesta ha unità e periodo, e propone lo stanziamento.
   await page.goto(`/e/${inArea.key}`);
-  await page.getByRole("tab", { name: "Dati, stima e budget" }).click();
+  page.locator('[data-gruppo="analisi"]').click();
   await expect(page.getByText(new RegExp(`Dal budget di ${s.area.name}`))).toBeVisible();
 });
 

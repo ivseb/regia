@@ -7,15 +7,14 @@ import { useT } from "../i18n/react";
 export type Zoom = "giorni" | "settimane" | "mesi" | "trimestri";
 export const PX_PER_DAY: Record<Zoom, number> = { giorni: 30, settimane: 13, mesi: 4.5, trimestri: 1.6 };
 
-export function useNarrow(): boolean {
-  const q = "(max-width: 767px)";
+export function useNarrow(q = "(max-width: 767px)"): boolean {
   const [narrow, setNarrow] = useState(() => window.matchMedia(q).matches);
   useEffect(() => {
     const m = window.matchMedia(q);
     const on = () => setNarrow(m.matches);
     m.addEventListener("change", on);
     return () => m.removeEventListener("change", on);
-  }, []);
+  }, [q]);
   return narrow;
 }
 

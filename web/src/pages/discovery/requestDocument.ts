@@ -6,6 +6,7 @@ import {
   type DocumentView,
 } from "../../api/discoveryDocumentApi";
 import type itCatalog from "../../i18n/it/discovery-paper";
+import type itRequest from "../../i18n/it/discovery-request";
 import { useT } from "../../i18n/react";
 import type { Params } from "../../i18n/types";
 import type { Change, Desk } from "./model";
@@ -16,6 +17,14 @@ export type PaperLabel = Suffix<keyof typeof itCatalog>;
 export function usePaper() {
   const t = useT();
   return (k: PaperLabel, p?: Params) => t(("discovery.paper." + k) as keyof typeof itCatalog, p);
+}
+
+type RqLabel = Suffix2<keyof typeof itRequest>;
+type Suffix2<T> = T extends `discovery.request.${infer K}` ? K : never;
+/** I testi della richiesta che nasce da una bozza. */
+export function useRq() {
+  const t = useT();
+  return (k: RqLabel, p?: Params) => t(("discovery.request." + k) as keyof typeof itRequest, p);
 }
 
 /** Il documento si rilegge quando cambia la Discovery o finisce un aggiornamento. */

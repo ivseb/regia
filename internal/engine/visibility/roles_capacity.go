@@ -24,11 +24,12 @@ const (
 	CapCreatesProject   = "creates_project"   // crea il progetto dalla richiesta
 	CapManagesDocuments = "manages_documents" // gestisce il piano documentale
 	CapEditsDemand      = "edits_demand"      // modifica i dati della domanda
+	CapVerifiesEstimate = "verifies_estimate" // conferma la stima di una richiesta
 	CapPlansPart        = "plans_part"        // pianifica la sua parte del progetto (il work package su cui ha il ruolo)
 )
 
 // Caps elenca le capacità booleane, nell'ordine in cui l'interfaccia le mostra.
-var Caps = []string{CapPlans, CapPlansPart, CapSingle, CapCreatesProject, CapManagesDocuments, CapEditsDemand}
+var Caps = []string{CapPlans, CapPlansPart, CapSingle, CapCreatesProject, CapManagesDocuments, CapEditsDemand, CapVerifiesEstimate}
 
 // RoleCaps è ciò che un ruolo dichiara di poter fare. Tutto è facoltativo.
 type RoleCaps struct {
@@ -37,6 +38,7 @@ type RoleCaps struct {
 	CreatesProject   bool `json:"creates_project,omitempty"`
 	ManagesDocuments bool `json:"manages_documents,omitempty"`
 	EditsDemand      bool `json:"edits_demand,omitempty"`
+	VerifiesEstimate bool `json:"verifies_estimate,omitempty"`
 	PlansPart        bool `json:"plans_part,omitempty"`
 	// AppointedBy: chi può assegnare il ruolo su un elemento. Voci: la chiave di un ruolo,
 	// «body:<tipo organo>», «team_lead» (il responsabile del team dell'elemento) o «admin».
@@ -60,6 +62,8 @@ func (c RoleCaps) Has(capability string) bool {
 		return c.ManagesDocuments
 	case CapEditsDemand:
 		return c.EditsDemand
+	case CapVerifiesEstimate:
+		return c.VerifiesEstimate
 	case CapPlansPart:
 		return c.PlansPart
 	}
@@ -73,6 +77,8 @@ var DefaultRoleCaps = map[string]RoleCaps{
 	"project_manager": {Plans: true, Single: true, CreatesProject: true, ManagesDocuments: true},
 	"pmo":             {Plans: true, CreatesProject: true, ManagesDocuments: true, EditsDemand: true},
 	"demand_manager":  {CreatesProject: true, EditsDemand: true},
+	// Chi conosce il lavoro dalla parte dell'informatica: la stima scritta da chi chiede la legge e la conferma lui.
+	"it_contact":      {VerifiesEstimate: true},
 	"sponsor":         {Single: true},
 	"business_owner":  {Single: true},
 	"program_manager": {Single: true},
@@ -121,7 +127,8 @@ func MarshalRoleCaps(c RoleCaps) []byte {
 	b, _ := json.Marshal(map[string]any{
 		CapPlans: c.Plans, CapSingle: c.Single, CapCreatesProject: c.CreatesProject,
 		CapManagesDocuments: c.ManagesDocuments, CapEditsDemand: c.EditsDemand, CapPlansPart: c.PlansPart,
-		"appointed_by": by, "appoint_by": c.AppointBy,
+		CapVerifiesEstimate: c.VerifiesEstimate,
+		"appointed_by":      by, "appoint_by": c.AppointBy,
 	})
 	return b
 }

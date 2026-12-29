@@ -22,6 +22,8 @@ export default {
   "roles.cap.edits_demand": "Può modificare i dati della richiesta",
   "roles.cap.edits_demand.aiuto":
     "Cambia titolo, stime e altri dati della richiesta anche senza il permesso di modifica.",
+  "roles.cap.verifies_estimate": "Può verificare la stima",
+  "roles.cap.verifies_estimate.aiuto": "Legge la stima scritta da chi chiede e la conferma. Se poi cambia, la rilegge.",
   "roles.nomina.titolo": "chi lo nomina",
   "roles.nomina.aiuto":
     "Se scegli qualcuno, solo loro possono assegnare questo ruolo su un oggetto; l'amministratore può sempre. Se non scegli nessuno, vale la regola di sempre.",
