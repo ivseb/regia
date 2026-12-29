@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { Asked, PictureItem } from "../../api/discoveryAssistantApi";
+import type { Asked, PictureItem, TalkChange } from "../../api/discoveryAssistantApi";
 import { AiMark } from "../../components/AiMark";
 import { ErrorNote, useSingleSubmission } from "../../components/ui";
 import { AskAi } from "./AskAi";
@@ -33,6 +33,7 @@ export function OwnWords({
   const [text, write] = useState("");
   const [asked, keep] = useState<Asked>();
   const [writing, again] = useState(true);
+  const [left, leave] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
   const abort = useRef<AbortController | null>(null);
   useEffect(() => () => abort.current?.abort(), []);
@@ -46,12 +47,32 @@ export function OwnWords({
     },
     onSuccess: (r: Asked) => {
       keep(r);
+      leave(false);
       write("");
       again(!r.exchange.answer.draft?.length);
     },
   });
   const answer = asked?.exchange.answer;
-  const draft = answer?.draft ?? [];
+  const draft = left ? [] : (answer?.draft ?? []);
+  const reset = () => {
+    keep(undefined);
+    again(true);
+  };
+  const addMore = () => {
+    again(true);
+    requestAnimationFrame(() => box.current?.focus());
+  };
+  // Ciò che si è salvato può non chiudere questa voce: allora si resta qui, perché manca ancora qualcosa. La bozza va
+  // tolta in ogni caso: la stessa scheda può restare aperta e la bozza salvata non si può salvare di nuovo.
+  const settle = (changes: TalkChange[]) => {
+    if (changes.some((c) => c.on === item.id)) {
+      reset();
+      saved(t("saved"));
+    } else {
+      leave(true);
+      addMore();
+    }
+  };
   const ai = d.view.ai;
   const ready = !!text.trim() && !read.isPending;
   if (read.isPending)
@@ -70,23 +91,22 @@ export function OwnWords({
     <div className="ds-stack dn-own" data-testid="own-words">
       {asked && <small>{t("said", { text: asked.exchange.question })}</small>}
       {answer?.text && <DiscoveryText text={answer.text} />}
-      {answer && !answer.text && !draft.length && <p>{t("nothing")}</p>}
+      {answer && !answer.text && !answer.draft?.length && <p>{t("nothing")}</p>}
       {asked && !!draft.length && (
         <TalkDraft
           key={asked.exchange.seq}
           d={d}
           draft={draft}
           from={{ chat: asked.chat.id, seq: asked.exchange.seq }}
-          saved={() => saved(t("saved"))}
-          dropped={() => {
-            keep(undefined);
-            again(true);
-          }}
-          again={() => {
-            again(true);
-            requestAnimationFrame(() => box.current?.focus());
-          }}
+          saved={settle}
+          dropped={reset}
+          again={addMore}
         />
+      )}
+      {left && (
+        <span className="ds-ok" role="status">
+          {t("stillOpen")}
+        </span>
       )}
       {writing && (
         <>

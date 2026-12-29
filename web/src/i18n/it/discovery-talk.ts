@@ -21,6 +21,7 @@ export default {
   "discovery.talk.touchText": "Il testo da salvare",
   "discovery.talk.was": "Prima era: {text}",
   "discovery.talk.saved": "Salvato. Le tue risposte sono anche nel materiale, con il tuo nome.",
+  "discovery.talk.stillOpen": "Salvato. Questo punto però resta aperto: se vuoi chiuderlo, aggiungi che cosa manca.",
   "discovery.talk.savedShort": { one: "Hai salvato una cosa", other: "Hai salvato {count} cose" },
   "discovery.talk.dropped": "Bozza lasciata perdere: non è cambiato niente.",
   "discovery.talk.do.decide": "Decisione",

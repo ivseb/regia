@@ -84,6 +84,31 @@ test("Discovery · si risponde con parole proprie e si salva solo dopo aver vist
   await expect(page.getByTestId("discovery")).toContainText("Risposte di");
 });
 
+test("Discovery · se ciò che si salva non chiude il punto si resta lì, senza la bozza già salvata @readability", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  page.setDefaultTimeout(15000);
+  const { detail, group } = await withPicture(page);
+  const own = detail.getByTestId("own-words");
+  await own.getByLabel("Rispondi con parole tue").fill("partiamo a ottobre, e quanto costa lo chiediamo a Fabio");
+  await own.getByRole("button", { name: "Fammi vedere" }).click();
+  const draft = own.getByTestId("talk-draft");
+  await draft.getByRole("checkbox", { name: /Partiamo a ottobre/i }).uncheck();
+  await draft.getByRole("button", { name: "Conferma e salva", exact: true }).click();
+  await expect(own).toContainText("Questo punto però resta aperto");
+  await expect(draft).toHaveCount(0);
+  await expect(group("Da decidere")).toHaveText("1Da decidere");
+  await expect(group("Da chiedere")).toHaveText("3Da chiedere");
+  await shot(page, "38-resta-aperto");
+  // Da qui si continua: quello che si aggiunge chiude il punto.
+  await expect(own.getByLabel("Aggiungi o correggi")).toBeFocused();
+  await own.getByLabel("Aggiungi o correggi").fill("partiamo a ottobre");
+  await own.getByRole("button", { name: "Fammi vedere" }).click();
+  await draft.getByRole("button", { name: /^Conferma e salva/ }).click();
+  await expect(group("Da decidere")).toHaveText("0Da decidere");
+});
+
 test("Discovery · la chat capisce il punto aperto, prepara le modifiche e le salva la persona @readability", async ({
   page,
 }) => {
