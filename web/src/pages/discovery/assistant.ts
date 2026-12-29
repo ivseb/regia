@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { discoveryAssistantApi, type Lookup, type Reading, type Verdict } from "../../api/discoveryAssistantApi";
 import type itCatalog from "../../i18n/it/discovery-assistant";
@@ -26,15 +26,23 @@ export function useFailure() {
   };
 }
 
-/** Il consenso a mandare testi al servizio AI si dà una volta per Discovery e vale finché la scheda del browser resta aperta. */
+const consents = new Set<string>();
+const watching = new Set<() => void>();
+const watchConsent = (changed: () => void) => {
+  watching.add(changed);
+  return () => watching.delete(changed);
+};
+
+/** Il consenso a mandare testi al servizio AI si dà una volta per Discovery e vale finché la scheda del browser resta aperta, per tutti i comandi della pagina. */
 export function useAiConsent(d: Desk) {
   const key = ["discovery", d.member, d.view.space.id, "ai"].join(":");
-  const [given, set] = useState(() => !!readDraft<boolean>(key));
+  const given = useSyncExternalStore(watchConsent, () => consents.has(key) || !!readDraft<boolean>(key));
   return {
     given,
     give: () => {
       writeDraft(key, true);
-      set(true);
+      consents.add(key);
+      for (const changed of watching) changed();
     },
   };
 }

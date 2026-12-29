@@ -130,7 +130,7 @@ func TestDiscoveryPictureChoicesSurviveAnUpdate(t *testing.T) {
 	e.send(e.editor, 1, "picture", map[string]any{"consent": true}, 200)
 	p = e.waitPicture("done", 2)
 	last := lastPictureRequest(t)
-	if !strings.Contains(last, "Già chiuse") || !strings.Contains(last, "Scelte già prese dal gruppo:\n- Quando si parte? → prima di settembre non si parte") {
+	if !strings.Contains(last, "Già chiuse") || !strings.Contains(last, "Scelte già prese dal gruppo:\n- Quando si parte? → È deciso: prima di settembre non si parte") {
 		t.Fatal(last)
 	}
 	known = ofKind(p, "known")

@@ -89,7 +89,7 @@ Regole:
 - refs: le righe da cui viene, da 1 a 3, sempre presenti in known, sides e clues. I numeri di riga stanno solo in refs, mai nei testi.
 - was: se ricevi un quadro di prima, il codice della voce che continua (Q3), anche se la riscrivi. Il quadro di prima l'hai scritto tu e può avere errori: non è una fonte. Ti serve solo per riconoscere le voci: ricontrolla ognuna sulle righe del materiale e scrivi le sue frasi da capo con queste regole, senza ricopiare quelle di prima. Tieni le voci ancora vere, aggiorna quelle che il materiale nuovo cambia, togli quelle superate. Le voci in «Già chiuse» non si ripropongono, nemmeno con altre parole.
 - changes: se c'è un quadro di prima, al massimo 4 frasi su che cosa è cambiato rispetto a quello, senza codici; altrimenti vuoto.
-- Le scelte già prese dal gruppo valgono: non sono più disaccordi.
+- Le scelte già prese dal gruppo sono chiuse, anche se la frase sembra il desiderio di una persona, e valgono più di ogni testo. Non sono più disaccordi e nessuna parte le riapre: asked le riporta come decise («un sito nuovo, pronto per il 3 giugno», non «Anna lo vorrebbe per giugno»), blocks non chiede ciò che è già scelto ma ciò che resta da risolvere, e in known non va un numero o una data più vecchia che una scelta ha superato.
 - Parole semplici, frasi brevi. Un termine tecnico si spiega in poche parole la prima volta. Non inventare numeri, nomi, decisioni.`
 
 type picturePart struct {
@@ -265,21 +265,6 @@ func (l pictureLines) find(refs []lineAt) []PictureRef {
 	return out
 }
 
-// oneVoice dice se le posizioni sono tutte della stessa persona: chi ragiona ad alta voce non è in disaccordo con nessuno.
-func oneVoice(parts []PicturePart) bool {
-	return parts[0].Who != "" && !slices.ContainsFunc(parts, func(p PicturePart) bool { return !strings.EqualFold(p.Who, parts[0].Who) })
-}
-
-// asQuestion fa di un disaccordo che non lo è una domanda per chi ne ha parlato.
-func (x PictureItem) asQuestion() PictureItem {
-	x.Was, x.Kind, x.Who = "", "gap", x.Parts[0].Who
-	for _, p := range x.Parts {
-		x.Refs = append(x.Refs, p.Refs...)
-	}
-	x.Parts = nil
-	return x
-}
-
 // item completa una voce; false se non poggia su niente, è già stata chiusa o le manca ciò che la rende leggibile.
 func (it pictureItem) item(kind string, lines pictureLines, codes map[string]PictureBefore) (PictureItem, bool) {
 	cut := func(s string, n int) string { return clip.Runes(strings.TrimSpace(s), n) }
@@ -300,9 +285,6 @@ func (it pictureItem) item(kind string, lines pictureLines, codes map[string]Pic
 		if part.Text != "" && len(part.Refs) > 0 && len(out.Parts) < 10 {
 			out.Parts = append(out.Parts, part)
 		}
-	}
-	if kind == "conflict" && len(out.Parts) >= 2 && oneVoice(out.Parts) {
-		return out.asQuestion(), true
 	}
 	switch kind {
 	case "known":

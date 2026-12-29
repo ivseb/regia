@@ -35,7 +35,6 @@ Rispondi solo con JSON: {"same":[{"new":"V1","old":"N3"}]}
 - same: solo le voci nuove che ripetono una voce N con altre parole.
 - N [si aspetta la risposta] è una domanda già mandata a qualcuno: V la ripete se chiede la stessa cosa, anche se la risposta non c'è ancora e anche se V aggiunge un dettaglio che la stessa persona direbbe rispondendo (chi l'ha controllato, come si fa).
 - N [deciso], [ha risposta], [confermata], [corretta]: V la ripete se ciò che è scritto in N, compreso dopo la freccia, basta a rispondere a tutta la V, o se V dice la stessa cosa.
-- Se V chiede di scegliere fra due strade e N [deciso] ne prende una, anche chiamandola con il suo nome tecnico, la scelta è fatta: V la ripete.
 - N [scartata]: le persone hanno detto che non è vera o non serve. V la ripete se la ripropone.
 - Parlare dello stesso argomento non basta. Se V chiede un dato, una persona, un tempo, un costo o una condizione che in N non c'è, è una voce nuova: lasciala fuori.
 - Confronta ogni V con tutte le N. Nel dubbio lasciala fuori. Se non ce ne sono, same è vuoto.`

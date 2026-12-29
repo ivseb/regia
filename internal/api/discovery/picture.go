@@ -191,7 +191,7 @@ func (r *pictureRun) gather(tx pgx.Tx) error {
 	}
 	for _, d := range book.Decisions {
 		if d.Chosen != nil {
-			r.in.Decided = append(r.in.Decided, d.Question+" → "+d.Options[*d.Chosen].Text)
+			r.in.Decided = append(r.in.Decided, decided(d))
 		}
 	}
 	before, err := dsc.LoadPicture(e.ctx, tx, id)

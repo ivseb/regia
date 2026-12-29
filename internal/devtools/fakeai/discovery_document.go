@@ -66,9 +66,6 @@ func discoveryDocument(text string) Step {
 			out.Settled = append(out.Settled, documentLine{Text: m[3], Who: "Il gruppo", Refs: []string{m[1]}})
 		case label == "da decidere":
 			out.Decide = append(out.Decide, documentLine{Question: m[3], Who: "La direzione", Refs: []string{m[1]}})
-		// Come fa a volte un modello piccolo, rimette fra le domande anche una che ha già risposta.
-		case strings.HasPrefix(label, "ha già risposta · "):
-			out.Later = append(out.Later, strings.TrimPrefix(label, "ha già risposta · "))
 		case label == "non si sa":
 			out.Later = append(out.Later, m[3])
 		}

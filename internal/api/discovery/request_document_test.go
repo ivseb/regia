@@ -26,19 +26,16 @@ func TestDocumentCensusFollowsTheTexts(t *testing.T) {
 	}
 }
 
-// Una scelta resta scritta con le parole di chi la sosteneva: a chi scrive il documento si dice che è presa. Una persona
-// sola che ragiona ad alta voce non è un disaccordo da decidere.
+// Una scelta resta scritta con le parole di chi la sosteneva: a chi scrive il documento si dice che è presa.
 func TestDocumentFactsSayWhatIsSettled(t *testing.T) {
 	side := func(text, who string) dsc.PicturePart { return dsc.PicturePart{Text: text, Who: who} }
 	chosen := 0
 	facts := documentFacts(dsc.Picture{PictureContent: dsc.PictureContent{Items: []dsc.PictureItem{
-		{Kind: "conflict", Text: "Sito o app?", Parts: []dsc.PicturePart{side("Il sito si può usare.", "Fabio"), side("Però è lento.", "fabio")}},
 		{Kind: "conflict", Text: "Uno o due sistemi?", Parts: []dsc.PicturePart{side("Uno.", "Fabio"), side("Due.", "Marta")}},
 		{Kind: "gap", Text: "Chi risponde il sabato?", Answer: "Nessuno, si guarda il lunedì", Mark: "done"},
 	}}}, []dsc.Decision{{Question: "Quando?", Chosen: &chosen, Options: []dsc.Option{{Text: "Marta la vuole a marzo.", Who: "Marta"}, {Text: "A giugno."}}}})
 	want := []string{
 		"[deciso] Quando? → È deciso: Marta la vuole a marzo. È la posizione di Marta, e il gruppo l'ha scelta. Non vale più: A giugno.",
-		"[detto da Fabio] Il sito si può usare (Fabio). Però è lento (fabio)",
 		"[da decidere] Uno o due sistemi? Uno (Fabio); oppure Due (Marta)",
 		"[ha già risposta · Chi risponde il sabato?] Nessuno, si guarda il lunedì",
 	}

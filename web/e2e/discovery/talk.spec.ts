@@ -30,6 +30,22 @@ async function withPicture(page: Page) {
   return { picture, detail: picture.getByTestId("picture-detail"), group, slug, path };
 }
 
+test("Discovery · il consenso all’AI dato a una risposta vale anche per il quadro", async ({ page }) => {
+  test.setTimeout(120000);
+  page.setDefaultTimeout(15000);
+  const { detail } = await withPicture(page);
+  await page.evaluate(() => sessionStorage.clear());
+  await page.reload();
+  const own = detail.getByTestId("own-words");
+  await own.getByLabel("Rispondi con parole tue").fill("partiamo a ottobre");
+  await own.getByRole("button", { name: "Fammi vedere" }).click();
+  await own.getByRole("button", { name: "Va bene, procedi" }).click();
+  await own.getByRole("button", { name: "Conferma e salva", exact: true }).click();
+  const sent = page.waitForRequest((r) => !!r.postData()?.includes('"action":"picture"'));
+  await page.getByRole("button", { name: "Aggiorna il quadro" }).click();
+  await sent;
+});
+
 test("Discovery · si risponde con parole proprie e si salva solo dopo aver visto che cosa cambia @readability", async ({
   page,
 }) => {

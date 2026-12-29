@@ -163,8 +163,8 @@ func TestDiscoveryDocumentKeepsWhatPeopleWrote(t *testing.T) {
 	}
 }
 
-// Una domanda che ha già una risposta non torna fra le cose da chiarire, anche se il modello ce la rimette.
-func TestDiscoveryDocumentDoesNotAskAgain(t *testing.T) {
+// Una domanda che ha già una risposta arriva a chi scrive il documento come chiusa, non fra le cose da chiarire.
+func TestDiscoveryDocumentKnowsTheAnswers(t *testing.T) {
 	e := newDocumentEnv(t, "dask")
 	e.send(e.editor, 1, "picture", map[string]any{"consent": true}, 200)
 	gap := ofKind(e.waitPicture("done", 1), "gap")[0]
@@ -180,7 +180,7 @@ func TestDiscoveryDocumentDoesNotAskAgain(t *testing.T) {
 	if got := later(2); strings.Contains(got, question) {
 		t.Fatal(got)
 	}
-	if text := lastPrompt(); !strings.Contains(text, "Nessuno, si guarda il lunedì") || !strings.Contains(text, "V2 "+question) {
+	if text := lastPrompt(); !strings.Contains(text, "[ha già risposta · "+question+"] Nessuno, si guarda il lunedì") {
 		t.Fatal(text)
 	}
 }
