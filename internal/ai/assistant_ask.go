@@ -31,29 +31,6 @@ type AskEvent struct {
 	Tool string `json:"tool,omitempty"`
 }
 
-// textSink smaschera il testo in arrivo e lo passa avanti a pezzi. Un segnaposto spezzato
-// fra due pezzi («[perso» + «na-1]») resta in attesa finché non è completo.
-type textSink struct {
-	masker *masking.Masker
-	acc    strings.Builder
-	sent   int
-	emit   func(AskEvent)
-}
-
-func (t *textSink) add(s string) {
-	t.acc.WriteString(s)
-	full := t.acc.String()
-	safe := full
-	if i := strings.LastIndexByte(full, '['); i >= 0 && !strings.Contains(full[i:], "]") {
-		safe = full[:i]
-	}
-	out := t.masker.Unmask(safe)
-	if len(out) > t.sent {
-		t.emit(AskEvent{Type: "text", Text: out[t.sent:]})
-		t.sent = len(out)
-	}
-}
-
 // Ask fa una domanda all'assistente. lang è la lingua della persona («it», «en»).
 func (s *Service) Ask(ctx context.Context, tenantID string, actor engine.Actor, lang string, in AskInput) (*AskResult, error) {
 	return s.AskStream(ctx, tenantID, actor, lang, in, nil)
@@ -64,6 +41,9 @@ func (s *Service) AskStream(ctx context.Context, tenantID string, actor engine.A
 	in.Question = strings.TrimSpace(in.Question)
 	if in.Question == "" || utf8.RuneCountInString(in.Question) > maxQuestion {
 		return nil, invalid("question", "ai.question_invalid", "scrivi una domanda (al massimo 4000 caratteri)")
+	}
+	if len(in.Items) > tools.MaxItems {
+		return nil, invalid("items", "ai.items_invalid", "scegli al massimo 8 elementi")
 	}
 	if actor.MemberID == "" {
 		return nil, ErrForbidden
@@ -78,6 +58,9 @@ func (s *Service) AskStream(ctx context.Context, tenantID string, actor engine.A
 		masker = masking.New(ac.names)
 	}
 	env := tools.Env{TenantID: tenantID, Actor: actor, Discovery: ac.discovery}
+	if ac.items, ac.itemText, err = s.o.Tools.ReadItems(ctx, env, in.Items); err != nil {
+		return nil, err
+	}
 	system, specs := s.askSystemPrompt(target, masker, env, ac.catalog, lang)
 	msgs := s.askMessages(ctx, tenantID, actor, lang, ac, masker, in.Question)
 
@@ -100,7 +83,8 @@ func (s *Service) AskStream(ctx context.Context, tenantID string, actor engine.A
 	}
 
 	turn := &askTurn{tenantID: tenantID, actor: actor, lang: lang, target: target, system: system, specs: specs,
-		masker: masker, convID: conv.ID, emit: emit, env: env, msgs: msgs}
+		masker: masker, convID: conv.ID, emit: emit, env: env, msgs: msgs, items: ac.items}
+	turn.addRefs(ac.items)
 	var answer string
 	for step := 0; ; step++ {
 		a, done, err := s.runAskStep(ctx, turn, step)
@@ -138,6 +122,9 @@ type askContext struct {
 	catalog string
 	// discovery: si possono leggere le Discovery visibili a chi chiede.
 	discovery bool
+	// items e itemText: gli elementi scelti da chi chiede e il loro testo, letto adesso.
+	items    []tools.Ref
+	itemText string
 }
 
 // loadAskContext legge in sola lettura fornitore, wiki personale, conversazione, catalogo e nomi da mascherare.
@@ -191,7 +178,7 @@ func (s *Service) loadAskContext(ctx context.Context, tenantID string, actor eng
 // askSystemPrompt mette istruzioni, linguaggio di query e catalogo prima, identici fra le
 // domande dello stesso tenant: restano nella cache del prompt del fornitore.
 func (s *Service) askSystemPrompt(target *Target, masker *masking.Masker, env tools.Env, catalog, lang string) (string, []ToolSpec) {
-	system := fmt.Sprintf(systemPrompt, langName(lang))
+	system := fmt.Sprintf(systemPrompt, langName(lang), tools.ItemsRules)
 	var specs []ToolSpec
 	if target.Tools && s.o.Tools != nil {
 		for _, t := range s.o.Tools.ForChat(env) {
@@ -218,6 +205,9 @@ func (s *Service) askMessages(ctx context.Context, tenantID string, actor engine
 	q := question
 	if ac.wctx != "" {
 		q = ac.wctx + "\n\n" + q
+	}
+	if ac.itemText != "" {
+		q = ac.itemText + "\n\n" + q
 	}
 	return append(msgs, Message{Role: RoleUser, Text: masker.Mask(q)})
 }
@@ -248,6 +238,8 @@ type askTurn struct {
 	proposals []string
 	used      []string
 	elemIDs   []string
+	// items: gli elementi di cui si sta parlando, salvati con la domanda.
+	items []tools.Ref
 }
 
 // addRefs aggiunge gli elementi citati dagli strumenti, senza doppioni.
@@ -275,7 +267,7 @@ func (s *Service) runAskStep(ctx context.Context, t *askTurn, step int) (answer 
 		if step > 0 {
 			t.emit(AskEvent{Type: "step"})
 		}
-		onText = (&textSink{masker: t.masker, emit: t.emit}).add
+		onText = masking.NewStream(t.masker, func(text string) { t.emit(AskEvent{Type: "text", Text: text}) }).Add
 	}
 	resp, err := s.CallStream(ctx, t.target, req, CallMeta{TenantID: t.tenantID, Actor: t.actor, ConversationID: t.convID, ElementIDs: t.elemIDs}, onText)
 	if err != nil {
@@ -337,7 +329,7 @@ func (s *Service) storeAskExchange(ctx context.Context, tenantID string, conv *C
 		if err != nil {
 			return err
 		}
-		uq, _ := json.Marshal(storedContent{Text: question})
+		uq, _ := json.Marshal(storedContent{Text: question, Refs: t.items})
 		ua, _ := json.Marshal(storedContent{Text: answer, Refs: cited, Proposals: t.proposals, Tools: t.used})
 		if err := q.AddExchange(ctx, aisql.AddExchangeParams{ConversationID: conv.ID, Seq: seq + 1, Question: uq, Answer: ua}); err != nil {
 			return err

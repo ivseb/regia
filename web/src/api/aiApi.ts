@@ -273,13 +273,14 @@ export async function askStream(
   question: string,
   conversation_id: string | undefined,
   onEvent: (e: AskEvent) => void,
+  items: string[] = [],
   signal?: AbortSignal,
 ): Promise<AskResult> {
   const res = await fetch("/api/v1/ai/ask", {
     method: "POST",
     credentials: "same-origin",
     headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-    body: JSON.stringify({ question, conversation_id }),
+    body: JSON.stringify({ question, conversation_id, items }),
     signal,
   });
   return readAIStream<AskResult, AskEvent>(res, onEvent);

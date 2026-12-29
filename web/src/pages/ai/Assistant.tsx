@@ -27,6 +27,7 @@ import { ErrorNote, Loading, useSingleSubmission } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { lookup } from "../../i18n/core";
 import { fmtNumber } from "../../i18n/format";
+import { Starters, TalkItems, useTalkItems } from "./TalkItems";
 
 function escapeRe(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -101,7 +102,7 @@ function ProposalCard({ p, onDecided }: { p: Proposal; onDecided: (p: Proposal) 
 }
 
 /** La domanda della persona: salvata, oppure appena inviata (pending) e in attesa della risposta. */
-function Question({ text, pending }: { text: string; pending?: boolean }) {
+function Question({ text, pending, refs = [] }: { text: string; pending?: boolean; refs?: ChatMessage["refs"] }) {
   const t = useT();
   return (
     <div
@@ -111,13 +112,18 @@ function Question({ text, pending }: { text: string; pending?: boolean }) {
     >
       <span className="sr-only">{t("ai.panel.you")}</span>
       <p className="m-0 whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</p>
+      {refs.length > 0 && (
+        <p className="m-0 text-[12.5px] text-muted">
+          {t("ai.items.about", { list: refs.map((r) => r.key).join(", ") })}
+        </p>
+      )}
     </div>
   );
 }
 
 function Message({ m, onProposal }: { m: ChatMessage; onProposal: (p: Proposal) => void }) {
   const t = useT();
-  if (m.role === "user") return <Question text={m.text} />;
+  if (m.role === "user") return <Question text={m.text} refs={m.refs} />;
   const tools = m.tools.map((n) => lookup(`ai.tool.${n}`) ?? n);
   return (
     <div className="mr-4 flex flex-col gap-2" data-testid="risposta">
@@ -321,7 +327,13 @@ function Progress({ d }: { d: Draft }) {
   );
 }
 
-type PanelProps = { onClose: () => void; me?: Me; mount?: (host: HTMLDivElement | null) => void };
+type PanelProps = {
+  /** Elementi scelti altrove (una lista) di cui parlare. */
+  items?: string[];
+  onClose: () => void;
+  me?: Me;
+  mount?: (host: HTMLDivElement | null) => void;
+};
 
 export function AssistantPanel(props: PanelProps) {
   const [general, setGeneral] = useState(false);
@@ -359,7 +371,7 @@ export function AssistantPanel(props: PanelProps) {
   );
 }
 
-function GeneralPanel({ onClose, me }: PanelProps) {
+function GeneralPanel({ onClose, me, items: asked }: PanelProps) {
   const t = useT();
   const qc = useQueryClient();
   const status = useQuery({ queryKey: ["ai-status"], queryFn: aiApi.status });
@@ -370,6 +382,7 @@ function GeneralPanel({ onClose, me }: PanelProps) {
     queryFn: () => aiApi.conversation(convId),
     enabled: !!convId,
   });
+  const talk = useTalkItems(asked, conv.data);
   const [question, setQuestion] = useState("");
   const [mode, setMode] = useState<"chat" | "graph">("chat");
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -409,7 +422,7 @@ function GeneralPanel({ onClose, me }: PanelProps) {
     input.current?.focus();
   };
   const ask = useMutation({
-    mutationFn: ({ q, conv }: { q: string; conv: string }) => askStream(q, conv || undefined, onEvent),
+    mutationFn: ({ q, conv }: { q: string; conv: string }) => askStream(q, conv || undefined, onEvent, talk.items),
     onMutate: ({ q }) => {
       setDraft({ question: q, text: "", tools: [], phase: "think", started: Date.now() });
       setQuestion("");
@@ -425,6 +438,7 @@ function GeneralPanel({ onClose, me }: PanelProps) {
         conversation: res.conversation,
         messages: [...(conv === res.conversation.id ? (old?.messages ?? []) : []), ...res.messages],
       }));
+      talk.keep(res.conversation.id);
       setConvId(res.conversation.id);
       setDraft(null);
       qc.invalidateQueries({ queryKey: ["ai-conversations"] });
@@ -480,6 +494,9 @@ function GeneralPanel({ onClose, me }: PanelProps) {
   const st = status.data;
   const blocked = st?.budget.state === "blocked";
   const pending = ask.isPending || askGraph.isPending;
+  const send = (text: string) => {
+    if (!pending && !blocked) ask.mutate({ q: text, conv: convId });
+  };
   const submit = () => {
     const q = question.trim();
     if (!q || pending || blocked) return;
@@ -603,8 +620,11 @@ function GeneralPanel({ onClose, me }: PanelProps) {
           <>
             {convId && conv.isPending && <Loading rows={2} />}
             <ErrorNote error={conv.error} />
-            {messages.length === 0 && !conv.isPending && !draft && (
-              <p className="m-0 text-muted">{t("ai.panel.empty")}</p>
+            {messages.length === 0 && !(convId && conv.isPending) && !draft && (
+              <>
+                <p className="m-0 text-muted">{t(talk.items.length ? "ai.items.empty" : "ai.panel.empty")}</p>
+                {talk.items.length > 0 && !blocked && <Starters onPick={send} />}
+              </>
             )}
             {messages.map((m) => (
               <Message key={m.id} m={m} onProposal={onProposal} />
@@ -653,6 +673,12 @@ function GeneralPanel({ onClose, me }: PanelProps) {
         {(mode === "graph" ? askGraph.isError : ask.isError) && (
           <p className="m-0 text-[12.5px] text-muted">{t("ai.panel.restored")}</p>
         )}
+        {mode === "chat" && (
+          <TalkItems
+            talk={talk}
+            onSumUp={st?.tools && messages.length > 0 && !pending && !blocked ? send : undefined}
+          />
+        )}
         <label className="flex flex-col gap-1">
           <span className="label">{t(mode === "graph" ? "ai.graph.question" : "ai.panel.question")}</span>
           <textarea
@@ -661,7 +687,13 @@ function GeneralPanel({ onClose, me }: PanelProps) {
             maxLength={4000}
             value={question}
             disabled={blocked}
-            placeholder={t(mode === "graph" ? "ai.graph.placeholder" : "ai.panel.placeholder")}
+            placeholder={t(
+              mode === "graph"
+                ? "ai.graph.placeholder"
+                : talk.items.length
+                  ? "ai.items.placeholder"
+                  : "ai.panel.placeholder",
+            )}
             onChange={(e) => setQuestion(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {

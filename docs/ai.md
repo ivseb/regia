@@ -9,12 +9,25 @@ Per preparare la prima richiesta dal portale è disponibile il pilota [Scriviamo
 C'è il pannello **«Chiedi all'assistente»** nel menu, con due modi:
 
 - **Conversazione:** si fanno domande sui dati, l'assistente cerca e legge con i permessi della persona e risponde con i link agli elementi. Le risposte lunghe si vedono crescere mentre arrivano. Commenti, ore, nuovi elementi, modifiche e collegamenti arrivano come **proposte**: non cambia niente finché la persona non preme **Conferma**.
+- **Elementi scelti:** si scelgono uno o più elementi e se ne ragiona insieme ([sotto](#parlare-di-elementi-scelti)).
 - **Discovery:** nella conversazione l'assistente legge anche le Discovery a cui la persona partecipa, con il loro quadro ([guida](guide/13-discovery.md)). Vale solo per chi è entrato da browser, non per i token e i client MCP; le note personali restano fuori.
 - **Domanda sul grafo:** la persona chiede quali elementi vuole vedere («Quali richieste aperte sono urgenti?», «Quali applicazioni hanno vulnerabilità scadute?», «Applicazioni collegate a rischi aperti») e l'assistente scrive la **query di Regia**, anche con le relazioni (`collegata: (tipo: risk fase: aperta)`) e con gli impatti dell'analisi (`tipo: application impattata_da: (tipo: business_request urgenza: Alta)`). La query resta visibile: la persona la cambia, la riesegue, apre il risultato nell'elenco **Domande sul grafo** e la **salva come vista**. Se la prima query non è valida, l'assistente la corregge una volta sola e lo dice; se non ci riesce nemmeno così, lo dice e la query si corregge a mano. La query si scrive anche senza AI, nello stesso elenco.
 
 Nella **scheda di ogni elemento** (richiesta, progetto, applicazione, attività…) c'è il riquadro **Assistente**, e nel form di una **nuova richiesta** l'assistente cerca i duplicati e propone i campi (sezione 8).
 
 Con il **server MCP** (sezione 7) Claude Desktop, Claude Code o un IDE lavorano su Regia con i permessi della persona, con il suo modello.
+
+### Parlare di elementi scelti
+
+Una conversazione può partire da uno o più elementi, fino a otto:
+
+- dalla pagina di un elemento, **Chiedi all'assistente** parte già da quello;
+- da un elenco, si spuntano gli elementi e si preme **Parliamone**;
+- nella conversazione, **Aggiungi un elemento** ne cerca altri per chiave o titolo.
+
+Gli elementi restano in vista sopra la casella e si tolgono con ×. L'assistente li rilegge a ogni messaggio, con i permessi di chi scrive: se nel frattempo sono cambiati, lo sa. Dice che cosa non torna, propone al massimo tre strade con il pro e il contro e chiede ciò che manca. Con **Tiriamo le somme** riassume che cosa avete deciso e prepara le **proposte** da confermare. Riaprendo la conversazione si ritrovano gli elementi dell'ultima domanda. Vale anche con un modello che non sa usare gli strumenti: ragiona sugli elementi, ma non prepara modifiche.
+
+Più elementi vuol dire più testo mandato al modello a ogni messaggio: conviene togliere quelli che non servono più.
 
 ### Le proposte dell'assistente
 

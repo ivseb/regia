@@ -4,7 +4,7 @@ import { moduleOn } from "../modules";
 // completamento e i pulsanti guidati per chi preferisce scegliere. Ogni comando passa da
 // un'anteprima: cosa cambia per ogni elemento e, per quelli bloccati (gate, ruoli), il
 // motivo. L'ultimo comando si annulla. Componente riusabile: basta una lista di id.
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMe } from "../shell";
 import { ErrorNote } from "./ui";
@@ -12,6 +12,9 @@ import { Dialog } from "./work-ui";
 import { applySuggestion, parseCommand, suggest } from "./bulkParse";
 import { tempoApi, type BulkCommand, type BulkContext, type BulkResult } from "../api/tempoApi";
 import { useT } from "../i18n/react";
+import { AssistantScope } from "../pages/ai/assistantScope";
+import { MAX_ITEMS } from "../pages/ai/items";
+import { AiMark } from "./AiMark";
 
 type T = ReturnType<typeof useT>;
 
@@ -114,6 +117,7 @@ export function BulkBar({
   const t = useT();
   const qc = useQueryClient();
   const me = useMe();
+  const assistant = useContext(AssistantScope);
   const ctxQ = useQuery({
     queryKey: ["work", "bulkctx", space ?? "", !!requests],
     queryFn: () => tempoApi.bulkContext(space, requests),
@@ -322,6 +326,16 @@ export function BulkBar({
                   {l}
                 </button>
               ))}
+              {assistant && (
+                <button
+                  className="btn px-2.5 py-1 text-[12.5px]"
+                  disabled={ids.length > MAX_ITEMS}
+                  title={t(ids.length > MAX_ITEMS ? "ai.items.tooMany" : "ai.items.discussHint")}
+                  onClick={() => assistant.discuss(ids)}
+                >
+                  <AiMark /> {t("ai.items.discuss")}
+                </button>
+              )}
               {!requests && (
                 <button
                   className="btn btn-danger px-2.5 py-1 text-[12.5px]"

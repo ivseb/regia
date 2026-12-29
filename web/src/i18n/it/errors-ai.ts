@@ -123,6 +123,7 @@ export default {
   "errors.ai.test_cases_story_only": "I casi di test si propongono per una story.",
   "errors.ai.month_invalid": "Mese non valido.",
   "errors.ai.yield_days_invalid": "Periodo non valido: 30, 90 o 365 giorni.",
+  "errors.ai.items_invalid": "Scegli al massimo 8 elementi.",
   "errors.ai.question_invalid": "Scrivi una domanda (al massimo 4000 caratteri).",
   "errors.ai.proposal_decided": "La proposta è già stata decisa.",
   "errors.ai.provider_changed": "Le impostazioni del fornitore AI sono cambiate. Ricaricale e ripeti la prova.",

@@ -110,6 +110,7 @@ export default {
   "errors.ai.test_cases_story_only": "Test cases are proposed for a story.",
   "errors.ai.month_invalid": "The month isn't valid.",
   "errors.ai.yield_days_invalid": "The period isn't valid: 30, 90 or 365 days.",
+  "errors.ai.items_invalid": "Choose at most 8 items.",
   "errors.ai.question_invalid": "Write a question (4,000 characters at most).",
   "errors.ai.proposal_decided": "This proposal has already been decided.",
   "errors.ai.provider_changed": "The AI provider settings changed. Reload them and run the test again.",

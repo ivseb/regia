@@ -7,4 +7,6 @@ export const AssistantScope = createContext<{
   host: HTMLDivElement | null;
   open: () => void;
   close: () => void;
+  /** Apre la chat generale su questi elementi (chiavi o identificativi). */
+  discuss: (items: string[]) => void;
 } | null>(null);

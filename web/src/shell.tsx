@@ -237,9 +237,13 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
   });
   const aiReady = !cveOnly(me) && !!me.active_tenant && !!aiStatus.data?.enabled && !!aiStatus.data?.ready;
   const [assistantOpen, setAssistantOpen] = useState(false);
+  const [talkAbout, setTalkAbout] = useState<string[]>([]);
   const [scope, register] = useState("");
   const [host, mount] = useState<HTMLDivElement | null>(null);
-  const closeLocalAssistant = useCallback(() => setAssistantOpen(false), []);
+  const closeLocalAssistant = useCallback(() => {
+    setAssistantOpen(false);
+    setTalkAbout([]);
+  }, []);
   const localAssistant = useMemo(
     () =>
       aiReady
@@ -248,6 +252,10 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
             host,
             open: () => setAssistantOpen(true),
             close: closeLocalAssistant,
+            discuss: (items: string[]) => {
+              setTalkAbout(items);
+              setAssistantOpen(true);
+            },
           }
         : null,
     [aiReady, host, closeLocalAssistant],
@@ -723,7 +731,8 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
             key={scope}
             mount={scope ? mount : undefined}
             me={me}
-            onClose={() => setAssistantOpen(false)}
+            items={talkAbout}
+            onClose={closeLocalAssistant}
           />
         </Suspense>
       )}

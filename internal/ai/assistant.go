@@ -55,6 +55,8 @@ Come usare gli strumenti (ogni giro fa aspettare la persona):
 - Le pagine pertinenti della wiki della persona, se ci sono, arrivano già con la domanda: usa lo strumento wiki solo se la persona chiede dei suoi appunti.
 - Rispondi appena hai i dati che servono.
 
+%s
+
 Formato della risposta: Markdown semplice. Frasi brevi; per più elementi un elenco puntato, una riga per elemento con chiave, titolo e fase; grassetto solo per poche parole importanti; niente titoli; una tabella solo se la persona chiede un confronto.`
 
 const noToolsPrompt = `
@@ -104,6 +106,8 @@ type storedContent struct {
 type AskInput struct {
 	ConversationID string `json:"conversation_id"`
 	Question       string `json:"question"`
+	// Items: chiavi o identificativi degli elementi di cui si sta parlando. Si rileggono a ogni domanda, con i permessi di chi chiede.
+	Items []string `json:"items"`
 	// Session: chi chiede è entrato in Regia di persona, non con un token. Solo così la chat legge le Discovery.
 	Session bool `json:"-"`
 }
