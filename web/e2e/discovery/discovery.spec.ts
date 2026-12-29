@@ -30,16 +30,21 @@ test("Discovery · consenso, note personali e funzioni AI spente @readability", 
   expect(await status(target + "/assist", { ...question, consent: false })).toBe(403);
   // Con sole note personali, se non le si aggiunge non c’è niente da leggere.
   expect(await status(target + "/assist", question)).toBe(422);
-  const mine = await call(api, "POST", target + "/assist", { tenant, ...question, own_notes: true });
-  expect(JSON.stringify(mine)).toContain("Sergio");
+  // La risposta arriva dopo, nella conversazione.
+  const answer = async (data: object) => {
+    const { chat } = await call(api, "POST", target + "/assist", { tenant, ...question, ...data });
+    const read = async () => (await call(api, "GET", target + "/chats/" + chat.id)).exchanges[0].answer;
+    await expect.poll(async () => (await read()).state).toBeUndefined();
+    return JSON.stringify(await read());
+  };
+  expect(await answer({ own_notes: true })).toContain("Sergio");
 
   // Spegnere una funzione toglie i comandi che la usano, e il server la rifiuta.
   const shared = await call(api, "POST", target, {
     ...{ action: "source", rev: 1, tenant, kind: "document", title: "Regole", consent: true },
     text: "Le versioni si controllano ogni venerdì, prima della pubblicazione.",
   });
-  const hidden = await call(api, "POST", target + "/assist", { tenant, ...question });
-  expect(JSON.stringify(hidden)).not.toContain("Sergio");
+  expect(await answer({})).not.toContain("Sergio");
   const routes = (...off: string[]) => Object.fromEntries(off.map((k) => [k, { disabled: true }]));
   await call(api, "PUT", "/api/v1/ai/settings", { enabled: true, deep, routes: routes("discovery_read") });
   expect(await view()).toMatchObject({ ai: true, assistant: { can_read: false } });
@@ -97,10 +102,11 @@ test("Discovery · la chat usa anche ciò che Regia sa dell’azienda @readabili
   await expect(chat).toContainText("Non c’è ancora niente da leggere");
   await chat.getByLabel(/Usa anche quello che Regia sa/).check();
   await question.fill("Chi conferma i limiti di acquisto sopra la soglia?");
-  await page.route("**/api/v1/discovery/" + id + "/assist", async (route) => {
+  await page.route("**/api/v1/discovery/" + id + "/chats/*", async (route) => {
     const response = await route.fetch();
     const json = await response.json();
-    json.exchange.answer.text += "\n\n**In breve**\n- `30 giorni`\n- [Esempio](https://example.test/)\n- <img src=x>";
+    json.exchanges.at(-1).answer.text +=
+      "\n\n**In breve**\n- `30 giorni`\n- [Esempio](https://example.test/)\n- <img src=x>";
     return route.fulfill({ response, json });
   });
   await ask.click();

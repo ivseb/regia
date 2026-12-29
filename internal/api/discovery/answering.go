@@ -7,6 +7,7 @@ import (
 
 	pgx "github.com/jackc/pgx/v5"
 
+	"regia/internal/ai"
 	dai "regia/internal/ai/discovery"
 	"regia/internal/engine"
 	dsc "regia/internal/modules/discovery"
@@ -33,6 +34,9 @@ func (a *assistRun) ask() (askResponse, error) {
 	err := a.s.discoveryTx(a.e, false, func(tx pgx.Tx) error {
 		h, chat, past, err := a.conversation(tx)
 		if err != nil {
+			return err
+		}
+		if err := a.usable(tx); err != nil {
 			return err
 		}
 		q.in.Goal = h.Purpose()
@@ -103,6 +107,17 @@ func (a *assistRun) conversation(tx pgx.Tx) (h discoveryHead, chat dsc.Chat, pas
 	}
 	a.in.OwnNotes, a.in.Company = chat.OwnNotes, chat.Company
 	return
+}
+
+// usable dice subito, prima di mettersi in attesa, se l'AI è spenta o la spesa del mese è finita.
+func (a *assistRun) usable(tx pgx.Tx) error {
+	if _, _, err := a.s.Assistant.Resolve(a.e.ctx, tx, ai.FeatureDiscovery); err != nil {
+		return err
+	}
+	if a.run.Room <= 0 {
+		return dai.ErrBudget
+	}
+	return nil
 }
 
 // answer chiama il modello e salva la risposta, o il motivo per cui non c'è.

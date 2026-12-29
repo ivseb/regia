@@ -284,9 +284,7 @@ func TestDiscoverySpendLimit(t *testing.T) {
 		t.Fatal(r)
 	}
 	ask := map[string]any{"tenant": e.tenantID, "action": "ask", "text": "Chi approva gli ordini?", "consent": true}
-	if a := answered(t, e.owner, e.url, e.owner.do("POST", e.url+"/assist", ask, 200))["exchange"].(map[string]any)["answer"].(map[string]any); a["state"] != "failed" || a["error"] != "ai.discovery_budget" {
-		t.Fatal(a)
-	}
+	e.owner.do("POST", e.url+"/assist", ask, 409)
 	limit(e.owner, true, 50, 200)
 	state := e.owner.do("GET", e.url, nil, 200)["assistant"].(map[string]any)
 	if state["reading"] != true || state["limit"] != 50.0 {
