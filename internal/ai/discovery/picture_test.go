@@ -37,6 +37,10 @@ func TestPictureKeepsOnlyWhatStandsOnRealLines(t *testing.T) {
 	if !ok || got.Was != "" || got.Text != "Quando?" || got.Parts[0].Refs[0].Moment != "00:12" || got.Parts[1].Refs[0] != (PictureRef{Text: 1, Quote: "prima di giugno no", Moment: "03:10"}) {
 		t.Fatalf("%+v %v", got, ok)
 	}
+	got, ok = item("conflict", `{"question":"Quando?","sides":[{"text":"Marzo","who":"Marta","refs":["1.1"]},{"text":"Giugno","who":"marta","refs":["2.1"]}]}`)
+	if !ok || got.Kind != "gap" || got.Who != "Marta" || len(got.Parts) != 0 || len(got.Refs) != 2 {
+		t.Fatalf("una persona sola non è in disaccordo: %+v %v", got, ok)
+	}
 	for _, c := range [][2]string{
 		{"known", `{"text":"Inventato","refs":["7.1"]}`},
 		{"conflict", `{"question":"Quando?","sides":[{"text":"Marzo","refs":["1.1"]},{"text":"Mai","refs":["8.8"]}]}`},

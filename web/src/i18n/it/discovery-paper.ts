@@ -82,6 +82,7 @@ export default {
   "discovery.paper.app.name": "Nome",
   "discovery.paper.app.effect": "Che cosa le succede",
   "discovery.paper.app.note": "Perché, in una frase",
+  "discovery.paper.app.said": "Che cosa se ne sa dai testi",
   "discovery.paper.request.go": "Crea la richiesta",
   "discovery.paper.request.update": "Riporta nella richiesta",
   "discovery.paper.request.see": "Vedi la richiesta",

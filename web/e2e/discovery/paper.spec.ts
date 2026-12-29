@@ -70,6 +70,18 @@ test("Discovery · il documento si legge, si corregge e diventa una richiesta @r
   await app("Gestore pratiche").getByText("Gestore pratiche", { exact: true }).click();
   await expect(app("Gestore pratiche")).toContainText("Non guardato: nessun repository collegato.");
   await expect(app("Gestore pratiche").getByRole("link", { name: "Apri in Architettura" })).toBeVisible();
+  // Anche ciò che l'AI ha capito dai testi si corregge, e resta com'è scritto.
+  const correct = await openAs(browser, "dm", slug, path + "&view=document");
+  const card = correct.getByTestId("paper-app").filter({ hasText: "Gestore pratiche" });
+  await card.getByText("Gestore pratiche", { exact: true }).click();
+  await card.getByRole("button", { name: /^Modifica/ }).click();
+  await desk(correct).getByLabel("Che cosa se ne sa dai testi").fill("Lo usano anche le filiali.");
+  await expect(desk(correct).locator("form").getByText("Gestore pratiche", { exact: true })).toBeVisible();
+  await shot(correct, "23-applicazione");
+  await desk(correct).getByRole("button", { name: "Salva", exact: true }).click();
+  await card.getByText("Gestore pratiche", { exact: true }).click();
+  await expect(card).toContainText("Lo usano anche le filiali.");
+  await correct.context().close();
   await app("App per i clienti").getByText("App per i clienti", { exact: true }).click();
   await expect(app("App per i clienti")).toContainText("Non è registrata.");
   await shot(page, "20-documento");

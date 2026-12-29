@@ -83,6 +83,7 @@ export default {
   "discovery.paper.app.name": "Name",
   "discovery.paper.app.effect": "What happens to it",
   "discovery.paper.app.note": "Why, in one sentence",
+  "discovery.paper.app.said": "What the texts say about it",
   "discovery.paper.request.go": "Create the request",
   "discovery.paper.request.update": "Bring into the request",
   "discovery.paper.request.see": "See the request",

@@ -265,6 +265,21 @@ func (l pictureLines) find(refs []lineAt) []PictureRef {
 	return out
 }
 
+// oneVoice dice se le posizioni sono tutte della stessa persona: chi ragiona ad alta voce non è in disaccordo con nessuno.
+func oneVoice(parts []PicturePart) bool {
+	return parts[0].Who != "" && !slices.ContainsFunc(parts, func(p PicturePart) bool { return !strings.EqualFold(p.Who, parts[0].Who) })
+}
+
+// asQuestion fa di un disaccordo che non lo è una domanda per chi ne ha parlato.
+func (x PictureItem) asQuestion() PictureItem {
+	x.Was, x.Kind, x.Who = "", "gap", x.Parts[0].Who
+	for _, p := range x.Parts {
+		x.Refs = append(x.Refs, p.Refs...)
+	}
+	x.Parts = nil
+	return x
+}
+
 // item completa una voce; false se non poggia su niente, è già stata chiusa o le manca ciò che la rende leggibile.
 func (it pictureItem) item(kind string, lines pictureLines, codes map[string]PictureBefore) (PictureItem, bool) {
 	cut := func(s string, n int) string { return clip.Runes(strings.TrimSpace(s), n) }
@@ -285,6 +300,9 @@ func (it pictureItem) item(kind string, lines pictureLines, codes map[string]Pic
 		if part.Text != "" && len(part.Refs) > 0 && len(out.Parts) < 10 {
 			out.Parts = append(out.Parts, part)
 		}
+	}
+	if kind == "conflict" && len(out.Parts) >= 2 && oneVoice(out.Parts) {
+		return out.asQuestion(), true
 	}
 	switch kind {
 	case "known":

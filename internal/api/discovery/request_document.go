@@ -78,6 +78,9 @@ type documentRun struct {
 	refs       []dsc.AssistantSource
 	pictureRev int
 	run        *dai.Run
+	// closed è ciò che il gruppo ha già deciso, saputo o scartato; repeats quante domande lo ripetevano.
+	closed  []dai.PictureClosed
+	repeats int
 }
 
 // documentOne scrive un documento. Un esito negativo si scrive sul documento: l'errore restituito è solo del servizio.
@@ -110,6 +113,7 @@ func (r *documentRun) write() error {
 	if err != nil {
 		return err
 	}
+	r.withoutClosed(&found)
 	r.e.ctx = context.WithoutCancel(r.e.ctx)
 	return r.s.discoveryTx(r.e, false, func(tx pgx.Tx) error { return r.save(tx, found) })
 }
@@ -136,6 +140,15 @@ func (r *documentRun) gather(tx pgx.Tx) error {
 	r.pictureRev = picture.Rev
 	r.in.Facts = documentFacts(picture, book.Decisions)
 	r.in.Notes = documentNotes(book)
+	marks, err := dsc.PictureMarks(e.ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	for _, c := range closedItems(marks, book.Decisions) {
+		if c.State != dai.ClosedAsked {
+			r.closed = append(r.closed, c.PictureClosed)
+		}
+	}
 	edits, err := dsc.DocumentEdits(e.ctx, tx, id)
 	if err != nil {
 		return err
@@ -232,8 +245,7 @@ func documentFacts(p dsc.Picture, decisions []dsc.Decision) (out []dai.DocumentF
 	}
 	for _, d := range decisions {
 		if d.Chosen != nil {
-			o := d.Options[*d.Chosen]
-			add("deciso", d.Question+" → "+o.Text, o.Cites)
+			add("deciso", decided(d), d.Options[*d.Chosen].Cites)
 		}
 	}
 	for _, x := range p.Items {
@@ -248,11 +260,8 @@ func documentFacts(p dsc.Picture, decisions []dsc.Decision) (out []dai.DocumentF
 		case "known":
 			add("fatto · "+x.Area, x.Text, cites)
 		case "conflict":
-			sides := make([]string, len(x.Parts))
-			for i, part := range x.Parts {
-				sides[i] = strings.TrimSuffix(part.Text, ".") + " (" + part.Who + ")"
-			}
-			add("da decidere", x.Text+" "+strings.Join(sides, "; oppure "), cites)
+			label, text := openConflict(x)
+			add(label, text, cites)
 		case "insight":
 			label := "deduzione da confermare"
 			if x.Mark == "kept" || x.Mark == "done" {
@@ -261,7 +270,7 @@ func documentFacts(p dsc.Picture, decisions []dsc.Decision) (out []dai.DocumentF
 			add(label, x.Text+" "+x.Why, cites)
 		case "gap":
 			if x.Answer != "" {
-				add("si sa · chiesto: "+x.Text, x.Answer, cites)
+				add("ha già risposta · "+x.Text, x.Answer, cites)
 				break
 			}
 			text := x.Text
@@ -270,6 +279,41 @@ func documentFacts(p dsc.Picture, decisions []dsc.Decision) (out []dai.DocumentF
 			}
 			add("non si sa", text, cites)
 		}
+	}
+	return out
+}
+
+// openConflict racconta un disaccordo aperto. Se a parlare è una persona sola non c'è niente da scegliere: ha ragionato ad
+// alta voce, e si riporta ciò che ha detto.
+func openConflict(x dsc.PictureItem) (label, text string) {
+	sides := make([]string, len(x.Parts))
+	oneVoice := len(x.Parts) > 0 && x.Parts[0].Who != ""
+	for i, part := range x.Parts {
+		sides[i] = strings.TrimSuffix(part.Text, ".") + " (" + part.Who + ")"
+		oneVoice = oneVoice && strings.EqualFold(part.Who, x.Parts[0].Who)
+	}
+	if oneVoice {
+		return "detto da " + x.Parts[0].Who, strings.Join(sides, ". ")
+	}
+	return "da decidere", x.Text + " " + strings.Join(sides, "; oppure ")
+}
+
+// decided racconta una scelta fatta. Una posizione resta scritta con le parole di chi la sosteneva, che lette da sole
+// sembrano ancora un desiderio: si dice che il gruppo l'ha scelta e che le altre non valgono più.
+func decided(d dsc.Decision) string {
+	o := d.Options[*d.Chosen]
+	out := d.Question + " → È deciso: " + o.Text
+	if o.Who != "" {
+		out += " È la posizione di " + o.Who + ", e il gruppo l'ha scelta."
+	}
+	rest := []string{}
+	for i, x := range d.Options {
+		if i != *d.Chosen {
+			rest = append(rest, x.Text)
+		}
+	}
+	if len(rest) > 0 {
+		out += " Non vale più: " + strings.Join(rest, " ")
 	}
 	return out
 }
@@ -294,11 +338,40 @@ func (r *documentRun) handWritten(edits []dsc.DocumentEdit) {
 		case x.App != nil && x.Dropped:
 			r.in.Removed = append(r.in.Removed, x.App.Name)
 		case x.App != nil:
-			r.in.Apps = append(r.in.Apps, x.App.Name+": "+x.App.Note)
+			line := x.App.Name + ": " + x.App.Note
+			if x.App.Own {
+				line = strings.TrimSpace(line + " " + x.App.Said)
+			}
+			r.in.Apps = append(r.in.Apps, line)
 		case !x.Dropped:
 			r.in.Written = append(r.in.Written, clip.Runes(strings.ReplaceAll(x.Text, "\n", " "), 1500))
 		}
 	}
+}
+
+// withoutClosed toglie dalle cose da decidere e da chiarire quelle a cui il gruppo ha già risposto. Se il confronto non
+// riesce il documento resta com'è.
+func (r *documentRun) withoutClosed(found *dai.Document) {
+	var asks []dai.PictureItem
+	for _, row := range found.Decide {
+		asks = append(asks, dai.PictureItem{Kind: "gap", Text: row.Cells[0]})
+	}
+	for _, text := range found.Later {
+		asks = append(asks, dai.PictureItem{Kind: "gap", Text: text})
+	}
+	if len(asks) == 0 || len(r.closed) == 0 {
+		return
+	}
+	same, err := r.s.discoveryAI().PictureRepeats(r.e.ctx, r.run, r.closed, asks)
+	if err != nil {
+		r.s.Log.Warn("confronto del documento con le voci già chiuse", "error", err)
+		return
+	}
+	r.repeats = len(same)
+	i := -1
+	closed := func() bool { i++; _, ok := same[i]; return ok }
+	found.Decide = slices.DeleteFunc(found.Decide, func(dai.DocumentRow) bool { return closed() })
+	found.Later = slices.DeleteFunc(found.Later, func(string) bool { return closed() })
 }
 
 // save scrive il documento. Ciò che hanno scritto le persone sta a parte e non si tocca.
@@ -322,7 +395,7 @@ func (r *documentRun) save(tx pgx.Tx, found dai.Document) error {
 	if err := dsc.Touch(e.ctx, tx, id); err != nil {
 		return err
 	}
-	return e.auditDiscovery(tx, id, "ai.document", assistantAudit{Tokens: r.run.Tokens, Sources: len(read)})
+	return e.auditDiscovery(tx, id, "ai.document", assistantAudit{Tokens: r.run.Tokens, Sources: len(read), Repeats: r.repeats})
 }
 
 // cites sono le fonti di un pezzo del documento: quelle delle voci del quadro e quelle delle righe dei testi.

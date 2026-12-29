@@ -52,7 +52,8 @@ type DocumentPart struct {
 }
 
 // DocumentApp è un'applicazione toccata dal lavoro. ID è vuoto se nel catalogo non c'è. Effect dice che cosa le succede
-// (new, change, same, unsure), Said che cosa ne dicono i testi, Differs dove testi e catalogo non vanno d'accordo.
+// (new, change, same, unsure), Said che cosa ne dicono i testi, Differs dove testi e catalogo non vanno d'accordo. Own è
+// vero se Said l'ha riscritto una persona.
 //
 // Piece è il nome con cui si ritrova fra gli aggiornamenti: l'identificativo, o il nome se nel catalogo non c'è.
 type DocumentApp struct {
@@ -62,6 +63,7 @@ type DocumentApp struct {
 	Effect  string     `json:"effect"`
 	Note    string     `json:"note"`
 	Said    string     `json:"said,omitempty"`
+	Own     bool       `json:"own,omitempty"`
 	Differs string     `json:"differs,omitempty"`
 	Cites   []string   `json:"cites"`
 	By      string     `json:"by,omitempty"`
@@ -296,8 +298,12 @@ func (d *RequestDocument) applyApp(e DocumentEdit) {
 		d.Apps = append(d.Apps, app)
 		return
 	}
-	// Quello che dicono i testi può essere aggiornato; che cosa succede all'applicazione lo ha deciso la persona.
-	app.Said, app.Differs, app.Cites = d.Apps[i].Said, d.Apps[i].Differs, d.Apps[i].Cites
+	// Quello che dicono i testi può essere aggiornato, se la persona non l'ha corretto; che cosa succede all'applicazione
+	// lo ha deciso lei.
+	if !app.Own {
+		app.Said = d.Apps[i].Said
+	}
+	app.Differs, app.Cites = d.Apps[i].Differs, d.Apps[i].Cites
 	d.Apps[i] = app
 }
 

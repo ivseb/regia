@@ -78,6 +78,9 @@
           "note": {
             "type": "string"
           },
+          "own": {
+            "type": "boolean"
+          },
           "piece": {
             "type": "string"
           },

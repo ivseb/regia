@@ -115,10 +115,14 @@ func TestDiscoveryDocumentKeepsWhatPeopleWrote(t *testing.T) {
 	e.onDocument(e.editor, "document_app", map[string]any{"app": map[string]any{"name": "Archivio foto", "effect": "forse"}}, 422)
 	e.onDocument(e.editor, "document_app", map[string]any{"app": map[string]any{"name": "Archivio foto", "effect": "unsure"}}, 200)
 
+	// Una frase dell'AI si corregge come il resto, e resta quando il documento si riscrive.
+	archive := map[string]any{"id": e.app, "name": "x", "effect": "same", "note": "Si legge soltanto", "said": "Lo usano anche le filiali", "own": true}
+	e.onDocument(e.editor, "document_app", map[string]any{"piece": known["piece"], "app": archive}, 200)
+
 	d = e.write(2)
 	last := fakeai.Requests("fake-deep")
 	text := last[len(last)-1].Messages[0].Text
-	for _, want := range []string{"A1 Gestore pratiche:", "non contraddire:\n- Solo seguire la pratica", "non riproporle:\n- App per i clienti", "- Gestore pratiche: Si legge soltanto"} {
+	for _, want := range []string{"A1 Gestore pratiche:", "non contraddire:\n- Solo seguire la pratica", "non riproporle:\n- App per i clienti", "- Gestore pratiche: Si legge soltanto Lo usano anche le filiali"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("manca %q in\n%s", want, text)
 		}
@@ -127,7 +131,7 @@ func TestDiscoveryDocumentKeepsWhatPeopleWrote(t *testing.T) {
 	if scope["text"] != "Solo seguire la pratica" || scope["by"] == nil || scope["newer"] != nil || rowWith(d["parts"], "key", "goals") != nil || rowWith(d["parts"], "title", "Fornitori") == nil {
 		t.Fatal(d["parts"])
 	}
-	if x := rowWith(apps, "id", e.app); len(apps) != 2 || x["effect"] != "same" || x["name"] != "Gestore pratiche" || x["said"] == nil || rowWith(apps, "name", "App per i clienti") != nil {
+	if x := rowWith(apps, "id", e.app); len(apps) != 2 || x["effect"] != "same" || x["name"] != "Gestore pratiche" || x["said"] != "Lo usano anche le filiali" || rowWith(apps, "name", "App per i clienti") != nil {
 		t.Fatal(apps)
 	}
 	if len(d["removed"].([]any)) != 2 {
@@ -156,6 +160,28 @@ func TestDiscoveryDocumentKeepsWhatPeopleWrote(t *testing.T) {
 	d, _ = e.document(e.owner)
 	if parts := d["parts"].([]any); d["gone"] != true || len(parts) != 2 || rowWith(parts, "key", "scope")["newer"] != nil {
 		t.Fatal(d)
+	}
+}
+
+// Una domanda che ha già una risposta non torna fra le cose da chiarire, anche se il modello ce la rimette.
+func TestDiscoveryDocumentDoesNotAskAgain(t *testing.T) {
+	e := newDocumentEnv(t, "dask")
+	e.send(e.editor, 1, "picture", map[string]any{"consent": true}, 200)
+	gap := ofKind(e.waitPicture("done", 1), "gap")[0]
+	question := gap["text"].(string)
+	later := func(rev float64) string {
+		text, _ := rowWith(e.write(rev)["parts"], "key", "later")["text"].(string)
+		return text
+	}
+	if !strings.Contains(later(1), question) {
+		t.Fatal("la domanda aperta deve comparire")
+	}
+	e.confirm(e.editor, map[string]any{"changes": []any{map[string]any{"do": "answer", "on": gap["id"], "text": "Nessuno, si guarda il lunedì"}}}, 200)
+	if got := later(2); strings.Contains(got, question) {
+		t.Fatal(got)
+	}
+	if text := lastPrompt(); !strings.Contains(text, "Nessuno, si guarda il lunedì") || !strings.Contains(text, "V2 "+question) {
+		t.Fatal(text)
 	}
 }
 

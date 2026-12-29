@@ -35,6 +35,15 @@ func TestConfirmedInsightKeepsItsWords(t *testing.T) {
 	}
 }
 
+// Chi ha ricevuto una domanda la ritrova con le parole con cui gli è stata mandata.
+func TestAskedQuestionKeepsItsWords(t *testing.T) {
+	got := applyMarks([]PictureItem{{ID: "a", Kind: "gap", Text: "Dove finiscono i dati, e chi l'ha controllato?", Who: "Marta"}},
+		[]PictureItem{{ID: "a", Kind: "gap", Text: "Dove finiscono i dati?", Who: "Rocco", Mark: "asked"}})[0]
+	if got.Text != "Dove finiscono i dati?" || got.Who != "Rocco" {
+		t.Errorf("%+v", got)
+	}
+}
+
 // Una deduzione confermata si ripropone solo quando c'è sotto un testo che chi l'ha confermata non aveva.
 func TestConfirmedInsightOffersTheVersionFromNewSources(t *testing.T) {
 	on := func(text string, sources ...string) PictureItem {

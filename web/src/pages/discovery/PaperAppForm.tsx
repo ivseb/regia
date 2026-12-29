@@ -18,15 +18,23 @@ export function PaperAppForm({ d, app, close }: { d: Desk; app?: DocumentApp; cl
     name: app?.name ?? "",
     effect: app?.effect ?? "change",
     note: app?.note ?? "",
+    said: app?.said ?? "",
   });
   return (
     <form
       className="ds-inset ds-stack"
       onSubmit={(ev) => {
         ev.preventDefault();
-        save.mutate(documentChange("app", { piece: app?.piece, app: v }), { onSuccess: close });
+        save.mutate(
+          documentChange("app", {
+            piece: app?.piece,
+            app: { ...v, own: app?.own || v.said.trim() !== (app?.said ?? "") },
+          }),
+          { onSuccess: close },
+        );
       }}
     >
+      {app?.id && <strong>{app.name}</strong>}
       {!app?.id && d.view.architecture && (
         <label>
           {t("app.registered")}
@@ -75,6 +83,16 @@ export function PaperAppForm({ d, app, close }: { d: Desk; app?: DocumentApp; cl
           maxLength={600}
           value={v.note}
           onChange={(ev) => set({ ...v, note: ev.target.value })}
+        />
+      </label>
+      <label>
+        {t("app.said")}
+        <textarea
+          className="field"
+          rows={3}
+          maxLength={1000}
+          value={v.said}
+          onChange={(ev) => set({ ...v, said: ev.target.value })}
         />
       </label>
       <SaveError error={save.error} />

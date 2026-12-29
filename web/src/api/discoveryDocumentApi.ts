@@ -20,6 +20,8 @@ export type DocumentApp = {
   effect: DocumentEffect;
   note: string;
   said?: string;
+  /** Vero se «said» l'ha riscritto una persona. */
+  own?: boolean;
   differs?: string;
   cites: string[];
   by?: string;

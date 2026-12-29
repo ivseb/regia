@@ -223,9 +223,13 @@ func applyMarks(items, marks []PictureItem) []PictureItem {
 			}
 			out[i].Text, out[i].Why = m.Text, m.Why
 		}
-		// A chi si è chiesto, e che cosa, lo ha scritto una persona: il suggerimento dell'AI non lo sostituisce.
+		// A chi si è chiesto, e che cosa, lo ha scritto una persona: il suggerimento dell'AI non lo sostituisce. Anche una
+		// domanda già partita tiene le parole con cui è stata mandata.
 		if m.Mark == "asked" {
 			out[i].Who, out[i].Ask = m.Who, m.Ask
+			if m.Kind == "gap" {
+				out[i].Text = m.Text
+			}
 		}
 		if m.Kind == "gap" && (m.By != "" || m.Mark == "done") {
 			m.Area, m.Why = out[i].Area, out[i].Why

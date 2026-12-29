@@ -215,7 +215,10 @@ func (s *Server) saveDocumentApp(tx pgx.Tx, e *discoveryEnv, id string, c *docum
 		return engine.ErrNotFound
 	}
 	a := *c.App
-	a.Name, a.Note, a.Said, a.Differs, a.Cites = strings.TrimSpace(a.Name), strings.TrimSpace(a.Note), "", "", nil
+	a.Name, a.Note, a.Said, a.Differs, a.Cites = strings.TrimSpace(a.Name), strings.TrimSpace(a.Note), strings.TrimSpace(a.Said), "", nil
+	if !a.Own {
+		a.Said = ""
+	}
 	if a.ID != "" {
 		el, err := s.Engine.Get(e.ctx, tx, e.actor, a.ID)
 		if err != nil {
@@ -236,7 +239,10 @@ func (s *Server) saveDocumentApp(tx pgx.Tx, e *discoveryEnv, id string, c *docum
 	piece := dsc.AppPiece(a)
 	if i := slices.IndexFunc(d.Apps, func(x dsc.DocumentApp) bool { return x.Piece == c.Piece }); i >= 0 {
 		piece = c.Piece
-		a.Said, a.Differs, a.Cites = d.Apps[i].Said, d.Apps[i].Differs, d.Apps[i].Cites
+		if !a.Own {
+			a.Said = d.Apps[i].Said
+		}
+		a.Differs, a.Cites = d.Apps[i].Differs, d.Apps[i].Cites
 	} else if c.Piece != "" {
 		return engine.ErrConflict
 	} else if len(d.Apps) >= dsc.MaxDocumentApps {

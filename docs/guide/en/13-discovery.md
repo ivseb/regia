@@ -70,7 +70,8 @@ A note marked as visible only to you stays yours. Everything else belongs to the
 Once the picture is there, select **Write the document**. AI writes it from the picture, the group notes and the texts. It takes a few minutes and you can do something else. You find, one after the other, _In brief_, _What is asked for_, _Applications affected_, _Areas involved_, _What is already settled_, _Time and cost_, _To decide before sending it_, _To clarify later, in the project_ and _What we expect_. A part with nothing to say is not shown.
 
 - **Correct where you read.** **Edit**, next to each part, changes the text or the cells of a table. You can remove a part, put it back, or add your own with **Add a part**.
-- **Applications.** AI recognises in the texts those recorded in Architecture, even when they go by another name. Press a name to see what Architecture already knows, what the texts say and whether the code was checked. Select **Not related** to remove one. If one is not recorded, **Edit** lets you say which Architecture application it is.
+- **Applications.** AI recognises in the texts those recorded in Architecture, even when they go by another name. Press a name to see what Architecture already knows, what the texts say and whether the code was checked. Select **Not related** to remove one. If one is not recorded, **Edit** lets you say which Architecture application it is. **Edit** also corrects the sentence AI drew from the texts: yours stays when the document is updated.
+- **What you already decided.** Choices and answers given in the picture count as such: the document lists them among the settled points and does not ask about them again.
 - **Updating it.** When the picture changes the document says so: select **Update the document**. What you wrote stays. If AI would write something else with the new material, you see its version and choose **Use this one** or **Keep mine**. What you removed does not come back.
 
 ### Group notes
