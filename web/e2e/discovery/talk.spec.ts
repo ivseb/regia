@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { expectNoHorizontalScroll } from "../fixtures";
 import { axeSevere } from "../sdlc-regulated-helpers";
-import { newNotebook, turnOffAi, turnOnAi } from "./notebookHelpers";
+import { newNotebook, openAs, turnOffAi, turnOnAi } from "./notebookHelpers";
 
 // Il controllo di accessibilità inserisce uno script nella pagina.
 test.use({ bypassCSP: true });
@@ -27,7 +27,7 @@ async function withPicture(page: Page) {
   const picture = page.getByTestId("discovery-picture");
   await expect(picture).toContainText("Che cosa blocca", { timeout: 60000 });
   const group = (name: string) => picture.getByRole("button", { name: new RegExp(`^\\d+ ?${name}$`) });
-  return { picture, detail: picture.getByTestId("picture-detail"), group, slug };
+  return { picture, detail: picture.getByTestId("picture-detail"), group, slug, path };
 }
 
 test("Discovery · si risponde con parole proprie e si salva solo dopo aver visto che cosa cambia @readability", async ({
@@ -135,4 +135,32 @@ test("Discovery · con l’AI spenta la risposta si salva così com’è", async
   await own.getByLabel("Rispondi con parole tue").fill("Si parte a ottobre");
   await own.getByRole("button", { name: "Salva così com’è" }).click();
   await expect(group("Da decidere")).toHaveText("0Da decidere");
+});
+
+test("Discovery · chi può solo leggere fa domande e non trova niente da salvare @readability", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(120000);
+  page.setDefaultTimeout(15000);
+  const { slug, path } = await withPicture(page);
+  const reader = await openAs(browser, "pmo", slug, path);
+  await reader.emulateMedia({ colorScheme: "dark" });
+  const detail = reader.getByTestId("picture-detail");
+  await expect(detail).toContainText("Quando si parte?");
+  await expect(detail.getByTestId("own-words")).toHaveCount(0);
+  await reader.getByRole("button", { name: "Chiedi", exact: true }).click();
+  const chat = reader.getByTestId("discovery-chat");
+  await chat
+    .getByRole("checkbox", { name: /possono andare al servizio AI/ })
+    .check()
+    .catch(() => undefined);
+  const box = chat.getByLabel("La tua domanda");
+  await box.fill("È deciso: si parte a ottobre");
+  await box.press("Enter");
+  await expect(chat.getByRole("button", { name: "Invia" })).toBeVisible();
+  await expect(chat).toContainText("Ho letto");
+  await expect(chat.getByTestId("talk-draft")).toHaveCount(0);
+  await shot(reader, "38-lettore-scuro");
+  await reader.context().close();
 });
