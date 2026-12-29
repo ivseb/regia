@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"regia/internal/devtools/fakeai"
 )
@@ -13,7 +14,94 @@ import (
 func (e *notebookEnv) ask(u *user, body map[string]any, status int) map[string]any {
 	e.t.Helper()
 	body["tenant"], body["action"], body["consent"] = e.tenantID, "ask", true
-	return u.do("POST", e.url+"/assist", body, status)
+	return answered(e.t, u, e.url, u.do("POST", e.url+"/assist", body, status))
+}
+
+// answered aspetta che l'assistente finisca: alla domanda si lavora dopo aver risposto a chi l'ha fatta.
+func answered(t *testing.T, u *user, url string, out map[string]any) map[string]any {
+	t.Helper()
+	first, ok := out["exchange"].(map[string]any)
+	if !ok {
+		return out
+	}
+	for range 200 {
+		for _, v := range u.do("GET", url+"/chats/"+out["chat"].(map[string]any)["id"].(string), nil, 200)["exchanges"].([]any) {
+			x := v.(map[string]any)
+			if x["seq"] == first["seq"] && x["answer"].(map[string]any)["state"] != "running" {
+				return map[string]any{"chat": out["chat"], "exchange": x}
+			}
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatal("nessuna risposta", out)
+	return nil
+}
+
+func (e *notebookEnv) replies(u *user) []any {
+	e.t.Helper()
+	return e.list(u, "replies")
+}
+
+// Alla risposta si lavora anche quando chi l'ha scritta è altrove: la ritrova sulla voce, la può interrompere e la vede
+// solo chi l'ha scritta.
+func TestDiscoveryAnswersAreWorkedOnApart(t *testing.T) {
+	e := newPictureEnv(t, "dapart")
+	p := e.waitPicture("done", 1)
+	gap, conflict := ofKind(p, "gap")[0], ofKind(p, "conflict")[0]
+	ask := func(item map[string]any, text, chat string, status int) map[string]any {
+		t.Helper()
+		return e.editor.do("POST", e.url+"/assist", map[string]any{"tenant": e.tenantID, "action": "ask", "consent": true, "reply": true, "items": ids(item), "text": text, "chat": chat}, status)
+	}
+	state := func(item map[string]any) any {
+		t.Helper()
+		for _, v := range e.replies(e.editor) {
+			if r := v.(map[string]any); r["item"] == item["id"] {
+				return r["exchange"].(map[string]any)["answer"].(map[string]any)["state"]
+			}
+		}
+		return "none"
+	}
+	slow := ask(gap, "con calma: risponde il centralino", "", 200)
+	quick := ask(conflict, "si parte a ottobre", "", 200)
+	if state(gap) != "running" {
+		t.Fatal("la risposta non risulta in lavorazione", e.replies(e.editor))
+	}
+	ask(gap, "anzi, la portineria", slow["chat"].(map[string]any)["id"].(string), 409)
+	if len(e.replies(e.owner)) != 0 {
+		t.Fatal("una risposta non ancora confermata è solo di chi l'ha scritta")
+	}
+	answered(t, e.editor, e.url, quick)
+	if state(conflict) != nil || state(gap) != "running" {
+		t.Fatal("due risposte insieme si disturbano", e.replies(e.editor))
+	}
+	stop := func(out map[string]any) any {
+		t.Helper()
+		return e.editor.do("POST", e.url+"/assist", map[string]any{"tenant": e.tenantID, "action": "stop", "chat": out["chat"].(map[string]any)["id"], "seq": out["exchange"].(map[string]any)["seq"]}, 200)["stopped"]
+	}
+	if stop(quick) != false || stop(slow) != true || state(gap) != "none" {
+		t.Fatal(e.replies(e.editor))
+	}
+	if n := len(e.editor.do("GET", e.url+"/chats", nil, 200)["items"].([]any)); n != 1 {
+		t.Fatal("resta una conversazione vuota", n)
+	}
+
+	// Se l'AI sbaglia, o Regia si riavvia a metà, il testo non si perde.
+	broken := answered(t, e.editor, e.url, ask(gap, "rispondi male", "", 200))
+	if a := broken["exchange"].(map[string]any)["answer"].(map[string]any); a["state"] != "failed" || a["error"] == nil {
+		t.Fatal(a)
+	}
+	left := ask(gap, "con calma: risponde il centralino", broken["chat"].(map[string]any)["id"].(string), 200)
+	if left["exchange"].(map[string]any)["seq"] != 1.0 {
+		t.Fatal("la domanda senza risposta doveva lasciare il posto", left)
+	}
+	stop(left)
+	left = ask(gap, "con calma: risponde il centralino", "", 200)
+	if tag, err := testDB.Owner.Exec(t.Context(), `update discovery_messages set at=now()-interval '1 minute' where chat_id=$1`, left["chat"].(map[string]any)["id"]); err != nil || tag.RowsAffected() != 1 {
+		t.Fatal(tag, err)
+	}
+	if state(gap) != "failed" {
+		t.Fatal("una risposta che non arriverà più risulta ancora in lavorazione", e.replies(e.editor))
+	}
 }
 
 func (e *notebookEnv) confirm(u *user, talk map[string]any, status int) {

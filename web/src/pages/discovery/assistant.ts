@@ -16,7 +16,7 @@ export function useA() {
   return (k: AssistantLabel, p?: Params) => t(("discovery.assistant." + k) as keyof typeof itCatalog, p);
 }
 
-const reasons = ["quota", "repository", "choose", "production", "access", "timeout", "private"] as const;
+const reasons = ["quota", "repository", "choose", "production", "access", "timeout", "private", "interrupted"] as const;
 /** Perché l'AI non ha finito, in parole che dicono che cosa fare. */
 export function useFailure() {
   const t = useA();

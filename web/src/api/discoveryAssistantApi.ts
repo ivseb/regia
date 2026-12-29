@@ -113,6 +113,11 @@ export type ChatAnswer = {
   closed?: boolean;
   saved?: TalkChange[];
   reply?: boolean;
+  /** La voce a cui la persona stava rispondendo. */
+  on?: string;
+  /** Assente quando la risposta c'è; `error` è il codice del motivo per cui non c'è. */
+  state?: "running" | "failed";
+  error?: string;
 };
 /** Una modifica a cui si arriva parlando: vale solo quando una persona la conferma. */
 export type TalkChange = {
@@ -127,7 +132,10 @@ export type TalkChange = {
   was?: string;
 };
 export type Exchange = { seq: number; question: string; answer: ChatAnswer; at: string };
+/** Una domanda appena affidata all'assistente: la risposta arriva dopo, nella conversazione. */
 export type Asked = { chat: Chat; exchange: Exchange };
+/** L'ultima cosa che la persona ha scritto per rispondere a una voce, e che cosa ne è uscito. */
+export type Reply = { item: string; chat: string; exchange: Exchange };
 export type Tidy = {
   known: string;
   conflicts: { question: string; sides: { text: string; who: string; cites: string[] }[] }[];

@@ -345,6 +345,10 @@
           "reply": {
             "type": "boolean"
           },
+          "seq": {
+            "format": "int64",
+            "type": "integer"
+          },
           "tenant": {
             "type": "string"
           },
@@ -362,6 +366,7 @@
           "open",
           "own_notes",
           "reply",
+          "seq",
           "tenant",
           "text"
         ],
@@ -589,7 +594,7 @@
     },
     "/api/v1/discovery/{id}/assist": {
       "post": {
-        "description": "Niente viene cambiato: ciò che propone lo salva una persona. Una conversazione nuova chiede il consenso (consent) e lo conserva; le altre azioni lo chiedono ogni volta.",
+        "description": "Niente viene cambiato: ciò che propone lo salva una persona. A una domanda l'assistente lavora dopo aver risposto alla pagina, che la rilegge. Una conversazione nuova chiede il consenso (consent) e lo conserva; le altre azioni lo chiedono ogni volta.",
         "operationId": "discovery_discoveryAssist",
         "parameters": [
           {

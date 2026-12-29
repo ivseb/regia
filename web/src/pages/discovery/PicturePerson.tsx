@@ -10,7 +10,7 @@ import { PictureCites } from "./PictureCites";
 import type { Entry } from "./pictureItems";
 import { questionOf, toggleQuestion } from "./pictureMessage";
 import { SaveError } from "./SaveError";
-import { talkChange } from "./talk";
+import { hasReply, talkChange } from "./talk";
 import { useTalkText } from "./useTalkText";
 
 /** Chi conosce già la risposta la scrive qui, senza mandare la domanda a nessuno. */
@@ -43,7 +43,9 @@ function Question({
   const t = useP();
   const tt = useTalkText();
   const save = useSaveEntry(d, dropped);
-  const [knowing, know] = useState(false);
+  // Una risposta a cui l'AI lavora, o che aspetta una conferma, si ritrova già aperta.
+  const [asked, know] = useState<boolean>();
+  const knowing = asked ?? hasReply(d.view.replies, item.id);
   return (
     <li className="ds-stack dn-tight" data-testid="picture-gap">
       <label className="ds-check">
@@ -139,7 +141,8 @@ function Message({ d, entry, close }: { d: Desk; entry: Entry; close: Close }) {
 function Listed({ d, entry, close }: { d: Desk; entry: Entry; close: Close }) {
   const t = useP();
   const save = useSaveEntry(d);
-  const [knowing, know] = useState("");
+  const [asked, know] = useState<string>();
+  const knowing = asked ?? entry.items.find((x) => hasReply(d.view.replies, x.id))?.id;
   const [first] = entry.items;
   return (
     <>

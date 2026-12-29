@@ -5,9 +5,10 @@ import { PictureConfirm } from "./PictureConfirm";
 import { PictureDecide } from "./PictureDecide";
 import { PictureFacts } from "./PictureFacts";
 import { PictureEntries } from "./PictureEntries";
-import { countOf, firstGroup, nextEntry, pictureEntries, pictureGroups, type Entry } from "./pictureItems";
+import { countOf, entryWith, firstGroup, nextEntry, pictureEntries, pictureGroups, type Entry } from "./pictureItems";
 import type { PictureGroup } from "./pictureItems";
 import { PicturePerson } from "./PicturePerson";
+import { ReplyNotes } from "./ReplyNotes";
 
 /** Chiude la voce aperta e passa alla successiva, dicendo se serve che cosa è successo. */
 export type Close = (said?: string) => void;
@@ -69,8 +70,14 @@ export function PictureBoard({ d }: { d: Desk }) {
     choose(undefined);
     say("");
   };
+  const openItem = (item: string) => {
+    const to = pictureGroups.find((k) => k !== "known" && entryWith(all[k], item)) ?? group;
+    setGroup(to);
+    pick(entryWith(all[to], item)?.id);
+  };
   return (
     <div className="ds-stack">
+      <ReplyNotes d={d} front={front.split(",")} open={openItem} />
       <div className="dn-counts" role="group" aria-label={t("groups")}>
         {pictureGroups.map((k) => (
           <button key={k} type="button" aria-pressed={k === group} data-group={k} onClick={() => enter(k)}>

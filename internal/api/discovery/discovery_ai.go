@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/http"
 	"slices"
-	"strings"
 	"time"
 
 	pgx "github.com/jackc/pgx/v5"
@@ -18,8 +17,8 @@ import (
 	"regia/internal/platform/i18n"
 )
 
-// assistRequest è una richiesta all'assistente: ask (una domanda), tidy (riscrivere un argomento) o prepare (le
-// domande di un incontro). Consent dice che chi chiede sa che il testo va al servizio AI.
+// assistRequest è una richiesta all'assistente: ask (una domanda), stop (interromperla), tidy (riscrivere un argomento)
+// o prepare (le domande di un incontro). Consent dice che chi chiede sa che il testo va al servizio AI.
 type assistRequest struct {
 	Tenant   string `json:"tenant"`
 	Action   string `json:"action"`
@@ -34,6 +33,8 @@ type assistRequest struct {
 	Items []string `json:"items"`
 	Open  []string `json:"open"`
 	Reply bool     `json:"reply"`
+	// Seq è la domanda da interrompere (stop) nella conversazione Chat.
+	Seq int `json:"seq"`
 }
 
 const (
@@ -44,7 +45,7 @@ const (
 
 // discoveryAssist chiede all'assistente di rispondere a una domanda sul materiale (ask), di riscrivere quello che si
 // sa su un argomento (tidy) o di preparare le domande di un incontro (prepare). Niente viene cambiato: ciò che
-// propone lo salva una persona. Una conversazione nuova chiede il consenso (consent) e lo conserva; le altre azioni lo chiedono ogni volta.
+// propone lo salva una persona. A una domanda l'assistente lavora dopo aver risposto alla pagina, che la rilegge. Una conversazione nuova chiede il consenso (consent) e lo conserva; le altre azioni lo chiedono ogni volta.
 func (s *Server) discoveryAssist(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.Quiet(r)
 	w.Header().Set("Cache-Control", "private, no-store")
@@ -69,11 +70,13 @@ func (s *Server) discoveryAssist(w http.ResponseWriter, r *http.Request, p *auth
 		s.EngineError(w, r, engine.ErrForbidden)
 		return
 	}
-	a := &assistRun{s: s, e: e, id: id, in: in, run: &dai.Run{TenantID: p.TenantID, Actor: e.actor, Lang: s.MemberLang(r, p)}}
+	a := &assistRun{s: s, e: e, id: id, in: in, limit: limit, run: &dai.Run{TenantID: p.TenantID, Actor: e.actor, Lang: s.MemberLang(r, p)}}
 	var out any
 	switch in.Action {
 	case "ask":
 		out, err = a.ask()
+	case "stop":
+		out, err = a.stop()
 	case "tidy":
 		out, err = a.tidy()
 	case "prepare":
@@ -99,6 +102,8 @@ type assistRun struct {
 	id  string
 	in  assistRequest
 	run *dai.Run
+	// limit è quanto si aspetta il modello.
+	limit time.Duration
 }
 
 // open legge la testata, controlla l'accesso e quanto si può ancora spendere nel mese.
@@ -143,73 +148,6 @@ func (a *assistRun) close(kind string, sources int, failure error, done func(pgx
 		}
 		return a.e.auditDiscovery(tx, a.id, "ai."+kind, assistantAudit{Tokens: a.run.Tokens, Sources: sources})
 	})
-}
-
-// ask risponde a una domanda e la salva nella conversazione.
-func (a *assistRun) ask() (askResponse, error) {
-	question := strings.TrimSpace(a.in.Text)
-	if !dsc.Valid(question, questionRunes) {
-		return askResponse{}, errAssistInput
-	}
-	in := dai.AskInput{Question: question}
-	var docs askDocs
-	var chat dsc.Chat
-	var book *talkBook
-	err := a.s.discoveryTx(a.e, true, func(tx pgx.Tx) error {
-		h, err := a.open(tx, false)
-		if err != nil {
-			return err
-		}
-		in.Goal = h.Purpose()
-		var past []dsc.Exchange
-		if a.in.Chat != "" {
-			if !engine.IsUUID(a.in.Chat) {
-				return engine.ErrNotFound
-			}
-			if chat, past, err = dsc.LoadChat(a.e.ctx, tx, a.id, a.in.Chat); err != nil {
-				return err
-			}
-			a.in.OwnNotes, a.in.Company = chat.OwnNotes, chat.Company
-		} else if !a.in.Consent {
-			return engine.ErrForbidden
-		}
-		for _, x := range past[max(0, len(past)-historyTurns):] {
-			in.History = append(in.History, dai.Turn{Question: x.Question, Answer: saidBefore(x)})
-		}
-		// Chi legge soltanto fa domande; chi può modificare ragiona sulle voci e ne può uscire una bozza.
-		if h.Access != "read" {
-			if book, err = a.talk(tx, past); err != nil {
-				return err
-			}
-			in.Talk = &book.talk
-		}
-		docs, in.Page, err = a.gather(tx, h, book != nil)
-		return err
-	})
-	if err != nil {
-		return askResponse{}, err
-	}
-	in.Docs = docs.docs
-	found, failure := a.s.discoveryAI().Ask(a.e.ctx, a.run, in)
-	answer := dsc.ChatAnswer{Text: found.Text, Found: found.Found, Cites: docs.cited(found.Cites), Read: docs.read, Skipped: docs.skipped, Next: found.Next, Cost: a.run.Cost}
-	if book != nil {
-		book.result(found, &answer)
-	}
-	var out askResponse
-	err = a.close("ask", len(docs.docs), failure, func(tx pgx.Tx) error {
-		if err := stillReadable(tx, a.e, a.id, answer.Cites); err != nil {
-			return err
-		}
-		if chat.ID == "" {
-			if chat, err = chatStart(tx, a.e, a.id, a.in); err != nil {
-				return err
-			}
-		}
-		seq, err := dsc.AddExchange(a.e.ctx, tx, a.id, chat.ID, question, answer)
-		out = askResponse{Chat: chat, Exchange: dsc.Exchange{Seq: seq, Question: question, Answer: answer, At: time.Now()}}
-		return err
-	})
-	return out, err
 }
 
 // talk prepara le voci di cui si può ragionare e la bozza rimasta in sospeso.

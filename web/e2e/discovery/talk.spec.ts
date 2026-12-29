@@ -109,6 +109,87 @@ test("Discovery · se ciò che si salva non chiude il punto si resta lì, senza 
   await expect(group("Da decidere")).toHaveText("0Da decidere");
 });
 
+test("Discovery · l’AI continua a lavorare mentre si risponde ad altro o si cambia pagina @readability", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  page.setDefaultTimeout(15000);
+  const { picture, detail, group, path } = await withPicture(page);
+  const own = detail.getByTestId("own-words");
+  const notes = picture.getByTestId("reply-notes");
+  const box = own.getByLabel("Rispondi con parole tue");
+
+  // Interrompendo, il testo torna nella casella.
+  await box.fill("con calma: partiamo a ottobre");
+  await own.getByRole("button", { name: "Fammi vedere" }).click();
+  await expect(own).toContainText("Puoi passare ad altro");
+  await own.getByRole("button", { name: "Interrompi" }).click();
+  await expect(box).toHaveValue("con calma: partiamo a ottobre");
+
+  await own.getByRole("button", { name: "Fammi vedere" }).click();
+  await expect(own).toContainText("Puoi passare ad altro");
+  await shot(page, "41-ci-lavora");
+  await group("Da confermare").click();
+  await expect(notes).toContainText("Sto leggendo la tua risposta a Quando si parte?");
+  await shot(page, "42-altra-voce");
+  await shot(page, "42-telefono", 375);
+  await page.setViewportSize({ width: 1400, height: 900 });
+  // Ciò che si sta scrivendo su una voce si ritrova tornandoci.
+  await detail.getByTestId("own-words").getByLabel("Rispondi con parole tue").fill("un pensiero a metà");
+  await page.goto("about:blank");
+  await page.goto(path);
+  await group("Da confermare").click();
+  await expect(notes).toContainText("Tocca a te confermare la risposta a Quando si parte?", { timeout: 20000 });
+  await expect(detail.getByTestId("own-words").getByLabel("Rispondi con parole tue")).toHaveValue("un pensiero a metà");
+  expect(await axeSevere(page)).toEqual([]);
+  await shot(page, "43-pronta");
+  await notes.getByRole("button", { name: "Guarda: Quando si parte?" }).click();
+  await own
+    .getByTestId("talk-draft")
+    .getByRole("button", { name: /^Conferma e salva/ })
+    .click();
+  await expect(group("Da decidere")).toHaveText("0Da decidere");
+  await expect(notes).toHaveCount(0);
+
+  // Anche una domanda di «Da chiedere» si ritrova già aperta.
+  await group("Da chiedere").click();
+  await detail
+    .getByRole("button", { name: /^Ho la risposta/ })
+    .first()
+    .click();
+  await own.getByLabel("Rispondi con parole tue").fill("con calma: risponde il centralino");
+  await own.getByRole("button", { name: "Fammi vedere" }).click();
+  await expect(own).toContainText("Puoi passare ad altro");
+  await page.getByRole("button", { name: "Incontri e materiale", exact: true }).click();
+  await page.getByRole("button", { name: "Il quadro", exact: true }).click();
+  await group("Da chiedere").click();
+  await expect(own.getByTestId("talk-draft")).toBeVisible({ timeout: 20000 });
+});
+
+test("Discovery · la chat finisce la risposta anche a pannello chiuso, e se l’AI sbaglia il testo resta", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  page.setDefaultTimeout(15000);
+  const { detail } = await withPicture(page);
+  await detail.getByRole("button", { name: "Parliamone" }).click();
+  const chat = page.getByTestId("discovery-chat");
+  const agree = chat.getByRole("checkbox", { name: /possono andare al servizio AI/ });
+  if (await agree.count()) await agree.check();
+  const box = chat.getByLabel("La tua domanda, o che cosa avete deciso");
+  await box.fill("Parliamone con calma");
+  await box.press("Enter");
+  await expect(chat.getByRole("button", { name: "Interrompi" })).toBeEnabled();
+  await page.reload();
+  await page.getByTestId("discovery-guide").click();
+  await expect(chat).toContainText("Il punto da cui partirei è questo", { timeout: 20000 });
+  await box.fill("Parliamone e rispondi male");
+  await box.press("Enter");
+  await expect(chat.getByRole("alert")).toBeVisible();
+  await expect(chat.getByRole("button", { name: "Riprova", exact: true })).toBeVisible();
+  await shot(page, "44-chat-errore");
+});
+
 test("Discovery · la chat capisce il punto aperto, prepara le modifiche e le salva la persona @readability", async ({
   page,
 }) => {

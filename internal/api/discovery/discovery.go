@@ -352,6 +352,10 @@ func (s *Server) discoveryView(tx pgx.Tx, e *discoveryEnv, h discoveryHead) (any
 	if err != nil {
 		return nil, err
 	}
+	replies, err := dsc.Replies(e.ctx, tx, h.ID)
+	if err != nil {
+		return nil, err
+	}
 	links, err := s.discoveryLinks(tx, e, h.ID)
 	if err != nil {
 		return nil, err
@@ -361,7 +365,7 @@ func (s *Server) discoveryView(tx pgx.Tx, e *discoveryEnv, h discoveryHead) (any
 		return nil, err
 	}
 	return viewResponse{Production: live && producedBy(repos, targets, ""), Space: h, People: people, Sources: sources, Records: notes, Links: links,
-		Topics: notebook.Topics, Leads: notebook.Leads, Materials: notebook.Materials, Decisions: notebook.Decisions, Needs: notebook.Needs, Readings: readings, Assistant: assistant, Lookups: lookups, Picture: picture, Document: document,
+		Topics: notebook.Topics, Leads: notebook.Leads, Materials: notebook.Materials, Decisions: notebook.Decisions, Needs: notebook.Needs, Readings: readings, Assistant: assistant, Lookups: lookups, Picture: picture, Document: document, Replies: replies,
 		AI: reason == "", AIReason: reason, Configure: e.admin, Repositories: repos,
 		Demand: !e.off["demand"] && e.actor.Has("element.write"), Projects: !e.off["projects"] && e.actor.Has("projects.plan"),
 		Knowledge: !e.off["knowledge"], Architecture: !e.off["architecture"] && e.actor.Has("element.read"),

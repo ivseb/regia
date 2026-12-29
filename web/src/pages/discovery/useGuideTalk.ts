@@ -9,7 +9,8 @@ import {
 } from "../../api/discoveryAssistantApi";
 import { useSingleSubmission } from "../../components/ui";
 import { readDraft, writeDraft } from "../../lib/formDraft";
-import type { Desk } from "./model";
+import { send, type Desk } from "./model";
+import { stopChange } from "./talk";
 
 type Talk = { chat: Chat; exchanges: Exchange[] };
 
@@ -29,11 +30,13 @@ export function useGuideTalk(d: Desk) {
     enabled: !!id,
     queryFn: ({ signal }) => discoveryAssistantApi.chat(d.view.space.id, id, signal),
     retry: false,
+    // L'AI risponde per conto suo: si guarda se ha finito.
+    refetchInterval: (q) => (q.state.data?.exchanges.at(-1)?.answer.state === "running" ? 1500 : false),
   });
   const keep = (r: Asked) => {
     cache.setQueryData<Talk>(key(r.chat.id), (old) => ({
       chat: r.chat,
-      exchanges: [...(old?.exchanges ?? []), r.exchange],
+      exchanges: [...(old?.exchanges ?? []).filter((x) => !x.answer.state), r.exchange],
     }));
     open(r.chat.id);
     void cache.invalidateQueries({ queryKey: [...root, "chats"] });
@@ -57,5 +60,13 @@ export function useGuideTalk(d: Desk) {
       void cache.invalidateQueries({ queryKey: [...root, "chats"] });
     },
   });
-  return { id, open, talk, keep, settle, remove };
+  /** Interrompe la domanda in attesa; se era la prima, la conversazione non c'è più. */
+  const stop = useSingleSubmission({
+    mutationFn: (x: Exchange) => send<{ stopped: boolean }>(d, stopChange({ chat: id, seq: x.seq }), true),
+    onSuccess: (r: { stopped: boolean }) => {
+      if (r.stopped && talk.data?.exchanges.length === 1) open("");
+      return cache.invalidateQueries({ queryKey: [...root, "chat"] });
+    },
+  });
+  return { id, open, talk, keep, settle, remove, stop };
 }

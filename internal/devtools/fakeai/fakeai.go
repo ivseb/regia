@@ -57,6 +57,8 @@ type Step struct {
 	Err error
 	// Refuse: il modello rifiuta.
 	Refuse bool
+	// Wait è quanto ci mette a rispondere; si interrompe se chi chiama smette di aspettare.
+	Wait time.Duration
 }
 
 // Call è una chiamata di strumento programmata.
@@ -152,6 +154,13 @@ func (provider) Chat(ctx context.Context, req ai.Request) (*ai.Response, error) 
 	if step == nil {
 		s := rules(req)
 		step = &s
+	}
+	if step.Wait > 0 {
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(step.Wait):
+		}
 	}
 	if step.Err != nil {
 		return nil, step.Err

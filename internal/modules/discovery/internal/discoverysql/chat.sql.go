@@ -36,6 +36,24 @@ func (q *Queries) AddMessage(ctx context.Context, arg AddMessageParams) (int32, 
 	return seq, err
 }
 
+const beatMessage = `-- name: BeatMessage :execrows
+update discovery_messages set at=now() where discovery_id=$1::uuid and chat_id=$2::uuid and seq=$3::int and answer->>'state'='running'
+`
+
+type BeatMessageParams struct {
+	DiscoveryID string
+	ChatID      string
+	Seq         int32
+}
+
+func (q *Queries) BeatMessage(ctx context.Context, arg BeatMessageParams) (int64, error) {
+	result, err := q.db.Exec(ctx, beatMessage, arg.DiscoveryID, arg.ChatID, arg.Seq)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const chat = `-- name: Chat :one
 select id::text as id, title, own_notes, company, changed as at from discovery_chats where discovery_id=$1::uuid and id=$2::uuid
 `
@@ -147,6 +165,58 @@ func (q *Queries) DeleteChat(ctx context.Context, arg DeleteChatParams) (int64, 
 	return result.RowsAffected(), nil
 }
 
+const deleteEmptyChat = `-- name: DeleteEmptyChat :exec
+delete from discovery_chats c where c.discovery_id=$1::uuid and c.id=$2::uuid and not exists (select from discovery_messages m where m.discovery_id=c.discovery_id and m.chat_id=c.id)
+`
+
+type DeleteEmptyChatParams struct {
+	DiscoveryID string
+	ID          string
+}
+
+func (q *Queries) DeleteEmptyChat(ctx context.Context, arg DeleteEmptyChatParams) error {
+	_, err := q.db.Exec(ctx, deleteEmptyChat, arg.DiscoveryID, arg.ID)
+	return err
+}
+
+const dropUnanswered = `-- name: DropUnanswered :exec
+delete from discovery_messages where discovery_id=$1::uuid and chat_id=$2::uuid and answer->>'state' is not null
+`
+
+type DropUnansweredParams struct {
+	DiscoveryID string
+	ChatID      string
+}
+
+func (q *Queries) DropUnanswered(ctx context.Context, arg DropUnansweredParams) error {
+	_, err := q.db.Exec(ctx, dropUnanswered, arg.DiscoveryID, arg.ChatID)
+	return err
+}
+
+const finishMessage = `-- name: FinishMessage :execrows
+update discovery_messages set at=now(), answer=$1::jsonb where discovery_id=$2::uuid and chat_id=$3::uuid and seq=$4::int and answer->>'state'='running'
+`
+
+type FinishMessageParams struct {
+	Answer      []byte
+	DiscoveryID string
+	ChatID      string
+	Seq         int32
+}
+
+func (q *Queries) FinishMessage(ctx context.Context, arg FinishMessageParams) (int64, error) {
+	result, err := q.db.Exec(ctx, finishMessage,
+		arg.Answer,
+		arg.DiscoveryID,
+		arg.ChatID,
+		arg.Seq,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const insertChat = `-- name: InsertChat :exec
 insert into discovery_chats(discovery_id,id,title,own_notes,company) values($1::uuid,$2::uuid,$3,$4::boolean,$5::boolean)
 `
@@ -209,4 +279,63 @@ func (q *Queries) Messages(ctx context.Context, arg MessagesParams) ([]MessagesR
 		return nil, err
 	}
 	return items, nil
+}
+
+const replies = `-- name: Replies :many
+select distinct on (m.answer->>'on') m.chat_id::text as chat_id, m.seq, m.question, m.answer, m.at from discovery_messages m
+where m.discovery_id=$1::uuid and m.answer->>'on' is not null
+and m.seq=(select max(x.seq) from discovery_messages x where x.discovery_id=m.discovery_id and x.chat_id=m.chat_id)
+order by m.answer->>'on', m.at desc
+`
+
+type RepliesRow struct {
+	ChatID   string
+	Seq      int32
+	Question string
+	Answer   []byte
+	At       pgtype.Timestamptz
+}
+
+func (q *Queries) Replies(ctx context.Context, discoveryID string) ([]RepliesRow, error) {
+	rows, err := q.db.Query(ctx, replies, discoveryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RepliesRow{}
+	for rows.Next() {
+		var i RepliesRow
+		if err := rows.Scan(
+			&i.ChatID,
+			&i.Seq,
+			&i.Question,
+			&i.Answer,
+			&i.At,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const stopMessage = `-- name: StopMessage :execrows
+delete from discovery_messages where discovery_id=$1::uuid and chat_id=$2::uuid and seq=$3::int and answer->>'state'='running'
+`
+
+type StopMessageParams struct {
+	DiscoveryID string
+	ChatID      string
+	Seq         int32
+}
+
+func (q *Queries) StopMessage(ctx context.Context, arg StopMessageParams) (int64, error) {
+	result, err := q.db.Exec(ctx, stopMessage, arg.DiscoveryID, arg.ChatID, arg.Seq)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

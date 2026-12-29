@@ -15,6 +15,8 @@ export default {
     "Ci voleva troppo tempo e la lettura si è fermata. Riprova, magari con una domanda più precisa.",
   "discovery.assistant.failure.private":
     "Mentre leggevo, questa voce è diventata personale: non propongo niente al gruppo.",
+  "discovery.assistant.failure.interrupted":
+    "Regia si è riavviata mentre leggevo e la risposta si è persa. Il tuo testo c’è ancora: rimandalo.",
   "discovery.assistant.failure.other": "Qualcosa è andato storto. Riprova.",
   "discovery.assistant.tabs": "Che cosa mostrare",
   "discovery.assistant.tab.findings": "Che cosa ne è uscito",

@@ -2,7 +2,6 @@ package discovery
 
 import (
 	"context"
-	"encoding/json"
 	"slices"
 	"time"
 
@@ -56,6 +55,10 @@ type ChatAnswer struct {
 	Closed bool        `json:"closed,omitempty"`
 	Saved  []Change    `json:"saved,omitempty"`
 	Reply  bool        `json:"reply,omitempty"`
+	// On è la voce a cui la persona stava rispondendo. State è vuoto quando la risposta c'è; Error dice perché non c'è.
+	On    string `json:"on,omitempty"`
+	State string `json:"state,omitempty"`
+	Error string `json:"error,omitempty"`
 }
 
 // Exchange è una domanda con la sua risposta.
@@ -92,8 +95,7 @@ func LoadChat(ctx context.Context, tx pgx.Tx, id, chat string) (Chat, []Exchange
 	}
 	out := make([]Exchange, len(rows))
 	for i, m := range rows {
-		out[i] = Exchange{Seq: int(m.Seq), Question: m.Question, At: m.At.Time}
-		if err := json.Unmarshal(m.Answer, &out[i].Answer); err != nil {
+		if out[i], err = exchangeOf(m.Seq, m.Question, m.Answer, m.At.Time); err != nil {
 			return Chat{}, nil, err
 		}
 	}
@@ -104,16 +106,6 @@ func LoadChat(ctx context.Context, tx pgx.Tx, id, chat string) (Chat, []Exchange
 // StartChat crea una conversazione della persona.
 func StartChat(ctx context.Context, tx pgx.Tx, id string, c Chat) error {
 	return discoverysql.New(tx).InsertChat(ctx, discoverysql.InsertChatParams{DiscoveryID: id, ID: c.ID, Title: c.Title, OwnNotes: c.OwnNotes, Company: c.Company})
-}
-
-// AddExchange salva una domanda con la sua risposta; pgx.ErrNoRows se la conversazione non c'è più.
-func AddExchange(ctx context.Context, tx pgx.Tx, id, chat, question string, answer ChatAnswer) (int, error) {
-	raw, err := json.Marshal(answer)
-	if err != nil {
-		return 0, err
-	}
-	seq, err := discoverysql.New(tx).AddMessage(ctx, discoverysql.AddMessageParams{DiscoveryID: id, ChatID: chat, Question: question, Answer: raw})
-	return int(seq), err
 }
 
 // DeleteChat elimina una conversazione della persona; false se non c'è.

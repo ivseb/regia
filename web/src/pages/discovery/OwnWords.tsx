@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import type { Asked, PictureItem, TalkChange } from "../../api/discoveryAssistantApi";
+import type { PictureItem, TalkChange } from "../../api/discoveryAssistantApi";
 import { AiMark } from "../../components/AiMark";
-import { ErrorNote, useSingleSubmission } from "../../components/ui";
+import { ErrorNote } from "../../components/ui";
 import { AskAi } from "./AskAi";
-import { useA } from "./assistant";
+import { useA, useFailure } from "./assistant";
 import { DiscoveryText } from "./DiscoveryText";
-import { send, type Desk } from "./model";
+import type { Desk } from "./model";
 import { useN, useSaveEntry } from "./notebook";
 import { SaveError } from "./SaveError";
-import { plainAnswerTo, talkChange } from "./talk";
-import { useTalkText } from "./useTalkText";
+import { dropDraft, plainAnswerTo, replyState, talkChange } from "./talk";
 import { TalkDraft } from "./TalkDraft";
+import { useReply } from "./useReply";
+import { useTalkText } from "./useTalkText";
 
 /**
  * Rispondere a una voce con parole proprie. L'AI ne ricava le modifiche e la persona conferma; senza AI, o se non
@@ -30,77 +31,73 @@ export function OwnWords({
   const t = useTalkText();
   const a = useA();
   const tr = useN();
-  const [text, write] = useState("");
-  const [asked, keep] = useState<Asked>();
-  const [writing, again] = useState(true);
-  const [left, leave] = useState(false);
+  const failure = useFailure();
+  const { text, write, reply, from, ask, stop } = useReply(d, item);
+  const [more, addMore] = useState<number>();
   const box = useRef<HTMLTextAreaElement>(null);
-  const abort = useRef<AbortController | null>(null);
-  useEffect(() => () => abort.current?.abort(), []);
-  const plain = useSaveEntry(d, () => saved(t("saved")));
-  const read = useSingleSubmission({
-    mutationFn: () => {
-      abort.current = new AbortController();
-      const more = asked && { chat: asked.chat.id };
-      const ask = { action: "ask", text: text.trim(), items: [item.id], reply: true, consent: true, ...more };
-      return send<Asked>(d, ask, true, abort.current.signal);
-    },
-    onSuccess: (r: Asked) => {
-      keep(r);
-      leave(false);
-      write("");
-      again(!r.exchange.answer.draft?.length);
-    },
+  const plain = useSaveEntry(d, () => {
+    write("");
+    saved(t("saved"));
   });
-  const answer = asked?.exchange.answer;
-  const draft = left ? [] : (answer?.draft ?? []);
-  const reset = () => {
-    keep(undefined);
-    again(true);
-  };
-  const addMore = () => {
-    again(true);
-    requestAnimationFrame(() => box.current?.focus());
-  };
-  // Ciò che si è salvato può non chiudere questa voce: allora si resta qui, perché manca ancora qualcosa. La bozza va
-  // tolta in ogni caso: la stessa scheda può restare aperta e la bozza salvata non si può salvare di nuovo.
+  const drop = useSaveEntry(d);
+  const state = reply && replyState(reply);
+  const answer = reply?.exchange.answer;
+  const draft = state === "ready" ? (answer?.draft ?? []) : [];
+  const left = state === "left";
+  // Chi ha appena salvato, se la voce resta aperta, continua a scrivere da qui.
+  const justSaved = useRef(false);
+  useEffect(() => {
+    if (left && justSaved.current) box.current?.focus();
+    justSaved.current = false;
+  }, [left]);
   const settle = (changes: TalkChange[]) => {
-    if (changes.some((c) => c.on === item.id)) {
-      reset();
-      saved(t("saved"));
-    } else {
-      leave(true);
-      addMore();
-    }
+    if (changes.some((c) => c.on === item.id)) saved(t("saved"));
+    else justSaved.current = true;
   };
   const ai = d.view.ai;
-  const ready = !!text.trim() && !read.isPending;
-  if (read.isPending)
+  if (ask.isPending || state === "running")
     return (
-      <div className="ds-flex" data-testid="own-words">
-        <span role="status">
-          <AiMark busy /> {t("reading")}
-        </span>
-        <button type="button" className="btn" onClick={() => abort.current?.abort()}>
-          {a("chat.stop")}
-        </button>
+      <div className="ds-stack dn-own" data-testid="own-words">
+        <small>{t("said", { text: ask.isPending ? ask.variables : reply!.exchange.question })}</small>
+        <div className="ds-flex">
+          <span role="status">
+            <AiMark busy /> {t("reading")}
+          </span>
+          <button
+            type="button"
+            className="btn"
+            disabled={ask.isPending || stop.isPending}
+            onClick={() => stop.mutate(undefined)}
+          >
+            {a("chat.stop")}
+          </button>
+        </div>
+        <small>{t("goOn")}</small>
+        <ErrorNote error={stop.error} />
       </div>
     );
-  const stopped = read.error instanceof DOMException && read.error.name === "AbortError";
+  const writing = !draft.length || more === reply?.exchange.seq;
+  // Dopo un errore il testo si ritrova scritto, da rimandare o da salvare così com'è.
+  const said = text || (state === "failed" ? reply!.exchange.question : "");
+  const ready = !!said.trim();
+  const open = state === "ready" && !draft.length;
   return (
     <div className="ds-stack dn-own" data-testid="own-words">
-      {asked && <small>{t("said", { text: asked.exchange.question })}</small>}
-      {answer?.text && <DiscoveryText text={answer.text} />}
-      {answer && !answer.text && !answer.draft?.length && <p>{t("nothing")}</p>}
-      {asked && !!draft.length && (
+      {reply && state !== "failed" && <small>{t("said", { text: reply.exchange.question })}</small>}
+      {state !== "failed" && answer?.text && <DiscoveryText text={answer.text} />}
+      {open && !answer?.text && <p>{t("nothing")}</p>}
+      {from && !!draft.length && (
         <TalkDraft
-          key={asked.exchange.seq}
+          key={from.chat + from.seq}
           d={d}
           draft={draft}
-          from={{ chat: asked.chat.id, seq: asked.exchange.seq }}
+          from={from}
           saved={settle}
-          dropped={reset}
-          again={addMore}
+          dropped={() => addMore(undefined)}
+          again={() => {
+            addMore(from.seq);
+            requestAnimationFrame(() => box.current?.focus());
+          }}
         />
       )}
       {left && (
@@ -108,38 +105,52 @@ export function OwnWords({
           {t("stillOpen")}
         </span>
       )}
+      {state === "failed" && <p role="alert">{failure(answer?.error)}</p>}
       {writing && (
         <>
           <label>
-            {t(asked ? "more" : !ai && item.kind === "insight" ? "right" : "own")}
+            {t(reply && state !== "failed" ? "more" : !ai && item.kind === "insight" ? "right" : "own")}
             <textarea
               className="field"
               ref={box}
               rows={3}
               autoFocus={!!cancel}
               maxLength={ai ? 2000 : 600}
-              value={text}
+              value={said}
               onChange={(ev) => write(ev.target.value)}
             />
           </label>
-          {!asked && <small>{t(ai ? "ownHint" : "ownPlainHint")}</small>}
-          {!stopped && <ErrorNote error={read.error} />}
-          <SaveError error={plain.error} />
+          {!reply && <small>{t(ai ? "ownHint" : "ownPlainHint")}</small>}
+          <ErrorNote error={ask.error} />
+          <SaveError error={plain.error ?? drop.error} />
           <div className="ds-flex">
-            {ai && <AskAi d={d} label={t("read")} disabled={!ready} run={() => read.mutate(undefined)} />}
-            {(!ai || (!!read.error && !stopped)) && (
+            {ai && <AskAi d={d} label={t("read")} disabled={!ready} run={() => ask.mutate(said.trim())} />}
+            {(!ai || !!ask.error || state === "failed") && (
               <button
                 type="button"
                 className="btn"
-                disabled={!ready || plain.busy || text.trim().length > 600}
-                onClick={() => plain.mutate(talkChange([plainAnswerTo(item, text.trim())]))}
+                disabled={!ready || plain.busy || said.trim().length > 600}
+                onClick={() => plain.mutate(talkChange([plainAnswerTo(item, said.trim())]))}
               >
                 {t("asIs")}
               </button>
             )}
-            {!asked && d.talk && !cancel && (
+            {!reply && d.talk && !cancel && (
               <button type="button" className="ds-link" onClick={() => d.talk?.([item.id])}>
                 {t("talk")}
+              </button>
+            )}
+            {from && (open || state === "failed") && (
+              <button
+                type="button"
+                className="ds-link"
+                disabled={drop.busy}
+                onClick={() => {
+                  write("");
+                  drop.mutate(dropDraft(from));
+                }}
+              >
+                {t("drop")}
               </button>
             )}
             {cancel && (

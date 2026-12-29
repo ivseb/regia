@@ -15,6 +15,8 @@ export default {
     "It was taking too long, so reading stopped. Try again, perhaps with a more precise question.",
   "discovery.assistant.failure.private":
     "This item became personal while I was reading: I won’t propose anything to the group.",
+  "discovery.assistant.failure.interrupted":
+    "Regia restarted while I was reading and the answer was lost. Your text is still here: send it again.",
   "discovery.assistant.failure.other": "Something went wrong. Try again.",
   "discovery.assistant.tabs": "What to show",
   "discovery.assistant.tab.findings": "What came out of it",

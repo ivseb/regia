@@ -70,6 +70,9 @@ export const countOf = (entries: Entry[]) => entries.filter((x) => !x.done).redu
 export const firstGroup = (all: Record<PictureGroup, Entry[]>): PictureGroup =>
   pictureGroups.find((k) => k !== "known" && countOf(all[k]) > 0) ?? "known";
 
+/** La riga in cui si trova una voce del quadro. */
+export const entryWith = (entries: Entry[], item: string) => entries.find((x) => x.items.some((y) => y.id === item));
+
 /** La voce che si apre dopo averne chiusa una: quella sotto, o la prima rimasta. */
 export function nextEntry(entries: Entry[], id: string): string | undefined {
   const open = entries.filter((x) => !x.done);

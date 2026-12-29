@@ -31,6 +31,7 @@ import { NowPage } from "./NowPage";
 import { hasPicture, workPage } from "./picture";
 import { RequestPage } from "./RequestPage";
 import { SourcePage } from "./SourcePage";
+import { replyState } from "./talk";
 import { TopicPage } from "./TopicPage";
 import { Written } from "./Written";
 
@@ -53,6 +54,8 @@ function useSeen(id: string, tenant: string, rev: number) {
 /** L'AI sta leggendo, cercando, scrivendo il quadro o il documento, o scegliendo il nome. */
 const working = (v?: View) =>
   !!v && ((v.space.naming && v.ai) || [...v.readings, ...v.lookups, v.picture, v.document].some(isWorking));
+/** Una risposta arriva in pochi secondi, e chi l'ha chiesta la sta aspettando. */
+const replying = (v?: View) => !!v?.replies.some((r) => replyState(r) === "running");
 
 /** Registra la chat di questa Discovery nel pannello dell'assistente, e la toglie quando si esce. */
 function useGuidePanel(scope: string) {
@@ -135,7 +138,7 @@ export function Workspace({ tenant, member, id, page, item }: Session & { id: st
     queryFn: ({ signal }) => call<View>("GET", "/discovery/" + id, undefined, undefined, signal),
     retry: false,
     gcTime: 0,
-    refetchInterval: (q) => (working(q.state.data) ? 3000 : 10000),
+    refetchInterval: (q) => (replying(q.state.data) ? 1500 : working(q.state.data) ? 3000 : 10000),
     refetchOnWindowFocus: "always",
   });
   const mutation = useMutation({

@@ -22,3 +22,24 @@ delete from discovery_chats where discovery_id=sqlc.arg(discovery_id)::uuid and 
 update discovery_messages m set answer=m.answer||jsonb_build_object('closed',true,'saved',sqlc.arg(saved)::jsonb)
 where m.discovery_id=sqlc.arg(discovery_id)::uuid and m.chat_id=sqlc.arg(chat_id)::uuid and m.seq=sqlc.arg(seq)::int and not coalesce((m.answer->>'closed')::boolean,false)
 and m.seq=(select max(x.seq) from discovery_messages x where x.discovery_id=m.discovery_id and x.chat_id=m.chat_id);
+
+-- name: BeatMessage :execrows
+update discovery_messages set at=now() where discovery_id=sqlc.arg(discovery_id)::uuid and chat_id=sqlc.arg(chat_id)::uuid and seq=sqlc.arg(seq)::int and answer->>'state'='running';
+
+-- name: FinishMessage :execrows
+update discovery_messages set at=now(), answer=sqlc.arg(answer)::jsonb where discovery_id=sqlc.arg(discovery_id)::uuid and chat_id=sqlc.arg(chat_id)::uuid and seq=sqlc.arg(seq)::int and answer->>'state'='running';
+
+-- name: StopMessage :execrows
+delete from discovery_messages where discovery_id=sqlc.arg(discovery_id)::uuid and chat_id=sqlc.arg(chat_id)::uuid and seq=sqlc.arg(seq)::int and answer->>'state'='running';
+
+-- name: DropUnanswered :exec
+delete from discovery_messages where discovery_id=sqlc.arg(discovery_id)::uuid and chat_id=sqlc.arg(chat_id)::uuid and answer->>'state' is not null;
+
+-- name: DeleteEmptyChat :exec
+delete from discovery_chats c where c.discovery_id=sqlc.arg(discovery_id)::uuid and c.id=sqlc.arg(id)::uuid and not exists (select from discovery_messages m where m.discovery_id=c.discovery_id and m.chat_id=c.id);
+
+-- name: Replies :many
+select distinct on (m.answer->>'on') m.chat_id::text as chat_id, m.seq, m.question, m.answer, m.at from discovery_messages m
+where m.discovery_id=sqlc.arg(discovery_id)::uuid and m.answer->>'on' is not null
+and m.seq=(select max(x.seq) from discovery_messages x where x.discovery_id=m.discovery_id and x.chat_id=m.chat_id)
+order by m.answer->>'on', m.at desc;

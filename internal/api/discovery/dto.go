@@ -38,6 +38,7 @@ type viewResponse struct {
 	Lookups      []dsc.Lookup       `json:"lookups"`
 	Picture      dsc.Picture        `json:"picture"`
 	Document     dsc.DocumentState  `json:"document"`
+	Replies      []dsc.Reply        `json:"replies"`
 	AI           bool               `json:"ai"`
 	AIReason     string             `json:"ai_reason"`
 	Configure    bool               `json:"configure"`
@@ -131,10 +132,15 @@ type assignmentAudit struct {
 
 // Risposte dell'assistente.
 
-// askResponse è una domanda con la sua risposta, nella conversazione in cui è stata salvata.
+// askResponse è una domanda appena salvata nella sua conversazione: la risposta arriva dopo.
 type askResponse struct {
 	Chat     dsc.Chat     `json:"chat"`
 	Exchange dsc.Exchange `json:"exchange"`
+}
+
+// stopResponse dice se la domanda è stata interrotta: falso se nel frattempo la risposta era arrivata.
+type stopResponse struct {
+	Stopped bool `json:"stopped"`
 }
 
 // tidyResponse è la proposta di riscrittura di un argomento; Rev è la revisione da cui è partita.

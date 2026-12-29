@@ -37,7 +37,7 @@ func turnOnDiscoveryModel(a *user) {
 // askedWithCompany fa una domanda usando ciò che Regia sa e restituisce il testo arrivato al modello.
 func askedWithCompany(t *testing.T, u *user, url, tenantID, question string) string {
 	t.Helper()
-	u.do("POST", url+"/assist", map[string]any{"tenant": tenantID, "action": "ask", "consent": true, "company": true, "text": question}, 200)
+	answered(t, u, url, u.do("POST", url+"/assist", map[string]any{"tenant": tenantID, "action": "ask", "consent": true, "company": true, "text": question}, 200))
 	list := fakeai.Requests("fake-deep")
 	return list[len(list)-1].Messages[0].Text
 }
@@ -284,13 +284,17 @@ func TestDiscoverySpendLimit(t *testing.T) {
 		t.Fatal(r)
 	}
 	ask := map[string]any{"tenant": e.tenantID, "action": "ask", "text": "Chi approva gli ordini?", "consent": true}
-	e.owner.do("POST", e.url+"/assist", ask, 409)
+	if a := answered(t, e.owner, e.url, e.owner.do("POST", e.url+"/assist", ask, 200))["exchange"].(map[string]any)["answer"].(map[string]any); a["state"] != "failed" || a["error"] != "ai.discovery_budget" {
+		t.Fatal(a)
+	}
 	limit(e.owner, true, 50, 200)
 	state := e.owner.do("GET", e.url, nil, 200)["assistant"].(map[string]any)
 	if state["reading"] != true || state["limit"] != 50.0 {
 		t.Fatal(state)
 	}
-	e.owner.do("POST", e.url+"/assist", ask, 200)
+	if a := answered(t, e.owner, e.url, e.owner.do("POST", e.url+"/assist", ask, 200))["exchange"].(map[string]any)["answer"].(map[string]any); a["state"] != nil {
+		t.Fatal(a)
+	}
 }
 
 func TestDiscoveryConversations(t *testing.T) {
@@ -301,7 +305,7 @@ func TestDiscoveryConversations(t *testing.T) {
 	ask := func(u *user, body map[string]any, status int) map[string]any {
 		t.Helper()
 		body["tenant"], body["action"] = e.tenantID, "ask"
-		return u.do("POST", e.url+"/assist", body, status)
+		return answered(t, u, e.url, u.do("POST", e.url+"/assist", body, status))
 	}
 	ask(e.owner, map[string]any{"text": "Chi approva gli ordini?"}, 403)
 	ask(e.stranger, map[string]any{"text": "Chi approva gli ordini?", "consent": true}, 404)

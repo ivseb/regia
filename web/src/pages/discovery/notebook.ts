@@ -23,7 +23,7 @@ export function useN() {
   return (k: NotebookLabel, p?: Params) => t(("discovery.notebook." + k) as keyof typeof itCatalog, p);
 }
 
-const rootKey = (d: Desk) => ["discovery", d.tenant, d.member, d.view.space.id];
+export const rootKey = (d: Desk) => ["discovery", d.tenant, d.member, d.view.space.id];
 
 /**
  * Salva una voce del quaderno. La pagina è già aggiornata quando il salvataggio risulta concluso.

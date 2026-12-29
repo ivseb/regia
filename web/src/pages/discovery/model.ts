@@ -1,7 +1,7 @@
 import type it from "../../i18n/it/discovery";
 import { useT } from "../../i18n/react";
 import { call } from "../../api";
-import type { AssistantState, Lookup, Picture, Reading } from "../../api/discoveryAssistantApi";
+import type { AssistantState, Lookup, Picture, Reading, Reply } from "../../api/discoveryAssistantApi";
 import type { DocumentState } from "../../api/discoveryDocumentApi";
 import type { Decision, Lead, Material, Need, SourceKind, Topic } from "../../api/discoveryNotebookApi";
 
@@ -119,6 +119,8 @@ export type View = {
   lookups: Lookup[];
   picture: Picture;
   document: DocumentState;
+  /** Le risposte di chi guarda a cui l'AI sta lavorando o che aspettano una conferma, una per voce. */
+  replies: Reply[];
 };
 export type Change = { action: string; [k: string]: unknown };
 export type Result = { id: string; requests?: string[]; duplicate?: boolean; project?: string };

@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"regia/internal/ai"
 	dai "regia/internal/ai/discovery"
@@ -298,6 +299,12 @@ func discoveryTidy(text string) Step {
 // discoveryAsk risponde con il primo testo che contiene una parola lunga della domanda.
 func discoveryAsk(text string) Step {
 	if step, ok := discoveryTalk(text); ok {
+		if strings.Contains(text[strings.LastIndex(text, "\nDomanda: "):], "con calma") {
+			step.Wait = 5 * time.Second
+		}
+		if strings.HasSuffix(strings.TrimSpace(text), "rispondi male") {
+			return Step{Text: "non è una risposta"}
+		}
 		return step
 	}
 	if at := strings.Index(text, "\nChi scrive: "); at >= 0 {

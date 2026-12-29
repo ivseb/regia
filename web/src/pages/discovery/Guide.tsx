@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import type { Asked } from "../../api/discoveryAssistantApi";
 import { AiMark } from "../../components/AiMark";
 import { ErrorNote, Loading, useSingleSubmission } from "../../components/ui";
-import { canLookInCode, useA, useAiConsent } from "./assistant";
+import { canLookInCode, useA, useAiConsent, useFailure } from "./assistant";
 import { ConfirmButton } from "./ConfirmButton";
 import { GuideAnswer } from "./GuideAnswer";
 import { GuidePoints } from "./GuidePoints";
@@ -39,7 +39,8 @@ export function Guide({
 }) {
   const t = useA();
   const tt = useTalkText();
-  const { id, open, talk, keep, settle, remove } = useGuideTalk(d);
+  const failure = useFailure();
+  const { id, open, talk, keep, settle, remove, stop } = useGuideTalk(d);
   const [text, write] = useState("");
   const [scope, setScope] = useState<Scope>({ own_notes: false, company: false });
   // Chi ha già detto che i testi possono andare al servizio AI non deve ripeterlo qui.
@@ -49,16 +50,13 @@ export function Guide({
   const box = useRef<HTMLTextAreaElement | null>(null);
   const end = useRef<HTMLDivElement | null>(null);
   const latest = useRef<HTMLDivElement>(null);
-  const abort = useRef<AbortController | null>(null);
   const ask = useSingleSubmission({
     mutationFn: (question: string) => {
-      abort.current = new AbortController();
       const start = id ? { chat: id } : { ...scope, consent };
       return send<Asked>(
         d,
         { action: "ask", text: question, item, items: points, open: front.current, ...start },
         true,
-        abort.current.signal,
       );
     },
     onSuccess: (r: Asked) => {
@@ -72,14 +70,18 @@ export function Guide({
     if (id || consent) ask.mutate(question);
     taken();
   }, [question, id, consent, ask, taken]);
-  const exchanges = (id && talk.data?.exchanges) || [];
+  // Alla domanda in attesa si lavora anche a pannello chiuso: chi torna la ritrova qui.
+  const all = (id && talk.data?.exchanges) || [];
+  const waiting = all.find((x) => x.answer.state === "running");
+  const failed = all.find((x) => x.answer.state === "failed");
+  const exchanges = all.filter((x) => !x.answer.state);
   const last = exchanges.at(-1);
-  useEffect(() => () => abort.current?.abort(), []);
+  const busy = ask.isPending || !!waiting;
   // Una risposta lunga si legge dall'inizio: si porta in vista la domanda, non la fine delle fonti.
   useEffect(() => {
-    if (ask.isPending) end.current?.scrollIntoView({ block: "nearest" });
+    if (busy) end.current?.scrollIntoView({ block: "nearest" });
     else if (last) latest.current?.scrollIntoView({ block: "start" });
-  }, [last, ask.isPending]);
+  }, [last?.seq, last, busy]);
   const fill = (value: string) => {
     write(value);
     box.current?.focus();
@@ -94,8 +96,7 @@ export function Guide({
     note(value);
   };
   const draft = last && !last.answer.closed ? (last.answer.draft ?? []) : [];
-  const ready = !!text.trim() && !ask.isPending && (id ? !!talk.data : consent);
-  const stopped = ask.error instanceof DOMException && ask.error.name === "AbortError";
+  const ready = !!text.trim() && !busy && (id ? !!talk.data : consent);
   return (
     <div className="ds ds-guide" data-testid="discovery-chat">
       <div className="ds-line">
@@ -129,22 +130,36 @@ export function Guide({
             <GuideAnswer d={d} x={x} note={save} close={close} />
           </div>
         ))}
-        {ask.isPending && (
+        {busy && (
           <>
-            <strong>{ask.variables}</strong>
+            <strong>{ask.isPending ? ask.variables : waiting!.question}</strong>
             <div className="ds-flex">
               <span role="status">
                 <AiMark busy /> {t("chat.busy")}
               </span>
-              <button type="button" className="btn" onClick={() => abort.current?.abort()}>
+              <button
+                type="button"
+                className="btn"
+                disabled={!waiting || stop.isPending}
+                onClick={() => stop.mutate(waiting!, { onSuccess: () => write(waiting!.question) })}
+              >
                 {t("chat.stop")}
               </button>
             </div>
           </>
         )}
+        {failed && !busy && (
+          <>
+            <strong>{failed.question}</strong>
+            <p role="alert">{failure(failed.answer.error)}</p>
+            <button type="button" className="btn ds-fit" onClick={() => quick(failed.question)}>
+              {t("retry")}
+            </button>
+          </>
+        )}
         <div ref={end} />
       </div>
-      {!ask.isPending && !!last && !!draft.length && (
+      {!busy && !!last && !!draft.length && (
         <TalkDraft
           key={last.seq}
           d={d}
@@ -155,7 +170,7 @@ export function Guide({
           again={() => box.current?.focus()}
         />
       )}
-      {!ask.isPending && !!last && (
+      {!busy && !!last && (
         <div className="ds-stack dn-tight">
           {last.answer.next.map((x) => (
             <button key={x} type="button" className="ds-link ds-fit" onClick={() => fill(x)}>
@@ -169,7 +184,7 @@ export function Guide({
           )}
         </div>
       )}
-      {!stopped && <ErrorNote error={ask.error} />}
+      <ErrorNote error={ask.error ?? stop.error} />
       <form
         className="ds-stack"
         onSubmit={(ev) => {
@@ -186,7 +201,7 @@ export function Guide({
             ref={box}
             value={text}
             maxLength={2000}
-            disabled={ask.isPending}
+            disabled={busy}
             onChange={(ev) => write(ev.target.value)}
             onKeyDown={(ev) => {
               if (ev.key !== "Enter" || ev.shiftKey || ev.nativeEvent.isComposing) return;
@@ -217,7 +232,7 @@ export function Guide({
             {t("chat.code")}
           </button>
         ))}
-      {id && !ask.isPending && (
+      {id && !busy && (
         <ConfirmButton
           label={t("chat.delete")}
           question={t("chat.deleteSure")}
