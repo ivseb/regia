@@ -49,6 +49,13 @@ type ChatAnswer struct {
 	Skipped int      `json:"skipped"`
 	Next    []string `json:"next"`
 	Cost    float64  `json:"cost"`
+	// About sono le voci di cui si parla e Draft le modifiche che la persona può confermare. Closed dice che la bozza non
+	// aspetta più, Saved ciò che è stato salvato. Reply è vero se la persona stava rispondendo a quelle voci.
+	About  []ChatTopic `json:"about,omitempty"`
+	Draft  []Change    `json:"draft,omitempty"`
+	Closed bool        `json:"closed,omitempty"`
+	Saved  []Change    `json:"saved,omitempty"`
+	Reply  bool        `json:"reply,omitempty"`
 }
 
 // Exchange è una domanda con la sua risposta.

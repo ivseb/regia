@@ -6,6 +6,8 @@ import type { Desk } from "./model";
 import { leadChange, topicChange, useSaveEntry } from "./notebook";
 import { SaveError } from "./SaveError";
 import { plain } from "./today";
+import { changeLabel } from "./talk";
+import { useTalkText } from "./useTalkText";
 import { TopicSelect } from "./TopicSelect";
 
 /** Il testo di una risposta senza i numeri delle citazioni, per riusarlo altrove. */
@@ -121,13 +123,19 @@ export function GuideAnswer({
   close: () => void;
 }) {
   const t = useA();
+  const tt = useTalkText();
   const { answer } = x;
   const partly = answer.read.filter((r) => !r.whole).length;
   return (
     <div className="ds-stack">
       <strong>{x.question}</strong>
+      {!!answer.about?.length && (
+        <small>
+          {tt("about")} {answer.about.map((y) => y.text).join(" · ")}
+        </small>
+      )}
       <div className="ds-inset ds-stack">
-        <DiscoveryText text={answer.text} />
+        {answer.text && <DiscoveryText text={answer.text} />}
         {!!answer.cites.length && (
           <ul className="dn-found">
             {answer.cites.map((c) => (
@@ -144,8 +152,26 @@ export function GuideAnswer({
           </details>
         )}
         {(!!answer.skipped || !!partly) && <small>{t("chat.skipped", { count: answer.skipped + partly })}</small>}
-        {d.edit && <Reuse d={d} x={x} note={note} />}
+        {d.edit && answer.text && !answer.saved?.length && <Reuse d={d} x={x} note={note} />}
       </div>
+      {answer.closed && (
+        <div className="ds-stack dn-tight" data-testid="talk-saved">
+          {answer.saved?.length ? (
+            <details>
+              <summary className="ds-ok">{tt("savedShort", { count: answer.saved.length })}</summary>
+              <ul className="dn-found">
+                {answer.saved.map((c, i) => (
+                  <li key={i}>
+                    <b>{tt(...changeLabel(c, d.view.picture.items))}</b> {c.text || c.title}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : (
+            <small>{tt("dropped")}</small>
+          )}
+        </div>
+      )}
     </div>
   );
 }

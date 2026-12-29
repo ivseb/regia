@@ -124,7 +124,7 @@ export default {
   "discovery.assistant.chat.saved": { one: "Una conversazione salvata", other: "{count} conversazioni salvate" },
   "discovery.assistant.chat.new": "Nuova conversazione",
   "discovery.assistant.chat.question": "La tua domanda",
-  "discovery.assistant.chat.send": "Chiedi",
+  "discovery.assistant.chat.send": "Invia",
   "discovery.assistant.chat.busy": "Sto leggendo…",
   "discovery.assistant.chat.stop": "Interrompi",
   "discovery.assistant.chat.read": { one: "Ho letto un testo", other: "Ho letto {count} testi" },

@@ -26,8 +26,10 @@ Three lines at the top say **The problem**, **What is asked** and **What is in t
 
 1. **To decide**: things the material tells in different ways. Choose the right one and select **Save the decision**: it goes into the document.
 2. **To confirm**: what nobody said but the clues suggest. For example, a bridge between two systems that is needed and nobody mentioned. Each entry says what is needed or missing, how things are today and what changes if it is true. If you already know, select **It’s right** or **It’s not so**. If someone else knows the answer, the first button is **Ask…** with their name: Regia prepares the message, you adjust it and send it. Below are the clues and what would disprove it. A discarded conclusion does not come back; a confirmed one moves to **Already known** and keeps its words. If later texts change it, it comes back here with the new version below: choose which sentence stays in the picture, with **Keep the new sentence** or **Keep the earlier sentence**. You only choose the words: it approves nothing and changes no estimate or date.
-3. **To ask**: the open questions, gathered by person. For each person there is a single message already written: adjust it, select **Copy and mark as asked** and paste it into an email or a chat. **Not needed** removes a question. When the answer comes, write it in a note and update the picture.
+3. **To ask**: the open questions, gathered by person. For each person there is a single message already written: adjust it, select **Copy and mark as asked** and paste it into an email or a chat. **Not needed** removes a question. If you already know the answer, or when it comes, select **I have the answer** and write it there: the question moves to **Done**, with the answer and the name of who wrote it.
 4. **Already known**: the facts, by topic. Use **Correct** to write the right text and **Add to the document** to bring the topic into the document.
+
+**Answer in your own words.** Under each entry there is a box: write as you speak, even if your answer touches several points. For example, “we build the shared part once, so we find the money for the missing service; we ask Fabio how much we save”. Select **Show me**: Regia shows what it understood, one change per line. Remove the ones you do not want, adjust the words and select **Confirm and save**. Nothing changes until you confirm. What you wrote also stays in the material, in a note with your name. With AI off, the answer is saved as it is.
 
 If you cannot decide or confirm, select **I don’t know, I’ll ask** or **Ask…**: Regia prepares the message and keeps it among the leads waiting for an answer.
 
@@ -145,11 +147,13 @@ You need at least one application with its code linked, and the links in Archite
 
 **Ask**, at the top, opens a conversation. It answers using only your material and shows the sentences it relied on. If the answer is not there, it says so.
 
+The conversation knows the picture too: what is to decide, to confirm and to ask. Talk to it as you would to a colleague. For example, “what do we do about photos without a network?”: it works out which point you mean, writes it above the answer and thinks it through with you. To start from one point select **Let’s talk about it** in its card, or **Choose a point** in the conversation. When you say what you decided, or select **Let’s sum up**, it prepares the changes to the picture and you save them. Readers can ask questions but change nothing.
+
 - When you start, you can include your personal notes, or what Regia knows about applications, documentation and projects, within what you are allowed to see.
 - Any answer can become a note, a hypothesis or part of what is known.
 - Conversations are saved, only you can see them and you can delete them.
 
-**Ask the assistant**, in the menu, knows your discoveries too. For example, “What do we know about the customer app?”. It answers from the ones you take part in, with a link to open them; administrators get answers from all of them. Everyone else is not even told they exist.
+**Ask the assistant**, in the menu, knows your discoveries too. For example, “What do we know about the customer app?”. It answers from the ones you take part in, with a link to open them; administrators get answers from all of them. Everyone else is not even told they exist. There you can also choose one or more requests, projects or applications and think them through together.
 
 ### Spending
 

@@ -140,6 +140,10 @@ export type Desk = {
   adding: boolean;
   /** Apre la chat con questa domanda; assente se l'AI non si può usare. */
   ask?: (question: string) => void;
+  /** Apre la chat per ragionare su queste voci; assente se l'AI non si può usare. */
+  talk?: (items: string[]) => void;
+  /** Dice alla chat quali voci la persona ha davanti. */
+  looking?: (items: string[]) => void;
   save: (ch: Change, after?: (r: Result) => void) => void;
 };
 export const url = "/discovery";

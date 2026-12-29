@@ -43,6 +43,11 @@ type PictureItem struct {
 	Who     string        `json:"who,omitempty"`
 	Cites   []PictureCite `json:"cites"`
 	Parts   []PicturePart `json:"parts"`
+	// By è chi ha scritto la domanda, se non viene dall'AI: riscrivendo il quadro una domanda così resta. Answer è la
+	// risposta e Said chi l'ha data, se non è chi l'ha scritta.
+	By     string `json:"by,omitempty"`
+	Answer string `json:"answer,omitempty"`
+	Said   string `json:"said,omitempty"`
 	// New è vero se la voce non c'era nel quadro di prima.
 	New bool `json:"new,omitempty"`
 	// Newer è come l'AI direbbe adesso una deduzione già confermata, quando poggia su testi arrivati dopo la conferma.
@@ -202,8 +207,8 @@ func applyMarks(items, marks []PictureItem) []PictureItem {
 	for _, m := range marks {
 		i := slices.IndexFunc(out, func(x PictureItem) bool { return x.ID == m.ID })
 		if i < 0 {
-			if m.Mark != "asked" && (m.Mark != "done" || m.Kind == "known" || m.Kind == "insight") {
-				out = append(out, m)
+			if m.By != "" || m.Mark != "asked" && (m.Mark != "done" || m.Kind != "conflict") {
+				out = append(out, openQuestion(m))
 			}
 			continue
 		}
@@ -222,9 +227,22 @@ func applyMarks(items, marks []PictureItem) []PictureItem {
 		if m.Mark == "asked" {
 			out[i].Who, out[i].Ask = m.Who, m.Ask
 		}
+		if m.Kind == "gap" && (m.By != "" || m.Mark == "done") {
+			m.Area, m.Why = out[i].Area, out[i].Why
+			out[i] = openQuestion(m)
+			continue
+		}
 		out[i].Mark, out[i].MarkedBy, out[i].MarkedAt = m.Mark, m.MarkedBy, m.MarkedAt
 	}
 	return out
+}
+
+// openQuestion riporta fra quelle da fare una domanda scritta o riassegnata da una persona: il segno serve solo a tenerla.
+func openQuestion(m PictureItem) PictureItem {
+	if m.Kind == "gap" && m.Mark == "kept" {
+		m.Mark, m.MarkedBy, m.MarkedAt = "", "", nil
+	}
+	return m
 }
 
 // hasNewSource dice se una deduzione poggia su una fonte che non c'era quando è stata confermata. L'AI cambia qualche
@@ -368,6 +386,10 @@ func PictureText(p Picture) string {
 				b.WriteString("\n- indizio: " + c.Text)
 			}
 		case "gap":
+			if x.Answer != "" {
+				b.WriteString("Chiesto: " + x.Text + " Risposta: " + x.Answer)
+				break
+			}
 			b.WriteString("Non si sa: " + x.Text)
 			if x.Who != "" {
 				b.WriteString(" (da chiedere a " + x.Who + ")")

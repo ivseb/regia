@@ -1,0 +1,61 @@
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  discoveryAssistantApi,
+  type Asked,
+  type Chat,
+  type ChatAnswer,
+  type Exchange,
+} from "../../api/discoveryAssistantApi";
+import { useSingleSubmission } from "../../components/ui";
+import { readDraft, writeDraft } from "../../lib/formDraft";
+import type { Desk } from "./model";
+
+type Talk = { chat: Chat; exchanges: Exchange[] };
+
+/** La conversazione aperta resta nella sessione del browser, così si ritrova cambiando pagina. */
+export function useGuideTalk(d: Desk) {
+  const cache = useQueryClient();
+  const root = ["discovery", d.tenant, d.member, d.view.space.id];
+  const draft = ["discovery", d.member, d.view.space.id, "chat"].join(":");
+  const [id, setId] = useState(() => readDraft<string>(draft) ?? "");
+  const open = (chat: string) => {
+    writeDraft(draft, chat || null);
+    setId(chat);
+  };
+  const key = (chat: string) => [...root, "chat", chat];
+  const talk = useQuery({
+    queryKey: key(id),
+    enabled: !!id,
+    queryFn: ({ signal }) => discoveryAssistantApi.chat(d.view.space.id, id, signal),
+    retry: false,
+  });
+  const keep = (r: Asked) => {
+    cache.setQueryData<Talk>(key(r.chat.id), (old) => ({
+      chat: r.chat,
+      exchanges: [...(old?.exchanges ?? []), r.exchange],
+    }));
+    open(r.chat.id);
+    void cache.invalidateQueries({ queryKey: [...root, "chats"] });
+  };
+  /** Segna com'è finita la bozza dell'ultima risposta, senza rileggere la conversazione. */
+  const settle = (answer: Pick<ChatAnswer, "closed" | "saved">) =>
+    cache.setQueryData<Talk>(
+      key(id),
+      (old) =>
+        old && {
+          ...old,
+          exchanges: old.exchanges.map((x, i) =>
+            i === old.exchanges.length - 1 ? { ...x, answer: { ...x.answer, ...answer } } : x,
+          ),
+        },
+    );
+  const remove = useSingleSubmission({
+    mutationFn: () => discoveryAssistantApi.deleteChat(d.view.space.id, id),
+    onSuccess: () => {
+      open("");
+      void cache.invalidateQueries({ queryKey: [...root, "chats"] });
+    },
+  });
+  return { id, open, talk, keep, settle, remove };
+}

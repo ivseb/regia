@@ -6,6 +6,7 @@ import type { Desk } from "./model";
 import { useSaveEntry } from "./notebook";
 import { pictureChange, useP } from "./picture";
 import { buttonName } from "./pictureMessage";
+import { OwnWords } from "./OwnWords";
 import { PictureAsk, PictureAsked } from "./PictureAsk";
 import type { Close } from "./PictureBoard";
 import { PictureCites } from "./PictureCites";
@@ -129,6 +130,7 @@ export function PictureConfirm({ d, item, close }: { d: Desk; item: PictureItem;
       {item.mark === "asked" && <PictureAsked item={item} />}
       <Newer d={d} item={item} close={close} />
       {d.edit && item.mark !== "done" && !item.newer && <Answer d={d} item={item} close={close} />}
+      {d.edit && (!item.mark || item.mark === "asked") && <OwnWords d={d} item={item} saved={close} />}
       <h3>{t("clues", { count: item.parts.length })}</h3>
       <ul className="ds-stack dn-tight">
         {item.parts.map((p, i) => (

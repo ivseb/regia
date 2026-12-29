@@ -106,8 +106,28 @@ export type ChatAnswer = {
   skipped: number;
   next: string[];
   cost: number;
+  /** Le voci di cui si parla e le modifiche che la persona può confermare. */
+  about?: { id: string; text: string }[];
+  draft?: TalkChange[];
+  /** La bozza non aspetta più; `saved` è ciò che la persona ha confermato. */
+  closed?: boolean;
+  saved?: TalkChange[];
+  reply?: boolean;
+};
+/** Una modifica a cui si arriva parlando: vale solo quando una persona la conferma. */
+export type TalkChange = {
+  do: "decide" | "answer" | "confirm" | "reject" | "correct" | "ask" | "note";
+  /** La voce del quadro o la decisione che cambia. */
+  on?: string;
+  /** La voce com'era, o la domanda di una decisione nuova. */
+  title?: string;
+  text?: string;
+  who?: string;
+  /** La scelta di prima, se se ne cambia una. */
+  was?: string;
 };
 export type Exchange = { seq: number; question: string; answer: ChatAnswer; at: string };
+export type Asked = { chat: Chat; exchange: Exchange };
 export type Tidy = {
   known: string;
   conflicts: { question: string; sides: { text: string; who: string; cites: string[] }[] }[];
@@ -129,6 +149,11 @@ export type PictureItem = {
   who?: string;
   cites: PictureCite[];
   parts: PicturePart[];
+  /** Chi ha scritto la domanda, se non viene dall'AI. */
+  by?: string;
+  answer?: string;
+  /** Chi ha dato la risposta, se non è chi l'ha scritta. */
+  said?: string;
   /** Non c'era nel quadro di prima. */
   new?: boolean;
   /** Come l'AI direbbe adesso una deduzione confermata, da quando ci sono testi che chi l'ha confermata non aveva. */

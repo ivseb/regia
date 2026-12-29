@@ -92,7 +92,7 @@ test("Discovery · la chat usa anche ciò che Regia sa dell’azienda @readabili
   const question = chat.getByLabel("La tua domanda");
   await question.fill("Chi conferma i limiti di acquisto sopra la soglia?");
   await chat.getByLabel(/possono andare al servizio AI/).check();
-  const ask = chat.getByRole("button", { name: "Chiedi", exact: true });
+  const ask = chat.getByRole("button", { name: "Invia", exact: true });
   await ask.click();
   await expect(chat).toContainText("Non c’è ancora niente da leggere");
   await chat.getByLabel(/Usa anche quello che Regia sa/).check();

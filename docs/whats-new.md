@@ -2,6 +2,14 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 29 dicembre 2026 · Si risponde con parole proprie, e con l’AI si ragiona
+
+**Nella Discovery.** Sotto ogni cosa da decidere, da confermare o da chiedere c’è **Rispondi con parole tue**: scrivi come parli, Regia mostra che cosa ha capito e salva solo ciò che confermi. A una domanda di cui sai già la risposta rispondi lì, con **Ho la risposta**.
+
+**Chiedi** adesso conosce il quadro. Puoi dire «che facciamo per le foto senza rete?» e capisce da sola di quale punto si tratta, ne ragiona con te e prepara le modifiche quando avete deciso. Leggi [Discovery](guide/13-discovery.md).
+
+**In tutta Regia.** Scegli una o più richieste, progetti o applicazioni, premi **Parliamone** e ragionaci con l’assistente. **Tiriamo le somme** prepara le modifiche da confermare. Leggi [Intelligenza artificiale](ai.md#parlare-di-elementi-scelti).
+
 ## 29 dicembre 2026 · Chi amministra vede sempre tutto
 
 Chi amministra trova nell'elenco anche le Discovery degli altri, sotto **Delle altre persone**, e apre le richieste riservate senza dover scrivere perché. Non servono più il codice e i quindici minuti. Resta scritto che le ha aperte, e il motivo serve solo per modificare una Discovery a cui non partecipa. Leggi [Discovery](guide/13-discovery.md).

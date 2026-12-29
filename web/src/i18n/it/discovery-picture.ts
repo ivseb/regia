@@ -32,8 +32,6 @@ export default {
   "discovery.picture.changes": "Che cosa è cambiato",
   "discovery.picture.decide": "Salva la decisione",
   "discovery.picture.decideWhich": "Che cosa avete deciso?",
-  "discovery.picture.other": "Un’altra cosa",
-  "discovery.picture.otherText": "La decisione",
   "discovery.picture.decided": "Deciso: è scritto nel documento.",
   "discovery.picture.openDocument": "Apri il documento",
   "discovery.picture.insight": "Lo deduce l’AI: nessuno l’ha detto",
@@ -99,7 +97,7 @@ export default {
   "discovery.picture.helloAll": "Ciao,",
   "discovery.picture.intro": "mi serve un aiuto per «{title}»:",
   "discovery.picture.thanks": "Grazie!",
-  "discovery.picture.askedNext": "Quando risponde, scrivi la risposta in una nota e aggiorna il quadro.",
+  "discovery.picture.askedNext": "Quando risponde, scrivi qui sotto che cosa ti ha detto.",
   "discovery.picture.documentEmpty":
     "Il documento si riempie da «Il quadro»: con le decisioni che salvi e con «Aggiungi al documento» in «Sappiamo già».",
 } satisfies Source;

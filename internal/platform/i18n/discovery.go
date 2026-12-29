@@ -2,6 +2,18 @@ package i18n
 
 func init() {
 	Register(map[string]Msg{
+		"discovery.talk.title":                  {It: "Risposte di {name} · {day}", En: "Answers from {name} · {day}"},
+		"discovery.talk.topic":                  {It: "Altre decisioni", En: "Other decisions"},
+		"discovery.talk.said":                   {It: "Parole sue: «{text}»", En: "In their words: “{text}”"},
+		"discovery.talk.who":                    {It: "(lo dice {name})", En: "(according to {name})"},
+		"discovery.talk.decide":                 {It: "Deciso. {about} {text}", En: "Decided. {about} {text}"},
+		"discovery.talk.answer":                 {It: "Risposta. {about} {text} {who}", En: "Answer. {about} {text} {who}"},
+		"discovery.talk.confirm":                {It: "Confermato. {about} {text}", En: "Confirmed. {about} {text}"},
+		"discovery.talk.reject":                 {It: "Non è vero. {about} {text}", En: "Not true. {about} {text}"},
+		"discovery.talk.unneeded":               {It: "Non serve più saperlo. {about} {text}", En: "No longer needed. {about} {text}"},
+		"discovery.talk.correct":                {It: "Corretto. Prima: «{about}» Adesso: {text}", En: "Corrected. Before: “{about}” Now: {text}"},
+		"discovery.talk.ask":                    {It: "Resta da chiedere. {text} {about}", En: "Still to ask. {text} {about}"},
+		"discovery.talk.note":                   {It: "Da sapere. {text}", En: "Good to know. {text}"},
 		"discovery.document.why":                {It: "Perché.", En: "Why."},
 		"discovery.document.asked":              {It: "Che cosa si chiede.", En: "What is asked for."},
 		"discovery.document.beyond":             {It: "Che cosa serve oltre a questo.", En: "What else is needed."},

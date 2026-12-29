@@ -48,6 +48,7 @@ type discoveryRequest struct {
 	Verdict    dsc.Verdict       `json:"verdict"`
 	Lookup     dsc.Lookup        `json:"lookup"`
 	Picture    pictureChoice     `json:"picture"`
+	Talk       talkChoice        `json:"talk"`
 	Reach      []string          `json:"reach"`
 	Link       reachLinkRequest  `json:"link"`
 	Intent     intentRequest     `json:"intent"`

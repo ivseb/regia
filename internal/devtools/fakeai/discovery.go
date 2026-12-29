@@ -297,6 +297,12 @@ func discoveryTidy(text string) Step {
 
 // discoveryAsk risponde con il primo testo che contiene una parola lunga della domanda.
 func discoveryAsk(text string) Step {
+	if step, ok := discoveryTalk(text); ok {
+		return step
+	}
+	if at := strings.Index(text, "\nChi scrive: "); at >= 0 {
+		text = text[:at] + text[strings.LastIndex(text, "\nDomanda: "):]
+	}
 	i := strings.LastIndex(text, "\nDomanda: ")
 	question, docs := strings.ToLower(text[i+len("\nDomanda: "):]), text[:i]
 	heads := askDocLine.FindAllStringSubmatchIndex(docs, -1)

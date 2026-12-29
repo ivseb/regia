@@ -1,9 +1,11 @@
 import { useP } from "./picture";
 import type { Entry, PictureGroup } from "./pictureItems";
+import { useTalkText } from "./useTalkText";
 
 /** Che cosa dire sotto il titolo di una riga: quante cose contiene o com'è finita. */
 function useNote() {
   const t = useP();
+  const tt = useTalkText();
   return (group: PictureGroup, x: Entry) => {
     const [first] = x.items;
     if (group === "known") return t("facts", { count: x.items.length });
@@ -11,7 +13,7 @@ function useNote() {
     if (!x.done) return group === "ask" ? t("questions", { count: x.items.length }) : "";
     if (first.mark === "asked") return group === "ask" ? t("waiting") : t("askedShort", { who: first.who ?? "" });
     if (group === "decide") return t("decidedShort");
-    if (group === "ask") return t("hide");
+    if (group === "ask") return first.mark === "done" ? tt("answeredShort") : t("hide");
     return t(first.mark === "dropped" ? "drop" : first.mark === "done" ? "used" : "keep");
   };
 }

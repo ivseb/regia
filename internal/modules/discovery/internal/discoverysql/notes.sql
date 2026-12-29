@@ -39,3 +39,8 @@ insert into discovery_notes(discovery_id,id,version,author_id,kind,content)value
 
 -- name: ApplicationCapabilityRef :one
 select c.id::text from elements c join ext_capability x on x.element_id=c.id join relations r on r.target_id=c.id and r.tenant_id=c.tenant_id join relation_types rt on rt.id=r.type_id and rt.tenant_id=c.tenant_id where r.source_id=sqlc.arg(application)::uuid and c.title=sqlc.arg(capability) and rt.ea_category='capability' and not rt.archived and c.deleted_at is null and not c.is_draft order by c.id limit 1;
+
+-- name: OwnNote :one
+select s.id::text as id, s.version, s.body from (select distinct on(id) id, version, title, kind, body, private, author_id from discovery_sources
+ where discovery_id=sqlc.arg(discovery_id)::uuid order by id, version desc) s
+where s.title=sqlc.arg(title) and s.kind='note' and not s.private and s.author_id=app_member() order by s.version desc limit 1;

@@ -4,7 +4,9 @@ import { ErrorNote } from "../../components/ui";
 import { fmtRelative } from "../../i18n/format";
 import { useA } from "./assistant";
 import type { Desk } from "./model";
+import { hasPicture } from "./picture";
 import { quickQuestions } from "./QuickAsk";
+import { useTalkText } from "./useTalkText";
 
 export type Scope = { own_notes: boolean; company: boolean };
 
@@ -27,6 +29,7 @@ export function GuideStart({
   open: (chat: string) => void;
 }) {
   const t = useA();
+  const tt = useTalkText();
   const chats = useQuery({
     queryKey: ["discovery", d.tenant, d.member, d.view.space.id, "chats"],
     queryFn: ({ signal }) => discoveryAssistantApi.chats(d.view.space.id, signal),
@@ -35,10 +38,12 @@ export function GuideStart({
   });
   const list = chats.data?.items ?? [];
   const own = d.view.sources.some((s) => s.private && s.mine);
-  const examples = quickQuestions.map((k) => t(`chat.example.${k}`));
+  const start = d.edit && hasPicture(d) ? [tt("start")] : [];
+  const examples = [...start, ...quickQuestions.map((k) => t(`chat.example.${k}`))];
   return (
     <>
       <p>{t("chat.what")}</p>
+      {d.edit && <p>{tt("what")}</p>}
       <div className="ds-stack dn-tight">
         {examples.map((x) => (
           <button key={x} type="button" className="ds-link ds-fit" onClick={() => fill(x)}>

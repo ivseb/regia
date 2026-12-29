@@ -327,7 +327,22 @@
           "item": {
             "type": "string"
           },
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "open": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "own_notes": {
+            "type": "boolean"
+          },
+          "reply": {
             "type": "boolean"
           },
           "tenant": {
@@ -343,7 +358,10 @@
           "company",
           "consent",
           "item",
+          "items",
+          "open",
           "own_notes",
+          "reply",
           "tenant",
           "text"
         ],

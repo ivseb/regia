@@ -29,6 +29,11 @@ type assistRequest struct {
 	OwnNotes bool   `json:"own_notes"`
 	Company  bool   `json:"company"`
 	Item     string `json:"item"`
+	// Items sono le voci di cui la persona ha scelto di parlare, Open quelle che ha davanti sullo schermo; Reply dice che
+	// il testo è la sua risposta a quelle voci.
+	Items []string `json:"items"`
+	Open  []string `json:"open"`
+	Reply bool     `json:"reply"`
 }
 
 const (
@@ -149,6 +154,7 @@ func (a *assistRun) ask() (askResponse, error) {
 	in := dai.AskInput{Question: question}
 	var docs askDocs
 	var chat dsc.Chat
+	var book *talkBook
 	err := a.s.discoveryTx(a.e, true, func(tx pgx.Tx) error {
 		h, err := a.open(tx, false)
 		if err != nil {
@@ -168,9 +174,16 @@ func (a *assistRun) ask() (askResponse, error) {
 			return engine.ErrForbidden
 		}
 		for _, x := range past[max(0, len(past)-historyTurns):] {
-			in.History = append(in.History, dai.Turn{Question: x.Question, Answer: x.Answer.Text})
+			in.History = append(in.History, dai.Turn{Question: x.Question, Answer: saidBefore(x)})
 		}
-		docs, in.Page, err = a.gather(tx, h)
+		// Chi legge soltanto fa domande; chi può modificare ragiona sulle voci e ne può uscire una bozza.
+		if h.Access != "read" {
+			if book, err = a.talk(tx, past); err != nil {
+				return err
+			}
+			in.Talk = &book.talk
+		}
+		docs, in.Page, err = a.gather(tx, h, book != nil)
 		return err
 	})
 	if err != nil {
@@ -179,6 +192,9 @@ func (a *assistRun) ask() (askResponse, error) {
 	in.Docs = docs.docs
 	found, failure := a.s.discoveryAI().Ask(a.e.ctx, a.run, in)
 	answer := dsc.ChatAnswer{Text: found.Text, Found: found.Found, Cites: docs.cited(found.Cites), Read: docs.read, Skipped: docs.skipped, Next: found.Next, Cost: a.run.Cost}
+	if book != nil {
+		book.result(found, &answer)
+	}
 	var out askResponse
 	err = a.close("ask", len(docs.docs), failure, func(tx pgx.Tx) error {
 		if err := stillReadable(tx, a.e, a.id, answer.Cites); err != nil {
@@ -196,8 +212,25 @@ func (a *assistRun) ask() (askResponse, error) {
 	return out, err
 }
 
+// talk prepara le voci di cui si può ragionare e la bozza rimasta in sospeso.
+func (a *assistRun) talk(tx pgx.Tx, past []dsc.Exchange) (*talkBook, error) {
+	picture, err := dsc.LoadPicture(a.e.ctx, tx, a.id)
+	if err != nil {
+		return nil, err
+	}
+	notebook, err := dsc.LoadNotebook(a.e.ctx, tx, a.id)
+	if err != nil {
+		return nil, err
+	}
+	book := newTalkBook(picture, notebook.Decisions, a.e.p.DisplayName)
+	book.talk.Focus, book.talk.Open, book.talk.Draft = book.codesOf(a.in.Items), book.codesOf(a.in.Open), book.draftOf(past)
+	book.talk.Reply = a.in.Reply && len(book.talk.Focus) > 0
+	return book, nil
+}
+
 // gather sceglie che cosa far leggere: il quaderno, le fonti e, se la conversazione lo prevede, ciò che Regia sa.
-func (a *assistRun) gather(tx pgx.Tx, h discoveryHead) (docs askDocs, page string, err error) {
+// Con talking le voci del quadro arrivano già a parte.
+func (a *assistRun) gather(tx pgx.Tx, h discoveryHead, talking bool) (docs askDocs, page string, err error) {
 	book, err := dsc.LoadNotebook(a.e.ctx, tx, a.id)
 	if err != nil {
 		return docs, "", err
@@ -209,11 +242,13 @@ func (a *assistRun) gather(tx pgx.Tx, h discoveryHead) (docs askDocs, page strin
 	if a.in.Item != "" {
 		page = pageTitle(book, sources, a.in.Item)
 	}
-	picture, err := dsc.LoadPicture(a.e.ctx, tx, a.id)
-	if err != nil {
-		return docs, "", err
+	if !talking {
+		picture, err := dsc.LoadPicture(a.e.ctx, tx, a.id)
+		if err != nil {
+			return docs, "", err
+		}
+		docs.addPicture(picture, i18n.T(i18n.Lang(a.e.ctx), "discovery.picture.name"))
 	}
-	docs.addPicture(picture, i18n.T(i18n.Lang(a.e.ctx), "discovery.picture.name"))
 	docs.addNotebook(book)
 	docs.addSources(sources, a.in.Item, dsc.Topics(a.in.Text))
 	if a.in.Company {

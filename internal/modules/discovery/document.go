@@ -63,9 +63,10 @@ func validCites(refs []string) bool {
 	return len(refs) <= maxCites && !slices.ContainsFunc(refs, func(r string) bool { return !citeRef.MatchString(r) })
 }
 
-// Valid controlla una scelta: da due a sei alternative, e quella scelta deve essere fra loro.
+// Valid controlla una scelta: da due a sei alternative, e quella scelta deve essere fra loro. Una decisione presa
+// parlando può averne una sola.
 func (d Decision) Valid() bool {
-	if !Valid(d.Question, 240) || len(d.Options) < 2 || len(d.Options) > 6 || d.Chosen != nil && (*d.Chosen < 0 || *d.Chosen >= len(d.Options)) {
+	if !Valid(d.Question, 240) || len(d.Options) < 2 && d.Rev == 0 || len(d.Options) == 0 || len(d.Options) > 6 || d.Chosen != nil && (*d.Chosen < 0 || *d.Chosen >= len(d.Options)) {
 		return false
 	}
 	return !slices.ContainsFunc(d.Options, func(o Option) bool { return !Valid(o.Text, 600) || !within(o.Who, 240) || !validCites(o.Cites) })

@@ -17,3 +17,8 @@ select sqlc.arg(discovery_id)::uuid, t.id, coalesce((select max(seq) from discov
 
 -- name: DeleteChat :execrows
 delete from discovery_chats where discovery_id=sqlc.arg(discovery_id)::uuid and id=sqlc.arg(id)::uuid;
+
+-- name: CloseDraft :execrows
+update discovery_messages m set answer=m.answer||jsonb_build_object('closed',true,'saved',sqlc.arg(saved)::jsonb)
+where m.discovery_id=sqlc.arg(discovery_id)::uuid and m.chat_id=sqlc.arg(chat_id)::uuid and m.seq=sqlc.arg(seq)::int and not coalesce((m.answer->>'closed')::boolean,false)
+and m.seq=(select max(x.seq) from discovery_messages x where x.discovery_id=m.discovery_id and x.chat_id=m.chat_id);

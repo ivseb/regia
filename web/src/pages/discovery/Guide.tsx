@@ -1,53 +1,17 @@
-import { useEffect, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { discoveryAssistantApi, type Chat, type Exchange } from "../../api/discoveryAssistantApi";
+import { useEffect, useRef, useState, type RefObject } from "react";
+import type { Asked } from "../../api/discoveryAssistantApi";
 import { AiMark } from "../../components/AiMark";
 import { ErrorNote, Loading, useSingleSubmission } from "../../components/ui";
-import { readDraft, writeDraft } from "../../lib/formDraft";
 import { canLookInCode, useA, useAiConsent } from "./assistant";
 import { ConfirmButton } from "./ConfirmButton";
 import { GuideAnswer } from "./GuideAnswer";
+import { GuidePoints } from "./GuidePoints";
 import { GuideStart, type Scope } from "./GuideStart";
 import { LookupForm } from "./LookupForm";
 import { send, type Desk } from "./model";
-
-type Asked = { chat: Chat; exchange: Exchange };
-type Talk = { chat: Chat; exchanges: Exchange[] };
-
-/** La conversazione aperta resta nella sessione del browser, così si ritrova cambiando pagina. */
-function useTalk(d: Desk) {
-  const cache = useQueryClient();
-  const root = ["discovery", d.tenant, d.member, d.view.space.id];
-  const draft = ["discovery", d.member, d.view.space.id, "chat"].join(":");
-  const [id, setId] = useState(() => readDraft<string>(draft) ?? "");
-  const open = (chat: string) => {
-    writeDraft(draft, chat || null);
-    setId(chat);
-  };
-  const key = (chat: string) => [...root, "chat", chat];
-  const talk = useQuery({
-    queryKey: key(id),
-    enabled: !!id,
-    queryFn: ({ signal }) => discoveryAssistantApi.chat(d.view.space.id, id, signal),
-    retry: false,
-  });
-  const keep = (r: Asked) => {
-    cache.setQueryData<Talk>(key(r.chat.id), (old) => ({
-      chat: r.chat,
-      exchanges: [...(old?.exchanges ?? []), r.exchange],
-    }));
-    open(r.chat.id);
-    void cache.invalidateQueries({ queryKey: [...root, "chats"] });
-  };
-  const remove = useSingleSubmission({
-    mutationFn: () => discoveryAssistantApi.deleteChat(d.view.space.id, id),
-    onSuccess: () => {
-      open("");
-      void cache.invalidateQueries({ queryKey: [...root, "chats"] });
-    },
-  });
-  return { id, open, talk, keep, remove };
-}
+import { useTalkText } from "./useTalkText";
+import { TalkDraft } from "./TalkDraft";
+import { useGuideTalk } from "./useGuideTalk";
 
 /** La chat di una Discovery: risponde con il materiale raccolto e fa vedere dove l'ha letto. */
 export function Guide({
@@ -55,6 +19,9 @@ export function Guide({
   item,
   question,
   taken,
+  points,
+  setPoints,
+  front,
   note,
   close,
 }: {
@@ -62,12 +29,17 @@ export function Guide({
   /** La domanda scelta nella pagina, da trovare già scritta. */
   question: string;
   taken: () => void;
+  /** Le voci di cui la persona ha scelto di parlare, e quelle che ha davanti sullo schermo. */
+  points: string[];
+  setPoints: (ids: string[]) => void;
+  front: RefObject<string[]>;
   item?: string;
   note: (text: string) => void;
   close: () => void;
 }) {
   const t = useA();
-  const { id, open, talk, keep, remove } = useTalk(d);
+  const tt = useTalkText();
+  const { id, open, talk, keep, settle, remove } = useGuideTalk(d);
   const [text, write] = useState("");
   const [scope, setScope] = useState<Scope>({ own_notes: false, company: false });
   // Chi ha già detto che i testi possono andare al servizio AI non deve ripeterlo qui.
@@ -82,7 +54,12 @@ export function Guide({
     mutationFn: (question: string) => {
       abort.current = new AbortController();
       const start = id ? { chat: id } : { ...scope, consent };
-      return send<Asked>(d, { action: "ask", text: question, item, ...start }, true, abort.current.signal);
+      return send<Asked>(
+        d,
+        { action: "ask", text: question, item, items: points, open: front.current, ...start },
+        true,
+        abort.current.signal,
+      );
     },
     onSuccess: (r: Asked) => {
       keep(r);
@@ -110,12 +87,14 @@ export function Guide({
   // Una domanda pronta parte da sola quando il consenso c'è già.
   const quick = (value: string) => {
     fill(value);
-    if (consent) ask.mutate(value);
+    if (id || consent) ask.mutate(value);
   };
   const save = (value: string) => {
     close();
     note(value);
   };
+  const draft = last && !last.answer.closed ? (last.answer.draft ?? []) : [];
+  const ready = !!text.trim() && !ask.isPending && (id ? !!talk.data : consent);
   const stopped = ask.error instanceof DOMException && ask.error.name === "AbortError";
   return (
     <div className="ds ds-guide" data-testid="discovery-chat">
@@ -128,7 +107,19 @@ export function Guide({
         )}
       </div>
       {!id && (
-        <GuideStart d={d} scope={scope} change={setScope} consent={consent} allow={allow} fill={quick} open={open} />
+        <GuideStart
+          d={d}
+          scope={scope}
+          change={setScope}
+          consent={consent}
+          allow={(v) => {
+            allow(v);
+            // Vale per tutta la Discovery: chi ha detto di sì qui non se lo sente chiedere di nuovo sulle voci.
+            if (v) agreed.give();
+          }}
+          fill={quick}
+          open={open}
+        />
       )}
       {id && talk.isPending && <Loading />}
       {id && <ErrorNote error={talk.error} />}
@@ -153,13 +144,29 @@ export function Guide({
         )}
         <div ref={end} />
       </div>
-      {!ask.isPending && !!last?.answer.next.length && (
+      {!ask.isPending && !!last && !!draft.length && (
+        <TalkDraft
+          key={last.seq}
+          d={d}
+          draft={draft}
+          from={{ chat: id, seq: last.seq }}
+          saved={(saved) => settle({ closed: true, saved })}
+          dropped={() => settle({ closed: true, saved: [] })}
+          again={() => box.current?.focus()}
+        />
+      )}
+      {!ask.isPending && !!last && (
         <div className="ds-stack dn-tight">
           {last.answer.next.map((x) => (
             <button key={x} type="button" className="ds-link ds-fit" onClick={() => fill(x)}>
               {x}
             </button>
           ))}
+          {d.edit && !draft.length && !last.answer.closed && (
+            <button type="button" className="ds-link ds-fit" onClick={() => quick(tt("sumText"))}>
+              {tt("sum")}
+            </button>
+          )}
         </div>
       )}
       {!stopped && <ErrorNote error={ask.error} />}
@@ -167,11 +174,12 @@ export function Guide({
         className="ds-stack"
         onSubmit={(ev) => {
           ev.preventDefault();
-          if (text.trim() && (id || consent)) ask.mutate(text.trim());
+          if (ready) ask.mutate(text.trim());
         }}
       >
+        {d.edit && <GuidePoints d={d} value={points} change={setPoints} />}
         <label>
-          {t("chat.question")}
+          {d.edit ? tt("question") : t("chat.question")}
           <textarea
             className="field"
             rows={3}
@@ -180,12 +188,14 @@ export function Guide({
             maxLength={2000}
             disabled={ask.isPending}
             onChange={(ev) => write(ev.target.value)}
+            onKeyDown={(ev) => {
+              if (ev.key !== "Enter" || ev.shiftKey || ev.nativeEvent.isComposing) return;
+              ev.preventDefault();
+              ev.currentTarget.form?.requestSubmit();
+            }}
           />
         </label>
-        <button
-          className="btn btn-primary ds-fit"
-          disabled={ask.isPending || !text.trim() || (!id && !consent) || (!!id && !talk.data)}
-        >
+        <button className="btn btn-primary ds-fit" disabled={!ready}>
           {t("chat.send")}
         </button>
       </form>

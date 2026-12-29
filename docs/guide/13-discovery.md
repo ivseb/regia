@@ -34,8 +34,10 @@ In cima tre righe dicono **Il problema**, che cosa **Si chiede** e **Che cosa bl
 
 1. **Da decidere**: le cose su cui il materiale dice versioni diverse. Scegli quella giusta e premi **Salva la decisione**: finisce nel documento.
 2. **Da confermare**: ciò che nessuno ha detto ma che gli indizi fanno capire. Ad esempio, un ponte fra due sistemi che serve e che nessuno ha nominato. Ogni voce dice che cosa serve o che cosa manca, com’è oggi e che cosa cambia se è vero. Se lo sai già, premi **È giusto** oppure **Non è così**. Se la risposta la sa un’altra persona, il primo pulsante è **Chiedi a…** con il suo nome: Regia prepara il messaggio, tu lo ritocchi e lo mandi. Sotto trovi gli indizi e che cosa la smentirebbe. Una deduzione scartata non torna; una confermata passa in **Sappiamo già** e tiene le sue parole. Se testi arrivati dopo la cambiano, torna qui con la versione nuova sotto: scegli quale frase resta nel quadro, con **Tieni la frase nuova** o **Tieni la frase di prima**. È solo una scelta di parole: non approva niente e non cambia stime o date.
-3. **Da chiedere**: le domande senza risposta, raccolte per persona. Per ognuna c’è un messaggio solo già scritto: lo ritocchi, premi **Copia e segna come chiesto** e lo incolli in una mail o in chat. Con **Non serve** togli una domanda. Quando arriva la risposta scrivila in una nota e aggiorna il quadro.
+3. **Da chiedere**: le domande senza risposta, raccolte per persona. Per ognuna c’è un messaggio solo già scritto: lo ritocchi, premi **Copia e segna come chiesto** e lo incolli in una mail o in chat. Con **Non serve** togli una domanda. Se la risposta la sai già, o quando arriva, premi **Ho la risposta** e scrivila lì: la domanda passa fra le **Fatte**, con la risposta e il nome di chi l’ha scritta.
 4. **Sappiamo già**: i fatti, per argomento. Con **Correggi** scrivi il testo giusto; con **Aggiungi al documento** porti l’argomento nel documento.
+
+**Rispondi con parole tue.** Sotto ogni voce c’è una casella: scrivi come parli, anche se la tua risposta tocca più punti. Ad esempio, «la parte comune la facciamo una volta sola, così ricaviamo i soldi per il servizio che manca; quanto risparmiamo lo chiediamo a Fabio». Premi **Fammi vedere**: Regia mostra che cosa ha capito, una modifica per riga. Togli quelle che non vuoi, ritocca le parole e premi **Conferma e salva**. Finché non confermi non cambia niente. Ciò che hai scritto resta anche fra il materiale, nella nota **Risposte di…** con il tuo nome. Con l’AI spenta la risposta si salva così com’è.
 
 Se non sai decidere o confermare, premi **Non lo so, lo chiedo** o **Chiedi a…**: Regia prepara il messaggio e la segna fra le piste in attesa.
 
@@ -153,11 +155,13 @@ Servono almeno un'applicazione con il codice collegato e i collegamenti in Archi
 
 **Chiedi**, in alto, apre una conversazione. Risponde usando solo il vostro materiale e mostra le frasi in cui ha letto. Se nel materiale la risposta non c’è, lo dice.
 
+La conversazione conosce anche il quadro: che cosa è da decidere, da confermare e da chiedere. Puoi parlarle come a un collega. Ad esempio, «che facciamo per le foto senza rete?»: capisce di quale punto si tratta, lo scrive sopra la risposta e ne ragiona con te. Per partire da un punto preciso premi **Parliamone** nella sua scheda, oppure **Scegli un punto** nella conversazione. Quando dici che cosa avete deciso, o premi **Tiriamo le somme**, prepara le modifiche al quadro e le salvi tu. Chi può solo leggere fa domande ma non cambia niente.
+
 - Puoi aggiungere le tue note personali, oppure ciò che Regia sa di applicazioni, documentazione e progetti, nei limiti di quello che puoi vedere. Lo scegli all’inizio della conversazione.
 - Con **Usa questa risposta** ne fai una nota, un’ipotesi o una frase di quello che si sa.
 - Le conversazioni restano salvate, le vedi solo tu e puoi eliminarle.
 
-Anche **Chiedi all’assistente**, nel menu, conosce le tue Discovery. Ad esempio, «Che cosa sappiamo dell’app per i clienti?». Risponde da quelle a cui partecipi, con il collegamento per aprirle; a chi amministra risponde da tutte. Agli altri non dice nemmeno che esistono.
+Anche **Chiedi all’assistente**, nel menu, conosce le tue Discovery. Ad esempio, «Che cosa sappiamo dell’app per i clienti?». Risponde da quelle a cui partecipi, con il collegamento per aprirle; a chi amministra risponde da tutte. Agli altri non dice nemmeno che esistono. Lì puoi anche scegliere una o più richieste, progetti o applicazioni e ragionarci insieme ([Intelligenza artificiale](../ai.md#parlare-di-elementi-scelti)).
 
 ### Quanto si spende
 

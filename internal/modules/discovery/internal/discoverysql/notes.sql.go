@@ -239,6 +239,30 @@ func (q *Queries) LatestSources(ctx context.Context, discoveryID string) ([]Late
 	return items, nil
 }
 
+const ownNote = `-- name: OwnNote :one
+select s.id::text as id, s.version, s.body from (select distinct on(id) id, version, title, kind, body, private, author_id from discovery_sources
+ where discovery_id=$1::uuid order by id, version desc) s
+where s.title=$2 and s.kind='note' and not s.private and s.author_id=app_member() order by s.version desc limit 1
+`
+
+type OwnNoteParams struct {
+	DiscoveryID *string
+	Title       *string
+}
+
+type OwnNoteRow struct {
+	ID      string
+	Version int32
+	Body    string
+}
+
+func (q *Queries) OwnNote(ctx context.Context, arg OwnNoteParams) (OwnNoteRow, error) {
+	row := q.db.QueryRow(ctx, ownNote, arg.DiscoveryID, arg.Title)
+	var i OwnNoteRow
+	err := row.Scan(&i.ID, &i.Version, &i.Body)
+	return i, err
+}
+
 const publicSourceExists = `-- name: PublicSourceExists :one
 select exists(select from discovery_sources where discovery_id=$1::uuid and not private and id::text||':'||version::text=$2::text)
 `

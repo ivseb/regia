@@ -24,6 +24,8 @@ type AskInput struct {
 	Goal, Page, Question string
 	History              []Turn
 	Docs                 []Doc
+	// Talk c'è se chi chiede può modificare: la risposta può allora proporre delle modifiche.
+	Talk *Talk
 }
 
 // Cite indica un testo per numero, a partire da 1, con il passaggio esatto.
@@ -38,6 +40,9 @@ type Answer struct {
 	Found bool     `json:"found"`
 	Cites []Cite   `json:"cites"`
 	Next  []string `json:"next"`
+	// About e Draft ci sono solo se si sta ragionando: le voci di cui si parla e le modifiche da confermare.
+	About []string     `json:"about"`
+	Draft []TalkChange `json:"draft"`
 }
 
 // AskMarker apre le istruzioni della conversazione.
@@ -62,6 +67,11 @@ func (a *Assistant) Ask(ctx context.Context, run *Run, in AskInput) (Answer, err
 	for i, d := range in.Docs {
 		fmt.Fprintf(&b, "\n[%d] %s\n%s\n", i+1, d.Label, d.Body)
 	}
+	rules := askRules
+	if in.Talk != nil {
+		rules = talkRules
+		addTalk(&b, in.Talk)
+	}
 	if len(in.History) > 0 {
 		b.WriteString("\nPrima di questa domanda:\n")
 		for _, t := range in.History {
@@ -71,13 +81,19 @@ func (a *Assistant) Ask(ctx context.Context, run *Run, in AskInput) (Answer, err
 	if in.Page != "" {
 		b.WriteString("\nChi chiede sta guardando: " + in.Page + "\n")
 	}
+	if in.Talk != nil {
+		addTalkNow(&b, in.Talk)
+	}
 	b.WriteString("\nDomanda: " + in.Question)
 	var out Answer
-	if err := a.object(ctx, run, prompt{feature: ai.FeatureDiscovery, system: askRules, text: b.String(), maxTokens: 3000}, &out); err != nil {
+	if err := a.object(ctx, run, prompt{feature: ai.FeatureDiscovery, system: rules, text: b.String(), maxTokens: 6000, brief: in.Talk != nil}, &out); err != nil {
 		return out, err
 	}
 	out.Text = clip.Runes(strings.TrimSpace(out.Text), 8000)
-	if out.Text == "" {
+	if in.Talk != nil {
+		cleanTalk(&out, in.Talk)
+	}
+	if out.Text == "" && len(out.Draft) == 0 {
 		return out, ErrAnswer
 	}
 	out.Cites = exactCites(out, in.Docs)

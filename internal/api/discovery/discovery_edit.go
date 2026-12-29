@@ -95,6 +95,10 @@ func (s *Server) discoveryReadOnlyAction(tx pgx.Tx, e *discoveryEnv, h discovery
 		err := dsc.MarkRead(ctx, tx, id, h.Rev)
 		return map[string]bool{"ok": err == nil}, true, err
 	}
+	if in.Action == "talk_drop" {
+		err := dropDraft(tx, e, id, in.Talk)
+		return map[string]bool{"ok": err == nil}, true, err
+	}
 	if in.Action == "context" {
 		res, err = s.discoveryContext(tx, e, h, in)
 		return res, true, err

@@ -57,7 +57,7 @@ export function pictureEntries(items: PictureItem[]): Record<PictureGroup, Entry
         gaps.filter((x) => x.mark === "asked"),
         true,
       ),
-      ...gaps.filter((x) => x.mark === "dropped").map((x) => entry(x.id, x.text, [x], true)),
+      ...gaps.filter((x) => x.mark === "done" || x.mark === "dropped").map((x) => entry(x.id, x.text, [x], true)),
     ],
     known: gathered(known, (x) => x.area).map(([area, list]) => entry("area:" + area, area, list)),
   };

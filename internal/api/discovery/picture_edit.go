@@ -34,6 +34,10 @@ func (s *Server) editPicture(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *di
 		saved, err = askPicture(tx, e, h.ID, in.Consent)
 		return true, saved, err
 	}
+	if in.Action == "talk" {
+		saved, err = editTalk(tx, e, h.ID, in, result)
+		return true, saved, err
+	}
 	act := map[string]func(pgx.Tx, *discoveryEnv, string, []dsc.PictureItem, pictureChoice) error{
 		"picture_mark": markPicture, "picture_decide": decidePicture, "picture_ask": askAboutPicture, "picture_use": usePicture,
 	}[in.Action]
@@ -119,9 +123,13 @@ func markPicture(tx pgx.Tx, e *discoveryEnv, id string, items []dsc.PictureItem,
 	return dsc.SetPictureMark(e.ctx, tx, id, c.Mark, x)
 }
 
-// decidePicture scrive nel documento la scelta su un disaccordo, con tutte le posizioni e le loro fonti.
+// decidePicture scrive nel documento la scelta su un disaccordo: una delle posizioni o un testo scritto a mano.
 func decidePicture(tx pgx.Tx, e *discoveryEnv, id string, items []dsc.PictureItem, c pictureChoice) error {
-	x := items[0]
+	return decideItem(tx, e, id, items[0], c.Side, c.Text, []string{})
+}
+
+// decideItem salva la scelta con tutte le posizioni e le loro fonti; cites sono quelle di una scelta scritta a mano.
+func decideItem(tx pgx.Tx, e *discoveryEnv, id string, x dsc.PictureItem, side *int, text string, cites []string) error {
 	if x.Kind != "conflict" || x.Mark == "done" {
 		return engine.ErrConflict
 	}
@@ -129,12 +137,14 @@ func decidePicture(tx pgx.Tx, e *discoveryEnv, id string, items []dsc.PictureIte
 	for _, p := range x.Parts[:min(len(x.Parts), 5)] {
 		d.Options = append(d.Options, dsc.Option{Text: p.Text, Who: p.Who, Cites: citesOf(p.Cites)})
 	}
-	chosen := len(d.Options)
+	chosen := slices.IndexFunc(d.Options, func(o dsc.Option) bool { return side == nil && strings.EqualFold(o.Text, text) })
 	switch {
-	case c.Side != nil && *c.Side >= 0 && *c.Side < len(d.Options):
-		chosen = *c.Side
-	case c.Side == nil && dsc.Valid(c.Text, 600):
-		d.Options = append(d.Options, dsc.Option{Text: c.Text, Cites: []string{}})
+	case chosen >= 0:
+	case side != nil && *side >= 0 && *side < len(d.Options):
+		chosen = *side
+	case side == nil && dsc.Valid(text, 600):
+		chosen = len(d.Options)
+		d.Options = append(d.Options, dsc.Option{Text: text, Cites: cites})
 	default:
 		return engine.InvalidValue("side", "Scegli una posizione o scrivi la decisione.")
 	}
@@ -143,17 +153,8 @@ func decidePicture(tx pgx.Tx, e *discoveryEnv, id string, items []dsc.PictureIte
 		return err
 	}
 	d.TopicID = topic.ID
-	// Una scelta nasce aperta e poi si chiude: così il registro dice chi l'ha presa e quando.
-	for _, step := range []*int{nil, &chosen} {
-		d.Chosen = step
-		ok, err := saveDecision(tx, e, id, &d)
-		if err == nil && !ok {
-			err = engine.ErrConflict
-		}
-		if err != nil {
-			return err
-		}
-		d.Rev++
+	if err := closeDecision(d, chosen, func(d *dsc.Decision) (bool, error) { return saveDecision(tx, e, id, d) }); err != nil {
+		return err
 	}
 	return dsc.SetPictureMark(e.ctx, tx, id, "done", x)
 }

@@ -6,12 +6,19 @@
           "conversation_id": {
             "type": "string"
           },
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "question": {
             "type": "string"
           }
         },
         "required": [
           "conversation_id",
+          "items",
           "question"
         ],
         "type": "object"

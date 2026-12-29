@@ -199,7 +199,7 @@ func (r *pictureRun) gather(tx pgx.Tx) error {
 	for _, x := range before.Items {
 		// Chi riscrive dagli stessi testi non è contento di come è scritto: il modello ricopierebbe le frasi di prima anche
 		// quando gli si chiede di no, quindi riceve solo le voci su cui una persona ha già detto qualcosa.
-		if r.again && x.Mark == "" {
+		if r.again && x.Mark == "" && x.By == "" {
 			continue
 		}
 		r.in.Before = append(r.in.Before, dai.PictureBefore{ID: x.ID, Kind: x.Kind, Text: x.Text, Settled: settledMark(x)})
@@ -209,10 +209,10 @@ func (r *pictureRun) gather(tx pgx.Tx) error {
 	return err
 }
 
-// settledMark: un fatto portato nel documento resta anche nel quadro; un disaccordo deciso no. Una domanda fatta a
-// qualcuno resta finché il materiale non porta la risposta.
+// settledMark: un fatto portato nel documento resta anche nel quadro; un disaccordo deciso e una domanda che
+// ha avuto risposta no. Una domanda ancora senza risposta resta finché il materiale non la porta.
 func settledMark(x dsc.PictureItem) bool {
-	return x.Mark == "dropped" || x.Mark == "done" && x.Kind == "conflict"
+	return x.Mark == "dropped" || x.Mark == "done" && (x.Kind == "conflict" || x.Kind == "gap")
 }
 
 // pickedTexts sono i testi scelti per il modello: refs le fonti nello stesso ordine, skipped quelle rimaste fuori.

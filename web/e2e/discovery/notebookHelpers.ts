@@ -52,3 +52,9 @@ export async function turnOnAi(page: Page, slug: string) {
   });
   await login(page, "dm", slug);
 }
+
+export async function turnOffAi(page: Page, slug: string) {
+  await login(page, "admin", slug);
+  await call(page.request, "PUT", "/api/v1/ai/settings", { enabled: false });
+  await login(page, "dm", slug);
+}

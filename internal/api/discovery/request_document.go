@@ -260,6 +260,10 @@ func documentFacts(p dsc.Picture, decisions []dsc.Decision) (out []dai.DocumentF
 			}
 			add(label, x.Text+" "+x.Why, cites)
 		case "gap":
+			if x.Answer != "" {
+				add("si sa · chiesto: "+x.Text, x.Answer, cites)
+				break
+			}
 			text := x.Text
 			if x.Who != "" {
 				text += " (da chiedere a " + x.Who + ")"

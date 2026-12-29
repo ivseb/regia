@@ -3,12 +3,26 @@ import type { PictureItem } from "../../api/discoveryAssistantApi";
 import type { Desk } from "./model";
 import { useSaveEntry } from "./notebook";
 import { pictureChange, useMessage, useP } from "./picture";
+import { OwnWords } from "./OwnWords";
 import { PictureAsked } from "./PictureAsk";
 import type { Close } from "./PictureBoard";
 import { PictureCites } from "./PictureCites";
 import type { Entry } from "./pictureItems";
 import { questionOf, toggleQuestion } from "./pictureMessage";
 import { SaveError } from "./SaveError";
+import { talkChange } from "./talk";
+import { useTalkText } from "./useTalkText";
+
+/** Chi conosce già la risposta la scrive qui, senza mandare la domanda a nessuno. */
+function Know({ item, open, set }: { item: PictureItem; open: boolean; set: (open: boolean) => void }) {
+  const t = useTalkText();
+  if (open) return null;
+  return (
+    <button type="button" className="ds-link" aria-label={t("know") + ": " + item.text} onClick={() => set(true)}>
+      {t("know")}
+    </button>
+  );
+}
 
 /** Una domanda del messaggio: si può lasciare fuori per ora, o dire che non serve. */
 function Question({
@@ -17,15 +31,19 @@ function Question({
   on,
   toggle,
   dropped,
+  saved,
 }: {
   d: Desk;
   item: PictureItem;
   on: boolean;
   toggle: (on: boolean) => void;
   dropped: () => void;
+  saved: (said: string) => void;
 }) {
   const t = useP();
+  const tt = useTalkText();
   const save = useSaveEntry(d, dropped);
+  const [knowing, know] = useState(false);
   return (
     <li className="ds-stack dn-tight" data-testid="picture-gap">
       <label className="ds-check">
@@ -37,6 +55,7 @@ function Question({
       </label>
       <div className="ds-flex dn-under">
         <PictureCites d={d} cites={item.cites} />
+        <Know item={item} open={knowing} set={know} />
         <button
           type="button"
           className="ds-link"
@@ -47,6 +66,8 @@ function Question({
           {t("hide")}
         </button>
       </div>
+      {item.by && <small className="dn-under">{tt("by", { name: item.by })}</small>}
+      {knowing && <OwnWords d={d} item={item} saved={saved} cancel={() => know(false)} />}
       <SaveError error={save.error} />
     </li>
   );
@@ -106,6 +127,7 @@ function Message({ d, entry, close }: { d: Desk; entry: Entry; close: Close }) {
             on={!off.includes(x.id)}
             toggle={(on) => toggle(x, on)}
             dropped={() => (entry.items.length > 1 ? toggle(x, false) : close())}
+            saved={close}
           />
         ))}
       </ul>
@@ -114,9 +136,10 @@ function Message({ d, entry, close }: { d: Desk; entry: Entry; close: Close }) {
 }
 
 /** Le domande già mandate o messe da parte, o tutte quando chi guarda può solo leggere. */
-function Listed({ d, entry }: { d: Desk; entry: Entry }) {
+function Listed({ d, entry, close }: { d: Desk; entry: Entry; close: Close }) {
   const t = useP();
   const save = useSaveEntry(d);
+  const [knowing, know] = useState("");
   const [first] = entry.items;
   return (
     <>
@@ -126,6 +149,8 @@ function Listed({ d, entry }: { d: Desk; entry: Entry }) {
           <li key={x.id} data-testid="picture-gap">
             {questionOf(x)}
             <PictureCites d={d} cites={x.cites} />
+            {d.edit && x.mark === "asked" && <Know item={x} open={knowing === x.id} set={() => know(x.id)} />}
+            {knowing === x.id && <OwnWords d={d} item={x} saved={close} cancel={() => know("")} />}
           </li>
         ))}
       </ul>
@@ -134,7 +159,14 @@ function Listed({ d, entry }: { d: Desk; entry: Entry }) {
           type="button"
           className="ds-link ds-fit"
           disabled={save.busy}
-          onClick={() => save.mutate(pictureChange("mark", { items: [first.id], mark: "" }))}
+          onClick={() =>
+            // Una domanda scritta da una persona esiste solo nel suo segno: toglierlo la farebbe sparire.
+            save.mutate(
+              first.by
+                ? talkChange([{ do: "ask", on: first.id }])
+                : pictureChange("mark", { items: [first.id], mark: "" }),
+            )
+          }
         >
           {t("restore")}
         </button>
@@ -144,14 +176,46 @@ function Listed({ d, entry }: { d: Desk; entry: Entry }) {
   );
 }
 
+/** Una domanda che ha avuto risposta: si può rifare, se la risposta non basta più. */
+function Answered({ d, item }: { d: Desk; item: PictureItem }) {
+  const t = useTalkText();
+  const save = useSaveEntry(d);
+  return (
+    <section className="ds-stack" data-testid="picture-answered">
+      <h2>{item.text}</h2>
+      <p>
+        <strong>{item.said ? t("answeredBy", { who: item.said }) : t("answered")}</strong> {item.answer}
+      </p>
+      <small>{t("by", { name: item.marked_by ?? "" })}</small>
+      <PictureCites d={d} cites={item.cites} />
+      {d.edit && (
+        <button
+          type="button"
+          className="ds-link ds-fit"
+          disabled={save.busy}
+          onClick={() => save.mutate(talkChange([{ do: "ask", on: item.id }]))}
+        >
+          {t("reopen")}
+        </button>
+      )}
+      <SaveError error={save.error} />
+    </section>
+  );
+}
+
 /** Che cosa manca, raccolto per chi può saperlo. */
 export function PicturePerson({ d, entry, close }: { d: Desk; entry: Entry; close: Close }) {
   const t = useP();
   const dropped = entry.items[0].mark === "dropped";
+  if (entry.items[0].mark === "done") return <Answered d={d} item={entry.items[0]} />;
   return (
     <section className="ds-stack" data-testid="picture-person">
       <h2>{dropped ? t("hide") : entry.title || t("nobody")}</h2>
-      {d.edit && !entry.done ? <Message d={d} entry={entry} close={close} /> : <Listed d={d} entry={entry} />}
+      {d.edit && !entry.done ? (
+        <Message d={d} entry={entry} close={close} />
+      ) : (
+        <Listed d={d} entry={entry} close={close} />
+      )}
     </section>
   );
 }

@@ -52,6 +52,13 @@ export function PictureBoard({ d }: { d: Desk }) {
   useEffect(() => {
     if (moves) panel.current?.focus();
   }, [moves]);
+  // La chat deve sapere che cosa c'è sullo schermo: «questo punto» è quello aperto qui.
+  const { looking } = d;
+  const front = current && group !== "known" ? current.items.map((x) => x.id).join() : "";
+  useEffect(() => {
+    looking?.(front ? front.split(",") : []);
+    return () => looking?.([]);
+  }, [looking, front]);
   const pick = (id?: string, text = "") => {
     choose(id);
     say(text);

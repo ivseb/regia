@@ -33,8 +33,6 @@ export default {
   "discovery.picture.changes": "What changed",
   "discovery.picture.decide": "Save the decision",
   "discovery.picture.decideWhich": "What did you decide?",
-  "discovery.picture.other": "Something else",
-  "discovery.picture.otherText": "The decision",
   "discovery.picture.decided": "Decided: it is written in the document.",
   "discovery.picture.openDocument": "Open the document",
   "discovery.picture.insight": "The AI worked it out: nobody said it",
@@ -97,7 +95,7 @@ export default {
   "discovery.picture.helloAll": "Hi,",
   "discovery.picture.intro": "I need some help with “{title}”:",
   "discovery.picture.thanks": "Thank you!",
-  "discovery.picture.askedNext": "When the answer comes, write it in a note and update the picture.",
+  "discovery.picture.askedNext": "When they reply, write below what they told you.",
   "discovery.picture.documentEmpty":
     "The document fills up from “The picture”: with the decisions you save and with “Add to the document” under “Already known”.",
 } satisfies Translation<typeof it>;

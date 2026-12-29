@@ -205,7 +205,7 @@ test("Discovery · la chat risponde con le fonti, resta salvata e diventa lavoro
   const question = chat.getByLabel("La tua domanda");
   await expect(question).toHaveValue("Che cosa stiamo dimenticando?");
   await question.fill("Quante voci obbligatorie ci sono?");
-  const ask = chat.getByRole("button", { name: "Chiedi", exact: true });
+  const ask = chat.getByRole("button", { name: "Invia", exact: true });
   await expect(ask).toBeDisabled();
   await shot(page, "24-chat-inizio");
   await chat.getByLabel(/possono andare al servizio AI/).check();
@@ -243,7 +243,7 @@ test("Discovery · la chat risponde con le fonti, resta salvata e diventa lavoro
   const own = reader.getByTestId("discovery-chat");
   await own.getByLabel("La tua domanda").fill("Quante voci obbligatorie ci sono?");
   await own.getByLabel(/possono andare al servizio AI/).check();
-  await own.getByRole("button", { name: "Chiedi", exact: true }).click();
+  await own.getByRole("button", { name: "Invia", exact: true }).click();
   await expect(own).toContainText("ventisei voci obbligatorie");
   await expect(own.getByText("Usa questa risposta")).toHaveCount(0);
   await expect(own.getByRole("button", { name: /nel codice/ })).toHaveCount(0);

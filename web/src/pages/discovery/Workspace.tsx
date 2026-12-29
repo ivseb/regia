@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useLayoutEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -125,6 +125,10 @@ export function Workspace({ tenant, member, id, page, item }: Session & { id: st
   const [noteKey, renewNote] = useState(0);
   const [question, setQuestion] = useState("");
   const taken = useCallback(() => setQuestion(""), []);
+  // Le voci di cui la persona ha scelto di parlare, e quelle che ha davanti: la chat le riceve con ogni domanda.
+  const [points, setPoints] = useState<string[]>([]);
+  const front = useRef<string[]>([]);
+  const looking = useCallback((items: string[]) => void (front.current = items), []);
   const root = ["discovery", tenant, member, id];
   const view = useQuery({
     queryKey: root,
@@ -195,6 +199,14 @@ export function Workspace({ tenant, member, id, page, item }: Session & { id: st
           panel.open();
         }
       : undefined,
+    talk:
+      panel && v.ai && h.access !== "read"
+        ? (items) => {
+            setPoints(items);
+            panel.open();
+          }
+        : undefined,
+    looking,
     save: (ch, after) => {
       notice("");
       mutation.mutate(ch, { onSuccess: (r) => after?.(r) });
@@ -252,6 +264,9 @@ export function Workspace({ tenant, member, id, page, item }: Session & { id: st
             item={item}
             question={question}
             taken={taken}
+            points={points}
+            setPoints={setPoints}
+            front={front}
             note={writeNote}
             close={panel.close}
           />,

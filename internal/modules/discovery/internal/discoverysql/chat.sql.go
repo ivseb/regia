@@ -104,6 +104,32 @@ func (q *Queries) Chats(ctx context.Context, discoveryID string) ([]ChatsRow, er
 	return items, nil
 }
 
+const closeDraft = `-- name: CloseDraft :execrows
+update discovery_messages m set answer=m.answer||jsonb_build_object('closed',true,'saved',$1::jsonb)
+where m.discovery_id=$2::uuid and m.chat_id=$3::uuid and m.seq=$4::int and not coalesce((m.answer->>'closed')::boolean,false)
+and m.seq=(select max(x.seq) from discovery_messages x where x.discovery_id=m.discovery_id and x.chat_id=m.chat_id)
+`
+
+type CloseDraftParams struct {
+	Saved       []byte
+	DiscoveryID string
+	ChatID      string
+	Seq         int32
+}
+
+func (q *Queries) CloseDraft(ctx context.Context, arg CloseDraftParams) (int64, error) {
+	result, err := q.db.Exec(ctx, closeDraft,
+		arg.Saved,
+		arg.DiscoveryID,
+		arg.ChatID,
+		arg.Seq,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteChat = `-- name: DeleteChat :execrows
 delete from discovery_chats where discovery_id=$1::uuid and id=$2::uuid
 `
