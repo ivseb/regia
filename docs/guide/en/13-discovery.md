@@ -39,6 +39,8 @@ When new material arrives, select **Update the picture**. Corrections, decisions
 
 If the picture does not convince you, select **Rewrite the picture**, next to when it was written: AI starts again from the same texts, and what you decided, corrected or discarded stays.
 
+In both cases Regia compares the new entries with the ones you have already dealt with, and removes those that repeat them in other words. A question you had already sent to someone keeps waiting for their answer. A decision comes back only if a text that arrived later calls it into question; a discarded entry never does.
+
 ### Topics, leads and notes
 
 Without AI the work is done by hand on the first page; once there is a picture, this part sits at the bottom of **Document**. **Write a note**, at the top, works from every page: text is enough and the first line becomes the title.

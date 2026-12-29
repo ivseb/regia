@@ -47,6 +47,8 @@ Quando arriva materiale nuovo, premi **Aggiorna il quadro**. Correzioni, decisio
 
 Se il quadro non ti convince, premi **Riscrivi il quadro**, accanto a quando è stato scritto: l’AI riparte dagli stessi testi, e ciò che avete deciso, corretto o scartato resta.
 
+In tutti e due i casi Regia confronta le voci nuove con quelle su cui avete già detto la vostra, e toglie quelle che le ripetono con altre parole. Una domanda che avevi già mandato a qualcuno resta in attesa della sua risposta. Una scelta già presa torna solo se la rimette in discussione un testo arrivato dopo; una cosa scartata non torna.
+
 ### Argomenti, piste e note
 
 Senza AI il lavoro si fa a mano nella prima pagina; quando c’è il quadro, questa parte sta in **Documento**, in fondo. **Scrivi una nota**, in alto, funziona da ogni pagina: basta il testo, la prima riga fa da titolo.

@@ -103,6 +103,8 @@ func discoveryRules(req ai.Request) (step Step, ok bool) {
 		return discoveryRead(text), true
 	case strings.HasPrefix(req.System, dai.PictureMarker):
 		return discoveryPicture(text), true
+	case strings.HasPrefix(req.System, dai.RepeatsMarker):
+		return discoveryRepeats(text), true
 	case strings.HasPrefix(req.System, dai.DocumentMarker):
 		return discoveryDocument(text), true
 	case strings.HasPrefix(req.System, dai.TidyMarker):

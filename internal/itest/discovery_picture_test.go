@@ -4,10 +4,12 @@ package itest
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	dai "regia/internal/ai/discovery"
 	"regia/internal/devtools/fakeai"
 )
 
@@ -63,6 +65,18 @@ func newPictureEnv(t *testing.T, prefix string) *notebookEnv {
 	return e
 }
 
+// lastPictureRequest è l'ultimo testo da cui il modello ha scritto un quadro.
+func lastPictureRequest(t *testing.T) string {
+	t.Helper()
+	for _, req := range slices.Backward(fakeai.Requests("fake-deep")) {
+		if strings.HasPrefix(req.System, dai.PictureMarker) {
+			return req.Messages[0].Text
+		}
+	}
+	t.Fatal("nessun quadro chiesto al modello")
+	return ""
+}
+
 func TestDiscoveryPictureChoicesSurviveAnUpdate(t *testing.T) {
 	e := newPictureEnv(t, "dpic")
 	p := e.waitPicture("done", 1)
@@ -115,8 +129,7 @@ func TestDiscoveryPictureChoicesSurviveAnUpdate(t *testing.T) {
 	}
 	e.send(e.editor, 1, "picture", map[string]any{"consent": true}, 200)
 	p = e.waitPicture("done", 2)
-	sent := fakeai.Requests("fake-deep")
-	last := sent[len(sent)-1].Messages[0].Text
+	last := lastPictureRequest(t)
 	if !strings.Contains(last, "Già chiuse") || !strings.Contains(last, "Scelte già prese dal gruppo:\n- Quando si parte? → prima di settembre non si parte") {
 		t.Fatal(last)
 	}
@@ -148,8 +161,7 @@ func TestDiscoveryPictureRewriteStartsAfresh(t *testing.T) {
 	e.onPicture(e.editor, "picture_mark", map[string]any{"items": ids(known[0]), "mark": "fixed", "text": "Ogni pratica passa da tre uffici"}, 200)
 	e.send(e.editor, 1, "picture", map[string]any{"consent": true}, 200)
 	p = e.waitPicture("done", 2)
-	sent := fakeai.Requests("fake-deep")
-	last := sent[len(sent)-1].Messages[0].Text
+	last := lastPictureRequest(t)
 	if !strings.Contains(last, "[fatto] Ogni pratica passa da tre uffici") || strings.Contains(last, insight[0]["text"].(string)) {
 		t.Fatal("al modello devono arrivare le scelte delle persone, non le frasi da riscrivere", last)
 	}
@@ -163,6 +175,30 @@ func TestDiscoveryPictureRewriteStartsAfresh(t *testing.T) {
 	}
 	if len(p["changes"].([]any)) != 0 {
 		t.Fatal(p["changes"])
+	}
+}
+
+// Una domanda che qualcuno ha già tolto non torna, nemmeno con altre parole o da un testo arrivato dopo.
+func TestDiscoveryPictureDoesNotAskTwice(t *testing.T) {
+	e := newPictureEnv(t, "dpicr")
+	gap := ofKind(e.waitPicture("done", 1), "gap")[0]
+	open := func(p map[string]any) (out []map[string]any) {
+		for _, x := range ofKind(p, "gap") {
+			if x["mark"] == nil {
+				out = append(out, x)
+			}
+		}
+		return out
+	}
+	e.onPicture(e.editor, "picture_mark", map[string]any{"items": ids(gap), "mark": "dropped"}, 200)
+	e.send(e.editor, 1, "picture", map[string]any{"consent": true}, 200)
+	if x := open(e.waitPicture("done", 2)); len(x) != 0 {
+		t.Fatal("è tornata una domanda già tolta", x)
+	}
+	e.send(e.owner, 1, "source", map[string]any{"kind": "note", "title": "Secondo incontro", "text": "Il sabato sera chi risponde?", "consent": true, "rev": 1}, 200)
+	e.send(e.editor, 1, "picture", map[string]any{"consent": true}, 200)
+	if x := open(e.waitPicture("done", 3)); len(x) != 0 {
+		t.Fatal("è tornata con altre parole una domanda già tolta", x)
 	}
 }
 

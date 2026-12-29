@@ -102,6 +102,8 @@ type repositoryCommitAudit struct {
 type assistantAudit struct {
 	Tokens  int64 `json:"tokens"`
 	Sources int   `json:"sources"`
+	// Repeats sono le voci del quadro nuovo che ripetevano una cosa già chiusa.
+	Repeats int `json:"repeats,omitempty"`
 }
 
 type holderAudit struct {

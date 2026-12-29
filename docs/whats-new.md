@@ -4,7 +4,7 @@ Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida 
 
 ## 29 dicembre 2026 · Si risponde con parole proprie, e con l’AI si ragiona
 
-**Nella Discovery.** Sotto ogni cosa da decidere, da confermare o da chiedere c’è **Rispondi con parole tue**: scrivi come parli, Regia mostra che cosa ha capito e salva solo ciò che confermi. A una domanda di cui sai già la risposta rispondi lì, con **Ho la risposta**. Mentre l’AI legge puoi rispondere ad altro o cambiare pagina: quello che ha capito lo ritrovi quando torni.
+**Nella Discovery.** Sotto ogni cosa da decidere, da confermare o da chiedere c’è **Rispondi con parole tue**: scrivi come parli, Regia mostra che cosa ha capito e salva solo ciò che confermi. A una domanda di cui sai già la risposta rispondi lì, con **Ho la risposta**. Mentre l’AI legge puoi rispondere ad altro o cambiare pagina: quello che ha capito lo ritrovi quando torni. Quando il quadro si riscrive, le domande a cui avete già risposto non tornano con altre parole.
 
 **Chiedi** adesso conosce il quadro. Puoi dire «che facciamo per le foto senza rete?» e capisce da sola di quale punto si tratta, ne ragiona con te e prepara le modifiche quando avete deciso. Leggi [Discovery](guide/13-discovery.md).
 

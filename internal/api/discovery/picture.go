@@ -86,6 +86,9 @@ type pictureRun struct {
 	run     *dai.Run
 	// again: il quadro si riscrive dagli stessi testi, senza niente di nuovo.
 	again bool
+	// closed è ciò su cui le persone hanno già detto la loro, repeats quante voci nuove lo ripetevano.
+	closed  []closedItem
+	repeats int
 }
 
 // errTaken: lo stesso lavoro lo sta già facendo un altro.
@@ -150,6 +153,7 @@ func (r *pictureRun) write() error {
 	if err != nil {
 		return err
 	}
+	found, r.repeats = r.withoutRepeats(found)
 	r.e.ctx = context.WithoutCancel(r.e.ctx)
 	return r.s.discoveryTx(r.e, false, func(tx pgx.Tx) error { return r.save(tx, found) })
 }
@@ -194,6 +198,11 @@ func (r *pictureRun) gather(tx pgx.Tx) error {
 	if err != nil {
 		return err
 	}
+	marks, err := dsc.PictureMarks(e.ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	r.closed = closedItems(marks, book.Decisions)
 	r.in.Reader = before.Name
 	r.again = before.News == 0
 	for _, x := range before.Items {
@@ -380,7 +389,7 @@ func (r *pictureRun) save(tx pgx.Tx, found dai.Picture) error {
 	if err := dsc.Touch(e.ctx, tx, id); err != nil {
 		return err
 	}
-	return e.auditDiscovery(tx, id, "ai.picture", assistantAudit{Tokens: r.run.Tokens, Sources: len(read)})
+	return e.auditDiscovery(tx, id, "ai.picture", assistantAudit{Tokens: r.run.Tokens, Sources: len(read), Repeats: r.repeats})
 }
 
 func (r *pictureRun) cites(refs []dai.PictureRef) []dsc.PictureCite {
