@@ -265,6 +265,7 @@ GET /api/v1/demand/campaigns/{id}/baselines/{baseline}	demand	inTenant	tenant-ac
 GET /api/v1/demand/campaigns/{id}/candidates	demand	inTenant	tenant-actor
 GET /api/v1/demand/campaigns/{id}/census	demand	inTenant	tenant-actor
 GET /api/v1/demand/campaigns/{id}/groups	demand	inTenant	tenant-actor
+GET /api/v1/demand/drivers	demand	inTenant	tenant-actor
 GET /api/v1/demand/guides	demand	inTenant	tenant-actor
 GET /api/v1/demand/guides/{id}	demand	inTenant	tenant-actor
 GET /api/v1/demand/requests/{ref}/ai-impacts	demand	inTenant	tenant-actor
@@ -1617,6 +1618,7 @@ PUT /api/v1/continuity/settings	continuity	inTenant	tenant-actor
 PUT /api/v1/continuity/tests/{ref}	continuity	inTenant	tenant-actor
 PUT /api/v1/dashboard/portfolio/layout	demand	inTenant	tenant-actor
 PUT /api/v1/deliverables/{id}/author	projects	inTenant	tenant-actor
+PUT /api/v1/demand/drivers	demand	inTenant	tenant-actor
 PUT /api/v1/demand/questions/{id}/answer	demand	inTenant	tenant-actor
 PUT /api/v1/demand/requests/{ref}/budget	demand	inTenant	tenant-actor
 PUT /api/v1/demand/requests/{ref}/estimate-check	demand	inTenant	tenant-actor

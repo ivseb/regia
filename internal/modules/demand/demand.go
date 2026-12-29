@@ -64,7 +64,7 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 		engine.FactInfo{Key: "estimate_max", Name: "Stima massima (euro)", Kind: "number", Example: "120000"},
 		engine.FactInfo{Key: "amount", Name: "Importo per le soglie (stima massima)", Kind: "number", Example: "120000"},
 		engine.FactInfo{Key: "person_days", Name: "Giornate stimate", Kind: "number", Example: "60"},
-		engine.FactInfo{Key: "driver", Name: "Motivazione principale", Kind: "text", Values: driverValues()},
+		engine.FactInfo{Key: "driver", Name: "Motivazione principale", Kind: "text", Live: driverFactValues},
 		engine.FactInfo{Key: "unit", Name: "Unità richiedente", Kind: "text"},
 		engine.FactInfo{Key: "description", Name: "Descrizione del bisogno", Kind: "text"},
 		engine.FactInfo{Key: "mandatory", Name: "Obbligo normativo", Kind: "bool"},
@@ -111,14 +111,6 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 // la richiesta ripassa dall'approvazione.
 const LockUntil = "Prioritizzazione"
 
-// driverNames sono le etichette italiane dei driver, usate anche nelle condizioni.
-var driverNames = map[string]string{"strategic": "strategico", "regulatory": "normativo", "operational": "operativo",
-	"efficiency": "efficienza", "risk": "rischio"}
-
-// DriverName è la parola italiana del driver che le condizioni riconoscono accanto alla chiave («normativo» per
-// «regulatory»): il costruttore delle condizioni la suggerisce, quindi il modulo del portale la deve conoscere.
-func DriverName(key string) string { return driverNames[key] }
-
 // facts espone i dati della domanda alle condizioni di processo (gate, regole,
 // applicabilità). Gli importi sono in unità della valuta, non in centesimi.
 func (s *Service) facts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
@@ -129,6 +121,10 @@ func (s *Service) facts(ctx context.Context, tx pgx.Tx, el *engine.Element, f en
 	return loadDemandFacts(ctx, tx, []string{el.ID}, map[string]engine.Facts{el.ID: f})
 }
 func loadDemandFacts(ctx context.Context, tx pgx.Tx, ids []string, byID map[string]engine.Facts) error {
+	drivers, err := ListDrivers(ctx, tx)
+	if err != nil {
+		return err
+	}
 	rows, err := requestsql.New(tx).ListFacts(ctx, ids)
 	if err != nil {
 		return err
@@ -152,7 +148,7 @@ func loadDemandFacts(ctx context.Context, tx pgx.Tx, ids []string, byID map[stri
 		f.Set("amount", euros(row.EstimateHighCents))
 		f.Set("person_days", row.EstimateEffortDays)
 		if row.Driver != nil {
-			f.Set("driver", *row.Driver, driverNames[*row.Driver])
+			f.Set("driver", drivers.Words(*row.Driver)...)
 		}
 		f.Set("unit", row.RequestingUnit)
 		f.Set("mandatory", *row.IsMandatory)
@@ -225,8 +221,6 @@ type NewRequest struct {
 	Data
 }
 
-var drivers = map[string]bool{"strategic": true, "regulatory": true, "operational": true, "efficiency": true, "risk": true}
-
 func (d Data) validateClear() error {
 	for _, name := range d.Clear {
 		if _, ok := clearable[name]; !ok {
@@ -255,9 +249,6 @@ func (d Data) validateRange(ctx context.Context, low, high *int64) error {
 }
 
 func (d Data) validate(ctx context.Context) error {
-	if d.Driver != nil && *d.Driver != "" && !drivers[*d.Driver] {
-		return engine.InvalidValue("driver", "valore non ammesso (strategic, regulatory, operational, efficiency, risk)")
-	}
 	for name, v := range map[string]*string{"regulatory_deadline": d.RegulatoryDeadline, "desired_date": d.DesiredDate} {
 		if v != nil && *v != "" { // "" svuota la data
 			if _, err := time.Parse(time.DateOnly, *v); err != nil {
@@ -289,7 +280,7 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, in 
 	if err := checkCreate(ctx, tx, actor, in.UnitID); err != nil {
 		return nil, err
 	}
-	if err := in.Data.validate(ctx); err != nil {
+	if err := in.Data.validateAll(ctx, tx); err != nil {
 		return nil, err
 	}
 	// Una domanda sola basta: chi dice soltanto il reparto che chiede (portale, Discovery) o soltanto quello che ne
@@ -362,7 +353,7 @@ func (s *Service) UpdateData(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if !allowed {
 		return engine.ErrForbidden
 	}
-	if err := d.validate(ctx); err != nil {
+	if err := d.validateAll(ctx, tx); err != nil {
 		return err
 	}
 	// Dati bloccati dopo la fase (data_changes.go): li corregge chi può, con il motivo.
@@ -539,15 +530,4 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, elementID string) (*View,
 		}
 	}
 	return v, nil
-}
-
-// driverValues sono i nomi dei driver, per i valori suggeriti nell'editor dei processi.
-func driverValues() []string {
-	out := make([]string, 0, len(driverNames))
-	for _, k := range []string{"strategic", "regulatory", "operational", "efficiency", "risk"} {
-		if n, ok := driverNames[k]; ok {
-			out = append(out, n)
-		}
-	}
-	return out
 }

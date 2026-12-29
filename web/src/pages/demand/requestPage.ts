@@ -7,7 +7,7 @@ import { isEmpty, readOnlyReason } from "../../components/fields";
 import type { Remedy } from "../../components/Remedy";
 import { withoutBlocked } from "../../lib/block";
 import { useT } from "../../i18n/react";
-import { driverName } from "../elements/ElementSections";
+import { useDrivers } from "../../components/drivers";
 
 const summaryKey = (key: string) => ["element", key, "summary"];
 
@@ -32,6 +32,7 @@ export type RequestFact = { id: string; label: string; value: string; note?: str
 
 export function useRequestFacts(detail: ElementDetail): RequestFact[] {
   const t = useT();
+  const drivers = useDrivers();
   const d = detail.demand;
   const names = (...roles: string[]) =>
     [...new Set(detail.stakeholders.filter((s) => roles.includes(s.role) && s.name).map((s) => s.name))].join(", ");
@@ -51,7 +52,7 @@ export function useRequestFacts(detail: ElementDetail): RequestFact[] {
       note: d?.regulatory_deadline ? t("requestPage.deadline", { date: date(d.regulatory_deadline) }) : undefined,
       ...data,
     },
-    { id: "driver", label: t("whatIsAsked.f.driver"), value: d?.driver ? driverName(d.driver) : "", ...data },
+    { id: "driver", label: t("whatIsAsked.f.driver"), value: d?.driver ? drivers.name(d.driver) : "", ...data },
     {
       id: "unit",
       label: t("whatIsAsked.f.unit"),

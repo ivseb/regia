@@ -145,13 +145,18 @@ func portalChannel(f engine.FieldView) *engine.OptionView {
 	return nil
 }
 
+// Reasons sono le motivazioni che l'organizzazione ha scelto per le richieste.
+func Reasons(ctx context.Context, tx pgx.Tx) (demand.Drivers, error) {
+	return demand.ListDrivers(ctx, tx)
+}
+
 // DraftFacts: i fatti per le condizioni dei campi, come li costruisce il modulo (nomi delle opzioni, tipo, motivazione).
-func DraftFacts(views []engine.FieldView, d Draft) engine.Facts {
+func DraftFacts(views []engine.FieldView, drivers demand.Drivers, d Draft) engine.Facts {
 	f := engine.Facts{}
 	f.Set("type", d.Type)
 	if v, ok := d.Data["driver"].(string); ok && v != "" {
 		// Come la richiesta (demand.facts): la chiave e la parola italiana che il costruttore suggerisce.
-		f.Set("driver", v, demand.DriverName(v))
+		f.Set("driver", drivers.Words(v)...)
 	}
 	b, _ := d.Data["is_mandatory"].(bool)
 	f.Set("mandatory", b)
@@ -203,7 +208,11 @@ func (s *Service) checkEntryData(ctx context.Context, tx pgx.Tx, e *Entry, d Dra
 	if err != nil && !errors.Is(err, engine.ErrNotFound) {
 		return nil, err
 	}
-	facts := DraftFacts(views, d)
+	drivers, err := demand.ListDrivers(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	facts := DraftFacts(views, drivers, d)
 	raw, _ := d.Data["fields"].(map[string]any)
 	planned := map[string]FormField{}
 	var order []FormField

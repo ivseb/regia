@@ -2,12 +2,13 @@
 // sottili, un accento: ogni numero porta alla lista delle richieste con la query che lo
 // riproduce. Filtri per unità, driver e periodo (nell'indirizzo, così si condivide);
 // pannelli scelti e ordinati da ciascuno.
+import { useDrivers } from "../../components/drivers";
 import { Select } from "../../components/select";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHeader } from "../../shell";
-import { DRIVERS, ErrorNote, SectionTitle, date } from "../../components/ui";
+import { ErrorNote, SectionTitle, date } from "../../components/ui";
 import { reportApi, type Dashboard as Dash, type DashFilter, type Num, type PanelPref } from "../../api/reportApi";
 import { ConsumptionBar, money, pct } from "../../components/finance-ui";
 import { Rag, RagMark } from "../demand/StatusReports";
@@ -186,6 +187,7 @@ function Headline({ d }: { d: Dash }) {
 
 function Filters({ filter, data, onChange }: { filter: DashFilter; data?: Dash; onChange: (f: DashFilter) => void }) {
   const t = useT();
+  const drivers = useDrivers();
   const any = !!(filter.unit || filter.driver || filter.from || filter.to);
   return (
     <form
@@ -216,7 +218,7 @@ function Filters({ filter, data, onChange }: { filter: DashFilter; data?: Dash; 
           onChange={(e) => onChange({ driver: e.target.value || undefined })}
         >
           <option value="">{t("work.dashboard.allMasc")}</option>
-          {Object.entries(DRIVERS).map(([k, v]) => (
+          {drivers.active.map(({ key: k, name: v }) => (
             <option key={k} value={k}>
               {v}
             </option>
@@ -258,6 +260,7 @@ function Filters({ filter, data, onChange }: { filter: DashFilter; data?: Dash; 
 // Pannelli
 
 function Panel({ k, d }: { k: string; d: Dash }) {
+  const drivers = useDrivers();
   const t = useT();
   switch (k) {
     case "phases":
@@ -345,7 +348,10 @@ function Panel({ k, d }: { k: string; d: Dash }) {
     case "driver":
       return (
         <Section title={t("work.dashboard.byDriver")}>
-          <Bars items={d.by_driver.map((s) => ({ key: s.key, label: s.label, n: s }))} module="arch" />
+          <Bars
+            items={d.by_driver.map((s) => ({ key: s.key, label: s.key ? drivers.name(s.key) : s.label, n: s }))}
+            module="arch"
+          />
         </Section>
       );
     case "units":

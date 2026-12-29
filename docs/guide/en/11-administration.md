@@ -148,7 +148,7 @@ This is the map. Everything is under **Configuration**; the search at the top al
 | Versions of a rule | **Who approves** → Previous versions | «Go back to this version» ([Going back to a version](../../restore-version.md), in Italian). |
 | Phases, transitions, checks, notices | **Processes** | One process per kind of item; draft and publish; «Put vN back in draft». |
 | Required fields | **Ready actions** → Make a field required | Guided path with preview ([Ready actions](../../ready-actions.md), in Italian). |
-| Fields | **Fields** | Custom fields of items. |
+| Fields | **Fields** | Custom fields of items. At the bottom, the **Reasons for a request**: rename, reorder, remove and add the options offered to whoever opens one. |
 | Assessments, requirements, gates | **Assessments**, **Requirements**, **DevSecOps** | Questionnaires, requirements and release rules. |
 | Areas of the organisation | **Modules** | On and off, without losing data. |
 | Request portal | **Portal** | What requesters see. |

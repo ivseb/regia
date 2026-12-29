@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
+import { useDrivers } from "../../components/drivers";
 import type { TriageField } from "../../api/aiApi";
 import type { FieldView } from "../../api/fieldsApi";
 import { FieldEditor, isEmpty } from "../../components/fields";
 import { MoneyInput } from "../../components/MoneyInput";
 import { EntitySelect, Select } from "../../components/select";
-import { DRIVERS } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { amountText, moneyExact } from "../../lib/money";
 import type { NewRequestDraft } from "./newRequest";
@@ -65,6 +65,7 @@ export function RequestFacts({ r }: { r: NewRequestDraft }) {
   const t = useRq();
   // Gli stessi nomi che i dati avranno nella pagina della richiesta.
   const tr = useT();
+  const drivers = useDrivers();
   const { v, set, has, amount } = r;
   return (
     <section className="ds-stack" aria-labelledby="request-facts">
@@ -89,7 +90,7 @@ export function RequestFacts({ r }: { r: NewRequestDraft }) {
         <Fact name={tr("whatIsAsked.f.driver")} empty={!has.driver} hint={r.hint("driver")} help={t("driverHelp")}>
           <Select className="field" value={v.driver} onChange={(e) => set({ driver: e.target.value })}>
             <option value="">{t("later")}</option>
-            {Object.entries(DRIVERS).map(([k, name]) => (
+            {drivers.active.map(({ key: k, name }) => (
               <option key={k} value={k}>
                 {name}
               </option>

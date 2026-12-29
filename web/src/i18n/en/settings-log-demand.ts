@@ -13,6 +13,7 @@ export default {
   "settings.audit.action.budget.return_unused": "Unused budget returned",
   "settings.audit.action.demand.return": "Request returned to the business",
   "settings.audit.action.demand.return.decide": "Business decision on the return",
+  "settings.audit.action.demand.drivers": "Reasons for requests changed",
   "settings.audit.action.demand.settings": "Demand settings changed",
   "settings.audit.action.docplan.complete": "Plan document completed",
   "settings.audit.action.docplan.config": "Document plan changed",

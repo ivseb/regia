@@ -1,6 +1,10 @@
 package report
 
 import (
+	"context"
+
+	"github.com/jackc/pgx/v5"
+
 	"regia/internal/modules/report/charts"
 	"regia/internal/modules/report/core"
 	"regia/internal/modules/report/dashboard"
@@ -36,7 +40,7 @@ func newService() *Service {
 	s.coreService = &core.Service{}
 	s.statusService = status.New(s.coreService)
 	s.indicatorsService = indicators.New(s.coreService)
-	s.dashboardService = dashboard.New(s.coreService)
+	s.dashboardService = dashboard.New(s.coreService, func(ctx context.Context, tx pgx.Tx) (dashboard.Reasons, error) { return portal.Reasons(ctx, tx) })
 	s.portalService = portal.New(s.coreService)
 	s.chartsService = charts.New(s.coreService)
 	return s

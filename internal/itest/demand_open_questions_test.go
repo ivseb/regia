@@ -119,4 +119,12 @@ func TestEstimateIsVerifiedByWhoKnowsTheWork(t *testing.T) {
 	if c := check(); c["verified"] != false {
 		t.Fatal(c)
 	}
+	// A budget deciso la verifica non si chiede più.
+	if _, err := testDB.Owner.Exec(t.Context(), `insert into approval_requests (tenant_id, element_id, stage, subject, status, amount_cents, closed_at)
+		select tenant_id, id, 'Approvazione', 'stage_gate', 'approved', 900000, now() from elements where id = $1`, id); err != nil {
+		t.Fatal(err)
+	}
+	if c := check(); c["expected"] != false || missing(summary(membro), "estimate_check") != nil {
+		t.Fatal(c)
+	}
 }

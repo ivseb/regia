@@ -150,7 +150,7 @@ Questa è la mappa. Tutto si trova in **Configurazione**; la ricerca in cima tro
 | Versioni di una regola | **Chi approva** → Versioni precedenti | «Torna a questa versione» ([Torna a una versione precedente](../restore-version.md)). |
 | Fasi, passaggi, controlli, avvisi | **Processi** | Un processo per tipo di elemento; bozza e pubblicazione; «Riporta la vN in bozza». |
 | Campi obbligatori | **Azioni pronte** → Rendi obbligatorio un campo | Percorso guidato con anteprima ([Azioni pronte](../ready-actions.md)). |
-| Campi | **Campi** | Campi personalizzati degli elementi, anche calcolati da una tabella o da una percentuale ([Campi](../fields.md)). |
+| Campi | **Campi** | Campi personalizzati degli elementi, anche calcolati da una tabella o da una percentuale ([Campi](../fields.md)). In fondo, le **Motivazioni di una richiesta**: rinomina, riordina, togli e aggiungi le voci fra cui sceglie chi la apre. |
 | Valutazioni, requisiti, gate | **Valutazioni**, **Requisiti**, **DevSecOps** | Questionari, requisiti e regole dei rilasci. |
 | Aree dell'organizzazione | **Moduli** | Acceso e spento, senza perdere dati. |
 | Portale delle richieste | **Portale** | Che cosa vede chi chiede. |

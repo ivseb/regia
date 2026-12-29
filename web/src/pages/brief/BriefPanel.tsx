@@ -1,4 +1,5 @@
 import { AiMark } from "../../components/AiMark";
+import { useDrivers } from "../../components/drivers";
 import { GenerationProgress, useBriefGeneration, type Output } from "./BriefGeneration";
 import { BriefScan } from "./BriefScan";
 import { ProjectImport } from "../projects/ProjectImport";
@@ -8,7 +9,6 @@ import { useQuery } from "@tanstack/react-query";
 import { api, type Application } from "../../api";
 import { aiApi } from "../../api/aiApi";
 import { eaApi } from "../../api/eaApi";
-import { DRIVERS } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import type { BriefProps } from "./BriefEntry";
 import {
@@ -67,6 +67,7 @@ async function loadCatalog() {
 export default function BriefPanel(props: Props) {
   const { tenant, internal, analysis } = props;
   const t = useT();
+  const reasons = useDrivers().active.map((d) => d.key);
   const status = useQuery({
     queryKey: ["ai-status", tenant],
     queryFn: aiApi.status,
@@ -132,7 +133,7 @@ export default function BriefPanel(props: Props) {
           visible,
           partial,
           edited: value.edited === true,
-          draft: review(data, value.answer),
+          draft: review(data, value.answer, reasons),
           result: { answer: value.answer, usage: value.usage },
         });
       } else {
@@ -173,7 +174,7 @@ export default function BriefPanel(props: Props) {
     try {
       const result = await generation.start(preview.data, !!props.project);
       if (result) {
-        const draft = review(preview.data, result.answer);
+        const draft = review(preview.data, result.answer, reasons);
         setPreview({ ...preview, result, draft, remote: true });
       }
     } catch {
@@ -416,6 +417,7 @@ type ReviewProps = Props & {
 };
 function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error, targets }: ReviewProps) {
   const t = useT();
+  const drivers = useDrivers();
   const { draft, data, visible, result } = preview;
   const [edits, setEdits] = useState<Record<string, Requirement>>({});
   const reviewed = (key: "requirements" | "questions") => draft[key].map((r, i) => edits[key + i] ?? r);
@@ -662,7 +664,7 @@ function Review({ preview, analysis, portal, done, onApply, busy, setBusy, error
               {t("work.br.driver")}
               <Select className="field mt-1" value={driver} onChange={(e) => setDriver(e.target.value)}>
                 <option value="">{t("work.br.unknown")}</option>
-                {Object.entries(DRIVERS).map(([v, s]) => (
+                {drivers.active.map(({ key: v, name: s }) => (
                   <option key={v} value={v}>
                     {s}
                   </option>

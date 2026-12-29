@@ -65,6 +65,14 @@ test("l'assistente non trasforma elenchi, esclusioni o riferimenti inventati in 
   assert.equal(draft.requirements.length, 1);
   assert.equal(draft.questions.length, 0);
   assert.equal(draft.driver, "");
+  assert.equal(
+    review(
+      sample,
+      { title: "Proposta", summary: "", driver: "continuita", requirements: [], questions: [], impacts: [] },
+      ["continuita"],
+    ).driver,
+    "continuita",
+  );
   assert.deepEqual(
     draft.impacts.filter((h) => h.kind === "change").map((h) => h.key),
     ["A-1"],

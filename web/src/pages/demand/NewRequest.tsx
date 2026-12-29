@@ -1,4 +1,5 @@
 import { GuidedEntry } from "../guided/GuidedEntry";
+import { useDrivers } from "../../components/drivers";
 import { BriefEntry, appendBrief, appendBriefText } from "../brief/BriefEntry";
 import { EntitySelect, Select } from "../../components/select";
 import { OwnerUnitField, useOwnerUnit } from "../../components/OwnerUnitField";
@@ -8,23 +9,13 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, collab, type NewRequest as NewRequestBody } from "../../api";
 import { PageHeader, useMe } from "../../shell";
 import { opensRequestsAnywhere } from "../../lib/orgReach";
-import { DRIVERS, ErrorNote, mainPath, useSingleSubmission } from "../../components/ui";
+import { ErrorNote, mainPath, useSingleSubmission } from "../../components/ui";
 import { fieldsApi } from "../../api/fieldsApi";
 import { useTypeNames } from "../../api/typesApi";
 import { CustomFieldsForm, defaultsOf, formFacts, payloadOf } from "../../components/fields";
 import { useT } from "../../i18n/react";
 import { aiApi } from "../../api/aiApi";
 import { CreateAssistant } from "../ai/CreateAssistant";
-
-// Nomi dei driver nelle condizioni (come demand.driverNames sul server): valori da confrontare, non testi.
-// i18n-ok: valori delle condizioni
-const DRIVER_FACTS: Record<string, string> = {
-  strategic: "strategico",
-  regulatory: "normativo",
-  operational: "operativo",
-  efficiency: "efficienza",
-  risk: "rischio",
-};
 
 function Field({ label, hint, children, wide }: { label: string; hint?: string; children: ReactNode; wide?: boolean }) {
   return (
@@ -38,6 +29,7 @@ function Field({ label, hint, children, wide }: { label: string; hint?: string; 
 
 export function NewRequest() {
   const t = useT();
+  const drivers = useDrivers();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const tn = useTypeNames();
@@ -92,7 +84,7 @@ export function NewRequest() {
     // i18n-ok: valore di confronto delle condizioni
     tipo: ["business_request", type.data?.name ?? "Richiesta"],
     ...(initial ? { fase: [initial], stato: [initial] } : {}),
-    ...(f.driver ? { driver: [f.driver, DRIVER_FACTS[f.driver] ?? f.driver] } : {}),
+    ...(f.driver ? { driver: drivers.words(f.driver) } : {}),
     obbligatoria: [f.is_mandatory],
     ...(f.desired_date ? { data_desiderata: [f.desired_date] } : {}),
   });
@@ -278,7 +270,7 @@ export function NewRequest() {
             <Field label={t("work.newrequest.driver")}>
               <Select className="field" value={f.driver} onChange={set("driver")}>
                 <option value="">{t("work.newrequest.tbd")}</option>
-                {Object.entries(DRIVERS).map(([k, v]) => (
+                {drivers.active.map(({ key: k, name: v }) => (
                   <option key={k} value={k}>
                     {v}
                   </option>

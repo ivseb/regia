@@ -13,7 +13,7 @@ import { plandocApi } from "../../api/docplanApi";
 import { useT } from "../../i18n/react";
 import { ErrorNote, SectionTitle, date, euroRange } from "../../components/ui";
 import { periodLabel } from "./quarters";
-import { driverName } from "../elements/ElementSections";
+import { useDrivers } from "../../components/drivers";
 import { REMEDY_EVENT, type RemedyEvent } from "../../components/Remedy";
 
 /** I campi che la scheda mostra qui, in forma di documento: testo con resa Markdown, a valore singolo, non archiviati. */
@@ -38,6 +38,7 @@ type Fact = { id: string; label: string; value: string };
 /** skipBody: testo già mostrato altrove nella pagina (la descrizione del progetto nato dalla richiesta): non si ripete. */
 function useModel(detail: ElementDetail, editable: boolean, skipBody = "") {
   const t = useT();
+  const drivers = useDrivers();
   const mayEdit = useCanEditData(detail);
   const can = editable && mayEdit;
   const own = detail.element.body_text ?? "";
@@ -64,7 +65,7 @@ function useModel(detail: ElementDetail, editable: boolean, skipBody = "") {
     ["requester", t("whatIsAsked.f.requester"), names("requester", "business_owner")],
     ["sponsor", t("whatIsAsked.f.sponsor"), names("sponsor")],
     ["unit", t("whatIsAsked.f.unit"), d?.requesting_unit ?? ""],
-    ["driver", t("whatIsAsked.f.driver"), d?.driver ? driverName(d.driver) : ""],
+    ["driver", t("whatIsAsked.f.driver"), d?.driver ? drivers.name(d.driver) : ""],
     ["desired", t("whatIsAsked.f.desired"), d?.desired_date ? date(d.desired_date) : ""],
     ["period", t("whatIsAsked.f.period"), periodLabel(d?.period_from, d?.period_to, t)],
     ["deadline", t("whatIsAsked.f.deadline"), d?.regulatory_deadline ? date(d.regulatory_deadline) : ""],

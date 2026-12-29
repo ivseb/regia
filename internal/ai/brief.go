@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"regia/internal/ai/masking"
 	"regia/internal/engine"
+	"regia/internal/modules/demand"
 	"regia/internal/platform/db"
 )
 
@@ -95,6 +96,7 @@ func (s *Service) BriefProgress(ctx context.Context, tenant string, actor engine
 	}
 	var target *Target
 	var mask *masking.Masker
+	var reasons []string
 	err := s.o.DB.InTenant(ctx, tenant, db.TenantOpts{ReadOnly: true, Member: actor.MemberID}, func(tx pgx.Tx) error {
 		var err error
 		feature := FeatureDrafts
@@ -104,7 +106,13 @@ func (s *Service) BriefProgress(ctx context.Context, tenant string, actor engine
 			}
 			feature = FeatureImpacts
 		}
-		target, mask, err = s.cardTarget(ctx, tx, feature)
+		if target, mask, err = s.cardTarget(ctx, tx, feature); err != nil {
+			return err
+		}
+		drivers, err := demand.ListDrivers(ctx, tx)
+		for _, d := range drivers.Active() {
+			reasons = append(reasons, d.Key)
+		}
 		return err
 	})
 	if err != nil {
@@ -129,7 +137,7 @@ func (s *Service) BriefProgress(ctx context.Context, tenant string, actor engine
 		return nil, err
 	}
 	start := time.Now()
-	resp, err := s.Call(ctx, target, Request{Brief: target.TierEffort == "", System: briefPrompt, Messages: []Message{{Role: RoleUser, Text: string(data)}}, MaxTokens: 3400}, CallMeta{TenantID: tenant, Actor: actor})
+	resp, err := s.Call(ctx, target, Request{Brief: target.TierEffort == "", System: strings.Replace(briefPrompt, "{drivers}", strings.Join(reasons, ", "), 1), Messages: []Message{{Role: RoleUser, Text: string(data)}}, MaxTokens: 3400}, CallMeta{TenantID: tenant, Actor: actor})
 	if err != nil {
 		return nil, err
 	}

@@ -74,7 +74,7 @@ func TestSummaryTab(t *testing.T) {
 	reqKey := br["key"].(string)
 	admin.do("POST", "/api/v1/demand/requests/"+reqKey+"/impacts", map[string]any{"application_id": appID, "change_kind": "change"}, http.StatusCreated)
 
-	// --- Richiesta: i numeri ci sono, e mancano stima e valutazione.
+	// --- Richiesta: i numeri ci sono, e manca la stima; la valutazione si chiede dopo la fase iniziale.
 	s := admin.do("GET", "/api/v1/elements/"+reqKey+"/summary", nil, http.StatusOK)
 	if s["key"] != reqKey || int(s["impacts"].(float64)) != 1 {
 		t.Fatalf("sintesi della richiesta: %v", s)
@@ -83,8 +83,8 @@ func TestSummaryTab(t *testing.T) {
 	for _, m := range list(s["missing"]) {
 		kinds[obj(m)["kind"].(string)] = true
 	}
-	if !kinds["estimate"] || !kinds["score"] {
-		t.Fatalf("manca la segnalazione di stima e punteggio: %v", s["missing"])
+	if !kinds["estimate"] || kinds["score"] {
+		t.Fatalf("attesa la stima fra le mancanze, non ancora la valutazione: %v", s["missing"])
 	}
 	if s["requirements"] == nil || s["reviews"] == nil {
 		t.Fatalf("blocchi mancanti: %v", s)

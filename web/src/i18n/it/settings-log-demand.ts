@@ -15,6 +15,7 @@ export default {
   "settings.audit.action.budget.return_unused": "Soldi non usati restituiti alle aree",
   "settings.audit.action.demand.return": "Richiesta riportata al business",
   "settings.audit.action.demand.return.decide": "Decisione del business sul ritorno",
+  "settings.audit.action.demand.drivers": "Motivazioni delle richieste modificate",
   "settings.audit.action.demand.settings": "Impostazioni del demand modificate",
   "settings.audit.action.docplan.complete": "Documento del piano completato",
   "settings.audit.action.docplan.config": "Piano documentale modificato",

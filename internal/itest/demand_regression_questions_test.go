@@ -40,6 +40,16 @@ func demandRegressionQuestionCases() []demandRegressionCase {
 		onQuestion("PUT /api/v1/demand/questions/{id}/answer", "/answer", map[string]any{"answer": "Gli acquisti"}),
 		onQuestion("DELETE /api/v1/demand/questions/{id}", "", nil),
 		{
+			// Le motivazioni sono dell'organizzazione: chi è di un'altra scrive le sue e non tocca queste.
+			route: "PUT /api/v1/demand/drivers", ok: "admin", deny: "dm", denyAt: http.StatusForbidden, isoAt: http.StatusOK,
+			setup: func(t *testing.T, e *demandRegressionEnv) demandRegressionTarget {
+				const path = "/api/v1/demand/drivers"
+				e.a.u("admin").do("PUT", path, map[string]any{"items": []any{map[string]any{"key": "risk"}}}, http.StatusOK)
+				return demandRegressionTarget{path: path, body: map[string]any{"items": []any{map[string]any{"key": "risk", "name": "Sicurezza"}}},
+					probe: func(t *testing.T) string { return demandRegressionSnapshot(t, e.a.u("admin"), path) }}
+			},
+		},
+		{
 			route: "PUT /api/v1/demand/requests/{ref}/estimate-check", ok: "dm", deny: "editor", denyAt: http.StatusForbidden, isoAt: http.StatusNotFound,
 			setup: func(t *testing.T, e *demandRegressionEnv) demandRegressionTarget {
 				key, id := demandRegressionNewRequest(e.a, "dm", demandRegressionName("Stima da verificare"))

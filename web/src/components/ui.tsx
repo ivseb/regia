@@ -114,24 +114,6 @@ export function date(iso: string | null | undefined): string {
   return fmtDate(iso);
 }
 
-export const DRIVERS: Record<string, string> = {
-  get strategic() {
-    return tr("common.driver.strategic");
-  },
-  get regulatory() {
-    return tr("common.driver.regulatory");
-  },
-  get operational() {
-    return tr("common.driver.operational");
-  },
-  get efficiency() {
-    return tr("common.driver.efficiency");
-  },
-  get risk() {
-    return tr("common.driver.risk");
-  },
-};
-
 export const DECISIONS: Record<string, string> = {
   get pending() {
     return tr("common.decision.pending");

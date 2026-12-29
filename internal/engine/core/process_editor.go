@@ -1,7 +1,10 @@
 package core
 
 import (
+	"context"
 	"sync"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // Editor visuale dei processi.
@@ -18,6 +21,8 @@ type FactInfo struct {
 	Kind    string   `json:"kind"`              // text | number | bool | date | presence
 	Example string   `json:"example,omitempty"` // valore di esempio (da un elemento del tipo, se c'è)
 	Values  []string `json:"values,omitempty"`  // valori suggeriti
+	// Live legge i valori suggeriti e gli altri modi di scriverli quando li decide l'organizzazione.
+	Live func(ctx context.Context, tx pgx.Tx) (values, aliases []string, err error) `json:"-"`
 	// ValueNames: il nome leggibile dei valori che sono codici (valore → nome), scritto in italiano
 	// come Name e portato nella lingua di chi chiama. Le condizioni salvate tengono il codice: il
 	// nome serve solo a mostrarle a parole e a proporre i valori nell'editor.

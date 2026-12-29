@@ -29,6 +29,23 @@ var RequestClosures = struct {
 	AnswerNote:  Column{"answer_note", "text", false},
 }
 
+// RequestDrivers descrive public.request_drivers.
+var RequestDrivers = struct {
+	TableName string
+	TenantID  Column
+	Key       Column
+	Name      Column
+	Ordinal   Column
+	Archived  Column
+}{
+	TableName: "request_drivers",
+	TenantID:  Column{"tenant_id", "uuid", false},
+	Key:       Column{"key", "text", false},
+	Name:      Column{"name", "text", true},
+	Ordinal:   Column{"ordinal", "integer", false},
+	Archived:  Column{"archived", "boolean", false},
+}
+
 // RequestQuestions descrive public.request_questions.
 var RequestQuestions = struct {
 	TableName  string

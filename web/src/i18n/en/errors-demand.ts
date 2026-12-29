@@ -170,6 +170,8 @@ export default {
   "errors.validation.reviews.output_answer_unknown":
     "The question “{question}” does not exist in the published template.",
   "errors.validation.reviews.revisit_none": "The assessment is not marked for review.",
+  "errors.validation.demand.drivers_many": "There are too many reasons: keep at most 30.",
+  "errors.validation.demand.drivers_twice": "Two reasons have the same name: change one of them.",
   "errors.validation.demand.questions_many": "There are too many questions already: answer or remove some.",
   "errors.validation.demand.verify_empty": "There is no estimate to check yet.",
 } satisfies Translation<typeof it>;

@@ -16,6 +16,7 @@ import (
 	"regia/internal/ai/queue"
 	"regia/internal/ai/tools"
 	"regia/internal/engine"
+	"regia/internal/modules/demand"
 	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
@@ -224,7 +225,11 @@ func (s *Service) proposeRisk(ctx context.Context, in SubmitInput, reader engine
 			return err
 		}
 		info, _ := aisql.New(tx).IntakeRequestInfo(ctx, req.ID)
-		b := intakeRiskRequestText(req, info)
+		drivers, err := demand.ListDrivers(ctx, tx)
+		if err != nil {
+			return err
+		}
+		b := triage.RequestText(req, info, drivers)
 		var cats strings.Builder
 		for _, o := range field.Options {
 			fmt.Fprintf(&cats, "- %s\n", o.Name)
@@ -263,31 +268,6 @@ func (s *Service) proposeRisk(ctx context.Context, in SubmitInput, reader engine
 	out.Field, out.FieldName, out.OptionID, out.Value = field.Key, field.Name, field.Options[i].ID, field.Options[i].Name
 	out.Reason = clip.Runes(strings.TrimSpace(parsed.Reason), 1000)
 	return IntakeOK
-}
-
-// intakeRiskRequestText descrive la richiesta al modello: titolo, driver, obbligo normativo, unità e descrizione.
-func intakeRiskRequestText(req *engine.Element, info aisql.IntakeRequestInfoRow) string {
-	driver, unit, deadline, mandatory := info.Driver, info.Unit, info.Deadline, info.IsMandatory
-	var b strings.Builder
-	fmt.Fprintf(&b, "titolo: %s\n", clip.Runes(req.Title, 500))
-	if driver != "" {
-		if i := slices.IndexFunc(triage.Drivers, func(o engine.OptionView) bool { return o.ID == driver }); i >= 0 {
-			driver = triage.Drivers[i].Name
-		}
-		fmt.Fprintf(&b, "driver: %s\n", driver)
-	}
-	if mandatory {
-		b.WriteString("obbligo normativo: sì")
-		if deadline != "" {
-			b.WriteString(", scadenza " + deadline)
-		}
-		b.WriteString("\n")
-	}
-	if unit != "" {
-		fmt.Fprintf(&b, "unità richiedente: %s\n", unit)
-	}
-	fmt.Fprintf(&b, "descrizione:\n%s", clip.Runes(strings.TrimSpace(req.BodyText), 6000))
-	return b.String()
 }
 
 // submitImpacts chiede le applicazioni impattate e salva le proposte dell'invio.

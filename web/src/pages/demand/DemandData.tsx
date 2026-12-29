@@ -11,14 +11,12 @@ import { EditLink, canCorrectNow, readOnlyReason } from "../../components/fields
 import { SectionTitle, date, euro, euroRange, firma, useModuleDraft } from "../../components/ui";
 import { EntitySelect, Select } from "../../components/select";
 import { useT } from "../../i18n/react";
-import { driverName } from "../elements/ElementSections";
+import { useDrivers } from "../../components/drivers";
 import { REMEDY_EVENT, takeRemedy, type RemedyEvent } from "../../components/Remedy";
 import type { ClearNeed, FieldLock } from "../../api/blocksApi";
 import { BlockError, LockNote, Lucchetto, NeedNote, ProposalBlocksElement } from "../../components/Blocks";
 import { DataRows, type DataRow } from "./DataRows";
 import { periodLabel, quarterLabel, quarterOptions } from "./quarters";
-
-const DRIVERS = ["strategic", "regulatory", "operational", "efficiency", "risk"] as const;
 
 /** I dati che si mandano (demand.Data); "" svuota driver e date, clear svuota le stime. */
 type DemandPatch = {
@@ -98,6 +96,7 @@ const fromDemand = (d: NonNullable<ElementDetail["demand"]>): Form => ({
 
 export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: () => void }) {
   const t = useT();
+  const drivers = useDrivers();
   const d = detail.demand;
   // Il server verifica comunque (anche demand manager e PMO della richiesta): qui si evita di offrire un'azione rifiutata.
   // Chiusa o in approvazione la richiesta è in sola lettura: lo dice la testata (fields.tsx, readOnlyReason).
@@ -207,7 +206,7 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
   const days = d.estimate_effort_days;
   const rows: DataRow[] = [
     row("unit", t("work.elementsections.requestingUnit"), d.requesting_unit ?? "—", "unit"),
-    row("driver", t("work.elementsections.driver"), d.driver ? driverName(d.driver) : "—", "driver"),
+    row("driver", t("work.elementsections.driver"), d.driver ? drivers.name(d.driver) : "—", "driver"),
     row(
       "mandatory",
       t("requestData.mandatory"),
@@ -272,9 +271,9 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
       control: (
         <Select className="field" value={f.driver} disabled={shut(locks.driver)} onChange={set("driver")}>
           <option value="">—</option>
-          {DRIVERS.map((k) => (
+          {drivers.active.map(({ key: k, name }) => (
             <option key={k} value={k}>
-              {driverName(k)}
+              {name}
             </option>
           ))}
         </Select>

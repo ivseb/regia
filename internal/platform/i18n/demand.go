@@ -2,6 +2,8 @@ package i18n
 
 func init() {
 	Register(map[string]Msg{
+		"validation.demand.drivers_many":   {It: "Le motivazioni sono troppe: tienine al massimo 30.", En: "There are too many reasons: keep at most 30."},
+		"validation.demand.drivers_twice":  {It: "Due motivazioni hanno lo stesso nome: cambiane una.", En: "Two reasons have the same name: change one of them."},
 		"validation.demand.questions_many": {It: "Ci sono già troppe domande: rispondi o togline qualcuna.", En: "There are too many questions already: answer or remove some."},
 		"validation.demand.verify_empty":   {It: "Non c'è ancora una stima da verificare.", En: "There is no estimate to check yet."},
 		"validation.demand.estimate_range": {It: "Il massimo è minore del minimo.", En: "The maximum is lower than the minimum."},

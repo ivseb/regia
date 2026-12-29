@@ -59,7 +59,15 @@ func (s *Service) EstimateCheckOf(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil {
 		return out, err
 	}
-	out.Expected = len(roles) > 0 && row.HasEstimate
+	// A budget deciso, o dove la stima non si cambia più, chiederne la verifica non serve.
+	if approved, err := ApprovedAmount(ctx, tx, el.ID); err != nil || approved != nil {
+		return out, err
+	}
+	locked, err := s.eng.LockedData(ctx, tx, el, "estimate_max")
+	if err != nil {
+		return out, err
+	}
+	out.Expected = len(roles) > 0 && row.HasEstimate && len(locked) == 0
 	if out.Verified = row.Verified; out.Verified {
 		out.By = sqlval.Deref(row.VerifiedBy)
 		out.At = row.VerifiedAt.Time.Format(time.DateOnly)

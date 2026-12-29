@@ -23,7 +23,7 @@ export function correctionValue(kind: string, v: CorrectionValue | null | undefi
     case "boolean":
       return tr(x ? "correction.yes" : "correction.no");
     case "driver":
-      return lookup(`work.elementsections.driver.${String(x)}`) ?? String(x);
+      return lookup(`common.driver.${String(x)}`) ?? String(x);
     case "days":
       return tr("work.elementsections.personDays", { count: Number(x) });
     case "period": {

@@ -295,14 +295,11 @@ const DriverValues = `('strategic', 'strategico'), ('strategic', 'strategic'), (
 	('operational', 'operativo'), ('operational', 'operational'), ('efficiency', 'efficienza'), ('efficiency', 'efficiency'),
 	('risk', 'rischio'), ('risk', 'risk')`
 
+// DriverWords sono le motivazioni di partenza con la parola italiana, per i suggerimenti.
+const DriverWords = `('strategic', 'strategico'), ('regulatory', 'normativo'), ('operational', 'operativo'), ('efficiency', 'efficienza'), ('risk', 'rischio')`
+
 // RagValues sono le coppie (chiave, parola cercata) dei semafori per i campi di query.
 const RagValues = `('green', 'verde'), ('green', 'green'), ('amber', 'giallo'), ('amber', 'ambra'), ('amber', 'amber'), ('red', 'rosso'), ('red', 'red')`
-
-// DriverWord è il nome italiano del driver nella query.
-var DriverWord = map[string]string{"strategic": "strategico", "regulatory": "normativo", "operational": "operativo", "efficiency": "efficienza", "risk": "rischio"}
-
-// DriverLabel è il nome del driver come si mostra nei report.
-var DriverLabel = map[string]string{"strategic": "Strategico", "regulatory": "Normativo", "operational": "Operativo", "efficiency": "Efficienza", "risk": "Riduzione del rischio"}
 
 // Quote mette un valore tra virgolette per la query (le virgolette interne si tolgono).
 func Quote(v string) string {

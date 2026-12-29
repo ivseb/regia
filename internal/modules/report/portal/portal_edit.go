@@ -12,6 +12,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
+	"regia/internal/modules/demand"
 	"regia/internal/modules/report/core"
 	"regia/internal/modules/report/internal/portalsql"
 	"regia/internal/modules/report/status"
@@ -155,8 +156,12 @@ func writePortalDemand(ctx context.Context, tx pgx.Tx, elementID string, keys []
 		return engine.NotFound("requesting_unit_id", "", "unità richiedente inesistente")
 	}
 	driver := str("driver")
-	if driver != nil && core.DriverLabel[*driver] == "" {
-		return engine.InvalidValue("driver", "valore non ammesso (strategic, regulatory, operational, efficiency, risk)")
+	drivers, err := demand.ListDrivers(ctx, tx)
+	if err != nil {
+		return err
+	}
+	if driver != nil && !drivers.Has(*driver) {
+		return engine.InvalidValue("driver", "motivazione inesistente")
 	}
 	mandatory, _ := data["is_mandatory"].(bool)
 	deadline, err := day("regulatory_deadline")
@@ -200,6 +205,10 @@ func (s *Service) standardValues(ctx context.Context, tx pgx.Tx, elementID strin
 		return err
 	}
 	unit, driver, mandatory, deadline, desired := dv.Name, dv.Driver, dv.IsMandatory, dv.RegulatoryDeadline, dv.DesiredDate
+	drivers, err := demand.ListDrivers(ctx, tx)
+	if err != nil {
+		return err
+	}
 	for _, f := range StandardFields {
 		if !slices.Contains(keys, f.Key) {
 			continue
@@ -212,7 +221,7 @@ func (s *Service) standardValues(ctx context.Context, tx pgx.Tx, elementID strin
 			}
 		case "driver":
 			if driver != nil {
-				v = core.DriverLabel[*driver]
+				v = drivers.Label(*driver)
 			}
 		case "is_mandatory":
 			if mandatory {

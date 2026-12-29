@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { aiApi, type TriageField } from "../../api/aiApi";
 import { fieldsApi, type FieldView } from "../../api/fieldsApi";
 import { defaultsOf, formFacts, isEmpty, payloadOf, visibleIn } from "../../components/fields";
-import { DRIVER_FACT } from "../portal/driverFacts";
+import { useDrivers } from "../../components/drivers";
 import { parseAmount } from "../../lib/money";
 import { useMe } from "../../shell";
 import { proposalText, type Desk, type Entry } from "./model";
@@ -25,6 +25,7 @@ const toComplete = (f: FieldView, filled: string[]) =>
 export function useNewRequest(d: Desk, entry: Entry) {
   const c = entry.content;
   const text = proposalText(c);
+  const drivers = useDrivers();
   const home = useMe().data?.active_tenant?.owner_units?.mine ?? [];
   const query = useQuery({ queryKey: ["type-fields", TYPE], queryFn: () => fieldsApi.typeFields(TYPE) });
   const fields = useMemo(() => {
@@ -60,7 +61,7 @@ export function useNewRequest(d: Desk, entry: Entry) {
     ...own,
   };
   const facts = formFacts(fields, custom, {
-    ...(v.driver ? { driver: [v.driver, DRIVER_FACT[v.driver] ?? v.driver] } : {}),
+    ...(v.driver ? { driver: drivers.words(v.driver) } : {}),
     ...(v.desired_date ? { data_desiderata: [v.desired_date] } : {}),
   });
   const shown = fields.filter((f) => visibleIn(f, facts));

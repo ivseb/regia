@@ -36,10 +36,6 @@ type Field struct {
 	Kind      Kind
 }
 
-// Drivers sono le motivazioni della richiesta (campo di sistema del modulo).
-var Drivers = []engine.OptionView{{ID: "strategic", Name: "strategico"}, {ID: "regulatory", Name: "normativo"},
-	{ID: "operational", Name: "operativo"}, {ID: "efficiency", Name: "efficienza"}, {ID: "risk", Name: "rischio"}}
-
 // Value è il valore proposto nella forma del campo, con il testo da mostrare; nil se il campo non lo accetta.
 func (f Field) Value(raw any) (value any, display string) {
 	switch f.Kind {

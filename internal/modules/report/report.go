@@ -51,13 +51,16 @@ func registerQueryFields(eng *engine.Service) {
 	})
 	eng.QueryField(engine.QueryField{
 		Key: "driver", Names: []string{"driver", "motivazione"},
-		Label:  "Driver della richiesta: strategico, normativo, operativo, efficienza, rischio",
+		Label:  "Motivazione della richiesta, fra quelle dell'organizzazione",
 		Kind:   "ref",
 		Types:  []string{"business_request"},
 		Source: `select element_id, md5('driver:' || driver)::uuid as v from ext_demand where driver is not null`,
-		Lookup: `select md5('driver:' || k)::uuid::text, n from (values ` + core.DriverValues + `) x(k, n) where n = any($1)`,
-		Suggest: `select n, 'driver' from (values ('strategico'), ('normativo'), ('operativo'), ('efficienza'), ('rischio')) x(n)
-			where n ilike $1 limit $2`,
+		Lookup: `select md5('driver:' || k)::uuid::text, n from (values ` + core.DriverValues + `) x(k, n) where n = any($1)
+			union select md5('driver:' || key)::uuid::text, lower(name) from request_drivers where lower(name) = any($1)`,
+		Suggest: `select n, 'motivazione' from (
+			select coalesce(lower(d.name), x.n) as n from (values ` + core.DriverWords + `) x(k, n) left join request_drivers d on d.key = x.k
+			where not coalesce(d.archived, exists (select 1 from request_drivers))
+			union select lower(name) from request_drivers where name is not null and not archived) y where n ilike $1 order by n limit $2`,
 	})
 	eng.QueryField(engine.QueryField{
 		Key: "mandatory", Names: []string{"obbligatoria", "obbligo", "mandatory"},

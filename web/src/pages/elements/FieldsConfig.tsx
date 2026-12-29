@@ -3,6 +3,7 @@
 // associazione ai tipi di elemento (obbligatorio, da una fase in poi, visibile se, sezione,
 // ordine), archiviazione, export e import in JSON. Serve fields.admin o tenant.admin.
 import { FromDiscovery } from "./FromDiscovery";
+import { RequestReasons } from "./RequestReasons";
 import { Select } from "../../components/select";
 import { ConditionBuilder } from "../processEditor/ConditionBuilder";
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from "react";
@@ -151,6 +152,7 @@ export function FieldsConfig() {
             </div>
           )}
           <FieldList items={shown} selected={campo} onSelect={(k) => go({ field: k })} loading={list.isPending} />
+          {(!tipo || tipo === "business_request") && !t && <RequestReasons />}
           {!tipo && !t && <LabelsConfig />}
         </div>
         {campo && catalog.data && (

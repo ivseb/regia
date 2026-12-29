@@ -403,9 +403,8 @@ function words(key: string): string {
 type T = ReturnType<typeof useT>;
 const named = (key: string) => lookup(`work.elementsections.${key}`);
 
-/** Nomi delle decisioni, dei driver e dei ruoli (le tabelle di ui.tsx, qui con il catalogo di questa area). */
+/** Nomi delle decisioni e dei ruoli (le tabelle di ui.tsx, qui con il catalogo di questa area). */
 export const decisionName = (d: string) => named(`decision.${d}`) ?? d;
-export const driverName = (d: string) => named(`driver.${d}`) ?? d;
 export const roleName = (r: string) => named(`role.${r}`) ?? r;
 
 export function describe(

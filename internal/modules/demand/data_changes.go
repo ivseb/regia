@@ -67,7 +67,7 @@ func changesOf(ctx context.Context, tx pgx.Tx, el *engine.Element, d Data) ([]da
 		from, to := periodOf(el)
 		add(true, lockPeriod, "period", quarterRange(from, to), quarterRange(d.PeriodFrom, d.PeriodTo))
 	}
-	return out, unitNames(ctx, tx, out)
+	return out, changeNames(ctx, tx, out)
 }
 
 // quarterRange scrive il periodo come «2027-Q1/2027-Q3»; vuoto se manca.
@@ -78,9 +78,20 @@ func quarterRange(from, to *string) any {
 	return *from + "/" + *to
 }
 
-// unitNames dà il nome alle unità: nella storia un identificatore non dice nulla.
-func unitNames(ctx context.Context, tx pgx.Tx, changes []dataChange) error {
+// changeNames dà il nome alle unità e alle motivazioni dell'organizzazione: nella storia un identificatore non dice nulla.
+func changeNames(ctx context.Context, tx pgx.Tx, changes []dataChange) error {
 	for i, c := range changes {
+		if c.Kind == "driver" {
+			drivers, err := ListDrivers(ctx, tx)
+			if err != nil {
+				return err
+			}
+			for _, v := range []*engine.LockedValue{&changes[i].From, &changes[i].To} {
+				if key, _ := v.Value.(*string); key != nil {
+					v.Label = drivers.custom(*key)
+				}
+			}
+		}
 		if c.Kind != "unit" {
 			continue
 		}
@@ -154,7 +165,7 @@ func (s *Service) OnlyCorrections(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil || el.TypeKey != TypeKey {
 		return false, err
 	}
-	if err := d.validate(ctx); err != nil {
+	if err := d.validateAll(ctx, tx); err != nil {
 		return false, err
 	}
 	changes, err := changesOf(ctx, tx, el, d)

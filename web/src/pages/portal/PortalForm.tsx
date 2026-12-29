@@ -1,5 +1,6 @@
 // Il modulo di una voce del catalogo del portale: i passi con i loro campi, le stesse parti per il wizard del
 // richiedente (Portal.tsx) e per l'anteprima dal vivo dell'editor (PortalCatalogConfig.tsx).
+import { useDrivers, type Drivers } from "../../components/drivers";
 import { Select } from "../../components/select";
 import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -8,8 +9,7 @@ import { CustomFieldsForm, formFacts, isEmpty, visibleIn } from "../../component
 import { compiled, evalCondition, type Facts } from "../../lib/condition";
 import type { EntryView, NamedKey, StepField, StepView } from "../../api/portalCatalogApi";
 import type { PortalDraft } from "../../api/reportApi";
-import { DRIVERS, date } from "../../components/ui";
-import { DRIVER_FACT } from "./driverFacts";
+import { date } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
 import { Markdown } from "../../components/markdown";
@@ -112,11 +112,11 @@ export function Field({
 }
 
 /** I fatti per le condizioni di visibilità: i valori dei campi più quelli della domanda. */
-export function entryFacts(entry: EntryView, f: Form, custom: Record<string, unknown>): Facts {
+export function entryFacts(entry: EntryView, f: Form, custom: Record<string, unknown>, drivers: Drivers): Facts {
   return formFacts(entry.fields, custom, {
     tipo: [entry.type],
     // La chiave e la parola italiana che il costruttore delle condizioni suggerisce («normativo»), come sul server.
-    ...(f.driver ? { driver: DRIVER_FACT[f.driver] ? [f.driver, DRIVER_FACT[f.driver]] : [f.driver] } : {}),
+    ...(f.driver ? { driver: drivers.words(f.driver) } : {}),
     obbligatoria: [f.is_mandatory],
   });
 }
@@ -240,7 +240,8 @@ export function StepBody({
   myUnit: string;
 }) {
   const t = useT();
-  const facts = entryFacts(entry, f, custom);
+  const drivers = useDrivers();
+  const facts = entryFacts(entry, f, custom, drivers);
   const set = (k: keyof Form) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const std = step.fields.filter((x) => x.std && stdVisible(x, facts));
   const customViews = step.fields.flatMap((x) => (x.std ? [] : entry.fields.filter((v) => v.key === x.key)));
@@ -276,24 +277,30 @@ export function StepBody({
                 <Field label={label(s, t("work.portal.whyLabel"))} hint={s.help} required={s.required}>
                   <Select className="field" value={f.driver} onChange={set("driver")}>
                     <option value="">{t("work.portal.dontKnow")}</option>
-                    {Object.entries(DRIVERS).map(([k, v]) => (
+                    {drivers.active.map(({ key: k, name: v }) => (
                       <option key={k} value={k}>
                         {v}
                       </option>
                     ))}
                   </Select>
                 </Field>
-                {/* Un esempio per voce: chi chiede non conosce la differenza tra «strategico» e «operativo». */}
-                <details className="text-[12.5px] text-muted">
-                  <summary className="touch-44 cursor-pointer md:min-h-0">{t("portal.nuova.driverExamples")}</summary>
-                  <ul className="m-0 mt-1 flex list-none flex-col gap-1 p-0">
-                    {Object.entries(DRIVERS).map(([k, v]) => (
-                      <li key={k}>
-                        <span className="font-semibold text-fg">{v}</span>: {t(`portal.nuova.driverHint.${k}` as Key)}
-                      </li>
-                    ))}
-                  </ul>
-                </details>
+                {/* Un esempio per voce: chi chiede non conosce la differenza tra «strategico» e «operativo». Le voci
+                    aggiunte o rinominate dall'organizzazione si spiegano con il loro nome. */}
+                {drivers.active.some((d) => d.standard) && (
+                  <details className="text-[12.5px] text-muted">
+                    <summary className="touch-44 cursor-pointer md:min-h-0">{t("portal.nuova.driverExamples")}</summary>
+                    <ul className="m-0 mt-1 flex list-none flex-col gap-1 p-0">
+                      {drivers.active
+                        .filter((d) => d.standard)
+                        .map((d) => (
+                          <li key={d.key}>
+                            <span className="font-semibold text-fg">{d.name}</span>:{" "}
+                            {t(`portal.nuova.driverHint.${d.key}` as Key)}
+                          </li>
+                        ))}
+                    </ul>
+                  </details>
+                )}
               </div>
             );
           case "desired_date":
@@ -386,7 +393,8 @@ export function ReviewStep({
   files?: PortalDraftFile[];
 }) {
   const t = useT();
-  const facts = entryFacts(entry, f, custom);
+  const drivers = useDrivers();
+  const facts = entryFacts(entry, f, custom, drivers);
   const none = t("portal.hints.notIndicated");
   // «req»: la voce è obbligatoria; le facoltative vuote si leggono in grigio, senza il puntino rosso.
   const rows: { label: string; value: string; req: boolean }[] = [
@@ -412,7 +420,11 @@ export function ReviewStep({
             req,
           });
         else if (sf.key === "driver")
-          rows.push({ label: sf.label || t("work.portal.whyLabel"), value: f.driver ? DRIVERS[f.driver] : "", req });
+          rows.push({
+            label: sf.label || t("work.portal.whyLabel"),
+            value: f.driver ? drivers.name(f.driver) : "",
+            req,
+          });
         else if (sf.key === "desired_date")
           rows.push({
             label: sf.label || t("work.portal.whenLabel"),

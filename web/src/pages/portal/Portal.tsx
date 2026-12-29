@@ -1,4 +1,5 @@
 import { ProgramEntry } from "../programs/ProgramEntry";
+import { useDrivers } from "../../components/drivers";
 import { GuidedEntry } from "../guided/GuidedEntry";
 import { BriefEntry, appendBrief, appendBriefText } from "../brief/BriefEntry";
 // Portale del richiedente (docs/development/demand.md §14).
@@ -604,6 +605,7 @@ function Wizard({
   edit?: EditTarget;
 }) {
   const t = useT();
+  const drivers = useDrivers();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const stepTitle = useStepTitle();
@@ -631,7 +633,7 @@ function Wizard({
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => headingRef.current?.focus(), [step]);
 
-  const facts = entryFacts(entry, f, custom);
+  const facts = entryFacts(entry, f, custom, drivers);
   const body = (s: number) => {
     const data: Record<string, unknown> = {
       description: f.description,

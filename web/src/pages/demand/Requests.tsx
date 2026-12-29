@@ -1,4 +1,5 @@
 import { GuidedEntry } from "../guided/GuidedEntry";
+import { useDrivers } from "../../components/drivers";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useStateName } from "../../lib/stateLabels";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -20,17 +21,7 @@ import { useRefreshElement } from "../elements/ElementSections";
 import { Transitions } from "../elements/Transitions";
 import { EmptyState } from "../../components/emptyState";
 import { StageChip, Persona } from "../../components/stageChip";
-import {
-  DRIVERS,
-  ElementTitle,
-  ErrorNote,
-  SectionTitle,
-  StageGate,
-  ago,
-  date,
-  euroRange,
-  Loading,
-} from "../../components/ui";
+import { ElementTitle, ErrorNote, SectionTitle, StageGate, ago, date, euroRange, Loading } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { Trans } from "../../i18n/Trans";
 import { Markdown } from "../../components/markdown";
@@ -427,9 +418,10 @@ function KeyFacts({ detail }: { detail: ElementDetail }) {
   const t = useT();
   const tn = useTypeNames();
   const dm = detail.demand;
+  const drivers = useDrivers();
   const rows: [string, ReactNode][] = [];
   if (dm) {
-    rows.push([t("work.requests.driver"), dm.driver ? (DRIVERS[dm.driver] ?? dm.driver) : "—"]);
+    rows.push([t("work.requests.driver"), dm.driver ? drivers.name(dm.driver) : "—"]);
     rows.push([t("work.requests.estimate"), euroRange(dm.estimate_low_cents, dm.estimate_high_cents)]);
   }
   if (detail.impact) {

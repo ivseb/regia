@@ -487,7 +487,7 @@ export function ElementPage({
           >
             {req && active === "summary" && !small && <RequestSide detail={d} onTab={onTab} />}
             <Sidebar
-              detail={req && active === "summary" ? withoutAsk(d) : d}
+              detail={req ? withoutAsk(d) : d}
               narrow={narrow}
               onTab={onTab}
               testingOn={moduleOn(me.data, "testing")}

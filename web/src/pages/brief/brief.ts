@@ -448,7 +448,8 @@ export function readPacket(value: unknown, tenant: string, catalog?: Catalog): P
 
 // Only explicit, cited actions may be suggested as changes. Every actual
 // creation still requires a selection, and starts pending in the normal workflow.
-export function review(packet: Packet, response?: unknown): Draft {
+/** `reasons` sono le motivazioni dell'organizzazione: una che non c'è non si propone. */
+export function review(packet: Packet, response?: unknown, reasons: string[] = []): Draft {
   if (response !== undefined && (!object(response) || !stringField(response.title))) throw Error("answer");
   const raw = object(response) ? response : {};
   const source = new Map(packet.sources.map((s) => [s.id, s.text]));
@@ -541,7 +542,7 @@ export function review(packet: Packet, response?: unknown): Draft {
   return {
     title: stringField(raw.title),
     summary: stringField(raw.summary, 2000),
-    driver: ["regulatory", "strategic", "operational", "risk", "efficiency"].includes(driver) ? driver : "",
+    driver: reasons.includes(driver) ? driver : "",
     requirements,
     fields,
     questions,

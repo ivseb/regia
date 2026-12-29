@@ -16,6 +16,7 @@ import (
 	"regia/internal/ai/masking"
 	"regia/internal/ai/tools"
 	"regia/internal/engine"
+	"regia/internal/modules/demand"
 	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
 )
@@ -260,7 +261,15 @@ func (s *Service) loadTriage(ctx context.Context, tenantID string, actor engine.
 			return err
 		}
 		if in.Type == "business_request" {
-			td.fields = append(td.fields, triage.Field{Key: "driver", Name: "Motivazione principale (driver)", Options: triage.Drivers})
+			drivers, err := demand.ListDrivers(ctx, tx)
+			if err != nil {
+				return err
+			}
+			options := []engine.OptionView{}
+			for _, d := range drivers.Active() {
+				options = append(options, engine.OptionView{ID: d.Key, Name: drivers.Label(d.Key)})
+			}
+			td.fields = append(td.fields, triage.Field{Key: "driver", Name: "Motivazione principale (driver)", Options: options})
 			if in.Only == onlyFields {
 				td.fields = append(td.fields, triage.Field{Key: "desired_date", Name: "Quando serve", Kind: triage.Date},
 					triage.Field{Key: "amount", Name: "Quanto si pensa di spendere", Kind: triage.Money})

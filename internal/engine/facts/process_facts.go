@@ -30,7 +30,7 @@ func (s *Service) AvailableFacts(ctx context.Context, tx pgx.Tx, actor core.Acto
 func (s *Service) AvailableFactsIt(ctx context.Context, tx pgx.Tx, actor core.Actor, t *core.TypeInfo, roles []visibility.NamedKey) ([]core.FactInfo, string, error) {
 	fs := &factSet{idx: map[string]int{}, out: []core.FactInfo{}}
 	q := processsql.New(tx)
-	if err := s.addBaseFacts(ctx, q, t, fs); err != nil {
+	if err := s.addBaseFacts(ctx, tx, q, t, fs); err != nil {
 		return nil, "", err
 	}
 	if err := s.addFieldFacts(ctx, tx, t, fs); err != nil {
@@ -75,7 +75,7 @@ func (fs *factSet) add(f core.FactInfo) {
 }
 
 // addBaseFacts aggiunge i dati di ogni elemento (tipo, fase, categoria, spazio) e quelli descritti dal modulo.
-func (s *Service) addBaseFacts(ctx context.Context, q *processsql.Queries, t *core.TypeInfo, fs *factSet) error {
+func (s *Service) addBaseFacts(ctx context.Context, tx pgx.Tx, q *processsql.Queries, t *core.TypeInfo, fs *factSet) error {
 	phases := make([]string, 0, len(t.Options))
 	for _, o := range t.Options {
 		phases = append(phases, o.Name)
@@ -100,6 +100,11 @@ func (s *Service) addBaseFacts(ctx context.Context, q *processsql.Queries, t *co
 	}
 	s.Editor.Mu.RUnlock()
 	for _, f := range described {
+		if f.Live != nil {
+			if f.Values, f.Aliases, err = f.Live(ctx, tx); err != nil {
+				return err
+			}
+		}
 		fs.add(f)
 	}
 	return nil

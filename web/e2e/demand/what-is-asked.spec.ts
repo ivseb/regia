@@ -94,10 +94,10 @@ test("cosa si chiede: documento impaginato, modifica sul posto, campo non doppio
     await expect(page.locator("aside").getByText(requisiti.name)).toHaveCount(0);
     await photo(page, "richiesta");
 
-    // Nelle altre schede il riquadro non c'è e i campi tornano nel pannello.
+    // Nelle altre schede il riquadro non c'è, e il pannello continua a non ripetere i testi: si leggono in un posto solo.
     await page.goto(`/e/${key}?tab=activity`);
     await expect(page.getByTestId("cosa-si-chiede")).toHaveCount(0);
-    await expect(page.locator("aside").getByText(obiettivi.name, { exact: true })).toBeVisible();
+    await expect(page.locator("aside").getByText(obiettivi.name, { exact: true })).toHaveCount(0);
 
     // Il progetto nato dalla richiesta riporta cosa si chiede, in sola lettura.
     // Il progetto nasce dopo l'approvazione: la richiesta fa il suo percorso (via API), poi si crea il progetto.

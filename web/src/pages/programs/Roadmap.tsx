@@ -1,11 +1,12 @@
 import { useFilteredPages } from "../../components/Pages";
+import { useDrivers } from "../../components/drivers";
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type RequestWindow } from "../../api";
 import * as cal from "../../lib/calendar";
 import { PageHeader, useMe } from "../../shell";
-import { DRIVERS, ErrorNote, SectionTitle, date } from "../../components/ui";
+import { ErrorNote, SectionTitle, date } from "../../components/ui";
 import { fmtDate } from "../../i18n/format";
 import { useT } from "../../i18n/react";
 import {
@@ -139,6 +140,7 @@ export function RoadmapChart({
   error?: unknown;
 }) {
   const t = useT();
+  const drivers = useDrivers();
   const qc = useQueryClient();
   const nav = useNavigate();
   const narrow = useNarrow();
@@ -246,7 +248,7 @@ export function RoadmapChart({
                   </Link>
                   <span className="truncate font-mono text-[10.5px] text-muted" title={`${r.key} · ${r.state}`}>
                     {r.key} · {r.state}
-                    {r.driver && !narrow ? ` · ${DRIVERS[r.driver] ?? r.driver}` : ""}
+                    {r.driver && !narrow ? ` · ${drivers.name(r.driver)}` : ""}
                   </span>
                 </div>
               ))}

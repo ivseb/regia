@@ -5,6 +5,7 @@
 | --- | --- |
 | `POST /api/v1/demand/requests` | nuova richiesta in bozza (richiedente = chi la crea) |
 | `PATCH /api/v1/demand/requests/{id}` | dati della domanda: stime, driver, date, unità |
+| `GET/PUT /api/v1/demand/drivers` | motivazioni di una richiesta scelte dall'organizzazione (`fields.admin` per cambiarle); senza scelte valgono le cinque di partenza, col nome del catalogo (`internal/modules/demand/drivers.go`) |
 | `GET /api/v1/elements?q=…&cursor=…` | ricerca con il linguaggio di query, paginazione a cursore |
 | `GET /api/v1/elements/{DEM-12 o id}` | dettaglio: elemento, stakeholder, passaggi disponibili, dati della domanda, approvazioni |
 | `PATCH /api/v1/elements/{id}` | titolo, testo, campi personalizzati (con `version`) |

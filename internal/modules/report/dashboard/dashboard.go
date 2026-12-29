@@ -203,7 +203,7 @@ func (s *Service) Portfolio(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 	d := &Dashboard{AsOf: core.Day(c.Today), Filter: f}
 	// --- Filtri e query di base.
-	pf, err := portfolioFilter(ctx, tx, c, f)
+	pf, err := portfolioFilter(ctx, tx, c, f, s.reasons)
 	if err != nil {
 		return nil, err
 	}
@@ -239,7 +239,7 @@ func (s *Service) Portfolio(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 
 	// --- Distribuzione delle richieste aperte per driver e per unità.
-	if err := portfolioSlices(ctx, tx, d, reqCTE, args, q); err != nil {
+	if err := portfolioSlices(ctx, tx, d, reqCTE, args, q, s.reasons); err != nil {
 		return nil, err
 	}
 
@@ -276,7 +276,7 @@ type portfolioFilterState struct {
 }
 
 // portfolioFilter valida unità, driver e periodo, nell'ordine in cui il cruscotto li ha sempre letti.
-func portfolioFilter(ctx context.Context, tx pgx.Tx, c core.Clock, f Filter) (portfolioFilterState, error) {
+func portfolioFilter(ctx context.Context, tx pgx.Tx, c core.Clock, f Filter, reasons ReadReasons) (portfolioFilterState, error) {
 	p := portfolioFilterState{f: f, base: "tipo: " + core.RequestType}
 	if p.f.Unit = strings.TrimSpace(p.f.Unit); p.f.Unit != "" {
 		name, err := reportsql.New(tx).UnitNameByRef(ctx, p.f.Unit)
@@ -290,12 +290,15 @@ func portfolioFilter(ctx context.Context, tx pgx.Tx, c core.Clock, f Filter) (po
 		p.base += " unita: " + core.Quote(name)
 	}
 	if p.f.Driver != "" {
-		w, ok := core.DriverWord[p.f.Driver]
-		if !ok {
-			return p, engine.InvalidValue("driver", "driver non valido (strategic, regulatory, operational, efficiency, risk)")
+		drivers, err := reasons(ctx, tx)
+		if err != nil {
+			return p, err
+		}
+		if !drivers.Has(p.f.Driver) {
+			return p, engine.InvalidValue("driver", "motivazione inesistente")
 		}
 		p.driver = &p.f.Driver
-		p.base += " driver: " + w
+		p.base += " driver: " + core.Quote(drivers.Word(p.f.Driver))
 	}
 	if p.f.From != "" || p.f.To != "" {
 		if err := p.period(c); err != nil {
@@ -375,7 +378,11 @@ func (s *Service) portfolioRegulatory(ctx context.Context, tx pgx.Tx, actor engi
 }
 
 // portfolioSlices distribuisce le richieste aperte per driver e per unità e legge l'elenco delle unità per il filtro.
-func portfolioSlices(ctx context.Context, tx pgx.Tx, d *Dashboard, reqCTE string, args []any, q func(string) string) error {
+func portfolioSlices(ctx context.Context, tx pgx.Tx, d *Dashboard, reqCTE string, args []any, q func(string) string, reasons ReadReasons) error {
+	drivers, err := reasons(ctx, tx)
+	if err != nil {
+		return err
+	}
 	d.ByDriver = []Slice{}
 	rows, err := tx.Query(ctx, reqCTE+` select coalesce(driver, ''), count(*) from req where resolved_at is null group by 1 order by 2 desc, 1`, args...)
 	if err != nil {
@@ -388,7 +395,7 @@ func portfolioSlices(ctx context.Context, tx pgx.Tx, d *Dashboard, reqCTE string
 		if key == "" {
 			sl.Label, sl.Query = "Senza driver", q("fase: aperta driver: vuoto")
 		} else {
-			sl.Label, sl.Query = core.DriverLabel[key], q("fase: aperta driver: "+core.DriverWord[key])
+			sl.Label, sl.Query = drivers.Label(key), q("fase: aperta driver: "+core.Quote(drivers.Word(key)))
 		}
 		d.ByDriver = append(d.ByDriver, sl)
 		return nil
