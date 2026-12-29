@@ -74,7 +74,11 @@ test("Discovery · incontro con domande, note, trascrizione e ricerca @readabili
   await button(page, "Aggiungi materiale").click();
   await button(page, /^Prepara un incontro/).click();
   await desk(page).getByLabel("Con chi").fill("Sara Villa, Acquisti");
-  const soon = new Date(Date.now() + 86400000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  // «Domani» è quello del browser della prova, non quello della macchina che la lancia: vicino a mezzanotte sono diversi.
+  const soon = new Date(Date.now() + 86400000)
+    .toLocaleString("sv-SE", { timeZone: "Europe/Rome" })
+    .replace(" ", "T")
+    .slice(0, 16);
   await desk(page).getByLabel("Quando").fill(soon);
   await button(page, "Crea l’incontro").click();
   await expect(desk(page).getByRole("heading", { name: "Incontro con Sara Villa, Acquisti" })).toBeVisible();
@@ -108,10 +112,7 @@ test("Discovery · incontro con domande, note, trascrizione e ricerca @readabili
   await button(page, "Incontri e materiale").click();
   await expect(desk(page).getByRole("heading", { name: "In programma" })).toBeVisible();
   // La trascrizione sta con il suo incontro, non sotto il giorno in cui è stata caricata.
-  const day = new Date(Date.now() + 86400000);
-  await expect(button(page, /^call .*prezzi/)).toContainText(
-    [day.getDate(), day.getMonth() + 1].map((n) => String(n).padStart(2, "0")).join("/") + "/" + day.getFullYear(),
-  );
+  await expect(button(page, /^call .*prezzi/)).toContainText(soon.slice(0, 10).split("-").reverse().join("/"));
   for (const name of ["Carica un file", "Prepara un incontro", "Incolla un testo"])
     await expect(button(page, name)).toBeVisible();
   await expect(button(page, "Aggiungi materiale")).toHaveCount(0);
