@@ -95,14 +95,17 @@ function Newer({ d, item, close }: { d: Desk; item: PictureItem; close: Close })
       <strong>{text}</strong>
       {why && <p>{why}</p>}
       {d.edit && (
-        <div className="ds-flex">
-          <button type="button" className="btn btn-primary" disabled={answer.busy} onClick={() => keep({ text })}>
-            {t("newerUse")}
-          </button>
-          <button type="button" className="btn" disabled={answer.busy} onClick={() => keep({})}>
-            {t("newerKeep")}
-          </button>
-        </div>
+        <>
+          <p>{t("newerAsk")}</p>
+          <div className="ds-flex">
+            <button type="button" className="btn btn-primary" disabled={answer.busy} onClick={() => keep({ text })}>
+              {t("newerUse")}
+            </button>
+            <button type="button" className="btn" disabled={answer.busy} onClick={() => keep({})}>
+              {t("newerKeep")}
+            </button>
+          </div>
+        </>
       )}
       <SaveError error={answer.error} />
     </div>

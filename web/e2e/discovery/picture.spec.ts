@@ -215,7 +215,7 @@ test("Discovery · i testi nuovi propongono un’altra frase a chi ha confermato
   await shot(page, "12-versione-nuova");
   await shot(page, "12-telefono", 375);
   await page.setViewportSize({ width: 1400, height: 900 });
-  await newer.getByRole("button", { name: "Usa questa" }).click();
+  await newer.getByRole("button", { name: "Tieni la frase nuova" }).click();
   await expect(confirm).toHaveText("0Da confermare");
   await picture.getByRole("button", { name: /Sappiamo già$/ }).click();
   await expect(
