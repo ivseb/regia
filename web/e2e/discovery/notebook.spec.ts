@@ -219,7 +219,7 @@ test("Discovery · due persone insieme, note personali e sola lettura @readabili
 });
 
 test("Discovery · ordine, ipotesi, eliminazione, archivio e accesso d’ufficio", async ({ page, browser }) => {
-  const { path, id, slug, send } = await newNotebook(page);
+  const { path, slug, send } = await newNotebook(page);
   const topic = await send("topic", { rev: 1, notebook: { topic: { title: "Prima cosa" } } });
   await send("topic", { rev: 1, notebook: { topic: { title: "Seconda cosa" } } });
   await send("lead", {
@@ -271,17 +271,25 @@ test("Discovery · ordine, ipotesi, eliminazione, archivio e accesso d’ufficio
       await expect(button(page, name)).toHaveCount(0);
   }
 
-  // Chi amministra non la trova fra le sue: ci entra con un motivo e per poco tempo.
+  // Chi amministra la trova sotto quelle degli altri e la legge senza domande; per cambiarla dice perché, una volta sola.
   const admin = await openAs(browser, "admin", slug, "/discovery");
-  await expect(admin.getByText("Come deve evolvere Regia")).toHaveCount(0);
-  await admin.goto("/settings/discovery");
-  await admin.getByText("Entrare in una Discovery a cui non partecipi").click();
-  await admin.getByLabel("Codice della Discovery").fill(id);
-  await admin.getByLabel("Perché devi entrare").fill("Verifica richiesta dal titolare");
-  await admin.getByRole("button", { name: "Entra per 15 minuti" }).click();
-  await expect(desk(admin)).toContainText("accesso registrato");
-  await admin.getByRole("button", { name: "Termina accesso" }).click();
-  await expect(admin.getByText("Come deve evolvere Regia")).toHaveCount(0);
+  await admin.getByTestId("discovery-others").getByText("Come deve evolvere Regia").click();
+  await expect(desk(admin)).toContainText("la vedi perché amministri");
+  const asked = admin.getByTestId("ufficio-dialogo");
+  await expect(asked).toHaveCount(0);
+  await button(admin, "Partecipanti").click();
+  await shot(admin, "discovery-admin");
+  await button(admin, "Riapri").click();
+  await expect(asked).toContainText("Questa Discovery è di");
+  await shot(admin, "discovery-admin-reason");
+  await asked.getByLabel("Perché agisci d'ufficio").fill("Richiesta del titolare");
+  await asked.getByRole("button", { name: "Conferma d'ufficio" }).click();
+  await button(admin, "Archivia").click();
+  await expect(button(admin, "Riapri")).toBeVisible();
+  await expect(asked).toHaveCount(0);
+  await admin.goto("/discovery");
+  await expect(admin.getByTestId("discovery-others")).toBeVisible();
+  await shot(admin, "discovery-admin-list");
   await admin.context().close();
 });
 

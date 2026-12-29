@@ -1,20 +1,23 @@
--- name: SetOverrideSession :exec
-select set_config('regia.discovery_override', sqlc.arg(session)::text, true);
-
 -- name: LoadHead :one
 select d.id::text as id, d.title, d.goal, (case
- when exists(select from discovery_overrides o where o.discovery_id=d.id and o.member_id=app_member() and o.session_hash=current_setting('regia.discovery_override',true) and o.expires>now()) then 'admin'
  when d.owner_id=app_member() then 'owner'
+ when discovery_admin(app_member()) then 'admin'
  else discovery_access_of(d.id, app_member()) end)::text as access, d.rev, d.archived, d.changed, d.title_by, d.goal_by, coalesce(d.naming_since>now()-interval '3 days',false)::boolean as naming,
- (coalesce((select r.rev from discovery_reads r where r.discovery_id=d.id and r.member_id=app_member()),0)<d.rev)::boolean as unread
+ (coalesce((select r.rev from discovery_reads r where r.discovery_id=d.id and r.member_id=app_member()),0)<d.rev)::boolean as unread,
+ (d.owner_id<>app_member() and discovery_access_of(d.id, app_member())='')::boolean as outside,
+ coalesce((select m.display_name from members m where m.id=d.owner_id),'')::text as owner,
+ exists(select from discovery_reads r where r.discovery_id=d.id and r.member_id=app_member())::boolean as opened
 from discoveries d where d.id=sqlc.arg(id)::uuid and discovery_visible(d.id);
 
 -- name: LoadHeadForUpdate :one
 select d.id::text as id, d.title, d.goal, (case
- when exists(select from discovery_overrides o where o.discovery_id=d.id and o.member_id=app_member() and o.session_hash=current_setting('regia.discovery_override',true) and o.expires>now()) then 'admin'
  when d.owner_id=app_member() then 'owner'
+ when discovery_admin(app_member()) then 'admin'
  else discovery_access_of(d.id, app_member()) end)::text as access, d.rev, d.archived, d.changed, d.title_by, d.goal_by, coalesce(d.naming_since>now()-interval '3 days',false)::boolean as naming,
- (coalesce((select r.rev from discovery_reads r where r.discovery_id=d.id and r.member_id=app_member()),0)<d.rev)::boolean as unread
+ (coalesce((select r.rev from discovery_reads r where r.discovery_id=d.id and r.member_id=app_member()),0)<d.rev)::boolean as unread,
+ (d.owner_id<>app_member() and discovery_access_of(d.id, app_member())='')::boolean as outside,
+ coalesce((select m.display_name from members m where m.id=d.owner_id),'')::text as owner,
+ exists(select from discovery_reads r where r.discovery_id=d.id and r.member_id=app_member())::boolean as opened
 from discoveries d where d.id=sqlc.arg(id)::uuid and discovery_visible(d.id) for update;
 
 -- name: CreateAndRepositories :one
@@ -23,12 +26,15 @@ select discovery_can_create(app_member(), sqlc.arg(requests)::boolean) as can_cr
 
 -- name: ListHeads :many
 select d.id::text as id, d.title, left(d.goal,200)::text as goal, (case
- when exists(select from discovery_overrides o where o.discovery_id=d.id and o.member_id=app_member() and o.session_hash=current_setting('regia.discovery_override',true) and o.expires>now()) then 'admin'
  when d.owner_id=app_member() then 'owner'
+ when discovery_admin(app_member()) then 'admin'
  else discovery_access_of(d.id, app_member()) end)::text as access, d.rev, d.archived, d.changed, d.title_by, d.goal_by, coalesce(d.naming_since>now()-interval '3 days',false)::boolean as naming,
- (coalesce((select r.rev from discovery_reads r where r.discovery_id=d.id and r.member_id=app_member()),0)<d.rev)::boolean as unread
+ (coalesce((select r.rev from discovery_reads r where r.discovery_id=d.id and r.member_id=app_member()),0)<d.rev)::boolean as unread,
+ (d.owner_id<>app_member() and discovery_access_of(d.id, app_member())='')::boolean as outside,
+ coalesce((select m.display_name from members m where m.id=d.owner_id),'')::text as owner,
+ exists(select from discovery_reads r where r.discovery_id=d.id and r.member_id=app_member())::boolean as opened
 from discoveries d where discovery_visible(d.id) and position(lower(sqlc.arg(query)::text) in lower(d.title))>0
-order by d.archived,d.changed desc,d.id limit 51 offset sqlc.arg(row_offset)::bigint;
+order by outside,d.archived,d.changed desc,d.id limit 51 offset sqlc.arg(row_offset)::bigint;
 
 -- name: CreatorMode :one
 select coalesce((select creator_mode from discovery_config),'requests')::text;
@@ -66,11 +72,11 @@ on conflict(tenant_id) do update set creator_mode=excluded.creator_mode, reposit
 
 -- name: UpsertOverride :exec
 insert into discovery_overrides(discovery_id,member_id,session_hash,reason,expires)
- select id,app_member(),sqlc.arg(session),sqlc.arg(reason),now()+interval '15 min' from discoveries where id=sqlc.arg(id)::uuid
+ select id,app_member(),sqlc.arg(session),sqlc.arg(reason),now()+interval '12 hours' from discoveries where id=sqlc.arg(id)::uuid
  on conflict(tenant_id,discovery_id,member_id,session_hash) do update set reason=excluded.reason,expires=excluded.expires;
 
--- name: EndOverride :exec
-delete from discovery_overrides where discovery_id=sqlc.arg(id)::uuid and member_id=app_member() and session_hash=sqlc.arg(session);
+-- name: HasOverride :one
+select exists(select from discovery_overrides where discovery_id=sqlc.arg(id)::uuid and member_id=app_member() and session_hash=sqlc.arg(session) and expires>now());
 
 -- name: HasAccess :one
 select (sqlc.arg(admin)::boolean or discovery_can_create(sqlc.arg(member)::uuid, sqlc.arg(requests)::boolean) or exists(select from discoveries where owner_id=sqlc.arg(member)::uuid) or exists(select from role_assignments ra join roles r on r.id=ra.role_id and 'discovery'=any(r.scopes)

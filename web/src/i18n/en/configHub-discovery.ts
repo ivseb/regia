@@ -5,12 +5,11 @@ import type it from "../it/configHub-discovery";
 export default {
   "configHub.indice.e.discovery.t": "Discovery",
   "configHub.indice.e.discovery.d": "Who can create a Discovery and which code can be read besides applications.",
-  "configHub.indice.e.discovery.k":
-    "discovery who can create analysts repository code github exceptions emergency access",
+  "configHub.indice.e.discovery.k": "discovery who can create analysts repository code github",
   "configHub.discovery.path": "Settings · Discovery",
   "configHub.discovery.open": "Discovery settings",
   "configHub.discovery.intro":
-    "Discovery works as soon as you turn it on: nothing here is mandatory. Administrators can always create one.",
+    "Discovery works as soon as you turn it on: nothing here is mandatory. Administrators can always create one and see everybody else's.",
   "configHub.discovery.who": "Who can create a Discovery",
   "configHub.discovery.mode.requests": "Anyone who can open a request",
   "configHub.discovery.mode.requests.d":
@@ -35,10 +34,4 @@ export default {
     "Write organisation/repository if it is already linked to DevSecOps. If it is public paste its address, for example https://github.com/organisation/repository.",
   "configHub.discovery.save": "Save",
   "configHub.discovery.saved": "Saved.",
-  "configHub.discovery.enter": "Enter a Discovery you don't take part in",
-  "configHub.discovery.enter.d":
-    "Only the people taking part can see a Discovery, not even you. If you really need it, ask a participant for the code: it is at the bottom of the People page. Access lasts 15 minutes and stays in the log with the reason.",
-  "configHub.discovery.enter.id": "Discovery code",
-  "configHub.discovery.enter.why": "Why you need to enter",
-  "configHub.discovery.enter.go": "Enter for 15 minutes",
 } satisfies Translation<typeof it>;

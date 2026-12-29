@@ -8,8 +8,8 @@ export default {
     "Stai agendo d'ufficio, da amministratore, al posto di chi deve farlo — {who}. Scrivi perché: resta nella storia e chi doveva agire riceve un avviso.",
   "byAdmin.dialog.generic":
     "Stai agendo d'ufficio, da amministratore, al posto di chi deve farlo. Scrivi perché: resta nella storia.",
-  "byAdmin.dialog.confidentialRead":
-    "«{who}» è riservata e tu non sei tra chi la vede: la apri d'ufficio, da amministratore. Scrivi perché: resta nella storia e un altro amministratore lo riesamina.",
+  "byAdmin.dialog.discoveryChange":
+    "Questa Discovery è di {who} e tu non vi partecipi. Per modificarla scrivi perché: te lo chiedo una volta sola e resta nel registro. Per leggerla non serve.",
   "byAdmin.dialog.reason": "Perché agisci d'ufficio",
   "byAdmin.dialog.go": "Conferma d'ufficio",
   "byAdmin.dialog.cancel": "Annulla",

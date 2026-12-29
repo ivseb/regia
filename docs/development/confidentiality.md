@@ -17,7 +17,7 @@ Sempre:
 - le persone e i gruppi dell'elenco (`element_visibility`; i gruppi via `member_groups`);
 - l'amministratore (`*` o `tenant.admin`) e l'auditor (`audit.read`).
 
-L'auditor la legge senza altro. Chi amministra e non è nel pubblico la apre **d'ufficio** (`engine/confidential_admin.go`). La prima volta che apre la scheda il server risponde `validation.by_admin_reason` con `action: confidential.read`, e il dialogo unico chiede perché. L'apertura resta nella storia della richiesta riservata (`by_admin`, `confidential.read`) e va in riesame a un altro amministratore (`admin_reviews`, pagina Responsabilità). Elenchi, ricerca e conteggi non chiedono la motivazione.
+L'auditor e chi amministra la leggono sempre, senza dire perché. La prima volta che chi amministra ne apre una di cui non è nel pubblico resta traccia nella storia della richiesta (`by_admin`, `confidential.read`) e nel registro (`engine/config/confidential_admin.go`); una lettura non va in riesame.
 
 Chi la vede e può modificarla (`element.write`, o il segnalatore finché è in uno stato iniziale), più l'amministratore, la marca e cambia l'elenco (`Service.SetConfidential`). **Smarcare è più stretto** (`confCanRemove`, `can_remove` nel dettaglio): chi l'ha messa (l'attore dell'ultima voce di storia `change = on`), il responsabile dell'elemento (l'assegnatario, o chi ha sull'elemento un ruolo di `correctionRoles`) e l'amministratore. Chi marca resta nell'elenco se altrimenti perderebbe la vista. Ogni cambio scrive l'audit `element.confidential` e la storia (`activities.kind = 'confidential'`, `added.change` = `on`, `list` o `off`).
 

@@ -293,7 +293,7 @@ func SourceWritable(ctx context.Context, tx pgx.Tx, id, source string) (bool, er
 }
 
 // DeleteSource elimina una fonte con tutte le sue versioni, i dati che l'accompagnano e ciò che l'assistente ne ha ricavato. false se la versione non
-// è quella corrente o se la persona non ne è l'autore (admin è l'accesso d'emergenza).
+// è quella corrente o se la persona non ne è l'autore (admin: chi amministra può sempre).
 func DeleteSource(ctx context.Context, tx pgx.Tx, id, source string, version int, admin bool) (bool, error) {
 	v, err := sqlval.Int32(version)
 	if err != nil {

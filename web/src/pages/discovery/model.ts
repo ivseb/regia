@@ -36,6 +36,9 @@ export type Head = {
   goal_by: "person" | "ai";
   /** Si aspetta la proposta di Regia. */
   naming: boolean;
+  /** Chi guarda non partecipa: la vede perché amministra. `owner` è il nome del titolare. */
+  outside: boolean;
+  owner: string;
 };
 export type Index = {
   items: Head[];

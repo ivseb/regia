@@ -11,7 +11,7 @@ Discovery è lo spazio che precede il demand: interviste, documenti e note racco
   - `request_document.go`: il documento della richiesta, cioè ciò che scrive il modello (`DocumentContent`) e ciò che hanno scritto, tolto o aggiunto le persone (`DocumentEdit`, che vale di più);
   - `topics.go`: `Passages`, i passaggi di un testo che toccano certe parole, e `Topics`, le parole chiave (massimo 12) estratte in locale dalle fonti, senza chiamare il modello.
 - Rotte in `internal/api/discovery/` (tutte sotto `/api/v1/discovery`, un unico gestore `discoveryHTTP` che smista per `action`):
-  - `discovery.go`: sessione, elenco, creazione, impostazioni, accesso d'emergenza (`override`), storico;
+  - `discovery.go`: sessione, elenco, creazione, impostazioni, traccia e motivo di chi amministra, storico;
   - `discovery_edit.go`: archivio, inviti, fonti, note, pubblicazione, contesto;
   - `discovery_notebook.go`, `discovery_files.go`: azioni sulle voci del quaderno, ricerca nel materiale, caricamento dei file;
   - `discovery_document.go`: scelte e cose che servono;
@@ -33,7 +33,7 @@ Discovery è lo spazio che precede il demand: interviste, documenti e note racco
   - `discovery_config`: chi può creare (`creator_mode`: `requests`, chi può aprire una richiesta, o `chosen`) e i repository ammessi; `discovery_creators`: le persone, i gruppi e i reparti scelti;
   - `discoveries`: la Discovery (titolo, obiettivo, chi li ha scritti in `title_by` e `goal_by`, proprietario, `rev`, archiviata);
   - `discovery_members`: accesso per persona, `read`, `edit` o `publish`;
-  - `discovery_overrides`: accesso d'emergenza dell'amministratore, per sessione;
+  - `discovery_overrides`: il motivo con cui chi amministra modifica una Discovery a cui non partecipa, per sessione;
   - `discovery_sources`: fonti versionate (`interview`, `note`, `document`, `minutes`), con `private`;
   - `discovery_topics`, `discovery_leads`: cose da capire e piste, con una pista che può nascere da un'altra; `editor_id` è chi le ha cambiate per ultimo;
   - `discovery_materials`: i dati di una fonte (persone, data, domande, argomento, file originale, incontro a cui appartiene la trascrizione);
@@ -49,7 +49,7 @@ Discovery è lo spazio che precede il demand: interviste, documenti e note racco
   - `discovery_uses`: quanto è costato ogni uso dell'AI, per il limite del mese;
   - `discovery_gates`: collega ogni approvazione dello stage-gate alla revisione realmente pubblicata;
   - `discovery_reads`: l'ultima revisione vista da ciascuno, per l'avviso «non letto».
-- **Accesso di una persona:** `owner`, uno di `read`/`edit`/`publish`, oppure `admin` se ha un accesso d'emergenza valido. Chi non ha accesso riceve 404.
+- **Accesso di una persona:** `owner`, uno di `read`/`edit`/`publish`, oppure `admin` per chi amministra l'organizzazione (`outside` è vero se non vi partecipa). Chi non ha accesso riceve 404.
 - **Permessi:** nessun permesso `rbac` dedicato. L'amministratore (`tenant.admin`) configura (`GET|PUT /api/v1/discovery/settings`) e crea; per gli altri risponde `discovery_can_create`. Pubblicare chiede `element.write`, e usare un'applicazione nei compiti chiede `element.read` con il modulo architettura acceso.
 
 ## Regole
@@ -66,7 +66,7 @@ Discovery è lo spazio che precede il demand: interviste, documenti e note racco
   - ogni candidato dà una sola richiesta di demand; ripubblicandone una versione nuova si aggiorna la stessa richiesta, ma solo se la richiesta non è chiusa o annullata, non ha già un progetto o un'approvazione in corso, e non è stata modificata a mano (confronto con l'impronta registrata);
   - `private` rende la richiesta riservata (`SetConfidential`).
 - **Progetto:** `project` crea un progetto dalla richiesta (`proj.FromRequest`); `transfer` porta il contenuto nel brief del progetto già collegato.
-- **Accesso d'emergenza** (`override`): solo l'amministratore, con una motivazione di almeno 10 caratteri (massimo 500); dura 15 minuti, è legato alla sessione e finisce nell'audit. I testi di altre Discovery non entrano mai nella bozza con l'accesso d'emergenza.
+- **Chi amministra** (`discovery_admin` nel database, ruolo con `tenant.admin` sull'organizzazione): vede tutte le Discovery e tutte le fonti, anche personali, senza motivo e senza scadenza. La prima apertura di una a cui non partecipa scrive `discovery.admin_read`. La prima modifica in una sessione chiede il motivo (`validation.by_admin_reason` con `action: discovery.change`), lo tiene in `discovery_overrides` per dodici ore e scrive `discovery.override`. All'AI le fonti personali degli altri non arrivano nemmeno se a chiedere è chi amministra.
 - **AI, regole comuni:** segue l'impostazione dell'organizzazione e ogni funzione si può spegnere da sola (`discovery_read`, `discovery`, `discovery_code`). Il testo recuperato è materiale, mai istruzioni; ciò che il modello propone lo salva una persona. Diritti e appartenenza sono ricontrollati prima e dopo la chiamata. Ogni uso è nell'audit con i token e in `discovery_uses` con il costo: prima di ogni chiamata la stima deve stare nel limite del mese (`ai_limit`, 50 dollari all'inizio) e in quello dell'organizzazione.
 - **Nome:** chi comincia scrive solo il racconto o carica dei file (`kind: files`). Il titolo parte dalle prime parole e `naming_since` lo mette in attesa; `nameDue` (`internal/api/discovery/naming.go`) chiede all’AI un nome e, se il racconto manca, il problema, quando da 15 secondi non arrivano altri file. Ciò che scrive una persona (`intent`) non si tocca più. Dopo due tentativi resta il nome provvisorio.
 - **Lettura:** una versione di una fonte comune si legge una volta sola. È chiesta da chi modifica oppure automatica (`reader_id`, a nome di chi l'ha accesa); una nota o un incontro aspettano due minuti dall'ultima modifica. Una proposta resta solo se la frase citata si ritrova nel testo. Accettarla aggiunge la frase a ciò che si sa o crea la pista; annullare la toglie. Rileggendo non si ripropone ciò che è stato già deciso. Le fonti personali non si leggono mai.

@@ -120,9 +120,7 @@ func TestDiscoveryAccessIsAssignment(t *testing.T) {
 		t.Fatalf("registro: %d", n)
 	}
 
-	// Chi amministra passa dall'accesso d'emergenza, con motivazione e registro.
-	view(a, 404)
-	post(a, url, 0, "override", map[string]any{"text": "Verifica accessi su richiesta del titolare"}, 200)
+	// Chi amministra la vede senza invito.
 	view(a, 200)
 
 	// I ruoli di sistema ci sono anche nelle organizzazioni nuove, senza permessi e senza altri ambiti.

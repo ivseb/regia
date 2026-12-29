@@ -55,6 +55,8 @@ type ByAdmin struct {
 	// Once: storia e avviso solo la prima volta che l'attore agisce d'ufficio con questa azione su
 	// questo elemento (i salvataggi automatici di un questionario non riempiono la storia).
 	Once bool
+	// Read: chi amministra ha solo letto. Resta traccia nella storia e nel registro, senza motivo e senza riesame.
+	Read bool
 	// Extra: dettagli dell'azione, nella storia e nell'audit; è una mappa perché ogni chiamante porta chiavi sue.
 	Extra map[string]any
 }
@@ -69,9 +71,9 @@ func ErrByAdminReason(inPlaceOf string) error {
 		"agisci d'ufficio %s: scrivi perché, resta nella storia e lo legge chi avrebbe dovuto agire", instead)
 }
 
-// errByAdminReasonFor è ErrByAdminReason con l'azione, perché il dialogo dica cosa si fa (aprire una riservata non è
-// «agire al posto di qualcuno»).
-func errByAdminReasonFor(action, inPlaceOf string) error {
+// ErrByAdminReasonFor è ErrByAdminReason con l'azione, perché il dialogo dica che cosa si fa (modificare la Discovery di
+// un altro non è «agire al posto suo»).
+func ErrByAdminReasonFor(action, inPlaceOf string) error {
 	err := ErrByAdminReason(inPlaceOf)
 	var ve *core.ValidationError
 	if errors.As(err, &ve) {
@@ -98,7 +100,7 @@ func RecordByAdmin(ctx context.Context, tx pgx.Tx, actor core.Actor, b ByAdmin) 
 		reason = ByAdminReasonOf(ctx)
 	}
 	if b.NeedReason && reason == "" {
-		return errByAdminReasonFor(b.Action, b.InPlaceOf)
+		return ErrByAdminReasonFor(b.Action, b.InPlaceOf)
 	}
 	if b.Once && b.ElementID != "" {
 		seen, err := controlsql.New(tx).ByAdminSeen(ctx, controlsql.ByAdminSeenParams{
@@ -120,6 +122,9 @@ func RecordByAdmin(ctx context.Context, tx pgx.Tx, actor core.Actor, b ByAdmin) 
 	if err := audit.Append(ctx, tx, audit.Event{Action: "admin.by_admin", EntityType: "element", EntityID: entity,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload}); err != nil {
 		return err
+	}
+	if b.Read {
+		return nil
 	}
 	if err := QueueAdminReview(ctx, tx, actor, b.Action, b.ElementID, reason); err != nil {
 		return err

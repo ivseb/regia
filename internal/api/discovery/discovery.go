@@ -16,6 +16,7 @@ import (
 	dsc "regia/internal/modules/discovery"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
 )
 
@@ -103,9 +104,6 @@ func (s *Server) discoveryTx(e *discoveryEnv, read bool, fn func(pgx.Tx) error) 
 		if e.off["discovery"] {
 			return engine.ErrNotFound
 		}
-		if err = dsc.SetOverrideSession(e.ctx, tx, e.session); err != nil {
-			return err
-		}
 		return fn(tx)
 	})
 }
@@ -131,6 +129,7 @@ func (s *Server) discoveryHTTP(w http.ResponseWriter, r *http.Request, p *auth.P
 	}
 	id, entry := r.PathValue("id"), r.PathValue("entry")
 	var out any
+	var h discoveryHead
 	err = s.discoveryTx(e, read, func(tx pgx.Tx) error {
 		if id == "" {
 			if read {
@@ -144,11 +143,7 @@ func (s *Server) discoveryHTTP(w http.ResponseWriter, r *http.Request, p *auth.P
 		if !engine.IsUUID(id) {
 			return engine.ErrNotFound
 		}
-		if !read && in.Action == "override" {
-			out, err = e.override(tx, id, in.Text)
-			return err
-		}
-		h, err := e.load(tx, id, !read)
+		h, err = e.load(tx, id, !read)
 		if err != nil {
 			return err
 		}
@@ -164,6 +159,9 @@ func (s *Server) discoveryHTTP(w http.ResponseWriter, r *http.Request, p *auth.P
 		}
 		return err
 	})
+	if err == nil && read && h.Outside && !h.Opened {
+		err = s.recordAdminRead(e, h)
+	}
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			err = engine.ErrNotFound
@@ -250,18 +248,34 @@ func (e *discoveryEnv) start(tx pgx.Tx, in discoveryRequest) (any, error) {
 	return map[string]string{"id": id}, e.auditDiscovery(tx, id, "create", startAudit{Member: e.actor.MemberID})
 }
 
-func (e *discoveryEnv) override(tx pgx.Tx, id, reason string) (any, error) {
-	if !e.admin || e.session == "" || !dsc.Valid(reason, 500) || len(strings.TrimSpace(reason)) < 10 {
-		return nil, engine.ErrForbidden
+// recordAdminRead lascia nel registro la prima apertura di una Discovery a cui chi amministra non partecipa: può vederla
+// sempre, senza dire perché, ma si sa che l'ha aperta.
+func (s *Server) recordAdminRead(e *discoveryEnv, h discoveryHead) error {
+	return s.discoveryTx(e, false, func(tx pgx.Tx) error {
+		if err := dsc.MarkRead(e.ctx, tx, h.ID, h.Rev); err != nil {
+			return err
+		}
+		return e.auditDiscovery(tx, h.ID, "admin_read", nil)
+	})
+}
+
+// mayChange chiede a chi amministra, prima di modificare una Discovery a cui non partecipa, perché lo fa: una volta per
+// sessione, e resta nel registro. I lavori in background partono da una modifica già motivata.
+func (e *discoveryEnv) mayChange(tx pgx.Tx, h discoveryHead) error {
+	if !h.Outside || e.session == "" {
+		return nil
 	}
-	err := dsc.UpsertOverride(e.ctx, tx, id, e.session, reason)
-	if err != nil {
-		return nil, err
+	if done, err := dsc.HasOverride(e.ctx, tx, h.ID, e.session); err != nil || done {
+		return err
 	}
-	if _, err = e.load(tx, id, false); err != nil {
-		return nil, err
+	reason := clip.Runes(engine.ByAdminReasonOf(e.ctx), 500)
+	if reason == "" {
+		return engine.ErrByAdminReasonFor("discovery.change", h.Owner)
 	}
-	return map[string]string{"id": id}, e.auditDiscovery(tx, id, "override", overrideAudit{Reason: reason, Minutes: 15})
+	if err := dsc.SaveOverride(e.ctx, tx, h.ID, e.session, reason); err != nil {
+		return err
+	}
+	return e.auditDiscovery(tx, h.ID, "override", overrideAudit{Reason: reason})
 }
 
 func (e *discoveryEnv) history(tx pgx.Tx, id, entry string) (any, error) {

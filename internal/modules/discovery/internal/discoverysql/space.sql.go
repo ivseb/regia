@@ -106,20 +106,6 @@ func (q *Queries) CurrentMemberStillActive(ctx context.Context) (bool, error) {
 	return exists, err
 }
 
-const endOverride = `-- name: EndOverride :exec
-delete from discovery_overrides where discovery_id=$1::uuid and member_id=app_member() and session_hash=$2
-`
-
-type EndOverrideParams struct {
-	ID      string
-	Session string
-}
-
-func (q *Queries) EndOverride(ctx context.Context, arg EndOverrideParams) error {
-	_, err := q.db.Exec(ctx, endOverride, arg.ID, arg.Session)
-	return err
-}
-
 const hasAccess = `-- name: HasAccess :one
 select ($1::boolean or discovery_can_create($2::uuid, $3::boolean) or exists(select from discoveries where owner_id=$2::uuid) or exists(select from role_assignments ra join roles r on r.id=ra.role_id and 'discovery'=any(r.scopes)
  where ra.discovery_id is not null and ra.revoked_at is null and assignment_active(ra.valid_from,ra.expires_at)
@@ -137,6 +123,22 @@ func (q *Queries) HasAccess(ctx context.Context, arg HasAccessParams) (bool, err
 	var column_1 bool
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const hasOverride = `-- name: HasOverride :one
+select exists(select from discovery_overrides where discovery_id=$1::uuid and member_id=app_member() and session_hash=$2 and expires>now())
+`
+
+type HasOverrideParams struct {
+	ID      string
+	Session string
+}
+
+func (q *Queries) HasOverride(ctx context.Context, arg HasOverrideParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasOverride, arg.ID, arg.Session)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const isActiveStandardMember = `-- name: IsActiveStandardMember :one
@@ -186,12 +188,15 @@ func (q *Queries) ListCreators(ctx context.Context) ([]ListCreatorsRow, error) {
 
 const listHeads = `-- name: ListHeads :many
 select d.id::text as id, d.title, left(d.goal,200)::text as goal, (case
- when exists(select from discovery_overrides o where o.discovery_id=d.id and o.member_id=app_member() and o.session_hash=current_setting('regia.discovery_override',true) and o.expires>now()) then 'admin'
  when d.owner_id=app_member() then 'owner'
+ when discovery_admin(app_member()) then 'admin'
  else discovery_access_of(d.id, app_member()) end)::text as access, d.rev, d.archived, d.changed, d.title_by, d.goal_by, coalesce(d.naming_since>now()-interval '3 days',false)::boolean as naming,
- (coalesce((select r.rev from discovery_reads r where r.discovery_id=d.id and r.member_id=app_member()),0)<d.rev)::boolean as unread
+ (coalesce((select r.rev from discovery_reads r where r.discovery_id=d.id and r.member_id=app_member()),0)<d.rev)::boolean as unread,
+ (d.owner_id<>app_member() and discovery_access_of(d.id, app_member())='')::boolean as outside,
+ coalesce((select m.display_name from members m where m.id=d.owner_id),'')::text as owner,
+ exists(select from discovery_reads r where r.discovery_id=d.id and r.member_id=app_member())::boolean as opened
 from discoveries d where discovery_visible(d.id) and position(lower($1::text) in lower(d.title))>0
-order by d.archived,d.changed desc,d.id limit 51 offset $2::bigint
+order by outside,d.archived,d.changed desc,d.id limit 51 offset $2::bigint
 `
 
 type ListHeadsParams struct {
@@ -211,6 +216,9 @@ type ListHeadsRow struct {
 	GoalBy   string
 	Naming   bool
 	Unread   bool
+	Outside  bool
+	Owner    string
+	Opened   bool
 }
 
 func (q *Queries) ListHeads(ctx context.Context, arg ListHeadsParams) ([]ListHeadsRow, error) {
@@ -234,6 +242,9 @@ func (q *Queries) ListHeads(ctx context.Context, arg ListHeadsParams) ([]ListHea
 			&i.GoalBy,
 			&i.Naming,
 			&i.Unread,
+			&i.Outside,
+			&i.Owner,
+			&i.Opened,
 		); err != nil {
 			return nil, err
 		}
@@ -247,10 +258,13 @@ func (q *Queries) ListHeads(ctx context.Context, arg ListHeadsParams) ([]ListHea
 
 const loadHead = `-- name: LoadHead :one
 select d.id::text as id, d.title, d.goal, (case
- when exists(select from discovery_overrides o where o.discovery_id=d.id and o.member_id=app_member() and o.session_hash=current_setting('regia.discovery_override',true) and o.expires>now()) then 'admin'
  when d.owner_id=app_member() then 'owner'
+ when discovery_admin(app_member()) then 'admin'
  else discovery_access_of(d.id, app_member()) end)::text as access, d.rev, d.archived, d.changed, d.title_by, d.goal_by, coalesce(d.naming_since>now()-interval '3 days',false)::boolean as naming,
- (coalesce((select r.rev from discovery_reads r where r.discovery_id=d.id and r.member_id=app_member()),0)<d.rev)::boolean as unread
+ (coalesce((select r.rev from discovery_reads r where r.discovery_id=d.id and r.member_id=app_member()),0)<d.rev)::boolean as unread,
+ (d.owner_id<>app_member() and discovery_access_of(d.id, app_member())='')::boolean as outside,
+ coalesce((select m.display_name from members m where m.id=d.owner_id),'')::text as owner,
+ exists(select from discovery_reads r where r.discovery_id=d.id and r.member_id=app_member())::boolean as opened
 from discoveries d where d.id=$1::uuid and discovery_visible(d.id)
 `
 
@@ -266,6 +280,9 @@ type LoadHeadRow struct {
 	GoalBy   string
 	Naming   bool
 	Unread   bool
+	Outside  bool
+	Owner    string
+	Opened   bool
 }
 
 func (q *Queries) LoadHead(ctx context.Context, id string) (LoadHeadRow, error) {
@@ -283,16 +300,22 @@ func (q *Queries) LoadHead(ctx context.Context, id string) (LoadHeadRow, error) 
 		&i.GoalBy,
 		&i.Naming,
 		&i.Unread,
+		&i.Outside,
+		&i.Owner,
+		&i.Opened,
 	)
 	return i, err
 }
 
 const loadHeadForUpdate = `-- name: LoadHeadForUpdate :one
 select d.id::text as id, d.title, d.goal, (case
- when exists(select from discovery_overrides o where o.discovery_id=d.id and o.member_id=app_member() and o.session_hash=current_setting('regia.discovery_override',true) and o.expires>now()) then 'admin'
  when d.owner_id=app_member() then 'owner'
+ when discovery_admin(app_member()) then 'admin'
  else discovery_access_of(d.id, app_member()) end)::text as access, d.rev, d.archived, d.changed, d.title_by, d.goal_by, coalesce(d.naming_since>now()-interval '3 days',false)::boolean as naming,
- (coalesce((select r.rev from discovery_reads r where r.discovery_id=d.id and r.member_id=app_member()),0)<d.rev)::boolean as unread
+ (coalesce((select r.rev from discovery_reads r where r.discovery_id=d.id and r.member_id=app_member()),0)<d.rev)::boolean as unread,
+ (d.owner_id<>app_member() and discovery_access_of(d.id, app_member())='')::boolean as outside,
+ coalesce((select m.display_name from members m where m.id=d.owner_id),'')::text as owner,
+ exists(select from discovery_reads r where r.discovery_id=d.id and r.member_id=app_member())::boolean as opened
 from discoveries d where d.id=$1::uuid and discovery_visible(d.id) for update
 `
 
@@ -308,6 +331,9 @@ type LoadHeadForUpdateRow struct {
 	GoalBy   string
 	Naming   bool
 	Unread   bool
+	Outside  bool
+	Owner    string
+	Opened   bool
 }
 
 func (q *Queries) LoadHeadForUpdate(ctx context.Context, id string) (LoadHeadForUpdateRow, error) {
@@ -325,6 +351,9 @@ func (q *Queries) LoadHeadForUpdate(ctx context.Context, id string) (LoadHeadFor
 		&i.GoalBy,
 		&i.Naming,
 		&i.Unread,
+		&i.Outside,
+		&i.Owner,
+		&i.Opened,
 	)
 	return i, err
 }
@@ -372,15 +401,6 @@ func (q *Queries) SetArchived(ctx context.Context, arg SetArchivedParams) error 
 	return err
 }
 
-const setOverrideSession = `-- name: SetOverrideSession :exec
-select set_config('regia.discovery_override', $1::text, true)
-`
-
-func (q *Queries) SetOverrideSession(ctx context.Context, session string) error {
-	_, err := q.db.Exec(ctx, setOverrideSession, session)
-	return err
-}
-
 const touch = `-- name: Touch :exec
 update discoveries set rev=rev+1,changed=now() where id=$1::uuid
 `
@@ -392,7 +412,7 @@ func (q *Queries) Touch(ctx context.Context, id string) error {
 
 const upsertOverride = `-- name: UpsertOverride :exec
 insert into discovery_overrides(discovery_id,member_id,session_hash,reason,expires)
- select id,app_member(),$1,$2,now()+interval '15 min' from discoveries where id=$3::uuid
+ select id,app_member(),$1,$2,now()+interval '12 hours' from discoveries where id=$3::uuid
  on conflict(tenant_id,discovery_id,member_id,session_hash) do update set reason=excluded.reason,expires=excluded.expires
 `
 

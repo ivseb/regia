@@ -10,6 +10,12 @@ Anche per una fase protetta con verifica indipendente, Admin può decidere d’u
 
 Durante una [simulazione](impersonate-user.md) i comandi seguono i permessi della persona scelta. Esci con **Torna …** prima di intervenire come Admin.
 
+## Leggere non chiede niente
+
+Chi amministra vede sempre tutto il lavoro dell'organizzazione, comprese le richieste riservate e le Discovery degli altri, senza motivo e senza scadenza. Di una richiesta riservata o di una Discovery a cui non partecipa resta scritto che l'ha aperta. Il motivo serve solo per agire al posto di qualcuno.
+
+Restano personali, anche per chi amministra, le conversazioni con l'assistente, le pagine private della sua memoria e le viste salvate non condivise.
+
 ## Come si vede
 
 - **I pulsanti restano visibili** all'amministratore, invece di sparire. Accanto c'è la frase «Stai agendo d'ufficio, da amministratore, al posto di chi deve farlo» con il nome del team o della persona, per esempio «la compila il team Sicurezza: Giulia Sala».

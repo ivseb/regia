@@ -2,6 +2,12 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 29 dicembre 2026 · Chi amministra vede sempre tutto
+
+Chi amministra trova nell'elenco anche le Discovery degli altri, sotto **Delle altre persone**, e apre le richieste riservate senza dover scrivere perché. Non servono più il codice e i quindici minuti. Resta scritto che le ha aperte, e il motivo serve solo per modificare una Discovery a cui non partecipa. Leggi [Discovery](guide/13-discovery.md).
+
+Nel quadro, quando i testi nuovi cambiano una frase già confermata, Regia dice che cosa stai scegliendo: solo quale delle due frasi tenere.
+
 ## 28 dicembre 2026 · Il quadro di una Discovery si capisce a colpo d'occhio
 
 **Il quadro** non è più una pagina lunga da scorrere. In cima tre righe dicono il problema, che cosa si chiede e che cosa blocca. Sotto, quattro numeri dicono quante cose sono da decidere, da confermare e da chiedere, e quante ne sapete già: ne premi uno e le guardi una alla volta.

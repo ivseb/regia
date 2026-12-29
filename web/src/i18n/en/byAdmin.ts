@@ -8,8 +8,8 @@ export default {
     "You are acting as administrator in place of whoever has to do it — {who}. Write why: it stays in the history and whoever had to act gets a notice.",
   "byAdmin.dialog.generic":
     "You are acting as administrator in place of whoever has to do it. Write why: it stays in the history.",
-  "byAdmin.dialog.confidentialRead":
-    "“{who}” is confidential and you are not among the people who see it: you open it ex officio, as an administrator. Write why: it stays in the history and another administrator reviews it.",
+  "byAdmin.dialog.discoveryChange":
+    "This Discovery belongs to {who} and you do not take part in it. To change it, say why: I ask only once and it stays in the log. Reading it needs nothing.",
   "byAdmin.dialog.reason": "Why you act as administrator",
   "byAdmin.dialog.go": "Confirm as administrator",
   "byAdmin.dialog.cancel": "Cancel",

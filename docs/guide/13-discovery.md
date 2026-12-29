@@ -8,7 +8,7 @@ _Capitolo 13 · Per chi deve capire che cosa chiedere, da solo o in gruppo_
 
 ## Parti da un problema
 
-In **Personale → Discovery** scegli **Nuova Discovery**. Sotto **Da dove partiamo?** racconta il problema con parole tue, come lo diresti a un collega. Ad esempio, «I clienti chiamano per sapere a che punto è la loro pratica». Con **Aggiungi file** porti subito call, mail e documenti; puoi partire anche solo da quelli. Poi premi **Comincia**. All’inizio la vedi solo tu.
+In **Personale → Discovery** scegli **Nuova Discovery**. Sotto **Da dove partiamo?** racconta il problema con parole tue, come lo diresti a un collega. Ad esempio, «I clienti chiamano per sapere a che punto è la loro pratica». Con **Aggiungi file** porti subito call, mail e documenti; puoi partire anche solo da quelli. Poi premi **Comincia**. All’inizio la vedete solo tu e chi amministra l’organizzazione.
 
 Il nome lo propone Regia, e se sei partito solo dai file propone anche il problema. Premi **Va bene** per tenerli o **Cambia** per scriverli tu: puoi farlo in ogni momento, e ciò che scrivi tu Regia non lo tocca più. Se l’AI è spenta il nome sono le prime parole del tuo racconto.
 
@@ -22,7 +22,7 @@ In **Partecipanti**, in alto a destra, scegli la persona, il gruppo o l’unità
 | Collaboratore | Aggiunge note, incontri, file e piste, conferma le proposte dell’AI, cerca nel codice, scrive il documento, segna le scelte e prepara le bozze di richiesta. |
 | Collaboratore con facoltà di pubblicare | Manda anche le bozze in Demand e nei progetti, nei limiti del ruolo nella destinazione. |
 | Titolare | Gestisce anche partecipanti e archiviazione. |
-| Amministratore | Può sempre creare una Discovery e decide chi altro può farlo in **Configurazione → Discovery**. Da lì, con il codice della Discovery e un motivo, può ottenere accesso straordinario per 15 minuti, registrato, anche alle fonti personali. |
+| Amministratore | Può sempre creare una Discovery e decide chi altro può farlo in **Configurazione → Discovery**. Vede sempre tutte le Discovery e tutto il loro materiale, note personali comprese, senza invito e senza dire perché: nell’elenco quelle degli altri stanno sotto **Delle altre persone**. Resta nel registro che le ha aperte. Se ne modifica una a cui non partecipa, Regia gli chiede il motivo una volta sola. |
 
 ## Il quadro: a che punto siete
 
@@ -33,7 +33,7 @@ Se l’AI è attiva, premi **Fammi il quadro**. Regia legge i testi comuni, li g
 In cima tre righe dicono **Il problema**, che cosa **Si chiede** e **Che cosa blocca**. Sotto ci sono quattro numeri: premine uno e vedi solo quelle cose, una alla volta. Quando ne chiudi una il numero scende e si apre la successiva; quelle chiuse restano in **Fatte**.
 
 1. **Da decidere**: le cose su cui il materiale dice versioni diverse. Scegli quella giusta e premi **Salva la decisione**: finisce nel documento.
-2. **Da confermare**: ciò che nessuno ha detto ma che gli indizi fanno capire. Ad esempio, un ponte fra due sistemi che serve e che nessuno ha nominato. Ogni voce dice che cosa serve o che cosa manca, com’è oggi e che cosa cambia se è vero. Se lo sai già, premi **È giusto** oppure **Non è così**. Se la risposta la sa un’altra persona, il primo pulsante è **Chiedi a…** con il suo nome: Regia prepara il messaggio, tu lo ritocchi e lo mandi. Sotto trovi gli indizi e che cosa la smentirebbe. Una deduzione scartata non torna; una confermata passa in **Sappiamo già** e tiene le sue parole. Se testi arrivati dopo la cambiano, torna qui con la versione nuova sotto: scegli **Usa questa** o **Tieni quella di prima**.
+2. **Da confermare**: ciò che nessuno ha detto ma che gli indizi fanno capire. Ad esempio, un ponte fra due sistemi che serve e che nessuno ha nominato. Ogni voce dice che cosa serve o che cosa manca, com’è oggi e che cosa cambia se è vero. Se lo sai già, premi **È giusto** oppure **Non è così**. Se la risposta la sa un’altra persona, il primo pulsante è **Chiedi a…** con il suo nome: Regia prepara il messaggio, tu lo ritocchi e lo mandi. Sotto trovi gli indizi e che cosa la smentirebbe. Una deduzione scartata non torna; una confermata passa in **Sappiamo già** e tiene le sue parole. Se testi arrivati dopo la cambiano, torna qui con la versione nuova sotto: scegli quale frase resta nel quadro, con **Tieni la frase nuova** o **Tieni la frase di prima**. È solo una scelta di parole: non approva niente e non cambia stime o date.
 3. **Da chiedere**: le domande senza risposta, raccolte per persona. Per ognuna c’è un messaggio solo già scritto: lo ritocchi, premi **Copia e segna come chiesto** e lo incolli in una mail o in chat. Con **Non serve** togli una domanda. Quando arriva la risposta scrivila in una nota e aggiorna il quadro.
 4. **Sappiamo già**: i fatti, per argomento. Con **Correggi** scrivi il testo giusto; con **Aggiungi al documento** porti l’argomento nel documento.
 
@@ -157,7 +157,7 @@ Servono almeno un'applicazione con il codice collegato e i collegamenti in Archi
 - Con **Usa questa risposta** ne fai una nota, un’ipotesi o una frase di quello che si sa.
 - Le conversazioni restano salvate, le vedi solo tu e puoi eliminarle.
 
-Anche **Chiedi all’assistente**, nel menu, conosce le tue Discovery. Ad esempio, «Che cosa sappiamo dell’app per i clienti?». Risponde da quelle a cui partecipi, con il collegamento per aprirle; a chi non partecipa non dice nemmeno che esistono.
+Anche **Chiedi all’assistente**, nel menu, conosce le tue Discovery. Ad esempio, «Che cosa sappiamo dell’app per i clienti?». Risponde da quelle a cui partecipi, con il collegamento per aprirle; a chi amministra risponde da tutte. Agli altri non dice nemmeno che esistono.
 
 ### Quanto si spende
 

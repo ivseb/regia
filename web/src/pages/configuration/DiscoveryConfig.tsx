@@ -1,7 +1,6 @@
-// Configurazione → Discovery: chi può crearne una, il codice leggibile fuori dalle applicazioni collegate e
-// l'accesso straordinario di chi amministra. Nella pagina Discovery resta solo il lavoro.
+// Configurazione → Discovery: chi può crearne una e il codice leggibile fuori dalle applicazioni collegate. Nella pagina
+// Discovery resta solo il lavoro.
 import { useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../api";
 import { discoverySettingsApi, type CreatorKind, type DiscoverySettings } from "../../api/discoverySettingsApi";
@@ -106,47 +105,6 @@ function Creators({ value, change }: Edit) {
   );
 }
 
-/** Per quando nessuno dei partecipanti può aprire la Discovery: dura un quarto d'ora e resta nel registro. */
-function Emergency({ tenant }: { tenant: string }) {
-  const t = useT();
-  const go = useNavigate();
-  const [id, setId] = useState("");
-  const [reason, setReason] = useState("");
-  const enter = useSingleSubmission({
-    mutationFn: () => discoverySettingsApi.enter(id, tenant, reason.trim()),
-    onSuccess: (r) => void go({ to: "/discovery", search: { id: r.id } }),
-  });
-  return (
-    <details>
-      <summary className="cursor-pointer font-semibold">{t("configHub.discovery.enter")}</summary>
-      <form
-        className="flex flex-col gap-3 pt-3"
-        onSubmit={(ev) => {
-          ev.preventDefault();
-          enter.mutate();
-        }}
-      >
-        <p className="m-0 text-muted">{t("configHub.discovery.enter.d")}</p>
-        <label className="flex flex-col gap-1">
-          {t("configHub.discovery.enter.id")}
-          <input className="field" value={id} onChange={(ev) => setId(ev.target.value.trim())} />
-        </label>
-        <label className="flex flex-col gap-1">
-          {t("configHub.discovery.enter.why")}
-          <input className="field" maxLength={500} value={reason} onChange={(ev) => setReason(ev.target.value)} />
-        </label>
-        <ErrorNote error={enter.error} />
-        <button
-          className="btn self-start"
-          disabled={enter.isPending || reason.trim().length < 10 || !/^[a-f0-9-]{36}$/i.test(id)}
-        >
-          {t("configHub.discovery.enter.go")}
-        </button>
-      </form>
-    </details>
-  );
-}
-
 const lines = (text: string) =>
   text
     .split("\n")
@@ -176,37 +134,34 @@ function Form({ saved, tenant }: { saved: DiscoverySettings; tenant: string }) {
     set((old) => ({ ...old, ...v }));
   };
   return (
-    <>
-      <form
-        className="flex flex-col gap-6"
-        onSubmit={(ev) => {
-          ev.preventDefault();
-          save.mutate();
-        }}
-      >
-        <Creators value={value} change={change} />
-        <details open={!!saved.repositories.length}>
-          <summary className="cursor-pointer font-semibold">{t("configHub.discovery.code")}</summary>
-          <div className="flex flex-col gap-2 pt-3">
-            <p className="m-0 text-muted">{t("configHub.discovery.code.d")}</p>
-            <label className="flex flex-col gap-1">
-              {t("configHub.discovery.code.list")}
-              <textarea className="field" rows={4} value={repos} onChange={(ev) => setRepos(ev.target.value)} />
-            </label>
-            <small className="text-muted">{t("configHub.discovery.code.how")}</small>
-          </div>
-        </details>
-        {nobody && <p className="m-0 text-flag">{t("configHub.discovery.nobody")}</p>}
-        <ErrorNote error={save.error} />
-        <div className="flex items-center gap-3">
-          <button className="btn btn-primary" disabled={!changed || save.isPending}>
-            {t("configHub.discovery.save")}
-          </button>
-          {save.isSuccess && !changed && <span role="status">{t("configHub.discovery.saved")}</span>}
+    <form
+      className="flex flex-col gap-6"
+      onSubmit={(ev) => {
+        ev.preventDefault();
+        save.mutate();
+      }}
+    >
+      <Creators value={value} change={change} />
+      <details open={!!saved.repositories.length}>
+        <summary className="cursor-pointer font-semibold">{t("configHub.discovery.code")}</summary>
+        <div className="flex flex-col gap-2 pt-3">
+          <p className="m-0 text-muted">{t("configHub.discovery.code.d")}</p>
+          <label className="flex flex-col gap-1">
+            {t("configHub.discovery.code.list")}
+            <textarea className="field" rows={4} value={repos} onChange={(ev) => setRepos(ev.target.value)} />
+          </label>
+          <small className="text-muted">{t("configHub.discovery.code.how")}</small>
         </div>
-      </form>
-      <Emergency tenant={tenant} />
-    </>
+      </details>
+      {nobody && <p className="m-0 text-flag">{t("configHub.discovery.nobody")}</p>}
+      <ErrorNote error={save.error} />
+      <div className="flex items-center gap-3">
+        <button className="btn btn-primary" disabled={!changed || save.isPending}>
+          {t("configHub.discovery.save")}
+        </button>
+        {save.isSuccess && !changed && <span role="status">{t("configHub.discovery.saved")}</span>}
+      </div>
+    </form>
   );
 }
 

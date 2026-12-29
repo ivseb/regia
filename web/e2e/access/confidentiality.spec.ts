@@ -72,11 +72,7 @@ test("si marca riservata con l'elenco, gli altri non la trovano, si toglie", asy
   await call(dev, "GET", `/api/v1/elements/${key}`);
 });
 
-test("l'amministratore apre d'ufficio, con il motivo, una riservata di cui non fa parte", async ({
-  page,
-  playwright,
-  baseURL,
-}) => {
+test("l'amministratore apre senza domande una riservata di cui non fa parte", async ({ page, playwright, baseURL }) => {
   const { req: lead } = await apiAs(playwright, baseURL!, "lead");
   const titolo = uniq("Storia riservata");
   const story = await call<{ id: string; key: string }>(lead, "POST", "/api/v1/work/spaces/WEB/items", {
@@ -88,13 +84,6 @@ test("l'amministratore apre d'ufficio, con il motivo, una riservata di cui non f
 
   await login(page, "admin");
   await page.goto(`/e/${story.key}`);
-  const dialogo = page.getByTestId("ufficio-dialogo");
-  await expect(dialogo).toContainText("è riservata e tu non sei tra chi la vede");
-  await dialogo.getByLabel("Perché agisci d'ufficio").fill("Verifica chiesta dall'audit interno");
-  await dialogo.getByRole("button", { name: "Conferma d'ufficio" }).click();
-  await expect(page.getByRole("heading", { name: titolo })).toBeVisible();
-  // La seconda volta non chiede più nulla: resta nella storia, il riesame tocca a un altro amministratore.
-  await page.reload();
   await expect(page.getByRole("heading", { name: titolo })).toBeVisible();
   await expect(page.getByTestId("ufficio-dialogo")).toHaveCount(0);
 });

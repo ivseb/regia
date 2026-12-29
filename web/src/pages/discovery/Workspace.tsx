@@ -6,6 +6,7 @@ import { AssistantScope } from "../ai/assistantScope";
 import { call } from "../../api";
 import { AiMark } from "../../components/AiMark";
 import { ErrorNote, Loading } from "../../components/ui";
+import { useT } from "../../i18n/react";
 import { People } from "./Access";
 import { AddPanel } from "./AddPanel";
 import { isWorking } from "./assistant";
@@ -116,6 +117,7 @@ function Tabs({ page, item, d, label }: { page: Page; item?: string; d: Desk; la
 export function Workspace({ tenant, member, id, page, item }: Session & { id: string; page: Page; item?: string }) {
   const t = useD();
   const n = useN();
+  const text = useT();
   const go = useNavigate();
   const cache = useQueryClient();
   const [adding, add] = useState<Adding>();
@@ -204,16 +206,12 @@ export function Workspace({ tenant, member, id, page, item }: Session & { id: st
         {back}
         <div className="ds-flex">
           <span className="ds-meta">
-            {t(h.access)} {h.archived && "· " + t("archived")}
+            {h.outside ? text("discovery.seenAsAdmin", { name: h.owner }) : t(h.access)}{" "}
+            {h.archived && "· " + t("archived")}
           </span>
           <button type="button" className="ds-link" aria-pressed={page === "people"} onClick={() => open("people")}>
             {t("people")}
           </button>
-          {h.access === "admin" && (
-            <button type="button" className="ds-link" onClick={() => d.save({ action: "end_override" })}>
-              {t("end")}
-            </button>
-          )}
         </div>
       </div>
       <div className="ds-line ds-top">

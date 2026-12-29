@@ -63,9 +63,6 @@ export function People({ d }: { d: Desk }) {
         </div>
       ))}
       {d.manage && d.edit && <Invite d={d} change={d.save} />}
-      <small>
-        {t("id")} {d.view.space.id}
-      </small>
       {d.manage && (
         <button
           className="btn ds-fit"

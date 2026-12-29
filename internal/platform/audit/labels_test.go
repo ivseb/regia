@@ -47,6 +47,7 @@ var dynamicActions = []string{
 	"discovery.grant",
 	"discovery.remove",
 	"discovery.override",
+	"discovery.admin_read",
 	"discovery.end_override",
 	"discovery.archive",
 	"discovery.restore",

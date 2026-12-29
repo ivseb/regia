@@ -42,8 +42,8 @@ export function ByAdminDialog() {
         }}
       >
         <p className="m-0 border-l-[3px] border-flag pl-3 text-[13.5px]">
-          {action === "confidential.read"
-            ? t("byAdmin.dialog.confidentialRead", { who })
+          {action === "discovery.change"
+            ? t("byAdmin.dialog.discoveryChange", { who })
             : who
               ? t("byAdmin.dialog.inPlaceOf", { who })
               : t("byAdmin.dialog.generic")}

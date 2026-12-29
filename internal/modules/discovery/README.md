@@ -9,7 +9,7 @@ Schema in `migrations/0000_baseline.sql`; query in `internal/modules/discovery/i
 - Discovery → `discoveries` (titolo, obiettivo e chi li ha scritti, proprietario, revisione, archiviata); impostazioni → `discovery_config` (chi può creare, repository ammessi) e `discovery_creators` (persone, gruppi e reparti scelti).
 - Fonti → `discovery_sources` (interviste, note, documenti, verbali; versionate, con riservatezza); dati di una fonte → `discovery_materials`.
 - Documento → `discovery_topics` (cose da capire, con il testo e le fonti citate), `discovery_topic_versions`, `discovery_leads` (piste), `discovery_decisions`, `discovery_needs`; bozze di richiesta → `discovery_notes`.
-- Accessi → incarichi in `role_assignments` con i ruoli di sistema `discovery_reader`, `discovery_editor`, `discovery_publisher` (`assignments.go`); accesso d'emergenza → `discovery_overrides`.
+- Accessi → incarichi in `role_assignments` con i ruoli di sistema `discovery_reader`, `discovery_editor`, `discovery_publisher` (`assignments.go`); motivo con cui chi amministra modifica una Discovery non sua → `discovery_overrides`.
 - Esiti → `discovery_publications`, `discovery_transfers`, `project_requests`, `project_briefs`; approvazioni dello stage-gate → `discovery_gates`.
 - Assistente → `discovery_readings` e `discovery_suggestions` (che cosa è uscito da una fonte), `discovery_lookups` (domande al codice, anche «dove tocca un lavoro»), `discovery_chats` e `discovery_messages` (conversazioni personali), `discovery_pictures` e `discovery_picture_marks` (il quadro e le scelte delle persone), `discovery_documents` e `discovery_document_edits` (il documento e ciò che le persone ne hanno cambiato), `discovery_uses` (spesa).
 - Ultima revisione vista da ciascuno → `discovery_reads`.
@@ -41,7 +41,7 @@ Con il modulo spento le rotte rispondono 404. Lavoro periodico: `RunReadings` (`
 - Nessun permesso `rbac` dedicato: l'accesso a una Discovery è un incarico (`discovery_reader`, `discovery_editor`, `discovery_publisher`, in `rbac.DiscoveryRoles`), oltre al proprietario; lo calcola la funzione del database `discovery_access_of`.
 - Solo persone con sessione da browser: token API e OAuth sono rifiutati (`discoverySession`).
 - Creare richiede `tenant.admin`, oppure di poter aprire una richiesta o, se l'organizzazione lo preferisce, di essere tra i creatori scelti (`discovery_can_create`); pubblicare richiede `element.write` (e il modulo demand acceso); creare un progetto richiede `projects.plan`; usare le applicazioni nel contesto richiede `element.read`.
-- `tenant.admin` ha `*` ma qui entra con l'accesso d'emergenza (`override`): motivazione obbligatoria, dura 15 minuti, legato alla sessione e tracciato nel registro ([docs/admin-ex-officio.md](../../../docs/admin-ex-officio.md)).
+- `tenant.admin` vede sempre tutto, fonti personali comprese, senza motivo (funzione `discovery_admin`): la prima apertura resta nel registro (`discovery.admin_read`). Per modificare una Discovery a cui non partecipa scrive perché, una volta per sessione (`mayChange`, `discovery.override`) ([docs/admin-ex-officio.md](../../../docs/admin-ex-officio.md)).
 
 ## Metriche
 

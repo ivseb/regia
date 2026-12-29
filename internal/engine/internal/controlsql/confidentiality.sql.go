@@ -53,7 +53,7 @@ func (q *Queries) ConfAddMemberIfMissing(ctx context.Context, arg ConfAddMemberI
 }
 
 const confAdminPending = `-- name: ConfAdminPending :one
-select r.id::text as root_id, coalesce(r.ref, '')::text as root_key
+select r.id::text as root_id
 from elements e join elements r on r.id = e.confidential_root_id
 where e.id = $1::uuid
   -- il pubblico di conf_can_see senza org_privileged, che fa passare chi amministra
@@ -72,29 +72,11 @@ type ConfAdminPendingParams struct {
 	Action    string
 }
 
-type ConfAdminPendingRow struct {
-	RootID  string
-	RootKey string
-}
-
-func (q *Queries) ConfAdminPending(ctx context.Context, arg ConfAdminPendingParams) (ConfAdminPendingRow, error) {
+func (q *Queries) ConfAdminPending(ctx context.Context, arg ConfAdminPendingParams) (string, error) {
 	row := q.db.QueryRow(ctx, confAdminPending, arg.ElementID, arg.MemberID, arg.Action)
-	var i ConfAdminPendingRow
-	err := row.Scan(&i.RootID, &i.RootKey)
-	return i, err
-}
-
-const confAudienceNames = `-- name: ConfAudienceNames :one
-select coalesce(array_agg(n order by n), '{}')::text[] from (
-    select m.display_name n from element_visibility v join members m on m.id = v.member_id where v.element_id = $1::uuid
-    union select g.name from element_visibility v join groups g on g.id = v.group_id where v.element_id = $1::uuid) x
-`
-
-func (q *Queries) ConfAudienceNames(ctx context.Context, rootID *string) ([]string, error) {
-	row := q.db.QueryRow(ctx, confAudienceNames, rootID)
-	var column_1 []string
-	err := row.Scan(&column_1)
-	return column_1, err
+	var root_id string
+	err := row.Scan(&root_id)
+	return root_id, err
 }
 
 const confCanSee = `-- name: ConfCanSee :one

@@ -5,15 +5,13 @@ package itest
 import (
 	"context"
 	"net/http"
-	"net/url"
 	"testing"
 
 	"regia/internal/platform/tenant"
 )
 
-// Chi amministra apre una richiesta riservata di cui non è nel pubblico solo d'ufficio: la prima volta il server
-// chiede perché, l'apertura resta nella storia della richiesta e va in riesame a un altro amministratore, che la
-// chiude; chi è nel pubblico la apre senza motivazione e l'amministratore non la richiede a ogni apertura.
+// Chi amministra apre ogni richiesta riservata senza dire perché, anche se non è nel pubblico. Resta traccia nella storia
+// della richiesta, una volta sola, e nessun altro amministratore deve riesaminare una lettura.
 func TestAdminOpensConfidentialByOffice(t *testing.T) {
 	e := newTracEnv(t)
 	if _, err := tenant.AddMember(context.Background(), needDB(t), tenant.MemberInput{TenantSlug: e.slug, Email: "admin2@" + e.slug + ".test",
@@ -32,32 +30,24 @@ func TestAdminOpensConfidentialByOffice(t *testing.T) {
 	if _, err := testDB.Owner.Exec(context.Background(), `delete from group_members where tenant_id = $1 and member_id = $2`, e.tenantID, e.admin.member); err != nil {
 		t.Fatal(err)
 	}
-	if c := errCode(t, e.admin, "GET", "/api/v1/elements/"+key, nil, http.StatusUnprocessableEntity); c != "validation.by_admin_reason" {
-		t.Fatalf("senza motivazione l'amministratore non apre la riservata: %q", c)
-	}
-	e.admin.withReason("GET", "/api/v1/elements/"+key, nil, url.QueryEscape("Verifica richiesta dal collegio sindacale"), http.StatusOK)
+	e.admin.do("GET", "/api/v1/elements/"+key, nil, http.StatusOK)
 	e.admin.do("GET", "/api/v1/elements/"+key, nil, http.StatusOK)
 
 	hist := e.admin.do("GET", "/api/v1/elements/"+id+"/activity", nil, http.StatusOK)
-	found := false
+	found := 0
 	for _, a := range list(hist["items"]) {
 		if m := a.(map[string]any); m["kind"] == "by_admin" && m["field_key"] == "confidential.read" {
-			found = true
+			found++
 		}
 	}
-	if !found {
-		t.Fatalf("l'apertura d'ufficio deve restare nella storia: %v", hist)
+	if found != 1 {
+		t.Fatalf("l'apertura deve restare nella storia una volta sola: %d, %v", found, hist)
 	}
 
 	org := admin2.do("GET", "/api/v1/admin/responsibilities", nil, http.StatusOK)
-	var review string
 	for _, r := range list(org["reviews"]) {
 		if m := r.(map[string]any); m["action"] == "confidential.read" {
-			review = m["id"].(string)
+			t.Fatalf("una lettura non va in riesame: %v", m)
 		}
 	}
-	if review == "" {
-		t.Fatalf("l'apertura d'ufficio va in riesame a un altro amministratore: %v", org["reviews"])
-	}
-	admin2.do("POST", "/api/v1/admin/responsibilities", map[string]any{"action": "review", "id": review, "note": "Motivo coerente con la verifica"}, http.StatusOK)
 }

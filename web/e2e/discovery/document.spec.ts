@@ -176,11 +176,6 @@ test("Discovery · dalle cose che servono a due richieste in Demand e al progett
   await publish();
 
   await login(page, "admin", slug);
-  await call(api, "POST", "/api/v1/discovery/" + id, {
-    action: "override",
-    tenant: me.tenant_id,
-    text: "Verifica dell'esito delle richieste",
-  });
   const { records, links } = await call(api, "GET", "/api/v1/discovery/" + id);
   const key = (title: string) => {
     const record = records.find((r: { content: { title: string } }) => r.content.title === title);
@@ -202,6 +197,10 @@ test("Discovery · dalle cose che servono a due richieste in Demand e al progett
     .getByLabel(/Confermo i materiali/)
     .check();
   await button(page, "Consolida nel progetto").last().click();
+  // Chi amministra non partecipa a questa Discovery: per modificarla dice perché.
+  const asked = page.getByTestId("ufficio-dialogo");
+  await asked.getByLabel("Perché agisci d'ufficio").fill("Verifica dell'esito delle richieste");
+  await asked.getByRole("button", { name: "Conferma d'ufficio" }).click();
   await expect(desk(page)).toContainText("Materiali trasferiti");
   await shot(page, "14-progetto");
   await shot(page, "14-telefono", 375);

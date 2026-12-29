@@ -8,13 +8,13 @@ _Chapter 13 · For anyone who needs to work out what to ask for, alone or in a g
 
 ## Start with a question
 
-Open **Personal → Discovery** and select **New Discovery**. Under **Where do we start?** describe the problem in your own words, the way you would tell a colleague. For example, “Customers call to know how their claim is going”. Use **Add files** to bring in calls, emails and documents straight away; you can start from those alone. Then select **Start**. At first only you can see it.
+Open **Personal → Discovery** and select **New Discovery**. Under **Where do we start?** describe the problem in your own words, the way you would tell a colleague. For example, “Customers call to know how their claim is going”. Use **Add files** to bring in calls, emails and documents straight away; you can start from those alone. Then select **Start**. At first only you and the administrators can see it.
 
 Regia suggests the name and, if you started only from files, the problem too. Select **Looks good** to keep them or **Change** to write your own: you can do it at any time, and Regia never touches what you wrote. If AI is off, the name is the first words of your description.
 
 Anyone who can open a request can create one. If you cannot find the module, an administrator turns it on under **Configuration → Modules**: nothing else is needed. To reserve creation to chosen groups, departments or people, use **Configuration → Discovery**.
 
-The owner controls invitations and archiving. In **Participants**, choose the person, group or unit, what they can do and why they take part, then select **Invite**. Readers see shared material. Editors add notes, meetings, files and leads, write the document, record choices and prepare request drafts. Publishers can also send drafts to Demand and projects within their permissions in the destination module. Under **Configuration → Discovery** an administrator can get logged access for 15 minutes by providing the Discovery code and a reason. This includes access to personal sources.
+The owner controls invitations and archiving. In **Participants**, choose the person, group or unit, what they can do and why they take part, then select **Invite**. Readers see shared material. Editors add notes, meetings, files and leads, write the document, record choices and prepare request drafts. Publishers can also send drafts to Demand and projects within their permissions in the destination module. An administrator always sees every Discovery and all its material, personal notes included, with no invitation and no reason: in the list, the ones that belong to others are under **Other people’s**. The log records that they opened them. To change one they do not take part in, Regia asks for the reason once.
 
 ## The picture: where you stand
 
@@ -25,7 +25,7 @@ If AI is on, select **Build the picture**. Regia reads the shared texts, looks a
 Three lines at the top say **The problem**, **What is asked** and **What is in the way**. Below there are four numbers: select one and you see only those things, one at a time. When you close one the number goes down and the next opens; closed ones stay under **Done**.
 
 1. **To decide**: things the material tells in different ways. Choose the right one and select **Save the decision**: it goes into the document.
-2. **To confirm**: what nobody said but the clues suggest. For example, a bridge between two systems that is needed and nobody mentioned. Each entry says what is needed or missing, how things are today and what changes if it is true. If you already know, select **It’s right** or **It’s not so**. If someone else knows the answer, the first button is **Ask…** with their name: Regia prepares the message, you adjust it and send it. Below are the clues and what would disprove it. A discarded conclusion does not come back; a confirmed one moves to **Already known** and keeps its words. If later texts change it, it comes back here with the new version below: select **Use this one** or **Keep the previous one**.
+2. **To confirm**: what nobody said but the clues suggest. For example, a bridge between two systems that is needed and nobody mentioned. Each entry says what is needed or missing, how things are today and what changes if it is true. If you already know, select **It’s right** or **It’s not so**. If someone else knows the answer, the first button is **Ask…** with their name: Regia prepares the message, you adjust it and send it. Below are the clues and what would disprove it. A discarded conclusion does not come back; a confirmed one moves to **Already known** and keeps its words. If later texts change it, it comes back here with the new version below: choose which sentence stays in the picture, with **Keep the new sentence** or **Keep the earlier sentence**. You only choose the words: it approves nothing and changes no estimate or date.
 3. **To ask**: the open questions, gathered by person. For each person there is a single message already written: adjust it, select **Copy and mark as asked** and paste it into an email or a chat. **Not needed** removes a question. When the answer comes, write it in a note and update the picture.
 4. **Already known**: the facts, by topic. Use **Correct** to write the right text and **Add to the document** to bring the topic into the document.
 
@@ -149,7 +149,7 @@ You need at least one application with its code linked, and the links in Archite
 - Any answer can become a note, a hypothesis or part of what is known.
 - Conversations are saved, only you can see them and you can delete them.
 
-**Ask the assistant**, in the menu, knows your discoveries too. For example, “What do we know about the customer app?”. It answers from the ones you take part in, with a link to open them; people who do not take part are not even told they exist.
+**Ask the assistant**, in the menu, knows your discoveries too. For example, “What do we know about the customer app?”. It answers from the ones you take part in, with a link to open them; administrators get answers from all of them. Everyone else is not even told they exist.
 
 ### Spending
 

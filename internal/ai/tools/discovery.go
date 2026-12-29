@@ -16,7 +16,7 @@ import (
 )
 
 // ---------------------------------------------------------------------
-// Discovery: sola lettura, solo quelle a cui la persona partecipa e solo le fonti comuni
+// Discovery: sola lettura, solo quelle che la persona può vedere e solo le fonti comuni
 // ---------------------------------------------------------------------
 
 const (
@@ -27,7 +27,7 @@ const (
 )
 
 var discoveryTool = Tool{Name: ToolDiscovery, Session: true,
-	Description: "Legge le Discovery a cui la persona partecipa: che cosa si sta capendo prima di una richiesta, da incontri, note e documenti. " +
+	Description: "Legge le Discovery che la persona può vedere: che cosa si sta capendo prima di una richiesta, da incontri, note e documenti. " +
 		"Senza input le elenca; con «text» dice quali ne parlano; con «discovery» (titolo) ne legge obiettivo, quadro, decisioni e bisogni; " +
 		"con «discovery» e «text» insieme trova anche i passaggi delle fonti.",
 	Schema:  obj(map[string]any{"discovery": str("titolo della Discovery da leggere"), "text": str("parole da cercare nel materiale")}),
@@ -97,7 +97,7 @@ func listDiscoveries(ctx context.Context, tx pgx.Tx, terms []string) (*Result, e
 		b.WriteString("\n")
 	}
 	if len(res.Refs) == 0 {
-		b.WriteString("nessuna Discovery trovata fra quelle a cui la persona partecipa\n")
+		b.WriteString("nessuna Discovery trovata fra quelle che la persona può vedere\n")
 	}
 	res.Text = Data("discovery", strings.TrimSpace(b.String()))
 	return res, nil
@@ -114,7 +114,7 @@ func mentions(text string, terms []string) bool {
 }
 
 func findDiscovery(ctx context.Context, tx pgx.Tx, name string) (discovery.Head, error) {
-	none := bad("nessuna Discovery «%s» fra quelle a cui la persona partecipa: chiama discovery senza input per l'elenco", clip.Ellipsis(name, 120))
+	none := bad("nessuna Discovery «%s» fra quelle che la persona può vedere: chiama discovery senza input per l'elenco", clip.Ellipsis(name, 120))
 	if engine.IsUUID(name) {
 		h, err := discovery.LoadHead(ctx, tx, name, false)
 		if err != nil || h.Access == "" {

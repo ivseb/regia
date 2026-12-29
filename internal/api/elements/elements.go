@@ -386,25 +386,25 @@ func (s *Server) setConfidential(w http.ResponseWriter, r *http.Request, p *auth
 	shared.WriteJSON(w, http.StatusOK, out)
 }
 
-// confAdminOpen: chi amministra e apre una richiesta riservata di cui non è nel pubblico lo fa d'ufficio,
-// con una motivazione, la prima volta (engine/confidential_admin.go).
+// confAdminOpen: la prima volta che chi amministra apre una richiesta riservata di cui non è nel pubblico ne resta
+// traccia (engine/config/confidential_admin.go). Non gli si chiede perché.
 func (s *Server) confAdminOpen(r *http.Request, p *auth.Principal, actor engine.Actor) error {
 	if !engine.ActsAsAdmin(actor) {
 		return nil
 	}
-	var rootID, rootKey string
+	var rootID string
 	err := s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
 		el, err := s.Engine.Get(r.Context(), tx, actor, r.PathValue("ref"))
 		if err != nil {
 			return nil // l'errore lo dà la lettura vera
 		}
-		rootID, rootKey, err = engine.ConfAdminPending(r.Context(), tx, actor, el.ID)
+		rootID, err = engine.ConfAdminPending(r.Context(), tx, actor, el.ID)
 		return err
 	})
 	if err != nil || rootID == "" {
 		return err
 	}
 	return s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		return engine.RecordConfAdminRead(r.Context(), tx, actor, rootID, rootKey)
+		return engine.RecordConfAdminRead(r.Context(), tx, actor, rootID)
 	})
 }

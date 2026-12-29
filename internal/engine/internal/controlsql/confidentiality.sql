@@ -65,7 +65,7 @@ select exists (select 1 from members where id::text = @id::text and status = 'ac
 select exists (select 1 from groups where id::text = @id::text);
 
 -- name: ConfAdminPending :one
-select r.id::text as root_id, coalesce(r.ref, '')::text as root_key
+select r.id::text as root_id
 from elements e join elements r on r.id = e.confidential_root_id
 where e.id = @element_id::uuid
   -- il pubblico di conf_can_see senza org_privileged, che fa passare chi amministra
@@ -76,8 +76,3 @@ where e.id = @element_id::uuid
   and not conf_shared_ok(e.shared_read, @member_id::uuid)
   and not exists (select 1 from activities a where a.element_id = r.id and a.kind = 'by_admin'
     and a.field_key = @action::text and a.actor_id = @member_id::uuid);
-
--- name: ConfAudienceNames :one
-select coalesce(array_agg(n order by n), '{}')::text[] from (
-    select m.display_name n from element_visibility v join members m on m.id = v.member_id where v.element_id = sqlc.narg(root_id)::uuid
-    union select g.name from element_visibility v join groups g on g.id = v.group_id where v.element_id = sqlc.narg(root_id)::uuid) x;

@@ -27,6 +27,9 @@ func (s *Server) discoveryEdit(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in d
 	if h.Access == "read" || (h.Archived && in.Action != "restore" && in.Action != "revoke") {
 		return nil, engine.ErrForbidden
 	}
+	if err := e.mayChange(tx, h); err != nil {
+		return nil, err
+	}
 	touched := true
 	result := editResult{ID: id}
 	var err error
@@ -100,13 +103,6 @@ func (s *Server) discoveryReadOnlyAction(tx pgx.Tx, e *discoveryEnv, h discovery
 		res, err = s.discoveryPreview(tx, e, h, in)
 		return res, true, err
 	}
-	if in.Action == "end_override" && e.admin {
-		err := dsc.EndOverride(ctx, tx, id, e.session)
-		if err != nil {
-			return nil, true, err
-		}
-		return map[string]bool{"ok": true}, true, e.auditDiscovery(tx, id, in.Action, nil)
-	}
 	return nil, false, nil
 }
 
@@ -128,7 +124,7 @@ func editSource(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryReques
 		if !engine.IsUUID(in.ID) {
 			return nil, true, engine.ErrNotFound
 		}
-		ok, err := dsc.SourceIsCurrent(ctx, tx, id, in.ID, in.Version, in.Private, h.Access == "admin")
+		ok, err := dsc.SourceIsCurrent(ctx, tx, id, in.ID, in.Version, in.Private, e.admin)
 		if err != nil {
 			return nil, true, err
 		}

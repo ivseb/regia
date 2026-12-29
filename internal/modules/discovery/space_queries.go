@@ -27,6 +27,11 @@ type Head struct {
 	GoalBy  string `json:"goal_by"`
 	// Naming è vero finché si aspetta la proposta di Regia.
 	Naming bool `json:"naming"`
+	// Outside è vero se chi guarda non partecipa e la vede solo perché amministra; Owner è il nome del titolare.
+	Outside bool   `json:"outside"`
+	Owner   string `json:"owner"`
+	// Opened dice se chi guarda l'ha già aperta.
+	Opened bool `json:"-"`
 }
 
 // Purpose dice all'AI che cosa vuole ottenere la Discovery, anche quando nessuno lo ha ancora scritto.
@@ -69,14 +74,8 @@ type Settings struct {
 	Repositories []string  `json:"repositories"`
 }
 
-// L'accesso effettivo dipende dall'accesso d'emergenza della sessione, dal proprietario e dall'invito:
-// lo calcola il database (query LoadHead e ListHeads) perché la visibilità si decide con le stesse regole
-// di sicurezza della riga.
-
-// SetOverrideSession registra nella transazione la sessione che può usare l'accesso d'emergenza.
-func SetOverrideSession(ctx context.Context, tx pgx.Tx, session string) error {
-	return discoverysql.New(tx).SetOverrideSession(ctx, session)
-}
+// L'accesso effettivo dipende dal proprietario, dall'invito e dal ruolo di chi amministra: lo calcola il database (query
+// LoadHead e ListHeads) perché la visibilità si decide con le stesse regole di sicurezza della riga.
 
 // LoadHead legge un'area di lavoro visibile; con lock la blocca per la modifica.
 func LoadHead(ctx context.Context, tx pgx.Tx, id string, lock bool) (Head, error) {
@@ -90,7 +89,9 @@ func LoadHead(ctx context.Context, tx pgx.Tx, id string, lock bool) (Head, error
 }
 
 func headOf(r discoverysql.LoadHeadRow) Head {
-	return Head{ID: r.ID, Title: r.Title, Goal: r.Goal, Access: r.Access, Rev: int(r.Rev), Archived: r.Archived, Changed: r.Changed, Unread: r.Unread, TitleBy: r.TitleBy, GoalBy: r.GoalBy, Naming: r.Naming}
+	return Head{ID: r.ID, Title: r.Title, Goal: r.Goal, Access: r.Access, Rev: int(r.Rev), Archived: r.Archived, Changed: r.Changed,
+		// Le novità si segnalano a chi partecipa, non a chi amministra e vede tutto.
+		Unread: r.Unread && !r.Outside, TitleBy: r.TitleBy, GoalBy: r.GoalBy, Naming: r.Naming, Outside: r.Outside, Owner: r.Owner, Opened: r.Opened}
 }
 
 // CreateAndRepositories dice se la persona può creare aree di lavoro e quali archivi sono configurati; requests dice
@@ -171,14 +172,15 @@ func CreateSpace(ctx context.Context, tx pgx.Tx, title, goal string, admin, requ
 	return discoverysql.New(tx).CreateSpace(ctx, discoverysql.CreateSpaceParams{Title: title, Goal: goal, TitleBy: by, Admin: admin, Requests: requests})
 }
 
-// UpsertOverride apre o rinnova l'accesso d'emergenza dell'amministratore per quindici minuti.
-func UpsertOverride(ctx context.Context, tx pgx.Tx, id, session, reason string) error {
+// SaveOverride registra perché chi amministra modifica una Discovery a cui non partecipa: vale per la sua sessione, al
+// massimo dodici ore.
+func SaveOverride(ctx context.Context, tx pgx.Tx, id, session, reason string) error {
 	return discoverysql.New(tx).UpsertOverride(ctx, discoverysql.UpsertOverrideParams{ID: id, Session: session, Reason: reason})
 }
 
-// EndOverride chiude l'accesso d'emergenza della sessione.
-func EndOverride(ctx context.Context, tx pgx.Tx, id, session string) error {
-	return discoverysql.New(tx).EndOverride(ctx, discoverysql.EndOverrideParams{ID: id, Session: session})
+// HasOverride dice se il motivo è già stato scritto in questa sessione.
+func HasOverride(ctx context.Context, tx pgx.Tx, id, session string) (bool, error) {
+	return discoverysql.New(tx).HasOverride(ctx, discoverysql.HasOverrideParams{ID: id, Session: session})
 }
 
 // sourceOf porta una riga delle fonti nella forma della risposta.

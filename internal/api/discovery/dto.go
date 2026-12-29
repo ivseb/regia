@@ -87,8 +87,7 @@ type settingsAudit struct {
 }
 
 type overrideAudit struct {
-	Reason  string `json:"reason"`
-	Minutes int    `json:"minutes"`
+	Reason string `json:"reason"`
 }
 
 type repositoryFilesAudit struct {

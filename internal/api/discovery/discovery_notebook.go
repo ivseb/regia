@@ -166,15 +166,14 @@ func saveMaterial(tx pgx.Tx, e *discoveryEnv, h discoveryHead, m dsc.Material) (
 	return dsc.SaveMaterial(e.ctx, tx, h.ID, m)
 }
 
-// changeSource elimina una fonte o cambia chi la vede: lo fa solo chi l'ha scritta, o l'accesso d'emergenza.
+// changeSource elimina una fonte o cambia chi la vede: lo fa solo chi l'ha scritta, o chi amministra.
 // Renderla comune è una condivisione, quindi chiede lo stesso consenso di una fonte nuova.
 func changeSource(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryRequest) (bool, error) {
 	if !engine.IsUUID(in.ID) {
 		return false, engine.ErrNotFound
 	}
-	admin := h.Access == "admin"
 	if in.Action == "source_delete" {
-		return dsc.DeleteSource(e.ctx, tx, h.ID, in.ID, in.Version, admin)
+		return dsc.DeleteSource(e.ctx, tx, h.ID, in.ID, in.Version, e.admin)
 	}
 	if !in.Private && !in.Consent {
 		return false, engine.ErrForbidden
@@ -182,7 +181,7 @@ func changeSource(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryRequ
 	if err := notFromCode(tx, e, h.ID, in.ID); err != nil {
 		return false, err
 	}
-	return dsc.SetSourcePrivate(e.ctx, tx, h.ID, in.ID, in.Version, in.Private, admin)
+	return dsc.SetSourcePrivate(e.ctx, tx, h.ID, in.ID, in.Version, in.Private, e.admin)
 }
 
 // notFromCode nega di riscrivere o nascondere una risposta trovata nel codice: è di tutto il gruppo e porta le sue prove.
@@ -208,13 +207,13 @@ func describeSource(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryRe
 	return err
 }
 
-// writableSource nega la scrittura sulle fonti altrui, tranne gli incontri comuni e l'accesso d'emergenza.
+// writableSource nega la scrittura sulle fonti altrui, tranne gli incontri comuni; chi amministra può sempre.
 func writableSource(tx pgx.Tx, e *discoveryEnv, h discoveryHead, source string) error {
 	ok, err := dsc.SourceWritable(e.ctx, tx, h.ID, source)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return engine.ErrNotFound
 	}
-	if err == nil && !ok && h.Access != "admin" {
+	if err == nil && !ok && !e.admin {
 		err = engine.ErrForbidden
 	}
 	return err

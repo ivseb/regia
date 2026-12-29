@@ -57,7 +57,7 @@ func TestAuditPayloadsJSON(t *testing.T) {
 		{"file letti", repositoryFilesAudit{}, `{"files":0}`},
 		{"commit", repositoryCommitAudit{Commit: "c"}, `{"commit":"c"}`},
 		{"assistente", assistantAudit{Tokens: 3, Sources: 1}, `{"tokens":3,"sources":1}`},
-		{"emergenza", overrideAudit{Reason: "r", Minutes: 15}, `{"reason":"r","minutes":15}`},
+		{"modifica di chi amministra", overrideAudit{Reason: "r"}, `{"reason":"r"}`},
 		{"cronologia", historyResponse{Records: []dsc.Record{}, Sources: []dsc.Source{}, Topics: []dsc.TopicVersion{}}, `{"records":[],"sources":[],"topics":[]}`},
 	}
 	for _, c := range cases {

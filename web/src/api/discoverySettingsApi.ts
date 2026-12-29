@@ -14,7 +14,4 @@ export type DiscoverySettings = {
 export const discoverySettingsApi = {
   get: () => call<DiscoverySettings>("GET", "/discovery/settings"),
   save: (s: DiscoverySettings) => call<DiscoverySettings>("PUT", "/discovery/settings", s),
-  /** L'accesso di un quarto d'ora di chi amministra a una Discovery a cui non partecipa. */
-  enter: (id: string, tenant: string, reason: string) =>
-    call<{ id: string }>("POST", "/discovery/" + encodeURIComponent(id), { action: "override", tenant, text: reason }),
 };

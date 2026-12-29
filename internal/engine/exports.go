@@ -196,6 +196,7 @@ var (
 	CustomFieldNames         = config.CustomFieldNames
 	DeleteCalendar           = config.DeleteCalendar
 	ErrByAdminReason         = config.ErrByAdminReason
+	ErrByAdminReasonFor      = config.ErrByAdminReasonFor
 	FieldChanges             = config.FieldChanges
 	GroupMembers             = config.GroupMembers
 	GroupWho                 = config.GroupWho
