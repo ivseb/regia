@@ -1,4 +1,4 @@
-// Portale del richiedente: le domande di chi segue la richiesta, la risposta al rimando in bozza,
+// Portale del richiedente: le domande già risposte, la risposta al rimando in bozza,
 // «Cosa ti chiederemo», «Segnala una correzione» e la richiesta che si segue da Regia.
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -8,91 +8,6 @@ import { reportApi, type Clarification, type DocAsk, type PortalRequest } from "
 import { ErrorNote, SectionTitle, ago } from "../../components/ui";
 import { toWrite } from "./portalPriority";
 import { useT } from "../../i18n/react";
-
-/** Aggiorna la pagina della richiesta e la home del portale dopo una domanda, una risposta o un passaggio. */
-function useRefresh(refKey: string) {
-  const qc = useQueryClient();
-  return () => {
-    void qc.invalidateQueries({ queryKey: ["portal-request", refKey] });
-    void qc.invalidateQueries({ queryKey: ["portal"] });
-  };
-}
-
-/** «Ti hanno chiesto…»: in cima alla pagina, con la domanda, chi l'ha fatta e il campo per rispondere. */
-export function OpenQuestions({ r }: { r: PortalRequest }) {
-  const t = useT();
-  const refresh = useRefresh(r.key);
-  const open = r.clarifications.filter((c) => c.kind === "ask" && !c.answered_at);
-  if (open.length === 0) return null;
-  return (
-    <section
-      aria-label={t("portal.chiarimento.open.title", { count: open.length })}
-      className="flex flex-col gap-4 border-l-4 border-flag bg-sel/40 py-3 pr-3 pl-4"
-      data-testid="portale-domande"
-    >
-      <div>
-        {r.can_answer && <span className="label text-muted">{t("portal.chiarimento.nextAsk")}</span>}
-        <h2 className="m-0 text-[17px] font-bold">{t("portal.chiarimento.open.title", { count: open.length })}</h2>
-      </div>
-      {open.map((c) => (
-        <Question key={c.id} c={c} canAnswer={r.can_answer} onDone={refresh} />
-      ))}
-    </section>
-  );
-}
-
-function Question({ c, canAnswer, onDone }: { c: Clarification; canAnswer: boolean; onDone: () => void }) {
-  const t = useT();
-  const [text, setText] = useState("");
-  const m = useMutation({
-    mutationFn: () => reportApi.answerClarification(c.id, text.trim()),
-    onSuccess: () => {
-      setText("");
-      onDone();
-    },
-  });
-  return (
-    <form
-      className="flex max-w-2xl flex-col gap-2"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (text.trim()) m.mutate();
-      }}
-    >
-      <blockquote className="m-0 text-[15px] whitespace-pre-wrap">{c.question}</blockquote>
-      <span className="text-[12.5px] text-muted">
-        {c.asked_by
-          ? t("portal.chiarimento.open.by", { name: c.asked_by, when: ago(c.asked_at) })
-          : t("portal.chiarimento.open.byNobody", { when: ago(c.asked_at) })}
-      </span>
-      {canAnswer ? (
-        <>
-          <label className="flex flex-col gap-1">
-            <span className="label text-muted">{t("portal.chiarimento.open.label")}</span>
-            <textarea
-              className="field min-h-20"
-              required
-              maxLength={2000}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-            />
-          </label>
-          <span className="text-[12.5px] text-muted">
-            {c.asked_by ? t("portal.chiarimento.open.to", { name: c.asked_by }) : t("portal.chiarimento.open.toTeam")}
-          </span>
-          <div>
-            <button className="btn btn-primary min-h-[44px] md:min-h-0" disabled={m.isPending || !text.trim()}>
-              {t("portal.chiarimento.open.send")}
-            </button>
-          </div>
-          <ErrorNote error={m.error} />
-        </>
-      ) : (
-        <span className="text-[13px]">{t("portal.chiarimento.open.readOnly")}</span>
-      )}
-    </form>
-  );
-}
 
 /** Le domande già risposte (e quelle dei rimandi in bozza) restano sulla richiesta, con la risposta. */
 export function QuestionHistory({ items }: { items: Clarification[] }) {

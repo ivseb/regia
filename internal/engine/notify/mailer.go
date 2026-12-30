@@ -266,6 +266,12 @@ func (m *Mailer) itemLink(it Item) string {
 	return m.baseURL + path
 }
 
+// asksForAnswer dice se la notifica è una domanda a cui chi la riceve deve rispondere.
+func asksForAnswer(it Item) bool {
+	ev, _ := it.Payload["event"].(string)
+	return it.Kind == KindReferent && (ev == "question_asked" || ev == "clarify_asked")
+}
+
 // itemPath è la pagina di Regia che apre una notifica, o vuoto se non ce n'è una adatta.
 func itemPath(it Item) string {
 	switch {
@@ -273,6 +279,9 @@ func itemPath(it Item) string {
 		return SecurityLink(it.Payload)
 	case it.Kind == KindVulnerability && it.ElementKey != "":
 		return "/e/" + it.ElementKey + appTab(it.Payload)
+	case it.ElementKey != "" && asksForAnswer(it):
+		// L'elenco delle richieste non c'è per chi entra solo dal portale: la pagina dell'elemento lo porta dove risponde.
+		return "/e/" + it.ElementKey
 	case it.ElementKey != "":
 		return "/requests?sel=" + it.ElementKey
 	case it.Kind == KindTimesheet:

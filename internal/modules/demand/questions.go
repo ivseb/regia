@@ -309,6 +309,7 @@ type QuestionWork struct {
 
 // AskedQuestion è una domanda che aspetta una risposta, con chi l'ha fatta.
 type AskedQuestion struct {
+	ID       string
 	Question string
 	By       string
 	At       time.Time
@@ -329,7 +330,7 @@ func (s *Service) QuestionsToAnswer(ctx context.Context, tx pgx.Tx, actor engine
 		if asked[r.ElementID] == nil {
 			ids = append(ids, r.ElementID)
 		}
-		asked[r.ElementID] = append(asked[r.ElementID], AskedQuestion{Question: r.Question, By: sqlval.Deref(r.AskedName), At: r.AskedAt.Time})
+		asked[r.ElementID] = append(asked[r.ElementID], AskedQuestion{ID: r.ID, Question: r.Question, By: sqlval.Deref(r.AskedName), At: r.AskedAt.Time})
 	}
 	var out []QuestionWork
 	for _, id := range ids {

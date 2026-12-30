@@ -12,6 +12,8 @@ export default {
   "portal.home.askedTag": "You have been asked a question",
   "portal.home.answer": "Reply",
   "portal.home.answerNamed": "Reply to the question about {title}",
+  "portal.home.answerTo": "Reply to: {question}",
+  "portal.home.questions": "Questions for you",
   "portal.home.myRole": "your role: {role}",
 
   "portal.chiarimento.open.title": {
@@ -25,6 +27,9 @@ export default {
   "portal.chiarimento.open.label": "Your reply",
   "portal.chiarimento.open.send": "Reply",
   "portal.chiarimento.open.readOnly": "Waiting for the reply of the person who opened the request.",
+  "portal.chiarimento.open.sent": "Your reply has reached {name}.",
+  "portal.chiarimento.open.sentNobody": "Your reply has been recorded.",
+  "portal.chiarimento.open.onlyQuestions": "It is not one of your requests: here you only find what you are asked.",
   "portal.chiarimento.history.title": "Questions and answers",
   "portal.chiarimento.history.asked": "Question from {name}, {when}",
   "portal.chiarimento.history.askedNobody": "Question, {when}",
@@ -63,8 +68,7 @@ export default {
   "portal.chiarimento.followers.write": "Write to {name}",
   "portal.chiarimento.followers.noEmail": "no address given",
 
-  "portal.chiarimento.readOnly":
-    "You follow it as {role}: you read it here, editing and replying are up to whoever opened it.",
+  "portal.chiarimento.readOnly": "You follow it as {role}: you read it here, editing is up to whoever opened it.",
   "portal.chiarimento.fromRegia.title": "You follow this request from Regia",
   "portal.chiarimento.fromRegia.text":
     "It is not a portal request: you will find it, with all its data, on its Regia page.",

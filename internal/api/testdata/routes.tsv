@@ -271,6 +271,7 @@ GET /api/v1/demand/campaigns/{id}/groups	demand	inTenant	tenant-actor
 GET /api/v1/demand/drivers	demand	inTenant	tenant-actor
 GET /api/v1/demand/guides	demand	inTenant	tenant-actor
 GET /api/v1/demand/guides/{id}	demand	inTenant	tenant-actor
+GET /api/v1/demand/questions	demand	inTenant	tenant-actor
 GET /api/v1/demand/requests/{ref}/ai-impacts	demand	inTenant	tenant-actor
 GET /api/v1/demand/requests/{ref}/ai-intake	demand	inTenant	tenant-actor
 GET /api/v1/demand/requests/{ref}/analysis	demand	inTenant	tenant-actor

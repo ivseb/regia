@@ -42,10 +42,15 @@ export type EstimateProposal = {
   declined_by?: string;
 };
 type Amounts = { low_cents: number | null; high_cents: number; reason: string };
+/** Una domanda che aspetta la risposta di chi guarda. */
+export type QuestionForMe = { id: string; question: string; asked_by: string; asked_at: string };
+export type RequestToAnswer = { key: string; title: string; questions: QuestionForMe[] };
 export type NewQuestion = { question: string; who: string; member_id: string };
 
 const base = (key: string) => `/demand/requests/${q(key)}`;
 export const requestQuestionsApi = {
+  /** Le domande affidate a chi guarda e senza risposta, raccolte per richiesta. */
+  mine: () => call<{ items: RequestToAnswer[] }>("GET", "/demand/questions"),
   ask: (key: string, body: NewQuestion) => call<void>("POST", `${base(key)}/questions`, body),
   change: (id: string, body: NewQuestion) => call<void>("PATCH", `/demand/questions/${q(id)}`, body),
   answer: (id: string, answer: string) => call<void>("PUT", `/demand/questions/${q(id)}/answer`, { answer }),

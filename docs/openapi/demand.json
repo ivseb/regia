@@ -4649,6 +4649,30 @@
         ],
         "type": "object"
       },
+      "questionForMe": {
+        "properties": {
+          "asked_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "asked_by": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "question": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "asked_at",
+          "asked_by",
+          "id",
+          "question"
+        ],
+        "type": "object"
+      },
       "requestSummaryOut": {
         "properties": {
           "budget": {
@@ -4779,6 +4803,42 @@
           "reviews",
           "risks",
           "score"
+        ],
+        "type": "object"
+      },
+      "requestToAnswer": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/questionForMe"
+            },
+            "type": "array"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "questions",
+          "title"
+        ],
+        "type": "object"
+      },
+      "requestsToAnswer": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/requestToAnswer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -7465,6 +7525,57 @@
           }
         },
         "summary": "Sostituisce le motivazioni: ordine, nomi, nuove e tolte",
+        "tags": [
+          "demand"
+        ]
+      }
+    },
+    "/api/v1/demand/questions": {
+      "get": {
+        "operationId": "demand_questionsForMe",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/requestsToAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Elenca le domande affidate a chi guarda e senza risposta, raccolte per richiesta: il portale le mostra da qui, senza leggere tutto «Da fare»",
         "tags": [
           "demand"
         ]

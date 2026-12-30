@@ -2,6 +2,7 @@ package demand
 
 import (
 	"net/http"
+	"time"
 
 	pgx "github.com/jackc/pgx/v5"
 
@@ -17,6 +18,7 @@ func (s *Server) questionRoutes(mux *http.ServeMux) {
 	const base = "/api/v1/demand/requests/{ref}"
 	mux.HandleFunc("GET "+base+"/questions", shared.InTenant(s.listQuestions))
 	mux.HandleFunc("POST "+base+"/questions", shared.InTenant(s.askQuestion))
+	mux.HandleFunc("GET /api/v1/demand/questions", shared.InTenant(s.questionsForMe))
 	mux.HandleFunc("PATCH /api/v1/demand/questions/{id}", shared.InTenant(s.changeQuestion))
 	mux.HandleFunc("PUT /api/v1/demand/questions/{id}/answer", shared.InTenant(s.answerQuestion))
 	mux.HandleFunc("DELETE /api/v1/demand/questions/{id}", shared.InTenant(s.dropQuestion))
@@ -56,6 +58,46 @@ func (s *Server) listQuestions(w http.ResponseWriter, r *http.Request, p *auth.P
 		return
 	}
 	shared.WriteJSON(w, http.StatusOK, out)
+}
+
+// questionForMe è una domanda che aspetta la risposta di chi guarda.
+type questionForMe struct {
+	ID       string    `json:"id"`
+	Question string    `json:"question"`
+	AskedBy  string    `json:"asked_by"`
+	AskedAt  time.Time `json:"asked_at"`
+}
+
+// requestToAnswer è una richiesta con le domande che aspettano chi guarda, dalla più vecchia.
+type requestToAnswer struct {
+	Key       string          `json:"key"`
+	Title     string          `json:"title"`
+	Questions []questionForMe `json:"questions"`
+}
+
+// requestsToAnswer sono le richieste con domande per chi guarda; quelle che non può vedere non ci sono.
+type requestsToAnswer struct {
+	Items []requestToAnswer `json:"items"`
+}
+
+// questionsForMe elenca le domande affidate a chi guarda e senza risposta, raccolte per richiesta: il portale le mostra da
+// qui, senza leggere tutto «Da fare».
+func (s *Server) questionsForMe(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*requestsToAnswer, error) {
+		list, err := s.Demand.QuestionsToAnswer(r.Context(), tx, shared.ActorOf(r, p))
+		if err != nil {
+			return nil, err
+		}
+		out := &requestsToAnswer{Items: make([]requestToAnswer, len(list))}
+		for i, w := range list {
+			item := requestToAnswer{Key: w.Element.Key, Title: w.Element.Title, Questions: make([]questionForMe, len(w.Questions))}
+			for j, q := range w.Questions {
+				item.Questions[j] = questionForMe{ID: q.ID, Question: q.Question, AskedBy: q.By, AskedAt: q.At}
+			}
+			out.Items[i] = item
+		}
+		return out, nil
+	})
 }
 
 // askQuestion aggiunge una domanda alla richiesta e avvisa chi deve rispondere.

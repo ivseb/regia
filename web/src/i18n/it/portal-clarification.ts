@@ -17,6 +17,8 @@ export default {
   "portal.home.askedTag": "Ti hanno fatto una domanda",
   "portal.home.answer": "Rispondi",
   "portal.home.answerNamed": "Rispondi alla domanda su {title}",
+  "portal.home.answerTo": "Rispondi a: {question}",
+  "portal.home.questions": "Domande per te",
   "portal.home.myRole": "il tuo ruolo: {role}",
 
   // Domande di chi segue la richiesta
@@ -28,6 +30,9 @@ export default {
   "portal.chiarimento.open.label": "La tua risposta",
   "portal.chiarimento.open.send": "Rispondi",
   "portal.chiarimento.open.readOnly": "Aspetta la risposta di chi ha aperto la richiesta.",
+  "portal.chiarimento.open.sent": "La tua risposta è arrivata a {name}.",
+  "portal.chiarimento.open.sentNobody": "La tua risposta è registrata.",
+  "portal.chiarimento.open.onlyQuestions": "Non è fra le tue richieste: qui trovi solo quello che ti chiedono.",
   "portal.chiarimento.history.title": "Domande e risposte",
   "portal.chiarimento.history.asked": "Domanda di {name}, {when}",
   "portal.chiarimento.history.askedNobody": "Domanda, {when}",
@@ -71,8 +76,7 @@ export default {
   "portal.chiarimento.followers.noEmail": "indirizzo non indicato",
 
   // Sola lettura (sponsor, referente) e richiesta che si segue da Regia
-  "portal.chiarimento.readOnly":
-    "La segui come {role}: la leggi qui, la modifica e le risposte spettano a chi l'ha aperta.",
+  "portal.chiarimento.readOnly": "La segui come {role}: la leggi qui, la modifica spetta a chi l'ha aperta.",
   "portal.chiarimento.fromRegia.title": "Questa richiesta la segui da Regia",
   "portal.chiarimento.fromRegia.text":
     "Non è una richiesta del portale: la trovi, con tutti i suoi dati, nella pagina di Regia.",

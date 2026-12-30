@@ -80,6 +80,8 @@ Four people, four moments: Luca Neri asks, Sara Villa (demand manager) puts thin
 
 **If a question is for you.** You find it in **To do**, with its text and who asked it: **Open and answer** takes you there. Several questions on the same request share one entry, which goes away once you have answered them all. **What do I do now**, on the page, also says it is up to you.
 
+**If you only use the portal.** The questions entrusted to you are at the top of the portal home page, grouped by request: press **Reply**, write and send from there. They are also at the top of the request page, where the notice takes you. If the request is not yours but you can see it, you read its title and the questions for you. If you cannot see it, the question does not reach you: whoever wrote it must first give you a role on the request.
+
 **If others move the request forward.** At the top you only read the next step and who can take it. The others open from the line below.
 
 **Step 8. She starts the assessment.**

@@ -119,3 +119,21 @@ func TestReleaseNoticeLinks(t *testing.T) {
 		}
 	}
 }
+
+// TestQuestionNoticeLinks: chi deve rispondere arriva alla richiesta anche se entra solo dal portale, che non ha l'elenco.
+func TestQuestionNoticeLinks(t *testing.T) {
+	m := &Mailer{baseURL: "https://regia.example"}
+	for event, want := range map[string]string{
+		"question_asked":    "/e/DEM-1",
+		"clarify_asked":     "/e/DEM-1",
+		"question_answered": "/requests?sel=DEM-1",
+	} {
+		it := Item{Kind: KindReferent, ElementKey: "DEM-1", Payload: map[string]any{"event": event}}
+		if got := m.itemLink(it); got != m.baseURL+want {
+			t.Errorf("%s: %s, atteso %s", event, got, want)
+		}
+		if got := alertOf("it", it).URL; got != "/e/DEM-1" {
+			t.Errorf("%s: l'avviso sul dispositivo apre %s", event, got)
+		}
+	}
+}

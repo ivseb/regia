@@ -54,14 +54,8 @@ import { ToDecideHome, ToDecideRequest, useToDecide } from "./PortalDecisions";
 import { PortalSendbackDecision } from "./PortalSendbackDecision";
 import { PortalProjectView } from "./PortalProjectView";
 import { DocumentsToWrite } from "./PortalDocuments";
-import {
-  CorrectionBox,
-  DocsToDo,
-  FromRegia,
-  OpenQuestions,
-  QuestionHistory,
-  ReturnReply,
-} from "./PortalClarifications";
+import { CorrectionBox, DocsToDo, FromRegia, QuestionHistory, ReturnReply } from "./PortalClarifications";
+import { OpenQuestions, QuestionsHome, QuestionsOnly, useQuestionsForMe } from "./PortalQuestions";
 
 function PortalHeader({ path, title, children }: { path: string; title: string; children?: ReactNode }) {
   return (
@@ -110,6 +104,7 @@ export function PortalHome() {
   const drafts = p?.requests.filter(isDraftRequest) ?? [];
   const requests = p?.requests.filter((r) => !waitsForMe(r) && !isDraftRequest(r)) ?? [];
   const draftCount = (p?.drafts.length ?? 0) + drafts.length;
+  const asked = useQuestionsForMe().data?.reduce((n, i) => n + i.questions.length, 0) ?? 0;
   const first = me?.display_name.split(/\s+/)[0] ?? "";
   return (
     <>
@@ -129,6 +124,11 @@ export function PortalHome() {
         <ErrorNote error={portal.error} />
         {p && (
           <nav className="ux-jumps" aria-label={t("work.portal.path")}>
+            {asked > 0 && (
+              <a href="#domande-portale">
+                {t("portal.home.questions")} <span>{asked}</span>
+              </a>
+            )}
             {returned.length > 0 && (
               <a href="#risposte-portale">
                 {t("work.portal.returnedTitle")} <span>{returned.length}</span>
@@ -174,6 +174,8 @@ export function PortalHome() {
         )}
         {/* Le approvazioni che aspettano la sua decisione (è sponsor): prima di tutto. */}
         <ToDecideHome />
+        {/* Le domande affidate a lei su una richiesta, sua o di altri: risponde da qui. */}
+        <QuestionsHome />
         <ProgramEntry />
         {/* I documenti del piano di cui è autrice (per esempio i requisiti di business): li scrive da qui. */}
         <DocumentsToWrite />
@@ -1233,6 +1235,7 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
   const phaseName = usePortalPhase();
   const qc = useQueryClient();
   const decisions = useToDecide();
+  const questions = useQuestionsForMe();
   const portalOnly = useMe().data?.active_tenant?.member_type === "requester";
   const req = useQuery({ queryKey: ["portal-request", refKey], queryFn: () => reportApi.portalRequest(refKey) });
   const [comment, setComment] = useState("");
@@ -1281,6 +1284,9 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
       </div>
     );
   }
+  // Non dipende dall'errore: mentre la richiesta si rilegge la pagina resta, con la risposta che la persona sta scrivendo.
+  if (portalOnly && !req.data && element && element.type !== "project" && !assigned)
+    return <QuestionsOnly refKey={refKey} title={element.title} />;
   if (req.error && notFound && inRegia.data) {
     return (
       <div className="flex flex-col gap-4 px-4 py-6 md:px-7">
@@ -1310,7 +1316,9 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
   const phase = active && currentPhase(active.phases);
   const focus = portalPriority(
     !!decisions.data?.some((i) => i.element_key === r.key),
-    !!r.returned || r.clarifications.some((c) => c.kind === "ask" && !c.answered_at),
+    !!r.returned ||
+      r.clarifications.some((c) => c.kind === "ask" && !c.answered_at) ||
+      !!questions.data?.some((i) => i.key === r.key),
     r.asks,
     !!active,
   );
