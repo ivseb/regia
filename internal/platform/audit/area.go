@@ -68,7 +68,7 @@ var prefissiArea = map[string][]string{
 	AreaProjects:      {"plan", "project", "projects", "docplan", "portfolio", "scorecard", "board", "demand", "problem", "status_report", "sprint"},
 	AreaTest:          {"testing", "test"},
 	AreaIA:            {"ai"},
-	AreaOrganizzazione: {"area", "tenant.create", "tenant.update", "tenant.appearance", "tenant.language", "tenant.modules", "tenant.cve_profile", "tenant.cve_reconciled",
+	AreaOrganizzazione: {"area", "tenant.create", "tenant.update", "tenant.appearance", "tenant.language", "tenant.modules", "tenant.browser_notifications", "tenant.cve_profile", "tenant.cve_reconciled",
 		"import", "import_profile", "fields", "field", "type", "view", "automation", "time", "space", "sandbox",
 		"setup.catalog", "setup.copy", "setup.model", "setup.start", "setup.step", "report", "config"},
 	AreaCalendars: {"calendar"},
