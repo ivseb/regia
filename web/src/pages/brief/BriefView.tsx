@@ -19,6 +19,7 @@ import { useT } from "../../i18n/react";
 import { RagMark } from "../demand/StatusReports";
 import { SignalMark } from "../projects/shared";
 import { RemedyOpen, actionText } from "../demand/summaryParts";
+import { openQuestions } from "../demand/openQuestions";
 import { todoText } from "../demand/pathTodo";
 import { StageChip } from "../../components/stageChip";
 import type { TabKey } from "../elements/ElementPage";
@@ -198,7 +199,11 @@ function PathTodos({
                 {lookup(`path.richiesta.act.${d.kind}`) ?? ""}
               </Link>
             ) : d.tab ? (
-              <button type="button" className="btn touch-44" onClick={() => onTab(d.tab as TabKey)}>
+              <button
+                type="button"
+                className="btn touch-44"
+                onClick={() => (d.kind === "answer_questions" ? openQuestions(onTab) : onTab(d.tab as TabKey))}
+              >
                 {lookup(`path.richiesta.act.${d.kind}`) ?? ""}
               </button>
             ) : undefined
@@ -352,7 +357,9 @@ function RequestBriefBody({
   const t = useT();
   const d = detail.demand;
   const key = detail.element.key || detail.element.id;
-  const mine = s.missing.filter((a) => a.mine && a.kind !== "decision");
+  // Le domande da rispondere le dice già il percorso, con il loro testo.
+  const asked = !!pc?.todo.some((d) => d.kind === "answer_questions");
+  const mine = s.missing.filter((a) => a.mine && a.kind !== "decision" && !(asked && a.kind === "questions"));
   const decision = !!yourApproval(detail);
   const notMine = s.missing.filter((a) => !a.mine && a.kind !== "decision");
   const others = notMine.filter((a) => a.kind !== "blocked");

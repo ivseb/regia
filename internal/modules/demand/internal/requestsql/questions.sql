@@ -7,6 +7,16 @@ left join members a on a.tenant_id = q.tenant_id and a.id = q.answered_by
 where q.element_id = sqlc.arg(element_id)::uuid
 order by (q.answer is not null), q.asked_at, q.id;
 
+-- name: QuestionsToAnswer :many
+-- Le domande affidate al membro e ancora senza risposta, sulle richieste aperte.
+select q.element_id::text as element_id, q.question, a.display_name as asked_name, q.asked_at
+from request_questions q
+join elements e on e.tenant_id = q.tenant_id and e.id = q.element_id and e.deleted_at is null and e.resolved_at is null and not e.is_draft
+     and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+left join members a on a.tenant_id = q.tenant_id and a.id = q.asked_by
+where q.member_id = sqlc.arg(member_id)::uuid and q.answer is null
+order by q.asked_at, q.id limit 200;
+
 -- name: AddQuestion :exec
 insert into request_questions (id, element_id, question, who, member_id, asked_by, asked_at)
 values (sqlc.arg(id)::uuid, sqlc.arg(element_id)::uuid, sqlc.arg(question), sqlc.arg(who), sqlc.narg(member_id)::uuid,

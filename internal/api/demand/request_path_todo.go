@@ -27,6 +27,11 @@ func (s *Server) pathTodo(ctx context.Context, tx pgx.Tx, actor engine.Actor, el
 			}
 		}
 	}
+	if t, err := s.questionsTodo(ctx, tx, actor, el); err != nil {
+		return err
+	} else if t != nil && !out.Closed {
+		out.Todo = append(out.Todo, *t)
+	}
 	if t, err := s.estimateTodo(ctx, tx, actor, el, avail); err != nil {
 		return err
 	} else if t != nil && !out.Closed {
@@ -54,6 +59,29 @@ func (s *Server) pathTodo(ctx context.Context, tx pgx.Tx, actor engine.Actor, el
 		out.Todo = append(out.Todo, *wp)
 	}
 	return nil
+}
+
+// questionsTodo: le domande aperte affidate a chi guarda; con una sola si legge già il testo. Quelle degli altri stanno in
+// «che cosa manca», e non fermano la richiesta.
+func (s *Server) questionsTodo(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element) (*pcTodo, error) {
+	if el.TypeKey != demand.TypeKey {
+		return nil, nil
+	}
+	list, err := s.Demand.QuestionsOf(ctx, tx, actor, el)
+	if err != nil {
+		return nil, err
+	}
+	t := pcTodo{Kind: "answer_questions", Mine: true, Key: el.Key, Tab: "summary"}
+	for _, q := range list.Items {
+		if q.Mine && q.AnsweredAt == nil {
+			t.Count++
+			t.Detail = q.Question
+		}
+	}
+	if t.Count == 0 {
+		return nil, nil
+	}
+	return &t, nil
 }
 
 // estimateTodo: la stima si verifica prima di scriverci sopra il budget. A chi la verifica lo si dice sempre; a chi manda

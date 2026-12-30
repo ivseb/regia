@@ -22,6 +22,7 @@ import { useNarrow } from "../../components/timeline";
 import type { TabKey } from "../elements/ElementPage";
 import { PathGuides, ResumeOffer, VersionNotice } from "./RequestPathVersions";
 import { FixRequestStage } from "./FixRequestStage";
+import { openQuestions } from "./openQuestions";
 import { todoText } from "./pathTodo";
 import { InProduction } from "../work/InProduction";
 import { describeCondition, type ValueNames } from "../processEditor/model";
@@ -260,6 +261,13 @@ function TodoAction({
   if (d.kind === "name_estimator" && d.role) {
     return (
       <button type="button" className={cls} onClick={() => openRoleEditor(d.role!)}>
+        {text}
+      </button>
+    );
+  }
+  if (d.kind === "answer_questions") {
+    return (
+      <button type="button" className={cls} onClick={() => openQuestions(onTab)}>
         {text}
       </button>
     );

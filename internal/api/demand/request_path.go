@@ -147,7 +147,7 @@ type pcTrigger struct {
 type pcTodo struct {
 	// Kind: decide | compile_review | exam_review | advance | unblock | create_epic | nudge_approval |
 	//       wait_approval | wait_review | wait_team | wait_work | wait_project | verify_estimate | wait_estimate | decide_estimate | wait_estimate_decision |
-	//       name_estimator | nothing
+	//       name_estimator | answer_questions | nothing
 	Kind   string `json:"kind"`
 	Mine   bool   `json:"mine"`
 	Key    string `json:"key,omitempty"`    // la valutazione o l'impatto

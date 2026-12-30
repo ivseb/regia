@@ -61,7 +61,7 @@ I moduli aggiungono campi con `eng.QueryField(engine.QueryField{...})`: nomi, so
 
 ### Domande aperte e verifica della stima
 
-- `request_questions` (`demand/questions.go`): una domanda ha chi risponde, una persona (che riceve l'avviso) o un nome a parole. Risponde quella persona o chi può modificare la richiesta; la risposta vuota riapre la domanda.
+- `request_questions` (`demand/questions.go`): una domanda ha chi risponde, una persona (che riceve l'avviso) o un nome a parole. Risponde quella persona o chi può modificare la richiesta; la risposta vuota riapre la domanda. Finché manca, la persona trova la richiesta in «Da fare» (`QuestionsToAnswer`, `internal/api/todo/todo_questions.go`), una voce per richiesta, e in «Cosa faccio adesso».
 - Verifica della stima (`demand/verify_estimate.go`): la fa chi ha sulla richiesta un ruolo con la capacità `verifies_estimate`. Vale per gli importi letti: se cambiano, va rifatta.
 - Stima proposta (`demand/estimate_proposal.go`, `request_estimate_proposals`): chi verifica propone la sua con il motivo. Decide l'assegnatario o, se manca, chi ha un ruolo che modifica la domanda; mai chi l'ha proposta. Usarla passa da `UpdateData`, con gli stessi blocchi di una modifica a mano, e la lascia verificata. Se la stima della richiesta cambia, la proposta decade.
 - Nessuna delle due ferma la richiesta. Un processo può chiederle con i fatti `open_questions` e `estimate_verified`.

@@ -1,6 +1,20 @@
 {
   "components": {
     "schemas": {
+      "AskedQuestion": {
+        "properties": {
+          "by": {
+            "type": "string"
+          },
+          "question": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "type": "object"
+      },
       "BookingTodo": {
         "properties": {
           "body": {
@@ -2232,6 +2246,12 @@
               "number",
               "null"
             ]
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/AskedQuestion"
+            },
+            "type": "array"
           },
           "reminded_at": {
             "format": "date-time",

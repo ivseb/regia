@@ -26,6 +26,10 @@ export default {
   "path.richiesta.todo.unblock":
     "Per passare a «{detail}» manca ancora qualcosa: lo trovi in cima, sotto i pulsanti dei passaggi.",
   "path.richiesta.todo.unblockMissing": "Per passare a «{detail}» manca: {what}.",
+  "path.richiesta.todo.answer_questions": {
+    one: "Aspettano la tua risposta: «{detail}»",
+    other: "{count} domande aspettano la tua risposta.",
+  },
   "path.richiesta.todo.verify_estimate": "Leggi la stima e di' se ti torna: su quella si scrive il budget.",
   "path.richiesta.todo.decide_estimate":
     "{who} propone un'altra stima: decidi se usarla. Su quella si scrive il budget.",
@@ -65,6 +69,7 @@ export default {
   "path.richiesta.act.advance": "Vai ai passaggi",
   "path.richiesta.act.unblock": "Vedi cosa manca",
   "path.richiesta.act.decide_estimate": "Vai alla stima",
+  "path.richiesta.act.answer_questions": "Vai a rispondere",
   "path.richiesta.act.verify_estimate": "Vai alla stima",
   "path.richiesta.act.name_estimator": "Indica chi",
   "path.richiesta.act.create_epic": "Apri il piano",

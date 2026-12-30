@@ -267,6 +267,8 @@ export type TodoItemKind =
   // La stima di una richiesta: da verificare, o proposta da chi la verifica e da decidere.
   | "estimate_verify"
   | "estimate_decide"
+  // Le domande aperte di una richiesta affidate a chi guarda.
+  | "question_answer"
   | "meeting_proposal"
   | "audit_watch"
   // «In attesa di altri» (internal/api/todo_waiting.go): una richiesta di approvazione che ho chiesto io.
@@ -302,6 +304,8 @@ export type TodoItem = {
   step?: TodoTransition;
   /** Prima del budget che manca c'è la stima da chiudere: chi la deve guardare. */
   estimate_waits?: string;
+  /** Le domande a cui rispondere (question_answer), con chi le ha fatte. */
+  questions?: { question: string; by?: string }[];
   /** A chi è rivolta la richiesta dell'auditor seguita (audit_watch); per waiting_approval, chi deve decidere. */
   assignee?: string;
   /** L'ultimo sollecito (waiting_approval). */

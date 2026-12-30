@@ -26,6 +26,8 @@ export default {
     "“Defer” is not a no: the waiver goes back to whoever asked, with your reason. “Reject” denies it: the requirement still has to be met.",
   "todo.tasks.kind.project_cancelled": "The project was cancelled: decide what to do with the request",
   "todo.tasks.cancelled.decide": "Open the request and decide",
+  "todo.tasks.kind.question_answer": "You have been asked to answer",
+  "todo.tasks.questions.answer": "Open and answer",
   "todo.tasks.kind.estimate_verify": "Check the estimate",
   "todo.tasks.kind.estimate_decide": "A different estimate was proposed: decide",
   "todo.tasks.estimate.verify": "Open and check",

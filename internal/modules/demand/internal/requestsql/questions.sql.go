@@ -200,6 +200,49 @@ func (q *Queries) QuestionsOf(ctx context.Context, elementID string) ([]Question
 	return items, nil
 }
 
+const QuestionsToAnswer = `-- name: QuestionsToAnswer :many
+select q.element_id::text as element_id, q.question, a.display_name as asked_name, q.asked_at
+from request_questions q
+join elements e on e.tenant_id = q.tenant_id and e.id = q.element_id and e.deleted_at is null and e.resolved_at is null and not e.is_draft
+     and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+left join members a on a.tenant_id = q.tenant_id and a.id = q.asked_by
+where q.member_id = $1::uuid and q.answer is null
+order by q.asked_at, q.id limit 200
+`
+
+type QuestionsToAnswerRow struct {
+	ElementID string
+	Question  string
+	AskedName *string
+	AskedAt   pgtype.Timestamptz
+}
+
+// Le domande affidate al membro e ancora senza risposta, sulle richieste aperte.
+func (q *Queries) QuestionsToAnswer(ctx context.Context, memberID string) ([]QuestionsToAnswerRow, error) {
+	rows, err := q.db.Query(ctx, QuestionsToAnswer, memberID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []QuestionsToAnswerRow{}
+	for rows.Next() {
+		var i QuestionsToAnswerRow
+		if err := rows.Scan(
+			&i.ElementID,
+			&i.Question,
+			&i.AskedName,
+			&i.AskedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const RequestOrigin = `-- name: RequestOrigin :one
 select d.id::text as id, d.title from discovery_publications p join discoveries d on d.tenant_id = p.tenant_id and d.id = p.discovery_id
 where p.request_id = $1::uuid and discovery_visible(d.id)

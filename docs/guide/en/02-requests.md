@@ -78,6 +78,8 @@ Four people, four moments: Luca Neri asks, Sara Villa (demand manager) puts thin
 
 **How the page is laid out.** The text is on the left, in chapters; on the side are the data needed to decide and **What is missing**, with who has to deal with it. **Open questions** stay among the missing things until someone answers. The other tabs are under **Analysis and costs** and **History and attachments**.
 
+**If a question is for you.** You find it in **To do**, with its text and who asked it: **Open and answer** takes you there. Several questions on the same request share one entry, which goes away once you have answered them all. **What do I do now**, on the page, also says it is up to you.
+
 **Step 8. She starts the assessment.**
 - Where: **Avvia la valutazione**. After: the request moves to "Valutazione" and the teams can be asked.
 

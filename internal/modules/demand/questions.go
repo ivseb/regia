@@ -300,3 +300,49 @@ func (s *Service) DropQuestion(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	return auditQuestion(ctx, tx, actor, el, "demand.question_drop")
 }
+
+// QuestionWork è una richiesta con le domande affidate a chi guarda e ancora senza risposta, dalla più vecchia.
+type QuestionWork struct {
+	Element   *engine.Element
+	Questions []AskedQuestion
+}
+
+// AskedQuestion è una domanda che aspetta una risposta, con chi l'ha fatta.
+type AskedQuestion struct {
+	Question string
+	By       string
+	At       time.Time
+}
+
+// QuestionsToAnswer elenca le domande che aspettano chi guarda, raccolte per richiesta.
+func (s *Service) QuestionsToAnswer(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]QuestionWork, error) {
+	if actor.MemberID == "" {
+		return nil, nil
+	}
+	rows, err := requestsql.New(tx).QuestionsToAnswer(ctx, actor.MemberID)
+	if err != nil {
+		return nil, err
+	}
+	var ids []string
+	asked := map[string][]AskedQuestion{}
+	for _, r := range rows {
+		if asked[r.ElementID] == nil {
+			ids = append(ids, r.ElementID)
+		}
+		asked[r.ElementID] = append(asked[r.ElementID], AskedQuestion{Question: r.Question, By: sqlval.Deref(r.AskedName), At: r.AskedAt.Time})
+	}
+	var out []QuestionWork
+	for _, id := range ids {
+		el, err := s.eng.Get(ctx, tx, actor, id)
+		if errors.Is(err, engine.ErrNotFound) || errors.Is(err, engine.ErrForbidden) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if el.StateCategory != "done" && el.StateCategory != "cancelled" {
+			out = append(out, QuestionWork{Element: el, Questions: asked[id]})
+		}
+	}
+	return out, nil
+}

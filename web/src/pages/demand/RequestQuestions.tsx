@@ -1,12 +1,12 @@
 // Le domande aperte di una richiesta: ciascuna con chi risponde, e la risposta scritta sotto.
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import type { ElementDetail } from "../../api";
 import { requestQuestionsApi, type NewQuestion, type RequestQuestion } from "../../api/requestQuestionsApi";
 import { ErrorNote, SectionTitle, date } from "../../components/ui";
 import { EntitySelect } from "../../components/select";
 import { useT } from "../../i18n/react";
 import { useRequestChange, useRequestSummary } from "./requestPage";
-import { QUESTIONS_ID } from "./RequestSide";
+import { QUESTIONS_ID, cameForQuestions, questionsTarget } from "./openQuestions";
 
 const EMPTY: NewQuestion = { question: "", who: "", member_id: "" };
 
@@ -111,7 +111,17 @@ function Answer({ detail, x, close }: { detail: ElementDetail; x: RequestQuestio
   );
 }
 
-function Row({ detail, x, edit }: { detail: ElementDetail; x: RequestQuestion; edit: boolean }) {
+function Row({
+  detail,
+  x,
+  edit,
+  first = false,
+}: {
+  detail: ElementDetail;
+  x: RequestQuestion;
+  edit: boolean;
+  /** La domanda che si porta in vista a chi arriva per rispondere. */ first?: boolean;
+}) {
   const t = useT();
   const [mode, setMode] = useState<"" | "answer" | "change">("");
   const drop = useRequestChange(detail, () => requestQuestionsApi.drop(x.id));
@@ -119,7 +129,11 @@ function Row({ detail, x, edit }: { detail: ElementDetail; x: RequestQuestion; e
   const answered = !!x.answered_at;
   const quiet = "min-h-6 text-[12.5px] text-accent underline";
   return (
-    <li className="flex flex-col gap-2 border-b border-hair py-2.5" data-testid="domanda">
+    <li
+      className="flex flex-col gap-2 border-b border-hair py-2.5"
+      data-testid="domanda"
+      {...(first ? questionsTarget : {})}
+    >
       {mode === "change" ? (
         <AskForm
           detail={detail}
@@ -182,9 +196,18 @@ export function RequestQuestions({ detail }: { detail: ElementDetail }) {
   const t = useT();
   const [adding, add] = useState(false);
   const q = useRequestSummary(detail).data?.questions;
+  const loaded = !!q;
+  // Le domande arrivano dopo la pagina: chi è venuto per rispondere si porta qui quando ci sono.
+  useEffect(() => {
+    if (loaded && cameForQuestions())
+      document
+        .querySelector(`[data-rimedio="${questionsTarget["data-rimedio"]}"]`)
+        ?.scrollIntoView({ block: "center" });
+  }, [loaded]);
   if (!q || (q.items.length === 0 && !q.can_edit)) return null;
   const open = q.items.filter((x) => !x.answered_at);
   const done = q.items.filter((x) => x.answered_at);
+  const first = open.find((x) => x.mine) ?? open[0];
   return (
     <section
       id={QUESTIONS_ID}
@@ -201,7 +224,7 @@ export function RequestQuestions({ detail }: { detail: ElementDetail }) {
       {open.length > 0 && (
         <ul className="m-0 flex list-none flex-col p-0">
           {open.map((x) => (
-            <Row key={x.id} detail={detail} x={x} edit={q.can_edit} />
+            <Row key={x.id} detail={detail} x={x} edit={q.can_edit} first={x === first} />
           ))}
         </ul>
       )}

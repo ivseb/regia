@@ -25,6 +25,10 @@ export default {
   "path.richiesta.todo.unblock":
     "Something is still missing to move to “{detail}”: you find it at the top, under the step buttons.",
   "path.richiesta.todo.unblockMissing": "To move to “{detail}” this is missing: {what}.",
+  "path.richiesta.todo.answer_questions": {
+    one: "Your answer is needed: “{detail}”",
+    other: "{count} questions are waiting for your answer.",
+  },
   "path.richiesta.todo.verify_estimate": "Read the estimate and say whether it is right: the budget is written on it.",
   "path.richiesta.todo.decide_estimate":
     "{who} proposes a different estimate: decide whether to use it. The budget is written on it.",
@@ -70,6 +74,7 @@ export default {
   "path.richiesta.act.advance": "Go to the moves",
   "path.richiesta.act.unblock": "See what is missing",
   "path.richiesta.act.decide_estimate": "Go to the estimate",
+  "path.richiesta.act.answer_questions": "Go and answer",
   "path.richiesta.act.verify_estimate": "Go to the estimate",
   "path.richiesta.act.name_estimator": "Say who",
   "path.richiesta.act.create_epic": "Open the plan",

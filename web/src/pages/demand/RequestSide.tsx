@@ -8,9 +8,9 @@ import { readOnlyReason, useCanEditData } from "../../components/fields";
 import { useT } from "../../i18n/react";
 import { EstimateStatus } from "./EstimateCheck";
 import { missingOf, useRequestFacts, useRequestSummary } from "./requestPage";
+import { showQuestions } from "./openQuestions";
 import { RemedyOpen, ToTab, actionText, type SummaryTab } from "./summaryParts";
 
-export const QUESTIONS_ID = "domande-aperte";
 /** Oltre queste righe l'elenco di ciò che manca si apre a richiesta. */
 const FIRST = 3;
 
@@ -65,11 +65,7 @@ function Open({ a, detail, onTab }: Go & { a: SummaryAction }) {
   const t = useT();
   if (a.kind === "questions")
     return (
-      <button
-        type="button"
-        className="btn"
-        onClick={() => document.getElementById(QUESTIONS_ID)?.scrollIntoView({ block: "center" })}
-      >
+      <button type="button" className="btn" onClick={showQuestions}>
         {t("summary.open")}
       </button>
     );

@@ -25,6 +25,8 @@ export default {
     "«Rinvia» non è un no: la deroga torna a chi l'ha chiesta con la tua motivazione. «Respingi» la nega: il requisito resta da realizzare.",
   "todo.tasks.kind.project_cancelled": "Il progetto è stato annullato: decidi che fare della richiesta",
   "todo.tasks.cancelled.decide": "Apri la richiesta e decidi",
+  "todo.tasks.kind.question_answer": "Ti hanno chiesto di rispondere",
+  "todo.tasks.questions.answer": "Apri e rispondi",
   "todo.tasks.kind.estimate_verify": "Verifica la stima",
   "todo.tasks.kind.estimate_decide": "Hanno proposto un'altra stima: decidi",
   "todo.tasks.estimate.verify": "Apri e verifica",

@@ -22,6 +22,7 @@ import { announceRemedy, RemedyButton } from "../../components/Remedy";
 import { RemindApproval } from "../approvals/WithdrawApproval";
 import { dutyName } from "../../lib/whoDoesWhat";
 import { CloseAskedActions, MeetingProposalActions } from "./TodoClosing";
+import { QUESTIONS_ID } from "../demand/openQuestions";
 import { useMe } from "../../shell";
 
 /**
@@ -270,6 +271,15 @@ function ItemCard({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void
               it.kind === "estimate_decide" ||
               it.kind === "meeting_proposal") &&
               it.note && <p className="m-0 text-[12.5px] break-words text-muted">«{it.note}»</p>}
+            {it.questions && (
+              <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]" data-testid="dafare-domande">
+                {it.questions.map((x) => (
+                  <li key={x.question} className="break-words">
+                    «{x.question}»{x.by && <span className="text-muted"> · {t("todo.s.askedBy", { name: x.by })}</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         }
         actions={<Actions it={it} onDone={onDone} />}
@@ -362,6 +372,18 @@ export function Target({ it, className, children }: { it: TodoItem; className: s
         </Link>
       ) : (
         <span className={className}>{children}</span>
+      );
+    case "question_answer":
+      return (
+        <Link
+          to="/e/$key"
+          params={{ key: it.key ?? it.id }}
+          search={{ tab: "summary" }}
+          hash={QUESTIONS_ID}
+          className={className}
+        >
+          {children}
+        </Link>
       );
     case "document":
     case "reading":
@@ -700,6 +722,8 @@ function Actions({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void 
           <Secondaria>{open("todo.tasks.setup.openRequest", true)}</Secondaria>
         </div>
       );
+    case "question_answer":
+      return open("todo.tasks.questions.answer");
     case "estimate_verify":
       return open("todo.tasks.estimate.verify");
     case "estimate_decide":

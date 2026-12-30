@@ -171,6 +171,12 @@ type ContextDocs struct {
 	Approved bool   `json:"approved"`
 }
 
+// AskedQuestion è una domanda che aspetta una risposta, con chi l'ha fatta.
+type AskedQuestion struct {
+	Question string `json:"question"`
+	By       string `json:"by,omitempty"`
+}
+
 // Item è una voce di «Da fare»: la sua natura (Kind), l'elemento, il contesto, la scadenza e le azioni
 // possibili. Non tutti i campi valgono per ogni Kind.
 type Item struct {
@@ -199,6 +205,8 @@ type Item struct {
 	Step     *Transition `json:"step,omitempty"`
 	// EstimateWaits: prima del budget che manca c'è la stima da chiudere, e questo è chi la verifica o decide su quella proposta.
 	EstimateWaits string `json:"estimate_waits,omitempty"`
+	// Questions: le domande aperte della richiesta affidate a chi guarda (question_answer).
+	Questions []AskedQuestion `json:"questions,omitempty"`
 	// Assignee: a chi è rivolta la richiesta dell'auditor seguita in sola lettura (audit_watch).
 	Assignee string `json:"assignee,omitempty"`
 	// RemindedAt: l'ultimo sollecito della richiesta (voce «In attesa di altri»).

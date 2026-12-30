@@ -5,7 +5,7 @@ import type it from "../it/todo-sections";
 export default {
   "todo.s.sec.requests": "Requests to move forward",
   "todo.s.hint.requests":
-    "Requests waiting for your move: take them on, ask for approval, start the work, or fix them if they were sent back to you.",
+    "Requests waiting for your move: take them on, ask for approval, start the work, answer a question, or fix them if they were sent back to you.",
   "todo.s.sec.projects": "Projects",
   "todo.s.hint.projects": "Supplier progress claims and deliverables to accept, work packages proposed to your team.",
   "todo.s.sec.tests": "Tests to run",

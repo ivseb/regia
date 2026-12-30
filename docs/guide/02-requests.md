@@ -78,6 +78,8 @@ Quattro persone, quattro momenti: Luca Neri chiede, Sara Villa (demand manager) 
 
 **Come è fatta la pagina.** A sinistra c'è il testo a capitoli, di lato i dati che servono per decidere e **Che cosa manca**, con chi se ne deve occupare. Le **Domande aperte** restano fra le cose che mancano finché qualcuno risponde. Le altre schede stanno sotto **Analisi e costi** e **Storia e allegati**.
 
+**Se una domanda è per te.** La trovi in **Da fare**, con il suo testo e chi l'ha fatta: **Apri e rispondi** ti porta lì. Più domande sulla stessa richiesta stanno in una voce sola, che sparisce quando hai risposto a tutte. Anche **Cosa faccio adesso**, nella pagina, ti dice che tocca a te.
+
 **Passo 8. Avvia la valutazione.**
 - Dove: **Avvia la valutazione**. Dopo: la richiesta passa a «Valutazione» e da qui si possono interpellare i team.
 

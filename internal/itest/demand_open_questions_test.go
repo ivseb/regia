@@ -91,6 +91,81 @@ func TestOpenQuestionsStayUntilAnswered(t *testing.T) {
 	}
 }
 
+// TestQuestionsWaitInTheToDoList: le domande affidate a una persona stanno fra le sue cose da fare, in una voce per
+// richiesta, finché risponde; non quando la richiesta è in bozza, chiusa o non la può vedere.
+func TestQuestionsWaitInTheToDoList(t *testing.T) {
+	e := newDpEnv(t, "todoq")
+	admin, membro, estraneo := e.users["admin"], e.users["membro"], e.users["estraneo"]
+	id, _ := openRequest(e)
+	list := "/api/v1/demand/requests/" + id + "/questions"
+	todo := func(u *user) map[string]any {
+		t.Helper()
+		return rowWith(u.do("GET", "/api/v1/todo", nil, http.StatusOK)["requests"], "kind", "question_answer")
+	}
+	count := func(u *user) float64 {
+		t.Helper()
+		return u.do("GET", "/api/v1/todo/count", nil, http.StatusOK)["requests"].(float64)
+	}
+	path := func(u *user) map[string]any {
+		t.Helper()
+		return rowWith(u.do("GET", "/api/v1/elements/"+id+"/path", nil, http.StatusOK)["todo"], "kind", "answer_questions")
+	}
+	set := func(sql string) {
+		t.Helper()
+		if _, err := testDB.Owner.Exec(t.Context(), sql, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, q := range []map[string]any{
+		{"question": "Chi tiene l'elenco?", "member_id": membro.member},
+		{"question": "Ogni quanto si aggiorna?", "member_id": membro.member},
+		{"question": "La vedi?", "member_id": estraneo.member},
+		{"question": "Quanti fornitori sono?", "who": "Ufficio acquisti"},
+	} {
+		admin.do("POST", list, q, http.StatusNoContent)
+	}
+	set(`update elements set is_draft = true, number = null, draft_owner_id = (select id from members m where m.tenant_id = elements.tenant_id and m.display_name = 'Membro') where id = $1`)
+	if it := todo(membro); it != nil {
+		t.Fatalf("la richiesta in bozza non chiede niente: %v", it)
+	}
+	set(`update elements set is_draft = false, draft_owner_id = null, number = 4242 where id = $1`)
+
+	it := todo(membro)
+	if it == nil || it["id"] != id || it["title"] != "Registro dei fornitori" || it["key"] == "" || it["since"] == nil || count(membro) != 1 {
+		t.Fatal(it, count(membro))
+	}
+	asked := it["questions"].([]any)
+	if first := asked[0].(map[string]any); len(asked) != 2 || first["question"] != "Chi tiene l'elenco?" || first["by"] == nil {
+		t.Fatal(asked)
+	}
+	if p := path(membro); p == nil || p["mine"] != true || p["count"].(float64) != 2 {
+		t.Fatal(p)
+	}
+	// Chi ha fatto le domande non deve rispondere, e chi non vede la richiesta non ne sa niente.
+	if todo(admin) != nil || path(admin) != nil || todo(estraneo) != nil || count(estraneo) != 0 {
+		t.Fatal(todo(admin), path(admin), todo(estraneo))
+	}
+
+	answer := func(question, text string) {
+		t.Helper()
+		row := rowWith(admin.do("GET", list, nil, http.StatusOK)["items"], "question", question)
+		membro.do("PUT", "/api/v1/demand/questions/"+row["id"].(string)+"/answer", map[string]any{"answer": text}, http.StatusNoContent)
+	}
+	answer("Chi tiene l'elenco?", "L'ufficio conformità")
+	if p := path(membro); len(todo(membro)["questions"].([]any)) != 1 || p["detail"] != "Ogni quanto si aggiorna?" {
+		t.Fatal(todo(membro), p)
+	}
+	set(`update elements set resolved_at = now() where id = $1`)
+	if it := todo(membro); it != nil {
+		t.Fatalf("la richiesta chiusa non chiede niente: %v", it)
+	}
+	set(`update elements set resolved_at = null where id = $1`)
+	answer("Ogni quanto si aggiorna?", "Ogni mese")
+	if todo(membro) != nil || path(membro) != nil || count(membro) != 0 {
+		t.Fatal("dopo l'ultima risposta non resta niente da fare")
+	}
+}
+
 func TestEstimateIsVerifiedByWhoKnowsTheWork(t *testing.T) {
 	e := newDpEnv(t, "estcheck")
 	admin, membro := e.users["admin"], e.users["membro"]

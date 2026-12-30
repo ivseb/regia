@@ -7,7 +7,7 @@ export default {
   // Sezioni
   "todo.s.sec.requests": "Richieste da far avanzare",
   "todo.s.hint.requests":
-    "Richieste che aspettano una tua mossa: prenderle in carico, chiedere l'approvazione, avviare il lavoro, o correggerle se te le hanno rimandate.",
+    "Richieste che aspettano una tua mossa: prenderle in carico, chiedere l'approvazione, avviare il lavoro, rispondere a una domanda, o correggerle se te le hanno rimandate.",
   "todo.s.sec.projects": "Progetti",
   "todo.s.hint.projects": "SAL e deliverable del fornitore da accettare, work package proposti al tuo team.",
   "todo.s.sec.tests": "Test da eseguire",
