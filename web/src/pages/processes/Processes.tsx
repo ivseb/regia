@@ -45,6 +45,7 @@ import { RestoreVersion } from "./RestoreVersion";
 import { RestoreOutcome, avoidEditorSave, type Esito } from "../../configHub/restore";
 import { BlockTypes } from "../../components/Blocks";
 import { grantorsText, useGrantors } from "../../lib/chiConcede";
+import { keepInView } from "../../lib/keepInView";
 
 // Configurazione dei processi: elenco con una spiegazione e la
 // creazione di un processo; nel dettaglio l'editor visuale della bozza, la lettura
@@ -1525,7 +1526,8 @@ function Migration({ proc }: { proc: ProcessInfo }) {
   const visible = plan ? plan.total > 0 || run.isSuccess : !!preview.error;
   // La sezione compare a dati arrivati: chi segue il link dell'avviso ci va portato in quel momento.
   useEffect(() => {
-    if (visible && window.location.hash === "#migrazione") document.getElementById("migrazione")?.scrollIntoView();
+    const section = visible && window.location.hash === "#migrazione" && document.getElementById("migrazione");
+    return section ? keepInView(section) : undefined;
   }, [visible]);
   if (!visible) return null;
   return (

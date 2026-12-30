@@ -99,9 +99,21 @@ test("elenco dei processi: avviso e link alla migrazione delle richieste rimaste
   const avviso = riga.getByRole("link", { name: /12 richieste sono ancora su v\d+/ });
   await expect(avviso).toBeVisible();
   await expect(avviso).toContainText("Sposta le richieste alla versione nuova");
+  // L'editor, che sta sopra, si riempie dopo: la sezione deve restare a schermo anche allora.
+  await page.route("**/api/v1/**", async (route) => {
+    if (!route.request().url().includes("/migration/preview")) await new Promise((r) => setTimeout(r, 1_500));
+    await route.fallback();
+  });
   await avviso.click();
   await expect(page).toHaveURL(/\/processes\/demand_standard#migrazione/);
-  await expect(page.getByRole("heading", { name: "Sposta le richieste alla versione nuova" })).toBeInViewport();
+  const section = page.getByRole("heading", { name: "Sposta le richieste alla versione nuova" });
+  await expect(section).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await expect(section).toBeInViewport();
+  // Chi scorre la pagina da sé non viene riportato indietro.
+  await page.mouse.wheel(0, -5_000);
+  await expect(section).not.toBeInViewport();
+  await page.unrouteAll({ behavior: "ignoreErrors" });
 });
 
 test("processi: priorità obbligatoria nell'applicabilità", async ({ page }) => {
