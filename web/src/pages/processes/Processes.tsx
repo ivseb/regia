@@ -1508,6 +1508,8 @@ function Migration({ proc }: { proc: ProcessInfo }) {
   const preview = useQuery({
     queryKey: ["migration", proc.key, proc.versions.find((v) => v.status === "published")?.id, map],
     queryFn: () => api.previewMigration(proc.key, map),
+    // Cambiando una fase d'arrivo l'anteprima si ricalcola: la tabella resta a schermo.
+    placeholderData: (previous) => previous,
   });
   const run = useMutation({
     mutationFn: () => api.migrate(proc.key, map),
@@ -1520,7 +1522,12 @@ function Migration({ proc }: { proc: ProcessInfo }) {
   });
   const plan = preview.data;
   const phases = proc.current?.phases ?? [];
-  if (!plan ? !preview.error : plan.total === 0 && !run.isSuccess) return null;
+  const visible = plan ? plan.total > 0 || run.isSuccess : !!preview.error;
+  // La sezione compare a dati arrivati: chi segue il link dell'avviso ci va portato in quel momento.
+  useEffect(() => {
+    if (visible && window.location.hash === "#migrazione") document.getElementById("migrazione")?.scrollIntoView();
+  }, [visible]);
+  if (!visible) return null;
   return (
     <section id="migrazione" className="flex scroll-mt-4 flex-col gap-3">
       <SectionTitle

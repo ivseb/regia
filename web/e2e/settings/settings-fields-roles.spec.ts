@@ -88,6 +88,12 @@ test("elenco dei processi: avviso e link alla migrazione delle richieste rimaste
     });
     await route.fulfill({ response: r, json: body });
   });
+  await page.route("**/api/v1/processes/demand_standard/migration/preview", async (route) => {
+    const r = await route.fetch();
+    const plan = await r.json();
+    const group = { from_version: 1, phase: "Bozza", count: 12, target_phase: "Bozza", ok: true };
+    await route.fulfill({ response: r, json: { ...plan, total: 12, blocked: 0, groups: [group] } });
+  });
   await page.goto("/processes");
   const riga = page.getByRole("row").filter({ hasText: "demand_standard" });
   const avviso = riga.getByRole("link", { name: /12 richieste sono ancora su v\d+/ });
@@ -95,7 +101,7 @@ test("elenco dei processi: avviso e link alla migrazione delle richieste rimaste
   await expect(avviso).toContainText("Sposta le richieste alla versione nuova");
   await avviso.click();
   await expect(page).toHaveURL(/\/processes\/demand_standard#migrazione/);
-  await expect(page.getByRole("heading", { name: "Sposta le richieste alla versione nuova" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sposta le richieste alla versione nuova" })).toBeInViewport();
 });
 
 test("processi: priorità obbligatoria nell'applicabilità", async ({ page }) => {
