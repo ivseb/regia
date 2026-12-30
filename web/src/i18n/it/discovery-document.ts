@@ -1,5 +1,6 @@
 import type { Source } from "../types";
 export default {
+  "discovery.document.reader": "Il documento non è ancora stato scritto.",
   "discovery.document.start": "Il documento nasce dalle cose che volete capire. Scrivetene una in «Il quadro».",
   "discovery.document.empty": "Ancora niente di scritto.",
   "discovery.document.see": "Vedi nel documento",

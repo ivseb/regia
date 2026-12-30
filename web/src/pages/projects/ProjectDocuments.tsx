@@ -1,13 +1,13 @@
 // Scheda «Documenti» del progetto (simulazione Voltaria): le pagine di documentazione collegate al
 // progetto (la stessa relazione dei «Documenti collegati»), «Scrivi la scheda di progetto» (pagina dal
-// modello, già collegata) e «Collega una pagina esistente». Chi non scrive in nessuno spazio legge e basta.
+// modello, già collegata) e «Collega una pagina esistente». Chi non scrive in nessuno spazio
+// legge e basta; se porta avanti il progetto gli si dice che cosa manca.
 import { ProjectBriefHistory } from "./ProjectBriefHistory";
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { kb } from "../../api/knowledgeApi";
-import { projectsApi } from "../../api/projectsApi";
-import { EmptyState } from "../../components/emptyState";
+import { projectKeys, projectsApi } from "../../api/projectsApi";
 import { EntitySelect, Select } from "../../components/select";
 import { ErrorNote, Loading, SectionTitle, date, useSingleSubmission } from "../../components/ui";
 import { useT } from "../../i18n/react";
@@ -34,6 +34,10 @@ export function ProjectDocuments({ refKey }: { refKey: string }) {
   });
   const inPlan = new Set((plan.data?.items ?? []).map((x) => x.page_key).filter(Boolean));
   const items = (docs.data?.items ?? []).filter((d) => !inPlan.has(d.key));
+  // A chi porta avanti il progetto ma non scrive in nessuno spazio si dice che cosa manca; a chi legge soltanto no.
+  const overview = useQuery({ queryKey: projectKeys.overview(refKey), queryFn: () => projectsApi.overview(refKey) });
+  const stuck = writable.length === 0 && !!overview.data?.can_edit;
+  const shown = items.length > 0 || writable.length > 0;
 
   const create = useSingleSubmission({
     mutationFn: (key: string) => projectsApi.documentationSheet(refKey, key),
@@ -83,10 +87,12 @@ export function ProjectDocuments({ refKey }: { refKey: string }) {
     >
       <ProjectBriefHistory refKey={refKey} />
       <DocumentPlanTab refKey={refKey} />
-      <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{items.length || ""}</span>}>
-        {t("projects.documenti.title")}
-      </SectionTitle>
-      <p className="m-0 max-w-2xl text-[13px] text-muted">{t("projects.documenti.intro")}</p>
+      {(shown || stuck) && (
+        <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{items.length || ""}</span>}>
+          {t("projects.documenti.title")}
+        </SectionTitle>
+      )}
+      {shown && <p className="m-0 max-w-2xl text-[13px] text-muted">{t("projects.documenti.intro")}</p>}
       {actions}
       {choosing && writable.length > 1 && (
         <form
@@ -133,11 +139,10 @@ export function ProjectDocuments({ refKey }: { refKey: string }) {
         </div>
       )}
       <ErrorNote error={docs.error ?? spaces.error ?? create.error ?? link.error} />
-      {items.length === 0 ? (
-        inPlan.size > 0 ? null : (
-          <EmptyState title={t("projects.documenti.emptyTitle")} text={t("projects.documenti.emptyText")} />
-        )
-      ) : (
+      {!shown && !stuck && !docs.error && !plan.isPending && !plan.data?.has_rows && (
+        <p className="m-0 text-muted">{t("projects.documenti.emptyTitle")}</p>
+      )}
+      {items.length > 0 && (
         <ul className="m-0 flex list-none flex-col p-0" data-testid="progetto-documenti-elenco">
           {items.map((d) => (
             <li key={d.key} className="border-b border-hair py-2">
@@ -158,7 +163,7 @@ export function ProjectDocuments({ refKey }: { refKey: string }) {
           ))}
         </ul>
       )}
-      {writable.length === 0 && (
+      {stuck && (
         <p className="m-0 max-w-2xl text-[12.5px] text-muted" data-testid="progetto-documenti-senza-spazio">
           {(spaces.data?.items.length ?? 0) === 0 ? t("projects.documenti.noSpace") : t("projects.documenti.noWrite")}{" "}
           <Link to="/documents" className="text-accent underline">

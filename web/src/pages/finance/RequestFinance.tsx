@@ -7,7 +7,7 @@ import { ErrorNote, SectionTitle } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { moneyExact } from "../../lib/money";
 import { BudgetChiDecide } from "../budget/BudgetChiDecide";
-import { BudgetSheet } from "../budget/BudgetSheet";
+import { BudgetSheet, nothingToRead, useBudgetSheet } from "../budget/BudgetSheet";
 import { MoneyByCategory } from "./MoneyByCategory";
 import { WorkFigures } from "./WorkFigures";
 import { WorkValue } from "./WorkValue";
@@ -21,6 +21,7 @@ export function RequestFinance({ detail }: { detail: ElementDetail }) {
   const key = detail.element.key || detail.element.id;
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["finance", "totals", key], queryFn: () => financeApi.totals(key) });
+  const sheet = useBudgetSheet(key, "");
   if (q.error) return <ErrorNote error={q.error} />;
   if (!q.data) return null;
   const d = q.data;
@@ -38,6 +39,8 @@ export function RequestFinance({ detail }: { detail: ElementDetail }) {
       () => undefined, // un dato fermo in questa fase non toglie valore al budget appena salvato
     );
   };
+  const empty = !hasFigures(d) && pending.length === 0 && d.by_category.length === 0 && !d.ev_enabled;
+  if (empty && (sheet.isPending || (sheet.data && nothingToRead(sheet.data)))) return null;
   return (
     <section className="flex flex-col gap-4" aria-label={t("requestBudget.title")}>
       <SectionTitle
@@ -75,12 +78,15 @@ export function RequestFinance({ detail }: { detail: ElementDetail }) {
   );
 }
 
+function hasFigures(d: FinTotals): boolean {
+  return !!(d.estimate_low_cents || d.estimate_high_cents || d.approved_cents || d.actual_cents || d.committed_cents);
+}
+
 /** I cinque numeri, solo quando almeno uno dice qualcosa. */
 function TotalFigures({ d }: { d: FinTotals }) {
   const t = useT();
   const approved = d.approved_cents ?? 0;
-  const any = d.estimate_low_cents || d.estimate_high_cents || approved || d.actual_cents || d.committed_cents;
-  if (!any) return null;
+  if (!hasFigures(d)) return null;
   return (
     <div className="flex flex-col gap-2">
       <WorkFigures

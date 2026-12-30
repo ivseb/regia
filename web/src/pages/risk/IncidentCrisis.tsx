@@ -19,6 +19,7 @@ import { riskApi, EVENT_KINDS, type IncidentPrivacy, type Notification } from ".
 import { useMe } from "../../shell";
 import { ErrorNote, Loading, SectionTitle, StageGate, date, useSingleSubmission } from "../../components/ui";
 import { Countdown, dateTime, fromLocalInput } from "../../components/riskUi";
+import { EntitySelect } from "../../components/select";
 import { Dialog } from "../../components/work-ui";
 import { useT } from "../../i18n/react";
 import { moneyExact } from "../../lib/money";
@@ -114,7 +115,8 @@ export function IncidentCrisisPage({ refKey }: { refKey: string }) {
         classified={!!inc.classified_at}
         notifications={waiting}
         privacy={inc.privacy}
-        onPrepare={goDraft}
+        onPrepare={x.draft.notification ? goDraft : undefined}
+        incidentKey={inc.key}
         manage={manage}
       />
       <NextCard next={x.next} stale={x.stale_hours} />
@@ -132,7 +134,7 @@ export function IncidentCrisisPage({ refKey }: { refKey: string }) {
 
       <div className="grid min-w-0 grid-cols-1 gap-x-8 gap-y-6 px-4 py-5 md:px-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)]">
         <div className="flex min-w-0 flex-col gap-6 lg:col-start-1 lg:row-start-1">
-          <Impact apps={x.applications} detected={inc.detected_at} />
+          <Impact apps={x.applications} detected={inc.detected_at} refKey={refKey} manage={manage} />
           <Providers x={x} />
         </div>
         <div className="flex min-w-0 flex-col gap-6 lg:col-start-2 lg:row-span-2 lg:row-start-1">
@@ -163,13 +165,16 @@ function Clock({
   notifications,
   privacy,
   onPrepare,
+  incidentKey,
   manage,
   classified,
 }: {
   classified: boolean;
   notifications: Notification[];
   privacy?: IncidentPrivacy | null;
-  onPrepare: () => void;
+  /** Porta alla bozza di questa pagina; manca quando la notifica si prepara solo dalla scheda dell'incidente. */
+  onPrepare?: () => void;
+  incidentKey: string;
   manage: boolean;
 }) {
   const t = useT();
@@ -198,10 +203,21 @@ function Clock({
       <span className={first ? "text-[20px]" : "text-[15px]"}>
         <Countdown due={n.due_at} />
       </span>
-      {first && manage && (
+      {first && manage && onPrepare && (
         <button type="button" className="btn btn-primary min-h-[44px] justify-center" onClick={onPrepare}>
           {t("crisis.clock.prepare")}
         </button>
+      )}
+      {first && manage && !onPrepare && (
+        <Link
+          to="/e/$key"
+          params={{ key: incidentKey }}
+          search={{ tab: "details" }}
+          hash="notifiche"
+          className="btn btn-primary min-h-[44px] justify-center no-underline"
+        >
+          {t("crisis.clock.prepare")}
+        </Link>
       )}
     </div>
   );
@@ -462,12 +478,61 @@ function RecordDialog({
 // ---------------------------------------------------------------------
 // Impatto: applicazioni colpite e fornitori
 
-function Impact({ apps, detected }: { apps: CrisisApp[]; detected: string }) {
+function Impact({
+  apps,
+  detected,
+  refKey,
+  manage,
+}: {
+  apps: CrisisApp[];
+  detected: string;
+  refKey: string;
+  manage: boolean;
+}) {
   const t = useT();
+  const refresh = useRefresh(refKey);
+  const [pick, setPick] = useState("");
+  const link = useMutation({
+    mutationFn: (app: string) => riskApi.linkIncident(refKey, app),
+    onSuccess: () => {
+      setPick("");
+      refresh();
+    },
+  });
   return (
     <section aria-label={t("crisis.impact.title")} className="flex flex-col gap-3">
       <Heading id="impatto">{t("crisis.impact.title")}</Heading>
-      {apps.length === 0 && <p className="m-0 text-[13px] text-muted">{t("crisis.impact.none")}</p>}
+      {/* In emergenza l'applicazione colpita si indica qui, senza cercare un'altra scheda. */}
+      {apps.length === 0 &&
+        (manage ? (
+          <form
+            className="flex flex-wrap items-end gap-2"
+            data-testid="crisi-collega-applicazione"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (pick) link.mutate(pick);
+            }}
+          >
+            <label className="flex min-w-0 flex-[1_1_14rem] flex-col gap-1">
+              <span className="label">{t("crisis.impact.pick")}</span>
+              <EntitySelect
+                kind="element"
+                types={["application"]}
+                className="field"
+                aria-label={t("crisis.impact.pick")}
+                placeholder={t("crisis.impact.search")}
+                value={pick}
+                onChange={setPick}
+              />
+            </label>
+            <button className="btn min-h-[44px]" disabled={!pick || link.isPending}>
+              {t("crisis.impact.link")}
+            </button>
+          </form>
+        ) : (
+          <p className="m-0 text-[13px] text-muted">{t("crisis.impact.none")}</p>
+        ))}
+      <ErrorNote error={link.error} />
       {apps.map((a) => (
         <AppCard key={a.ref.id} a={a} detected={detected} />
       ))}
@@ -565,10 +630,10 @@ function AppCard({ a, detected }: { a: CrisisApp; detected: string }) {
 
 function Providers({ x }: { x: CrisisView }) {
   const t = useT();
+  if (x.providers.length === 0) return null;
   return (
     <section aria-label={t("crisis.providers.title")} className="flex flex-col gap-2">
       <Heading id="fornitori">{t("crisis.providers.title")}</Heading>
-      {x.providers.length === 0 && <p className="m-0 text-[13px] text-muted">{t("crisis.providers.none")}</p>}
       {x.providers.map((p) => (
         <p key={p.ref.id} className="m-0 flex flex-col gap-0.5 border-l-2 border-hair pl-3 text-[13px]">
           <span className="flex flex-wrap items-baseline gap-x-2">
@@ -733,19 +798,17 @@ function Draft({
       )}
     </div>
   );
+  // Senza una notifica dovuta non c'è niente da scrivere: i dati mancanti non sono un allarme.
+  if (!n) return null;
   return (
     <section aria-label={t("crisis.draft.title")} className="flex flex-col gap-2">
       <Heading id="bozza">{t("crisis.draft.title")}</Heading>
-      {n ? (
-        <p className="m-0 text-[13px]">
-          <span className="font-semibold">
-            {n.scheme_name.split(" · ")[0]} · {n.stage_name}
-          </span>
-          {n.due_at && <span className="text-muted"> · {t("crisis.clock.due", { when: dateTime(n.due_at) })}</span>}
-        </p>
-      ) : (
-        <p className="m-0 text-[13px] text-muted">{t("crisis.draft.noNotification")}</p>
-      )}
+      <p className="m-0 text-[13px]">
+        <span className="font-semibold">
+          {n.scheme_name.split(" · ")[0]} · {n.stage_name}
+        </span>
+        {n.due_at && <span className="text-muted"> · {t("crisis.clock.due", { when: dateTime(n.due_at) })}</span>}
+      </p>
       <p className={`m-0 text-[12.5px] ${x.draft.missing > 0 ? "font-semibold text-flag" : "text-ok"}`}>
         {x.draft.missing > 0 ? t("crisis.draft.missingCount", { count: x.draft.missing }) : t("crisis.draft.complete")}
       </p>
@@ -756,7 +819,7 @@ function Draft({
         </summary>
         <div className="flex flex-col">{others.map(fieldRow)}</div>
       </details>
-      {n && x.draft.missing > 0 && manage && (
+      {x.draft.missing > 0 && manage && (
         <Link
           to="/e/$key"
           params={{ key: x.incident.key }}
@@ -766,12 +829,12 @@ function Draft({
           {t("crisis.draft.fill")}
         </Link>
       )}
-      {n && manage && !open && (
+      {manage && !open && (
         <button type="button" className="btn btn-primary min-h-[44px] justify-center" onClick={() => onOpen(true)}>
           {n.status === "draft" ? t("crisis.draft.resume") : t("crisis.draft.prepare")}
         </button>
       )}
-      {n && manage && open && (
+      {manage && open && (
         <div className="flex flex-col gap-2">
           <label className="flex flex-col gap-1">
             <span className="label">{t("crisis.draft.text")}</span>
@@ -831,7 +894,7 @@ function Draft({
           <ErrorNote error={save.error ?? submit.error} />
         </div>
       )}
-      {n?.status === "submitted" && <p className="m-0 text-[13px] text-ok">{t("crisis.draft.sent")}</p>}
+      {n.status === "submitted" && <p className="m-0 text-[13px] text-ok">{t("crisis.draft.sent")}</p>}
     </section>
   );
 }

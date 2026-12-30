@@ -83,15 +83,14 @@ test("richiesta approvata: il progetto, la Panoramica e i work package agili", a
   await expect(banner).toContainText(/Questa richiesta è il progetto PRJ-\d+/);
   await banner.getByRole("link", { name: "Apri il piano del progetto" }).click();
 
-  // Il progetto si apre sulla Panoramica: 2 work package e l'avanzamento.
+  // La Panoramica prima dell'avvio: stato del progetto, senza avanzamento, baseline e riquadri ancora vuoti.
   await page.getByTestId("schede-gruppi").getByRole("button", { name: "Avanzamento", exact: true }).click();
   await page.getByRole("tab", { name: "Panoramica" }).click();
   await expect(page.getByTestId("semaforo")).toBeVisible();
-  await expect(page.getByText("0 di 2 work package completati")).toBeVisible();
-  await expect(page.getByRole("progressbar", { name: /Avanzamento \d+%/ }).first()).toBeVisible();
-  await expect(page.getByText("Baseline non ancora fissata")).toBeVisible();
-  // I riquadri vuoti stanno in una riga sola in fondo.
-  await expect(page.getByTestId("riquadri-vuoti")).toContainText("Change request aperte");
+  await expect(page.getByText("0 di 2 work package completati")).toHaveCount(0);
+  await expect(page.getByText("Baseline non ancora fissata")).toHaveCount(0);
+  await expect(page.getByTestId("panoramica-change-request")).toHaveCount(0);
+  await expect(page.getByText("Niente da segnalare su")).toHaveCount(0);
 
   // Le schede del progetto sono raggruppate: «Piano» apre Piano, Work package e Milestone.
   await page.getByTestId("schede-gruppi").getByRole("button", { name: "Piano", exact: true }).click();
@@ -145,8 +144,9 @@ test("Nuovo progetto misto: Panoramica vuota con le fasi", async ({ page }) => {
   await page.getByRole("button", { name: "Crea il progetto" }).click();
   await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
   await expect(page.getByText("Il piano non ha ancora voci")).toBeVisible();
-  // Le fasi stanno nel Piano: in Panoramica solo quella in corso, in una riga.
-  await expect(page.getByTestId("fase-corrente")).toBeVisible();
+  // La fase in corso si legge nella testata, una volta sola.
+  await expect(page.getByTestId("fase-progetto")).toBeVisible();
+  await expect(page.getByTestId("fase-corrente")).toHaveCount(0);
 
   await page.goto("/projects");
   await expect(page.getByRole("table", { name: "Progetti" }).getByText(title)).toBeVisible();

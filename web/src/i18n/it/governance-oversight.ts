@@ -2,7 +2,6 @@
 import type { Source } from "../types";
 
 export default {
-  "governance.minutes.notStarted": "Il verbale si compila da presenze e decisioni quando la seduta inizia.",
   "governance.deferExplainMinutes":
     "«Rinvia» porta il punto a un'altra seduta. «Respingi» resta agli atti della seduta: la richiesta non si chiude da qui.",
   "governance.deferExplain":

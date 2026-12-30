@@ -90,6 +90,7 @@ export default {
   "oversight.explain":
     "Prima i rilievi KEV. A parità contano rischio non accettato, esposizione Internet, funzione critica, scadenze, gravità critica e probabilità EPSS.",
   "oversight.dry": "Prima di pubblicare",
+  "oversight.nothingToReview": "Nessuna applicazione, rilascio o team da verificare con questa politica.",
   "oversight.dryNote":
     "Applicazioni con controlli insufficienti o senza evidenze nella simulazione. I piani aperti sul loro perimetro richiedono una verifica. Nessun blocco viene applicato da questa anteprima.",
   "oversight.affected": "Applicazioni da verificare",

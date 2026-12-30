@@ -59,7 +59,7 @@ export default function ReviewsSection({ refKey, on }: { refKey: string; on: Rev
         {t("work.reviewssection.title")}
       </SectionTitle>
       <ErrorNote error={list.error} />
-      {data && (
+      {items.length > 0 && (
         <p className="m-0 flex flex-wrap gap-x-3 text-[12.5px] text-muted tabular">
           <span>{t("work.reviewssection.total", { n: n("assessments") })}</span>
           <span>{t("work.reviewssection.open", { n: n("open_assessments") })}</span>
@@ -87,7 +87,10 @@ export default function ReviewsSection({ refKey, on }: { refKey: string; on: Rev
           )}
         </p>
       )}
-      {data && items.length === 0 && <p className="m-0 text-[12.5px] text-muted">{t(NONE[on])}</p>}
+      {/* A chi può aprirne una basta il comando nel titolo. */}
+      {data && items.length === 0 && data.types.length === 0 && (
+        <p className="m-0 text-[12.5px] text-muted">{t(NONE[on])}</p>
+      )}
       {filterable && (
         <label className="flex items-center gap-2 text-[13px]">
           <input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} />

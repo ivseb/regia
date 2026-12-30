@@ -381,87 +381,86 @@ function BiaEditor({ view, refKey }: { view: BiaView; refKey: string }) {
         </div>
       )}
 
-      <section className="flex flex-col gap-2" aria-label={t("continuity.biaSection.inForce")}>
-        <SectionTitle>{t("continuity.biaSection.inForce")}</SectionTitle>
-        {view.approved ? (
-          <p className="m-0 text-[13px]">
-            {t("continuity.biaSection.approvedLine", {
-              v: view.approved.version,
-              date: date(view.approved.at),
-              by: view.approved.by ?? "—",
-              mtpd: fmtMinutes(view.approved.mtpd_minutes),
-              rto: fmtMinutes(view.approved.rto_minutes),
-              rpo: fmtMinutes(view.approved.rpo_minutes),
-            })}
-            {view.approved.critical && (
-              <span className="ml-2 border border-flag px-1 text-[10.5px] font-semibold text-flag">
-                {t("continuity.bia.critical")}
-              </span>
-            )}
-          </p>
-        ) : (
-          <p className="m-0 text-[13px] text-muted">{t("continuity.biaSection.neverApproved")}</p>
-        )}
-        {view.versions.length > 0 && (
+      {(view.approved || view.versions.length > 0) && (
+        <section className="flex flex-col gap-2" aria-label={t("continuity.biaSection.inForce")}>
+          <SectionTitle>{t("continuity.biaSection.inForce")}</SectionTitle>
+          {view.approved && (
+            <p className="m-0 text-[13px]">
+              {t("continuity.biaSection.approvedLine", {
+                v: view.approved.version,
+                date: date(view.approved.at),
+                by: view.approved.by ?? "—",
+                mtpd: fmtMinutes(view.approved.mtpd_minutes),
+                rto: fmtMinutes(view.approved.rto_minutes),
+                rpo: fmtMinutes(view.approved.rpo_minutes),
+              })}
+              {view.approved.critical && (
+                <span className="ml-2 border border-flag px-1 text-[10.5px] font-semibold text-flag">
+                  {t("continuity.bia.critical")}
+                </span>
+              )}
+            </p>
+          )}
+          {view.versions.length > 0 && (
+            <ul className="m-0 flex list-none flex-col p-0">
+              {view.versions.map((v) => (
+                <li
+                  key={v.version}
+                  className="flex flex-wrap items-baseline gap-x-3 border-b border-hair py-1.5 text-[12.5px]"
+                >
+                  <span className="font-mono font-semibold tabular">v{v.version}</span>
+                  <span className="text-muted">
+                    {date(v.at)} · {v.by ?? "—"}
+                  </span>
+                  <span className="tabular">
+                    {t("continuity.biaSection.versionValues", {
+                      mtpd: fmtMinutes(v.mtpd_minutes),
+                      rto: fmtMinutes(v.rto_minutes),
+                      rpo: fmtMinutes(v.rpo_minutes),
+                    })}
+                  </span>
+                  {v.critical && <span className="text-flag">{t("continuity.bia.critical")}</span>}
+                  <span className="text-[11.5px] text-muted">
+                    {t("continuity.biaSection.settingsVersion", { v: v.settings_version })}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {view.applications.length > 0 && (
+        <section className="flex flex-col gap-2" aria-label={t("continuity.biaSection.applications")}>
+          <SectionTitle>{t("continuity.biaSection.applications")}</SectionTitle>
           <ul className="m-0 flex list-none flex-col p-0">
-            {view.versions.map((v) => (
+            {view.applications.map((a) => (
               <li
-                key={v.version}
-                className="flex flex-wrap items-baseline gap-x-3 border-b border-hair py-1.5 text-[12.5px]"
+                key={a.id}
+                className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 border-b border-hair py-1.5 text-[12.5px]"
               >
-                <span className="font-mono font-semibold tabular">v{v.version}</span>
-                <span className="text-muted">
-                  {date(v.at)} · {v.by ?? "—"}
+                <Link
+                  to="/e/$key"
+                  params={{ key: a.key }}
+                  className="min-w-0 flex-[1_1_200px] font-medium text-fg no-underline hover:underline"
+                >
+                  {a.title}
+                </Link>
+                <span className="flex items-baseline gap-1.5">
+                  <span className="text-muted">{t("continuity.field.rto")}</span>
+                  <Minutes m={a.rto_minutes} />
+                  <OkMark ok={a.rto_ok} />
                 </span>
-                <span className="tabular">
-                  {t("continuity.biaSection.versionValues", {
-                    mtpd: fmtMinutes(v.mtpd_minutes),
-                    rto: fmtMinutes(v.rto_minutes),
-                    rpo: fmtMinutes(v.rpo_minutes),
-                  })}
-                </span>
-                {v.critical && <span className="text-flag">{t("continuity.bia.critical")}</span>}
-                <span className="text-[11.5px] text-muted">
-                  {t("continuity.biaSection.settingsVersion", { v: v.settings_version })}
+                <span className="flex items-baseline gap-1.5">
+                  <span className="text-muted">{t("continuity.field.rpo")}</span>
+                  <Minutes m={a.rpo_minutes} />
+                  <OkMark ok={a.rpo_ok} />
                 </span>
               </li>
             ))}
           </ul>
-        )}
-      </section>
-
-      <section className="flex flex-col gap-2" aria-label={t("continuity.biaSection.applications")}>
-        <SectionTitle>{t("continuity.biaSection.applications")}</SectionTitle>
-        {view.applications.length === 0 && (
-          <p className="m-0 text-[13px] text-muted">{t("continuity.biaSection.noApplications")}</p>
-        )}
-        <ul className="m-0 flex list-none flex-col p-0">
-          {view.applications.map((a) => (
-            <li
-              key={a.id}
-              className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 border-b border-hair py-1.5 text-[12.5px]"
-            >
-              <Link
-                to="/e/$key"
-                params={{ key: a.key }}
-                className="min-w-0 flex-[1_1_200px] font-medium text-fg no-underline hover:underline"
-              >
-                {a.title}
-              </Link>
-              <span className="flex items-baseline gap-1.5">
-                <span className="text-muted">{t("continuity.field.rto")}</span>
-                <Minutes m={a.rto_minutes} />
-                <OkMark ok={a.rto_ok} />
-              </span>
-              <span className="flex items-baseline gap-1.5">
-                <span className="text-muted">{t("continuity.field.rpo")}</span>
-                <Minutes m={a.rpo_minutes} />
-                <OkMark ok={a.rpo_ok} />
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
+        </section>
+      )}
     </section>
   );
 }

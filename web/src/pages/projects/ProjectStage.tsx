@@ -47,7 +47,7 @@ export function ProjectStage({
         <span className="font-mono text-[12px] text-muted tabular">
           {t("projects.head.of", { n: idx + 1, total: phases.length })}
         </span>
-        {(highlighted !== shown.name || shown.gate_meeting_at) && (
+        {shown.gate_enabled && (highlighted !== shown.name || shown.gate_meeting_at) && (
           <span className="text-[12.5px] text-muted">{gateText(t, shown)}</span>
         )}
         <button type="button" className="ml-auto min-h-6 font-semibold text-accent hover:underline" onClick={onPlan}>
@@ -61,7 +61,6 @@ export function ProjectStage({
 }
 
 function gateText(t: ReturnType<typeof useT>, p: Phase): string {
-  if (!p.gate_enabled) return t("projects.head.gate.none");
   switch (p.gate_status) {
     case "approved":
       return t("projects.head.gate.approved");

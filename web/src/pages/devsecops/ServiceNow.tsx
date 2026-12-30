@@ -700,7 +700,11 @@ function Steps({ it, tested }: { it: SNIntegration; tested: SNTestResult | null 
   const creds = it.config.auth === "oauth" ? it.has_client_secret : it.has_password;
   const steps: { done: boolean; label: string; to?: ServiceNowTab; hint: string }[] = [
     { done: creds, label: t("servicenow.step.creds"), hint: t("servicenow.step.credsHint") },
-    { done: !!tested?.ok, label: t("servicenow.step.tested"), hint: t("servicenow.step.testedHint") },
+    {
+      done: tested ? tested.ok : it.services.total > 0,
+      label: t("servicenow.step.tested"),
+      hint: t("servicenow.step.testedHint"),
+    },
     {
       done: it.services.total > 0,
       label: t("servicenow.step.found"),
@@ -721,6 +725,7 @@ function Steps({ it, tested }: { it: SNIntegration; tested: SNTestResult | null 
     },
   ];
   const next = steps.findIndex((s) => !s.done);
+  if (next < 0) return null;
   return (
     <ol className="m-0 flex list-none flex-col gap-1 p-0" aria-label={t("servicenow.progress")}>
       {steps.map((s, i) => (

@@ -150,13 +150,16 @@ test("un progetto nato da zero chiede la scadenza; la Panoramica la mostra, la c
   await expect(box).toContainText(/30\/0?6\/2032/);
   await expect(page.getByTestId("semaforo")).not.toContainText("La previsione supera la scadenza");
 
-  // Richieste: il progetto è nato da zero; chi pianifica ha «Collega una richiesta».
-  const reqs = page.getByTestId("panoramica-richieste");
-  await expect(reqs).toContainText("il progetto è nato da zero");
-  await expect(
-    reqs
-      .getByRole("combobox", { name: "Collega una richiesta" })
-      .or(reqs.getByText("Nessuna richiesta approvata senza progetto")),
-  ).toBeVisible();
+  // Il progetto è nato da zero: il riquadro delle richieste c'è solo se chi pianifica ne ha una da collegare. Le altre
+  // prove creano richieste intanto: si riprova finché elenco e pagina dicono la stessa cosa.
+  await expect(async () => {
+    const { items } = await call<{ items: unknown[] }>(req, "GET", `/api/v1/projects/${key}/request-candidates`);
+    await page.goto(`/e/${key}?tab=overview`);
+    await openSection(page, "Altri dettagli");
+    await expect(page.getByTestId("panoramica-scadenza")).toBeVisible();
+    const reqs = page.getByTestId("panoramica-richieste");
+    if (items.length === 0) await expect(reqs).toHaveCount(0, { timeout: 3000 });
+    else await expect(reqs.getByRole("combobox", { name: "Collega una richiesta" })).toBeVisible({ timeout: 3000 });
+  }).toPass({ timeout: 30_000 });
   await req.dispose();
 });

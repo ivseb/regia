@@ -79,7 +79,6 @@ export default {
   "budgetAreas.barHelp":
     "Nella barra: il tratto pieno è approvato, quello sfumato è in approvazione, il resto è libero.",
   "budgetAreas.panel.uses": "Richieste che usano i soldi di {area}",
-  "budgetAreas.panel.none": "Ancora nessuna.",
   "budgetAreas.panel.uncovered": "{amount} spesi senza un budget che li copra.",
   "budgetAreas.panel.history": "Storia degli importi",
   "budgetAreas.panel.options": "Fine periodo e nota",

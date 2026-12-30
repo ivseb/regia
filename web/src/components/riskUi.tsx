@@ -312,7 +312,10 @@ export function Facts({ children }: { children: ReactNode }) {
   return <dl className="m-0 grid grid-cols-[minmax(96px,36%)_minmax(0,1fr)] text-[13px]">{children}</dl>;
 }
 
-/** Elenco di elementi collegati con chiave e titolo; on Remove mostra "scollega". */
+/**
+ * Elenco di elementi collegati con chiave e titolo; on Remove mostra "scollega". Con «empty» vuoto un elenco senza
+ * voci non dice niente: succede dove c'è già il selettore per collegarne una.
+ */
 export function RefList({
   items,
   empty,
@@ -325,7 +328,7 @@ export function RefList({
   busy?: boolean;
 }) {
   const norme = useRegulations();
-  if (items.length === 0) return <p className="m-0 text-[12.5px] text-muted">{empty}</p>;
+  if (items.length === 0) return empty ? <p className="m-0 text-[12.5px] text-muted">{empty}</p> : null;
   return (
     <ul className="m-0 flex list-none flex-col p-0">
       {items.map((r) => (

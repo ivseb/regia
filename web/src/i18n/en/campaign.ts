@@ -66,7 +66,6 @@ export default {
   "campaign.scad.titolo": "Deadlines per group",
   "campaign.scad.aiuto":
     "The deadline of a phase for a program or stream. Seven days and one day before, whoever was invited for that group and demand management get a reminder if requests are still incomplete.",
-  "campaign.scad.nessuna": "No deadline set.",
   "campaign.scad.tutti": "All groups",
   "campaign.scad.late": {
     one: "Overdue by {days} d: {count} request still incomplete",
@@ -89,6 +88,7 @@ export default {
   "campaign.scad.fixed": "Set the deadline",
 
   "campaign.cand.titolo": "Candidates per group",
+  "campaign.cand.none": "No requests in the campaign.",
   "campaign.cand.nessuna":
     "No requests in the campaign: bring them in from the section below, or open the campaign so that portal requests join on their own.",
   "campaign.cand.noGroup": "No group",
@@ -99,7 +99,6 @@ export default {
   "campaign.inv.aiuto":
     'Whoever is invited gets a notice and sees the campaign strip in the portal with their group\'s deadline. "New request" prefills the group.',
   "campaign.inv.helpDraft": "Invitations can be prepared now: the notice goes out when the campaign opens.",
-  "campaign.inv.nessuno": "Nobody has been invited.",
   "campaign.inv.tutti": "No particular group",
   "campaign.inv.il": "invited on {when}",
   "campaign.inv.drop": "Remove the invitation of {name}",
@@ -153,6 +152,7 @@ export default {
   },
   "campaign.census.elenco": "Requests in ranking order",
   "campaign.census.ordine": "Mandatory first, then by score",
+  "campaign.census.none": "No requests in the ranking.",
   "campaign.census.vuoto":
     "No requests in the ranking: bring requests into the campaign from the Candidates section and move them out of Draft.",
   "campaign.census.richiesta": "Request",
@@ -180,6 +180,7 @@ export default {
   "campaign.base.aiuto":
     "The snapshot of the census: requests, position, amount and whether they were inside the line. It never changes: a new snapshot is a new baseline and the old one stays.",
   "campaign.base.nessuna": "No baselines.",
+  "campaign.base.noneWait": "No baseline yet: the first is written at closing.",
   "campaign.base.noneOpen": "No baseline yet: the first is written at closing, or from here.",
   "campaign.base.da": "by {name}",
   "campaign.base.sintesi": "{items} requests, {inside} within the budget, {total} in all",

@@ -12,6 +12,8 @@ export default {
   "risks.detail.next.residuo":
     "Valuta il rischio residuo: serve per chiedere l'accettazione e per chiudere il trattamento.",
 
+  "risks.detail.notAssessed": "Rischio non ancora valutato.",
+  "risks.detail.openPostmortem": "Postmortem e azioni correttive",
   // Rischio segnalato: chi lo prende in carico.
   "risks.report.fatto": "Hai segnalato il rischio {key}.",
   "risks.report.chi":

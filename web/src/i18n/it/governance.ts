@@ -141,7 +141,6 @@ export default {
   "governance.compliance.no_scope_with_own_requirements_rules":
     "Nessun perimetro con requisiti propri: le regole di applicabilità (per esempio {example}) portano i requisiti sulle applicazioni.",
   "governance.compliance.no_requirement_own_of_this": "Nessun requisito proprio di questo perimetro.",
-  "governance.compliance.nessuna": "Nessuna.",
   "governance.compliance.no_match": "Nessuna corrispondenza.",
   "governance.compliance.no_evidence_add": "Nessuna evidenza{state}. Si aggiungono dalla pagina del controllo.",
   "governance.compliance.no_valid_evidence": "nessuna evidenza valida",
@@ -278,8 +277,6 @@ export default {
   "governance.compliancesections.missing_valid_evidence": "manca un'evidenza valida",
   "governance.compliancesections.modifica": "Modifica",
   "governance.compliancesections.no_requirement_linked": "Nessun requisito collegato.",
-  "governance.compliancesections.no_regulatory_requirement_own_of_the":
-    "Nessun requisito normativo proprio dell'applicazione.",
   "governance.compliancesections.no_evidence": "Nessuna evidenza.",
   "governance.compliancesections.nessuno": "Nessuno.",
   "governance.compliancesections.not_present_in_imported_regulations": "non presente nelle normative importate",
@@ -1199,11 +1196,6 @@ export default {
   "governance.riskdetail.no_control_linked_the_controls":
     "Nessun controllo collegato: i controlli arrivano con il catalogo della conformità.",
   "governance.riskdetail.nessuna": "nessuna",
-  "governance.riskdetail.no_application_asset_or_supplier":
-    "Nessuna applicazione, asset, fornitore, progetto o richiesta collegati.",
-  "governance.riskdetail.no_application_linked": "Nessuna applicazione collegata.",
-  "governance.riskdetail.no_application_or_asset_linked": "Nessuna applicazione o asset collegato.",
-  "governance.riskdetail.no_corrective_action": "Nessuna azione correttiva.",
   "governance.riskdetail.no": "no",
   "governance.riskdetail.not_yet_classified_the_classification":
     "Non ancora classificato: la classificazione parte con il passaggio «Classifica».",
@@ -1494,6 +1486,7 @@ export default {
   "governance.vulnerabilities.n_rows": ", {n} righe: una per pacchetto",
   "governance.vulnerabilities.no_transition_and_opened_by": "Nessun passaggio: è aperta dalla prima rilevazione.",
   "governance.vulnerabilities.no_risk_linked": "nessun rischio collegato",
+  "governance.vulnerabilities.no_exception": "Nessuna eccezione.",
   "governance.vulnerabilities.no_exception_requested_from":
     "Nessuna eccezione. Si chiedono dall'elenco, selezionando le vulnerabilità da accettare.",
   "governance.vulnerabilities.no_vulnerability_with_these_filters": "Nessuna vulnerabilità con questi filtri.",

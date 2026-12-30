@@ -107,7 +107,11 @@ export function Known({ d, topic, empty }: { d: Desk; topic: Topic; empty?: stri
   if (editing) return <KnownForm d={d} topic={topic} close={() => edit(false)} />;
   return (
     <>
-      {topic.known ? <div className="ds-read dn-text">{topic.known}</div> : <p>{empty ?? t("known.empty")}</p>}
+      {topic.known ? (
+        <div className="ds-read dn-text">{topic.known}</div>
+      ) : (
+        empty !== "" && <p>{empty ?? t("known.empty")}</p>
+      )}
       <Cites d={d} cites={topic.cites} />
       {d.edit && (
         <button

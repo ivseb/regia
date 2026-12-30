@@ -8,8 +8,6 @@ export default {
   "projects.documenti.intro":
     "Le pagine di documentazione collegate a questo progetto: la scheda di progetto, i verbali, le decisioni, le guide. Vivono in Documenti e qui si ritrovano.",
   "projects.documenti.emptyTitle": "Nessun documento collegato",
-  "projects.documenti.emptyText":
-    "Qui trovi tutto ciò che documenta il progetto, in un posto solo. Comincia dalla scheda di progetto: obiettivo, perimetro, persone, piano, budget, rischi e decisioni in una pagina, già compilata con ciò che il progetto sa di sé.",
   "projects.documenti.write": "Scrivi la scheda di progetto",
   "projects.documenti.writeGo": "Crea la scheda",
   "projects.documenti.writeHelp":

@@ -49,19 +49,4 @@ export default {
   "fields.showAll": "Show all fields ({count})",
   "fields.showLess": "Show only the main ones",
   "fields.toFill": "to fill in",
-
-  "fields.elsewhere.altrove.risk":
-    "The risk has no extra fields: the assessment on the matrix, treatment, plan and owner are in the “{tab}” tab, under “Assess and treat”.",
-  "fields.elsewhere.altrove.incident":
-    "The incident has no extra fields: impacts, classification, notifications and timeline are in the “{tab}” tab.",
-  "fields.elsewhere.altrove.ict_provider":
-    "The provider has no extra fields: details, contracts and the applications it serves are in the “{tab}” tab.",
-  "fields.elsewhere.altrove.control":
-    "The control has no extra fields: covered requirements, effectiveness and evidence are in the “{tab}” tab.",
-  "fields.elsewhere.altrove.evidence":
-    "The evidence has no extra fields: controls, validity and validation are in the “{tab}” tab.",
-  "fields.elsewhere.altrove.bia": "The BIA has no extra fields: the impact grid, RTO and RPO are in the “{tab}” tab.",
-  "fields.elsewhere.altrove.resilience_test":
-    "The test has no extra fields: scenario, outcome and findings are in the “{tab}” tab.",
-  "fields.elsewhere.altrove.open": "Open “{tab}”",
 } satisfies Translation<typeof it>;

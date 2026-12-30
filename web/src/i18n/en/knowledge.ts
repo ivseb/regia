@@ -96,7 +96,6 @@ export default {
   "knowledge.source.passed": "Passed {n} of {total}",
   "knowledge.source.project": "Document plan · {key}",
   "knowledge.source.live": "Live project data. Separate from the text and signatures of this version.",
-  "knowledge.source.empty": "No cycles linked to the project.",
 
   "knowledge.file.pdf": "Download PDF",
   "knowledge.file.docx": "Download DOCX",
@@ -171,7 +170,6 @@ export default {
   "knowledge.send.chiApprova": "the approvers of controlled documents",
   "knowledge.main.home.reviewDue": "Periodic reviews coming due",
   "knowledge.main.home.recent": "Recent pages",
-  "knowledge.main.home.noRecent": "No pages yet.",
   "knowledge.main.ind.label": "Indicators",
   "knowledge.main.ind.overdue": "Overdue reviews",
   "knowledge.main.ind.soon": "{count} due within 30 days",
@@ -185,7 +183,6 @@ export default {
   "knowledge.main.ind.running": "in progress",
   "knowledge.main.ind.mine": "To read for you",
   "knowledge.main.ind.mineWaiting": "confirmations waiting for you",
-  "knowledge.main.ind.mineNone": "nothing to confirm",
   "knowledge.main.mine.title": "To read and confirm",
   "knowledge.main.mine.version": " · version {version}",
   "knowledge.main.mine.due": " · by {date}",

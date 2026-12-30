@@ -135,16 +135,26 @@ function HomeTab({
   const c = h.counts;
   const nothing =
     c.no_basis + c.dpia_missing + c.dpia_in_review + c.open_breaches + c.breaches_to_assess + c.unlinked_apps === 0;
+  // Con il registro vuoto gli zeri non dicono niente: restano solo i contatori con qualcosa da guardare.
+  const tiles = (
+    [
+      [c.treatments, t("governance.privacy.home.treatments"), "processing", false],
+      [c.open_breaches, t("governance.privacy.home.breaches"), "breaches", true],
+      [c.no_basis, t("governance.privacy.home.noBasis"), "processing", true],
+      [c.dpia_missing, t("governance.privacy.home.dpiaMissing"), "dpia", true],
+      [c.dpia_in_review, t("governance.privacy.home.dpiaReview"), "dpia", true],
+      [c.unlinked_apps, t("governance.privacy.home.unlinked"), "flows", true],
+    ] as const
+  ).filter(([n]) => c.treatments > 0 || n > 0);
   return (
     <>
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-6">
-        <Tile n={c.treatments} label={t("governance.privacy.home.treatments")} to="processing" />
-        <Tile n={c.open_breaches} label={t("governance.privacy.home.breaches")} to="breaches" hot />
-        <Tile n={c.no_basis} label={t("governance.privacy.home.noBasis")} to="processing" hot />
-        <Tile n={c.dpia_missing} label={t("governance.privacy.home.dpiaMissing")} to="dpia" hot />
-        <Tile n={c.dpia_in_review} label={t("governance.privacy.home.dpiaReview")} to="dpia" hot />
-        <Tile n={c.unlinked_apps} label={t("governance.privacy.home.unlinked")} to="flows" hot />
-      </div>
+      {tiles.length > 0 && (
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-6">
+          {tiles.map(([n, label, to, hot]) => (
+            <Tile key={label} n={n} label={label} to={to} hot={hot} />
+          ))}
+        </div>
+      )}
       {c.treatments === 0 && (
         <Empty>
           {t("governance.privacy.home.firstRun")}{" "}

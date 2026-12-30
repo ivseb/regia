@@ -23,6 +23,8 @@ export function CampaignBaseline({ c }: { c: CampagnaPagina }) {
       await qc.invalidateQueries({ queryKey: ["campagne", c.id] });
     },
   });
+  // In bozza non se ne può scrivere nessuna: la sezione arriva con la campagna aperta.
+  if (c.status === "draft" && !q.data?.items.length) return null;
   return (
     <section className="flex flex-col gap-3" aria-label={t("campaign.base.titolo")}>
       <SectionTitle>{t("campaign.base.titolo")}</SectionTitle>
@@ -31,7 +33,13 @@ export function CampaignBaseline({ c }: { c: CampagnaPagina }) {
       {q.error && <ErrorNote error={q.error} />}
       {q.data && q.data.items.length === 0 && (
         <p className="m-0 text-[13.5px] text-muted">
-          {c.status === "closed" ? t("campaign.base.nessuna") : t("campaign.base.noneOpen")}
+          {t(
+            c.status === "closed"
+              ? "campaign.base.nessuna"
+              : c.can_manage
+                ? "campaign.base.noneOpen"
+                : "campaign.base.noneWait",
+          )}
         </p>
       )}
       {q.data && q.data.items.length > 0 && (

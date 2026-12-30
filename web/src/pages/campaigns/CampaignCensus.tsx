@@ -29,43 +29,45 @@ export function CampaignCensus({ c }: { c: CampagnaPagina }) {
   return (
     <>
       <section aria-label={t("campaign.census.riepilogo")} className="flex flex-col gap-3">
-        <dl className="m-0 grid grid-cols-2 gap-3 md:grid-cols-5" data-testid="riepilogo-censimento">
-          <Cifra
-            label={t("campaign.census.plafond")}
-            value={cen.envelope_cents == null ? t("campaign.plafond.nessuno") : moneyShort(cen.envelope_cents)}
-            title={cen.envelope_cents == null ? undefined : moneyExact(cen.envelope_cents)}
-            testid="cifra-plafond"
-          />
-          <Cifra
-            label={t("campaign.census.inside")}
-            value={moneyShort(cen.inside_cents)}
-            sub={t("campaign.richieste", { count: cen.inside_count })}
-            title={moneyExact(cen.inside_cents)}
-            testid="cifra-dentro"
-          />
-          <Cifra
-            label={t("campaign.census.beyond")}
-            value={moneyShort(cen.over_cents)}
-            sub={t("campaign.richieste", { count: cen.over_count })}
-            title={moneyExact(cen.over_cents)}
-            tone={cen.over_count > 0 ? "flag" : undefined}
-            testid="cifra-oltre"
-          />
-          <Cifra
-            label={t("campaign.census.resta")}
-            value={cen.remaining_cents == null ? "—" : moneyShort(cen.remaining_cents)}
-            title={cen.remaining_cents == null ? undefined : moneyExact(cen.remaining_cents)}
-            tone={cen.remaining_cents != null && cen.remaining_cents < 0 ? "danger" : undefined}
-            testid="cifra-resta"
-          />
-          <Cifra
-            label={t("campaign.census.noEstimate")}
-            value={String(cen.without_estimate)}
-            sub={t("campaign.census.noEstimateHelp")}
-            tone={cen.without_estimate > 0 ? "flag" : undefined}
-            testid="cifra-senza-stima"
-          />
-        </dl>
+        {cen.items.length > 0 && (
+          <dl className="m-0 grid grid-cols-2 gap-3 md:grid-cols-5" data-testid="riepilogo-censimento">
+            <Cifra
+              label={t("campaign.census.plafond")}
+              value={cen.envelope_cents == null ? t("campaign.plafond.nessuno") : moneyShort(cen.envelope_cents)}
+              title={cen.envelope_cents == null ? undefined : moneyExact(cen.envelope_cents)}
+              testid="cifra-plafond"
+            />
+            <Cifra
+              label={t("campaign.census.inside")}
+              value={moneyShort(cen.inside_cents)}
+              sub={t("campaign.richieste", { count: cen.inside_count })}
+              title={moneyExact(cen.inside_cents)}
+              testid="cifra-dentro"
+            />
+            <Cifra
+              label={t("campaign.census.beyond")}
+              value={moneyShort(cen.over_cents)}
+              sub={t("campaign.richieste", { count: cen.over_count })}
+              title={moneyExact(cen.over_cents)}
+              tone={cen.over_count > 0 ? "flag" : undefined}
+              testid="cifra-oltre"
+            />
+            <Cifra
+              label={t("campaign.census.resta")}
+              value={cen.remaining_cents == null ? "—" : moneyShort(cen.remaining_cents)}
+              title={cen.remaining_cents == null ? undefined : moneyExact(cen.remaining_cents)}
+              tone={cen.remaining_cents != null && cen.remaining_cents < 0 ? "danger" : undefined}
+              testid="cifra-resta"
+            />
+            <Cifra
+              label={t("campaign.census.noEstimate")}
+              value={String(cen.without_estimate)}
+              sub={t("campaign.census.noEstimateHelp")}
+              tone={cen.without_estimate > 0 ? "flag" : undefined}
+              testid="cifra-senza-stima"
+            />
+          </dl>
+        )}
         {cen.overdue.length > 0 && (
           <div role="alert" className="flex flex-col gap-1 border-2 border-danger p-3" data-testid="scadenze-superate">
             <h3 className="m-0 text-[14px] font-semibold text-danger">
@@ -90,15 +92,21 @@ export function CampaignCensus({ c }: { c: CampagnaPagina }) {
         <SectionTitle aside={<span className="text-[12.5px] text-muted">{t("campaign.census.ordine")}</span>}>
           {t("campaign.census.elenco")}
         </SectionTitle>
-        {inRanking.length === 0 && <p className="m-0 text-[13.5px] text-muted">{t("campaign.census.vuoto")}</p>}
-        <div className={`label hidden px-3 text-muted ${COLONNE}`} aria-hidden="true">
-          <span>#</span>
-          <span>{t("campaign.census.richiesta")}</span>
-          <span>{t("campaign.census.gruppo")}</span>
-          <span className="text-right">{t("campaign.census.importo")}</span>
-          <span className="text-right">{t("campaign.census.cumulative")}</span>
-          <span>{t("campaign.census.esito")}</span>
-        </div>
+        {inRanking.length === 0 && (
+          <p className="m-0 text-[13.5px] text-muted">
+            {t(c.can_manage && c.status !== "closed" ? "campaign.census.vuoto" : "campaign.census.none")}
+          </p>
+        )}
+        {inRanking.length > 0 && (
+          <div className={`label hidden px-3 text-muted ${COLONNE}`} aria-hidden="true">
+            <span>#</span>
+            <span>{t("campaign.census.richiesta")}</span>
+            <span>{t("campaign.census.gruppo")}</span>
+            <span className="text-right">{t("campaign.census.importo")}</span>
+            <span className="text-right">{t("campaign.census.cumulative")}</span>
+            <span>{t("campaign.census.esito")}</span>
+          </div>
+        )}
         <ol className="m-0 flex list-none flex-col gap-2 p-0" data-testid="censimento">
           {inRanking.map((it, i) => (
             <Fragment key={it.id}>

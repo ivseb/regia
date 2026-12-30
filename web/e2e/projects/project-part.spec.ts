@@ -37,6 +37,10 @@ test("la parte del progetto: il referente la accetta, nomina chi la segue, la st
   await page.goto(`/e/${p.key}?tab=wp`);
   const quadro = page.getByTestId("parti-conti");
   await expect(quadro.getByRole("status")).toContainText("Parti ancora da accettare: 1");
+  // E la pagina della parte non mostra ancora numeri a zero.
+  await page.goto(`/e/${wp.key}`);
+  await expect(page.getByTestId("parte-chi")).toBeVisible();
+  await expect(page.getByTestId("parte-numeri")).toHaveCount(0);
 
   // Chi coordina coinvolge il team; il referente accetta.
   await advance(admin.req, wp.id, "Proposto");
@@ -52,6 +56,7 @@ test("la parte del progetto: il referente la accetta, nomina chi la segue, la st
   // La pagina si apre sul cruscotto: i numeri della parte e i suoi rischi, che chi la segue può collegare.
   await expect(page.getByTestId("parte-numeri")).toContainText("Avanzamento");
   await expect(page.getByTestId("parte-rischi").getByRole("button", { name: "Collega un rischio" })).toBeVisible();
+  await expect(page.getByTestId("parte-numeri")).not.toContainText("Rischi aperti");
 
   await page.goto(`/e/${wp.key}?tab=finance`);
   const conti = page.getByTestId("parte-conti");

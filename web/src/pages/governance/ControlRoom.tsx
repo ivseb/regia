@@ -220,28 +220,39 @@ function Body({ cab, unit, period, slot }: { cab: Cabina; unit?: string; period?
   const windows = items.map((i) => cab.windows[i.id]).filter(Boolean) as RequestWindow[];
   const cutAfter = items.slice(0, cut).filter((i) => cab.windows[i.id]).length;
 
+  const budgetPanel =
+    slot &&
+    createPortal(
+      <BudgetPanel
+        cab={cab}
+        budget={budget}
+        override={override}
+        ev={ev}
+        total={items.length}
+        onBudget={setBudget}
+        onCutBy={cutBy}
+        estimateTotal={items.reduce((c, i) => c + (i.estimate_cents ?? 0), 0)}
+        onSaved={() => {
+          setOverride(null);
+          refresh();
+        }}
+        unit={unit}
+        period={period}
+      />,
+      slot,
+    );
+  // Senza richieste non c'è niente da ordinare, disegnare o confrontare: resta il budget, che si può preparare prima.
+  if (items.length === 0)
+    return (
+      <>
+        {budgetPanel}
+        <p className="m-0 text-muted">{t("budget.rank.empty")}</p>
+      </>
+    );
+
   return (
     <>
-      {slot &&
-        createPortal(
-          <BudgetPanel
-            cab={cab}
-            budget={budget}
-            override={override}
-            ev={ev}
-            total={items.length}
-            onBudget={setBudget}
-            onCutBy={cutBy}
-            estimateTotal={items.reduce((c, i) => c + (i.estimate_cents ?? 0), 0)}
-            onSaved={() => {
-              setOverride(null);
-              refresh();
-            }}
-            unit={unit}
-            period={period}
-          />,
-          slot,
-        )}
+      {budgetPanel}
       {pending && (
         <MovePanel
           pending={pending}
@@ -809,7 +820,6 @@ function RankList(props: {
     </tr>
   );
 
-  if (items.length === 0) return <p className="text-muted">{t("budget.rank.empty")}</p>;
   return (
     <section aria-label={t("work.cabina.ranking")} className="flex flex-col gap-1">
       <h2 className="sr-only">{t("work.cabina.ranking")}</h2>
@@ -1318,6 +1328,7 @@ function Scenarios({ cab, items, ev, budget }: { cab: Cabina; items: RankItem[];
     { value: CURRENT, label: t("work.cabina.sc.current") },
     ...list.map((s: PortfolioScenario) => ({ value: s.id, label: s.name })),
   ];
+  if (list.length === 0 && !cab.ranking.can_admin) return null;
   return (
     <section aria-label={t("work.cabina.scenarios")} className="flex flex-col">
       <Gruppo id="portafoglio-scenari" title={t("work.cabina.scenarios")} count={list.length || undefined}>

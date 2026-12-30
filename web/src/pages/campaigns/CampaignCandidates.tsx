@@ -16,16 +16,16 @@ export function CampaignCandidates({ c }: { c: CampagnaPagina }) {
   const editable = c.can_manage && c.status !== "closed";
   return (
     <>
-      <ByGroup c={c} />
+      <ByGroup c={c} editable={editable} />
       <Inviti c={c} editable={editable} />
       {editable && <InCampagna c={c} />}
       {editable && <ToBring c={c} />}
-      {c.can_manage && c.status !== "draft" && <Workshop c={c} />}
+      {editable && c.status !== "draft" && <Workshop c={c} />}
     </>
   );
 }
 
-function ByGroup({ c }: { c: CampagnaPagina }) {
+function ByGroup({ c, editable }: { c: CampagnaPagina; editable: boolean }) {
   const t = useT();
   const q = useQuery({ queryKey: ["campagne", c.id, "censimento"], queryFn: () => campagnaApi.census(c.id) });
   return (
@@ -34,7 +34,7 @@ function ByGroup({ c }: { c: CampagnaPagina }) {
       {q.isLoading && <Loading />}
       {q.error && <ErrorNote error={q.error} />}
       {q.data && q.data.groups.length === 0 && (
-        <p className="m-0 text-[13.5px] text-muted">{t("campaign.cand.nessuna")}</p>
+        <p className="m-0 text-[13.5px] text-muted">{t(editable ? "campaign.cand.nessuna" : "campaign.cand.none")}</p>
       )}
       {q.data && q.data.groups.length > 0 && (
         <ul className="m-0 grid list-none gap-3 p-0 md:grid-cols-2 xl:grid-cols-3" data-testid="gruppi">
@@ -93,13 +93,13 @@ function Inviti({ c, editable }: { c: CampagnaPagina; editable: boolean }) {
     mutationFn: (m: string) => campagnaApi.uninvite(c.id, m),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["campagne"] }),
   });
+  if (!editable && c.invites.length === 0) return null;
   return (
     <section className="flex flex-col gap-3" aria-label={t("campaign.inv.titolo")}>
       <SectionTitle>{t("campaign.inv.titolo")}</SectionTitle>
       <p className="m-0 max-w-3xl text-[13px] text-muted">
         {c.status === "draft" ? t("campaign.inv.helpDraft") : t("campaign.inv.aiuto")}
       </p>
-      {c.invites.length === 0 && <p className="m-0 text-[13.5px] text-muted">{t("campaign.inv.nessuno")}</p>}
       {c.invites.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-2 p-0" data-testid="elenco-inviti">
           {c.invites.map((i) => (
@@ -319,55 +319,59 @@ function Workshop({ c }: { c: CampagnaPagina }) {
     <section className="flex flex-col gap-3" aria-label={t("campaign.ws.titolo")}>
       <SectionTitle>{t("campaign.ws.titolo")}</SectionTitle>
       <p className="m-0 max-w-3xl text-[13px] text-muted">{t("campaign.ws.aiuto")}</p>
-      <form
-        className="flex flex-col gap-3 border border-hair p-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          go.mutate();
-        }}
-        data-testid="form-workshop"
-      >
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="flex min-w-0 flex-col gap-1">
-            <span className="label text-muted">{t("campaign.ws.seduta")}</span>
-            <OptionSelect
-              className="field"
-              required
-              value={meeting}
-              onChange={setMeeting}
-              placeholder={t("campaign.ws.choose")}
-              options={aperte.map((m) => ({ value: m.id, label: `${m.body} · ${fmtDateTime(m.scheduled_at)}` }))}
-            />
-          </label>
-          <label className="flex min-w-0 flex-col gap-1">
-            <span className="label text-muted">{t("campaign.ws.gruppo")}</span>
-            <OptionSelect
-              className="field"
-              value={group}
-              onChange={setGroup}
-              noneLabel={t("campaign.scad.tutti")}
-              options={groups.data?.groups.map((g) => ({ value: g.value, label: g.label })) ?? []}
-            />
-          </label>
-        </div>
-        {meetings.data && aperte.length === 0 && (
-          <p className="m-0 text-[13px] text-flag">{t("campaign.ws.noMeeting")}</p>
-        )}
-        <ErrorNote error={go.error} />
-        {go.data && (
-          <p role="status" className="m-0 text-[13px]" data-testid="esito-workshop">
-            {t("campaign.ws.esito", { added: go.data.added.length, already: go.data.already.length })}
-          </p>
-        )}
-        <div className="flex flex-wrap items-center gap-3">
-          <button className="btn btn-primary" disabled={go.isPending || !meeting}>
-            {t("campaign.ws.porta")}
-          </button>
-          <Link to="/governance" className="text-[13px]">
-            {t("campaign.ws.goToMeetings")}
-          </Link>
-        </div>
-      </form>
+      {meetings.data && aperte.length === 0 && !go.data && (
+        <p className="m-0 text-[13px] text-flag">
+          {t("campaign.ws.noMeeting")} <Link to="/governance">{t("campaign.ws.goToMeetings")}</Link>
+        </p>
+      )}
+      {(aperte.length > 0 || go.data) && (
+        <form
+          className="flex flex-col gap-3 border border-hair p-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            go.mutate();
+          }}
+          data-testid="form-workshop"
+        >
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="flex min-w-0 flex-col gap-1">
+              <span className="label text-muted">{t("campaign.ws.seduta")}</span>
+              <OptionSelect
+                className="field"
+                required
+                value={meeting}
+                onChange={setMeeting}
+                placeholder={t("campaign.ws.choose")}
+                options={aperte.map((m) => ({ value: m.id, label: `${m.body} · ${fmtDateTime(m.scheduled_at)}` }))}
+              />
+            </label>
+            <label className="flex min-w-0 flex-col gap-1">
+              <span className="label text-muted">{t("campaign.ws.gruppo")}</span>
+              <OptionSelect
+                className="field"
+                value={group}
+                onChange={setGroup}
+                noneLabel={t("campaign.scad.tutti")}
+                options={groups.data?.groups.map((g) => ({ value: g.value, label: g.label })) ?? []}
+              />
+            </label>
+          </div>
+          <ErrorNote error={go.error} />
+          {go.data && (
+            <p role="status" className="m-0 text-[13px]" data-testid="esito-workshop">
+              {t("campaign.ws.esito", { added: go.data.added.length, already: go.data.already.length })}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-3">
+            <button className="btn btn-primary" disabled={go.isPending || !meeting}>
+              {t("campaign.ws.porta")}
+            </button>
+            <Link to="/governance" className="text-[13px]">
+              {t("campaign.ws.goToMeetings")}
+            </Link>
+          </div>
+        </form>
+      )}
     </section>
   );
 }

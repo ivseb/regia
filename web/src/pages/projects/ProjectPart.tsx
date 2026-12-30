@@ -241,14 +241,13 @@ export function PartPanel({
         </section>
       )}
 
-      {show.includes("milestone") && (
+      {show.includes("milestone") && (milestones.length > 0 || item.can_plan_part) && (
         <section
           className="flex flex-col gap-2"
           aria-label={t("projects.parte.ms.title")}
           data-testid="parte-milestone"
         >
           <SectionTitle>{t("projects.parte.ms.title")}</SectionTitle>
-          {milestones.length === 0 && <p className="m-0 max-w-3xl text-muted">{t("projects.parte.ms.none")}</p>}
           {milestones.length > 0 && (
             <ul className="m-0 flex list-none flex-col p-0">
               {milestones.map((m) => (

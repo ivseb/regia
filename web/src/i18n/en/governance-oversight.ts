@@ -3,7 +3,6 @@ import type { Translation } from "../types";
 import type it from "../it/governance-oversight";
 
 export default {
-  "governance.minutes.notStarted": "The minutes are drawn up from attendance and decisions once the meeting starts.",
   "governance.deferExplainMinutes":
     "“Defer” moves the item to another meeting. “Reject” stays on the meeting record: the request is not closed from here.",
   "governance.deferExplain":

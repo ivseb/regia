@@ -45,12 +45,9 @@ export function AssignedTo({ appKey }: { appKey: string }) {
         </p>
       ))}
       {live.length === 0 && manage && (
-        <p className="m-0 text-muted">
-          {t("suppliers.app.none")}{" "}
-          <Link to="/settings/suppliers" className="text-[12px] text-accent underline">
-            {t("suppliers.app.assign")}
-          </Link>
-        </p>
+        <Link to="/settings/suppliers" className="self-start text-[12px] text-accent underline">
+          {t("suppliers.app.assign")}
+        </Link>
       )}
     </div>
   );

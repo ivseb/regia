@@ -6,9 +6,6 @@ export default {
   "change.open": "Apri il change",
   "change.facts": "Il change",
   "change.number": "Numero",
-  "change.class": "Classe",
-  "change.risk": "Rischio",
-  "change.window": "Finestra",
   "change.rollbackPlan": "Strategia di rollback",
   "change.externalNumber":
     "Il numero {number} è stato scritto a mano o arriva da un altro sistema. In Regia il change si chiama {key}: qui si compilano finestra e piano e si chiede l'autorizzazione, che vale per il gate di rilascio.",
@@ -28,20 +25,16 @@ export default {
     "Finestra e piano li scrive chi segue il change: {who}. Se non è lui, lo può fare anche chi pianifica i rilasci (ruolo Release manager) o chi amministra Regia.",
   "change.plan.nobody":
     "Finestra e piano li scrive chi pianifica i rilasci (ruolo Release manager) o chi amministra Regia: nessuno ha ancora un ruolo su questo change.",
-  "change.plan.closed": "Finestra e piano si scrivono finché il change è «Registrato»: ora è «{state}».",
+  "change.plan.closed":
+    "Per scriverlo il change deve tornare «Registrato»: succede quando chi ha chiesto l'autorizzazione la ritira.",
   "change.observation": "Osservazione",
   "change.observationUntil": "fino al {date}",
   "change.outcome": "Esito",
   "change.authorization": "Autorizzazione",
-  "change.authorizedVia": "Autorizzato: {via}",
-  "change.notAuthorized": "Non ancora autorizzato.",
-  "change.openCondition": "Condizione aperta: {text}",
   "change.releases": "Rilasci collegati",
   "change.noReleases": "Nessun rilascio collegato.",
-  "change.production": "produzione",
   "change.openCertification": "Apri la certificazione",
   "change.checks": "Verifiche dopo il rilascio",
-  "change.checksLater": "Le verifiche compaiono quando il change entra in osservazione.",
   "change.checksSummary": "{open} senza esito · {failed} negative",
   "change.checksHandedOver": {
     one: "Il change è «{state}» ma 1 verifica non ha un esito.",

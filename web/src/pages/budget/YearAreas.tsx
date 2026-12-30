@@ -194,24 +194,27 @@ function AreaPanel({
   const canMove = period.status !== "closed" && (finance || n.can_edit || n.can_allocate);
   return (
     <div className="flex flex-col gap-4 border-l-2 border-accent bg-side/50 px-4 py-3" data-testid="area-aperta">
-      <div className="flex flex-col gap-1">
-        <h4 className="m-0 text-[14px] font-bold">{t("budgetAreas.panel.uses", { area: n.label })}</h4>
-        {budgets.length === 0 && <p className="m-0">{t("budgetAreas.panel.none")}</p>}
-        <ul className="m-0 list-none p-0">
-          {budgets.map((b) => (
-            <li key={b.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 border-b border-hair py-1.5">
-              {b.restricted ? (
-                <ConfidentialEntry />
-              ) : (
-                <Link to="/e/$key" params={{ key: b.element_key }} className="min-w-0 flex-1 text-accent">
-                  {b.element_title}
-                </Link>
-              )}
-              <strong className="ml-auto tabular">{mny(b.total_cents, cur)}</strong>
-              <Status s={b.status} />
-            </li>
-          ))}
-        </ul>
+      <div className="flex flex-col gap-1 empty:hidden">
+        {budgets.length > 0 && (
+          <>
+            <h4 className="m-0 text-[14px] font-bold">{t("budgetAreas.panel.uses", { area: n.label })}</h4>
+            <ul className="m-0 list-none p-0">
+              {budgets.map((b) => (
+                <li key={b.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 border-b border-hair py-1.5">
+                  {b.restricted ? (
+                    <ConfidentialEntry />
+                  ) : (
+                    <Link to="/e/$key" params={{ key: b.element_key }} className="min-w-0 flex-1 text-accent">
+                      {b.element_title}
+                    </Link>
+                  )}
+                  <strong className="ml-auto tabular">{mny(b.total_cents, cur)}</strong>
+                  <Status s={b.status} />
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
         {uncovered > 0 && (
           <p className="m-0 font-semibold text-danger">
             {t("budgetAreas.panel.uncovered", { amount: mny(uncovered, cur) })}

@@ -209,6 +209,7 @@ export default function ProcessEditor({ proc }: { proc: ProcessInfo }) {
   const checking = check?.for !== def;
   const grouped = useMemo(() => group(problems, check?.for ?? def), [problems, check, def]);
   const errors = problems.filter((p) => p.level === "error").length;
+  const working = !!draftV || dirty;
   const lost = useMemo(() => unreachable(def), [def]);
 
   // Salvataggio della bozza: da solo dopo una pausa, o con il pulsante.
@@ -698,116 +699,125 @@ export default function ProcessEditor({ proc }: { proc: ProcessInfo }) {
         </>
       )}
 
-      <section className="flex flex-col gap-2">
-        <SectionTitle
-          aside={
-            <span className="text-[12px] text-muted">
-              {checking
-                ? t("settings.processEditor.verifyInProgress")
-                : t("settings.processEditor.updatedOnEveryChange")}
-            </span>
-          }
-        >
-          {t("settings.processEditor.problemi")}
-        </SectionTitle>
-        {problems.length === 0 ? (
-          <p className="m-0 text-ok">{t("settings.common.noIssueTheDraft")}</p>
-        ) : (
-          <ul className="m-0 flex list-none flex-col p-0">
-            {problems.map((p, i) => (
-              <li key={i} className="border-b border-hair py-1.5 text-[12.5px]">
-                <button className="text-left hover:underline" onClick={() => goTo(p)}>
-                  <span className={`font-semibold ${p.level === "error" ? "text-danger" : "text-fg"}`}>
-                    {p.level === "error" ? t("settings.common.errore") : t("settings.common.avviso")}
-                  </span>{" "}
-                  <span className="text-muted">{where(p, def)}</span> {p.message}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section className="flex flex-col gap-2">
-        <SectionTitle
-          aside={
-            curV && (
+      {/* Guardando la versione in vigore non c'è niente da pubblicare: si dicono solo gli eventuali problemi. */}
+      {(working || problems.length > 0) && (
+        <section className="flex flex-col gap-2">
+          <SectionTitle
+            aside={
               <span className="text-[12px] text-muted">
-                {t("settings.processEditor.comparedWith", { version: curV.number })}
+                {checking
+                  ? t("settings.processEditor.verifyInProgress")
+                  : t("settings.processEditor.updatedOnEveryChange")}
               </span>
-            )
-          }
-        >
-          {t("settings.common.whatChanges")}
-        </SectionTitle>
-        {diff.length === 0 ? (
-          <p className="m-0 text-muted">{t("settings.processEditor.noDifferenceFromVersion")}</p>
-        ) : (
-          <ul className="m-0 flex list-disc flex-col gap-0.5 pl-5 text-[13px]">
-            {diff.map((d, i) => (
-              <li key={i}>{d}</li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section className="flex flex-col gap-3">
-        <SectionTitle>{t("settings.common.publication")}</SectionTitle>
-        <p className="m-0 max-w-3xl text-[12.5px] text-muted">
-          {t("settings.processEditor.publishingTheDraftBecomes")}
-        </p>
-        <label className="flex max-w-xl flex-col gap-1">
-          <span className="label">{t("settings.common.versionNotes")}</span>
-          <input
-            className="field"
-            value={notes}
-            onChange={(e) => {
-              setNotes(e.target.value);
-              setDirty(true);
-            }}
-            placeholder={t("settings.common.whatChangesAndWhy")}
-          />
-        </label>
-        <WaitingProposals kinds={["process_publish"]} objKey={proc.key} />
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            className="btn btn-primary"
-            disabled={publish.isPending || save.isPending || checking || errors > 0 || (!draftV && !dirty)}
-            onClick={() => publish.mutate()}
+            }
           >
-            {t("settings.processEditor.publishVersion", { version: nextNumber })}
-          </button>
-          {draftV &&
-            (confirmDiscard ? (
-              <>
-                <span className="text-[12.5px]">{t("settings.processEditor.unpublishedChanges")}</span>
-                <button className="btn btn-danger" disabled={discard.isPending} onClick={() => discard.mutate()}>
-                  {t("settings.processEditor.confirmDiscardDraft")}
-                </button>
-                <button className="btn" onClick={() => setConfirmDiscard(false)}>
-                  No
-                </button>
-              </>
-            ) : (
-              <button className="btn btn-danger" onClick={() => setConfirmDiscard(true)}>
-                {t("settings.common.discardDraft")}
-              </button>
-            ))}
-          {errors > 0 && <span className="text-[12.5px] text-danger">{t("settings.processEditor.fixErrorsFor")}</span>}
-        </div>
-        <ErrorNote error={publish.error} />
-        {publish.error instanceof ApiError && publish.error.problems && (
-          <p className="m-0 text-[12.5px] text-danger">
-            {t("settings.processEditor.publishFoundProblems", { count: publish.error.problems.length })}
+            {t("settings.processEditor.problemi")}
+          </SectionTitle>
+          {problems.length === 0 ? (
+            <p className="m-0 text-ok">{t("settings.common.noIssueTheDraft")}</p>
+          ) : (
+            <ul className="m-0 flex list-none flex-col p-0">
+              {problems.map((p, i) => (
+                <li key={i} className="border-b border-hair py-1.5 text-[12.5px]">
+                  <button className="text-left hover:underline" onClick={() => goTo(p)}>
+                    <span className={`font-semibold ${p.level === "error" ? "text-danger" : "text-fg"}`}>
+                      {p.level === "error" ? t("settings.common.errore") : t("settings.common.avviso")}
+                    </span>{" "}
+                    <span className="text-muted">{where(p, def)}</span> {p.message}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {working && (
+        <section className="flex flex-col gap-2">
+          <SectionTitle
+            aside={
+              curV && (
+                <span className="text-[12px] text-muted">
+                  {t("settings.processEditor.comparedWith", { version: curV.number })}
+                </span>
+              )
+            }
+          >
+            {t("settings.common.whatChanges")}
+          </SectionTitle>
+          {diff.length === 0 ? (
+            <p className="m-0 text-muted">{t("settings.processEditor.noDifferenceFromVersion")}</p>
+          ) : (
+            <ul className="m-0 flex list-disc flex-col gap-0.5 pl-5 text-[13px]">
+              {diff.map((d, i) => (
+                <li key={i}>{d}</li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {(working || published) && (
+        <section className="flex flex-col gap-3">
+          <SectionTitle>{t("settings.common.publication")}</SectionTitle>
+          <p className="m-0 max-w-3xl text-[12.5px] text-muted">
+            {t("settings.processEditor.publishingTheDraftBecomes")}
           </p>
-        )}
-        <ErrorNote error={discard.error} />
-        {published && (
-          <p className="m-0 text-ok" role="status">
-            {t("settings.processEditor.published", { version: published })}
-          </p>
-        )}
-      </section>
+          <label className="flex max-w-xl flex-col gap-1">
+            <span className="label">{t("settings.common.versionNotes")}</span>
+            <input
+              className="field"
+              value={notes}
+              onChange={(e) => {
+                setNotes(e.target.value);
+                setDirty(true);
+              }}
+              placeholder={t("settings.common.whatChangesAndWhy")}
+            />
+          </label>
+          <WaitingProposals kinds={["process_publish"]} objKey={proc.key} />
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              className="btn btn-primary"
+              disabled={publish.isPending || save.isPending || checking || errors > 0 || (!draftV && !dirty)}
+              onClick={() => publish.mutate()}
+            >
+              {t("settings.processEditor.publishVersion", { version: nextNumber })}
+            </button>
+            {draftV &&
+              (confirmDiscard ? (
+                <>
+                  <span className="text-[12.5px]">{t("settings.processEditor.unpublishedChanges")}</span>
+                  <button className="btn btn-danger" disabled={discard.isPending} onClick={() => discard.mutate()}>
+                    {t("settings.processEditor.confirmDiscardDraft")}
+                  </button>
+                  <button className="btn" onClick={() => setConfirmDiscard(false)}>
+                    No
+                  </button>
+                </>
+              ) : (
+                <button className="btn btn-danger" onClick={() => setConfirmDiscard(true)}>
+                  {t("settings.common.discardDraft")}
+                </button>
+              ))}
+            {errors > 0 && (
+              <span className="text-[12.5px] text-danger">{t("settings.processEditor.fixErrorsFor")}</span>
+            )}
+          </div>
+          <ErrorNote error={publish.error} />
+          {publish.error instanceof ApiError && publish.error.problems && (
+            <p className="m-0 text-[12.5px] text-danger">
+              {t("settings.processEditor.publishFoundProblems", { count: publish.error.problems.length })}
+            </p>
+          )}
+          <ErrorNote error={discard.error} />
+          {published && (
+            <p className="m-0 text-ok" role="status">
+              {t("settings.processEditor.published", { version: published })}
+            </p>
+          )}
+        </section>
+      )}
     </div>
   );
 }

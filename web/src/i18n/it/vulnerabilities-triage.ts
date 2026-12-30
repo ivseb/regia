@@ -102,6 +102,7 @@ export default {
   "vulnerabilities.cve.come.titolo": "Come si chiude",
   "vulnerabilities.cve.come.spiega":
     "Si chiude da sola quando la produzione non ha più la versione che la contiene: basta rilasciare la versione corretta. Qui sotto, le correzioni e le richieste che ci portano.",
+  "vulnerabilities.cve.come.none": "Nessuna correzione né richiesta per ora.",
   "vulnerabilities.cve.come.nessuna":
     "Nessuna correzione né richiesta per ora: «Prepara la correzione» sulla riga dell'applicazione la chiede al CI.",
   "vulnerabilities.cve.come.withdrawn_many": {
@@ -184,6 +185,7 @@ export default {
   "vulnerabilities.ritiro.conferma": "Ritira la dichiarazione",
   "vulnerabilities.registro.titolo": "Dichiarazioni di triage",
   "vulnerabilities.registro.stato": "Stato delle dichiarazioni",
+  "vulnerabilities.registro.none": "Nessuna dichiarazione.",
   "vulnerabilities.registro.nessuna": "Nessuna dichiarazione. Si scrivono dalla vista «Per CVE», aprendo una CVE.",
   "vulnerabilities.esito.waiting": {
     one: "{code}: {count} vulnerabilità resta da correggere finché una seconda persona non conferma.",

@@ -12,6 +12,8 @@ export default {
   "risks.detail.next.residuo":
     "Assess the residual risk: it is needed to request acceptance and to complete the treatment.",
 
+  "risks.detail.notAssessed": "Risk not assessed yet.",
+  "risks.detail.openPostmortem": "Postmortem and corrective actions",
   "risks.report.fatto": "You reported risk {key}.",
   "risks.report.chi":
     "{who} takes it over: assesses it on the matrix, chooses the owner and the treatment. You get the updates on the risk page.",

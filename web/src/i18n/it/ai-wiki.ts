@@ -50,6 +50,7 @@ export default {
   "ai.wiki.bodyHelp": "Cita gli elementi con la chiave (DEM-12) o il codice (APP-MOB): diventano link.",
   "ai.wiki.create": "Crea la pagina",
   "ai.wiki.pages": "Pagine",
+  "ai.wiki.emptyManual": "Nessuna pagina: scrivi la prima.",
   "ai.wiki.empty": "Nessuna pagina. Scrivine una o lascia che l'assistente cominci.",
   "ai.wiki.meta": "v{version} · {who} · {when}",
   "ai.wiki.by.person": "tu",

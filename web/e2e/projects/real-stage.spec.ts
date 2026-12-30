@@ -60,7 +60,8 @@ test("testata e piano del progetto: la fase del piano, il cancello solo dove ser
   await expect(turnOff).toBeDisabled();
   await motivo.getByLabel("Perché lo spegni").fill("Progetto interno: decide il PM");
   await turnOff.click();
-  await expect(analisi).toContainText("Si passa alla fase successiva senza approvazione.");
+  await expect(analisi.locator("[data-gate]")).toHaveCount(0);
+  await expect(analisi).toBeVisible();
   await req.dispose();
 });
 

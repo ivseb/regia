@@ -8,8 +8,14 @@ export default {
   "budgetCheck.warningState.draft": "La proposta di budget è ancora in bozza: completala e mandala in approvazione.",
   "budgetCheck.warningState.submitted":
     "La proposta di budget aspetta la decisione: la richiesta si approva dopo il budget.",
-  "budgetCheck.project":
-    "Il progetto e le richieste da cui nasce non hanno un budget approvato: l'avvio dell'esecuzione chiede conferma.",
+  "budgetCheck.project.running": "Il lavoro è partito senza un budget approvato.",
+  "budgetCheck.project.draft": "La proposta è ancora in bozza: va completata e mandata in approvazione.",
+  "budgetCheck.project.submitted": "La proposta aspetta la decisione di chi approva i budget.",
+  "budgetCheck.project.byFinance": "Lo prepara chi segue la finanza.",
+  "budgetCheck.project.byRequest":
+    "Si scrive nella richiesta {requests}, in «Budget e costi»: lo prepara chi segue la richiesta o la finanza.",
+  "budgetCheck.project.byHiddenRequest":
+    "Si scrive nella richiesta da cui nasce il progetto: lo prepara chi segue la richiesta o la finanza.",
   "budgetCheck.state.none": "nessuno",
   "budgetCheck.state.draft": "in bozza",
   "budgetCheck.state.submitted": "in approvazione",

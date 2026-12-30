@@ -1,5 +1,5 @@
-// Scheda «Change» nella pagina dell'elemento di tipo change (docs/change.md): finestra, autorizzazione,
-// rilasci collegati, verifiche dopo il rilascio e consegna all'esercizio.
+// Scheda «Change» nella pagina dell'elemento di tipo change (docs/change.md): applicazioni toccate, finestra e
+// piano da scrivere, rilasci collegati e verifiche dopo il rilascio.
 import { useMe } from "../../shell";
 import { pathOn } from "../../modules";
 import { useEffect, useState } from "react";
@@ -8,12 +8,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ErrorNote, Loading, SectionTitle, date } from "../../components/ui";
 import { Select } from "../../components/select";
 import { useT } from "../../i18n/react";
-import { fmtDateTime } from "../../i18n/format";
 import { changeApi, type ChangeOutcome, type ChangeVerification } from "../../api/changeApi";
 import { ChangeReleasePlans } from "./PlanFromChange";
 import { WindowAndPlan } from "./WindowAndPlan";
 import { ChangeApplications } from "./ChangeApplications";
-import { environmentName } from "../../components/environments";
 import { SupplierReports } from "../suppliers/Assignments";
 
 const OUTCOMES: ChangeOutcome[] = ["todo", "ok", "ko", "not_applicable"];
@@ -37,6 +35,7 @@ export function ChangeSection({ refKey }: { refKey: string }) {
           {t("releases.desk.file")}
         </Link>
       )}
+      {/* Classe, rischio, finestra, autorizzazione e condizioni aperte li dice già la guida in testata (ChangeGuide). */}
       <section className="flex flex-col gap-2" aria-label={t("change.facts")}>
         <SectionTitle>{t("change.facts")}</SectionTitle>
         {/* un numero che non è la chiave di Regia l'ha scritto una persona o è di un altro sistema. */}
@@ -51,27 +50,6 @@ export function ChangeSection({ refKey }: { refKey: string }) {
         <dl className="m-0 grid grid-cols-[10rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-[13px]">
           <dt className="text-muted">{t("change.number")}</dt>
           <dd className="m-0 font-mono">{c.number}</dd>
-          {c.class && (
-            <>
-              <dt className="text-muted">{t("change.class")}</dt>
-              <dd className="m-0">{c.class}</dd>
-            </>
-          )}
-          {c.risk && (
-            <>
-              <dt className="text-muted">{t("change.risk")}</dt>
-              <dd className="m-0">{c.risk}</dd>
-            </>
-          )}
-          {c.window_start && (
-            <>
-              <dt className="text-muted">{t("change.window")}</dt>
-              <dd className="m-0">
-                {fmtDateTime(c.window_start)}
-                {c.window_end ? ` – ${fmtDateTime(c.window_end)}` : ""}
-              </dd>
-            </>
-          )}
           {c.rollback && (
             <>
               <dt className="text-muted">{t("change.rollbackPlan")}</dt>
@@ -97,58 +75,7 @@ export function ChangeSection({ refKey }: { refKey: string }) {
 
       <WindowAndPlan c={c} refKey={refKey} />
 
-      <section className="flex flex-col gap-2" aria-label={t("change.authorization")}>
-        <SectionTitle>{t("change.authorization")}</SectionTitle>
-        {c.authorization ? (
-          <p className="m-0 text-[13px]" data-testid="change-authorization">
-            {t("change.authorizedVia", { via: c.authorization.via_text })}
-            {c.authorization.by ? ` · ${c.authorization.by}` : ""}
-            {c.authorization.at ? ` · ${date(c.authorization.at)}` : ""}
-          </p>
-        ) : (
-          <p className="m-0 text-[13px] text-muted">{t("change.notAuthorized")}</p>
-        )}
-        {c.conditions.some((x) => x.status === "open") && (
-          <ul className="m-0 pl-5 text-[13px]">
-            {c.conditions
-              .filter((x) => x.status === "open")
-              .map((x, i) => (
-                <li key={i}>{t("change.openCondition", { text: x.text })}</li>
-              ))}
-          </ul>
-        )}
-      </section>
-
-      {pathOn(me.data, "/releases") && (
-        <section className="flex flex-col gap-2" aria-label={t("change.releases")}>
-          <SectionTitle>{t("change.releases")}</SectionTitle>
-          {c.releases.length === 0 ? (
-            <p className="m-0 text-[13px] text-muted">{t("change.noReleases")}</p>
-          ) : (
-            <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]">
-              {c.releases.map((r, i) => (
-                <li key={i}>
-                  {r.service} {r.version} · {environmentName(r.environment)}
-                  {/* «production · produzione» era un doppione: l'etichetta serve solo se il nome non lo dice già. */}
-                  {r.production && !/^(prod|production|produzione)$/i.test(r.environment)
-                    ? ` · ${t("change.production")}`
-                    : ""}{" "}
-                  · {date(r.at)}
-                </li>
-              ))}
-            </ul>
-          )}
-          <ChangeReleasePlans c={c} />
-          <Link
-            to="/change/$number/certification"
-            params={{ number: c.number }}
-            className="touch-44 max-md:inline-flex max-md:items-center self-start text-[13px] text-accent underline"
-            data-testid="change-certification-link"
-          >
-            {t("change.openCertification")}
-          </Link>
-        </section>
-      )}
+      {pathOn(me.data, "/releases") && <ChangeReleasePlans c={c} />}
 
       <Checks refKey={refKey} />
       {pathOn(me.data, "/security/test") &&
@@ -192,13 +119,8 @@ function Checks({ refKey }: { refKey: string }) {
       void qc.invalidateQueries({ queryKey: ["element", refKey] });
     },
   });
-  if (!checks || (checks.items.length === 0 && !checks.can_edit))
-    return (
-      <section className="flex flex-col gap-2" aria-label={t("change.checks")}>
-        <SectionTitle>{t("change.checks")}</SectionTitle>
-        <p className="m-0 text-[13px] text-muted">{t("change.checksLater")}</p>
-      </section>
-    );
+  // Le verifiche si aggiungono solo in osservazione: prima, e a change respinto o annullato, non c'è niente da fare qui.
+  if (!checks || (checks.items.length === 0 && !checks.can_edit)) return null;
   const set = (id: string, patch: Partial<ChangeVerification>) =>
     setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   return (

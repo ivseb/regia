@@ -149,6 +149,8 @@ function Summary({ d }: { d: TestView }) {
 function EditForm({ d, onDone }: { d: TestView; onDone: () => void }) {
   const t = useT();
   const locked = d.stage === "concluded";
+  // Esito e rapporto si chiedono da quando il test è in corso; se ci sono già, restano modificabili.
+  const results = locked || d.stage === "running" || !!d.outcome || !!d.report_url;
   const [f, setF] = useState({
     provider: d.provider,
     external_ref: d.external_ref ?? "",
@@ -271,23 +273,27 @@ function EditForm({ d, onDone }: { d: TestView; onDone: () => void }) {
               <span className="label">{t("security.f.scope")}</span>
               <textarea className="field" rows={2} value={f.scope} onChange={set("scope")} />
             </label>
-            <label className="flex flex-col gap-1">
-              <span className="label">{t("security.f.outcome")}</span>
-              <Select className="field" value={f.outcome} onChange={set("outcome")}>
-                <option value="">{t("security.outcome.none")}</option>
-                {TEST_OUTCOMES.map((o) => (
-                  <option key={o} value={o}>
-                    {t(`security.outcome.${o}`)}
-                  </option>
-                ))}
-              </Select>
-            </label>
+            {results && (
+              <label className="flex flex-col gap-1">
+                <span className="label">{t("security.f.outcome")}</span>
+                <Select className="field" value={f.outcome} onChange={set("outcome")}>
+                  <option value="">{t("security.outcome.none")}</option>
+                  {TEST_OUTCOMES.map((o) => (
+                    <option key={o} value={o}>
+                      {t(`security.outcome.${o}`)}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+            )}
           </>
         )}
-        <label className="flex flex-col gap-1">
-          <span className="label">{t("security.f.report")}</span>
-          <input className="field" type="url" value={f.report_url} onChange={set("report_url")} />
-        </label>
+        {results && (
+          <label className="flex flex-col gap-1">
+            <span className="label">{t("security.f.report")}</span>
+            <input className="field" type="url" value={f.report_url} onChange={set("report_url")} />
+          </label>
+        )}
         <div className="md:col-span-2">
           <button className="btn touch-44" disabled={m.isPending || (!locked && apps.length === 0)}>
             {t("security.save")}
@@ -512,7 +518,6 @@ function Findings({ d, onDone }: { d: TestView; onDone: () => void }) {
   return (
     <section className="flex flex-col gap-2" aria-label={t("security.findings")}>
       <SectionTitle>{t("security.findings")}</SectionTitle>
-      {d.findings.length === 0 && <p className="m-0 text-muted">{t("security.findings.none")}</p>}
       <ul className="m-0 flex list-none flex-col p-0">
         {d.findings.map((f) => (
           <li key={f.id} className="flex flex-wrap items-baseline gap-3 border-b border-hair py-2">

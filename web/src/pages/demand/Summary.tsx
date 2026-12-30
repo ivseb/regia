@@ -62,7 +62,7 @@ function RequestSummaryBody({
   const reqs = s.requirements && s.requirements.total > 0 ? s.requirements : null;
   const risks = s.risks.length > 0;
   return (
-    <div className="flex min-w-0 flex-col gap-6" aria-label={t("summary.req.label")}>
+    <div role="group" className="flex min-w-0 flex-col gap-6" aria-label={t("summary.req.label")}>
       <Suspense fallback={null}>
         <RequestProjectBanner refKey={detail.element.key || detail.element.id} summary />
       </Suspense>

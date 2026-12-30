@@ -9,6 +9,7 @@ export default {
   "continuity.block.noCapability":
     "L'applicazione non supporta ancora nessuna capability: senza, nessuna BIA le chiede RTO e RPO.",
   "continuity.block.collega": "Collega le capability",
+  "continuity.block.whoLinks": "Le capability le collega chi cura l'architettura.",
   "continuity.block.senzaBia": "Nessuna BIA",
   "continuity.block.open": "Apri",
   "continuity.block.start": "Avvia la BIA",

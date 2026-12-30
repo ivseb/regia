@@ -42,7 +42,6 @@ export default {
   "suppliers.gestione.reactivate.button": "Reactivate the supplier",
 
   "suppliers.gestione.assignments": "Assigned applications",
-  "suppliers.gestione.assignments.none": "No applications assigned right now.",
   "suppliers.gestione.assignments.past": { one: "One finished assignment", other: "{count} finished assignments" },
   "suppliers.gestione.assign.open": "Assign an application",
   "suppliers.gestione.assign.application": "Catalog application",
@@ -60,7 +59,6 @@ export default {
   "suppliers.gestione.people": "Supplier's people",
   "suppliers.gestione.people.help":
     "They get no roles or groups: they only see the applications assigned to the supplier.",
-  "suppliers.gestione.people.none": "No people yet.",
   "suppliers.gestione.person.active": "active",
   "suppliers.gestione.person.invited": "invited",
   "suppliers.gestione.person.suspended": "suspended",
@@ -87,7 +85,6 @@ export default {
   "suppliers.app.active": "Assigned to {supplier} until {end}",
   "suppliers.app.scheduled": "Will be assigned to {supplier} from {start} to {end}",
   "suppliers.app.manage": "Manage",
-  "suppliers.app.none": "Not assigned to any supplier.",
   "suppliers.app.assign": "Assign it to a supplier",
 
   "suppliers.portal.title": "Supplier portal",

@@ -145,10 +145,40 @@ test("la banda dell'incidente porta alla vista di crisi", async ({ page, playwri
   await page.getByLabel("Da fare sull'incidente").getByRole("link", { name: "Apri la vista di crisi" }).click();
   await expect(page).toHaveURL(new RegExp(`/crisis/${inc.key}$`));
   await expect(page.getByRole("region", { name: "Orologio delle notifiche" })).toBeVisible();
-  // Senza applicazioni collegate la vista lo dice, e lo dice anche la bozza.
-  await expect(page.getByRole("region", { name: "Impatto su applicazioni e servizi" })).toContainText(
-    "Nessuna applicazione collegata",
-  );
+  // Senza applicazioni collegate chi gestisce l'incidente la indica qui, senza cambiare pagina.
+  const impact = page.getByRole("region", { name: "Impatto su applicazioni e servizi" });
+  await expect(impact.getByTestId("crisi-collega-applicazione")).toBeVisible();
+  await expect(impact).not.toContainText("Nessuna applicazione");
+  await expect(page.getByRole("region", { name: "Fornitori coinvolti" })).toHaveCount(0);
+});
+
+test("vista di crisi senza notifiche dovute: niente bozza e niente dati mancanti in rosso", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const { req } = await apiAs(playwright, baseURL!, "incidenti");
+  // Appena rilevato e non classificato: nessuna notifica è ancora dovuta.
+  const inc = await call<{ key: string }>(req, "POST", "/api/v1/incidents", {
+    title: uniq("Crisi senza notifiche"),
+    description: "Creato dai test end-to-end.",
+    detected_at: new Date(Date.now() - 3_600_000).toISOString(),
+  });
+  const v = await call<{ draft: { notification: unknown } }>(req, "GET", `/api/v1/incidents/${inc.key}/crisis`);
+  expect(v.draft.notification ?? null).toBeNull();
+  await login(page, "incidenti");
+  await page.goto(`/crisis/${inc.key}`);
+  await expect(page.getByRole("region", { name: "Decisioni e comunicazioni" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Bozza della notifica" })).toHaveCount(0);
+  await expect(page.getByText(/Manc(a|ano) \d+ camp/)).toHaveCount(0);
+  // Nella scheda dell'incidente nessuno ha ancora detto se si sono persi dati.
+  await page.goto(`/e/${inc.key}?tab=details`);
+  const impact = page.getByRole("region", { name: "Impatto", exact: true });
+  await expect(impact).toContainText("da valutare");
+  await expect(impact).not.toContainText("—");
+  // Il postmortem non è ancora il momento, ma chi gestisce lo può aprire.
+  await page.getByTestId("apri-postmortem").click();
+  await expect(page.getByRole("region", { name: "Postmortem" })).toBeVisible();
 });
 
 test("incidente chiuso: la prossima azione è il postmortem", async ({ page, playwright, baseURL }) => {
@@ -392,7 +422,8 @@ test.describe("in inglese", () => {
     const bar = page.getByRole("navigation", { name: "Incident actions" });
     await expect(bar.getByRole("button", { name: "Record" })).toBeVisible();
     await expect(page.getByRole("region", { name: "Impact on applications and services" })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Providers involved" })).toBeVisible();
+    // Nessun fornitore coinvolto: la sezione non c'è.
+    await expect(page.getByRole("region", { name: "Providers involved" })).toHaveCount(0);
     await expect(page.getByRole("region", { name: "Decisions and communications" })).toBeVisible();
     const draft = page.getByRole("region", { name: "Notification draft" });
     await expect(draft).toContainText("Clients affected");

@@ -224,13 +224,18 @@ export function CabEvidence({
               </span>
             )}
             {r.replaced && <span className="text-flag">{t("releases.desk.recheck")}</span>}
-            {r.tests !== undefined && (
+            {/* Un rilascio solo pianificato non ha ancora una versione da provare: che manchino i test conta quando è arrivato. */}
+            {r.tests !== undefined && (!r.planned || !!r.tests || !!r.acceptance) && (
               <div className={r.tests !== r.passed || r.signed !== r.acceptance ? "text-flag" : "text-muted"}>
-                {r.tests ? t("releases.desk.tests", { passed: r.passed, all: r.tests }) : t("releases.desk.noTests")} ·{" "}
-                {r.acceptance
-                  ? t("releases.desk.uat", { signed: r.signed, all: r.acceptance })
-                  : t("releases.desk.noUat")}
-                {!r.planned && " · " + t("releases.desk.attested", { count: r.attested })}
+                {[
+                  r.tests
+                    ? t("releases.desk.tests", { passed: r.passed, all: r.tests })
+                    : !r.planned && t("releases.desk.noTests"),
+                  !!r.acceptance && t("releases.desk.uat", { signed: r.signed, all: r.acceptance }),
+                  !r.planned && t("releases.desk.attested", { count: r.attested }),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
               </div>
             )}
             {r.planned ? (

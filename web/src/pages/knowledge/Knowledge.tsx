@@ -350,11 +350,7 @@ export function KnowledgeHome() {
           )}
           {h && h.open_threads.length > 0 && <OpenThreads items={h.open_threads} />}
           {h && h.campaigns.length > 0 && <Campaigns items={h.campaigns} />}
-          <RecentList
-            title={t("knowledge.main.home.recent")}
-            items={h?.recent ?? []}
-            empty={h ? t("knowledge.main.home.noRecent") : undefined}
-          />
+          {h && h.recent.length > 0 && <RecentList title={t("knowledge.main.home.recent")} items={h.recent} />}
         </div>
       </div>
       {creating && <NewSpaceDialog onClose={() => setCreating(false)} />}
@@ -406,46 +402,56 @@ function IndicatorStrip({ h }: { h: Home }) {
       aria-label={t("knowledge.main.ind.label")}
       className="grid grid-cols-2 gap-2 px-4 pb-5 md:px-7 lg:grid-cols-4"
     >
-      <Tile
-        label={t("knowledge.main.ind.overdue")}
-        value={i.review_overdue}
-        tone="danger"
-        note={
-          i.review_soon > 0 ? t("knowledge.main.ind.soon", { count: i.review_soon }) : t("knowledge.main.ind.noneSoon")
-        }
-        href={i.review_overdue + i.review_soon > 0 ? "#revisioni" : undefined}
-      />
-      <Tile
-        label={t("knowledge.main.ind.openThreads")}
-        value={i.open_threads}
-        tone="flag"
-        note={
-          i.orphan_threads > 0
-            ? t("knowledge.main.ind.orphans", { count: i.orphan_threads })
-            : t("knowledge.main.ind.sentences")
-        }
-        href={i.open_threads > 0 ? "#commenti-aperti" : undefined}
-      />
-      <Tile
-        label={t("knowledge.main.ind.campaigns")}
-        value={i.campaigns_active}
-        tone="danger"
-        note={
-          i.campaigns_overdue > 0
-            ? t("knowledge.main.ind.late", { count: i.campaigns_overdue })
-            : i.readings_missing > 0
-              ? t("knowledge.main.ind.missing", { count: i.readings_missing })
-              : t("knowledge.main.ind.running")
-        }
-        href={i.campaigns_active > 0 ? "#campagne" : undefined}
-      />
-      <Tile
-        label={t("knowledge.main.ind.mine")}
-        value={i.my_readings}
-        tone="flag"
-        note={i.my_readings > 0 ? t("knowledge.main.ind.mineWaiting") : t("knowledge.main.ind.mineNone")}
-        href={i.my_readings > 0 ? "#da-leggere" : undefined}
-      />
+      {i.review_overdue + i.review_soon > 0 && (
+        <Tile
+          label={t("knowledge.main.ind.overdue")}
+          value={i.review_overdue}
+          tone="danger"
+          note={
+            i.review_soon > 0
+              ? t("knowledge.main.ind.soon", { count: i.review_soon })
+              : t("knowledge.main.ind.noneSoon")
+          }
+          href="#revisioni"
+        />
+      )}
+      {i.open_threads > 0 && (
+        <Tile
+          label={t("knowledge.main.ind.openThreads")}
+          value={i.open_threads}
+          tone="flag"
+          note={
+            i.orphan_threads > 0
+              ? t("knowledge.main.ind.orphans", { count: i.orphan_threads })
+              : t("knowledge.main.ind.sentences")
+          }
+          href="#commenti-aperti"
+        />
+      )}
+      {i.campaigns_active > 0 && (
+        <Tile
+          label={t("knowledge.main.ind.campaigns")}
+          value={i.campaigns_active}
+          tone="danger"
+          note={
+            i.campaigns_overdue > 0
+              ? t("knowledge.main.ind.late", { count: i.campaigns_overdue })
+              : i.readings_missing > 0
+                ? t("knowledge.main.ind.missing", { count: i.readings_missing })
+                : t("knowledge.main.ind.running")
+          }
+          href="#campagne"
+        />
+      )}
+      {i.my_readings > 0 && (
+        <Tile
+          label={t("knowledge.main.ind.mine")}
+          value={i.my_readings}
+          tone="flag"
+          note={t("knowledge.main.ind.mineWaiting")}
+          href="#da-leggere"
+        />
+      )}
     </section>
   );
 }
@@ -1531,23 +1537,25 @@ export function SpacePage({ spaceKey, q, onSearch }: { spaceKey: string; q?: str
                 ))}
               </ul>
             </section>
-            <section className="flex flex-col gap-1">
-              <SectionTitle>{t("knowledge.main.space.recent")}</SectionTitle>
-              <ul className="m-0 flex list-none flex-col p-0">
-                {recent.map((p) => (
-                  <li key={p.id}>
-                    <Link
-                      to="/documents/$key"
-                      params={{ key: p.key }}
-                      className="flex items-baseline justify-between gap-2 py-1 text-fg no-underline hover:text-accent"
-                    >
-                      <span className="min-w-0 break-words">{p.title}</span>
-                      <span className="shrink-0 text-[11.5px] text-muted">{ago(p.updated_at)}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
+            {recent.length > 0 && (
+              <section className="flex flex-col gap-1">
+                <SectionTitle>{t("knowledge.main.space.recent")}</SectionTitle>
+                <ul className="m-0 flex list-none flex-col p-0">
+                  {recent.map((p) => (
+                    <li key={p.id}>
+                      <Link
+                        to="/documents/$key"
+                        params={{ key: p.key }}
+                        className="flex items-baseline justify-between gap-2 py-1 text-fg no-underline hover:text-accent"
+                      >
+                        <span className="min-w-0 break-words">{p.title}</span>
+                        <span className="shrink-0 text-[11.5px] text-muted">{ago(p.updated_at)}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
           </div>
         )}
       </div>
@@ -2234,7 +2242,7 @@ function ProjectSources({ project }: { project: string }) {
   const sources = useQuery({
     queryKey: ["testing", "sources", project],
     queryFn: () => testingApi.cycles({ project }),
-    enabled: open && tests,
+    enabled: tests,
     staleTime: 15_000,
   });
   return (
@@ -2246,7 +2254,7 @@ function ProjectSources({ project }: { project: string }) {
         <Link to="/projects/$key/dossier" params={{ key: project }}>
           {t("docplan.dossier.title")}
         </Link>
-        {tests && (
+        {!!sources.data?.items.length && (
           <button className="font-semibold text-accent" aria-expanded={open} onClick={() => setOpen(!open)}>
             {t("knowledge.source.tests")} {open ? "−" : "+"}
           </button>
@@ -2257,7 +2265,6 @@ function ProjectSources({ project }: { project: string }) {
           <p className="text-xs text-muted">{t("knowledge.source.live")}</p>
           <ErrorNote error={sources.error} />
           {sources.isPending && <Loading />}
-          {sources.data?.items.length === 0 && <p>{t("knowledge.source.empty")}</p>}
           {sources.data?.items.map((c) => (
             <div key={c.id} className="flex flex-wrap gap-2 border-t border-hair py-2">
               <Link to="/test/cycles/$id" params={{ id: c.id }}>

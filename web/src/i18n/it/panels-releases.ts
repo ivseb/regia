@@ -122,7 +122,6 @@ export default {
   "panels.rel.certificazioni": "Certificazioni firmate",
   "panels.rel.certificazioni.nota": "Dicono quali prove c'erano il giorno della firma. Non cambiano più.",
   "panels.rel.certificazioni.pianificata": "(pianificata)",
-  "panels.rel.certificazioni.vuoto": "Nessuna certificazione firmata.",
   "panels.rel.certificazioni.versioni": "Versioni",
   "panels.rel.certificazioni.quando": "Firmata",
   "panels.rel.torna": "Torna ai rilasci in corso",

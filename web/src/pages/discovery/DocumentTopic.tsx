@@ -23,6 +23,7 @@ export function DocumentTopic({ d, row, pick }: { d: Desk; row: Row; pick?: Pick
   const leads = d.view.leads.filter((l) => l.topic_id === topic.id && isOpenLead(l)).length;
   const open = leads ? tr("topics.leads", { count: leads }) : t("open.material");
   const decisions = d.view.decisions.filter((x) => x.topic_id === topic.id);
+  const ideas = ideasOf(d.view.leads, topic.id);
   return (
     <section className="ds-stack dn-part" id={"part-" + topic.id} data-testid="discovery-part">
       <div className="ds-line">
@@ -36,8 +37,12 @@ export function DocumentTopic({ d, row, pick }: { d: Desk; row: Row; pick?: Pick
           {open}
         </button>
       </div>
-      <Known d={d} topic={topic} empty={t("empty")} />
-      {ideasOf(d.view.leads, topic.id).map((l) => (
+      <Known
+        d={d}
+        topic={topic}
+        empty={d.edit && !ideas.length && !decisions.length && !needs.length ? t("empty") : ""}
+      />
+      {ideas.map((l) => (
         <p key={l.id} className="dn-text dn-idea">
           {l.title} {l.state !== "done" && <span className="ds-pill ds-warn">{t("idea")}</span>}
         </p>

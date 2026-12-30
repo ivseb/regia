@@ -32,7 +32,9 @@ test("il release manager pianifica dal change, sposta la data e registra a mano 
   // La scheda del change: nessun rilascio ancora, e «Pianifica il rilascio» con l'applicazione del change proposta.
   await page.goto(`/e/${chg.key}`);
   const blocco = page.getByTestId("change-rilasci-pianificati");
-  await expect(blocco).toContainText("Nessun rilascio pianificato o arrivato per questo change.");
+  await expect(blocco).toBeVisible();
+  await expect(blocco).not.toContainText("Nessun");
+  await expect(blocco.getByTestId("change-certification-link")).toHaveCount(0);
   await blocco.getByTestId("pianifica-dal-change").click();
   const form = page.getByTestId("form-pianifica-dal-change");
   await expect(form).toContainText(`Il change ${chg.number} è già scritto`);
@@ -87,6 +89,7 @@ test("il release manager pianifica dal change, sposta la data e registra a mano 
   await expect(page.getByTestId("riga-a-mano")).toContainText("Dichiarato a mano da Irene Fabbri");
   await page.goto(`/e/${chg.key}`);
   await expect(page.getByTestId("change-rilascio-a-mano")).toContainText("Dichiarato a mano da Irene Fabbri");
+  await expect(page.getByTestId("change-certification-link")).toBeVisible();
 
   // Nella certificazione del change.
   await page.goto(`/change/${chg.number}/certification`);

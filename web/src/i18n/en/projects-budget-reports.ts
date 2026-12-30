@@ -11,7 +11,6 @@ export default {
   "projects.overview.reason.scope_changed": "Items added or removed compared with the baseline",
 
   "projects.passo5.budget.title": "Budget and costs",
-  "projects.passo5.budget.none": "No budget and no costs yet.",
   "projects.passo5.budget.pending": "{amount} awaiting approval",
   "projects.passo5.budget.versions": "Budget versions of the project and its requests",
   "projects.passo5.budget.version": "Budget {year} · {version}",
@@ -39,7 +38,6 @@ export default {
   "projects.passo5.tol.save": "Save tolerances",
 
   "projects.passo5.report.title": "Status reports",
-  "projects.passo5.report.none": "No status report sent.",
   "projects.passo5.report.draft": "A draft is in progress.",
   "projects.passo5.report.next": "Next report due by {date}",
   "projects.passo5.report.seen": "seen by the sponsor",

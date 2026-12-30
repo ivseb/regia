@@ -79,7 +79,6 @@ export default {
   "security.checklist.late": "late since {date}",
 
   "security.findings": "Findings",
-  "security.findings.none": "No findings recorded.",
   "security.findings.intro":
     "Record several findings at once. List the requirements the finding contradicts: they stay open while the finding is open.",
   "security.findings.title": "Title",

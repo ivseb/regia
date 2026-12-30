@@ -9,7 +9,6 @@ export default {
   "settings.versioni.step.preview": "Preview",
   "settings.versioni.step.publish": "Publish with a date",
   "settings.versioni.step.transition": "Transition",
-  "settings.versioni.noDraft": "There is no draft to publish: edit it in the editor above and come back here.",
   "settings.versioni.editHint":
     "Draft {version} is ready in the editor. When you have finished editing, see what would change before publishing it.",
   "settings.versioni.toPreview": "See the preview",

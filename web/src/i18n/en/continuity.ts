@@ -173,13 +173,9 @@ export default {
   "continuity.biaSection.saveFirst": "Save your changes first",
   "continuity.biaSection.inForce": "In force",
   "continuity.biaSection.approvedLine": "Version {v} approved on {date} by {by}: MTPD {mtpd}, RTO {rto}, RPO {rpo}.",
-  "continuity.biaSection.neverApproved":
-    "Never approved: until there is an approved version, nothing is required from the applications.",
   "continuity.biaSection.versionValues": "MTPD {mtpd} · RTO {rto} · RPO {rpo}",
   "continuity.biaSection.settingsVersion": "configuration v{v}",
   "continuity.biaSection.applications": "Applications of the capability",
-  "continuity.biaSection.noApplications": "No application supports this capability.",
-
   "continuity.tests.title": "Resilience test plan",
   "continuity.tests.intro":
     "Critical functions and everything with a test in the year, month by month. Highlighted rows have no test in the year yet.",
@@ -207,6 +203,7 @@ export default {
   "continuity.test.type": "Test type",
   "continuity.test.plannedOn": "Planned on",
   "continuity.test.executedOn": "Executed on",
+  "continuity.test.whenDone": "Once the test is done, set the date: measures, outcome and findings appear below.",
   "continuity.test.measured": "Measured {label}",
   "continuity.test.required": "Required",
   "continuity.test.declared": "Declared",

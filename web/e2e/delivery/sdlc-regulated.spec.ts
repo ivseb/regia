@@ -550,7 +550,7 @@ test.describe("SDLC regolato", () => {
     await passes(admin, chg.key, "Autorizzato");
     expect((await call(admin, "GET", `/api/v1/elements/${chg.key}`)).element.state).toBe("Autorizzato");
     await page.goto(`/e/${chg.key}`);
-    await expect(page.getByTestId("change-section")).toContainText("Autorizzato");
+    await expect(page.getByTestId("change-guide")).toContainText("Autorizzazione registrata");
 
     // Nessuna riunione: nessuna richiesta di approvazione e nessun punto in una seduta nuova.
     expect((await call(admin, "GET", `/api/v1/elements/${chg.key}`)).approvals).toHaveLength(0);

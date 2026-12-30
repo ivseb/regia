@@ -170,6 +170,12 @@ function DashboardTab() {
       from: { l: r.inherent!.likelihood, i: r.inherent!.impact },
       to: { l: r.residual!.likelihood, i: r.residual!.impact },
     }));
+  // Per chi governa il rischio sapere che non c'è niente di aperto è un'informazione: sta tutta in una riga.
+  const quiet = [
+    sees.risks && d.over_threshold.length === 0 && tr("governance.risks.no_risk_open_beyond_the"),
+    sees.incidents && d.open_incidents.length === 0 && tr("governance.risks.no_open_incident"),
+    sees.providers && d.critical_providers.length === 0 && tr("governance.risks.no_critical_supplier"),
+  ].filter(Boolean);
   return (
     <>
       {d.can.report_risk && (
@@ -281,36 +287,40 @@ function DashboardTab() {
               </div>
             )}
           </section>
-          <section className="flex min-w-0 flex-col gap-3" aria-label={tr("governance.risks.risks_over_threshold")}>
-            <SectionTitle
-              aside={
-                <Link to="/risks" search={{ tab: "risks", over: true }} className="text-[12px] text-accent">
-                  {tr("governance.risks.registro")}
-                </Link>
-              }
-            >
-              {tr("governance.risks.over_attention_threshold")}
-            </SectionTitle>
-            {d.over_threshold.length > 0 && (
-              <p className="m-0 text-muted">
-                {tr("testing.qa.riskBases", {
-                  verified: d.over_threshold.filter((r) => r.residual).length,
-                  pending: d.over_threshold.filter((r) => !r.residual).length,
-                })}
-              </p>
-            )}
-            <RiskRows items={d.over_threshold} empty={tr("governance.risks.no_risk_open_beyond_the")} />
-            {d.overdue.length > 0 && (
-              <>
-                <SectionTitle>{tr("governance.risks.reviews_and_treatments_overdue")}</SectionTitle>
-                <RiskRows items={d.overdue} empty="" />
-              </>
-            )}
-          </section>
+          {(d.over_threshold.length > 0 || d.overdue.length > 0) && (
+            <section className="flex min-w-0 flex-col gap-3" aria-label={tr("governance.risks.risks_over_threshold")}>
+              {d.over_threshold.length > 0 && (
+                <>
+                  <SectionTitle
+                    aside={
+                      <Link to="/risks" search={{ tab: "risks", over: true }} className="text-[12px] text-accent">
+                        {tr("governance.risks.registro")}
+                      </Link>
+                    }
+                  >
+                    {tr("governance.risks.over_attention_threshold")}
+                  </SectionTitle>
+                  <p className="m-0 text-muted">
+                    {tr("testing.qa.riskBases", {
+                      verified: d.over_threshold.filter((r) => r.residual).length,
+                      pending: d.over_threshold.filter((r) => !r.residual).length,
+                    })}
+                  </p>
+                  <RiskRows items={d.over_threshold} />
+                </>
+              )}
+              {d.overdue.length > 0 && (
+                <>
+                  <SectionTitle>{tr("governance.risks.reviews_and_treatments_overdue")}</SectionTitle>
+                  <RiskRows items={d.overdue} />
+                </>
+              )}
+            </section>
+          )}
         </div>
       )}
       <div className="grid min-w-0 grid-cols-1 gap-8 lg:grid-cols-2">
-        {sees.incidents && (
+        {sees.incidents && (d.open_incidents.length > 0 || d.open_notifications.length > 0) && (
           <section className="flex min-w-0 flex-col gap-3" aria-label={tr("governance.risks.open_incidents")}>
             <SectionTitle
               aside={
@@ -322,10 +332,10 @@ function DashboardTab() {
               {tr("governance.risks.open_incidents_notifications_expiring")}
             </SectionTitle>
             <OpenNotifications items={d.open_notifications} />
-            <IncidentRows items={d.open_incidents} empty={tr("governance.risks.no_open_incident")} />
+            {d.open_incidents.length > 0 && <IncidentRows items={d.open_incidents} />}
           </section>
         )}
-        {sees.providers && (
+        {sees.providers && (d.critical_providers.length > 0 || d.expiring_contracts.length > 0) && (
           <section className="flex min-w-0 flex-col gap-3" aria-label={tr("governance.risks.critical_suppliers")}>
             <SectionTitle
               aside={
@@ -336,17 +346,23 @@ function DashboardTab() {
             >
               {tr("governance.risks.critical_suppliers_and_contracts_in")}
             </SectionTitle>
-            <ProviderRows items={d.critical_providers} empty={tr("governance.risks.no_critical_supplier")} />
-            <ExpiringContracts items={d.expiring_contracts} settings={d.settings} />
+            {d.critical_providers.length > 0 && <ProviderRows items={d.critical_providers} />}
+            {d.expiring_contracts.length > 0 && (
+              <ExpiringContracts items={d.expiring_contracts} settings={d.settings} />
+            )}
           </section>
         )}
       </div>
+      {quiet.length > 0 && (
+        <p className="m-0 text-[12.5px] text-muted" data-testid="rischi-niente-di-aperto">
+          {quiet.join(" ")}
+        </p>
+      )}
     </>
   );
 }
 
-function RiskRows({ items, empty }: { items: RiskItem[]; empty: string }) {
-  if (items.length === 0) return empty ? <p className="m-0 text-[12.5px] text-muted">{empty}</p> : null;
+function RiskRows({ items }: { items: RiskItem[] }) {
   return (
     <ul className="m-0 flex list-none flex-col p-0">
       {items.map((r) => (
@@ -397,7 +413,7 @@ function OpenNotifications({ items }: { items: Notification[] }) {
   );
 }
 
-function IncidentRows({ items, empty }: { items: IncidentItem[]; empty: string }) {
+function IncidentRows({ items, empty = "" }: { items: IncidentItem[]; empty?: string }) {
   if (items.length === 0) return <p className="m-0 text-[12.5px] text-muted">{empty}</p>;
   return (
     <ul className="m-0 flex list-none flex-col p-0">
@@ -441,8 +457,7 @@ function IncidentRows({ items, empty }: { items: IncidentItem[]; empty: string }
   );
 }
 
-function ProviderRows({ items, empty }: { items: Provider[]; empty: string }) {
-  if (items.length === 0) return <p className="m-0 text-[12.5px] text-muted">{empty}</p>;
+function ProviderRows({ items }: { items: Provider[] }) {
   return (
     <ul className="m-0 flex list-none flex-col p-0">
       {items.map((p) => (
@@ -480,32 +495,28 @@ function ExpiringContracts({ items, settings }: { items: Contract[]; settings: D
           contract_notice_days: settings.contract_notice_days,
         })}
       </h4>
-      {items.length === 0 ? (
-        <p className="m-0 text-[12.5px] text-muted">{tr("governance.risks.no_contract_expiring")}</p>
-      ) : (
-        <ul className="m-0 flex list-none flex-col p-0">
-          {items.map((c) => (
-            <li
-              key={c.id}
-              className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-1.5 text-[13px]"
+      <ul className="m-0 flex list-none flex-col p-0">
+        {items.map((c) => (
+          <li
+            key={c.id}
+            className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-1.5 text-[13px]"
+          >
+            <span className="font-mono text-[12px]">{c.reference}</span>
+            <Link
+              to="/e/$key"
+              params={{ key: c.provider_key }}
+              className="min-w-0 flex-1 text-fg no-underline hover:underline"
             >
-              <span className="font-mono text-[12px]">{c.reference}</span>
-              <Link
-                to="/e/$key"
-                params={{ key: c.provider_key }}
-                className="min-w-0 flex-1 text-fg no-underline hover:underline"
-              >
-                {c.provider}
-              </Link>
-              <span className={`text-[12.5px] font-semibold tabular ${c.expired ? "text-danger" : "text-flag"}`}>
-                {c.expired
-                  ? tr("governance.risks.expired_on", { date: date(c.end_date) })
-                  : tr("governance.risks.expires_on_d", { date: date(c.end_date), days_to_end: c.days_to_end ?? "" })}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+              {c.provider}
+            </Link>
+            <span className={`text-[12.5px] font-semibold tabular ${c.expired ? "text-danger" : "text-flag"}`}>
+              {c.expired
+                ? tr("governance.risks.expired_on", { date: date(c.end_date) })
+                : tr("governance.risks.expires_on_d", { date: date(c.end_date), days_to_end: c.days_to_end ?? "" })}
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

@@ -31,7 +31,7 @@ export function gateBefore(phases: Phase[], phase: Phase): Phase | null {
   );
 }
 
-/** Stato del cancello in parole, con chi decide; per chi pianifica, «Chiedi l'approvazione del cancello». */
+/** Stato del cancello in parole, con chi decide; per chi pianifica, «Chiedi l'approvazione del cancello». Niente senza cancello. */
 export function GateLine({
   phase,
   canEdit,
@@ -49,7 +49,7 @@ export function GateLine({
   // L'errore della richiesta sta prima di ogni uscita anticipata: gli hook non cambiano quando il cancello si accende.
   const [askErr, setAskErr] = useState<unknown>(null);
   const [reason, setReason] = useState("");
-  if (!phase.gate_enabled) return <span className="text-[12.5px] text-muted">{t("projects.fasi.gate.none")}</span>;
+  if (!phase.gate_enabled) return null;
   const s = phase.gate_status;
   const deciders = phase.gate_deciders ?? [];
   const first = phase.route?.entries[0];

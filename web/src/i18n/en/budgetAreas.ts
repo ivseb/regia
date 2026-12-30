@@ -80,7 +80,6 @@ export default {
   "budgetAreas.barHelp":
     "In the bar: the solid part is approved, the faded part is awaiting approval, the rest is free.",
   "budgetAreas.panel.uses": "Requests using the money of {area}",
-  "budgetAreas.panel.none": "None yet.",
   "budgetAreas.panel.uncovered": "{amount} spent without a budget to cover them.",
   "budgetAreas.panel.history": "History of the amounts",
   "budgetAreas.panel.options": "End of period and note",

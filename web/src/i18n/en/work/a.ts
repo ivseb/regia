@@ -99,9 +99,14 @@ export default {
   "work.governance.add": "Add",
   "work.governance.addItem": "Add an item",
   "work.governance.attendance": "Attendance and quorum",
+  "work.governance.invited": "Invited",
   "work.governance.quorumLine": {
     one: "voting member present: at least {required} of {voting} are needed to decide · {status}",
     other: "voting members present: at least {required} of {voting} are needed to decide · {status}",
+  },
+  "work.governance.quorumNeeded": {
+    one: "At least {count} of {voting} voting members must be present to decide.",
+    other: "At least {count} of {voting} voting members must be present to decide.",
   },
   "work.governance.quorumReached": "quorum reached",
   "work.governance.quorumNot": "quorum not reached",
@@ -114,7 +119,6 @@ export default {
   "work.governance.minutesApproved": "approved",
   "work.governance.approvedBy": "Approved by {name} on {date}. It can no longer be edited.",
   "work.governance.draftEdited": "draft edited",
-  "work.governance.minutesCanceled": "Meeting canceled: no minutes.",
   "work.governance.minutesDraftInfo":
     "The draft is generated from attendance and decisions; you complete and approve it after the meeting is held.",
   "work.governance.minutesAria": "Minutes text",

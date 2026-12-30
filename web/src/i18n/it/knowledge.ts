@@ -97,7 +97,6 @@ export default {
   "knowledge.source.passed": "Superati {n} su {total}",
   "knowledge.source.project": "Piano documentale · {key}",
   "knowledge.source.live": "Dati attuali del progetto. Restano separati dal testo e dalle firme della versione.",
-  "knowledge.source.empty": "Nessun ciclo collegato al progetto.",
 
   "knowledge.file.pdf": "Scarica PDF",
   "knowledge.file.docx": "Scarica DOCX",
@@ -174,7 +173,6 @@ export default {
   "knowledge.send.chiApprova": "chi approva i documenti controllati",
   "knowledge.main.home.reviewDue": "Revisioni periodiche in scadenza",
   "knowledge.main.home.recent": "Pagine recenti",
-  "knowledge.main.home.noRecent": "Nessuna pagina ancora.",
   "knowledge.main.ind.label": "Indicatori",
   "knowledge.main.ind.overdue": "Revisioni scadute",
   "knowledge.main.ind.soon": "{count} in scadenza entro 30 giorni",
@@ -188,7 +186,6 @@ export default {
   "knowledge.main.ind.running": "in corso",
   "knowledge.main.ind.mine": "Da leggere per te",
   "knowledge.main.ind.mineWaiting": "conferme che aspettano te",
-  "knowledge.main.ind.mineNone": "niente da confermare",
   "knowledge.main.mine.title": "Da leggere e confermare",
   "knowledge.main.mine.version": " · versione {version}",
   "knowledge.main.mine.due": " · entro il {date}",

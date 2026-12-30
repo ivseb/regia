@@ -134,7 +134,8 @@ test("la scheda mostra i commit che citano la chiave", async ({ page }) => {
     await expect(blocco.getByText(`${key} corregge il totale dell'ordine`)).toBeVisible();
     await expect(blocco.getByText("Ana Rossi", { exact: false })).toBeVisible();
     await expect(blocco.getByRole("link", { name: "Apri il commit abc1234" })).toBeVisible();
-    await expect(blocco.getByText("Non ancora rilasciato in produzione.")).toBeVisible();
+    // A lavoro aperto il mancato rilascio non è una notizia: si dice solo quando è concluso.
+    await expect(blocco.getByText("Non ancora rilasciato in produzione.")).toHaveCount(0);
 
     // Un elemento senza commit non mostra il blocco.
     const altro = await call(page.request, "POST", "/api/v1/incidents", {

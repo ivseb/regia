@@ -17,7 +17,6 @@ import { fieldsApi, type FieldView, type Money, type OptionView, type RefLabel }
 import { EntitySelect, Select, type EntityKind, type Opt } from "./select";
 import { Markdown } from "./markdown";
 import { BlockError, CorrectButton, LockNote } from "./Blocks";
-import { FieldsElsewhere, hasDataElsewhere } from "../pages/elements/FieldsElsewhere";
 
 /** Classe del quadratino di colore di un'opzione (token del tema). */
 export const COLOR_DOT: Record<string, string> = {
@@ -954,15 +953,18 @@ export function CustomFields({
   only,
   emptyNote = true,
   compact,
+  omit,
 }: {
   detail: ElementDetail;
   only?: number;
   emptyNote?: boolean;
   compact?: number;
+  /** Campi che la pagina mostra già altrove. */
+  omit?: string[];
 }) {
   const canEdit = useCanEditData(detail);
   const [allShown, setAllShown] = useState(false);
-  let fields = (detail.custom_fields ?? []).filter((f) => f.visible);
+  let fields = (detail.custom_fields ?? []).filter((f) => f.visible && !omit?.includes(f.key));
   if (only != null) fields = fields.filter((f) => !isEmpty(f.value) || f.required_now).slice(0, only);
   // compact (colonna di destra): i primi campi e quelli che la fase chiede ora; gli altri dietro «Mostra tutti».
   const total = fields.length;
@@ -977,10 +979,6 @@ export function CustomFields({
   }
   if (fields.length === 0) {
     if (!emptyNote) return null;
-    // Rischio, incidente, controllo, BIA…: i dati stanno in una scheda, il pannello lo dice e ci porta.
-    const ty = detail.element.type;
-    if (only == null && hasDataElsewhere(ty))
-      return <FieldsElsewhere type={ty} refKey={detail.element.key || detail.element.id} />;
     return <p className="m-0 text-[12.5px] text-muted">{tr("fields.none")}</p>;
   }
   const groups = groupBySection(fields);

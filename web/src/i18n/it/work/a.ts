@@ -98,9 +98,14 @@ export default {
   "work.governance.add": "Aggiungi",
   "work.governance.addItem": "Aggiungi un punto",
   "work.governance.attendance": "Presenze e quorum",
+  "work.governance.invited": "Convocati",
   "work.governance.quorumLine": {
     one: "votante presente: per decidere ne servono almeno {required} su {voting} · {status}",
     other: "votanti presenti: per decidere ne servono almeno {required} su {voting} · {status}",
+  },
+  "work.governance.quorumNeeded": {
+    one: "Per decidere serve almeno {count} votante presente su {voting}.",
+    other: "Per decidere servono almeno {count} votanti presenti su {voting}.",
   },
   "work.governance.quorumReached": "quorum raggiunto",
   "work.governance.quorumNot": "quorum non raggiunto",
@@ -113,7 +118,6 @@ export default {
   "work.governance.minutesApproved": "approvato",
   "work.governance.approvedBy": "Approvato da {name} il {date}. Non si può più modificare.",
   "work.governance.draftEdited": "bozza modificata",
-  "work.governance.minutesCanceled": "Seduta annullata: nessun verbale.",
   "work.governance.minutesDraftInfo":
     "La bozza si genera dalle presenze e dalle decisioni; si completa e si approva a seduta svolta.",
   "work.governance.minutesAria": "Testo del verbale",

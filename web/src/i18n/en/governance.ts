@@ -140,7 +140,6 @@ export default {
   "governance.compliance.no_scope_with_own_requirements_rules":
     "No scope with requirements of its own: applicability rules (for example {example}) bring the requirements to the applications.",
   "governance.compliance.no_requirement_own_of_this": "No requirements of its own for this scope.",
-  "governance.compliance.nessuna": "None.",
   "governance.compliance.no_match": "No mappings.",
   "governance.compliance.no_evidence_add": "No evidence{state}. Add it from the control's page.",
   "governance.compliance.no_valid_evidence": "no valid evidence",
@@ -278,8 +277,6 @@ export default {
   "governance.compliancesections.missing_valid_evidence": "valid evidence missing",
   "governance.compliancesections.modifica": "Edit",
   "governance.compliancesections.no_requirement_linked": "No linked requirements.",
-  "governance.compliancesections.no_regulatory_requirement_own_of_the":
-    "No regulatory requirements of its own for the application.",
   "governance.compliancesections.no_evidence": "No evidence.",
   "governance.compliancesections.nessuno": "None.",
   "governance.compliancesections.not_present_in_imported_regulations": "not present in the imported regulations",
@@ -1192,11 +1189,6 @@ export default {
   "governance.riskdetail.no_control_linked_the_controls":
     "No linked controls: controls come with the compliance catalog.",
   "governance.riskdetail.nessuna": "none",
-  "governance.riskdetail.no_application_asset_or_supplier":
-    "No application, asset, provider, project or request linked.",
-  "governance.riskdetail.no_application_linked": "No application linked.",
-  "governance.riskdetail.no_application_or_asset_linked": "No application or asset linked.",
-  "governance.riskdetail.no_corrective_action": "No corrective actions.",
   "governance.riskdetail.no": "no",
   "governance.riskdetail.not_yet_classified_the_classification":
     "Not classified yet: classification starts with the “Classify” step.",
@@ -1486,6 +1478,7 @@ export default {
   "governance.vulnerabilities.n_rows": ", {n} rows: one per package",
   "governance.vulnerabilities.no_transition_and_opened_by": "No steps: it has been open since the first detection.",
   "governance.vulnerabilities.no_risk_linked": "no linked risk",
+  "governance.vulnerabilities.no_exception": "No exceptions.",
   "governance.vulnerabilities.no_exception_requested_from":
     "No exceptions. You request them from the list, by selecting the vulnerabilities to accept.",
   "governance.vulnerabilities.no_vulnerability_with_these_filters": "No vulnerabilities match these filters.",

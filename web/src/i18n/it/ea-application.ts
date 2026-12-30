@@ -10,7 +10,6 @@ export default {
 
   "ea.application.about": "Che cosa fa",
   "ea.application.docs": "Documentazione",
-  "ea.application.noDocs": "Nessun documento collegato.",
   "ea.application.todo": "Da sistemare",
   "ea.application.edit": "Cambia",
   "ea.application.remove": "Togli",

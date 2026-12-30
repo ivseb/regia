@@ -52,6 +52,8 @@ export function BookNext({ refKey, organo }: { refKey: string; organo?: string |
             <Entry key={b.id} b={b} />
           ))}
         </ul>
+      ) : slots.length === 0 ? (
+        <NoWindow body={body.name} />
       ) : (
         <>
           <button
@@ -65,20 +67,30 @@ export function BookNext({ refKey, organo }: { refKey: string; organo?: string |
           </button>
           {!open && (
             <span className="text-[12.5px] text-muted">
-              {slots.length > 0
-                ? t("agenda.percorso.freeOnes", {
-                    dates: slots
-                      .slice(0, 3)
-                      .map((x) => slotWhen(x))
-                      .join(" · "),
-                  })
-                : t("agenda.book.noneFree")}
+              {t("agenda.percorso.freeOnes", {
+                dates: slots
+                  .slice(0, 3)
+                  .map((x) => slotWhen(x))
+                  .join(" · "),
+              })}
             </span>
           )}
         </>
       )}
-      {open && mine.length === 0 && <Book refKey={refKey} body={body} slots={slots} onDone={() => setOpen(false)} />}
+      {open && mine.length === 0 && slots.length > 0 && (
+        <Book refKey={refKey} body={body} slots={slots} onDone={() => setOpen(false)} />
+      )}
     </div>
+  );
+}
+
+/** Senza finestre libere non c'è niente da prenotare: si dice chi ne apre di nuove. */
+function NoWindow({ body }: { body: string }) {
+  const t = useT();
+  return (
+    <p className="m-0 text-[12.5px] text-muted" data-testid="nessuna-finestra">
+      {t("agenda.book.noneFree", { body })}
+    </p>
   );
 }
 
@@ -188,6 +200,7 @@ export function BringToCommittee({
                 setOpen(false);
                 setDone(true);
               }}
+              onCancel={() => setOpen(false)}
             />
           )}
         </>
@@ -201,11 +214,14 @@ export function Book({
   body,
   slots,
   onDone,
+  onCancel = onDone,
 }: {
   refKey: string;
   body: SlotsBody;
   slots: Slot[];
   onDone: () => void;
+  /** «Indietro»: chiude senza aver prenotato. */
+  onCancel?: () => void;
 }) {
   const t = useT();
   const qc = useQueryClient();
@@ -244,6 +260,15 @@ export function Book({
     e.preventDefault();
     book.mutate();
   };
+  if (slots.length === 0)
+    return (
+      <div className="flex flex-col items-start gap-2">
+        <NoWindow body={body.name} />
+        <button type="button" className="btn touch-44" onClick={onCancel}>
+          {t("agenda.indietro")}
+        </button>
+      </div>
+    );
   return (
     <form
       className="flex max-w-2xl flex-col gap-4 border-l-2 border-accent pl-3"
@@ -253,7 +278,6 @@ export function Book({
       <h4 className="m-0 text-[15px] font-semibold">{t("agenda.book.titolo", { body: body.name })}</h4>
       <fieldset className="m-0 flex flex-col border-0 p-0">
         <legend className="label pb-1">{t("agenda.book.finestra")}</legend>
-        {slots.length === 0 && <p className="m-0 text-[13px] text-muted">{t("agenda.book.noneFree")}</p>}
         {slots.map((s) => (
           <label key={s.meeting_id} className="touch-44 flex items-start gap-2 border-b border-hair py-2 md:min-h-0">
             <input
@@ -314,7 +338,7 @@ export function Book({
         <button className="btn btn-primary touch-44" disabled={book.isPending || uploading || !meeting}>
           {t("agenda.book.conferma")}
         </button>
-        <button type="button" className="btn touch-44" onClick={onDone}>
+        <button type="button" className="btn touch-44" onClick={onCancel}>
           {t("agenda.indietro")}
         </button>
       </div>

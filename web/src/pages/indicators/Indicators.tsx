@@ -54,7 +54,7 @@ export function IndicatoriPage() {
         {list.data && items.length === 0 && (
           <EmptyState
             title={t("indicators.vuoto.title")}
-            text={t("indicators.vuoto.text")}
+            text={t(canConfigure ? "indicators.vuoto.text" : "indicators.vuoto.reader")}
             action={
               canConfigure ? (
                 <button

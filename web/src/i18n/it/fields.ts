@@ -50,19 +50,4 @@ export default {
   "fields.toFill": "da compilare",
 
   // Pannello «Campi» vuoto: i dati veri stanno in una scheda.
-  "fields.elsewhere.altrove.risk":
-    "Il rischio non ha campi aggiuntivi: valutazione sulla matrice, trattamento, piano e titolare stanno nella scheda «{tab}», in «Valuta e tratta».",
-  "fields.elsewhere.altrove.incident":
-    "L'incidente non ha campi aggiuntivi: impatti, classificazione, notifiche e cronologia stanno nella scheda «{tab}».",
-  "fields.elsewhere.altrove.ict_provider":
-    "Il fornitore non ha campi aggiuntivi: dati, contratti e applicazioni servite stanno nella scheda «{tab}».",
-  "fields.elsewhere.altrove.control":
-    "Il controllo non ha campi aggiuntivi: requisiti coperti, efficacia ed evidenze stanno nella scheda «{tab}».",
-  "fields.elsewhere.altrove.evidence":
-    "L'evidenza non ha campi aggiuntivi: controlli, validità e convalida stanno nella scheda «{tab}».",
-  "fields.elsewhere.altrove.bia":
-    "La BIA non ha campi aggiuntivi: la griglia degli impatti, RTO e RPO stanno nella scheda «{tab}».",
-  "fields.elsewhere.altrove.resilience_test":
-    "La prova non ha campi aggiuntivi: scenario, esito e rilievi stanno nella scheda «{tab}».",
-  "fields.elsewhere.altrove.open": "Apri «{tab}»",
 } satisfies Source;

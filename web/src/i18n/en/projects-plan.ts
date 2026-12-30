@@ -11,7 +11,7 @@ export default {
   },
   "projects.piano.empty": "The plan is empty: add a work package to a phase.",
   "projects.piano.noPhase": "No phase",
-  "projects.piano.phaseEmpty": "No items in this phase.",
+  "projects.piano.notWritten": "The plan has not been written yet.",
   "projects.piano.noDates": "no dates",
   "projects.piano.range": "from {from} to {to}",
   "projects.piano.gate": "gate: {status}",

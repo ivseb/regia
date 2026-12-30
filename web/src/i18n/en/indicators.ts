@@ -9,6 +9,7 @@ export default {
   "indicators.intro":
     "The numbers the organisation chose to keep an eye on, recalculated every hour. Each one says how it is calculated, what the target is and how it trends. When data is missing it says so, instead of pretending all is well.",
   "indicators.vuoto.title": "No indicators",
+  "indicators.vuoto.reader": "They are set up by whoever configures the indicators: you will read them here.",
   "indicators.vuoto.text":
     "Start from the starter pack: ten indicators on requirements, releases, vulnerabilities and projects, with reasonable thresholds to adapt.",
   "indicators.addPackage": "Add the starter pack",

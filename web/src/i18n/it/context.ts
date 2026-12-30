@@ -82,7 +82,6 @@ export default {
   "context.rilascio.cve.riepilogo": "{introdotte} introdotte, {chiuse} chiuse, {invariate} invariate.",
   "context.rilascio.cve.introduced": "Introdotte",
   "context.rilascio.cve.chiuse": "Chiuse",
-  "context.rilascio.cve.nessuna": "Nessuna",
   "context.rilascio.cve.altre": "…e altre {n} non mostrate.",
   "context.rilascio.cve.correzione": "correggibile con {versione}",
   "context.rilascio.cve.no_previous":
@@ -132,13 +131,9 @@ export default {
   "context.app.ramo": "ramo {ramo}",
   "context.app.archiviato": "archiviato",
   "context.app.private": "privato",
-  "context.app.no_repo_description": "Il repository non ha una descrizione.",
   "context.app.servizi": "Servizi applicativi",
-  "context.app.no_services": "Nessun servizio applicativo collegato.",
   "context.app.ultimo_rilascio": "Ultimo rilascio",
-  "context.app.no_release": "Nessun rilascio osservato.",
   "context.app.release_value": "{servizio} {versione} in {ambiente}, {quando}",
   "context.app.produzione": "In produzione",
-  "context.app.no_production": "Nessuna versione in produzione osservata.",
   "context.app.production_value": "{servizio} {versione} in {ambiente} da {quando}",
 } satisfies Source;

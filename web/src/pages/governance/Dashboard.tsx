@@ -553,6 +553,8 @@ function BudgetPanel({ d }: { d: Dash }) {
       <span className="sr-only">{t("work.dashboard.openListSr")}</span>
     </Link>
   );
+  // Il riquadro parte dal primo budget approvato o dalla prima spesa: prima sarebbero solo zeri.
+  if (f.with_budget === 0 && f.actual_cents === 0 && f.committed_cents === 0) return null;
   return (
     <Section
       title={t("work.dashboard.budgetCosts")}
@@ -650,26 +652,28 @@ function RagPanel({ d }: { d: Dash }) {
   const r = d.rag;
   return (
     <Section title={t("work.dashboard.ragLatest")}>
-      <div className="flex flex-wrap gap-x-8 gap-y-4">
-        {(
-          [
-            ["red", r.red],
-            ["amber", r.amber],
-            ["green", r.green],
-          ] as const
-        ).map(([k, n]) => (
-          <div key={k} className="flex flex-col gap-1.5">
-            <span className="label text-muted">
-              <Rag value={k} />
-            </span>
-            <Count n={n} label={t("work.dashboard.ragLight", { color: k })} />
+      {[r.red, r.amber, r.green, r.overdue].some((n) => n.count > 0) && (
+        <div className="flex flex-wrap gap-x-8 gap-y-4">
+          {(
+            [
+              ["red", r.red],
+              ["amber", r.amber],
+              ["green", r.green],
+            ] as const
+          ).map(([k, n]) => (
+            <div key={k} className="flex flex-col gap-1.5">
+              <span className="label text-muted">
+                <Rag value={k} />
+              </span>
+              <Count n={n} label={t("work.dashboard.ragLight", { color: k })} />
+            </div>
+          ))}
+          <div className="flex flex-col gap-1.5">
+            <span className="label text-muted">{t("work.dashboard.reportsLate")}</span>
+            <Count n={r.overdue} tone="danger" label={t("work.dashboard.reportsLate")} />
           </div>
-        ))}
-        <div className="flex flex-col gap-1.5">
-          <span className="label text-muted">{t("work.dashboard.reportsLate")}</span>
-          <Count n={r.overdue} tone="danger" label={t("work.dashboard.reportsLate")} />
         </div>
-      </div>
+      )}
       {r.items.length > 0 && (
         <ul className="m-0 flex list-none flex-col p-0">
           {r.items.slice(0, 10).map((it) => (

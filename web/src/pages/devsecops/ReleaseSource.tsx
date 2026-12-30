@@ -68,11 +68,7 @@ export function Provenance({ d }: { d: ReleaseDetail }) {
           })}
         </p>
       )}
-      {!r.change && (
-        <p className="m-0 text-muted">
-          {t(r.manual ? "releases.pianificato.no_change_manually" : "releases.manage.source.no_change")}
-        </p>
-      )}
+      {!r.change && !r.manual && <p className="m-0 text-muted">{t("releases.manage.source.no_change")}</p>}
       {!r.change && d.can_set_change && <LinkChange releaseId={r.id} has={false} />}
       {d.plan && (
         <p className="m-0 text-muted">

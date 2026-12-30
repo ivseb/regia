@@ -35,11 +35,8 @@ export default {
 
   "substitutes.absences.title": "Your absences",
   "substitutes.absences.titleOther": "{name}'s absences",
-  "substitutes.absences.empty": "No substitute named.",
   "substitutes.substituting.title": "Who you substitute for",
   "substitutes.substituting.titleOther": "People {name} substitutes for",
-  "substitutes.substituting.empty": "You are not substituting for anyone right now.",
-  "substitutes.substituting.emptyOther": "{name} is not substituting for anyone right now.",
   "substitutes.row.substitute": "Substitute: {name}",
   "substitutes.row.absent": "You substitute for {name}",
   "substitutes.row.absentOther": "Substitutes for {name}",

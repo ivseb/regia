@@ -10,7 +10,7 @@ import { fmtDateTime, loc } from "../../i18n/format";
 
 // Collaborazione nel dettaglio dell'elemento (piano, passo 3): segui, allegati, commenti.
 
-function usePerms() {
+export function useCollabPerms() {
   const perms = useMe().data?.active_tenant?.permissions ?? [];
   const has = (p: string) => perms.includes("*") || perms.includes(p);
   return { canComment: has("comment.write"), canUpload: has("comment.write") || has("element.write") };
@@ -239,7 +239,7 @@ function Previews({ items }: { items: Attachment[] }) {
 export function Attachments({ refKey }: { refKey: string }) {
   const t = useT();
   const qc = useQueryClient();
-  const { canUpload } = usePerms();
+  const { canUpload } = useCollabPerms();
   const list = useQuery({ queryKey: ["attachments", refKey], queryFn: () => collab.attachments(refKey) });
   const { jobs, upload, dismiss } = useUploader(refKey, list.data?.max_bytes);
   const [drag, setDrag] = useState(false);
@@ -279,7 +279,7 @@ export function Attachments({ refKey }: { refKey: string }) {
           ))}
         </ul>
       )}
-      {list.data && items.length === 0 && (
+      {list.data && items.length === 0 && !canUpload && (
         <p className="m-0 text-[12.5px] text-muted">{t("settings.collab.noAttachment")}</p>
       )}
       <Jobs jobs={jobs} dismiss={dismiss} />
@@ -538,7 +538,7 @@ export function CommentItem({ c, members, refKey }: { c: Comment; members: Membe
 
 export function Comments({ refKey }: { refKey: string }) {
   const t = useT();
-  const { canComment } = usePerms();
+  const { canComment } = useCollabPerms();
   const list = useQuery({ queryKey: ["comments", refKey], queryFn: () => collab.comments(refKey) });
   const members = useQuery({ queryKey: ["members"], queryFn: api.members, staleTime: 300_000, enabled: canComment });
   const items = list.data?.items ?? [];
@@ -568,7 +568,7 @@ export function Comments({ refKey }: { refKey: string }) {
 export function CommentComposer({ refKey, autoFocus }: { refKey: string; autoFocus?: boolean }) {
   const t = useT();
   const qc = useQueryClient();
-  const { canComment } = usePerms();
+  const { canComment } = useCollabPerms();
   const members = useQuery({ queryKey: ["members"], queryFn: api.members, staleTime: 300_000, enabled: canComment });
   const atts = useQuery({
     queryKey: ["attachments", refKey],

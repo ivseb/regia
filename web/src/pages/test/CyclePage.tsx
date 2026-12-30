@@ -107,17 +107,19 @@ export function CyclePage({ id }: { id: string }) {
               >
                 {t("testing.cycle.items")}
               </SectionTitle>
-              <label className="flex max-w-xs flex-col gap-1">
-                <span className="label">{t("testing.cycle.filter")}</span>
-                <Select className="field" value={filter} onChange={(e) => setFilter(e.target.value)}>
-                  <option value="">{t("testing.cycles.all")}</option>
-                  {(["no_run", "not_completed", "failed", "blocked", "passed", "na"] as const).map((o) => (
-                    <option key={o} value={o}>
-                      {t(`testing.outcome.${o}`)}
-                    </option>
-                  ))}
-                </Select>
-              </label>
+              {d.items.length > 0 && (
+                <label className="flex max-w-xs flex-col gap-1">
+                  <span className="label">{t("testing.cycle.filter")}</span>
+                  <Select className="field" value={filter} onChange={(e) => setFilter(e.target.value)}>
+                    <option value="">{t("testing.cycles.all")}</option>
+                    {(["no_run", "not_completed", "failed", "blocked", "passed", "na"] as const).map((o) => (
+                      <option key={o} value={o}>
+                        {t(`testing.outcome.${o}`)}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+              )}
               {d.items.length === 0 && <p className="m-0 text-muted">{t("testing.cycle.noItems")}</p>}
               <ul className="m-0 flex list-none flex-col p-0">
                 {items.map((it) => (
@@ -223,38 +225,32 @@ function CycleFacts({ d }: { d: CycleView }) {
   const rows: [string, React.ReactNode][] = [
     [
       t("testing.case.application"),
-      d.application ? (
+      d.application && (
         <Link to="/e/$key" params={{ key: d.application.key }}>
           {d.application.title}
         </Link>
-      ) : (
-        "—"
       ),
     ],
     [t("test.kind.label"), kindName(t, d.kind)],
     [
       t("test.project.label"),
-      d.project ? (
+      d.project && (
         <Link to="/e/$key" params={{ key: d.project.key }}>
           {d.project.key} {d.project.title}
         </Link>
-      ) : (
-        "—"
       ),
     ],
-    [t("testing.cycle.version"), d.version || "—"],
-    [t("testing.cycle.environment"), d.environment ? environmentName(d.environment) : "—"],
+    [t("testing.cycle.version"), d.version],
+    [t("testing.cycle.environment"), d.environment && environmentName(d.environment)],
     [
       t("testing.cycle.change"),
-      d.change_number ? (
+      d.change_number && (
         <Link to="/change/$number/certification" params={{ number: d.change_number }}>
           {d.change_number}
         </Link>
-      ) : (
-        t("testing.cycle.noChange")
       ),
     ],
-    [t("testing.cycle.period"), d.starts_on || d.ends_on ? `${date(d.starts_on)} → ${date(d.ends_on)}` : "—"],
+    [t("testing.cycle.period"), (d.starts_on || d.ends_on) && `${date(d.starts_on)} → ${date(d.ends_on)}`],
     [
       t("testing.cycle.state"),
       d.origin === "import"
@@ -270,12 +266,14 @@ function CycleFacts({ d }: { d: CycleView }) {
       aria-label={t("testing.cycle.facts")}
     >
       <dl className="m-0 grid grid-cols-[min(9rem,39%)_minmax(0,1fr)] gap-x-3 gap-y-1 text-[13px]">
-        {rows.map(([k, v]) => (
-          <div key={k} className="contents">
-            <dt className="text-muted">{k}</dt>
-            <dd className="m-0 break-words">{v}</dd>
-          </div>
-        ))}
+        {rows
+          .filter(([, v]) => !!v)
+          .map(([k, v]) => (
+            <div key={k} className="contents">
+              <dt className="text-muted">{k}</dt>
+              <dd className="m-0 break-words">{v}</dd>
+            </div>
+          ))}
         {d.description && (
           <>
             <dt className="text-muted">{t("testing.cycle.description")}</dt>

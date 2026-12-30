@@ -167,7 +167,6 @@ export default {
     "Turning the gate off cancels the approval in progress: the approvers no longer find it among their approvals.",
   "projects.fasi.close": "Close",
   "projects.fasi.position": "{n} of {total}",
-  "projects.fasi.gate.none": "Moving on to the next phase needs no approval.",
   "projects.fasi.gate.open": "Moving on to the next phase needs an approval, not requested yet.",
   "projects.fasi.gate.pending": "Awaiting approval.",
   "projects.fasi.gate.pendingBy": "Awaiting approval: {names} decides.",

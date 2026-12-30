@@ -72,7 +72,10 @@ export default {
 
   // Impatto
   "crisis.impact.title": "Impatto su applicazioni e servizi",
-  "crisis.impact.none": "Nessuna applicazione collegata: aggiungila nella scheda «Dettagli» dell'incidente.",
+  "crisis.impact.none": "Nessuna applicazione collegata.",
+  "crisis.impact.pick": "Quale applicazione è colpita?",
+  "crisis.impact.search": "Cerca l'applicazione",
+  "crisis.impact.link": "Collega",
   "crisis.impact.critical": "funzione critica",
   "crisis.impact.release": "Ultimo rilascio",
   "crisis.impact.noRelease": "nessun rilascio registrato",
@@ -96,7 +99,6 @@ export default {
 
   // Fornitori
   "crisis.providers.title": "Fornitori coinvolti",
-  "crisis.providers.none": "Nessun fornitore ICT collegato alle applicazioni colpite.",
   "crisis.providers.cause": "causa",
   "crisis.providers.critical": "critico",
   "crisis.providers.serves": "Serve {apps}",
@@ -113,7 +115,6 @@ export default {
 
   // Bozza della notifica
   "crisis.draft.title": "Bozza della notifica",
-  "crisis.draft.noNotification": "Nessuna notifica in scadenza: la bozza si prepara dai dati classificati.",
   "crisis.draft.missingCount": { one: "Manca {count} campo obbligatorio", other: "Mancano {count} campi obbligatori" },
   "crisis.draft.complete": "I campi obbligatori ci sono tutti.",
   "crisis.draft.missing": "Manca",

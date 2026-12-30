@@ -43,7 +43,7 @@ export default {
 
   "agenda.book.titolo": "Prenota {body}",
   "agenda.book.finestra": "Finestra",
-  "agenda.book.noneFree": "Nessuna finestra libera: l'organo deve pubblicarne di nuove.",
+  "agenda.book.noneFree": "Nessuna finestra libera: ne apre di nuove chi gestisce il calendario di {body}.",
   "agenda.book.minuti": "{minutes} minuti per iniziativa",
   "agenda.book.nota": "Nota per l'organo",
   "agenda.book.noteExample": "Che cosa chiedi all'organo, per esempio il parere sull'architettura",
@@ -66,7 +66,6 @@ export default {
 
   "agenda.seduta.titolo": "Prenotazioni",
   "agenda.seduta.seats": "{booked} di {capacity} posti",
-  "agenda.seduta.nessuna": "Nessuna prenotazione per questa finestra.",
   "agenda.seduta.annullate": { one: "Prenotazione annullata: {keys}", other: "{count} prenotazioni annullate: {keys}" },
   "agenda.seduta.bookedBy": "Prenotato da {name}",
   "agenda.seduta.automatically": "Stai agendo d'ufficio al posto di {who}: serve una motivazione.",

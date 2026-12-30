@@ -94,12 +94,11 @@ const REASON_CVE = ["no_previous", "no_previous_scan", "no_current_scan"];
 const REASON_SBOM = ["no_previous", "no_previous_sbom", "no_current_sbom"];
 
 function CveRows({ title, rows, total, tone }: { title: string; rows: CveChange[]; total: number; tone: string }) {
+  if (total === 0) return null; // il conteggio, zero compreso, sta già nella riga sopra
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <span className="label">{title}</span>
-      {rows.length === 0 ? (
-        <span className="text-[13px] text-muted">{tr("context.rilascio.cve.nessuna")}</span>
-      ) : (
+      {rows.length > 0 && (
         <ul className="m-0 flex list-none flex-col p-0 text-[13px]">
           {rows.map((r) => (
             <li

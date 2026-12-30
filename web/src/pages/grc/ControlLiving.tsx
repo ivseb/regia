@@ -449,10 +449,12 @@ export function RiskControlsPanel({
   const v = q.data;
   if (q.error) return <ErrorNote error={q.error} />;
   if (!v) return <Loading className="m-0 text-muted" />;
+  // Chi può collegare un controllo ha già il campo nella pagina del rischio: qui un elenco vuoto non aggiunge niente.
+  if (v.controls.length === 0 && v.incidents.length === 0 && v.cves.length === 0) return null;
   return (
     <section className="flex flex-col gap-2" aria-label={tr("governance.controlli.risk_title")}>
-      <SectionTitle>{tr("governance.controlli.risk_title")}</SectionTitle>
-      <ul className="m-0 flex list-none flex-col p-0">
+      {v.controls.length > 0 && <SectionTitle>{tr("governance.controlli.risk_title")}</SectionTitle>}
+      <ul className="m-0 flex list-none flex-col p-0 empty:hidden">
         {v.controls.map((c) => (
           <li key={c.key} className="flex flex-col gap-0.5 border-b border-hair py-2">
             <span className="flex flex-wrap items-center justify-between gap-x-3">
@@ -491,9 +493,6 @@ export function RiskControlsPanel({
             )}
           </li>
         ))}
-        {v.controls.length === 0 && (
-          <li className="py-1.5 text-muted">{tr("governance.controlli.risk_no_controls")}</li>
-        )}
       </ul>
       {v.incidents.length > 0 && (
         <>

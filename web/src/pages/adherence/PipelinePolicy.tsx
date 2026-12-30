@@ -896,10 +896,15 @@ function ImpactPanel({
               <div className="flex flex-col gap-2 border-l-2 border-rule pl-3" data-testid="policy-impact">
                 <strong>{tr("oversight.dry")}</strong>
                 <span>
-                  {tr("oversight.affected")} · {impact.review.length} · {tr("oversight.plans")} · {impact.plans}
-                </span>
-                <span>
-                  {tr("oversight.teams")} · {impact.teams} · {tr("oversight.missingTeams")} · {impact.unowned}
+                  {[
+                    [tr("oversight.affected"), impact.review.length] as const,
+                    [tr("oversight.plans"), impact.plans] as const,
+                    [tr("oversight.teams"), impact.teams] as const,
+                    [tr("oversight.missingTeams"), impact.unowned] as const,
+                  ]
+                    .filter(([, n]) => n > 0)
+                    .map(([label, n]) => `${label} · ${n}`)
+                    .join(" · ") || tr("oversight.nothingToReview")}
                 </span>
                 <span className="text-sm text-muted">{tr("oversight.dryNote")}</span>
                 {impact.review.length > 0 && (

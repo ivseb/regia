@@ -133,11 +133,11 @@ function Scadenze({ c, editable }: { c: CampagnaPagina; editable: boolean }) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["campagne"] }),
   });
   const ordine = [...c.deadlines].sort((a, b) => a.due_on.localeCompare(b.due_on));
+  if (!editable && ordine.length === 0) return null;
   return (
     <section className="flex flex-col gap-3" aria-label={t("campaign.scad.titolo")}>
       <SectionTitle>{t("campaign.scad.titolo")}</SectionTitle>
       <p className="m-0 max-w-3xl text-[13px] text-muted">{t("campaign.scad.aiuto")}</p>
-      {ordine.length === 0 && <p className="m-0 text-[13.5px] text-muted">{t("campaign.scad.nessuna")}</p>}
       {ordine.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-2 p-0" data-testid="elenco-scadenze">
           {ordine.map((s) => (

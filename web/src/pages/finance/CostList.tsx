@@ -82,7 +82,7 @@ export function CostTable({
           {title}
         </SectionTitle>
       )}
-      {totals && head && (
+      {totals && head && items.length > 0 && (
         <dl className="ux-money m-0">
           {(
             [

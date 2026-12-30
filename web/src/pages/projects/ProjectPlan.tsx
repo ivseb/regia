@@ -184,7 +184,7 @@ function PlanView({ plan, refKey }: { plan: ProjectPlan; refKey: string }) {
       </div>
       <ErrorNote error={err} />
       {narrow ? (
-        plan.phases.length === 0 && <PhoneItems plan={plan} phaseId={null} />
+        (plan.phases.length === 0 || plan.items.length === 0) && <PhoneItems plan={plan} phaseId={null} />
       ) : (
         <Gantt
           plan={plan}
@@ -224,6 +224,12 @@ function PhoneRows({ plan }: { plan: ProjectPlan }) {
   );
 }
 
+/** Il piano senza voci: l'invito ad aggiungerne solo a chi può farlo. */
+function EmptyPlan({ canEdit }: { canEdit: boolean }) {
+  const t = useT();
+  return <p className="m-0 text-muted">{t(canEdit ? "projects.piano.empty" : "projects.piano.notWritten")}</p>;
+}
+
 /** Le voci di una fase (o senza fase) come elenco per il telefono. */
 function PhoneItems({ plan, phaseId }: { plan: ProjectPlan; phaseId: string | null }) {
   const t = useT();
@@ -235,12 +241,8 @@ function PhoneItems({ plan, phaseId }: { plan: ProjectPlan; phaseId: string | nu
     if (r.k === "phase") on = (r.phase?.id ?? null) === phaseId;
     else if (r.k === "item" && on) group.push({ it: r.it, depth: r.depth });
   }
-  if (plan.items.length === 0)
-    return phaseId === null ? <p className="m-0 text-muted">{t("projects.piano.empty")}</p> : null;
-  if (group.length === 0)
-    return phaseId === null ? null : (
-      <p className="m-0 py-1 text-[13px] text-muted">{t("projects.piano.phaseEmpty")}</p>
-    );
+  if (plan.items.length === 0) return phaseId === null ? <EmptyPlan canEdit={plan.can_edit} /> : null;
+  if (group.length === 0) return null;
   return (
     <ul className="m-0 list-none p-0">
       {group.map(({ it, depth }) => (
@@ -492,8 +494,7 @@ function Gantt({
     else setInvolving(it.id);
   }
 
-  if (items.length === 0 && plan.phases.length === 0 && !canEdit)
-    return <p className="m-0 text-muted">{t("projects.piano.empty")}</p>;
+  if (items.length === 0 && plan.phases.length === 0 && !canEdit) return <EmptyPlan canEdit={false} />;
 
   return (
     <>

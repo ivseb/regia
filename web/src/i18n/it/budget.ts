@@ -112,7 +112,7 @@ export default {
   "budget.org.path": "configurazione / organizzazione",
   "budget.org.forbidden": "Questa pagina è riservata a chi amministra l'organizzazione o la finanza.",
   "budget.org.showArchived": "Mostra le archiviate",
-  "budget.org.empty": "Nessuna unità: aggiungine una o importa un file CSV.",
+  "budget.org.empty": "L'organigramma non è ancora stato scritto.",
   "budget.org.expand": "Apri {name}",
   "budget.org.collapse": "Chiudi {name}",
   "budget.org.archived": "archiviata",

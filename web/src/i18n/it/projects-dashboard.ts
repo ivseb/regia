@@ -14,7 +14,6 @@ export default {
   "projects.cruscotto.head.money": "Speso e ordinato",
   "projects.cruscotto.head.ofBudget": "su {budget} di quota",
   "projects.cruscotto.head.risks": "Rischi aperti",
-  "projects.cruscotto.head.noRisks": "Nessun rischio collegato alla parte.",
   "projects.cruscotto.time.title": "La parte nel tempo",
   "projects.cruscotto.time.part": "Tutta la parte",
   "projects.cruscotto.time.legend": "Barra piena: avanzamento. Rombo: milestone. Riga verticale: oggi.",
@@ -30,8 +29,6 @@ export default {
   "projects.cruscotto.acc.person": "Persona",
   "projects.cruscotto.acc.hours": "Ore",
   "projects.cruscotto.risk.title": "Rischi della parte",
-  "projects.cruscotto.risk.none":
-    "Nessun rischio collegato. Quelli che colleghi qui li vede anche chi coordina, nella panoramica del progetto.",
   "projects.cruscotto.change.hint":
     "La parte è nella baseline del progetto: se servono più tempo o più budget di quanto approvato, chiedi una variazione. La decide chi approva il progetto.",
   "projects.cruscotto.change.go": "Chiedi una variazione sul piano del progetto",

@@ -1066,7 +1066,13 @@ function ExceptionsRegistry({ canAct }: { canAct: boolean }) {
       <ErrorNote error={q.error || revoke.error || stepDone.error} />
       {registry.controls(q.data?.page.total, q.isFetching)}
       {q.data && items.length === 0 && (
-        <p className="m-0 text-muted">{tr("governance.vulnerabilities.no_exception_requested_from")}</p>
+        <p className="m-0 text-muted">
+          {tr(
+            canAct
+              ? "governance.vulnerabilities.no_exception_requested_from"
+              : "governance.vulnerabilities.no_exception",
+          )}
+        </p>
       )}
       <ul className="m-0 flex list-none flex-col p-0">
         {items.map((e) => (
@@ -1629,7 +1635,7 @@ export function VulnerabilitiesPage() {
               {canRead ? tr("vulnerabilities.schede.decisions_explain") : tr("reads.vulns.exceptions.team")}
             </p>
             <ExceptionsRegistry canAct={!!d?.can_act} />
-            {canRead && <StatementsRegistry />}
+            {canRead && <StatementsRegistry canAct={!!d?.can_act} />}
           </div>
         )}
         {view === "fixes" && (

@@ -33,7 +33,9 @@ export function Platforms({ onRisks }: { onRisks: (platform: string) => void }) 
       />
       <ErrorNote error={q.error} />
       {q.isPending && <Loading rows={3} />}
-      {d && d.items.length === 0 && <p className="m-0 text-[16px]">{t("reach.pf.none")}</p>}
+      {d && d.items.length === 0 && (
+        <p className="m-0 text-[16px]">{t(d.can_manage ? "reach.pf.none" : "reach.pf.noneYet")}</p>
+      )}
       <ul className="m-0 list-none p-0">
         {d?.items.map((p) => (
           <li

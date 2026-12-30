@@ -68,7 +68,6 @@ export default {
   "gate.reason.others": "Dicono no anche: {names}.",
   "gate.reason.warns": "Avvisano soltanto: {names}.",
   "gate.reason.asked": "Chiesto da {who}, {when}",
-  "gate.decisioni.nessuna": "La pipeline non ha ancora chiesto il gate.",
   "gate.decisioni.goToPanel": "Decisioni del gate: blocchi aperti e storico",
   "gate.decisioni.tutte": "Tutte le decisioni del gate",
   "gate.decisioni.nota.arrived":

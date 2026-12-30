@@ -500,7 +500,11 @@ function Steps({ it, tested }: { it: SonarIntegration; tested: SonarTestResult |
   const t = useT();
   const steps: { done: boolean; label: string; to?: SonarTab; hint: string }[] = [
     { done: it.has_token, label: t("sonar.step.creds"), hint: t("sonar.step.credsHint") },
-    { done: !!tested?.ok, label: t("sonar.step.tested"), hint: t("sonar.step.testedHint") },
+    {
+      done: tested ? tested.ok : it.projects.total > 0,
+      label: t("sonar.step.tested"),
+      hint: t("sonar.step.testedHint"),
+    },
     {
       done: it.projects.total > 0,
       label: t("sonar.step.found"),
@@ -521,6 +525,7 @@ function Steps({ it, tested }: { it: SonarIntegration; tested: SonarTestResult |
     },
   ];
   const next = steps.findIndex((s) => !s.done);
+  if (next < 0) return null;
   return (
     <ol className="m-0 flex list-none flex-col gap-1 p-0" aria-label={t("sonar.progress")}>
       {steps.map((s, i) => (

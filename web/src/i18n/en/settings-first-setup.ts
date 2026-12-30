@@ -194,13 +194,10 @@ export default {
   "settings.avvio.applicato.intro":
     "Everything that came from a template or from the starting package, and its state now. A modified process can be put back to its original: you first see what changes.",
   "settings.avvio.applicato.modelli": "Templates applied",
-  "settings.avvio.applicato.noModel": "No template applied.",
   "settings.avvio.applicato.il": "applied on {date} by {by}",
   "settings.avvio.applicato.processes": "Starting processes",
   "settings.avvio.applicato.catalogs_it": "Regulatory catalogs",
-  "settings.avvio.applicato.noCatalogFound": "No starting catalog loaded.",
   "settings.avvio.applicato.organi": "Governance bodies brought by templates",
-  "settings.avvio.applicato.noBody": "None.",
   "settings.avvio.versione": "version {n}",
   "settings.avvio.processo.original": "As at the start",
   "settings.avvio.processo.modified": "Modified",

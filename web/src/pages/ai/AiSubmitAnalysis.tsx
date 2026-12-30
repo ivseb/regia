@@ -2,7 +2,7 @@ import { AiMark } from "../../components/AiMark";
 // Analisi all'invio della richiesta nella scheda Analisi (internal/ai/submit.go): la categoria di
 // rischio proposta, da accettare (il valore entra nel campo «categoria_rischio») o scartare, e il
 // rimando alle applicazioni proposte all'invio, che stanno fra gli impatti proposti. Compare solo a
-// chi fa l'analisi della richiesta (can_edit) e solo se l'analisi c'è stata; il richiedente del
+// chi fa l'analisi della richiesta (can_edit), mentre gira o se lascia qualcosa da decidere; il richiedente del
 // portale non la vede.
 import { useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -51,6 +51,12 @@ export function AiSubmitAnalysis({
   });
   const a = q.data?.analysis;
   if (!canEdit || !a) return null;
+  // Finita l'analisi il riquadro serve solo se c'è una proposta da decidere o qualcosa è andato storto.
+  const failed =
+    (!a.risk && !["ok", "no_field", "already_set"].includes(a.risk_outcome ?? "")) ||
+    !["ok", "off"].includes(a.impacts_outcome ?? "");
+  const pending = a.risk?.status === "proposed" || (a.impacts_outcome === "ok" && a.open > 0);
+  if (a.state !== "running" && !failed && !pending && !decide.isSuccess) return null;
   return (
     <section
       className="flex flex-col gap-2 border border-hair p-3"
@@ -81,15 +87,8 @@ function Risk({ a, busy, onDecide }: { a: AIIntake; busy: boolean; onDecide: (ac
   const r = a.risk;
   if (!r) {
     const out = a.risk_outcome ?? "";
-    const text =
-      out === "ok"
-        ? t("ai.intake.riskNone")
-        : out === "no_field"
-          ? t("ai.intake.riskNoField")
-          : out === "already_set"
-            ? t("ai.intake.riskSet")
-            : t("ai.intake.riskError", { reason: reasonOf(t, out) });
-    return <p className="m-0 text-[13px] text-muted">{text}</p>;
+    if (["ok", "no_field", "already_set"].includes(out)) return null;
+    return <p className="m-0 text-[13px] text-muted">{t("ai.intake.riskError", { reason: reasonOf(t, out) })}</p>;
   }
   return (
     <div className="flex flex-col gap-1" data-testid="categoria-rischio-invio">
@@ -136,11 +135,10 @@ function Risk({ a, busy, onDecide }: { a: AIIntake; busy: boolean; onDecide: (ac
 function Impacts({ a }: { a: AIIntake }) {
   const t = useT();
   const out = a.impacts_outcome ?? "";
-  if (out === "off") return <p className="m-0 text-[13px] text-muted">{t("ai.intake.impactsOff")}</p>;
+  if (out === "off") return null;
   if (out !== "ok")
     return <p className="m-0 text-[13px] text-muted">{t("ai.intake.impactsError", { reason: reasonOf(t, out) })}</p>;
-  if (a.impacts === 0) return <p className="m-0 text-[13px] text-muted">{t("ai.intake.impactsNone")}</p>;
-  if (a.open === 0) return <p className="m-0 text-[13px] text-muted">{t("ai.intake.impactsDecided")}</p>;
+  if (a.open === 0) return null;
   return (
     <p className="m-0 text-[13px]">
       {t("ai.intake.impacts", { count: a.open })}{" "}

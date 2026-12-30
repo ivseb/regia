@@ -13,6 +13,7 @@ import { Fragment, Suspense, lazy, useEffect, useMemo, useRef, useState, type Re
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { reviewsApi } from "../../api/reviewsApi";
+import { changeApi } from "../../api/changeApi";
 import { api, collab, type ElementDetail } from "../../api";
 import { aiApi } from "../../api/aiApi";
 import { fieldsApi, type AddLinkType, type LinkedElement } from "../../api/fieldsApi";
@@ -26,7 +27,6 @@ import {
   useReadOnlyReason,
   useSaveField,
 } from "../../components/fields";
-import { hasDataElsewhere } from "./FieldsElsewhere";
 import { WhatIsAsked, withoutAsk } from "../demand/WhatIsAsked";
 import { RequestQuestions } from "../demand/RequestQuestions";
 import { RequestSide } from "../demand/RequestSide";
@@ -49,7 +49,14 @@ import {
 } from "../../components/ui";
 import { CatalogId } from "../ea/catalogId";
 import { ImpactFacts, TechnicalAnalysis } from "../demand/Analysis";
-import { Attachments, CommentComposer, CommentItem, FollowButton, useScrollToHash } from "../collab/Collaboration";
+import {
+  Attachments,
+  CommentComposer,
+  CommentItem,
+  FollowButton,
+  useCollabPerms,
+  useScrollToHash,
+} from "../collab/Collaboration";
 import { Approvals, DemandFacts, awaitsMyDecision, describe, fieldNamesOf, useRefreshElement } from "./ElementSections";
 import { groupOf, group_by } from "./tabGroups";
 import { Transitions, backLine, goesToOther } from "./Transitions";
@@ -79,10 +86,11 @@ import { RequestFinance } from "../finance/RequestFinance";
 import { useNarrow } from "../../components/timeline";
 import { WorkSidebar } from "../work/WorkSections";
 import { ElementSharing } from "./ElementSharing";
+import { useEmptyProjectTabs } from "./emptyProjectTabs";
 import { FollowersList, LabelsSide, WorkActionPanel, useWorkActions, type WorkAction } from "../work/ManageableWork";
 import { roleKeys, rolesApi } from "../../api/rolesApi";
 import { Benefits } from "../demand/Benefits";
-import { CriteriaInView, RecordHours } from "../work/DeveloperWork";
+import { CRITERIA_FIELD, CriteriaInView, RecordHours } from "../work/DeveloperWork";
 // Persone e ruoli con l'editor dei ruoli e il Responsabile.
 import { PeopleRoles } from "./PeopleRoles";
 // Sintesi di scheda: richiesta «decisione prima» e applicazione 360.
@@ -220,7 +228,8 @@ function tabsFor(
   testingOn = false,
   only?: TabKey,
   bookings = 0,
-  noReviews = false,
+  // Schede che senza contenuto e senza azioni non compaiono, salvo che le chieda il link.
+  empty: Partial<Record<TabKey, boolean>> = {},
 ): Tab[] {
   const ty = d.element.type;
   const tabs: Tab[] = [];
@@ -290,11 +299,11 @@ function tabsFor(
   if (ty === "business_request")
     tabs.push({ key: "analysis", label: led ? t("work.elementpage.tabAreas") : t("work.elementpage.tabAnalysis") });
   // Senza valutazioni sulla richiesta (le fa il progetto) la scheda sarebbe vuota: non c'è, salvo che sia chiesta dal link.
-  const reviewsHere = !(req && noReviews && only !== "assessments");
+  const reviewsHere = !empty.assessments || only === "assessments";
   if ((ty === "business_request" && reviewsHere) || ty === "impact")
     tabs.push({ key: "assessments", label: t("work.elementpage.tabReviews") });
   // Valutazioni sul progetto e sul work package (docs/development/project-assessments.md).
-  if (ty === "project" || ty === "work_package")
+  if ((ty === "project" || ty === "work_package") && reviewsHere)
     tabs.push({ key: "assessments", label: t("work.elementpage.tabReviews") });
   if ((ty === "business_request" && reviewsHere && show("requirements", "assessment", true)) || ty === "impact")
     tabs.push({ key: "requirements", label: t("work.elementpage.tabRequirements") });
@@ -308,20 +317,42 @@ function tabsFor(
       { key: "milestone", label: t("projects.tab.milestones") },
     );
   // Lo status report passa sul progetto (projects.md, passo 5): la scheda «Stato» c'è anche lì.
-  if (ty === "business_request" || ty === "project")
+  if (ty === "business_request" || (ty === "project" && (!empty.status || only === "status")))
     tabs.push({ key: "status", label: t("work.elementpage.tabStatus") });
   if (ty === "logical_asset") tabs.push({ key: "production", label: t("work.elementpage.tabProduction") });
   // Il gate sta dove si lavora: sull'applicazione, sulla richiesta e sul change (il release manager porta avanti il change).
-  if (ty === "change" || (ty === "business_request" && show("gate", "approved", true)))
+  // Sul change compare con la prima versione collegata: prima non c'è niente da valutare.
+  if (
+    (ty === "change" && (!empty.gate || only === "gate")) ||
+    (ty === "business_request" && show("gate", "approved", true))
+  )
     tabs.push({ key: "gate", label: t("work.elementpage.tabGate") });
   // Le prenotazioni agli organi si vedono dove sta il passo: nelle approvazioni, anche se non c'è un'approvazione.
   if (ty === "business_request" || d.approvals.length > 0 || (AGENDA_TYPES.includes(ty) && bookings > 0))
     tabs.push({ key: "approvals", label: t("work.elementpage.tabApprovals"), count: d.approvals.length });
   if (ty === "project") tabs.push({ key: "documents", label: t("projects.documenti.tab") });
-  if (ty === "project" && testingOn) tabs.push({ key: "traceability", label: t("traceability.tab") });
-  tabs.push({ key: "attachments", label: t("work.elementpage.tabAttachments") });
+  if (ty === "project" && testingOn && (!empty.traceability || only === "traceability"))
+    tabs.push({ key: "traceability", label: t("traceability.tab") });
+  if (!empty.attachments || only === "attachments")
+    tabs.push({ key: "attachments", label: t("work.elementpage.tabAttachments") });
   return tabs;
 }
+
+/** I tipi con i dati in una scheda propria: è quella che si apre per prima. */
+const DETAILS_FIRST = [
+  "risk",
+  "incident",
+  "ict_provider",
+  "control",
+  "evidence",
+  "bia",
+  "resilience_test",
+  "test_case",
+  "logical_asset",
+  "capability",
+  "change",
+  "security_test",
+];
 
 /**
  * Tab con cui si apre il dettaglio quando il link non ne indica una: la decisione in attesa per chi
@@ -333,18 +364,8 @@ function defaultTab(d: ElementDetail, tabs: Tab[], memberId?: string): TabKey {
   const has = (k: TabKey) => tabs.some((t) => t.key === k);
   if (window.location.hash === "#commenti") return "activity";
   if (awaitsMyDecision(d) && has("approvals")) return "approvals";
-  // Incidente, controllo, BIA, prova… e i tipi il cui pannello «Campi» rimanda a «Dettagli» (rischio, fornitore, evidenza):
-  // la sostanza sta lì, non nei commenti.
-  if (
-    (hasDataElsewhere(d.element.type) ||
-      d.element.type === "test_case" ||
-      d.element.type === "logical_asset" ||
-      d.element.type === "capability" ||
-      d.element.type === "change" ||
-      d.element.type === "security_test") &&
-    has("details")
-  )
-    return "details";
+  // Rischio, incidente, controllo, BIA, prova…: la sostanza sta in «Dettagli», non nei commenti.
+  if (DETAILS_FIRST.includes(d.element.type) && has("details")) return "details";
   // Chi ha chiesto segue l'andamento con gli status report; finché la richiesta non è partita non ce ne sono, e serve rileggerla.
   const mine = new Set(d.stakeholders.filter((s) => memberId && s.member_id === memberId).map((s) => s.role));
   if (
@@ -396,20 +417,40 @@ export function ElementPage({
   const tab: TabKey | undefined =
     tabParam === "agenda" ? "approvals" : tabParam === "details" && d?.application ? "summary" : tabParam;
   const nBookings = useBookingCount(refKey);
-  // Sulla richiesta le valutazioni ci sono solo se l'organizzazione ha tipi con quell'ambito: altrimenti la scheda è vuota.
+  // Le valutazioni ci sono solo se l'organizzazione ha tipi con quell'ambito: altrimenti la scheda è vuota.
   const isRequest = d?.element.type === "business_request";
   const reviewsOn = useQuery({
     queryKey: ["reviews", "element", refKey],
     queryFn: () => reviewsApi.forElement(refKey),
-    enabled: isRequest,
+    enabled: isRequest || d?.element.type === "project" || d?.element.type === "work_package",
     retry: false,
   });
   // Lo stesso se è il progetto a portare avanti la richiesta e sulla richiesta non ne è stata aperta nessuna.
   const noReviews =
-    isRequest &&
     !!reviewsOn.data &&
     reviewsOn.data.items.length === 0 &&
-    (reviewsOn.data.types.length === 0 || !!d?.project_led);
+    (reviewsOn.data.types.length === 0 || (isRequest && !!d?.project_led));
+  const change = useQuery({
+    queryKey: ["change", refKey],
+    queryFn: () => changeApi.view(refKey),
+    enabled: d?.element.type === "change",
+    retry: false,
+  });
+  // Chi può caricare trova sempre la scheda «Allegati»; agli altri serve solo se c'è qualcosa da aprire.
+  const { canUpload } = useCollabPerms();
+  const attached = useQuery({
+    queryKey: ["attachments", refKey],
+    queryFn: () => collab.attachments(refKey),
+    enabled: !!me.data && !canUpload,
+  });
+  const isProject = d?.element.type === "project";
+  const empty = {
+    ...useEmptyProjectTabs(refKey, isProject, moduleOn(me.data, "testing")),
+    assessments: noReviews,
+    // Il gate valuta anche una versione solo pianificata: sta nel perimetro del change prima di arrivare.
+    gate: !change.data?.releases.length && !change.data?.scope?.targets.some((x) => !!x.version),
+    attachments: attached.data?.items.length === 0,
+  };
   const [briefPref, setBriefPref] = useBriefPref(me.data?.active_tenant?.permissions ?? []);
   // «Vista breve» scelta qui: vale anche quando una decisione aspetta la persona.
   const [askedBrief, setAskedBrief] = useState(false);
@@ -433,7 +474,7 @@ export function ElementPage({
   if (d.element.key && ELEMENT_KEY.test(refKey) && refKey.toUpperCase() !== d.element.key) {
     return <Navigate to={path} params={{ key: d.element.key }} search={{ tab: tab }} replace />;
   }
-  const tabs = tabsFor(t, d, tn, moduleOn(me.data, "testing"), tab, nBookings, noReviews).filter(({ key }) => {
+  const tabs = tabsFor(t, d, tn, moduleOn(me.data, "testing"), tab, nBookings, empty).filter(({ key }) => {
     if (key === "documents") return moduleOn(me.data, "knowledge");
     if (key === "status" || key === "assessments") return moduleOn(me.data, "demand") || moduleOn(me.data, "projects");
     if (key === "production" || key === "gate") return moduleOn(me.data, "devsecops");
@@ -708,6 +749,9 @@ function Header({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!!c]);
   const hasStages = (detail.phases ?? []).length > 0;
+  const stageNamed =
+    !["project", "business_request", "impact"].includes(el.type) &&
+    mainPath(detail.phases).some((p) => p.name === el.state);
   const obbligo = detail.demand?.is_mandatory ? (
     <span className="pillola pillola-flag self-start font-semibold">
       {detail.demand.regulatory_deadline
@@ -838,7 +882,8 @@ function Header({
           )}
           <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted">
             {obbligo}
-            <span>
+            {/* Da tablet in su la barra scrive già il nome della fase; sul telefono scrive solo a che punto si è. */}
+            <span className={stageNamed ? "md:hidden" : undefined}>
               {el.type === "project" ? t("projects.head.state") : t("work.elementpage.currentStage")}{" "}
               <StageChip states={detail.phases} current={el.state} bare />
             </span>
@@ -1132,17 +1177,7 @@ function MoreMenu({
 // ---------------------------------------------------------------------
 // Descrizione
 
-function Description({
-  detail,
-  clamp = false,
-  title,
-  empty,
-}: {
-  detail: ElementDetail;
-  clamp?: boolean;
-  title?: string;
-  empty?: string;
-}) {
+function Description({ detail, clamp = false, title }: { detail: ElementDetail; clamp?: boolean; title?: string }) {
   const t = useT();
   const heading = title ?? t("work.elementpage.description");
   const [expanded, setExpanded] = useState(false);
@@ -1153,22 +1188,15 @@ function Description({
   const body = detail.element.body_text;
   // Lunga: più di un paio di capoversi o di qualche riga di testo; sotto resta intera.
   const lunga = !!body && (body.length > 360 || body.split("\n").filter((r) => r.trim()).length > 5);
+  const write = () => {
+    setDraft(body);
+    save.reset();
+    setEditing(true);
+  };
+  if (!body && !canEdit) return null;
   return (
     <section id="descrizione-scheda" className="flex scroll-mt-24 flex-col gap-2" aria-label={heading}>
-      <SectionTitle
-        aside={
-          <EditLink
-            on={canEdit && !editing}
-            onClick={() => {
-              setDraft(body);
-              save.reset();
-              setEditing(true);
-            }}
-          />
-        }
-      >
-        {heading}
-      </SectionTitle>
+      <SectionTitle aside={<EditLink on={canEdit && !editing && !!body} onClick={write} />}>{heading}</SectionTitle>
       {editing ? (
         <form
           className="flex flex-col gap-2"
@@ -1220,7 +1248,9 @@ function Description({
           )}
         </div>
       ) : (
-        <p className="m-0 text-muted">{empty ?? t("work.elementpage.noDescription")}</p>
+        <button type="button" className="btn touch-44 self-start" onClick={write}>
+          {t("work.elementpage.writeDescription")}
+        </button>
       )}
     </section>
   );
@@ -1428,9 +1458,7 @@ function TabBody({ detail, tab, onTab }: { detail: ElementDetail; tab: TabKey; o
           <ApplicationCard
             detail={detail}
             onTab={onTab}
-            about={
-              <Description detail={detail} title={t("ea.application.about")} empty={t("ea.landscape.noSummary")} />
-            }
+            about={<Description detail={detail} title={t("ea.application.about")} />}
           />
         </Suspense>
       );
@@ -1918,7 +1946,9 @@ function Sidebar({
   const t = useT();
   const el = detail.element;
   const key = el.key || el.id;
-  const shown = (detail.custom_fields ?? []).filter((f) => f.visible).length;
+  // I criteri di accettazione della story stanno al centro (CriteriaInView): qui non si ripetono.
+  const elsewhere = el.type === "story" ? [CRITERIA_FIELD] : [];
+  const shown = (detail.custom_fields ?? []).filter((f) => f.visible && !elsewhere.includes(f.key)).length;
   const workTypes = useWorkTypes();
   useFieldRemedy();
   // Stessa chiave di PeopleRoles: la richiesta è una sola; serve solo il conteggio nel titolo.
@@ -1954,13 +1984,13 @@ function Sidebar({
           </Suspense>
         </SideSection>
       ) : (
-        (shown > 0 || hasDataElsewhere(el.type)) && (
+        shown > 0 && (
           <SideSection
             title={t("work.elementpage.fields")}
             open={!narrow || el.type !== "project"}
             aside={<span className="font-mono text-[11.5px] text-muted tabular">{shown || ""}</span>}
           >
-            <CustomFields detail={detail} compact={8} />
+            <CustomFields detail={detail} compact={8} omit={elsewhere} />
           </SideSection>
         )
       )}
@@ -2022,7 +2052,7 @@ function Sidebar({
       />
       {/* Codice: i commit che citano la chiave dell'elemento (compare solo se ce ne sono). */}
       <Suspense fallback={null}>
-        <CodeSection refKey={key} open={false} />
+        <CodeSection refKey={key} open={false} done={el.state_category === "done"} />
       </Suspense>
       {/* Work management: epic dei team e avanzamento, assegnatario, sprint, ore (WorkSections.tsx). */}
       {moduleOn(access, "work") && <WorkSidebar detail={detail} narrow={narrow} part={workFirst ? "ore" : undefined} />}

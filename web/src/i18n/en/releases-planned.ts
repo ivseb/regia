@@ -10,7 +10,6 @@ export default {
     "Recorded by hand in {ambiente}, released on {data}: it did not come from a pipeline.",
   "releases.pianificato.no_change":
     "The change or request is missing: without it the gate does not know which change the release belongs to, and the certification cannot be generated.",
-  "releases.pianificato.no_change_manually": "No change given.",
 
   "releases.pianificato.passo.titolo": "Next step",
   "releases.pianificato.passo.change":

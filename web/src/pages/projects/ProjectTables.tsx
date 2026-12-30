@@ -124,7 +124,7 @@ function AddWorkPackage({ refKey }: { refKey: string }) {
   );
 }
 
-/** In testa alla scheda: come un work package diventa lavoro. */
+/** In testa alla scheda, finché ci sono parti da accettare: come un work package diventa lavoro. */
 function WorkPackagesHow() {
   const t = useT();
   return (
@@ -161,7 +161,7 @@ export function WorkPackagesTab({ refKey }: { refKey: string }) {
   const modeOf = (i: PlanItem) => (i.delivery_mode ? t(`projects.common.mode.${i.delivery_mode}`) : none);
   return (
     <div className="flex flex-col gap-4">
-      <WorkPackagesHow />
+      {all.some((i) => i.state_category === "todo") && <WorkPackagesHow />}
       <PartsSummary refKey={refKey} />
       <UnlockedBudget refKey={refKey} />
       <div className="flex max-w-xs flex-col gap-1">
@@ -280,7 +280,7 @@ export function MilestonesTab({ refKey }: { refKey: string }) {
   if (!q.data) return <Loading className="m-0 text-muted" />;
   const items = q.data.items.filter((i) => i.kind === "milestone");
   if (items.length === 0)
-    return (
+    return q.data.can_edit ? (
       <EmptyState
         title={t("projects.tables.msEmptyTitle")}
         text={t("projects.tables.msEmptyText")}
@@ -296,6 +296,8 @@ export function MilestonesTab({ refKey }: { refKey: string }) {
           </Link>
         }
       />
+    ) : (
+      <p className="m-0 text-muted">{t("projects.tables.msEmptyTitle")}</p>
     );
   const phase = new Map(q.data.phases.map((p) => [p.id, p.name]));
   const none = t("projects.common.none");

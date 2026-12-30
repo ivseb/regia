@@ -26,137 +26,142 @@ export function SetupApplied() {
     <div className="flex flex-col gap-6">
       <p className="m-0 max-w-3xl text-muted">{t("settings.avvio.applicato.intro")}</p>
 
-      <section className="flex flex-col" aria-label={t("settings.avvio.applicato.modelli")}>
-        <SectionTitle>{t("settings.avvio.applicato.modelli")}</SectionTitle>
-        {a.models.length === 0 && <p className="m-0 text-muted">{t("settings.avvio.applicato.noModel")}</p>}
-        {a.models.map((m) => (
-          <div key={m.key} className="border-b border-hair py-2">
-            <span className="font-semibold">{t(modelKey(m.key, "nome"))}</span>
-            <span className="text-muted">
-              {" "}
-              —{" "}
-              {m.applied_by
-                ? t("settings.avvio.applicato.il", { date: date(m.applied_at), by: m.applied_by })
-                : t("settings.avvio.applicato.theSystem", { date: date(m.applied_at) })}
-            </span>
-          </div>
-        ))}
-      </section>
+      {a.models.length > 0 && (
+        <section className="flex flex-col" aria-label={t("settings.avvio.applicato.modelli")}>
+          <SectionTitle>{t("settings.avvio.applicato.modelli")}</SectionTitle>
+          {a.models.map((m) => (
+            <div key={m.key} className="border-b border-hair py-2">
+              <span className="font-semibold">{t(modelKey(m.key, "nome"))}</span>
+              <span className="text-muted">
+                {" "}
+                —{" "}
+                {m.applied_by
+                  ? t("settings.avvio.applicato.il", { date: date(m.applied_at), by: m.applied_by })
+                  : t("settings.avvio.applicato.theSystem", { date: date(m.applied_at) })}
+              </span>
+            </div>
+          ))}
+        </section>
+      )}
 
-      <section className="flex flex-col" aria-label={t("settings.avvio.applicato.processes")}>
-        <SectionTitle>{t("settings.avvio.applicato.processes")}</SectionTitle>
-        {a.processes.map((p) => (
-          <div
-            key={p.key}
-            className="flex flex-col gap-2 border-b border-hair py-2.5"
-            data-testid={`processo-${p.key}`}
-            data-state={p.state}
-          >
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="min-w-0 flex-1 basis-56">
-                <span className="font-semibold">{p.name}</span>
-                <span className="text-[12.5px] text-muted">
-                  {" "}
-                  · {p.type_name} · {t("settings.avvio.versione", { n: p.version })}
-                </span>
-                {p.model && (MODEL_KEYS as string[]).includes(p.model) && (
+      {a.processes.length > 0 && (
+        <section className="flex flex-col" aria-label={t("settings.avvio.applicato.processes")}>
+          <SectionTitle>{t("settings.avvio.applicato.processes")}</SectionTitle>
+          {a.processes.map((p) => (
+            <div
+              key={p.key}
+              className="flex flex-col gap-2 border-b border-hair py-2.5"
+              data-testid={`processo-${p.key}`}
+              data-state={p.state}
+            >
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="min-w-0 flex-1 basis-56">
+                  <span className="font-semibold">{p.name}</span>
                   <span className="text-[12.5px] text-muted">
                     {" "}
-                    · {t("settings.avvio.carriedBy", { name: t(modelKey(p.model, "nome")) })}
+                    · {p.type_name} · {t("settings.avvio.versione", { n: p.version })}
+                  </span>
+                  {p.model && (MODEL_KEYS as string[]).includes(p.model) && (
+                    <span className="text-[12.5px] text-muted">
+                      {" "}
+                      · {t("settings.avvio.carriedBy", { name: t(modelKey(p.model, "nome")) })}
+                    </span>
+                  )}
+                </span>
+                <span
+                  className={`font-mono text-[11.5px] ${p.state === "modified" ? "font-semibold text-danger" : "text-muted"}`}
+                >
+                  {t(`settings.avvio.processo.${p.state}` as Key)}
+                </span>
+                {p.restored_at && (
+                  <span className="text-[12px] text-muted">
+                    {t("settings.avvio.restoredOn", { date: date(p.restored_at) })}
+                  </span>
+                )}
+                {p.state === "modified" && restoring !== p.key && (
+                  <button
+                    className="btn"
+                    onClick={() => setRestoring(p.key)}
+                    aria-label={t("settings.avvio.restorePackage", { name: p.name })}
+                  >
+                    {t("settings.avvio.ripristina")}
+                  </button>
+                )}
+              </div>
+              {restoring === p.key && (
+                <RestorePanel
+                  p={p}
+                  onClose={() => setRestoring(null)}
+                  onDone={(data) => qc.setQueryData(["avvio", "applicato"], data)}
+                />
+              )}
+            </div>
+          ))}
+        </section>
+      )}
+
+      {a.catalogs.length > 0 && (
+        <section className="flex flex-col" aria-label={t("settings.avvio.applicato.catalogs_it")}>
+          <SectionTitle>{t("settings.avvio.applicato.catalogs_it")}</SectionTitle>
+          {a.catalogs.map((c) => (
+            <div
+              key={c.key}
+              className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-hair py-2.5"
+              data-testid={`catalogo-${c.key}`}
+              data-unverified={c.unverified ? "true" : "false"}
+            >
+              <span className="min-w-0 flex-1 basis-56">
+                <span className="font-semibold">{c.name}</span>
+                {c.model && (MODEL_KEYS as string[]).includes(c.model) && (
+                  <span className="text-[12.5px] text-muted">
+                    {" "}
+                    · {t("settings.avvio.carriedBy", { name: t(modelKey(c.model, "nome")) })}
                   </span>
                 )}
               </span>
-              <span
-                className={`font-mono text-[11.5px] ${p.state === "modified" ? "font-semibold text-danger" : "text-muted"}`}
-              >
-                {t(`settings.avvio.processo.${p.state}` as Key)}
-              </span>
-              {p.restored_at && (
-                <span className="text-[12px] text-muted">
-                  {t("settings.avvio.restoredOn", { date: date(p.restored_at) })}
+              {c.unverified ? (
+                <>
+                  <span className="border border-danger px-1.5 font-mono text-[11.5px] text-danger">
+                    {t("settings.avvio.toVerify")}
+                  </span>
+                  <button
+                    className="btn"
+                    disabled={verify.isPending}
+                    onClick={() => verify.mutate(c.key)}
+                    aria-label={t("settings.avvio.markVerified", { name: c.name })}
+                  >
+                    {t("settings.avvio.markVerifiedShort")}
+                  </button>
+                </>
+              ) : (
+                <span className="text-[12.5px] text-ok">
+                  {t("settings.avvio.verifiedOn", { date: date(c.verified_at), by: c.verified_by ?? "—" })}
                 </span>
-              )}
-              {p.state === "modified" && restoring !== p.key && (
-                <button
-                  className="btn"
-                  onClick={() => setRestoring(p.key)}
-                  aria-label={t("settings.avvio.restorePackage", { name: p.name })}
-                >
-                  {t("settings.avvio.ripristina")}
-                </button>
               )}
             </div>
-            {restoring === p.key && (
-              <RestorePanel
-                p={p}
-                onClose={() => setRestoring(null)}
-                onDone={(data) => qc.setQueryData(["avvio", "applicato"], data)}
-              />
-            )}
-          </div>
-        ))}
-      </section>
+          ))}
+          {a.catalogs.some((c) => c.unverified) && (
+            <p role="note" className="mt-2 mb-0 text-[12.5px] text-muted">
+              {t("settings.avvio.regulationNote")}
+            </p>
+          )}
+          <ErrorNote error={verify.error} />
+        </section>
+      )}
 
-      <section className="flex flex-col" aria-label={t("settings.avvio.applicato.catalogs_it")}>
-        <SectionTitle>{t("settings.avvio.applicato.catalogs_it")}</SectionTitle>
-        {a.catalogs.length === 0 && <p className="m-0 text-muted">{t("settings.avvio.applicato.noCatalogFound")}</p>}
-        {a.catalogs.map((c) => (
-          <div
-            key={c.key}
-            className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-hair py-2.5"
-            data-testid={`catalogo-${c.key}`}
-            data-unverified={c.unverified ? "true" : "false"}
-          >
-            <span className="min-w-0 flex-1 basis-56">
-              <span className="font-semibold">{c.name}</span>
-              {c.model && (MODEL_KEYS as string[]).includes(c.model) && (
-                <span className="text-[12.5px] text-muted">
-                  {" "}
-                  · {t("settings.avvio.carriedBy", { name: t(modelKey(c.model, "nome")) })}
-                </span>
-              )}
-            </span>
-            {c.unverified ? (
-              <>
-                <span className="border border-danger px-1.5 font-mono text-[11.5px] text-danger">
-                  {t("settings.avvio.toVerify")}
-                </span>
-                <button
-                  className="btn"
-                  disabled={verify.isPending}
-                  onClick={() => verify.mutate(c.key)}
-                  aria-label={t("settings.avvio.markVerified", { name: c.name })}
-                >
-                  {t("settings.avvio.markVerifiedShort")}
-                </button>
-              </>
-            ) : (
-              <span className="text-[12.5px] text-ok">
-                {t("settings.avvio.verifiedOn", { date: date(c.verified_at), by: c.verified_by ?? "—" })}
+      {a.bodies.length > 0 && (
+        <section className="flex flex-col" aria-label={t("settings.avvio.applicato.organi")}>
+          <SectionTitle>{t("settings.avvio.applicato.organi")}</SectionTitle>
+          {a.bodies.map((b) => (
+            <div key={b.key} className="flex flex-wrap items-center gap-x-3 border-b border-hair py-2">
+              <span className="min-w-0 flex-1 basis-48">{b.name}</span>
+              <span className="text-[12.5px] text-muted">
+                {t("settings.avvio.carriedBy", { name: t(modelKey(b.model, "nome")) })}
               </span>
-            )}
-          </div>
-        ))}
-        {a.catalogs.some((c) => c.unverified) && (
-          <p role="note" className="mt-2 mb-0 text-[12.5px] text-muted">
-            {t("settings.avvio.regulationNote")}
-          </p>
-        )}
-        <ErrorNote error={verify.error} />
-      </section>
-
-      <section className="flex flex-col" aria-label={t("settings.avvio.applicato.organi")}>
-        <SectionTitle>{t("settings.avvio.applicato.organi")}</SectionTitle>
-        {a.bodies.length === 0 && <p className="m-0 text-muted">{t("settings.avvio.applicato.noBody")}</p>}
-        {a.bodies.map((b) => (
-          <div key={b.key} className="flex flex-wrap items-center gap-x-3 border-b border-hair py-2">
-            <span className="min-w-0 flex-1 basis-48">{b.name}</span>
-            <span className="text-[12.5px] text-muted">
-              {t("settings.avvio.carriedBy", { name: t(modelKey(b.model, "nome")) })}
-            </span>
-          </div>
-        ))}
-      </section>
+            </div>
+          ))}
+        </section>
+      )}
 
       <section className="flex flex-col" aria-label={t("settings.avvio.kind.module")}>
         <SectionTitle>{t("settings.avvio.kind.module")}</SectionTitle>

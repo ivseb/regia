@@ -44,7 +44,6 @@ export default {
   "suppliers.gestione.reactivate.button": "Riattiva il fornitore",
 
   "suppliers.gestione.assignments": "Applicazioni affidate",
-  "suppliers.gestione.assignments.none": "Nessuna applicazione affidata in questo momento.",
   "suppliers.gestione.assignments.past": { one: "Un affidamento concluso", other: "{count} affidamenti conclusi" },
   "suppliers.gestione.assign.open": "Affida un'applicazione",
   "suppliers.gestione.assign.application": "Applicazione del catalogo",
@@ -61,7 +60,6 @@ export default {
 
   "suppliers.gestione.people": "Persone del fornitore",
   "suppliers.gestione.people.help": "Non ricevono ruoli né gruppi: vedono solo le applicazioni affidate al fornitore.",
-  "suppliers.gestione.people.none": "Ancora nessuna persona.",
   "suppliers.gestione.person.active": "attiva",
   "suppliers.gestione.person.invited": "invitata",
   "suppliers.gestione.person.suspended": "sospesa",
@@ -89,7 +87,6 @@ export default {
   "suppliers.app.active": "Affidata a {supplier} fino al {end}",
   "suppliers.app.scheduled": "Sarà affidata a {supplier} dal {start} al {end}",
   "suppliers.app.manage": "Gestisci",
-  "suppliers.app.none": "Non è affidata a nessun fornitore.",
   "suppliers.app.assign": "Affidala a un fornitore",
 
   // Portale del fornitore: guscio.

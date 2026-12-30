@@ -168,7 +168,6 @@ export default {
     "Spegnendo il cancello, l'approvazione in corso viene annullata: chi doveva decidere non la trova più tra le cose da approvare.",
   "projects.fasi.close": "Chiudi",
   "projects.fasi.position": "{n} di {total}",
-  "projects.fasi.gate.none": "Si passa alla fase successiva senza approvazione.",
   "projects.fasi.gate.open": "Per passare alla fase successiva serve un'approvazione, non ancora chiesta.",
   "projects.fasi.gate.pending": "In approvazione.",
   "projects.fasi.gate.pendingBy": "In approvazione: decide {names}.",

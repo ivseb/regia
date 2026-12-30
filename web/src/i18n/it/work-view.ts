@@ -17,5 +17,4 @@ export default {
   "work.vista.hoursNone": "Nessuna ora registrata",
   "work.vista.inviteCriteria":
     "Nessun criterio scritto. Scrivi come si capisce che la story è finita: clicca qui sotto.",
-  "work.vista.emptyCriteria": "Nessun criterio scritto.",
 } satisfies Source;

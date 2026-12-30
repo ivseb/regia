@@ -64,7 +64,10 @@ export default {
   "crisis.record.cancel": "Cancel",
 
   "crisis.impact.title": "Impact on applications and services",
-  "crisis.impact.none": "No application linked: add one in the incident’s “Details” tab.",
+  "crisis.impact.none": "No application linked.",
+  "crisis.impact.pick": "Which application is affected?",
+  "crisis.impact.search": "Search the application",
+  "crisis.impact.link": "Link",
   "crisis.impact.critical": "critical function",
   "crisis.impact.release": "Last release",
   "crisis.impact.noRelease": "no release recorded",
@@ -86,7 +89,6 @@ export default {
   "crisis.crit.critical": "critical",
 
   "crisis.providers.title": "Providers involved",
-  "crisis.providers.none": "No ICT third-party provider linked to the affected applications.",
   "crisis.providers.cause": "cause",
   "crisis.providers.critical": "critical",
   "crisis.providers.serves": "Serves {apps}",
@@ -101,7 +103,6 @@ export default {
   "crisis.decisions.add": "Add",
 
   "crisis.draft.title": "Notification draft",
-  "crisis.draft.noNotification": "No notification due: the draft is built from the classified data.",
   "crisis.draft.missingCount": {
     one: "{count} required field is missing",
     other: "{count} required fields are missing",

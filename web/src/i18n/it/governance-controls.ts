@@ -102,8 +102,6 @@ export default {
   },
   "governance.controlli.risk_expiry": "prossima scadenza {date}",
   "governance.controlli.risk_incidents": "Si è concretizzato in",
-  "governance.controlli.risk_no_controls":
-    "Nessun controllo di trattamento collegato: collegane uno con la sua chiave nel campo qui sopra.",
   "governance.controlli.risk_not_operational": "non ancora in esercizio",
   "governance.controlli.risk_pending": "proposta in attesa: {state}",
   "governance.controlli.risk_title": "Controlli di trattamento",

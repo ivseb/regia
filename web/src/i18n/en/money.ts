@@ -5,7 +5,6 @@ import type it from "../it/money";
 export default {
   "money.unreadable": "I can't read this amount. Write it like this: 60,000",
   "money.none": "none",
-  "money.noneF": "none",
   "money.range": "{from} – {to}",
   "money.returned": "The work is finished: {amount} left unused are free again for other work.",
   "money.overBy": "{amount} over",

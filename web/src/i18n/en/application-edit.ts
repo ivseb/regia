@@ -46,7 +46,6 @@ export default {
   "application.data.none.hint": "only public, aggregated or technical data",
 
   "application.providers.title": "ICT providers",
-  "application.providers.empty": "No ICT provider linked.",
   "application.providers.pick": "Choose a provider",
   "application.providers.link": "Link",
   "application.providers.readOnly": "Providers are linked by whoever manages ICT risk.",

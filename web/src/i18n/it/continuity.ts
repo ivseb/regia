@@ -170,13 +170,9 @@ export default {
   "continuity.biaSection.saveFirst": "Salva prima le modifiche",
   "continuity.biaSection.inForce": "In vigore",
   "continuity.biaSection.approvedLine": "Versione {v} approvata il {date} da {by}: MTPD {mtpd}, RTO {rto}, RPO {rpo}.",
-  "continuity.biaSection.neverApproved":
-    "Mai approvata: finché non c'è una versione approvata, il richiesto alle applicazioni non vale.",
   "continuity.biaSection.versionValues": "MTPD {mtpd} · RTO {rto} · RPO {rpo}",
   "continuity.biaSection.settingsVersion": "configurazione v{v}",
   "continuity.biaSection.applications": "Applicazioni della capability",
-  "continuity.biaSection.noApplications": "Nessuna applicazione supporta questa capability.",
-
   "continuity.tests.title": "Piano dei test di resilienza",
   "continuity.tests.intro":
     "Le funzioni critiche e tutto ciò che ha un test nell'anno, mese per mese. Le righe evidenziate non hanno ancora un test nell'anno.",
@@ -201,6 +197,7 @@ export default {
   "continuity.test.type": "Tipo di test",
   "continuity.test.plannedOn": "Pianificato il",
   "continuity.test.executedOn": "Eseguito il",
+  "continuity.test.whenDone": "A prova fatta indica quando: qui sotto compaiono misure, esito e rilievi.",
   "continuity.test.measured": "{label} misurato",
   "continuity.test.required": "Richiesto",
   "continuity.test.declared": "Dichiarato",

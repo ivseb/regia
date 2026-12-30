@@ -756,7 +756,7 @@ function Steps({ it, tested }: { it: ALMIntegration; tested: ALMTestResult | nul
   const creds = it.config.auth === "user" ? it.has_password : it.has_client_secret;
   const steps: { done: boolean; label: string; to?: AlmTab; hint: string }[] = [
     { done: creds, label: t("alm.step.creds"), hint: t("alm.step.credsHint") },
-    { done: !!tested?.ok, label: t("alm.step.tested"), hint: t("alm.step.testedHint") },
+    { done: tested ? tested.ok : it.units.total > 0, label: t("alm.step.tested"), hint: t("alm.step.testedHint") },
     { done: it.units.total > 0, label: t("alm.step.found"), to: "units", hint: t("alm.step.foundHint") },
     {
       done: it.units.confirmed > 0,
@@ -772,6 +772,7 @@ function Steps({ it, tested }: { it: ALMIntegration; tested: ALMTestResult | nul
     },
   ];
   const next = steps.findIndex((s) => !s.done);
+  if (next < 0) return null;
   return (
     <ol className="m-0 flex list-none flex-col gap-1 p-0" aria-label={t("alm.progress")}>
       {steps.map((s, i) => (

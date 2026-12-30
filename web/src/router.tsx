@@ -1900,10 +1900,11 @@ const TestPlanPageTM = lazy(() => import("./pages/test/TestPlanPage").then((m) =
 const testPlanRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/test",
-  validateSearch: (s: Record<string, unknown>): { space?: string; folder?: string; q?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { space?: string; folder?: string; q?: string; verifies?: string } => ({
     space: searchText(s.space),
     folder: searchText(s.folder),
     q: searchText(s.q),
+    verifies: searchText(s.verifies),
   }),
   component: function TestPlanRoute() {
     const search = testPlanRoute.useSearch();

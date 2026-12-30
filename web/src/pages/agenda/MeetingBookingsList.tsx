@@ -34,7 +34,6 @@ export function MeetingBookingsList({ meetingId }: { meetingId: string }) {
       >
         {t("agenda.seduta.titolo")}
       </SectionTitle>
-      {attive.length === 0 && <p className="m-0 text-[13px] text-muted">{t("agenda.seduta.nessuna")}</p>}
       <ul className="m-0 flex list-none flex-col p-0">
         {attive.map((b) => (
           <Riga key={b.id} b={b} />

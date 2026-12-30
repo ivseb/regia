@@ -39,6 +39,8 @@ export function CabDesk() {
     { ...held, title: t("scale.scope.minutes"), count: toRecord.length, hint: t("scale.scope.held") },
     { ...past, title: t("scale.scope.archive"), count: history.length, hint: undefined },
   ];
+  // Una sezione senza sedute non si mostra; se sono vuote tutte lo dice una riga sola.
+  const filled = groups.filter((g) => g.count > 0);
   return (
     <CabContext.Provider value={true}>
       <PageHeader path={t("releases.desk.change")} title={t("releases.desk.cab")} />
@@ -122,7 +124,12 @@ export function CabDesk() {
             </div>
           ))}
         </section>
-        {groups.map(({ items: group, controls, title, count, hint }, i) => (
+        {meetings.data && filled.length === 0 && (
+          <p className="m-0 text-muted" data-testid="cab-senza-sedute">
+            {t(needle.trim() ? "scale.empty" : "releases.desk.noMeetings")}
+          </p>
+        )}
+        {filled.map(({ items: group, controls, title, count, hint }, i) => (
           <section key={i} className="flex min-w-0 flex-col gap-2">
             <h2
               className="m-0 flex items-center gap-2 text-[17px] font-semibold"
@@ -134,9 +141,8 @@ export function CabDesk() {
                 {count}
               </span>
             </h2>
-            {hint && count > 0 && <p className="m-0 text-sm text-muted">{hint}</p>}
+            {hint && <p className="m-0 text-sm text-muted">{hint}</p>}
             {controls}
-            {!group.length && <span className="text-muted">{t("releases.desk.noMeetings")}</span>}
             {group.map((m) => (
               <Link
                 className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-hair py-3 [overflow-wrap:anywhere]"

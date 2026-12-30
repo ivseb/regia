@@ -36,11 +36,8 @@ export default {
 
   "substitutes.absences.title": "Le tue assenze",
   "substitutes.absences.titleOther": "Assenze di {name}",
-  "substitutes.absences.empty": "Nessun sostituto nominato.",
   "substitutes.substituting.title": "Chi sostituisci",
   "substitutes.substituting.titleOther": "Persone che {name} sostituisce",
-  "substitutes.substituting.empty": "Al momento non sostituisci nessuno.",
-  "substitutes.substituting.emptyOther": "Al momento {name} non sostituisce nessuno.",
   "substitutes.row.substitute": "Sostituto: {name}",
   "substitutes.row.absent": "Sostituisci {name}",
   "substitutes.row.absentOther": "Sostituisce {name}",

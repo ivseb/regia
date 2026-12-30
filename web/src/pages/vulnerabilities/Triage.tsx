@@ -365,7 +365,7 @@ function RevokeDialog({ st, onClose, onDone }: { st: Statement; onClose: () => v
 }
 
 /** Il registro di tutte le dichiarazioni di triage, filtrabile per stato. */
-export function StatementsRegistry() {
+export function StatementsRegistry({ canAct }: { canAct: boolean }) {
   const [state, setState] = useState("active");
   const [msg, setMsg] = useState("");
   const [revoking, setRevoking] = useState<Statement | null>(null);
@@ -405,7 +405,9 @@ export function StatementsRegistry() {
       )}
       {pager.controls(q.data?.page.total, q.isFetching)}
       {q.data && !pager.params.search && items.length === 0 && (
-        <p className="m-0 text-muted">{tr("vulnerabilities.registro.nessuna")}</p>
+        <p className="m-0 text-muted">
+          {tr(canAct ? "vulnerabilities.registro.nessuna" : "vulnerabilities.registro.none")}
+        </p>
       )}
       <ul className="m-0 flex list-none flex-col p-0">
         {items.map((st) => (

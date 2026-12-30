@@ -25,8 +25,6 @@ export default {
   "projects.parte.money.over": "Over the share by {amount}",
   "projects.parte.money.unit": "euro",
   "projects.parte.ms.title": "Milestones of the part",
-  "projects.parte.ms.none":
-    "No milestones. Whoever follows the part sets its key dates here: the project shows them among its own.",
   "projects.parte.ms.name": "Milestone name",
   "projects.parte.ms.date": "Date",
   "projects.parte.ms.add": "Add the milestone",

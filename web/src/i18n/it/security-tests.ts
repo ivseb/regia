@@ -79,7 +79,6 @@ export default {
   "security.checklist.late": "in ritardo dal {date}",
 
   "security.findings": "Rilievi",
-  "security.findings.none": "Nessun rilievo registrato.",
   "security.findings.intro":
     "Registra più rilievi in una volta. Indica i requisiti che il rilievo smentisce: restano aperti finché il rilievo è aperto.",
   "security.findings.title": "Titolo",

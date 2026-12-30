@@ -10,7 +10,6 @@ export default {
     "Registrato a mano in {ambiente}, uscito il {data}: non è arrivato da una pipeline.",
   "releases.pianificato.no_change":
     "Manca il change o la richiesta: senza, il gate non sa a quale change legare il rilascio e la certificazione non si può generare.",
-  "releases.pianificato.no_change_manually": "Nessun change indicato.",
 
   "releases.pianificato.passo.titolo": "Prossimo passo",
   "releases.pianificato.passo.change":

@@ -82,7 +82,7 @@ export function ChangeRequestLink({ number, request, canLink, emptyText, classNa
           {request.title}
         </>
       ) : (
-        <span className="text-muted">{emptyText ?? t("selectors.change.nessuna")}</span>
+        emptyText !== "" && <span className="text-muted">{emptyText ?? t("selectors.change.nessuna")}</span>
       )}
       {canLink && (
         <>

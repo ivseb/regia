@@ -109,7 +109,6 @@ export default {
   "todo.unowned.critical": { one: "One is critical.", other: "{count} are critical." },
   "todo.unowned.link": "Open Vulnerabilities",
   "todo.empty.next": "Next {body} meeting: {when}.",
-  "todo.empty.noMeeting": "No meeting scheduled.",
   "todo.empty.activity": "See Activity",
   "todo.empty.governance": "Open Boards and meetings",
 

@@ -638,7 +638,7 @@ export function CommentsBox({
   return (
     <div className="flex flex-col gap-2">
       {comments.length === 0 ? (
-        <p className="m-0 text-muted">{tr("governance.auditor.no_comments")}</p>
+        !canWrite && <p className="m-0 text-muted">{tr("governance.auditor.no_comments")}</p>
       ) : (
         <ul className="m-0 flex list-none flex-col p-0">
           {comments.map((c) => (
@@ -722,14 +722,18 @@ export function AuditBox({ refKey }: { refKey: string }) {
           </Link>
         </p>
       )}
-      <div className="flex flex-col gap-1">
-        <span className="label text-muted">{tr("governance.auditor.findings")}</span>
-        <FindingList items={a.findings} showControl={false} />
-      </div>
-      <div className="flex flex-col gap-1">
-        <span className="label text-muted">{tr("governance.auditor.requests")}</span>
-        <RequestList items={a.requests} showControl={false} />
-      </div>
+      {a.findings.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <span className="label text-muted">{tr("governance.auditor.findings")}</span>
+          <FindingList items={a.findings} showControl={false} />
+        </div>
+      )}
+      {a.requests.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <span className="label text-muted">{tr("governance.auditor.requests")}</span>
+          <RequestList items={a.requests} showControl={false} />
+        </div>
+      )}
       {a.samples.length > 0 && (
         <div className="flex flex-col gap-2">
           <span className="label text-muted">{tr("governance.auditor.samples")}</span>
@@ -738,15 +742,17 @@ export function AuditBox({ refKey }: { refKey: string }) {
           ))}
         </div>
       )}
-      <div className="flex flex-col gap-1">
-        <span className="label text-muted">{tr("governance.auditor.comments")}</span>
-        <CommentsBox
-          refKey={refKey}
-          comments={a.comments}
-          canWrite={a.can.audit || a.can.respond}
-          engagement={a.engagements[0]?.id}
-        />
-      </div>
+      {(a.comments.length > 0 || a.can.audit || a.can.respond) && (
+        <div className="flex flex-col gap-1">
+          <span className="label text-muted">{tr("governance.auditor.comments")}</span>
+          <CommentsBox
+            refKey={refKey}
+            comments={a.comments}
+            canWrite={a.can.audit || a.can.respond}
+            engagement={a.engagements[0]?.id}
+          />
+        </div>
+      )}
     </section>
   );
 }

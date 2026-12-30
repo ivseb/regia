@@ -14,7 +14,7 @@ import { lastSpace, rememberSpace, workApi } from "../../api/workApi";
 import { folderChildren, folderPathOf, folderTotal, testingApi, type Folder, type Plan } from "../../api/testingApi";
 import { KindTag, OutcomeTag, RoleNote, TestNav } from "./ui";
 
-export type TestPlanSearch = { space?: string; folder?: string; q?: string };
+export type TestPlanSearch = { space?: string; folder?: string; q?: string; verifies?: string };
 
 export function TestPlanPage({ search }: { search: TestPlanSearch }) {
   const t = useT();
@@ -184,7 +184,18 @@ export function TestPlanPage({ search }: { search: TestPlanSearch }) {
           </div>
         )}
       </div>
-      {creating && d && <NewCaseDialog plan={d} folder={folder} onClose={() => setCreating(false)} />}
+      {/* «Scrivi un caso di test» sulla pagina di una story o di un requisito arriva qui con l'elemento da verificare. */}
+      {(creating || !!search.verifies) && d?.can.write && (
+        <NewCaseDialog
+          plan={d}
+          folder={folder}
+          verified={search.verifies}
+          onClose={() => {
+            setCreating(false);
+            if (search.verifies) go({ verifies: undefined });
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -435,7 +446,17 @@ function FolderDialog({
   );
 }
 
-function NewCaseDialog({ plan, folder, onClose }: { plan: Plan; folder: string; onClose: () => void }) {
+function NewCaseDialog({
+  plan,
+  folder,
+  verified = "",
+  onClose,
+}: {
+  plan: Plan;
+  folder: string;
+  verified?: string;
+  onClose: () => void;
+}) {
   const t = useT();
   const nav = useNavigate();
   const qc = useQueryClient();
@@ -444,7 +465,7 @@ function NewCaseDialog({ plan, folder, onClose }: { plan: Plan; folder: string; 
   const [folderId, setFolderId] = useState(folder && folder !== "none" ? folder : "");
   const [kind, setKind] = useState<"manual" | "automated">("manual");
   const [app, setApp] = useState("");
-  const [verifies, setVerifies] = useState("");
+  const [verifies, setVerifies] = useState(verified);
   const m = useSingleSubmission({
     mutationFn: () =>
       testingApi.createCase({
@@ -457,7 +478,6 @@ function NewCaseDialog({ plan, folder, onClose }: { plan: Plan; folder: string; 
       }),
     onSuccess: (c) => {
       void qc.invalidateQueries({ queryKey: ["testing"] });
-      onClose();
       void nav({ to: "/e/$key", params: { key: c.key } });
     },
   });

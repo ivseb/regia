@@ -355,7 +355,6 @@ export default {
   "settings.processes.sponsorRolePresent": "role.sponsor: presente",
   "settings.processes.processDefinitionIn": "Definizione del processo in JSON",
   "settings.processes.requestsMigrationIn": "Sposta le richieste alla versione nuova",
-  "settings.processes.allRequestsAre": "Tutte le richieste sono già sulla versione corrente.",
   "settings.processes.chooseAStage": "scegli una fase…",
   "settings.processes.testACondition": "Prova una condizione",
   "settings.common.condizione": "Condizione",

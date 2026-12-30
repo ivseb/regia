@@ -105,7 +105,7 @@ export default {
   "budget.org.path": "configuration / organization",
   "budget.org.forbidden": "This page is for organization or finance administrators.",
   "budget.org.showArchived": "Show archived",
-  "budget.org.empty": "No units: add one or import a CSV file.",
+  "budget.org.empty": "The organisation chart has not been written yet.",
   "budget.org.expand": "Expand {name}",
   "budget.org.collapse": "Collapse {name}",
   "budget.org.archived": "archived",

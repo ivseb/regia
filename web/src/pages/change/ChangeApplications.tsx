@@ -35,13 +35,12 @@ export function ChangeApplications({ c, refKey }: { c: ChangeView; refKey: strin
   const target = apps.find((a) => a.key === removing);
   return (
     <section className="flex flex-col gap-2" aria-label={t("change.apps.titolo")} data-testid="change-applicazioni">
-      <SectionTitle>{t("change.apps.titolo")}</SectionTitle>
+      {(apps.length > 0 || canEdit) && <SectionTitle>{t("change.apps.titolo")}</SectionTitle>}
       {canEdit && c.scope?.revision && !c.scope.review && (c.authorization || c.state === "In autorizzazione") ? (
         <p className="m-0 text-flag text-sm">{t("scale.scope.warn")}</p>
       ) : null}
-      {apps.length === 0 ? (
-        <p className="m-0 text-[13px] text-muted">{t("change.apps.nessuna")}</p>
-      ) : (
+      {/* Che non ce n'è nessuna, e che cosa comporta, lo dice il perimetro nella guida in testata. */}
+      {apps.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]">
           {apps.map((a) => (
             <li key={a.key} className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="change-applicazione">
@@ -117,7 +116,7 @@ export function ChangeApplications({ c, refKey }: { c: ChangeView; refKey: strin
             number={c.number}
             request={c.request ? { key: c.request.key, title: c.request.title } : null}
             canLink={!!c.can_link_request}
-            emptyText={t("change.richiesta.nessuna")}
+            emptyText=""
             className="text-[13px]"
           />
         </div>

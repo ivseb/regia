@@ -20,7 +20,6 @@ import { RagMark } from "../demand/StatusReports";
 import { SignalMark } from "../projects/shared";
 import { RemedyOpen, actionText } from "../demand/summaryParts";
 import { todoText } from "../demand/pathTodo";
-import { withoutBlocked } from "../../lib/block";
 import { StageChip } from "../../components/stageChip";
 import type { TabKey } from "../elements/ElementPage";
 import { yourApproval } from "../approvals/DecideStep";
@@ -74,6 +73,17 @@ function Todo({ text, sub, action }: { text: ReactNode; sub?: ReactNode; action?
   );
 }
 
+/** «I numeri»: solo le caselle che hanno un valore; senza nessuna il riquadro non c'è. */
+function Numbers({ children }: { children: ReactNode[] }) {
+  const t = useT();
+  if (!children.some(Boolean)) return null;
+  return (
+    <Part title={t("shortView.numbers")} id="breve-numeri">
+      <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">{children}</dl>
+    </Part>
+  );
+}
+
 function NothingForYou({ next }: { next?: string }) {
   const t = useT();
   return (
@@ -109,6 +119,30 @@ function GoToButtons() {
   );
 }
 
+const hasRemedy = (a: SummaryAction) => !!a.remedy || !!a.tab;
+
+/** I pulsanti che portano dove si rimedia; due controlli con lo stesso rimedio danno un pulsante solo. */
+function Remedies({
+  items,
+  elementKey,
+  onTab,
+}: {
+  items: SummaryAction[];
+  elementKey: string;
+  onTab: (t: TabKey) => void;
+}) {
+  const byPlace = new Map(
+    items.filter(hasRemedy).map((a) => [a.remedy ? `${a.remedy.kind}:${a.remedy.target ?? ""}` : a.tab, a]),
+  );
+  return (
+    <span className="flex flex-col items-end gap-1">
+      {[...byPlace].map(([place, a]) => (
+        <RemedyOpen key={place} a={a} elementKey={elementKey} onTab={onTab} />
+      ))}
+    </span>
+  );
+}
+
 const NOT_AN_ACTION = ["decide", "nudge_approval", "nothing"];
 
 /**
@@ -116,7 +150,18 @@ const NOT_AN_ACTION = ["decide", "nudge_approval", "nothing"];
  * richiesta, compilare o esaminare un parere. La decisione ha la sua riga (MyDecision) e sollecitare
  * un'approvazione non è un obbligo.
  */
-function PathTodos({ p, onTab }: { p: DependencyPath; onTab: (t: TabKey) => void }) {
+function PathTodos({
+  p,
+  blocked,
+  elementKey,
+  onTab,
+}: {
+  p: DependencyPath;
+  /** Ciò che ferma il passaggio, con il suo rimedio. */
+  blocked: SummaryAction[];
+  elementKey: string;
+  onTab: (t: TabKey) => void;
+}) {
   const t = useT();
   const stateName = useStateName();
   const mine = p.todo.filter((d) => d.mine && !NOT_AN_ACTION.includes(d.kind));
@@ -125,7 +170,9 @@ function PathTodos({ p, onTab }: { p: DependencyPath; onTab: (t: TabKey) => void
       return t("brief.canAdvance", {
         phase: stateName(d.detail ?? "", p.phases.find((x) => x.name === d.detail)?.labels),
       });
-    if (d.kind === "unblock") return d.missing?.length ? todoText(t, d) : t("brief.canUnblock");
+    // Senza i nomi dei controlli si dicono i motivi del passaggio.
+    if (d.kind === "unblock")
+      return todoText(t, d.missing?.length ? d : { ...d, missing: p.next.find((x) => x.to === d.detail)?.blocked });
     return (
       lookup(`path.richiesta.todo.${d.kind}`, {
         detail: d.detail ?? "",
@@ -142,7 +189,9 @@ function PathTodos({ p, onTab }: { p: DependencyPath; onTab: (t: TabKey) => void
           key={`${d.kind}-${d.key ?? ""}-${i}`}
           text={text(d)}
           action={
-            d.kind === "advance" || d.kind === "unblock" ? (
+            d.kind === "unblock" && blocked.some(hasRemedy) ? (
+              <Remedies items={blocked} elementKey={elementKey} onTab={onTab} />
+            ) : d.kind === "advance" || d.kind === "unblock" ? (
               <GoToButtons />
             ) : d.link?.startsWith("/assessments/") && d.key ? (
               <Link to="/assessments/$key" params={{ key: d.key }} className="btn touch-44 no-underline">
@@ -160,21 +209,23 @@ function PathTodos({ p, onTab }: { p: DependencyPath; onTab: (t: TabKey) => void
   );
 }
 
-/** Chi è coinvolto: i ruoli con le persone (o i gruppi), nell'ordine in cui arrivano. */
+/** Chi è coinvolto: i ruoli con le persone (o i gruppi), nell'ordine in cui arrivano. Senza nessuno non c'è. */
 function People({ people }: { people: Stakeholder[] }) {
   const t = useT();
   const byRole = new Map<string, string[]>();
   for (const s of people) byRole.set(s.role_name || s.role, [...(byRole.get(s.role_name || s.role) ?? []), s.name]);
-  if (byRole.size === 0) return <p className="m-0 text-muted">{t("shortView.nobody")}</p>;
+  if (byRole.size === 0) return null;
   return (
-    <dl className="m-0 grid grid-cols-[minmax(120px,30%)_minmax(0,1fr)] text-[13.5px]">
-      {[...byRole.entries()].map(([role, names]) => (
-        <div key={role} className="contents">
-          <dt className="border-b border-hair py-1.5 text-muted">{role}</dt>
-          <dd className="m-0 border-b border-hair py-1.5 break-words">{names.join(", ")}</dd>
-        </div>
-      ))}
-    </dl>
+    <Part title={t("shortView.people")} id="breve-persone">
+      <dl className="m-0 grid grid-cols-[minmax(120px,30%)_minmax(0,1fr)] text-[13.5px]">
+        {[...byRole.entries()].map(([role, names]) => (
+          <div key={role} className="contents">
+            <dt className="border-b border-hair py-1.5 text-muted">{role}</dt>
+            <dd className="m-0 border-b border-hair py-1.5 break-words">{names.join(", ")}</dd>
+          </div>
+        ))}
+      </dl>
+    </Part>
   );
 }
 
@@ -273,7 +324,7 @@ function LastReport({ refKey, kind }: { refKey: string; kind: "request" | "proje
   const api = kind === "project" ? projectReports : requestReports;
   const q = useQuery({ queryKey: ["status-reports", refKey], queryFn: () => api.list(refKey), retry: false });
   const last = (q.data?.items ?? []).find((r) => r.status === "submitted");
-  if (!last) return q.data ? <p className="m-0 text-[12.5px] text-muted">{t("shortView.noReport")}</p> : null;
+  if (!last) return null;
   return (
     <div className="flex flex-col gap-0.5" data-testid="breve-report">
       <span className="flex items-center gap-2 font-semibold">
@@ -303,12 +354,16 @@ function RequestBriefBody({
   const key = detail.element.key || detail.element.id;
   const mine = s.missing.filter((a) => a.mine && a.kind !== "decision");
   const decision = !!yourApproval(detail);
-  // Un passaggio bloccato si legge in cima, sotto i pulsanti, con il rimedio: qui solo il rimando (è dell'attore).
-  const { rest: others, blocked } = withoutBlocked(s.missing.filter((a) => !a.mine && a.kind !== "decision"));
+  const notMine = s.missing.filter((a) => !a.mine && a.kind !== "decision");
+  const others = notMine.filter((a) => a.kind !== "blocked");
+  // Un passaggio che aspetta solo il progetto nato dalla richiesta non manca di niente qui.
+  const blocked = notMine.filter((a) => a.kind === "blocked" && a.remedy?.kind !== "project");
+  const unblockTold = !!pc?.todo.some((d) => d.kind === "unblock" && d.mine);
   const next = others[0];
   const hasPercorsoTodo = !!pc?.todo.some((d) => d.mine && !NOT_AN_ACTION.includes(d.kind));
   const deadline = d?.regulatory_deadline ?? d?.desired_date ?? null;
   const budget = s.budget;
+  const budgetCents = budget?.approved ? budget.approved_cents : budget?.total_cents;
   return (
     <div className="flex max-w-3xl min-w-0 flex-col gap-6" data-testid="vista-breve">
       <Part title={t("shortView.how")} id="breve-come">
@@ -332,7 +387,7 @@ function RequestBriefBody({
       </Part>
 
       <Part title={t("shortView.mine")} id="breve-mio">
-        {mine.length === 0 && !decision && !blocked && !hasPercorsoTodo ? (
+        {mine.length === 0 && !decision && blocked.length === 0 && !hasPercorsoTodo ? (
           <NothingForYou
             next={
               next ? `${actionText(next)}${next.who ? ` · ${t("summary.who", { who: next.who })}` : ""}` : undefined
@@ -341,67 +396,52 @@ function RequestBriefBody({
         ) : (
           <ul className="m-0 flex list-none flex-col p-0" aria-labelledby="breve-mio">
             <MyDecision detail={detail} onTab={onTab} />
-            {pc && <PathTodos p={pc} onTab={onTab} />}
-            {mine.map((a: SummaryAction, i) => (
+            {pc && <PathTodos p={pc} blocked={blocked} elementKey={key} onTab={onTab} />}
+            {(unblockTold ? mine : [...mine, ...blocked]).map((a: SummaryAction, i) => (
               <Todo
                 key={`${a.kind}-${i}`}
                 text={actionText(a)}
                 action={<RemedyOpen a={a} elementKey={key} onTab={onTab} />}
               />
             ))}
-            {blocked && !pc?.todo.some((d) => d.kind === "unblock" && d.mine) && (
-              <Todo text={t("summary.req.blockedTop")} />
-            )}
           </ul>
         )}
       </Part>
 
-      <Part title={t("shortView.numbers")} id="breve-numeri">
-        <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
-          <Num
-            label={t("shortView.estimate")}
-            value={
-              d && (d.estimate_low_cents != null || d.estimate_high_cents != null)
-                ? euroRange(d.estimate_low_cents, d.estimate_high_cents)
-                : t("shortView.none")
-            }
-            tone={d && d.estimate_low_cents == null && d.estimate_high_cents == null ? "flag" : undefined}
-          />
-          {/* Approvato: l'importo approvato; la proposta in preparazione (per esempio dell'esercizio dopo) a parte. */}
+      <Numbers>
+        {d && (d.estimate_low_cents != null || d.estimate_high_cents != null) && (
+          <Num label={t("shortView.estimate")} value={euroRange(d.estimate_low_cents, d.estimate_high_cents)} />
+        )}
+        {/* Approvato: l'importo approvato; la proposta in preparazione (per esempio dell'esercizio dopo) a parte. */}
+        {budget && budgetCents != null && (
           <Num
             label={t("shortView.budget")}
-            value={
-              budget?.approved
-                ? euro(budget.approved_cents)
-                : budget?.total_cents != null
-                  ? euro(budget.total_cents)
-                  : t("shortView.none")
-            }
-            tone={budget && !budget.approved ? "flag" : undefined}
+            value={euro(budgetCents)}
+            tone={!budget.approved ? "flag" : undefined}
             sub={
-              budget ? (
-                <>
-                  {budget.approved ? t("shortView.budgetApproved") : t("shortView.budgetNotApproved")}
-                  {budget.approved && budget.pending && (
-                    <span className="block" data-testid="breve-budget-in-preparazione">
-                      {t(
-                        budget.pending.state === "submitted"
-                          ? "shortView.budgetSubmittedFor"
-                          : "shortView.budgetPreparingFor",
-                        {
-                          year: budget.pending.year,
-                          amount: euro(budget.pending.total_cents),
-                        },
-                      )}
-                    </span>
-                  )}
-                </>
-              ) : undefined
+              <>
+                {budget.approved ? t("shortView.budgetApproved") : t("shortView.budgetNotApproved")}
+                {budget.approved && budget.pending && (
+                  <span className="block" data-testid="breve-budget-in-preparazione">
+                    {t(
+                      budget.pending.state === "submitted"
+                        ? "shortView.budgetSubmittedFor"
+                        : "shortView.budgetPreparingFor",
+                      {
+                        year: budget.pending.year,
+                        amount: euro(budget.pending.total_cents),
+                      },
+                    )}
+                  </span>
+                )}
+              </>
             }
           />
+        )}
+        {deadline && (
           <Num
             label={t("shortView.deadline")}
-            value={deadline ? date(deadline) : t("shortView.none")}
+            value={date(deadline)}
             tone={d?.regulatory_deadline ? "flag" : undefined}
             sub={
               d?.regulatory_deadline
@@ -411,27 +451,17 @@ function RequestBriefBody({
                   : undefined
             }
           />
+        )}
+        {s.rank?.in_ranking && (
           <Num
             label={t("shortView.rank")}
-            value={
-              s.rank?.in_ranking
-                ? t("shortView.rankOf", { position: s.rank.position, total: s.rank.total })
-                : t("shortView.none")
-            }
-            sub={
-              s.rank?.in_ranking && s.rank.funded != null
-                ? s.rank.funded
-                  ? t("shortView.funded")
-                  : t("shortView.unfunded")
-                : undefined
-            }
+            value={t("shortView.rankOf", { position: s.rank.position, total: s.rank.total })}
+            sub={s.rank.funded != null ? (s.rank.funded ? t("shortView.funded") : t("shortView.unfunded")) : undefined}
           />
-        </dl>
-      </Part>
+        )}
+      </Numbers>
 
-      <Part title={t("shortView.people")} id="breve-persone">
-        <People people={detail.stakeholders} />
-      </Part>
+      <People people={detail.stakeholders} />
 
       <About detail={detail} />
       <ShowAll onFull={onFull} />
@@ -546,16 +576,18 @@ function ProjectBriefBody({
         )}
       </Part>
 
-      <Part title={t("shortView.numbers")} id="breve-numeri">
-        <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+      <Numbers>
+        {n.work_packages > 0 && (
           <Num
             label={t("shortView.progress")}
             value={`${Math.round(n.progress)}%`}
             sub={t("projects.overview.progressSub", { done: n.work_packages_done, total: n.work_packages })}
           />
+        )}
+        {n.end ? (
           <Num
             label={t("shortView.end")}
-            value={n.end ? date(n.end) : t("shortView.none")}
+            value={date(n.end)}
             tone={n.margin_days != null && n.margin_days < 0 ? "danger" : undefined}
             sub={
               target
@@ -565,42 +597,43 @@ function ProjectBriefBody({
                 : undefined
             }
           />
+        ) : (
+          target && <Num label={t("shortView.deadline")} value={date(target)} />
+        )}
+        {/* Anche a chi non può vedere il budget il server manda «niente»: in quel caso la casella non c'è. */}
+        {b && (b.approved_cents != null || b.spent_cents > 0) && (
           <Num
             label={t("shortView.spent")}
-            value={b ? euro(b.spent_cents) : t("shortView.none")}
+            value={euro(b.spent_cents)}
             tone={
-              b?.consumption_pct != null && b.consumption_pct > 100
+              b.consumption_pct != null && b.consumption_pct > 100
                 ? "danger"
-                : b && b.approved_cents == null
+                : b.approved_cents == null
                   ? "flag"
                   : undefined
             }
             sub={
-              b
-                ? b.approved_cents != null
-                  ? t("shortView.ofApproved", { amount: euro(b.approved_cents) })
-                  : t("shortView.budgetNotApproved")
-                : undefined
+              b.approved_cents != null
+                ? t("shortView.ofApproved", { amount: euro(b.approved_cents) })
+                : t("shortView.budgetNotApproved")
             }
           />
+        )}
+        {n.next_milestone && (
           <Num
             label={t("shortView.nextMilestone")}
-            value={n.next_milestone ? date(n.next_milestone.date) : t("shortView.none")}
-            tone={n.next_milestone && n.next_milestone.days_late > 0 ? "danger" : undefined}
+            value={date(n.next_milestone.date)}
+            tone={n.next_milestone.days_late > 0 ? "danger" : undefined}
             sub={
-              n.next_milestone ? (
-                <Link to="/e/$key" params={{ key: n.next_milestone.key }} className="text-accent">
-                  {n.next_milestone.title}
-                </Link>
-              ) : undefined
+              <Link to="/e/$key" params={{ key: n.next_milestone.key }} className="text-accent">
+                {n.next_milestone.title}
+              </Link>
             }
           />
-        </dl>
-      </Part>
+        )}
+      </Numbers>
 
-      <Part title={t("shortView.people")} id="breve-persone">
-        <People people={detail.stakeholders} />
-      </Part>
+      <People people={detail.stakeholders} />
 
       <About detail={detail} />
       <ShowAll onFull={onFull} />

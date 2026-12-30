@@ -181,9 +181,8 @@ export default {
   "testing.versions.hide": "Nascondi le versioni",
 
   "testing.coverage.title": "Test",
+  "testing.coverage.write": "Scrivi un caso di test",
   "testing.coverage.summary": "{cases} casi: {passed} superati, {failed} falliti o bloccati, {notRun} non eseguiti",
-  "testing.coverage.none": "Nessun caso di test verifica questo elemento.",
-  "testing.coverage.goPlan": "Vai al piano dei test",
   "testing.coverage.via": "tramite {key}",
   "testing.nav.cycles": "Cicli",
   "testing.common.close": "Chiudi",
@@ -224,7 +223,6 @@ export default {
   "testing.cycle.environment": "Ambiente",
   "testing.cycle.change": "Numero di change",
   "testing.cycle.changeHint": "Collega il ciclo alla certificazione del rilascio e al gate di quel change.",
-  "testing.cycle.noChange": "nessuno",
   "testing.cycle.startsOn": "Inizio",
   "testing.cycle.endsOn": "Fine",
   "testing.cycle.period": "Periodo",

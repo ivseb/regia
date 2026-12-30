@@ -541,8 +541,7 @@ function CapDetail({
           })}
         </p>
       )}
-      <SectionTitle>{t("ea.capabilities.supportedBy")}</SectionTitle>
-      {cap.applications.length === 0 && <p className="m-0 text-[12.5px] text-muted">{t("ea.capabilities.noApps")}</p>}
+      {(canWrite || linked.size > 0) && <SectionTitle>{t("ea.capabilities.supportedBy")}</SectionTitle>}
       <ul className="m-0 flex list-none flex-col p-0">
         {systems.controls && <li>{systems.controls}</li>}
         {systems.items.map((a) => (

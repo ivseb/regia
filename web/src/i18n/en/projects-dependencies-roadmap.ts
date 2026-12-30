@@ -91,7 +91,6 @@ export default {
   "projects.passo6.map.empty": "No project matches the filters.",
 
   "projects.passo6.roadmap.projects": "Projects",
-  "projects.passo6.roadmap.noProjects": "No open projects.",
   "projects.passo6.roadmap.requests": "Requests not yet turned into projects",
   "projects.passo6.roadmap.merged": {
     one: "{count} request merged into a project is shown with the project.",

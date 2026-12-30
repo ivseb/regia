@@ -9,7 +9,16 @@ import { useT } from "../../i18n/react";
 import { ModuleChip } from "../../components/moduleIcon";
 import { fmtNumber } from "../../i18n/format";
 
-export default function CodeSection({ refKey, open = true }: { refKey: string; open?: boolean }) {
+export default function CodeSection({
+  refKey,
+  open = true,
+  done = false,
+}: {
+  refKey: string;
+  open?: boolean;
+  /** Il lavoro è concluso: solo allora «non ancora rilasciato» dice qualcosa. */
+  done?: boolean;
+}) {
   const t = useT();
   const q = useQuery({
     queryKey: ["element-commits", refKey],
@@ -36,21 +45,23 @@ export default function CodeSection({ refKey, open = true }: { refKey: string; o
         </span>
       </summary>
       <div className="flex flex-col gap-2 pt-2">
-        <p className="m-0 text-[13px] text-muted">
-          {rel
-            ? rel.lead_days < 1
-              ? t("work.codice.releasedToday", { versione: rel.version, data: date(rel.at) })
-              : t("work.codice.released", { versione: rel.version, data: date(rel.at), giorni: days })
-            : t("work.codice.notReleased")}
-          {rel?.release_id && (
-            <>
-              {" "}
-              <Link to="/releases/$id" params={{ id: rel.release_id }} data-testid="link-rilascio">
-                {t("releases.open_release")}
-              </Link>
-            </>
-          )}
-        </p>
+        {(rel || done) && (
+          <p className="m-0 text-[13px] text-muted">
+            {rel
+              ? rel.lead_days < 1
+                ? t("work.codice.releasedToday", { versione: rel.version, data: date(rel.at) })
+                : t("work.codice.released", { versione: rel.version, data: date(rel.at), giorni: days })
+              : t("work.codice.notReleased")}
+            {rel?.release_id && (
+              <>
+                {" "}
+                <Link to="/releases/$id" params={{ id: rel.release_id }} data-testid="link-rilascio">
+                  {t("releases.open_release")}
+                </Link>
+              </>
+            )}
+          </p>
+        )}
         <ul className="m-0 flex list-none flex-col p-0">
           {data.commits.map((c) => (
             <li key={c.sha} className="flex flex-col gap-0.5 border-b border-hair py-2">

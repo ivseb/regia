@@ -17,18 +17,11 @@ export default {
   "ai.intake.accepted": "Accettata: il valore è nel campo della richiesta.",
   "ai.intake.discarded": "Scartata.",
   "ai.intake.current": "Valore attuale: {value}.",
-  "ai.intake.riskNone": "Nessuna categoria di rischio adatta fra quelle configurate.",
-  "ai.intake.riskNoField":
-    "Nessuna categoria di rischio proposta: la richiesta non ha il campo a elenco «categoria_rischio».",
-  "ai.intake.riskSet": "La categoria di rischio era già indicata nella richiesta.",
   "ai.intake.riskError": "Categoria di rischio non proposta: {reason}.",
   "ai.intake.impacts": {
     one: "Un'applicazione proposta all'invio da decidere: la trovi negli impatti proposti qui sotto.",
     other: "{count} applicazioni proposte all'invio da decidere: le trovi negli impatti proposti qui sotto.",
   },
-  "ai.intake.impactsNone": "Nessuna applicazione da proporre all'invio.",
-  "ai.intake.impactsDecided": "Le applicazioni proposte all'invio sono già state decise.",
-  "ai.intake.impactsOff": "Impatti non proposti: il modulo Architettura è spento.",
   "ai.intake.impactsError": "Impatti non proposti: {reason}.",
   "ai.intake.reason.budget": "budget dell'AI esaurito",
   "ai.intake.reason.model": "manca il modello della funzione",

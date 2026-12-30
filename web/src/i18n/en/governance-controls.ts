@@ -103,7 +103,6 @@ export default {
   },
   "governance.controlli.risk_expiry": "next expiry {date}",
   "governance.controlli.risk_incidents": "Materialised in",
-  "governance.controlli.risk_no_controls": "No treatment control linked: link one by its key in the field above.",
   "governance.controlli.risk_not_operational": "not in operation yet",
   "governance.controlli.risk_pending": "proposal waiting: {state}",
   "governance.controlli.risk_title": "Treatment controls",

@@ -33,7 +33,10 @@ function Figure({ label, children, hint }: { label: string; children: React.Reac
   );
 }
 
-/** I numeri della parte, in una riga: dove sono, cosa viene dopo, quanto ho speso, cosa mi preoccupa. */
+/**
+ * I numeri della parte, in una riga: dove sono, cosa viene dopo, quanto ho speso, cosa mi preoccupa. Prima che la parte
+ * sia accettata avanzamento, conti e milestone da fissare non dicono niente: restano le date, se ci sono.
+ */
 export function PartHeadline({ item, milestones }: { item: PlanItemView; milestones: PlanItem[] }) {
   const t = useT();
   const q = useQuery({ queryKey: projectKeys.part(item.id), queryFn: () => projectsApi.part(item.id) });
@@ -45,31 +48,43 @@ export function PartHeadline({ item, milestones }: { item: PlanItemView; milesto
   const spent = part ? part.actual_cents + part.committed_cents : 0;
   const pct = part?.budget_cents ? Math.min(100, Math.round((spent * 100) / part.budget_cents)) : null;
   const late = item.variance_days != null && item.variance_days > 0;
+  const accepted = item.state_category === "in_progress" || item.state_category === "done";
+  const showProgress = accepted || item.progress > 0;
+  // A chi può pianificare la parte si dice anche che date e milestone mancano.
+  const toPlan = accepted && item.can_plan_part;
+  const showEnd = !!item.end || !!next || toPlan;
+  const showMoney = money && (accepted || spent > 0 || part?.budget_cents != null);
+  const risks = board.data?.risks ?? [];
+  if (!showProgress && !showEnd && !showMoney && risks.length === 0) return null;
   return (
     <section
       className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4"
       aria-label={t("projects.cruscotto.head.title")}
       data-testid="parte-numeri"
     >
-      <Figure label={t("projects.cruscotto.head.progress")} hint={t(`projects.voci.source.${item.progress_source}`)}>
-        <span className="tabular">{Math.round(item.progress)}%</span>
-        <ProgressBar percent={item.progress} className="mt-1.5" />
-      </Figure>
-      <Figure
-        label={t("projects.cruscotto.head.end")}
-        hint={
-          late ? (
-            <span className="text-flag">{t("projects.cruscotto.head.late", { days: item.variance_days! })}</span>
-          ) : next ? (
-            t("projects.cruscotto.head.next", { title: next.title, date: date(next.end) })
-          ) : (
-            t("projects.cruscotto.head.noNext")
-          )
-        }
-      >
-        <span className="tabular">{item.end ? date(item.end) : t("projects.cruscotto.head.noDates")}</span>
-      </Figure>
-      {money && part && (
+      {showProgress && (
+        <Figure label={t("projects.cruscotto.head.progress")} hint={t(`projects.voci.source.${item.progress_source}`)}>
+          <span className="tabular">{Math.round(item.progress)}%</span>
+          <ProgressBar percent={item.progress} className="mt-1.5" />
+        </Figure>
+      )}
+      {showEnd && (
+        <Figure
+          label={t("projects.cruscotto.head.end")}
+          hint={
+            late ? (
+              <span className="text-flag">{t("projects.cruscotto.head.late", { days: item.variance_days! })}</span>
+            ) : next ? (
+              t("projects.cruscotto.head.next", { title: next.title, date: date(next.end) })
+            ) : toPlan ? (
+              t("projects.cruscotto.head.noNext")
+            ) : undefined
+          }
+        >
+          <span className="tabular">{item.end ? date(item.end) : t("projects.cruscotto.head.noDates")}</span>
+        </Figure>
+      )}
+      {showMoney && part && (
         <Figure
           label={t("projects.cruscotto.head.money")}
           hint={
@@ -84,12 +99,9 @@ export function PartHeadline({ item, milestones }: { item: PlanItemView; milesto
           {pct != null && <ProgressBar percent={pct} className="mt-1.5" />}
         </Figure>
       )}
-      {board.data && (
-        <Figure
-          label={t("projects.cruscotto.head.risks")}
-          hint={board.data.risks.length > 0 ? board.data.risks[0].title : t("projects.cruscotto.head.noRisks")}
-        >
-          <span className="tabular">{board.data.risks.length}</span>
+      {risks.length > 0 && (
+        <Figure label={t("projects.cruscotto.head.risks")} hint={risks[0].title}>
+          <span className="tabular">{risks.length}</span>
         </Figure>
       )}
     </section>
@@ -295,7 +307,6 @@ export function PartRisks({ item }: { item: PlanItemView }) {
   return (
     <section className="flex flex-col gap-2" aria-label={t("projects.cruscotto.risk.title")} data-testid="parte-rischi">
       <SectionTitle>{t("projects.cruscotto.risk.title")}</SectionTitle>
-      {b.risks.length === 0 && <p className="m-0 max-w-3xl text-muted">{t("projects.cruscotto.risk.none")}</p>}
       {b.risks.length > 0 && (
         <ul className="m-0 flex list-none flex-col p-0">
           {b.risks.map((r) => (

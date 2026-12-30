@@ -23,9 +23,8 @@ test("risk owner: dal pannello Campi e dal passaggio bloccato al modulo «Valuta
   await rischi.req.dispose();
   await login(page, "rischi");
   await page.goto(`/e/${r.key}`);
-  // Il pannello Campi non dice «Nessun campo»: dice dove sono i dati del rischio e ci porta.
-  const altrove = page.getByTestId("campi-altrove");
-  await expect(altrove).toContainText("Valuta e tratta");
+  // Senza campi aggiuntivi il pannello «Campi» non c'è: i dati del rischio stanno nella sua scheda, già aperta.
+  await expect(page.getByRole("tab", { name: "Dettagli" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByText("Nessun campo per questo tipo.")).toHaveCount(0);
   // «Valuta» senza probabilità e impatto è bloccato; il rimedio apre il modulo, non «Compila il campo».
   await expect(page.getByRole("button", { name: "Valuta", exact: true })).toBeDisabled();

@@ -4,7 +4,6 @@ import type it from "../it/summary-states";
 
 export default {
   "summary.closedElement": "It is closed: reopen it to edit it.",
-  "summary.emptyLine": "Nothing to report on: {what}.",
   "summary.emptyState.reviews": "open reviews",
   "summary.emptyState.requirements": "requirements",
   "summary.emptyState.risks": "linked risks",

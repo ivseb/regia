@@ -65,7 +65,6 @@ export default {
   "campaign.scad.titolo": "Scadenze per gruppo",
   "campaign.scad.aiuto":
     "La scadenza di una fase per un programma o uno stream. Sette giorni e un giorno prima, chi è stato invitato per quel gruppo e il demand management ricevono un sollecito se restano richieste incomplete.",
-  "campaign.scad.nessuna": "Nessuna scadenza fissata.",
   "campaign.scad.tutti": "Tutti i gruppi",
   "campaign.scad.late": {
     one: "Superata da {days} gg: resta {count} richiesta incompleta",
@@ -88,6 +87,7 @@ export default {
   "campaign.scad.fixed": "Fissa la scadenza",
 
   "campaign.cand.titolo": "Candidature per gruppo",
+  "campaign.cand.none": "Nessuna richiesta nella campagna.",
   "campaign.cand.nessuna":
     "Nessuna richiesta nella campagna: portane dentro dalla sezione qui sotto, o apri la campagna e quelle del portale ci entrano da sole.",
   "campaign.cand.noGroup": "Senza gruppo",
@@ -98,7 +98,6 @@ export default {
   "campaign.inv.aiuto":
     "Chi è invitato riceve un avviso e vede nel portale la fascia della campagna con la scadenza del suo gruppo. «Nuova richiesta» ne precompila il gruppo.",
   "campaign.inv.helpDraft": "Gli inviti si possono preparare ora: l'avviso parte quando la campagna si apre.",
-  "campaign.inv.nessuno": "Nessuno è stato invitato.",
   "campaign.inv.tutti": "Nessun gruppo in particolare",
   "campaign.inv.il": "invitato il {when}",
   "campaign.inv.drop": "Togli l'invito di {name}",
@@ -149,6 +148,7 @@ export default {
   },
   "campaign.census.elenco": "Richieste in ordine di graduatoria",
   "campaign.census.ordine": "Obbligatorie prima, poi per punteggio",
+  "campaign.census.none": "Nessuna richiesta in graduatoria.",
   "campaign.census.vuoto":
     "Nessuna richiesta in graduatoria: porta le richieste nella campagna dalla sezione Candidature e fanne uscire dalla Bozza.",
   "campaign.census.richiesta": "Richiesta",
@@ -176,6 +176,7 @@ export default {
   "campaign.base.aiuto":
     "La fotografia del censimento: richieste, posizione, importo e se stavano dentro la linea. Non si modifica: una nuova fotografia è una baseline nuova e la vecchia resta.",
   "campaign.base.nessuna": "Nessuna baseline.",
+  "campaign.base.noneWait": "Nessuna baseline ancora: la prima si scrive alla chiusura.",
   "campaign.base.noneOpen": "Nessuna baseline ancora: la prima si scrive alla chiusura, oppure da qui.",
   "campaign.base.da": "di {name}",
   "campaign.base.sintesi": "{items} richieste, {inside} dentro il budget, {total} in tutto",

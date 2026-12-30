@@ -9,7 +9,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { releasesApi, type ReleaseRow, type ReleaseStatus } from "../../api/releasesApi";
 import type { ChangeView } from "../../api/changeApi";
 import { EntitySelect, Select } from "../../components/select";
-import { ErrorNote, date } from "../../components/ui";
+import { ErrorNote, SectionTitle, date } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
 import { ManualNote } from "../devsecops/PlannedRelease";
@@ -22,7 +22,11 @@ const STATUS_TEXT: Record<ReleaseStatus, Key> = {
   cancelled: "releases.manage.stato.cancelled",
 };
 
-/** I rilasci del change (pianificati o arrivati) e «Pianifica il rilascio». */
+/**
+ * «Rilasci collegati»: i rilasci del change (pianificati o arrivati), le installazioni che non hanno una riga loro
+ * e «Pianifica il rilascio». Senza rilasci resta solo il pulsante, a chi pianifica; la certificazione si apre dal
+ * primo rilascio, perché prima non ha niente da certificare.
+ */
 export function ChangeReleasePlans({ c }: { c: ChangeView }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -32,33 +36,66 @@ export function ChangeReleasePlans({ c }: { c: ChangeView }) {
   const rows = (q.data?.items ?? []).filter(
     (r) => r.change_number?.toUpperCase() === c.number.toUpperCase() || r.request_key === c.number,
   );
+  // Un'installazione può non avere la sua riga: la versione è pubblicata senza ambiente, o il rilascio è di un altro change.
+  const installed =
+    q.data && page === 0
+      ? c.releases.filter(
+          (d) =>
+            !rows.some(
+              (r) =>
+                r.version.toLowerCase() === d.version.toLowerCase() &&
+                r.environment.toLowerCase() === d.environment.toLowerCase(),
+            ),
+        )
+      : [];
+  const some = rows.length > 0 || installed.length > 0 || page > 0;
+  if (!some && !c.can_plan_release && q.error == null) return null;
   return (
-    <div className="flex flex-col gap-2" data-testid="change-rilasci-pianificati">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="label">{t("change.plan.titolo")}</span>
-        {c.can_plan_release && !open && (
-          <button
-            type="button"
-            className="btn btn-primary py-1 text-[12.5px]"
-            onClick={() => setOpen(true)}
-            data-testid="pianifica-dal-change"
-          >
-            {t("change.plan.open")}
-          </button>
-        )}
-      </div>
+    <section className="flex flex-col gap-2" aria-label={t("change.releases")} data-testid="change-rilasci-pianificati">
+      <SectionTitle>{t("change.releases")}</SectionTitle>
+      {c.can_plan_release && !open && (
+        <button
+          type="button"
+          className="btn btn-primary self-start py-1 text-[12.5px]"
+          onClick={() => setOpen(true)}
+          data-testid="pianifica-dal-change"
+        >
+          {t("change.plan.open")}
+        </button>
+      )}
       <Pages page={page} change={setPage} more={!!q.data?.truncated} busy={q.isFetching} />
       {q.error != null && <ErrorNote error={q.error} />}
-      {q.data && rows.length === 0 && <p className="m-0 text-[13px] text-muted">{t("change.plan.nessuno")}</p>}
-      {rows.length > 0 && (
+      {(rows.length > 0 || installed.length > 0) && (
         <ul className="m-0 flex list-none flex-col p-0 text-[13px]">
           {rows.map((r) => (
             <PlanRow key={r.kind + r.id} r={r} />
           ))}
+          {installed.map((d, i) => (
+            <li
+              key={`installed-${i}`}
+              className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-hair py-1.5"
+              data-testid="change-installazione"
+            >
+              <span className="font-mono tabular">{d.version}</span>
+              <span>{d.service}</span>
+              <span className={d.production ? "font-semibold" : "text-muted"}>{environmentName(d.environment)}</span>
+              <span className="tabular text-muted">{date(d.at)}</span>
+            </li>
+          ))}
         </ul>
       )}
       {open && q.data && <PlanFromChange c={c} environments={q.data.environments} onClose={() => setOpen(false)} />}
-    </div>
+      {some && (
+        <Link
+          to="/change/$number/certification"
+          params={{ number: c.number }}
+          className="touch-44 max-md:inline-flex max-md:items-center self-start text-[13px] text-accent underline"
+          data-testid="change-certification-link"
+        >
+          {t("change.openCertification")}
+        </Link>
+      )}
+    </section>
   );
 }
 

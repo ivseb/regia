@@ -8,8 +8,6 @@ export default {
   "projects.documenti.intro":
     "The documentation pages linked to this project: the project sheet, minutes, decisions, guides. They live in Documents and you find them here.",
   "projects.documenti.emptyTitle": "No linked documents",
-  "projects.documenti.emptyText":
-    "Everything that documents the project, in one place. Start with the project sheet: objective, scope, people, plan, budget, risks and decisions on one page, already filled in with what the project knows about itself.",
   "projects.documenti.write": "Write the project sheet",
   "projects.documenti.writeGo": "Create the sheet",
   "projects.documenti.writeHelp":

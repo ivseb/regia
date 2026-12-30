@@ -89,6 +89,7 @@ export default {
   "oversight.explain":
     "KEV findings come first. Ties use unaccepted risk, Internet exposure, critical function, deadlines, critical severity and EPSS probability.",
   "oversight.dry": "Before publishing",
+  "oversight.nothingToReview": "No applications, releases or teams to review with this policy.",
   "oversight.dryNote":
     "Applications with missing or insufficient checks in this simulation. Review open plans in scope. This preview applies no blocks.",
   "oversight.affected": "Applications to review",

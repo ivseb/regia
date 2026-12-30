@@ -30,12 +30,12 @@ test("il change ha la scheda «Gate di rilascio», con le versioni collegate", a
   const apps = await call<{ items: { key: string }[] }>(page.request, "GET", "/api/v1/architecture/applications");
   const c = await call(page.request, "POST", "/api/v1/changes", { title: uniq("Gate sul change"), class: "Normale" });
 
-  // Senza versioni collegate: lo dice, senza riquadri vuoti.
+  // Senza versioni collegate la scheda non c'è; chi arriva da un collegamento legge perché è vuota.
   await page.goto(`/e/${c.key}`);
   const tab = page.getByRole("tab", { name: "Gate di rilascio" });
-  await expect(tab).toBeVisible();
-  await tab.click();
-  await expect(page).toHaveURL(/tab=gate/);
+  await expect(page.getByRole("tab", { name: "Attività" })).toBeVisible();
+  await expect(tab).toHaveCount(0);
+  await page.goto(`/e/${c.key}?tab=gate`);
   await expect(page.getByText("Nessuna versione è ancora collegata a questo change")).toBeVisible();
 
   // Con un rilascio pianificato per quel change: una cella per versione e ambiente, con la frase unica.
@@ -45,7 +45,9 @@ test("il change ha la scheda «Gate di rilascio», con le versioni collegate", a
     change: c.number,
     environment: env,
   });
-  await page.goto(`/e/${c.key}?tab=gate`);
+  await page.goto(`/e/${c.key}`);
+  await tab.click();
+  await expect(page).toHaveURL(/tab=gate/);
   const frase = page.getByTestId("gate-frase").first();
   await expect(frase).toBeVisible();
   await expect(page.getByText("versione 9.8.7").first()).toBeVisible();

@@ -97,6 +97,7 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
   const who = aw ? aw.who.join(", ") : "";
   // Cosa succede davvero (DeleteItem): le attività vanno con il work package, le dipendenze si tolgono; epic, SAL e
   // deliverable non si cancellano; una voce della baseline tolta è uno scostamento di perimetro.
+  const canDates = canEdit || item.can_update;
   const removeQuestion = [
     t("projects.manageables.remove.ask", { title: item.title }),
     activities.length > 0 && t("projects.manageables.remove.activities", { count: activities.length }),
@@ -134,10 +135,10 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
       )}
       {wp && view === "parte" && <PartHeadline item={item} milestones={milestones} />}
       {wp && view === "piano" && <PartTimeline item={item} activities={activities} milestones={milestones} />}
-      {wp && view === "piano" && (
+      {wp && view === "piano" && (canDates || item.start || item.end) && (
         <section className="flex flex-col" aria-label={t("projects.cruscotto.dates.title")}>
           <SectionTitle>{t("projects.cruscotto.dates.title")}</SectionTitle>
-          {!item.start && !item.end && (
+          {canDates && !item.start && !item.end && (
             <p className="m-0 mb-1 max-w-3xl text-[12.5px] text-muted">{t("projects.cruscotto.time.noDates")}</p>
           )}
           <DatesRow item={item} busy={busy} onSave={(a, b) => run(() => projectsApi.schedule(item.id, a, b))} />
@@ -374,10 +375,10 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
         <SupplierPanel itemId={item.id} projectKey={item.project.key} />
       )}
 
-      {wp && on("piano") && item.delivery_mode === "agile" && (
+      {/* Senza voci, epic, attività e dipendenze ci sono solo per chi le può aggiungere. */}
+      {wp && on("piano") && item.delivery_mode === "agile" && (item.epics.length > 0 || canEdit) && (
         <section className="flex flex-col gap-3" aria-label={t("projects.voci.epic.title")}>
           <SectionTitle>{t("projects.voci.epic.title")}</SectionTitle>
-          {item.epics.length === 0 && <p className="m-0 text-muted">{t("projects.voci.epic.none")}</p>}
           {item.epics.map((e) => (
             <span key={e.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <Link to="/e/$key" params={{ key: e.key }} className="text-accent no-underline hover:underline">
@@ -418,10 +419,9 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
         </section>
       )}
 
-      {wp && on("piano") && item.delivery_mode === "waterfall" && (
+      {wp && on("piano") && item.delivery_mode === "waterfall" && (activities.length > 0 || canPart) && (
         <section className="flex flex-col gap-3" aria-label={t("projects.voci.activities.title")}>
           <SectionTitle>{t("projects.voci.activities.title")}</SectionTitle>
-          {activities.length === 0 && <p className="m-0 text-muted">{t("projects.voci.activities.none")}</p>}
           <ul className="m-0 flex list-none flex-col p-0">
             {activities.map((a) => (
               <li
@@ -457,6 +457,7 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
         <DeclaredProgress
           item={item}
           busy={busy}
+          canRecord={item.can_update && (!wp || accepted)}
           viaClaims={wp && item.delivery_mode === "supplier" && !!item.supplier_id}
           onRecord={(p, n) => run(() => projectsApi.recordProgress(item.id, p, n))}
         />
@@ -792,11 +793,14 @@ function MilestoneRows({
 function DeclaredProgress({
   item,
   busy,
+  canRecord,
   viaClaims,
   onRecord,
 }: {
   item: PlanItemView;
   busy: boolean;
+  /** Prima che la parte sia accettata non c'è un avanzamento da dichiarare. */
+  canRecord: boolean;
   viaClaims: boolean;
   onRecord: (percent: number, note: string) => void;
 }) {
@@ -823,10 +827,11 @@ function DeclaredProgress({
         {entries.length > 0 && <ProgressHistory entries={entries} />}
       </section>
     );
+  if (!canRecord && entries.length === 0) return null;
   return (
     <section className="flex flex-col gap-3" aria-label={t("projects.voci.declared.title")}>
       <SectionTitle>{t("projects.voci.declared.title")}</SectionTitle>
-      {item.can_update && (
+      {canRecord && (
         <form
           className="grid grid-cols-1 gap-2 sm:grid-cols-[110px_minmax(0,1fr)_auto] sm:items-end"
           onSubmit={(e) => {
@@ -866,11 +871,11 @@ function DeclaredProgress({
           </button>
         </form>
       )}
-      <h4 className="label m-0 mt-1">{t("projects.voci.history.title")}</h4>
-      {entries.length === 0 ? (
-        <p className="m-0 text-muted">{t("projects.voci.history.empty")}</p>
-      ) : (
-        <ProgressHistory entries={entries} />
+      {entries.length > 0 && (
+        <>
+          <h4 className="label m-0 mt-1">{t("projects.voci.history.title")}</h4>
+          <ProgressHistory entries={entries} />
+        </>
       )}
     </section>
   );
@@ -919,10 +924,10 @@ function Dependencies({
   const lagN = Math.max(0, Math.min(365, Math.trunc(Number(lag) || 0)));
   const setDep = (id: string, p: Partial<Dep>) => setDeps(deps.map((d) => (d.id === id ? { ...d, ...p } : d)));
   const canEdit = item.can_edit;
+  if (!canEdit && deps.length === 0) return null;
   return (
     <section className="flex flex-col gap-3" aria-label={t("projects.voci.deps.title")}>
       <SectionTitle>{t("projects.voci.deps.title")}</SectionTitle>
-      {deps.length === 0 && <p className="m-0 text-muted">{t("projects.voci.deps.empty")}</p>}
       <ul className="m-0 flex list-none flex-col p-0">
         {deps.map((d) => {
           const o = label(d.id);

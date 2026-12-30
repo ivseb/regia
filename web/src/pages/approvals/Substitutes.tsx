@@ -177,13 +177,11 @@ export function SubstitutesSection({ memberId, memberName }: { memberId?: string
       )}
 
       <ErrorNote error={data.error ?? revoke.error} />
-      <div className="flex flex-col gap-1">
-        <h4 className="label m-0">
-          {other ? t("substitutes.absences.titleOther", { name }) : t("substitutes.absences.title")}
-        </h4>
-        {absences.length === 0 ? (
-          <p className="m-0 text-muted">{t("substitutes.absences.empty")}</p>
-        ) : (
+      {absences.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <h4 className="label m-0">
+            {other ? t("substitutes.absences.titleOther", { name }) : t("substitutes.absences.title")}
+          </h4>
           <ul className="m-0 list-none p-0" data-testid="sostituti-assenze">
             {absences.map((d) => (
               <Row
@@ -195,17 +193,13 @@ export function SubstitutesSection({ memberId, memberName }: { memberId?: string
               />
             ))}
           </ul>
-        )}
-      </div>
-      <div className="flex flex-col gap-1">
-        <h4 className="label m-0">
-          {other ? t("substitutes.substituting.titleOther", { name }) : t("substitutes.substituting.title")}
-        </h4>
-        {substituting.length === 0 ? (
-          <p className="m-0 text-muted">
-            {other ? t("substitutes.substituting.emptyOther", { name }) : t("substitutes.substituting.empty")}
-          </p>
-        ) : (
+        </div>
+      )}
+      {substituting.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <h4 className="label m-0">
+            {other ? t("substitutes.substituting.titleOther", { name }) : t("substitutes.substituting.title")}
+          </h4>
           <ul className="m-0 list-none p-0" data-testid="sostituti-sostituisco">
             {substituting.map((d) => (
               <Row
@@ -219,8 +213,8 @@ export function SubstitutesSection({ memberId, memberName }: { memberId?: string
               />
             ))}
           </ul>
-        )}
-      </div>
+        </div>
+      )}
     </section>
   );
 }

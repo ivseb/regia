@@ -794,36 +794,32 @@ export function RequirementProposals({
         {t("work.requirementsQ.proposed.titolo")}
       </SectionTitle>
       <p className="m-0 text-[12.5px] text-muted">{t("work.requirementsQ.proposed.guida")}</p>
-      {proposals.length === 0 ? (
-        <p className="m-0 text-[12.5px] text-muted">{t("work.requirementsQ.proposed.nessuno")}</p>
-      ) : (
-        <ul className="m-0 list-none p-0">
-          {proposals.map((d) => (
-            <li key={d.rule_key} className="flex flex-col gap-0.5 border-b border-hair py-2">
-              {d.category && <span className="label text-muted">{d.category}</span>}
-              {d.title && <span className="font-semibold">{d.title}</span>}
-              <span>{d.text}</span>
-              <span className="text-[12px] text-muted">
-                {d.method === "evidence"
-                  ? t("work.requirementsQ.proposed.fromEvidence", { check: d.check ?? "" })
-                  : t("work.requirementsQ.proposed.manuale")}
-                {d.requirement && (
-                  <>
-                    {" · "}
-                    <Link
-                      to="/e/$key"
-                      params={{ key: d.requirement }}
-                      className="font-mono text-accent no-underline hover:underline"
-                    >
-                      {d.requirement}
-                    </Link>
-                  </>
-                )}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <ul className="m-0 list-none p-0">
+        {proposals.map((d) => (
+          <li key={d.rule_key} className="flex flex-col gap-0.5 border-b border-hair py-2">
+            {d.category && <span className="label text-muted">{d.category}</span>}
+            {d.title && <span className="font-semibold">{d.title}</span>}
+            <span>{d.text}</span>
+            <span className="text-[12px] text-muted">
+              {d.method === "evidence"
+                ? t("work.requirementsQ.proposed.fromEvidence", { check: d.check ?? "" })
+                : t("work.requirementsQ.proposed.manuale")}
+              {d.requirement && (
+                <>
+                  {" · "}
+                  <Link
+                    to="/e/$key"
+                    params={{ key: d.requirement }}
+                    className="font-mono text-accent no-underline hover:underline"
+                  >
+                    {d.requirement}
+                  </Link>
+                </>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -1281,7 +1277,7 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
           {v.can.is_team && evaluation.scored && <ScoreBox ev={evaluation} def={v.template} outcomes={v.outcomes} />}
           {r.stage === "compile" || r.stage === "clarification" ? (
             <>
-              <DerivedList derived={evaluation.derived} />
+              {evaluation.derived.length > 0 && <DerivedList derived={evaluation.derived} />}
               {evaluation.derived_requirements.length > 0 && (
                 <RequirementProposals
                   proposals={evaluation.derived_requirements.map((d) => ({

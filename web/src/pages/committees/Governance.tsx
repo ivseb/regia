@@ -717,6 +717,8 @@ function Session({ id, cab }: { id: string; cab: boolean }) {
   const attendee = m.attendance.find((a) => a.member_id === memberId);
   const idx = STEPS.indexOf(m.status);
   const decided = m.items.filter((i) => i.outcome).length;
+  const started = meetingStarted(m);
+  const canAddItems = m.can_manage && m.status !== "minuted" && m.status !== "cancelled";
 
   return (
     <>
@@ -822,14 +824,17 @@ function Session({ id, cab }: { id: string; cab: boolean }) {
           <section className="flex flex-col gap-2">
             <SectionTitle
               aside={
-                <span className="font-mono text-[12px] text-muted tabular">
-                  {t("work.governance.decidedCount", { decided, total: m.items.length })}
-                </span>
+                started &&
+                m.items.length > 0 && (
+                  <span className="font-mono text-[12px] text-muted tabular">
+                    {t("work.governance.decidedCount", { decided, total: m.items.length })}
+                  </span>
+                )
               }
             >
               {t("work.governance.agenda")}
             </SectionTitle>
-            {m.items.length === 0 && <p className="m-0 text-muted">{t("work.governance.noAgenda")}</p>}
+            {m.items.length === 0 && !canAddItems && <p className="m-0 text-muted">{t("work.governance.noAgenda")}</p>}
             <ConflictsRecap items={m.items} />
             {/* Ordine del giorno composto: i punti stanno raggruppati per scopo. */}
             {(() => {
@@ -852,13 +857,14 @@ function Session({ id, cab }: { id: string; cab: boolean }) {
                 </div>
               ));
             })()}
-            {m.can_manage && m.status !== "minuted" && m.status !== "cancelled" && <Proposals m={m} onDone={set} />}
+            {canAddItems && <Proposals m={m} onDone={set} />}
           </section>
           {!cab && <MeetingBookingsList meetingId={id} />}
         </div>
         <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-6">
           <Attendance m={m} onDone={set} />
-          <Minutes m={m} onDone={set} />
+          {/* Il verbale nasce da presenze e decisioni: prima dell'inizio, o a seduta annullata, non c'è niente da scrivere. */}
+          {started && <Minutes m={m} onDone={set} />}
         </div>
       </div>
     </>
@@ -1191,6 +1197,11 @@ function Proposals({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail)
   );
 }
 
+/** Da quando la seduta inizia contano presenze, quorum, decisioni e verbale. */
+function meetingStarted(m: MeetingDetail): boolean {
+  return m.status === "held" || m.status === "minuted";
+}
+
 function Attendance({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail) => void }) {
   const portfolioApi = useMeetingApi();
   const t = useT();
@@ -1200,20 +1211,30 @@ function Attendance({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail
   });
   const editable = m.can_manage && (m.status === "planned" || m.status === "convened" || m.status === "held");
   const q = m.quorum;
+  // Prima dell'inizio nessuno è assente e il quorum non è mancato: si leggono i convocati e quanti ne serviranno.
+  const started = meetingStarted(m);
   return (
-    <section className="flex flex-col gap-2">
-      <SectionTitle>{t("work.governance.attendance")}</SectionTitle>
-      <p className={`m-0 flex items-baseline gap-2 ${q.reached ? "text-ok" : "text-danger"}`}>
-        <span className="font-mono text-[22px] font-bold tabular">{q.present}</span>
-        <span className="text-[12.5px]">
-          {t("work.governance.quorumLine", {
-            count: q.present,
-            required: q.required,
-            voting: q.voting,
-            status: q.reached ? t("work.governance.quorumReached") : t("work.governance.quorumNot"),
-          })}
-        </span>
-      </p>
+    <section className="flex flex-col gap-2" data-testid="presenze-seduta">
+      <SectionTitle>{started ? t("work.governance.attendance") : t("work.governance.invited")}</SectionTitle>
+      {started ? (
+        <p className={`m-0 flex items-baseline gap-2 ${q.reached ? "text-ok" : "text-danger"}`}>
+          <span className="font-mono text-[22px] font-bold tabular">{q.present}</span>
+          <span className="text-[12.5px]">
+            {t("work.governance.quorumLine", {
+              count: q.present,
+              required: q.required,
+              voting: q.voting,
+              status: q.reached ? t("work.governance.quorumReached") : t("work.governance.quorumNot"),
+            })}
+          </span>
+        </p>
+      ) : (
+        m.status !== "cancelled" && (
+          <p className="m-0 text-[12.5px] text-muted">
+            {t("work.governance.quorumNeeded", { count: q.required, voting: q.voting })}
+          </p>
+        )
+      )}
       <ul className="m-0 flex list-none flex-col p-0">
         {m.attendance.map((a) => (
           <li key={a.member_id} className="flex items-center gap-2 border-b border-hair py-1.5">
@@ -1234,9 +1255,11 @@ function Attendance({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail
                 {!a.voting ? t("work.governance.noVote") : ""}
               </span>
             </label>
-            <span className={`text-[12px] ${a.present ? "font-semibold" : "text-muted"}`}>
-              {a.present ? t("work.governance.present") : t("work.governance.absent")}
-            </span>
+            {(started || a.present) && (
+              <span className={`text-[12px] ${a.present ? "font-semibold" : "text-muted"}`}>
+                {a.present ? t("work.governance.present") : t("work.governance.absent")}
+              </span>
+            )}
           </li>
         ))}
       </ul>
@@ -1298,8 +1321,6 @@ function Minutes({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail) =
     );
   }
   const editable = m.can_decide && m.status === "held";
-  // Prima che la seduta inizi non ci sono presenze né decisioni: la bozza direbbe «nessuno presente, quorum non raggiunto».
-  const notStarted = m.status === "planned" || m.status === "convened";
   return (
     <section className="flex flex-col gap-2">
       <SectionTitle
@@ -1309,18 +1330,10 @@ function Minutes({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail) =
       </SectionTitle>
       {!editable ? (
         <>
-          <p className="m-0 text-[12.5px] text-muted">
-            {m.status === "cancelled"
-              ? t("work.governance.minutesCanceled")
-              : notStarted
-                ? t("governance.minutes.notStarted")
-                : t("work.governance.minutesDraftInfo")}
-          </p>
-          {m.status !== "cancelled" && !notStarted && (
-            <div className="max-h-72 overflow-auto border-l-2 border-hair pl-3 text-[12.5px] text-muted">
-              <PageMarkdown text={m.minutes_draft} compact />
-            </div>
-          )}
+          <p className="m-0 text-[12.5px] text-muted">{t("work.governance.minutesDraftInfo")}</p>
+          <div className="max-h-72 overflow-auto border-l-2 border-hair pl-3 text-[12.5px] text-muted">
+            <PageMarkdown text={m.minutes_draft} compact />
+          </div>
         </>
       ) : (
         <>

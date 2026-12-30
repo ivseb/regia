@@ -36,8 +36,8 @@ export function WindowAndPlan({ c, refKey }: { c: ChangeView; refKey: string }) 
   });
   const filled = !!c.window_start && !!c.rollback;
   const who = (c.plan_who ?? []).join(", ");
-  // Fase oltre «Registrato» e tutto scritto: niente da dire.
-  if (!c.can_edit_plan && c.plan_blocked === "phase" && filled) return null;
+  // Oltre «Registrato» il piano non si scrive più: ciò che manca conta solo per chi deve autorizzare.
+  if (!c.can_edit_plan && c.plan_blocked === "phase" && (filled || c.state !== "In autorizzazione")) return null;
   return (
     <section className="flex flex-col gap-2" aria-label={t("change.plan.title")} data-testid="change-finestra-piano">
       <SectionTitle>{t("change.plan.title")}</SectionTitle>
@@ -116,7 +116,7 @@ export function WindowAndPlan({ c, refKey }: { c: ChangeView; refKey: string }) 
       ) : (
         <p className="m-0 max-w-3xl text-[13px]" data-testid="finestra-chi">
           {c.plan_blocked === "phase"
-            ? t("change.plan.closed", { state: c.state })
+            ? t("change.plan.closed")
             : who
               ? t("change.plan.whoCan", { who })
               : t("change.plan.nobody")}

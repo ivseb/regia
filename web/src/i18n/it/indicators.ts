@@ -8,6 +8,7 @@ export default {
   "indicators.intro":
     "I numeri che l'organizzazione ha scelto di tenere d'occhio, ricalcolati ogni ora. Ognuno dice com'è calcolato, qual è l'obiettivo e come va nel tempo. Quando manca un dato lo dice, senza far finta che vada bene.",
   "indicators.vuoto.title": "Nessun indicatore",
+  "indicators.vuoto.reader": "Li prepara chi configura gli indicatori: quando ci saranno li leggerai qui.",
   "indicators.vuoto.text":
     "Parti dal pacchetto di partenza: dieci indicatori su requisiti, rilasci, vulnerabilità e progetti, con soglie ragionevoli da adattare.",
   "indicators.addPackage": "Aggiungi il pacchetto di partenza",

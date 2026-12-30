@@ -4,7 +4,7 @@
 // cabina cliccabili. Dati della demo: DEM-3 (approvata, in Pianificazione) e il progetto PRJ-1
 // nato da lei, con sponsor@ come sponsor.
 import { test, expect } from "@playwright/test";
-import { login } from "../fixtures";
+import { call, login } from "../fixtures";
 
 test("chi non pianifica apre la richiesta sulla vista breve e passa a «Mostra tutto»", async ({ page }) => {
   await login(page, "sponsor");
@@ -52,7 +52,15 @@ test("progetto: semaforo, numeri e persone nella vista breve dello sponsor", asy
   await expect(brief).toBeVisible();
   await expect(brief.getByTestId("breve-semaforo")).toBeVisible();
   await expect(brief.getByRole("region", { name: "I numeri" })).toContainText("Avanzamento");
-  await expect(brief.getByRole("region", { name: "I numeri" })).toContainText("Fine prevista");
+  // La fine prevista c'è quando il piano ha date: un numero che manca non occupa una casella.
+  const { numbers } = await call<{ numbers: { end: string | null } }>(
+    page.request,
+    "GET",
+    "/api/v1/projects/PRJ-1/overview",
+  );
+  await expect(brief.getByRole("region", { name: "I numeri" }).getByText("Fine prevista", { exact: true })).toHaveCount(
+    numbers.end ? 1 : 0,
+  );
   await expect(brief.getByRole("region", { name: "Chi è coinvolto" })).toContainText("Project manager");
   await brief.getByRole("button", { name: "Mostra tutti i dettagli" }).click();
   await expect(page.getByRole("tab", { name: "Panoramica" })).toHaveAttribute("aria-selected", "true");

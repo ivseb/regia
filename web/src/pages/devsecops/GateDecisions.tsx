@@ -109,13 +109,13 @@ export function DecisioniGatePage() {
               )}
               <GroupList groups={blocchi} t={t} />
             </section>
-            <section className="flex min-w-0 flex-col gap-2" aria-label={t("gate.decisioni.altre")}>
-              <SectionTitle>{t("gate.decisioni.altre")}</SectionTitle>
-              {altre.length === 0 && (
-                <p className="m-0 text-muted">{t(search ? "gate.decisioni.noMatch" : "gate.decisioni.nessuna")}</p>
-              )}
-              <GroupList groups={altre} t={t} />
-            </section>
+            {(altre.length > 0 || search) && (
+              <section className="flex min-w-0 flex-col gap-2" aria-label={t("gate.decisioni.altre")}>
+                <SectionTitle>{t("gate.decisioni.altre")}</SectionTitle>
+                {altre.length === 0 && <p className="m-0 text-muted">{t("gate.decisioni.noMatch")}</p>}
+                <GroupList groups={altre} t={t} />
+              </section>
+            )}
           </>
         )}
       </div>

@@ -300,7 +300,7 @@ test("stato vuoto utile e vecchie code che rimandano a Da fare", async ({ page, 
   await expect(
     page.getByRole("heading", { name: /^(Hai finito|Hai del lavoro aperto|Niente è assegnato a te)\./ }),
   ).toBeVisible();
-  await expect(page.getByText(/Prossima seduta di .*:|Nessuna seduta in programma\./)).toBeVisible();
+  await expect(page.getByText("Nessuna seduta in programma.")).toHaveCount(0);
   // Le vecchie code restano raggiungibili e rimandano qui.
   await page.goto("/approvals");
   await expect(page.getByRole("heading", { name: "Le mie approvazioni" })).toBeVisible();

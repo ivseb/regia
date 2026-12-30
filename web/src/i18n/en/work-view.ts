@@ -17,5 +17,4 @@ export default {
   "work.vista.hoursTotal": "Hours logged: {time}",
   "work.vista.hoursNone": "No hours logged",
   "work.vista.inviteCriteria": "No criteria written yet. Write how we know the story is done: click below.",
-  "work.vista.emptyCriteria": "No criteria written.",
 } satisfies Translation<typeof it>;

@@ -43,7 +43,7 @@ export default {
 
   "agenda.book.titolo": "Book {body}",
   "agenda.book.finestra": "Window",
-  "agenda.book.noneFree": "No free window: the body has to publish new ones.",
+  "agenda.book.noneFree": "No free window: whoever manages the calendar of {body} opens new ones.",
   "agenda.book.minuti": "{minutes} minutes per item",
   "agenda.book.nota": "Note for the body",
   "agenda.book.noteExample": "What you are asking the body, for example an opinion on the architecture",
@@ -66,7 +66,6 @@ export default {
 
   "agenda.seduta.titolo": "Bookings",
   "agenda.seduta.seats": "{booked} of {capacity} places",
-  "agenda.seduta.nessuna": "No bookings for this window.",
   "agenda.seduta.annullate": { one: "Cancelled booking: {keys}", other: "{count} cancelled bookings: {keys}" },
   "agenda.seduta.bookedBy": "Booked by {name}",
   "agenda.seduta.automatically": "You are acting ex officio in place of {who}: a reason is required.",

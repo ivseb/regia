@@ -74,7 +74,7 @@ export function WikiHome() {
         <ErrorNote error={home.error} />
         {creating && <NewPage onDone={() => setCreating(false)} />}
         {h?.ai.ready && <AssistantBox h={h} />}
-        {home.isPending ? <Loading className="text-muted" /> : h && <PageList pages={h.pages} />}
+        {home.isPending ? <Loading className="text-muted" /> : h && <PageList pages={h.pages} assisted={h.ai.ready} />}
         {h && h.shared.length > 0 && <SharedList pages={h.shared} />}
         <WikiLog stamp={h?.state.last_run_at ?? ""} />
       </div>
@@ -205,7 +205,7 @@ function NewPage({ onDone }: { onDone: () => void }) {
   );
 }
 
-function PageList({ pages }: { pages: WikiSummary[] }) {
+function PageList({ pages, assisted }: { pages: WikiSummary[]; assisted: boolean }) {
   const t = useT();
   return (
     <section className="flex flex-col gap-2">
@@ -213,7 +213,7 @@ function PageList({ pages }: { pages: WikiSummary[] }) {
         {t("ai.wiki.pages")}
       </SectionTitle>
       {pages.length === 0 ? (
-        <p className="m-0 text-muted">{t("ai.wiki.empty")}</p>
+        <p className="m-0 text-muted">{t(assisted ? "ai.wiki.empty" : "ai.wiki.emptyManual")}</p>
       ) : (
         <ul className="m-0 flex list-none flex-col p-0" aria-label={t("ai.wiki.pages")}>
           {pages.map((p) => (

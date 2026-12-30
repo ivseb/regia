@@ -310,12 +310,16 @@ function Works(p: { ov: FinOverview; y: YearMoney; open: string; onOpen: (key: s
 /** Il lavoro aperto: i cinque numeri, chi paga, i budget chiesti e ciò che si può fare. */
 function WorkDetail({ ov, y, w }: { ov: FinOverview; y: YearMoney; w: WorkMoney }) {
   const t = useT();
+  // Finché nessuno ha chiesto o usato soldi, un'area che paga non serve ancora.
+  const money = w.approved_cents || w.pending_cents || w.ordered_cents || w.spent_cents;
   return (
     <div className="flex flex-col gap-4 border-l-2 border-accent bg-side/50 px-4 py-3" data-testid="lavoro-aperto">
       <WorkFigures w={w} currency={y.currency} />
-      <p className="m-0 text-[13px]">
-        {w.areas ? t("money.overview.paidBy", { areas: w.areas }) : t("money.overview.paidByNobody")}
-      </p>
+      {(w.areas || !!money) && (
+        <p className="m-0 text-[13px]">
+          {w.areas ? t("money.overview.paidBy", { areas: w.areas }) : t("money.overview.paidByNobody")}
+        </p>
+      )}
       <WorkBudgets ov={ov} yearId={y.fiscal_year_id} w={w} />
       <p className="m-0 flex flex-wrap gap-2">
         <Link to="/finance" search={{ tab: "costs", request: w.element_key }} className="btn no-underline">

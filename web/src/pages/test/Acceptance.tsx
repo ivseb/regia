@@ -441,6 +441,13 @@ export function TraceabilityTab({ refKey }: { refKey: string }) {
         .includes(needle),
   );
   const req = shown.filter((r) => r.type === "requirement").length;
+  // Senza requisiti né lavoro non c'è niente da cercare o da contare.
+  if (m && !uncovered && !defects && m.rows.length === 0)
+    return (
+      <p className="m-0 text-muted" data-testid="tracciabilita">
+        {t("traceability.vuota")}
+      </p>
+    );
   return (
     <section className="flex flex-col gap-3" aria-label={t("traceability.title")} data-testid="tracciabilita">
       <p className="m-0 max-w-3xl text-[13.5px] text-muted">{t("traceability.intro")}</p>

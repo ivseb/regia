@@ -1315,6 +1315,7 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
   const needsComment = r.actions.some((a) => a.comment_required);
   // Respinta, ritirata, annullata: com'è finita sta in una frase sola nello stato (non in un riquadro a parte).
   const ended = r.category === "cancelled" && !!r.outcome;
+  const awaited = r.category !== "done" && r.category !== "cancelled" && r.path[0]?.state !== "current";
   const editEntry = r.edit && portal.data?.entries.find((e) => e.key === r.edit!.entry);
   // Il passaggio in avanti che la invia («Invia»): il modulo di modifica lo offre all'ultimo passo.
   const sendAction = r.actions.find(
@@ -1441,12 +1442,6 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
                       <span className="font-mono text-[12.5px] text-accent">{r.delivered.project.key}</span>{" "}
                       {r.delivered.project.title}
                     </dd>
-                  </div>
-                )}
-                {!r.delivered.release && (
-                  <div className="grid grid-cols-[90px_minmax(0,1fr)] gap-2 border-b border-hair py-1.5">
-                    <dd className="m-0 text-muted">{t("portal.delivered.release")}</dd>
-                    <dd className="m-0 text-muted">{t("portal.delivered.noRelease")}</dd>
                   </div>
                 )}
                 {r.delivered.release && (
@@ -1652,54 +1647,59 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
           <Attachments refKey={r.key} />
         </div>
         <aside className="flex flex-col gap-6" aria-label={t("work.portal.summary")}>
-          <section className="flex flex-col gap-2">
-            <SectionTitle>{t("work.portal.followers")}</SectionTitle>
-            {r.sponsor_note && (
-              <p className="m-0 text-[12.5px] text-muted" data-testid="sponsor-note">
-                {r.sponsor_note}
-                {r.edit && editEntry?.sponsor === "requester" && ` ${t("portal.return.sponsorYou")}`}
-              </p>
-            )}
-            {r.followed_by.length === 0 ? (
-              <p className="m-0 text-[12.5px] text-muted">{t("work.portal.noFollowers")}</p>
-            ) : (
-              <dl className="m-0 flex flex-col">
-                {r.followed_by.map((p, i) => (
-                  <div key={i} className="flex flex-col border-b border-hair py-1.5">
-                    <dt className="text-[12px] text-muted">{p.role}</dt>
-                    <dd className="m-0 font-semibold">{p.name}</dd>
-                    {p.group && p.contacts.length > 0 && (
-                      <dd className="m-0 mt-0.5 text-[12px] text-muted">{t("portal.chiarimento.followers.group")}</dd>
-                    )}
-                    {p.contacts.map((c, j) => (
-                      <dd key={j} className="m-0 text-[13px] break-words">
-                        {p.group && <span>{c.name} · </span>}
-                        {c.email ? (
-                          <a
-                            href={`mailto:${c.email}`}
-                            className="text-accent underline"
-                            aria-label={t("portal.chiarimento.followers.write", { name: c.name })}
-                          >
-                            {c.email}
-                          </a>
-                        ) : (
-                          <span className="text-muted">{p.group ? t("portal.chiarimento.followers.noEmail") : ""}</span>
-                        )}
-                      </dd>
-                    ))}
-                  </div>
-                ))}
-              </dl>
-            )}
-            {r.nudge && (
-              <NudgeBox
-                r={r}
-                onDone={() => {
-                  qc.invalidateQueries({ queryKey: ["portal-request", refKey] });
-                }}
-              />
-            )}
-          </section>
+          {/* «La prenderà in carico» vale solo tra l'invio e la conclusione: in bozza e a cose fatte non c'è nessuno da aspettare. */}
+          {(r.followed_by.length > 0 || r.sponsor_note || awaited) && (
+            <section className="flex flex-col gap-2">
+              <SectionTitle>{t("work.portal.followers")}</SectionTitle>
+              {r.sponsor_note && (
+                <p className="m-0 text-[12.5px] text-muted" data-testid="sponsor-note">
+                  {r.sponsor_note}
+                  {r.edit && editEntry?.sponsor === "requester" && ` ${t("portal.return.sponsorYou")}`}
+                </p>
+              )}
+              {r.followed_by.length === 0 ? (
+                awaited && <p className="m-0 text-[12.5px] text-muted">{t("work.portal.noFollowers")}</p>
+              ) : (
+                <dl className="m-0 flex flex-col">
+                  {r.followed_by.map((p, i) => (
+                    <div key={i} className="flex flex-col border-b border-hair py-1.5">
+                      <dt className="text-[12px] text-muted">{p.role}</dt>
+                      <dd className="m-0 font-semibold">{p.name}</dd>
+                      {p.group && p.contacts.length > 0 && (
+                        <dd className="m-0 mt-0.5 text-[12px] text-muted">{t("portal.chiarimento.followers.group")}</dd>
+                      )}
+                      {p.contacts.map((c, j) => (
+                        <dd key={j} className="m-0 text-[13px] break-words">
+                          {p.group && <span>{c.name} · </span>}
+                          {c.email ? (
+                            <a
+                              href={`mailto:${c.email}`}
+                              className="text-accent underline"
+                              aria-label={t("portal.chiarimento.followers.write", { name: c.name })}
+                            >
+                              {c.email}
+                            </a>
+                          ) : (
+                            <span className="text-muted">
+                              {p.group ? t("portal.chiarimento.followers.noEmail") : ""}
+                            </span>
+                          )}
+                        </dd>
+                      ))}
+                    </div>
+                  ))}
+                </dl>
+              )}
+              {r.nudge && (
+                <NudgeBox
+                  r={r}
+                  onDone={() => {
+                    qc.invalidateQueries({ queryKey: ["portal-request", refKey] });
+                  }}
+                />
+              )}
+            </section>
+          )}
           <section className="flex flex-col gap-2">
             <SectionTitle>{t("work.portal.data")}</SectionTitle>
             <dl className="m-0 flex flex-col text-[13px]">

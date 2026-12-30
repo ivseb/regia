@@ -114,7 +114,9 @@ test("Cancello: si chiede, dice chi decide e spegnendolo l'approvazione si annul
   await page.goto(`/e/${pk}?tab=plan`);
   const panel = page.getByRole("region", { name: "Fasi e cancelli" });
   const riga = panel.getByRole("listitem", { name: fase.name });
-  await expect(riga).toContainText("Si passa alla fase successiva senza approvazione.");
+  // Senza cancello la riga non ne parla.
+  await expect(riga).toBeVisible();
+  await expect(riga.locator("[data-gate]")).toHaveCount(0);
   await riga.getByRole("button", { name: `Modifica la fase ${fase.name}` }).click();
   const menu = page.getByRole("dialog", { name: `Fase «${fase.name}»` });
   await menu.getByRole("checkbox", { name: "Serve un'approvazione per passare alla fase successiva" }).check();
@@ -141,9 +143,7 @@ test("Cancello: si chiede, dice chi decide e spegnendolo l'approvazione si annul
   const m2 = page.getByRole("dialog", { name: `Fase «${fase.name}»` });
   page.once("dialog", (d) => d.accept());
   await m2.getByRole("checkbox", { name: "Serve un'approvazione per passare alla fase successiva" }).uncheck();
-  await expect(blocco.getByRole("listitem", { name: fase.name })).toContainText(
-    "Si passa alla fase successiva senza approvazione.",
-  );
+  await expect(blocco.getByRole("listitem", { name: fase.name }).locator("[data-gate]")).toHaveCount(0);
   await expect.poll(async () => (await inbox()).some((i) => i.element_key === pk)).toBe(false);
   await sp.req.dispose();
   await req.dispose();

@@ -6,7 +6,7 @@ import { Trans } from "../../i18n/Trans";
 import { useT } from "../../i18n/react";
 import { moneyExact } from "../../lib/money";
 import { useMe } from "../../shell";
-import { BudgetSheet } from "../budget/BudgetSheet";
+import { BudgetSheet, nothingToRead, useBudgetSheet } from "../budget/BudgetSheet";
 import { WorkFigures } from "../finance/WorkFigures";
 import { WorkValue } from "../finance/WorkValue";
 import { ItemLink } from "./shared";
@@ -23,6 +23,9 @@ export function ProjectBudget({ data, refKey }: { data: Overview; refKey: string
   const budgets = b?.budgets ?? [];
   const requests = data.project.requests;
   const own = finance && (requests.length === 0 || budgets.some((v) => v.element_key === refKey));
+  const sheet = useBudgetSheet(refKey, "", own);
+  // Niente da leggere e niente da scrivere: che il budget manca, e chi lo prepara, lo dice l'avviso in testa.
+  if (!b && (!own || sheet.isPending || (sheet.data && nothingToRead(sheet.data)))) return null;
   return (
     <section
       className="flex min-w-0 flex-col gap-4"
@@ -45,7 +48,6 @@ export function ProjectBudget({ data, refKey }: { data: Overview; refKey: string
         {t("projects.passo5.budget.title")}
       </SectionTitle>
       {b && <Figures b={b} />}
-      {!b && !own && <p className="m-0 text-[13px] text-muted">{t("projects.passo5.budget.none")}</p>}
       {requests.length > 0 && !own && (
         <p className="m-0 flex flex-wrap items-baseline gap-x-1.5 text-[13.5px]">
           {requests.map((r) => (

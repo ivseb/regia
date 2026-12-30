@@ -115,12 +115,23 @@ test("matrice di tracciabilità del progetto: scheda e CSV", async ({ page, play
   const admin = await apiAs(playwright, baseURL!, "admin");
   const pj = await call(admin.req, "POST", "/api/v1/projects", { title: uniq("Progetto matrice"), template: "mixed" });
   await login(page, "admin");
-  await page.goto(`/e/${pj.key}`);
-  await page
+  const link = page
     .getByRole("tab", { name: "Tracciabilità" })
-    .or(page.getByRole("button", { name: "Tracciabilità", exact: true }))
-    .first()
-    .click();
+    .or(page.getByRole("button", { name: "Tracciabilità", exact: true }));
+  // Senza requisiti né lavoro non c'è niente da coprire: la scheda arriva con il primo.
+  const empty = page.waitForResponse((r) => r.url().includes(`/projects/${pj.key}/traceability`));
+  await page.goto(`/e/${pj.key}`);
+  await empty;
+  await expect(link).toHaveCount(0);
+  const { teams } = await call(admin.req, "GET", "/api/v1/requirement-config");
+  await call(admin.req, "POST", `/api/v1/elements/${pj.key}/requirements`, {
+    verifier_team: teams.find((x: { archived: boolean }) => !x.archived).key,
+    title: uniq("Requisito da coprire"),
+    category: "Sicurezza",
+    scope: "project",
+  });
+  await page.reload();
+  await link.first().click();
   const tab = page.getByTestId("tracciabilita");
   await expect(tab).toBeVisible();
   await expect(tab.getByTestId("matrice-totali")).toBeVisible();

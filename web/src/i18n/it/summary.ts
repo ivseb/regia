@@ -67,8 +67,6 @@ export default {
   // Richiesta «decisione prima»
   "summary.req.label": "Sintesi della richiesta",
   "summary.req.missing": "Cosa serve per andare avanti",
-  "summary.req.blockedTop":
-    "Per il prossimo passaggio manca ancora qualcosa: lo trovi in cima, sotto i pulsanti dei passaggi.",
   "summary.req.decision": "Decisione in attesa",
   "summary.req.decisionLine": "{stage}, {amount}",
   "summary.req.decisionStage": "{stage}",

@@ -59,7 +59,7 @@ export function DocumentPage({ d, item }: { d: Desk; item?: string }) {
   if (!rows.length)
     return (
       <div className="ds-stack">
-        <p>{hasPicture(d) ? p("documentEmpty") : t("start")}</p>
+        <p>{!d.edit ? t("reader") : hasPicture(d) ? p("documentEmpty") : t("start")}</p>
         {d.edit && (
           <button type="button" className="btn ds-fit" onClick={() => d.go("home")}>
             {tr("back.home")}

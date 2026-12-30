@@ -187,7 +187,8 @@ export function LinkedDocuments({ refKey, open, card }: { refKey: string; open: 
       )}
     </div>
   );
-  if (card)
+  if (card) {
+    if (docs.data && items.length === 0 && !canAdd && !adding) return null;
     return (
       <section
         className="flex min-w-0 flex-col gap-1"
@@ -195,10 +196,10 @@ export function LinkedDocuments({ refKey, open, card }: { refKey: string; open: 
         data-testid="application-docs"
       >
         <SectionTitle>{t("ea.application.docs")}</SectionTitle>
-        {docs.data && items.length === 0 && <p className="m-0 text-muted">{t("ea.application.noDocs")}</p>}
         {content}
       </section>
     );
+  }
   return (
     <details open={open || (!!docs.data && items.length === 0) || touched} className="group flex flex-col">
       <summary className="flex cursor-pointer list-none items-baseline justify-between max-md:min-h-11 max-md:items-center border-b-2 border-rule pb-1.5 [&::-webkit-details-marker]:hidden">

@@ -118,7 +118,6 @@ export default {
   "settings.prova.attr.category": "Category",
 
   "settings.prova.storico.title": "Promotions made",
-  "settings.prova.storico.vuoto": "No promotions yet.",
   "settings.prova.storico.riga": {
     one: "{date} · {who} · {count} object",
     other: "{date} · {who} · {count} objects",

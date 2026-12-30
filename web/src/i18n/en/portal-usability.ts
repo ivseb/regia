@@ -17,7 +17,6 @@ export default {
   "portal.delivered.release": "Release",
   "portal.delivered.releaseDate": "{version}, in production since {when}",
   "portal.delivered.releaseNoDate": "{version}",
-  "portal.delivered.noRelease": "no production release recorded",
 
   "portal.nuova.stepOf": "Step {n} of {total}: {name}",
   "portal.nuova.driverExamples": "Examples for each reason",

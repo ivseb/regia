@@ -225,6 +225,9 @@ function HowItCloses({ it, fixes, ops }: { it: Item; fixes: CVEDetail["fixes"]; 
  * qui le correzioni e le richieste che ci portano, con la linea del tempo e i collegamenti.
  */
 function HowTheCVECloses({ d }: { d: CVEDetail }) {
+  // Il pulsante «Prepara la correzione» c'è solo con le azioni accese e per il software scritto in casa.
+  const operations = featureOn(useMe().data, "operations");
+  const canPrepare = operations && d.items.some((it) => it.application_origin !== "third_party");
   const fixes = d.fixes.filter((f) => f.status !== "withdrawn" && f.status !== "abandoned");
   const withdrawnF = d.fixes.length - fixes.length;
   const ops = d.operations.filter((o) => VIVE.includes(o.status) || o.status === "succeeded" || o.stale);
@@ -237,7 +240,9 @@ function HowTheCVECloses({ d }: { d: CVEDetail }) {
       <span className="label text-muted">{tr("vulnerabilities.cve.come.titolo")}</span>
       <p className="m-0 max-w-3xl text-[12.5px]">{tr("vulnerabilities.cve.come.spiega")}</p>
       {fixes.length === 0 && ops.length === 0 && (
-        <p className="m-0 text-[12.5px] text-muted">{tr("vulnerabilities.cve.come.nessuna")}</p>
+        <p className="m-0 text-[12.5px] text-muted">
+          {tr(canPrepare ? "vulnerabilities.cve.come.nessuna" : "vulnerabilities.cve.come.none")}
+        </p>
       )}
       {fixes.length > 0 && (
         <ul className="m-0 flex list-none flex-col p-0">

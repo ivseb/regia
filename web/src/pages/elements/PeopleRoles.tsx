@@ -94,11 +94,13 @@ export function PeopleRoles({ detail }: { detail: ElementDetail }) {
         ...r.others.map((o) => ({ value: o.key, label: o.name, group: t("roles.otherRoles") })),
       ]
     : [];
+  // Un ruolo obbligatorio scoperto è già nell'avviso in cima, con «Assegna»: la riga torna quando lo si modifica.
+  const rows = shown.filter((s) => s.key === editing || !missing.some((m) => m.key === s.key));
   const extra =
     editing && r && !r.roles.some((s) => s.key === editing) ? r.others.find((o) => o.key === editing) : undefined;
   const slots: RoleSlot[] = extra
     ? [
-        ...shown,
+        ...rows,
         {
           key: extra.key,
           name: extra.name,
@@ -109,7 +111,7 @@ export function PeopleRoles({ detail }: { detail: ElementDetail }) {
           person_only: false,
         },
       ]
-    : shown;
+    : rows;
 
   return (
     <div ref={box} className="flex flex-col gap-3" data-testid="persone-e-ruoli">
@@ -143,7 +145,7 @@ export function PeopleRoles({ detail }: { detail: ElementDetail }) {
           </ul>
         </div>
       )}
-      {r && slots.length === 0 && !editing && (
+      {r && slots.length === 0 && missing.length === 0 && !editing && (
         <p className="m-0 text-[12.5px] text-muted">{t("work.elementpage.noRoles")}</p>
       )}
       {r && slots.length > 0 && (

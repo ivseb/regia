@@ -496,11 +496,11 @@ function History() {
   const t = useT();
   const h = useQuery({ queryKey: ["sandbox", "history"], queryFn: sandboxApi.history });
   const rows = h.data?.items ?? [];
+  if (h.data && rows.length === 0) return null;
   return (
     <section className="flex flex-col" aria-label={t("settings.prova.storico.title")}>
       <SectionTitle>{t("settings.prova.storico.title")}</SectionTitle>
       {h.isPending && <Loading />}
-      {h.data && rows.length === 0 && <p className="m-0 text-muted">{t("settings.prova.storico.vuoto")}</p>}
       {rows.map((r) => (
         <div key={r.id} className="flex flex-col gap-0.5 border-b border-hair py-2" data-testid="prova-storico-riga">
           <span className="text-[13px] font-semibold">

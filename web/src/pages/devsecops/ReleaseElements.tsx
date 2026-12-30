@@ -15,6 +15,7 @@ export function Items({ d, id }: { d: ReleaseDetail; id: string }) {
   const t = useT();
   const [adding, setAdding] = useState(false);
   const open = d.plan?.status !== "cancelled";
+  if (d.items.length === 0 && d.hidden === 0 && !d.can_manage) return null;
   return (
     <section
       className="flex min-w-0 flex-col gap-3"

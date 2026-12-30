@@ -41,58 +41,60 @@ export function ApplicationContext({ app }: { app: App }) {
       >
         {tr("context.app.titolo")}
       </SectionTitle>
-      <dl className="m-0 grid grid-cols-1 sm:grid-cols-[150px_minmax(0,1fr)]">
-        {rows.map(([k, v]) => (
-          <div key={k} className="contents">
-            <dt className="border-hair pt-1.5 text-muted sm:border-b sm:py-1.5">{k}</dt>
-            <dd className="m-0 min-w-0 border-b border-hair pb-1.5 sm:py-1.5">{v}</dd>
-          </div>
-        ))}
-      </dl>
+      {rows.length === 0 && <p className="m-0 text-muted">{tr("context.app.no_repository")}</p>}
+      {rows.length > 0 && (
+        <dl className="m-0 grid grid-cols-1 sm:grid-cols-[150px_minmax(0,1fr)]">
+          {rows.map(([k, v]) => (
+            <div key={k} className="contents">
+              <dt className="border-hair pt-1.5 text-muted sm:border-b sm:py-1.5">{k}</dt>
+              <dd className="m-0 min-w-0 border-b border-hair pb-1.5 sm:py-1.5">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {/* Senza repository resta solo ciò che si può fare: aggiungerne uno, per chi configura le fonti. */}
+      {c.repositories.length === 0 && (
+        <ApplicationSources key={app.id} app={app.id}>
+          {() => null}
+        </ApplicationSources>
+      )}
     </section>
   );
 }
 
+/** Che cosa si sa dell'applicazione: solo le righe con un valore. */
 function devsecopsRows(c: AppContext, app: App): [string, ReactNode][] {
   const rows: [string, ReactNode][] = [];
-  rows.push([
-    tr("context.app.repository"),
-    <ApplicationSources key={app.id} app={app.id}>
-      {(controls) => (
-        <>
-          {c.repositories.length === 0 ? (
-            <span className="text-muted">{tr("context.app.no_repository")}</span>
-          ) : (
-            <ul className="m-0 flex list-none flex-col gap-2 p-0" data-testid="contesto-repository">
-              {c.repositories.map((r) => (
-                <RepoRow key={r.full_name} r={r}>
-                  {r.provider === "github" && controls(r.full_name)}
-                </RepoRow>
-              ))}
-            </ul>
-          )}
-        </>
-      )}
-    </ApplicationSources>,
-  ]);
-  rows.push([
-    tr("context.app.servizi"),
-    c.services.length === 0 ? (
-      <span className="text-muted">{tr("context.app.no_services")}</span>
-    ) : (
+  if (c.repositories.length > 0)
+    rows.push([
+      tr("context.app.repository"),
+      <ApplicationSources key={app.id} app={app.id}>
+        {(controls) => (
+          <ul className="m-0 flex list-none flex-col gap-2 p-0" data-testid="contesto-repository">
+            {c.repositories.map((r) => (
+              <RepoRow key={r.full_name} r={r}>
+                {r.provider === "github" && controls(r.full_name)}
+              </RepoRow>
+            ))}
+          </ul>
+        )}
+      </ApplicationSources>,
+    ]);
+  if (c.services.length > 0)
+    rows.push([
+      tr("context.app.servizi"),
       <span className="flex flex-wrap gap-x-3 gap-y-0.5">
         {c.services.map((s) => (
           <span key={s.id} className="font-mono text-[13px]">
             {s.name}
           </span>
         ))}
-      </span>
-    ),
-  ]);
+      </span>,
+    ]);
   const r = c.last_release;
-  rows.push([
-    tr("context.app.ultimo_rilascio"),
-    r ? (
+  if (r)
+    rows.push([
+      tr("context.app.ultimo_rilascio"),
       <Link to="/releases/$id" params={{ id: r.id }} data-testid="contesto-ultimo-rilascio">
         {r.environment
           ? tr("context.app.release_value", {
@@ -102,16 +104,11 @@ function devsecopsRows(c: AppContext, app: App): [string, ReactNode][] {
               quando: date(r.at),
             })
           : `${r.service} ${r.version} · ${tr("environments.pubblicata.breve")} · ${date(r.at)}`}
-      </Link>
-    ) : (
-      <span className="text-muted">{tr("context.app.no_release")}</span>
-    ),
-  ]);
-  rows.push([
-    tr("context.app.produzione"),
-    c.production.length === 0 ? (
-      <span className="text-muted">{tr("context.app.no_production")}</span>
-    ) : (
+      </Link>,
+    ]);
+  if (c.production.length > 0)
+    rows.push([
+      tr("context.app.produzione"),
       <span className="flex flex-col gap-0.5" data-testid="contesto-produzione">
         {c.production.map((p) => (
           <span key={p.service + p.environment}>
@@ -123,9 +120,8 @@ function devsecopsRows(c: AppContext, app: App): [string, ReactNode][] {
             })}
           </span>
         ))}
-      </span>
-    ),
-  ]);
+      </span>,
+    ]);
   return rows;
 }
 
@@ -148,7 +144,7 @@ function RepoRow({ r, children }: { r: ContextRepo; children: ReactNode }) {
           <span className="border border-fg px-1 text-[11px] font-semibold">{tr("context.app.archiviato")}</span>
         )}
       </span>
-      <span className="text-[12.5px] text-muted">{r.description.trim() || tr("context.app.no_repo_description")}</span>
+      {r.description.trim() && <span className="text-[12.5px] text-muted">{r.description.trim()}</span>}
       {children}
     </li>
   );

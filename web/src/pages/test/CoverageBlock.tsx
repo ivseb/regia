@@ -35,12 +35,9 @@ export function CoverageBlock({ refKey }: { refKey: string }) {
         {t("testing.coverage.title")}
       </SectionTitle>
       {d.cases.length === 0 && (
-        <p className="m-0 text-muted">
-          {t("testing.coverage.none")}{" "}
-          <Link to="/test" className="text-accent">
-            {t("testing.coverage.goPlan")}
-          </Link>
-        </p>
+        <Link to="/test" search={{ verifies: d.element.id }} className="btn touch-44 self-start no-underline">
+          {t("testing.coverage.write")}
+        </Link>
       )}
       <ul className="m-0 flex list-none flex-col p-0">
         {d.cases.map((c) => (

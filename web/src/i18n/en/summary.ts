@@ -63,8 +63,6 @@ export default {
 
   "summary.req.label": "Request summary",
   "summary.req.missing": "What's needed to move forward",
-  "summary.req.blockedTop":
-    "Something is still missing for the next step: you find it at the top, under the step buttons.",
   "summary.req.decision": "Decision pending",
   "summary.req.decisionLine": "{stage}, {amount}",
   "summary.req.decisionStage": "{stage}",

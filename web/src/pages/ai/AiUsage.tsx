@@ -90,7 +90,8 @@ export function AiUsage() {
         </label>
         {usage.isPending && <Loading />}
         <ErrorNote error={usage.error} />
-        {u && b && (
+        {u && b && u.total.calls === 0 && <p className="m-0 text-muted">{t("ai.usage.none")}</p>}
+        {u && b && u.total.calls > 0 && (
           <>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4" data-testid="consumo-totali">
               {[

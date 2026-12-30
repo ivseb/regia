@@ -88,85 +88,79 @@ export function Unreleased({ items }: { items: ReleasesPanel["unreleased"] }) {
 
 export function Certifications({ certs }: { certs: ReleasesPanel["certifications"] }) {
   const shown = useFirst(certs, FIRST);
+  if (certs.length === 0) return null;
   return (
     <Sezione
       title={tr("panels.rel.certificazioni")}
       note={tr("panels.rel.certificazioni.nota")}
       testid="certificazioni"
     >
-      {certs.length === 0 ? (
-        <p className="mt-4 mb-0 text-muted">{tr("panels.rel.certificazioni.vuoto")}</p>
-      ) : (
-        <table className="tab-schede">
-          <thead>
-            <tr>
-              <th scope="col" className="w-[50%]">
-                {tr("panels.rel.certificazioni.versioni")}
-              </th>
-              <th scope="col">{tr("panels.rel.certificazioni.quando")}</th>
-              <th scope="col">{tr("panels.rel.change")}</th>
-              <th scope="col">
-                <span className="sr-only">{tr("panels.col.azione")}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {shown.items.map((c) => (
-              <tr key={c.change + c.version}>
-                <td className="intera">
-                  {c.components.slice(0, NAMED).map((x, i) => (
-                    <span key={x.service + x.version}>
-                      {i > 0 && ", "}
-                      {x.planned ? (
-                        <>
-                          <b>{releaseName(x.service, x.version)}</b>{" "}
-                          <span className="text-muted">{tr("panels.rel.certificazioni.pianificata")}</span>
-                        </>
-                      ) : (
-                        <>
-                          <b>{x.service}</b> <Mono>{x.version}</Mono>
-                        </>
-                      )}
-                    </span>
-                  ))}
-                  {c.components.length > NAMED && (
-                    <span className="text-muted">
-                      {" "}
-                      {tr("panels.and_others", { count: c.components.length - NAMED })}
-                    </span>
-                  )}
-                </td>
-                <td data-l={tr("panels.rel.certificazioni.quando")}>
+      <table className="tab-schede">
+        <thead>
+          <tr>
+            <th scope="col" className="w-[50%]">
+              {tr("panels.rel.certificazioni.versioni")}
+            </th>
+            <th scope="col">{tr("panels.rel.certificazioni.quando")}</th>
+            <th scope="col">{tr("panels.rel.change")}</th>
+            <th scope="col">
+              <span className="sr-only">{tr("panels.col.azione")}</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {shown.items.map((c) => (
+            <tr key={c.change + c.version}>
+              <td className="intera">
+                {c.components.slice(0, NAMED).map((x, i) => (
+                  <span key={x.service + x.version}>
+                    {i > 0 && ", "}
+                    {x.planned ? (
+                      <>
+                        <b>{releaseName(x.service, x.version)}</b>{" "}
+                        <span className="text-muted">{tr("panels.rel.certificazioni.pianificata")}</span>
+                      </>
+                    ) : (
+                      <>
+                        <b>{x.service}</b> <Mono>{x.version}</Mono>
+                      </>
+                    )}
+                  </span>
+                ))}
+                {c.components.length > NAMED && (
+                  <span className="text-muted"> {tr("panels.and_others", { count: c.components.length - NAMED })}</span>
+                )}
+              </td>
+              <td data-l={tr("panels.rel.certificazioni.quando")}>
+                <div>
+                  {giorno(c.at)}
+                  {c.by && <span className="block text-[13px] text-muted">{c.by}</span>}
+                </div>
+              </td>
+              <td data-l={tr("panels.rel.change")}>
+                {c.own_version ? (
+                  <span className="text-muted">{tr("panels.rel.no_change")}</span>
+                ) : (
                   <div>
-                    {giorno(c.at)}
-                    {c.by && <span className="block text-[13px] text-muted">{c.by}</span>}
+                    <Mono>{c.change}</Mono>
+                    {c.title && <span className="block text-[13px] text-muted">{c.title}</span>}
                   </div>
-                </td>
-                <td data-l={tr("panels.rel.change")}>
-                  {c.own_version ? (
-                    <span className="text-muted">{tr("panels.rel.no_change")}</span>
-                  ) : (
-                    <div>
-                      <Mono>{c.change}</Mono>
-                      {c.title && <span className="block text-[13px] text-muted">{c.title}</span>}
-                    </div>
-                  )}
-                </td>
-                <td className="fai">
-                  <Link
-                    to="/change/$number/certification"
-                    params={{ number: c.change }}
-                    search={{ version: c.version }}
-                    className="btn py-1.5 no-underline"
-                  >
-                    {tr("panels.rel.see_tests")}
-                  </Link>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+                )}
+              </td>
+              <td className="fai">
+                <Link
+                  to="/change/$number/certification"
+                  params={{ number: c.change }}
+                  search={{ version: c.version }}
+                  className="btn py-1.5 no-underline"
+                >
+                  {tr("panels.rel.see_tests")}
+                </Link>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
       {shown.more}
     </Sezione>
   );

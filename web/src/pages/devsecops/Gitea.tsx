@@ -613,7 +613,7 @@ function Steps({ it, tested }: { it: GTIntegration; tested: GTTestResult | null 
   const t = useT();
   const steps: { done: boolean; label: string; to?: { tab: GiteaTab }; hint: string }[] = [
     { done: it.has_token, label: t("gitea.step.token"), hint: t("gitea.step.tokenHint") },
-    { done: !!tested?.ok, label: t("gitea.step.tested"), hint: t("gitea.step.testedHint") },
+    { done: tested ? tested.ok : it.repos.total > 0, label: t("gitea.step.tested"), hint: t("gitea.step.testedHint") },
     {
       done: it.repos.total > 0,
       label: t("gitea.step.found"),
@@ -634,6 +634,7 @@ function Steps({ it, tested }: { it: GTIntegration; tested: GTTestResult | null 
     },
   ];
   const next = steps.findIndex((s) => !s.done);
+  if (next < 0) return null;
   return (
     <ol className="m-0 flex list-none flex-col gap-1 p-0" aria-label={t("gitea.progress")}>
       {steps.map((s, i) => (

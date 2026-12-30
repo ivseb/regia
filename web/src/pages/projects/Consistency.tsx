@@ -193,6 +193,7 @@ function Requests({ data, refKey }: { data: Overview; refKey: string }) {
     }
   };
   const items = candidates.data?.items ?? [];
+  const canAttach = data.can_edit && items.length > 0;
   // «Togli dal progetto»: i work package nati dagli impatti restano; dopo, la richiesta torna fra quelle da collegare.
   const detach = async (key: string) => {
     setBusy(true);
@@ -206,11 +207,11 @@ function Requests({ data, refKey }: { data: Overview; refKey: string }) {
       setBusy(false);
     }
   };
+  // Un progetto può nascere senza richiesta: il riquadro c'è se ne ha una o se ce n'è una da collegare.
+  if (list.length === 0 && !canAttach && err == null) return null;
   return (
     <Block title={t("projects.richieste.title")} testId="panoramica-richieste">
-      {list.length === 0 ? (
-        <p className="m-0 text-[13px] text-muted">{t("projects.richieste.none")}</p>
-      ) : (
+      {list.length > 0 && (
         <ul className="m-0 list-none p-0">
           {list.map((r) => (
             <li key={r.id} className="flex flex-wrap items-center justify-between gap-x-3 border-b border-hair py-1">
@@ -245,28 +246,24 @@ function Requests({ data, refKey }: { data: Overview; refKey: string }) {
           ))}
         </ul>
       )}
-      {data.can_edit && (
+      {canAttach && (
         <div className="flex flex-col gap-1.5">
-          {candidates.data && items.length === 0 ? (
-            <span className="text-[12.5px] text-muted">{t("projects.richieste.noCandidates")}</span>
-          ) : (
-            <div className="flex flex-wrap items-end gap-2">
-              <Select
-                className="field w-full sm:w-80"
-                aria-label={t("projects.richieste.attach")}
-                value={pick}
-                onChange={(e) => setPick(e.target.value)}
-              >
-                <option value="">{t("projects.richieste.choose")}</option>
-                {items.map((c) => (
-                  <option key={c.id} value={c.id}>{`${c.key} · ${c.title} · ${c.state}`}</option>
-                ))}
-              </Select>
-              <button type="button" className="btn touch-44" disabled={busy || !pick} onClick={() => void attach()}>
-                {t("projects.richieste.attach")}
-              </button>
-            </div>
-          )}
+          <div className="flex flex-wrap items-end gap-2">
+            <Select
+              className="field w-full sm:w-80"
+              aria-label={t("projects.richieste.attach")}
+              value={pick}
+              onChange={(e) => setPick(e.target.value)}
+            >
+              <option value="">{t("projects.richieste.choose")}</option>
+              {items.map((c) => (
+                <option key={c.id} value={c.id}>{`${c.key} · ${c.title} · ${c.state}`}</option>
+              ))}
+            </Select>
+            <button type="button" className="btn touch-44" disabled={busy || !pick} onClick={() => void attach()}>
+              {t("projects.richieste.attach")}
+            </button>
+          </div>
           <span className="text-[12px] text-muted">{t("projects.richieste.help")}</span>
         </div>
       )}

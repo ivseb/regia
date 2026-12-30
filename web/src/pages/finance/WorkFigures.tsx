@@ -2,7 +2,10 @@ import type { WorkMoney } from "../../api";
 import { useT } from "../../i18n/react";
 import { moneyExact } from "../../lib/money";
 
-/** I soldi di un lavoro in cinque parole, le stesse ovunque: stima, approvato, ordinato, speso, resta. */
+/**
+ * I soldi di un lavoro in cinque parole, le stesse ovunque: stima, approvato, ordinato, speso, resta. La stima c'è se
+ * qualcuno l'ha data; le ultime tre da quando ci sono soldi approvati o usati, prima sarebbero solo zeri.
+ */
 export function WorkFigures({
   w,
   currency,
@@ -22,21 +25,21 @@ export function WorkFigures({
   const t = useT();
   const eur = (v: number) => moneyExact(v, currency);
   const { estimate_low_cents: low, estimate_high_cents: high } = w;
-  const estimate =
-    !low && !high
-      ? t("money.noneF")
-      : low && high && low !== high
-        ? t("money.range", { from: eur(low), to: eur(high) })
-        : eur(high || low);
+  const estimate = low && high && low !== high ? t("money.range", { from: eur(low), to: eur(high) }) : eur(high || low);
+  const approved = w.approved_cents || w.returned_cents;
   // Un lavoro finito che ha restituito dei soldi non è oltre il budget, anche se ha speso in un anno diverso da quello del budget.
   const left = w.left_cents < 0 ? Math.min(w.left_cents + w.returned_cents, 0) : w.left_cents;
   const over = left < 0;
   const figures = [
-    ["estimate", estimate, "estimate"],
-    ["approved", w.approved_cents || w.returned_cents ? eur(w.approved_cents) : t("money.none"), "approved"],
-    ["ordered", eur(w.ordered_cents), "ordered"],
-    ["spent", eur(w.spent_cents), "spent"],
-    [over ? "over" : "left", eur(Math.abs(left)), over ? "over" : "left"],
+    ...(low || high ? ([["estimate", estimate, "estimate"]] as const) : []),
+    ["approved", approved ? eur(w.approved_cents) : t("money.none"), "approved"],
+    ...(approved || w.ordered_cents || w.spent_cents
+      ? ([
+          ["ordered", eur(w.ordered_cents), "ordered"],
+          ["spent", eur(w.spent_cents), "spent"],
+          [over ? "over" : "left", eur(Math.abs(left)), over ? "over" : "left"],
+        ] as const)
+      : []),
   ] as const;
   return (
     <>

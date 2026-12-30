@@ -24,8 +24,6 @@ export default {
   "projects.parte.money.over": "Oltre la quota di {amount}",
   "projects.parte.money.unit": "euro",
   "projects.parte.ms.title": "Milestone della parte",
-  "projects.parte.ms.none":
-    "Nessuna milestone. Chi segue la parte fissa qui le sue date importanti: il progetto le vede tra le sue.",
   "projects.parte.ms.name": "Nome della milestone",
   "projects.parte.ms.date": "Data",
   "projects.parte.ms.add": "Aggiungi la milestone",

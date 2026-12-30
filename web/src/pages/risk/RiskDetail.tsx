@@ -143,42 +143,51 @@ function RiskDetail({ refKey }: { refKey: string }) {
           {tr("governance.riskdetail.assessment_2", { name: r.matrix.name })}
         </SectionTitle>
         {r.can.treat && editing === "" && <NextRiskStep r={r} onOpen={() => setEditing("assessment")} />}
+        {/* A chi non può valutarlo si dice in una riga che la valutazione manca; agli altri lo dice il prossimo passo. */}
+        {!r.inherent && !(r.can.treat && r.can.edit) && editing === "" && (
+          <p className="m-0 text-[13px] text-muted">{tr("risks.detail.notAssessed")}</p>
+        )}
         {editing === "assessment" && r.can.treat ? (
           <AssessmentForm r={r} refKey={refKey} onDone={() => setEditing("")} />
         ) : (
           <Facts>
-            <Fact k={tr("governance.requirements.categoria")}>{r.category || "—"}</Fact>
-            <Fact k={tr("governance.riskdetail.inerente")}>
-              <ScoreBadge score={r.inherent} matrix={r.matrix} />
-              {r.inherent && (
+            {r.category && <Fact k={tr("governance.requirements.categoria")}>{r.category}</Fact>}
+            {r.inherent && (
+              <Fact k={tr("governance.riskdetail.inerente")}>
+                <ScoreBadge score={r.inherent} matrix={r.matrix} />
                 <span className="block text-[12px] text-muted">
                   {r.inherent.likelihood_name} × {r.inherent.impact_name}
                 </span>
-              )}
-            </Fact>
-            <Fact k={tr("governance.riskdetail.residuo")}>
-              <ScoreBadge score={r.residual} matrix={r.matrix} />
-              {r.residual && (
+              </Fact>
+            )}
+            {r.residual && (
+              <Fact k={tr("governance.riskdetail.residuo")}>
+                <ScoreBadge score={r.residual} matrix={r.matrix} />
                 <span className="block text-[12px] text-muted">
                   {r.residual.likelihood_name} × {r.residual.impact_name}
                 </span>
-              )}
-            </Fact>
-            <Fact k={tr("governance.riskdetail.trattamento")}>{r.treatment_name || "—"}</Fact>
-            <Fact k={tr("governance.riskdetail.piano")}>
-              {r.treatment_plan ? <Markdown text={r.treatment_plan} /> : "—"}
-            </Fact>
-            <Fact k={tr("governance.riskdetail.treatment_deadline")}>{date(r.treatment_due)}</Fact>
-            <Fact k={tr("governance.riskdetail.next_review")}>{date(r.review_due)}</Fact>
-            <Fact k={tr("governance.riskdetail.holder")}>{r.owner ?? "—"}</Fact>
-            <Fact k={tr("governance.riskdetail.accettazione")}>
-              {r.acceptance_name}
-              {r.accepted_until && r.acceptance !== "none" && (
-                <span className="text-muted tabular">
-                  {tr("governance.riskdetail.until_date", { date: date(r.accepted_until) })}
-                </span>
-              )}
-            </Fact>
+              </Fact>
+            )}
+            {r.treatment_name && <Fact k={tr("governance.riskdetail.trattamento")}>{r.treatment_name}</Fact>}
+            {r.treatment_plan && (
+              <Fact k={tr("governance.riskdetail.piano")}>
+                <Markdown text={r.treatment_plan} />
+              </Fact>
+            )}
+            {r.treatment_due && <Fact k={tr("governance.riskdetail.treatment_deadline")}>{date(r.treatment_due)}</Fact>}
+            {r.review_due && <Fact k={tr("governance.riskdetail.next_review")}>{date(r.review_due)}</Fact>}
+            {r.owner && <Fact k={tr("governance.riskdetail.holder")}>{r.owner}</Fact>}
+            {/* «Nessuna» conta solo quando il trattamento scelto è accettare il rischio: l'accettazione è ciò che manca. */}
+            {(r.acceptance !== "none" || r.treatment === "accept") && (
+              <Fact k={tr("governance.riskdetail.accettazione")}>
+                {r.acceptance_name}
+                {r.accepted_until && r.acceptance !== "none" && (
+                  <span className="text-muted tabular">
+                    {tr("governance.riskdetail.until_date", { date: date(r.accepted_until) })}
+                  </span>
+                )}
+              </Fact>
+            )}
           </Facts>
         )}
         {r.route && <DecisionPath route={r.route} />}
@@ -192,25 +201,31 @@ function RiskDetail({ refKey }: { refKey: string }) {
         )}
         {editing === "accept" && <AcceptForm refKey={refKey} onDone={() => setEditing("")} />}
       </section>
-      <section
-        className="grid grid-cols-1 gap-6 sm:grid-cols-2"
-        aria-label={tr("governance.riskdetail.position_on_matrix")}
-      >
-        <Heatmap
-          matrix={r.matrix}
-          cells={cells(r.inherent)}
-          label={tr("governance.riskdetail.inherent_risk")}
-          title={tr("governance.riskdetail.inerente")}
-          legend={false}
-        />
-        <Heatmap
-          matrix={r.matrix}
-          cells={cells(r.residual)}
-          label={tr("governance.requirements.residual_risk")}
-          title={tr("governance.riskdetail.residuo")}
-          legend={false}
-        />
-      </section>
+      {(r.inherent || r.residual) && (
+        <section
+          className="grid grid-cols-1 gap-6 sm:grid-cols-2"
+          aria-label={tr("governance.riskdetail.position_on_matrix")}
+        >
+          {r.inherent && (
+            <Heatmap
+              matrix={r.matrix}
+              cells={cells(r.inherent)}
+              label={tr("governance.riskdetail.inherent_risk")}
+              title={tr("governance.riskdetail.inerente")}
+              legend={false}
+            />
+          )}
+          {r.residual && (
+            <Heatmap
+              matrix={r.matrix}
+              cells={cells(r.residual)}
+              label={tr("governance.requirements.residual_risk")}
+              title={tr("governance.riskdetail.residuo")}
+              legend={false}
+            />
+          )}
+        </section>
+      )}
       <RiskLinks r={r} refKey={refKey} />
     </>
   );
@@ -484,12 +499,14 @@ function RiskLinks({ r, refKey }: { r: RiskView; refKey: string }) {
   const refresh = useRefresh(refKey);
   const link = useMutation({ mutationFn: (t: string) => riskApi.linkRisk(refKey, t), onSuccess: refresh });
   const unlink = useMutation({ mutationFn: (t: string) => riskApi.unlinkRisk(refKey, t), onSuccess: refresh });
+  // Senza niente di collegato resta solo ciò che si può fare: il selettore, a chi può collegare.
+  if (r.targets.length === 0 && !r.can.edit) return <RiskControlsPanel refKey={refKey} />;
   return (
     <section className="flex flex-col gap-3" aria-label={tr("governance.riskdetail.risk_links")}>
       <SectionTitle>{tr("governance.riskdetail.exposed_to_risk")}</SectionTitle>
       <RefList
         items={r.targets}
-        empty={tr("governance.riskdetail.no_application_asset_or_supplier")}
+        empty=""
         onRemove={r.can.edit ? (x) => unlink.mutate(x.key) : undefined}
         busy={unlink.isPending}
       />
@@ -569,9 +586,9 @@ function IncidentDetail({ refKey }: { refKey: string }) {
         ) : (
           <Facts>
             <Fact k={tr("governance.riskdetail.detected")}>{dateTime(x.detected_at)}</Fact>
-            <Fact k={tr("governance.riskdetail.classified")}>{dateTime(x.classified_at)}</Fact>
-            <Fact k={tr("governance.riskdetail.contenuto")}>{dateTime(x.contained_at)}</Fact>
-            <Fact k={tr("governance.riskdetail.risolto")}>{dateTime(x.resolved_at)}</Fact>
+            {x.classified_at && <Fact k={tr("governance.riskdetail.classified")}>{dateTime(x.classified_at)}</Fact>}
+            {x.contained_at && <Fact k={tr("governance.riskdetail.contenuto")}>{dateTime(x.contained_at)}</Fact>}
+            {x.resolved_at && <Fact k={tr("governance.riskdetail.risolto")}>{dateTime(x.resolved_at)}</Fact>}
             <Fact k={tr("governance.riskdetail.durata")}>
               <span className="tabular">
                 {tr("governance.riskdetail.ore", {
@@ -586,35 +603,44 @@ function IncidentDetail({ refKey }: { refKey: string }) {
                 </span>
               )}
             </Fact>
-            <Fact k={tr("governance.riskdetail.clienti_coinvolti")}>
-              <span className="tabular">
-                {x.clients_affected != null ? x.clients_affected.toLocaleString(loc(), ALWAYS_GROUPED) : "—"}
-                {x.clients_affected_pct != null && ` (${x.clients_affected_pct.toLocaleString(loc())}%)`}
-              </span>
-            </Fact>
+            {(x.clients_affected != null || x.clients_affected_pct != null) && (
+              <Fact k={tr("governance.riskdetail.clienti_coinvolti")}>
+                <span className="tabular">
+                  {x.clients_affected != null ? x.clients_affected.toLocaleString(loc(), ALWAYS_GROUPED) : "—"}
+                  {x.clients_affected_pct != null && ` (${x.clients_affected_pct.toLocaleString(loc())}%)`}
+                </span>
+              </Fact>
+            )}
+            {/* «Nessuna» e «no» sono risposte: prima della classificazione nessuno le ha ancora date. */}
             <Fact k={tr("governance.riskdetail.data_loss")}>
               {x.data_loss.length
                 ? x.data_loss.map((d) => LOSS[d] ?? d).join(", ")
-                : tr("governance.riskdetail.nessuna")}
+                : tr(x.classified_at ? "governance.riskdetail.nessuna" : "governance.riskdetail.to_assess")}
             </Fact>
-            <Fact k={tr("governance.riskdetail.economic_impact_2")}>{euroCents(x.economic_impact_cents)}</Fact>
-            <Fact k={tr("governance.riskdetail.stati_membri")}>{x.member_states ?? "—"}</Fact>
-            <Fact k={tr("governance.riskdetail.reputazione")}>
-              {x.reputational ? tr("governance.riskdetail.si") : tr("governance.riskdetail.no")}
-            </Fact>
-            <Fact k={tr("governance.riskdetail.causa")}>
-              {x.cause_name || "—"}
-              {x.cause_provider && (
-                <>
-                  {" · "}
-                  <Link to="/e/$key" params={{ key: x.cause_provider.key }} className="text-accent">
-                    {x.cause_provider.title}
-                  </Link>
-                </>
-              )}
-              {x.recurring && <span className="text-muted">{tr("governance.riskdetail.ricorrente")}</span>}
-            </Fact>
-            <Fact k={tr("governance.compliance.responsabile")}>{x.lead ?? "—"}</Fact>
+            {x.economic_impact_cents != null && (
+              <Fact k={tr("governance.riskdetail.economic_impact_2")}>{euroCents(x.economic_impact_cents)}</Fact>
+            )}
+            {x.member_states != null && <Fact k={tr("governance.riskdetail.stati_membri")}>{x.member_states}</Fact>}
+            {(x.reputational || x.classified_at) && (
+              <Fact k={tr("governance.riskdetail.reputazione")}>
+                {x.reputational ? tr("governance.riskdetail.si") : tr("governance.riskdetail.no")}
+              </Fact>
+            )}
+            {(x.cause_name || x.cause_provider || x.recurring) && (
+              <Fact k={tr("governance.riskdetail.causa")}>
+                {x.cause_name || "—"}
+                {x.cause_provider && (
+                  <>
+                    {" · "}
+                    <Link to="/e/$key" params={{ key: x.cause_provider.key }} className="text-accent">
+                      {x.cause_provider.title}
+                    </Link>
+                  </>
+                )}
+                {x.recurring && <span className="text-muted">{tr("governance.riskdetail.ricorrente")}</span>}
+              </Fact>
+            )}
+            {(x.lead || x.can.manage) && <Fact k={tr("governance.compliance.responsabile")}>{x.lead ?? "—"}</Fact>}
           </Facts>
         )}
       </section>
@@ -1259,6 +1285,7 @@ function Impacted({ x, refKey }: { x: IncidentView; refKey: string }) {
   const refresh = useRefresh(refKey);
   const link = useMutation({ mutationFn: (t: string) => riskApi.linkIncident(refKey, t), onSuccess: refresh });
   const unlink = useMutation({ mutationFn: (t: string) => riskApi.unlinkIncident(refKey, t), onSuccess: refresh });
+  if (x.impacted.length === 0 && x.risks.length === 0 && !x.can.manage) return null;
   return (
     <section
       className="flex flex-col gap-2"
@@ -1267,7 +1294,7 @@ function Impacted({ x, refKey }: { x: IncidentView; refKey: string }) {
       <SectionTitle>{tr("governance.riskdetail.impacted_applications_and_services")}</SectionTitle>
       <RefList
         items={x.impacted}
-        empty={tr("governance.riskdetail.no_application_or_asset_linked")}
+        empty=""
         onRemove={x.can.manage ? (r) => unlink.mutate(r.key) : undefined}
         busy={unlink.isPending}
       />
@@ -1378,6 +1405,7 @@ function Timeline({ x, refKey }: { x: IncidentView; refKey: string }) {
 function PostmortemSection({ x, refKey }: { x: IncidentView; refKey: string }) {
   const refresh = useRefresh(refKey);
   const [editing, setEditing] = useState(false);
+  const [early, setEarly] = useState(false);
   const [pm, setPm] = useState(x.postmortem ?? { summary: "", root_cause: "", lessons: "" });
   const save = useMutation({
     mutationFn: () => riskApi.savePostmortem(refKey, pm),
@@ -1406,7 +1434,26 @@ function PostmortemSection({ x, refKey }: { x: IncidentView; refKey: string }) {
       <textarea className={`field ${rows}`} value={pm[k]} onChange={(e) => setPm({ ...pm, [k]: e.target.value })} />
     </label>
   );
-  const show = (label: string, v: string): ReactNode => <Fact k={label}>{v ? <Markdown text={v} /> : "—"}</Fact>;
+  const show = (label: string, v: string): ReactNode =>
+    v ? (
+      <Fact k={label}>
+        <Markdown text={v} />
+      </Fact>
+    ) : null;
+  // Mentre l'incidente è in corso il postmortem non serve ancora: chi lo gestisce può comunque aprirlo per
+  // assegnare subito un'azione, e il rimedio di un controllo («Compila il postmortem») trova qui il suo bersaglio.
+  if (!x.resolved_at && !x.postmortem && x.actions.length === 0 && !early)
+    return x.can.manage ? (
+      <button
+        type="button"
+        className="btn self-start"
+        data-rimedio="incident_postmortem"
+        data-testid="apri-postmortem"
+        onClick={() => setEarly(true)}
+      >
+        {tr("risks.detail.openPostmortem")}
+      </button>
+    ) : null;
   return (
     <section
       className="flex flex-col gap-2"
@@ -1456,12 +1503,12 @@ function PostmortemSection({ x, refKey }: { x: IncidentView; refKey: string }) {
           </Fact>
         </Facts>
       ) : (
-        <p className="m-0 text-[12.5px] text-muted">{tr("governance.riskdetail.not_yet_filled")}</p>
+        !x.can.manage && <p className="m-0 text-[12.5px] text-muted">{tr("governance.riskdetail.not_yet_filled")}</p>
       )}
-      <h4 className="label m-0 mt-2">{tr("governance.riskdetail.azioni_correttive")}</h4>
-      {x.actions.length === 0 ? (
-        <p className="m-0 text-[12.5px] text-muted">{tr("governance.riskdetail.no_corrective_action")}</p>
-      ) : (
+      {(x.actions.length > 0 || x.can.manage) && (
+        <h4 className="label m-0 mt-2">{tr("governance.riskdetail.azioni_correttive")}</h4>
+      )}
+      {x.actions.length > 0 && (
         <ul className="m-0 flex list-none flex-col p-0">
           {x.actions.map((t) => (
             <li key={t.id} className="flex flex-wrap items-baseline gap-x-3 border-b border-hair py-1.5 text-[13px]">
@@ -1562,23 +1609,30 @@ function ProviderDetail({ refKey }: { refKey: string }) {
         ) : (
           <Facts>
             <Fact k={tr("governance.riskdetail.company_name")}>{p.legal_name}</Fact>
-            <Fact k={tr("governance.riskdetail.lei_code")}>
-              <span className="font-mono">{p.lei ?? "—"}</span>
-            </Fact>
-            <Fact k={tr("governance.riskdetail.paese")}>{p.country ?? "—"}</Fact>
-            <Fact k={tr("governance.compliance.tipo")}>{p.provider_type ?? "—"}</Fact>
+            {/* Un dato che manca resta in vista solo a chi lo può scrivere qui con «Modifica». */}
+            {(p.lei || p.can.edit) && (
+              <Fact k={tr("governance.riskdetail.lei_code")}>
+                <span className="font-mono">{p.lei || "—"}</span>
+              </Fact>
+            )}
+            {(p.country || p.can.edit) && <Fact k={tr("governance.riskdetail.paese")}>{p.country || "—"}</Fact>}
+            {(p.provider_type || p.can.edit) && (
+              <Fact k={tr("governance.compliance.tipo")}>{p.provider_type || "—"}</Fact>
+            )}
             <Fact k={tr("governance.riskdetail.intragroup_2")}>
               {p.is_intragroup ? tr("common.yes") : tr("common.no")}
             </Fact>
-            <Fact k={tr("governance.riskdetail.sostituibilita")}>{p.substitutability_name || "—"}</Fact>
-            <Fact k={tr("governance.riskdetail.referente")}>{p.owner ?? "—"}</Fact>
+            {(p.substitutability_name || p.can.edit) && (
+              <Fact k={tr("governance.riskdetail.sostituibilita")}>{p.substitutability_name || "—"}</Fact>
+            )}
+            {(p.owner || p.can.edit) && <Fact k={tr("governance.riskdetail.referente")}>{p.owner ?? "—"}</Fact>}
           </Facts>
         )}
       </section>
       <ProviderApps p={p} refKey={refKey} />
       <section className="flex flex-col gap-3" aria-label={tr("governance.riskdetail.contratti")}>
         <SectionTitle>{tr("governance.riskdetail.contratti")}</SectionTitle>
-        {p.contract_list.length === 0 && (
+        {p.contract_list.length === 0 && !p.can.edit && (
           <p className="m-0 text-[12.5px] text-muted">{tr("governance.riskdetail.no_contract")}</p>
         )}
         {p.contract_list.map((c) => (
@@ -1721,12 +1775,13 @@ function ProviderApps({ p, refKey }: { p: ProviderView; refKey: string }) {
   });
   const unlink = useMutation({ mutationFn: (k: string) => riskApi.unlinkApp(refKey, k), onSuccess: refresh });
   const linked = new Set(p.application_refs.map((a) => a.id));
+  if (p.application_refs.length === 0 && !p.can.edit) return null;
   return (
     <section className="flex flex-col gap-2" aria-label={tr("governance.riskdetail.served_applications")}>
       <SectionTitle>{tr("governance.riskdetail.served_applications")}</SectionTitle>
       <RefList
         items={p.application_refs}
-        empty={tr("governance.riskdetail.no_application_linked")}
+        empty=""
         onRemove={p.can.edit ? (r) => unlink.mutate(r.key) : undefined}
         busy={unlink.isPending}
       />
@@ -1796,17 +1851,22 @@ function ContractBlock({ c, p, refKey }: { c: Contract; p: ProviderView; refKey:
           </span>
         )}
       </p>
+      {/* Un dato vuoto resta solo a chi può compilarlo; la strategia di uscita sempre, perché la sua assenza pesa sulla scelta. */}
       <Facts>
-        <Fact k={tr("governance.devsecops.servizi")}>{c.services || "—"}</Fact>
-        <Fact k={tr("governance.riskdetail.supported_functions")}>
-          {c.functions || "—"}
-          {c.supports_critical_function && (
-            <span className="ml-1.5 border border-flag px-1 text-[10.5px] font-semibold text-flag">
-              {tr("governance.riskdetail.funzione_critica")}
-            </span>
-          )}
-        </Fact>
-        <Fact k={tr("governance.riskdetail.criticita")}>{c.criticality_name || "—"}</Fact>
+        {(c.services || p.can.edit) && <Fact k={tr("governance.devsecops.servizi")}>{c.services || "—"}</Fact>}
+        {(c.functions || c.supports_critical_function || p.can.edit) && (
+          <Fact k={tr("governance.riskdetail.supported_functions")}>
+            {c.functions || "—"}
+            {c.supports_critical_function && (
+              <span className="ml-1.5 border border-flag px-1 text-[10.5px] font-semibold text-flag">
+                {tr("governance.riskdetail.funzione_critica")}
+              </span>
+            )}
+          </Fact>
+        )}
+        {(c.criticality_name || p.can.edit) && (
+          <Fact k={tr("governance.riskdetail.criticita")}>{c.criticality_name || "—"}</Fact>
+        )}
         <Fact k={tr("governance.riskdetail.durata")}>
           {date(c.start_date)} – {date(c.end_date)}
           {c.notice_days != null && (
@@ -1816,18 +1876,26 @@ function ContractBlock({ c, p, refKey }: { c: Contract; p: ProviderView; refKey:
           )}
           {c.auto_renewal && <span className="text-muted">{tr("governance.riskdetail.auto_renewal")}</span>}
         </Fact>
-        <Fact k={tr("governance.riskdetail.annual_cost")}>
-          {c.annual_cost_cents != null ? moneyExact(c.annual_cost_cents, c.currency ?? "EUR") : "—"}
-        </Fact>
-        <Fact k={tr("governance.riskdetail.data_stored_in")}>{c.data_locations.join(", ") || "—"}</Fact>
-        <Fact k={tr("governance.riskdetail.data_processed_in")}>{c.processing_locations.join(", ") || "—"}</Fact>
-        <Fact k={tr("governance.riskdetail.subcontracting")}>
-          {c.subcontractors.length
-            ? c.subcontractors
-                .map((s) => `${s.name}${s.country ? ` (${s.country})` : ""}${s.service ? `: ${s.service}` : ""}`)
-                .join("; ")
-            : "—"}
-        </Fact>
+        {(c.annual_cost_cents != null || p.can.edit) && (
+          <Fact k={tr("governance.riskdetail.annual_cost")}>
+            {c.annual_cost_cents != null ? moneyExact(c.annual_cost_cents, c.currency ?? "EUR") : "—"}
+          </Fact>
+        )}
+        {(c.data_locations.length > 0 || p.can.edit) && (
+          <Fact k={tr("governance.riskdetail.data_stored_in")}>{c.data_locations.join(", ") || "—"}</Fact>
+        )}
+        {(c.processing_locations.length > 0 || p.can.edit) && (
+          <Fact k={tr("governance.riskdetail.data_processed_in")}>{c.processing_locations.join(", ") || "—"}</Fact>
+        )}
+        {(c.subcontractors.length > 0 || p.can.edit) && (
+          <Fact k={tr("governance.riskdetail.subcontracting")}>
+            {c.subcontractors.length
+              ? c.subcontractors
+                  .map((s) => `${s.name}${s.country ? ` (${s.country})` : ""}${s.service ? `: ${s.service}` : ""}`)
+                  .join("; ")
+              : "—"}
+          </Fact>
+        )}
         <Fact k={tr("governance.riskdetail.exit_strategy")}>
           {c.exit_strategy ? <Markdown text={c.exit_strategy} /> : "—"}
           {c.exit_tested_on && (
@@ -1836,12 +1904,22 @@ function ContractBlock({ c, p, refKey }: { c: Contract; p: ProviderView; refKey:
             </span>
           )}
         </Fact>
-        <Fact k={tr("governance.riskdetail.applicable_law")}>{c.governing_law ?? "—"}</Fact>
-        <Fact k={tr("continuity.contract.commitment")}>
-          {tr("continuity.contract.values", { rto: fmtMinutes(c.rto_minutes), rpo: fmtMinutes(c.rpo_minutes) })}
-        </Fact>
-        <Fact k={tr("governance.compliance.applicazioni")}>{c.applications.map((a) => a.title).join(", ") || "—"}</Fact>
-        <Fact k={tr("entities.contract.fact")}>{c.entities.map((e) => e.name).join(", ") || "—"}</Fact>
+        {(c.governing_law || p.can.edit) && (
+          <Fact k={tr("governance.riskdetail.applicable_law")}>{c.governing_law ?? "—"}</Fact>
+        )}
+        {(c.rto_minutes != null || c.rpo_minutes != null || p.can.edit) && (
+          <Fact k={tr("continuity.contract.commitment")}>
+            {tr("continuity.contract.values", { rto: fmtMinutes(c.rto_minutes), rpo: fmtMinutes(c.rpo_minutes) })}
+          </Fact>
+        )}
+        {(c.applications.length > 0 || p.can.edit) && (
+          <Fact k={tr("governance.compliance.applicazioni")}>
+            {c.applications.map((a) => a.title).join(", ") || "—"}
+          </Fact>
+        )}
+        {(c.entities.length > 0 || p.can.edit) && (
+          <Fact k={tr("entities.contract.fact")}>{c.entities.map((e) => e.name).join(", ") || "—"}</Fact>
+        )}
       </Facts>
       <ErrorNote error={del.error} />
     </article>

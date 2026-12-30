@@ -192,13 +192,10 @@ export default {
   "settings.avvio.applicato.intro":
     "Tutto ciò che è arrivato da un modello o dal pacchetto di partenza, e in che stato è adesso. Un processo modificato si può riportare all'originale: vedi prima cosa cambia.",
   "settings.avvio.applicato.modelli": "Modelli applicati",
-  "settings.avvio.applicato.noModel": "Nessun modello applicato.",
   "settings.avvio.applicato.il": "applicato il {date} da {by}",
   "settings.avvio.applicato.processes": "Processi di partenza",
   "settings.avvio.applicato.catalogs_it": "Cataloghi normativi",
-  "settings.avvio.applicato.noCatalogFound": "Nessun catalogo di partenza caricato.",
   "settings.avvio.applicato.organi": "Organi di governo portati dai modelli",
-  "settings.avvio.applicato.noBody": "Nessuno.",
   "settings.avvio.versione": "versione {n}",
   "settings.avvio.processo.original": "Come in partenza",
   "settings.avvio.processo.modified": "Modificato",

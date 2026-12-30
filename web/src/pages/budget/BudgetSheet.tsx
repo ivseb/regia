@@ -10,6 +10,20 @@ import { Field } from "./budget-ui";
 import { NoAreaNote, NoYearNote } from "./SheetNotes";
 import { budgetLines } from "./sheet-model";
 
+/** Il budget di un lavoro in un anno; senza anno, quello del suo ultimo budget o quello in corso. */
+export function useBudgetSheet(refKey: string, year: string, enabled = true) {
+  return useQuery({
+    queryKey: ["finance", "sheet", refKey, year],
+    queryFn: () => budgetSheetApi.get(refKey, year || undefined),
+    placeholderData: (previous) => previous,
+    enabled,
+  });
+}
+
+/** Chi guarda non può scrivere il budget e non c'è ancora niente da leggere. */
+export const nothingToRead = (s: RequestSheet) =>
+  !!s.fiscal_year_id && !s.can_edit && !s.budget && s.released_cents == null;
+
 /**
  * Il budget di una richiesta (o di un progetto nato senza richiesta) in un anno: si scrive qui, con i soldi dell'area sotto
  * gli occhi; mentre aspetta una decisione, o per chi non lo può scrivere, si legge.
@@ -30,11 +44,7 @@ export function BudgetSheet({
   const qc = useQueryClient();
   const [year, setYear] = useState("");
   const [revising, setRevising] = useState(false);
-  const q = useQuery({
-    queryKey: ["finance", "sheet", refKey, year],
-    queryFn: () => budgetSheetApi.get(refKey, year || undefined),
-    placeholderData: (previous) => previous,
-  });
+  const q = useBudgetSheet(refKey, year);
   if (q.error) return <ErrorNote error={q.error} />;
   const sheet = q.data;
   if (!sheet) return null;
@@ -42,8 +52,8 @@ export function BudgetSheet({
   const { budget } = sheet;
   const approved = budget?.status === "approved";
   const writing = sheet.can_edit && (!budget || budget.status === "draft" || (approved && revising));
-  if (!writing && !budget && !sheet.can_edit && sheet.released_cents == null && sheet.years.length < 2)
-    return <p className="m-0 text-[13px] text-muted">{t("requestBudget.none")}</p>;
+  // Scelto un anno a mano, che lì non ci sia niente è la risposta: resta anche il selettore.
+  if (!year && nothingToRead(sheet)) return null;
   const done = (next?: RequestSheet) => {
     setRevising(false);
     if (next) {

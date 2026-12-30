@@ -114,7 +114,6 @@ export default {
   "todo.unowned.critical": { one: "Una è critica.", other: "{count} sono critiche." },
   "todo.unowned.link": "Apri le Vulnerabilità",
   "todo.empty.next": "Prossima seduta di {body}: {when}.",
-  "todo.empty.noMeeting": "Nessuna seduta in programma.",
   "todo.empty.activity": "Guarda le Attività",
   "todo.empty.governance": "Apri «Organi e sedute»",
 

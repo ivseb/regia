@@ -96,7 +96,7 @@ export function Roadmap() {
         </span>
       </div>
       <div className="flex flex-col gap-3 px-4 md:px-7 py-5">
-        {projectsOn && (
+        {projectsOn && (projects.length > 0 || !!pf.error) && (
           <section
             className="flex flex-col gap-2"
             aria-label={t("projects.passo6.roadmap.projects")}
@@ -104,9 +104,7 @@ export function Roadmap() {
           >
             <SectionTitle>{t("projects.passo6.roadmap.projects")}</SectionTitle>
             <ErrorNote error={pf.error} />
-            {pf.data && projects.length === 0 ? (
-              <p className="m-0 text-[13px] text-muted">{t("projects.passo6.roadmap.noProjects")}</p>
-            ) : (
+            {projects.length > 0 && (
               <Suspense fallback={null}>
                 {roadmap.controls}
                 {roadmap.items.length > 0 && <ProjectsRoadmap projects={roadmap.items} />}

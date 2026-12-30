@@ -12,9 +12,9 @@ import { Markdown } from "../../components/markdown";
 import { TimeLogForm } from "../../components/work-ui";
 
 /** I tipi di lavoro con il «ho finito»: story, task e bug (l'epic si chiude da «Cosa faccio adesso»). */
-const LAVORO = ["story", "task", "bug"];
+export const LAVORO = ["story", "task", "bug"];
 /** Il campo dei criteri di accettazione della story (internal/modules/work: FieldCriteria). */
-const CRITERI = "criteri_accettazione";
+export const CRITERIA_FIELD = "criteri_accettazione";
 
 const categoryOf = (d: ElementDetail, phase: string) => d.phases?.find((p) => p.name === phase)?.category;
 
@@ -106,22 +106,21 @@ export function RecordHours({ detail }: { detail: ElementDetail }) {
 export function CriteriaInView({ detail }: { detail: ElementDetail }) {
   const t = useT();
   const canEdit = useCanEditData(detail);
-  const f = (detail.custom_fields ?? []).find((x) => x.key === CRITERI && x.visible);
+  const f = (detail.custom_fields ?? []).find((x) => x.key === CRITERIA_FIELD && x.visible);
   if (detail.element.type !== "story" || !f) return null;
   const empty = typeof f.value !== "string" || f.value.trim() === "";
+  if (empty && !canEdit) return null;
   return (
     <section aria-label={f.name} className="flex flex-col gap-2" data-testid="criteri-in-vista">
       <h2 className="label m-0 border-b-2 border-rule pb-1.5">{f.name}</h2>
-      {empty ? (
-        <p className="m-0 text-muted">{canEdit ? t("work.vista.inviteCriteria") : t("work.vista.emptyCriteria")}</p>
+      {empty && <p className="m-0 text-muted">{t("work.vista.inviteCriteria")}</p>}
+      {canEdit ? (
+        <InlineField f={f} detail={detail} canEdit />
       ) : (
-        !canEdit && (
-          <div className="max-w-3xl leading-relaxed">
-            <Markdown text={f.value as string} />
-          </div>
-        )
+        <div className="max-w-3xl leading-relaxed">
+          <Markdown text={f.value as string} />
+        </div>
       )}
-      {canEdit && <InlineField f={f} detail={detail} canEdit />}
     </section>
   );
 }

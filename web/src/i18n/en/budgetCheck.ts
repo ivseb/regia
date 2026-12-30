@@ -9,8 +9,14 @@ export default {
   "budgetCheck.warningState.draft": "The budget proposal is still a draft: complete it and submit it for approval.",
   "budgetCheck.warningState.submitted":
     "The budget proposal is waiting for a decision: the request is approved after the budget.",
-  "budgetCheck.project":
-    "The project and the requests it comes from have no approved budget: starting execution asks for confirmation.",
+  "budgetCheck.project.running": "Work started without an approved budget.",
+  "budgetCheck.project.draft": "The proposal is still a draft: it has to be completed and submitted for approval.",
+  "budgetCheck.project.submitted": "The proposal is waiting for the decision of whoever approves budgets.",
+  "budgetCheck.project.byFinance": "Whoever looks after finance prepares it.",
+  "budgetCheck.project.byRequest":
+    "It is written in request {requests}, under “Budget and costs”: whoever follows the request or finance prepares it.",
+  "budgetCheck.project.byHiddenRequest":
+    "It is written in the request the project comes from: whoever follows the request or finance prepares it.",
   "budgetCheck.state.none": "none",
   "budgetCheck.state.draft": "draft",
   "budgetCheck.state.submitted": "awaiting approval",

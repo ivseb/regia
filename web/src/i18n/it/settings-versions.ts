@@ -9,7 +9,6 @@ export default {
   "settings.versioni.step.preview": "Anteprima",
   "settings.versioni.step.publish": "Pubblica con data",
   "settings.versioni.step.transition": "Transizione",
-  "settings.versioni.noDraft": "Non c'è una bozza da pubblicare: modificala nell'editor qui sopra e torna qui.",
   "settings.versioni.editHint":
     "La bozza {version} è pronta nell'editor. Quando hai finito di modificarla, vedi che cosa cambierebbe prima di pubblicarla.",
   "settings.versioni.toPreview": "Vedi l'anteprima",

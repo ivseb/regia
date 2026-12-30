@@ -9,7 +9,9 @@ import { moduleOn } from "../../modules";
 import { EntitySelect } from "../../components/select";
 import { ErrorNote, SectionTitle, date, useSingleSubmission } from "../../components/ui";
 import { useT } from "../../i18n/react";
+import { WhoCanDoIt } from "../../components/WhoCanDoIt";
 import { useStateName } from "../../lib/stateLabels";
+import { canWriteEA } from "../../api/eaApi";
 import {
   continuityApi,
   withinLimit,
@@ -64,72 +66,81 @@ function Frame({ children }: { children: ReactNode }) {
 function ApplicationBlock({ d }: { d: ApplicationContinuity }) {
   const t = useT();
   const deps = [...d.dependencies].sort((a, b) => Number(b.slower) - Number(a.slower));
+  // Senza una BIA conta solo il primo passo (collegare la capability, avviarla): il resto compare quando ha un valore.
+  const started = (d.capabilities ?? []).some((c) => c.bia);
+  const values = (
+    [
+      [t("continuity.field.rto"), d.declared.rto, d.required.rto],
+      [t("continuity.field.rpo"), d.declared.rpo, d.required.rpo],
+    ] as const
+  ).filter(([, declared, required]) => declared != null || required != null);
   return (
     <Frame>
       <ServedCapabilities d={d} />
-      <table className="w-auto border-collapse text-[12.5px]">
-        <thead>
-          <tr className="text-left text-[11.5px] text-muted">
-            <th scope="col" className="pr-4 font-normal">
-              <span className="sr-only">{t("continuity.block.value")}</span>
-            </th>
-            <th scope="col" className="pr-4 font-normal">
-              {t("continuity.block.declared")}
-            </th>
-            <th scope="col" className="pr-4 font-normal">
-              {t("continuity.block.required")}
-            </th>
-            <th scope="col" className="font-normal">
-              <span className="sr-only">{t("continuity.test.result")}</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {(
-            [
-              [t("continuity.field.rto"), d.declared.rto, d.required.rto],
-              [t("continuity.field.rpo"), d.declared.rpo, d.required.rpo],
-            ] as const
-          ).map(([label, declared, required]) => (
-            <tr key={label}>
-              <th scope="row" className="pr-4 text-left font-normal text-muted">
-                {label}
+      {values.length > 0 && (
+        <table className="w-auto border-collapse text-[12.5px]">
+          <thead>
+            <tr className="text-left text-[11.5px] text-muted">
+              <th scope="col" className="pr-4 font-normal">
+                <span className="sr-only">{t("continuity.block.value")}</span>
               </th>
-              <td className="pr-4">
-                <Minutes m={declared} />
-              </td>
-              <td className="pr-4">
-                <Minutes m={required} />
-              </td>
-              <td>
-                <OkMark ok={withinLimit(declared, required)} />
-              </td>
+              <th scope="col" className="pr-4 font-normal">
+                {t("continuity.block.declared")}
+              </th>
+              <th scope="col" className="pr-4 font-normal">
+                {t("continuity.block.required")}
+              </th>
+              <th scope="col" className="font-normal">
+                <span className="sr-only">{t("continuity.test.result")}</span>
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="m-0 text-[12.5px]">
-        {d.required.source ? (
-          <>
-            <span className="text-muted">{t("continuity.block.fromBia")} </span>
-            <Link to="/e/$key" params={{ key: d.required.source.key }}>
-              {d.required.source.title}
-            </Link>
-          </>
-        ) : (
-          <span className="text-muted">{t("continuity.block.noRequired")}</span>
-        )}
-      </p>
-      <p className="m-0 text-[12.5px]">
-        <span className="text-muted">{t("continuity.block.criticalFunction")} </span>
-        {t("continuity.block.criticalLine", {
-          declared: d.critical_declared ? t("continuity.common.yes") : t("continuity.common.no"),
-          required: d.critical_required ? t("continuity.common.yes") : t("continuity.common.no"),
-        })}
-        {d.critical_required && !d.critical_declared && (
-          <span className="ml-2 font-semibold text-danger">{t("continuity.ok.no")}</span>
-        )}
-      </p>
+          </thead>
+          <tbody>
+            {values.map(([label, declared, required]) => (
+              <tr key={label}>
+                <th scope="row" className="pr-4 text-left font-normal text-muted">
+                  {label}
+                </th>
+                <td className="pr-4">
+                  <Minutes m={declared} />
+                </td>
+                <td className="pr-4">
+                  <Minutes m={required} />
+                </td>
+                <td>
+                  <OkMark ok={withinLimit(declared, required)} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {(d.required.source || started) && (
+        <p className="m-0 text-[12.5px]">
+          {d.required.source ? (
+            <>
+              <span className="text-muted">{t("continuity.block.fromBia")} </span>
+              <Link to="/e/$key" params={{ key: d.required.source.key }}>
+                {d.required.source.title}
+              </Link>
+            </>
+          ) : (
+            <span className="text-muted">{t("continuity.block.noRequired")}</span>
+          )}
+        </p>
+      )}
+      {(d.critical_declared || d.critical_required || d.required.source) && (
+        <p className="m-0 text-[12.5px]">
+          <span className="text-muted">{t("continuity.block.criticalFunction")} </span>
+          {t("continuity.block.criticalLine", {
+            declared: d.critical_declared ? t("continuity.common.yes") : t("continuity.common.no"),
+            required: d.critical_required ? t("continuity.common.yes") : t("continuity.common.no"),
+          })}
+          {d.critical_required && !d.critical_declared && (
+            <span className="ml-2 font-semibold text-danger">{t("continuity.ok.no")}</span>
+          )}
+        </p>
+      )}
       {deps.length > 0 && (
         <div className="flex flex-col gap-1">
           <span className="label">{t("continuity.block.dependencies")}</span>
@@ -157,9 +168,9 @@ function ApplicationBlock({ d }: { d: ApplicationContinuity }) {
           </ul>
         </div>
       )}
-      <Plans plans={d.plans} can={d.can} target={d.application.id} />
-      <LastTest test={d.last_test} />
-      <Issues items={d.issues} />
+      <Plans plans={d.plans} can={d.can} target={d.application.id} started={started} />
+      <LastTest test={d.last_test} started={started} />
+      <Issues items={d.issues} started={started} />
     </Frame>
   );
 }
@@ -173,14 +184,18 @@ function ServedCapabilities({ d }: { d: ApplicationContinuity }) {
   const t = useT();
   const stateName = useStateName();
   const caps = d.capabilities ?? [];
+  const canLink = canWriteEA(useMe().data?.active_tenant?.permissions ?? []);
   return (
     <div className="flex flex-col gap-1" data-testid="continuita-capability">
       <span className="label">{t("continuity.block.capability")}</span>
       {caps.length === 0 && (
-        <p className="m-0 text-[12.5px]">
-          <span className="text-muted">{t("continuity.block.noCapability")} </span>
-          <Link to="/architecture/capability">{t("continuity.block.collega")}</Link>
-        </p>
+        <>
+          <p className="m-0 text-[12.5px]">
+            <span className="text-muted">{t("continuity.block.noCapability")} </span>
+            {canLink && <Link to="/architecture/capability">{t("continuity.block.collega")}</Link>}
+          </p>
+          {!canLink && <WhoCanDoIt perm="architecture.write" what={t("continuity.block.whoLinks")} />}
+        </>
       )}
       <ul className="m-0 flex list-none flex-col p-0">
         {caps.map((c) => (
@@ -341,14 +356,14 @@ function CapabilityBlock({ d }: { d: CapabilityContinuity }) {
           </ul>
         </div>
       )}
-      <Plans plans={d.plans} can={d.can} target={d.capability.id} />
-      <LastTest test={d.last_test} />
-      <Issues items={d.issues} />
+      <Plans plans={d.plans} can={d.can} target={d.capability.id} started={!!b} />
+      <LastTest test={d.last_test} started={!!b} />
+      <Issues items={d.issues} started={!!b} />
     </Frame>
   );
 }
 
-function Plans({ plans, can, target }: { plans: PlanRef[]; can: Can; target: string }) {
+function Plans({ plans, can, target, started }: { plans: PlanRef[]; can: Can; target: string; started: boolean }) {
   const t = useT();
   const qc = useQueryClient();
   const [page, setPage] = useState("");
@@ -361,10 +376,13 @@ function Plans({ plans, can, target }: { plans: PlanRef[]; can: Can; target: str
     mutationFn: (p: PlanRef) => continuityApi.removePlan(p.page.id, p.target.id),
     onSuccess: done,
   });
+  if (plans.length === 0 && !can.write && !started) return null;
   return (
     <div className="flex flex-col gap-1">
       <span className="label">{t("continuity.block.plans")}</span>
-      {plans.length === 0 && <span className="text-[12.5px] text-muted">{t("continuity.block.noPlans")}</span>}
+      {plans.length === 0 && !can.write && (
+        <span className="text-[12.5px] text-muted">{t("continuity.block.noPlans")}</span>
+      )}
       <ul className="m-0 flex list-none flex-col p-0">
         {plans.map((p) => (
           <li key={p.page.id} className="flex flex-wrap items-baseline gap-x-3 border-b border-hair py-1 text-[12.5px]">
@@ -420,8 +438,9 @@ function Plans({ plans, can, target }: { plans: PlanRef[]; can: Can; target: str
   );
 }
 
-function LastTest({ test }: { test: TestBrief | null }) {
+function LastTest({ test, started }: { test: TestBrief | null; started: boolean }) {
   const t = useT();
+  if (!test && !started) return null;
   return (
     <p className="m-0 text-[12.5px]">
       <span className="text-muted">{t("continuity.block.lastTest")} </span>
@@ -444,8 +463,10 @@ function LastTest({ test }: { test: TestBrief | null }) {
   );
 }
 
-function Issues({ items }: { items: Issue[] }) {
+function Issues({ items, started }: { items: Issue[]; started: boolean }) {
   const t = useT();
+  // «Nessuna incoerenza» vale solo se una BIA c'è: senza, non è stato confrontato niente.
+  if (items.length === 0 && !started) return null;
   if (items.length === 0) return <p className="m-0 text-[12.5px] text-ok">{t("continuity.block.noIssues")}</p>;
   return (
     <div className="flex flex-col gap-1">

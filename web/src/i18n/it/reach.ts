@@ -210,6 +210,7 @@ export default {
   "reach.f.col.id": "Codice Regia",
 
   "reach.pf.intro": "Descrivi una volta sola dove girano le applicazioni, poi scegli dall'elenco.",
+  "reach.pf.noneYet": "Nessuna piattaforma ancora.",
   "reach.pf.none": "Nessuna piattaforma ancora. Comincia da quella che ospita più applicazioni.",
   "reach.pf.add": "Aggiungi una piattaforma",
   "reach.pf.edit": "Modifica {name}",

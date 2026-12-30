@@ -60,6 +60,16 @@ function Stat({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+/** Una casella di conteggio: a zero non c'è niente da guardare e non compare. */
+function CountStat({ label, count, tone = "" }: { label: string; count: number; tone?: string }) {
+  if (count === 0) return null;
+  return (
+    <Stat label={label}>
+      <span className={`tabular text-[18px] font-semibold ${tone}`}>{count}</span>
+    </Stat>
+  );
+}
+
 function Head({ view }: { view: ProgramView }) {
   const t = useT();
   const n = view.numbers;
@@ -91,74 +101,47 @@ function Head({ view }: { view: ProgramView }) {
             {t("projects.programmi.overview.progressSub", { count: view.projects.length })}
           </span>
         </Stat>
-        <Stat label={t("projects.programmi.overview.dates")}>
-          {n.start || n.end ? (
-            <span className="tabular text-[18px] font-semibold">
-              {n.start && n.end ? `${date(n.start)} – ${date(n.end)}` : date(n.end ?? n.start)}
-            </span>
-          ) : (
-            <span className="text-muted">{t("projects.common.none")}</span>
-          )}
-          {n.baseline_end && (
-            <span className="tabular text-[12.5px] text-muted">
-              {t("projects.programmi.overview.baselineEnd", { date: date(n.baseline_end) })}
-            </span>
-          )}
-          {n.variance_days != null && n.variance_days !== 0 && (
-            <span
-              className={`tabular text-[12.5px] ${n.end_over_tolerance ? "font-semibold text-danger" : "text-muted"}`}
-            >
-              {t("projects.baseline.variance", {
-                sign: n.variance_days > 0 ? "+" : "−",
-                count: Math.abs(n.variance_days),
-              })}
-            </span>
-          )}
-        </Stat>
-        <Stat label={t("projects.overview.nextMilestone")}>
-          {nm ? (
-            <>
-              <ItemLink itemKey={nm.key} title={nm.title} />
-              <span className="tabular text-[13px]">
-                {date(nm.date)}
-                {nm.days_late > 0 && (
-                  <span className="ml-2 font-semibold text-danger">
-                    {t("projects.common.daysLate", { count: nm.days_late })}
-                  </span>
-                )}
+        {(n.start || n.end || n.baseline_end) && (
+          <Stat label={t("projects.programmi.overview.dates")}>
+            {(n.start || n.end) && (
+              <span className="tabular text-[18px] font-semibold">
+                {n.start && n.end ? `${date(n.start)} – ${date(n.end)}` : date(n.end ?? n.start)}
               </span>
-            </>
-          ) : (
-            <span className="text-muted">{t("projects.overview.noNextMilestone")}</span>
-          )}
-        </Stat>
-        <Stat label={t("projects.programmi.overview.lateWp")}>
-          {n.late.length > 0 ? (
-            <span className="tabular text-[18px] font-semibold text-danger">{n.late.length}</span>
-          ) : (
-            <span className="text-muted">{t("projects.programmi.onTime")}</span>
-          )}
-          {n.blocked.length > 0 && (
-            <span className="text-[12.5px] text-muted">
-              {t("projects.programmi.overview.blocked")}:{" "}
-              <span className="tabular font-semibold">{n.blocked.length}</span>
+            )}
+            {n.baseline_end && (
+              <span className="tabular text-[12.5px] text-muted">
+                {t("projects.programmi.overview.baselineEnd", { date: date(n.baseline_end) })}
+              </span>
+            )}
+            {n.variance_days != null && n.variance_days !== 0 && (
+              <span
+                className={`tabular text-[12.5px] ${n.end_over_tolerance ? "font-semibold text-danger" : "text-muted"}`}
+              >
+                {t("projects.baseline.variance", {
+                  sign: n.variance_days > 0 ? "+" : "−",
+                  count: Math.abs(n.variance_days),
+                })}
+              </span>
+            )}
+          </Stat>
+        )}
+        {nm && (
+          <Stat label={t("projects.overview.nextMilestone")}>
+            <ItemLink itemKey={nm.key} title={nm.title} />
+            <span className="tabular text-[13px]">
+              {date(nm.date)}
+              {nm.days_late > 0 && (
+                <span className="ml-2 font-semibold text-danger">
+                  {t("projects.common.daysLate", { count: nm.days_late })}
+                </span>
+              )}
             </span>
-          )}
-        </Stat>
-        <Stat label={t("projects.programmi.overview.claims")}>
-          {n.claims_pending > 0 ? (
-            <span className="tabular text-[18px] font-semibold text-flag">{n.claims_pending}</span>
-          ) : (
-            <span className="text-muted">{t("projects.programmi.overview.claimsNone")}</span>
-          )}
-        </Stat>
-        <Stat label={t("projects.programmi.overview.conflicts")}>
-          {n.conflicts.length > 0 ? (
-            <span className="tabular text-[18px] font-semibold text-flag">{n.conflicts.length}</span>
-          ) : (
-            <span className="text-muted">{t("projects.programmi.overview.conflictsNone")}</span>
-          )}
-        </Stat>
+          </Stat>
+        )}
+        <CountStat label={t("projects.programmi.overview.lateWp")} count={n.late.length} tone="text-danger" />
+        <CountStat label={t("projects.programmi.overview.blocked")} count={n.blocked.length} />
+        <CountStat label={t("projects.programmi.overview.claims")} count={n.claims_pending} tone="text-flag" />
+        <CountStat label={t("projects.programmi.overview.conflicts")} count={n.conflicts.length} tone="text-flag" />
         {b && (
           <Stat label={t("projects.overview.budget")}>
             <span className="tabular text-[18px] font-semibold">{euro(b.spent_cents)}</span>

@@ -66,7 +66,8 @@ test("regola «requisito»: proposto nella valutazione, vero alla chiusura", asy
   await expect(proposals.getByText(reqTitle)).toBeVisible();
   await expect(proposals.getByText("Attivare la MFA per tutti gli accessi amministrativi.")).toBeVisible();
   await expect(proposals.getByText("Identità")).toBeVisible();
-  await expect(page.getByText("Prescrizioni proposte dalle risposte")).toBeVisible();
+  // Nessuna risposta propone prescrizioni: il loro elenco vuoto non c'è.
+  await expect(page.getByText("Prescrizioni proposte dalle risposte")).toHaveCount(0);
   await expectNoHorizontalScroll(page);
   const send = page.getByRole("button", { name: "Invia al team" });
   await expect(send).toBeEnabled();

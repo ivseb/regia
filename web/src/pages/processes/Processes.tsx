@@ -1520,6 +1520,7 @@ function Migration({ proc }: { proc: ProcessInfo }) {
   });
   const plan = preview.data;
   const phases = proc.current?.phases ?? [];
+  if (!plan ? !preview.error : plan.total === 0 && !run.isSuccess) return null;
   return (
     <section id="migrazione" className="flex scroll-mt-4 flex-col gap-3">
       <SectionTitle
@@ -1534,7 +1535,6 @@ function Migration({ proc }: { proc: ProcessInfo }) {
         {t("settings.processes.requestsMigrationIn")}
       </SectionTitle>
       <ErrorNote error={preview.error} />
-      {plan && plan.total === 0 && <p className="m-0 text-muted">{t("settings.processes.allRequestsAre")}</p>}
       {plan && plan.total > 0 && (
         <>
           <table className="w-full border-collapse tabular">

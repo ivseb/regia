@@ -423,7 +423,7 @@ function EvidenceList({ c, refKey }: { c: ControlView; refKey: string }) {
             </span>
           </li>
         ))}
-        {c.evidence.length === 0 && (
+        {c.evidence.length === 0 && !c.can.add_evidence && (
           <li className="py-1.5 text-muted">{tr("governance.compliancesections.no_evidence")}</li>
         )}
       </ul>
@@ -827,6 +827,7 @@ export function ApplicationCompliance({ appKey }: { appKey: string }) {
   });
   if (!read) return null;
   const s = sc.data;
+  if (!sc.error && !s?.frameworks.length) return null;
   return (
     <section className="flex flex-col gap-2">
       <SectionTitle
@@ -843,9 +844,6 @@ export function ApplicationCompliance({ appKey }: { appKey: string }) {
         {tr("governance.compliance.conformita")}
       </SectionTitle>
       <ErrorNote error={sc.error} />
-      {s && s.frameworks.length === 0 && (
-        <p className="m-0 text-muted">{tr("governance.compliancesections.no_regulatory_requirement_own_of_the")}</p>
-      )}
       {s?.frameworks.map((f) => (
         <div key={f.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-hair py-1.5">
           <FrameworkTag k={f.key} />

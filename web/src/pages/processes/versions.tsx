@@ -114,6 +114,7 @@ export function VersionFlow({ scope, hasDraft, versionLabel, loadPreview, publis
   const current = done ? 4 : step;
   const d = q.data;
   const blocked = !d || d.errors > 0;
+  if (!hasDraft && !done) return null;
   return (
     <section
       id="pubblica-con-data"
@@ -139,8 +140,6 @@ export function VersionFlow({ scope, hasDraft, versionLabel, loadPreview, publis
           </li>
         ))}
       </ol>
-
-      {!hasDraft && !done && <p className="m-0 max-w-3xl text-muted">{t("settings.versioni.noDraft")}</p>}
 
       {hasDraft && step === 1 && !done && (
         <div className="flex max-w-3xl flex-col gap-2">

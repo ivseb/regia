@@ -291,6 +291,7 @@ function Assignments({ detail }: { detail: SupplierDetail }) {
   const archived = !!detail.supplier.archived;
   const open = detail.assignments.filter((a) => a.state === "active" || a.state === "scheduled");
   const past = detail.assignments.filter((a) => a.state === "expired" || a.state === "revoked");
+  if (archived && detail.assignments.length === 0) return null;
   return (
     <section className="flex flex-col gap-2" aria-labelledby="affidamenti">
       <SectionTitle
@@ -306,7 +307,6 @@ function Assignments({ detail }: { detail: SupplierDetail }) {
         <span id="affidamenti">{t("suppliers.gestione.assignments")}</span>
       </SectionTitle>
       {adding && <AssignForm supplierId={detail.supplier.id} onDone={() => setAdding(false)} />}
-      {open.length === 0 && !adding && <p className="m-0 text-muted">{t("suppliers.gestione.assignments.none")}</p>}
       <ul className="m-0 flex list-none flex-col p-0">
         {open.map((a) => (
           <AssignmentRow key={a.id} a={a} />
@@ -485,6 +485,7 @@ function People({ detail }: { detail: SupplierDetail }) {
         : s === "suspended"
           ? t("suppliers.gestione.person.suspended")
           : s;
+  if (archived && detail.people.length === 0) return null;
   return (
     <section className="flex flex-col gap-2" aria-labelledby="persone-fornitore">
       <SectionTitle
@@ -501,7 +502,6 @@ function People({ detail }: { detail: SupplierDetail }) {
       </SectionTitle>
       <p className="m-0 text-[12.5px] text-muted">{t("suppliers.gestione.people.help")}</p>
       {adding && <InviteForm supplierId={detail.supplier.id} onDone={() => setAdding(false)} />}
-      {detail.people.length === 0 && !adding && <p className="m-0 text-muted">{t("suppliers.gestione.people.none")}</p>}
       <dl className="m-0">
         {detail.people.map((p) => (
           <KV key={p.id} label={p.display_name}>

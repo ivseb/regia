@@ -238,7 +238,6 @@ export default {
     other: "{label}: {count} applicazioni dirette, {total} contando le sotto-capability.",
   },
   "ea.capabilities.supportedBy": "Supportata da",
-  "ea.capabilities.noApps": "Nessuna applicazione.",
   "ea.capabilities.unlink": "scollega",
   "ea.capabilities.logicalAsset": "asset logico",
   "ea.capabilities.linkLabel": "Applicazione o asset da collegare",

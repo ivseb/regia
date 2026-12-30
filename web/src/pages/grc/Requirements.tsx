@@ -783,7 +783,7 @@ export function RequirementDetail({ refKey }: { refKey: string }) {
               tr("governance.requirements.entered_manually")
             )}
           </Fact>
-          <Fact k={tr("governance.requirements.categoria")}>{r.category || "—"}</Fact>
+          {(r.category || v.can.edit) && <Fact k={tr("governance.requirements.categoria")}>{r.category || "—"}</Fact>}
           <Fact k={tr("governance.requirements.verifica")}>
             {r.verification_method === "evidence" ? (
               <span className="flex flex-col gap-0.5">
@@ -1531,7 +1531,7 @@ export function ExceptionDetail({ refKey }: { refKey: string }) {
           <Fact k={tr("governance.requirements.compensating_measures")}>
             {e.compensating ? <Markdown text={e.compensating} /> : "—"}
           </Fact>
-          <Fact k={tr("governance.requirements.requested_by")}>{e.requested_by ?? "—"}</Fact>
+          {e.requested_by && <Fact k={tr("governance.requirements.requested_by")}>{e.requested_by}</Fact>}
         </dl>
       )}
       {e.stage === "pending" && (

@@ -335,11 +335,12 @@ function SourcePicker({ page, insert }: { page: string; insert: (s: string) => v
   const list = useQuery({
     queryKey: ["testing", "sources", project],
     queryFn: () => testingApi.cycles({ project }),
-    enabled: visible && open,
+    enabled: visible,
     staleTime: 0,
   });
   const cycle = useMutation({ mutationFn: testingApi.cycle });
-  if (!visible) return null;
+  // Finché il progetto non ha un ciclo di test non c'è niente da inserire.
+  if (!visible || !list.data?.items.length) return null;
   const add = async (id: string) => {
     const c = await cycle.mutateAsync(id).catch(() => null);
     if (!c || c.project?.key !== project) return;
@@ -392,7 +393,6 @@ function SourcePicker({ page, insert }: { page: string; insert: (s: string) => v
           <p className="m-0 text-muted">{t("knowledge.source.hint")}</p>
           <ErrorNote error={cycle.error || list.error} />
           {list.isFetching && <Loading />}
-          {list.data?.items.length === 0 && <p>{t("knowledge.source.empty")}</p>}
           {list.data?.items.map((c) => (
             <div key={c.id} className="flex flex-wrap items-center justify-between gap-2">
               <span>

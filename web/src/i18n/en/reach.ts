@@ -218,6 +218,7 @@ export default {
   "reach.f.col.id": "Regia code",
 
   "reach.pf.intro": "Describe where the applications run just once, then choose from the list.",
+  "reach.pf.noneYet": "No platforms yet.",
   "reach.pf.none": "No platforms yet. Start with the one hosting the most applications.",
   "reach.pf.add": "Add a platform",
   "reach.pf.edit": "Edit {name}",

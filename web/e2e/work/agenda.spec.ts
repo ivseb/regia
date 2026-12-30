@@ -31,8 +31,19 @@ test("agenda prenotabile: pubblica, prenota con allegato, promette la data e con
     no_phases: true,
   });
 
-  // L'organo apre una seduta prenotabile dal calendario.
+  // Finché l'organo non ha finestre libere c'è solo la frase che dice chi le apre: niente modulo.
   await login(page, "admin");
+  await page.goto(`/e/${prj.key}`);
+  await page.getByLabel("Altro: altre azioni").click();
+  await page.getByTestId("porta-comitato-apri").click();
+  const vuoto = page.getByTestId("porta-comitato");
+  await expect(vuoto).toBeVisible();
+  const scelta = vuoto.getByRole("combobox", { name: "Organo" });
+  if (await scelta.count()) await scegli(scelta, nome);
+  await expect(vuoto.getByTestId("nessuna-finestra")).toContainText(nome);
+  await expect(vuoto.getByTestId("prenota-pannello")).toHaveCount(0);
+
+  // L'organo apre una seduta prenotabile dal calendario.
   await page.goto("/governance");
   const calendario = page.getByTestId("calendario-organi");
   await scegli(calendario.getByLabel("Quali organi"), nome);
@@ -54,7 +65,7 @@ test("agenda prenotabile: pubblica, prenota con allegato, promette la data e con
   await page.getByLabel("Altro: altre azioni").click();
   await page.getByTestId("porta-comitato-apri").click();
   const porta = page.getByTestId("porta-comitato");
-  await expect(porta.getByTestId("prenota-pannello")).toBeVisible();
+  await expect(porta).toBeVisible();
   // Un altro organo prenotabile, lasciato da un'altra prova, fa comparire la scelta.
   const organo = porta.getByRole("combobox", { name: "Organo" });
   if (await organo.count()) await scegli(organo, nome);

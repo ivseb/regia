@@ -360,14 +360,14 @@ function EmptyDone({ data, work }: { data: Todo; work: number }) {
       className={`flex max-w-2xl flex-col gap-2 border-l-2 pl-4 ${u || open ? "border-flag" : "border-ok"}`}
     >
       <h2 className="m-0 text-[19px] font-bold">{title}</h2>
-      <p className="m-0">
-        {m
-          ? t("todo.empty.next", {
-              body: m.body,
-              when: fmtDateTime(m.at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }),
-            })
-          : t("todo.empty.noMeeting")}
-      </p>
+      {m && (
+        <p className="m-0">
+          {t("todo.empty.next", {
+            body: m.body,
+            when: fmtDateTime(m.at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }),
+          })}
+        </p>
+      )}
       <p className="m-0 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]">
         <Link to="/notifications" className="text-accent underline">
           {t("todo.empty.activity")}

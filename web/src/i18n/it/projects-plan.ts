@@ -7,7 +7,7 @@ export default {
   "projects.piano.autoPlan": { one: "Pianifica la voce senza date", other: "Pianifica le voci senza date ({count})" },
   "projects.piano.empty": "Il piano è vuoto: aggiungi un work package in una fase.",
   "projects.piano.noPhase": "Senza fase",
-  "projects.piano.phaseEmpty": "Nessuna voce in questa fase.",
+  "projects.piano.notWritten": "Il piano non è ancora stato scritto.",
   "projects.piano.noDates": "senza date",
   "projects.piano.range": "dal {from} al {to}",
   "projects.piano.gate": "cancello: {status}",

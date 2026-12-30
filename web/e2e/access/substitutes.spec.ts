@@ -27,7 +27,7 @@ test("profilo: nomina un sostituto, il sostituto è avvisato, la sovrapposizione
   await page.goto("/profile");
   const box = page.getByTestId("sostituti");
   await expect(box.getByRole("heading", { name: "Quando sei assente" })).toBeVisible();
-  await expect(box).toContainText("Nessun sostituto nominato.");
+  await expect(box.getByTestId("sostituti-assenze")).toHaveCount(0);
 
   await scegli(box.getByRole("combobox", { name: "Chi ti sostituisce" }), "Anna Moretti", { cerca: "Anna" });
   await box.getByLabel("Dal", { exact: true }).fill(day(2));
@@ -72,7 +72,7 @@ test("profilo: nomina un sostituto, il sostituto è avvisato, la sovrapposizione
   // Revoca: una sostituzione futura si cancella.
   await rows.first().getByRole("button", { name: "Revoca" }).click();
   await rows.first().getByRole("button", { name: "Cancella" }).click();
-  await expect(box).toContainText("Nessun sostituto nominato.");
+  await expect(box.getByTestId("sostituti-assenze")).toHaveCount(0);
   const after = await call<{ substituting: { from_name: string }[] }>(anna.req, "GET", "/api/v1/me/delegations");
   expect(after.substituting.map((d) => d.from_name)).not.toContain("Marco Ricci");
 });

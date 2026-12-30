@@ -1,9 +1,8 @@
-// Testi dei gruppi di chiavi «summary.closedElement.», «summary.emptyLine.», «summary.emptyState.», «summary.inApproval.», «summary.closedFinal.», «summary.closedFinalCorrect.», «summary.descriptionHelp.», «summary.historyReason.» e altre.
+// Testi dei gruppi di chiavi «summary.closedElement.», «summary.emptyState.», «summary.inApproval.», «summary.closedFinal.», «summary.closedFinalCorrect.», «summary.descriptionHelp.», «summary.historyReason.» e altre.
 import type { Source } from "../types";
 
 export default {
   "summary.closedElement": "È chiuso: per modificarlo riaprilo.",
-  "summary.emptyLine": "Niente da segnalare su: {what}.",
   "summary.emptyState.reviews": "valutazioni aperte",
   "summary.emptyState.requirements": "requisiti",
   "summary.emptyState.risks": "rischi collegati",

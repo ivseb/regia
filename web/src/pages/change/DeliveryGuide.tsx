@@ -6,6 +6,7 @@ import type { ElementDetail } from "../../api";
 import type { ApprovalRequestMore } from "../../api/approvalsApi";
 import { changeApi } from "../../api/changeApi";
 import { useT } from "../../i18n/react";
+import { date } from "../../components/ui";
 import { fmtDateTime } from "../../i18n/format";
 import { moduleOn, pathOn } from "../../modules";
 import { useMe } from "../../shell";
@@ -112,12 +113,15 @@ export function ChangeGuide({
               : plan
                 ? [t("scale.prepare"), t("scale.prepareTip")]
                 : [t("scale.watch"), t("scale.watchTip")];
-  const line = (label: string, value?: string) => (
-    <div className="min-w-0">
-      <dt className="text-xs font-semibold text-muted">{label}</dt>
-      <dd className="m-0">{value || t("scale.unspecified")}</dd>
-    </div>
-  );
+  // «Da definire» serve a chi prepara e a chi deve autorizzare; dopo, una riga senza valore non dice più niente.
+  const open = c.state === "Registrato" || !!request;
+  const line = (label: string, value?: string) =>
+    value || open ? (
+      <div className="min-w-0">
+        <dt className="text-xs font-semibold text-muted">{label}</dt>
+        <dd className="m-0">{value || t("scale.unspecified")}</dd>
+      </div>
+    ) : null;
   return (
     <section
       data-testid="change-guide"
@@ -133,7 +137,12 @@ export function ChangeGuide({
             {line(t("scale.sign"), signers || t("scale.recheck"))}
           </>
         ) : c.authorization ? (
-          line(t("change.authorization"), [c.authorization.via_text, c.authorization.by].filter(Boolean).join(" · "))
+          line(
+            t("change.authorization"),
+            [c.authorization.via_text, c.authorization.by, c.authorization.at && date(c.authorization.at)]
+              .filter(Boolean)
+              .join(" · "),
+          )
         ) : !closed ? (
           line(t("scale.expected"), t("scale.policy"))
         ) : null}

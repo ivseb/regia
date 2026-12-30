@@ -829,22 +829,24 @@ function RequirementPanel({ id, summary, pairs }: { id: string; summary: string;
             ))}
             <RequirementControlActions r={r} />
           </div>
-          <div className="flex flex-col gap-1">
-            <span className="label text-muted">{tr("governance.compliance.mappings_to_other_regulations")}</span>
-            {r.mappings.length === 0 && <span className="text-muted">{tr("governance.compliance.nessuna")}</span>}
-            {r.mappings.map((m) => {
-              const other = m.from_id === id ? { ref: m.to, title: m.to_title } : { ref: m.from, title: m.from_title };
-              const [fw, ref] = [other.ref.split(":")[0], other.ref.slice(other.ref.indexOf(":") + 1)];
-              return (
-                <span key={m.id} className="flex flex-wrap items-baseline gap-x-2 text-[13px]">
-                  <FrameworkTag k={fw} />
-                  <span className="font-mono text-[12px]">{ref}</span>
-                  <span>{other.title}</span>
-                  <span className="text-[12px] text-muted">{RELATIONS[m.relation]}</span>
-                </span>
-              );
-            })}
-          </div>
+          {r.mappings.length > 0 && (
+            <div className="flex flex-col gap-1">
+              <span className="label text-muted">{tr("governance.compliance.mappings_to_other_regulations")}</span>
+              {r.mappings.map((m) => {
+                const other =
+                  m.from_id === id ? { ref: m.to, title: m.to_title } : { ref: m.from, title: m.from_title };
+                const [fw, ref] = [other.ref.split(":")[0], other.ref.slice(other.ref.indexOf(":") + 1)];
+                return (
+                  <span key={m.id} className="flex flex-wrap items-baseline gap-x-2 text-[13px]">
+                    <FrameworkTag k={fw} />
+                    <span className="font-mono text-[12px]">{ref}</span>
+                    <span>{other.title}</span>
+                    <span className="text-[12px] text-muted">{RELATIONS[m.relation]}</span>
+                  </span>
+                );
+              })}
+            </div>
+          )}
           {r.rules.length > 0 && (
             <p className="m-0 text-[12.5px] text-muted md:col-span-2">
               {tr("governance.compliance.applies_only_where_it")}{" "}

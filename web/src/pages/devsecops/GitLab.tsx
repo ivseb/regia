@@ -615,7 +615,11 @@ function Steps({ it, tested }: { it: GLIntegration; tested: GLTestResult | null 
   const t = useT();
   const steps: { done: boolean; label: string; to?: { tab: GitLabTab }; hint: string }[] = [
     { done: it.has_token, label: t("gitlab.step.token"), hint: t("gitlab.step.tokenHint") },
-    { done: !!tested?.ok, label: t("gitlab.step.tested"), hint: t("gitlab.step.testedHint") },
+    {
+      done: tested ? tested.ok : it.projects.total > 0,
+      label: t("gitlab.step.tested"),
+      hint: t("gitlab.step.testedHint"),
+    },
     {
       done: it.projects.total > 0,
       label: t("gitlab.step.found"),
@@ -636,6 +640,7 @@ function Steps({ it, tested }: { it: GLIntegration; tested: GLTestResult | null 
     },
   ];
   const next = steps.findIndex((s) => !s.done);
+  if (next < 0) return null;
   return (
     <ol className="m-0 flex list-none flex-col gap-1 p-0" aria-label={t("gitlab.progress")}>
       {steps.map((s, i) => (

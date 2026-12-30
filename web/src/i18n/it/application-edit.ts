@@ -50,7 +50,6 @@ export default {
 
   // Fornitori ICT dell'applicazione
   "application.providers.title": "Fornitori ICT",
-  "application.providers.empty": "Nessun fornitore ICT collegato.",
   "application.providers.pick": "Scegli un fornitore",
   "application.providers.link": "Collega",
   "application.providers.readOnly": "I fornitori li collega chi gestisce i rischi ICT.",

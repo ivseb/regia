@@ -62,7 +62,6 @@ export default {
   "gate.reason.others": "Also not met: {names}.",
   "gate.reason.warns": "Only warn: {names}.",
   "gate.reason.asked": "Asked by {who}, {when}",
-  "gate.decisioni.nessuna": "The pipeline has not asked the gate yet.",
   "gate.decisioni.goToPanel": "Gate decisions: open blocks and history",
   "gate.decisioni.tutte": "All gate decisions",
   "gate.decisioni.nota.arrived": "The version reached {env} anyway: the pipeline did not wait for the gate's answer.",

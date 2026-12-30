@@ -56,6 +56,18 @@ test("piano dei test e livello «Continuità» sulla mappa", async ({ page }) =>
   await page.goto(`/architecture/continuity/test?year=${today.slice(0, 4)}`);
   await expect(page.getByRole("heading", { name: "Piano dei test" }).first()).toBeVisible();
   await expect(page.getByText(tst.key).first()).toBeVisible();
+  // Finché la prova non è stata fatta ci sono solo data e obiettivi; esito, rilievi ed evidenza arrivano con la data.
+  await page.goto(`/e/${tst.key}`);
+  const card = page.getByRole("region", { name: "Esito", exact: true });
+  const outcome = card.getByRole("group", { name: "Esito" });
+  await expect(card.getByLabel("Pianificato il")).toHaveValue(today);
+  await expect(outcome).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Evidenza" })).toHaveCount(0);
+  await card.getByLabel("Eseguito il").fill(today);
+  await expect(outcome).toBeVisible();
+  await expect(card.getByRole("button", { name: "Aggiungi un rilievo" })).toBeVisible();
+  await card.getByLabel("Eseguito il").fill("");
+  await expect(outcome).toHaveCount(0);
   await page.goto("/architecture/map?view=network");
   await page.getByRole("checkbox", { name: "Continuità" }).check();
   await expect(page.getByTestId("livello-continuita")).toBeAttached();

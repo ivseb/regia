@@ -5,7 +5,6 @@ export default {
   "releases.desk.tests": "Test superati per questa versione {passed}/{all}",
   "releases.desk.noTests": "Nessun test per questa versione",
   "releases.desk.uat": "UAT firmate {signed}/{all}",
-  "releases.desk.noUat": "Nessuna firma UAT richiesta",
   "releases.desk.attested": "Attestazioni di inclusione {count}",
   "releases.desk.cab": "CAB e sedute",
   "releases.desk.file": "Fascicolo CAB",
@@ -52,7 +51,7 @@ export default {
   "releases.desk.configure": "Configura organo",
   "releases.desk.historyTitle": "Sedute concluse",
   "releases.desk.pending": "Sedute aperte",
-  "releases.desk.noMeetings": "Nessuna seduta in questa sezione.",
+  "releases.desk.noMeetings": "Ancora nessuna seduta.",
   "releases.gate.parziale":
     "Vista parziale. Alcune voci non sono mostrate. Verifica le singole destinazioni nei rilasci.",
   "releases.verdict.running": "Gira in {env} dal {date}.",

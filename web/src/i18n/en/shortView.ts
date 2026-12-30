@@ -15,7 +15,6 @@ export default {
   "shortView.decisionOpen": "Decision under way: {stage}",
   "shortView.waitingOn": "waiting for {who}",
   "shortView.report": "Latest status report: {rag}, as of {date}",
-  "shortView.noReport": "No status report yet.",
   "shortView.mine": "What is up to you",
   "shortView.nothing": "Nothing is up to you for now.",
   "shortView.decide": "You have to decide: {stage}",
@@ -27,7 +26,6 @@ export default {
   },
   "shortView.open": "Open",
   "shortView.numbers": "The numbers",
-  "shortView.none": "—",
   "shortView.estimate": "Cost estimate",
   "shortView.budget": "Budget",
   "shortView.budgetApproved": "approved",
@@ -49,6 +47,5 @@ export default {
   "shortView.ofApproved": "of {amount} approved",
   "shortView.nextMilestone": "Next milestone",
   "shortView.people": "Who is involved",
-  "shortView.nobody": "No role assigned.",
   "shortView.about": "What it is about",
 } satisfies Translation<typeof it>;

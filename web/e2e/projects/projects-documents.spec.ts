@@ -23,7 +23,7 @@ async function newSpace(req: Parameters<typeof call>[0]) {
   return { key, name };
 }
 
-test("scheda Documenti: stato vuoto, scheda di progetto dal modello, la pagina compare nell'elenco", async ({
+test("scheda Documenti: senza documenti bastano i pulsanti, scheda di progetto dal modello, la pagina compare nell'elenco", async ({
   page,
   playwright,
   baseURL,
@@ -45,8 +45,8 @@ test("scheda Documenti: stato vuoto, scheda di progetto dal modello, la pagina c
   await page.goto(`/e/${p.key}?tab=documents`);
   const tab = page.getByTestId("progetto-documenti");
   await expect(page.getByRole("tab", { name: "Documenti" })).toBeVisible();
-  await expect(tab.getByText("Nessun documento collegato")).toBeVisible();
   await expect(tab.getByRole("button", { name: "Scrivi la scheda di progetto" })).toBeVisible();
+  await expect(tab.getByText("Nessun documento collegato")).toHaveCount(0);
   await expect(tab.getByRole("button", { name: "Collega una pagina esistente" })).toBeVisible();
   await photo(page, "documenti-vuoto");
 

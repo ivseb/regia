@@ -41,12 +41,14 @@ export function Providers({ app }: { app: App }) {
       data-testid="fornitori-applicazione"
     >
       <SectionTitle>{t("application.providers.title")}</SectionTitle>
-      <RefList
-        items={q.data.providers}
-        empty={t("application.providers.empty")}
-        onRemove={q.data.can_edit ? (r) => unlink.mutate(r.id) : undefined}
-        busy={unlink.isPending}
-      />
+      {q.data.providers.length > 0 && (
+        <RefList
+          items={q.data.providers}
+          empty=""
+          onRemove={q.data.can_edit ? (r) => unlink.mutate(r.id) : undefined}
+          busy={unlink.isPending}
+        />
+      )}
       {q.data.can_edit ? (
         <>
           <form

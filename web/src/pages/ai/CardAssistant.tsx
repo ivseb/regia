@@ -8,7 +8,7 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { aiApi, type CardGap, type CardResult, type DraftKind } from "../../api/aiApi";
 import type { ElementDetail } from "../../api";
-import { ErrorNote } from "../../components/ui";
+import { ErrorNote, mainPath } from "../../components/ui";
 import { useExplain } from "../../components/tidy";
 import { useT } from "../../i18n/react";
 import { lookup } from "../../i18n/core";
@@ -167,6 +167,17 @@ function DraftEditor({ refKey, r, onDone }: { refKey: string; r: CardResult; onD
 /** I tipi con una decisione da prendere: solo lì «Cosa manca per decidere» ha senso (per una story o un task non si decide niente). */
 const DECISION_TYPES = ["business_request", "exception", "risk", "change_request", "change", "budget"];
 
+/** C'è ancora una decisione davanti: l'elemento è aperto e, se il suo percorso ha una fase «approvata», non ci è arrivato. */
+function stillToDecide(d: ElementDetail): boolean {
+  const el = d.element;
+  if (!DECISION_TYPES.includes(el.type) || el.state_category === "done" || el.state_category === "cancelled")
+    return false;
+  const path = mainPath(d.phases);
+  const approved = path.findIndex((p) => p.meaning === "approved");
+  const at = path.findIndex((p) => p.name === el.state);
+  return approved < 0 || at < approved;
+}
+
 export function CardAssistant({ detail, onTab }: { detail: ElementDetail; onTab: (t: TabKey) => void }) {
   const t = useT();
   const qc = useQueryClient();
@@ -193,7 +204,7 @@ export function CardAssistant({ detail, onTab }: { detail: ElementDetail; onTab:
     t("ai.card.title"),
   );
   const f = { ...(st?.enabled ? (st.features ?? {}) : {}) };
-  if (!DECISION_TYPES.includes(el.type)) f.gaps = false;
+  if (!stillToDecide(detail)) f.gaps = false;
   if (!f.summaries && !f.gaps && !f.drafts) return null;
   const blocked = st?.budget.state === "blocked";
   const kinds: DraftKind[] = el.reporter_id ? ["comment", "reply", "description"] : ["comment", "description"];

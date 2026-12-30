@@ -120,7 +120,6 @@ export default {
   "panels.rel.certificazioni": "Signed certifications",
   "panels.rel.certificazioni.nota": "They state what evidence there was on the day of signing. They no longer change.",
   "panels.rel.certificazioni.pianificata": "(planned)",
-  "panels.rel.certificazioni.vuoto": "No signed certifications.",
   "panels.rel.certificazioni.versioni": "Versions",
   "panels.rel.certificazioni.quando": "Signed",
   "panels.rel.torna": "Back to current releases",

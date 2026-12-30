@@ -19,7 +19,6 @@ export default {
   "portal.delivered.release": "Rilascio",
   "portal.delivered.releaseDate": "{version}, in produzione dal {when}",
   "portal.delivered.releaseNoDate": "{version}",
-  "portal.delivered.noRelease": "nessun rilascio in produzione registrato",
 
   // Modulo «Nuova richiesta».
   "portal.nuova.stepOf": "Passo {n} di {total}: {name}",

@@ -11,10 +11,10 @@ import { todoApi } from "../../api/todoApi";
 import { EmptyState } from "../../components/emptyState";
 import { ErrorNote, Loading, SectionTitle, date } from "../../components/ui";
 import { useT } from "../../i18n/react";
+import { BudgetMissing } from "./BudgetMissing";
 import { ProjectBudget } from "./ProjectBudget";
 import { ItemLink, ProgressBar, SignalMark, useConflictText } from "./shared";
 import { WaitingList } from "./WaitingAcceptance";
-import { currentPhase } from "./PhaseControls";
 import { useMe } from "../../shell";
 import { RAG_LABEL, reportsOf, type RAG } from "../../api/reportApi";
 import { RagMark } from "../demand/StatusReports";
@@ -48,7 +48,7 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
   const { numbers: n, can_link_risks: canRisks } = q.data;
   const conflicts = n.conflicts ?? [];
   const empty = n.work_packages === 0 && n.milestones === 0;
-  // I riquadri senza niente da dire non occupano un blocco ciascuno: si raccolgono in una riga in fondo.
+  // I riquadri senza niente da dire non compaiono.
   const noChanges =
     n.open_change_requests === 0 &&
     n.over_tolerance.length === 0 &&
@@ -69,18 +69,6 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
     roles: n.missing_roles.length === 0,
     byMode: n.by_mode.length === 0,
   };
-  const emptyNames = [
-    emptyBlocks.late && t("projects.overview.late"),
-    emptyBlocks.blocked && t("projects.overview.blocked"),
-    emptyBlocks.changes && t("projects.overview.changes"),
-    emptyBlocks.conflicts && t("projects.fornitori.conflict.title"),
-    emptyBlocks.waiting && t("projects.fornitori.pending.title"),
-    moduleOn(enabled, "grc") && emptyBlocks.risks && t("projects.overview.risks"),
-    emptyBlocks.roles && t("projects.overview.roles"),
-    emptyBlocks.byMode && t("projects.overview.byMode"),
-  ].filter(Boolean) as string[];
-  // Quante cose contiene «Altri dettagli»: programma, scadenza e richieste, status report, modi di consegna.
-  const moreCount = (q.data.project.program ? 1 : 0) + 3 + (emptyBlocks.byMode ? 0 : 1);
   return (
     <div className="flex max-w-[1000px] flex-col gap-7">
       {/* Stato: se la richiesta è tornata al business e si attende la sua decisione, si vede subito; il resto sta in fondo. */}
@@ -98,14 +86,14 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
           }
         />
       ) : null}
-      {/* Col piano ancora vuoto restano in vista i cancelli in attesa (prima stavano in «Fasi»); la fase in corso è più sotto. */}
+      {/* Col piano ancora vuoto restano in vista i cancelli in attesa; la fase in corso è in testata. */}
       {empty && <GatesWaiting data={q.data} />}
       {empty ? null : (
         <>
           <Head data={q.data} refKey={refKey} />
           {/*: ciò che non torna, scadenza e richieste collegate. */}
           <ProjectFrame data={q.data} refKey={refKey} part="alert" />
-          <div className="grid gap-7 md:grid-cols-2">
+          <div className="grid gap-7 empty:hidden md:grid-cols-2">
             {!emptyBlocks.late && (
               <Block title={t("projects.overview.late")}>
                 <ul className="m-0 list-none p-0">
@@ -163,10 +151,11 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
               </Block>
             )}
             {!emptyBlocks.changes && (
-              <Block title={t("projects.overview.changes")}>
-                {n.open_change_requests === 0 ? (
-                  <None text={t("projects.overview.changesNone")} />
-                ) : (
+              // Uno scostamento può esserci anche senza una change request: il titolo dice quale dei due si legge.
+              <Block
+                title={t(n.open_change_requests > 0 ? "projects.overview.changes" : "projects.overview.deviations")}
+              >
+                {n.open_change_requests > 0 && (
                   <p className="m-0 font-semibold">
                     {t("projects.overview.changesCount", { count: n.open_change_requests })}
                   </p>
@@ -270,11 +259,6 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
               </Block>
             )}
           </div>
-          {emptyNames.length > 0 && (
-            <p className="m-0 border-t border-hair pt-3 text-[12.5px] text-muted" data-testid="riquadri-vuoti">
-              {t("summary.emptyLine", { what: emptyNames.join(", ") })}
-            </p>
-          )}
         </>
       )}
       {empty && <ProjectFrame data={q.data} refKey={refKey} />}
@@ -284,8 +268,6 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
           <RisksList refKey={refKey} risks={n.risks} canManage={manageRisks} canLink={canRisks} />
         </Block>
       )}
-      {/* Le fasi stanno nella scheda «Piano»: qui solo quella in corso, in una riga. */}
-      <CurrentPhase data={q.data} onTab={onTab} />
       {/* I soldi si vedono anche senza un piano: budget e fatture arrivano spesso prima delle attività. */}
       {moduleOn(enabled, "demand") && n.budget_visible && <ProjectBudget data={q.data} refKey={refKey} />}
       {/* Il resto, chiuso: serve di rado o sta già in una scheda. Senza piano resta così poco che non serve un contenitore. */}
@@ -295,7 +277,7 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
           <RequestSendback refKey={refKey} part="resto" />
         </>
       ) : (
-        <Details title={t("projects.overview.more")} count={moreCount} testId="panoramica-altri-dettagli">
+        <Details title={t("projects.overview.more")} testId="panoramica-altri-dettagli">
           <ProgramRow data={q.data} refKey={refKey} />
           <ProjectFrame data={q.data} refKey={refKey} part="rest" />
           <ReportsBlock refKey={refKey} onTab={onTab} />
@@ -446,7 +428,8 @@ function Head({ data, refKey }: { data: Overview; refKey: string }) {
   // un cancello in approvazione ferma il progetto anche se il piano è in regola.
   const waitingGates = data.phases.filter((p) => p.gate_enabled && p.gate_status === "pending");
   const nm = n.next_milestone;
-  const b = moduleOn(useMe().data, "demand") ? n.budget : undefined;
+  // Prima dell'avvio un avanzamento a zero non è una notizia.
+  const showProgress = n.work_packages > 0 && (data.project.state_category !== "todo" || n.progress > 0);
   return (
     <section aria-label={t("projects.overview.signal")} className="flex flex-col gap-5">
       <div className="flex flex-col gap-1.5 border-l-2 border-rule pl-3" data-testid="semaforo">
@@ -487,36 +470,20 @@ function Head({ data, refKey }: { data: Overview; refKey: string }) {
         <ReportNote refKey={refKey} signal={n.signal} />
       </div>
       {/* Budget non approvato: subito dopo lo stato, prima dei numeri. */}
-      {(!b || b.approved_cents == null) && (
-        <p
-          role="note"
-          className="m-0 flex flex-wrap items-baseline gap-x-2 border-l-[3px] border-flag bg-sel/40 px-3 py-2"
-          data-testid="budget-non-approvato"
-        >
-          <span className="font-semibold">{t("budgetCheck.warning")}</span>
-          <span className="text-[12.5px]">
-            {b?.pending_cents ? t("budgetCheck.warningState.submitted") : t("budgetCheck.project")}
-          </span>
-          <Link
-            to="/finance"
-            search={{ tab: "budget", request: refKey }}
-            className="text-[12.5px] font-semibold text-accent underline"
-          >
-            {t("remedy.budget")}
-          </Link>
-        </p>
-      )}
-      <dl className="m-0 grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label={t("projects.overview.progress")}>
-          <span className="tabular text-[24px] font-bold leading-none">{Math.round(n.progress)}%</span>
-          <ProgressBar percent={n.progress} className="mt-1" />
-          <span className="text-[12.5px] text-muted">
-            {t("projects.overview.progressSub", { done: n.work_packages_done, total: n.work_packages })}
-          </span>
-        </Stat>
-        <Stat label={t("projects.overview.nextMilestone")}>
-          {nm ? (
-            <>
+      <BudgetMissing data={data} refKey={refKey} />
+      {(showProgress || nm || n.baseline_end || n.end || n.margin_days != null) && (
+        <dl className="m-0 grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
+          {showProgress && (
+            <Stat label={t("projects.overview.progress")}>
+              <span className="tabular text-[24px] font-bold leading-none">{Math.round(n.progress)}%</span>
+              <ProgressBar percent={n.progress} className="mt-1" />
+              <span className="text-[12.5px] text-muted">
+                {t("projects.overview.progressSub", { done: n.work_packages_done, total: n.work_packages })}
+              </span>
+            </Stat>
+          )}
+          {nm && (
+            <Stat label={t("projects.overview.nextMilestone")}>
               <ItemLink itemKey={nm.key} title={nm.title} />
               <span className="tabular text-[13px]">
                 {date(nm.date)}
@@ -526,14 +493,10 @@ function Head({ data, refKey }: { data: Overview; refKey: string }) {
                   </span>
                 )}
               </span>
-            </>
-          ) : (
-            <span className="text-muted">{t("projects.overview.noNextMilestone")}</span>
+            </Stat>
           )}
-        </Stat>
-        <Stat label={t("projects.overview.baseline")} term="baseline">
           {n.baseline_end ? (
-            <>
+            <Stat label={t("projects.overview.baseline")} term="baseline">
               {n.variance_days != null && (
                 <span className={`tabular text-[18px] font-semibold ${n.end_over_tolerance ? "text-danger" : ""}`}>
                   {t("projects.baseline.variance", {
@@ -561,19 +524,21 @@ function Head({ data, refKey }: { data: Overview; refKey: string }) {
                   })}
                 </span>
               )}
-            </>
+              {n.end && (
+                <span className="tabular text-[12.5px] text-muted">
+                  {t("projects.overview.forecast")}: {date(n.end)}
+                </span>
+              )}
+            </Stat>
           ) : (
-            <span className="text-muted">{t("projects.overview.baselineNone")}</span>
+            n.end && (
+              <Stat label={t("projects.cruscotto.head.end")}>
+                <span className="tabular text-[18px] font-semibold">{date(n.end)}</span>
+              </Stat>
+            )
           )}
-          {n.end && (
-            <span className="tabular text-[12.5px] text-muted">
-              {t("projects.overview.forecast")}: {date(n.end)}
-            </span>
-          )}
-        </Stat>
-        <Stat label={t("projects.overview.margin")}>
-          {n.margin_days != null ? (
-            <>
+          {n.margin_days != null && (
+            <Stat label={t("projects.overview.margin")}>
               <span className={`tabular font-semibold ${n.margin_days < 0 ? "text-danger" : ""}`}>
                 {n.margin_days < 0
                   ? t("projects.overview.marginMinus", { count: Math.abs(n.margin_days) })
@@ -584,28 +549,16 @@ function Head({ data, refKey }: { data: Overview; refKey: string }) {
                   {t(`projects.overview.target.${n.target_kind}`, { date: date(n.target) })}
                 </span>
               )}
-            </>
-          ) : (
-            <span className="text-muted">{t("projects.overview.marginNone")}</span>
+            </Stat>
           )}
-        </Stat>
-      </dl>
+        </dl>
+      )}
     </section>
   );
 }
 
-/** Gruppo chiuso con titolo e conteggio; una volta aperto dall'utente resta aperto. */
-function Details({
-  title,
-  count,
-  testId,
-  children,
-}: {
-  title: string;
-  count: number;
-  testId: string;
-  children: ReactNode;
-}) {
+/** Gruppo chiuso con il titolo; una volta aperto dall'utente resta aperto. */
+function Details({ title, testId, children }: { title: string; testId: string; children: ReactNode }) {
   return (
     <details className="group flex flex-col" data-testid={testId}>
       <summary className="flex min-h-[44px] cursor-pointer list-none items-baseline justify-between border-b-2 border-rule pb-1.5 md:min-h-0 [&::-webkit-details-marker]:hidden">
@@ -615,14 +568,12 @@ function Details({
           </span>
           {title}
         </span>
-        <span className="font-mono text-[11.5px] text-muted tabular">{count || ""}</span>
       </summary>
       <div className="flex flex-col gap-7 pt-4">{children}</div>
     </details>
   );
 }
 
-/** La fase in corso in una riga (le fasi con i cancelli stanno nella scheda «Piano»). */
 /** I cancelli di fase in attesa di approvazione, con da quanto e chi decide: nel semaforo, e da soli col piano vuoto. */
 function GatesWaiting({ data }: { data: Overview }) {
   const t = useT();
@@ -641,24 +592,6 @@ function GatesWaiting({ data }: { data: Overview }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-function CurrentPhase({ data, onTab }: { data: Overview; onTab: (t: TabKey) => void }) {
-  const t = useT();
-  const phases = [...data.phases].sort((a, b) => a.ordinal - b.ordinal);
-  if (phases.length === 0) return null;
-  // La stessa fase della testata (FaseProgetto): un solo calcolo, in currentPhase.
-  const cur = currentPhase(phases) ?? phases[phases.length - 1];
-  return (
-    <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[13px]" data-testid="fase-corrente">
-      <span className="label text-muted">{t("projects.overview.currentPhase")}</span>
-      <span className="font-semibold">{cur.name}</span>
-      <span className="tabular text-muted">{Math.round(cur.progress)}%</span>
-      <button type="button" className="text-accent underline" onClick={() => onTab("plan")}>
-        {t("projects.overview.phasesInPlan", { count: phases.length })}
-      </button>
-    </p>
   );
 }
 
@@ -715,10 +648,6 @@ function Block({ title, term, children }: { title: string; term?: TermKey; child
   );
 }
 
-function None({ text }: { text: string }) {
-  return <p className="m-0 text-[13px] text-muted">{text}</p>;
-}
-
 function LateRow({ item }: { item: ItemRef }) {
   const t = useT();
   return (
@@ -744,12 +673,12 @@ function ReportsBlock({ refKey, onTab }: { refKey: string; onTab: (t: TabKey) =>
   const sent = items.filter((r) => r.status === "submitted").slice(0, 3);
   const draft = items.some((r) => r.status === "draft");
   const sc = q.data?.schedule;
+  // Senza niente da leggere il report si scrive dalla scheda «Stato».
+  if (!q.error && sent.length === 0 && !draft && !sc?.overdue) return null;
   return (
     <Block title={t("projects.passo5.report.title")}>
       <div data-testid="panoramica-report" className="flex flex-col gap-2">
-        {sent.length === 0 ? (
-          <None text={t("projects.passo5.report.none")} />
-        ) : (
+        {sent.length > 0 && (
           <ul className="m-0 list-none p-0">
             {sent.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center gap-x-3 border-b border-hair py-1.5 text-[13px]">

@@ -88,9 +88,11 @@ export function BaselinePanel({ plan, refKey }: { plan: ProjectPlan; refKey: str
           </p>
         </>
       ) : (
-        <div className="flex flex-col gap-2">
-          <p className="m-0">{t("projects.baseline.none")}</p>
-          {plan.can_edit && (
+        // Si fissa un piano che c'è già, e lo fa chi pianifica: agli altri non serve sapere che manca.
+        plan.can_edit &&
+        plan.items.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <p className="m-0">{t("projects.baseline.none")}</p>
             <div className="flex flex-wrap items-end gap-2">
               <label className="flex min-w-64 flex-1 flex-col gap-1">
                 <span className="label">{t("projects.baseline.noteLabel")}</span>
@@ -101,14 +103,14 @@ export function BaselinePanel({ plan, refKey }: { plan: ProjectPlan; refKey: str
                 label={t("projects.baseline.set")}
                 question={t("projects.governance.baseline.question")}
                 confirmLabel={t("projects.governance.baseline.go")}
-                disabled={busy || plan.items.length === 0}
+                disabled={busy}
                 onConfirm={() =>
                   void run(() => projectsApi.createBaseline(refKey, note)).then((ok) => ok && setNote(""))
                 }
               />
             </div>
-          )}
-        </div>
+          </div>
+        )
       )}
       <ErrorNote error={err} />
 

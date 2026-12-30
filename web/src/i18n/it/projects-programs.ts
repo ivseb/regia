@@ -34,9 +34,7 @@ export default {
   "projects.programmi.overview.dates": "Date previste",
   "projects.programmi.overview.baselineEnd": "Fine in baseline: {date}",
   "projects.programmi.overview.claims": "SAL da accettare",
-  "projects.programmi.overview.claimsNone": "Nessuno",
   "projects.programmi.overview.conflicts": "Conflitti sulle applicazioni",
-  "projects.programmi.overview.conflictsNone": "Nessuno",
   "projects.programmi.overview.lateWp": "Work package in ritardo",
   "projects.programmi.overview.blocked": "Dipendenze bloccate",
   "projects.programmi.empty":

@@ -81,6 +81,7 @@ export default {
   "vulnerabilities.cve.come.titolo": "How it gets closed",
   "vulnerabilities.cve.come.spiega":
     "It closes by itself when production no longer has the version that contains it: releasing the fixed version is enough. Below, the fixes and requests that lead there.",
+  "vulnerabilities.cve.come.none": "No fixes or requests for now.",
   "vulnerabilities.cve.come.nessuna":
     "No fix or request yet: «Prepare the fix» on the application row asks the CI for one.",
   "vulnerabilities.cve.come.withdrawn_many": {
@@ -161,6 +162,7 @@ export default {
   "vulnerabilities.ritiro.conferma": "Withdraw the statement",
   "vulnerabilities.registro.titolo": "Triage statements",
   "vulnerabilities.registro.stato": "Statement status",
+  "vulnerabilities.registro.none": "No statements.",
   "vulnerabilities.registro.nessuna": "No statements. They are written from the «By CVE» view, by opening a CVE.",
   "vulnerabilities.esito.waiting": {
     one: "{code}: {count} vulnerability still has to be fixed until a second person confirms.",

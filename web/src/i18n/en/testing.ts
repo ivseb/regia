@@ -177,9 +177,8 @@ export default {
   "testing.versions.hide": "Hide the versions",
 
   "testing.coverage.title": "Tests",
+  "testing.coverage.write": "Write a test case",
   "testing.coverage.summary": "{cases} cases: {passed} passed, {failed} failed or blocked, {notRun} not run",
-  "testing.coverage.none": "No test case verifies this item.",
-  "testing.coverage.goPlan": "Go to the test plan",
   "testing.coverage.via": "through {key}",
   "testing.nav.cycles": "Cycles",
   "testing.common.close": "Close",
@@ -219,7 +218,6 @@ export default {
   "testing.cycle.environment": "Environment",
   "testing.cycle.change": "Change number",
   "testing.cycle.changeHint": "Links the cycle to the release certification and the gate of that change.",
-  "testing.cycle.noChange": "none",
   "testing.cycle.startsOn": "Start",
   "testing.cycle.endsOn": "End",
   "testing.cycle.period": "Period",

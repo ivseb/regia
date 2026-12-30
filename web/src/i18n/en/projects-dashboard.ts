@@ -15,7 +15,6 @@ export default {
   "projects.cruscotto.head.money": "Spent and ordered",
   "projects.cruscotto.head.ofBudget": "of a {budget} share",
   "projects.cruscotto.head.risks": "Open risks",
-  "projects.cruscotto.head.noRisks": "No risk linked to the part.",
   "projects.cruscotto.time.title": "The part over time",
   "projects.cruscotto.time.part": "The whole part",
   "projects.cruscotto.time.legend": "Filled bar: progress. Diamond: milestone. Vertical line: today.",
@@ -31,8 +30,6 @@ export default {
   "projects.cruscotto.acc.person": "Person",
   "projects.cruscotto.acc.hours": "Hours",
   "projects.cruscotto.risk.title": "Risks of the part",
-  "projects.cruscotto.risk.none":
-    "No risk linked. The ones you link here are also seen by whoever coordinates, in the project overview.",
   "projects.cruscotto.change.hint":
     "The part is in the project baseline: if you need more time or more budget than approved, ask for a variation. Whoever approves the project decides.",
   "projects.cruscotto.change.go": "Ask for a variation on the project plan",

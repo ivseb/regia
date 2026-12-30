@@ -26,6 +26,13 @@ export function ControlRoomMeeting() {
   const qc = useQueryClient();
   const meetings = useQuery({ queryKey: ["cabina", "sedute"], queryFn: () => portfolioApi.meetings() });
   const list = (meetings.data?.items ?? []).filter((m) => m.status !== "cancelled");
+  // Chi può mettere in calendario una seduta lo dice il server, organo per organo; serve solo se non ce n'è nessuna.
+  const bodies = useQuery({
+    queryKey: ["bodies"],
+    queryFn: () => portfolioApi.bodies(),
+    enabled: !!meetings.data && list.length === 0,
+  });
+  const canPlan = !!bodies.data?.items.some((b) => b.can_schedule);
   const [picked, setPicked] = useState("");
   // Senza scelta: la prima seduta non ancora svolta, altrimenti l'ultima.
   const now = Date.now();
@@ -50,14 +57,17 @@ export function ControlRoomMeeting() {
         <h2 className="label m-0">{t("work.cabina.pack.title")}</h2>
         <p className="m-0 text-muted">
           {t("work.cabina.pack.none")}{" "}
-          <Link to="/governance" className="text-accent underline">
-            {t("work.cabina.pack.plan")}
-          </Link>
+          {canPlan && (
+            <Link to="/governance" className="text-accent underline">
+              {t("work.cabina.pack.plan")}
+            </Link>
+          )}
         </p>
       </section>
     );
   }
   const d = pk.data;
+  const started = !!d && Date.parse(d.scheduled_at) <= now;
   return (
     <section aria-label={t("work.cabina.pack.title")} className="flex flex-col" data-cabina-pack>
       <Gruppo
@@ -83,10 +93,12 @@ export function ControlRoomMeeting() {
               <button type="button" className="btn touch-44" onClick={() => setPrinting(true)}>
                 {t("work.cabina.pack.print")}
               </button>
-              {d.can_manage && (
+              {/* Prima della seduta il verbale è solo una traccia: si può preparare se c'è già qualcosa all'ordine del
+                  giorno, ma non è la cosa da fare. */}
+              {d.can_manage && (started || d.items.length > 0) && (
                 <button
                   type="button"
-                  className="btn btn-primary touch-44"
+                  className={`btn touch-44 ${started ? "btn-primary" : ""}`}
                   disabled={verbale.isPending}
                   onClick={() => verbale.mutate()}
                 >

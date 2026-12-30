@@ -48,6 +48,7 @@ export default {
   "ai.wiki.bodyHelp": "Cite items by key (DEM-12) or code (APP-MOB): they become links.",
   "ai.wiki.create": "Create page",
   "ai.wiki.pages": "Pages",
+  "ai.wiki.emptyManual": "No pages yet: write the first one.",
   "ai.wiki.empty": "No pages yet. Write one or let the assistant start.",
   "ai.wiki.meta": "v{version} · {who} · {when}",
   "ai.wiki.by.person": "you",

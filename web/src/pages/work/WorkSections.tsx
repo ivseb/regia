@@ -1,6 +1,7 @@
 // Blocchi del work management nella pagina di dettaglio (ElementPage): epic dei team con
 // l'avanzamento su richiesta, impatto ed epic; assegnatario, sprint e ore per story, task e
 // bug. Ogni blocco si mostra solo per i tipi a cui serve.
+import { LAVORO } from "./DeveloperWork";
 import { EntitySelect } from "../../components/select";
 import { moduleOn } from "../../modules";
 import { useMe } from "../../shell";
@@ -78,7 +79,7 @@ export function WorkSidebar({
         />
       )}
       {hoursOn && part !== "lavoro" && (workTypes.isWork(el.type) || planItem) && (
-        <TimeBlock refKey={key} open={!narrow} />
+        <TimeBlock refKey={key} open={!narrow} listOnly={LAVORO.includes(el.type)} />
       )}
     </>
   );
@@ -381,7 +382,8 @@ function AddChild({
   );
 }
 
-function TimeBlock({ refKey, open }: { refKey: string; open: boolean }) {
+/** listOnly: totale e «Registra ore» stanno già in alto (RecordHours), qui resta l'elenco di chi ha registrato. */
+function TimeBlock({ refKey, open, listOnly }: { refKey: string; open: boolean; listOnly: boolean }) {
   const tr = useT();
   const qc = useQueryClient();
   const t = useQuery({ queryKey: ["work", "time", refKey], queryFn: () => workApi.time(refKey) });
@@ -392,6 +394,7 @@ function TimeBlock({ refKey, open }: { refKey: string; open: boolean }) {
   });
   const d = t.data;
   if (!d) return t.error ? <ErrorNote error={t.error} /> : null;
+  if (d.entries.length === 0 && (listOnly || (d.total_minutes === 0 && !d.can_log))) return null;
   return (
     <Side
       title={tr("work.worksections.hoursWorked")}
@@ -443,6 +446,7 @@ function TimeBlock({ refKey, open }: { refKey: string; open: boolean }) {
       {d.partial && <p className="m-0 text-[12.5px] text-muted">{tr("work.worksections.hoursPartial")}</p>}
       <ErrorNote error={remove.error} />
       {d.can_log &&
+        !listOnly &&
         (adding ? (
           <TimeLogForm refKey={refKey} compact onDone={() => setAdding(false)} />
         ) : (
