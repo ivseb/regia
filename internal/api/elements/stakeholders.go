@@ -127,6 +127,10 @@ func (s *Server) elementRolesOf(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil {
 		return nil, err
 	}
+	if el.TypeKey == projects.RequestType {
+		// La richiesta chiede di indicare chi conosce il lavoro: quel ruolo si deve poter dare anche se il processo non lo cita.
+		keys = addRoleKeys(keys, rolesWithIn(perm.caps, engine.CapVerifiesEstimate)...)
+	}
 	declared := len(keys) > 0 // il tipo prevede dei ruoli, al di là di chi ne ha già uno
 	holders, err := engine.Stakeholders(ctx, tx, el.ID)
 	if err != nil {

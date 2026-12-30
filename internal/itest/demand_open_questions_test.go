@@ -104,6 +104,15 @@ func TestEstimateIsVerifiedByWhoKnowsTheWork(t *testing.T) {
 	}
 	// Vedere la richiesta non basta: serve il ruolo di chi conosce il lavoro.
 	membro.do("PUT", url, yes, http.StatusForbidden)
+	// Chi segue la richiesta trova quel ruolo fra quelli da assegnare, anche se il processo non lo cita.
+	offered := false
+	for _, r := range admin.do("GET", "/api/v1/elements/"+id+"/roles", nil, http.StatusOK)["roles"].([]any) {
+		slot := r.(map[string]any)
+		offered = offered || slot["key"] == "it_contact" && slot["can_edit"] == true
+	}
+	if !offered {
+		t.Fatal("il ruolo che verifica la stima non si può assegnare dalla richiesta")
+	}
 	admin.do("PUT", "/api/v1/elements/"+id+"/stakeholders/it_contact", map[string]any{"member_id": membro.member}, http.StatusOK)
 	if c := check(); c["who"] != "Membro" || missing(summary(membro), "estimate_check")["mine"] != true {
 		t.Fatal(c)
