@@ -390,12 +390,14 @@ function Panel({
   // Posizione sul desktop: sotto il pulsante, o sopra se sotto manca spazio.
   useLayoutEffect(() => {
     if (phone) return;
+    let onScreen = true;
     const place = () => {
       const a = anchor.current;
       if (!a) return;
       const r = a.getBoundingClientRect();
       const vw = window.innerWidth;
       const vh = window.innerHeight;
+      onScreen = r.bottom > 0 && r.top < vh;
       const width = Math.min(Math.max(r.width, 260), vw - 16);
       const left = Math.min(Math.max(8, r.left), vw - width - 8);
       const below = vh - r.bottom - 10;
@@ -413,8 +415,16 @@ function Panel({
     window.addEventListener("resize", place);
     window.addEventListener("scroll", place, true);
     // Se la pagina cambia altezza senza scorrere (contenuti che arrivano dopo), il pulsante si sposta:
-    // l'elenco lo segue, invece di restare dov'era e finire fuori dallo schermo.
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(place) : undefined;
+    // l'elenco lo segue, invece di restare dov'era e finire fuori dallo schermo. Se è il pulsante a
+    // uscire dallo schermo, lo si riporta in vista; non se è stato chi legge a scorrere altrove.
+    const follow = () => {
+      const wasOnScreen = onScreen;
+      place();
+      if (!wasOnScreen || onScreen) return;
+      anchor.current?.scrollIntoView({ block: "center" });
+      place();
+    };
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(follow) : undefined;
     ro?.observe(document.body);
     if (anchor.current) ro?.observe(anchor.current);
     return () => {

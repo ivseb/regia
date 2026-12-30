@@ -238,3 +238,23 @@ test.describe("telefono", () => {
     await expect(sponsor).toContainText(nome(61));
   });
 });
+
+test("elenco aperto: se la pagina si allunga sopra il pulsante, le voci restano a schermo", async ({ page }) => {
+  await login(page, "dm");
+  await page.goto("/requests/new");
+  const sponsor = page.getByLabel("Sponsor");
+  await sponsor.click();
+  await page.getByRole("combobox", { name: /^Cerca/ }).fill(nome(12));
+  const voce = page.getByRole("option", { name: nome(12) });
+  await expect(voce).toBeVisible();
+  // Come un riquadro che arriva dal server dopo l'apertura: spinge il pulsante sotto il bordo.
+  await page.evaluate(() => {
+    window.scrollTo(0, 0);
+    const late = document.createElement("div");
+    late.style.height = "1600px";
+    document.querySelector("main")!.prepend(late);
+  });
+  await expect(voce).toBeInViewport();
+  await voce.click();
+  await expect(sponsor).toContainText(nome(12));
+});
