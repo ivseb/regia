@@ -2,7 +2,8 @@
 // il pacchetto di partenza, un indicatore proprio con il suo valore e il suo stato, il parametro mancante detto a parole,
 // la modifica delle soglie dalla configurazione e il monitoraggio che mostra solo ciò che è fuori soglia.
 import { test, expect } from "@playwright/test";
-import { apiAs, call, expectNoHorizontalScroll, login, uniq } from "../fixtures";
+import { apiAs, call, expectNoHorizontalScroll, login, networkStalled, uniq } from "../fixtures";
+import { addPerson, newOrganization } from "../sdlc-regulated-helpers";
 
 test("indicatori: pacchetto, valore e stato, soglie dalla configurazione, monitoraggio e 375 px", async ({
   page,
@@ -85,21 +86,30 @@ test("indicatori: pacchetto, valore e stato, soglie dalla configurazione, monito
 });
 
 test("indicatori: chi segue le richieste non trova quelli della sicurezza", async ({ page, playwright, baseURL }) => {
-  const { req } = await apiAs(playwright, baseURL!, "admin");
-  await call(req, "POST", "/api/v1/indicators/starter");
-  for (const k of ["critiche_aperte", "progetti_fuori_tolleranza"])
-    await call(req, "POST", `/api/v1/indicators/${k}/compute`);
-  const tab = (key: string) => page.locator(`[data-testid="scheda-indicatore"][data-key="${key}"]`);
+  const root = await apiAs(playwright, baseURL!, "admin");
+  const { slug } = await newOrganization(root.req);
+  const { req } = await apiAs(playwright, baseURL!, "admin", slug);
+  await addPerson(req, "dm@demo.test", "Sara Villa", ["editor"]);
+  await call(req, "POST", "/api/v1/indicators/critiche_aperte/compute");
+  const tabs = page.getByRole("navigation", { name: "Cruscotto" });
 
-  await login(page, "admin");
+  await login(page, "admin", slug);
   await page.goto("/indicators");
-  await expect(page.getByRole("heading", { level: 2, name: "DevSecOps" })).toBeVisible();
-  await expect(tab("critiche_aperte")).toBeVisible();
+  await expect(page.locator('[data-testid="scheda-indicatore"][data-key="critiche_aperte"]')).toBeVisible();
+  await expect(page.getByTestId("indicatori-senza-dati")).toContainText("Team con un referente di sicurezza");
 
-  await login(page, "dm");
+  // Senza progetti non c'è niente da seguire: le due schede non ci sono.
+  await login(page, "dm", slug);
   await page.goto("/dashboard");
-  await page.getByRole("navigation", { name: "Cruscotto" }).getByRole("link", { name: "Indicatori" }).click();
-  await expect(tab("progetti_fuori_tolleranza")).toBeVisible();
-  await expect(tab("critiche_aperte")).toHaveCount(0);
-  await expect(page.getByText("Da completare")).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await networkStalled(page);
+  await expect(tabs).toHaveCount(0);
+
+  await call(req, "POST", "/api/v1/projects", { title: "Rinnovo del portale", template: "agile", no_phases: true });
+  await call(req, "POST", "/api/v1/indicators/progetti_fuori_tolleranza/compute");
+  await page.reload();
+  await tabs.getByRole("link", { name: "Indicatori" }).click();
+  await expect(page.getByTestId("scheda-indicatore")).toHaveCount(1);
+  await expect(page.getByTestId("scheda-indicatore")).toContainText("Progetti fuori tolleranza");
+  await page.screenshot({ path: test.info().outputPath("indicatori-richieste.png"), fullPage: true });
 });

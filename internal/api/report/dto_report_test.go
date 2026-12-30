@@ -11,14 +11,14 @@ import (
 func TestIndicatorSummaryJSON(t *testing.T) {
 	var s indicatorSummaryResponse
 	got, _ := json.Marshal(s)
-	if want := `{"alert":0,"warn":0,"ok":0,"nodata":0,"total":0,"off_threshold":0}`; string(got) != want {
+	if want := `{"alert":0,"warn":0,"ok":0,"nodata":0,"total":0,"off_threshold":0,"projects":false,"can_configure":false}`; string(got) != want {
 		t.Fatalf("vuoto: %s", got)
 	}
 	for _, st := range []string{"alert", "warn", "warn", "ok", "nodata"} {
 		s.count(st)
 	}
 	got, _ = json.Marshal(s)
-	if want := `{"alert":1,"warn":2,"ok":1,"nodata":1,"total":5,"off_threshold":3}`; string(got) != want {
+	if want := `{"alert":1,"warn":2,"ok":1,"nodata":1,"total":5,"off_threshold":3,"projects":false,"can_configure":false}`; string(got) != want {
 		t.Fatalf("conteggi: %s", got)
 	}
 }
