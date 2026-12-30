@@ -25,6 +25,12 @@ export default {
   "path.richiesta.todo.advance": "Puoi far avanzare la richiesta alla fase «{detail}».",
   "path.richiesta.todo.unblock":
     "Per passare a «{detail}» manca ancora qualcosa: lo trovi in cima, sotto i pulsanti dei passaggi.",
+  "path.richiesta.todo.unblockMissing": "Per passare a «{detail}» manca: {what}.",
+  "path.richiesta.todo.verify_estimate": "Leggi la stima e confermala: su quella si scrive il budget.",
+  "path.richiesta.todo.wait_estimate":
+    "Prima conviene avere la stima verificata da {who}: su quella si scrive il budget.",
+  "path.richiesta.todo.name_estimator":
+    "Prima conviene far verificare la stima: indica chi conosce il lavoro. Su quella si scrive il budget.",
   "path.richiesta.todo.create_epic": "L'impatto è accettato ma il team non ha ancora un epic: puoi crearlo tu.",
   "path.richiesta.todo.wait_approval": "Aspetti l'approvazione «{detail}» di {who}.",
   "path.richiesta.todo.nudge_approval":
@@ -55,6 +61,8 @@ export default {
   "path.richiesta.act.exam_review": "Apri il parere",
   "path.richiesta.act.advance": "Vai ai passaggi",
   "path.richiesta.act.unblock": "Vedi cosa manca",
+  "path.richiesta.act.verify_estimate": "Vai alla stima",
+  "path.richiesta.act.name_estimator": "Indica chi",
   "path.richiesta.act.create_epic": "Apri il piano",
   "path.richiesta.act.wait_approval": "Apri le approvazioni",
   "path.richiesta.act.nudge_approval": "Apri le approvazioni",
@@ -67,15 +75,12 @@ export default {
   "path.richiesta.involved.title": "Chi è coinvolto",
   "path.richiesta.involved.reviews": "Pareri",
   "path.richiesta.involved.reviewsCount": "{open} aperti, {closed} chiusi",
-  "path.richiesta.involved.reviewsNone": "Nessun parere richiesto finora.",
   "path.richiesta.involved.mandatory": "obbligatorio",
   "path.richiesta.involved.open": "aperto",
   "path.richiesta.involved.closed": "chiuso",
   "path.richiesta.involved.approvals": "Approvazioni",
-  "path.richiesta.involved.approvalsNone": "Nessuna approvazione in attesa.",
   "path.richiesta.involved.approval": "«{stage}»: {done} di {all}, aspetta {who}",
   "path.richiesta.involved.impacts": "Impatti per team",
-  "path.richiesta.involved.impactsNone": "Nessun impatto: nessun team è stato coinvolto per lavoro.",
   "path.richiesta.involved.noTeam": "senza team",
 
   // Il lavoro
@@ -84,15 +89,12 @@ export default {
   "path.richiesta.work.impacts": "Impatti",
   "path.richiesta.work.epics": "Epic dei team",
   "path.richiesta.work.stories": "Story chiuse",
-  "path.richiesta.work.none":
-    "Quando un team accetta un impatto nasce un epic nel suo spazio, e l'avanzamento delle story risale qui.",
   "path.richiesta.work.progress": "{done} story chiuse su {total} ({percent}%)",
   "path.richiesta.work.noStories": "nessuna story ancora",
   "path.richiesta.work.epic": "Epic {key} · team {team}",
 
   // Cosa succede dopo
   "path.richiesta.next.title": "Cosa succede dopo",
-  "path.richiesta.next.closed": "La richiesta è conclusa: non ci sono altri passaggi.",
   "path.richiesta.next.none": "Da questa fase non ci sono passaggi che puoi vedere.",
   "path.richiesta.next.to": "Prossima fase: {name}",
   "path.richiesta.next.mine": "Lo puoi fare tu",

@@ -230,7 +230,13 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
       "person_days",
     ),
   ];
-  if (approved != null) rows.push(row("approved", t("requestData.approved"), euro(approved)));
+  // Due dati che non tutte le richieste hanno: vuoti si mostrano solo se servono (obbligo senza scadenza) o se chi guarda
+  // li può correggere proprio da qui. Per scriverli c'è «Modifica».
+  const unused = (r: DataRow) =>
+    ((r.id === "deadline" && !d.regulatory_deadline && !d.is_mandatory) || (r.id === "days" && days == null)) &&
+    !r.locks.some(can);
+  const shownRows = rows.filter((r) => !unused(r));
+  if (approved != null) shownRows.push(row("approved", t("requestData.approved"), euro(approved)));
   const quarters = quarterOptions(new Date(), [d.period_from, d.period_to]);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   // I campi del modulo: quelli modificabili in cima, quelli bloccati dalla fase raccolti sotto, ognuno con il
@@ -485,7 +491,7 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
       {/* Mentre si modifica, l'elenco in sola lettura sparisce: i valori sono già nel modulo. */}
       {!show && (
         <DataRows
-          rows={rows}
+          rows={shownRows}
           elementKey={refKey}
           can={can}
           onCorrect={(one) => {

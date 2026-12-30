@@ -63,7 +63,6 @@ export default {
 
   "summary.req.label": "Request summary",
   "summary.req.missing": "What's needed to move forward",
-  "summary.req.missingNone": "Nothing is blocking this request.",
   "summary.req.blockedTop":
     "Something is still missing for the next step: you find it at the top, under the step buttons.",
   "summary.req.decision": "Decision pending",
@@ -109,13 +108,11 @@ export default {
     other: "In this stage for {count} days",
   },
   "summary.req.reviews": "Open reviews",
-  "summary.req.reviewsNone": "No open reviews.",
   "summary.req.reviewLine": "{team}, {stage}",
   "summary.req.reviewMissing": { one: "{count} required answer missing", other: "{count} required answers missing" },
   "summary.req.reviewLate": { one: "{count} day late", other: "{count} days late" },
   "summary.req.reviewsAll": "All reviews",
   "summary.req.requirements": "Requirements",
-  "summary.req.reqNone": "No requirements for this request.",
   "summary.req.reqReady": "All requirements are in order.",
   "summary.req.reqAccept": "To accept",
   "summary.req.reqOpen": "To implement",

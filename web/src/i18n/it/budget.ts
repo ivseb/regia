@@ -418,7 +418,7 @@ export default {
   "budget.notif.label": "Budget",
   "budget.notif.hint": "Avviso prima della chiusura di un periodo, con i soldi che la tua unità non ha ancora usato",
   "budget.notif.closing": "Budget in chiusura:",
-  "budget.notif.requested": "{actor} chiede il budget di {key}: preparalo in Finanza",
+  "budget.notif.requested": "{actor} chiede il budget di {key}: scrivilo nella richiesta",
   "budget.notif.overrunLabel": "Budget superato:",
   "budget.notif.overrun": "Budget superato su {key}: {exposure} tra speso e ordinato su {approved} approvati.",
   "budget.notif.transferDoneLabel": "Soldi spostati dalla finanza:",

@@ -12,6 +12,7 @@ type Pc = {
   phases: { name: string; status: string; off_path?: boolean }[];
   reviews: { key: string; open: boolean }[];
   impacts: { key: string }[];
+  delivery: { epics: unknown[] } | null;
   next: { to: string; forward: boolean }[];
   todo: { kind: string; mine: boolean }[];
 };
@@ -59,12 +60,14 @@ test("pannello Percorso: fasi, cosa faccio adesso, chi è coinvolto e cosa succe
   await expect(panel.getByRole("list", { name: "Fasi del processo" }).locator("li[aria-current=step]")).toHaveCount(1);
   await expect(panel.getByRole("region", { name: "Cosa faccio adesso" })).toBeVisible();
   // Il percorso intero sta nella «Sintesi» (nelle altre schede è una riga chiusa).
-  // «Chi è coinvolto», «Il lavoro che ne nasce» e «Cosa succede dopo» stanno chiusi, con titolo e conteggio.
-  for (const titolo of ["Chi è coinvolto", "Il lavoro che ne nasce", "Cosa succede dopo"]) {
+  // «Chi è coinvolto» e «Cosa succede dopo» stanno chiusi, con titolo e conteggio.
+  for (const titolo of ["Chi è coinvolto", "Cosa succede dopo"]) {
     await expect(panel.locator("details > summary").filter({ hasText: titolo })).toBeVisible();
     await openSection(page, titolo);
   }
   for (const r of pc.reviews) await expect(panel.getByRole("link", { name: r.key, exact: true })).toBeVisible();
+  // Il lavoro si mostra da quando c'è.
+  await expect(panel.getByTestId("percorso-lavoro")).toHaveCount(pc.delivery?.epics.length ? 1 : 0);
   if (pc.next.some((n) => n.forward)) await expect(panel.getByText(/^Prossima fase: /).first()).toBeVisible();
 });
 
@@ -72,16 +75,16 @@ test("spiegazione dei termini: mouse, tastiera e Esc, con aria-describedby", asy
   await login(page, "admin");
   await page.goto("/e/DEM-5?tab=summary");
   const panel = page.getByRole("region", { name: "Percorso", exact: true });
-  const term = panel.locator("button[data-term=valutazione]").first();
+  const term = panel.locator("button[data-term=fase]").first();
   await term.hover();
   const tip = page.getByRole("tooltip");
-  await expect(tip).toContainText("questionario");
+  await expect(tip).toContainText("tratto del processo");
   await expect(term).toHaveAttribute("aria-describedby", (await tip.getAttribute("id"))!);
   await page.mouse.move(0, 0);
   await expect(tip).toHaveCount(0);
   // Da tastiera.
   await term.focus();
-  await expect(page.getByRole("tooltip")).toContainText("questionario");
+  await expect(page.getByRole("tooltip")).toContainText("tratto del processo");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("tooltip")).toHaveCount(0);
   // Al clic resta aperto, e un secondo clic lo chiude.

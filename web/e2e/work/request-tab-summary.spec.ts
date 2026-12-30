@@ -34,7 +34,7 @@ test("richiesta: si apre sulla sintesi, con i numeri della graduatoria e cosa ma
   // Gli altri test creano richieste in parallelo: posizione e totale possono cambiare tra la
   // lettura dell'API e la pagina, quindi si controlla la forma «N di M», non i numeri.
   await expect(panel.getByText(/\d+ di \d+/).first()).toBeVisible();
-  await expect(page.getByTestId("che-cosa-manca")).toBeVisible();
+  await expect(page.getByTestId("cosa-fatti")).toBeVisible();
   await expect(panel.getByRole("heading", { name: "I numeri per decidere" })).toBeVisible();
   await expect(panel.getByText("Decisione in attesa")).toBeVisible();
   // Il pulsante porta alla scheda giusta.
@@ -132,7 +132,7 @@ test("telefono a 375 px: la sintesi è subito in vista e senza scorrimento later
   await login(page, "pmo");
   await page.goto("/e/DEM-5");
   const panel = page.getByRole("tabpanel");
-  await expect(page.getByTestId("che-cosa-manca")).toBeVisible();
+  await expect(page.getByTestId("cosa-fatti")).toBeVisible();
   await expect(panel.getByRole("button", { name: "Apri la decisione" })).toBeInViewport();
   const box = await panel.getByRole("button", { name: "Apri la decisione" }).boundingBox();
   expect(box!.height).toBeGreaterThanOrEqual(43.5);
@@ -152,7 +152,7 @@ test.describe("in inglese", () => {
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     const panel = page.getByRole("tabpanel");
     await expect(page.locator('[data-gruppo="richiesta"]')).toHaveAttribute("aria-current", "page");
-    await expect(page.getByRole("heading", { name: /^What is missing/ })).toBeVisible();
+    await expect(page.getByTestId("cosa-fatti")).toContainText("Estimate");
     await expect(panel.getByRole("heading", { name: "The numbers to decide on" })).toBeVisible();
     await expect(panel.getByText(/^\d+ of \d+$/)).toBeVisible();
     await page.goto("/e/ARC-6");

@@ -146,7 +146,8 @@ type pcTrigger struct {
 // pcTodo è una cosa da fare (o da aspettare) per chi guarda.
 type pcTodo struct {
 	// Kind: decide | compile_review | exam_review | advance | unblock | create_epic | nudge_approval |
-	//       wait_approval | wait_review | wait_team | wait_work | wait_project | nothing
+	//       wait_approval | wait_review | wait_team | wait_work | wait_project | verify_estimate | wait_estimate |
+	//       name_estimator | nothing
 	Kind   string `json:"kind"`
 	Mine   bool   `json:"mine"`
 	Key    string `json:"key,omitempty"`    // la valutazione o l'impatto
@@ -156,6 +157,10 @@ type pcTodo struct {
 	Count  int    `json:"count,omitempty"`
 	// Link: pagina dove si agisce, se non è una scheda ("/assessments/RV-3").
 	Link string `json:"link,omitempty"`
+	// Missing: i controlli non superati che fermano il passaggio (unblock), per nome.
+	Missing []string `json:"missing,omitempty"`
+	// Role: il ruolo da assegnare sulla richiesta (name_estimator).
+	Role string `json:"role,omitempty"`
 }
 
 type pcDelivery struct {
@@ -373,7 +378,7 @@ func (s *Server) buildPath(ctx context.Context, tx pgx.Tx, p *auth.Principal, ac
 		s.nameTriggers(ctx, tx, out.Triggers)
 	}
 	s.pathFactNames(ctx, tx, el, out)
-	if err := s.pathTodo(ctx, tx, el, out, def, states, cur, facts, avail); err != nil {
+	if err := s.pathTodo(ctx, tx, actor, el, out, def, states, cur, facts, avail); err != nil {
 		return nil, err
 	}
 	return out, nil

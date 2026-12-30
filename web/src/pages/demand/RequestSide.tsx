@@ -1,5 +1,5 @@
 // Di lato, nella pagina di una richiesta: i dati che servono per decidere e tutto ciò che manca, in un posto solo.
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import type { ElementDetail } from "../../api";
 import { requestQuestionsApi, type EstimateCheck } from "../../api/requestQuestionsApi";
 import type { SummaryAction } from "../../api/summaryApi";
@@ -119,9 +119,8 @@ function Missing({ detail, onTab, server }: Go & { server: SummaryAction[] }) {
   const t = useT();
   const [all, showAll] = useState(false);
   const { rows, count, blocked } = missingOf(detail, useRequestFacts(detail), server);
-  let hint: ReactNode = t("requestPage.goAnyway");
-  if (blocked) hint = t("summary.req.blockedTop");
-  else if (count === 0) hint = t("summary.req.missingNone");
+  // Ciò che ferma il passaggio si legge in cima e in «Cosa faccio adesso»: qui c'è solo il resto.
+  if (count === 0) return null;
   return (
     <section
       className="rounded-lg border border-hair flex flex-col gap-2 p-4"
@@ -130,9 +129,9 @@ function Missing({ detail, onTab, server }: Go & { server: SummaryAction[] }) {
     >
       <h3 id="richiesta-manca" className="m-0 flex items-center gap-2 text-[15px] font-bold">
         {t("requestPage.missing")}
-        {count > 0 && <span className="pillola pillola-flag tabular">{count}</span>}
+        <span className="pillola pillola-flag tabular">{count}</span>
       </h3>
-      <p className="m-0 text-[12.5px] text-muted">{hint}</p>
+      {!blocked && <p className="m-0 text-[12.5px] text-muted">{t("requestPage.goAnyway")}</p>}
       {rows.length > 0 && (
         <ul className="m-0 flex list-none flex-col p-0" aria-label={t("requestPage.missing")}>
           {(all ? rows : rows.slice(0, FIRST)).map((a, i) => (

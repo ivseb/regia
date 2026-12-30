@@ -4,7 +4,8 @@ import type it from "../it/budgetCheck";
 
 export default {
   "budgetCheck.warning": "Budget not approved.",
-  "budgetCheck.warningState.none": "The request has no budget yet: prepare it in Finance and submit it for approval.",
+  "budgetCheck.warningState.none":
+    "The request has no budget yet: write it in “Budget and costs” and submit it for approval.",
   "budgetCheck.warningState.draft": "The budget proposal is still a draft: complete it and submit it for approval.",
   "budgetCheck.warningState.submitted":
     "The budget proposal is waiting for a decision: the request is approved after the budget.",

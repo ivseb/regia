@@ -37,10 +37,6 @@ test("richiesta: il periodo previsto si sceglie per trimestre, si rilegge nei da
   expect(await periodo()).toEqual([`${anno}-Q2`, `${anno}-Q4`]);
   await expect(sezione.locator("dl")).toContainText(`Periodo previstoT2 – T4 ${anno}`);
 
-  // Nella sintesi, accanto alla scadenza.
-  await page.goto(`/e/${key}?tab=summary`);
-  await expect(page.getByTestId("sintesi-periodo")).toHaveText(`previsto T2 – T4 ${anno}`);
-
   // Si toglie svuotando l'inizio: la fine lo segue.
   await page.goto(`/e/${key}?tab=details`);
   await sezione.getByRole("button", { name: "Modifica", exact: true }).click();

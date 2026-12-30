@@ -67,7 +67,6 @@ export default {
   // Richiesta «decisione prima»
   "summary.req.label": "Sintesi della richiesta",
   "summary.req.missing": "Cosa serve per andare avanti",
-  "summary.req.missingNone": "Niente blocca questa richiesta.",
   "summary.req.blockedTop":
     "Per il prossimo passaggio manca ancora qualcosa: lo trovi in cima, sotto i pulsanti dei passaggi.",
   "summary.req.decision": "Decisione in attesa",
@@ -113,7 +112,6 @@ export default {
     other: "In questa fase da {count} giorni",
   },
   "summary.req.reviews": "Valutazioni aperte",
-  "summary.req.reviewsNone": "Nessuna valutazione aperta.",
   "summary.req.reviewLine": "{team}, {stage}",
   "summary.req.reviewMissing": {
     one: "manca {count} risposta obbligatoria",
@@ -122,7 +120,6 @@ export default {
   "summary.req.reviewLate": { one: "in ritardo di {count} giorno", other: "in ritardo di {count} giorni" },
   "summary.req.reviewsAll": "Tutte le valutazioni",
   "summary.req.requirements": "Requisiti",
-  "summary.req.reqNone": "Nessun requisito per questa richiesta.",
   "summary.req.reqReady": "Tutti i requisiti sono a posto.",
   "summary.req.reqAccept": "Da accettare",
   "summary.req.reqOpen": "Da realizzare",

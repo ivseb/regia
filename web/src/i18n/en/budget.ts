@@ -406,7 +406,7 @@ export default {
   "budget.notif.label": "Budget",
   "budget.notif.hint": "Notice before a period closes, with the money your unit has not used yet",
   "budget.notif.closing": "Budget closing:",
-  "budget.notif.requested": "{actor} asks for the budget of {key}: prepare it in Finance",
+  "budget.notif.requested": "{actor} asks for the budget of {key}: write it in the request",
   "budget.notif.overrunLabel": "Budget exceeded:",
   "budget.notif.overrun": "Budget exceeded on {key}: {exposure} spent and ordered against {approved} approved.",
   "budget.notif.transferDoneLabel": "Money moved by Finance:",

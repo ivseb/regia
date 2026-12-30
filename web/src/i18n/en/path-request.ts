@@ -24,6 +24,12 @@ export default {
   "path.richiesta.todo.advance": "You can move the request on to the stage “{detail}”.",
   "path.richiesta.todo.unblock":
     "Something is still missing to move to “{detail}”: you find it at the top, under the step buttons.",
+  "path.richiesta.todo.unblockMissing": "To move to “{detail}” this is missing: {what}.",
+  "path.richiesta.todo.verify_estimate": "Read the estimate and confirm it: the budget is written on it.",
+  "path.richiesta.todo.wait_estimate":
+    "It is better to have the estimate checked by {who} first: the budget is written on it.",
+  "path.richiesta.todo.name_estimator":
+    "It is better to have the estimate checked first: say who knows the work. The budget is written on it.",
   "path.richiesta.todo.create_epic": "The impact is accepted but the team has no epic yet: you can create it.",
   "path.richiesta.todo.wait_approval": "You are waiting for the approval “{detail}” by {who}.",
   "path.richiesta.todo.nudge_approval":
@@ -60,6 +66,8 @@ export default {
   "path.richiesta.act.exam_review": "Open the review",
   "path.richiesta.act.advance": "Go to the moves",
   "path.richiesta.act.unblock": "See what is missing",
+  "path.richiesta.act.verify_estimate": "Go to the estimate",
+  "path.richiesta.act.name_estimator": "Say who",
   "path.richiesta.act.create_epic": "Open the plan",
   "path.richiesta.act.wait_approval": "Open the approvals",
   "path.richiesta.act.nudge_approval": "Open the approvals",
@@ -71,15 +79,12 @@ export default {
   "path.richiesta.involved.title": "Who is involved",
   "path.richiesta.involved.reviews": "Reviews",
   "path.richiesta.involved.reviewsCount": "{open} open, {closed} closed",
-  "path.richiesta.involved.reviewsNone": "No review requested so far.",
   "path.richiesta.involved.mandatory": "mandatory",
   "path.richiesta.involved.open": "open",
   "path.richiesta.involved.closed": "closed",
   "path.richiesta.involved.approvals": "Approvals",
-  "path.richiesta.involved.approvalsNone": "No approval waiting.",
   "path.richiesta.involved.approval": "“{stage}”: {done} of {all}, waiting for {who}",
   "path.richiesta.involved.impacts": "Impacts by team",
-  "path.richiesta.involved.impactsNone": "No impact: no team has been brought in for work.",
   "path.richiesta.involved.noTeam": "no team",
 
   "path.richiesta.work.title": "The work that comes out of it",
@@ -87,14 +92,11 @@ export default {
   "path.richiesta.work.impacts": "Impacts",
   "path.richiesta.work.epics": "Team epics",
   "path.richiesta.work.stories": "Stories closed",
-  "path.richiesta.work.none":
-    "When a team accepts an impact, an epic is born in its space and the progress of its stories shows up here.",
   "path.richiesta.work.progress": "{done} of {total} stories closed ({percent}%)",
   "path.richiesta.work.noStories": "no stories yet",
   "path.richiesta.work.epic": "Epic {key} · team {team}",
 
   "path.richiesta.next.title": "What happens next",
-  "path.richiesta.next.closed": "The request is concluded: there are no more moves.",
   "path.richiesta.next.none": "From this stage there are no moves you can see.",
   "path.richiesta.next.to": "Next stage: {name}",
   "path.richiesta.next.mine": "You can do it",

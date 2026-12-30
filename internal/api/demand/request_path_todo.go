@@ -8,12 +8,13 @@ import (
 	pgx "github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/demand"
 	"regia/internal/modules/projects"
 )
 
 // pathTodo compone le voci «Da fare» del percorso: progetto annullato, voci calcolate dallo stato della richiesta e, se
 // il progetto porta avanti la richiesta, senza l'attesa dei team; le voci che aspettano solo il progetto sostituiscono quelle da sbloccare.
-func (s *Server) pathTodo(ctx context.Context, tx pgx.Tx, el *engine.Element, out *pathOut, def *engine.Workflow, states []engine.State, cur engine.State, facts engine.Facts, avail []engine.TransitionView) error {
+func (s *Server) pathTodo(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, out *pathOut, def *engine.Workflow, states []engine.State, cur engine.State, facts engine.Facts, avail []engine.TransitionView) error {
 	// Progetto annullato: la richiesta è ferma fuori percorso e aspetta la scelta di chi governa la domanda (la
 	// stessa voce di «Da fare», todo_canceled_project.go). I passaggi da lì non sono «in avanti»: senza questa
 	// riga la pagina direbbe che non c'è niente da fare.
@@ -26,9 +27,17 @@ func (s *Server) pathTodo(ctx context.Context, tx pgx.Tx, el *engine.Element, ou
 			}
 		}
 	}
+	if t, err := s.estimateTodo(ctx, tx, actor, el, avail); err != nil {
+		return err
+	} else if t != nil && !out.Closed {
+		out.Todo = append(out.Todo, *t)
+	}
 	for _, t := range buildTodo(el.Key, el.TypeKey, out) {
 		if t.Kind == "nothing" && len(out.Todo) > 0 {
 			continue
+		}
+		if t.Kind == "unblock" {
+			t.Missing = missingGates(avail, t.Detail)
 		}
 		out.Todo = append(out.Todo, t)
 	}
@@ -45,6 +54,61 @@ func (s *Server) pathTodo(ctx context.Context, tx pgx.Tx, el *engine.Element, ou
 		out.Todo = append(out.Todo, *wp)
 	}
 	return nil
+}
+
+// estimateTodo: la stima si verifica prima di scriverci sopra il budget. A chi la verifica lo si dice sempre; a chi manda
+// avanti la richiesta quando il passo dopo aspetta il budget, con chi lo deve fare o con il ruolo da assegnare.
+func (s *Server) estimateTodo(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, avail []engine.TransitionView) (*pcTodo, error) {
+	if el.TypeKey != demand.TypeKey {
+		return nil, nil
+	}
+	c, err := s.Demand.EstimateCheckOf(ctx, tx, actor, el)
+	if err != nil || !c.Expected || c.Verified {
+		return nil, err
+	}
+	if c.CanVerify && !engine.ActsAsAdmin(actor) {
+		return &pcTodo{Kind: "verify_estimate", Mine: true, Key: el.Key, Tab: "summary"}, nil
+	}
+	if !waitsBudget(avail) {
+		return nil, nil
+	}
+	if c.Who != "" {
+		return &pcTodo{Kind: "wait_estimate", Key: el.Key, Who: c.Who}, nil
+	}
+	roles, err := engine.RolesWith(ctx, tx, engine.CapVerifiesEstimate)
+	if err != nil || len(roles) == 0 {
+		return nil, err
+	}
+	return &pcTodo{Kind: "name_estimator", Mine: true, Key: el.Key, Tab: "summary", Role: roles[0]}, nil
+}
+
+// missingGates sono i nomi dei controlli non superati del passaggio verso una fase; senza nomi, i motivi per esteso.
+func missingGates(avail []engine.TransitionView, to string) []string {
+	for _, t := range avail {
+		if t.To != to {
+			continue
+		}
+		names := []string{}
+		for _, g := range t.Gates {
+			if !g.Passed && g.Name != "" {
+				names = append(names, g.Name)
+			}
+		}
+		if len(names) > 0 {
+			return names
+		}
+		return t.Blocked
+	}
+	return nil
+}
+
+// waitsBudget: un passaggio in avanti di chi guarda è fermo perché manca il budget.
+func waitsBudget(avail []engine.TransitionView) bool {
+	return slices.ContainsFunc(avail, func(t engine.TransitionView) bool {
+		return t.Forward && slices.ContainsFunc(t.Gates, func(g engine.GateResult) bool {
+			return !g.Passed && g.Remedy != nil && g.Remedy.Kind == "budget"
+		})
+	})
 }
 
 // pathDelivery aggiunge il lavoro (richiesta → impatti → epic → story, la stessa funzione della scheda «Piano») e, se chi guarda può creare epic, la voce da fare.

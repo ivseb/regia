@@ -34,12 +34,12 @@ func describeBudget(lang string, it Item) string {
 			if who == "" {
 				who = "Someone"
 			}
-			return fmt.Sprintf("%s asks for the budget of %s: prepare it in Finance", who, key)
+			return fmt.Sprintf("%s asks for the budget of %s: write it in the request", who, key)
 		}
 		if who == "" {
 			who = "Qualcuno"
 		}
-		return fmt.Sprintf("%s chiede il budget di %s: preparalo in Finanza", who, key)
+		return fmt.Sprintf("%s chiede il budget di %s: scrivilo nella richiesta", who, key)
 	case "budget_reduced":
 		// Approvato per un importo più basso di quello presentato (finance.applyApprovedTarget).
 		pr, _ := it.Payload["presented_cents"].(float64)

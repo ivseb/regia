@@ -4,7 +4,7 @@ import type { Source } from "../types";
 export default {
   "budgetCheck.warning": "Budget non approvato.",
   "budgetCheck.warningState.none":
-    "La richiesta non ha ancora un budget: preparalo in Finanza e mandalo in approvazione.",
+    "La richiesta non ha ancora un budget: scrivilo in «Budget e costi» e mandalo in approvazione.",
   "budgetCheck.warningState.draft": "La proposta di budget è ancora in bozza: completala e mandala in approvazione.",
   "budgetCheck.warningState.submitted":
     "La proposta di budget aspetta la decisione: la richiesta si approva dopo il budget.",

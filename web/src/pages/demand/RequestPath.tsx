@@ -22,9 +22,11 @@ import { useNarrow } from "../../components/timeline";
 import type { TabKey } from "../elements/ElementPage";
 import { PathGuides, ResumeOffer, VersionNotice } from "./RequestPathVersions";
 import { FixRequestStage } from "./FixRequestStage";
+import { todoText } from "./pathTodo";
 import { InProduction } from "../work/InProduction";
 import { describeCondition, type ValueNames } from "../processEditor/model";
 import { announceRemedy } from "../../components/Remedy";
+import { openRoleEditor } from "../../api/rolesApi";
 import { Collapsible } from "../../components/Collapsible";
 
 type Name = (name: string, labels?: Record<string, string> | null) => string;
@@ -176,18 +178,6 @@ function nowHeading(t: ReturnType<typeof useT>, p: PathData): string {
 // ---------------------------------------------------------------------
 // Cosa faccio adesso
 
-function todoText(t: ReturnType<typeof useT>, d: PcTodo): string {
-  const anon = !d.who && (d.kind === "wait_review" || d.kind === "wait_team") ? "Anon" : "";
-  return (
-    lookup(`path.richiesta.todo.${d.kind}${anon}`, {
-      detail: d.detail ?? "",
-      who: d.who ?? "",
-      key: d.key ?? "",
-      count: d.count ?? 0,
-    }) ?? t("path.richiesta.todo.nothing")
-  );
-}
-
 function Now({ p, onTab }: { p: PathData; onTab: (t: TabKey) => void }) {
   const t = useT();
   const mine = p.todo.filter((d) => d.mine);
@@ -260,6 +250,24 @@ function TodoAction({
       </button>
     );
   }
+  if (d.kind === "name_estimator" && d.role) {
+    return (
+      <button type="button" className={cls} onClick={() => openRoleEditor(d.role!)}>
+        {text}
+      </button>
+    );
+  }
+  if (d.kind === "verify_estimate") {
+    return (
+      <button
+        type="button"
+        className={cls}
+        onClick={() => document.querySelector('[data-fact="estimate"]')?.scrollIntoView({ block: "center" })}
+      >
+        {text}
+      </button>
+    );
+  }
   if (!d.tab) return null;
   return (
     <button type="button" className={cls} onClick={() => onTab(d.tab as TabKey)}>
@@ -278,27 +286,29 @@ function Chip({ children, tone }: { children: string; tone?: "flag" | "muted" })
 function Involved({ p, onTab }: { p: PathData; onTab: (t: TabKey) => void }) {
   const t = useT();
   const open = p.reviews.filter((r) => r.open).length;
+  const count = p.reviews.length + p.approvals.length + p.impacts.length;
+  const canAsk = p.type === "business_request" && !p.closed && p.impacts.length === 0;
+  const an = useQuery({
+    queryKey: ["analysis", p.key],
+    queryFn: () => api.analysis(p.key),
+    enabled: canAsk,
+    retry: false,
+  });
+  const canAdd = canAsk && !!an.data?.can_edit;
+  // Nessuno ancora coinvolto e nessuno da coinvolgere: non c'è niente da leggere.
+  if (count === 0 && !canAdd) return null;
   return (
     // Aperto da sé quando serve coinvolgere i team (lavoro di ogni giorno di chi analizza): richiesta aperta senza
     // team ancora coinvolti. Negli altri casi è chiuso con il conteggio: le valutazioni aperte sono nella Sintesi.
-    <Collapsible
-      title={t("path.richiesta.involved.title")}
-      count={p.reviews.length + p.approvals.length + p.impacts.length}
-      open={p.type === "business_request" && !p.closed && p.impacts.length === 0}
-      testId="percorso-coinvolti"
-    >
-      <div className="flex flex-col gap-1">
-        <span className="flex flex-wrap items-baseline gap-x-2 text-[12.5px] font-semibold">
-          <Term k="valutazione">{t("path.richiesta.involved.reviews")}</Term>
-          {p.reviews.length > 0 && (
+    <Collapsible title={t("path.richiesta.involved.title")} count={count} open={canAsk} testId="percorso-coinvolti">
+      {p.reviews.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <span className="flex flex-wrap items-baseline gap-x-2 text-[12.5px] font-semibold">
+            <Term k="valutazione">{t("path.richiesta.involved.reviews")}</Term>
             <span className="font-normal text-muted tabular">
               {t("path.richiesta.involved.reviewsCount", { open, closed: p.reviews.length - open })}
             </span>
-          )}
-        </span>
-        {p.reviews.length === 0 ? (
-          <span className="text-[12.5px] text-muted">{t("path.richiesta.involved.reviewsNone")}</span>
-        ) : (
+          </span>
           <ul className="m-0 flex list-none flex-col gap-1 p-0">
             {p.reviews.map((r) => (
               <li key={r.key} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px]">
@@ -324,15 +334,13 @@ function Involved({ p, onTab }: { p: PathData; onTab: (t: TabKey) => void }) {
               </li>
             ))}
           </ul>
-        )}
-      </div>
-      <div className="flex flex-col gap-1">
-        <span className="text-[12.5px] font-semibold">
-          <Term k="approvazione">{t("path.richiesta.involved.approvals")}</Term>
-        </span>
-        {p.approvals.length === 0 ? (
-          <span className="text-[12.5px] text-muted">{t("path.richiesta.involved.approvalsNone")}</span>
-        ) : (
+        </div>
+      )}
+      {p.approvals.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <span className="text-[12.5px] font-semibold">
+            <Term k="approvazione">{t("path.richiesta.involved.approvals")}</Term>
+          </span>
           <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]">
             {p.approvals.map((a, i) => (
               <li key={i}>
@@ -345,18 +353,13 @@ function Involved({ p, onTab }: { p: PathData; onTab: (t: TabKey) => void }) {
               </li>
             ))}
           </ul>
-        )}
-      </div>
-      <div className="flex flex-col gap-1">
-        <span className="text-[12.5px] font-semibold">
-          <Term k="impatto">{t("path.richiesta.involved.impacts")}</Term>
-        </span>
-        {p.impacts.length === 0 ? (
-          <>
-            <span className="text-[12.5px] text-muted">{t("path.richiesta.involved.impactsNone")}</span>
-            {p.type === "business_request" && !p.closed && <AddImpact refKey={p.key} onTab={onTab} />}
-          </>
-        ) : (
+        </div>
+      )}
+      {p.impacts.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <span className="text-[12.5px] font-semibold">
+            <Term k="impatto">{t("path.richiesta.involved.impacts")}</Term>
+          </span>
           <ul className="m-0 flex list-none flex-col gap-1 p-0">
             {p.impacts.map((im) => (
               <li key={im.key} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px]">
@@ -375,20 +378,19 @@ function Involved({ p, onTab }: { p: PathData; onTab: (t: TabKey) => void }) {
               </li>
             ))}
           </ul>
-        )}
-      </div>
+        </div>
+      )}
+      {canAdd && <AddImpact onTab={onTab} />}
     </Collapsible>
   );
 }
 
 /**
  * «Coinvolgi un team» dalla sintesi: apre la scheda Analisi con il modulo del nuovo impatto già aperto
- * (Analysis.tsx raccoglie il rimedio «add_impact»). Solo per chi può fare l'analisi.
+ * (Analysis.tsx raccoglie il rimedio «add_impact»).
  */
-function AddImpact({ refKey, onTab }: { refKey: string; onTab: (t: TabKey) => void }) {
+function AddImpact({ onTab }: { onTab: (t: TabKey) => void }) {
   const t = useT();
-  const an = useQuery({ queryKey: ["analysis", refKey], queryFn: () => api.analysis(refKey), retry: false });
-  if (!an.data?.can_edit) return null;
   return (
     <span className="flex flex-col items-start gap-1">
       <button
@@ -412,9 +414,11 @@ function AddImpact({ refKey, onTab }: { refKey: string; onTab: (t: TabKey) => vo
 function Work({ p }: { p: PathData }) {
   const t = useT();
   const d = p.delivery;
-  const total = d?.progress?.total ?? 0;
+  // Il lavoro nasce dopo l'approvazione: prima non c'è niente da seguire.
+  if (!d || d.epics.length === 0) return null;
+  const total = d.progress?.total ?? 0;
   return (
-    <Collapsible title={t("path.richiesta.work.title")} count={d?.epics.length ?? 0} testId="percorso-lavoro">
+    <Collapsible title={t("path.richiesta.work.title")} count={d.epics.length} testId="percorso-lavoro">
       <ol
         className="m-0 flex list-none flex-wrap items-center gap-x-2 gap-y-1 p-0 text-[12.5px]"
         aria-label={t("path.richiesta.work.title")}
@@ -436,61 +440,55 @@ function Work({ p }: { p: PathData }) {
         </li>
         <li className="flex items-center gap-2">
           <Term k="epic">{t("path.richiesta.work.epics")}</Term>
-          <span className="font-mono tabular text-muted">{d?.epics.length ?? 0}</span>
+          <span className="font-mono tabular text-muted">{d.epics.length}</span>
           <span aria-hidden="true" className="text-muted">
             →
           </span>
         </li>
         <li>
           <Term k="story">{t("path.richiesta.work.stories")}</Term>{" "}
-          <span className="font-mono tabular text-muted">{d?.progress ? `${d.progress.done}/${total}` : "0/0"}</span>
+          <span className="font-mono tabular text-muted">{d.progress ? `${d.progress.done}/${total}` : "0/0"}</span>
         </li>
       </ol>
-      {!d || d.epics.length === 0 ? (
-        <span className="text-[12.5px] text-muted">{t("path.richiesta.work.none")}</span>
-      ) : (
-        <>
-          {d.progress && (
-            <div className="flex flex-col gap-1">
-              <span className="text-[13px] tabular">
-                {total > 0
-                  ? t("path.richiesta.work.progress", { done: d.progress.done, total, percent: d.progress.percent })
-                  : t("path.richiesta.work.noStories")}
-              </span>
-              <span
-                className="block h-1.5 w-full bg-hair"
-                role="img"
-                aria-label={t("path.richiesta.work.progress", {
-                  done: d.progress.done,
-                  total,
-                  percent: d.progress.percent,
-                })}
-              >
-                <span className="block h-full bg-accent" style={{ width: `${Math.min(100, d.progress.percent)}%` }} />
-              </span>
-            </div>
-          )}
-          {/* Il passo dopo la chiusura delle story: da quando il lavoro è in produzione. */}
-          <InProduction refKey={p.key} />
-          <ul className="m-0 flex list-none flex-col gap-1 p-0">
-            {d.epics.map((e) => (
-              <li key={e.key} className="flex flex-wrap items-baseline gap-x-2 text-[13px]">
-                <Link
-                  to="/e/$key"
-                  params={{ key: e.key }}
-                  className="font-mono text-[12px] text-accent no-underline hover:underline"
-                >
-                  {e.key}
-                </Link>
-                <span className="min-w-0 break-words text-muted">{e.team ?? ""}</span>
-                <span className="font-mono text-[12px] tabular text-muted">
-                  {e.progress.done}/{e.progress.total}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </>
+      {d.progress && (
+        <div className="flex flex-col gap-1">
+          <span className="text-[13px] tabular">
+            {total > 0
+              ? t("path.richiesta.work.progress", { done: d.progress.done, total, percent: d.progress.percent })
+              : t("path.richiesta.work.noStories")}
+          </span>
+          <span
+            className="block h-1.5 w-full bg-hair"
+            role="img"
+            aria-label={t("path.richiesta.work.progress", {
+              done: d.progress.done,
+              total,
+              percent: d.progress.percent,
+            })}
+          >
+            <span className="block h-full bg-accent" style={{ width: `${Math.min(100, d.progress.percent)}%` }} />
+          </span>
+        </div>
       )}
+      {/* Il passo dopo la chiusura delle story: da quando il lavoro è in produzione. */}
+      <InProduction refKey={p.key} />
+      <ul className="m-0 flex list-none flex-col gap-1 p-0">
+        {d.epics.map((e) => (
+          <li key={e.key} className="flex flex-wrap items-baseline gap-x-2 text-[13px]">
+            <Link
+              to="/e/$key"
+              params={{ key: e.key }}
+              className="font-mono text-[12px] text-accent no-underline hover:underline"
+            >
+              {e.key}
+            </Link>
+            <span className="min-w-0 break-words text-muted">{e.team ?? ""}</span>
+            <span className="font-mono text-[12px] tabular text-muted">
+              {e.progress.done}/{e.progress.total}
+            </span>
+          </li>
+        ))}
+      </ul>
     </Collapsible>
   );
 }
@@ -507,11 +505,10 @@ function Next({ p, nm }: { p: PathData; nm: Name }) {
   const t = useT();
   const fwd = p.next.filter((n) => n.forward);
   const others = p.next.filter((n) => !n.forward);
+  if (p.closed) return null;
   return (
-    <Collapsible title={t("path.richiesta.next.title")} count={p.closed ? 0 : fwd.length} testId="percorso-dopo">
-      {p.closed ? (
-        <span className="text-[12.5px] text-muted">{t("path.richiesta.next.closed")}</span>
-      ) : fwd.length === 0 ? (
+    <Collapsible title={t("path.richiesta.next.title")} count={fwd.length} testId="percorso-dopo">
+      {fwd.length === 0 ? (
         <span className="text-[12.5px] text-muted">{t("path.richiesta.next.none")}</span>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-4 p-0">
@@ -527,7 +524,7 @@ function Next({ p, nm }: { p: PathData; nm: Name }) {
           ))}
         </ul>
       )}
-      {others.length > 0 && !p.closed && (
+      {others.length > 0 && (
         <span className="text-[12.5px] text-muted">
           {t("path.richiesta.next.others", { names: others.map((o) => nm(o.to)).join(", ") })}
         </span>

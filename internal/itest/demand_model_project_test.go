@@ -148,6 +148,7 @@ func TestDemandProjectModel(t *testing.T) {
 	move(admin, imID, "Stimato", http.StatusOK)
 
 	// Alla verifica del budget serve il budget approvato; poi si apre l'approvazione.
+	requireEstimateBeforeBudget(t, admin, membro, id)
 	budgetApprovato(t, id)
 	// Prima serve anche la stima di massima nel tempo: da quale a quale trimestre. Il rimedio apre i dati della richiesta.
 	if r := move(admin, id, "Verifica del budget", http.StatusUnprocessableEntity); !strings.Contains(r["detail"].(string), "stima di massima nel tempo") {
@@ -510,5 +511,39 @@ func TestDemandProjectModelAfterRegulated(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("manca la riga dei requisiti di business: %v", plan["rows"])
+	}
+}
+
+// requireEstimateBeforeBudget: finché manca il budget, chi manda avanti la richiesta legge che cosa manca per nome e che
+// la stima va verificata prima; chi la verifica trova la voce fra le sue cose, e a stima confermata sparisce.
+func requireEstimateBeforeBudget(t *testing.T, admin, checker *user, id string) {
+	t.Helper()
+	todo := func(u *user) (kinds []string, byKind map[string]map[string]any) {
+		t.Helper()
+		byKind = map[string]map[string]any{}
+		for _, v := range asList(u.do("GET", "/api/v1/elements/"+id+"/path", nil, http.StatusOK)["todo"]) {
+			m := asObj(v)
+			kinds = append(kinds, m["kind"].(string))
+			byKind[m["kind"].(string)] = m
+		}
+		return kinds, byKind
+	}
+	kinds, by := todo(admin)
+	if len(kinds) < 2 || kinds[0] != "name_estimator" || by["name_estimator"]["role"] != "it_contact" {
+		t.Fatalf("prima si indica chi verifica la stima: %v", by)
+	}
+	if !slices.Contains(asList(by["unblock"]["missing"]), any("Budget approvato")) {
+		t.Fatalf("il passaggio fermo dice che cosa manca: %v", by["unblock"])
+	}
+	admin.do("PUT", "/api/v1/elements/"+id+"/stakeholders/it_contact", map[string]any{"member_id": checker.member}, http.StatusOK)
+	if _, by = todo(admin); by["wait_estimate"]["who"] != "Membro" || by["name_estimator"] != nil {
+		t.Fatalf("indicata la persona, si aspetta lei: %v", by)
+	}
+	if _, by = todo(checker); by["verify_estimate"]["mine"] != true {
+		t.Fatalf("a chi verifica la stima tocca verificarla: %v", by)
+	}
+	checker.do("PUT", "/api/v1/demand/requests/"+id+"/estimate-check", map[string]any{"verified": true, "high_cents": 500_000}, http.StatusNoContent)
+	if _, by = todo(admin); by["wait_estimate"] != nil || by["name_estimator"] != nil {
+		t.Fatalf("a stima verificata la voce sparisce: %v", by)
 	}
 }

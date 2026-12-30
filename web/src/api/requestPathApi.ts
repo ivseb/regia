@@ -68,6 +68,10 @@ export type PcTodo = {
   tab?: string;
   count?: number;
   link?: string;
+  /** I controlli non superati che fermano il passaggio, per nome. */
+  missing?: string[];
+  /** Il ruolo da assegnare sulla richiesta. */
+  role?: string;
 };
 export type PcEpic = {
   key: string;

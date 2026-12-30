@@ -19,6 +19,7 @@ import { useT } from "../../i18n/react";
 import { RagMark } from "../demand/StatusReports";
 import { SignalMark } from "../projects/shared";
 import { RemedyOpen, actionText } from "../demand/summaryParts";
+import { todoText } from "../demand/pathTodo";
 import { withoutBlocked } from "../../lib/block";
 import { StageChip } from "../../components/stageChip";
 import type { TabKey } from "../elements/ElementPage";
@@ -124,7 +125,7 @@ function PathTodos({ p, onTab }: { p: DependencyPath; onTab: (t: TabKey) => void
       return t("brief.canAdvance", {
         phase: stateName(d.detail ?? "", p.phases.find((x) => x.name === d.detail)?.labels),
       });
-    if (d.kind === "unblock") return t("brief.canUnblock");
+    if (d.kind === "unblock") return d.missing?.length ? todoText(t, d) : t("brief.canUnblock");
     return (
       lookup(`path.richiesta.todo.${d.kind}`, {
         detail: d.detail ?? "",
@@ -348,7 +349,9 @@ function RequestBriefBody({
                 action={<RemedyOpen a={a} elementKey={key} onTab={onTab} />}
               />
             ))}
-            {blocked && <Todo text={t("summary.req.blockedTop")} />}
+            {blocked && !pc?.todo.some((d) => d.kind === "unblock" && d.mine) && (
+              <Todo text={t("summary.req.blockedTop")} />
+            )}
           </ul>
         )}
       </Part>

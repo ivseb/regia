@@ -113,7 +113,7 @@
         "key": "approved_budget",
         "name": "Budget approvato",
         "condition": "approved_budget: >0",
-        "message": "serve il budget approvato prima di chiedere l'approvazione: preparalo in Finanza e fallo approvare",
+        "message": "serve il budget approvato: scrivilo in «Budget e costi» di questa richiesta e fallo approvare",
         "remedy": {
           "kind": "budget"
         }

@@ -1,7 +1,7 @@
 // La pagina della story per chi ci lavora, quella della richiesta
 // per il demand manager, le schede che scorrono e la tabella delle applicazioni colpite a schermo stretto.
 import { test, expect } from "@playwright/test";
-import { advance, apiAs, call, login, memberId, newRequest, uniq, openSection } from "../fixtures";
+import { advance, apiAs, call, login, memberId, newRequest, uniq } from "../fixtures";
 
 test("story: un solo «Ho finito», «Chiudi» in «Altro», «Registra ore» in alto e criteri in vista", async ({
   page,
@@ -56,7 +56,7 @@ test("story: un solo «Ho finito», «Chiudi» in «Altro», «Registra ore» in
   await expect(page.getByTestId("registra-ore")).toContainText("Ore registrate");
 });
 
-test("richiesta: descrizione in cima, graduatoria dopo la valutazione, stima dei costi con «Salvato»", async ({
+test("richiesta: descrizione in cima, niente riquadri vuoti prima della valutazione, stima dei costi con «Salvato»", async ({
   page,
   playwright,
   baseURL,
@@ -72,15 +72,17 @@ test("richiesta: descrizione in cima, graduatoria dopo la valutazione, stima dei
   await page.goto(`/e/${key}`);
   // La descrizione viene prima dei numeri e delle azioni della sintesi.
   const descr = page.locator("#descrizione-scheda");
-  const numeri = page.getByText("I numeri per decidere");
   await expect(descr).toBeVisible();
-  const yd = (await descr.boundingBox())!.y;
-  const yn = (await numeri.boundingBox())!.y;
-  expect(yd).toBeLessThan(yn);
-  // Mai valutata: niente «8 di 8, sotto la linea di taglio». Senza decisione in attesa i numeri sono chiusi.
-  await openSection(page, "I numeri per decidere");
-  await expect(page.getByText("in graduatoria dopo la valutazione")).toBeVisible();
-  await expect(page.getByText("sotto la linea di taglio")).toHaveCount(0);
+  // Mai valutata e senza una decisione da prendere: niente numeri da confrontare, niente lavoro da seguire, e nessuna
+  // riga che elenca ciò che non c'è.
+  await expect(page.getByRole("region", { name: "Percorso", exact: true })).toBeVisible();
+  for (const vuoto of [
+    "I numeri per decidere",
+    "Il lavoro che ne nasce",
+    "Niente da segnalare",
+    "sotto la linea di taglio",
+  ])
+    await expect(page.getByText(vuoto)).toHaveCount(0);
 
   // «Dati, stima e budget»: il modulo prende il posto dell'elenco e ha il titolo «Stima dei costi».
   await page.goto(`/e/${key}?tab=details`);

@@ -125,12 +125,12 @@ func withBudgetCheck(w *core.Workflow, mode string, lang string) {
 	if mode == BudgetCheckOff {
 		return
 	}
-	name, msg := "Budget approvato", "serve il budget approvato prima di chiedere l'approvazione: preparalo in Finanza e fallo approvare"
+	name, msg := "Budget approvato", "serve il budget approvato: scrivilo in «Budget e costi» di questa richiesta e fallo approvare"
 	if mode == BudgetCheckSoft {
 		msg = "il budget della richiesta è in sospeso (in bozza o in approvazione): fallo approvare prima di chiedere l'approvazione"
 	}
 	if lang == "en" {
-		name, msg = "Budget approved", "an approved budget is needed before asking for approval: prepare it in Finance and get it approved"
+		name, msg = "Budget approved", "an approved budget is needed: write it in “Budget and costs” of this request and get it approved"
 		if mode == BudgetCheckSoft {
 			msg = "the request's budget is pending (draft or awaiting approval): get it approved before asking for approval"
 		}

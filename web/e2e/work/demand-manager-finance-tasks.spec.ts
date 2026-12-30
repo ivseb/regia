@@ -66,7 +66,6 @@ test("demand manager: dalla sintesi «Coinvolgi un team» apre l'analisi sul mod
 
   await login(page, "dm");
   await page.goto(`/e/${key}`);
-  await expect(page.getByText("Nessun impatto: nessun team è stato coinvolto per lavoro.")).toBeVisible();
   await page.getByRole("button", { name: "Coinvolgi un team: aggiungi un impatto" }).click();
 
   // L'analisi si apre con il modulo del nuovo impatto: le etichette dicono cosa scegliere.
