@@ -57,6 +57,8 @@ export default {
   "whoDoesWhat.duty.demand_finance.hint": "Budgets and costs are left to the administrators.",
   "whoDoesWhat.duty.demand_portfolio.name": "Govern the portfolio: scorecards, ranking, bodies",
   "whoDoesWhat.duty.demand_portfolio.hint": "Only the administrators look after scorecards, ranking and bodies.",
+  "whoDoesWhat.duty.demand_campaigns.name": "Open and close request campaigns",
+  "whoDoesWhat.duty.demand_campaigns.hint": "Only the administrators manage the campaigns that collect requests.",
   "whoDoesWhat.duty.projects_plan.name": "Plan every project, like the PMO",
   "whoDoesWhat.duty.projects_plan.hint": "Each project is planned only by its PM and PMO.",
   "whoDoesWhat.duty.architecture_catalog.name": "Keep the catalog of applications, assets and teams",

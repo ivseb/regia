@@ -34,6 +34,7 @@ var Duties = []Duty{
 	{"element_write", "", []string{ElementWrite}, DutyBlocking},
 	{"demand_finance", "demand", []string{FinanceWrite}, DutyAdvised},
 	{"demand_portfolio", "demand", []string{PortfolioAdmin}, DutyAdvised},
+	{"demand_campaigns", "demand", []string{DemandCampaigns}, DutyAdvised},
 	{"projects_plan", "projects", []string{ProjectsPlan}, DutyAdvised},
 	{"architecture_catalog", "architecture", []string{ArchWrite}, DutyAdvised},
 	{"testing_write", "testing", []string{TestingWrite}, DutyBlocking},

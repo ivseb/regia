@@ -22,6 +22,8 @@ export default {
   "roles.guide.desc.architect": "Gestisce il catalogo di applicazioni, asset logici e team, e lavora sugli elementi.",
   "roles.guide.desc.portfolio_manager":
     "Configura scorecard, graduatoria e organi di governance; legge il budget delle aree.",
+  "roles.guide.desc.campaign_manager":
+    "Crea, apre e chiude le campagne con cui si raccolgono le richieste di un anno, con le loro regole.",
   "roles.guide.desc.assessor":
     "Legge, chiede chiarimenti e registra i pareri. Quali pareri dà una persona dipende dal reparto in cui sta.",
   "roles.guide.desc.fields_admin": "Crea e modifica i campi personalizzati.",

@@ -17,7 +17,7 @@ export function CampagnePage() {
   const q = useQuery({ queryKey: ["campagne"], queryFn: campagnaApi.list });
   const [creating, setCreating] = useState(false);
   const perms = useMe().data?.active_tenant?.permissions ?? [];
-  const canManage = perms.includes("*") || perms.includes("portfolio.admin");
+  const canManage = perms.includes("*") || perms.includes("demand.campaigns");
   return (
     <>
       <PageHeader

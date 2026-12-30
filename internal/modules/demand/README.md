@@ -38,7 +38,7 @@ Lavoro periodico: solleciti della campagna, `Campaigns.RunReminders` (`campaign_
 ## Permessi
 
 - `element.write`, `request.open` o `portal.submit` per aprire una richiesta (`request_units.go`); `element.read` per leggere e vedere le campagne.
-- `portfolio.admin` (`rbac.PortfolioAdmin`, ruolo «Governo del portafoglio»): gestire le campagne (`canManage` in `campaign.go`).
+- `demand.campaigns` (`rbac.DemandCampaigns`, ruolo «Gestore delle campagne»): gestire le campagne (`canManage` in `campaign.go`). Il ruolo nasce assegnato al gruppo «Demand management»; il permesso lo ha anche chi ha `portfolio.admin`.
 - Coinvolgere un team (`/api/v1/involve`) richiede `architecture.write` o `tenant.admin`.
 - Azioni nel registro: `demand.update`, `demand.settings`, `demand.estimate_over_approved`, `org_unit.create`.
 - `tenant.admin` ha `*` e passa ogni controllo: quando supera una regola che a un'altra persona direbbe di no, agisce d'ufficio con motivazione e il registro riporta `admin.by_admin` ([docs/admin-ex-officio.md](../../../docs/admin-ex-officio.md)).

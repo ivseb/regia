@@ -37,6 +37,22 @@ func (q *Queries) AddGroupMember(ctx context.Context, arg AddGroupMemberParams) 
 	return err
 }
 
+const AssignGroupRole = `-- name: AssignGroupRole :exec
+insert into role_assignments (tenant_id, role_id, group_id)
+select app_tenant(), r.id, $1::uuid from roles r where r.key = $2::text
+on conflict do nothing
+`
+
+type AssignGroupRoleParams struct {
+	GroupID string
+	RoleKey string
+}
+
+func (q *Queries) AssignGroupRole(ctx context.Context, arg AssignGroupRoleParams) error {
+	_, err := q.db.Exec(ctx, AssignGroupRole, arg.GroupID, arg.RoleKey)
+	return err
+}
+
 const AssignVersion = `-- name: AssignVersion :exec
 update elements set process_version_id = $2 where type_id = $1 and process_version_id is null
 `

@@ -22,6 +22,8 @@ export default {
   "roles.guide.desc.process_admin": "Configures processes, phases, gates and rules, and reviews with questionnaires.",
   "roles.guide.desc.architect": "Manages the catalogue of applications, logical assets and teams, and works on items.",
   "roles.guide.desc.portfolio_manager": "Configures scorecards, ranking and governance bodies; reads the area budgets.",
+  "roles.guide.desc.campaign_manager":
+    "Creates, opens and closes the campaigns that collect a year's requests, with their rules.",
   "roles.guide.desc.assessor":
     "Reads, asks for clarifications and records opinions. Which opinions a person gives depends on their department.",
   "roles.guide.desc.fields_admin": "Creates and edits custom fields.",

@@ -130,7 +130,8 @@ export default {
   "campaign.ws.seduta": "Seduta",
   "campaign.ws.choose": "Scegli la seduta",
   "campaign.ws.gruppo": "Richieste del gruppo",
-  "campaign.ws.noMeeting": "Non ci sono sedute in programma: se ne fissa una dalla pagina dei comitati.",
+  "campaign.ws.noMeeting":
+    "Nessuna seduta in programma che gestisci tu: si fissano dalla pagina dei comitati, o le porta all'ordine del giorno chi gestisce la seduta.",
   "campaign.ws.porta": "Porta all'ordine del giorno",
   "campaign.ws.goToMeetings": "Vai ai comitati",
   "campaign.ws.esito": "{added} richieste portate all'ordine del giorno, {already} già presenti.",

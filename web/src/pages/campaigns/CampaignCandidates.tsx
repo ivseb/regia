@@ -314,12 +314,17 @@ function Workshop({ c }: { c: CampagnaPagina }) {
   const go = useSingleSubmission({
     mutationFn: () => campagnaApi.workshop(c.id, { meeting_id: meeting, group_value: group || null }),
   });
-  const aperte = (meetings.data?.items ?? []).filter((m) => m.status === "planned" || m.status === "convened");
+  const bodies = useQuery({ queryKey: ["bodies"], queryFn: portfolioApi.bodies });
+  // Solo le sedute che la persona gestisce: nelle altre il server non accetterebbe i punti.
+  const mine = new Set((bodies.data?.items ?? []).filter((b) => b.can_manage).map((b) => b.id));
+  const aperte = (meetings.data?.items ?? []).filter(
+    (m) => mine.has(m.body_id) && (m.status === "planned" || m.status === "convened"),
+  );
   return (
     <section className="flex flex-col gap-3" aria-label={t("campaign.ws.titolo")}>
       <SectionTitle>{t("campaign.ws.titolo")}</SectionTitle>
       <p className="m-0 max-w-3xl text-[13px] text-muted">{t("campaign.ws.aiuto")}</p>
-      {meetings.data && aperte.length === 0 && !go.data && (
+      {meetings.data && bodies.data && aperte.length === 0 && !go.data && (
         <p className="m-0 text-[13px] text-flag">
           {t("campaign.ws.noMeeting")} <Link to="/governance">{t("campaign.ws.goToMeetings")}</Link>
         </p>

@@ -40,6 +40,11 @@ update roles set capabilities = sqlc.arg(capabilities)::jsonb, scopes = array(se
 -- name: CreateGroup :execrows
 insert into groups (tenant_id, id, name) values (app_tenant(), $1, $2) on conflict do nothing;
 
+-- name: AssignGroupRole :exec
+insert into role_assignments (tenant_id, role_id, group_id)
+select app_tenant(), r.id, sqlc.arg(group_id)::uuid from roles r where r.key = sqlc.arg(role_key)::text
+on conflict do nothing;
+
 -- name: AddGroupMember :exec
 insert into group_members (tenant_id, group_id, member_id) values (app_tenant(), $1, $2);
 

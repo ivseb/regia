@@ -12,6 +12,7 @@ import (
 	"regia/internal/engine/approval"
 	"regia/internal/modules/demand/internal/requestsql"
 	"regia/internal/platform/db"
+	"regia/internal/platform/rbac"
 	"regia/internal/platform/sqlval"
 )
 
@@ -256,6 +257,13 @@ func createGroups(ctx context.Context, q *requestsql.Queries, adminMemberID stri
 		created, err := q.CreateGroup(ctx, requestsql.CreateGroupParams{ID: gid, Name: g})
 		if err != nil {
 			return err
+		}
+		if created > 0 && g == demandGroupName {
+			// Il periodo delle richieste lo gestisce chi segue la domanda. Vale solo alla nascita del gruppo: chi amministra
+			// può togliere il ruolo o darlo ad altri.
+			if err := q.AssignGroupRole(ctx, requestsql.AssignGroupRoleParams{GroupID: gid, RoleKey: rbac.CampaignManagerRole}); err != nil {
+				return err
+			}
 		}
 		if created == 0 || adminMemberID == "" || g == "Compliance" {
 			continue

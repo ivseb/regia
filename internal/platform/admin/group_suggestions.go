@@ -17,7 +17,7 @@ type SuggestedRole struct {
 // groupSuggestions: i ruoli che di solito servono ai gruppi di partenza, riconosciuti dal nome. Un gruppo con un altro
 // nome non riceve proposte.
 var groupSuggestions = map[string][]string{
-	"demand management":   {"editor"},
+	"demand management":   {"editor", "campaign_manager"},
 	"pmo":                 {"editor", "portfolio_manager"},
 	"architetture":        {"editor", "architect", "assessor"},
 	"architecture":        {"editor", "architect", "assessor"},

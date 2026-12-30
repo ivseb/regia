@@ -60,6 +60,9 @@ export default {
   "whoDoesWhat.duty.demand_finance.hint": "I budget e i costi restano a chi amministra.",
   "whoDoesWhat.duty.demand_portfolio.name": "Governare il portafoglio: scorecard, graduatoria, organi",
   "whoDoesWhat.duty.demand_portfolio.hint": "Scorecard, graduatoria e organi li cura solo chi amministra.",
+  "whoDoesWhat.duty.demand_campaigns.name": "Aprire e chiudere le campagne delle richieste",
+  "whoDoesWhat.duty.demand_campaigns.hint":
+    "Le campagne con cui si raccolgono le richieste le gestisce solo chi amministra.",
   "whoDoesWhat.duty.projects_plan.name": "Pianificare tutti i progetti, come il PMO",
   "whoDoesWhat.duty.projects_plan.hint": "Ogni progetto lo pianificano solo il suo PM e il suo PMO.",
   "whoDoesWhat.duty.architecture_catalog.name": "Tenere il catalogo di applicazioni, asset e team",

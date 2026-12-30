@@ -31,19 +31,20 @@ var teamAreas = []string{AreaDelivery, AreaTesting, AreaReleases, AreaDevsecops,
 
 // workAreas: il permesso che fa lavorare in un'area. La chiave è il permesso intero o il suo primo pezzo.
 var workAreas = map[string][]string{
-	FinanceWrite:   {AreaDemand, AreaProjects},
-	PortfolioAdmin: {AreaDemand, AreaProjects},
-	ArchWrite:      {AreaArchitecture},
-	ReleaseManage:  {AreaReleases, AreaDevsecops, AreaArchitecture},
-	AccessReview:   {AreaGRC},
-	"projects":     {AreaProjects, AreaDelivery},
-	"testing":      {AreaTesting},
-	"risk":         {AreaGRC},
-	"incident":     {AreaGRC},
-	"grc":          {AreaGRC},
-	"privacy":      {AreaGRC},
-	"continuity":   {AreaGRC, AreaArchitecture},
-	"devsecops":    {AreaDevsecops, AreaReleases, AreaArchitecture},
+	FinanceWrite:    {AreaDemand, AreaProjects},
+	PortfolioAdmin:  {AreaDemand, AreaProjects},
+	DemandCampaigns: {AreaDemand},
+	ArchWrite:       {AreaArchitecture},
+	ReleaseManage:   {AreaReleases, AreaDevsecops, AreaArchitecture},
+	AccessReview:    {AreaGRC},
+	"projects":      {AreaProjects, AreaDelivery},
+	"testing":       {AreaTesting},
+	"risk":          {AreaGRC},
+	"incident":      {AreaGRC},
+	"grc":           {AreaGRC},
+	"privacy":       {AreaGRC},
+	"continuity":    {AreaGRC, AreaArchitecture},
+	"devsecops":     {AreaDevsecops, AreaReleases, AreaArchitecture},
 }
 
 // readAreas: dove si guarda soltanto. Conta per i ruoli che non lavorano in nessuna area (chi verifica dall'esterno):

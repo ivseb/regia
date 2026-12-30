@@ -134,7 +134,8 @@ export default {
   "campaign.ws.seduta": "Meeting",
   "campaign.ws.choose": "Pick the meeting",
   "campaign.ws.gruppo": "Requests of the group",
-  "campaign.ws.noMeeting": "No meetings are scheduled: set one up from the committees page.",
+  "campaign.ws.noMeeting":
+    "No scheduled meeting that you manage: meetings are set up from the committees page, or whoever manages one adds the requests to its agenda.",
   "campaign.ws.porta": "Put on the agenda",
   "campaign.ws.goToMeetings": "Go to committees",
   "campaign.ws.esito": "{added} requests put on the agenda, {already} already there.",

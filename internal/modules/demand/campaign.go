@@ -123,7 +123,7 @@ type UpdateInput struct {
 
 var keyRE = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)
 
-func (c *Campaigns) canManage(a engine.Actor) bool { return a.Has(rbac.PortfolioAdmin) }
+func (c *Campaigns) canManage(a engine.Actor) bool { return a.Has(rbac.DemandCampaigns) }
 
 func (c *Campaigns) requireRead(a engine.Actor) error {
 	if !a.Has(rbac.ElementRead) {
