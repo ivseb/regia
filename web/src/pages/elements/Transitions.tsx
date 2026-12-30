@@ -349,16 +349,7 @@ export function Transitions({
             })}
         </ul>
       )}
-      {others.length > 0 && (
-        <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[12.5px] text-muted" data-testid="passaggi-riservati">
-          {others.map((t) => (
-            <li key={t.to}>
-              <span className="font-semibold text-fg">{t.label}</span>:{" "}
-              {tr("transitions.reserved.line", { roles: t.roles ?? "" })}
-            </li>
-          ))}
-        </ul>
-      )}
+      {others.length > 0 && <ReservedSteps steps={others} all={list.length > 0} />}
       {pending && (
         <form
           role={needsConfirm(pending) ? "alertdialog" : undefined}
@@ -453,6 +444,40 @@ export function Transitions({
         </form>
       )}
       <ErrorNote error={run.error} />
+    </div>
+  );
+}
+
+/**
+ * I passaggi che spettano ad altri. Chi non può farne nessuno legge solo quello in avanti e chi lo fa: gli altri stanno in
+ * una riga da aprire. `all`: chi guarda ha già dei passaggi suoi, e li legge tutti.
+ */
+function ReservedSteps({ steps, all }: { steps: Transition[]; all: boolean }) {
+  const t = useT();
+  const forward = steps.find((x) => x.forward);
+  const shown = all ? steps : forward ? [forward] : [];
+  const rest = steps.filter((x) => !shown.includes(x));
+  const rows = (list: Transition[]) => (
+    <ul className="m-0 flex list-none flex-col gap-1 p-0">
+      {list.map((x) => (
+        <li key={x.to}>
+          <span className="font-semibold text-fg">{x.label}</span>:{" "}
+          {t("transitions.reserved.line", { roles: x.roles ?? "" })}
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    <div className="flex flex-col gap-1 text-[12.5px] text-muted" data-testid="passaggi-riservati">
+      {shown.length > 0 && rows(shown)}
+      {rest.length > 0 && (
+        <details>
+          <summary className="min-h-6 w-fit cursor-pointer">
+            {t(forward ? "transitions.reserved.others" : "transitions.reserved.only", { count: rest.length })}
+          </summary>
+          {rows(rest)}
+        </details>
+      )}
     </div>
   );
 }

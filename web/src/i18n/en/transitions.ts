@@ -12,6 +12,8 @@ export default {
   "transitions.override.line": "You force it as administrator: it belongs to {roles}.",
   "transitions.override.reason": "Why you force “{label}” (it stays in the history)",
   "transitions.reserved.line": "it belongs to {roles}.",
+  "transitions.reserved.others": { one: "One other step", other: "{count} other steps" },
+  "transitions.reserved.only": { one: "One step others take", other: "{count} steps others take" },
   "transitions.undo":
     "If it is a mistake, the person in charge can go back with “Correct the stage”, from the “More” menu.",
   "transitions.back.done": "Done: «{label}», it is now in «{phase}».",

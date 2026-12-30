@@ -137,7 +137,7 @@ type viewBuilder struct {
 
 // reservedView prepara la voce di un passaggio riservato: se chi amministra può forzarlo ha anche gate e blocchi, e sempre i ruoli a cui spetta.
 func (b viewBuilder) reservedView(h heldTransition) (TransitionView, error) {
-	v := TransitionView{To: h.tr.To, Label: h.tr.Label, Gates: []facts.GateResult{}, Blocked: []string{}}
+	v := TransitionView{To: h.tr.To, Label: h.tr.Label, Gates: []facts.GateResult{}, Blocked: []string{}, Forward: movesForward(b.fl.States, b.from, h.tr.To)}
 	var err error
 	if h.override {
 		if v, err = b.build(h.tr); err != nil {

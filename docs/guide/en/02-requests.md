@@ -80,6 +80,8 @@ Four people, four moments: Luca Neri asks, Sara Villa (demand manager) puts thin
 
 **If a question is for you.** You find it in **To do**, with its text and who asked it: **Open and answer** takes you there. Several questions on the same request share one entry, which goes away once you have answered them all. **What do I do now**, on the page, also says it is up to you.
 
+**If others move the request forward.** At the top you only read the next step and who can take it. The others open from the line below.
+
 **Step 8. She starts the assessment.**
 - Where: **Avvia la valutazione**. After: the request moves to "Valutazione" and the teams can be asked.
 

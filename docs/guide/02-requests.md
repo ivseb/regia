@@ -80,6 +80,8 @@ Quattro persone, quattro momenti: Luca Neri chiede, Sara Villa (demand manager) 
 
 **Se una domanda è per te.** La trovi in **Da fare**, con il suo testo e chi l'ha fatta: **Apri e rispondi** ti porta lì. Più domande sulla stessa richiesta stanno in una voce sola, che sparisce quando hai risposto a tutte. Anche **Cosa faccio adesso**, nella pagina, ti dice che tocca a te.
 
+**Se la richiesta la mandano avanti altri.** In alto leggi solo il prossimo passaggio e chi lo può fare. Gli altri si aprono dalla riga sotto.
+
 **Passo 8. Avvia la valutazione.**
 - Dove: **Avvia la valutazione**. Dopo: la richiesta passa a «Valutazione» e da qui si possono interpellare i team.
 

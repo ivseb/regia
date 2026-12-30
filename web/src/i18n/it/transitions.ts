@@ -12,6 +12,8 @@ export default {
   "transitions.override.line": "Lo forzi da amministratore: spetta a {roles}.",
   "transitions.override.reason": "Perché forzi «{label}» (resta nella storia)",
   "transitions.reserved.line": "spetta a {roles}.",
+  "transitions.reserved.others": { one: "Un altro passaggio", other: "Altri {count} passaggi" },
+  "transitions.reserved.only": { one: "Un passaggio che fanno altri", other: "{count} passaggi che fanno altri" },
   "transitions.undo": "Se è un errore, il responsabile può tornare indietro con «Correggi la fase», dal menu «Altro».",
   "transitions.back.done": "Fatto: «{label}», ora è in «{phase}».",
   "transitions.back.doneRequester": "Chi ha chiesto la ritrova nel portale con la tua motivazione.",
