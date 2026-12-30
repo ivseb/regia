@@ -25,7 +25,9 @@ test("the preferences live in the profile, by group and by single kind", async (
   await expect(group).toBeChecked();
   await info.getByRole("button", { name: /^Per conoscenza: / }).click();
   const comments = info.getByRole("checkbox", { name: "Nuovi commenti in Regia" });
-  const saved = () => page.waitForResponse((r) => r.url().endsWith("/me/notification-prefs") && r.ok());
+  // Un evento dal vivo può far rileggere le preferenze nello stesso momento: conta solo la risposta al salvataggio.
+  const saved = () =>
+    page.waitForResponse((r) => r.request().method() === "PUT" && r.url().endsWith("/me/notification-prefs") && r.ok());
   let done = saved();
   await comments.click();
   await done;
