@@ -227,11 +227,15 @@ test("richiedente: le notifiche parlano della sua richiesta e propongono solo le
   await page.goto("/notifications");
   await expect(page.getByRole("heading", { name: "Le tue notifiche", level: 1 })).toBeVisible();
   await expect(page.getByText(`${key} è tornata da te`).first()).toBeVisible();
-  // Preferenze: niente vulnerabilità, revisioni degli accessi o audit; «audit» non resta mai senza nome.
-  const prefs = page.getByRole("region", { name: /preferenze/i });
-  await expect(prefs.getByText("Commenti", { exact: false }).first()).toBeVisible();
+  // Preferenze, nel profilo: niente vulnerabilità, revisioni degli accessi o audit; «audit» non resta mai senza nome.
+  await page.getByRole("link", { name: "Preferenze", exact: true }).click();
+  const prefs = page.getByTestId("profile-notifications");
+  for (const group of ["Aspettano me", "Per conoscenza"])
+    await prefs.getByRole("button", { name: new RegExp(`^${group}: `) }).click();
+  await expect(prefs.getByText("Nuovi commenti", { exact: true })).toBeVisible();
   await expect(prefs.getByText(/vulnerabilit/i)).toHaveCount(0);
   await expect(prefs.getByText("audit", { exact: true })).toHaveCount(0);
+  await page.goBack();
   // «Torna alle tue richieste» porta al portale, non a «Da fare».
   await page.getByRole("link", { name: "Torna alle tue richieste" }).click();
   await expect(page).toHaveURL(/\/portal$/);
