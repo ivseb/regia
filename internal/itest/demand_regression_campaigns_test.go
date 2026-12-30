@@ -62,7 +62,7 @@ func demandRegressionCampaignCases() []demandRegressionCase {
 	forbidden, notFound := http.StatusForbidden, http.StatusNotFound
 	return []demandRegressionCase{
 		{
-			route: "POST /api/v1/demand/campaigns", ok: gov, deny: "dm", denyAt: forbidden, isoAt: http.StatusUnprocessableEntity,
+			route: "POST /api/v1/demand/campaigns", ok: gov, deny: "editor", denyAt: forbidden, isoAt: http.StatusUnprocessableEntity,
 			setup: func(t *testing.T, e *demandRegressionEnv) demandRegressionTarget {
 				fy := demandRegressionFiscalYear(t, e.a)
 				return demandRegressionTarget{
@@ -75,7 +75,7 @@ func demandRegressionCampaignCases() []demandRegressionCase {
 			},
 		},
 		{
-			route: "PATCH /api/v1/demand/campaigns/{id}", ok: gov, deny: "dm", denyAt: forbidden, isoAt: notFound,
+			route: "PATCH /api/v1/demand/campaigns/{id}", ok: gov, deny: "editor", denyAt: forbidden, isoAt: notFound,
 			setup: func(t *testing.T, e *demandRegressionEnv) demandRegressionTarget {
 				id := demandRegressionCampaign(t, e.a)
 				return demandRegressionTarget{path: demandRegressionCampaigns + "/" + id, body: map[string]any{"title": "Titolo cambiato dalla prova"},
@@ -83,7 +83,7 @@ func demandRegressionCampaignCases() []demandRegressionCase {
 			},
 		},
 		{
-			route: "POST /api/v1/demand/campaigns/{id}/deadlines", ok: gov, deny: "dm", denyAt: forbidden, isoAt: notFound,
+			route: "POST /api/v1/demand/campaigns/{id}/deadlines", ok: gov, deny: "editor", denyAt: forbidden, isoAt: notFound,
 			setup: func(t *testing.T, e *demandRegressionEnv) demandRegressionTarget {
 				id := demandRegressionCampaign(t, e.a)
 				return demandRegressionTarget{path: demandRegressionCampaigns + "/" + id + "/deadlines",
@@ -92,7 +92,7 @@ func demandRegressionCampaignCases() []demandRegressionCase {
 			},
 		},
 		{
-			route: "DELETE /api/v1/demand/campaigns/{id}/deadlines/{deadline}", ok: gov, deny: "dm", denyAt: forbidden, isoAt: notFound,
+			route: "DELETE /api/v1/demand/campaigns/{id}/deadlines/{deadline}", ok: gov, deny: "editor", denyAt: forbidden, isoAt: notFound,
 			setup: func(t *testing.T, e *demandRegressionEnv) demandRegressionTarget {
 				id := demandRegressionCampaign(t, e.a)
 				dl := e.a.u(gov).do("POST", demandRegressionCampaigns+"/"+id+"/deadlines",
@@ -102,14 +102,14 @@ func demandRegressionCampaignCases() []demandRegressionCase {
 			},
 		},
 		{
-			route: "POST /api/v1/demand/campaigns/{id}/open", ok: gov, deny: "dm", denyAt: forbidden, isoAt: notFound,
+			route: "POST /api/v1/demand/campaigns/{id}/open", ok: gov, deny: "editor", denyAt: forbidden, isoAt: notFound,
 			setup: func(t *testing.T, e *demandRegressionEnv) demandRegressionTarget {
 				id := demandRegressionCampaign(t, e.a)
 				return demandRegressionTarget{path: demandRegressionCampaigns + "/" + id + "/open", probe: demandRegressionCampaignProbe(e.a, id)}
 			},
 		},
 		{
-			route: "POST /api/v1/demand/campaigns/{id}/invites", ok: gov, deny: "dm", denyAt: forbidden, isoAt: notFound,
+			route: "POST /api/v1/demand/campaigns/{id}/invites", ok: gov, deny: "editor", denyAt: forbidden, isoAt: notFound,
 			setup: func(t *testing.T, e *demandRegressionEnv) demandRegressionTarget {
 				id := demandRegressionCampaign(t, e.a)
 				return demandRegressionTarget{path: demandRegressionCampaigns + "/" + id + "/invites", okAt: http.StatusCreated,
@@ -117,7 +117,7 @@ func demandRegressionCampaignCases() []demandRegressionCase {
 			},
 		},
 		{
-			route: "DELETE /api/v1/demand/campaigns/{id}/invites/{member}", ok: gov, deny: "dm", denyAt: forbidden, isoAt: notFound,
+			route: "DELETE /api/v1/demand/campaigns/{id}/invites/{member}", ok: gov, deny: "editor", denyAt: forbidden, isoAt: notFound,
 			setup: func(t *testing.T, e *demandRegressionEnv) demandRegressionTarget {
 				id := demandRegressionCampaign(t, e.a)
 				member := e.a.u("requester").member
@@ -127,7 +127,7 @@ func demandRegressionCampaignCases() []demandRegressionCase {
 			},
 		},
 		{
-			route: "POST /api/v1/demand/campaigns/{id}/candidates", ok: gov, deny: "dm", denyAt: forbidden, isoAt: notFound,
+			route: "POST /api/v1/demand/campaigns/{id}/candidates", ok: gov, deny: "editor", denyAt: forbidden, isoAt: notFound,
 			setup: func(t *testing.T, e *demandRegressionEnv) demandRegressionTarget {
 				id := demandRegressionCampaign(t, e.a)
 				key := demandRegressionLiveRequest(e.a)
@@ -136,7 +136,7 @@ func demandRegressionCampaignCases() []demandRegressionCase {
 			},
 		},
 		{
-			route: "DELETE /api/v1/demand/campaigns/{id}/requests/{ref}", ok: gov, deny: "dm", denyAt: forbidden, isoAt: notFound,
+			route: "DELETE /api/v1/demand/campaigns/{id}/requests/{ref}", ok: gov, deny: "editor", denyAt: forbidden, isoAt: notFound,
 			setup: func(t *testing.T, e *demandRegressionEnv) demandRegressionTarget {
 				id := demandRegressionCampaign(t, e.a)
 				key := demandRegressionLiveRequest(e.a)
@@ -146,7 +146,7 @@ func demandRegressionCampaignCases() []demandRegressionCase {
 			},
 		},
 		{
-			route: "POST /api/v1/demand/campaigns/{id}/workshop", ok: gov, deny: "dm", denyAt: forbidden, isoAt: notFound,
+			route: "POST /api/v1/demand/campaigns/{id}/workshop", ok: gov, deny: "editor", denyAt: forbidden, isoAt: notFound,
 			setup: func(t *testing.T, e *demandRegressionEnv) demandRegressionTarget {
 				id := demandRegressionOpenCampaign(t, e.a)
 				key := demandRegressionLiveRequest(e.a)
@@ -161,7 +161,7 @@ func demandRegressionCampaignCases() []demandRegressionCase {
 			},
 		},
 		{
-			route: "POST /api/v1/demand/campaigns/{id}/close", ok: "admin", deny: "dm", denyAt: forbidden, isoAt: notFound,
+			route: "POST /api/v1/demand/campaigns/{id}/close", ok: "admin", deny: "editor", denyAt: forbidden, isoAt: notFound,
 			setup: func(t *testing.T, e *demandRegressionEnv) demandRegressionTarget {
 				id := demandRegressionOpenCampaign(t, e.a)
 				return demandRegressionTarget{path: demandRegressionCampaigns + "/" + id + "/close", body: map[string]any{"note": "chiusa dalla prova"},
@@ -169,7 +169,7 @@ func demandRegressionCampaignCases() []demandRegressionCase {
 			},
 		},
 		{
-			route: "POST /api/v1/demand/campaigns/{id}/baseline", ok: gov, deny: "dm", denyAt: forbidden, isoAt: notFound,
+			route: "POST /api/v1/demand/campaigns/{id}/baseline", ok: gov, deny: "editor", denyAt: forbidden, isoAt: notFound,
 			setup: func(t *testing.T, e *demandRegressionEnv) demandRegressionTarget {
 				id := demandRegressionOpenCampaign(t, e.a)
 				return demandRegressionTarget{path: demandRegressionCampaigns + "/" + id + "/baseline", okAt: http.StatusCreated, body: map[string]any{"note": "baseline della prova"},
