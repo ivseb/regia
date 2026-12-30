@@ -248,6 +248,9 @@ func TestCampaignClosureAndBaseline(t *testing.T) {
 	pm.do("POST", base+"/open", nil, http.StatusUnprocessableEntity)
 	pm.do("PATCH", base, map[string]any{"title": "Altro"}, http.StatusUnprocessableEntity)
 	pm.do("POST", base+"/close", map[string]any{}, http.StatusUnprocessableEntity)
+	body := c.admin.do("GET", "/api/v1/governance/bodies", nil, http.StatusOK)["items"].([]any)[0].(map[string]any)
+	mt := c.admin.do("POST", "/api/v1/governance/meetings", map[string]any{"body_id": body["id"], "scheduled_at": time.Now().UTC().AddDate(0, 0, 10).Format(time.RFC3339)}, http.StatusCreated)
+	c.admin.do("POST", base+"/workshop", map[string]any{"meeting_id": mt["id"]}, http.StatusUnprocessableEntity)
 
 	// La baseline è immutabile: né le righe né la testata si aggiornano.
 	if _, err := testDB.Owner.Exec(ctx, `update portfolio_baseline_items set amount_cents = 1 where baseline_id = $1`, b1["id"]); err == nil {

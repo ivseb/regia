@@ -209,6 +209,9 @@ func (c *Campaigns) Workshop(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
+	if x.Status == CampaignClosed {
+		return nil, engine.InvalidCode("validation.campagna.closed", "status", "la campagna è chiusa: non si modifica più")
+	}
 	if !uuidShaped(in.MeetingID) {
 		return nil, engine.InvalidCode("validation.campagna.meeting_required", "meeting_id", "scegli la seduta")
 	}
