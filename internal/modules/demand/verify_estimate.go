@@ -9,7 +9,6 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/demand/internal/requestsql"
-	"regia/internal/platform/audit"
 	"regia/internal/platform/i18n"
 	"regia/internal/platform/sqlval"
 )
@@ -30,6 +29,18 @@ type EstimateCheck struct {
 	// Who: chi ha sulla richiesta un ruolo che verifica le stime.
 	Who       string `json:"who,omitempty"`
 	CanVerify bool   `json:"can_verify"`
+	// Mine: la verifica tocca proprio a chi guarda, che ha il ruolo; chi amministra può farla ma non gli si chiede.
+	Mine bool `json:"mine"`
+	// Proposal: chi verifica non è d'accordo e propone un'altra stima.
+	Proposal *EstimateProposal `json:"proposal,omitempty"`
+	// Amount è la stima massima (o la minima, se c'è solo quella).
+	Amount *int64 `json:"-"`
+}
+
+// Waiting dice se la stima aspetta ancora qualcuno: chi la verifica, o chi decide su quella proposta. Se chi decide ha già
+// risposto che la tiene, non si chiede più.
+func (c EstimateCheck) Waiting() bool {
+	return c.Expected && !c.Verified && (c.Proposal == nil || c.Proposal.Open())
 }
 
 // verifiers sono le persone e i gruppi che sulla richiesta hanno un ruolo che verifica le stime.
@@ -67,6 +78,9 @@ func (s *Service) EstimateCheckOf(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil {
 		return out, err
 	}
+	if out.Amount = row.EstimateHighCents; out.Amount == nil {
+		out.Amount = row.EstimateLowCents
+	}
 	out.Expected = len(roles) > 0 && row.HasEstimate && len(locked) == 0
 	if out.Verified = row.Verified; out.Verified {
 		out.By = sqlval.Deref(row.VerifiedBy)
@@ -78,29 +92,31 @@ func (s *Service) EstimateCheckOf(ctx context.Context, tx pgx.Tx, actor engine.A
 	if out.Who, _, err = verifiers(ctx, tx, el.ID, roles); err != nil {
 		return out, err
 	}
-	if el.StateCategory != "done" && el.StateCategory != "cancelled" {
-		if out.CanVerify, err = engine.HasRole(ctx, tx, el.ID, actor.MemberID, roles); err != nil {
+	if el.StateCategory == "done" || el.StateCategory == "cancelled" {
+		return out, nil
+	}
+	if !out.Verified {
+		if out.Proposal, err = s.proposalOf(ctx, tx, actor, el); err != nil {
 			return out, err
 		}
-		out.CanVerify = out.CanVerify || engine.ActsAsAdmin(actor)
 	}
+	holds, err := engine.HasRole(ctx, tx, el.ID, actor.MemberID, roles)
+	if err != nil {
+		return out, err
+	}
+	out.CanVerify = holds || engine.ActsAsAdmin(actor)
+	out.Mine = holds && !out.Verified && out.Proposal == nil
 	return out, nil
 }
 
 // VerifyEstimate conferma gli importi di adesso, o toglie la conferma. low e high sono quelli che la persona ha letto: se nel
 // frattempo sono cambiati, vanno riletti.
 func (s *Service) VerifyEstimate(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, on bool, low, high *int64) error {
-	el, err := s.eng.Get(ctx, tx, actor, ref)
+	el, err := s.openRequest(ctx, tx, actor, ref)
 	if err != nil {
 		return err
 	}
-	if el.TypeKey != TypeKey {
-		return engine.ErrNotFound
-	}
-	if el.StateCategory == "done" || el.StateCategory == "cancelled" {
-		return engine.ErrForbidden
-	}
-	if err := passVerify(ctx, tx, actor, el.ID); err != nil {
+	if err := passVerify(ctx, tx, actor, el.ID, "demand.estimate_verify"); err != nil {
 		return err
 	}
 	q := requestsql.New(tx)
@@ -112,8 +128,7 @@ func (s *Service) VerifyEstimate(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		const code = "validation.demand.verify_empty"
 		return engine.InvalidCode(code, "estimate", "%s", i18n.Tc(ctx, code))
 	}
-	same := func(a, b *int64) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
-	if on && !(same(row.EstimateLowCents, low) && same(row.EstimateHighCents, high)) {
+	if on && !(sameCents(row.EstimateLowCents, low) && sameCents(row.EstimateHighCents, high)) {
 		return engine.ErrConflict
 	}
 	by := ""
@@ -124,15 +139,18 @@ func (s *Service) VerifyEstimate(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return err
 	}
 	action := "demand.estimate_verify"
-	if !on {
+	if on { // chi conferma non ha più niente da proporre
+		if err := q.DropEstimateProposal(ctx, el.ID); err != nil {
+			return err
+		}
+	} else {
 		action = "demand.estimate_unverify"
 	}
-	return audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: TypeKey, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, estimateRead{Low: row.EstimateLowCents, High: row.EstimateHighCents})
+	return auditEstimate(ctx, tx, actor, el, action, row.EstimateLowCents, row.EstimateHighCents)
 }
 
 // passVerify lascia passare chi ha il ruolo; chi amministra passa d'ufficio, con il motivo.
-func passVerify(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID string) error {
+func passVerify(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID, action string) error {
 	roles, err := engine.RolesWith(ctx, tx, engine.CapVerifiesEstimate)
 	if err != nil {
 		return err
@@ -149,7 +167,7 @@ func passVerify(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID st
 	if err != nil {
 		return err
 	}
-	return engine.RecordByAdmin(ctx, tx, actor, engine.ByAdmin{Action: "demand.estimate_verify", ElementID: elementID, InPlaceOf: who, Members: members, NeedReason: true})
+	return engine.RecordByAdmin(ctx, tx, actor, engine.ByAdmin{Action: action, ElementID: elementID, InPlaceOf: who, Members: members, NeedReason: true})
 }
 
 // estimateRead sono gli importi confermati, per il registro.

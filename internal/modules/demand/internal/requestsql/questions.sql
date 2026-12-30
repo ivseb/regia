@@ -36,3 +36,6 @@ select id::text as id from members where lower(display_name) = lower(sqlc.arg(na
 select d.id::text as id, d.title from discovery_publications p join discoveries d on d.tenant_id = p.tenant_id and d.id = p.discovery_id
 where p.request_id = sqlc.arg(element_id)::uuid and discovery_visible(d.id)
 order by p.at desc limit 1;
+
+-- name: MemberName :one
+select display_name from members where id = sqlc.arg(id)::uuid;

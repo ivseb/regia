@@ -17,6 +17,7 @@ export default {
   "summary.action.data": { one: "Da indicare: {detail}", other: "{count} dati da indicare: {detail}" },
   "summary.action.questions": { one: "{count} domanda aperta", other: "{count} domande aperte" },
   "summary.action.estimate_check": "La stima è da verificare",
+  "summary.action.estimate_proposal": "La stima proposta è da decidere",
   "summary.action.reviews": { one: "{count} valutazione aperta", other: "{count} valutazioni aperte" },
   "summary.action.req_accept": { one: "{count} requisito da accettare", other: "{count} requisiti da accettare" },
   "summary.action.req_open": { one: "{count} requisito da realizzare", other: "{count} requisiti da realizzare" },

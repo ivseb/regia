@@ -2200,6 +2200,9 @@
           "due": {
             "type": "string"
           },
+          "estimate_waits": {
+            "type": "string"
+          },
           "fallback": {
             "type": "string"
           },

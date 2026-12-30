@@ -267,6 +267,7 @@ function ItemCard({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void
               it.kind === "deliverable" ||
               it.kind === "update_asked" ||
               it.kind === "close_asked" ||
+              it.kind === "estimate_decide" ||
               it.kind === "meeting_proposal") &&
               it.note && <p className="m-0 text-[12.5px] break-words text-muted">«{it.note}»</p>}
           </div>
@@ -447,6 +448,7 @@ function Context({
     case "budget":
     case "update_asked":
     case "close_asked":
+    case "estimate_decide":
       if (it.by) parts.push(t("todo.s.askedBy", { name: it.by }));
       break;
     case "meeting_proposal":
@@ -698,6 +700,10 @@ function Actions({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void 
           <Secondaria>{open("todo.tasks.setup.openRequest", true)}</Secondaria>
         </div>
       );
+    case "estimate_verify":
+      return open("todo.tasks.estimate.verify");
+    case "estimate_decide":
+      return open("todo.tasks.estimate.decide");
     case "project_cancelled":
       // Il progetto è annullato: la richiesta si chiude o si rimette in portafoglio dalla sua scheda.
       return open("todo.tasks.cancelled.decide");
@@ -852,6 +858,9 @@ function StepAction({
           className="m-0 flex list-none flex-col gap-1 p-0 text-[12.5px] text-muted"
           data-testid="dafare-blocco"
         >
+          {it.estimate_waits && (
+            <li className="text-fg">{t("todo.tasks.estimate.first", { who: it.estimate_waits })}</li>
+          )}
           {failed.length === 0 ? (
             <li>{step.blocked.join("; ")}</li>
           ) : (

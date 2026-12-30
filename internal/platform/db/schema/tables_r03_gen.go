@@ -2,6 +2,25 @@
 
 package schema
 
+// RoleNotices descrive public.role_notices.
+var RoleNotices = struct {
+	TableName string
+	TenantID  Column
+	RoleID    Column
+	Kind      Column
+	CreatedAt Column
+	SeenAt    Column
+	SeenBy    Column
+}{
+	TableName: "role_notices",
+	TenantID:  Column{"tenant_id", "uuid", false},
+	RoleID:    Column{"role_id", "uuid", false},
+	Kind:      Column{"kind", "text", false},
+	CreatedAt: Column{"created_at", "timestamp with time zone", false},
+	SeenAt:    Column{"seen_at", "timestamp with time zone", true},
+	SeenBy:    Column{"seen_by", "uuid", true},
+}
+
 // Roles descrive public.roles.
 var Roles = struct {
 	TableName     string

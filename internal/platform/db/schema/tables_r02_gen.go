@@ -71,6 +71,37 @@ var RequestDrivers = struct {
 	Archived:  Column{"archived", "boolean", false},
 }
 
+// RequestEstimateProposals descrive public.request_estimate_proposals.
+var RequestEstimateProposals = struct {
+	TableName      string
+	TenantID       Column
+	ElementID      Column
+	LowCents       Column
+	HighCents      Column
+	BaseLowCents   Column
+	BaseHighCents  Column
+	Reason         Column
+	ProposedBy     Column
+	ProposedAt     Column
+	DeclinedReason Column
+	DeclinedBy     Column
+	DeclinedAt     Column
+}{
+	TableName:      "request_estimate_proposals",
+	TenantID:       Column{"tenant_id", "uuid", false},
+	ElementID:      Column{"element_id", "uuid", false},
+	LowCents:       Column{"low_cents", "bigint", true},
+	HighCents:      Column{"high_cents", "bigint", false},
+	BaseLowCents:   Column{"base_low_cents", "bigint", true},
+	BaseHighCents:  Column{"base_high_cents", "bigint", true},
+	Reason:         Column{"reason", "text", false},
+	ProposedBy:     Column{"proposed_by", "uuid", false},
+	ProposedAt:     Column{"proposed_at", "timestamp with time zone", false},
+	DeclinedReason: Column{"declined_reason", "text", true},
+	DeclinedBy:     Column{"declined_by", "uuid", true},
+	DeclinedAt:     Column{"declined_at", "timestamp with time zone", true},
+}
+
 // RequestQuestions descrive public.request_questions.
 var RequestQuestions = struct {
 	TableName  string
@@ -558,23 +589,4 @@ var RoleIncompatibilities = struct {
 	RoleB:     Column{"role_b", "uuid", false},
 	CreatedBy: Column{"created_by", "uuid", true},
 	CreatedAt: Column{"created_at", "timestamp with time zone", false},
-}
-
-// RoleNotices descrive public.role_notices.
-var RoleNotices = struct {
-	TableName string
-	TenantID  Column
-	RoleID    Column
-	Kind      Column
-	CreatedAt Column
-	SeenAt    Column
-	SeenBy    Column
-}{
-	TableName: "role_notices",
-	TenantID:  Column{"tenant_id", "uuid", false},
-	RoleID:    Column{"role_id", "uuid", false},
-	Kind:      Column{"kind", "text", false},
-	CreatedAt: Column{"created_at", "timestamp with time zone", false},
-	SeenAt:    Column{"seen_at", "timestamp with time zone", true},
-	SeenBy:    Column{"seen_by", "uuid", true},
 }

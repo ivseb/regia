@@ -87,6 +87,17 @@ func (q *Queries) DropQuestion(ctx context.Context, id string) error {
 	return err
 }
 
+const MemberName = `-- name: MemberName :one
+select display_name from members where id = $1::uuid
+`
+
+func (q *Queries) MemberName(ctx context.Context, id string) (string, error) {
+	row := q.db.QueryRow(ctx, MemberName, id)
+	var display_name string
+	err := row.Scan(&display_name)
+	return display_name, err
+}
+
 const MembersNamed = `-- name: MembersNamed :many
 select id::text as id from members where lower(display_name) = lower($1) and status = 'active' limit 2
 `

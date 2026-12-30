@@ -21,6 +21,9 @@ func (s *Server) questionRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/v1/demand/questions/{id}/answer", shared.InTenant(s.answerQuestion))
 	mux.HandleFunc("DELETE /api/v1/demand/questions/{id}", shared.InTenant(s.dropQuestion))
 	mux.HandleFunc("PUT "+base+"/estimate-check", shared.InTenant(s.checkEstimate))
+	mux.HandleFunc("PUT "+base+"/estimate-proposal", shared.InTenant(s.proposeEstimate))
+	mux.HandleFunc("DELETE "+base+"/estimate-proposal", shared.InTenant(s.withdrawEstimate))
+	mux.HandleFunc("PUT "+base+"/estimate-proposal/answer", shared.InTenant(s.answerEstimate))
 }
 
 // change esegue una modifica e risponde senza corpo.
@@ -115,5 +118,41 @@ func (s *Server) checkEstimate(w http.ResponseWriter, r *http.Request, p *auth.P
 	}
 	s.change(w, r, p, func(tx pgx.Tx, actor engine.Actor) error {
 		return s.Demand.VerifyEstimate(r.Context(), tx, actor, r.PathValue("ref"), in.Verified, in.Low, in.High)
+	})
+}
+
+// newEstimateProposal è la stima di chi non è d'accordo con quella della richiesta, con il perché.
+type newEstimateProposal struct {
+	Low    *int64 `json:"low_cents"`
+	High   int64  `json:"high_cents"`
+	Reason string `json:"reason"`
+}
+
+// proposeEstimate propone una stima diversa a chi segue la richiesta.
+func (s *Server) proposeEstimate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in newEstimateProposal
+	if !shared.DecodeJSON(w, r, &in) {
+		return
+	}
+	s.change(w, r, p, func(tx pgx.Tx, actor engine.Actor) error {
+		return s.Demand.ProposeEstimate(r.Context(), tx, actor, r.PathValue("ref"), in.Low, in.High, in.Reason)
+	})
+}
+
+// withdrawEstimate ritira la propria proposta di stima.
+func (s *Server) withdrawEstimate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	s.change(w, r, p, func(tx pgx.Tx, actor engine.Actor) error {
+		return s.Demand.WithdrawEstimate(r.Context(), tx, actor, r.PathValue("ref"))
+	})
+}
+
+// answerEstimate usa la stima proposta, o tiene quella della richiesta con il motivo.
+func (s *Server) answerEstimate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in demand.EstimateAnswer
+	if !shared.DecodeJSON(w, r, &in) {
+		return
+	}
+	s.change(w, r, p, func(tx pgx.Tx, actor engine.Actor) error {
+		return s.Demand.AnswerEstimate(r.Context(), tx, actor, r.PathValue("ref"), in)
 	})
 }

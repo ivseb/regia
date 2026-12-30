@@ -146,7 +146,7 @@ type pcTrigger struct {
 // pcTodo è una cosa da fare (o da aspettare) per chi guarda.
 type pcTodo struct {
 	// Kind: decide | compile_review | exam_review | advance | unblock | create_epic | nudge_approval |
-	//       wait_approval | wait_review | wait_team | wait_work | wait_project | verify_estimate | wait_estimate |
+	//       wait_approval | wait_review | wait_team | wait_work | wait_project | verify_estimate | wait_estimate | decide_estimate | wait_estimate_decision |
 	//       name_estimator | nothing
 	Kind   string `json:"kind"`
 	Mine   bool   `json:"mine"`

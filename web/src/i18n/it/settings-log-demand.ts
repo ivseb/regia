@@ -104,4 +104,8 @@ export default {
   "settings.audit.action.demand.question_drop": "Domanda aperta tolta",
   "settings.audit.action.demand.estimate_verify": "Stima della richiesta verificata",
   "settings.audit.action.demand.estimate_unverify": "Verifica della stima tolta",
+  "settings.audit.action.demand.estimate_propose": "Proposta un'altra stima",
+  "settings.audit.action.demand.estimate_accept": "Stima proposta usata",
+  "settings.audit.action.demand.estimate_decline": "Stima proposta non usata",
+  "settings.audit.action.demand.estimate_withdraw": "Proposta di stima ritirata",
 } satisfies Source;

@@ -92,7 +92,12 @@ func (s *Server) collectSections(ctx context.Context, tx pgx.Tx, off map[string]
 			}
 			// E quelle tornate a chi governa la domanda perché il progetto è stato annullato (todo_canceled_project.go).
 			back, err := s.todoCancelledProject(ctx, tx, actor, reqs)
-			return append(append(append(asks, closes...), back...), reqs...), err
+			if err != nil {
+				return nil, err
+			}
+			// Le stime da verificare e quelle proposte su cui decidere (todo_estimates.go).
+			estimates, err := s.todoEstimates(ctx, tx, actor)
+			return slices.Concat(asks, closes, back, estimates, reqs), err
 		}, &out.Requests, &c.Requests, "requests"},
 		{!off["projects"], func() ([]todoItem, error) {
 			// Prima gli aggiornamenti dello status report chiesti al PM (todo_update.go).

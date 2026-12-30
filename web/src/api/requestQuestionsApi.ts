@@ -23,7 +23,25 @@ export type EstimateCheck = {
   at?: string;
   who?: string;
   can_verify: boolean;
+  /** Tocca proprio a chi guarda. */
+  mine: boolean;
+  proposal?: EstimateProposal;
 };
+/** La stima di chi non è d'accordo; `declined` è il motivo di chi ha tenuto quella della richiesta. */
+export type EstimateProposal = {
+  low_cents: number | null;
+  high_cents: number;
+  reason: string;
+  by: string;
+  at: string;
+  own: boolean;
+  can_decide: boolean;
+  mine: boolean;
+  who?: string;
+  declined?: string;
+  declined_by?: string;
+};
+type Amounts = { low_cents: number | null; high_cents: number; reason: string };
 export type NewQuestion = { question: string; who: string; member_id: string };
 
 const base = (key: string) => `/demand/requests/${q(key)}`;
@@ -35,4 +53,8 @@ export const requestQuestionsApi = {
   /** Gli importi sono quelli che la persona ha letto: se sono cambiati il server lo dice. */
   verify: (key: string, verified: boolean, low?: number | null, high?: number | null) =>
     call<void>("PUT", `${base(key)}/estimate-check`, { verified, low_cents: low ?? null, high_cents: high ?? null }),
+  propose: (key: string, body: Amounts) => call<void>("PUT", `${base(key)}/estimate-proposal`, body),
+  withdrawProposal: (key: string) => call<void>("DELETE", `${base(key)}/estimate-proposal`),
+  answerProposal: (key: string, body: Amounts & { accept: boolean }) =>
+    call<void>("PUT", `${base(key)}/estimate-proposal/answer`, body),
 };

@@ -1,13 +1,13 @@
 // Di lato, nella pagina di una richiesta: i dati che servono per decidere e tutto ciò che manca, in un posto solo.
 import { useState } from "react";
 import type { ElementDetail } from "../../api";
-import { requestQuestionsApi, type EstimateCheck } from "../../api/requestQuestionsApi";
+import type { EstimateCheck } from "../../api/requestQuestionsApi";
 import type { SummaryAction } from "../../api/summaryApi";
-import { ErrorNote, date } from "../../components/ui";
 import { announceRemedy, type Remedy } from "../../components/Remedy";
 import { readOnlyReason, useCanEditData } from "../../components/fields";
 import { useT } from "../../i18n/react";
-import { missingOf, useRequestChange, useRequestFacts, useRequestSummary } from "./requestPage";
+import { EstimateStatus } from "./EstimateCheck";
+import { missingOf, useRequestFacts, useRequestSummary } from "./requestPage";
 import { RemedyOpen, ToTab, actionText, type SummaryTab } from "./summaryParts";
 
 export const QUESTIONS_ID = "domande-aperte";
@@ -21,37 +21,6 @@ const compile = (onTab: Go["onTab"], remedy: Remedy, tab?: SummaryTab) => {
   if (tab) onTab(tab);
   announceRemedy(remedy);
 };
-
-function Estimate({ detail, check }: { detail: ElementDetail; check: EstimateCheck }) {
-  const t = useT();
-  const d = detail.demand;
-  const change = useRequestChange(detail, (on: boolean) =>
-    requestQuestionsApi.verify(detail.element.id, on, d?.estimate_low_cents, d?.estimate_high_cents),
-  );
-  if (!check.expected && !check.verified) return null;
-  return (
-    <span className="flex flex-col items-start gap-1 text-[12.5px]">
-      <span className={check.verified ? "text-ok" : "text-flag"}>
-        {check.verified
-          ? t("requestPage.verified", { who: check.by ?? "", date: date(check.at) })
-          : check.who
-            ? t("requestPage.toVerify", { who: check.who })
-            : t("requestPage.toVerifyNobody")}
-      </span>
-      {check.can_verify && (
-        <button
-          type="button"
-          className="min-h-6 text-accent underline"
-          disabled={change.isPending}
-          onClick={() => change.mutate(!check.verified)}
-        >
-          {t(check.verified ? "requestPage.unverify" : "requestPage.verify")}
-        </button>
-      )}
-      <ErrorNote error={change.error} />
-    </span>
-  );
-}
 
 function Facts({ detail, onTab, check }: Go & { check?: EstimateCheck }) {
   const t = useT();
@@ -83,7 +52,7 @@ function Facts({ detail, onTab, check }: Go & { check?: EstimateCheck }) {
                 <span className="font-semibold text-flag">{t("requestPage.toSet")}</span>
               )}
               {f.note && <span className="text-[12.5px] text-muted">{f.note}</span>}
-              {f.id === "estimate" && f.value && check && <Estimate detail={detail} check={check} />}
+              {f.id === "estimate" && f.value && check && <EstimateStatus detail={detail} check={check} />}
             </dd>
           </div>
         ))}
@@ -110,7 +79,8 @@ function Open({ a, detail, onTab }: Go & { a: SummaryAction }) {
         {t("requestPage.compile")}
       </button>
     );
-  if (a.kind === "estimate_check") return null;
+  // La stima si verifica e si decide qui sopra, accanto all'importo.
+  if (a.kind === "estimate_check" || a.kind === "estimate_proposal") return null;
   if (a.remedy) return <RemedyOpen a={a} elementKey={detail.element.key || detail.element.id} onTab={onTab} />;
   return a.tab ? <ToTab tab={a.tab} onTab={onTab} /> : null;
 }

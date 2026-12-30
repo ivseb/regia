@@ -165,9 +165,15 @@ function PathBody({
   );
 }
 
+/** Il budget si scrive sulla stima: finché la guarda qualcun altro, questa riga viene prima di «manca il budget». */
+const waitsEstimate = (d: PcTodo) => d.kind === "wait_estimate" || d.kind === "wait_estimate_decision";
+
 function nowHeading(t: ReturnType<typeof useT>, p: PathData): string {
   // Sollecitare o ritirare un'approvazione non è un obbligo: la testata lo dice a parole sue, non «Tocca a te».
-  const mine = p.todo.some((d) => d.mine && d.kind !== "nudge_approval");
+  // Se prima si aspetta la stima e manca solo il budget, non c'è ancora niente da fare.
+  const estimate = p.todo.some(waitsEstimate);
+  const later = (d: PcTodo) => estimate && d.kind === "unblock" && d.missing?.length === 1;
+  const mine = p.todo.some((d) => d.mine && d.kind !== "nudge_approval" && !later(d));
   const nudge = p.todo.some((d) => d.kind === "nudge_approval");
   const rest = p.todo.some((d) => !d.mine && d.kind !== "nothing");
   if (mine) return t("path.richiesta.now.mine");
@@ -181,9 +187,10 @@ function nowHeading(t: ReturnType<typeof useT>, p: PathData): string {
 function Now({ p, onTab }: { p: PathData; onTab: (t: TabKey) => void }) {
   const t = useT();
   const mine = p.todo.filter((d) => d.mine);
-  const rest = p.todo.filter((d) => !d.mine && d.kind !== "nothing");
+  const first = p.todo.filter(waitsEstimate);
+  const rest = p.todo.filter((d) => !d.mine && d.kind !== "nothing" && !waitsEstimate(d));
   const heading = nowHeading(t, p);
-  const items = mine.length > 0 ? [...mine, ...rest] : rest;
+  const items = [...first, ...mine, ...rest];
   return (
     <div
       role="region"
@@ -257,7 +264,7 @@ function TodoAction({
       </button>
     );
   }
-  if (d.kind === "verify_estimate") {
+  if (d.kind === "verify_estimate" || d.kind === "decide_estimate") {
     return (
       <button
         type="button"

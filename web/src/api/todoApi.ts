@@ -264,6 +264,9 @@ export type TodoItemKind =
   | "meeting_approve"
   // Il richiedente chiede di chiuderla e una richiesta proposta a un organo, da mettere in seduta.
   | "close_asked"
+  // La stima di una richiesta: da verificare, o proposta da chi la verifica e da decidere.
+  | "estimate_verify"
+  | "estimate_decide"
   | "meeting_proposal"
   | "audit_watch"
   // «In attesa di altri» (internal/api/todo_waiting.go): una richiesta di approvazione che ho chiesto io.
@@ -297,6 +300,8 @@ export type TodoItem = {
   severity?: string;
   resume?: boolean;
   step?: TodoTransition;
+  /** Prima del budget che manca c'è la stima da chiudere: chi la deve guardare. */
+  estimate_waits?: string;
   /** A chi è rivolta la richiesta dell'auditor seguita (audit_watch); per waiting_approval, chi deve decidere. */
   assignee?: string;
   /** L'ultimo sollecito (waiting_approval). */

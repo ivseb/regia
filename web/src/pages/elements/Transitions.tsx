@@ -16,6 +16,7 @@ import type { Transition } from "../../api/goBackApi";
 import { RemedyButton, type Remedy } from "../../components/Remedy";
 import { namesPhase, sentence, waitsOnlyProject } from "../../lib/block";
 import { useWhoReviews, findReview } from "../work/DeveloperWork";
+import { EstimateFirst } from "../demand/EstimateCheck";
 
 // aria-describedby è un elenco di id separati da spazi: «In esecuzione» non può finire nell'id così com'è.
 const gateId = (to: string) => `gate-${to.replace(/\s+/g, "-")}`;
@@ -311,6 +312,9 @@ export function Transitions({
       )}
       {shown.some((t) => t.blocked.length > 0) && (
         <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[12.5px]">
+          {request && shown.some((t) => (t.gates as Gate[]).some((g) => !g.passed && g.remedy?.kind === "budget")) && (
+            <EstimateFirst detail={detail} />
+          )}
           {shown
             .filter((t) => t.blocked.length > 0)
             .map((t) => {

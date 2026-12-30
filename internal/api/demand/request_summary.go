@@ -228,8 +228,10 @@ func (s *Server) summaryQuestions(ctx context.Context, tx pgx.Tx, actor engine.A
 		return err
 	}
 	// Si chiede solo quando c'è chi può farlo: un ruolo rimasto vuoto non è una mancanza della richiesta.
-	if c := out.EstimateCheck; c.Expected && !c.Verified && c.Who != "" {
-		out.Missing = append(out.Missing, SummaryAction{Kind: "estimate_check", Tab: "summary", Who: c.Who, Mine: c.CanVerify && !engine.ActsAsAdmin(actor)})
+	if c := out.EstimateCheck; c.Waiting() && c.Proposal != nil {
+		out.Missing = append(out.Missing, SummaryAction{Kind: "estimate_proposal", Tab: "summary", Who: c.Proposal.Who, Mine: c.Proposal.Mine})
+	} else if c.Waiting() && c.Who != "" {
+		out.Missing = append(out.Missing, SummaryAction{Kind: "estimate_check", Tab: "summary", Who: c.Who, Mine: c.Mine})
 	}
 	if n := out.Questions.Open(); n > 0 {
 		mine := false

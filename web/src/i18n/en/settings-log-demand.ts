@@ -90,4 +90,8 @@ export default {
   "settings.audit.action.demand.question_drop": "Open question removed",
   "settings.audit.action.demand.estimate_verify": "Request estimate checked",
   "settings.audit.action.demand.estimate_unverify": "Estimate check removed",
+  "settings.audit.action.demand.estimate_propose": "Different estimate proposed",
+  "settings.audit.action.demand.estimate_accept": "Proposed estimate used",
+  "settings.audit.action.demand.estimate_decline": "Proposed estimate not used",
+  "settings.audit.action.demand.estimate_withdraw": "Estimate proposal withdrawn",
 } satisfies Translation<typeof it>;

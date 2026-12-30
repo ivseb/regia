@@ -15,6 +15,8 @@ func demandRegressionQuestion(o *demandRegressionOrg, title string) (one, list s
 	return "/api/v1/demand/questions/" + o.u("dm").do("GET", list, nil, http.StatusOK)["items"].([]any)[0].(map[string]any)["id"].(string), list
 }
 
+var estimateProposal = map[string]any{"high_cents": 900_000, "reason": "Manca il servizio nuovo"}
+
 // demandRegressionQuestionCases sono le rotte delle domande aperte e della verifica della stima.
 func demandRegressionQuestionCases() []demandRegressionCase {
 	onQuestion := func(route, suffix string, body any) demandRegressionCase {
@@ -27,7 +29,26 @@ func demandRegressionQuestionCases() []demandRegressionCase {
 			},
 		}
 	}
+	onProposal := func(route, suffix, ok string, body any) demandRegressionCase {
+		return demandRegressionCase{
+			route: route, ok: ok, deny: "viewer", denyAt: http.StatusForbidden, isoAt: http.StatusNotFound,
+			setup: func(t *testing.T, e *demandRegressionEnv) demandRegressionTarget {
+				key, id := demandRegressionNewRequest(e.a, "dm", demandRegressionName("Stima che non torna"))
+				e.a.u("dm").do("PATCH", "/api/v1/demand/requests/"+id, map[string]any{"estimate_high_cents": 500_000}, http.StatusNoContent)
+				e.a.u("admin").do("PUT", "/api/v1/elements/"+id+"/stakeholders/it_contact", map[string]any{"member_id": e.a.u("editor").member}, http.StatusOK)
+				path := "/api/v1/demand/requests/" + id + "/estimate-proposal"
+				if suffix != "" || body == nil {
+					e.a.u("editor").do("PUT", path, estimateProposal, http.StatusNoContent)
+				}
+				return demandRegressionTarget{path: path + suffix, okAt: http.StatusNoContent, body: body,
+					probe: demandRegressionElementProbe(e.a, key, "/api/v1/elements/"+key+"/summary")}
+			},
+		}
+	}
 	return []demandRegressionCase{
+		onProposal("PUT /api/v1/demand/requests/{ref}/estimate-proposal", "", "editor", estimateProposal),
+		onProposal("DELETE /api/v1/demand/requests/{ref}/estimate-proposal", "", "editor", nil),
+		onProposal("PUT /api/v1/demand/requests/{ref}/estimate-proposal/answer", "/answer", "dm", map[string]any{"accept": true, "high_cents": 900_000}),
 		{
 			route: "POST /api/v1/demand/requests/{ref}/questions", ok: "dm", deny: "viewer", denyAt: http.StatusForbidden, isoAt: http.StatusNotFound,
 			setup: func(t *testing.T, e *demandRegressionEnv) demandRegressionTarget {

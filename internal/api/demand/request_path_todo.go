@@ -57,16 +57,26 @@ func (s *Server) pathTodo(ctx context.Context, tx pgx.Tx, actor engine.Actor, el
 }
 
 // estimateTodo: la stima si verifica prima di scriverci sopra il budget. A chi la verifica lo si dice sempre; a chi manda
-// avanti la richiesta quando il passo dopo aspetta il budget, con chi lo deve fare o con il ruolo da assegnare.
+// avanti la richiesta quando il passo dopo aspetta il budget, con chi lo deve fare o con il ruolo da assegnare. Se chi la
+// verifica ne propone un'altra, tocca a chi segue la richiesta decidere.
 func (s *Server) estimateTodo(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, avail []engine.TransitionView) (*pcTodo, error) {
 	if el.TypeKey != demand.TypeKey {
 		return nil, nil
 	}
 	c, err := s.Demand.EstimateCheckOf(ctx, tx, actor, el)
-	if err != nil || !c.Expected || c.Verified {
+	if err != nil || !c.Waiting() {
 		return nil, err
 	}
-	if c.CanVerify && !engine.ActsAsAdmin(actor) {
+	if p := c.Proposal; p != nil {
+		if p.Mine {
+			return &pcTodo{Kind: "decide_estimate", Mine: true, Key: el.Key, Tab: "summary", Who: p.By}, nil
+		}
+		if p.Who != "" && (p.Own || waitsBudget(avail)) {
+			return &pcTodo{Kind: "wait_estimate_decision", Key: el.Key, Who: p.Who}, nil
+		}
+		return nil, nil
+	}
+	if c.Mine {
 		return &pcTodo{Kind: "verify_estimate", Mine: true, Key: el.Key, Tab: "summary"}, nil
 	}
 	if !waitsBudget(avail) {

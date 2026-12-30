@@ -37,6 +37,7 @@ DELETE /api/v1/demand/guides/{id}	demand	inTenant	tenant-actor
 DELETE /api/v1/demand/questions/{id}	demand	inTenant	tenant-actor
 DELETE /api/v1/demand/requests/{ref}/assets/{asset}	demand	inTenant	tenant-actor
 DELETE /api/v1/demand/requests/{ref}/budget	demand	inTenant	tenant-actor
+DELETE /api/v1/demand/requests/{ref}/estimate-proposal	demand	inTenant	tenant-actor
 DELETE /api/v1/devsecops/alm/integrations/{id}	devsecops	adminSession	tenant-admin
 DELETE /api/v1/devsecops/cab/meetings/{id}/items/{element}	devsecops	inTenant	tenant-actor
 DELETE /api/v1/devsecops/gate/policies/{env}	devsecops	inTenant	tenant-actor
@@ -1627,6 +1628,8 @@ PUT /api/v1/demand/questions/{id}/answer	demand	inTenant	tenant-actor
 PUT /api/v1/demand/requests/{ref}/ai-impacts/{id}/changes	demand	inTenant	tenant-actor
 PUT /api/v1/demand/requests/{ref}/budget	demand	inTenant	tenant-actor
 PUT /api/v1/demand/requests/{ref}/estimate-check	demand	inTenant	tenant-actor
+PUT /api/v1/demand/requests/{ref}/estimate-proposal	demand	inTenant	tenant-actor
+PUT /api/v1/demand/requests/{ref}/estimate-proposal/answer	demand	inTenant	tenant-actor
 PUT /api/v1/demand/requests/{ref}/ev	demand	inTenant	tenant-actor
 PUT /api/v1/demand/requests/{ref}/impacts/order	demand	inTenant	tenant-actor
 PUT /api/v1/demand/requests/{ref}/schedule	demand	inTenant	tenant-actor

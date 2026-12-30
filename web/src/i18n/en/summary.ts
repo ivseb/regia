@@ -15,6 +15,7 @@ export default {
   "summary.action.data": { one: "To be set: {detail}", other: "{count} items to be set: {detail}" },
   "summary.action.questions": { one: "{count} open question", other: "{count} open questions" },
   "summary.action.estimate_check": "The estimate has to be checked",
+  "summary.action.estimate_proposal": "The proposed estimate is to be decided",
   "summary.action.reviews": { one: "{count} open review", other: "{count} open reviews" },
   "summary.action.req_accept": { one: "{count} requirement to accept", other: "{count} requirements to accept" },
   "summary.action.req_open": { one: "{count} requirement to implement", other: "{count} requirements to implement" },

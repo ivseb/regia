@@ -1280,6 +1280,34 @@
         ],
         "type": "object"
       },
+      "EstimateAnswer": {
+        "properties": {
+          "accept": {
+            "type": "boolean"
+          },
+          "high_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "low_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "accept",
+          "high_cents",
+          "low_cents",
+          "reason"
+        ],
+        "type": "object"
+      },
       "EstimateCheck": {
         "properties": {
           "at": {
@@ -1294,6 +1322,19 @@
           "expected": {
             "type": "boolean"
           },
+          "mine": {
+            "type": "boolean"
+          },
+          "proposal": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EstimateProposal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "verified": {
             "type": "boolean"
           },
@@ -1304,7 +1345,61 @@
         "required": [
           "can_verify",
           "expected",
+          "mine",
           "verified"
+        ],
+        "type": "object"
+      },
+      "EstimateProposal": {
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "by": {
+            "type": "string"
+          },
+          "can_decide": {
+            "type": "boolean"
+          },
+          "declined": {
+            "type": "string"
+          },
+          "declined_by": {
+            "type": "string"
+          },
+          "high_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "low_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "mine": {
+            "type": "boolean"
+          },
+          "own": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "who": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "by",
+          "can_decide",
+          "high_cents",
+          "low_cents",
+          "mine",
+          "own",
+          "reason"
         ],
         "type": "object"
       },
@@ -4045,6 +4140,30 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "newEstimateProposal": {
+        "properties": {
+          "high_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "low_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "high_cents",
+          "low_cents",
+          "reason"
         ],
         "type": "object"
       },
@@ -8490,6 +8609,256 @@
           }
         },
         "summary": "Conferma la stima della richiesta, o toglie la conferma",
+        "tags": [
+          "demand"
+        ]
+      }
+    },
+    "/api/v1/demand/requests/{ref}/estimate-proposal": {
+      "delete": {
+        "operationId": "demand_withdrawEstimate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Ritira la propria proposta di stima",
+        "tags": [
+          "demand"
+        ]
+      },
+      "put": {
+        "operationId": "demand_proposeEstimate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/newEstimateProposal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Propone una stima diversa a chi segue la richiesta",
+        "tags": [
+          "demand"
+        ]
+      }
+    },
+    "/api/v1/demand/requests/{ref}/estimate-proposal/answer": {
+      "put": {
+        "operationId": "demand_answerEstimate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EstimateAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Usa la stima proposta, o tiene quella della richiesta con il motivo",
         "tags": [
           "demand"
         ]

@@ -142,6 +142,9 @@ func (s *Server) requestToAdvance(ctx context.Context, tx pgx.Tx, preview contex
 			it.Context, it.ContextKey, it.ContextID = prj.Context, prj.ContextKey, prj.ContextID
 		}
 	}
+	if it.EstimateWaits, err = s.estimateWaits(ctx, tx, actor, el, it.Step); err != nil {
+		return todoItem{}, false, err
+	}
 	if kind == engine.AdvanceResubmit {
 		it.Note, it.By, it.Since = c.Comment, c.By, c.At
 	} else {

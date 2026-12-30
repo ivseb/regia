@@ -197,6 +197,8 @@ type Item struct {
 	Severity string      `json:"severity,omitempty"`
 	Resume   bool        `json:"resume,omitempty"`
 	Step     *Transition `json:"step,omitempty"`
+	// EstimateWaits: prima del budget che manca c'è la stima da chiudere, e questo è chi la verifica o decide su quella proposta.
+	EstimateWaits string `json:"estimate_waits,omitempty"`
 	// Assignee: a chi è rivolta la richiesta dell'auditor seguita in sola lettura (audit_watch).
 	Assignee string `json:"assignee,omitempty"`
 	// RemindedAt: l'ultimo sollecito della richiesta (voce «In attesa di altri»).
