@@ -3,66 +3,21 @@ import { Fragment, createContext, useContext, useState, type ReactNode } from "r
 import { SECTION_ID } from "./TodoParts";
 import { Link } from "@tanstack/react-router";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { collab, type Notification, type NotificationKind, type NotificationPrefs } from "../../api";
+import { collab, type Notification, type NotificationKind } from "../../api";
 import { todoApi } from "../../api/todoApi";
 import { PageHeader, useMe } from "../../shell";
-import { ElementTitle, ErrorNote, SectionTitle } from "../../components/ui";
+import { ElementTitle, ErrorNote } from "../../components/ui";
 import { useT } from "../../i18n/react";
-import { lookup, tr, type Key, type Params } from "../../i18n/core";
+import { tr, type Key, type Params } from "../../i18n/core";
 import { fmtDate, fmtTime } from "../../i18n/format";
 import { moneyExact } from "../../lib/money";
 import { ModuleChip, type UiModule } from "../../components/moduleIcon";
 import { weekLabel } from "../../api/tempoApi";
 import { AccessDescribe, AccessNotifLink } from "../access/notif";
 import { dayText } from "../../api/substitutesApi";
+import { NOTIFICATIONS_ID } from "../auth/notificationKinds";
 
-// Notifiche in-app (piano, passo 3): elenco per giorno, lettura, preferenze.
-
-export const KIND_LABELS: Record<NotificationKind, { label: Key; hint: Key }> = {
-  mention: { label: "work.notifications.kind.mention.label", hint: "work.notifications.kind.mention.hint" },
-  comment: { label: "work.notifications.kind.comment.label", hint: "work.notifications.kind.comment.hint" },
-  role: { label: "work.notifications.kind.role.label", hint: "work.notifications.kind.role.hint" },
-  phase: { label: "work.notifications.kind.phase.label", hint: "work.notifications.kind.phase.hint" },
-  approval: { label: "work.notifications.kind.approval.label", hint: "work.notifications.kind.approval.hint" },
-  referent: { label: "work.notifications.kind.referent.label", hint: "work.notifications.kind.referent.hint" },
-  review: { label: "work.notifications.kind.review.label", hint: "work.notifications.kind.review.hint" },
-  sla: { label: "work.notifications.kind.sla.label", hint: "work.notifications.kind.sla.hint" },
-  report: { label: "work.notifications.kind.report.label", hint: "work.notifications.kind.report.hint" },
-  requirement: {
-    label: "work.notifications.kind.requirement.label",
-    hint: "work.notifications.kind.requirement.hint",
-  },
-  // Knowledge (piano, passo 19).
-  document: { label: "work.notifications.kind.document.label", hint: "work.notifications.kind.document.hint" },
-  vulnerability: {
-    label: "work.notifications.kind.vulnerability.label",
-    hint: "work.notifications.kind.vulnerability.hint",
-  },
-  // Budget: l'etichetta si legge al momento dell'uso, così segue la lingua.
-  budget: { label: "budget.notif.label", hint: "budget.notif.hint" },
-  risk: { label: "work.notifications.kind.risk.label", hint: "work.notifications.kind.risk.hint" },
-  timesheet: { label: "work.notifications.kind.timesheet.label", hint: "work.notifications.kind.timesheet.hint" },
-  project: { label: "work.notifications.kind.project.label", hint: "work.notifications.kind.project.hint" },
-  ai: { label: "ai.notif.label", hint: "ai.notif.hint" },
-  // Automazioni: notifiche delle regole dei processi (docs/development/automations.md).
-  automation: { label: "settings.regole.notif.label", hint: "settings.regole.notif.hint" },
-  // Revisione degli accessi (docs/development/access-review.md).
-  program: { label: "programs.title", hint: "programs.notice" },
-  access: { label: "access.notif.label", hint: "access.notif.hint" },
-  // Sostituti per assenza (docs/development/substitutes.md).
-  delegation: { label: "substitutes.notif.label", hint: "substitutes.notif.hint" },
-  // Sedute degli organi spostate o annullate (notify/meetings.go).
-  meeting: { label: "notifications.meeting.notif.label", hint: "notifications.meeting.notif.hint" },
-  // Modifiche alla configurazione da approvare (docs/development/four-eyes.md).
-  config_change: { label: "settings.quattroOcchi.notif.label", hint: "settings.quattroOcchi.notif.hint" },
-  // Avvisi dell'organizzazione (docs/org-notices.md): in app sono obbligatori.
-  org: { label: "settings.avvisi.notif.label", hint: "settings.avvisi.notif.hint" },
-  // Azioni d'ufficio di chi amministra (engine/by_admin.go).
-  by_admin: { label: "byAdmin.notif.label", hint: "byAdmin.notif.hint" },
-  // Correzioni di dati bloccati (engine/fields/fields_corrections.go).
-  correction: { label: "correction.notif.label", hint: "correction.notif.hint" },
-  external_service: { label: "externals.notif.label", hint: "externals.notif.hint" },
-};
+// Notifiche in-app: elenco per giorno, lettura, silenzio per elemento. Le preferenze stanno nel profilo.
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 
@@ -81,9 +36,6 @@ const MEETING_EVENTS = [
 function usePortalOnly(): boolean {
   return useMe().data?.active_tenant?.member_type === "requester";
 }
-
-/** Tipi di avviso utili a chi ha solo il portale: il resto riguarda il lavoro interno. */
-const PORTAL_KINDS: string[] = ["mention", "comment", "phase", "report", "org"];
 
 /**
  * Il cambio di fase visto dal richiedente: tornata da lui (prima fase), approvata (uscita in avanti da
@@ -106,12 +58,6 @@ const PORTAL_GROUP: Record<PortalPhase, Key> = {
   moved: "notifications.messages.groupMoved",
 };
 
-/** Nome e spiegazione di un tipo di avviso; i tipi senza voce in KIND_LABELS (audit) dal catalogo. */
-function kindText(kind: string, part: "label" | "hint"): string {
-  const k = KIND_LABELS[kind as NotificationKind];
-  if (k) return tr(k[part]);
-  return lookup(`notifications.messages.kind.${kind}.${part}`) ?? (part === "label" ? kind : "");
-}
 const moneyText = (cents: unknown) => moneyExact(Number(cents) || 0);
 
 const TONE: Record<string, string> = {
@@ -1322,6 +1268,9 @@ export function Notifications() {
         title={portal ? t("notifications.messages.portalTitle") : t("todo.nav.activity")}
         actions={
           <>
+            <Link to="/profile" hash={NOTIFICATIONS_ID} className="btn no-underline">
+              {t("work.notifications.prefs")}
+            </Link>
             {/* Chi ha solo il portale non ha «Da fare»: torna alle sue richieste. */}
             {portal ? (
               <Link to="/portal" className="btn no-underline">
@@ -1393,94 +1342,6 @@ export function Notifications() {
           </button>
         </div>
       )}
-      <Preferences />
     </InTodo.Provider>
-  );
-}
-
-function Preferences() {
-  const t = useT();
-  const qc = useQueryClient();
-  const portal = usePortalOnly();
-  const prefs = useQuery({ queryKey: ["notification-prefs"], queryFn: collab.prefs });
-  const save = useMutation({
-    mutationFn: (kinds: NotificationPrefs["kinds"]) => collab.setPrefs(kinds),
-    onSuccess: (p) => qc.setQueryData(["notification-prefs"], p),
-  });
-  if (!prefs.data) return null;
-  const data = save.isPending && save.variables ? { ...prefs.data, kinds: save.variables } : prefs.data;
-  const toggle = (kind: NotificationKind, field: "in_app" | "email") =>
-    save.mutate(data.kinds.map((k) => (k.kind === kind ? { ...k, [field]: !k[field] } : k)));
-  return (
-    <section
-      className="mt-6 flex max-w-3xl flex-col gap-2 px-4 pb-10 md:px-7"
-      aria-label={t("work.notifications.prefsAria")}
-    >
-      <SectionTitle>{t("work.notifications.prefs")}</SectionTitle>
-      <p className="m-0 text-[12.5px] text-muted">
-        {t("work.notifications.prefsIntro")}
-        {!data.email_available && t("work.notifications.noEmail")}
-      </p>
-      <table className="w-full border-collapse">
-        <thead>
-          <tr className="label h-8 text-left">
-            <th scope="col" className="border-b border-rule pr-3">
-              {t("work.notifications.colEvent")}
-            </th>
-            <th scope="col" className="w-16 border-b border-rule text-center">
-              {t("work.notifications.colInApp")}
-            </th>
-            <th scope="col" className="w-16 border-b border-rule text-center">
-              {t("work.notifications.colEmail")}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.kinds
-            .filter((k) => !portal || PORTAL_KINDS.includes(k.kind))
-            .map((k) => (
-              <tr key={k.kind} className="border-b border-hair">
-                <td className="py-2 pr-3">
-                  <span className="block font-medium">{kindText(k.kind, "label")}</span>
-                  <span className="block text-[12px] text-muted">{kindText(k.kind, "hint")}</span>
-                  {k.mandatory && (
-                    <span className="block text-[12px] text-muted" data-testid="preferenze-obbligatorio">
-                      {t("settings.avvisi.notif.mandatory")}
-                    </span>
-                  )}
-                </td>
-                <td className="text-center">
-                  {k.mandatory ? (
-                    <span className="text-[12px] font-semibold text-muted">{t("settings.avvisi.notif.always")}</span>
-                  ) : (
-                    <label className="inline-flex items-center justify-center max-md:size-11">
-                      <input
-                        type="checkbox"
-                        className="size-4 max-md:size-5 accent-[var(--accent)]"
-                        aria-label={t("work.notifications.ariaInApp", { label: kindText(k.kind, "label") })}
-                        checked={k.in_app}
-                        onChange={() => toggle(k.kind, "in_app")}
-                      />
-                    </label>
-                  )}
-                </td>
-                <td className="text-center">
-                  <label className="inline-flex items-center justify-center max-md:size-11">
-                    <input
-                      type="checkbox"
-                      className="size-4 max-md:size-5 accent-[var(--accent)]"
-                      aria-label={t("work.notifications.ariaEmail", { label: kindText(k.kind, "label") })}
-                      checked={k.email && data.email_available}
-                      disabled={!data.email_available}
-                      onChange={() => toggle(k.kind, "email")}
-                    />
-                  </label>
-                </td>
-              </tr>
-            ))}
-        </tbody>
-      </table>
-      <ErrorNote error={save.error} />
-    </section>
   );
 }

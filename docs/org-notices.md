@@ -57,7 +57,7 @@ Puoi scrivere un **testo breve**. Compare nell'avviso, dopo il nome della richie
 
 Le persone **non possono spegnere** questi avvisi in app. Dal loro Profilo possono solo togliere l'email.
 
-Nelle preferenze la riga si legge così: «In app: sempre (lo decide l'organizzazione)». La persona sceglie solo l'email.
+Nelle preferenze (**Profilo → Notifiche → Per conoscenza**) la riga si legge così: «In app: sempre (lo decide l'organizzazione)». La persona sceglie solo l'email.
 
 Chi ha silenziato tutto riceve comunque questi avvisi in app. Per questo usa le regole con giudizio: poche e utili.
 

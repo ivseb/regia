@@ -89,7 +89,7 @@ Nel video compare anche Marta Ferri, lo sponsor, che in questo esempio decide su
 - Dove: il pulsante blu in alto a sinistra (scorciatoia: il tasto C). Il dialogo «Crea» chiede **Che cosa** (richiesta, story, task, bug…), **Titolo** e una descrizione facoltativa. Nel video non si crea nulla: **Annulla** o Esc chiudono.
 
 **Passo 16. «Attività» e la campanella.**
-- Dove: **Attività** nel menu Personale. Raccoglie gli avvisi che ti riguardano (menzioni, decisioni, cose da leggere); quelli che richiedono un'azione portano al link «È in Da fare». La campanella in alto conta ciò che c'è in «Da fare».
+- Dove: **Attività** nel menu Personale. Raccoglie gli avvisi che ti riguardano (menzioni, decisioni, cose da leggere); quelli che richiedono un'azione portano al link «È in Da fare». La campanella in alto conta ciò che c'è in «Da fare». Quali avvisi ricevere si sceglie con **Preferenze**, che apre il tuo profilo.
 
 **Passo 17. «Come funziona Regia».**
 - Dove: il link nel riquadro di «Da fare» o il pulsante «Come funziona Regia» in fondo al menu. Parte una visita di 11 passi che racconta la storia di una richiesta usando una richiesta vera; **Esci** la chiude in ogni momento.

@@ -24,6 +24,9 @@ const LanguageSection = lazy(() => import("./LanguageSettings").then((m) => ({ d
 const SubstitutesSection = lazy(() =>
   import("../approvals/Substitutes").then((m) => ({ default: m.SubstitutesSection })),
 );
+const NotificationPreferences = lazy(() =>
+  import("./NotificationPreferences").then((m) => ({ default: m.NotificationPreferences })),
+);
 const TenantLanguageSection = lazy(() =>
   import("./LanguageSettings").then((m) => ({ default: m.TenantLanguageSection })),
 );
@@ -123,6 +126,12 @@ export function Profile() {
     </Suspense>
   );
 
+  const notifications = active && (
+    <Suspense fallback={null}>
+      <NotificationPreferences />
+    </Suspense>
+  );
+
   return (
     <>
       <PageHeader path="profilo" title={a?.display_name ?? me.data?.display_name ?? t("profile.title")} />
@@ -154,6 +163,7 @@ export function Profile() {
         {requesterOnly ? (
           <>
             <Suspense fallback={null}>{active && <LanguageSection tenantName={orgName} />}</Suspense>
+            {notifications}
             <section className="flex flex-col gap-2" data-testid="profilo-aspetto-semplice">
               <SectionTitle>{t("profile.look.title")}</SectionTitle>
               <p className="m-0 max-w-[640px] text-muted">{t("profile.look.simpleText")}</p>
@@ -183,6 +193,7 @@ export function Profile() {
                 <SubstitutesSection />
               </Suspense>
             )}
+            {notifications}
             {wiki}
             {mfa}
             <Suspense fallback={null}>

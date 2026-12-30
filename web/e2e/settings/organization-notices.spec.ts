@@ -103,7 +103,8 @@ test("il responsabile di un processo scrive, modifica e cancella una regola di a
     await page.setViewportSize({ width: 1400, height: 900 });
 
     // Le preferenze: in app l'avviso dell'organizzazione è sempre, l'email si sceglie.
-    await page.goto("/notifications");
+    await page.goto("/profile#notifications");
+    await page.getByRole("button", { name: /^Per conoscenza: / }).click();
     await expect(page.getByTestId("preferenze-obbligatorio")).toContainText(
       "In app: sempre (lo decide l'organizzazione)",
     );
