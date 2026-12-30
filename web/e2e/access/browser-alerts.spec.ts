@@ -2,11 +2,28 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { apiAs, call, createTenant, expectNoHorizontalScroll, login, newRequest, uniq } from "../fixtures";
 
-const shown = (page: Page) =>
-  page.evaluate(async () => {
-    const reg = await navigator.serviceWorker.ready;
-    return (await reg.getNotifications()).map((n) => ({ body: n.body, url: (n.data as { url: string }).url }));
+type Shown = { body?: string; url?: string };
+type Scope = { registration: ServiceWorkerRegistration; shown: Shown[] };
+
+const worker = (page: Page) => page.context().serviceWorkers()[0];
+
+/**
+ * Tiene nota degli avvisi che il browser ha mostrato. L'elenco del browser non basta: lo svuota il centro notifiche del
+ * sistema, che le finestre di prova hanno in comune.
+ */
+async function recordAlerts(page: Page) {
+  await worker(page).evaluate(() => {
+    const scope = self as unknown as Scope;
+    const show = scope.registration.showNotification.bind(scope.registration);
+    scope.shown = [];
+    scope.registration.showNotification = async (title, options) => {
+      await show(title, options);
+      scope.shown.push({ body: options?.body, url: (options?.data as Shown | undefined)?.url });
+    };
   });
+}
+
+const shown = (page: Page) => worker(page).evaluate(() => (self as unknown as Scope).shown);
 
 const alerts = (page: Page) => page.getByTestId("device-alerts");
 
@@ -43,7 +60,11 @@ async function mention(admin: APIRequestContext) {
   return request;
 }
 
-test.use({ permissions: ["notifications"] });
+test.use({
+  permissions: ["notifications"],
+  // Il Chromium ridotto che Playwright usa di suo nega sempre gli avvisi, anche con il permesso dato: serve quello completo.
+  ...(process.env.E2E_CHANNEL === "chromium" ? { channel: "chromium" } : {}),
+});
 
 test("an alert arrives while doing something else, opens its item and stops at sign-out", async ({
   page,
@@ -57,6 +78,7 @@ test("an alert arrives while doing something else, opens its item and stops at s
   await expect(alerts(page).getByRole("button", { name: "Attiva su questo dispositivo" })).toBeVisible();
   await expect(section.getByRole("columnheader", { name: "Sul dispositivo" })).toHaveCount(0);
   await activate(page);
+  await recordAlerts(page);
   await expect(section.getByRole("checkbox", { name: "Aspettano me sul dispositivo" })).toBeChecked();
   await expect(section.getByRole("checkbox", { name: "Per conoscenza sul dispositivo" })).not.toBeChecked();
 
@@ -77,14 +99,10 @@ test("an alert arrives while doing something else, opens its item and stops at s
   await expect.poll(() => shown(page)).toContainEqual({ body: "Qualcuno ti ha citato.", url: `/e/${request.key}` });
 
   // Il clic porta la pagina già aperta sull'elemento.
-  await page
-    .context()
-    .serviceWorkers()[0]
-    .evaluate(async (url) => {
-      const reg = (self as unknown as { registration: ServiceWorkerRegistration }).registration;
-      const notification = (await reg.getNotifications()).find((n) => (n.data as { url: string }).url === url);
-      self.dispatchEvent(Object.assign(new Event("notificationclick"), { notification, waitUntil: () => undefined }));
-    }, `/e/${request.key}`);
+  await worker(page).evaluate((url) => {
+    const notification = { data: { url }, close: () => undefined };
+    self.dispatchEvent(Object.assign(new Event("notificationclick"), { notification, waitUntil: () => undefined }));
+  }, `/e/${request.key}`);
   await expect(page).toHaveURL(new RegExp(`${request.key}`));
 
   // Uscendo si spengono: chi entra dopo sullo stesso computer riparte da capo.
