@@ -56,7 +56,7 @@ func TestCampaignLimitsSubmissionsToCollection(t *testing.T) {
 	c.dm.do("PATCH", base, map[string]any{"hold_submissions": true}, http.StatusOK)
 
 	key, id := c.draft("Fuori periodo", false)
-	if r := send(id, http.StatusUnprocessableEntity); !strings.Contains(string(r.body), "Campagna 2027") {
+	if r := send(id, http.StatusUnprocessableEntity); !strings.Contains(r.body, "Campagna 2027") {
 		t.Fatalf("il motivo dice quale campagna: %s", r.body)
 	}
 	blocked := false

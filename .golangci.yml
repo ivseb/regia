@@ -76,6 +76,7 @@ linters:
             - "!${base-path}/internal/modules/finance/internal/importsheet/*.go"
             - "!${base-path}/internal/modules/finance/internal/returnplan/*.go"
             - "!${base-path}/internal/modules/finance/internal/shares/*.go"
+            - "!${base-path}/internal/modules/finance/internal/together/*.go"
             - "!${base-path}/internal/modules/finance/internal/yearsplit/*.go"
             - "!${base-path}/internal/modules/governance/*.go"
             - "!${base-path}/internal/modules/grc/**"
@@ -311,6 +312,7 @@ linters:
             - regia/internal/modules/finance/internal/importsheet$ # Lettura dei fogli di costi e ore.
             - regia/internal/modules/finance/internal/returnplan$ # Che cosa torna, e a chi, da un lavoro che lascia i suoi soldi.
             - regia/internal/modules/finance/internal/shares$ # Divisione di un importo in parti intere.
+            - regia/internal/modules/finance/internal/together$ # Catena di approvazione unica per budget e richiesta.
             - regia/internal/modules/finance/internal/yearsplit$ # Divisione di un esercizio in periodi.
             - regia/internal/modules/work$ # L’importazione delle ore interpreta le durate e verifica che la giornata sia aperta.
         finance-evplan:
@@ -319,6 +321,12 @@ linters:
           deny: *moduleImports
           allow:
             - regia/internal/modules/finance/internal/allocsql$ # Legge impostazioni, budget di riferimento e impatti del progetto.
+        finance-together:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/finance/internal/together/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/finance/internal/allocsql$ # Legge se il budget approvato copre la richiesta.
         finance-closeplan:
           list-mode: lax
           files: ["${base-path}/internal/modules/finance/internal/closeplan/*.go"]
