@@ -107,7 +107,7 @@ type Scope struct {
 	HasAllocation bool `json:"has_allocation"`
 }
 
-// BudgetSource è l'origine del budget della graduatoria. Suggested è l'esercizio in corso con un plafond,
+// BudgetSource è l'origine del budget della graduatoria. Suggested è l'esercizio in corso (o il prossimo) con un plafond,
 // quando il budget non viene da un esercizio: la pagina propone di usarlo.
 type BudgetSource struct {
 	Kind       string         `json:"kind"` // fiscal_year | manual | none

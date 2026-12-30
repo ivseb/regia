@@ -1,12 +1,14 @@
 -- name: PlafondOf :one
+-- L'esercizio collegato alla graduatoria, altrimenti quello in corso, altrimenti il prossimo: chi programma l'anno nuovo
+-- confronta le richieste prima che cominci.
 select f.id::text as id, f.name, f.envelope_cents,
        coalesce((select sum(budget_line_effective(l.id, l.amount_cents)) from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
                  where b.fiscal_year_id = f.id and b.status = 'approved' and b.kind <> 'forecast'), 0)::bigint as allocated_cents,
        coalesce(f.id = fs.portfolio_fiscal_year_id, false)::boolean as linked, coalesce(fs.portfolio_basis, 'residual')::text as basis
 from fiscal_years f left join finance_settings fs on fs.tenant_id = f.tenant_id
 where f.envelope_cents is not null and f.status <> 'closed'
-  and (f.id = fs.portfolio_fiscal_year_id or (f.start_date <= current_date and f.end_date >= current_date))
-order by coalesce(f.id = fs.portfolio_fiscal_year_id, false) desc, f.start_date desc limit 1;
+  and (f.id = fs.portfolio_fiscal_year_id or f.end_date >= current_date)
+order by coalesce(f.id = fs.portfolio_fiscal_year_id, false) desc, (f.start_date > current_date), abs(f.start_date - current_date) limit 1;
 
 -- name: RequestUnitSponsors :many
 select d.element_id::text as id, coalesce(u.name, '')::text as unit,

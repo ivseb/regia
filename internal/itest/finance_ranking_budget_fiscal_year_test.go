@@ -89,6 +89,33 @@ func TestBudgetRankingFromCeiling(t *testing.T) {
 	}
 }
 
+// Chi programma l'anno nuovo confronta le richieste prima che cominci: senza un budget per l'anno in corso, il portafoglio
+// usa quello del prossimo esercizio già stanziato, e fra due futuri il più vicino. Quello in corso, se c'è, vince.
+func TestPortfolioUsesNextFundedYear(t *testing.T) {
+	e := newBudgetEnv(t, "nexty")
+	for _, q := range []string{`update fiscal_years set envelope_cents = null where tenant_id = $1`, `update finance_settings set portfolio_fiscal_year_id = null where tenant_id = $1`} {
+		if _, err := testDB.Owner.Exec(context.Background(), q, e.tenantID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	year := time.Now().Year()
+	mk := func(y int, cents int64) {
+		e.fiscalYear(fmt.Sprintf("Anno %d", y), fmt.Sprintf("%d-01-01", y), fmt.Sprintf("%d-12-31", y), cents)
+	}
+	check := func(name string, cents int64) {
+		t.Helper()
+		cab := e.admin.do("GET", "/api/v1/portfolio/control-room", nil, http.StatusOK)
+		pl, _ := cab["ceiling"].(map[string]any)
+		if pl == nil || pl["name"] != name || cab["budget_origin"] != "ceiling" || i64(asObj(cab["ranking"])["budget_cents"]) != cents {
+			t.Fatalf("budget del portafoglio: %v origine %v, atteso %s", pl, cab["budget_origin"], name)
+		}
+	}
+	mk(year+2, 300)
+	check(fmt.Sprintf("Anno %d", year+2), 300)
+	mk(year+1, 200)
+	check(fmt.Sprintf("Anno %d", year+1), 200)
+}
+
 // Il residuo di una divisione è già al netto dei budget approvati nei suoi reparti: nella linea di taglio della
 // divisione quelle richieste non si contano una seconda volta.
 func TestDivisionRankingSkipsBudgetsApprovedInDepartments(t *testing.T) {

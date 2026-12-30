@@ -8,7 +8,7 @@ import (
 	"regia/internal/modules/portfolio/internal/portfoliosql"
 )
 
-// Plafond è il plafond dell'esercizio in corso (o di quello collegato alla graduatoria).
+// Plafond è il plafond dell'esercizio con cui si confrontano le richieste (vedi PlafondOf).
 type Plafond struct {
 	ID             string `json:"id"`
 	Name           string `json:"name"`
@@ -19,8 +19,8 @@ type Plafond struct {
 	Basis          string `json:"basis"`  // envelope | residual
 }
 
-// PlafondOf legge il plafond dell'esercizio collegato alla graduatoria o, in mancanza, di quello in corso; nil se nessun
-// esercizio ha un plafond.
+// PlafondOf legge il plafond dell'esercizio collegato alla graduatoria o, in mancanza, di quello in corso, altrimenti
+// del prossimo; nil se nessuno di questi ha un plafond.
 func PlafondOf(ctx context.Context, tx pgx.Tx) (*Plafond, error) {
 	r, err := portfoliosql.New(tx).PlafondOf(ctx)
 	if err != nil {

@@ -19,8 +19,8 @@ join fiscal_years f on f.tenant_id = s.tenant_id and f.id = s.portfolio_fiscal_y
 
 -- name: SuggestedFiscalYear :one
 select id::text as id, name, envelope_cents::bigint as envelope_cents from fiscal_years
-where start_date <= current_date and end_date >= current_date and envelope_cents is not null and status <> 'closed'
-order by start_date desc limit 1;
+where end_date >= current_date and envelope_cents is not null and status <> 'closed'
+order by (start_date > current_date), abs(start_date - current_date) limit 1;
 
 -- name: CurrentRequestScorecard :one
 select s.key, s.name, s.version from scorecards s join element_types t on t.tenant_id = s.tenant_id and t.id = s.type_id

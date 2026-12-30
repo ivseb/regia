@@ -125,7 +125,7 @@ func (s *Server) chooseBudgetOrigin(r *http.Request, p *auth.Principal, tx pgx.T
 	case rk.BudgetSource.Kind == "manual":
 		out.BudgetOrigin = "manual"
 	case pl != nil:
-		// Nessun collegamento e nessun valore a mano: il plafond dell'esercizio in corso è la base, senza
+		// Nessun collegamento e nessun valore a mano: il plafond dell'esercizio in corso, o del prossimo, è la base, senza
 		// aspettare che qualcuno lo attivi. Il collegamento resta una scelta (pulsante nella pagina).
 		base := max(pl.ResidualCents, 0) // la linea di taglio non ha un budget negativo
 		var err error

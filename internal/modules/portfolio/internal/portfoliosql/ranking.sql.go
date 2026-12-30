@@ -345,8 +345,8 @@ func (q *Queries) ShiftRanks(ctx context.Context, arg ShiftRanksParams) error {
 
 const suggestedFiscalYear = `-- name: SuggestedFiscalYear :one
 select id::text as id, name, envelope_cents::bigint as envelope_cents from fiscal_years
-where start_date <= current_date and end_date >= current_date and envelope_cents is not null and status <> 'closed'
-order by start_date desc limit 1
+where end_date >= current_date and envelope_cents is not null and status <> 'closed'
+order by (start_date > current_date), abs(start_date - current_date) limit 1
 `
 
 type SuggestedFiscalYearRow struct {
