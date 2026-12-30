@@ -70,7 +70,7 @@ test("ogni tipo di elemento: nessuna sezione vuota nella colonna laterale", asyn
               .filter(
                 (d) =>
                   !d.querySelector(
-                    ":scope > div button, :scope > div a, :scope > div input, :scope > div select, :scope > div [role=combobox], :scope > div dd",
+                    ":scope > div button, :scope > div a, :scope > div input, :scope > div select, :scope > div [role=combobox], :scope > div dd, :scope > div li",
                   ),
               )
               .map((d) => `${t}: ${d.querySelector("summary")?.textContent}`),

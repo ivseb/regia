@@ -132,6 +132,11 @@ test("rischio, requisiti, architettura e politica della pipeline in inglese", as
   const risks = await call<{ items: { key: string }[] }>(req, "GET", "/api/v1/risks");
   expect(risks.items.length).toBeGreaterThan(0);
   await login(page, "admin");
+  // La scadenza del trattamento si mostra solo se c'è: si simula nella risposta.
+  await page.route(`**/api/v1/risks/${risks.items[0].key}`, async (route) => {
+    const r = await route.fetch();
+    await route.fulfill({ response: r, json: { ...(await r.json()), treatment_due: "2027-06-30" } });
+  });
   await page.goto(`/e/${risks.items[0].key}?tab=details`);
   await expect(page.getByText("Inherent", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Treatment due date")).toBeVisible();
