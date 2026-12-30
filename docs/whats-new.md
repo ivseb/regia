@@ -2,6 +2,12 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 30 dicembre 2026 · Le notifiche si scelgono nel profilo, e Regia si installa
+
+Le preferenze delle notifiche non stanno più in fondo ad **Attività**: sono nel tuo **Profilo**, divise in tre gruppi. **Aspettano me**, **Riguardano il mio lavoro** e **Per conoscenza** si accendono o si spengono con un tocco; se vuoi, scegli ogni avviso uno per uno. Le scelte che avevi fatto restano. Un singolo elemento si silenzia ancora da Attività.
+
+Dal profilo puoi anche installare Regia come applicazione, con la sua icona e la sua finestra. In Chrome ed Edge c'è il pulsante **Installa Regia**; su iPhone, iPad e Safari per Mac trovi scritto che cosa toccare. Serve comunque la connessione, e sul dispositivo non resta copia dei dati.
+
 ## 29 dicembre 2026 · Si risponde con parole proprie, e con l’AI si ragiona
 
 **Nella Discovery.** Sotto ogni cosa da decidere, da confermare o da chiedere c’è **Rispondi con parole tue**: scrivi come parli, Regia mostra che cosa ha capito e salva solo ciò che confermi. A una domanda di cui sai già la risposta rispondi lì, con **Ho la risposta**. Mentre l’AI legge puoi rispondere ad altro o cambiare pagina: quello che ha capito lo ritrovi quando torni. Quando il quadro si riscrive, le domande a cui avete già risposto non tornano con altre parole. Anche il documento tiene conto di scelte e risposte, e di ogni applicazione puoi correggere tutte le frasi.

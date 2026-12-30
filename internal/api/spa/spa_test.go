@@ -55,3 +55,19 @@ func TestSPAPrecompressed(t *testing.T) {
 		}
 	}
 }
+
+func TestSPAManifest(t *testing.T) {
+	srv := Server{State: &shared.State{Web: fstest.MapFS{
+		"index.html":           {Data: []byte("index")},
+		"manifest.webmanifest": {Data: []byte("{}")},
+	}}}
+	w := httptest.NewRecorder()
+	srv.Spa().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/manifest.webmanifest", nil))
+	h := w.Header()
+	if w.Code != http.StatusOK || w.Body.String() != "{}" {
+		t.Fatalf("manifest: %d %q", w.Code, w.Body.String())
+	}
+	if h.Get("Content-Type") != "application/manifest+json" || h.Get("Cache-Control") != "no-cache" {
+		t.Errorf("manifest headers: %v", h)
+	}
+}

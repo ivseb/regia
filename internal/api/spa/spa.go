@@ -41,6 +41,13 @@ func (s *Server) Spa() http.Handler {
 							}
 						}
 					}
+				} else {
+					// Manifesto e icone hanno un nome fisso: si ricontrollano, come index.html.
+					w.Header().Set("Cache-Control", "no-cache")
+					if path.Ext(p) == ".webmanifest" {
+						// Le immagini minime non conoscono questo tipo e con nosniff il browser lo scarterebbe.
+						w.Header().Set("Content-Type", "application/manifest+json")
+					}
 				}
 				files.ServeHTTP(w, r)
 				return

@@ -63,6 +63,7 @@ import { tr } from "./i18n/core";
 import type { Key } from "./i18n/core";
 import { startVisita, useVisita } from "./pages/guided/visita";
 import { useCriticalityLabels } from "./lib/criticality";
+import { setAppBadge } from "./lib/installApp";
 import { canSimulate, openSimulate, useSimulateOpen } from "./pages/admin/impersonate";
 
 // Palette dei comandi: si carica alla prima apertura (piano, passo 16).
@@ -1639,6 +1640,10 @@ function Bell({ enabled, todo = false }: { enabled: boolean; todo?: boolean }) {
   });
   const todoCount = useTodoCounter(enabled && todo);
   const n = todo ? (todoCount.data?.total ?? 0) : (count.data?.unread ?? 0);
+  const loaded = todo ? !!todoCount.data : !!count.data;
+  useEffect(() => {
+    if (loaded) setAppBadge(n);
+  }, [loaded, n]);
   const big = todo ? (todoCount.data?.more ?? false) || n >= 100 : n >= 100;
   const label = todo
     ? n

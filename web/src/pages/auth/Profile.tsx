@@ -8,6 +8,7 @@ import { ErrorNote, SectionTitle, ago, date, useSingleSubmission } from "../../c
 import { useT } from "../../i18n/react";
 import { Trans } from "../../i18n/Trans";
 import type { Key } from "../../i18n/core";
+import { InstallSection } from "./InstallSection";
 
 // Sezioni dell'aspetto (Appearance.tsx): caricate solo quando si apre il profilo.
 const AppearanceSection = lazy(() => import("./Appearance").then((m) => ({ default: m.AppearanceSection })));
@@ -171,6 +172,7 @@ export function Profile() {
                 <ThemeSwitch />
               </div>
             </section>
+            <InstallSection />
             {mfa}
             <details className="flex flex-col gap-6" data-testid="profilo-altre-impostazioni">
               <summary className="touch-44 cursor-pointer font-semibold md:min-h-0">{t("profile.more.title")}</summary>
@@ -194,6 +196,7 @@ export function Profile() {
               </Suspense>
             )}
             {notifications}
+            <InstallSection />
             {wiki}
             {mfa}
             <Suspense fallback={null}>

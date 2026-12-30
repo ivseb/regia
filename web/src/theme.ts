@@ -36,3 +36,16 @@ export function applyTheme(t: Theme) {
   if (t === "system") follow();
   else document.documentElement.dataset.theme = t;
 }
+
+/** La cornice della finestra, quando Regia è installata, prende lo sfondo del tema e del modo scelti. */
+export function followThemeColor() {
+  const html = document.documentElement;
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (!meta) return;
+  const paint = () => {
+    const background = getComputedStyle(html).getPropertyValue("--bg").trim();
+    if (background) meta.content = background;
+  };
+  new MutationObserver(paint).observe(html, { attributes: true, attributeFilter: ["data-theme", "data-skin"] });
+  paint();
+}

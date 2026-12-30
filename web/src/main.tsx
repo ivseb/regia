@@ -5,14 +5,17 @@ import type { Me } from "./api";
 import { oidcQuery } from "./api/authApi";
 import { ApiError } from "./http";
 import { ErrorNote } from "./components/ErrorNote";
-import { applyTheme, getTheme } from "./theme";
+import { applyTheme, followThemeColor, getTheme } from "./theme";
 import { applyAppearance, storedAppearance } from "./appearance";
 import { initLanguage, loadApplicationLanguage, tr } from "./i18n/core";
+import { setAppBadge, watchInstall } from "./lib/installApp";
 import { queryClient, sessionQuery } from "./session";
 import "./styles.css";
 
 applyTheme(getTheme());
 void applyAppearance(storedAppearance());
+followThemeColor();
+watchInstall();
 const language = initLanguage();
 const root = createRoot(document.getElementById("root")!);
 
@@ -53,6 +56,8 @@ async function start() {
       await language;
       return failed(error);
     }
+    // Uscita o sessione scaduta: sull'icona non resta il numero di chi era dentro.
+    setAppBadge(0);
     // Configurazione e codice viaggiano in parallelo. Il primo render ha già il modulo
     // corretto (solo SSO, misto o password), senza un fallback Suspense intermedio.
     const [{ Login, safeNext }] = await Promise.all([
