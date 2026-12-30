@@ -167,6 +167,12 @@ test("Discovery · il documento si legge, si corregge e diventa una richiesta @r
   await shot(page, "23-richiesta");
   await shot(page, "23-telefono", 375);
   expect(await axeSevere(page)).toEqual([]);
+  // Il codice qui non l'ha letto nessuno: la fonte dell'applicazione proposta non deve dire il contrario.
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto(page.url().split("?")[0] + "?tab=analysis");
+  const main = page.getByRole("main");
+  await expect(main).toContainText("Fonti: quanto emerso in Discovery");
+  await expect(main).not.toContainText("ricerca nel codice");
 });
 
 test("Discovery · il documento arricchisce una richiesta che c’era già, senza toccarne il testo @readability", async ({
