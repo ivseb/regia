@@ -87,6 +87,7 @@ DELETE /api/v1/kb/pages/{ref}/lock	knowledge	inTenant	tenant-actor
 DELETE /api/v1/kb/spaces/{key}/access/{id}	knowledge	inTenant	tenant-actor
 DELETE /api/v1/kb/threads/{id}/comments/{cid}	knowledge	inTenant	tenant-actor
 DELETE /api/v1/me/delegations/{did}	core	inTenant	account
+DELETE /api/v1/me/devices/{id}	core	personalTenant	account
 DELETE /api/v1/me/oauth-grants/{id}	core	personalTenant	account
 DELETE /api/v1/me/silenced/{id}	core	inTenant	account
 DELETE /api/v1/me/tokens/{id}	core	personalTenant	account
@@ -567,9 +568,11 @@ GET /api/v1/kb/spaces/{key}/search	knowledge	inTenant	tenant-actor
 GET /api/v1/kb/spaces/{key}/templates	knowledge	inTenant	tenant-actor
 GET /api/v1/me	core	authed	account
 GET /api/v1/me/account	core	authed	account
+GET /api/v1/me/alerts	core	inTenant	account
 GET /api/v1/me/config	core	inTenant	account
 GET /api/v1/me/delegations	core	inTenant	account
 GET /api/v1/me/delegations/check	core	inTenant	account
+GET /api/v1/me/devices	core	inTenant	account
 GET /api/v1/me/emergency-access	core	inTenant	account
 GET /api/v1/me/language	core	inTenant	account
 GET /api/v1/me/mfa	core	session	account
@@ -753,6 +756,7 @@ GET /api/v1/teams	core	inTenant	tenant-actor
 GET /api/v1/teams/archived	core	inTenant	tenant-actor
 GET /api/v1/teams/load	core	inTenant	tenant-actor
 GET /api/v1/tenant/appearance	core	inTenant	tenant-actor
+GET /api/v1/tenant/browser-notifications	core	adminOnly	tenant-admin
 GET /api/v1/tenant/cve-gaps	core	can(rbac.TenantAdmin)	tenant-admin
 GET /api/v1/tenant/cve-gaps/{id}	core	can(rbac.TenantAdmin)	tenant-admin
 GET /api/v1/tenant/cve-profile	core	can(rbac.TenantAdmin)	tenant-admin
@@ -1351,6 +1355,7 @@ POST /api/v1/kb/threads/{id}/comments	knowledge	inTenant	tenant-actor
 POST /api/v1/kb/threads/{id}/reopen	knowledge	inTenant	tenant-actor
 POST /api/v1/kb/threads/{id}/resolve	knowledge	inTenant	tenant-actor
 POST /api/v1/me/delegations	core	inTenant	account
+POST /api/v1/me/devices/{id}/test	core	personalTenant	account
 POST /api/v1/me/emergency-access	core	sessionTenant	account
 POST /api/v1/me/mfa/disable	core	personal	account
 POST /api/v1/me/mfa/enable	core	personal	account
@@ -1517,6 +1522,7 @@ POST /api/v1/suppliers/{id}/assignments	devsecops	inTenant	tenant-actor
 POST /api/v1/suppliers/{id}/members	devsecops	inTenant	tenant-actor
 POST /api/v1/teams	core	s.teamWriter	tenant-actor
 POST /api/v1/teams/{id}/archive	core	inTenant	tenant-actor
+POST /api/v1/tenant/browser-notifications/check	core	adminSession	tenant-admin
 POST /api/v1/tenant/cve-gaps/{id}	core	can(rbac.TenantAdmin)	tenant-admin
 POST /api/v1/testing/ai/proposals	testing	inTenant	tenant-actor
 POST /api/v1/testing/ai/proposals/decide	testing	inTenant	tenant-actor
@@ -1708,6 +1714,7 @@ PUT /api/v1/indicators/quality-settings	core	inTenant	tenant-actor
 PUT /api/v1/kb/drafts/{id}	knowledge	inTenant	tenant-actor
 PUT /api/v1/kb/pages/{ref}	knowledge	inTenant	tenant-actor
 PUT /api/v1/kb/pages/{ref}/control	knowledge	inTenant	tenant-actor
+PUT /api/v1/me/devices	core	personalTenant	account
 PUT /api/v1/me/language	core	inTenant	account
 PUT /api/v1/me/notification-prefs	core	inTenant	account
 PUT /api/v1/me/preferences	core	authed	account
@@ -1758,6 +1765,7 @@ PUT /api/v1/security-tests/config	devsecops	inTenant	tenant-actor
 PUT /api/v1/security-tests/{ref}	devsecops	inTenant	tenant-actor
 PUT /api/v1/security-tests/{ref}/checklist/{n}	devsecops	inTenant	tenant-actor
 PUT /api/v1/tenant/appearance	core	can(rbac.TenantAdmin)	tenant-admin
+PUT /api/v1/tenant/browser-notifications	core	adminSession	tenant-admin
 PUT /api/v1/tenant/cve-profile	core	can(rbac.TenantAdmin)	tenant-admin
 PUT /api/v1/tenant/guided-drafts	core	adminSession	tenant-admin
 PUT /api/v1/tenant/language	core	can(rbac.TenantAdmin)	tenant-admin

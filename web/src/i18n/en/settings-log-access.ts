@@ -39,6 +39,7 @@ export default {
   "settings.audit.action.tenant.platform_admin_join": "Instance administrator joined as administrator",
   "settings.audit.action.tenant.idp.update": "Identity provider changed",
   "settings.audit.action.tenant.appearance.update": "Organisation appearance changed",
+  "settings.audit.action.tenant.browser_notifications.update": "Alerts on devices when Regia is closed: choice changed",
   "settings.audit.action.tenant.language.update": "Organisation language changed",
   "settings.audit.action.tenant.group_navigation": "Group navigation updated",
   "settings.audit.action.tenant.cve_profile": "CVE profile updated",

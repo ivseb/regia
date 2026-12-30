@@ -58,6 +58,7 @@ Richieste di esempio in varie fasi dello stage-gate: `scripts/dev-demo-data.sh h
 - [Torna a questa versione](development/restore-version.md): versioni dei processi e di «Chi approva» riportate in bozza o in vigore, «Ripristina questi valori» dal registro con il «prima» dell'audit ([guida](restore-version.md)).
 - [Registro leggibile delle modifiche](development/config-log.md): etichette per tutte le azioni, aree, filtro per area, `config-audit` e «Ultime modifiche qui» ([guida](changelog.md)).
 - [Calendario aziendale](development/company-calendar.md): chiusure, patrono per sede, settimane diverse, calendari per paese o sede usati da capacità, fogli ore e scadenze ([guida](company-calendar.md)).
+- [Avvisi del browser](development/device-alerts.md): coda, invio cifrato, service worker, dispositivi ([guida](device-alerts.md)).
 - [Avvisi dell'organizzazione](development/org-notices.md): regole di notifica per processo (fase, creazione, approvazione aperta), obbligatorie in app ([guida](org-notices.md)).
 - [Riservatezza della richiesta](development/confidentiality.md): `elements.confidential_root_id`, `element_visibility`, `app.viewer` e `conf_viewer_ok`, filtro nel motore, nelle ricerche, nelle notifiche e nei moduli ([guida](confidentiality.md)).
 - [Percorso guidato e mappa dei processi](development/guided-path-map.md): il percorso è confluito in «Inizia da qui»; tappe di configurazione calcolate dai dati del tenant e mappa d'insieme di tipi, fasi, team, valutazioni e approvazioni.

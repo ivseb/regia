@@ -136,6 +136,7 @@ func New(o shared.Options) *Server {
 	}
 	// Persone e accessi, MFA e webhook (admin.go).
 	(&adminhttp.Server{State: s.State}).AdminInit(o)
+	(&collabhttp.Server{State: s.State}).PushInit(o)
 	// Knowledge: documento controllato, campo di query "revisione".
 	s.Knowledge = o.Knowledge
 	if s.Knowledge == nil && o.Engine != nil {

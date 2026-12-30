@@ -26,6 +26,8 @@ import { aiApi } from "./api/aiApi";
 import { applyTheme, getTheme, type Theme } from "./theme";
 import { ErrorNote } from "./components/ui";
 import { useLiveUpdates } from "./live";
+import { useBrowserAlerts } from "./useBrowserAlerts";
+import { signOut } from "./lib/signOut";
 import {
   createKinds,
   SHORTCUT,
@@ -209,6 +211,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
     staleTime: 60_000,
   });
   useLiveUpdates(me.active_tenant?.tenant_id);
+  useBrowserAlerts(me);
   // I nomi della criticità scelti dall'azienda, pronti prima che le pagine li mostrino.
   useCriticalityLabels(!!me.active_tenant);
   // Sotto i 768 px il menu è a scomparsa: si apre dalla barra in alto e si chiude cambiando pagina.
@@ -326,7 +329,7 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
     },
   });
   const logout = useMutation({
-    mutationFn: api.logout,
+    mutationFn: signOut,
     onSuccess: () => {
       qc.clear();
       window.location.assign("/");
@@ -1743,6 +1746,7 @@ function PortalShell({ me, children }: { me: Me; children: ReactNode }) {
   const navigate = useNavigate();
   const path = useRouterState({ select: (s) => s.location.pathname });
   useLiveUpdates(me.active_tenant?.tenant_id);
+  useBrowserAlerts(me);
   const allowed = PORTAL_PATHS.some((p) => path === p || path.startsWith(p + "/"));
   useEffect(() => {
     if (allowed) return;
@@ -1766,7 +1770,7 @@ function PortalShell({ me, children }: { me: Me; children: ReactNode }) {
     },
   });
   const logout = useMutation({
-    mutationFn: api.logout,
+    mutationFn: signOut,
     onSuccess: () => {
       qc.clear();
       window.location.assign("/");

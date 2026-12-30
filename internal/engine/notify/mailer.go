@@ -259,33 +259,42 @@ func (m *Mailer) compose(lang string, items []Item) (subject, body string) {
 
 // itemLink è il collegamento da mettere sotto una voce dell'email, o vuoto se non c'è un indirizzo di base o una pagina adatta.
 func (m *Mailer) itemLink(it Item) string {
+	path := itemPath(it)
+	if m.baseURL == "" || path == "" {
+		return ""
+	}
+	return m.baseURL + path
+}
+
+// itemPath è la pagina di Regia che apre una notifica, o vuoto se non ce n'è una adatta.
+func itemPath(it Item) string {
 	switch {
-	case m.baseURL != "" && it.Kind == KindVulnerability && SecurityLink(it.Payload) != "":
-		return m.baseURL + SecurityLink(it.Payload)
-	case m.baseURL != "" && it.Kind == KindVulnerability && it.ElementKey != "":
-		return m.baseURL + "/e/" + it.ElementKey + appTab(it.Payload)
-	case m.baseURL != "" && it.ElementKey != "":
-		return m.baseURL + "/requests?sel=" + it.ElementKey
-	case m.baseURL != "" && it.Kind == KindTimesheet:
+	case it.Kind == KindVulnerability && SecurityLink(it.Payload) != "":
+		return SecurityLink(it.Payload)
+	case it.Kind == KindVulnerability && it.ElementKey != "":
+		return "/e/" + it.ElementKey + appTab(it.Payload)
+	case it.ElementKey != "":
+		return "/requests?sel=" + it.ElementKey
+	case it.Kind == KindTimesheet:
 		mem, _ := it.Payload["member_id"].(string)
 		wk, _ := it.Payload["week"].(string)
-		return m.baseURL + TimesheetLink(mem, wk)
-	case m.baseURL != "" && it.Kind == KindApproval:
-		return m.baseURL + "/budget" // un trasferimento tra due aree: si decide lì
-	case m.baseURL != "" && it.Kind == KindBudget && it.Payload["event"] == AreaAssignedEvent:
-		return m.baseURL + "/budget"
-	case m.baseURL != "" && it.Kind == KindProgram:
-		return m.baseURL + "/portal/programs"
-	case m.baseURL != "" && it.Kind == KindAccess:
-		return m.baseURL + AccessLink(it.Payload)
-	case m.baseURL != "" && it.Kind == KindConfigChange:
-		return m.baseURL + ConfigChangeLink(it.Payload)
-	case m.baseURL != "" && it.Kind == KindDelegation:
-		return m.baseURL + DelegationLink()
-	case m.baseURL != "" && it.Kind == KindMeeting:
-		return m.baseURL + MeetingLink(it.Payload)
-	case m.baseURL != "" && it.Kind == KindExternalService:
-		return m.baseURL + ExternalServiceLink(it.Payload)
+		return TimesheetLink(mem, wk)
+	case it.Kind == KindApproval:
+		return "/budget" // un trasferimento tra due aree: si decide lì
+	case it.Kind == KindBudget && it.Payload["event"] == AreaAssignedEvent:
+		return "/budget"
+	case it.Kind == KindProgram:
+		return "/portal/programs"
+	case it.Kind == KindAccess:
+		return AccessLink(it.Payload)
+	case it.Kind == KindConfigChange:
+		return ConfigChangeLink(it.Payload)
+	case it.Kind == KindDelegation:
+		return DelegationLink()
+	case it.Kind == KindMeeting:
+		return MeetingLink(it.Payload)
+	case it.Kind == KindExternalService:
+		return ExternalServiceLink(it.Payload)
 	}
 	return ""
 }

@@ -41,6 +41,8 @@ export default {
   "settings.audit.action.tenant.platform_admin_join": "Superamministratore entrato d'ufficio come amministratore",
   "settings.audit.action.tenant.idp.update": "Provider di identità modificato",
   "settings.audit.action.tenant.appearance.update": "Aspetto dell'organizzazione modificato",
+  "settings.audit.action.tenant.browser_notifications.update":
+    "Avvisi sui dispositivi a Regia chiusa: scelta modificata",
   "settings.audit.action.tenant.language.update": "Lingua dell'organizzazione cambiata",
   "settings.audit.action.tenant.group_navigation": "Profilo di navigazione del gruppo aggiornato",
   "settings.audit.action.tenant.cve_profile": "Profilo CVE aggiornato",

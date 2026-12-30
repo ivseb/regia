@@ -42,13 +42,13 @@ where kind = 'approval' and read_at is null and payload->>'request_id' = sqlc.ar
 update notifications set read_at = now() where member_id = $1 and read_at is null;
 
 -- name: GetPrefs :one
-select muted_kinds, email_muted_kinds from notification_prefs where member_id = $1;
+select muted_kinds, email_muted_kinds, push_on_kinds, push_off_kinds from notification_prefs where member_id = $1;
 
 -- name: UpsertPrefs :exec
-insert into notification_prefs (tenant_id, member_id, muted_kinds, email_muted_kinds)
-values (app_tenant(), sqlc.arg(member_id), sqlc.arg(muted_kinds), sqlc.arg(email_muted_kinds))
-on conflict (tenant_id, member_id) do update set muted_kinds = excluded.muted_kinds,
-	email_muted_kinds = excluded.email_muted_kinds, updated_at = now();
+insert into notification_prefs (tenant_id, member_id, muted_kinds, email_muted_kinds, push_on_kinds, push_off_kinds)
+values (app_tenant(), sqlc.arg(member_id), sqlc.arg(muted_kinds), sqlc.arg(email_muted_kinds), sqlc.arg(push_on_kinds), sqlc.arg(push_off_kinds))
+on conflict (tenant_id, member_id) do update set muted_kinds = excluded.muted_kinds, email_muted_kinds = excluded.email_muted_kinds,
+	push_on_kinds = excluded.push_on_kinds, push_off_kinds = excluded.push_off_kinds, updated_at = now();
 
 -- name: SetWatch :exec
 insert into watchers (tenant_id, element_id, member_id, muted) values (app_tenant(), sqlc.arg(element_id), sqlc.arg(member_id), sqlc.arg(muted))

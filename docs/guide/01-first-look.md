@@ -89,7 +89,7 @@ Nel video compare anche Marta Ferri, lo sponsor, che in questo esempio decide su
 - Dove: il pulsante blu in alto a sinistra (scorciatoia: il tasto C). Il dialogo «Crea» chiede **Che cosa** (richiesta, story, task, bug…), **Titolo** e una descrizione facoltativa. Nel video non si crea nulla: **Annulla** o Esc chiudono.
 
 **Passo 16. «Attività» e la campanella.**
-- Dove: **Attività** nel menu Personale. Raccoglie gli avvisi che ti riguardano (menzioni, decisioni, cose da leggere); quelli che richiedono un'azione portano al link «È in Da fare». La campanella in alto conta ciò che c'è in «Da fare». Quali avvisi ricevere si sceglie con **Preferenze**, che apre il tuo profilo.
+- Dove: **Attività** nel menu Personale. Raccoglie gli avvisi che ti riguardano (menzioni, decisioni, cose da leggere); quelli che richiedono un'azione portano al link «È in Da fare». La campanella in alto conta ciò che c'è in «Da fare». Quali avvisi ricevere si sceglie con **Preferenze**, che apre il tuo profilo: lì puoi anche riceverli come avvisi del computer o del telefono ([come si fa](../device-alerts.md)).
 
 **Passo 17. «Come funziona Regia».**
 - Dove: il link nel riquadro di «Da fare» o il pulsante «Come funziona Regia» in fondo al menu. Parte una visita di 11 passi che racconta la storia di una richiesta usando una richiesta vera; **Esci** la chiude in ogni momento.
@@ -155,6 +155,7 @@ Tutto questo, e il resto, è riassunto nel [capitolo 11: Amministrazione](11-adm
 - [Come funziona Regia: come si collegano le cose](../how-it-works.md)
 - [Responsabili della configurazione](../config-owners.md)
 - [Avvisi dell'organizzazione](../org-notices.md)
+- [Avvisi sul computer e sul telefono](../device-alerts.md)
 - [Approvazioni](../approvals.md)
 
 ## Capitolo successivo

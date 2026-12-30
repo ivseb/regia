@@ -173,6 +173,21 @@ var TenantModules = struct {
 	UpdatedAt: Column{"updated_at", "timestamp with time zone", false},
 }
 
+// TenantPush descrive public.tenant_push.
+var TenantPush = struct {
+	TableName string
+	TenantID  Column
+	Enabled   Column
+	UpdatedBy Column
+	UpdatedAt Column
+}{
+	TableName: "tenant_push",
+	TenantID:  Column{"tenant_id", "uuid", false},
+	Enabled:   Column{"enabled", "boolean", false},
+	UpdatedBy: Column{"updated_by", "uuid", true},
+	UpdatedAt: Column{"updated_at", "timestamp with time zone", false},
+}
+
 // TenantRegulations descrive public.tenant_regulations.
 var TenantRegulations = struct {
 	TableName   string

@@ -21,10 +21,12 @@ import {
   type OrgRuleList,
 } from "../../api/orgNoticesApi";
 import { EntitySelect, OptionSelect } from "../../components/select";
+import { hasPerm } from "../../components/riskUi";
 import { ErrorNote, Loading, SectionTitle } from "../../components/ui";
 import { PageHeader, useMe } from "../../shell";
 import { managesAll } from "../configuration/ownersModel";
 import { LatestChanges } from "../../configHub/LatestChanges";
+import { DeviceAlertsSetting } from "./DeviceAlertsSetting";
 import { ConditionBuilder } from "../processEditor/ConditionBuilder";
 import { describeCondition } from "../processEditor/model";
 import { ConfirmButton, MutError } from "../../components/adminUi";
@@ -566,6 +568,7 @@ export function AvvisiOrganizzazione() {
           <p className="m-0 text-muted">{t("settings.avvisi.intro2")}</p>
         </div>
         <AlertRules />
+        {hasPerm(me.data?.active_tenant?.permissions ?? [], "tenant.admin") && <DeviceAlertsSetting />}
         {/* L'area intera a chi gestisce tutti i processi; a chi ne gestisce alcuni, quelli suoi. */}
         {canAll ? (
           <LatestChanges area="processes" azioni={NOTICE_ACTIONS} />

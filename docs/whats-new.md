@@ -2,6 +2,12 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 30 dicembre 2026 · Regia ti avvisa sul computer e sul telefono
+
+Dal **Profilo**, sezione **Notifiche**, premi **Attiva su questo dispositivo**: quando qualcosa ti aspetta compare un avviso del sistema, anche se stai facendo altro. In partenza arriva solo ciò che aspetta te; il resto lo scegli nella colonna **Sul dispositivo**. L'avviso dice che cosa ti aspetta, mai su quale richiesta, e se lo premi si apre il punto giusto. Quando esci da Regia si spengono.
+
+Con Regia aperta funzionano subito. Perché arrivino **anche a Regia chiusa** li accende chi amministra, in **Configurazione → Avvisi dell'organizzazione**, dove **Prova la rete** dice quali domini aprire. Leggi [Avvisi sul computer e sul telefono](device-alerts.md).
+
 ## 30 dicembre 2026 · Le notifiche si scelgono nel profilo, e Regia si installa
 
 Le preferenze delle notifiche non stanno più in fondo ad **Attività**: sono nel tuo **Profilo**, divise in tre gruppi. **Aspettano me**, **Riguardano il mio lavoro** e **Per conoscenza** si accendono o si spengono con un tocco; se vuoi, scegli ogni avviso uno per uno. Le scelte che avevi fatto restano. Un singolo elemento si silenzia ancora da Attività.

@@ -42,6 +42,7 @@ import (
 	"regia/internal/platform/config"
 	"regia/internal/platform/secretbox"
 	"regia/internal/platform/telemetry"
+	"regia/internal/platform/webpush"
 	"regia/internal/webui"
 )
 
@@ -89,6 +90,9 @@ func cmdServe(ctx context.Context, args []string) error {
 		return err
 	}
 	st.inviteMail = inviteMailSender(cfg)
+	if st.push, err = browserPush(cfg, st.box); err != nil {
+		return err
+	}
 	apiSrv, err := st.newAPI(ctx)
 	if err != nil {
 		return err
@@ -114,6 +118,7 @@ type serveState struct {
 	hooks      *webhooks.Service
 	conns      connectorSet
 	inviteMail notify.Sender
+	push       *webpush.Client
 }
 
 // moduleSet sono i servizi dei moduli registrati sul motore.
@@ -283,7 +288,7 @@ func (st *serveState) newAPI(ctx context.Context) (*api.Server, error) {
 		Reviews: mods.reviews, Requirements: mods.req,
 		Report:    mods.report,
 		Devsecops: mods.dso,
-		SecretBox: st.box, Webhooks: st.hooks, InviteMail: st.inviteMail, BaseURL: cfg.Collab.BaseURL,
+		SecretBox: st.box, Webhooks: st.hooks, InviteMail: st.inviteMail, BaseURL: cfg.Collab.BaseURL, Push: st.push,
 		Knowledge: mods.kb,
 		GitHub:    conns.gh, DevSecOpsIngestor: dsoIngestor, ConnectorAllowPrivate: cfg.Connectors.AllowPrivate,
 		GitLab:             conns.gl,
@@ -341,6 +346,7 @@ func (st *serveState) startPeriodicJobs(apiSrv *api.Server) {
 	jobs.withDB(intervals.Vulnerability, mods.dso.RunVulnerabilities)
 	// Il report della sicurezza per chi lo vuole ogni mese.
 	jobs.withDB(intervals.Vulnerability, mods.dso.RunMonthlyReports)
+	jobs.start(st.cfg.Collab.PushInterval, notify.NewPusher(st.rt.db, st.push, st.cfg.Collab.PushInterval, st.log).Run)
 	// Anche una replica solo HTTP accoda le notifiche per la replica che invia.
 	if st.inviteMail != nil {
 		cfg, log, rt, inviteMail := st.cfg, st.log, st.rt, st.inviteMail

@@ -6,18 +6,20 @@ import { lookup, tr } from "../../i18n/core";
 import { useT } from "../../i18n/react";
 import { moduleOn } from "../../modules";
 import { useMe } from "../../shell";
+import { DeviceAlerts, useDeviceAlerts } from "./DeviceAlerts";
 import {
   KIND_LABELS,
   NOTIFICATIONS_ID,
+  canChoose,
   groupState,
   groupedKinds,
   withChannel,
+  type Channel,
   type KindGroup,
   type KindLabel,
 } from "./notificationKinds";
 
 type Pref = NotificationPrefs["kinds"][number];
-type Channel = "in_app" | "email";
 
 /** Nome e spiegazione di un tipo di avviso; i tipi senza voce in KIND_LABELS (audit) dal catalogo. */
 function kindText(kind: string, part: "label" | "hint"): string {
@@ -62,12 +64,14 @@ function GroupRows({
   kinds,
   text,
   emailAvailable,
+  devices,
   onSet,
 }: {
   group: KindGroup;
   text: string;
   kinds: Pref[];
   emailAvailable: boolean;
+  devices: boolean;
   onSet: (kinds: Pref[], channel: Channel, value: boolean) => void;
 }) {
   const t = useT();
@@ -86,6 +90,16 @@ function GroupRows({
           />
         )}
       </td>
+      {devices && (
+        <td className="text-center align-top py-2.5">
+          <Check
+            label={t("profile.notify.ariaDevice", { label })}
+            state={groupState(targets, "push")}
+            disabled={!canChoose(targets, "push")}
+            onChange={(v) => onSet(targets, "push", v)}
+          />
+        </td>
+      )}
       {emailAvailable && (
         <td className="text-center align-top py-2.5">
           <Check
@@ -139,6 +153,7 @@ export function NotificationPreferences() {
   const t = useT();
   const qc = useQueryClient();
   const me = useMe().data;
+  const alerts = useDeviceAlerts();
   const section = useRef<HTMLElement>(null);
   const prefs = useQuery({ queryKey: ["notification-prefs"], queryFn: collab.prefs });
   const save = useMutation({
@@ -154,6 +169,8 @@ export function NotificationPreferences() {
   const all = save.isPending && save.variables ? save.variables : prefs.data.kinds;
   const portal = me?.active_tenant?.member_type === "requester";
   const email = prefs.data.email_available;
+  // Senza un dispositivo che li riceve la colonna sarebbe una scelta senza effetto.
+  const devices = alerts.state === "on" || alerts.list.length > 0;
   return (
     <section
       ref={section}
@@ -166,6 +183,7 @@ export function NotificationPreferences() {
         {t(portal ? "profile.notify.portal.text" : "profile.notify.text")}
         {!email && ` ${t("profile.notify.noEmail")}`}
       </p>
+      <DeviceAlerts alerts={alerts} />
       <table className="w-full border-collapse">
         <thead>
           <tr className="label h-8 text-left">
@@ -175,6 +193,11 @@ export function NotificationPreferences() {
             <th scope="col" className="w-20 border-b border-rule text-center">
               {t("profile.notify.inApp")}
             </th>
+            {devices && (
+              <th scope="col" className="w-20 border-b border-rule text-center">
+                {t("profile.notify.device")}
+              </th>
+            )}
             {email && (
               <th scope="col" className="w-16 border-b border-rule text-center">
                 {t("profile.notify.email")}
@@ -191,6 +214,7 @@ export function NotificationPreferences() {
               portal && g.group !== "work" ? `profile.notify.portal.${g.group}` : `profile.notify.${g.group}.text`,
             )}
             emailAvailable={email}
+            devices={devices}
             onSet={(kinds, channel, value) => save.mutate(withChannel(all, kinds, channel, value))}
           />
         ))}

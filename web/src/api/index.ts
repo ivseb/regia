@@ -859,7 +859,14 @@ export type Notification = {
   created_at: string;
 };
 export type NotificationPrefs = {
-  kinds: { kind: NotificationKind; in_app: boolean; email: boolean; mandatory?: boolean }[];
+  kinds: {
+    kind: NotificationKind;
+    in_app: boolean;
+    email: boolean;
+    push: boolean;
+    group: "waiting" | "work" | "info";
+    mandatory?: boolean;
+  }[];
   email_available: boolean;
 };
 

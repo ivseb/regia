@@ -109,22 +109,35 @@ func MarkAllRead(ctx context.Context, tx pgx.Tx, memberID string) (int64, error)
 	return notifysql.New(tx).MarkAllRead(ctx, memberID)
 }
 
-// Prefs sono le preferenze di una persona: per ogni tipo, in app e per email.
+// Prefs sono le preferenze di una persona: per ogni tipo, in app, per email e con gli avvisi del browser.
 type Prefs struct {
 	Kinds          []KindPref `json:"kinds"`
 	EmailAvailable bool       `json:"email_available"` // il server ha un SMTP configurato
 }
 
-// KindPref è la scelta di una persona per un tipo di notifica: in app e per email. Se Mandatory, in app arriva sempre perché lo decide l'organizzazione e si sceglie solo l'email.
+// KindPref è la scelta di una persona per un tipo di notifica: in app, per email e sui suoi dispositivi. Se Mandatory, in app arriva sempre perché lo decide l'organizzazione e si sceglie solo l'email.
 type KindPref struct {
 	Kind  string `json:"kind"`
 	InApp bool   `json:"in_app"`
 	Email bool   `json:"email"`
 	// Mandatory: in app arriva sempre, lo decide l'organizzazione (KindOrg); si sceglie solo l'email.
 	Mandatory bool `json:"mandatory,omitempty"`
+	// Push: l'avviso compare anche fuori da Regia, sui dispositivi dove la persona l'ha attivato. Se nella richiesta manca,
+	// la scelta resta quella che era.
+	Push *bool `json:"push"`
+	// Group: waiting, work o info (groups.go). Lo dice il server, che da qui decide che cosa nasce acceso.
+	Group string `json:"group"`
 }
 
-// GetPrefs restituisce le preferenze (di default tutto attivo).
+// pushOn dice se un tipo arriva sui dispositivi: in partenza solo ciò che aspetta una risposta.
+func pushOn(stored notifysql.GetPrefsRow, kind string) bool {
+	if GroupOf(kind) == GroupWaiting {
+		return !contains(stored.PushOffKinds, kind)
+	}
+	return contains(stored.PushOnKinds, kind)
+}
+
+// GetPrefs restituisce le preferenze: di default tutto attivo in app e per email, e sui dispositivi ciò che aspetta la persona.
 func GetPrefs(ctx context.Context, tx pgx.Tx, memberID string) (Prefs, error) {
 	stored, err := notifysql.New(tx).GetPrefs(ctx, memberID)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
@@ -132,14 +145,20 @@ func GetPrefs(ctx context.Context, tx pgx.Tx, memberID string) (Prefs, error) {
 	}
 	out := Prefs{EmailAvailable: EmailEnabled()}
 	for _, k := range Kinds {
-		out.Kinds = append(out.Kinds, KindPref{Kind: k, InApp: k == KindOrg || !contains(stored.MutedKinds, k), Email: !contains(stored.EmailMutedKinds, k), Mandatory: k == KindOrg})
+		push := pushOn(stored, k)
+		out.Kinds = append(out.Kinds, KindPref{Kind: k, InApp: k == KindOrg || !contains(stored.MutedKinds, k), Email: !contains(stored.EmailMutedKinds, k),
+			Mandatory: k == KindOrg, Push: &push, Group: GroupOf(k)})
 	}
 	return out, nil
 }
 
-// SetPrefs salva le preferenze; i tipi non indicati restano attivi.
+// SetPrefs salva le preferenze; i tipi non indicati tornano alla scelta di partenza.
 func SetPrefs(ctx context.Context, tx pgx.Tx, memberID string, kinds []KindPref) error {
-	muted, emailMuted := []string{}, []string{}
+	stored, err := notifysql.New(tx).GetPrefs(ctx, memberID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+	muted, emailMuted, on, off := []string{}, []string{}, []string{}, []string{}
 	for _, k := range kinds {
 		if !ValidKind(k.Kind) {
 			return fmt.Errorf("%w: %q", ErrUnknownKind, k.Kind)
@@ -151,8 +170,18 @@ func SetPrefs(ctx context.Context, tx pgx.Tx, memberID string, kinds []KindPref)
 		if !k.Email {
 			emailMuted = append(emailMuted, k.Kind)
 		}
+		push := pushOn(stored, k.Kind)
+		if k.Push != nil {
+			push = *k.Push
+		}
+		switch waiting := GroupOf(k.Kind) == GroupWaiting; {
+		case push && !waiting:
+			on = append(on, k.Kind)
+		case !push && waiting:
+			off = append(off, k.Kind)
+		}
 	}
-	return notifysql.New(tx).UpsertPrefs(ctx, notifysql.UpsertPrefsParams{MemberID: memberID, MutedKinds: muted, EmailMutedKinds: emailMuted})
+	return notifysql.New(tx).UpsertPrefs(ctx, notifysql.UpsertPrefsParams{MemberID: memberID, MutedKinds: muted, EmailMutedKinds: emailMuted, PushOnKinds: on, PushOffKinds: off})
 }
 
 // ErrUnknownKind: tipo di evento inesistente nelle preferenze.

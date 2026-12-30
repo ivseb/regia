@@ -45,18 +45,25 @@ func (q *Queries) DeleteSilence(ctx context.Context, arg DeleteSilenceParams) er
 }
 
 const getPrefs = `-- name: GetPrefs :one
-select muted_kinds, email_muted_kinds from notification_prefs where member_id = $1
+select muted_kinds, email_muted_kinds, push_on_kinds, push_off_kinds from notification_prefs where member_id = $1
 `
 
 type GetPrefsRow struct {
 	MutedKinds      []string
 	EmailMutedKinds []string
+	PushOnKinds     []string
+	PushOffKinds    []string
 }
 
 func (q *Queries) GetPrefs(ctx context.Context, memberID string) (GetPrefsRow, error) {
 	row := q.db.QueryRow(ctx, getPrefs, memberID)
 	var i GetPrefsRow
-	err := row.Scan(&i.MutedKinds, &i.EmailMutedKinds)
+	err := row.Scan(
+		&i.MutedKinds,
+		&i.EmailMutedKinds,
+		&i.PushOnKinds,
+		&i.PushOffKinds,
+	)
 	return i, err
 }
 
@@ -258,20 +265,28 @@ func (q *Queries) SetWatch(ctx context.Context, arg SetWatchParams) error {
 }
 
 const upsertPrefs = `-- name: UpsertPrefs :exec
-insert into notification_prefs (tenant_id, member_id, muted_kinds, email_muted_kinds)
-values (app_tenant(), $1, $2, $3)
-on conflict (tenant_id, member_id) do update set muted_kinds = excluded.muted_kinds,
-	email_muted_kinds = excluded.email_muted_kinds, updated_at = now()
+insert into notification_prefs (tenant_id, member_id, muted_kinds, email_muted_kinds, push_on_kinds, push_off_kinds)
+values (app_tenant(), $1, $2, $3, $4, $5)
+on conflict (tenant_id, member_id) do update set muted_kinds = excluded.muted_kinds, email_muted_kinds = excluded.email_muted_kinds,
+	push_on_kinds = excluded.push_on_kinds, push_off_kinds = excluded.push_off_kinds, updated_at = now()
 `
 
 type UpsertPrefsParams struct {
 	MemberID        string
 	MutedKinds      []string
 	EmailMutedKinds []string
+	PushOnKinds     []string
+	PushOffKinds    []string
 }
 
 func (q *Queries) UpsertPrefs(ctx context.Context, arg UpsertPrefsParams) error {
-	_, err := q.db.Exec(ctx, upsertPrefs, arg.MemberID, arg.MutedKinds, arg.EmailMutedKinds)
+	_, err := q.db.Exec(ctx, upsertPrefs,
+		arg.MemberID,
+		arg.MutedKinds,
+		arg.EmailMutedKinds,
+		arg.PushOnKinds,
+		arg.PushOffKinds,
+	)
 	return err
 }
 

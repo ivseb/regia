@@ -89,7 +89,7 @@ Marta Ferri, the sponsor, also appears: she decides on this request, and shows t
 - Where: the blue button at the top left (shortcut: the C key). The «Create» dialog asks **What** (request, story, task, bug…), **Title** and an optional description. Nothing is created in the video: **Cancel** or Esc closes it.
 
 **Step 16. Activity and the bell.**
-- Where: **Activity** in the Personal menu. It collects the notices that concern you (mentions, decisions, things to read); those that need action carry an «It's in To do» link. The bell at the top counts what is in To do. **Preferences** opens your profile, where you choose which notices to receive.
+- Where: **Activity** in the Personal menu. It collects the notices that concern you (mentions, decisions, things to read); those that need action carry an «It's in To do» link. The bell at the top counts what is in To do. **Preferences** opens your profile, where you choose which notices to receive; there you can also get them as computer or phone alerts ([how to](../../device-alerts.md), in Italian).
 
 **Step 17. «How Regia works».**
 - Where: the link in the To do box, or the «How Regia works» button at the bottom of the menu. An 11-step tour tells the story of a request using a real one; **Exit** closes it at any time.
@@ -155,6 +155,7 @@ All of this, and more, is summarised in [chapter 11: Administration](11-administ
 - [How things connect](../../how-it-works.md) (in Italian)
 - [Configuration owners](../../config-owners.md) (in Italian)
 - [Organisation notices](../../org-notices.md) (in Italian)
+- [Alerts on your computer and phone](../../device-alerts.md) (in Italian)
 - [Approvals](../../approvals.md) (in Italian)
 
 ## Next chapter

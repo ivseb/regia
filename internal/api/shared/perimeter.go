@@ -24,6 +24,8 @@ var supplierExact = map[string][]string{
 	"/api/v1/me/language":                             {http.MethodGet, http.MethodPut},
 	"/api/v1/me/preferences":                          {http.MethodGet, http.MethodPut},
 	"/api/v1/me/notification-prefs":                   {http.MethodGet, http.MethodPut},
+	"/api/v1/me/devices":                              {http.MethodGet, http.MethodPut},
+	"/api/v1/me/alerts":                               {http.MethodGet},
 	"/api/v1/notifications":                           {http.MethodGet},
 	"/api/v1/notifications/count":                     {http.MethodGet},
 	"/api/v1/notifications/read-all":                  {http.MethodPost},
@@ -55,6 +57,8 @@ func supplierAllowed(method, path string) bool {
 		return true // accesso, uscita, secondo fattore, inviti, recupero della password
 	case strings.HasPrefix(path, "/api/v1/me/mfa"):
 		return true // il secondo fattore è obbligatorio per i fornitori
+	case (method == http.MethodDelete || method == http.MethodPost) && strings.HasPrefix(path, "/api/v1/me/devices/"):
+		return true // i propri dispositivi: ogni rotta li cerca fra quelli di chi chiama
 	case method == http.MethodPost && strings.HasPrefix(path, "/api/v1/notifications/") && strings.HasSuffix(path, "/read"):
 		return strings.Count(path, "/") == 5 // /api/v1/notifications/{id}/read
 	case method == http.MethodGet && strings.HasPrefix(path, "/api/v1/supplier-portal/vulnerabilities/"):

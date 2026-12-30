@@ -56,6 +56,7 @@ import (
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 	"regia/internal/platform/secretbox"
+	"regia/internal/platform/webpush"
 )
 
 // SessionCookie fissa il nome condiviso per creare, leggere e cancellare il cookie della sessione web.
@@ -88,6 +89,7 @@ type State struct {
 	Dev               bool
 	SessionTTL        time.Duration
 	Collab            *collab.Service // commenti, allegati, osservatori (collaboration.go)
+	Push              *webpush.Client // avvisi del browser (devices.go)
 	// Accesso unico (nil = disattivato) e chiave che firma il cookie del flusso OIDC.
 	OIDC     *auth.OIDC
 	StateKey []byte
@@ -205,6 +207,8 @@ type Options struct {
 	WebhookAllowPrivate bool
 	InviteMail          notify.Sender
 	BaseURL             string
+	// Push consegna gli avvisi ai browser; nil = un client creato qui, senza proxy.
+	Push *webpush.Client
 	// DevSecOps, connettore GitHub (devsecops_github.go). GitHub nil = servizio creato qui,
 	// senza job periodico; DevSecOpsIngestor salva gli oggetti del contratto (nil = non si
 	// salvano, l'interfaccia lo dice); ConnectorAllowPrivate è il consenso dell'operatore

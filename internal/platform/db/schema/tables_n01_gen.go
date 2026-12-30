@@ -10,6 +10,8 @@ var NotificationPrefs = struct {
 	MutedKinds      Column
 	EmailMutedKinds Column
 	UpdatedAt       Column
+	PushOnKinds     Column
+	PushOffKinds    Column
 }{
 	TableName:       "notification_prefs",
 	TenantID:        Column{"tenant_id", "uuid", false},
@@ -17,6 +19,8 @@ var NotificationPrefs = struct {
 	MutedKinds:      Column{"muted_kinds", "text[]", false},
 	EmailMutedKinds: Column{"email_muted_kinds", "text[]", false},
 	UpdatedAt:       Column{"updated_at", "timestamp with time zone", false},
+	PushOnKinds:     Column{"push_on_kinds", "text[]", false},
+	PushOffKinds:    Column{"push_off_kinds", "text[]", false},
 }
 
 // NotificationRules descrive public.notification_rules.

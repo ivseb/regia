@@ -267,7 +267,7 @@ func TestProvidersScope(t *testing.T) {
 		switch {
 		case strings.HasPrefix(path, "/api/v1/auth/"), strings.HasPrefix(path, "/api/v1/me/mfa"), strings.HasPrefix(path, "/api/v1/supplier-portal"):
 			return true
-		case strings.HasPrefix(path, "/api/v1/notifications"):
+		case strings.HasPrefix(path, "/api/v1/notifications"), strings.HasPrefix(path, "/api/v1/me/devices"), path == "/api/v1/me/alerts":
 			return true
 		}
 		return slices.Contains([]string{"GET /api/v1/health", "GET /api/v1/me", "GET /api/v1/me/account", "POST /api/v1/me/tenant",

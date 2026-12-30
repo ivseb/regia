@@ -88,6 +88,7 @@ Non impostare sia il valore sia la variante `_FILE` nella stessa fonte. La varia
 | Variabile | Predefinito | Obbligatoria | Segreto | Uso |
 |---|---|---|---|---|
 | `REGIA_MAIL_INTERVAL` | `3m` | no | no | Finestra di raggruppamento delle notifiche email, almeno 10s. Zero disattiva l’invio periodico. |
+| `REGIA_PUSH_INTERVAL` | `5s` | no | no | Consegna degli avvisi ai browser delle persone, dove l’organizzazione l’ha accesa. Zero disattiva il lavoro. |
 | `REGIA_WORKERS` | `true` | no | no | Avvia i lavori periodici di questa replica. Con off non ne avvia nessuno. |
 | `REGIA_WEBHOOK_INTERVAL` | `5s` | no | no | Consegna dei webhook. Zero disattiva il lavoro. |
 | `REGIA_GITHUB_INTERVAL` | `1m` | no | no | Sincronizzazione GitHub. Zero disattiva il lavoro. |
@@ -140,7 +141,7 @@ Non impostare sia il valore sia la variante `_FILE` nella stessa fonte. La varia
 | Variabile | Predefinito | Obbligatoria | Segreto | Uso |
 |---|---|---|---|---|
 | `REGIA_CONNECTOR_ALLOW_PRIVATE` | `false` | no | no | Consente di abilitare la rete interna sulle singole integrazioni DevSecOps. |
-| `REGIA_CONNECTOR_PROXY` | `—` | no | sì, `REGIA_CONNECTOR_PROXY_FILE` | Proxy HTTP o HTTPS in uscita, eventualmente con credenziali. |
+| `REGIA_CONNECTOR_PROXY` | `—` | no | sì, `REGIA_CONNECTOR_PROXY_FILE` | Proxy HTTP o HTTPS in uscita, eventualmente con credenziali. Vale anche per gli avvisi del browser. |
 | `REGIA_WEBHOOK_ALLOW_PRIVATE` | `false` | no | no | Consente ai webhook di raggiungere reti interne e indirizzi HTTP. Implicito in sviluppo. |
 | `REGIA_EXPLOITED_LIST_URL` | `https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json` | no | no | Elenco pubblico dei problemi usati in attacchi (catalogo KEV della CISA), o una sua copia nella rete aziendale. |
 | `REGIA_EXPLOIT_SCORES_URL` | `https://epss.empiricalsecurity.com/epss_scores-current.csv.gz` | no | no | Elenco pubblico delle probabilità di attacco (EPSS, CSV compresso), o una sua copia nella rete aziendale. |

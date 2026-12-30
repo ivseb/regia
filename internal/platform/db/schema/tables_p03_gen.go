@@ -91,3 +91,30 @@ var PublicLists = struct {
 	Entries:   Column{"entries", "integer", false},
 	Problem:   Column{"problem", "text", false},
 }
+
+// PushDevices descrive public.push_devices.
+var PushDevices = struct {
+	TableName  string
+	TenantID   Column
+	ID         Column
+	MemberID   Column
+	Endpoint   Column
+	P256dh     Column
+	Auth       Column
+	Label      Column
+	CreatedAt  Column
+	LastSentAt Column
+	LastError  Column
+}{
+	TableName:  "push_devices",
+	TenantID:   Column{"tenant_id", "uuid", false},
+	ID:         Column{"id", "uuid", false},
+	MemberID:   Column{"member_id", "uuid", false},
+	Endpoint:   Column{"endpoint", "text", false},
+	P256dh:     Column{"p256dh", "bytea", false},
+	Auth:       Column{"auth", "bytea", false},
+	Label:      Column{"label", "text", false},
+	CreatedAt:  Column{"created_at", "timestamp with time zone", false},
+	LastSentAt: Column{"last_sent_at", "timestamp with time zone", true},
+	LastError:  Column{"last_error", "text", true},
+}

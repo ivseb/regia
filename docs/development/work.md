@@ -26,7 +26,8 @@
   - elenco: `GET /api/v1/notifications?unread=true&limit=50&cursor=…`;
   - non lette: `GET /api/v1/notifications/count`;
   - lettura: `POST /api/v1/notifications/{id}/read` e `POST /api/v1/notifications/read-all`;
-  - preferenze: `GET/PUT /api/v1/me/notification-prefs`, con `{"kinds": [{"kind": "comment", "in_app": true, "email": false}]}`.
+  - preferenze: `GET/PUT /api/v1/me/notification-prefs`, con `{"kinds": [{"kind": "comment", "in_app": true, "email": false, "push": false}]}`;
+  - avvisi del browser: [Avvisi del browser](device-alerts.md).
 - **Tipi di notifica:** `mention`, `comment`, `role`, `phase`, `approval`, `referent`.
 - **Permessi:** `comment.write` per commentare (ora anche nel ruolo del richiedente); `comment.write` o `element.write` per allegare; leggere l'elemento basta per leggere commenti e allegati.
 - **File:** in `<data>/files`, per sha256 e con deduplica. Vanno inclusi nel backup insieme al database.

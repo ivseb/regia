@@ -58,44 +58,6 @@ const PORTAL_KINDS: string[] = ["mention", "comment", "phase", "report", "org"];
 export const KIND_GROUPS = ["waiting", "work", "info"] as const;
 export type KindGroup = (typeof KIND_GROUPS)[number];
 
-/**
- * Che cosa vuole l'avviso da chi lo riceve. Un tipo che porta sia richieste sia esiti sta fra quelli che
- * aspettano una risposta: spegnendolo si perderebbero anche le richieste.
- */
-const GROUP_OF: Record<NotificationKind | "audit", KindGroup> = {
-  approval: "waiting",
-  mention: "waiting",
-  review: "waiting",
-  sla: "waiting",
-  referent: "waiting",
-  requirement: "waiting",
-  document: "waiting",
-  report: "waiting",
-  project: "waiting",
-  timesheet: "waiting",
-  risk: "waiting",
-  vulnerability: "waiting",
-  external_service: "waiting",
-  access: "waiting",
-  config_change: "waiting",
-  audit: "waiting",
-  role: "work",
-  program: "work",
-  meeting: "work",
-  budget: "work",
-  delegation: "work",
-  correction: "work",
-  by_admin: "work",
-  comment: "info",
-  phase: "info",
-  org: "info",
-  automation: "info",
-  ai: "info",
-};
-
-/** Un tipo che il server aggiunge prima dell'interfaccia resta visibile, fra quelli del proprio lavoro. */
-export const groupOf = (kind: string): KindGroup => GROUP_OF[kind as NotificationKind] ?? "work";
-
 /** I tipi che esistono solo con il loro modulo: a modulo spento non arrivano e non si mostrano. */
 const MODULE_OF: Partial<Record<NotificationKind | "audit", ModuleKey>> = {
   timesheet: "timesheet",
@@ -107,8 +69,15 @@ const MODULE_OF: Partial<Record<NotificationKind | "audit", ModuleKey>> = {
   program: "projects",
 };
 
-type Channel = "in_app" | "email";
-type Pref = { kind: string; in_app: boolean; email: boolean; mandatory?: boolean };
+export type Channel = "in_app" | "email" | "push";
+type Pref = {
+  kind: string;
+  in_app: boolean;
+  email: boolean;
+  push: boolean;
+  group: KindGroup;
+  mandatory?: boolean;
+};
 
 /** I tipi da mostrare, divisi per gruppo; i gruppi senza tipi non ci sono. */
 export function groupedKinds<P extends Pref>(kinds: P[], on: (module: ModuleKey) => boolean, portal: boolean) {
@@ -116,12 +85,17 @@ export function groupedKinds<P extends Pref>(kinds: P[], on: (module: ModuleKey)
     const module = MODULE_OF[k.kind as NotificationKind];
     return (!module || on(module)) && (!portal || PORTAL_KINDS.includes(k.kind));
   });
-  return KIND_GROUPS.map((group) => ({ group, kinds: shown.filter((k) => groupOf(k.kind) === group) })).filter(
+  return KIND_GROUPS.map((group) => ({ group, kinds: shown.filter((k) => k.group === group) })).filter(
     (g) => g.kinds.length > 0,
   );
 }
 
-const editable = (k: Pref, channel: Channel) => channel === "email" || !k.mandatory;
+/** Sul dispositivo arriva solo ciò che c'è anche in Regia: un avviso spento lì non nasce. */
+const editable = (k: Pref, channel: Channel) =>
+  channel === "email" || (channel === "push" ? k.in_app || !!k.mandatory : !k.mandatory);
+
+/** Se in un gruppo c'è almeno una scelta da fare per quel canale. */
+export const canChoose = (kinds: Pref[], channel: Channel) => kinds.some((k) => editable(k, channel));
 
 /** Lo stato della casella di un gruppo; «none» anche quando non c'è niente da scegliere. */
 export function groupState(kinds: Pref[], channel: Channel): "all" | "some" | "none" {

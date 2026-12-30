@@ -11,5 +11,6 @@ type Collab struct {
 	SMTPPassword string        `env:"REGIA_SMTP_PASSWORD" area:"Posta" secret:"true" desc:"Password SMTP, trasmessa solo su connessione cifrata."`
 	SMTPFrom     string        `env:"REGIA_SMTP_FROM" area:"Posta" required:"con SMTP" desc:"Mittente delle notifiche e degli inviti."`
 	MailInterval time.Duration `env:"REGIA_MAIL_INTERVAL" area:"Lavori periodici" default:"3m" desc:"Finestra di raggruppamento delle notifiche email, almeno 10s. Zero disattiva l’invio periodico."`
+	PushInterval time.Duration `env:"REGIA_PUSH_INTERVAL" area:"Lavori periodici" default:"5s" desc:"Consegna degli avvisi ai browser delle persone, dove l’organizzazione l’ha accesa. Zero disattiva il lavoro."`
 	BaseURL      string        `env:"REGIA_BASE_URL" area:"Avvio" desc:"URL pubblico per i collegamenti nelle email e nei webhook."`
 }

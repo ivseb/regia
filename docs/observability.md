@@ -13,7 +13,7 @@ Impostare `REGIA_METRICS_ADDR=127.0.0.1:9150` e interrogare `http://127.0.0.1:91
 | `regia_job_runs_total`, `regia_job_errors_total`, `regia_job_items_total`, `regia_job_duration_seconds` | Per lavoro periodico, giri conclusi, giri falliti, elementi trattati e istogramma delle durate. Il conteggio segue ciò che produce il lavoro, per esempio messaggi, promemoria o punti calcolati. |
 | `regia_queue_pending` | Eventi di posta ancora aperti e consegne webhook pendenti, inclusi gli eventi da trasformare in consegne. Sono compresi i tentativi in corso o rinviati. Su più processi lo stesso dato del database compare su ciascuno. |
 | `regia_queue_scrape_success` | Se il database non risponde entro un secondo vale 0 e le misure degli eventi pendenti vengono omesse. |
-| `regia_queue_in_flight`, `regia_queue_attempts_total`, `regia_queue_errors_total` | Invii in corso, tentativi e errori nel processo per posta e webhook. Più eventi di posta possono essere riuniti in un unico messaggio. |
+| `regia_queue_in_flight`, `regia_queue_attempts_total`, `regia_queue_errors_total` | Invii in corso, tentativi e errori nel processo per posta (`email`), avvisi del browser (`push`) e webhook. Più eventi di posta possono essere riuniti in un unico messaggio. |
 | `go_goroutines`, `go_memstats_alloc_bytes`, `go_gc_duration_seconds` | Goroutine, memoria allocata e pause del garbage collector. |
 
 Esempio di interrogazione della latenza al 95° percentile negli ultimi cinque minuti

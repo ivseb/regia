@@ -9,7 +9,7 @@
 import { Suspense, lazy, useEffect, useId, useState, type ReactNode } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, collab, type Me, type Notification } from "../../api";
+import { collab, type Me, type Notification } from "../../api";
 import { providersApi, type PortalAction, type PortalApp } from "../../api/suppliersApi";
 import { actionsFor, tempoRimasto } from "./suppliersModel";
 import type { BulkResult, Item } from "../../api/vulnApi";
@@ -17,6 +17,7 @@ import { Logo, SourceLink } from "../../components/brand";
 import { ThemeSwitch, useMe } from "../../shell";
 import { ErrorNote, Loading, SectionTitle } from "../../components/ui";
 import { useT } from "../../i18n/react";
+import { signOut } from "../../lib/signOut";
 import { fmtDate, fmtDateTime } from "../../i18n/format";
 import type { Key } from "../../i18n/core";
 import { Describe } from "../todo/Notifications";
@@ -68,7 +69,7 @@ export function SupplierShell({ me, children }: { me: Me; children: ReactNode })
     refetchInterval: REFRESH,
   });
   const logout = useMutation({
-    mutationFn: api.logout,
+    mutationFn: signOut,
     onSuccess: () => {
       qc.clear();
       window.location.assign("/");

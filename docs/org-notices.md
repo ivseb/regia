@@ -69,6 +69,10 @@ Chi ha silenziato tutto riceve comunque questi avvisi in app. Per questo usa le 
 
 Ogni creazione, modifica e cancellazione resta nel registro, con i valori di prima e di dopo.
 
+## Sul computer e sul telefono
+
+Nella stessa pagina, in **Avvisi sui dispositivi**, chi amministra decide se gli avvisi arrivano anche a Regia chiusa e prova la rete. Leggi [Avvisi sul computer e sul telefono](device-alerts.md).
+
 ## Cosa non fa
 
 - Non cambia il testo delle email: resta quello di sempre.

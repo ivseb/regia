@@ -1,8 +1,21 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { groupOf, groupState, groupedKinds, withChannel } from "../src/pages/auth/notificationKinds.ts";
+import { canChoose, groupState, groupedKinds, withChannel } from "../src/pages/auth/notificationKinds.ts";
 
-const pref = (kind: string, in_app = true, email = true, mandatory = false) => ({ kind, in_app, email, mandatory });
+const GROUPS: Record<string, "waiting" | "work" | "info"> = {
+  role: "work",
+  comment: "info",
+  phase: "info",
+  org: "info",
+};
+const pref = (kind: string, in_app = true, email = true, mandatory = false) => ({
+  kind,
+  in_app,
+  email,
+  mandatory,
+  push: true,
+  group: GROUPS[kind] ?? ("waiting" as const),
+});
 
 test("the kinds of a disabled module are hidden and keep their choice", () => {
   const all = [pref("approval"), pref("timesheet", false), pref("comment")];
@@ -38,6 +51,13 @@ test("a mandatory kind never changes in the app, but its email does", () => {
   assert.equal(withChannel(all, all, "email", false)[0].email, false);
 });
 
-test("a kind unknown to the interface stays visible", () => {
-  assert.equal(groupOf("something_new"), "work");
+test("a kind switched off in Regia cannot be chosen for the devices", () => {
+  const all = [pref("mention", false), pref("org", true, true, true)];
+  assert.equal(canChoose([all[0]], "push"), false);
+  assert.equal(groupState([all[0]], "push"), "none");
+  assert.equal(canChoose([all[1]], "push"), true);
+  assert.deepEqual(
+    withChannel(all, all, "push", false).map((k) => k.push),
+    [true, false],
+  );
 });
