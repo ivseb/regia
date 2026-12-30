@@ -36,6 +36,9 @@ type indicatorSummaryResponse struct {
 	NoData       int `json:"nodata"`
 	Total        int `json:"total"`
 	OffThreshold int `json:"off_threshold"`
+	// Projects: la persona ha almeno un progetto da seguire nel monitoraggio.
+	Projects     bool `json:"projects"`
+	CanConfigure bool `json:"can_configure"`
 }
 
 // count aggiunge un indicatore con lo stato dato.

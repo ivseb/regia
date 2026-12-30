@@ -4632,6 +4632,9 @@
             "format": "int64",
             "type": "integer"
           },
+          "can_configure": {
+            "type": "boolean"
+          },
           "nodata": {
             "format": "int64",
             "type": "integer"
@@ -4644,6 +4647,9 @@
             "format": "int64",
             "type": "integer"
           },
+          "projects": {
+            "type": "boolean"
+          },
           "total": {
             "format": "int64",
             "type": "integer"
@@ -4655,9 +4661,11 @@
         },
         "required": [
           "alert",
+          "can_configure",
           "nodata",
           "off_threshold",
           "ok",
+          "projects",
           "total",
           "warn"
         ],
@@ -5899,8 +5907,18 @@
     },
     "/api/v1/indicators": {
       "get": {
-        "description": "La risposta dice se la persona può configurarli e quante voci del pacchetto di partenza mancano.",
+        "description": "Con scope=all, per chi li configura, tutti: anche quelli spenti e quelli delle altre aree. La risposta dice se la persona può configurarli e quante voci del pacchetto di partenza mancano.",
         "operationId": "report_listIndicators",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -5932,6 +5950,16 @@
             },
             "description": "Forbidden"
           },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
           "default": {
             "content": {
               "application/problem+json": {
@@ -5943,7 +5971,7 @@
             "description": "Errore"
           }
         },
-        "summary": "Elenca gli indicatori con valore corrente, andamento e scomposizione",
+        "summary": "Elenca gli indicatori che riguardano il lavoro della persona, con valore corrente, andamento e scomposizione",
         "tags": [
           "report"
         ]
@@ -6318,7 +6346,7 @@
             "description": "Errore"
           }
         },
-        "summary": "Quanti indicatori sono fuori soglia, per la riga del cruscotto",
+        "summary": "Quanti indicatori della persona sono fuori soglia, per la riga del cruscotto, e se le schede Monitoraggio e Indicatori hanno qualcosa da mostrarle",
         "tags": [
           "report"
         ]

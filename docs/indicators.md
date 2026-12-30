@@ -25,6 +25,16 @@ Ogni indicatore dice se un valore alto è buono o cattivo, e ha due soglie: atte
 
 Ogni indicatore ha anche un campo **fonte**, che dice da quale regola nasce, per esempio la procedura locale o il minimo di gruppo sulla sicurezza.
 
+## Chi li legge
+
+Ogni indicatore dice **chi riguarda**: un'area di lavoro, la stessa del menu, oppure tutti. Nel Cruscotto ognuno trova solo gli indicatori delle aree in cui lavora: chi segue le richieste non legge le vulnerabilità aperte, chi segue la sicurezza sì. Chi amministra li legge tutti, divisi per area.
+
+L'area dice a chi serve l'indicatore. I dati riservati restano protetti dal loro permesso: il numero delle vulnerabilità e dei pentest scaduti lo legge solo chi può vedere le vulnerabilità, anche fra chi configura gli indicatori.
+
+Gli indicatori senza un valore stanno in fondo, in una riga sola. Le schede **Monitoraggio** e **Indicatori** compaiono quando c'è qualcosa da leggere: un indicatore con un valore o un progetto in corso.
+
+L'indicatore «team con un referente di sicurezza» resta senza valore finché nessuna persona ha quella funzione: un'organizzazione che non la usa non è in allarme.
+
 ## Il pacchetto di partenza
 
 In **Configurazione → Indicatori**, il pulsante **Aggiungi il pacchetto di partenza** crea dieci indicatori:
@@ -61,6 +71,7 @@ Il cruscotto mostra quanti indicatori sono fuori soglia.
 - **API:**
   - `/api/v1/indicators`: catalogo, pacchetto, calcolo, riepilogo, impostazioni della qualità;
   - `/api/v1/monitoring`.
-- **Migrazioni:** 0346-0347.
-- **Misure nuove:** si registrano con `RegisterMeasure` del servizio report.
+- **Migrazioni:** 0346-0347, 0649.
+- **Chi li legge:** `internal/modules/report/indicators/audience.go`; le aree della persona da `profile.WorkAreas`.
+- **Misure nuove:** si registrano con `RegisterMeasure` del servizio report; `Read` è il permesso sui dati contati.
 - **Registro:** le azioni sono `report.indicator.*`.

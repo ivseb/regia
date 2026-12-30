@@ -30,6 +30,7 @@ export type Indicator = {
   key: string;
   name: string;
   description: string;
+  /** L'area di lavoro che riguarda (WORK_AREAS); vuota = tutti. */
   area: string;
   numerator: MeasureRef;
   denominator: MeasureRef | null;
@@ -109,15 +110,21 @@ export type Monitoring = {
   projects_total: number;
 };
 
+export type IndicatorList = { items: Indicator[]; can_configure: boolean; starter_missing: number };
+export type IndicatorSummary = Record<"alert" | "warn" | "ok" | "nodata" | "total" | "off_threshold", number> & {
+  /** La persona ha almeno un progetto da seguire. */
+  projects: boolean;
+  can_configure: boolean;
+};
+
 export const indicatorsApi = {
-  list: () => call<{ items: Indicator[]; can_configure: boolean; starter_missing: number }>("GET", "/indicators"),
+  /** Quelli che riguardano il lavoro della persona. */
+  list: () => call<IndicatorList>("GET", "/indicators"),
+  /** Tutti, per chi li configura. */
+  all: () => call<IndicatorList>("GET", "/indicators?scope=all"),
   get: (id: string) => call<Indicator>("GET", `/indicators/${q(id)}`),
   catalog: () => call<Catalog>("GET", "/indicators/catalog"),
-  summary: () =>
-    call<{ alert: number; warn: number; ok: number; nodata: number; total: number; off_threshold: number }>(
-      "GET",
-      "/indicators/summary",
-    ),
+  summary: () => call<IndicatorSummary>("GET", "/indicators/summary"),
   create: (b: IndicatorInput & { key: string; name: string }) => call<Indicator>("POST", "/indicators", b),
   update: (id: string, b: IndicatorInput) => call<Indicator>("PATCH", `/indicators/${q(id)}`, b),
   remove: (id: string) => call<void>("DELETE", `/indicators/${q(id)}`),

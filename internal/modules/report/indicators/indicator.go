@@ -170,7 +170,7 @@ func translateIndicator(ctx context.Context, in *IndicatorView) {
 	in.Name, in.Description, in.Source = i18n.Name(l, in.Name), i18n.Name(l, in.Description), i18n.Name(l, in.Source)
 }
 
-// Indicators elenca gli indicatori con valore corrente, andamento (ultimi 6 periodi) e scomposizione.
+// Indicators elenca gli indicatori che la persona può leggere, con valore corrente, andamento (ultimi 6 periodi) e scomposizione.
 func (s *Service) Indicators(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]*IndicatorView, error) {
 	if !actor.Has(rbac.ElementRead) {
 		return nil, engine.ErrForbidden
@@ -194,7 +194,7 @@ func (s *Service) Indicators(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 		s.annotate(in)
 		translateIndicator(ctx, in)
 	}
-	return out, nil
+	return s.readable(out, actor), nil
 }
 
 // GetIndicator legge un indicatore, per id o per chiave, con un andamento di 12 periodi.
@@ -211,6 +211,9 @@ func (s *Service) GetIndicator(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	s.annotate(in)
 	translateIndicator(ctx, in)
+	if len(s.readable([]*IndicatorView{in}, actor)) == 0 {
+		return nil, engine.ErrForbidden
+	}
 	return in, nil
 }
 

@@ -75,6 +75,15 @@ func (s *Server) MyProfile(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	shared.WriteJSON(w, http.StatusOK, out)
 }
 
+// WorkAreas dice quali aree riguardano la persona: le stesse del suo menu.
+func WorkAreas(ctx context.Context, tx pgx.Tx, p *auth.Principal) ([]string, error) {
+	bodies, err := BodiesOf(ctx, tx, p.MemberID)
+	if err != nil {
+		return nil, err
+	}
+	return menuAreas(ctx, tx, p, bodies)
+}
+
 // menuAreas dice quali aree del menu riguardano la persona, da ruoli, team e organi.
 func menuAreas(ctx context.Context, tx pgx.Tx, p *auth.Principal, bodies []BodyRole) ([]string, error) {
 	person := rbac.MenuPerson{Everything: p.Can(rbac.TenantAdmin)}

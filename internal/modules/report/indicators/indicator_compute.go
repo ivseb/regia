@@ -79,6 +79,10 @@ func (s *Service) evaluate(ctx context.Context, tx pgx.Tx, in *IndicatorView, en
 		c.note = note
 		return c
 	}
+	if num.Nothing {
+		c.note = NoteNoData
+		return c
+	}
 	c.parts = num.Parts
 	switch in.Aggregate {
 	case "avg":

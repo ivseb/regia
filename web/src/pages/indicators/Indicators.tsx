@@ -4,12 +4,17 @@ import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { indicatorsApi, type Indicator } from "../../api/indicatorsApi";
 import { PageHeader } from "../../shell";
-import { DashboardTabs } from "../../components/portfolio-ui";
+import { DashboardTabs } from "../../components/DashboardTabs";
 import { ErrorNote, Loading, useSingleSubmission } from "../../components/ui";
+import { WORK_AREAS } from "../../components/workAreas";
+import { WithoutData } from "./WithoutData";
 import { EmptyState } from "../../components/emptyState";
 import { fmtDateTime } from "../../i18n/format";
 import { useT } from "../../i18n/react";
-import { Trend, IndicatorStatus, fmtValue, formulaInParole, reasonWithoutData, objectiveInWords } from "./shared";
+import { Trend, IndicatorStatus, fmtValue, formulaInParole, objectiveInWords } from "./shared";
+
+const hasValue = (i: Indicator) => !!i.current && i.current.status !== "nodata";
+const GROUPS: typeof WORK_AREAS = [["", "indicators.forEveryone"], ...WORK_AREAS];
 
 export function IndicatoriPage() {
   const t = useT();
@@ -27,7 +32,9 @@ export function IndicatoriPage() {
   });
   const items = list.data?.items ?? [];
   const canConfigure = !!list.data?.can_configure;
-  const count = (s: string) => items.filter((i) => i.enabled && (i.current?.status ?? "nodata") === s).length;
+  const measured = items.filter(hasValue);
+  const count = (s: string) => measured.filter((i) => i.current?.status === s).length;
+  const groups = GROUPS.filter(([area]) => measured.some((i) => i.area === area));
   return (
     <>
       <PageHeader
@@ -71,25 +78,34 @@ export function IndicatoriPage() {
         )}
         {items.length > 0 && (
           <>
-            <ul
-              className="m-0 flex list-none flex-wrap gap-x-6 gap-y-1 p-0 text-[13px]"
-              aria-label={t("indicators.riepilogo")}
-              data-testid="riepilogo-indicatori"
-            >
-              {(["alert", "warn", "ok", "nodata"] as const).map((s) => (
-                <li key={s}>
-                  <span className="font-semibold">{count(s)}</span> {t(`indicators.riepilogo.${s}`)}
-                </li>
+            {measured.length > 0 && (
+              <ul
+                className="m-0 flex list-none flex-wrap gap-x-6 gap-y-1 p-0 text-[13px]"
+                aria-label={t("indicators.riepilogo")}
+                data-testid="riepilogo-indicatori"
+              >
+                {(["alert", "warn", "ok"] as const).map((s) => (
+                  <li key={s}>
+                    <span className="font-semibold">{count(s)}</span> {t(`indicators.riepilogo.${s}`)}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="flex flex-col gap-6" data-testid="elenco-indicatori">
+              {groups.map(([area, label]) => (
+                <section key={area} className="flex flex-col gap-3" aria-label={t(label)} data-area={area}>
+                  {groups.length > 1 && <h2 className="label m-0 border-b-2 border-rule pb-1.5">{t(label)}</h2>}
+                  <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 md:grid-cols-2 xl:grid-cols-3">
+                    {measured
+                      .filter((i) => i.area === area)
+                      .map((i) => (
+                        <Tab key={i.id} ind={i} canCompute={canConfigure} />
+                      ))}
+                  </ul>
+                </section>
               ))}
-            </ul>
-            <ul
-              className="m-0 grid list-none grid-cols-1 gap-4 p-0 md:grid-cols-2 xl:grid-cols-3"
-              data-testid="elenco-indicatori"
-            >
-              {items.map((i) => (
-                <Tab key={i.id} ind={i} canCompute={canConfigure} />
-              ))}
-            </ul>
+              <WithoutData items={items.filter((i) => !hasValue(i))} canConfigure={canConfigure} />
+            </div>
           </>
         )}
       </div>
@@ -106,12 +122,11 @@ function Tab({ ind, canCompute }: { ind: Indicator; canCompute: boolean }) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["indicators"] }),
   });
   const c = ind.current;
-  const status = !ind.enabled ? "nodata" : (c?.status ?? "nodata");
-  const motivo = reasonWithoutData(ind, t);
+  const status = c?.status ?? "nodata";
   return (
     <li className="flex flex-col gap-3 border border-rule p-4" data-testid="scheda-indicatore" data-key={ind.key}>
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-        <h2 className="m-0 min-w-0 text-[16px] font-bold leading-tight">{ind.name}</h2>
+        <h3 className="m-0 min-w-0 text-[16px] font-bold leading-tight">{ind.name}</h3>
         <IndicatorStatus status={status} />
       </div>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -120,11 +135,6 @@ function Tab({ ind, canCompute }: { ind: Indicator; canCompute: boolean }) {
         </span>
         <span className="text-[12.5px] text-muted">{objectiveInWords(ind, t)}</span>
       </div>
-      {motivo && (
-        <p className="m-0 text-[13px] font-semibold text-flag" data-testid="motivo-indicatore">
-          {!ind.enabled ? t("indicators.spento") : motivo}
-        </p>
-      )}
       <Trend values={ind.history} unit={ind.unit} target={ind.target} />
       {ind.parts.length > 0 && (
         <div>

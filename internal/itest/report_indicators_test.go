@@ -404,7 +404,7 @@ func TestMonitoringByException(t *testing.T) {
 	// Gli indicatori fuori soglia compaiono in cima, con l'allarme per primo.
 	e.admin.do("POST", "/api/v1/indicators/critiche_aperte/compute", nil, http.StatusOK)
 	e.admin.do("POST", "/api/v1/indicators/progetti_fuori_tolleranza/compute", nil, http.StatusOK)
-	m = e.viewer.do("GET", "/api/v1/monitoring", nil, http.StatusOK)
+	m = e.admin.do("GET", "/api/v1/monitoring", nil, http.StatusOK)
 	if ins := m["indicators"].([]any); len(ins) < 2 || ins[0].(map[string]any)["current"].(map[string]any)["status"] != "alert" {
 		t.Fatalf("indicatori fuori soglia: %v", ins)
 	}

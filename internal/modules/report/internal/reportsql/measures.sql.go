@@ -113,6 +113,17 @@ func (q *Queries) CountTeams(ctx context.Context, role string) (float64, error) 
 	return column_1, err
 }
 
+const jobProfileUsed = `-- name: JobProfileUsed :one
+select exists (select 1 from members where job_profile = $1::text)
+`
+
+func (q *Queries) JobProfileUsed(ctx context.Context, role string) (bool, error) {
+	row := q.db.QueryRow(ctx, jobProfileUsed, role)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const optionNames = `-- name: OptionNames :many
 select id::text as id, name from options where id::text = any($1::text[])
 `

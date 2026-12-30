@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { indicatorsApi, type MonitoredProject } from "../../api/indicatorsApi";
 import { PageHeader } from "../../shell";
-import { DashboardTabs } from "../../components/portfolio-ui";
+import { DashboardTabs } from "../../components/DashboardTabs";
 import { ErrorNote, Loading, SectionTitle } from "../../components/ui";
 import { lookup } from "../../i18n/core";
 import { useT } from "../../i18n/react";

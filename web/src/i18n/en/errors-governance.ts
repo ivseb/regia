@@ -100,6 +100,7 @@ export default {
   "errors.validation.indicators.key_fixed": "An indicator's key cannot be changed.",
   "errors.validation.indicators.key_invalid":
     "The key uses lowercase letters, digits and underscores and starts with a letter.",
+  "errors.validation.indicators.area_invalid": "Choose a work area from the list.",
   "errors.validation.indicators.aggregate_invalid": "Choose how it is calculated: count, ratio, average or maximum.",
   "errors.validation.indicators.unit_invalid": "Choose the unit: percentage, number or days.",
   "errors.validation.indicators.period_invalid": "Choose the indicator's period.",

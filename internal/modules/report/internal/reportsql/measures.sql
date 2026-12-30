@@ -27,6 +27,9 @@ select count(*)::float8 from org_units t where t.kind = 'team' and not t.archive
         where m.tenant_id = t.tenant_id and m.unit_id = t.id and p.job_profile = sqlc.arg(role)::text
         and (m.valid_to is null or m.valid_to >= current_date)));
 
+-- name: JobProfileUsed :one
+select exists (select 1 from members where job_profile = sqlc.arg(role)::text);
+
 -- name: CountApplications :one
 select count(*)::float8 from elements e
 join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id

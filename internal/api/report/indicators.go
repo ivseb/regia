@@ -3,10 +3,12 @@ package report
 import (
 	"context"
 	"net/http"
+	"slices"
 	"sort"
 
 	pgx "github.com/jackc/pgx/v5"
 
+	"regia/internal/api/profile"
 	"regia/internal/api/shared"
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops"
@@ -16,6 +18,7 @@ import (
 	"regia/internal/modules/sectest"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
+	"regia/internal/platform/rbac"
 )
 
 // Indicatori configurabili e monitoraggio per eccezione. Il catalogo delle misure e il
@@ -51,7 +54,7 @@ var systemActor = engine.Actor{Permissions: []string{"*"}}
 // indicatorMeasures registra le misure che dipendono da altri moduli.
 func (s *Server) indicatorMeasures() {
 	s.Report.RegisterMeasure(report.Measure{
-		Name: "open_vulnerabilities", Stock: true,
+		Name: "open_vulnerabilities", Stock: true, Read: rbac.VulnRead,
 		Params: []report.MeasureParam{{Key: "severity", Kind: report.ParamEnumList, Options: []string{"critical", "high", "medium", "low"}}},
 		Run: func(ctx context.Context, tx pgx.Tx, env report.MeasureEnv, p map[string]any) (report.MeasureResult, error) {
 			st, err := devsecops.OpenVulnerabilityStats(ctx, tx, report.PList(p, "severity"), env.Now)
@@ -94,7 +97,7 @@ func (s *Server) indicatorMeasures() {
 	// Test di sicurezza periodici: le coppie applicazione e tipo di test scadute; con «richiedenti»
 	// tutte quelle che hanno una ripetizione configurata, il denominatore; con «mai_fatti» anche quelle mai eseguite.
 	s.Report.RegisterMeasure(report.Measure{
-		Name: "overdue_security_tests", Stock: true,
+		Name: "overdue_security_tests", Stock: true, Read: rbac.VulnRead,
 		Params: []report.MeasureParam{
 			{Key: "kinds", Kind: report.ParamEnumList, Options: sectest.Kinds},
 			{Key: "requiring", Kind: report.ParamBool},
@@ -119,7 +122,8 @@ func (s *Server) indicatorMeasures() {
 	})
 }
 
-// listIndicators elenca gli indicatori con valore corrente, andamento e scomposizione.
+// listIndicators elenca gli indicatori che riguardano il lavoro della persona, con valore corrente, andamento e scomposizione.
+// Con scope=all, per chi li configura, tutti: anche quelli spenti e quelli delle altre aree.
 // La risposta dice se la persona può configurarli e quante voci del pacchetto di partenza mancano.
 func (s *Server) listIndicators(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
@@ -128,18 +132,35 @@ func (s *Server) listIndicators(w http.ResponseWriter, r *http.Request, p *auth.
 		if err != nil {
 			return nil, err
 		}
-		have := map[string]bool{}
-		for _, it := range items {
-			have[it.Key] = true
+		out := indicatorListResponse{Items: nonNil(items), CanConfigure: report.CanConfigureIndicators(a)}
+		if out.CanConfigure {
+			out.StarterMissing = starterMissing(items)
 		}
-		missing := 0
-		for _, k := range report.StarterKeys() {
-			if !have[k] {
-				missing++
-			}
+		if !out.CanConfigure || r.URL.Query().Get("scope") != "all" {
+			out.Items, err = s.indicatorsForPerson(r.Context(), tx, p, items)
 		}
-		return indicatorListResponse{Items: nonNil(items), CanConfigure: report.CanConfigureIndicators(a), StarterMissing: missing}, nil
+		return out, err
 	})
+}
+
+// starterMissing conta le voci del pacchetto di partenza che l'organizzazione non ha.
+func starterMissing(items []*report.IndicatorView) int {
+	missing := 0
+	for _, k := range report.StarterKeys() {
+		if !slices.ContainsFunc(items, func(it *report.IndicatorView) bool { return it.Key == k }) {
+			missing++
+		}
+	}
+	return missing
+}
+
+// indicatorsForPerson tiene gli indicatori delle aree in cui la persona lavora.
+func (s *Server) indicatorsForPerson(ctx context.Context, tx pgx.Tx, p *auth.Principal, all []*report.IndicatorView) ([]*report.IndicatorView, error) {
+	areas, err := profile.WorkAreas(ctx, tx, p)
+	if err != nil {
+		return nil, err
+	}
+	return report.IndicatorsForPerson(all, areas), nil
 }
 
 func nonNil(l []*report.IndicatorView) []*report.IndicatorView {
@@ -208,29 +229,37 @@ func (s *Server) addIndicatorStarter(w http.ResponseWriter, r *http.Request, p *
 	})
 }
 
-// indicatorSummary: quanti indicatori sono fuori soglia, per la riga del cruscotto.
+// indicatorSummary: quanti indicatori della persona sono fuori soglia, per la riga del cruscotto, e se le schede
+// Monitoraggio e Indicatori hanno qualcosa da mostrarle.
 func (s *Server) indicatorSummary(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		var out indicatorSummaryResponse
 		// Gli indicatori contano tutta l'organizzazione: chi legge solo alcune unità (il direttore nel suo
 		// cruscotto) non ne riceve, e la riga del cruscotto non compare.
-		if actor := shared.ActorOf(r, p); !actor.Has("element.read") {
+		actor := shared.ActorOf(r, p)
+		if !actor.Has("element.read") {
 			return out, nil
 		}
-		items, err := s.Report.Indicators(r.Context(), tx, shared.ActorOf(r, p))
+		items, err := s.Report.Indicators(r.Context(), tx, actor)
 		if err != nil {
 			return nil, err
 		}
+		if items, err = s.indicatorsForPerson(r.Context(), tx, p, items); err != nil {
+			return nil, err
+		}
 		for _, it := range items {
-			if !it.Enabled {
-				continue
-			}
 			st := "nodata"
 			if it.Current != nil {
 				st = it.Current.Status
 			}
 			out.count(st)
 		}
+		out.CanConfigure = report.CanConfigureIndicators(actor)
+		found, err := s.Engine.Search(r.Context(), tx, actor, "tipo: project", 1, "")
+		if err != nil {
+			return nil, err
+		}
+		out.Projects = len(found.Items) > 0
 		return out, nil
 	})
 }
@@ -311,9 +340,12 @@ func (s *Server) monitoring(w http.ResponseWriter, r *http.Request, p *auth.Prin
 		if err != nil {
 			return nil, err
 		}
+		if all, err = s.indicatorsForPerson(r.Context(), tx, p, all); err != nil {
+			return nil, err
+		}
 		out := []*report.IndicatorView{}
 		for _, it := range all {
-			if it.Enabled && it.Current != nil && (it.Current.Status == "alert" || it.Current.Status == "warn") {
+			if it.Current != nil && (it.Current.Status == "alert" || it.Current.Status == "warn") {
 				out = append(out, it)
 			}
 		}

@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/platform/rbac"
 )
 
 // applyInput porta i campi del corpo sull'indicatore, controllandoli.
@@ -46,11 +47,14 @@ func applyIndicatorTexts(cur *IndicatorView, in IndicatorInput, create bool) err
 	}
 	if in.Area != nil {
 		cur.Area = strings.TrimSpace(*in.Area)
+		if cur.Area != "" && !contains(rbac.MenuAreas, cur.Area) {
+			return codeErr("validation.indicators.area_invalid", "area", "area non ammessa")
+		}
 	}
 	if in.Source != nil {
 		cur.Source = strings.TrimSpace(*in.Source)
 	}
-	if len([]rune(cur.Description)) > 2000 || len([]rune(cur.Area)) > 60 || len([]rune(cur.Source)) > 300 {
+	if len([]rune(cur.Description)) > 2000 || len([]rune(cur.Source)) > 300 {
 		return engine.InvalidCode("validation.too_long", "description", "un testo è troppo lungo")
 	}
 	return nil

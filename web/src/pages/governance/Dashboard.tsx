@@ -20,7 +20,7 @@ import { fmtNumber } from "../../i18n/format";
 import type { Params } from "../../i18n/core";
 import { MyBudget } from "../budget/MyBudget";
 import { OutOfThreshold } from "../indicators/OutOfThreshold";
-import { DashboardTabs } from "../../components/portfolio-ui";
+import { DashboardTabs } from "../../components/DashboardTabs";
 import { crumbs } from "../../lib/crumbs";
 import { type UiModule } from "../../components/moduleIcon";
 import { phaseTint } from "../../lib/tints";

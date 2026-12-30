@@ -2,21 +2,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { adminApi, type AdminRole } from "../../api/adminApi";
 import { ErrorNote } from "../../components/ErrorNote";
-import type { Key } from "../../i18n/core";
+import { WORK_AREAS } from "../../components/workAreas";
 import { useT } from "../../i18n/react";
-
-/** Le aree nell'ordine del menu, con il nome che hanno lì (le chiavi sono quelle di rbac.MenuAreas). */
-const AREAS: [string, Key][] = [
-  ["demand", "shell.nav.section.demand"],
-  ["projects", "shell.nav.section.projects"],
-  ["delivery", "roles.menu.boards"],
-  ["testing", "testing.nav.menu"],
-  ["releases", "shell.nav.rilasci"],
-  ["grc", "shell.colors.section.grc"],
-  ["devsecops", "shell.nav.devsecops"],
-  ["documents", "shell.nav.documents"],
-  ["architecture", "shell.nav.architecture"],
-];
 
 export function RoleMenuAreas({ role }: { role: AdminRole }) {
   const t = useT();
@@ -31,13 +18,13 @@ export function RoleMenuAreas({ role }: { role: AdminRole }) {
   // Chi amministra e il ruolo d'emergenza vedono tutto: non c'è niente da scegliere.
   if (role.admin) return null;
   const toggle = (area: string, on: boolean) =>
-    save.mutate(AREAS.map(([a]) => a).filter((a) => (a === area ? on : role.menu_areas.includes(a))));
+    save.mutate(WORK_AREAS.map(([a]) => a).filter((a) => (a === area ? on : role.menu_areas.includes(a))));
   return (
     <fieldset className="m-0 flex flex-col gap-2 border-0 p-0" data-testid="ruolo-menu" disabled={save.isPending}>
       <legend className="p-0 font-semibold">{t("roles.menu.title")}</legend>
       <p className="m-0 max-w-[620px] text-[12.5px] text-muted">{t("roles.menu.help")}</p>
       <div className="flex flex-wrap gap-x-5 gap-y-1">
-        {AREAS.map(([area, label]) => (
+        {WORK_AREAS.map(([area, label]) => (
           <label key={area} className="inline-flex min-h-11 items-center gap-2 md:min-h-8">
             <input
               type="checkbox"

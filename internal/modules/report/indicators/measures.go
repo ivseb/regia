@@ -315,8 +315,14 @@ func measureProductionReleases(ctx context.Context, tx pgx.Tx, env core.MeasureE
 // --- team.
 
 func measureTeams(ctx context.Context, tx pgx.Tx, _ core.MeasureEnv, p map[string]any) (core.MeasureResult, error) {
-	n, err := reportsql.New(tx).CountTeams(ctx, pStr(p, "with_role"))
-	return core.MeasureResult{Count: n}, err
+	q, role := reportsql.New(tx), pStr(p, "with_role")
+	n, err := q.CountTeams(ctx, role)
+	if err != nil || n > 0 || role == "" {
+		return core.MeasureResult{Count: n}, err
+	}
+	// Se nessuna persona ha quella funzione, l'organizzazione non la usa: non è un allarme.
+	used, err := q.JobProfileUsed(ctx, role)
+	return core.MeasureResult{Nothing: !used}, err
 }
 
 // --- applicazioni.

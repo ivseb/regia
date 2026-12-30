@@ -19,11 +19,11 @@ func init() {
 	i18n.Register(map[string]i18n.Msg{
 		"demand.collection.name": {It: "Periodo della raccolta", En: "Collection period"},
 		"demand.collection.early": {
-			It: "Per «{campaign}» le richieste si inviano dal {from}: fino ad allora questa resta in bozza. Fanno eccezione gli obblighi normativi.",
-			En: "For “{campaign}”, requests can be sent from {from}: until then this one stays a draft. Regulatory obligations are exempt."},
+			It: "per «{campaign}» le richieste si inviano dal {from}: fino ad allora questa resta in bozza (gli obblighi normativi fanno eccezione)",
+			En: "for “{campaign}”, requests can be sent from {from}: until then this one stays a draft (regulatory obligations are exempt)"},
 		"demand.collection.late": {
-			It: "La raccolta delle richieste per «{campaign}» è finita il {to}: questa resta in bozza. Chi gestisce la campagna può prolungare le date. Fanno eccezione gli obblighi normativi.",
-			En: "The collection of requests for “{campaign}” ended on {to}: this one stays a draft. Whoever manages the campaign can extend the dates. Regulatory obligations are exempt."},
+			It: "la raccolta delle richieste per «{campaign}» è finita il {to}: questa resta in bozza finché chi gestisce la campagna non prolunga le date (gli obblighi normativi fanno eccezione)",
+			En: "the collection of requests for “{campaign}” ended on {to}: this one stays a draft until whoever manages the campaign extends the dates (regulatory obligations are exempt)"},
 	})
 }
 

@@ -6,7 +6,7 @@ import { TabRail } from "./TabRail";
 // raggiunge non ha la sua scheda. Con una sola pagina raggiungibile le schede non compaiono.
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { DASHBOARD_TABS, DEVSECOPS_TABS, GRC_TABS, RILASCI_TABS, navPages, type NavItem } from "../nav";
+import { DEVSECOPS_TABS, GRC_TABS, RILASCI_TABS, navPages, type NavItem } from "../nav";
 import { useMe } from "../shell";
 import { useTypeNames } from "../api/typesApi";
 import { useT } from "../i18n/react";
@@ -29,7 +29,7 @@ export const subTabClass = (on: boolean) =>
  * `sub`: le schede di sezione della pagina aperta (un role="tablist" con classi subTabClass). Stanno nella stessa riga,
  * subito dopo il nome della pagina: una sola riga di schede invece di due.
  */
-function PageTabs({
+export function PageTabs({
   paths,
   label,
   labels = {},
@@ -144,12 +144,6 @@ export function PortfolioTabs() {
       labels={{ "/control-room": t("shell.menu.portfolio"), "/governance": t("portfolio.tab.committees") }}
     />
   );
-}
-
-/** Schede del cruscotto: Cruscotto, Monitoraggio per eccezione e Indicatori. */
-export function DashboardTabs() {
-  const t = useT();
-  return <PageTabs paths={DASHBOARD_TABS} label={t("shell.nav.dashboard")} />;
 }
 
 /** Schede di DevSecOps: Vista d'insieme, Sviluppo, Ambienti, Vulnerabilità. */

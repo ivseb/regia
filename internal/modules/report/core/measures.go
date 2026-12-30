@@ -30,6 +30,8 @@ type MeasureResult struct {
 	Count float64
 	Avg   *float64
 	Max   *float64
+	// Nothing: nell'organizzazione non c'è ancora niente di ciò che si misura; uno zero sembrerebbe un cattivo risultato.
+	Nothing bool
 	// Parts: il conteggio per valore del campo di scomposizione.
 	Parts map[string]float64
 }
@@ -42,6 +44,8 @@ type Measure struct {
 	Breakdown bool
 	// Stock: misura lo stato di adesso, non un flusso nel periodo (il periodo non la limita).
 	Stock bool
+	// Read è il permesso che serve per leggere i dati contati; vuoto = basta leggere gli elementi.
+	Read string
 	// Missing dice quali parametri mancano per poterla calcolare.
 	// I parametri sono una mappa libera: ogni misura dichiara i suoi e l'utente li compila nell'indicatore.
 	Missing func(params map[string]any) []string

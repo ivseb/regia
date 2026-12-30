@@ -12,6 +12,7 @@ import { PageHeader } from "../../shell";
 import { ErrorNote, Loading, SectionTitle, useSingleSubmission } from "../../components/ui";
 import { EmptyState } from "../../components/emptyState";
 import { Select } from "../../components/select";
+import { WORK_AREAS } from "../../components/workAreas";
 import { lookup } from "../../i18n/core";
 import { useT } from "../../i18n/react";
 import { IndicatorStatus, fmtValue } from "./shared";
@@ -22,7 +23,7 @@ const numOrNull = (s: string): number | null => (s.trim() === "" || Number.isNaN
 export function IndicatoriConfigPage() {
   const t = useT();
   const qc = useQueryClient();
-  const list = useQuery({ queryKey: ["indicators"], queryFn: indicatorsApi.list });
+  const list = useQuery({ queryKey: ["indicators", "all"], queryFn: indicatorsApi.all });
   const cat = useQuery({ queryKey: ["indicators-catalog"], queryFn: indicatorsApi.catalog });
   const [open, setOpen] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -315,6 +316,24 @@ function Editor({
             onChange={(e) => set({ name: e.target.value })}
             required
           />
+        </label>
+        <label className="flex flex-col gap-1 text-[13px]">
+          {t("indicators.cfg.area")}
+          <Select
+            className="field"
+            value={d.area}
+            disabled={dis}
+            onChange={(e) => set({ area: e.target.value })}
+            data-testid="indicatore-area"
+          >
+            <option value="">{t("indicators.cfg.areaAll")}</option>
+            {WORK_AREAS.map(([area, label]) => (
+              <option key={area} value={area}>
+                {t(label)}
+              </option>
+            ))}
+          </Select>
+          <span className="text-[12px] text-muted">{t("indicators.cfg.areaHelp")}</span>
         </label>
         <label className="flex flex-col gap-1 text-[13px] md:col-span-2" htmlFor={id("desc")}>
           {t("indicators.cfg.descrizione")}

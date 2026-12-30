@@ -40,8 +40,8 @@ test("indicatori: pacchetto, valore e stato, soglie dalla configurazione, monito
   await expect(scheda.getByTestId("valore-indicatore")).not.toHaveText("—");
   await expect(scheda.getByTestId("formula-indicatore")).toContainText("Team attivi");
   // Senza parametro non si finge di stare bene: lo dice a parole.
-  const rischio = page.locator('[data-testid="scheda-indicatore"][data-key="prodotti_valutazione_rischio"]');
-  await expect(rischio.getByTestId("motivo-indicatore")).toContainText("Da completare");
+  const rischio = page.getByTestId("indicatori-senza-dati").locator('[data-key="prodotti_valutazione_rischio"]');
+  await expect(rischio).toContainText("Da completare");
   await page.screenshot({ path: test.info().outputPath("indicatori-1440.png"), fullPage: true });
 
   // Il monitoraggio mostra l'indicatore in allarme.
@@ -82,4 +82,24 @@ test("indicatori: pacchetto, valore e stato, soglie dalla configurazione, monito
     await page.screenshot({ path: test.info().outputPath(`${nomeFile}-375.png`), fullPage: true });
   }
   await call(req, "DELETE", `/api/v1/indicators/${chiave}`);
+});
+
+test("indicatori: chi segue le richieste non trova quelli della sicurezza", async ({ page, playwright, baseURL }) => {
+  const { req } = await apiAs(playwright, baseURL!, "admin");
+  await call(req, "POST", "/api/v1/indicators/starter");
+  for (const k of ["critiche_aperte", "progetti_fuori_tolleranza"])
+    await call(req, "POST", `/api/v1/indicators/${k}/compute`);
+  const tab = (key: string) => page.locator(`[data-testid="scheda-indicatore"][data-key="${key}"]`);
+
+  await login(page, "admin");
+  await page.goto("/indicators");
+  await expect(page.getByRole("heading", { level: 2, name: "DevSecOps" })).toBeVisible();
+  await expect(tab("critiche_aperte")).toBeVisible();
+
+  await login(page, "dm");
+  await page.goto("/dashboard");
+  await page.getByRole("navigation", { name: "Cruscotto" }).getByRole("link", { name: "Indicatori" }).click();
+  await expect(tab("progetti_fuori_tolleranza")).toBeVisible();
+  await expect(tab("critiche_aperte")).toHaveCount(0);
+  await expect(page.getByText("Da completare")).toHaveCount(0);
 });

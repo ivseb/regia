@@ -66,6 +66,7 @@ var (
 	PList                  = indicators.PList
 	ProvisionIndicators    = indicators.ProvisionIndicators
 	StarterKeys            = indicators.StarterKeys
+	IndicatorsForPerson    = indicators.ForPerson
 )
 
 // Tipi del pacchetto dashboard che il resto di Regia usa attraverso il modulo.

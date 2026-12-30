@@ -105,6 +105,7 @@ export default {
   "errors.validation.indicators.key_fixed": "La chiave di un indicatore non si cambia.",
   "errors.validation.indicators.key_invalid":
     "La chiave usa minuscole, cifre e trattini bassi e comincia con una lettera.",
+  "errors.validation.indicators.area_invalid": "Scegli un'area di lavoro dall'elenco.",
   "errors.validation.indicators.aggregate_invalid": "Scegli come si calcola: conteggio, rapporto, media o massimo.",
   "errors.validation.indicators.unit_invalid": "Scegli l'unità: percentuale, numero o giorni.",
   "errors.validation.indicators.period_invalid": "Scegli il periodo dell'indicatore.",

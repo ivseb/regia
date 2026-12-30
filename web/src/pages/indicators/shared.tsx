@@ -55,7 +55,7 @@ export function misuraInParole(ref: MeasureRef, aggregate?: string): string {
     .join(", ");
   const v = {
     query: asList(p.query),
-    ruolo: asList(p.with_role),
+    ruolo: asList(p.with_role).replaceAll("_", " "),
     tipo: asList(p.review_type) || "…",
     giorni: asList(p.days),
     gravita,
