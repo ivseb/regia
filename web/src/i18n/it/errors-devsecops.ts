@@ -30,6 +30,8 @@ export default {
     "Ogni fase ha una chiave (lettere minuscole, cifre, trattino basso) e un nome.",
   "errors.validation.campagna.phase_unknown": "La fase «{phase}» non esiste nella campagna.",
   "errors.validation.campagna.phase_dates": "La fine di una fase non può precedere il suo inizio.",
+  "errors.validation.campagna.collect_dates":
+    "Per limitare gli invii alla raccolta servono le sue date: scrivile nella fase di raccolta.",
   "errors.validation.campagna.closed":
     "La campagna è chiusa: non si modifica più. Per una nuova fotografia si scrive una nuova baseline.",
   "errors.validation.campagna.not_open": "La campagna non è ancora aperta.",

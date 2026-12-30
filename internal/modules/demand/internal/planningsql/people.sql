@@ -33,7 +33,7 @@ where f.key = $1 and not o.archived
 order by o.ordinal, o.name;
 
 -- name: CurrentCampaign :one
-select c.id, c.title, f.name as fiscal_year, c.group_field
+select c.id, c.title, f.name as fiscal_year, c.group_field, c.hold_submissions
 from demand_campaigns c
 join fiscal_years f on f.tenant_id = c.tenant_id and f.id = c.fiscal_year_id
 where c.status = 'open'

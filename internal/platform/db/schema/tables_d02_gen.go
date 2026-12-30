@@ -2,6 +2,31 @@
 
 package schema
 
+// DiscoveryChats descrive public.discovery_chats.
+var DiscoveryChats = struct {
+	TableName   string
+	TenantID    Column
+	DiscoveryID Column
+	ID          Column
+	MemberID    Column
+	Title       Column
+	OwnNotes    Column
+	Company     Column
+	Added       Column
+	Changed     Column
+}{
+	TableName:   "discovery_chats",
+	TenantID:    Column{"tenant_id", "uuid", false},
+	DiscoveryID: Column{"discovery_id", "uuid", false},
+	ID:          Column{"id", "uuid", false},
+	MemberID:    Column{"member_id", "uuid", false},
+	Title:       Column{"title", "text", false},
+	OwnNotes:    Column{"own_notes", "boolean", false},
+	Company:     Column{"company", "boolean", false},
+	Added:       Column{"added", "timestamp with time zone", false},
+	Changed:     Column{"changed", "timestamp with time zone", false},
+}
+
 // DiscoveryConfig descrive public.discovery_config.
 var DiscoveryConfig = struct {
 	TableName    string
@@ -565,35 +590,4 @@ var DiscoveryTopicVersions = struct {
 	Known:       Column{"known", "text", false},
 	EditorID:    Column{"editor_id", "uuid", false},
 	At:          Column{"at", "timestamp with time zone", false},
-}
-
-// DiscoveryTopics descrive public.discovery_topics.
-var DiscoveryTopics = struct {
-	TableName   string
-	TenantID    Column
-	DiscoveryID Column
-	ID          Column
-	Title       Column
-	Known       Column
-	State       Column
-	Position    Column
-	Rev         Column
-	EditorID    Column
-	Added       Column
-	Changed     Column
-	Cites       Column
-}{
-	TableName:   "discovery_topics",
-	TenantID:    Column{"tenant_id", "uuid", false},
-	DiscoveryID: Column{"discovery_id", "uuid", false},
-	ID:          Column{"id", "uuid", false},
-	Title:       Column{"title", "text", false},
-	Known:       Column{"known", "text", false},
-	State:       Column{"state", "text", false},
-	Position:    Column{"position", "integer", false},
-	Rev:         Column{"rev", "integer", false},
-	EditorID:    Column{"editor_id", "uuid", false},
-	Added:       Column{"added", "timestamp with time zone", false},
-	Changed:     Column{"changed", "timestamp with time zone", false},
-	Cites:       Column{"cites", "text[]", false},
 }

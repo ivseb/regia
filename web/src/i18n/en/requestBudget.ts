@@ -44,6 +44,8 @@ export default {
   "requestBudget.askFinance": "Ask finance for {amount}",
   "requestBudget.saveLater": "Save and decide later",
   "requestBudget.save": "Save the draft",
+  "requestBudget.waits":
+    "All the year's requests are compared first: the budget goes for approval when the {campaign} campaign closes. Meanwhile you can prepare it and save it as a draft.",
   "requestBudget.send": "Send for approval",
   "requestBudget.saved": "Draft saved.",
   "requestBudget.delete": "Delete the draft",

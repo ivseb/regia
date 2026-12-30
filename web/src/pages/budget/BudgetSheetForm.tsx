@@ -11,6 +11,7 @@ import { AreaMoney } from "./AreaMoney";
 import { BudgetLinesForm } from "./BudgetLinesForm";
 import { Field } from "./budget-ui";
 import { NoAreaNote } from "./SheetNotes";
+import { WaitingNote } from "./WaitingNote";
 import { areaView, linesTotal, startLines, type AreaView } from "./sheet-model";
 
 type Action = SheetInput["action"];
@@ -121,8 +122,10 @@ export function BudgetSheetForm({
       />
       {area && view && <AreaMoney area={area} view={view} cur={cur} project={project} />}
       {area && view && total.ready && <Verdict area={area} view={view} cur={cur} />}
+      {sheet.waiting && <WaitingNote waiting={sheet.waiting} />}
       <div className="flex flex-wrap items-center gap-2">
         <MainAction
+          waiting={!!sheet.waiting}
           area={area}
           view={total.ready ? view : undefined}
           cur={cur}
@@ -245,12 +248,14 @@ function Verdict({ area, view, cur }: { area: SheetArea; view: AreaView; cur: st
 
 /** Il pulsante principale: mandare in approvazione, oppure chiedere ciò che manca all'area. */
 function MainAction({
+  waiting,
   area,
   view,
   cur,
   disabled,
   onGo,
 }: {
+  waiting: boolean;
   area: SheetArea | undefined;
   view: AreaView | undefined;
   cur: string;
@@ -259,7 +264,7 @@ function MainAction({
 }) {
   const t = useT();
   if (!area || !view || view.left >= 0)
-    return (
+    return waiting ? null : (
       <button type="button" className="btn btn-primary" disabled={disabled} onClick={() => onGo("send")}>
         {t("requestBudget.send")}
       </button>

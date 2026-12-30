@@ -23,6 +23,7 @@ type campaignChanges struct {
 	SubgroupField *string `json:"subgroup_field,omitempty"`
 	Note          bool    `json:"note,omitempty"`
 	Phases        *int    `json:"phases,omitempty"`
+	Rules         *Rules  `json:"rules,omitempty"`
 }
 
 type campaignOpened struct {

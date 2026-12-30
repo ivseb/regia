@@ -30,6 +30,8 @@ export default {
     "Every phase needs a key (lowercase letters, digits, underscore) and a name.",
   "errors.validation.campagna.phase_unknown": 'The phase "{phase}" does not exist in the campaign.',
   "errors.validation.campagna.phase_dates": "A phase cannot end before it starts.",
+  "errors.validation.campagna.collect_dates":
+    "To limit sending to the collection, its dates are needed: enter them in the collection phase.",
   "errors.validation.campagna.closed":
     "The campaign is closed and can no longer be changed. For a new snapshot, take a new baseline.",
   "errors.validation.campagna.not_open": "The campaign is not open yet.",

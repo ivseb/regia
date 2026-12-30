@@ -98,6 +98,8 @@ export default {
   "errors.validation.finance.budget_no_lines": "The version has no lines.",
   "errors.validation.finance.budget_only_draft_editable":
     "Only draft versions can be edited. Revise an approved one with a new version.",
+  "errors.validation.finance.budget_waits_campaign":
+    "The year's budgets go for approval after the “{campaign}” campaign closes: until then they stay drafts.",
   "errors.validation.finance.budget_pending_transfers":
     "This budget has moves waiting for a decision. Decide them before revising it.",
   "errors.validation.finance.budget_too_many_lines": "A version can have at most 500 lines.",

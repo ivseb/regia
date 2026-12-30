@@ -342,6 +342,12 @@
               "null"
             ]
           },
+          "hold_budgets": {
+            "type": "boolean"
+          },
+          "hold_submissions": {
+            "type": "boolean"
+          },
           "id": {
             "type": "string"
           },
@@ -393,6 +399,8 @@
           "fiscal_year",
           "fiscal_year_id",
           "group_field",
+          "hold_budgets",
+          "hold_submissions",
           "id",
           "invites",
           "note",
@@ -981,6 +989,12 @@
               "null"
             ]
           },
+          "hold_budgets": {
+            "type": "boolean"
+          },
+          "hold_submissions": {
+            "type": "boolean"
+          },
           "id": {
             "type": "string"
           },
@@ -1035,6 +1049,8 @@
           "fiscal_year",
           "fiscal_year_id",
           "group_field",
+          "hold_budgets",
+          "hold_submissions",
           "id",
           "invites",
           "note",
@@ -2701,6 +2717,16 @@
               }
             ]
           },
+          "submissions": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StripPeriod"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "title": {
             "type": "string"
           }
@@ -2713,6 +2739,7 @@
           "group_value",
           "id",
           "phase",
+          "submissions",
           "title"
         ],
         "type": "object"
@@ -2740,6 +2767,31 @@
           "group_value",
           "note",
           "phase_label"
+        ],
+        "type": "object"
+      },
+      "StripPeriod": {
+        "properties": {
+          "closed": {
+            "type": "boolean"
+          },
+          "ends_on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "starts_on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "closed",
+          "ends_on",
+          "starts_on"
         ],
         "type": "object"
       },
@@ -2837,6 +2889,18 @@
               "null"
             ]
           },
+          "hold_budgets": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "hold_submissions": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "note": {
             "type": [
               "string",
@@ -2867,6 +2931,8 @@
         },
         "required": [
           "group_field",
+          "hold_budgets",
+          "hold_submissions",
           "note",
           "phases",
           "subgroup_field",

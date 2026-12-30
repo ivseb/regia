@@ -37,6 +37,8 @@ type RequestSheet struct {
 	// NoArea: perché non c'è un'area proposta: no_unit (la richiesta non dice da quale reparto parte) o no_node (né il
 	// reparto né chi gli sta sopra ha un budget nell'esercizio).
 	NoArea string `json:"no_area"`
+	// Waiting: la campagna che tiene ferma l'approvazione; il budget si scrive e resta in bozza.
+	Waiting *Waiting `json:"waiting"`
 }
 
 // SheetYear è un esercizio tra cui scegliere; PeriodID è il suo primo periodo ancora aperto, vuoto se non ne ha.
@@ -179,6 +181,15 @@ func (s *Service) requestSheet(ctx context.Context, tx pgx.Tx, a engine.Actor, e
 	}
 	if err := s.sheetBudget(ctx, tx, a, el, out); err != nil {
 		return nil, err
+	}
+	if out.Budget == nil || out.Budget.Status == "draft" {
+		kind := "requested"
+		if out.Budget != nil {
+			kind = out.Budget.Kind
+		}
+		if out.Waiting, err = s.waiting(ctx, tx, kind, el.ID, out.FiscalYearID); err != nil {
+			return nil, err
+		}
 	}
 	cats, err := s.Categories(ctx, tx)
 	if err != nil {

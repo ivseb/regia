@@ -24,6 +24,12 @@ func (s *Service) Submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 	if len(b.Lines) == 0 {
 		return nil, engine.InvalidCode("validation.finance.budget_no_lines", "lines", "la versione non ha righe")
 	}
+	if w, err := s.waiting(ctx, tx, b.Kind, b.ElementID, b.FiscalYearID); err != nil {
+		return nil, err
+	} else if w != nil {
+		return nil, engine.InvalidParam("validation.finance.budget_waits_campaign", "status", "campaign", w.Campaign,
+			"i budget dell'anno vanno in approvazione dopo la chiusura della campagna «%s»", w.Campaign)
+	}
 	if b.Kind == "revised" && b.BasedOnID != nil {
 		pending, err := budgetsql.New(tx).BudgetBasePendingTransfers(ctx, *b.BasedOnID)
 		if err != nil {

@@ -184,41 +184,45 @@ var DemandCampaignReminders = struct {
 
 // DemandCampaigns descrive public.demand_campaigns.
 var DemandCampaigns = struct {
-	TableName     string
-	TenantID      Column
-	ID            Column
-	FiscalYearID  Column
-	Title         Column
-	Status        Column
-	GroupField    Column
-	SubgroupField Column
-	OpenedAt      Column
-	OpenedBy      Column
-	ClosedAt      Column
-	ClosedBy      Column
-	BaselineID    Column
-	Note          Column
-	CreatedBy     Column
-	CreatedAt     Column
-	UpdatedAt     Column
+	TableName       string
+	TenantID        Column
+	ID              Column
+	FiscalYearID    Column
+	Title           Column
+	Status          Column
+	GroupField      Column
+	SubgroupField   Column
+	OpenedAt        Column
+	OpenedBy        Column
+	ClosedAt        Column
+	ClosedBy        Column
+	BaselineID      Column
+	Note            Column
+	CreatedBy       Column
+	CreatedAt       Column
+	UpdatedAt       Column
+	HoldSubmissions Column
+	HoldBudgets     Column
 }{
-	TableName:     "demand_campaigns",
-	TenantID:      Column{"tenant_id", "uuid", false},
-	ID:            Column{"id", "uuid", false},
-	FiscalYearID:  Column{"fiscal_year_id", "uuid", false},
-	Title:         Column{"title", "text", false},
-	Status:        Column{"status", "text", false},
-	GroupField:    Column{"group_field", "text", true},
-	SubgroupField: Column{"subgroup_field", "text", true},
-	OpenedAt:      Column{"opened_at", "timestamp with time zone", true},
-	OpenedBy:      Column{"opened_by", "uuid", true},
-	ClosedAt:      Column{"closed_at", "timestamp with time zone", true},
-	ClosedBy:      Column{"closed_by", "uuid", true},
-	BaselineID:    Column{"baseline_id", "uuid", true},
-	Note:          Column{"note", "text", false},
-	CreatedBy:     Column{"created_by", "uuid", true},
-	CreatedAt:     Column{"created_at", "timestamp with time zone", false},
-	UpdatedAt:     Column{"updated_at", "timestamp with time zone", false},
+	TableName:       "demand_campaigns",
+	TenantID:        Column{"tenant_id", "uuid", false},
+	ID:              Column{"id", "uuid", false},
+	FiscalYearID:    Column{"fiscal_year_id", "uuid", false},
+	Title:           Column{"title", "text", false},
+	Status:          Column{"status", "text", false},
+	GroupField:      Column{"group_field", "text", true},
+	SubgroupField:   Column{"subgroup_field", "text", true},
+	OpenedAt:        Column{"opened_at", "timestamp with time zone", true},
+	OpenedBy:        Column{"opened_by", "uuid", true},
+	ClosedAt:        Column{"closed_at", "timestamp with time zone", true},
+	ClosedBy:        Column{"closed_by", "uuid", true},
+	BaselineID:      Column{"baseline_id", "uuid", true},
+	Note:            Column{"note", "text", false},
+	CreatedBy:       Column{"created_by", "uuid", true},
+	CreatedAt:       Column{"created_at", "timestamp with time zone", false},
+	UpdatedAt:       Column{"updated_at", "timestamp with time zone", false},
+	HoldSubmissions: Column{"hold_submissions", "boolean", false},
+	HoldBudgets:     Column{"hold_budgets", "boolean", false},
 }
 
 // DemandReturns descrive public.demand_returns.
@@ -569,29 +573,4 @@ var Discoveries = struct {
 	NamingSince: Column{"naming_since", "timestamp with time zone", true},
 	NamingTries: Column{"naming_tries", "integer", false},
 	NamingLease: Column{"naming_lease", "timestamp with time zone", true},
-}
-
-// DiscoveryChats descrive public.discovery_chats.
-var DiscoveryChats = struct {
-	TableName   string
-	TenantID    Column
-	DiscoveryID Column
-	ID          Column
-	MemberID    Column
-	Title       Column
-	OwnNotes    Column
-	Company     Column
-	Added       Column
-	Changed     Column
-}{
-	TableName:   "discovery_chats",
-	TenantID:    Column{"tenant_id", "uuid", false},
-	DiscoveryID: Column{"discovery_id", "uuid", false},
-	ID:          Column{"id", "uuid", false},
-	MemberID:    Column{"member_id", "uuid", false},
-	Title:       Column{"title", "text", false},
-	OwnNotes:    Column{"own_notes", "boolean", false},
-	Company:     Column{"company", "boolean", false},
-	Added:       Column{"added", "timestamp with time zone", false},
-	Changed:     Column{"changed", "timestamp with time zone", false},
 }

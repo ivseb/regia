@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useT } from "../../i18n/react";
 import { date } from "../../components/ui";
-import { campagnaApi } from "../../api/campagnaApi";
+import { campagnaApi, type Fascia } from "../../api/campagnaApi";
 
 /**
  * La fascia della campagna nel portale: «Campagna 2027: raccolta idee fino al 31/10». Mostra la scadenza del gruppo
@@ -34,6 +34,7 @@ export function CampagnaFascia() {
           </>
         )}
       </p>
+      {f.submissions && <Period period={f.submissions} />}
       {f.deadline && (
         <p className="m-0 text-[13px]" data-testid="fascia-scadenza">
           {f.group_value
@@ -52,5 +53,21 @@ export function CampagnaFascia() {
         <p className="m-0 text-[12.5px] text-muted">{t("campaign.fascia.gruppo", { group: f.group_label })}</p>
       )}
     </aside>
+  );
+}
+
+/** Quando si inviano le richieste: chi scrive fuori dal periodo sa che la sua resta in bozza. */
+function Period({ period }: { period: NonNullable<Fascia["submissions"]> }) {
+  const t = useT();
+  const { starts_on: from, ends_on: to, closed } = period;
+  const early = closed && from && from > new Date().toISOString().slice(0, 10);
+  return (
+    <p className={`m-0 text-[13px] ${closed ? "font-semibold" : ""}`} data-testid="fascia-invii">
+      {early
+        ? t("campaign.fascia.sendFrom", { from: date(from) })
+        : closed && to
+          ? t("campaign.fascia.sendEnded", { to: date(to) })
+          : to && t("campaign.fascia.sendUntil", { to: date(to) })}
+    </p>
   );
 }

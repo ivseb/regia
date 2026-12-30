@@ -38,6 +38,9 @@ update demand_campaigns set subgroup_field = nullif(@subgroup_field::text, ''), 
 -- name: SetNote :exec
 update demand_campaigns set note = $2, updated_at = now() where id = $1;
 
+-- name: SetRules :exec
+update demand_campaigns set hold_submissions = @hold_submissions, hold_budgets = @hold_budgets, updated_at = now() where id = @id;
+
 -- name: TouchCampaign :exec
 update demand_campaigns set updated_at = now() where id = $1;
 
@@ -51,7 +54,7 @@ select member_id from demand_campaign_invites where campaign_id = $1;
 
 -- name: GetCampaign :one
 select c.id, c.fiscal_year_id, f.name as fiscal_year, c.title, c.status, c.group_field, c.subgroup_field,
-       c.opened_at, c.closed_at, c.baseline_id, c.note, f.envelope_cents, c.created_at,
+       c.opened_at, c.closed_at, c.baseline_id, c.note, f.envelope_cents, c.created_at, c.hold_submissions, c.hold_budgets,
        (select count(*) from ext_demand d
         join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id and e.deleted_at is null
         where d.campaign_id = c.id and d.merged_into_element_id is null) as requests,
@@ -61,7 +64,7 @@ where c.id = $1;
 
 -- name: ListCampaigns :many
 select c.id, c.fiscal_year_id, f.name as fiscal_year, c.title, c.status, c.group_field, c.subgroup_field,
-       c.opened_at, c.closed_at, c.baseline_id, c.note, f.envelope_cents, c.created_at,
+       c.opened_at, c.closed_at, c.baseline_id, c.note, f.envelope_cents, c.created_at, c.hold_submissions, c.hold_budgets,
        (select count(*) from ext_demand d
         join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id and e.deleted_at is null
         where d.campaign_id = c.id and d.merged_into_element_id is null) as requests,
@@ -71,7 +74,7 @@ order by f.start_date desc, c.created_at desc;
 
 -- name: ListOpenCampaigns :many
 select c.id, c.fiscal_year_id, f.name as fiscal_year, c.title, c.status, c.group_field, c.subgroup_field,
-       c.opened_at, c.closed_at, c.baseline_id, c.note, f.envelope_cents, c.created_at,
+       c.opened_at, c.closed_at, c.baseline_id, c.note, f.envelope_cents, c.created_at, c.hold_submissions, c.hold_budgets,
        (select count(*) from ext_demand d
         join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id and e.deleted_at is null
         where d.campaign_id = c.id and d.merged_into_element_id is null) as requests,

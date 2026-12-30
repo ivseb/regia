@@ -1562,6 +1562,8 @@ export type BudgetLine = {
   note: string | null;
 };
 export type BudgetKind = "requested" | "revised" | "forecast";
+/** Finché la campagna è aperta le richieste dell'anno si confrontano: il budget resta in bozza. */
+export type BudgetWaiting = { campaign_id: string; campaign: string };
 export type Budget = {
   id: string;
   element_id: string;
@@ -1594,6 +1596,7 @@ export type Budget = {
   allocation_id?: string | null;
   /** Il nodo è stato proposto dall'unità richiedente, non scelto a mano. */
   allocation_auto?: boolean;
+  waiting?: BudgetWaiting;
 };
 export type LineInput = {
   cost_category_id: string;

@@ -11,7 +11,7 @@ import (
 )
 
 const currentCampaign = `-- name: CurrentCampaign :one
-select c.id, c.title, f.name as fiscal_year, c.group_field
+select c.id, c.title, f.name as fiscal_year, c.group_field, c.hold_submissions
 from demand_campaigns c
 join fiscal_years f on f.tenant_id = c.tenant_id and f.id = c.fiscal_year_id
 where c.status = 'open'
@@ -19,10 +19,11 @@ order by f.start_date desc limit 1
 `
 
 type CurrentCampaignRow struct {
-	ID         string
-	Title      string
-	FiscalYear string
-	GroupField *string
+	ID              string
+	Title           string
+	FiscalYear      string
+	GroupField      *string
+	HoldSubmissions bool
 }
 
 func (q *Queries) CurrentCampaign(ctx context.Context) (CurrentCampaignRow, error) {
@@ -33,6 +34,7 @@ func (q *Queries) CurrentCampaign(ctx context.Context) (CurrentCampaignRow, erro
 		&i.Title,
 		&i.FiscalYear,
 		&i.GroupField,
+		&i.HoldSubmissions,
 	)
 	return i, err
 }

@@ -6,6 +6,7 @@ import { ConfirmButton } from "../../components/adminUi";
 import { SubmitError } from "../approvals/SubmitError";
 import { ErrorNote, useSingleSubmission } from "../../components/ui";
 import { BudgetSource } from "../budget/BudgetSource";
+import { WaitingNote } from "../budget/WaitingNote";
 import { moneyExact } from "../../lib/money";
 import { fmtMonth } from "../../components/finance-ui";
 import { WithdrawApproval } from "../approvals/WithdrawApproval";
@@ -134,6 +135,7 @@ export function BudgetDetail({
           <Field label={t("budget.fin.nota")}>
             <input className="field" value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>
+          {d.waiting && <WaitingNote waiting={d.waiting} />}
           <div className="flex flex-wrap gap-2">
             <button className="btn" disabled={save.isPending}>
               {t("budget.fin.saveTheDraft")}
@@ -141,7 +143,7 @@ export function BudgetDetail({
             <button
               type="button"
               className="btn btn-primary"
-              disabled={submit.isPending || lines.length === 0}
+              disabled={submit.isPending || lines.length === 0 || !!d.waiting}
               onClick={() => submit.mutate()}
             >
               {d.kind === "forecast" ? t("budget.fin.publishForecast") : t("budget.fin.sendApproval")}

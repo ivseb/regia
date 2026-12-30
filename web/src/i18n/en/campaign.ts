@@ -63,6 +63,19 @@ export default {
   "campaign.fasi.fine": "End",
   "campaign.fasi.salva": "Save the phases",
 
+  "campaign.rules.title": "Campaign rules",
+  "campaign.rules.help":
+    "They are optional and apply only while the campaign is open. Requests with a regulatory obligation are exempt.",
+  "campaign.rules.submissions": "Requests are sent only during the collection",
+  "campaign.rules.submissionsHelp":
+    "Outside the collection dates a request can be written and stays a draft. Requests already sent carry on.",
+  "campaign.rules.budgets": "Budgets are approved after the comparison",
+  "campaign.rules.budgetsHelp":
+    "The year's budgets can be prepared, but go for approval only when the campaign closes. Those already sent stay where they are.",
+  "campaign.fascia.sendFrom": "Requests can be sent from {from}. What you write before then is saved as a draft.",
+  "campaign.fascia.sendUntil": "Requests can be sent until {to}.",
+  "campaign.fascia.sendEnded": "The collection ended on {to}: what you write now is saved as a draft.",
+
   "campaign.scad.titolo": "Deadlines per group",
   "campaign.scad.aiuto":
     "The deadline of a phase for a program or stream. Seven days and one day before, whoever was invited for that group and demand management get a reminder if requests are still incomplete.",

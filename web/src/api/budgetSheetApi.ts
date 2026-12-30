@@ -1,5 +1,5 @@
 import { call, q, queryString } from "../http";
-import type { Budget } from "./index";
+import type { Budget, BudgetWaiting } from "./index";
 
 /** Un lavoro che usa già i soldi di un'area. */
 export type SheetWork = { key: string; title: string; restricted?: boolean; cents: number };
@@ -43,6 +43,8 @@ export type RequestSheet = {
   areas: SheetArea[];
   area_id: string;
   no_area: "" | "no_unit" | "no_node";
+  /** La campagna di cui si aspetta la chiusura per mandare il budget in approvazione. */
+  waiting: BudgetWaiting | null;
 };
 
 export type SheetInput = {

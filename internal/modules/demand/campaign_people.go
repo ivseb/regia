@@ -238,6 +238,26 @@ type Strip struct {
 	GroupField *string        `json:"group_field"`
 	GroupValue *string        `json:"group_value"`
 	GroupLabel string         `json:"group_label"`
+	// Submissions: il periodo in cui si inviano le richieste, se la campagna lo limita.
+	Submissions *StripPeriod `json:"submissions"`
+}
+
+// StripPeriod è il periodo della raccolta come lo legge chi scrive una richiesta: Closed dice che oggi non si invia.
+type StripPeriod struct {
+	StartsOn *string `json:"starts_on"`
+	EndsOn   *string `json:"ends_on"`
+	Closed   bool    `json:"closed"`
+}
+
+// submissionPeriod è il periodo da mostrare per una campagna che limita gli invii.
+func submissionPeriod(phases []Phase, today string) *StripPeriod {
+	for _, p := range phases {
+		if p.Key == PhaseCollect {
+			return &StripPeriod{StartsOn: p.StartsOn, EndsOn: p.EndsOn,
+				Closed: (p.StartsOn != nil && *p.StartsOn > today) || (p.EndsOn != nil && *p.EndsOn < today)}
+		}
+	}
+	return nil
 }
 
 // Current è la fascia della campagna aperta per la persona (null se non ce n'è). La vede chiunque sia nel portale.
@@ -260,6 +280,9 @@ func (c *Campaigns) Current(ctx context.Context, tx pgx.Tx, actor engine.Actor) 
 	}
 	today := day(time.Now().UTC())
 	s.Phase = currentPhase(phases, today)
+	if campaign.HoldSubmissions {
+		s.Submissions = submissionPeriod(phases, today)
+	}
 	if s.Phase != nil {
 		s.Phase.Current = true
 	}

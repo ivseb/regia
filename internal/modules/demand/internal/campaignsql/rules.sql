@@ -1,0 +1,18 @@
+-- name: OpenCollections :many
+-- Le campagne aperte con le date della raccolta: la regola sugli invii si decide su tutte insieme.
+select c.title, c.hold_submissions, p.starts_on, p.ends_on
+from demand_campaigns c
+left join demand_campaign_phases p on p.tenant_id = c.tenant_id and p.campaign_id = c.id and p.key = 'collect'
+where c.status = 'open'
+order by p.starts_on nulls last, c.created_at;
+
+-- name: SubmissionExempt :one
+-- Non aspettano la raccolta gli obblighi normativi e le richieste già inviate una volta, tornate indietro per una correzione.
+select (coalesce((select d.is_mandatory from ext_demand d where d.element_id = sqlc.arg(element_id)::uuid), false)
+    or exists (select 1 from activities a where a.element_id = sqlc.arg(element_id)::uuid and a.kind = 'state'
+               and a.removed->>'name' = sqlc.arg(from_state)::text))::boolean;
+
+-- name: CampaignHoldingBudget :one
+select c.id, c.title from demand_campaigns c
+where c.fiscal_year_id = sqlc.arg(fiscal_year_id)::uuid and c.status = 'open' and c.hold_budgets
+  and exists (select 1 from ext_demand d where d.element_id = sqlc.arg(element_id)::uuid and not d.is_mandatory);

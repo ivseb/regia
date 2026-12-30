@@ -2,6 +2,37 @@
 
 package schema
 
+// DiscoveryTopics descrive public.discovery_topics.
+var DiscoveryTopics = struct {
+	TableName   string
+	TenantID    Column
+	DiscoveryID Column
+	ID          Column
+	Title       Column
+	Known       Column
+	State       Column
+	Position    Column
+	Rev         Column
+	EditorID    Column
+	Added       Column
+	Changed     Column
+	Cites       Column
+}{
+	TableName:   "discovery_topics",
+	TenantID:    Column{"tenant_id", "uuid", false},
+	DiscoveryID: Column{"discovery_id", "uuid", false},
+	ID:          Column{"id", "uuid", false},
+	Title:       Column{"title", "text", false},
+	Known:       Column{"known", "text", false},
+	State:       Column{"state", "text", false},
+	Position:    Column{"position", "integer", false},
+	Rev:         Column{"rev", "integer", false},
+	EditorID:    Column{"editor_id", "uuid", false},
+	Added:       Column{"added", "timestamp with time zone", false},
+	Changed:     Column{"changed", "timestamp with time zone", false},
+	Cites:       Column{"cites", "text[]", false},
+}
+
 // DiscoveryTransfers descrive public.discovery_transfers.
 var DiscoveryTransfers = struct {
 	TableName string

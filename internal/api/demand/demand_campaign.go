@@ -1,12 +1,14 @@
 package demand
 
 import (
+	"context"
 	"net/http"
 
 	pgx "github.com/jackc/pgx/v5"
 
 	"regia/internal/api/shared"
 	"regia/internal/modules/demand"
+	"regia/internal/modules/finance"
 	"regia/internal/platform/auth"
 )
 
@@ -16,6 +18,9 @@ func (s *Server) CampagnaInit(mux *http.ServeMux) {
 		return
 	}
 	s.DemandCampaigns = demand.NewCampaigns(s.Engine, s.Portfolio, s.GovernanceService)
+	if s.Finance != nil {
+		s.Finance.WaitsFor = budgetWaits
+	}
 	const base = "/api/v1/demand/campaigns"
 	mux.HandleFunc("GET "+base, shared.InTenant(s.campList))
 	mux.HandleFunc("POST "+base, shared.InTenant(s.campCreate))
@@ -41,6 +46,15 @@ func (s *Server) CampagnaInit(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+base+"/{id}/baseline", shared.InTenant(s.campBaseline))
 	mux.HandleFunc("GET "+base+"/{id}/baselines", shared.InTenant(s.campBaselines))
 	mux.HandleFunc("GET "+base+"/{id}/baselines/{baseline}", shared.InTenant(s.campBaselineGet))
+}
+
+// budgetWaits collega la regola delle campagne sui budget al modulo della finanza, che non conosce le campagne.
+func budgetWaits(ctx context.Context, tx pgx.Tx, elementID, fiscalYearID string) (*finance.Waiting, error) {
+	id, title, ok, err := demand.HoldingBudget(ctx, tx, elementID, fiscalYearID)
+	if err != nil || !ok {
+		return nil, err
+	}
+	return &finance.Waiting{CampaignID: id, Campaign: title}, nil
 }
 
 // campList elenca le campagne di demand dell'organizzazione.

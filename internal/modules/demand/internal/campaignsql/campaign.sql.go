@@ -67,7 +67,7 @@ func (q *Queries) FiscalYearName(ctx context.Context, id string) (string, error)
 
 const getCampaign = `-- name: GetCampaign :one
 select c.id, c.fiscal_year_id, f.name as fiscal_year, c.title, c.status, c.group_field, c.subgroup_field,
-       c.opened_at, c.closed_at, c.baseline_id, c.note, f.envelope_cents, c.created_at,
+       c.opened_at, c.closed_at, c.baseline_id, c.note, f.envelope_cents, c.created_at, c.hold_submissions, c.hold_budgets,
        (select count(*) from ext_demand d
         join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id and e.deleted_at is null
         where d.campaign_id = c.id and d.merged_into_element_id is null) as requests,
@@ -77,21 +77,23 @@ where c.id = $1
 `
 
 type GetCampaignRow struct {
-	ID            string
-	FiscalYearID  string
-	FiscalYear    string
-	Title         string
-	Status        string
-	GroupField    *string
-	SubgroupField *string
-	OpenedAt      *time.Time
-	ClosedAt      *time.Time
-	BaselineID    *string
-	Note          string
-	EnvelopeCents *int64
-	CreatedAt     time.Time
-	Requests      int64
-	Invites       int64
+	ID              string
+	FiscalYearID    string
+	FiscalYear      string
+	Title           string
+	Status          string
+	GroupField      *string
+	SubgroupField   *string
+	OpenedAt        *time.Time
+	ClosedAt        *time.Time
+	BaselineID      *string
+	Note            string
+	EnvelopeCents   *int64
+	CreatedAt       time.Time
+	HoldSubmissions bool
+	HoldBudgets     bool
+	Requests        int64
+	Invites         int64
 }
 
 func (q *Queries) GetCampaign(ctx context.Context, id string) (GetCampaignRow, error) {
@@ -111,6 +113,8 @@ func (q *Queries) GetCampaign(ctx context.Context, id string) (GetCampaignRow, e
 		&i.Note,
 		&i.EnvelopeCents,
 		&i.CreatedAt,
+		&i.HoldSubmissions,
+		&i.HoldBudgets,
 		&i.Requests,
 		&i.Invites,
 	)
@@ -141,7 +145,7 @@ func (q *Queries) IsSingleValueField(ctx context.Context, key string) (bool, err
 
 const listCampaigns = `-- name: ListCampaigns :many
 select c.id, c.fiscal_year_id, f.name as fiscal_year, c.title, c.status, c.group_field, c.subgroup_field,
-       c.opened_at, c.closed_at, c.baseline_id, c.note, f.envelope_cents, c.created_at,
+       c.opened_at, c.closed_at, c.baseline_id, c.note, f.envelope_cents, c.created_at, c.hold_submissions, c.hold_budgets,
        (select count(*) from ext_demand d
         join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id and e.deleted_at is null
         where d.campaign_id = c.id and d.merged_into_element_id is null) as requests,
@@ -151,21 +155,23 @@ order by f.start_date desc, c.created_at desc
 `
 
 type ListCampaignsRow struct {
-	ID            string
-	FiscalYearID  string
-	FiscalYear    string
-	Title         string
-	Status        string
-	GroupField    *string
-	SubgroupField *string
-	OpenedAt      *time.Time
-	ClosedAt      *time.Time
-	BaselineID    *string
-	Note          string
-	EnvelopeCents *int64
-	CreatedAt     time.Time
-	Requests      int64
-	Invites       int64
+	ID              string
+	FiscalYearID    string
+	FiscalYear      string
+	Title           string
+	Status          string
+	GroupField      *string
+	SubgroupField   *string
+	OpenedAt        *time.Time
+	ClosedAt        *time.Time
+	BaselineID      *string
+	Note            string
+	EnvelopeCents   *int64
+	CreatedAt       time.Time
+	HoldSubmissions bool
+	HoldBudgets     bool
+	Requests        int64
+	Invites         int64
 }
 
 func (q *Queries) ListCampaigns(ctx context.Context) ([]ListCampaignsRow, error) {
@@ -191,6 +197,8 @@ func (q *Queries) ListCampaigns(ctx context.Context) ([]ListCampaignsRow, error)
 			&i.Note,
 			&i.EnvelopeCents,
 			&i.CreatedAt,
+			&i.HoldSubmissions,
+			&i.HoldBudgets,
 			&i.Requests,
 			&i.Invites,
 		); err != nil {
@@ -230,7 +238,7 @@ func (q *Queries) ListInvitedMembers(ctx context.Context, campaignID string) ([]
 
 const listOpenCampaigns = `-- name: ListOpenCampaigns :many
 select c.id, c.fiscal_year_id, f.name as fiscal_year, c.title, c.status, c.group_field, c.subgroup_field,
-       c.opened_at, c.closed_at, c.baseline_id, c.note, f.envelope_cents, c.created_at,
+       c.opened_at, c.closed_at, c.baseline_id, c.note, f.envelope_cents, c.created_at, c.hold_submissions, c.hold_budgets,
        (select count(*) from ext_demand d
         join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id and e.deleted_at is null
         where d.campaign_id = c.id and d.merged_into_element_id is null) as requests,
@@ -240,21 +248,23 @@ where c.status = 'open'
 `
 
 type ListOpenCampaignsRow struct {
-	ID            string
-	FiscalYearID  string
-	FiscalYear    string
-	Title         string
-	Status        string
-	GroupField    *string
-	SubgroupField *string
-	OpenedAt      *time.Time
-	ClosedAt      *time.Time
-	BaselineID    *string
-	Note          string
-	EnvelopeCents *int64
-	CreatedAt     time.Time
-	Requests      int64
-	Invites       int64
+	ID              string
+	FiscalYearID    string
+	FiscalYear      string
+	Title           string
+	Status          string
+	GroupField      *string
+	SubgroupField   *string
+	OpenedAt        *time.Time
+	ClosedAt        *time.Time
+	BaselineID      *string
+	Note            string
+	EnvelopeCents   *int64
+	CreatedAt       time.Time
+	HoldSubmissions bool
+	HoldBudgets     bool
+	Requests        int64
+	Invites         int64
 }
 
 func (q *Queries) ListOpenCampaigns(ctx context.Context) ([]ListOpenCampaignsRow, error) {
@@ -280,6 +290,8 @@ func (q *Queries) ListOpenCampaigns(ctx context.Context) ([]ListOpenCampaignsRow
 			&i.Note,
 			&i.EnvelopeCents,
 			&i.CreatedAt,
+			&i.HoldSubmissions,
+			&i.HoldBudgets,
 			&i.Requests,
 			&i.Invites,
 		); err != nil {
@@ -373,6 +385,21 @@ type SetNoteParams struct {
 
 func (q *Queries) SetNote(ctx context.Context, arg SetNoteParams) error {
 	_, err := q.db.Exec(ctx, setNote, arg.ID, arg.Note)
+	return err
+}
+
+const setRules = `-- name: SetRules :exec
+update demand_campaigns set hold_submissions = $1, hold_budgets = $2, updated_at = now() where id = $3
+`
+
+type SetRulesParams struct {
+	HoldSubmissions bool
+	HoldBudgets     bool
+	ID              string
+}
+
+func (q *Queries) SetRules(ctx context.Context, arg SetRulesParams) error {
+	_, err := q.db.Exec(ctx, setRules, arg.HoldSubmissions, arg.HoldBudgets, arg.ID)
 	return err
 }
 

@@ -42,6 +42,8 @@ export default {
   "requestBudget.askFinance": "Chiedi {amount} alla finanza",
   "requestBudget.saveLater": "Salva e decidi dopo",
   "requestBudget.save": "Salva la bozza",
+  "requestBudget.waits":
+    "Prima si confrontano tutte le richieste dell'anno: il budget va in approvazione quando si chiude la campagna {campaign}. Intanto puoi prepararlo e salvarlo in bozza.",
   "requestBudget.send": "Manda in approvazione",
   "requestBudget.saved": "Bozza salvata.",
   "requestBudget.delete": "Elimina la bozza",

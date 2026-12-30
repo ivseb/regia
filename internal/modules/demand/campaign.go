@@ -100,6 +100,7 @@ type Campaign struct {
 	Invites        int        `json:"invites"`
 	CanManage      bool       `json:"can_manage"`
 	CreatedAt      time.Time  `json:"created_at"`
+	Rules
 }
 
 // CreateInput: nuova campagna di un esercizio.
@@ -119,6 +120,7 @@ type UpdateInput struct {
 	SubgroupField *string       `json:"subgroup_field"`
 	Note          *string       `json:"note"`
 	Phases        *[]PhaseInput `json:"phases"`
+	RulesInput
 }
 
 var keyRE = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)
@@ -297,7 +299,7 @@ func (c *Campaigns) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	return c.Get(ctx, tx, actor, id)
 }
 
-// Update cambia titolo, campi di raggruppamento, nota e fasi (non di una campagna chiusa).
+// Update cambia titolo, campi di raggruppamento, nota, fasi e regole (non di una campagna chiusa).
 func (c *Campaigns) Update(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in UpdateInput) (*Campaign, error) {
 	if err := c.requireManage(actor); err != nil {
 		return nil, err
@@ -354,6 +356,13 @@ func (c *Campaigns) Update(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 		}
 		changed.Phases = new(len(ph))
 	}
+	phases, err := campaignPhases(ctx, tx, id)
+	if err != nil {
+		return nil, err
+	}
+	if changed.Rules, err = saveRules(ctx, tx, cur, in.RulesInput, phases); err != nil {
+		return nil, err
+	}
 	if changed != (campaignChanges{}) {
 		if err := audited(ctx, tx, actor, "demand.campaign.update", id, changed); err != nil {
 			return nil, err
@@ -383,6 +392,7 @@ func campaignFromRow(r campaignsql.GetCampaignRow) *Campaign {
 		GroupField: r.GroupField, SubgroupField: r.SubgroupField, OpenedAt: r.OpenedAt, ClosedAt: r.ClosedAt,
 		BaselineID: r.BaselineID, Note: r.Note, EnvelopeCents: r.EnvelopeCents, CreatedAt: r.CreatedAt,
 		Requests: int(r.Requests), Invites: int(r.Invites),
+		Rules: Rules{HoldSubmissions: r.HoldSubmissions, HoldBudgets: r.HoldBudgets},
 	}
 }
 

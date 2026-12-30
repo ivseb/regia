@@ -28,6 +28,14 @@ Le richieste si possono raggruppare per un campo, per esempio il programma, e pe
 
 Una settimana prima di una scadenza, e poi il giorno prima, Regia sollecita i gruppi che hanno ancora richieste da completare: in bozza durante la raccolta, oppure senza stima nella fase delle stime. Il sollecito arriva alle persone invitate per quel gruppo e a chi gestisce il demand.
 
+## Regole facoltative
+
+Una campagna può avere due regole. Nascono spente, si accendono con una spunta nella scheda **Fasi e scadenze** e valgono solo mentre la campagna è aperta.
+- **Le richieste si inviano solo durante la raccolta.** Fuori dalle date della fase di raccolta una richiesta si scrive e resta in bozza; la pagina e il portale dicono quando si potrà inviare. Le richieste già inviate vanno avanti, anche se tornano indietro per una correzione. Se è aperta un'altra campagna che accetta richieste, si invia per quella.
+- **I budget si approvano dopo il confronto.** Il primo budget di una richiesta, per l'esercizio della campagna, si prepara ma va in approvazione solo quando la campagna si chiude. I budget già inviati restano dove sono; le revisioni di un budget approvato non aspettano.
+
+Le richieste con un obbligo normativo sono sempre libere. Ogni cambio di regola resta nel registro.
+
 ## Inviti e portale
 
 Dalla campagna si invitano le persone del business, ognuna per il suo gruppo. Ricevono una notifica.
@@ -57,5 +65,6 @@ La chiusura non sposta le richieste. Se si sceglie, quelle oltre il budget passa
 ## Per chi sviluppa
 
 - **API:** `/api/v1/demand/campaigns` (elenco, dettaglio, fasi, scadenze, inviti, candidature, censimento, workshop, chiusura, baseline).
-- **Migrazioni:** 0340-0342.
+- **Regole facoltative:** `internal/modules/demand/campaign_rules.go`; sugli invii come blocco del passaggio (`OnTransitionWarning`), sui budget con `finance.Service.WaitsFor`, collegato in `internal/api/demand/demand_campaign.go`.
+- **Migrazioni:** 0340-0342, 0647, 0648.
 - **Registro:** le azioni sono `demand.campaign.*`.

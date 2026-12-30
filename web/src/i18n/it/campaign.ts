@@ -62,6 +62,19 @@ export default {
   "campaign.fasi.fine": "Fine",
   "campaign.fasi.salva": "Salva le fasi",
 
+  "campaign.rules.title": "Regole della campagna",
+  "campaign.rules.help":
+    "Sono facoltative e valgono solo mentre la campagna è aperta. Le richieste con un obbligo normativo restano libere.",
+  "campaign.rules.submissions": "Le richieste si inviano solo durante la raccolta",
+  "campaign.rules.submissionsHelp":
+    "Fuori dalle date della raccolta una richiesta si scrive e resta in bozza. Quelle già inviate vanno avanti.",
+  "campaign.rules.budgets": "I budget si approvano dopo il confronto",
+  "campaign.rules.budgetsHelp":
+    "I budget dell'anno si preparano, ma vanno in approvazione solo quando la campagna si chiude. Quelli già inviati restano dove sono.",
+  "campaign.fascia.sendFrom": "Le richieste si inviano dal {from}. Quello che scrivi prima resta salvato in bozza.",
+  "campaign.fascia.sendUntil": "Le richieste si inviano fino al {to}.",
+  "campaign.fascia.sendEnded": "La raccolta è finita il {to}: quello che scrivi ora resta salvato in bozza.",
+
   "campaign.scad.titolo": "Scadenze per gruppo",
   "campaign.scad.aiuto":
     "La scadenza di una fase per un programma o uno stream. Sette giorni e un giorno prima, chi è stato invitato per quel gruppo e il demand management ricevono un sollecito se restano richieste incomplete.",

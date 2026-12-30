@@ -388,6 +388,16 @@
           "version": {
             "format": "int64",
             "type": "integer"
+          },
+          "waiting": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Waiting"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -3142,6 +3152,16 @@
               "null"
             ]
           },
+          "waiting": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Waiting"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "years": {
             "items": {
               "$ref": "#/components/schemas/SheetYear"
@@ -3161,6 +3181,7 @@
           "fiscal_year_id",
           "no_area",
           "released_cents",
+          "waiting",
           "years"
         ],
         "type": "object"
@@ -4213,6 +4234,21 @@
           "kind",
           "total_cents",
           "version"
+        ],
+        "type": "object"
+      },
+      "Waiting": {
+        "properties": {
+          "campaign": {
+            "type": "string"
+          },
+          "campaign_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "campaign",
+          "campaign_id"
         ],
         "type": "object"
       },

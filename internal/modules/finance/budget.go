@@ -54,6 +54,8 @@ type Budget struct {
 	PresentedCents *int64 `json:"presented_cents"`
 	// ApprovedTargetCents: l'importo che chi chiude la catena ha indicato prima di decidere (approved_amount.go); vale solo con la richiesta in attesa.
 	ApprovedTargetCents *int64 `json:"approved_target_cents"`
+	// Waiting: la campagna che tiene ferma l'approvazione di questa bozza.
+	Waiting *Waiting `json:"waiting,omitempty"`
 }
 
 // Line è una riga del budget: categoria, centro di costo, fonte, periodo (mese) e importo
@@ -121,7 +123,10 @@ func (s *Service) Budget(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 		return nil, err
 	}
 	if b.Status == "draft" {
-		b.CanEdit, err = s.canWriteBudget(ctx, tx, actor, el)
+		if b.CanEdit, err = s.canWriteBudget(ctx, tx, actor, el); err != nil {
+			return nil, err
+		}
+		b.Waiting, err = s.waiting(ctx, tx, b.Kind, b.ElementID, b.FiscalYearID)
 	}
 	return b, err
 }

@@ -44,6 +44,23 @@ type Service struct {
 	// approvata, previsione pubblicata, trasferimento approvato): il modulo dei progetti la usa per
 	// confrontare il budget con la baseline e aprire la change request oltre la tolleranza.
 	Changed func(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID string) error
+	// WaitsFor, se impostata, dice quale campagna tiene ferma l'approvazione del primo budget di una richiesta per
+	// quell'esercizio (nil = nessuna).
+	WaitsFor func(ctx context.Context, tx pgx.Tx, elementID, fiscalYearID string) (*Waiting, error)
+}
+
+// Waiting è la campagna di cui il budget aspetta la chiusura: prima di allora le richieste dell'anno si confrontano.
+type Waiting struct {
+	CampaignID string `json:"campaign_id"`
+	Campaign   string `json:"campaign"`
+}
+
+// waiting vale solo per il primo budget: la revisione di uno già approvato e la previsione non sono in gara.
+func (s *Service) waiting(ctx context.Context, tx pgx.Tx, kind, elementID, fiscalYearID string) (*Waiting, error) {
+	if s.WaitsFor == nil || kind != "requested" {
+		return nil, nil
+	}
+	return s.WaitsFor(ctx, tx, elementID, fiscalYearID)
 }
 
 // changed avvisa chi segue i budget (se c'è qualcuno).

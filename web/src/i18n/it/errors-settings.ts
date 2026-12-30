@@ -111,6 +111,8 @@ export default {
   "errors.validation.finance.budget_no_lines": "La versione non ha righe.",
   "errors.validation.finance.budget_only_draft_editable":
     "Si modificano solo le versioni in bozza: quelle approvate si rivedono con una nuova versione.",
+  "errors.validation.finance.budget_waits_campaign":
+    "I budget dell'anno vanno in approvazione dopo la chiusura della campagna «{campaign}»: intanto restano in bozza.",
   "errors.validation.finance.budget_pending_transfers":
     "Ci sono spostamenti in attesa su questo budget: decidili prima di rivederlo.",
   "errors.validation.finance.budget_too_many_lines": "Una versione può avere al massimo 500 righe.",

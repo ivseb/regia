@@ -4,6 +4,7 @@ import { useT } from "../../i18n/react";
 import { OptionSelect } from "../../components/select";
 import { ErrorNote, SectionTitle, date, useSingleSubmission } from "../../components/ui";
 import { campagnaApi, type CampagnaPagina, type StageInput, type Scadenza } from "../../api/campagnaApi";
+import { CampaignRules } from "./CampaignRules";
 import { intervallo, deadlineStatus } from "./campaign-ui";
 
 // Fasi e scadenze: la linea del tempo delle fasi (si rinominano e si spostano) e le scadenze per gruppo.
@@ -13,6 +14,7 @@ export function CampaignStages({ c }: { c: CampagnaPagina }) {
   return (
     <>
       <Fasi c={c} editable={editable} />
+      <CampaignRules c={c} />
       <Scadenze c={c} editable={editable} />
     </>
   );

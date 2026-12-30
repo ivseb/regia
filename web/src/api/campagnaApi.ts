@@ -16,6 +16,14 @@ export type CampaignStage = {
 
 export type StageInput = { key: string; label: string; starts_on: string | null; ends_on: string | null };
 
+/** Le regole facoltative: valgono solo mentre la campagna è aperta. */
+export type CampaignRules = {
+  /** Le richieste si inviano solo nelle date della raccolta. */
+  hold_submissions: boolean;
+  /** I budget dell'anno vanno in approvazione solo dopo la chiusura. */
+  hold_budgets: boolean;
+};
+
 export type Campagna = {
   id: string;
   fiscal_year_id: string;
@@ -38,7 +46,7 @@ export type Campagna = {
   invites: number;
   can_manage: boolean;
   created_at: string;
-};
+} & CampaignRules;
 
 export type Scadenza = {
   id: string;
@@ -165,6 +173,8 @@ export type Fascia = {
   group_field: string | null;
   group_value: string | null;
   group_label: string;
+  /** Il periodo in cui si inviano le richieste, se la campagna lo limita. */
+  submissions: { starts_on: string | null; ends_on: string | null; closed: boolean } | null;
 };
 
 export type GroupChoices = {
@@ -198,7 +208,13 @@ export const campagnaApi = {
   get: (id: string) => call<CampagnaPagina>("GET", `${base}/${q(id)}`),
   update: (
     id: string,
-    b: { title?: string; group_field?: string; subgroup_field?: string; note?: string; phases?: StageInput[] },
+    b: {
+      title?: string;
+      group_field?: string;
+      subgroup_field?: string;
+      note?: string;
+      phases?: StageInput[];
+    } & Partial<CampaignRules>,
   ) => call<Campagna>("PATCH", `${base}/${q(id)}`, b),
   open: (id: string) => call<Campagna>("POST", `${base}/${q(id)}/open`),
   groups: (id: string) => call<GroupChoices>("GET", `${base}/${q(id)}/groups`),
