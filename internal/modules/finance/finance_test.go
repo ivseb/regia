@@ -125,16 +125,6 @@ func TestMoney(t *testing.T) {
 	}
 }
 
-func TestTogetherText(t *testing.T) {
-	if got := togetherText("2026", 3, nil); got != "Approvata insieme al budget 2026 · v3" {
-		t.Errorf("senza data: %q", got)
-	}
-	at := time.Date(2026, 11, 7, 10, 0, 0, 0, time.UTC)
-	if got := togetherText("2026", 3, &at); got != "Approvata insieme al budget 2026 · v3 il 07/11/2026" {
-		t.Errorf("con data: %q", got)
-	}
-}
-
 func TestNormRole(t *testing.T) {
 	if normRole(nil) != nil {
 		t.Error("normRole(nil) deve restare nil")

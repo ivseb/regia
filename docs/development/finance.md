@@ -7,7 +7,7 @@ Il modulo `finance` tiene tutto ciò che riguarda il denaro: esercizi, categorie
   - `finance.go`: servizio, fatti per le condizioni, `CanRead`, `CanGovern`, valuta base e conversione (`convert`);
   - `structure.go`: impostazioni, esercizi, categorie, fonti, cambi, `Provision` (categorie e fonte di partenza, impostazioni, politiche `@budget` e `@budget_transfer`);
   - `budget.go`: versioni del budget, righe, invio, trasferimenti tra righe;
-  - `chain.go`: una sola catena di approvazione per budget e richiesta;
+  - `chain.go` e `internal/together`: una sola catena di approvazione per budget e richiesta;
   - `approved_amount.go`: approvare un importo più basso di quello presentato;
   - `fiscal_year_budget.go`: tetto dell'esercizio sul totale dei budget approvati;
   - `alloc.go`: periodi, nodi dell'albero, registro dei movimenti, numeri di ogni nodo, collegamento del budget di progetto;
