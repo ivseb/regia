@@ -78,7 +78,7 @@ Quattro persone, quattro momenti: Luca Neri chiede, Sara Villa (demand manager) 
 
 **Come è fatta la pagina.** A sinistra c'è il testo a capitoli, di lato i dati che servono per decidere e **Che cosa manca**, con chi se ne deve occupare. Le **Domande aperte** restano fra le cose che mancano finché qualcuno risponde. Le altre schede stanno sotto **Analisi e costi** e **Storia e allegati**.
 
-**Se una domanda è per te.** La trovi in **Da fare**, con il suo testo e chi l'ha fatta: **Apri e rispondi** ti porta lì. Più domande sulla stessa richiesta stanno in una voce sola, che sparisce quando hai risposto a tutte. Anche **Cosa faccio adesso**, nella pagina, ti dice che tocca a te.
+**Se una domanda è per te.** La trovi in **Da fare**, con il suo testo e chi l'ha fatta: **Apri e rispondi** ti porta lì, con la casella già aperta. Più domande sulla stessa richiesta stanno in una voce sola, che sparisce quando hai risposto a tutte. Anche **Cosa faccio adesso**, nella pagina, ti dice che tocca a te. Nella pagina le tue domande stanno in cima, sotto **Tocca a te**; quelle degli altri vengono dopo, e chi può modificare la richiesta può scrivere la risposta con **Rispondi al posto suo**.
 
 **Se entri solo dal portale.** Le domande che ti hanno affidato sono in cima alla pagina iniziale del portale, raccolte per richiesta: premi **Rispondi**, scrivi e invii da lì. Le trovi anche in cima alla pagina della richiesta, dove ti porta l'avviso. Se la richiesta non è tua ma la puoi vedere, ne leggi il titolo e le domande per te. Se non la puoi vedere, la domanda non ti arriva: chi l'ha scritta deve prima darti un ruolo sulla richiesta.
 

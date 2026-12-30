@@ -78,7 +78,7 @@ Four people, four moments: Luca Neri asks, Sara Villa (demand manager) puts thin
 
 **How the page is laid out.** The text is on the left, in chapters; on the side are the data needed to decide and **What is missing**, with who has to deal with it. **Open questions** stay among the missing things until someone answers. The other tabs are under **Analysis and costs** and **History and attachments**.
 
-**If a question is for you.** You find it in **To do**, with its text and who asked it: **Open and answer** takes you there. Several questions on the same request share one entry, which goes away once you have answered them all. **What do I do now**, on the page, also says it is up to you.
+**If a question is for you.** You find it in **To do**, with its text and who asked it: **Open and answer** takes you there, with the answer box already open. Several questions on the same request share one entry, which goes away once you have answered them all. **What do I do now**, on the page, also says it is up to you. On the page your questions come first, under **Up to you**; other people's come after, and anyone who can edit the request can write the reply with **Answer for them**.
 
 **If you only use the portal.** The questions entrusted to you are at the top of the portal home page, grouped by request: press **Reply**, write and send from there. They are also at the top of the request page, where the notice takes you. If the request is not yours but you can see it, you read its title and the questions for you. If you cannot see it, the question does not reach you: whoever wrote it must first give you a role on the request.
 

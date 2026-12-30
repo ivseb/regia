@@ -21,6 +21,8 @@ export default {
   "requestPage.who": "Oppure scrivi chi",
   "requestPage.answerTo": "Risposta a: {question}",
   "requestPage.answer": "Rispondi",
+  "requestPage.answerFor": "Rispondi al posto suo",
+  "requestPage.waitOthers": "Aspettano altri · {count}",
   "requestPage.answered": "Risposta di {who}, {date}",
   "requestPage.whoMissing": "Non si sa ancora chi risponde",
   "requestPage.changeWho": "Cambia",

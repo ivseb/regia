@@ -26,6 +26,10 @@ test("chi verifica la stima ne propone un'altra e chi segue la richiesta la usa"
   await call(dm.req, "PUT", `/api/v1/work/elements/${key}/assignee`, {
     member_id: dm.me.active_tenant!.member_id,
   });
+  await call(dm.req, "POST", `/api/v1/demand/requests/${id}/questions`, {
+    question: "Chi lavora sull'app?",
+    member_id: dev.me.active_tenant!.member_id,
+  });
   await Promise.all([dm, admin, dev].map((x) => x.req.dispose()));
 
   // Chi segue la richiesta legge prima chi verifica la stima, poi il budget che manca.
@@ -51,6 +55,8 @@ test("chi verifica la stima ne propone un'altra e chi segue la richiesta la usa"
   await expect(facts.getByTestId("stima-proposta")).toContainText("Manca il servizio nuovo");
   await expect(facts.getByRole("button", { name: "Ritira la proposta" })).toBeVisible();
   await expect(facts.getByRole("button", { name: "Usa questa stima" })).toHaveCount(0);
+  // La stima ora la guarda un altro: prima si legge ciò che resta da fare a chi l'ha proposta.
+  await expect(now.getByRole("listitem")).toContainText(["Aspettano la tua risposta", "C'è una stima diversa"]);
 
   await page.context().clearCookies();
   await login(page, "dm");

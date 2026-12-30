@@ -1,136 +1,44 @@
 // Le domande aperte di una richiesta: ciascuna con chi risponde, e la risposta scritta sotto.
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import type { ElementDetail } from "../../api";
 import { requestQuestionsApi, type NewQuestion, type RequestQuestion } from "../../api/requestQuestionsApi";
 import { ErrorNote, SectionTitle, date } from "../../components/ui";
-import { EntitySelect } from "../../components/select";
 import { useT } from "../../i18n/react";
 import { useRequestChange, useRequestSummary } from "./requestPage";
-import { QUESTIONS_ID, cameForQuestions, questionsTarget } from "./openQuestions";
+import { AnswerForm, AskForm } from "./QuestionForms";
+import { QUESTIONS_ID, cameForQuestions, onQuestionsAsked, questionsTarget, startAnswering } from "./openQuestions";
 
 const EMPTY: NewQuestion = { question: "", who: "", member_id: "" };
-
-/** La domanda e a chi si chiede: una persona dell'organizzazione, che riceve l'avviso, o un nome a parole. */
-function AskForm({
-  detail,
-  start,
-  save,
-  close,
-}: {
-  detail: ElementDetail;
-  start: NewQuestion;
-  save: (v: NewQuestion) => Promise<void>;
-  close: () => void;
-}) {
-  const t = useT();
-  const [v, set] = useState(start);
-  const change = useRequestChange(detail, save);
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    change.mutate(v, { onSuccess: close });
-  };
-  return (
-    <form className="flex flex-col gap-3" onSubmit={submit}>
-      <label className="flex flex-col gap-1.5">
-        <span className="label">{t("requestPage.question")}</span>
-        <textarea
-          className="field min-h-20"
-          required
-          autoFocus
-          maxLength={600}
-          value={v.question}
-          onChange={(e) => set({ ...v, question: e.target.value })}
-        />
-      </label>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="flex min-w-0 flex-col gap-1.5">
-          <span className="label">{t("requestPage.person")}</span>
-          <EntitySelect
-            kind="member"
-            noneLabel={t("requestPage.nobody")}
-            value={v.member_id}
-            hints={start.member_id ? { [start.member_id]: start.who } : undefined}
-            onChange={(member_id) => set({ ...v, member_id, who: "" })}
-          />
-        </label>
-        {!v.member_id && (
-          <label className="flex min-w-0 flex-col gap-1.5">
-            <span className="label">{t("requestPage.who")}</span>
-            <input
-              className="field"
-              maxLength={200}
-              value={v.who}
-              onChange={(e) => set({ ...v, who: e.target.value })}
-            />
-          </label>
-        )}
-      </div>
-      <ErrorNote error={change.error} />
-      <span className="flex gap-2">
-        <button className="btn btn-primary" disabled={change.isPending || !v.question.trim()}>
-          {t("work.elementpage.save")}
-        </button>
-        <button type="button" className="btn" onClick={close}>
-          {t("work.elementpage.cancel")}
-        </button>
-      </span>
-    </form>
-  );
-}
-
-function Answer({ detail, x, close }: { detail: ElementDetail; x: RequestQuestion; close: () => void }) {
-  const t = useT();
-  const [text, write] = useState(x.answer ?? "");
-  const change = useRequestChange(detail, (answer: string) => requestQuestionsApi.answer(x.id, answer));
-  return (
-    <form
-      className="flex flex-col gap-2"
-      onSubmit={(e) => {
-        e.preventDefault();
-        change.mutate(text, { onSuccess: close });
-      }}
-    >
-      <textarea
-        className="field min-h-20"
-        aria-label={t("requestPage.answerTo", { question: x.question })}
-        autoFocus
-        maxLength={2000}
-        value={text}
-        onChange={(e) => write(e.target.value)}
-      />
-      <ErrorNote error={change.error} />
-      <span className="flex gap-2">
-        <button className="btn btn-primary" disabled={change.isPending || (!text.trim() && !x.answered_at)}>
-          {t("work.elementpage.save")}
-        </button>
-        <button type="button" className="btn" onClick={close}>
-          {t("work.elementpage.cancel")}
-        </button>
-      </span>
-    </form>
-  );
-}
 
 function Row({
   detail,
   x,
   edit,
   first = false,
+  writing = false,
+  stopWriting,
 }: {
   detail: ElementDetail;
   x: RequestQuestion;
   edit: boolean;
   /** La domanda che si porta in vista a chi arriva per rispondere. */ first?: boolean;
+  /** Chi è arrivato per rispondere trova la casella già aperta. */ writing?: boolean;
+  stopWriting?: () => void;
 }) {
   const t = useT();
   const [mode, setMode] = useState<"" | "answer" | "change">("");
   const drop = useRequestChange(detail, () => requestQuestionsApi.drop(x.id));
   const close = () => setMode("");
   const answered = !!x.answered_at;
+  const answering = mode === "answer" || (mode === "" && writing);
+  const mine = !!x.mine && !answered;
+  // La domanda di un altro: chi modifica la richiesta può scriverne la risposta, ma non è un compito suo.
+  const forOther = !mine && !answered && !!x.who;
+  useEffect(() => (answering && mine ? startAnswering() : undefined), [answering, mine]);
   const quiet = "min-h-6 text-[12.5px] text-accent underline";
   return (
     <li
-      className="flex flex-col gap-2 border-b border-hair py-2.5"
+      className="flex flex-col gap-2 border-b border-hair py-2.5 last:border-b-0"
       data-testid="domanda"
       {...(first ? questionsTarget : {})}
     >
@@ -148,17 +56,17 @@ function Row({
             {answered ? (
               <span className="border-l-[3px] border-hair pl-2.5 break-words whitespace-pre-wrap">{x.answer}</span>
             ) : null}
-            <span className="text-[12.5px] text-muted">
-              {answered
-                ? t("requestPage.answered", { who: x.answered_by ?? "", date: date(x.answered_at) })
-                : x.mine
-                  ? t("summary.mine")
+            {!mine && (
+              <span className="text-[12.5px] text-muted">
+                {answered
+                  ? t("requestPage.answered", { who: x.answered_by ?? "", date: date(x.answered_at) })
                   : x.who
                     ? t("summary.who", { who: x.who })
                     : t("requestPage.whoMissing")}
-            </span>
+              </span>
+            )}
           </span>
-          {mode === "" && (
+          {mode === "" && !answering && (
             <span className="flex flex-wrap items-center gap-3">
               {edit && !answered && (
                 <button type="button" className={quiet} onClick={() => setMode("change")}>
@@ -177,15 +85,29 @@ function Row({
                 </button>
               )}
               {x.can_answer && (
-                <button type="button" className={answered ? quiet : "btn"} onClick={() => setMode("answer")}>
-                  {t(answered ? "whatIsAsked.edit" : "requestPage.answer")}
+                <button
+                  type="button"
+                  className={answered || forOther ? quiet : "btn"}
+                  onClick={() => setMode("answer")}
+                >
+                  {t(answered ? "whatIsAsked.edit" : forOther ? "requestPage.answerFor" : "requestPage.answer")}
                 </button>
               )}
             </span>
           )}
         </div>
       )}
-      {mode === "answer" && <Answer detail={detail} x={x} close={close} />}
+      {answering && (
+        <AnswerForm
+          detail={detail}
+          x={x}
+          close={close}
+          cancel={() => {
+            close();
+            stopWriting?.();
+          }}
+        />
+      )}
       <ErrorNote error={drop.error} />
     </li>
   );
@@ -197,17 +119,20 @@ export function RequestQuestions({ detail }: { detail: ElementDetail }) {
   const [adding, add] = useState(false);
   const q = useRequestSummary(detail).data?.questions;
   const loaded = !!q;
+  const [came, setCame] = useState(false);
+  useEffect(() => onQuestionsAsked(() => setCame(true)), []);
   // Le domande arrivano dopo la pagina: chi è venuto per rispondere si porta qui quando ci sono.
   useEffect(() => {
-    if (loaded && cameForQuestions())
-      document
-        .querySelector(`[data-rimedio="${questionsTarget["data-rimedio"]}"]`)
-        ?.scrollIntoView({ block: "center" });
+    if (!loaded || !cameForQuestions()) return;
+    setCame(true);
+    document.querySelector(`[data-rimedio="${questionsTarget["data-rimedio"]}"]`)?.scrollIntoView({ block: "center" });
   }, [loaded]);
   if (!q || (q.items.length === 0 && !q.can_edit)) return null;
   const open = q.items.filter((x) => !x.answered_at);
   const done = q.items.filter((x) => x.answered_at);
-  const first = open.find((x) => x.mine) ?? open[0];
+  const mine = open.filter((x) => x.mine);
+  const others = open.filter((x) => !x.mine);
+  const first = mine[0] ?? open[0];
   return (
     <section
       id={QUESTIONS_ID}
@@ -221,9 +146,32 @@ export function RequestQuestions({ detail }: { detail: ElementDetail }) {
           {open.length > 0 && <span className="pillola pillola-flag ml-2 tabular">{open.length}</span>}
         </SectionTitle>
       )}
-      {open.length > 0 && (
-        <ul className="m-0 flex list-none flex-col p-0">
-          {open.map((x) => (
+      {mine.length > 0 && (
+        <div className="flex flex-col border-l-[3px] border-accent bg-sel/60 px-3 py-2.5" data-testid="domande-mie">
+          <h3 className="m-0 text-[15px] font-bold">{t("summary.mine")}</h3>
+          <ul className="m-0 flex list-none flex-col p-0">
+            {mine.map((x) => (
+              <Row
+                key={x.id}
+                detail={detail}
+                x={x}
+                edit={q.can_edit}
+                first={x === first}
+                writing={came && x === first}
+                stopWriting={() => setCame(false)}
+              />
+            ))}
+          </ul>
+        </div>
+      )}
+      {mine.length > 0 && others.length > 0 && (
+        <h3 className="m-0 mt-2 text-[13px] font-semibold text-muted">
+          {t("requestPage.waitOthers", { count: others.length })}
+        </h3>
+      )}
+      {others.length > 0 && (
+        <ul className="m-0 flex list-none flex-col p-0" data-testid="domande-altri">
+          {others.map((x) => (
             <Row key={x.id} detail={detail} x={x} edit={q.can_edit} first={x === first} />
           ))}
         </ul>

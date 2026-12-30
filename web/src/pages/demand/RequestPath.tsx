@@ -22,7 +22,7 @@ import { useNarrow } from "../../components/timeline";
 import type { TabKey } from "../elements/ElementPage";
 import { PathGuides, ResumeOffer, VersionNotice } from "./RequestPathVersions";
 import { FixRequestStage } from "./FixRequestStage";
-import { openQuestions } from "./openQuestions";
+import { openQuestions, useAnswering } from "./openQuestions";
 import { todoText } from "./pathTodo";
 import { InProduction } from "../work/InProduction";
 import { describeCondition, type ValueNames } from "../processEditor/model";
@@ -169,6 +169,12 @@ function PathBody({
 /** Il budget si scrive sulla stima: finché la guarda qualcun altro, questa riga viene prima di «manca il budget». */
 const waitsEstimate = (d: PcTodo) => d.kind === "wait_estimate" || d.kind === "wait_estimate_decision";
 
+/** Prima ciò che si può fare subito; poi la stima attesa e i passaggi che dipendono da lei; in fondo ciò che fanno gli altri. */
+function inOrder(todo: PcTodo[]): PcTodo[] {
+  const place = (d: PcTodo) => (waitsEstimate(d) ? 1 : !d.mine ? 3 : d.kind === "unblock" ? 2 : 0);
+  return todo.filter((d) => d.mine || d.kind !== "nothing").sort((a, b) => place(a) - place(b));
+}
+
 function nowHeading(t: ReturnType<typeof useT>, p: PathData): string {
   // Sollecitare o ritirare un'approvazione non è un obbligo: la testata lo dice a parole sue, non «Tocca a te».
   // Se prima si aspetta la stima e manca solo il budget, non c'è ancora niente da fare.
@@ -187,11 +193,9 @@ function nowHeading(t: ReturnType<typeof useT>, p: PathData): string {
 
 function Now({ p, onTab }: { p: PathData; onTab: (t: TabKey) => void }) {
   const t = useT();
-  const mine = p.todo.filter((d) => d.mine);
-  const first = p.todo.filter(waitsEstimate);
-  const rest = p.todo.filter((d) => !d.mine && d.kind !== "nothing" && !waitsEstimate(d));
+  const answering = useAnswering();
   const heading = nowHeading(t, p);
-  const items = [...first, ...mine, ...rest];
+  const items = inOrder(p.todo);
   return (
     <div
       role="region"
@@ -209,7 +213,9 @@ function Now({ p, onTab }: { p: PathData; onTab: (t: TabKey) => void }) {
               <span className={`min-w-0 flex-1 basis-60 text-[13.5px] ${d.mine ? "" : "text-muted"}`}>
                 {todoText(t, d)}
               </span>
-              <TodoAction d={d} onTab={onTab} primary={i === 0 && !!d.mine} />
+              {!(answering && d.kind === "answer_questions") && (
+                <TodoAction d={d} onTab={onTab} primary={i === 0 && !!d.mine} />
+              )}
             </li>
           ))}
         </ul>

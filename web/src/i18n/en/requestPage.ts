@@ -22,6 +22,8 @@ export default {
   "requestPage.who": "Or write who",
   "requestPage.answerTo": "Answer to: {question}",
   "requestPage.answer": "Answer",
+  "requestPage.answerFor": "Answer for them",
+  "requestPage.waitOthers": "Waiting for others · {count}",
   "requestPage.answered": "Answered by {who}, {date}",
   "requestPage.whoMissing": "Not known yet who answers",
   "requestPage.changeWho": "Change",
