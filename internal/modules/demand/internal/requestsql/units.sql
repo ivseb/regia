@@ -35,3 +35,15 @@ order by u.name;
 -- Ci sono divisioni o reparti a cui dare un elemento, e la società (vuota se manca o se ce n'è più d'una).
 select exists (select from org_units where kind in ('division', 'department') and not archived) as asks,
   coalesce((select min(id::text) from org_units where kind = 'company' and not archived having count(*) = 1), '')::text as company_id;
+
+-- name: ManagerAbove :one
+-- Il responsabile attivo più vicino salendo da un'unità, saltando la persona indicata (vuota: nessuna).
+with recursive up as (
+  select u.id, u.parent_id, u.name, u.manager_id, 0 as depth from org_units u where u.id = sqlc.arg(unit_id)::uuid and not u.archived
+  union all
+  select p.id, p.parent_id, p.name, p.manager_id, up.depth + 1 from up join org_units p on p.id = up.parent_id
+  where not p.archived and up.depth < 50
+)
+select m.id::text as member_id, m.display_name as name, up.name as unit from up join members m on m.id = up.manager_id
+where m.status = 'active' and m.member_type = 'standard' and (m.access_until is null or m.access_until > now()) and m.id::text <> sqlc.arg(except_id)::text
+order by up.depth limit 1;

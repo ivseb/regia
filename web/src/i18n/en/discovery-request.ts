@@ -15,7 +15,8 @@ export default {
   "discovery.request.proposed": "suggested by AI",
   "discovery.request.later": "To be set",
   "discovery.request.unitHelp": "The department with the need.",
-  "discovery.request.sponsorHelp": "Who backs it when the budget is decided. Usually the head of the department.",
+  "discovery.request.sponsorHelp":
+    "Who backs it when the budget is decided. Usually a manager, not the person opening the request.",
   "discovery.request.driverHelp": "Why the company should do it.",
   "discovery.request.desiredHelp": "A rough date is enough.",
   "discovery.request.estimateHelp": "In euros, an order of magnitude. Someone who knows the work checks it later.",

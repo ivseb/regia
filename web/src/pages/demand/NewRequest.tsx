@@ -2,6 +2,7 @@ import { GuidedEntry } from "../guided/GuidedEntry";
 import { useDrivers } from "../../components/drivers";
 import { BriefEntry, appendBrief, appendBriefText } from "../brief/BriefEntry";
 import { EntitySelect, Select } from "../../components/select";
+import { useSponsor } from "../../components/sponsor";
 import { OwnerUnitField, useOwnerUnit } from "../../components/OwnerUnitField";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -56,7 +57,6 @@ export function NewRequest() {
   const [f, setF] = useState({
     title: "",
     description: "",
-    sponsor_id: "",
     business_owner_id: "",
     requesting_unit_id: "",
     driver: "",
@@ -64,6 +64,9 @@ export function NewRequest() {
     regulatory_deadline: "",
     desired_date: "",
   });
+  const sponsor = useSponsor(f.requesting_unit_id || ownerUnit);
+  // Nel modulo breve il campo non si vede: parte solo uno sponsor già scelto dalla persona.
+  const sponsorId = quick ? sponsor.chosen : sponsor.value;
   // Campi personalizzati del tipo (Configurazione → Campi), con predefiniti e visibilità.
   const typeFields = useQuery({
     queryKey: ["type-fields", "business_request"],
@@ -94,7 +97,7 @@ export function NewRequest() {
     mutationFn: () => {
       const body: NewRequestBody = { title: f.title, description: f.description, is_mandatory: f.is_mandatory };
       if (ownerUnit) body.unit_id = ownerUnit;
-      if (f.sponsor_id) body.sponsor_id = f.sponsor_id;
+      if (sponsorId) body.sponsor_id = sponsorId;
       if (f.business_owner_id) body.business_owner_id = f.business_owner_id;
       if (f.requesting_unit_id) body.requesting_unit_id = f.requesting_unit_id;
       if (f.driver) body.driver = f.driver;
@@ -213,7 +216,7 @@ export function NewRequest() {
             </Select>
           </Field>
         )}
-        {(!quick || !!f.sponsor_id || links.length > 0) && (
+        {(!quick || !!sponsorId || links.length > 0) && (
           <>
             <CreateAssistant
               type="business_request"
@@ -226,13 +229,20 @@ export function NewRequest() {
                 else setCustom((c) => ({ ...c, [p.key]: p.value }));
               }}
             />
-            <Field label={t("work.newrequest.sponsor")} hint={t("work.newrequest.sponsorHint")}>
+            <Field
+              label={t("work.newrequest.sponsor")}
+              hint={
+                sponsorId && sponsor.proposal
+                  ? t("sponsorProposal.why", { unit: sponsor.proposal.unit })
+                  : t("work.newrequest.sponsorHint")
+              }
+            >
               <EntitySelect
                 kind="member"
                 className="field"
                 noneLabel={t("work.newrequest.tbd")}
-                value={f.sponsor_id}
-                onChange={(v) => setF((x) => ({ ...x, sponsor_id: v }))}
+                value={sponsorId}
+                onChange={sponsor.set}
               />
             </Field>
           </>

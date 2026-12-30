@@ -14,7 +14,7 @@ export default {
   "settings.portale.sponsor.modeHint.requester":
     "Nel primo passo il richiedente cerca la persona per nome. Se non la sa, lascia vuoto e lo indica il demand manager.",
   "settings.portale.sponsor.modeHint.unit_manager":
-    "Vale il responsabile dell'unità scelta nel modulo (Organizzazione → Unità). Senza responsabile, lo indica il demand manager.",
+    "Vale il responsabile dell'unità scelta nel modulo (Organizzazione → Unità) o, se manca o la richiesta è sua, quello dell'unità sopra. Senza nessuno, lo indica il demand manager.",
   "settings.portale.sponsor.modeHint.member":
     "Adatto quando un solo dirigente approva tutte le richieste di questo tipo.",
   "settings.portale.sponsor.person": "Persona che fa da sponsor",

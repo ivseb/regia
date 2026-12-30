@@ -15,6 +15,7 @@ function Fact({
   name,
   empty,
   hint,
+  source,
   help,
   children,
   group,
@@ -22,7 +23,9 @@ function Fact({
 }: {
   name: string;
   empty: boolean;
-  hint?: TriageField;
+  hint?: Pick<TriageField, "reason">;
+  /** Da dove viene la proposta, se non dall'AI. */
+  source?: string;
   help?: string;
   children: ReactNode;
   /** Più controlli sotto lo stesso nome: un gruppo, non un'etichetta. */
@@ -33,11 +36,11 @@ function Fact({
   const t = useRq();
   const Box = group ? "div" : "label";
   return (
-    <Box className={wide ? "dn-fact dn-entry-wide" : "dn-fact"} {...(group && { role: "group", "aria-label": name })}>
+    <Box className={wide ? "dn-fact dn-fact-wide" : "dn-fact"} {...(group && { role: "group", "aria-label": name })}>
       <span className="dn-fact-name">
         {name}
         {empty && <span className="ds-pill ds-warn">{t("missing")}</span>}
-        {hint && <span className="ds-pill">{t("proposed")}</span>}
+        {hint && <span className="ds-pill">{source ?? t("proposed")}</span>}
       </span>
       {children}
       {(hint?.reason || help) && <small>{hint?.reason || help}</small>}
@@ -75,17 +78,18 @@ export function RequestFacts({ r }: { r: NewRequestDraft }) {
           {r.reading ? t("reading") : r.failed ? t("noProposals") : t("factsHint", { count: r.missing })}
         </small>
       </div>
-      <div className="dn-entry">
+      <div className="dn-fact-grid">
         <Fact name={tr("whatIsAsked.f.unit")} empty={!has.unit} help={t("unitHelp")}>
           <EntitySelect kind="unit" noneLabel={t("later")} value={v.unit} onChange={(unit) => set({ unit })} />
         </Fact>
-        <Fact name={tr("whatIsAsked.f.sponsor")} empty={!has.sponsor} help={t("sponsorHelp")}>
-          <EntitySelect
-            kind="member"
-            noneLabel={t("later")}
-            value={v.sponsor}
-            onChange={(sponsor) => set({ sponsor })}
-          />
+        <Fact
+          name={tr("whatIsAsked.f.sponsor")}
+          empty={!has.sponsor}
+          hint={r.sponsor && { reason: tr("sponsorProposal.why", { unit: r.sponsor.unit }) }}
+          source={tr("sponsorProposal.badge")}
+          help={t("sponsorHelp")}
+        >
+          <EntitySelect kind="member" noneLabel={t("later")} value={v.sponsor} onChange={r.setSponsor} />
         </Fact>
         <Fact name={tr("whatIsAsked.f.driver")} empty={!has.driver} hint={r.hint("driver")} help={t("driverHelp")}>
           <Select className="field" value={v.driver} onChange={(e) => set({ driver: e.target.value })}>
@@ -131,7 +135,7 @@ export function RequestFacts({ r }: { r: NewRequestDraft }) {
       {!!r.rest.length && (
         <details>
           <summary>{t("more", { count: r.rest.length })}</summary>
-          <div className="dn-entry">
+          <div className="dn-fact-grid">
             {r.rest.map((f) => (
               <Custom key={f.key} r={r} f={f} />
             ))}

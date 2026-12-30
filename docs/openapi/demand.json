@@ -2330,6 +2330,25 @@
         ],
         "type": "object"
       },
+      "ProposedSponsor": {
+        "properties": {
+          "member_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "member_id",
+          "name",
+          "unit"
+        ],
+        "type": "object"
+      },
       "Question": {
         "properties": {
           "answer": {
@@ -4444,6 +4463,24 @@
         },
         "required": [
           "kind"
+        ],
+        "type": "object"
+      },
+      "proposedSponsorDTO": {
+        "properties": {
+          "proposal": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProposedSponsor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "proposal"
         ],
         "type": "object"
       },
@@ -8238,6 +8275,77 @@
           }
         },
         "summary": "Aggiunge una domanda alla richiesta e avvisa chi deve rispondere",
+        "tags": [
+          "demand"
+        ]
+      }
+    },
+    "/api/v1/demand/sponsor": {
+      "get": {
+        "operationId": "demand_proposedSponsor",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "unit",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/proposedSponsorDTO"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Dice chi l'organigramma suggerisce come sponsor per l'unità che chiede (parametro unit)",
         "tags": [
           "demand"
         ]

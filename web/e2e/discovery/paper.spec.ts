@@ -33,6 +33,18 @@ async function withPicture(page: Page) {
     modules: { discovery: true, architecture: true, demand: true, projects: true },
   });
   await call(api, "POST", "/api/v1/architecture/applications", { name: "Gestore pratiche" });
+  // Chi scrive guida il suo reparto: lo sponsor è chi guida la direzione sopra.
+  const above = await call(api, "POST", "/api/v1/org/units", {
+    name: "Direzione clienti",
+    kind: "division",
+    manager_id: book.members.lead,
+  });
+  await call(api, "POST", "/api/v1/org/units", {
+    name: "Area digitale",
+    kind: "department",
+    parent_id: above.id,
+    manager_id: book.members.dm,
+  });
   await login(page, "dm", book.slug);
   await book.send("source", { rev: 1, kind: "note", title: "Primo incontro", text: meeting, consent: true });
   await book.send("picture", { rev: 1, consent: true });
@@ -122,6 +134,8 @@ test("Discovery · il documento si legge, si corregge e diventa una richiesta @r
   // I dati, il testo e l'invio stanno in una pagina sola; ciò che il documento non dice resta «manca».
   const form = desk(page).getByTestId("request-new");
   await expect(form).toContainText("Si lavora ancora a mano.");
+  await expect(form.getByLabel(/^Sponsor/)).toContainText("Bruno Galli");
+  await expect(form).toContainText("È responsabile di «Direzione clienti».");
   await expect(form.getByRole("heading", { name: "Perimetro e vincoli" })).toBeVisible();
   await expect(form.getByTestId("request-questions")).toContainText("risponde La direzione");
   await expect(form.getByLabel(/^Richiesta riservata/)).not.toBeChecked();
@@ -140,6 +154,7 @@ test("Discovery · il documento si legge, si corregge e diventa una richiesta @r
   await expect(page.getByRole("cell", { name: "10", exact: true })).toBeVisible();
   const facts = page.getByTestId("cosa-fatti");
   await expect(facts).toContainText("30/06/2027");
+  await expect(facts).toContainText("Bruno Galli");
   await expect(facts).toContainText("Da indicare");
   await expect(page.getByTestId("che-cosa-manca")).toContainText("domand");
   await expect(page.getByTestId("nata-da").getByRole("link", { name: /App per i clienti/ })).toBeVisible();

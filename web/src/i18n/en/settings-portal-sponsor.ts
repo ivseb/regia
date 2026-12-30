@@ -15,7 +15,7 @@ export default {
   "settings.portale.sponsor.modeHint.requester":
     "In the first step the requester searches for the person by name. If unknown, they leave it empty and the demand manager sets it.",
   "settings.portale.sponsor.modeHint.unit_manager":
-    "The head of the unit chosen in the form (Organisation → Units). Without a head, the demand manager sets it.",
+    "The head of the unit chosen in the form (Organisation → Units) or, if there is none or the request is theirs, the head of the unit above. With nobody, the demand manager sets it.",
   "settings.portale.sponsor.modeHint.member": "Suited when a single executive approves all requests of this type.",
   "settings.portale.sponsor.person": "Person acting as sponsor",
 } satisfies Translation<typeof it>;

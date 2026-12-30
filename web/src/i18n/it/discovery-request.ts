@@ -14,7 +14,7 @@ export default {
   "discovery.request.later": "Da indicare",
   "discovery.request.unitHelp": "Il reparto che ha il bisogno.",
   "discovery.request.sponsorHelp":
-    "Chi la sostiene quando si decide il budget. Di solito è il responsabile del reparto.",
+    "Chi la sostiene quando si decide il budget. Di solito è un responsabile, non chi apre la richiesta.",
   "discovery.request.driverHelp": "Perché l’azienda dovrebbe farla.",
   "discovery.request.desiredHelp": "Una data indicativa basta.",
   "discovery.request.estimateHelp": "In euro, un ordine di grandezza. Chi conosce il lavoro lo verifica dopo.",

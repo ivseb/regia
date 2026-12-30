@@ -288,27 +288,3 @@ func (q *Queries) TeamLead(ctx context.Context, id string) (*string, error) {
 	err := row.Scan(&manager_id)
 	return manager_id, err
 }
-
-const unitManager = `-- name: UnitManager :one
-with recursive up(id, parent_id, manager_id, depth) as (
-	select u.id, u.parent_id, u.manager_id, 0 from org_units u where u.id = $2::uuid
-	union all
-	select p.id, p.parent_id, p.manager_id, up.depth + 1 from up join org_units p on p.id = up.parent_id
-	where up.manager_id = $1::uuid and up.depth < 50
-)
-select up.manager_id from up join members m on m.id = up.manager_id and m.status = 'active'
-where up.manager_id is distinct from $1::uuid order by up.depth limit 1
-`
-
-type UnitManagerParams struct {
-	Skip   *string
-	UnitID string
-}
-
-// Il responsabile dell'unità o, se è la persona da saltare (chi ha aperto la richiesta), il primo diverso sopra di lei.
-func (q *Queries) UnitManager(ctx context.Context, arg UnitManagerParams) (*string, error) {
-	row := q.db.QueryRow(ctx, unitManager, arg.Skip, arg.UnitID)
-	var manager_id *string
-	err := row.Scan(&manager_id)
-	return manager_id, err
-}

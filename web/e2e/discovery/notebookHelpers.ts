@@ -25,7 +25,7 @@ export async function newNotebook(page: Page, title = "Come deve evolvere Regia"
     call(api, "POST", "/api/v1/discovery/" + id, { action, tenant, ...body });
   await send("invite", { rev: 1, member: members.lead, access: "edit", reason: "Raccoglie i requisiti" });
   await send("invite", { rev: 2, member: members.pmo, access: "read", reason: "Segue i lavori" });
-  return { id: id as string, slug, tenant, send, path: "/discovery?id=" + id };
+  return { id: id as string, slug, tenant, members, send, path: "/discovery?id=" + id };
 }
 
 /** Una seconda persona, con la sua sessione, sulla stessa Discovery. */

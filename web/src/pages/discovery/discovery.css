@@ -848,7 +848,7 @@
   line-height: 1;
 }
 /* I dati di una richiesta che sta per nascere: due colonne finché ci stanno. */
-.dn-entry {
+.dn-fact-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
   gap: 18px 24px;
@@ -870,6 +870,6 @@
   font-weight: 600;
 }
 
-.dn-entry-wide {
+.dn-fact-wide {
   grid-column: 1 / -1;
 }

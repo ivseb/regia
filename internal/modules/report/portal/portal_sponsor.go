@@ -69,7 +69,7 @@ func (s *Service) Support(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 func sponsorText(mode string) string {
 	switch mode {
 	case "unit_manager":
-		return "Lo sponsor sarà il responsabile dell'unità richiedente o, se la richiesta è sua, quello dell'unità sopra."
+		return "Lo sponsor sarà il responsabile dell'unità richiedente o, se manca o la richiesta è sua, quello dell'unità sopra."
 	case "member":
 		return "Lo sponsor è già stabilito per questo tipo di richiesta."
 	case "requester":
@@ -140,14 +140,9 @@ func (s *Service) applySponsor(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		if err != nil {
 			return err
 		}
-		mgr, err := q.UnitManager(ctx, portalsql.UnitManagerParams{UnitID: unit, Skip: skip})
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		if member, err = managerAbove(ctx, tx, unit, sqlval.Deref(skip)); err != nil || member == "" {
 			return err
 		}
-		if mgr == nil {
-			return nil
-		}
-		member = *mgr
 	case "member":
 		if has {
 			return nil

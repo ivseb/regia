@@ -23,17 +23,8 @@ import {
   type SponsorMode,
 } from "../../api/portalCatalogApi";
 import { ConditionBuilder } from "../processEditor/ConditionBuilder";
-import {
-  CatalogIcon,
-  EMPTY,
-  FirstStep,
-  ICONS,
-  ReviewStep,
-  SponsorField,
-  StepBody,
-  useStepTitle,
-  type Form,
-} from "./PortalForm";
+import { CatalogIcon, EMPTY, FirstStep, ICONS, ReviewStep, StepBody, useStepTitle, type Form } from "./PortalForm";
+import { SponsorField } from "./PortalSponsor";
 import { useT } from "../../i18n/react";
 import { fmtDateTime } from "../../i18n/format";
 import { useDebounced } from "../../lib/useDebounced";

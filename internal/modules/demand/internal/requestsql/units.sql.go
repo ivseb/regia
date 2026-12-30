@@ -126,6 +126,37 @@ func (q *Queries) ListRequestUnits(ctx context.Context, arg ListRequestUnitsPara
 	return items, nil
 }
 
+const ManagerAbove = `-- name: ManagerAbove :one
+with recursive up as (
+  select u.id, u.parent_id, u.name, u.manager_id, 0 as depth from org_units u where u.id = $2::uuid and not u.archived
+  union all
+  select p.id, p.parent_id, p.name, p.manager_id, up.depth + 1 from up join org_units p on p.id = up.parent_id
+  where not p.archived and up.depth < 50
+)
+select m.id::text as member_id, m.display_name as name, up.name as unit from up join members m on m.id = up.manager_id
+where m.status = 'active' and m.member_type = 'standard' and (m.access_until is null or m.access_until > now()) and m.id::text <> $1::text
+order by up.depth limit 1
+`
+
+type ManagerAboveParams struct {
+	ExceptID string
+	UnitID   string
+}
+
+type ManagerAboveRow struct {
+	MemberID string
+	Name     string
+	Unit     string
+}
+
+// Il responsabile attivo più vicino salendo da un'unità, saltando la persona indicata (vuota: nessuna).
+func (q *Queries) ManagerAbove(ctx context.Context, arg ManagerAboveParams) (ManagerAboveRow, error) {
+	row := q.db.QueryRow(ctx, ManagerAbove, arg.ExceptID, arg.UnitID)
+	var i ManagerAboveRow
+	err := row.Scan(&i.MemberID, &i.Name, &i.Unit)
+	return i, err
+}
+
 const OwnerUnitShape = `-- name: OwnerUnitShape :one
 select exists (select from org_units where kind in ('division', 'department') and not archived) as asks,
   coalesce((select min(id::text) from org_units where kind = 'company' and not archived having count(*) = 1), '')::text as company_id

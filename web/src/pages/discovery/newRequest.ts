@@ -4,6 +4,7 @@ import { aiApi, type TriageField } from "../../api/aiApi";
 import { fieldsApi, type FieldView } from "../../api/fieldsApi";
 import { defaultsOf, formFacts, isEmpty, payloadOf, visibleIn } from "../../components/fields";
 import { useDrivers } from "../../components/drivers";
+import { useSponsor } from "../../components/sponsor";
 import { parseAmount } from "../../lib/money";
 import { useMe } from "../../shell";
 import { proposalText, type Desk, type Entry } from "./model";
@@ -12,7 +13,7 @@ const TYPE = "business_request";
 /** I dati principali della richiesta, nell'ordine in cui si leggono. */
 export const MAIN = ["unit", "sponsor", "driver", "desired_date", "estimate"] as const;
 export type Main = (typeof MAIN)[number];
-type Values = { unit: string; sponsor: string; driver: string; desired_date: string; low: string; high: string };
+type Values = { unit: string; driver: string; desired_date: string; low: string; high: string };
 
 /** Un campo che si completa qui: non i testi che il documento ha già compilato, né quelli calcolati. */
 const toComplete = (f: FieldView, filled: string[]) =>
@@ -46,15 +47,16 @@ export function useNewRequest(d: Desk, entry: Entry) {
   const [mine, write] = useState<Partial<Values>>({});
   const [own, writeOwn] = useState<Record<string, unknown>>({});
   const said = (key: string) => String(proposed(key)?.value ?? "");
-  const v: Values = {
+  const values: Values = {
     unit: home.length === 1 ? home[0].id : "",
-    sponsor: "",
     driver: said("driver"),
     desired_date: said("desired_date"),
     low: "",
     high: "",
     ...mine,
   };
+  const sponsor = useSponsor(values.unit);
+  const v = { ...values, sponsor: sponsor.value };
   const custom: Record<string, unknown> = {
     ...defaultsOf(fields),
     ...Object.fromEntries(fields.flatMap((f) => (proposed(f.key) ? [[f.key, proposed(f.key)!.value]] : []))),
@@ -94,6 +96,9 @@ export function useNewRequest(d: Desk, entry: Entry) {
     ready: query.isSuccess,
     error: query.error,
     amount: proposed("amount"),
+    /** Lo sponsor suggerito dall'organigramma, finché la persona non lo cambia. */
+    sponsor: sponsor.proposal,
+    setSponsor: sponsor.set,
     set: (part: Partial<Values>) => write((old) => ({ ...old, ...part })),
     setCustom: (key: string, value: unknown) => writeOwn((old) => ({ ...old, [key]: value })),
     /** La proposta dell'AI per un dato, finché la persona non lo cambia. */

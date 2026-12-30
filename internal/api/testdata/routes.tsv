@@ -282,6 +282,7 @@ GET /api/v1/demand/requests/{ref}/status-reports	demand	inTenant	tenant-actor
 GET /api/v1/demand/requests/{ref}/status-reports/prefill	demand	inTenant	tenant-actor
 GET /api/v1/demand/roadmap	demand	inTenant	tenant-actor
 GET /api/v1/demand/settings	demand	inTenant	tenant-actor
+GET /api/v1/demand/sponsor	demand	inTenant	tenant-actor
 GET /api/v1/devsecops/actions	devsecops	inTenant	tenant-actor
 GET /api/v1/devsecops/adherence	devsecops	inTenant	tenant-actor
 GET /api/v1/devsecops/adoption/repositories	devsecops	inTenant	tenant-actor

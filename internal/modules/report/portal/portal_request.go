@@ -244,7 +244,7 @@ func (v *portalView) buildNextStep() {
 		out.NextStep = "Nessuno: la richiesta è conclusa."
 	// «Inviala» vale per la richiesta del richiedente; per un progetto (o altro) si dice la fase che viene
 	// e cosa vi succede, come per le fasi successive.
-	case cur == 0 && el.StateCategory == "todo" && len(main) > 1 && el.TypeKey == demand.TypeKey:
+	case cur == 0 && el.StateCategory == "todo" && len(main) > 1 && el.TypeKey == core.RequestType:
 		if v.onlyDecides {
 			out.NextStep = "Quando è completa, la invierà chi l'ha aperta: passerà a «" + portalPhaseName(main[1]) + "»."
 		} else {
@@ -440,7 +440,7 @@ func (v *portalView) tail(ctx context.Context) (err error) {
 			return err
 		}
 	}
-	draft := v.cur == 0 && el.StateCategory == "todo" && len(v.main) > 1 && el.TypeKey == demand.TypeKey
+	draft := v.cur == 0 && el.StateCategory == "todo" && len(v.main) > 1 && el.TypeKey == core.RequestType
 	out.NextAsk = NextAsk(v.ps, v.main, v.cur, v.desc, out.Asks, el.StateCategory, draft, v.onlyDecides)
 	if el.TypeKey == core.RequestType && el.StateCategory != "done" && el.StateCategory != "cancelled" {
 		return v.sponsorNote(ctx)
@@ -466,4 +466,14 @@ func (v *portalView) sponsorNote(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// managerAbove è il responsabile da indicare come sponsor per l'unità, con lo stesso criterio delle richieste aperte
+// senza portale; vuoto se non ce n'è.
+func managerAbove(ctx context.Context, tx pgx.Tx, unit, skip string) (string, error) {
+	mgr, err := demand.ManagerAbove(ctx, tx, unit, skip)
+	if err != nil || mgr == nil {
+		return "", err
+	}
+	return mgr.MemberID, nil
 }

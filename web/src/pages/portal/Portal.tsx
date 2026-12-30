@@ -35,7 +35,6 @@ import {
   missingForSend,
   requiredForSend,
   stepOfMissing,
-  SponsorField,
   StepBody,
   entryFacts,
   formOf,
@@ -46,6 +45,7 @@ import {
   useStepTitle,
   type Form,
 } from "./PortalForm";
+import { SponsorField } from "./PortalSponsor";
 import { DraftFiles } from "./PortalAttachments";
 import { useT } from "../../i18n/react";
 import { currentPhase } from "../projects/currentStage";
