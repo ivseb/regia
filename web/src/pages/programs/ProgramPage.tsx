@@ -63,13 +63,15 @@ export function ProgramPage() {
           <section className={panel}>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="m-0 text-lg font-bold">{l("items")}</h2>
-              <label>
-                <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> {l("mine")}
-              </label>
+              {(mine || q.data?.length !== 0) && (
+                <label>
+                  <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> {l("mine")}
+                </label>
+              )}
             </div>
             <ErrorNote error={q.error} />
             {q.isPending && <Loading />}
-            {q.data?.length === 0 && <p className="m-0 text-muted">{l("empty")}</p>}
+            {q.data?.length === 0 && <p className="m-0 text-muted">{l(mine ? "empty" : "nothingYet")}</p>}
             {q.data?.map((x, i) => (
               <article className="grid gap-1 border-t border-hair pt-3" key={x.ref ?? i}>
                 <span className="text-sm text-muted">

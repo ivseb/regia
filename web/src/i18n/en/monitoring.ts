@@ -9,9 +9,7 @@ export default {
   "monitoring.intro":
     "Only what is out of tolerance: indicators in warning or alarm and projects with a red light. What goes well does not show up.",
   "monitoring.indicatori": "Indicators out of threshold",
-  "monitoring.indicatori.vuoto": "No indicator out of threshold.",
   "monitoring.progetti": "Projects out of tolerance",
-  "monitoring.progetti.vuoto": "No project out of tolerance.",
   "monitoring.progetti.di": {
     one: "Out of {count} active project you can see.",
     other: "Out of {count} active projects you can see.",

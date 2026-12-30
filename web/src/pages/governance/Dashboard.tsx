@@ -2,6 +2,7 @@
 // sottili, un accento: ogni numero porta alla lista delle richieste con la query che lo
 // riproduce. Filtri per unità, driver e periodo (nell'indirizzo, così si condivide);
 // pannelli scelti e ordinati da ciascuno.
+import { EmptyState } from "../../components/emptyState";
 import { useDrivers } from "../../components/drivers";
 import { Select } from "../../components/select";
 import { useEffect, useState, type ReactNode } from "react";
@@ -39,27 +40,40 @@ export function Dashboard({ filter }: { filter: DashFilter }) {
   const [editing, setEditing] = useState(false);
   const setFilter = (f: DashFilter) => navigate({ to: "/dashboard", search: { ...filter, ...f } });
   const d = dash.data;
-  const panels = (layout.data?.panels ?? []).filter((p) => p.visible);
+  // Nessuna richiesta e nessun filtro: i riquadri che le contano sarebbero tutti a zero. Restano i soldi e i progetti.
+  const none = !!d && d.total.count === 0 && !(filter.unit || filter.driver || filter.from || filter.to);
+  const speaks = (k: string) =>
+    !none ||
+    k === "budget" ||
+    (k === "rag" && !!d && [d.rag.red, d.rag.amber, d.rag.green, d.rag.overdue].some((n) => n.count > 0)) ||
+    (k === "reviews" && !!d && d.reviews_late_total.count > 0);
+  const panels = (layout.data?.panels ?? []).filter((p) => p.visible && speaks(p.key));
   return (
     <>
       <PageHeader
         path={crumbs("demand", "dashboard")}
         title={t("work.dashboard.title")}
         actions={
-          <button className="btn" aria-expanded={editing} onClick={() => setEditing((e) => !e)}>
-            {editing ? t("work.dashboard.close") : t("work.dashboard.panels")}
-          </button>
+          !none && (
+            <button className="btn" aria-expanded={editing} onClick={() => setEditing((e) => !e)}>
+              {editing ? t("work.dashboard.close") : t("work.dashboard.panels")}
+            </button>
+          )
         }
       />
       <DashboardTabs />
       <div className="flex flex-col gap-6 px-4 pt-5 pb-10 md:px-7">
-        <Filters filter={filter} data={d} onChange={setFilter} />
+        {!none && <Filters filter={filter} data={d} onChange={setFilter} />}
         {editing && layout.data && <PanelEditor panels={layout.data.panels} onDone={() => setEditing(false)} />}
         <ErrorNote error={dash.error ?? layout.error} />
         {!d && dash.isPending && <p className="m-0 text-muted">{t("work.dashboard.calculating")}</p>}
         {d && (
           <>
-            <Headline d={d} />
+            {none ? (
+              <EmptyState title={t("work.dashboard.noRequestsTitle")} text={t("work.dashboard.noRequestsText")} />
+            ) : (
+              <Headline d={d} />
+            )}
             <MyBudget />
             <OutOfThreshold />
             <div className={`grid grid-cols-1 gap-x-10 gap-y-9 lg:grid-cols-2 ${dash.isFetching ? "opacity-70" : ""}`}>
@@ -67,14 +81,16 @@ export function Dashboard({ filter }: { filter: DashFilter }) {
                 <Panel key={p.key} k={p.key} d={d} />
               ))}
             </div>
-            {panels.length === 0 && <p className="m-0 text-muted">{t("work.dashboard.noPanels")}</p>}
-            <p className="m-0 font-mono text-[11px] text-muted">
-              <Trans
-                k="work.dashboard.asOf"
-                params={{ date: date(d.as_of) }}
-                slots={{ query: <span className="text-fg">{d.base_query}</span> }}
-              />
-            </p>
+            {!none && panels.length === 0 && <p className="m-0 text-muted">{t("work.dashboard.noPanels")}</p>}
+            {!none && (
+              <p className="m-0 font-mono text-[11px] text-muted">
+                <Trans
+                  k="work.dashboard.asOf"
+                  params={{ date: date(d.as_of) }}
+                  slots={{ query: <span className="text-fg">{d.base_query}</span> }}
+                />
+              </p>
+            )}
           </>
         )}
       </div>

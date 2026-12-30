@@ -83,6 +83,8 @@ export function ProjectsPage() {
   });
   const none = t("projects.list.noDates");
   const all = q.data?.items ?? [];
+  // Senza progetti non c'è niente da cercare: dei filtri resta solo quello che può farne comparire altri.
+  const nothing = !!q.data && all.length === 0 && !needle && !page && !attention && !held;
   const items = all.filter((p) => (!held || p.gate_held) && (!attention || ["amber", "red"].includes(p.signal)));
   const lead = (p: ProjectSummary) =>
     p.project_manager ??
@@ -164,27 +166,31 @@ export function ProjectsPage() {
           className="@container/elenco flex min-w-0 flex-col gap-4 px-4 py-5 md:px-7"
         >
           <div className="ux-project-filter flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px]">
-            <input
-              type="search"
-              value={term}
-              onChange={(e) => setTerm(e.target.value)}
-              aria-label={t("projects.list.filter")}
-              placeholder={t("projects.list.filter")}
-              className="field w-full min-w-0 sm:w-80"
-            />
-            <label className="flex min-h-11 items-center gap-2">
-              <input type="checkbox" checked={attention} onChange={(e) => setAttention(e.target.checked)} />
-              {t("projects.list.attention")}
-            </label>
-            <label className="flex min-h-11 items-center gap-2">
-              <input type="checkbox" checked={held} onChange={(e) => setHeld(e.target.checked)} />
-              {t("projects.list.heldOnly")}
-            </label>
+            {!nothing && (
+              <>
+                <input
+                  type="search"
+                  value={term}
+                  onChange={(e) => setTerm(e.target.value)}
+                  aria-label={t("projects.list.filter")}
+                  placeholder={t("projects.list.filter")}
+                  className="field w-full min-w-0 sm:w-80"
+                />
+                <label className="flex min-h-11 items-center gap-2">
+                  <input type="checkbox" checked={attention} onChange={(e) => setAttention(e.target.checked)} />
+                  {t("projects.list.attention")}
+                </label>
+                <label className="flex min-h-11 items-center gap-2">
+                  <input type="checkbox" checked={held} onChange={(e) => setHeld(e.target.checked)} />
+                  {t("projects.list.heldOnly")}
+                </label>
+              </>
+            )}
             <label className="flex min-h-11 items-center gap-2">
               <input type="checkbox" checked={closed} onChange={(e) => setClosed(e.target.checked)} />
               {t("projects.list.includeClosed")}
             </label>
-            {q.data && (
+            {q.data && !nothing && (
               <span className="tabular text-muted" role="status">
                 {t("projects.list.count", { shown: items.length, n: all.length })}
               </span>

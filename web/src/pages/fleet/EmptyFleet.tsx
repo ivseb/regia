@@ -10,6 +10,17 @@ import { reads } from "../../lib/reads";
 import { useMe } from "../../shell";
 import { FirstApplication } from "../ea/FirstApplication";
 
+/** Vero quando in tutta l'organizzazione non c'è nessuna applicazione: si chiede solo se i filtri non ne trovano. */
+export function useNoApplications(noneFound: boolean) {
+  const all = useQuery({
+    queryKey: ["connections"],
+    queryFn: connectionsApi.health,
+    retry: false,
+    enabled: noneFound,
+  });
+  return noneFound && all.data?.applications.length === 0;
+}
+
 /** mine: la pagina mostra a tutti solo le proprie, anche a chi leggerebbe quelle di tutti. */
 export function EmptyFleet({ why, mine }: { why: string; mine?: boolean }) {
   const t = useT();

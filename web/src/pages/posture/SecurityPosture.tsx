@@ -7,6 +7,7 @@ import { PageHeader, useMe } from "../../shell";
 import { ErrorNote, Loading } from "../../components/ui";
 import { crumbs } from "../../lib/crumbs";
 import { useT } from "../../i18n/react";
+import { EmptyFleet, useNoApplications } from "../fleet/EmptyFleet";
 import { usePlatforms } from "../reach/data";
 import { Filters } from "./Filters";
 import { ClosureDialog } from "./ClosureDialog";
@@ -55,6 +56,7 @@ export function SecurityPosturePage({ search, onSearch }: Props) {
     placeholderData: keepPreviousData,
   });
   const o = q.data;
+  const none = useNoApplications(o?.applications === 0);
   const reporting = !!search.report && !!o;
   return (
     <>
@@ -84,9 +86,12 @@ export function SecurityPosturePage({ search, onSearch }: Props) {
           <Report o={o} search={search} onBack={() => onSearch({ ...search, report: undefined })} />
         ) : (
           <>
-            <Filters o={o} search={search} onSearch={onSearch} />
+            {none && <EmptyFleet why={t("ea.first.why.posture")} />}
+            {!none && <Filters o={o} search={search} onSearch={onSearch} />}
             {q.isPending && <Loading rows={5} />}
-            {o && <Lines o={o} search={search} onSearch={onSearch} d={d} onWaiver={setWaiver} onClosure={setClosure} />}
+            {o && !none && (
+              <Lines o={o} search={search} onSearch={onSearch} d={d} onWaiver={setWaiver} onClosure={setClosure} />
+            )}
           </>
         )}
       </div>

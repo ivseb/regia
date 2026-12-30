@@ -11,6 +11,8 @@ export default {
   "ea.first.why.list": "Qui ogni applicazione ha la sua riga, con che cosa va corretto ed entro quando.",
   "ea.first.why.actions": "Qui si segue ciò che è stato chiesto a chi risponde delle applicazioni.",
   "ea.first.why.links": "Qui si vede se le pipeline mandano i dati delle applicazioni, e chi ha smesso.",
+  "ea.first.why.posture": "Qui si legge in poche righe che cosa è a rischio e che cosa aspetta una decisione.",
+  "ea.first.why.reach": "Qui si vede quali applicazioni si raggiungono da Internet e che cosa correggere subito.",
   "ea.first.why.mine": "Qui trovi le applicazioni di cui rispondi e che cosa ti chiedono.",
   "ea.first.why.catalog": "Il catalogo dice quali applicazioni avete, chi ne risponde e quanto contano.",
   "ea.first.catalogStart":

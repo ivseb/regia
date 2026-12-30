@@ -47,6 +47,8 @@ export default {
   "waivers.scadenze.f.body": "Organo",
   "waivers.scadenze.f.bodyHint": "Nome o tipo dell'organo",
   "waivers.scadenze.emptyTitle": "Nessuna scadenza",
+  "waivers.scadenze.nothingYet":
+    "Qui trovi in ordine di data ciò che scade: deroghe, riesami dei rischi, riserve di collaudo.",
   "waivers.scadenze.emptyText": "Con questi filtri non c'è nulla in scadenza.",
   "waivers.scadenze.late": { one: "in ritardo di {count} giorno", other: "in ritardo di {count} giorni" },
   "waivers.scadenze.left": { one: "manca {count} giorno", other: "mancano {count} giorni" },

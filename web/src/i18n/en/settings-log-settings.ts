@@ -28,7 +28,6 @@ export default {
   "settings.audit.area.calendars": "Company calendars",
   "settings.audit.area.contents": "Items, comments and hours",
   "settings.recenti.title": "Latest changes here",
-  "settings.recenti.empty": "No change recorded yet.",
   "settings.recenti.system": "System",
   "settings.recenti.by": "{name}",
   "settings.recenti.details": "details",

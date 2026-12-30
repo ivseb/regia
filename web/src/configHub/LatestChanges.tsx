@@ -52,7 +52,8 @@ export function LatestChanges({
 
   // 403: la persona non configura questo oggetto, e il riquadro non esiste per lei.
   if (q.error instanceof ApiError && (q.error.status === 403 || q.error.status === 401)) return null;
-  if (!enabled || q.isPending) return null;
+  // Nessuna modifica ancora: il riquadro nasce con la prima.
+  if (!enabled || q.isPending || q.data?.items.length === 0) return null;
   return (
     <aside
       aria-label={t("settings.recenti.title")}
@@ -73,14 +74,12 @@ export function LatestChanges({
       </div>
       {q.error ? (
         <p className="m-0 text-[13px] text-muted">{t("settings.recenti.error")}</p>
-      ) : q.data && q.data.items.length > 0 ? (
+      ) : (
         <ol className="m-0 flex min-w-0 list-none flex-col p-0">
-          {q.data.items.map((it) => (
+          {q.data?.items.map((it) => (
             <Riga key={it.seq} it={it} />
           ))}
         </ol>
-      ) : (
-        <p className="m-0 text-[13px] text-muted">{t("settings.recenti.empty")}</p>
       )}
     </aside>
   );

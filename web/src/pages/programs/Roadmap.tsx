@@ -51,6 +51,8 @@ export function Roadmap() {
   const all = (rm.data?.items ?? []).filter((r) => !onlyRegulatory || r.is_mandatory || r.regulatory_deadline);
   const items = projectsOn ? all.filter((r) => !r.in_project) : all;
   const merged = all.length - items.length;
+  // Senza richieste da disegnare la griglia dei mesi e le istruzioni per trascinare non servono.
+  const noRequests = !!rm.data && items.length === 0;
   const roadmap = useFilteredPages(projects, (v) => [v.title, v.key], {
     size: 30,
     searchLabel: t("scale.findProject"),
@@ -71,7 +73,9 @@ export function Roadmap() {
               <input type="checkbox" checked={closed} onChange={(e) => setClosed(e.target.checked)} />
               {t("work.roadmap.includeClosed")}
             </label>
-            <ZoomSwitch value={zoom} options={["settimane", "mesi", "trimestri"]} onChange={setZoom} />
+            {!(noRequests && projects.length === 0) && (
+              <ZoomSwitch value={zoom} options={["settimane", "mesi", "trimestri"]} onChange={setZoom} />
+            )}
           </div>
         }
       />
@@ -113,13 +117,15 @@ export function Roadmap() {
           </section>
         )}
         {projectsOn && <SectionTitle>{t("projects.passo6.roadmap.requests")}</SectionTitle>}
-        <p className="m-0 text-[12.5px] text-muted">
-          {t("work.roadmap.help")}
-          {projectsOn && merged > 0 && ` ${t("projects.passo6.roadmap.merged", { count: merged })}`}
-        </p>
-        {slice.controls}
-        <RoadmapChart items={slice.items} zoom={zoom} error={rm.error} />
-        {items.length === 0 && rm.data && <p className="text-muted">{t("work.roadmap.empty")}</p>}
+        {(!noRequests || (projectsOn && merged > 0)) && (
+          <p className="m-0 text-[12.5px] text-muted">
+            {!noRequests && t("work.roadmap.help")}
+            {projectsOn && merged > 0 && ` ${t("projects.passo6.roadmap.merged", { count: merged })}`}
+          </p>
+        )}
+        {!noRequests && slice.controls}
+        {!noRequests && <RoadmapChart items={slice.items} zoom={zoom} error={rm.error} />}
+        {noRequests && <p className="text-muted">{t("work.roadmap.empty")}</p>}
       </div>
     </>
   );

@@ -473,47 +473,51 @@ function BudgetPanel(props: {
             <span className="text-muted">k€</span>
           </span>
         </div>
-        <dl className="m-0 flex flex-wrap gap-x-5 gap-y-2 pb-1" aria-live="polite">
-          <Numero
-            label={t("work.cabina.stat.inside")}
-            value={t("work.cabina.stat.insideOf", { n: ev.insideCount, total: props.total })}
-          />
-          <Numero
-            label={t("work.cabina.stat.committed")}
-            value={<span title={moneyExact(ev.committed)}>{euro(ev.committed)}</span>}
-          />
-          <Numero
-            label={t("work.cabina.stat.residual")}
-            value={
-              <span title={residual == null ? undefined : moneyExact(residual)}>
-                {residual == null ? "—" : euro(residual)}
-              </span>
-            }
-            tone={residual != null && residual < 0 ? "danger" : undefined}
-          />
-          {cab.teams.length > 0 && (
+        {props.total > 0 && (
+          <dl className="m-0 flex flex-wrap gap-x-5 gap-y-2 pb-1" aria-live="polite">
             <Numero
-              label={t("work.cabina.stat.overloaded")}
-              value={
-                ev.overloaded.length === 0
-                  ? t("work.cabina.stat.none")
-                  : `${ev.overloaded.length} · ${worst.name} ${pct(worst.peak)}`
-              }
-              tone={ev.overloaded.length > 0 ? "danger" : undefined}
+              label={t("work.cabina.stat.inside")}
+              value={t("work.cabina.stat.insideOf", { n: ev.insideCount, total: props.total })}
             />
-          )}
-          <Numero label={t("work.cabina.stat.end")} value={ev.end ? date(ev.end) : "—"} />
-        </dl>
-        <button
-          type="button"
-          className="btn touch-44 sm:ml-auto"
-          aria-expanded={simula}
-          aria-controls="cabina-simula"
-          onClick={() => setSimulate(!simula)}
-          data-testid="cabina-simula-apri"
-        >
-          {t("controlRoom.simulate.simula")} <span aria-hidden="true">{simula ? "▴" : "▾"}</span>
-        </button>
+            <Numero
+              label={t("work.cabina.stat.committed")}
+              value={<span title={moneyExact(ev.committed)}>{euro(ev.committed)}</span>}
+            />
+            <Numero
+              label={t("work.cabina.stat.residual")}
+              value={
+                <span title={residual == null ? undefined : moneyExact(residual)}>
+                  {residual == null ? "—" : euro(residual)}
+                </span>
+              }
+              tone={residual != null && residual < 0 ? "danger" : undefined}
+            />
+            {cab.teams.length > 0 && (
+              <Numero
+                label={t("work.cabina.stat.overloaded")}
+                value={
+                  ev.overloaded.length === 0
+                    ? t("work.cabina.stat.none")
+                    : `${ev.overloaded.length} · ${worst.name} ${pct(worst.peak)}`
+                }
+                tone={ev.overloaded.length > 0 ? "danger" : undefined}
+              />
+            )}
+            <Numero label={t("work.cabina.stat.end")} value={ev.end ? date(ev.end) : "—"} />
+          </dl>
+        )}
+        {props.total > 0 && (
+          <button
+            type="button"
+            className="btn touch-44 sm:ml-auto"
+            aria-expanded={simula}
+            aria-controls="cabina-simula"
+            onClick={() => setSimulate(!simula)}
+            data-testid="cabina-simula-apri"
+          >
+            {t("controlRoom.simulate.simula")} <span aria-hidden="true">{simula ? "▴" : "▾"}</span>
+          </button>
+        )}
       </div>
       {props.override == null && (
         <span id="cabina-origine" className="text-[13px] text-muted">

@@ -52,21 +52,19 @@ export function DecisioniGatePage() {
         {q.isPending && <Loading rows={4} />}
         {q.data && (
           <>
-            {page && (
+            {page && (search || page.total > 0) && (
               <div className="flex flex-wrap items-center gap-3 text-sm" data-testid="gate-portfolio">
-                {(search || page.total > 0) && (
-                  <input
-                    type="search"
-                    className="field w-full sm:w-96"
-                    aria-label={t("gate.decisioni.search")}
-                    placeholder={t("gate.decisioni.search")}
-                    value={typed}
-                    onChange={(e) => {
-                      setTyped(e.target.value);
-                      setOffset(0);
-                    }}
-                  />
-                )}
+                <input
+                  type="search"
+                  className="field w-full sm:w-96"
+                  aria-label={t("gate.decisioni.search")}
+                  placeholder={t("gate.decisioni.search")}
+                  value={typed}
+                  onChange={(e) => {
+                    setTyped(e.target.value);
+                    setOffset(0);
+                  }}
+                />
                 <strong>{t("oversight.groups", { count: page.total })}</strong>
                 {offset > 0 && (
                   <button className="btn" onClick={() => setOffset(offset - size)}>
@@ -92,9 +90,11 @@ export function DecisioniGatePage() {
             >
               <SectionTitle
                 aside={
-                  <span className="font-mono text-[12px] text-muted tabular">
-                    {t("gate.decisioni.count", { count: page?.blocks ?? blocchi.length })}
-                  </span>
+                  (page?.blocks ?? blocchi.length) > 0 && (
+                    <span className="font-mono text-[12px] text-muted tabular">
+                      {t("gate.decisioni.count", { count: page?.blocks ?? blocchi.length })}
+                    </span>
+                  )
                 }
               >
                 {t("gate.decisioni.blocked_pl")}

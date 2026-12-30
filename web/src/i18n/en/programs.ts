@@ -12,6 +12,7 @@ export default {
   "programs.explore": "Entire organisation, including summaries",
   "programs.items": "Requests and projects",
   "programs.mine": "Only my work",
+  "programs.nothingYet": "No requests or projects yet.",
   "programs.empty": "No requests or projects match this selection.",
   "programs.onlySummary": "Summary published by this programme",
   "programs.choose": "Choose…",

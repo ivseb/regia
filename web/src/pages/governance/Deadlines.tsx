@@ -42,6 +42,7 @@ export function ScadenzePage() {
     queryFn: () => waiversApi.deadlines({ kind, status, body, within }),
   });
   const items = q.data?.items ?? [];
+  const nothing = !!q.data && items.length === 0 && !kind && !status && !body && !within;
   const groups = useMemo(() => {
     const m = new Map<string, DeadlineItem[]>();
     for (const it of items) m.set(monthOf(it.due_on), [...(m.get(monthOf(it.due_on)) ?? []), it]);
@@ -61,71 +62,76 @@ export function ScadenzePage() {
       />
       <GrcTabs />
       <div className="flex min-w-0 flex-col gap-5 px-4 pt-5 pb-10 md:px-7" data-testid="scadenze">
-        <div className="flex flex-wrap items-end gap-3" role="search" aria-label={t("waivers.scadenze.filters")}>
-          <label className="flex min-w-0 flex-col gap-1">
-            <span className="label">{t("waivers.scadenze.f.kind")}</span>
-            <Select
-              className="field"
-              value={kind}
-              onChange={(e) => setKind(e.target.value)}
-              data-testid="scadenze-tipo"
-            >
-              <option value="">{t("waivers.scadenze.f.all")}</option>
-              {KINDS.map((k) => (
-                <option key={k} value={k}>
-                  {t(`waivers.kind.${k}`)}
-                  {q.data?.counts[k] != null ? ` (${q.data.counts[k]})` : ""}
-                </option>
-              ))}
-            </Select>
-          </label>
-          <label className="flex min-w-0 flex-col gap-1">
-            <span className="label">{t("waivers.scadenze.f.status")}</span>
-            <Select
-              className="field"
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
-              data-testid="scadenze-stato"
-            >
-              <option value="">{t("waivers.scadenze.f.all")}</option>
-              {STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {t(`waivers.status.${s}`)}
-                </option>
-              ))}
-            </Select>
-          </label>
-          <label className="flex min-w-0 flex-col gap-1">
-            <span className="label">{t("waivers.scadenze.f.within")}</span>
-            <Select
-              className="field"
-              value={String(within)}
-              onChange={(e) => setWithin(Number(e.target.value))}
-              data-testid="scadenze-entro"
-            >
-              <option value="0">{t("waivers.scadenze.f.anyTime")}</option>
-              {WINDOWS.map((d) => (
-                <option key={d} value={d}>
-                  {t("waivers.scadenze.f.days", { count: d })}
-                </option>
-              ))}
-            </Select>
-          </label>
-          <label className="flex min-w-0 flex-col gap-1">
-            <span className="label">{t("waivers.scadenze.f.body")}</span>
-            <input
-              className="field"
-              value={body}
-              placeholder={t("waivers.scadenze.f.bodyHint")}
-              onChange={(e) => setBody(e.target.value)}
-              data-testid="scadenze-organo"
-            />
-          </label>
-        </div>
+        {!nothing && (
+          <div className="flex flex-wrap items-end gap-3" role="search" aria-label={t("waivers.scadenze.filters")}>
+            <label className="flex min-w-0 flex-col gap-1">
+              <span className="label">{t("waivers.scadenze.f.kind")}</span>
+              <Select
+                className="field"
+                value={kind}
+                onChange={(e) => setKind(e.target.value)}
+                data-testid="scadenze-tipo"
+              >
+                <option value="">{t("waivers.scadenze.f.all")}</option>
+                {KINDS.map((k) => (
+                  <option key={k} value={k}>
+                    {t(`waivers.kind.${k}`)}
+                    {q.data?.counts[k] != null ? ` (${q.data.counts[k]})` : ""}
+                  </option>
+                ))}
+              </Select>
+            </label>
+            <label className="flex min-w-0 flex-col gap-1">
+              <span className="label">{t("waivers.scadenze.f.status")}</span>
+              <Select
+                className="field"
+                value={status}
+                onChange={(e) => setStatus(e.target.value)}
+                data-testid="scadenze-stato"
+              >
+                <option value="">{t("waivers.scadenze.f.all")}</option>
+                {STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {t(`waivers.status.${s}`)}
+                  </option>
+                ))}
+              </Select>
+            </label>
+            <label className="flex min-w-0 flex-col gap-1">
+              <span className="label">{t("waivers.scadenze.f.within")}</span>
+              <Select
+                className="field"
+                value={String(within)}
+                onChange={(e) => setWithin(Number(e.target.value))}
+                data-testid="scadenze-entro"
+              >
+                <option value="0">{t("waivers.scadenze.f.anyTime")}</option>
+                {WINDOWS.map((d) => (
+                  <option key={d} value={d}>
+                    {t("waivers.scadenze.f.days", { count: d })}
+                  </option>
+                ))}
+              </Select>
+            </label>
+            <label className="flex min-w-0 flex-col gap-1">
+              <span className="label">{t("waivers.scadenze.f.body")}</span>
+              <input
+                className="field"
+                value={body}
+                placeholder={t("waivers.scadenze.f.bodyHint")}
+                onChange={(e) => setBody(e.target.value)}
+                data-testid="scadenze-organo"
+              />
+            </label>
+          </div>
+        )}
         <ErrorNote error={q.error} />
         {q.isPending && <Loading className="m-0 text-muted" />}
         {q.data && items.length === 0 && (
-          <EmptyState title={t("waivers.scadenze.emptyTitle")} text={t("waivers.scadenze.emptyText")} />
+          <EmptyState
+            title={t("waivers.scadenze.emptyTitle")}
+            text={t(nothing ? "waivers.scadenze.nothingYet" : "waivers.scadenze.emptyText")}
+          />
         )}
         {groups.map(([ym, list]) => (
           <section key={ym} className="flex min-w-0 flex-col gap-2" aria-label={monthName(ym)}>

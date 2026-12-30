@@ -12,6 +12,7 @@ import { reachFiltered, toReachFilter, VIEWS, type ReachSearch, type ReachView }
 import { reachApi, type ReachMap as Map } from "../../api/reachApi";
 import { useT } from "../../i18n/react";
 import { usePlatforms } from "./data";
+import { EmptyFleet, useNoApplications } from "../fleet/EmptyFleet";
 import { Missing } from "./Missing";
 import { Platforms } from "./Platforms";
 import { Protections } from "./Protections";
@@ -78,6 +79,10 @@ function MapView({ search, onSearch, describes }: Props & { describes: boolean }
     queryFn: () => reachApi.map(filter),
     placeholderData: keepPreviousData,
   });
+  const t = useT();
+  const m = q.data;
+  const none = useNoApplications(!!m && [m.branches, m.others, m.crossed, m.healthy].every((l) => l.length === 0));
+  if (none) return <EmptyFleet why={t("ea.first.why.reach")} />;
   return (
     <>
       <MapFilters m={q.data} search={search} onSearch={onSearch} />

@@ -312,6 +312,12 @@ export function Priority({ mine }: { mine: boolean }) {
     enabled: gate,
     refetchInterval: 60000,
   });
+  // Finché nessuna pipeline racconta niente i contatori sarebbero tutti a zero: la pagina dice già come cominciare.
+  const quiet =
+    lines?.length === 0 &&
+    (!canVuln || (!!v.data && v.data.open + v.data.accepted === 0)) &&
+    (!gate || g.data?.page?.blocks === 0);
+  if (quiet) return null;
   const style =
     "flex min-w-0 grow basis-52 flex-col border-l-2 border-rule py-1 pl-3 text-fg no-underline hover:bg-sel";
   return (
@@ -396,6 +402,8 @@ export function Delivery({ application = "", team = "" }: { application?: string
         [tr("oversight.restore"), duration(d.recovery_seconds)],
       ]
     : [];
+  // Nessuna consegna in produzione, riuscita o fallita: non c'è ancora un'affidabilità da raccontare.
+  if (d && !d.successful && !d.episodes && !d.pending) return null;
   return (
     <Sezione title={tr("oversight.delivery")} testid="delivery-summary">
       <ErrorNote error={q.error} />

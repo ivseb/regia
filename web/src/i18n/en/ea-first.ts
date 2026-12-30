@@ -12,6 +12,8 @@ export default {
   "ea.first.why.list": "Here every application has its own row, with what to fix and by when.",
   "ea.first.why.actions": "Here you follow what has been asked of those who answer for applications.",
   "ea.first.why.links": "Here you see whether pipelines send the data of applications, and who has stopped.",
+  "ea.first.why.posture": "Here a few lines tell you what is at risk and what is waiting for a decision.",
+  "ea.first.why.reach": "Here you see which applications can be reached from the Internet and what to fix right away.",
   "ea.first.why.mine": "Here you find the applications you answer for and what is asked of you.",
   "ea.first.why.catalog":
     "The catalog says which applications you have, who answers for them and how much they matter.",

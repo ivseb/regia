@@ -30,13 +30,11 @@ export function MonitoraggioPage() {
         )}
         {d && (
           <>
-            <section className="flex flex-col gap-3" aria-labelledby="mon-ind">
-              <SectionTitle>
-                <span id="mon-ind">{t("monitoring.indicatori")}</span>
-              </SectionTitle>
-              {d.indicators.length === 0 ? (
-                <p className="m-0 text-muted">{t("monitoring.indicatori.vuoto")}</p>
-              ) : (
+            {d.indicators.length > 0 && (
+              <section className="flex flex-col gap-3" aria-labelledby="mon-ind">
+                <SectionTitle>
+                  <span id="mon-ind">{t("monitoring.indicatori")}</span>
+                </SectionTitle>
                 <ul
                   className="m-0 grid list-none grid-cols-1 gap-3 p-0 md:grid-cols-2 xl:grid-cols-3"
                   data-testid="monitoraggio-indicatori"
@@ -62,23 +60,23 @@ export function MonitoraggioPage() {
                     </li>
                   ))}
                 </ul>
-              )}
-            </section>
-            <section className="flex flex-col gap-3" aria-labelledby="mon-prj">
-              <SectionTitle>
-                <span id="mon-prj">{t("monitoring.progetti")}</span>
-              </SectionTitle>
-              <p className="m-0 text-[12.5px] text-muted">{t("monitoring.progetti.di", { count: d.projects_total })}</p>
-              {d.projects.length === 0 ? (
-                <p className="m-0 text-muted">{t("monitoring.progetti.vuoto")}</p>
-              ) : (
+              </section>
+            )}
+            {d.projects.length > 0 && (
+              <section className="flex flex-col gap-3" aria-labelledby="mon-prj">
+                <SectionTitle>
+                  <span id="mon-prj">{t("monitoring.progetti")}</span>
+                </SectionTitle>
+                <p className="m-0 text-[12.5px] text-muted">
+                  {t("monitoring.progetti.di", { count: d.projects_total })}
+                </p>
                 <ul className="m-0 flex list-none flex-col gap-3 p-0" data-testid="monitoraggio-progetti">
                   {d.projects.map((p) => (
                     <Progetto key={p.id} p={p} />
                   ))}
                 </ul>
-              )}
-            </section>
+              </section>
+            )}
           </>
         )}
       </div>

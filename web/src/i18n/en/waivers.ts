@@ -47,6 +47,8 @@ export default {
   "waivers.scadenze.f.body": "Body",
   "waivers.scadenze.f.bodyHint": "Name or type of the body",
   "waivers.scadenze.emptyTitle": "No deadlines",
+  "waivers.scadenze.nothingYet":
+    "Here you find what is due, in date order: waivers, risk reviews, acceptance conditions.",
   "waivers.scadenze.emptyText": "With these filters nothing is due.",
   "waivers.scadenze.late": { one: "{count} day late", other: "{count} days late" },
   "waivers.scadenze.left": { one: "{count} day left", other: "{count} days left" },

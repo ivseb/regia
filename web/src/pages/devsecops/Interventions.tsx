@@ -403,6 +403,15 @@ export function InterventiPage({
   // Vulnerabilità da correggere (non righe): lo stesso conto di «Da fare».
   const daFare = n("todo");
   const minori = ofApps.length - importantOnes.length;
+  // Nessuna vulnerabilità né installazione, e nessun filtro scelto: non c'è niente da filtrare né da esporre.
+  const nothing =
+    !!d &&
+    d.items.length === 0 &&
+    !d.operations?.installs.length &&
+    !search.app &&
+    !search.category &&
+    !search.all &&
+    !origine;
   return (
     <Panel
       title={tr("panels.vulnerabilita")}
@@ -440,41 +449,43 @@ export function InterventiPage({
             )}
           </p>
         )}
-        <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
-          {(apps.length > 1 || search.app) && (
-            <label className="flex min-w-0 flex-col gap-1">
-              <span className="label text-muted">{tr("panels.col.applicazione")}</span>
-              <Select
-                className="field py-1.5"
-                value={search.app ?? ""}
-                onChange={(e) => onSearch({ ...search, app: e.target.value || undefined })}
-              >
-                <option value="">{tr("governance.vulnerabilities.all_applications")}</option>
-                {search.app && !apps.some(([k]) => k === search.app) && (
-                  <option value={search.app}>{search.app}</option>
-                )}
-                {apps.map(([k, name]) => (
-                  <option key={k} value={k}>
-                    {name}
-                  </option>
-                ))}
-              </Select>
-            </label>
-          )}
-          <KindFilter
-            value={isKind(search.category) ? search.category : ""}
-            onChange={(k) => onSearch({ ...search, category: k || undefined })}
-          />
-          <SourceFilter origine={origine} setSource={setSource} />
-          <label className="flex items-center gap-2 pb-1.5 text-[13.5px]">
-            <input
-              type="checkbox"
-              checked={!!search.all}
-              onChange={(e) => onSearch({ ...search, all: e.target.checked || undefined })}
+        {!nothing && (
+          <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
+            {(apps.length > 1 || search.app) && (
+              <label className="flex min-w-0 flex-col gap-1">
+                <span className="label text-muted">{tr("panels.col.applicazione")}</span>
+                <Select
+                  className="field py-1.5"
+                  value={search.app ?? ""}
+                  onChange={(e) => onSearch({ ...search, app: e.target.value || undefined })}
+                >
+                  <option value="">{tr("governance.vulnerabilities.all_applications")}</option>
+                  {search.app && !apps.some(([k]) => k === search.app) && (
+                    <option value={search.app}>{search.app}</option>
+                  )}
+                  {apps.map(([k, name]) => (
+                    <option key={k} value={k}>
+                      {name}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+            )}
+            <KindFilter
+              value={isKind(search.category) ? search.category : ""}
+              onChange={(k) => onSearch({ ...search, category: k || undefined })}
             />
-            {tr("panels.vul.also_minor")}
-          </label>
-        </div>
+            <SourceFilter origine={origine} setSource={setSource} />
+            <label className="flex items-center gap-2 pb-1.5 text-[13.5px]">
+              <input
+                type="checkbox"
+                checked={!!search.all}
+                onChange={(e) => onSearch({ ...search, all: e.target.checked || undefined })}
+              />
+              {tr("panels.vul.also_minor")}
+            </label>
+          </div>
+        )}
         {!!items.length && (
           <span className="text-[13px] text-muted">
             {tr("cveOps.counts")} {!search.all && tr("cveOps.priority")}
@@ -482,8 +493,10 @@ export function InterventiPage({
         )}
       </div>
       {d?.truncated && <p className="m-0 text-[13.5px] text-flag">{tr("panels.truncated")}</p>}
-      {d && <ExposureBlock key={JSON.stringify([search.app, origine])} application={search.app} origin={origine} />}
-      {d?.operations && (
+      {d && !nothing && (
+        <ExposureBlock key={JSON.stringify([search.app, origine])} application={search.app} origin={origine} />
+      )}
+      {d?.operations && !nothing && (
         <OperationalCycle key={JSON.stringify([search.app, origine])} data={d.operations} app={search.app} />
       )}
       <ErrorNote error={q.error} />

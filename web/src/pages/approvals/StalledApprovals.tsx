@@ -166,41 +166,39 @@ export function StalledApprovals() {
             {t("ux.results", { n: shown.length })}
           </span>
         )}
-        <div className="overflow-x-auto">
-          <table className="ux-approvals w-full border-collapse tabular">
-            <thead>
-              <tr className="label h-9 text-left">
-                <th scope="col" className="border-b-2 border-rule pr-3">
-                  ID
-                </th>
-                <th scope="col" className="border-b-2 border-rule px-3">
-                  {t("stalled.col.request")}
-                </th>
-                <th scope="col" className="border-b-2 border-rule px-3">
-                  {t("stalled.col.waiting")}
-                </th>
-                <th scope="col" className="border-b-2 border-rule px-3">
-                  {t("stalled.col.why")}
-                </th>
-                <th scope="col" className="border-b-2 border-rule pl-3 text-right">
-                  {t("stalled.col.since")}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((it) => (
-                <Row key={it.request_id} it={it} />
-              ))}
-              {!open.isPending && !open.error && shown.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="py-8 text-muted">
-                    {t(items.length ? "stalled.noMatch" : "stalled.empty")}
-                  </td>
+        {!open.isPending && !open.error && shown.length === 0 && (
+          <p className="text-muted">{t(items.length ? "stalled.noMatch" : "stalled.empty")}</p>
+        )}
+        {shown.length > 0 && (
+          <div className="overflow-x-auto">
+            <table className="ux-approvals w-full border-collapse tabular">
+              <thead>
+                <tr className="label h-9 text-left">
+                  <th scope="col" className="border-b-2 border-rule pr-3">
+                    ID
+                  </th>
+                  <th scope="col" className="border-b-2 border-rule px-3">
+                    {t("stalled.col.request")}
+                  </th>
+                  <th scope="col" className="border-b-2 border-rule px-3">
+                    {t("stalled.col.waiting")}
+                  </th>
+                  <th scope="col" className="border-b-2 border-rule px-3">
+                    {t("stalled.col.why")}
+                  </th>
+                  <th scope="col" className="border-b-2 border-rule pl-3 text-right">
+                    {t("stalled.col.since")}
+                  </th>
                 </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {shown.map((it) => (
+                  <Row key={it.request_id} it={it} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </>
   );

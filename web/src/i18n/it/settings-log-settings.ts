@@ -29,7 +29,6 @@ export default {
   "settings.audit.area.calendars": "Calendari aziendali",
   "settings.audit.area.contents": "Elementi, commenti e ore",
   "settings.recenti.title": "Ultime modifiche qui",
-  "settings.recenti.empty": "Nessuna modifica registrata finora.",
   "settings.recenti.system": "Sistema",
   "settings.recenti.by": "{name}",
   "settings.recenti.details": "dettagli",

@@ -149,6 +149,9 @@ export default {
   "work.dashboard.openList": "Apri la lista: {query}",
   "work.dashboard.countAria": "{label}: {count}. Apri la lista",
   "work.dashboard.summary": "In sintesi",
+  "work.dashboard.noRequestsTitle": "Ancora nessuna richiesta",
+  "work.dashboard.noRequestsText":
+    "I numeri compaiono qui dalla prima richiesta: quante sono, in che fase e quali sono in ritardo.",
   "work.dashboard.inScope": "Richieste nel perimetro",
   "work.dashboard.open": "Aperte",
   "work.dashboard.lateDeadline": "Oltre la scadenza normativa",

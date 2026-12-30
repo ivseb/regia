@@ -139,9 +139,11 @@ export function PortalHome() {
                 {t("ux.new")} <span aria-hidden="true">↓</span>
               </a>
             )}
-            <a href="#richieste-portale">
-              {t("work.portal.myRequests")} <span>{requests.length}</span>
-            </a>
+            {requests.length > 0 && (
+              <a href="#richieste-portale">
+                {t("work.portal.myRequests")} <span>{requests.length}</span>
+              </a>
+            )}
             {draftCount > 0 && (
               <a href="#bozze-portale">
                 {t("work.portal.drafts")} <span>{draftCount}</span>

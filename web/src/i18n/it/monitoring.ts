@@ -8,9 +8,7 @@ export default {
   "monitoring.intro":
     "Solo ciò che è fuori tolleranza: gli indicatori in attenzione o in allarme e i progetti con un semaforo rosso. Ciò che va bene non compare.",
   "monitoring.indicatori": "Indicatori fuori soglia",
-  "monitoring.indicatori.vuoto": "Nessun indicatore fuori soglia.",
   "monitoring.progetti": "Progetti fuori tolleranza",
-  "monitoring.progetti.vuoto": "Nessun progetto fuori tolleranza.",
   "monitoring.progetti.di": {
     one: "Su {count} progetto attivo che vedi.",
     other: "Su {count} progetti attivi che vedi.",

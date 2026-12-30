@@ -1347,69 +1347,71 @@ export function DoraPage({ search, onSearch }: { search: DoraSearch; onSearch: (
           />
         )}
         <p className="m-0 max-w-3xl text-muted">{tr("governance.dora.four_dora_metrics_from")}</p>
-        <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
-          <div role="group" aria-label={tr("governance.dora.periodo")} className="flex">
-            {PERIODS.map((p, i) => (
-              <button
-                key={p.key}
-                type="button"
-                aria-pressed={period === p.key}
-                onClick={() => set({ period: p.key })}
-                className={`border border-rule px-3 py-2 font-semibold ${i > 0 ? "-ml-px" : ""} ${period === p.key ? "bg-fg text-bg" : "bg-transparent text-fg"}`}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-          <label className="flex flex-col gap-1">
-            <span className="label">{tr("governance.requirements.ambito")}</span>
-            <Select
-              className="field"
-              value={scope}
-              onChange={(e) => onSearch({ period: period, scope: e.target.value as Scope })}
-            >
-              {SCOPES.map((s) => (
-                <option key={s.key} value={s.key}>
-                  {s.label}
-                </option>
+        {(!d || d.computed) && (
+          <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+            <div role="group" aria-label={tr("governance.dora.periodo")} className="flex">
+              {PERIODS.map((p, i) => (
+                <button
+                  key={p.key}
+                  type="button"
+                  aria-pressed={period === p.key}
+                  onClick={() => set({ period: p.key })}
+                  className={`border border-rule px-3 py-2 font-semibold ${i > 0 ? "-ml-px" : ""} ${period === p.key ? "bg-fg text-bg" : "bg-transparent text-fg"}`}
+                >
+                  {p.label}
+                </button>
               ))}
-            </Select>
-          </label>
-          {scope !== "tenant" && !d?.empty && (
-            <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1 md:max-w-sm">
-              <span className="label">{SCOPES.find((s) => s.key === scope)!.label}</span>
+            </div>
+            <label className="flex flex-col gap-1">
+              <span className="label">{tr("governance.requirements.ambito")}</span>
               <Select
                 className="field"
-                value={d?.subject.id ?? search.subject ?? ""}
-                onChange={(e) => set({ subject: e.target.value })}
+                value={scope}
+                onChange={(e) => onSearch({ period: period, scope: e.target.value as Scope })}
               >
-                {d && !d.subjects.some((s) => s.id === d.subject.id) && (
-                  <option value={d.subject.id}>{d.subject.name}</option>
-                )}
-                {d?.subjects.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
+                {SCOPES.map((s) => (
+                  <option key={s.key} value={s.key}>
+                    {s.label}
                   </option>
                 ))}
               </Select>
             </label>
-          )}
-          {scope === "tenant" && (
-            <label className="flex flex-col gap-1">
-              <span className="label">{tr("governance.dora.compare_by")}</span>
-              <Select
-                className="field"
-                value={compare}
-                onChange={(e) => set({ compare: e.target.value as Exclude<Scope, "tenant"> })}
-              >
-                <option value="team">{tr("governance.requirements.team")}</option>
-                <option value="application">{tr("governance.requirements.applicazione")}</option>
-                <option value="asset">{tr("governance.devsecops.asset")}</option>
-                <option value="service">{tr("governance.devsecops.servizio")}</option>
-              </Select>
-            </label>
-          )}
-        </div>
+            {scope !== "tenant" && !d?.empty && (
+              <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1 md:max-w-sm">
+                <span className="label">{SCOPES.find((s) => s.key === scope)!.label}</span>
+                <Select
+                  className="field"
+                  value={d?.subject.id ?? search.subject ?? ""}
+                  onChange={(e) => set({ subject: e.target.value })}
+                >
+                  {d && !d.subjects.some((s) => s.id === d.subject.id) && (
+                    <option value={d.subject.id}>{d.subject.name}</option>
+                  )}
+                  {d?.subjects.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+            )}
+            {scope === "tenant" && (
+              <label className="flex flex-col gap-1">
+                <span className="label">{tr("governance.dora.compare_by")}</span>
+                <Select
+                  className="field"
+                  value={compare}
+                  onChange={(e) => set({ compare: e.target.value as Exclude<Scope, "tenant"> })}
+                >
+                  <option value="team">{tr("governance.requirements.team")}</option>
+                  <option value="application">{tr("governance.requirements.applicazione")}</option>
+                  <option value="asset">{tr("governance.devsecops.asset")}</option>
+                  <option value="service">{tr("governance.devsecops.servizio")}</option>
+                </Select>
+              </label>
+            )}
+          </div>
+        )}
         <ErrorNote error={dash.error ?? recompute.error} />
         {dash.isPending && <Loading className="m-0 text-muted" />}
         {d && !d.computed && (

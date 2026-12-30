@@ -185,7 +185,8 @@ function DashboardTab() {
           </Link>
         </div>
       )}
-      {sees.risks && (
+      {/* Una matrice senza rischi è una griglia vuota: compare dal primo rischio aperto. */}
+      {sees.risks && (d.open_risks > 0 || d.overdue.length > 0) && (
         <div className="grid min-w-0 grid-cols-1 gap-8 lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)]">
           <section className="flex min-w-0 flex-col gap-3" aria-label={tr("governance.risks.heatmap")}>
             <SectionTitle
@@ -556,24 +557,36 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
     else setSearch({ [k]: v || undefined });
   };
   const r = reg.data;
+  const narrowed = !!(
+    f.q ||
+    f.level ||
+    f.treatment ||
+    f.category ||
+    f.over_threshold ||
+    (f.stage && f.stage !== "open")
+  );
+  // Registro senza rischi aperti: resta solo la fase, che può mostrare quelli chiusi.
+  const nothing = !!r && r.items.length === 0 && !narrowed;
   return (
     <>
       <p className="m-0 max-w-3xl text-muted">{tr("governance.risks.ict_risk_register")}</p>
       {/* Chi non valuta né tratta i rischi legge chi lo fa e a chi chiedere il ruolo. */}
       {!admin && <WhoCanDoIt perm="risk.admin" what={tr("whoDoesWhat.what.risk")} />}
       <div className="flex flex-wrap items-end gap-3">
-        <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1">
-          <span className="label">{tr("governance.risks.cerca")}</span>
-          <input
-            className="field"
-            value={q}
-            onChange={(e) => {
-              setQ(e.target.value);
-              set("q", e.target.value);
-            }}
-            placeholder={tr("governance.risks.application_key_title")}
-          />
-        </label>
+        {!nothing && (
+          <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1">
+            <span className="label">{tr("governance.risks.cerca")}</span>
+            <input
+              className="field"
+              value={q}
+              onChange={(e) => {
+                setQ(e.target.value);
+                set("q", e.target.value);
+              }}
+              placeholder={tr("governance.risks.application_key_title")}
+            />
+          </label>
+        )}
         <label className="flex w-40 flex-col gap-1">
           <span className="label">{tr("governance.risks.fase")}</span>
           <Select className="field" value={f.stage ?? ""} onChange={(e) => set("stage", e.target.value)}>
@@ -584,47 +597,51 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
             ))}
           </Select>
         </label>
-        <label className="flex w-36 flex-col gap-1">
-          <span className="label">{tr("governance.risks.livello")}</span>
-          <Select className="field" value={f.level ?? ""} onChange={(e) => set("level", e.target.value)}>
-            <option value="">{tr("governance.risks.tutti")}</option>
-            {r?.matrix?.bands.map((b) => (
-              <option key={b.key} value={b.key}>
-                {b.name}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <label className="flex w-36 flex-col gap-1">
-          <span className="label">{tr("governance.riskdetail.trattamento")}</span>
-          <Select className="field" value={f.treatment ?? ""} onChange={(e) => set("treatment", e.target.value)}>
-            <option value="">{tr("governance.risks.tutti")}</option>
-            {Object.keys(TREATMENTS).map((t) => (
-              <option key={t} value={t}>
-                {TREATMENTS[t]}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <label className="flex w-40 flex-col gap-1">
-          <span className="label">{tr("governance.requirements.categoria")}</span>
-          <Select className="field" value={f.category ?? ""} onChange={(e) => set("category", e.target.value)}>
-            <option value="">{tr("governance.risks.tutte")}</option>
-            {r?.categories.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </Select>
-        </label>
-        <label className="flex items-center gap-2 pb-2 text-[13px]">
-          <input
-            type="checkbox"
-            checked={!!f.over_threshold}
-            onChange={(e) => set("over_threshold", e.target.checked)}
-          />
-          {tr("governance.risks.over_threshold")}
-        </label>
+        {!nothing && (
+          <>
+            <label className="flex w-36 flex-col gap-1">
+              <span className="label">{tr("governance.risks.livello")}</span>
+              <Select className="field" value={f.level ?? ""} onChange={(e) => set("level", e.target.value)}>
+                <option value="">{tr("governance.risks.tutti")}</option>
+                {r?.matrix?.bands.map((b) => (
+                  <option key={b.key} value={b.key}>
+                    {b.name}
+                  </option>
+                ))}
+              </Select>
+            </label>
+            <label className="flex w-36 flex-col gap-1">
+              <span className="label">{tr("governance.riskdetail.trattamento")}</span>
+              <Select className="field" value={f.treatment ?? ""} onChange={(e) => set("treatment", e.target.value)}>
+                <option value="">{tr("governance.risks.tutti")}</option>
+                {Object.keys(TREATMENTS).map((t) => (
+                  <option key={t} value={t}>
+                    {TREATMENTS[t]}
+                  </option>
+                ))}
+              </Select>
+            </label>
+            <label className="flex w-40 flex-col gap-1">
+              <span className="label">{tr("governance.requirements.categoria")}</span>
+              <Select className="field" value={f.category ?? ""} onChange={(e) => set("category", e.target.value)}>
+                <option value="">{tr("governance.risks.tutte")}</option>
+                {r?.categories.map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </Select>
+            </label>
+            <label className="flex items-center gap-2 pb-2 text-[13px]">
+              <input
+                type="checkbox"
+                checked={!!f.over_threshold}
+                onChange={(e) => set("over_threshold", e.target.checked)}
+              />
+              {tr("governance.risks.over_threshold")}
+            </label>
+          </>
+        )}
         <span className="ml-auto flex gap-2">
-          {!r?.partial && (
+          {!r?.partial && !nothing && (
             <a className="btn no-underline" href={riskApi.risksCSV(f)} download>
               {tr("governance.requirements.export_csv")}
             </a>
@@ -645,7 +662,7 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
       )}
       {r &&
         r.items.length === 0 &&
-        (f.q || f.level || f.treatment || f.category || f.over_threshold || (f.stage && f.stage !== "open") ? (
+        (narrowed ? (
           <p className="text-muted">{tr("governance.risks.no_risk_with_these_filters")}</p>
         ) : (
           <EmptyState
@@ -1272,6 +1289,8 @@ function IncidentsTab({ canReport, manage }: { canReport: boolean; manage: boole
     setCreating(false);
     setProposal(null);
   };
+  // Nessun incidente aperto: resta solo il filtro che può mostrare quelli chiusi.
+  const nothing = !!list.data && list.data.items.length === 0 && !search && !major;
   return (
     <>
       <p className="m-0 max-w-3xl text-muted">
@@ -1283,25 +1302,29 @@ function IncidentsTab({ canReport, manage }: { canReport: boolean; manage: boole
       {!manage && <WhoCanDoIt perm="incident.manage" what={tr("whoDoesWhat.what.incident")} />}
       {notices.data && <OpenNotifications items={notices.data.open_notifications} />}
       <div className="flex flex-wrap items-end gap-3">
-        <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1">
-          <span className="label">{tr("governance.risks.cerca")}</span>
-          <input
-            className="field"
-            value={text}
-            onChange={(e) => {
-              setText(e.target.value);
-              setSearch(e.target.value);
-            }}
-          />
-        </label>
+        {!nothing && (
+          <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1">
+            <span className="label">{tr("governance.risks.cerca")}</span>
+            <input
+              className="field"
+              value={text}
+              onChange={(e) => {
+                setText(e.target.value);
+                setSearch(e.target.value);
+              }}
+            />
+          </label>
+        )}
         <label className="flex items-center gap-2 pb-2 text-[13px]">
           <input type="checkbox" checked={open} onChange={(e) => setOpen(e.target.checked)} />
           {tr("governance.risks.only_open")}
         </label>
-        <label className="flex items-center gap-2 pb-2 text-[13px]">
-          <input type="checkbox" checked={major} onChange={(e) => setMajor(e.target.checked)} />
-          {tr("governance.risks.only_severe_or_significant")}
-        </label>
+        {!nothing && (
+          <label className="flex items-center gap-2 pb-2 text-[13px]">
+            <input type="checkbox" checked={major} onChange={(e) => setMajor(e.target.checked)} />
+            {tr("governance.risks.only_severe_or_significant")}
+          </label>
+        )}
         {canReport && (
           <button
             className="btn btn-primary ml-auto"

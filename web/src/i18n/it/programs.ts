@@ -12,6 +12,7 @@ export default {
   "programs.explore": "Tutta l’organizzazione, incluse le sintesi",
   "programs.items": "Richieste e progetti",
   "programs.mine": "Solo quelli che seguo",
+  "programs.nothingYet": "Ancora nessuna richiesta o progetto.",
   "programs.empty": "Nessuna richiesta o progetto per questa selezione.",
   "programs.onlySummary": "Sintesi pubblicata dal programma",
   "programs.choose": "Scegli…",

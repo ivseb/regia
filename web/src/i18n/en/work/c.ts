@@ -149,6 +149,9 @@ export default {
   "work.dashboard.openList": "Open the list: {query}",
   "work.dashboard.countAria": "{label}: {count}. Open the list",
   "work.dashboard.summary": "Summary",
+  "work.dashboard.noRequestsTitle": "No requests yet",
+  "work.dashboard.noRequestsText":
+    "The numbers appear here from the first request: how many there are, in which stage and which are late.",
   "work.dashboard.inScope": "Requests in scope",
   "work.dashboard.open": "Open",
   "work.dashboard.lateDeadline": "Past the regulatory deadline",
