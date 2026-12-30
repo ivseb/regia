@@ -193,3 +193,15 @@ test("cabina: linea di taglio, sovraccarico, scenari, verbale e telefono", async
   await expectNoHorizontalScroll(page);
   await admin.dispose();
 });
+
+test("portafoglio senza team: niente simulazione del carico né sovraccarichi", async ({ page }) => {
+  await login(page, "admin");
+  await page.route("**/api/v1/portfolio/control-room*", async (route) => {
+    const r = await route.fetch();
+    await route.fulfill({ response: r, json: { ...(await r.json()), teams: [] } });
+  });
+  await page.goto("/control-room");
+  await expect(page.locator("[data-cabina-ranking]")).toBeVisible();
+  await expect(page.getByTestId("simulazione-team")).toHaveCount(0);
+  await expect(page.getByText("Team in sovraccarico")).toHaveCount(0);
+});

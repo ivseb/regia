@@ -43,7 +43,8 @@ export function SimulatePortfolio({
       void qc.invalidateQueries({ queryKey: ["cabina"] });
     },
   });
-  if (!item) return null;
+  // Si simula il carico dei team: senza team, o senza richieste, non c'è niente da spostare.
+  if (!item || cab.teams.length === 0) return null;
   return (
     <details
       className="my-3 min-w-0 rounded-lg border border-hair bg-sel/30 px-4 py-3"

@@ -491,15 +491,17 @@ function BudgetPanel(props: {
             }
             tone={residual != null && residual < 0 ? "danger" : undefined}
           />
-          <Numero
-            label={t("work.cabina.stat.overloaded")}
-            value={
-              ev.overloaded.length === 0
-                ? t("work.cabina.stat.none")
-                : `${ev.overloaded.length} · ${worst.name} ${pct(worst.peak)}`
-            }
-            tone={ev.overloaded.length > 0 ? "danger" : undefined}
-          />
+          {cab.teams.length > 0 && (
+            <Numero
+              label={t("work.cabina.stat.overloaded")}
+              value={
+                ev.overloaded.length === 0
+                  ? t("work.cabina.stat.none")
+                  : `${ev.overloaded.length} · ${worst.name} ${pct(worst.peak)}`
+              }
+              tone={ev.overloaded.length > 0 ? "danger" : undefined}
+            />
+          )}
           <Numero label={t("work.cabina.stat.end")} value={ev.end ? date(ev.end) : "—"} />
         </dl>
         <button
