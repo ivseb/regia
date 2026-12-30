@@ -1,4 +1,5 @@
 // Client dell'API. Sarà sostituito dal client generato da OpenAPI; i tipi rispecchiano le risposte del backend.
+import type { CitedApp } from "./citedAppsApi";
 import { scopeHeader } from "../lib/scopeContext";
 import { oidcApi, readMe } from "./authApi";
 import { ApiError, call, q } from "../http";
@@ -356,6 +357,8 @@ export type Analysis = {
   assets: { id: string; key: string; name: string }[];
   proposed: { application_id: string; key: string; name: string; via: string; relation: string; team: string | null }[];
   impacts: Impact[];
+  /** Applicazioni citate dal documento da cui la richiesta è nata, senza quelle che hanno già un impatto. */
+  cited: CitedApp[];
   can_edit: boolean;
 };
 export type ImportReport = {

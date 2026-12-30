@@ -78,3 +78,21 @@ func impactsRules(text string) Step {
 	b, _ := json.Marshal(map[string]any{"impacts": out})
 	return Step{Text: string(b)}
 }
+
+var impRequirementsRe = regexp.MustCompile(`(?s)Requisiti di business:\n(.*?)(?:\n\S|$)`)
+
+// impactChangesRules risponde con una modifica per ogni requisito della richiesta; senza requisiti l'elenco è vuoto.
+func impactChangesRules(text string) Step {
+	out := []string{}
+	if m := impRequirementsRe.FindStringSubmatch(blocks(text)["request"]); m != nil {
+		for _, l := range strings.Split(m[1], "\n") {
+			if l = strings.TrimLeft(l, "- "); l != "" {
+				out = append(out, "Fare in modo che valga: "+l)
+			}
+		}
+	}
+	b, _ := json.Marshal(struct {
+		Changes []string `json:"changes"`
+	}{out})
+	return Step{Text: string(b)}
+}

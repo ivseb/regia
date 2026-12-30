@@ -72,11 +72,18 @@ const (
 	maxFields = 30
 )
 
-// ProposalApp è un'applicazione del catalogo da creare o cambiare, con il motivo.
+// ProposalApp è un'applicazione che il documento cita, con che cosa le succede (Effect, come in DocumentApp) e perché. ID è
+// vuoto se nel catalogo non c'è. Senza Effect è da cambiare: le bozze preparate prima tenevano solo quelle.
 type ProposalApp struct {
 	ID     string `json:"id"`
 	Name   string `json:"name"`
+	Effect string `json:"effect,omitempty"`
 	Reason string `json:"reason"`
+}
+
+// ToChange dice se l'applicazione va creata o modificata.
+func (a ProposalApp) ToChange() bool {
+	return a.Effect == "" || a.Effect == "change" || a.Effect == "new"
 }
 
 // maxBody è quanto può essere lungo il testo di una bozza: ci sta un documento intero, insieme al testo che la

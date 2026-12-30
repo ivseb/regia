@@ -12,6 +12,12 @@
           "can_edit": {
             "type": "boolean"
           },
+          "cited": {
+            "items": {
+              "$ref": "#/components/schemas/CitedApp"
+            },
+            "type": "array"
+          },
           "impacts": {
             "items": {
               "$ref": "#/components/schemas/Impact"
@@ -28,6 +34,7 @@
         "required": [
           "assets",
           "can_edit",
+          "cited",
           "impacts",
           "proposed"
         ],
@@ -853,6 +860,51 @@
           "owner_unit_id",
           "parent_id",
           "position"
+        ],
+        "type": "object"
+      },
+      "CitedApp": {
+        "properties": {
+          "application_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "application_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effect": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "registered": {
+            "type": "boolean"
+          },
+          "team": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "effect",
+          "id",
+          "name",
+          "note",
+          "registered"
         ],
         "type": "object"
       },

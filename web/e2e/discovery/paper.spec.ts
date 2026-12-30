@@ -173,6 +173,33 @@ test("Discovery · il documento si legge, si corregge e diventa una richiesta @r
   const main = page.getByRole("main");
   await expect(main).toContainText("Fonti: quanto emerso in Discovery");
   await expect(main).not.toContainText("ricerca nel codice");
+  // Le modifiche da fare le riassume l'AI dai requisiti, e si correggono a mano.
+  const changes = main.getByTestId("impact-changes");
+  await changes.getByRole("button", { name: /^Riassumi le modifiche/ }).click();
+  await expect(changes.getByRole("listitem").first()).toContainText("Fare in modo che valga");
+  await changes.getByRole("button", { name: /^Modifica/ }).click();
+  await changes.or(main.locator("form")).getByLabel("Che cosa cambia").fill("- Rispondere anche all’app");
+  await main.getByRole("button", { name: "Salva", exact: true }).click();
+  await expect(changes).toContainText("Rispondere anche all’app");
+  // L'app che ancora non c'è si vede, e nasce in Architettura solo se qualcuno la registra.
+  const cited = main.getByTestId("cited-apps");
+  await expect(cited).toContainText("App per i clienti");
+  await expect(cited).toContainText("in Architettura non c’è ancora");
+  await shot(page, "26-aree-toccate");
+  await shot(page, "26-telefono", 375);
+  expect(await axeSevere(page)).toEqual([]);
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await expect(cited).toContainText("serve chi gestisce l’Architettura");
+  await expect(main).not.toContainText("All'invio");
+  const architect = await openAs(browser, "admin", slug, page.url());
+  const theirs = architect.getByRole("main").getByTestId("cited-apps");
+  await theirs.getByRole("button", { name: /^Registra App per i clienti/ }).click();
+  await shot(architect, "27-registra");
+  await theirs.getByRole("button", { name: "È di tutta la società" }).click();
+  await theirs.getByRole("button", { name: "Registra", exact: true }).click();
+  await expect(theirs).toHaveCount(0);
+  await expect(architect.getByTestId("impact-changes")).toHaveCount(2);
+  await architect.context().close();
 });
 
 test("Discovery · il documento arricchisce una richiesta che c’era già, senza toccarne il testo @readability", async ({

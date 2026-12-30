@@ -68,21 +68,27 @@ where x.request_id = $1 and coalesce(op.category, '') <> 'cancelled' order by e.
 
 -- name: OpenImpactProposals :many
 select p.id::text as id, p.application_id::text as application_id, e.ref, e.title, a.code, t.name as team,
-	p.change_kind, p.reason, p.confidence, p.sources, p.status, p.origin, p.at_submit, p.impact_id, coalesce(p.error, '')::text as error, p.created_at
+	p.change_kind, p.reason, p.confidence, p.sources, p.status, p.origin, p.at_submit, p.changes, p.impact_id, coalesce(p.error, '')::text as error, p.created_at
 from impact_ai_proposals p
 join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = p.tenant_id and e.id = p.application_id
 join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 left join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
 left join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
 where p.request_id = $1 and (p.created_by = $2 or p.at_submit) and p.status = 'proposed'
-	-- Della stessa applicazione vale la proposta nata in Discovery, che poggia sul codice.
+	-- Della stessa applicazione vale la proposta nata in Discovery, che poggia su ciò che le persone hanno controllato.
 	and (p.sources @> '[{"kind":"discovery"}]' or not exists (select from impact_ai_proposals o where o.request_id = p.request_id and o.application_id = p.application_id
 		and o.sources @> '[{"kind":"discovery"}]' and (o.status = 'proposed' or o.decided_at > p.created_at)))
 order by p.created_at, p.position;
 
 -- name: InsertImpactProposal :one
-insert into impact_ai_proposals (tenant_id, request_id, application_id, position, change_kind, reason, confidence, sources, origin, at_submit, created_by)
-values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning id::text as id, status, created_at;
+-- La sintesi delle modifiche passa alla proposta nuova della stessa applicazione: può averla scritta una persona.
+insert into impact_ai_proposals (tenant_id, request_id, application_id, position, change_kind, reason, confidence, sources, origin, at_submit, created_by, changes)
+values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, coalesce((select o.changes from impact_ai_proposals o
+	where o.request_id = $1 and o.application_id = $2 and o.changes <> '' order by o.created_at desc limit 1), ''))
+returning id::text as id, status, created_at, changes;
+
+-- name: WriteImpactChanges :exec
+update impact_ai_proposals set changes = sqlc.arg(changes) where id = sqlc.arg(id) and status = 'proposed';
 
 -- name: DecideImpactProposal :exec
 update impact_ai_proposals set status = sqlc.arg(status), impact_id = sqlc.narg(impact_id), error = sqlc.narg(error), decided_at = now()
@@ -106,10 +112,10 @@ update impact_ai_proposals set status = 'superseded', decided_at = now()
 where request_id = $1 and created_by = $2 and status = 'proposed' and origin = 'mcp';
 
 -- name: ProposeImpactFromDiscovery :exec
--- Un'applicazione da cambiare trovata in una Discovery. La decide chi fa l'analisi della richiesta, come le proposte
+-- Un'applicazione da creare o cambiare trovata in una Discovery. La decide chi fa l'analisi della richiesta, come le proposte
 -- nate all'invio; non si ripete se l'applicazione ha già un impatto o la stessa proposta.
 insert into impact_ai_proposals (tenant_id, request_id, application_id, position, change_kind, reason, confidence, sources, origin, at_submit, created_by)
-select app_tenant(), sqlc.arg(request_id), sqlc.arg(application_id), sqlc.arg(position), 'change', sqlc.arg(reason), 'medium', '[{"kind":"discovery"}]', 'regia', true, sqlc.arg(created_by)
+select app_tenant(), sqlc.arg(request_id), sqlc.arg(application_id), sqlc.arg(position), sqlc.arg(change_kind), sqlc.arg(reason), 'medium', '[{"kind":"discovery"}]', 'regia', true, sqlc.arg(created_by)
 where not exists (select from impact_ai_proposals p where p.request_id = sqlc.arg(request_id) and p.application_id = sqlc.arg(application_id)
 		and p.status <> 'superseded' and p.sources @> '[{"kind":"discovery"}]')
 	and not exists (select from ext_impact x where x.request_id = sqlc.arg(request_id) and x.application_id = sqlc.arg(application_id));

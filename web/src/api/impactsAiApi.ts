@@ -13,6 +13,8 @@ export type AIImpactProposal = {
   team: string | null;
   change_kind: string;
   reason: string;
+  /** Le modifiche da fare, in Markdown; vuoto finché nessuno le scrive. */
+  changes: string;
   confidence: "high" | "medium" | "low";
   sources: ImpactSource[];
   status: string;
@@ -75,6 +77,10 @@ export const impactsAiApi = {
   propose: (request: string) => call<AIImpactProposals>("POST", base(request)),
   decide: (request: string, d: { accept?: { id: string; change_kind?: string }[]; discard?: string[] }) =>
     call<AIImpactDecided>("POST", `${base(request)}/decide`, d),
+  /** L'AI scrive le modifiche da fare sull'applicazione proposta. */
+  describe: (request: string, id: string) => call<AIImpactProposals>("POST", `${base(request)}/${q(id)}/changes`),
+  writeChanges: (request: string, id: string, changes: string) =>
+    call<AIImpactProposals>("PUT", `${base(request)}/${q(id)}/changes`, { changes }),
   intake: (request: string) => call<{ analysis: AIIntake | null }>("GET", intakeBase(request)),
   decideRisk: (request: string, accept: boolean) =>
     call<{ analysis: AIIntake | null }>("POST", `${intakeBase(request)}/risk`, { accept }),

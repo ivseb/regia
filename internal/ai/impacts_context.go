@@ -55,7 +55,10 @@ func (s *Service) impactsContext(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	o.read.Catalog = len(catalog)
 	cb := r.catalogText(catalog)
 	ib := r.impactedText(all)
-	rb := impRequestText(req, unit, rq.DisplayName)
+	rb, err := tools.RequestText(ctx, tx, s.o.Tools.Engine, req, unit, rq.DisplayName)
+	if err != nil {
+		return "", nil, nil, err
+	}
 
 	user := tools.Data("request", masker.Mask(rb)) + "\n\n" + tools.Data("cited_assets", masker.Mask(ab)) + "\n\n" +
 		tools.Data("already_impacted", masker.Mask(ib)) + "\n\n" + tools.Data("catalog", masker.Mask(cb)) + "\n\n" +
@@ -390,18 +393,4 @@ func (r *impactsReader) impactedText(all []architecture.Application) string {
 		ib.WriteString("nessuna\n")
 	}
 	return ib.String()
-}
-
-// impRequestText descrive la richiesta: chiave, fase, unità richiedente, richiedente e descrizione.
-func impRequestText(req *engine.Element, unit, requester string) string {
-	var rb strings.Builder
-	fmt.Fprintf(&rb, "richiesta: %s «%s» · fase: %s\n", req.Key, req.Title, req.State)
-	if unit != "" {
-		fmt.Fprintf(&rb, "unità richiedente: %s\n", unit)
-	}
-	if requester != "" {
-		fmt.Fprintf(&rb, "richiedente: %s\n", requester)
-	}
-	fmt.Fprintf(&rb, "descrizione:\n  %s\n", indent(clip.Runes(strings.TrimSpace(req.BodyText), impBodyRunes)))
-	return rb.String()
 }

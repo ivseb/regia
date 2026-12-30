@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"regia/internal/ai"
+	"regia/internal/ai/impacts"
 )
 
 // Kind è il tipo di fornitore.
@@ -554,6 +555,9 @@ func rules(req ai.Request) Step {
 	}
 	if strings.Contains(req.System, ai.RegressionSystemMarker) {
 		return regressionRules(req.Messages[len(req.Messages)-1].Text)
+	}
+	if strings.Contains(req.System, impacts.ChangesMarker) {
+		return impactChangesRules(req.Messages[len(req.Messages)-1].Text)
 	}
 	if strings.Contains(req.System, ai.ImpactsSystemMarker) {
 		return impactsRules(req.Messages[len(req.Messages)-1].Text)

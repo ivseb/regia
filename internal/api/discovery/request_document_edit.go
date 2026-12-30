@@ -317,9 +317,7 @@ func (s *Server) requestFromDocument(tx pgx.Tx, e *discoveryEnv, h discoveryHead
 	}
 	c.Fields, c.Questions = fieldsOf(fields, parts.fields, draft.Content.Fields), parts.questions
 	for _, a := range d.Apps {
-		if a.ID != "" && a.Effect != "same" {
-			c.Apps = append(c.Apps, dsc.ProposalApp{ID: a.ID, Name: a.Name, Reason: a.Note})
-		}
+		c.Apps = append(c.Apps, dsc.ProposalApp{ID: a.ID, Name: a.Name, Effect: a.Effect, Reason: a.Note})
 	}
 	if !c.Valid("candidate") {
 		return "", engine.InvalidCode("validation.discovery.document_long", "text", "Il documento è troppo lungo per una richiesta: accorcia qualche parte.")

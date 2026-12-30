@@ -80,14 +80,44 @@ func (s *Server) proposeReach(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in di
 		}
 	}
 	for _, a := range apps {
+		if a.ID == "" || !a.ToChange() {
+			continue
+		}
 		el, err := s.Engine.Get(e.ctx, tx, e.actor, a.ID)
 		if ignoreGone(err) != nil {
 			return err
 		}
 		twice := slices.ContainsFunc(hints, func(h dai.ImpactHint) bool { return h.ApplicationID == a.ID })
 		if err == nil && el.TypeKey == architecture.AppType && el.StateCategory != "cancelled" && !twice {
-			hints = append(hints, dai.ImpactHint{ApplicationID: el.ID, Reason: a.Reason})
+			hints = append(hints, dai.ImpactHint{ApplicationID: el.ID, Reason: a.Reason, New: a.Effect == "new"})
 		}
 	}
 	return dai.ProposeImpacts(e.ctx, tx, requestID, e.p.MemberID, hints)
+}
+
+// keepApps tiene sulla richiesta tutte le applicazioni che il documento cita, anche quelle che nessuno deve cambiare. Una
+// bozza senza applicazioni non ne parla: quelle che la richiesta ha già restano.
+func (s *Server) keepApps(tx pgx.Tx, e *discoveryEnv, requestID string, apps []dsc.ProposalApp) error {
+	var names []string
+	for i, a := range apps {
+		if a.Effect == "" || strings.TrimSpace(a.Name) == "" {
+			continue
+		}
+		known := ""
+		if a.ID != "" {
+			if _, err := s.Engine.Get(e.ctx, tx, e.actor, a.ID); err == nil {
+				known = a.ID
+			} else if ignoreGone(err) != nil {
+				return err
+			}
+		}
+		if err := s.Architecture.KeepCitedApp(e.ctx, tx, requestID, known, a.Name, a.Effect, a.Reason, i); err != nil {
+			return err
+		}
+		names = append(names, a.Name)
+	}
+	if len(names) == 0 {
+		return nil
+	}
+	return s.Architecture.ForgetCitedApps(e.ctx, tx, requestID, names)
 }

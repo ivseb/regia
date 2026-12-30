@@ -52,7 +52,6 @@ const (
 	impMaxProposals = 8
 	impCatalog      = 150
 	impSimilar      = 8
-	impBodyRunes    = 4000
 	impAppRunes     = 300
 	impSimilarRunes = 300
 	impBacktestMax  = 100
@@ -93,17 +92,19 @@ type ImpactSource struct {
 
 // ImpactProposal è un'applicazione impattata proposta.
 type ImpactProposal struct {
-	ID             string         `json:"id"`
-	ApplicationID  string         `json:"application_id"`
-	ApplicationKey string         `json:"application_key"`
-	Application    string         `json:"application"`
-	Code           *string        `json:"code"`
-	Team           *string        `json:"team"`
-	ChangeKind     string         `json:"change_kind"`
-	Reason         string         `json:"reason"`
-	Confidence     string         `json:"confidence"`
-	Sources        []ImpactSource `json:"sources"`
-	Status         string         `json:"status"`
+	ID             string  `json:"id"`
+	ApplicationID  string  `json:"application_id"`
+	ApplicationKey string  `json:"application_key"`
+	Application    string  `json:"application"`
+	Code           *string `json:"code"`
+	Team           *string `json:"team"`
+	ChangeKind     string  `json:"change_kind"`
+	Reason         string  `json:"reason"`
+	// Changes è la sintesi delle modifiche da fare (impact_changes.go), in Markdown; vuota finché nessuno la scrive.
+	Changes    string         `json:"changes"`
+	Confidence string         `json:"confidence"`
+	Sources    []ImpactSource `json:"sources"`
+	Status     string         `json:"status"`
 	// Origin: «regia» (il modello di Regia) o «mcp» (il modello del client della persona).
 	Origin string `json:"origin"`
 	// AtSubmit: proposta dall'analisi all'invio della richiesta (submit.go): non è della persona
@@ -423,7 +424,7 @@ func (s *Service) impactProposals(ctx context.Context, tx pgx.Tx, requestID, mem
 	for i, r := range rows {
 		p := ImpactProposal{ID: r.ID, ApplicationID: r.ApplicationID, ApplicationKey: sqlval.Deref(r.Ref), Application: r.Title, Code: r.Code, Team: r.Team,
 			ChangeKind: r.ChangeKind, Reason: r.Reason, Confidence: r.Confidence, Status: r.Status, Origin: r.Origin, AtSubmit: r.AtSubmit,
-			ImpactID: r.ImpactID, Error: r.Error, CreatedAt: r.CreatedAt}
+			Changes: r.Changes, ImpactID: r.ImpactID, Error: r.Error, CreatedAt: r.CreatedAt}
 		_ = json.Unmarshal(r.Sources, &p.Sources)
 		if p.Sources == nil {
 			p.Sources = []ImpactSource{}
@@ -438,7 +439,7 @@ func insertImpactProposal(ctx context.Context, tx pgx.Tx, requestID string, pos 
 	src, _ := json.Marshal(p.Sources)
 	r, err := aisql.New(tx).InsertImpactProposal(ctx, aisql.InsertImpactProposalParams{RequestID: requestID, ApplicationID: p.ApplicationID, Position: int32(pos),
 		ChangeKind: p.ChangeKind, Reason: p.Reason, Confidence: p.Confidence, Sources: src, Origin: p.Origin, AtSubmit: p.AtSubmit, CreatedBy: memberID})
-	p.ID, p.Status, p.CreatedAt = r.ID, r.Status, r.CreatedAt
+	p.ID, p.Status, p.CreatedAt, p.Changes = r.ID, r.Status, r.CreatedAt, r.Changes
 	return err
 }
 

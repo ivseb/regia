@@ -174,6 +174,9 @@ func (s *Server) publishCandidate(tx pgx.Tx, e *discoveryEnv, h discoveryHead, i
 	if err = s.Demand.AddQuestions(ctx, tx, e.actor, req, questionsToAsk(item.Content)); err != nil {
 		return "", err
 	}
+	if err = s.keepApps(tx, e, req.ID, item.Content.Apps); err != nil {
+		return "", err
+	}
 	return req.Key, s.proposeReach(tx, e, h, in, item.Content.Apps, req.ID)
 }
 

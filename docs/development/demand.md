@@ -65,6 +65,12 @@ I moduli aggiungono campi con `eng.QueryField(engine.QueryField{...})`: nomi, so
 - Verifica della stima (`demand/verify_estimate.go`): la fa chi ha sulla richiesta un ruolo con la capacità `verifies_estimate`. Vale per gli importi letti: se cambiano, va rifatta.
 - Nessuna delle due ferma la richiesta. Un processo può chiederle con i fatti `open_questions` e `estimate_verified`.
 
+### Applicazioni citate dal documento di Discovery
+
+- `request_applications` (`architecture/cited_apps.go`): tutte le applicazioni del documento da cui la richiesta è nata, anche quelle che restano com'è o che in Architettura non ci sono. `Analysis.Cited` le dà senza quelle tolte e senza quelle che hanno già un impatto.
+- Quelle da creare o cambiare già in catalogo diventano impatti proposti. Un'altra lo diventa quando qualcuno la collega al catalogo (`PATCH /demand/cited-applications/{id}`): niente nasce da solo.
+- Aggiornando la richiesta dal documento l'elenco si rifà; i collegamenti e le voci tolte a mano restano.
+
 ## Processi configurabili (sdlc.md §10)
 
 - **API:**

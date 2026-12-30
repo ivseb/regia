@@ -82,6 +82,8 @@ export default {
   "settings.audit.action.scorecard.discard": "Scorecard draft discarded",
   "settings.audit.action.scorecard.publish": "Scorecard published",
   "settings.audit.action.scorecard.score": "Score given",
+  "settings.audit.action.demand.cited_app_link": "Mentioned application linked to the catalogue",
+  "settings.audit.action.demand.cited_app_drop": "Mentioned application removed from the request",
   "settings.audit.action.demand.question_ask": "Open question added to the request",
   "settings.audit.action.demand.question_change": "Open question changed",
   "settings.audit.action.demand.question_answer": "Open question answered",

@@ -92,7 +92,9 @@ type Analysis struct {
 	Assets   []CitedAsset  `json:"assets"`
 	Proposed []ProposedApp `json:"proposed"`
 	Impacts  []Impact      `json:"impacts"`
-	CanEdit  bool          `json:"can_edit"`
+	// Cited sono le applicazioni citate dal documento da cui la richiesta è nata, senza quelle che hanno già un impatto.
+	Cited   []CitedApp `json:"cited"`
+	CanEdit bool       `json:"can_edit"`
 }
 
 func (s *Service) request(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*engine.Element, error) {
@@ -153,7 +155,8 @@ func (s *Service) Analysis(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		return nil, err
 	}
 	out.Impacts = impactsFromRows(impacts)
-	return out, nil
+	out.Cited, err = citedApps(ctx, tx, el.ID)
+	return out, err
 }
 
 // CiteAsset collega la richiesta a un asset logico.

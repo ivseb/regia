@@ -176,8 +176,10 @@ func (q *Queries) ElementRefAndTitle(ctx context.Context, id string) (ElementRef
 }
 
 const insertImpactProposal = `-- name: InsertImpactProposal :one
-insert into impact_ai_proposals (tenant_id, request_id, application_id, position, change_kind, reason, confidence, sources, origin, at_submit, created_by)
-values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning id::text as id, status, created_at
+insert into impact_ai_proposals (tenant_id, request_id, application_id, position, change_kind, reason, confidence, sources, origin, at_submit, created_by, changes)
+values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, coalesce((select o.changes from impact_ai_proposals o
+	where o.request_id = $1 and o.application_id = $2 and o.changes <> '' order by o.created_at desc limit 1), ''))
+returning id::text as id, status, created_at, changes
 `
 
 type InsertImpactProposalParams struct {
@@ -197,8 +199,10 @@ type InsertImpactProposalRow struct {
 	ID        string
 	Status    string
 	CreatedAt time.Time
+	Changes   string
 }
 
+// La sintesi delle modifiche passa alla proposta nuova della stessa applicazione: può averla scritta una persona.
 func (q *Queries) InsertImpactProposal(ctx context.Context, arg InsertImpactProposalParams) (InsertImpactProposalRow, error) {
 	row := q.db.QueryRow(ctx, insertImpactProposal,
 		arg.RequestID,
@@ -213,20 +217,25 @@ func (q *Queries) InsertImpactProposal(ctx context.Context, arg InsertImpactProp
 		arg.CreatedBy,
 	)
 	var i InsertImpactProposalRow
-	err := row.Scan(&i.ID, &i.Status, &i.CreatedAt)
+	err := row.Scan(
+		&i.ID,
+		&i.Status,
+		&i.CreatedAt,
+		&i.Changes,
+	)
 	return i, err
 }
 
 const openImpactProposals = `-- name: OpenImpactProposals :many
 select p.id::text as id, p.application_id::text as application_id, e.ref, e.title, a.code, t.name as team,
-	p.change_kind, p.reason, p.confidence, p.sources, p.status, p.origin, p.at_submit, p.impact_id, coalesce(p.error, '')::text as error, p.created_at
+	p.change_kind, p.reason, p.confidence, p.sources, p.status, p.origin, p.at_submit, p.changes, p.impact_id, coalesce(p.error, '')::text as error, p.created_at
 from impact_ai_proposals p
 join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = p.tenant_id and e.id = p.application_id
 join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 left join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
 left join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
 where p.request_id = $1 and (p.created_by = $2 or p.at_submit) and p.status = 'proposed'
-	-- Della stessa applicazione vale la proposta nata in Discovery, che poggia sul codice.
+	-- Della stessa applicazione vale la proposta nata in Discovery, che poggia su ciò che le persone hanno controllato.
 	and (p.sources @> '[{"kind":"discovery"}]' or not exists (select from impact_ai_proposals o where o.request_id = p.request_id and o.application_id = p.application_id
 		and o.sources @> '[{"kind":"discovery"}]' and (o.status = 'proposed' or o.decided_at > p.created_at)))
 order by p.created_at, p.position
@@ -251,6 +260,7 @@ type OpenImpactProposalsRow struct {
 	Status        string
 	Origin        string
 	AtSubmit      bool
+	Changes       string
 	ImpactID      *string
 	Error         string
 	CreatedAt     time.Time
@@ -279,6 +289,7 @@ func (q *Queries) OpenImpactProposals(ctx context.Context, arg OpenImpactProposa
 			&i.Status,
 			&i.Origin,
 			&i.AtSubmit,
+			&i.Changes,
 			&i.ImpactID,
 			&i.Error,
 			&i.CreatedAt,
@@ -295,7 +306,7 @@ func (q *Queries) OpenImpactProposals(ctx context.Context, arg OpenImpactProposa
 
 const proposeImpactFromDiscovery = `-- name: ProposeImpactFromDiscovery :exec
 insert into impact_ai_proposals (tenant_id, request_id, application_id, position, change_kind, reason, confidence, sources, origin, at_submit, created_by)
-select app_tenant(), $1, $2, $3, 'change', $4, 'medium', '[{"kind":"discovery"}]', 'regia', true, $5
+select app_tenant(), $1, $2, $3, $4, $5, 'medium', '[{"kind":"discovery"}]', 'regia', true, $6
 where not exists (select from impact_ai_proposals p where p.request_id = $1 and p.application_id = $2
 		and p.status <> 'superseded' and p.sources @> '[{"kind":"discovery"}]')
 	and not exists (select from ext_impact x where x.request_id = $1 and x.application_id = $2)
@@ -305,17 +316,19 @@ type ProposeImpactFromDiscoveryParams struct {
 	RequestID     string
 	ApplicationID string
 	Position      int32
+	ChangeKind    string
 	Reason        string
 	CreatedBy     string
 }
 
-// Un'applicazione da cambiare trovata in una Discovery. La decide chi fa l'analisi della richiesta, come le proposte
+// Un'applicazione da creare o cambiare trovata in una Discovery. La decide chi fa l'analisi della richiesta, come le proposte
 // nate all'invio; non si ripete se l'applicazione ha già un impatto o la stessa proposta.
 func (q *Queries) ProposeImpactFromDiscovery(ctx context.Context, arg ProposeImpactFromDiscoveryParams) error {
 	_, err := q.db.Exec(ctx, proposeImpactFromDiscovery,
 		arg.RequestID,
 		arg.ApplicationID,
 		arg.Position,
+		arg.ChangeKind,
 		arg.Reason,
 		arg.CreatedBy,
 	)
@@ -550,4 +563,18 @@ func (q *Queries) SupersedeMCPImpactProposals(ctx context.Context, arg Supersede
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const writeImpactChanges = `-- name: WriteImpactChanges :exec
+update impact_ai_proposals set changes = $1 where id = $2 and status = 'proposed'
+`
+
+type WriteImpactChangesParams struct {
+	Changes string
+	ID      string
+}
+
+func (q *Queries) WriteImpactChanges(ctx context.Context, arg WriteImpactChangesParams) error {
+	_, err := q.db.Exec(ctx, writeImpactChanges, arg.Changes, arg.ID)
+	return err
 }

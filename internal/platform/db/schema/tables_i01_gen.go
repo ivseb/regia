@@ -226,6 +226,7 @@ var ImpactAIProposals = struct {
 	DecidedAt     Column
 	Origin        Column
 	AtSubmit      Column
+	Changes       Column
 }{
 	TableName:     "impact_ai_proposals",
 	TenantID:      Column{"tenant_id", "uuid", false},
@@ -245,6 +246,7 @@ var ImpactAIProposals = struct {
 	DecidedAt:     Column{"decided_at", "timestamp with time zone", true},
 	Origin:        Column{"origin", "text", false},
 	AtSubmit:      Column{"at_submit", "boolean", false},
+	Changes:       Column{"changes", "text", false},
 }
 
 // ImportCreated descrive public.import_created.

@@ -2,6 +2,43 @@
 
 package schema
 
+// Roles descrive public.roles.
+var Roles = struct {
+	TableName     string
+	TenantID      Column
+	ID            Column
+	Key           Column
+	Name          Column
+	Permissions   Column
+	CreatedAt     Column
+	Description   Column
+	Capabilities  Column
+	Scopes        Column
+	Delegable     Column
+	Emergency     Column
+	ExternalOrg   Column
+	ExpiryMaxDays Column
+	ConfigArea    Column
+	MenuAreas     Column
+}{
+	TableName:     "roles",
+	TenantID:      Column{"tenant_id", "uuid", false},
+	ID:            Column{"id", "uuid", false},
+	Key:           Column{"key", "text", true},
+	Name:          Column{"name", "text", false},
+	Permissions:   Column{"permissions", "text[]", false},
+	CreatedAt:     Column{"created_at", "timestamp with time zone", false},
+	Description:   Column{"description", "text", false},
+	Capabilities:  Column{"capabilities", "jsonb", false},
+	Scopes:        Column{"scopes", "text[]", false},
+	Delegable:     Column{"delegable", "boolean", false},
+	Emergency:     Column{"emergency", "boolean", false},
+	ExternalOrg:   Column{"external_org", "boolean", false},
+	ExpiryMaxDays: Column{"expiry_max_days", "integer", true},
+	ConfigArea:    Column{"config_area", "text", true},
+	MenuAreas:     Column{"menu_areas", "text[]", true},
+}
+
 // RuleRuns descrive public.rule_runs.
 var RuleRuns = struct {
 	TableName  string

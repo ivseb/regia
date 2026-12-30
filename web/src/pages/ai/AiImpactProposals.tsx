@@ -1,27 +1,33 @@
-import { AiMark } from "../../components/AiMark";
 // Impatti proposti dall'AI nella sezione «Analisi tecnica» della richiesta (funzione «impacts»):
 // la persona chiede le proposte, sceglie quali creare (anche cambiando il tipo di intervento) e
-// scarta le altre. Compare solo con l'AI accesa, la funzione pronta, l'architettura accesa e il
-// permesso di creare gli impatti della richiesta (can_edit dell'analisi). Con il server MCP acceso
-// compare anche quando ci sono proposte scritte da un assistente collegato, senza il
-// pulsante per chiederne altre se la funzione non è pronta.
+// scarta le altre. Serve il permesso di creare gli impatti della richiesta (can_edit dell'analisi) e
+// l'architettura accesa. Le proposte già scritte (da Discovery, da un assistente collegato) si vedono
+// anche con l'AI spenta, senza i pulsanti per chiederne altre.
 import { useState } from "react";
+import { AiMark } from "../../components/AiMark";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { aiApi } from "../../api/aiApi";
-import { impactsAiApi, type AIImpactDecided, type AIImpactProposal, type ImpactSource } from "../../api/impactsAiApi";
+import {
+  impactsAiApi,
+  type AIImpactDecided,
+  type AIImpactProposal,
+  type AIImpactProposals,
+  type ImpactSource,
+} from "../../api/impactsAiApi";
 import { moduleOn } from "../../modules";
 import { useMe } from "../../shell";
 import { Select } from "../../components/select";
 import { CHANGE_KINDS, ErrorNote } from "../../components/ui";
 import { OriginBadge } from "./AiOrigin";
+import { ImpactChanges } from "./ImpactChanges";
 import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
 
 const confCls: Record<string, string> = {
-  alta: "text-ok",
-  media: "text-fg",
-  bassa: "text-flag",
+  high: "text-ok",
+  medium: "text-fg",
+  low: "text-flag",
 };
 
 export function AiImpactProposals({
@@ -44,12 +50,11 @@ export function AiImpactProposals({
   });
   const allowed = canEdit && moduleOn(me.data, "architecture");
   const featureReady = allowed && status.data?.features?.impacts === true;
-  const ready = featureReady || (allowed && status.data?.mcp === true);
   const qk = ["ai-impacts", request];
   const open = useQuery({
     queryKey: qk,
     queryFn: () => impactsAiApi.open(request),
-    enabled: ready,
+    enabled: allowed,
     retry: false,
   });
   const [picked, setPicked] = useState<Record<string, boolean>>({});
@@ -85,7 +90,7 @@ export function AiImpactProposals({
   });
 
   const props = open.data?.proposals ?? [];
-  if (!ready || (!featureReady && props.length === 0 && !done)) return null;
+  if (!allowed || (!featureReady && props.length === 0 && !done)) return null;
   const n = props.filter((p) => picked[p.id]).length;
   const busy = propose.isPending || decide.isPending;
   return (
@@ -103,7 +108,9 @@ export function AiImpactProposals({
           </button>
         )}
       </div>
-      {!featureReady && <p className="m-0 text-[12.5px] text-muted">{t("ai.origin.mcpOnly")}</p>}
+      {!featureReady && props.some((p) => p.origin === "mcp") && (
+        <p className="m-0 text-[12.5px] text-muted">{t("ai.origin.mcpOnly")}</p>
+      )}
       {featureReady && props.length === 0 && !propose.isPending && !done && (
         <p className="m-0 text-[12.5px] text-muted">{t("ai.impacts.help")}</p>
       )}
@@ -151,6 +158,9 @@ export function AiImpactProposals({
               <ProposalItem
                 key={p.id}
                 p={p}
+                request={request}
+                canAsk={featureReady}
+                onSaved={(r) => qc.setQueryData(qk, r)}
                 picked={!!picked[p.id]}
                 onPick={(v) => setPicked((s) => ({ ...s, [p.id]: v }))}
                 kind={kinds[p.id] ?? p.change_kind}
@@ -185,12 +195,18 @@ function sourceText(t: ReturnType<typeof useT>, s: ImpactSource): string {
 
 function ProposalItem({
   p,
+  request,
+  canAsk,
+  onSaved,
   picked,
   onPick,
   kind,
   onKind,
 }: {
   p: AIImpactProposal;
+  request: string;
+  canAsk: boolean;
+  onSaved: (r: AIImpactProposals) => void;
   picked: boolean;
   onPick: (v: boolean) => void;
   kind: string;
@@ -198,6 +214,8 @@ function ProposalItem({
 }) {
   const t = useT();
   const id = `proposta-impatto-${p.id}`;
+  // Viene da ciò che le persone hanno controllato in Discovery: non è una stima del modello né l'analisi fatta all'invio.
+  const fromDiscovery = p.sources.length > 0 && p.sources.every((s) => s.kind === "discovery");
   return (
     <li className="flex items-start gap-2 border-b border-hair pb-2" data-testid="impact-proposal">
       <input id={id} type="checkbox" className="mt-1" checked={picked} onChange={(e) => onPick(e.target.checked)} />
@@ -207,22 +225,24 @@ function ProposalItem({
           <span className="font-mono text-[12px] text-muted">{p.code ?? p.application_key}</span>
           <span className="text-[12px] text-muted">· {p.team ?? t("ai.impacts.noTeam")}</span>
         </label>
-        <span className="flex flex-wrap items-center gap-x-2 text-[12px]">
-          <span className={confCls[p.confidence] ?? "text-muted"}>
-            {t(`ai.impacts.confidence.${p.confidence}` as Key)}
-          </span>
-          <OriginBadge origin={p.origin} />
-          {p.at_submit && (
-            <span
-              className="border border-rule px-1.5 text-[12px] whitespace-nowrap text-muted"
-              title={t("ai.intake.badgeTitle")}
-              data-testid="origine-invio"
-            >
-              {t("ai.intake.badge")}
+        {!fromDiscovery && (
+          <span className="flex flex-wrap items-center gap-x-2 text-[12px]">
+            <span className={confCls[p.confidence] ?? "text-muted"}>
+              {t(`ai.impacts.confidence.${p.confidence}` as Key)}
             </span>
-          )}
-          {p.reason && <span className="min-w-0 break-words text-muted">{p.reason}</span>}
-        </span>
+            <OriginBadge origin={p.origin} />
+            {p.at_submit && (
+              <span
+                className="border border-rule px-1.5 text-[12px] whitespace-nowrap text-muted"
+                title={t("ai.intake.badgeTitle")}
+                data-testid="origine-invio"
+              >
+                {t("ai.intake.badge")}
+              </span>
+            )}
+          </span>
+        )}
+        <ImpactChanges request={request} p={p} canAsk={canAsk} onSaved={onSaved} />
         <span className="text-[12px] break-words text-muted">
           {t("ai.impacts.sources")} {p.sources.map((s) => sourceText(t, s)).join(" · ")}
         </span>

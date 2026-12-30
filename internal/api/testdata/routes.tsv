@@ -32,6 +32,7 @@ DELETE /api/v1/continuity/plans	continuity	inTenant	tenant-actor
 DELETE /api/v1/demand/campaigns/{id}/deadlines/{deadline}	demand	inTenant	tenant-actor
 DELETE /api/v1/demand/campaigns/{id}/invites/{member}	demand	inTenant	tenant-actor
 DELETE /api/v1/demand/campaigns/{id}/requests/{ref}	demand	inTenant	tenant-actor
+DELETE /api/v1/demand/cited-applications/{id}	demand	inTenant	tenant-actor
 DELETE /api/v1/demand/guides/{id}	demand	inTenant	tenant-actor
 DELETE /api/v1/demand/questions/{id}	demand	inTenant	tenant-actor
 DELETE /api/v1/demand/requests/{ref}/assets/{asset}	demand	inTenant	tenant-actor
@@ -850,6 +851,7 @@ PATCH /api/v1/change-models/{ref}	devsecops	inTenant	tenant-actor
 PATCH /api/v1/comments/{id}	core	inTenant	tenant-actor
 PATCH /api/v1/deliverables/{id}	projects	inTenant	tenant-actor
 PATCH /api/v1/demand/campaigns/{id}	demand	inTenant	tenant-actor
+PATCH /api/v1/demand/cited-applications/{id}	demand	inTenant	tenant-actor
 PATCH /api/v1/demand/guides/{id}	demand	inTenant	tenant-actor
 PATCH /api/v1/demand/questions/{id}	demand	inTenant	tenant-actor
 PATCH /api/v1/demand/requests/{id}	demand	inTenant	tenant-actor
@@ -1058,6 +1060,7 @@ POST /api/v1/demand/guides/{id}/talk	demand	inTenant	tenant-actor
 POST /api/v1/demand/requests	demand	inTenant	tenant-actor
 POST /api/v1/demand/requests/{ref}/ai-impacts	demand	inTenant	tenant-actor
 POST /api/v1/demand/requests/{ref}/ai-impacts/decide	demand	inTenant	tenant-actor
+POST /api/v1/demand/requests/{ref}/ai-impacts/{id}/changes	demand	inTenant	tenant-actor
 POST /api/v1/demand/requests/{ref}/ai-intake/risk	demand	inTenant	tenant-actor
 POST /api/v1/demand/requests/{ref}/assets	demand	inTenant	tenant-actor
 POST /api/v1/demand/requests/{ref}/ev/snapshots	demand	inTenant	tenant-actor
@@ -1621,6 +1624,7 @@ PUT /api/v1/dashboard/portfolio/layout	demand	inTenant	tenant-actor
 PUT /api/v1/deliverables/{id}/author	projects	inTenant	tenant-actor
 PUT /api/v1/demand/drivers	demand	inTenant	tenant-actor
 PUT /api/v1/demand/questions/{id}/answer	demand	inTenant	tenant-actor
+PUT /api/v1/demand/requests/{ref}/ai-impacts/{id}/changes	demand	inTenant	tenant-actor
 PUT /api/v1/demand/requests/{ref}/budget	demand	inTenant	tenant-actor
 PUT /api/v1/demand/requests/{ref}/estimate-check	demand	inTenant	tenant-actor
 PUT /api/v1/demand/requests/{ref}/ev	demand	inTenant	tenant-actor

@@ -17,6 +17,7 @@ import { REMEDY_EVENT, takeRemedy, type RemedyEvent } from "../../components/Rem
 import { BlockError, NeedNote } from "../../components/Blocks";
 import { Markdown } from "../../components/markdown";
 import { useAreasOrder } from "./AreaOrder";
+import { CitedApps } from "./CitedApps";
 
 // Analisi tecnica della richiesta: asset citati, applicazioni proposte
 // dalla composizione, impatti per applicazione con il team owner.
@@ -392,6 +393,7 @@ export function TechnicalAnalysis({ detail, onDone }: { detail: ElementDetail; o
       {a.can_edit && <BriefEntry analysis={{ request: key, existing: impacted, refresh }} />}
       <AiSubmitAnalysis request={key} canEdit={a.can_edit} onChanged={refresh} />
       <AiImpactProposals request={key} canEdit={a.can_edit} onCreated={refresh} />
+      <CitedApps request={key} apps={a.cited} canEdit={a.can_edit} onChanged={refresh} />
 
       {a.can_edit &&
         (!adding ? (

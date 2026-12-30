@@ -138,7 +138,7 @@ func (s *Server) impAIDecide(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		var im *architecture.Impact
 		err := s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 			var err error
-			im, err = s.Architecture.CreateImpact(shared.LangCtx(r.Context(), tx, p), tx, actor, open.Request, architecture.ImpactInput{ApplicationID: prop.ApplicationID, ChangeKind: &kind})
+			im, err = s.Architecture.CreateImpact(shared.LangCtx(r.Context(), tx, p), tx, actor, open.Request, architecture.ImpactInput{ApplicationID: prop.ApplicationID, ChangeKind: &kind, TechnicalNote: impactNote(prop)})
 			return err
 		})
 		d := ai.ImpactDecision{ID: a.ID, RequestID: open.RequestID, Status: "accepted"}
@@ -172,6 +172,14 @@ func (s *Server) impAIDecide(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	}
 	out.Proposals = remainingProposals(open.Proposals, done)
 	shared.WriteJSON(w, http.StatusOK, out)
+}
+
+// impactNote è ciò che resta scritto sull'impatto: la sintesi delle modifiche o, se manca, il motivo della proposta.
+func impactNote(p ai.ImpactProposal) *string {
+	if p.Changes != "" {
+		return &p.Changes
+	}
+	return &p.Reason
 }
 
 func remainingProposals(proposals []ai.ImpactProposal, done map[string]bool) []ai.ImpactProposal {
