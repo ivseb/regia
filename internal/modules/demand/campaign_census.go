@@ -97,7 +97,7 @@ func labelsOf(ctx context.Context, tx pgx.Tx, values []string) (map[string]strin
 
 // CensusItem è una riga del censimento, nell'ordine della graduatoria.
 type CensusItem struct {
-	// Position: 0 se la richiesta non è in graduatoria (per esempio è ancora in Bozza): non conta nel plafond.
+	// Position: il posto fra le richieste in gara, da 1; 0 per chi non lo è (ancora in Bozza, o pagata da altri).
 	Position      int      `json:"position"`
 	ID            string   `json:"id"`
 	Key           string   `json:"key"`
@@ -222,13 +222,16 @@ func groupLabels(ctx context.Context, tx pgx.Tx, reqs []campRequest) (map[string
 // fillCensusItems costruisce le righe del censimento con il cumulato rispetto al plafond della campagna e i totali: dentro, oltre, senza stima, fuori graduatoria.
 func fillCensusItems(out *Census, x *Campaign, reqs []campRequest, pos map[string]int, label func(*string) string) {
 	var cum int64
-	over := false
+	over, place := false, 0
 	for _, r := range reqs {
-		it := CensusItem{Position: pos[r.ID], ID: r.ID, Key: r.Key, Title: r.Title, State: r.State, Group: r.Group, GroupLabel: label(r.Group),
+		it := CensusItem{ID: r.ID, Key: r.Key, Title: r.Title, State: r.State, Group: r.Group, GroupLabel: label(r.Group),
 			Subgroup: r.Subgroup, SubgroupLabel: label(r.Subgroup), Mandatory: r.Mandatory, Score: r.Score,
 			AmountCents: r.AmountCents, AmountSource: r.AmountSource, AskedCents: r.AskedCents, LaterAsked: r.LaterAsked, LaterCents: r.LaterCents, Note: r.Proposal,
 			Decided: r.Decided, PaidBy: r.PaidBy, Ranked: pos[r.ID] > 0 && r.PaidBy == ""}
 		if it.Ranked {
+			// Il posto nel portafoglio conta anche chi non è in questa gara: qui lascerebbe dei buchi.
+			place++
+			it.Position = place
 			cum += r.AmountCents
 			it.NotNow = r.AmountCents == 0 && r.AskedCents > 0
 			out.AskedCents += r.AskedCents
