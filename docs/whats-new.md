@@ -2,6 +2,12 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 31 dicembre 2026 · I progetti grandi hanno un fondo loro
+
+In **Finanza → Aree** puoi mettere da parte dei soldi per i progetti, separati da quelli dei reparti. Le richieste piccole le paga il reparto; quelle grandi chiedono al fondo, anche su più anni, e competono nella campagna. Lì chi la gestisce propone quanto dare a ciascuna, scrive che cosa resta fuori e vede dove i soldi finiscono.
+
+Se la tua azienda sblocca i budget in certi periodi dell'anno, li scrivi una volta: ogni progetto riceve i suoi soldi a rate, che si sbloccano con un clic. I soldi promessi per l'anno dopo si confermano quando si prepara l'anno nuovo. Leggi [Fondi per i progetti](project-funds.md).
+
 ## 30 dicembre 2026 · Regia ti avvisa sul computer e sul telefono
 
 Dal **Profilo**, sezione **Notifiche**, premi **Attiva su questo dispositivo**: quando qualcosa ti aspetta compare un avviso del sistema, anche se stai facendo altro. In partenza arriva solo ciò che aspetta te; il resto lo scegli nella colonna **Sul dispositivo**. L'avviso dice che cosa ti aspetta, mai su quale richiesta, e se lo premi si apre il punto giusto. Quando esci da Regia si spengono.

@@ -111,12 +111,23 @@ Regole (le stesse del database, che le ripete a fine transazione come rete di si
 
 `PUT /api/v1/budget/periods/{id}/areas` salva insieme il budget dell'anno e gli importi delle aree: o valgono tutti, o nessuno.
 
-- Corpo: `{envelope_cents?, areas: [{allocation_id | org_unit_id, nature?, amount_cents}], assign?}`. `envelope_cents` assente lascia il budget com'è; un'area senza nodo si crea dall'unità, sotto la più vicina delle unità superiori che ha già un nodo, o sotto la radice. Il budget dell'anno lo cambia solo la finanza; chi guida un'area scrive gli importi di ciò che ha sotto.
+- Corpo: `{envelope_cents?, areas: [{allocation_id | org_unit_id | fund_id, nature?, amount_cents}], assign?}`. `envelope_cents` assente lascia il budget com'è; un'area senza nodo si crea dall'unità, sotto la più vicina delle unità superiori che ha già un nodo, o sotto la radice. Il budget dell'anno lo cambia solo la finanza; chi guida un'area scrive gli importi di ciò che ha sotto.
 - `assign: true` apre un periodo in `planning` e avvisa chi guida le aree con un budget (notifica `budget` con `event: "area_assigned"`, che sta anche in «Da fare» finché le unità sotto non hanno importi). Con il periodo già aperto l'avviso parte per ogni importo cambiato.
 - Risposta: `{period, notified, without_manager}`: chi è stato avvisato e quali aree con un budget non hanno un responsabile.
 - Rifiuta (422) un'area che supera quella sopra o che scende sotto ciò che ha già diviso o approvato.
 
 Il budget dell'anno tiene conto anche dei lavori senza area: il residuo della radice, qui e nella panoramica della Finanza, è al netto dei loro budget approvati e delle loro spese.
+
+## Fondi, periodi di sblocco e soldi promessi
+
+Il quadro è in [project-funds.md](project-funds.md).
+
+- `GET /budget/periods/{id}/funds`: i fondi con i soldi del periodo, le promesse degli anni prima, i periodi di sblocco e se chi chiama li gestisce.
+- `POST /budget/funds`, `PUT` e `DELETE /budget/funds/{id}`: `{name, owner_id, body_id, propose_over_cents}`. `PUT` sostituisce tutti i campi. Un fondo in uso non si toglie.
+- `PUT /budget/release-dates`: `{dates: [{month, day}]}`, al massimo dodici, in mesi diversi; l'elenco vuoto spegne le rate.
+- `POST /budget/promises/{id}/confirm`, `/remove` (`{note}`), `/restore`: i soldi di un anno dopo.
+- `GET /projects/{ref}/money`; `PUT /projects/{ref}/money/{year}` (`{installments: [{position, amount_cents}]}`); `POST /projects/{ref}/money/{year}/release` (`{position}`): solo la prossima rata, e solo se insieme coprono l'assegnato.
+- Le righe di un budget accettano `later: [{offset, amount_cents}]`, dove `offset` 1 è l'anno dopo quello del budget.
 
 ## Budget di progetto
 

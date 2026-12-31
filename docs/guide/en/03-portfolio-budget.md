@@ -164,6 +164,7 @@ In the request summary, open **Benefits and outcomes**. The sponsor or portfolio
 What you saw is the example of **this** organisation: scores, thresholds and approvers are its own. What can be changed, and where:
 
 - **Scorecard criteria, weights and scales**: the **Scorecard** tab of the Portfolio. Each criterion has a scale of levels and a weight, the score is the weighted average; you also choose who can score.
+- **Project funds** and **release periods**: **Finance** → **Areas**. The money for large projects is kept apart from the units' money, is won through a campaign and arrives in instalments ([project funds](../../project-funds.md), in Italian).
 - **Rules of the year**: **Finance** → **Settings**: how the year is divided, what happens to money unused at the end of a period, and how many days ahead the closing notice arrives. Up to what amount Finance moves money between areas without asking, and who decides above it, is in **Areas** → **Rules** ([Budget API](../../budget-api.md), in Italian).
 - **Who approves a budget**: **Finance** → **Settings** → "Who approves", with the same thresholds and steps as requests ([Approvals](../../approvals.md), in Italian).
 - **Who sees area budgets and who can change them**: unit owners and finance contacts, and whether owners may divide theirs on their own (the `free_allocation` setting, on by default) ([Budget API](../../budget-api.md), in Italian).

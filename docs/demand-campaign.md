@@ -36,6 +36,10 @@ Una campagna può avere due regole. Nascono spente, si accendono con una spunta 
 
 Le richieste con un obbligo normativo sono sempre libere. Ogni cambio di regola resta nel registro.
 
+## Soldi in gara
+
+Se l'organizzazione ha dei [fondi per i progetti](project-funds.md), la campagna può mettere in gara i soldi di uno di loro: competono solo le richieste che li vogliono, le altre le paga il loro reparto. Senza un fondo la gara è per tutto il budget dell'anno.
+
 ## Inviti e portale
 
 Dalla campagna si invitano le persone del business, ognuna per il suo gruppo. Ricevono una notifica.
@@ -52,7 +56,10 @@ Nella fase di messa a punto, le richieste di un gruppo si portano all'ordine del
 
 La scheda **Censimento** mette le richieste nell'ordine della graduatoria: prima le obbligatorie, poi per punteggio. Di ogni richiesta conta:
 - il budget approvato dell'esercizio, se c'è, con i soldi spostati da o verso altri lavori;
+- altrimenti il budget scritto e non ancora approvato;
 - altrimenti la stima alta.
+
+Chi gestisce la campagna può proporre per ogni richiesta un importo più basso e scrivere che cosa resta fuori; a zero la richiesta è «non ora». La proposta non supera mai quanto la richiesta chiede.
 
 Regia somma gli importi e traccia **la linea del budget**: sopra la linea le richieste che ci stanno, sotto quelle che lo superano. Il censimento dice anche quanto resta e quali richieste non hanno ancora una stima. Le richieste ancora in bozza non sono in graduatoria e compaiono a parte.
 
@@ -60,11 +67,11 @@ Regia somma gli importi e traccia **la linea del budget**: sopra la linea le ric
 
 Dalla fase di consolidamento la campagna si chiude. La chiusura scrive la **baseline del portafoglio**: la fotografia del censimento, con data e autore, che non si modifica più. Si può prendere una baseline nuova in seguito: quella vecchia resta.
 
-La chiusura non sposta le richieste. Se si sceglie, quelle oltre il budget passano a una fase del processo, ma solo se quel passaggio esiste.
+I budget ancora in bozza di chi è dentro prendono l'importo proposto. La chiusura non sposta le richieste. Se si sceglie, quelle oltre il budget passano a una fase del processo, ma solo se quel passaggio esiste.
 
 ## Per chi sviluppa
 
-- **API:** `/api/v1/demand/campaigns` (elenco, dettaglio, fasi, scadenze, inviti, candidature, censimento, workshop, chiusura, baseline).
+- **API:** `/api/v1/demand/campaigns` (elenco, dettaglio, fasi, scadenze, inviti, candidature, censimento, proposte, workshop, chiusura, baseline).
 - **Regole facoltative:** `internal/modules/demand/campaign_rules.go`; sugli invii come blocco del passaggio (`OnTransitionWarning`), sui budget con `finance.Service.WaitsFor`, collegato in `internal/api/demand/demand_campaign.go`.
-- **Migrazioni:** 0340-0342, 0647, 0648.
+- **Migrazioni:** 0340-0342, 0647, 0648, 0650.
 - **Registro:** le azioni sono `demand.campaign.*`.

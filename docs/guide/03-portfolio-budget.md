@@ -164,6 +164,7 @@ In **Sintesi → Benefici e risultati** della richiesta, lo sponsor o chi gestis
 Quello che hai visto è l'esempio di **questa** organizzazione: punteggi, soglie e approvatori sono i suoi. Che cosa si può cambiare, e dove:
 
 - **Criteri, pesi e scale della scorecard**: la scheda **Scorecard** del Portafoglio. Ogni criterio ha una scala di livelli e un peso, il punteggio è la media pesata; si sceglie anche chi può valutare.
+- **Fondi per i progetti** e **periodi di sblocco**: **Finanza** → **Aree**. I soldi per i progetti grandi stanno a parte da quelli dei reparti, si vincono con una campagna e arrivano a rate ([fondi per i progetti](../project-funds.md)).
 - **Regole dell'anno**: **Finanza** → **Impostazioni**: ogni quanto si divide l'anno, che cosa succede ai soldi non usati a fine periodo, con quanti giorni di anticipo arriva l'avviso di chiusura. Fino a quale importo la Finanza sposta i soldi tra le aree senza chiedere, e chi decide sopra, sta in **Aree** → **Regole** ([API del budget](../budget-api.md)).
 - **Chi approva un budget**: **Finanza** → **Impostazioni** → «Chi approva», con le stesse soglie e gli stessi passi delle richieste ([Approvazioni](../approvals.md)).
 - **Chi vede i budget delle aree e chi può cambiarli**: responsabili di unità e referenti finanziari, e se i responsabili possono dividere il loro in autonomia (impostazione `free_allocation`, attiva di partenza) ([API del budget](../budget-api.md)).
