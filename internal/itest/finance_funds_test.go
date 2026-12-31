@@ -144,6 +144,9 @@ func TestProjectFundFromRaceToInstallments(t *testing.T) {
 	if i64(budget["total_cents"]) != 15_000_000 || i64(budget["later_cents"]) != 10_000_000 || budget["status"] != "draft" {
 		t.Fatalf("chiusa la gara si firma la proposta: %v", budget)
 	}
+	if b := asObj(e.sponsor.do("GET", "/api/v1/demand/requests/"+big+"/budget", nil, http.StatusOK)["budget"]); b["payer"] != "Fondo progetti" {
+		t.Fatalf("chi firma legge chi paga: %v", b["payer"])
+	}
 	e.approveBudget(big, budget["id"].(string))
 	remembers("firmata,")
 	var steps int

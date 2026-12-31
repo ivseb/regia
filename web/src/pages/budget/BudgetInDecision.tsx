@@ -171,6 +171,7 @@ export function BudgetInDecision({ stepId, defaultOpen = false }: { stepId: stri
               </tr>
             </tbody>
           </table>
+          {q.data.budget.payer && <p className="m-0">{t("requestBudget.fromChosen", { area: q.data.budget.payer })}</p>}
           {q.data.previous ? (
             <div className="flex flex-col gap-1">
               <span className="font-semibold">

@@ -368,6 +368,9 @@
           "note": {
             "type": "string"
           },
+          "payer": {
+            "type": "string"
+          },
           "pending_transfers": {
             "type": "boolean"
           },

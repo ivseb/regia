@@ -59,3 +59,7 @@ group by b.tenant_id, b.id, b.element_id, f.start_date, y.year_offset, a.fund_id
 -- Chi firma i budget pagati da un fondo, se il fondo lo dice.
 select f.id, coalesce(f.body_id::text, '')::text as body_id from budgets b
 cross join lateral budget_payer(b.allocation_id) a join budget_funds f on f.id = a.fund_id where b.id = $1;
+
+-- name: BudgetPayer :one
+-- Il nome del fondo o dell'area che paga; vuoto se nessuno è scelto o se i soldi sono messi da parte per quel lavoro.
+select coalesce((select a.name from budgets b cross join lateral budget_payer(b.allocation_id) a where b.id = $1), '')::text as payer;

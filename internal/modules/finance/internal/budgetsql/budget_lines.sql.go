@@ -123,6 +123,18 @@ func (q *Queries) BudgetLines(ctx context.Context, budgetID string) ([]BudgetLin
 	return items, nil
 }
 
+const budgetPayer = `-- name: BudgetPayer :one
+select coalesce((select a.name from budgets b cross join lateral budget_payer(b.allocation_id) a where b.id = $1), '')::text as payer
+`
+
+// Il nome del fondo o dell'area che paga; vuoto se nessuno è scelto o se i soldi sono messi da parte per quel lavoro.
+func (q *Queries) BudgetPayer(ctx context.Context, id string) (string, error) {
+	row := q.db.QueryRow(ctx, budgetPayer, id)
+	var payer string
+	err := row.Scan(&payer)
+	return payer, err
+}
+
 const copyBudgetLines = `-- name: CopyBudgetLines :exec
 with src as (
   select l.tenant_id, l.id, l.budget_id, l.cost_category_id, l.org_unit_id, l.funding_source_id, l.period, l.amount_cents, l.currency, l.note, l.returned_cents, gen_random_uuid() as new_id from budget_lines l where l.budget_id = $1

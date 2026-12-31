@@ -50,6 +50,8 @@ type Budget struct {
 	PendingTransfer bool       `json:"pending_transfers"`
 	// AllocationID: lo stanziamento (budget gerarchico) da cui il budget attinge; l'approvazione lo impegna.
 	AllocationID *string `json:"allocation_id"`
+	// Payer: il fondo o l'area che paga, anche per chi firma senza vedere i soldi delle aree; solo leggendo un budget con le sue voci.
+	Payer string `json:"payer,omitempty"`
 	// AllocationAuto: il collegamento è stato proposto dall'unità richiedente, non scelto a mano.
 	AllocationAuto bool `json:"allocation_auto"`
 	// LastOutcome: come si è chiusa l'ultima richiesta di una bozza: rejected | deferred | withdrawn (vuoto per una bozza nuova).
@@ -126,6 +128,9 @@ func (s *Service) Budget(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 		return nil, err
 	}
 	if b.Lines, err = lines(ctx, tx, b.ID); err != nil {
+		return nil, err
+	}
+	if b.Payer, err = budgetsql.New(tx).BudgetPayer(ctx, b.ID); err != nil {
 		return nil, err
 	}
 	if b.LaterCents > 0 {

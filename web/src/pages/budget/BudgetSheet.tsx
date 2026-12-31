@@ -119,7 +119,7 @@ function ReadSheet({ sheet, project }: { sheet: RequestSheet; project?: boolean 
     ) : null;
   const lines = budgetLines(budget, sheet.categories);
   const later = laterTotals(budget);
-  const area = sheet.areas.find((a) => a.id === sheet.area_id);
+  const payer = budget.payer || sheet.areas.find((a) => a.id === sheet.area_id)?.name;
   return (
     <>
       <dl className="m-0 max-w-xl text-[14px] tabular">
@@ -150,8 +150,8 @@ function ReadSheet({ sheet, project }: { sheet: RequestSheet; project?: boolean 
           {t("requestBudget.replaces", { amount: moneyExact(sheet.approved_cents, currency) })}
         </p>
       )}
-      {area ? (
-        <p className="m-0 text-[13.5px]">{t("requestBudget.fromChosen", { area: area.name })}</p>
+      {payer ? (
+        <p className="m-0 text-[13.5px]">{t("requestBudget.fromChosen", { area: payer })}</p>
       ) : (
         sheet.can_edit && <NoAreaNote sheet={sheet} project={project} />
       )}

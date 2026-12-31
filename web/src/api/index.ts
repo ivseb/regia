@@ -1594,6 +1594,8 @@ export type Budget = {
   later_cents: number;
   /** I nomi degli anni dopo, dal primo; solo leggendo un budget con le sue voci. */
   later_years?: string[];
+  /** Il fondo o l'area che paga; solo leggendo un budget con le sue voci. */
+  payer?: string;
   effective_cents: number;
   /** Tornato libero alla fine del lavoro: non è più nell'approvato. */
   returned_cents: number;
