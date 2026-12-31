@@ -12,9 +12,9 @@ returning id;
 -- name: AddBaselineItem :exec
 insert into portfolio_baseline_items (
     tenant_id, baseline_id, element_id, rank, ref, title, group_value, subgroup_value,
-    score, amount_cents, amount_source, inside, state
+    score, amount_cents, amount_source, inside, state, asked_cents, later_cents, note
 )
-values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12);
+values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15);
 
 -- name: SetBaseline :exec
 update demand_campaigns set baseline_id = @baseline_id::uuid, updated_at = now() where id = @id;
@@ -42,7 +42,8 @@ where b.campaign_id = $1 order by b.taken_at desc, b.id;
 select i.element_id, (not coalesce(i.visible, true))::boolean as restricted, i.rank,
        (case when i.visible is false then '' else i.ref end)::text as ref,
        (case when i.visible is false then '' else i.title end)::text as title,
-       i.group_value, i.subgroup_value, i.score, i.amount_cents, i.amount_source, i.inside, i.state,
+       i.group_value, i.subgroup_value, i.score, i.amount_cents, i.amount_source, i.inside, i.state, coalesce(i.asked_cents, i.amount_cents)::bigint as asked_cents, i.later_cents,
+       (case when i.visible is false then '' else i.note end)::text as note,
        coalesce((select name from options where id::text = i.group_value),
                 (select title from elements where id::text = i.group_value), i.group_value, '') as group_label,
        coalesce((select name from options where id::text = i.subgroup_value),

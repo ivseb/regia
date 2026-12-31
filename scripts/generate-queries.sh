@@ -11,7 +11,7 @@ if [ "${1:-}" = --check ]; then
 fi
 if [ "$#" -eq 0 ]; then
     set -- requestsql campaignsql planningsql visibilitysql itemssql suppliersql changesql projectsql \
-        allocsql budgetsql structuresql approvalsql policysql processsql controlsql \
+        allocsql budgetsql structuresql fundsql approvalsql policysql processsql controlsql \
         fieldsql elementsql \
         notifysql webhooksql \
         timesql boardsql \
@@ -83,6 +83,7 @@ run_one() {
     local name="$1" dir export_queries config file
     case "$name" in
         requestsql|campaignsql|planningsql) dir="internal/modules/demand/internal/$name" ;;
+        fundsql) dir="internal/modules/finance/funds/internal/$name" ;;
         itemssql|suppliersql|changesql|projectsql) dir="internal/modules/projects/internal/$name" ;;
         allocsql|budgetsql|structuresql) dir="internal/modules/finance/internal/$name" ;;
         visibilitysql|processsql|controlsql|fieldsql|elementsql) dir="internal/engine/internal/$name" ;;

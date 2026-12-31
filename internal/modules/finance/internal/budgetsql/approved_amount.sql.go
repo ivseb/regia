@@ -11,7 +11,8 @@ import (
 
 const approvedTargetState = `-- name: ApprovedTargetState :one
 select b.approved_target_cents, b.element_id, b.created_by,
-  coalesce((select sum(l.amount_cents) from budget_lines l where l.budget_id = b.id), 0)::bigint as total_cents
+  (coalesce((select sum(l.amount_cents) from budget_lines l where l.budget_id = b.id), 0)
+    + coalesce((select sum(y.amount_cents) from budget_lines l join budget_line_years y on y.line_id = l.id where l.budget_id = b.id), 0))::bigint as total_cents
 from budgets b where b.id = $1
 `
 
@@ -85,6 +86,20 @@ func (q *Queries) DecisionAllocation(ctx context.Context, arg DecisionAllocation
 	return i, err
 }
 
+const dropLaterAmount = `-- name: DropLaterAmount :exec
+delete from budget_line_years where line_id = $1 and year_offset = $2
+`
+
+type DropLaterAmountParams struct {
+	LineID     string
+	YearOffset int16
+}
+
+func (q *Queries) DropLaterAmount(ctx context.Context, arg DropLaterAmountParams) error {
+	_, err := q.db.Exec(ctx, dropLaterAmount, arg.LineID, arg.YearOffset)
+	return err
+}
+
 const elementTitle = `-- name: ElementTitle :one
 select title from elements where id = $1
 `
@@ -124,6 +139,21 @@ func (q *Queries) SetApprovedTarget(ctx context.Context, arg SetApprovedTargetPa
 	return err
 }
 
+const setLaterAmount = `-- name: SetLaterAmount :exec
+update budget_line_years set amount_cents = $3 where line_id = $1 and year_offset = $2
+`
+
+type SetLaterAmountParams struct {
+	LineID      string
+	YearOffset  int16
+	AmountCents int64
+}
+
+func (q *Queries) SetLaterAmount(ctx context.Context, arg SetLaterAmountParams) error {
+	_, err := q.db.Exec(ctx, setLaterAmount, arg.LineID, arg.YearOffset, arg.AmountCents)
+	return err
+}
+
 const setLineAmount = `-- name: SetLineAmount :exec
 update budget_lines set amount_cents = $2 where id = $1
 `
@@ -139,7 +169,8 @@ func (q *Queries) SetLineAmount(ctx context.Context, arg SetLineAmountParams) er
 }
 
 const submittedBudgetForUpdate = `-- name: SubmittedBudgetForUpdate :one
-select b.id, coalesce((select sum(l.amount_cents) from budget_lines l where l.budget_id = b.id), 0)::bigint as total_cents
+select b.id, (coalesce((select sum(l.amount_cents) from budget_lines l where l.budget_id = b.id), 0)
+    + coalesce((select sum(y.amount_cents) from budget_lines l join budget_line_years y on y.line_id = l.id where l.budget_id = b.id), 0))::bigint as total_cents
 from budgets b where b.approval_request_id = $1::uuid and b.status = 'submitted' for update
 `
 
@@ -148,6 +179,7 @@ type SubmittedBudgetForUpdateRow struct {
 	TotalCents int64
 }
 
+// Il totale da approvare comprende gli anni dopo.
 func (q *Queries) SubmittedBudgetForUpdate(ctx context.Context, requestID string) (SubmittedBudgetForUpdateRow, error) {
 	row := q.db.QueryRow(ctx, submittedBudgetForUpdate, requestID)
 	var i SubmittedBudgetForUpdateRow

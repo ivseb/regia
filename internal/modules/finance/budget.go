@@ -33,6 +33,7 @@ type Budget struct {
 	DecisionNote    *string    `json:"decision_note"`
 	BasedOnID       *string    `json:"based_on_id"`
 	TotalCents      int64      `json:"total_cents"`
+	LaterCents      int64      `json:"later_cents"`     // negli esercizi dopo: si approva insieme, ma resta promesso
 	EffectiveCents  int64      `json:"effective_cents"` // con i trasferimenti approvati, senza ciò che è tornato all'area
 	ReturnedCents   int64      `json:"returned_cents"`  // tornato all'area alla fine del lavoro
 	ApprovalID      *string    `json:"approval_request_id"`
@@ -74,13 +75,15 @@ type Line struct {
 	EffectiveCents  int64   `json:"effective_cents"`
 	PendingOutCents int64   `json:"pending_out_cents"`
 	Note            *string `json:"note"`
+	// Later: quanto costa la voce negli esercizi dopo.
+	Later []LaterAmount `json:"later"`
 }
 
 // budgetFromRow porta in Budget una riga della query ListBudgets o GetBudget (hanno le stesse colonne).
 func budgetFromRow(r budgetsql.GetBudgetRow) Budget {
 	return Budget{ID: r.ID, ElementID: r.ElementID, ElementKey: r.ElementKey, ElementTitle: r.ElementTitle, Restricted: r.Restricted,
 		FiscalYearID: r.FiscalYearID, FiscalYear: r.FiscalYear, Kind: r.Kind, Version: int(r.Version), Status: r.Status, Note: r.Note,
-		DecisionNote: r.DecisionNote, BasedOnID: r.BasedOnID, TotalCents: r.TotalCents, EffectiveCents: r.EffectiveCents, ReturnedCents: r.ReturnedCents,
+		DecisionNote: r.DecisionNote, BasedOnID: r.BasedOnID, TotalCents: r.TotalCents, LaterCents: r.LaterCents, EffectiveCents: r.EffectiveCents, ReturnedCents: r.ReturnedCents,
 		ApprovalID: r.ApprovalRequestID, ApprovalStatus: r.ApprovalStatus, ApprovedBy: r.ApprovedBy, ApprovedAt: r.ApprovedAt,
 		SubmittedAt: r.SubmittedAt, CreatedAt: r.CreatedAt, PendingTransfer: r.PendingTransfer, AllocationID: r.AllocationID,
 		AllocationAuto: r.AllocationAuto, LastOutcome: r.LastOutcome, PresentedCents: r.PresentedCents, ApprovedTargetCents: r.ApprovedTargetCents}
@@ -126,7 +129,7 @@ func (s *Service) Budget(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 		if b.CanEdit, err = s.canWriteBudget(ctx, tx, actor, el); err != nil {
 			return nil, err
 		}
-		b.Waiting, err = s.waiting(ctx, tx, b.Kind, b.ElementID, b.FiscalYearID)
+		b.Waiting, err = s.held(ctx, tx, b)
 	}
 	return b, err
 }
@@ -137,9 +140,12 @@ func lines(ctx context.Context, tx pgx.Tx, budgetID string) ([]Line, error) {
 	for i, r := range rows {
 		out[i] = Line{ID: r.ID, CategoryID: r.CostCategoryID, Category: r.Category, Nature: r.Nature, OrgUnitID: r.OrgUnitID, OrgUnit: r.OrgUnit,
 			FundingSourceID: r.FundingSourceID, FundingSource: r.FundingSource, Period: dateStr(r.Period), AmountCents: r.AmountCents,
-			EffectiveCents: r.EffectiveCents, PendingOutCents: r.PendingOutCents, Note: r.Note}
+			EffectiveCents: r.EffectiveCents, PendingOutCents: r.PendingOutCents, Note: r.Note, Later: []LaterAmount{}}
 	}
-	return out, err
+	if err != nil {
+		return nil, err
+	}
+	return out, loadLater(ctx, tx, budgetID, out)
 }
 
 // LineInput è una riga da salvare in una versione in bozza.
@@ -150,6 +156,8 @@ type LineInput struct {
 	Period          *string `json:"period"` // AAAA-MM (o AAAA-MM-GG): mese dell'esercizio; vuoto = intero esercizio
 	AmountCents     int64   `json:"amount_cents"`
 	Note            *string `json:"note"`
+	// Later: gli importi negli esercizi dopo; quelli a zero non si salvano.
+	Later []LaterAmount `json:"later"`
 }
 
 // BudgetInput crea una nuova versione in bozza.
@@ -263,7 +271,7 @@ func (s *Service) draftAllocation(ctx context.Context, tx pgx.Tx, q *budgetsql.Q
 	}
 	if allocID == nil && in.Kind == "requested" && approvedID == nil && in.AllocationID == nil {
 		// Un solo budget: senza scelta a mano il nodo si propone dall'unità richiedente (se ce n'è uno adatto).
-		if p, err := s.proposeAllocation(ctx, tx, elementID, in.FiscalYearID); err != nil {
+		if p, err := s.proposeAllocation(ctx, tx, elementID, in.FiscalYearID, linesCost(in.Lines)); err != nil {
 			return nil, false, err
 		} else if p.AllocationID != "" {
 			proposed := p.AllocationID
@@ -337,11 +345,15 @@ func (s *Service) writeLines(ctx context.Context, tx pgx.Tx, budgetID string, fy
 			}
 			period = &p
 		}
-		if err := q.InsertBudgetLine(ctx, budgetsql.InsertBudgetLineParams{ID: db.NewID(), BudgetID: budgetID, CostCategoryID: l.CategoryID, OrgUnitID: blankNil(l.OrgUnitID),
+		id := db.NewID()
+		if err := q.InsertBudgetLine(ctx, budgetsql.InsertBudgetLineParams{ID: id, BudgetID: budgetID, CostCategoryID: l.CategoryID, OrgUnitID: blankNil(l.OrgUnitID),
 			FundingSourceID: blankNil(l.FundingSourceID), Period: period, AmountCents: l.AmountCents, Currency: base, Note: blankNil(l.Note)}); err != nil {
 			if strings.Contains(err.Error(), "23503") {
 				return engine.NotFound(field, "", "centro di costo o fonte di finanziamento inesistente")
 			}
+			return err
+		}
+		if err := saveLater(ctx, q, id, field, l.Later); err != nil {
 			return err
 		}
 	}

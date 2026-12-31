@@ -86,6 +86,7 @@ func (s *Service) commitCheckWith(ctx context.Context, tx pgx.Tx, budgetID, allo
 		}
 		if n := nodes[allocID]; n != nil {
 			others += n.overspent(work, b.ElementID) // chi ha speso oltre il suo budget ha già preso quei soldi
+			others += n.ownPromised                  // promessi l'anno prima ad altri lavori
 		}
 		if mine > 0 && distributed > 0 && allocated-others <= 0 {
 			return engine.InvalidParams("validation.finance.budget_area_all_divided", "allocation_id", errParams("label", label, "budget", money(mine)),
@@ -111,13 +112,25 @@ type allocationProposal struct {
 	Reason       string // no_unit | no_node
 }
 
-// proposeAllocation cerca il nodo da cui un budget di richiesta attingerebbe: il nodo dell'unità richiedente nell'esercizio
+// proposeAllocation cerca il nodo da cui un budget di richiesta attingerebbe: un fondo per i progetti, se costa abbastanza
+// (cents; zero = la stima della richiesta), altrimenti il nodo dell'unità richiedente nell'esercizio
 // (primo periodo non chiuso) o, se non c'è, quello della prima unità sopra di lei che ne ha uno. La lettura è completa
 // (la finanza decide il collegamento); non sposta nulla e non controlla se il budget ci sta (lo fa l'invio).
-func (s *Service) proposeAllocation(ctx context.Context, tx pgx.Tx, elementID, fyID string) (*allocationProposal, error) {
+func (s *Service) proposeAllocation(ctx context.Context, tx pgx.Tx, elementID, fyID string, cents int64) (*allocationProposal, error) {
 	p := &allocationProposal{}
 	err := WithFinance(ctx, tx, func() error {
 		q := allocsql.New(tx)
+		cents, err := costOrEstimate(ctx, q, elementID, cents)
+		if err != nil {
+			return err
+		}
+		fund, err := q.ProposedFund(ctx, allocsql.ProposedFundParams{FiscalYear: fyID, Cents: cents})
+		if err == nil {
+			p.AllocationID, p.Label = fund.ID, fund.Name
+			return nil
+		} else if !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
 		unit, err := q.RequestingUnit(ctx, elementID)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
@@ -135,6 +148,25 @@ func (s *Service) proposeAllocation(ctx context.Context, tx pgx.Tx, elementID, f
 		return err
 	})
 	return p, err
+}
+
+func centsOf(p *int64) int64 {
+	if p == nil {
+		return 0
+	}
+	return *p
+}
+
+// costOrEstimate è quanto costa un lavoro: il suo budget o, se non c'è ancora, la stima della richiesta.
+func costOrEstimate(ctx context.Context, q *allocsql.Queries, elementID string, cents int64) (int64, error) {
+	if cents > 0 {
+		return cents, nil
+	}
+	cents, err := q.RequestEstimate(ctx, elementID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = nil
+	}
+	return cents, err
 }
 
 // SetBudgetAllocation collega un budget di progetto a uno stanziamento (o lo scollega).
@@ -216,12 +248,14 @@ type ElementAllocation struct {
 	// Mine: il totale del budget indicato nel periodo del nodo (0 senza budget); Linked: il budget è già collegato qui.
 	Mine   int64 `json:"mine_cents"`
 	Linked bool  `json:"linked"`
-	// Kind: «element» (il nodo del progetto) o «unit» (il nodo di un'unità, proposto dall'unità richiedente); Label è il nome
+	// Kind: «element» (il nodo del progetto), «fund» (un fondo per i progetti, che si propone sopra ProposeOver) o «unit» (il nodo di un'unità, proposto dall'unità richiedente); Label è il nome
 	// dell'unità. Distributed: quanto del nodo è già ripartito ai figli (non resta ai budget diretti).
 	Kind        string `json:"kind"`
 	Label       string `json:"label"`
 	Distributed int64  `json:"distributed_cents"`
-	// Proposed: è il nodo che il sistema propone (l'unità richiedente, o la prima sopra di lei con un nodo).
+	FundID      string `json:"fund_id"`
+	ProposeOver *int64 `json:"propose_over_cents"`
+	// Proposed: è il nodo che il sistema propone (il fondo se costa abbastanza, altrimenti l'unità richiedente, o la prima sopra di lei con un nodo).
 	Proposed bool `json:"proposed"`
 }
 
@@ -277,7 +311,14 @@ func (s *Service) ElementAllocations(ctx context.Context, tx pgx.Tx, q ElementAl
 	if err != nil {
 		return nil, err
 	}
-	res.Items = allocationOptionItems(rows)
+	var mine int64
+	for _, r := range rows {
+		mine = max(mine, r.MineCents)
+	}
+	if mine, err = costOrEstimate(ctx, sq, elementID, mine); err != nil {
+		return nil, err
+	}
+	res.Items = allocationOptionItems(rows, mine)
 	for i := range res.Items {
 		path, err := s.nodePath(ctx, tx, res.Items[i].ID)
 		if err != nil {
@@ -311,14 +352,16 @@ func (s *Service) ElementAllocations(ctx context.Context, tx pgx.Tx, q ElementAl
 	return res, nil
 }
 
-// allocationOptionItems trasforma le righe in opzioni e segna come proposto il nodo dell'unità più vicina alla richiesta.
-func allocationOptionItems(rows []allocsql.ElementAllocationOptionsRow) []ElementAllocation {
+// allocationOptionItems trasforma le righe in opzioni e segna quella proposta per un lavoro che costa cents: il fondo con la
+// soglia più alta tra quelle superate o, se non ce n'è, il nodo dell'unità più vicina alla richiesta.
+func allocationOptionItems(rows []allocsql.ElementAllocationOptionsRow, cents int64) []ElementAllocation {
 	items := []ElementAllocation{}
 	bestDepth := -1
 	for _, r := range rows {
 		o := ElementAllocation{ID: r.ID, PeriodID: r.PeriodID, Period: r.Period, Allocated: r.AllocatedCents, FiscalYear: r.FiscalYear,
 			FiscalYearI: r.FiscalYearID, PeriodStatus: r.PeriodStatus, StartDate: r.StartDate.Format(time.DateOnly), EndDate: r.EndDate.Format(time.DateOnly),
-			Others: r.OthersCents, Pending: r.PendingCents, Mine: r.MineCents, Linked: r.Linked, Kind: r.Kind, Label: r.Label, Distributed: r.DistributedCents}
+			Others: r.OthersCents, Pending: r.PendingCents, Mine: r.MineCents, Linked: r.Linked, Kind: r.Kind, Label: r.Label, Distributed: r.DistributedCents,
+			FundID: sqlval.Deref(r.FundID), ProposeOver: r.ProposeOverCents}
 		depth := int(r.Depth)
 		o.Available = o.Allocated - o.Distributed - o.Others
 		// Il nodo proposto: quello dell'unità più vicina alla richiesta (a parità, il primo periodo non chiuso).
@@ -330,6 +373,16 @@ func allocationOptionItems(rows []allocsql.ElementAllocationOptionsRow) []Elemen
 			o.Proposed = true
 		}
 		items = append(items, o)
+	}
+	best := -1
+	for i, o := range items {
+		if o.Kind == "fund" && o.PeriodStatus != "closed" && cents > centsOf(o.ProposeOver) &&
+			(best < 0 || centsOf(o.ProposeOver) > centsOf(items[best].ProposeOver)) {
+			best = i
+		}
+	}
+	for i := range items {
+		items[i].Proposed = i == best || (best < 0 && items[i].Proposed)
 	}
 	return items
 }

@@ -3,6 +3,7 @@ package todo
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -81,7 +82,31 @@ func BudgetWork(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Item, err
 		return nil, err
 	}
 	asks, err := BudgetAsks(ctx, tx, actor)
-	return append(areas, asks...), err
+	if err != nil {
+		return nil, err
+	}
+	due, err := InstallmentsDue(ctx, tx, actor)
+	return slices.Concat(areas, due, asks), err
+}
+
+// InstallmentKind: la voce di «Da fare» per una rata di un progetto arrivata al suo giorno e non ancora sbloccata.
+const InstallmentKind = "installment_due"
+
+// InstallmentsDue: le rate da sbloccare di chi segue il fondo che le paga o, se nessuno lo segue, di chi gestisce i budget.
+func InstallmentsDue(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Item, error) {
+	if actor.MemberID == "" {
+		return nil, nil
+	}
+	who, err := BudgetPreparers(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := todosql.New(tx).InstallmentsDue(ctx, todosql.InstallmentsDueParams{MemberID: actor.MemberID, Prepares: slices.Contains(who, actor.MemberID)})
+	out := make([]Item, len(rows))
+	for i, r := range rows {
+		out[i] = Item{Kind: InstallmentKind, ID: r.ID, Key: sqlval.Deref(r.Ref), Title: r.Title, Context: r.Year, Due: r.DueOn.Format(time.DateOnly)}
+	}
+	return out, err
 }
 
 // AreaBudgetKind: la voce di «Da fare» per chi ha ricevuto il budget di un'area e può dividerlo tra le unità sotto.

@@ -63,6 +63,7 @@ type NodeInput struct {
 	ParentID        string  `json:"parent_id"`
 	OrgUnitID       *string `json:"org_unit_id"`
 	ElementID       *string `json:"element_id"`
+	FundID          *string `json:"-"`      // i fondi si creano con il loro nome, non da qui
 	Nature          *string `json:"nature"` // capex | opex
 	FundingSourceID *string `json:"funding_source_id"`
 	CostCategoryID  *string `json:"cost_category_id"`
@@ -83,7 +84,7 @@ func (s *Service) parentFor(ctx context.Context, tx pgx.Tx, a engine.Actor, sc *
 	}
 	for _, n := range nodes {
 		if n.ID == id {
-			if n.Kind == "element" {
+			if n.Kind == "element" || n.Kind == "fund" {
 				return nil, engine.InvalidCode("validation.finance.item_not_allocatable", "parent_id", "il budget di una richiesta o di un progetto non si divide ancora")
 			}
 			if !sc.canAllocateUnder(n) {
@@ -147,7 +148,9 @@ func (s *Service) insertNode(ctx context.Context, tx pgx.Tx, a engine.Actor, par
 	kind := "unit"
 	var unit, el *string
 	q := allocsql.New(tx)
-	if in.ElementID != nil && *in.ElementID != "" {
+	if in.FundID != nil {
+		kind = "fund"
+	} else if in.ElementID != nil && *in.ElementID != "" {
 		kind = "element"
 		el = in.ElementID
 		ok, err := q.ElementAllocatable(ctx, *in.ElementID)
@@ -185,7 +188,7 @@ func (s *Service) insertNode(ctx context.Context, tx pgx.Tx, a engine.Actor, par
 	id := db.NewID()
 	err := q.AddAllocation(ctx, allocsql.AddAllocationParams{ID: id, PeriodID: in.PeriodID, ParentID: &parent.ID, Kind: kind, OrgUnitID: unit, ElementID: el,
 		Nature: presentOrNil(in.Nature), FundingSourceID: presentOrNil(in.FundingSourceID), CostCategoryID: presentOrNil(in.CostCategoryID),
-		Note: strings.TrimSpace(in.Note), CreatedBy: sqlval.OptionalString(a.MemberID)})
+		Note: strings.TrimSpace(in.Note), FundID: in.FundID, CreatedBy: sqlval.OptionalString(a.MemberID)})
 	if err != nil {
 		if isUnique(err) {
 			return "", engine.Duplicate("org_unit_id", "quest'area ha già un budget in questo periodo")
@@ -201,7 +204,7 @@ func (s *Service) insertNode(ctx context.Context, tx pgx.Tx, a engine.Actor, par
 // restoreNode rimette nell'albero il nodo che era stato tolto per lo stesso destinatario, natura e fonte; vuoto se non
 // ce n'è. Senza, un'area tolta per sbaglio non si poteva più aggiungere: la riga di prima occupa ancora il suo posto.
 func (s *Service) restoreNode(ctx context.Context, tx pgx.Tx, a engine.Actor, q *allocsql.Queries, parent *Node, unit, el *string, in NodeInput) (string, error) {
-	id, err := q.ArchivedAllocation(ctx, allocsql.ArchivedAllocationParams{PeriodID: in.PeriodID, ParentID: &parent.ID, OrgUnitID: unit, ElementID: el,
+	id, err := q.ArchivedAllocation(ctx, allocsql.ArchivedAllocationParams{PeriodID: in.PeriodID, ParentID: &parent.ID, OrgUnitID: unit, ElementID: el, FundID: in.FundID,
 		Nature: presentOrNil(in.Nature), FundingSourceID: presentOrNil(in.FundingSourceID)})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil

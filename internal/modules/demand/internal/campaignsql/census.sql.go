@@ -65,6 +65,9 @@ select e.id, coalesce(e.ref, '') as ref, e.title, coalesce(o.name, '') as state,
                  join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
                  where b.element_id = e.id and b.fiscal_year_id = $1
                  and b.status = 'approved' and b.kind <> 'forecast'), 0)::bigint as approved,
+       coalesce(w.status, '')::text as budget_status, coalesce(w.cents, 0)::bigint as budget_cents, coalesce(w.later_cents, 0)::bigint as later_cents,
+       coalesce((select u.name from org_units u where u.tenant_id = d.tenant_id and u.id = d.requesting_unit_id), '')::text as requesting_unit,
+       w.allocation_id, w.fund_id, coalesce(w.payer, '')::text as payer,
        case when jsonb_typeof(e.fields -> $2::text) = 'array'
             then nullif(e.fields -> $2::text ->> 0, '') else nullif(e.fields ->> $2::text, '') end as group_value,
        case when jsonb_typeof(e.fields -> $3::text) = 'array'
@@ -73,6 +76,15 @@ from ext_demand d
 join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id and e.deleted_at is null and not e.is_draft
   and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
+left join lateral (
+  select b.status, b.allocation_id, p.fund_id, p.name as payer,
+    (select sum(l.amount_cents) from budget_lines l where l.tenant_id = b.tenant_id and l.budget_id = b.id) as cents,
+    (select sum(y.amount_cents) from budget_lines l join budget_line_years y on y.tenant_id = l.tenant_id and y.line_id = l.id
+      where l.tenant_id = b.tenant_id and l.budget_id = b.id) as later_cents
+  from budgets b left join lateral budget_payer(b.allocation_id) p on true
+  where b.tenant_id = e.tenant_id and b.element_id = e.id and b.fiscal_year_id = $1 and b.kind <> 'forecast' and b.status in ('approved', 'submitted', 'draft')
+  order by array_position(array['approved', 'submitted', 'draft'], b.status) limit 1
+) w on true
 where d.campaign_id = $4::uuid and d.merged_into_element_id is null and coalesce(o.category, 'todo') in ('todo', 'in_progress')
 order by e.created_at, e.id
 `
@@ -93,6 +105,13 @@ type ListCampaignRequestsRow struct {
 	Score             *float64
 	EstimateHighCents *int64
 	Approved          int64
+	BudgetStatus      string
+	BudgetCents       int64
+	LaterCents        int64
+	RequestingUnit    string
+	AllocationID      *string
+	FundID            *string
+	Payer             string
 	GroupValue        *string
 	SubgroupValue     *string
 }
@@ -120,6 +139,13 @@ func (q *Queries) ListCampaignRequests(ctx context.Context, arg ListCampaignRequ
 			&i.Score,
 			&i.EstimateHighCents,
 			&i.Approved,
+			&i.BudgetStatus,
+			&i.BudgetCents,
+			&i.LaterCents,
+			&i.RequestingUnit,
+			&i.AllocationID,
+			&i.FundID,
+			&i.Payer,
 			&i.GroupValue,
 			&i.SubgroupValue,
 		); err != nil {

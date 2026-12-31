@@ -29,3 +29,10 @@ group by s.owner_id, d.currency order by s.owner_id, d.currency;
 
 -- name: WorkElements :many
 select w.id::text from finance_work(sqlc.arg(element_id)::uuid) w(id);
+
+-- I nomi degli esercizi dopo quello indicato: quelli che ci sono, o l'anno in cui cominceranno.
+-- name: LaterYearNames :many
+select coalesce(n.name, to_char(f.start_date + make_interval(years => o.n), 'YYYY'))::text as name
+from fiscal_years f cross join generate_series(1, 5) as o(n)
+left join fiscal_years n on n.tenant_id = f.tenant_id and (f.start_date + make_interval(years => o.n))::date between n.start_date and n.end_date
+where f.id::text = sqlc.arg(fiscal_year_id)::text order by o.n;

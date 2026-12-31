@@ -54,6 +54,10 @@ type Service struct {
 type Waiting struct {
 	CampaignID string `json:"campaign_id"`
 	Campaign   string `json:"campaign"`
+	// FundID: la gara è solo per i soldi di questo fondo; un budget pagato da altri non aspetta.
+	FundID string `json:"fund_id"`
+	// OthersCents: quanto chiedono le altre richieste in gara per gli stessi soldi.
+	OthersCents int64 `json:"others_cents"`
 }
 
 // waiting vale solo per il primo budget: la revisione di uno già approvato e la previsione non sono in gara.

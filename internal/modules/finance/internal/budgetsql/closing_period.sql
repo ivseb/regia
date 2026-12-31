@@ -9,15 +9,16 @@ insert into budget_allocations (tenant_id, id, period_id, kind, name, created_by
 
 -- name: FindMirrorNode :one
 select id from budget_allocations where period_id = sqlc.arg(period_id) and kind = sqlc.arg(kind)
-  and org_unit_id is not distinct from sqlc.narg(org_unit_id)::uuid and element_id is not distinct from sqlc.narg(element_id)::uuid
+  and fund_id is not distinct from sqlc.narg(fund_id)::uuid and org_unit_id is not distinct from sqlc.narg(org_unit_id)::uuid and element_id is not distinct from sqlc.narg(element_id)::uuid
   and nature is not distinct from sqlc.narg(nature)::text and funding_source_id is not distinct from sqlc.narg(funding_source_id)::uuid;
 
 -- name: InsertMirrorNode :exec
 -- La nota si copia dal database: quella letta nel nodo è vuota se l'elemento è riservato per chi chiude.
-insert into budget_allocations (tenant_id, id, period_id, parent_id, kind, org_unit_id, element_id, nature, funding_source_id, cost_category_id, end_policy, note, created_by)
+insert into budget_allocations (tenant_id, id, period_id, parent_id, kind, org_unit_id, element_id, nature, funding_source_id, cost_category_id, end_policy, note, created_by, fund_id, name)
 values (app_tenant(), sqlc.arg(id), sqlc.arg(period_id), sqlc.arg(parent_id), sqlc.arg(kind), sqlc.narg(org_unit_id), sqlc.narg(element_id), sqlc.narg(nature),
   sqlc.narg(funding_source_id), sqlc.narg(cost_category_id), sqlc.narg(end_policy),
-  coalesce((select o.note from budget_allocations o where o.id::text = sqlc.arg(source_id)::text), ''), sqlc.narg(created_by));
+  coalesce((select o.note from budget_allocations o where o.id::text = sqlc.arg(source_id)::text), ''), sqlc.narg(created_by),
+  sqlc.narg(fund_id), coalesce((select f.name from budget_funds f where f.id = sqlc.narg(fund_id)::uuid), ''));
 
 -- name: InsertClosure :exec
 insert into budget_closures (tenant_id, id, period_id, next_period_id, summary, created_by) values (app_tenant(), $1, $2, $3, $4, $5);

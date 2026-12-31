@@ -13,6 +13,7 @@ select (coalesce((select d.is_mandatory from ext_demand d where d.element_id = s
                and a.removed->>'name' = sqlc.arg(from_state)::text))::boolean;
 
 -- name: CampaignHoldingBudget :one
-select c.id, c.title from demand_campaigns c
+-- Un obbligo normativo non aspetta. fund_id dice che la gara riguarda solo i budget pagati da quel fondo.
+select c.id, c.title, c.fund_id from demand_campaigns c
 where c.fiscal_year_id = sqlc.arg(fiscal_year_id)::uuid and c.status = 'open' and c.hold_budgets
   and exists (select 1 from ext_demand d where d.element_id = sqlc.arg(element_id)::uuid and not d.is_mandatory);

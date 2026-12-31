@@ -70,6 +70,10 @@ func describeBudget(lang string, it Item) string {
 			return fmt.Sprintf("Budget %s of “%s”: %s", str("period"), str("node"), euroEn(int64(amt)))
 		}
 		return fmt.Sprintf("Budget %s di «%s»: %s", str("period"), str("node"), euro(int64(amt)))
+	case PromiseConfirmedEvent, PromiseRemovedEvent, InstallmentReleasedEvent:
+		// Soldi di un anno dopo confermati o tolti, o una rata sbloccata (pacchetto finance/funds).
+		amt, _ := it.Payload["amount_cents"].(float64)
+		return describeMoneyYear(en, str("event"), it.ElementKey, str("year"), int64(amt), str("note"))
 	case "period_closing":
 		days, _ := it.Payload["days"].(float64)
 		cents, _ := it.Payload["residual_cents"].(float64)
@@ -158,4 +162,33 @@ func EmitDirectPayload(ctx context.Context, tx pgx.Tx, kind string, members []st
 		return nil, err
 	}
 	return notifysql.New(tx).EmitDirect(ctx, notifysql.EmitDirectParams{Members: members, Kind: kind, Payload: body, EmailEnabled: EmailEnabled()})
+}
+
+// Gli avvisi sui soldi di un lavoro negli anni dopo e sulle sue rate.
+const (
+	PromiseConfirmedEvent    = "promise_confirmed"
+	PromiseRemovedEvent      = "promise_removed"
+	InstallmentReleasedEvent = "installment_released"
+)
+
+func describeMoneyYear(en bool, event, key, year string, cents int64, note string) string {
+	var text string
+	switch {
+	case event == PromiseConfirmedEvent && en:
+		text = fmt.Sprintf("%s for %s confirmed on %s", euroEn(cents), year, key)
+	case event == PromiseConfirmedEvent:
+		text = fmt.Sprintf("Confermati %s per il %s a %s", euro(cents), year, key)
+	case event == PromiseRemovedEvent && en:
+		text = fmt.Sprintf("The %s promised to %s for %s have been withdrawn", euroEn(cents), key, year)
+	case event == PromiseRemovedEvent:
+		text = fmt.Sprintf("Tolti i %s promessi a %s per il %s", euro(cents), key, year)
+	case en:
+		text = fmt.Sprintf("%s can now use another %s of its %s budget", key, euroEn(cents), year)
+	default:
+		text = fmt.Sprintf("%s può usare altri %s del budget %s", key, euro(cents), year)
+	}
+	if note != "" {
+		text += ": " + note
+	}
+	return text
 }

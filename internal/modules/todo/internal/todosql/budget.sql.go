@@ -177,6 +177,78 @@ func (q *Queries) BudgetPreparers(ctx context.Context, permission string) ([]str
 	return items, nil
 }
 
+const installmentsDue = `-- name: InstallmentsDue :many
+with paid as (
+	select coalesce(r.project_id, b.element_id) as project_id, y.id as year_id, y.name as year, y.start_date, y.end_date,
+		sum(budget_line_effective(l.id, l.amount_cents)) as assigned, min(f.owner_id::text) as owner_id
+	from budgets b
+	join fiscal_years y on y.tenant_id = b.tenant_id and y.id = b.fiscal_year_id and current_date between y.start_date and y.end_date
+	join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
+	left join project_requests r on r.tenant_id = b.tenant_id and r.request_id = b.element_id and r.carries_request_scope
+	left join lateral budget_payer(b.allocation_id) bp on true
+	left join budget_funds f on f.id = bp.fund_id
+	where b.status = 'approved' and b.kind <> 'forecast'
+	group by coalesce(r.project_id, b.element_id), y.id, y.name, y.start_date, y.end_date
+), due as (
+	select p.project_id, count(*) as n, max(d.on_day) as on_day from paid p cross join budget_release_dates rd
+	cross join lateral (select make_date(s.yy, rd.month, rd.day) as on_day
+		from generate_series(date_part('year', p.start_date)::int, date_part('year', p.end_date)::int) as s(yy)) d
+	where d.on_day between p.start_date and least(p.end_date, current_date) group by p.project_id
+)
+select e.id::text as id, e.ref, e.title, p.year::text as year, due.on_day::date as due_on
+from paid p join due on due.project_id = p.project_id
+join elements e on e.id = p.project_id and e.deleted_at is null and e.resolved_at is null
+	and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+join ext_project x on x.tenant_id = e.tenant_id and x.element_id = e.id
+where (p.owner_id = $1::text or (p.owner_id is null and $2::boolean))
+	and p.assigned > coalesce((select sum(t.amount_cents) from project_budget_tranches t where t.project_id = p.project_id
+		and not exists (select 1 from project_installments i where i.tranche_id = t.id and i.fiscal_year_id <> p.year_id)), 0)
+	and due.n > (select count(*) from project_installments i where i.project_id = p.project_id and i.fiscal_year_id = p.year_id
+		and (i.tranche_id is not null or i.amount_cents = 0))
+order by due.on_day, e.title limit 50
+`
+
+type InstallmentsDueParams struct {
+	MemberID string
+	Prepares bool
+}
+
+type InstallmentsDueRow struct {
+	ID    string
+	Ref   *string
+	Title string
+	Year  string
+	DueOn time.Time
+}
+
+// Le rate arrivate al loro giorno e non ancora sbloccate, nell'anno in corso: le sblocca chi segue il fondo che paga; se il
+// fondo non ha nessuno, o paga un'area, chi gestisce i budget.
+func (q *Queries) InstallmentsDue(ctx context.Context, arg InstallmentsDueParams) ([]InstallmentsDueRow, error) {
+	rows, err := q.db.Query(ctx, installmentsDue, arg.MemberID, arg.Prepares)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []InstallmentsDueRow{}
+	for rows.Next() {
+		var i InstallmentsDueRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Ref,
+			&i.Title,
+			&i.Year,
+			&i.DueOn,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lastBudgetOutcome = `-- name: LastBudgetOutcome :one
 select coalesce(case when b.status = 'draft' then
 		case ar.status when 'rejected' then 'rejected' when 'deferred' then 'deferred' when 'cancelled' then 'withdrawn' end end, '')::text as outcome

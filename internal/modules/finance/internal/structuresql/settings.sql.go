@@ -24,7 +24,8 @@ func (q *Queries) BaseCurrency(ctx context.Context) (string, error) {
 const budgetFacts = `-- name: BudgetFacts :one
 select
 	coalesce((select sum(budget_line_effective(l.id, l.amount_cents)) from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
-	          where b.element_id = $1 and b.status = 'approved' and b.kind <> 'forecast'), 0)::bigint as budget,
+	          where b.element_id = $1 and b.status = 'approved' and b.kind <> 'forecast'), 0)::bigint
+	+ coalesce((select sum(p.amount_cents) from open_budget_promises p where p.element_id = $1), 0)::bigint as budget,
 	coalesce((select sum(r.amount_base_cents) from cost_rollups r where r.element_id in (select id from finance_family($1)) and r.kind = 'actual'), 0)::bigint as actual
 `
 
@@ -33,6 +34,7 @@ type BudgetFactsRow struct {
 	Actual int64
 }
 
+// Il budget approvato comprende i soldi promessi per gli anni dopo.
 func (q *Queries) BudgetFacts(ctx context.Context, elementID string) (BudgetFactsRow, error) {
 	row := q.db.QueryRow(ctx, budgetFacts, elementID)
 	var i BudgetFactsRow

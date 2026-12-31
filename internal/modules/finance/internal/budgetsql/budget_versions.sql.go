@@ -145,6 +145,22 @@ func (q *Queries) DraftForUpdate(ctx context.Context, id string) (DraftForUpdate
 	return i, err
 }
 
+const draftOf = `-- name: DraftOf :one
+select id from budgets where element_id = $1 and fiscal_year_id = $2 and status = 'draft' and kind <> 'forecast' for update
+`
+
+type DraftOfParams struct {
+	ElementID    string
+	FiscalYearID string
+}
+
+func (q *Queries) DraftOf(ctx context.Context, arg DraftOfParams) (string, error) {
+	row := q.db.QueryRow(ctx, draftOf, arg.ElementID, arg.FiscalYearID)
+	var id string
+	err := row.Scan(&id)
+	return id, err
+}
+
 const fiscalYearBasics = `-- name: FiscalYearBasics :one
 select status, start_date, end_date from fiscal_years where id::text = $1
 `

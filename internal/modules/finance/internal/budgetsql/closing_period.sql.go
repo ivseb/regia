@@ -161,13 +161,14 @@ func (q *Queries) CountAllocationMovements(ctx context.Context, periodID string)
 
 const findMirrorNode = `-- name: FindMirrorNode :one
 select id from budget_allocations where period_id = $1 and kind = $2
-  and org_unit_id is not distinct from $3::uuid and element_id is not distinct from $4::uuid
-  and nature is not distinct from $5::text and funding_source_id is not distinct from $6::uuid
+  and fund_id is not distinct from $3::uuid and org_unit_id is not distinct from $4::uuid and element_id is not distinct from $5::uuid
+  and nature is not distinct from $6::text and funding_source_id is not distinct from $7::uuid
 `
 
 type FindMirrorNodeParams struct {
 	PeriodID        string
 	Kind            string
+	FundID          *string
 	OrgUnitID       *string
 	ElementID       *string
 	Nature          *string
@@ -178,6 +179,7 @@ func (q *Queries) FindMirrorNode(ctx context.Context, arg FindMirrorNodeParams) 
 	row := q.db.QueryRow(ctx, findMirrorNode,
 		arg.PeriodID,
 		arg.Kind,
+		arg.FundID,
 		arg.OrgUnitID,
 		arg.ElementID,
 		arg.Nature,
@@ -212,10 +214,11 @@ func (q *Queries) InsertClosure(ctx context.Context, arg InsertClosureParams) er
 }
 
 const insertMirrorNode = `-- name: InsertMirrorNode :exec
-insert into budget_allocations (tenant_id, id, period_id, parent_id, kind, org_unit_id, element_id, nature, funding_source_id, cost_category_id, end_policy, note, created_by)
+insert into budget_allocations (tenant_id, id, period_id, parent_id, kind, org_unit_id, element_id, nature, funding_source_id, cost_category_id, end_policy, note, created_by, fund_id, name)
 values (app_tenant(), $1, $2, $3, $4, $5, $6, $7,
   $8, $9, $10,
-  coalesce((select o.note from budget_allocations o where o.id::text = $11::text), ''), $12)
+  coalesce((select o.note from budget_allocations o where o.id::text = $11::text), ''), $12,
+  $13, coalesce((select f.name from budget_funds f where f.id = $13::uuid), ''))
 `
 
 type InsertMirrorNodeParams struct {
@@ -231,6 +234,7 @@ type InsertMirrorNodeParams struct {
 	EndPolicy       *string
 	SourceID        string
 	CreatedBy       *string
+	FundID          *string
 }
 
 // La nota si copia dal database: quella letta nel nodo è vuota se l'elemento è riservato per chi chiude.
@@ -248,6 +252,7 @@ func (q *Queries) InsertMirrorNode(ctx context.Context, arg InsertMirrorNodePara
 		arg.EndPolicy,
 		arg.SourceID,
 		arg.CreatedBy,
+		arg.FundID,
 	)
 	return err
 }

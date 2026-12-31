@@ -159,7 +159,7 @@ func (s *Service) mirror(ctx context.Context, tx pgx.Tx, a engine.Actor, next *P
 		cache[src.ID] = id
 		return id, nil
 	}
-	id, err = q.FindMirrorNode(ctx, budgetsql.FindMirrorNodeParams{PeriodID: next.ID, Kind: src.Kind, OrgUnitID: src.OrgUnitID,
+	id, err = q.FindMirrorNode(ctx, budgetsql.FindMirrorNodeParams{PeriodID: next.ID, Kind: src.Kind, FundID: src.FundID, OrgUnitID: src.OrgUnitID,
 		ElementID: src.ElementID, Nature: src.Nature, FundingSourceID: src.FundingSourceID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		if src.ParentID == nil || byID[*src.ParentID] == nil {
@@ -171,7 +171,7 @@ func (s *Service) mirror(ctx context.Context, tx pgx.Tx, a engine.Actor, next *P
 		}
 		id = db.NewID()
 		// La nota si copia dal database: quella letta nel nodo è vuota se l'elemento è riservato per chi chiude.
-		if err := q.InsertMirrorNode(ctx, budgetsql.InsertMirrorNodeParams{ID: id, PeriodID: next.ID, ParentID: &parent, Kind: src.Kind, OrgUnitID: src.OrgUnitID,
+		if err := q.InsertMirrorNode(ctx, budgetsql.InsertMirrorNodeParams{ID: id, PeriodID: next.ID, ParentID: &parent, Kind: src.Kind, FundID: src.FundID, OrgUnitID: src.OrgUnitID,
 			ElementID: src.ElementID, Nature: src.Nature, FundingSourceID: src.FundingSourceID, CostCategoryID: src.CostCategoryID, EndPolicy: src.EndPolicy,
 			SourceID: src.ID, CreatedBy: sqlval.OptionalString(a.MemberID)}); err != nil {
 			return "", err

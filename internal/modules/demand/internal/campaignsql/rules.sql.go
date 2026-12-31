@@ -11,7 +11,7 @@ import (
 )
 
 const campaignHoldingBudget = `-- name: CampaignHoldingBudget :one
-select c.id, c.title from demand_campaigns c
+select c.id, c.title, c.fund_id from demand_campaigns c
 where c.fiscal_year_id = $1::uuid and c.status = 'open' and c.hold_budgets
   and exists (select 1 from ext_demand d where d.element_id = $2::uuid and not d.is_mandatory)
 `
@@ -22,14 +22,16 @@ type CampaignHoldingBudgetParams struct {
 }
 
 type CampaignHoldingBudgetRow struct {
-	ID    string
-	Title string
+	ID     string
+	Title  string
+	FundID *string
 }
 
+// Un obbligo normativo non aspetta. fund_id dice che la gara riguarda solo i budget pagati da quel fondo.
 func (q *Queries) CampaignHoldingBudget(ctx context.Context, arg CampaignHoldingBudgetParams) (CampaignHoldingBudgetRow, error) {
 	row := q.db.QueryRow(ctx, campaignHoldingBudget, arg.FiscalYearID, arg.ElementID)
 	var i CampaignHoldingBudgetRow
-	err := row.Scan(&i.ID, &i.Title)
+	err := row.Scan(&i.ID, &i.Title, &i.FundID)
 	return i, err
 }
 

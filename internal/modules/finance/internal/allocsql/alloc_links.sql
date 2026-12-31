@@ -37,6 +37,19 @@ join budget_allocations a on a.org_unit_id = c.id and a.kind = 'unit' and not a.
 join budget_periods bp on bp.tenant_id = a.tenant_id and bp.id = a.period_id and bp.fiscal_year_id::text = sqlc.arg(fiscal_year)::text and bp.status <> 'closed'
 order by c.depth, bp.start_date limit 1;
 
+-- Il fondo da cui pagare un lavoro che costa così: fra quelli che lo accettano, il più adatto è quello con la soglia più alta.
+-- name: ProposedFund :one
+select a.id, f.name from budget_funds f
+join budget_allocations a on a.tenant_id = f.tenant_id and a.fund_id = f.id and not a.archived
+join budget_periods bp on bp.tenant_id = a.tenant_id and bp.id = a.period_id and bp.fiscal_year_id::text = sqlc.arg(fiscal_year)::text and bp.status <> 'closed'
+where not f.archived and sqlc.arg(cents)::bigint > coalesce(f.propose_over_cents, 0)
+order by f.propose_over_cents desc nulls last, bp.start_date, f.name limit 1;
+
+-- Quanto costa una richiesta secondo la sua stima, se è nella valuta dell'organizzazione.
+-- name: RequestEstimate :one
+select coalesce(d.estimate_high_cents, d.estimate_low_cents, 0)::bigint as cents from ext_demand d join tenants t on t.id = d.tenant_id
+where d.element_id::text = sqlc.arg(element_id)::text and d.currency = t.base_currency;
+
 -- name: BudgetForLink :one
 select element_id, fiscal_year_id, status from budgets where id::text = $1 for update;
 
@@ -49,7 +62,7 @@ update budgets set allocation_id = sqlc.arg(allocation_id), allocation_auto = fa
 -- name: AllocationLinkAllowed :one
 select exists (select 1 from budget_allocations a join budget_periods p on p.tenant_id = a.tenant_id and p.id = a.period_id
 	where a.id::text = sqlc.arg(allocation_id)::text and p.fiscal_year_id::text = sqlc.arg(fiscal_year_id)::text
-	  and ((a.kind = 'element' and a.element_id::text = sqlc.arg(element_id)::text) or (a.kind = 'unit' and not a.archived)))::boolean as ok;
+	  and ((a.kind = 'element' and a.element_id::text = sqlc.arg(element_id)::text) or (a.kind in ('unit', 'fund') and not a.archived)))::boolean as ok;
 
 -- name: ElementByRef :one
 select e.id from elements e join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
@@ -73,7 +86,7 @@ select a.id, p.id as period_id, p.name as period, coalesce((select sum(m.amount_
 	            and (l.period is null or (l.period >= date_trunc('month', p.start_date)::date and l.period <= p.end_date))), 0)::bigint as others_cents,
 	coalesce((select sum(l.amount_cents) from budget_lines l where l.budget_id::text = sqlc.arg(budget_id)::text
 	          and (l.period is null or (l.period >= date_trunc('month', p.start_date)::date and l.period <= p.end_date))), 0)::bigint as mine_cents,
-	(a.id::text = sqlc.arg(linked_id)::text)::boolean as linked, a.kind, coalesce(u.name, '')::text as label,
+	(a.id::text = sqlc.arg(linked_id)::text)::boolean as linked, a.kind, coalesce(u.name, a.name, '')::text as label, a.fund_id, bf.propose_over_cents,
 	coalesce((select sum(m.amount_cents) from budget_movements m join budget_allocations c on c.tenant_id = m.tenant_id and c.id = m.allocation_id
 	          where c.parent_id = a.id), 0)::bigint as distributed_cents,
 	coalesce((select c.depth from chain c where c.id = a.org_unit_id), -1)::int as depth,
@@ -84,9 +97,10 @@ select a.id, p.id as period_id, p.name as period, coalesce((select sum(m.amount_
 from budget_allocations a join budget_periods p on p.tenant_id = a.tenant_id and p.id = a.period_id
 join fiscal_years f on f.tenant_id = p.tenant_id and f.id = p.fiscal_year_id
 left join org_units u on u.tenant_id = a.tenant_id and u.id = a.org_unit_id
-where (a.element_id::text = sqlc.arg(element_id)::text or (a.kind = 'unit' and (sqlc.arg(all_units)::bool or a.org_unit_id in (select id from chain))))
+left join budget_funds bf on bf.tenant_id = a.tenant_id and bf.id = a.fund_id
+where (a.element_id::text = sqlc.arg(element_id)::text or a.kind = 'fund' or (a.kind = 'unit' and (sqlc.arg(all_units)::bool or a.org_unit_id in (select id from chain))))
   and (sqlc.arg(fiscal_year)::text = '' or f.id::text = sqlc.arg(fiscal_year)::text) and (a.id::text = sqlc.arg(linked_id)::text or (not a.archived and p.status <> 'closed'))
-order by (a.kind = 'unit'), coalesce((select c.depth from chain c where c.id = a.org_unit_id), 1000), u.name, p.start_date;
+order by array_position(array['element', 'fund', 'unit'], a.kind), coalesce((select c.depth from chain c where c.id = a.org_unit_id), 1000), u.name, a.name, p.start_date;
 
 -- name: BudgetAllocationAuto :one
 select allocation_auto from budgets where id::text = $1;

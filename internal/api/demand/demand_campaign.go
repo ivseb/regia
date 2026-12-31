@@ -20,6 +20,7 @@ func (s *Server) CampagnaInit(mux *http.ServeMux) {
 	s.DemandCampaigns = demand.NewCampaigns(s.Engine, s.Portfolio, s.GovernanceService)
 	if s.Finance != nil {
 		s.Finance.WaitsFor = budgetWaits
+		s.DemandCampaigns.SetDraft = s.Finance.ResizeDraft
 	}
 	const base = "/api/v1/demand/campaigns"
 	mux.HandleFunc("GET "+base, shared.InTenant(s.campList))
@@ -29,6 +30,7 @@ func (s *Server) CampagnaInit(mux *http.ServeMux) {
 	// Gli esercizi e i campi tra cui scegliere quando si crea una campagna.
 	mux.HandleFunc("GET "+base+"/years", shared.InTenant(s.campYears))
 	mux.HandleFunc("GET "+base+"/fields", shared.InTenant(s.campFields))
+	mux.HandleFunc("GET "+base+"/funds", shared.InTenant(s.campFunds))
 	mux.HandleFunc("GET "+base+"/{id}", shared.InTenant(s.campGet))
 	mux.HandleFunc("PATCH "+base+"/{id}", shared.InTenant(s.campUpdate))
 	mux.HandleFunc("GET "+base+"/{id}/groups", shared.InTenant(s.campGroups))
@@ -41,6 +43,7 @@ func (s *Server) CampagnaInit(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+base+"/{id}/candidates", shared.InTenant(s.campAddRequests))
 	mux.HandleFunc("DELETE "+base+"/{id}/requests/{ref}", shared.InTenant(s.campRemoveRequest))
 	mux.HandleFunc("GET "+base+"/{id}/census", shared.InTenant(s.campCensus))
+	mux.HandleFunc("PUT "+base+"/{id}/proposals/{element}", shared.InTenant(s.campSetProposal))
 	mux.HandleFunc("POST "+base+"/{id}/workshop", shared.InTenant(s.campWorkshop))
 	mux.HandleFunc("POST "+base+"/{id}/close", shared.InTenant(s.campClose))
 	mux.HandleFunc("POST "+base+"/{id}/baseline", shared.InTenant(s.campBaseline))
@@ -50,11 +53,11 @@ func (s *Server) CampagnaInit(mux *http.ServeMux) {
 
 // budgetWaits collega la regola delle campagne sui budget al modulo della finanza, che non conosce le campagne.
 func budgetWaits(ctx context.Context, tx pgx.Tx, elementID, fiscalYearID string) (*finance.Waiting, error) {
-	id, title, ok, err := demand.HoldingBudget(ctx, tx, elementID, fiscalYearID)
-	if err != nil || !ok {
+	h, err := demand.HoldingBudget(ctx, tx, elementID, fiscalYearID)
+	if err != nil || h == nil {
 		return nil, err
 	}
-	return &finance.Waiting{CampaignID: id, Campaign: title}, nil
+	return &finance.Waiting{CampaignID: h.ID, Campaign: h.Title, FundID: h.FundID, OthersCents: h.OthersCents}, nil
 }
 
 // campList elenca le campagne di demand dell'organizzazione.
@@ -205,6 +208,25 @@ func (s *Server) campRemoveRequest(w http.ResponseWriter, r *http.Request, p *au
 func (s *Server) campCensus(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*demand.Census, error) {
 		return s.DemandCampaigns.Census(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
+	})
+}
+
+// campFunds elenca i fondi per i progetti per cui le richieste di una campagna possono competere.
+func (s *Server) campFunds(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (itemsOut[demand.FundChoice], error) {
+		items, err := s.DemandCampaigns.Funds(r.Context(), tx, shared.ActorOf(r, p))
+		return itemsOut[demand.FundChoice]{Items: items}, err
+	})
+}
+
+// campSetProposal cambia quanto si propone di dare a una richiesta in gara e restituisce il censimento aggiornato.
+func (s *Server) campSetProposal(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in demand.ProposalInput
+	if !shared.DecodeJSON(w, r, &in) {
+		return
+	}
+	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*demand.Census, error) {
+		return s.DemandCampaigns.SetProposal(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), r.PathValue("element"), in)
 	})
 }
 

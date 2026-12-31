@@ -49,7 +49,9 @@ type Tranches struct {
 	// Enabled: l'organizzazione ha scelto il budget a tranche. CanSee: chi guarda vede gli importi del progetto
 	// (chi lo pianifica, chi legge la finanza, chi governa il budget); senza, il resto è vuoto.
 	Enabled bool `json:"enabled"`
-	CanSee  bool `json:"can_see"`
+	// Calendar: i soldi si sbloccano a rate, nei periodi decisi dalla finanza, e non con importi scritti a mano.
+	Calendar bool `json:"calendar"`
+	CanSee   bool `json:"can_see"`
 	// CanUnlock: chi guarda governa il budget e il progetto è aperto.
 	CanUnlock     bool      `json:"can_unlock"`
 	ApprovedCents *int64    `json:"approved_cents"`
@@ -70,14 +72,20 @@ func (s *Service) GetTranches(ctx context.Context, tx pgx.Tx, actor engine.Actor
 func (s *Service) tranches(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj *engine.Element) (*Tranches, error) {
 	out := &Tranches{Project: core.Ref{ID: proj.ID, Key: proj.Key, Title: proj.Title}, Tranches: []Tranche{}}
 	var err error
-	if out.Enabled, _, err = core.TrancheSetting(ctx, tx); err != nil || !out.Enabled {
+	if out.Enabled, _, err = core.TrancheSetting(ctx, tx); err != nil {
 		return out, err
 	}
 	governs := finance.CanGovern(actor)
 	if out.CanSee = governs || finance.CanRead(actor); !out.CanSee {
-		if out.CanSee, err = core.CanPlan(ctx, tx, actor, proj.ID); err != nil || !out.CanSee {
+		if out.CanSee, err = core.CanPlan(ctx, tx, actor, proj.ID); err != nil {
 			return out, err
 		}
+	}
+	if !out.Enabled || !out.CanSee {
+		return out, nil
+	}
+	if out.Calendar, err = suppliersql.New(tx).ReleaseCalendar(ctx); err != nil {
+		return nil, err
 	}
 	if out.Currency, err = finance.BaseCurrency(ctx, tx); err != nil {
 		return nil, err
@@ -91,7 +99,7 @@ func (s *Service) tranches(ctx context.Context, tx pgx.Tx, actor engine.Actor, p
 	if out.AssignedCents, err = suppliersql.New(tx).Assigned(ctx, proj.ID); err != nil {
 		return nil, err
 	}
-	out.CanUnlock = governs && !projectClosed(proj)
+	out.CanUnlock = governs && !projectClosed(proj) && !out.Calendar
 	rows, err := suppliersql.New(tx).Tranches(ctx, proj.ID)
 	if err != nil {
 		return nil, err
@@ -128,6 +136,11 @@ func (s *Service) UnlockTranche(ctx context.Context, tx pgx.Tx, actor engine.Act
 	} else if !on {
 		return nil, engine.InvalidCode(plan.CodeTrancheOff, "amount_cents",
 			"l'organizzazione non usa il budget a tranche: il budget approvato è già tutto disponibile")
+	}
+	if calendar, err := suppliersql.New(tx).ReleaseCalendar(ctx); err != nil {
+		return nil, err
+	} else if calendar {
+		return nil, engine.InvalidCode(plan.CodeTrancheCalendar, "amount_cents", "i soldi dei progetti si sbloccano a rate, nei periodi decisi dalla finanza: sblocca la prossima rata")
 	}
 	if projectClosed(proj) {
 		return nil, engine.InvalidCode(plan.CodeTrancheClosed, "amount_cents", "il progetto è chiuso o annullato: non si sbloccano altre tranche")

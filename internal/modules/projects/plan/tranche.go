@@ -32,6 +32,7 @@ const (
 	CodeTrancheNoBudget     = "validation.projects.tranche_no_budget"
 	CodeTrancheOverApproved = "validation.projects.tranche_over_approved"
 	CodeTrancheClosed       = "validation.projects.tranche_closed"
+	CodeTrancheCalendar     = "validation.projects.tranche_calendar"
 )
 
 // UnlockedOfProject: la somma delle tranche sbloccate del progetto, mai oltre il budget approvato. on = la scelta

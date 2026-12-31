@@ -86,7 +86,7 @@ func (c *Campaigns) CheckRemindersTenant(ctx context.Context, tx pgx.Tx, today s
 	}
 	sent := 0
 	for _, x := range open {
-		reqs, err := c.requestsOf(ctx, tx, x)
+		reqs, err := requestsOf(ctx, tx, x)
 		if err != nil {
 			return sent, err
 		}

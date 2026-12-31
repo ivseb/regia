@@ -24,12 +24,6 @@ func (s *Service) Submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 	if len(b.Lines) == 0 {
 		return nil, engine.InvalidCode("validation.finance.budget_no_lines", "lines", "la versione non ha righe")
 	}
-	if w, err := s.waiting(ctx, tx, b.Kind, b.ElementID, b.FiscalYearID); err != nil {
-		return nil, err
-	} else if w != nil {
-		return nil, engine.InvalidParam("validation.finance.budget_waits_campaign", "status", "campaign", w.Campaign,
-			"i budget dell'anno vanno in approvazione dopo la chiusura della campagna «%s»", w.Campaign)
-	}
 	if b.Kind == "revised" && b.BasedOnID != nil {
 		pending, err := budgetsql.New(tx).BudgetBasePendingTransfers(ctx, *b.BasedOnID)
 		if err != nil {
@@ -48,6 +42,12 @@ func (s *Service) Submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 		if err := s.autoLinkProposedAllocation(ctx, tx, q, b, declined); err != nil {
 			return nil, err
 		}
+	}
+	if w, err := s.held(ctx, tx, b); err != nil {
+		return nil, err
+	} else if w != nil {
+		return nil, engine.InvalidParam("validation.finance.budget_waits_campaign", "status", "campaign", w.Campaign,
+			"i budget dell'anno vanno in approvazione dopo la chiusura della campagna «%s»", w.Campaign)
 	}
 	if err := s.checkBudgetFits(ctx, tx, b); err != nil {
 		return nil, err
@@ -98,7 +98,8 @@ func (s *Service) submitForApproval(ctx context.Context, tx pgx.Tx, actor engine
 		return false, err
 	}
 	label := fmt.Sprintf("Budget %s · v%d", b.FiscalYear, b.Version)
-	reqID, err := s.ap.OpenSubject(ctx, tx, actor, el, subjectBudget, PolicyBudget, label, b.TotalCents)
+	total := b.TotalCents + b.LaterCents // si firma tutto, anche ciò che resta promesso
+	reqID, err := s.openBudgetApproval(ctx, tx, actor, el, b, label, total)
 	if err != nil {
 		return false, err
 	}
@@ -111,7 +112,7 @@ func (s *Service) submitForApproval(ctx context.Context, tx pgx.Tx, actor engine
 		if err != nil {
 			return false, err
 		}
-		if reqID, err = s.ap.OpenSubjectRule(ctx, tx, actor, el, subjectBudget, label, b.TotalCents, *anyOf(who)); err != nil {
+		if reqID, err = s.ap.OpenSubjectRule(ctx, tx, actor, el, subjectBudget, label, total, *anyOf(who)); err != nil {
 			return false, err
 		}
 	}
@@ -121,7 +122,7 @@ func (s *Service) submitForApproval(ctx context.Context, tx pgx.Tx, actor engine
 	err = audTyped(ctx, tx, actor, "budget.submit", "budget", b.ID, struct {
 		ApprovalRequestID string `json:"approval_request_id"`
 		TotalCents        int64  `json:"total_cents"`
-	}{reqID, b.TotalCents})
+	}{reqID, total})
 	return err == nil, err
 }
 
@@ -131,7 +132,7 @@ func (s *Service) autoLinkProposedAllocation(ctx context.Context, tx pgx.Tx, q *
 	// Senza nodo: se l'unità richiedente (o una sopra di lei) ne ha uno nell'esercizio, il budget deve attingere da un
 	// nodo, altrimenti resterebbe fuori dai tetti. Il primo budget lo prende da solo; se il nodo è stato tolto a mano,
 	// o è la revisione di un budget nato senza, l'invio si ferma e chi lo invia sceglie il nodo.
-	p, err := s.proposeAllocation(ctx, tx, b.ElementID, b.FiscalYearID)
+	p, err := s.proposeAllocation(ctx, tx, b.ElementID, b.FiscalYearID, b.TotalCents+b.LaterCents)
 	if err != nil {
 		return err
 	}
@@ -177,6 +178,9 @@ func (s *Service) approve(ctx context.Context, tx pgx.Tx, actor engine.Actor, id
 		}
 	}
 	if err := q.MarkBudgetApproved(ctx, budgetsql.MarkBudgetApprovedParams{ID: id, ApprovedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
+		return err
+	}
+	if err := q.PromiseLaterYears(ctx, id); err != nil {
 		return err
 	}
 	if err := audTyped(ctx, tx, actor, "budget.approve", "budget", id, struct {

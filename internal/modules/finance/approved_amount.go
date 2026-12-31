@@ -94,20 +94,8 @@ func (s *Service) applyApprovedTarget(ctx context.Context, tx pgx.Tx, actor engi
 	if err != nil {
 		return err
 	}
-	// Proporzione per riga, arrotondata per difetto al centesimo: il resto va sull'ultima riga.
-	var used int64
-	for i, l := range ls {
-		v := l.AmountCents * *target / total
-		if i == len(ls)-1 {
-			v = *target - used
-		}
-		used += v
-		if v == l.AmountCents {
-			continue
-		}
-		if err := q.SetLineAmount(ctx, budgetsql.SetLineAmountParams{ID: l.ID, AmountCents: v}); err != nil {
-			return err
-		}
+	if err := reduceLines(ctx, q, ls, *target); err != nil {
+		return err
 	}
 	if err := q.ReduceBudgetToTarget(ctx, budgetsql.ReduceBudgetToTargetParams{ID: id, PresentedCents: &total}); err != nil {
 		return err

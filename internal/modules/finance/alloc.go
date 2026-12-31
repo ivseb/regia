@@ -3,6 +3,7 @@ package finance
 import (
 	"context"
 	"errors"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -44,9 +45,12 @@ type Numbers struct {
 	ForecastCents    int64 `json:"forecast_cents"`
 	// PendingCents: quanto toglierebbero in più al nodo (e sotto di lui) i budget inviati e non ancora decisi.
 	PendingCents int64 `json:"pending_cents"`
+	// PromisedCents: già promesso per questo periodo a lavori degli anni prima, in attesa della conferma della finanza.
+	PromisedCents int64 `json:"promised_cents"`
 	// works: i lavori (richieste e progetti) che attingono direttamente dal nodo, senza quelli dei figli.
 	works       map[string]*workMoney
 	ownForecast int64
+	ownPromised int64
 }
 
 // workMoney sono i soldi di un lavoro su un nodo. share è il budget dato, anche se tornato libero: divide le spese tra le aree.
@@ -81,15 +85,16 @@ func (n *Numbers) ownTotals() (sum workMoney, used int64) {
 	return sum, used
 }
 
-// Node è un nodo dell'albero del budget di un periodo: la radice, un'unità organizzativa o un elemento (richiesta o progetto).
+// Node è un nodo dell'albero del budget di un periodo: la radice, un'unità organizzativa, un fondo per i progetti o un elemento (richiesta o progetto).
 // Gli importi sono quelli di Numbers, in centesimi; CanAllocate e CanEdit dicono che cosa può fare chi guarda e Restricted che
 // il nodo è di una richiesta riservata (restano solo gli importi).
 type Node struct {
 	ID              string  `json:"id"`
 	PeriodID        string  `json:"period_id"`
 	ParentID        *string `json:"parent_id"`
-	Kind            string  `json:"kind"` // root | unit | element
+	Kind            string  `json:"kind"` // root | unit | fund | element
 	OrgUnitID       *string `json:"org_unit_id"`
+	FundID          *string `json:"fund_id"`
 	ElementID       *string `json:"element_id"`
 	Label           string  `json:"label"`
 	UnitCode        *string `json:"unit_code"`
@@ -137,7 +142,7 @@ func (s *Service) loadNodes(ctx context.Context, tx pgx.Tx, periodID string) ([]
 	}
 	out := make([]*Node, 0, len(rows))
 	for _, r := range rows {
-		n := &Node{ID: r.ID, PeriodID: r.PeriodID, ParentID: r.ParentID, Kind: r.Kind, OrgUnitID: r.OrgUnitID, ElementID: r.ElementID, Label: r.Label,
+		n := &Node{ID: r.ID, PeriodID: r.PeriodID, ParentID: r.ParentID, Kind: r.Kind, OrgUnitID: r.OrgUnitID, FundID: r.FundID, ElementID: r.ElementID, Label: r.Label,
 			Restricted: r.Restricted, UnitCode: r.UnitCode, ManagerName: r.ManagerName, Nature: r.Nature, FundingSourceID: r.FundingSourceID,
 			CostCategoryID: r.CostCategoryID, EndPolicy: r.EndPolicy, Note: r.Note, Archived: r.Archived}
 		n.AllocatedCents = r.AllocatedCents
@@ -148,6 +153,9 @@ func (s *Service) loadNodes(ctx context.Context, tx pgx.Tx, periodID string) ([]
 	}
 	return out, nil
 }
+
+// kindOrder: le unità prima dei fondi, e i fondi prima di richieste e progetti.
+var kindOrder = []string{"root", "unit", "fund", "element"}
 
 // forest ordina i nodi in visita (padre prima dei figli, figli per etichetta) e ne imposta
 // profondità e numero di figli. I nodi il cui padre non è visibile sono radici della vista.
@@ -168,7 +176,7 @@ func forest(nodes []*Node) (ordered []*Node, children map[string][]*Node) {
 	less := func(l []*Node) {
 		sort.SliceStable(l, func(i, j int) bool {
 			if l[i].Kind != l[j].Kind {
-				return l[i].Kind == "unit" // le unità prima degli elementi
+				return slices.Index(kindOrder, l[i].Kind) < slices.Index(kindOrder, l[j].Kind)
 			}
 			return strings.ToLower(l[i].Label) < strings.ToLower(l[j].Label)
 		})
@@ -271,6 +279,15 @@ func (s *Service) computeNumbers(ctx context.Context, tx pgx.Tx, p *Period, node
 			w.pending, w.replaced = w.pending+r.PendingCents, w.replaced+r.ReplacedCents
 		}
 	}
+	promised, err := q.NodePromises(ctx, allocsql.NodePromisesParams{PeriodID: p.ID, PeriodStart: p.start, PeriodEnd: p.end})
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range promised {
+		if n := byID[r.AllocationID]; n != nil {
+			n.ownPromised = r.AmountCents
+		}
+	}
 	now := today()
 	total := p.end.Sub(p.start).Hours()/24 + 1
 	elapsed := now.Sub(p.start).Hours()/24 + 1
@@ -282,7 +299,7 @@ func (s *Service) computeNumbers(ctx context.Context, tx pgx.Tx, p *Period, node
 		if n.Kind == "element" && n.ownForecast == 0 && elapsed >= 1 && elapsed < total {
 			n.ForecastCents = max(int64(float64(own.spent)*total/elapsed), used)
 		}
-		n.DistributedCents = 0
+		n.DistributedCents, n.PromisedCents = 0, n.ownPromised
 		for _, c := range children[n.ID] {
 			calc(c)
 			n.DistributedCents += c.AllocatedCents
@@ -291,6 +308,7 @@ func (s *Service) computeNumbers(ctx context.Context, tx pgx.Tx, p *Period, node
 			n.ApprovedCents += c.ApprovedCents
 			n.CommittedCents += c.CommittedCents
 			n.PendingCents += c.PendingCents
+			n.PromisedCents += c.PromisedCents
 			n.ForecastCents += c.ForecastCents
 		}
 		n.ReserveCents = n.AllocatedCents - n.DistributedCents - used
@@ -396,7 +414,7 @@ func markNodePermissions(p *Period, sc *actorScope, ordered []*Node, byID map[st
 		if !writable {
 			continue
 		}
-		n.CanAllocate = n.Kind != "element" && sc.canAllocateUnder(n)
+		n.CanAllocate = (n.Kind == "root" || n.Kind == "unit") && sc.canAllocateUnder(n)
 		if n.Kind == "root" {
 			n.CanEdit = sc.finance
 		} else if n.ParentID != nil && byID[*n.ParentID] != nil {

@@ -92,6 +92,7 @@ type financeRegressionEnv struct {
 	// albero base di a (creato alla prima richiesta)
 	period string
 	ids    map[string]string
+	next   string // il periodo del 2027, creato alla prima promessa da confermare
 	seq    int
 }
 

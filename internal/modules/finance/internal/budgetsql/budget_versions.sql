@@ -12,6 +12,9 @@ select
 select exists (select 1 from budgets where element_id = sqlc.arg(element_id) and fiscal_year_id = sqlc.arg(fiscal_year_id) and status in ('draft','submitted')
   and (kind = 'forecast') = sqlc.arg(forecast)::bool);
 
+-- name: DraftOf :one
+select id from budgets where element_id = sqlc.arg(element_id) and fiscal_year_id = sqlc.arg(fiscal_year_id) and status = 'draft' and kind <> 'forecast' for update;
+
 -- name: NextBudgetVersion :one
 select (coalesce(max(version), 0) + 1)::int from budgets where element_id = $1 and fiscal_year_id = $2;
 

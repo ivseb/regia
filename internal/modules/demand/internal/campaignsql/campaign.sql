@@ -21,9 +21,11 @@ select name from fiscal_years where id = $1;
 -- name: HasCampaign :one
 select exists (select 1 from demand_campaigns where fiscal_year_id = $1);
 
+-- Se l'organizzazione ha un fondo solo per i progetti, la gara nasce per quei soldi; si cambia nelle regole.
 -- name: CreateCampaign :one
-insert into demand_campaigns (tenant_id, fiscal_year_id, title, group_field, subgroup_field, note, created_by)
-values (app_tenant(), @fiscal_year_id, @title, nullif(@group_field::text, ''), nullif(@subgroup_field::text, ''), @note, sqlc.narg(created_by))
+insert into demand_campaigns (tenant_id, fiscal_year_id, title, group_field, subgroup_field, note, created_by, fund_id)
+values (app_tenant(), @fiscal_year_id, @title, nullif(@group_field::text, ''), nullif(@subgroup_field::text, ''), @note, sqlc.narg(created_by),
+  (select f.id from budget_funds f where not f.archived and not exists (select 1 from budget_funds o where not o.archived and o.id <> f.id)))
 returning id;
 
 -- name: SetTitle :exec
@@ -39,7 +41,7 @@ update demand_campaigns set subgroup_field = nullif(@subgroup_field::text, ''), 
 update demand_campaigns set note = $2, updated_at = now() where id = $1;
 
 -- name: SetRules :exec
-update demand_campaigns set hold_submissions = @hold_submissions, hold_budgets = @hold_budgets, updated_at = now() where id = @id;
+update demand_campaigns set hold_submissions = @hold_submissions, hold_budgets = @hold_budgets, fund_id = sqlc.narg(fund_id), updated_at = now() where id = @id;
 
 -- name: TouchCampaign :exec
 update demand_campaigns set updated_at = now() where id = $1;
@@ -54,7 +56,8 @@ select member_id from demand_campaign_invites where campaign_id = $1;
 
 -- name: GetCampaign :one
 select c.id, c.fiscal_year_id, f.name as fiscal_year, c.title, c.status, c.group_field, c.subgroup_field,
-       c.opened_at, c.closed_at, c.baseline_id, c.note, f.envelope_cents, c.created_at, c.hold_submissions, c.hold_budgets,
+       c.opened_at, c.closed_at, c.baseline_id, c.note, case when c.fund_id is null then f.envelope_cents else fund_open_cents(c.fund_id, c.fiscal_year_id, c.id) end as envelope_cents,
+       c.created_at, c.hold_submissions, c.hold_budgets, c.fund_id, coalesce((select bf.name from budget_funds bf where bf.id = c.fund_id), '')::text as fund,
        (select count(*) from ext_demand d
         join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id and e.deleted_at is null
         where d.campaign_id = c.id and d.merged_into_element_id is null) as requests,
@@ -64,7 +67,8 @@ where c.id = $1;
 
 -- name: ListCampaigns :many
 select c.id, c.fiscal_year_id, f.name as fiscal_year, c.title, c.status, c.group_field, c.subgroup_field,
-       c.opened_at, c.closed_at, c.baseline_id, c.note, f.envelope_cents, c.created_at, c.hold_submissions, c.hold_budgets,
+       c.opened_at, c.closed_at, c.baseline_id, c.note, case when c.fund_id is null then f.envelope_cents else fund_open_cents(c.fund_id, c.fiscal_year_id, c.id) end as envelope_cents,
+       c.created_at, c.hold_submissions, c.hold_budgets, c.fund_id, coalesce((select bf.name from budget_funds bf where bf.id = c.fund_id), '')::text as fund,
        (select count(*) from ext_demand d
         join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id and e.deleted_at is null
         where d.campaign_id = c.id and d.merged_into_element_id is null) as requests,
@@ -74,7 +78,8 @@ order by f.start_date desc, c.created_at desc;
 
 -- name: ListOpenCampaigns :many
 select c.id, c.fiscal_year_id, f.name as fiscal_year, c.title, c.status, c.group_field, c.subgroup_field,
-       c.opened_at, c.closed_at, c.baseline_id, c.note, f.envelope_cents, c.created_at, c.hold_submissions, c.hold_budgets,
+       c.opened_at, c.closed_at, c.baseline_id, c.note, case when c.fund_id is null then f.envelope_cents else fund_open_cents(c.fund_id, c.fiscal_year_id, c.id) end as envelope_cents,
+       c.created_at, c.hold_submissions, c.hold_budgets, c.fund_id, coalesce((select bf.name from budget_funds bf where bf.id = c.fund_id), '')::text as fund,
        (select count(*) from ext_demand d
         join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id and e.deleted_at is null
         where d.campaign_id = c.id and d.merged_into_element_id is null) as requests,

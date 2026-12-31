@@ -376,6 +376,7 @@ var queryPackages = map[string]bool{
 	"internal/modules/finance/internal/structuresql":                          true,
 	"internal/modules/finance/internal/allocsql":                              true,
 	"internal/modules/finance/internal/budgetsql":                             true,
+	"internal/modules/finance/funds/internal/fundsql":                         true,
 	"internal/engine/approval/internal/approvalsql":                           true,
 	"internal/engine/internal/processsql":                                     true,
 	"internal/engine/internal/controlsql":                                     true,

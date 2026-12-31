@@ -215,7 +215,7 @@ func (c *Campaigns) Workshop(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if !uuidShaped(in.MeetingID) {
 		return nil, engine.InvalidCode("validation.campagna.meeting_required", "meeting_id", "scegli la seduta")
 	}
-	reqs, err := c.requestsOf(ctx, tx, x)
+	reqs, err := requestsOf(ctx, tx, x)
 	if err != nil {
 		return nil, err
 	}

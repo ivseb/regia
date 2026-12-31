@@ -50,9 +50,12 @@ const demandGroupName = "Demand management"
 
 // Campaigns è il servizio delle campagne.
 type Campaigns struct {
-	eng  *engine.Service
-	rank *portfolio.Service
-	gov  *governance.Service
+	// SetDraft, se impostata, porta la bozza del budget di una richiesta all'importo deciso con la gara. La collega chi conosce
+	// anche la finanza.
+	SetDraft func(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID, fiscalYearID string, cents, laterCents int64) error
+	eng      *engine.Service
+	rank     *portfolio.Service
+	gov      *governance.Service
 }
 
 // NewCampaigns collega le campagne al motore, alla graduatoria e alla governance (workshop).
@@ -92,7 +95,8 @@ type Campaign struct {
 	ClosedAt       *time.Time `json:"closed_at"`
 	BaselineID     *string    `json:"baseline_id"`
 	Note           string     `json:"note"`
-	EnvelopeCents  *int64     `json:"envelope_cents"`
+	EnvelopeCents  *int64     `json:"envelope_cents"` // quanto si può vincere: il fondo della gara o il budget dell'anno
+	Fund           string     `json:"fund"`
 	Phases         []Phase    `json:"phases"`
 	CurrentPhase   *Phase     `json:"current_phase"`
 	Requests       int        `json:"requests"`
@@ -392,7 +396,7 @@ func campaignFromRow(r campaignsql.GetCampaignRow) *Campaign {
 		GroupField: r.GroupField, SubgroupField: r.SubgroupField, OpenedAt: r.OpenedAt, ClosedAt: r.ClosedAt,
 		BaselineID: r.BaselineID, Note: r.Note, EnvelopeCents: r.EnvelopeCents, CreatedAt: r.CreatedAt,
 		Requests: int(r.Requests), Invites: int(r.Invites),
-		Rules: Rules{HoldSubmissions: r.HoldSubmissions, HoldBudgets: r.HoldBudgets},
+		Rules: Rules{HoldSubmissions: r.HoldSubmissions, HoldBudgets: r.HoldBudgets, FundID: sqlval.Deref(r.FundID)}, Fund: r.Fund,
 	}
 }
 
@@ -443,7 +447,7 @@ func (c *Campaigns) decorate(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			x.Phases[i].Current = x.Phases[i].Key == x.CurrentPhase.Key
 		}
 	}
-	reqs, err := c.requestsOf(ctx, tx, x)
+	reqs, err := requestsOf(ctx, tx, x)
 	if err != nil {
 		return err
 	}

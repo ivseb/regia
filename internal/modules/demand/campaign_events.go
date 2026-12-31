@@ -77,10 +77,16 @@ type campaignClosed struct {
 	Early   bool `json:"early,omitempty"`
 }
 
+type campaignProposal struct {
+	ElementID   string `json:"element_id"`
+	AmountCents int64  `json:"amount_cents"`
+	LaterCents  int64  `json:"later_cents"`
+}
+
 type campaignAuditPayload interface {
 	campaignCreated | campaignChanges | campaignOpened | campaignInvite | campaignDeadline |
 		campaignRemoval | campaignRequestsAdded | campaignRequestRemoved | campaignWorkshop |
-		campaignBaseline | campaignClosed
+		campaignBaseline | campaignClosed | campaignProposal
 }
 
 func audited[P campaignAuditPayload](ctx context.Context, tx pgx.Tx, a engine.Actor, action, id string, payload P) error {

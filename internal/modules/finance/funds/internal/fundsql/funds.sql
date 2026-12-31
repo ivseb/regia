@@ -1,0 +1,67 @@
+-- name: Funds :many
+-- I fondi con i loro numeri in un periodo. previous è il nodo dello stesso fondo nel periodo appena prima, se è ancora aperto:
+-- quanto ne resta passa a questo periodo o torna alla finanza.
+select f.id, f.name, f.owner_id, coalesce(m.display_name, '')::text as owner, f.body_id, coalesce(b.name, '')::text as body, f.propose_over_cents, f.archived,
+  a.id as node_id, coalesce((select sum(v.amount_cents) from budget_movements v where v.allocation_id = a.id), 0)::bigint as amount_cents,
+  coalesce(allocation_given_cents(a.id), 0)::bigint as given_cents,
+  coalesce((select sum(p.amount_cents) from open_budget_promises p where p.fund_id = f.id and p.starts_on between cur.start_date and cur.end_date), 0)::bigint as promised_cents,
+  coalesce(prev.id::text, '')::text as previous_node, coalesce(prev.name, '')::text as previous_period, coalesce(prev.end_policy, '')::text as previous_policy,
+  coalesce(prev.left_cents, 0)::bigint as previous_left_cents
+from budget_funds f cross join (select p.id, p.start_date, p.end_date from budget_periods p where p.id = sqlc.arg(period_id)) cur
+left join budget_allocations a on a.tenant_id = f.tenant_id and a.fund_id = f.id and a.period_id = cur.id and not a.archived
+left join members m on m.tenant_id = f.tenant_id and m.id = f.owner_id
+left join governance_bodies b on b.tenant_id = f.tenant_id and b.id = f.body_id
+left join lateral (
+  select n.id, q.name, coalesce(n.end_policy, (select s.end_policy from finance_settings s), 'return') as end_policy,
+    (select coalesce(sum(v.amount_cents), 0) from budget_movements v where v.allocation_id = n.id) - allocation_given_cents(n.id)
+      - coalesce((select sum(p.amount_cents) from open_budget_promises p where p.fund_id = f.id and p.starts_on between q.start_date and q.end_date), 0) as left_cents
+  from budget_allocations n join budget_periods q on q.tenant_id = n.tenant_id and q.id = n.period_id and q.status in ('open', 'closing')
+  where n.tenant_id = f.tenant_id and n.fund_id = f.id and not n.archived and q.end_date = cur.start_date - 1
+  limit 1
+) prev on true
+where not f.archived or a.id is not null
+order by f.created_at, f.name;
+
+-- name: Fund :one
+select id, name, owner_id, body_id, propose_over_cents, archived from budget_funds where id::text = sqlc.arg(id)::text for update;
+
+-- name: AddFund :one
+insert into budget_funds (name, owner_id, body_id, propose_over_cents, created_by)
+values (btrim(sqlc.arg(name)::text), sqlc.narg(owner_id), sqlc.narg(body_id), sqlc.narg(propose_over_cents), sqlc.narg(created_by)) returning id;
+
+-- name: SaveFund :exec
+update budget_funds set name = btrim(sqlc.arg(name)::text), owner_id = sqlc.narg(owner_id), body_id = sqlc.narg(body_id), propose_over_cents = sqlc.narg(propose_over_cents)
+where id = sqlc.arg(id);
+
+-- name: RenameFundNodes :exec
+update budget_allocations set name = btrim(sqlc.arg(name)::text) where fund_id = sqlc.arg(fund_id)::uuid;
+
+-- name: ArchiveFund :exec
+update budget_funds set archived = true where id = $1;
+
+-- name: OpenFundNodes :many
+select a.id::text as id from budget_allocations a join budget_periods p on p.tenant_id = a.tenant_id and p.id = a.period_id
+where a.fund_id = $1 and not a.archived and p.status <> 'closed';
+
+-- name: FundInUse :one
+-- Un fondo con soldi promessi, o per cui si sta facendo una gara, non si toglie.
+select (exists (select 1 from open_budget_promises p where p.fund_id = sqlc.arg(id)::uuid)
+  or exists (select 1 from demand_campaigns c where c.fund_id = sqlc.arg(id)::uuid and c.status <> 'closed'))::boolean as in_use;
+
+-- name: Bodies :many
+select id::text as id, name from governance_bodies where not archived order by name;
+
+-- name: MemberExists :one
+select exists (select 1 from members where id::text = sqlc.arg(id)::text and status = 'active')::boolean;
+
+-- name: BodyExists :one
+select exists (select 1 from governance_bodies where id::text = sqlc.arg(id)::text and not archived)::boolean;
+
+-- name: ReleaseDates :many
+select month, day from budget_release_dates order by month, day;
+
+-- name: ClearReleaseDates :exec
+delete from budget_release_dates;
+
+-- name: AddReleaseDate :exec
+insert into budget_release_dates (month, day) values ($1, $2);

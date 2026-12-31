@@ -13,9 +13,9 @@ import (
 const addBaselineItem = `-- name: AddBaselineItem :exec
 insert into portfolio_baseline_items (
     tenant_id, baseline_id, element_id, rank, ref, title, group_value, subgroup_value,
-    score, amount_cents, amount_source, inside, state
+    score, amount_cents, amount_source, inside, state, asked_cents, later_cents, note
 )
-values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
 `
 
 type AddBaselineItemParams struct {
@@ -31,6 +31,9 @@ type AddBaselineItemParams struct {
 	AmountSource  string
 	Inside        bool
 	State         string
+	AskedCents    *int64
+	LaterCents    int64
+	Note          string
 }
 
 func (q *Queries) AddBaselineItem(ctx context.Context, arg AddBaselineItemParams) error {
@@ -47,6 +50,9 @@ func (q *Queries) AddBaselineItem(ctx context.Context, arg AddBaselineItemParams
 		arg.AmountSource,
 		arg.Inside,
 		arg.State,
+		arg.AskedCents,
+		arg.LaterCents,
+		arg.Note,
 	)
 	return err
 }
@@ -162,13 +168,14 @@ const listBaselineItems = `-- name: ListBaselineItems :many
 select i.element_id, (not coalesce(i.visible, true))::boolean as restricted, i.rank,
        (case when i.visible is false then '' else i.ref end)::text as ref,
        (case when i.visible is false then '' else i.title end)::text as title,
-       i.group_value, i.subgroup_value, i.score, i.amount_cents, i.amount_source, i.inside, i.state,
+       i.group_value, i.subgroup_value, i.score, i.amount_cents, i.amount_source, i.inside, i.state, coalesce(i.asked_cents, i.amount_cents)::bigint as asked_cents, i.later_cents,
+       (case when i.visible is false then '' else i.note end)::text as note,
        coalesce((select name from options where id::text = i.group_value),
                 (select title from elements where id::text = i.group_value), i.group_value, '') as group_label,
        coalesce((select name from options where id::text = i.subgroup_value),
                 (select title from elements where id::text = i.subgroup_value), i.subgroup_value, '') as subgroup_label
 from (
-    select b.tenant_id, b.baseline_id, b.element_id, b.rank, b.ref, b.title, b.group_value, b.subgroup_value, b.score, b.amount_cents, b.amount_source, b.inside, b.state, (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)
+    select b.tenant_id, b.baseline_id, b.element_id, b.rank, b.ref, b.title, b.group_value, b.subgroup_value, b.score, b.amount_cents, b.amount_source, b.inside, b.state, b.asked_cents, b.later_cents, b.note, (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)
                  or conf_shared_ok(e.shared_read, conf_viewer())) as visible
     from portfolio_baseline_items b left join elements e on e.tenant_id = b.tenant_id and e.id = b.element_id
     where b.baseline_id = $1
@@ -189,6 +196,9 @@ type ListBaselineItemsRow struct {
 	AmountSource  string
 	Inside        bool
 	State         string
+	AskedCents    int64
+	LaterCents    int64
+	Note          string
 	GroupLabel    string
 	SubgroupLabel string
 }
@@ -215,6 +225,9 @@ func (q *Queries) ListBaselineItems(ctx context.Context, baselineID string) ([]L
 			&i.AmountSource,
 			&i.Inside,
 			&i.State,
+			&i.AskedCents,
+			&i.LaterCents,
+			&i.Note,
 			&i.GroupLabel,
 			&i.SubgroupLabel,
 		); err != nil {

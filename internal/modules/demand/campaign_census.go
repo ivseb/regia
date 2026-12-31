@@ -17,6 +17,7 @@ import (
 // Origine dell'importo di una richiesta nel censimento.
 const (
 	SourceApproved = "approved_budget" // il budget approvato dell'esercizio
+	SourceWritten  = "written_budget"  // il budget scritto nella richiesta e non ancora approvato
 	SourceEstimate = "estimate_high"   // la stima massima
 	SourceNone     = "none"            // nessuna stima: conta zero
 )
@@ -32,16 +33,27 @@ type campRequest struct {
 	EstimateHigh *int64
 	Group        *string
 	Subgroup     *string
-	AmountCents  int64
 	AmountSource string
+	// AskedCents è quanto chiede per l'anno, LaterAsked per gli anni dopo; AmountCents e LaterCents quanto si propone di dare.
+	AskedCents, LaterAsked  int64
+	AmountCents, LaterCents int64
+	Proposal                string // perché si propone meno
+	Decided                 bool   // il budget è già approvato: la proposta non conta più
+	Draft                   bool   // il budget è ancora in bozza: alla chiusura prende l'importo proposto
+	// PaidBy: la richiesta non è in gara, perché la paga quest'area (o un altro fondo).
+	PaidBy string
 }
 
 // requestsOf: le richieste vive della campagna (non unite, non chiuse né annullate, non cancellate), con
-// l'importo del censimento: il budget approvato dell'esercizio se c'è, altrimenti la stima massima.
-func (c *Campaigns) requestsOf(ctx context.Context, tx pgx.Tx, x *Campaign) ([]campRequest, error) {
+// l'importo del censimento: il budget dell'esercizio se è scritto, altrimenti la stima massima.
+func requestsOf(ctx context.Context, tx pgx.Tx, x *Campaign) ([]campRequest, error) {
 	rows, err := campaignsql.New(tx).ListCampaignRequests(ctx, campaignsql.ListCampaignRequestsParams{
 		CampaignID: x.ID, FiscalYearID: x.FiscalYearID, GroupField: sqlval.Deref(x.GroupField), SubgroupField: sqlval.Deref(x.SubgroupField),
 	})
+	if err != nil {
+		return nil, err
+	}
+	rc, err := raceOf(ctx, tx, x)
 	if err != nil {
 		return nil, err
 	}
@@ -52,12 +64,16 @@ func (c *Campaigns) requestsOf(ctx context.Context, tx pgx.Tx, x *Campaign) ([]c
 		}
 		switch {
 		case row.Approved > 0:
-			r.AmountCents, r.AmountSource = row.Approved, SourceApproved
+			r.AskedCents, r.AmountSource, r.Decided = row.Approved, SourceApproved, true
+		case row.BudgetCents > 0:
+			r.AskedCents, r.AmountSource, r.Draft = row.BudgetCents, SourceWritten, row.BudgetStatus == "draft"
 		case r.EstimateHigh != nil:
-			r.AmountCents, r.AmountSource = *r.EstimateHigh, SourceEstimate
+			r.AskedCents, r.AmountSource = *r.EstimateHigh, SourceEstimate
 		default:
 			r.AmountSource = SourceNone
 		}
+		r.LaterAsked = row.LaterCents
+		rc.enter(&r, row)
 		out = append(out, r)
 	}
 	return out, nil
@@ -82,23 +98,33 @@ func labelsOf(ctx context.Context, tx pgx.Tx, values []string) (map[string]strin
 // CensusItem è una riga del censimento, nell'ordine della graduatoria.
 type CensusItem struct {
 	// Position: 0 se la richiesta non è in graduatoria (per esempio è ancora in Bozza): non conta nel plafond.
-	Position        int      `json:"position"`
-	ID              string   `json:"id"`
-	Key             string   `json:"key"`
-	Title           string   `json:"title"`
-	State           string   `json:"state"`
-	Group           *string  `json:"group"`
-	GroupLabel      string   `json:"group_label"`
-	Subgroup        *string  `json:"subgroup"`
-	SubgroupLabel   string   `json:"subgroup_label"`
-	Mandatory       bool     `json:"mandatory"`
-	Score           *float64 `json:"score"`
-	AmountCents     int64    `json:"amount_cents"`
-	AmountSource    string   `json:"amount_source"`
-	CumulativeCents int64    `json:"cumulative_cents"`
+	Position      int      `json:"position"`
+	ID            string   `json:"id"`
+	Key           string   `json:"key"`
+	Title         string   `json:"title"`
+	State         string   `json:"state"`
+	Group         *string  `json:"group"`
+	GroupLabel    string   `json:"group_label"`
+	Subgroup      *string  `json:"subgroup"`
+	SubgroupLabel string   `json:"subgroup_label"`
+	Mandatory     bool     `json:"mandatory"`
+	Score         *float64 `json:"score"`
+	// AskedCents: quanto chiede per l'anno; AmountCents: quanto si propone di dare, ed è ciò che conta nel cumulato.
+	AskedCents      int64  `json:"asked_cents"`
+	AmountCents     int64  `json:"amount_cents"`
+	LaterAsked      int64  `json:"later_asked_cents"`
+	LaterCents      int64  `json:"later_cents"`
+	Note            string `json:"note"`
+	Decided         bool   `json:"decided"`
+	PaidBy          string `json:"paid_by"`
+	AmountSource    string `json:"amount_source"`
+	CumulativeCents int64  `json:"cumulative_cents"`
 	// Inside: sta dentro la linea del plafond (senza plafond, tutte le richieste in graduatoria).
 	Inside bool `json:"inside"`
+	// Ranked: è in gara. Una richiesta pagata da altri (PaidBy) o fuori dalla graduatoria non lo è.
 	Ranked bool `json:"ranked"`
+	// NotNow: si propone di non darle niente adesso.
+	NotNow bool `json:"not_now"`
 }
 
 // SubTotal è il totale di un sottogruppo dentro un gruppo.
@@ -127,12 +153,14 @@ type Census struct {
 	EnvelopeCents *int64    `json:"envelope_cents"`
 	// TotalCents: il totale delle richieste in graduatoria; InsideCents quello sotto la linea.
 	TotalCents  int64 `json:"total_cents"`
+	AskedCents  int64 `json:"asked_cents"` // quanto chiedono tutte, prima delle proposte
 	InsideCents int64 `json:"inside_cents"`
 	OverCents   int64 `json:"over_cents"`
 	// RemainingCents: quanto resta del plafond (può essere negativo se il solo obbligo lo supera); nil senza plafond.
 	RemainingCents  *int64       `json:"remaining_cents"`
 	InsideCount     int          `json:"inside_count"`
 	OverCount       int          `json:"over_count"`
+	NotNowCount     int          `json:"not_now_count"`
 	WithoutEstimate int          `json:"without_estimate"`
 	Unranked        int          `json:"unranked"`
 	Items           []CensusItem `json:"items"`
@@ -198,15 +226,20 @@ func fillCensusItems(out *Census, x *Campaign, reqs []campRequest, pos map[strin
 	for _, r := range reqs {
 		it := CensusItem{Position: pos[r.ID], ID: r.ID, Key: r.Key, Title: r.Title, State: r.State, Group: r.Group, GroupLabel: label(r.Group),
 			Subgroup: r.Subgroup, SubgroupLabel: label(r.Subgroup), Mandatory: r.Mandatory, Score: r.Score,
-			AmountCents: r.AmountCents, AmountSource: r.AmountSource, Ranked: pos[r.ID] > 0}
+			AmountCents: r.AmountCents, AmountSource: r.AmountSource, AskedCents: r.AskedCents, LaterAsked: r.LaterAsked, LaterCents: r.LaterCents, Note: r.Proposal,
+			Decided: r.Decided, PaidBy: r.PaidBy, Ranked: pos[r.ID] > 0 && r.PaidBy == ""}
 		if it.Ranked {
 			cum += r.AmountCents
+			it.NotNow = r.AmountCents == 0 && r.AskedCents > 0
+			out.AskedCents += r.AskedCents
 			if x.EnvelopeCents != nil && !over && cum > *x.EnvelopeCents {
 				over = true
 			}
-			it.CumulativeCents, it.Inside = cum, !over
+			it.CumulativeCents, it.Inside = cum, !over && !it.NotNow
 			out.TotalCents += r.AmountCents
-			if it.Inside {
+			if it.NotNow {
+				out.NotNowCount++
+			} else if it.Inside {
 				out.InsideCents += r.AmountCents
 				out.InsideCount++
 			} else {
@@ -215,7 +248,7 @@ func fillCensusItems(out *Census, x *Campaign, reqs []campRequest, pos map[strin
 			if r.AmountSource == SourceNone {
 				out.WithoutEstimate++
 			}
-		} else {
+		} else if r.PaidBy == "" {
 			out.Unranked++
 		}
 		out.Items = append(out.Items, it)
@@ -223,7 +256,7 @@ func fillCensusItems(out *Census, x *Campaign, reqs []campRequest, pos map[strin
 }
 
 func (c *Campaigns) census(ctx context.Context, tx pgx.Tx, actor engine.Actor, x *Campaign, today string) (*Census, error) {
-	reqs, err := c.requestsOf(ctx, tx, x)
+	reqs, err := requestsOf(ctx, tx, x)
 	if err != nil {
 		return nil, err
 	}

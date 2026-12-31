@@ -17,11 +17,12 @@ import (
 // una bozza che vede solo la finanza; «Assegna alle aree» lo apre e avvisa chi guida ogni area. Chi guida un'area divide
 // allo stesso modo tra le unità che ha sotto.
 
-// AreaAmount è l'importo di un'area: il nodo se c'è già (AllocationID), altrimenti l'unità. Nature è «capex», «opex» o vuoto;
+// AreaAmount è l'importo di un'area o di un fondo: il nodo se c'è già (AllocationID), altrimenti l'unità o il fondo. Nature è «capex», «opex» o vuoto;
 // se manca resta com'è.
 type AreaAmount struct {
 	AllocationID string  `json:"allocation_id"`
 	OrgUnitID    string  `json:"org_unit_id"`
+	FundID       string  `json:"fund_id"`
 	Nature       *string `json:"nature"`
 	AmountCents  int64   `json:"amount_cents"`
 }
@@ -50,7 +51,7 @@ type areasEdit struct {
 	period  *Period
 	scope   *actorScope
 	nodes   map[string]*Node
-	byUnit  map[string]*Node
+	byUnit  map[string]*Node // per unità o per fondo
 	root    *Node
 	batch   string
 	free    map[string]int64 // variazione di ciò che il nodo ha da dividere o da spendere
@@ -144,8 +145,8 @@ func (s *Service) startAreas(ctx context.Context, tx pgx.Tx, a engine.Actor, in 
 		if n.Kind == "root" {
 			e.root = n
 		}
-		if n.OrgUnitID != nil && !n.Archived && e.byUnit[*n.OrgUnitID] == nil {
-			e.byUnit[*n.OrgUnitID] = n
+		if target := sqlval.Deref(n.OrgUnitID) + sqlval.Deref(n.FundID); target != "" && !n.Archived && e.byUnit[target] == nil {
+			e.byUnit[target] = n
 		}
 	}
 	return e, nil
@@ -200,7 +201,7 @@ func (e *areasEdit) setArea(ctx context.Context, tx pgx.Tx, parents map[string]s
 		return engine.NotFound("allocation_id", "", "area inesistente in questo periodo")
 	}
 	if n == nil {
-		n = e.byUnit[x.OrgUnitID]
+		n = e.byUnit[x.OrgUnitID+x.FundID]
 	}
 	if n == nil {
 		if x.AmountCents == 0 {
@@ -239,7 +240,7 @@ func (e *areasEdit) setArea(ctx context.Context, tx pgx.Tx, parents map[string]s
 
 // mayChange: l'importo di un'area lo cambia la finanza o chi guida l'unità che sta sopra.
 func (e *areasEdit) mayChange(n *Node) error {
-	if n.Kind != "unit" {
+	if n.Kind != "unit" && n.Kind != "fund" {
 		return engine.InvalidCode("validation.finance.item_not_allocatable", "allocation_id", "il budget di una richiesta o di un progetto non si divide ancora")
 	}
 	if e.scope.finance || (n.ParentID != nil && e.nodes[*n.ParentID] != nil && e.scope.canAllocateUnder(e.nodes[*n.ParentID])) {
@@ -259,8 +260,11 @@ func (e *areasEdit) addArea(ctx context.Context, tx pgx.Tx, parents map[string]s
 	if parent == nil || !e.scope.canAllocateUnder(parent) {
 		return nil, engine.ErrForbidden
 	}
-	unit := x.OrgUnitID
-	id, err := e.s.insertNode(ctx, tx, e.a, parent, NodeInput{PeriodID: e.period.ID, ParentID: parent.ID, OrgUnitID: &unit, Nature: x.Nature})
+	unit, fund, kind := presentOrNil(&x.OrgUnitID), presentOrNil(&x.FundID), "unit"
+	if fund != nil {
+		kind = "fund"
+	}
+	id, err := e.s.insertNode(ctx, tx, e.a, parent, NodeInput{PeriodID: e.period.ID, ParentID: parent.ID, OrgUnitID: unit, FundID: fund, Nature: x.Nature})
 	if err != nil {
 		return nil, err
 	}
@@ -269,9 +273,9 @@ func (e *areasEdit) addArea(ctx context.Context, tx pgx.Tx, parents map[string]s
 	if err != nil {
 		return nil, err
 	}
-	n := &Node{ID: id, PeriodID: e.period.ID, ParentID: &parent.ID, Kind: "unit", OrgUnitID: &unit, Nature: presentOrNil(x.Nature)}
+	n := &Node{ID: id, PeriodID: e.period.ID, ParentID: &parent.ID, Kind: kind, OrgUnitID: unit, FundID: fund, Nature: presentOrNil(x.Nature)}
 	n.AllocatedCents = cur
-	e.nodes[id], e.byUnit[unit] = n, n
+	e.nodes[id], e.byUnit[x.OrgUnitID+x.FundID] = n, n
 	return n, nil
 }
 

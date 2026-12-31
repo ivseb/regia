@@ -10,12 +10,14 @@ import (
 )
 
 const approved = `-- name: Approved :one
-select coalesce(sum(budget_line_effective(l.id, l.amount_cents))::bigint,null) as approved from budgets b
+select coalesce((sum(budget_line_effective(l.id, l.amount_cents)) + coalesce((select sum(o.amount_cents) from open_budget_promises o where o.element_id = $1
+    or o.element_id in (select request_id from project_requests where project_id = $1 and carries_request_scope)), 0))::bigint,null) as approved from budgets b
 join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
 where b.status = 'approved' and b.kind <> 'forecast'
   and (b.element_id = $1 or b.element_id in (select request_id from project_requests where project_id = $1 and carries_request_scope))
 `
 
+// Comprende ciò che è promesso per gli anni dopo: il lavoro è approvato per intero, anche se quei soldi arrivano più avanti.
 func (q *Queries) Approved(ctx context.Context, elementID string) (*int64, error) {
 	row := q.db.QueryRow(ctx, approved, elementID)
 	var approved *int64

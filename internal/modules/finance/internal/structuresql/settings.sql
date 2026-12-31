@@ -31,10 +31,12 @@ from fiscal_years f where f.id = $1;
 insert into portfolio_settings (tenant_id, budget_cents, updated_by, updated_at) values (app_tenant(), sqlc.narg(budget_cents), sqlc.narg(updated_by), now())
 on conflict (tenant_id) do update set budget_cents = excluded.budget_cents, updated_by = excluded.updated_by, updated_at = now();
 
+-- Il budget approvato comprende i soldi promessi per gli anni dopo.
 -- name: BudgetFacts :one
 select
 	coalesce((select sum(budget_line_effective(l.id, l.amount_cents)) from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
-	          where b.element_id = $1 and b.status = 'approved' and b.kind <> 'forecast'), 0)::bigint as budget,
+	          where b.element_id = $1 and b.status = 'approved' and b.kind <> 'forecast'), 0)::bigint
+	+ coalesce((select sum(p.amount_cents) from open_budget_promises p where p.element_id = $1), 0)::bigint as budget,
 	coalesce((select sum(r.amount_base_cents) from cost_rollups r where r.element_id in (select id from finance_family($1)) and r.kind = 'actual'), 0)::bigint as actual;
 
 -- name: ConvertAmount :one

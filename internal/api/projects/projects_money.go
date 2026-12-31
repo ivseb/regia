@@ -1,0 +1,89 @@
+package projects
+
+import (
+	"net/http"
+
+	pgx "github.com/jackc/pgx/v5"
+
+	"regia/internal/api/shared"
+	"regia/internal/engine"
+	"regia/internal/modules/finance/funds"
+	"regia/internal/platform/auth"
+)
+
+// I soldi di un progetto anno per anno e le rate con cui arrivano (modules/finance/funds). Li vede chi vede il budget del
+// progetto e chi segue il fondo che lo paga.
+func (s *Server) projectMoneyRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/v1/projects/{ref}/money", shared.InTenant(s.projectMoney))
+	mux.HandleFunc("PUT /api/v1/projects/{ref}/money/{year}", shared.InTenant(s.saveInstallments))
+	mux.HandleFunc("POST /api/v1/projects/{ref}/money/{year}/release", shared.InTenant(s.releaseInstallment))
+}
+
+// installmentsInput sono i nuovi importi delle rate di un anno.
+type installmentsInput struct {
+	Installments []funds.InstallmentInput `json:"installments"`
+}
+
+// releaseInput dice quale rata si sblocca.
+type releaseInput struct {
+	Position int `json:"position"`
+}
+
+// moneyOf trova il progetto e controlla che chi guarda ne possa vedere i soldi.
+func (s *Server) moneyOf(r *http.Request, tx pgx.Tx, p *auth.Principal) (*funds.Service, funds.Project, error) {
+	actor, service := shared.ActorOf(r, p), funds.New(s.Finance)
+	el, err := s.Projects.Project(r.Context(), tx, actor, r.PathValue("ref"))
+	if err != nil {
+		return nil, funds.Project{}, err
+	}
+	out := funds.Project{ID: el.ID, Title: el.Title, Open: el.StateCategory != "done" && el.StateCategory != "cancelled"}
+	seen, err := s.Projects.GetTranches(r.Context(), tx, actor, el.ID)
+	if err != nil || seen.CanSee {
+		return service, out, err
+	}
+	if ok, err := service.Follows(r.Context(), tx, actor, el.ID); err != nil || ok {
+		return service, out, err
+	}
+	return nil, out, engine.ErrForbidden
+}
+
+// projectMoney restituisce chi paga il progetto, i soldi assegnati, promessi, sbloccati e spesi per ogni anno e le rate.
+func (s *Server) projectMoney(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*funds.ProjectMoney, error) {
+		service, proj, err := s.moneyOf(r, tx, p)
+		if err != nil {
+			return nil, err
+		}
+		return service.Money(r.Context(), tx, shared.ActorOf(r, p), proj.ID, proj.Open)
+	})
+}
+
+// saveInstallments cambia gli importi delle rate non ancora sbloccate di un anno. Solo chi governa il budget o segue il fondo.
+func (s *Server) saveInstallments(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in installmentsInput
+	if !shared.DecodeJSON(w, r, &in) {
+		return
+	}
+	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*funds.ProjectMoney, error) {
+		service, proj, err := s.moneyOf(r, tx, p)
+		if err != nil {
+			return nil, err
+		}
+		return service.SaveInstallments(r.Context(), tx, shared.ActorOf(r, p), proj, r.PathValue("year"), in.Installments)
+	})
+}
+
+// releaseInstallment sblocca la prossima rata di un anno: da qui il progetto può usare quei soldi.
+func (s *Server) releaseInstallment(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in releaseInput
+	if !shared.DecodeJSON(w, r, &in) {
+		return
+	}
+	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*funds.ProjectMoney, error) {
+		service, proj, err := s.moneyOf(r, tx, p)
+		if err != nil {
+			return nil, err
+		}
+		return service.Release(r.Context(), tx, shared.ActorOf(r, p), proj, r.PathValue("year"), in.Position)
+	})
+}

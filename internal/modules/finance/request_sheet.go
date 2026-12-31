@@ -37,8 +37,13 @@ type RequestSheet struct {
 	// NoArea: perché non c'è un'area proposta: no_unit (la richiesta non dice da quale reparto parte) o no_node (né il
 	// reparto né chi gli sta sopra ha un budget nell'esercizio).
 	NoArea string `json:"no_area"`
-	// Waiting: la campagna che tiene ferma l'approvazione; il budget si scrive e resta in bozza.
+	// Waiting: la campagna che tiene ferma l'approvazione; il budget si scrive e resta in bozza. Se la gara è per un fondo
+	// vale solo quando paga quel fondo.
 	Waiting *Waiting `json:"waiting"`
+	// EstimateCents: quanto costa secondo la stima, finché il budget non è scritto; serve a proporre chi paga.
+	EstimateCents int64 `json:"estimate_cents"`
+	// LaterYears: i nomi degli esercizi dopo quello del budget, dal primo.
+	LaterYears []string `json:"later_years"`
 }
 
 // SheetYear è un esercizio tra cui scegliere; PeriodID è il suo primo periodo ancora aperto, vuoto se non ne ha.
@@ -55,10 +60,14 @@ type SheetChoice struct {
 
 // SheetArea è un'area da cui possono venire i soldi, con ciò che ne resta per questa richiesta.
 type SheetArea struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	PeriodID string `json:"period_id"`
-	Period   string `json:"period"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Kind: unit | fund | element; un fondo si propone per ciò che costa più di ProposeOverCents.
+	Kind             string `json:"kind"`
+	FundID           string `json:"fund_id"`
+	ProposeOverCents *int64 `json:"propose_over_cents"`
+	PeriodID         string `json:"period_id"`
+	Period           string `json:"period"`
 	// StartDate ed EndDate: i mesi del periodo; una voce di un altro mese non pesa su quest'area.
 	StartDate      string `json:"start_date"`
 	EndDate        string `json:"end_date"`
@@ -69,6 +78,8 @@ type SheetArea struct {
 	// TakenCents: quanto hanno già preso gli altri lavori (approvato, o di più se hanno speso di più); Taken dice quali.
 	TakenCents int64       `json:"taken_cents"`
 	Taken      []SheetWork `json:"taken"`
+	// PromisedCents: già promesso per quest'anno a lavori degli anni prima.
+	PromisedCents int64 `json:"promised_cents"`
 	// PendingCents: chiesto da altre richieste e non ancora deciso.
 	PendingCents int64 `json:"pending_cents"`
 	// AskedCents: altri soldi già chiesti per l'area, in attesa di risposta; AskWho è chi risponde (vuoto = la finanza).
@@ -104,10 +115,11 @@ type SheetInput struct {
 
 // SheetLine è una voce del budget. ID indica una voce che c'era già: mese, centro di costo e fonte restano i suoi.
 type SheetLine struct {
-	ID          string `json:"id"`
-	CategoryID  string `json:"cost_category_id"`
-	AmountCents int64  `json:"amount_cents"`
-	Note        string `json:"note"`
+	ID          string        `json:"id"`
+	CategoryID  string        `json:"cost_category_id"`
+	AmountCents int64         `json:"amount_cents"`
+	Note        string        `json:"note"`
+	Later       []LaterAmount `json:"later"`
 }
 
 // canWriteBudget: chi segue la finanza scrive ogni budget; quello di una richiesta lo scrive anche chi la fa, cioè chi l'ha
@@ -164,7 +176,7 @@ func (s *Service) requestSheet(ctx context.Context, tx pgx.Tx, a engine.Actor, e
 	if err != nil {
 		return nil, err
 	}
-	out := &RequestSheet{Currency: base, Years: []SheetYear{}, Categories: []SheetChoice{}, Areas: []SheetArea{}}
+	out := &RequestSheet{Currency: base, Years: []SheetYear{}, Categories: []SheetChoice{}, Areas: []SheetArea{}, LaterYears: []string{}}
 	if fyID == "" {
 		if fyID, err = allocsql.New(tx).RequestBudgetYear(ctx, el.ID); err != nil {
 			return nil, err
@@ -180,6 +192,12 @@ func (s *Service) requestSheet(ctx context.Context, tx pgx.Tx, a engine.Actor, e
 		return out, nil
 	}
 	if err := s.sheetBudget(ctx, tx, a, el, out); err != nil {
+		return nil, err
+	}
+	if out.EstimateCents, err = costOrEstimate(ctx, allocsql.New(tx), el.ID, 0); err != nil {
+		return nil, err
+	}
+	if out.LaterYears, err = allocsql.New(tx).LaterYearNames(ctx, out.FiscalYearID); err != nil {
 		return nil, err
 	}
 	if out.Budget == nil || out.Budget.Status == "draft" {
@@ -280,8 +298,12 @@ func (s *Service) sheetAreas(ctx context.Context, tx pgx.Tx, a engine.Actor, el 
 	if err != nil {
 		return err
 	}
+	cost := out.EstimateCents
+	if out.Budget != nil && out.Budget.TotalCents+out.Budget.LaterCents > 0 {
+		cost = out.Budget.TotalCents + out.Budget.LaterCents
+	}
 	periods := map[string]map[string]*Node{}
-	for _, o := range allocationOptionItems(rows) {
+	for _, o := range allocationOptionItems(rows, cost) {
 		nodes := periods[o.PeriodID]
 		if nodes == nil {
 			if nodes, err = s.periodNodes(ctx, tx, o.PeriodID); err != nil {
@@ -289,13 +311,13 @@ func (s *Service) sheetAreas(ctx context.Context, tx pgx.Tx, a engine.Actor, el 
 			}
 			periods[o.PeriodID] = nodes
 		}
-		area := SheetArea{ID: o.ID, Name: o.Label, PeriodID: o.PeriodID, Period: o.Period, StartDate: o.StartDate, EndDate: o.EndDate, Proposed: o.Proposed,
+		area := SheetArea{ID: o.ID, Name: o.Label, Kind: o.Kind, FundID: o.FundID, ProposeOverCents: o.ProposeOver, PeriodID: o.PeriodID, Period: o.Period, StartDate: o.StartDate, EndDate: o.EndDate, Proposed: o.Proposed,
 			AllocatedCents: o.Allocated, DividedCents: o.Distributed, PendingCents: o.Pending}
 		if area.Name == "" {
 			area.Name = el.Title // soldi messi da parte proprio per questa richiesta, non di un reparto
 		}
 		n := nodes[o.ID]
-		area.TakenCents = o.Others + n.overspent(work, el.ID)
+		area.TakenCents, area.PromisedCents = o.Others+n.overspent(work, el.ID), n.ownPromised
 		if area.Taken, err = s.sheetWorks(ctx, q, n, out.FiscalYearID, out.Currency, work, el.ID); err != nil {
 			return err
 		}
@@ -345,7 +367,7 @@ func (s *Service) sheetAsk(ctx context.Context, tx pgx.Tx, a engine.Actor, nodes
 	if area.AskedCents, err = q.PendingAllocationInflow(ctx, n.ID); err != nil {
 		return err
 	}
-	if n.ParentID == nil || nodes[*n.ParentID] == nil {
+	if n.Kind == "fund" || n.ParentID == nil || nodes[*n.ParentID] == nil {
 		return nil
 	}
 	mgr, err := s.approverOf(ctx, tx, []*Node{nodes[*n.ParentID]})
@@ -463,7 +485,7 @@ func sheetLines(b *Budget, in []SheetLine) []LineInput {
 	for i, l := range in {
 		note := strings.TrimSpace(l.Note)
 		old := known[l.ID]
-		out[i] = LineInput{CategoryID: l.CategoryID, AmountCents: l.AmountCents, Note: &note, OrgUnitID: old.OrgUnitID, FundingSourceID: old.FundingSourceID, Period: old.Period}
+		out[i] = LineInput{CategoryID: l.CategoryID, AmountCents: l.AmountCents, Note: &note, OrgUnitID: old.OrgUnitID, FundingSourceID: old.FundingSourceID, Period: old.Period, Later: l.Later}
 	}
 	return out
 }
@@ -487,7 +509,7 @@ func (s *Service) askMissing(ctx context.Context, tx pgx.Tx, a engine.Actor, el 
 		return err
 	}
 	i := slices.IndexFunc(sheet.Areas, func(x SheetArea) bool { return x.ID == sheet.AreaID })
-	if i < 0 || sheet.Budget == nil {
+	if i < 0 || sheet.Budget == nil || sheet.Areas[i].Kind == "fund" { // i soldi di un fondo si vincono, non si chiedono
 		return engine.InvalidCode("validation.finance.ask_no_area", "allocation_id", "scegli prima l'area da cui vengono i soldi")
 	}
 	missing := sheet.Areas[i].missing(sheet.Budget.Lines) - sheet.Areas[i].AskedCents
@@ -513,5 +535,5 @@ func (r *SheetArea) missing(lines []Line) int64 {
 			mine += l.AmountCents
 		}
 	}
-	return mine - (r.AllocatedCents - r.DividedCents - r.TakenCents)
+	return mine - (r.AllocatedCents - r.DividedCents - r.TakenCents - r.PromisedCents)
 }

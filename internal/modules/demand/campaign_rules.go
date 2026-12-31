@@ -10,6 +10,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/demand/internal/campaignsql"
 	"regia/internal/platform/i18n"
+	"regia/internal/platform/sqlval"
 )
 
 // Le due regole facoltative di una campagna: le richieste si inviano solo durante la raccolta, e i budget vanno in
@@ -33,12 +34,15 @@ type Rules struct {
 	HoldSubmissions bool `json:"hold_submissions"`
 	// HoldBudgets: i budget dell'anno vanno in approvazione solo dopo la chiusura.
 	HoldBudgets bool `json:"hold_budgets"`
+	// FundID: le richieste competono per i soldi di questo fondo; vuoto = per tutto il budget dell'anno.
+	FundID string `json:"fund_id"`
 }
 
 // RulesInput: le regole da cambiare; quelle assenti restano come sono.
 type RulesInput struct {
-	HoldSubmissions *bool `json:"hold_submissions"`
-	HoldBudgets     *bool `json:"hold_budgets"`
+	HoldSubmissions *bool   `json:"hold_submissions"`
+	HoldBudgets     *bool   `json:"hold_budgets"`
+	FundID          *string `json:"fund_id"`
 }
 
 // saveRules applica le regole indicate e dice se qualcosa è cambiato. phases sono le fasi come restano dopo la modifica:
@@ -51,13 +55,22 @@ func saveRules(ctx context.Context, tx pgx.Tx, x *Campaign, in RulesInput, phase
 	if in.HoldBudgets != nil {
 		next.HoldBudgets = *in.HoldBudgets
 	}
+	if in.FundID != nil && *in.FundID != next.FundID {
+		if next.FundID = *in.FundID; next.FundID != "" {
+			if ok, err := campaignsql.New(tx).FundExists(ctx, next.FundID); err != nil {
+				return nil, err
+			} else if !ok {
+				return nil, engine.InvalidCode("validation.not_found", "fund_id", "il fondo non esiste")
+			}
+		}
+	}
 	if next.HoldSubmissions && !collectDated(phases) {
 		return nil, engine.InvalidCode("validation.campagna.collect_dates", "hold_submissions", "per limitare gli invii servono le date della raccolta")
 	}
 	if next == x.Rules {
 		return nil, nil
 	}
-	return &next, campaignsql.New(tx).SetRules(ctx, campaignsql.SetRulesParams{ID: x.ID, HoldSubmissions: next.HoldSubmissions, HoldBudgets: next.HoldBudgets})
+	return &next, campaignsql.New(tx).SetRules(ctx, campaignsql.SetRulesParams{ID: x.ID, HoldSubmissions: next.HoldSubmissions, HoldBudgets: next.HoldBudgets, FundID: sqlval.OptionalString(next.FundID)})
 }
 
 func collectDated(phases []Phase) bool {
@@ -130,12 +143,31 @@ func (s *Service) collectionNotice(ctx context.Context, tx pgx.Tx, el *engine.El
 	return []engine.TransitionWarning{w}, nil
 }
 
-// HoldingBudget è la campagna che tiene ferma l'approvazione del budget di una richiesta per quell'esercizio; ok è falso
-// se nessuna lo fa.
-func HoldingBudget(ctx context.Context, tx pgx.Tx, elementID, fiscalYearID string) (id, title string, ok bool, err error) {
-	c, err := campaignsql.New(tx).CampaignHoldingBudget(ctx, campaignsql.CampaignHoldingBudgetParams{FiscalYearID: fiscalYearID, ElementID: elementID})
+// Holding è la campagna che tiene ferma l'approvazione dei budget di un esercizio.
+type Holding struct {
+	ID, Title string
+	// FundID: aspettano solo i budget pagati da questo fondo; vuoto = tutti.
+	FundID string
+	// OthersCents: quanto chiedono le altre richieste in gara.
+	OthersCents int64
+}
+
+// HoldingBudget è la campagna che tiene ferma l'approvazione del budget di una richiesta per quell'esercizio; nil se nessuna
+// lo fa.
+func HoldingBudget(ctx context.Context, tx pgx.Tx, elementID, fiscalYearID string) (*Holding, error) {
+	row, err := campaignsql.New(tx).CampaignHoldingBudget(ctx, campaignsql.CampaignHoldingBudgetParams{FiscalYearID: fiscalYearID, ElementID: elementID})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", "", false, nil
+		return nil, nil
 	}
-	return c.ID, c.Title, err == nil, err
+	if err != nil {
+		return nil, err
+	}
+	out := &Holding{ID: row.ID, Title: row.Title, FundID: sqlval.Deref(row.FundID)}
+	reqs, err := requestsOf(ctx, tx, &Campaign{ID: row.ID, FiscalYearID: fiscalYearID, Rules: Rules{FundID: out.FundID}})
+	for _, r := range reqs {
+		if r.ID != elementID && r.PaidBy == "" {
+			out.OthersCents += r.AskedCents
+		}
+	}
+	return out, err
 }

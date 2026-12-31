@@ -9,6 +9,34 @@ import (
 	"context"
 )
 
+const laterYearNames = `-- name: LaterYearNames :many
+select coalesce(n.name, to_char(f.start_date + make_interval(years => o.n), 'YYYY'))::text as name
+from fiscal_years f cross join generate_series(1, 5) as o(n)
+left join fiscal_years n on n.tenant_id = f.tenant_id and (f.start_date + make_interval(years => o.n))::date between n.start_date and n.end_date
+where f.id::text = $1::text order by o.n
+`
+
+// I nomi degli esercizi dopo quello indicato: quelli che ci sono, o l'anno in cui cominceranno.
+func (q *Queries) LaterYearNames(ctx context.Context, fiscalYearID string) ([]string, error) {
+	rows, err := q.db.Query(ctx, laterYearNames, fiscalYearID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const memberName = `-- name: MemberName :one
 select display_name from members where id = $1::uuid
 `

@@ -78,15 +78,16 @@ select archived from org_units where id::text = $1;
 select (sqlc.arg(unit)::uuid in (select org_subtree(sqlc.arg(parent_unit)::uuid)) and sqlc.arg(parent_unit)::uuid <> sqlc.arg(unit)::uuid)::boolean as below;
 
 -- name: AddAllocation :exec
-insert into budget_allocations (tenant_id, id, period_id, parent_id, kind, org_unit_id, element_id, nature, funding_source_id, cost_category_id, note, created_by)
-values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11);
+insert into budget_allocations (tenant_id, id, period_id, parent_id, kind, org_unit_id, element_id, nature, funding_source_id, cost_category_id, note, created_by, fund_id, name)
+select app_tenant(), sqlc.arg(id), sqlc.arg(period_id), sqlc.arg(parent_id), sqlc.arg(kind), sqlc.narg(org_unit_id), sqlc.narg(element_id), sqlc.narg(nature), sqlc.narg(funding_source_id),
+  sqlc.narg(cost_category_id), sqlc.arg(note), sqlc.narg(created_by), sqlc.narg(fund_id), coalesce((select f.name from budget_funds f where f.id = sqlc.narg(fund_id)::uuid), '');
 
 -- Il nodo tolto dall'albero per lo stesso destinatario, natura e fonte: chi lo riaggiunge ritrova la sua storia.
 -- name: ArchivedAllocation :one
 select id from budget_allocations
 where period_id = sqlc.arg(period_id) and parent_id = sqlc.arg(parent_id) and archived
   and org_unit_id is not distinct from sqlc.narg(org_unit_id) and element_id is not distinct from sqlc.narg(element_id)
-  and nature is not distinct from sqlc.narg(nature) and funding_source_id is not distinct from sqlc.narg(funding_source_id);
+  and fund_id is not distinct from sqlc.narg(fund_id) and nature is not distinct from sqlc.narg(nature) and funding_source_id is not distinct from sqlc.narg(funding_source_id);
 
 -- name: RestoreAllocation :exec
 update budget_allocations set archived = false, note = sqlc.arg(note), cost_category_id = sqlc.narg(cost_category_id) where id = sqlc.arg(id);

@@ -1,5 +1,9 @@
+-- I periodi di sblocco decisi dalla finanza valgono come il budget a tranche acceso: i soldi arrivano a rate.
 -- name: TrancheSetting :one
-select budget_tranches from project_settings;
+select case when exists (select 1 from budget_release_dates) then true else (select budget_tranches from project_settings) end as budget_tranches;
+
+-- name: ReleaseCalendar :one
+select exists (select 1 from budget_release_dates)::boolean;
 
 -- name: SetTrancheSetting :exec
 insert into project_settings (tenant_id, budget_tranches, updated_by) values (app_tenant(), $1, $2)

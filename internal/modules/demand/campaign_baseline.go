@@ -44,7 +44,10 @@ type BaselineRow struct {
 	Subgroup      *string  `json:"subgroup_value"`
 	SubgroupLabel string   `json:"subgroup_label"`
 	Score         *float64 `json:"score"`
+	AskedCents    int64    `json:"asked_cents"`
 	AmountCents   int64    `json:"amount_cents"`
+	LaterCents    int64    `json:"later_cents"`
+	Note          string   `json:"note"`
 	AmountSource  string   `json:"amount_source"`
 	Inside        bool     `json:"inside"`
 	State         string   `json:"state"`
@@ -93,6 +96,9 @@ func (c *Campaigns) Close(ctx context.Context, tx pgx.Tx, actor engine.Actor, id
 	}
 	b, err := c.writeBaseline(ctx, tx, actor, x, cen, in.Note)
 	if err != nil {
+		return nil, err
+	}
+	if err := c.settleRace(ctx, tx, actor, x, cen); err != nil {
 		return nil, err
 	}
 	res := &CloseResult{Baseline: b, Moved: []string{}, Skipped: []string{}}
@@ -187,7 +193,7 @@ func (c *Campaigns) writeBaseline(ctx context.Context, tx pgx.Tx, actor engine.A
 		if err := q.AddBaselineItem(ctx, campaignsql.AddBaselineItemParams{
 			BaselineID: id, ElementID: it.ID, Rank: int32(it.Position), Ref: it.Key, Title: it.Title,
 			GroupValue: it.Group, SubgroupValue: it.Subgroup, Score: it.Score, AmountCents: it.AmountCents,
-			AmountSource: it.AmountSource, Inside: it.Inside, State: it.State,
+			AmountSource: it.AmountSource, Inside: it.Inside, State: it.State, AskedCents: &it.AskedCents, LaterCents: it.LaterCents, Note: it.Note,
 		}); err != nil {
 			return nil, err
 		}
@@ -253,7 +259,7 @@ func (c *Campaigns) baseline(ctx context.Context, tx pgx.Tx, id string, rows boo
 		b.Rows[i] = BaselineRow{
 			ElementID: r.ElementID, Restricted: r.Restricted, Rank: int(r.Rank), Key: r.Ref, Title: r.Title,
 			Group: r.GroupValue, Subgroup: r.SubgroupValue, Score: r.Score, AmountCents: r.AmountCents,
-			AmountSource: r.AmountSource, Inside: r.Inside, State: r.State, GroupLabel: r.GroupLabel, SubgroupLabel: r.SubgroupLabel,
+			AmountSource: r.AmountSource, Inside: r.Inside, State: r.State, AskedCents: r.AskedCents, LaterCents: r.LaterCents, Note: r.Note, GroupLabel: r.GroupLabel, SubgroupLabel: r.SubgroupLabel,
 		}
 	}
 	return &b, nil

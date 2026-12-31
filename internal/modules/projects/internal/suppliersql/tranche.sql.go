@@ -44,6 +44,17 @@ func (q *Queries) LockTranches(ctx context.Context, hashtextextended string) err
 	return err
 }
 
+const releaseCalendar = `-- name: ReleaseCalendar :one
+select exists (select 1 from budget_release_dates)::boolean
+`
+
+func (q *Queries) ReleaseCalendar(ctx context.Context) (bool, error) {
+	row := q.db.QueryRow(ctx, releaseCalendar)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const setTrancheSetting = `-- name: SetTrancheSetting :exec
 insert into project_settings (tenant_id, budget_tranches, updated_by) values (app_tenant(), $1, $2)
 on conflict (tenant_id) do update set budget_tranches = excluded.budget_tranches, updated_by = excluded.updated_by, updated_at = now()
@@ -60,9 +71,10 @@ func (q *Queries) SetTrancheSetting(ctx context.Context, arg SetTrancheSettingPa
 }
 
 const trancheSetting = `-- name: TrancheSetting :one
-select budget_tranches from project_settings
+select case when exists (select 1 from budget_release_dates) then true else (select budget_tranches from project_settings) end as budget_tranches
 `
 
+// I periodi di sblocco decisi dalla finanza valgono come il budget a tranche acceso: i soldi arrivano a rate.
 func (q *Queries) TrancheSetting(ctx context.Context) (*bool, error) {
 	row := q.db.QueryRow(ctx, trancheSetting)
 	var budget_tranches *bool

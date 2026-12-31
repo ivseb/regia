@@ -46,7 +46,7 @@ func (c *Campaigns) Detail(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	if err != nil {
 		return nil, err
 	}
-	reqs, err := c.requestsOf(ctx, tx, x)
+	reqs, err := requestsOf(ctx, tx, x)
 	if err != nil {
 		return nil, err
 	}
@@ -193,7 +193,7 @@ func (c *Campaigns) GroupChoices(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if len(out) > 0 {
 		return out, nil
 	}
-	reqs, err := c.requestsOf(ctx, tx, x)
+	reqs, err := requestsOf(ctx, tx, x)
 	if err != nil {
 		return nil, err
 	}

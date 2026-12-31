@@ -166,14 +166,15 @@ func (q *Queries) ElementNodeSpent(ctx context.Context, arg ElementNodeSpentPara
 }
 
 const loadNodes = `-- name: LoadNodes :many
-select a.id, a.period_id, a.parent_id, a.kind, a.org_unit_id, a.element_id,
+select a.id, a.period_id, a.parent_id, a.kind, a.org_unit_id, a.element_id, a.fund_id,
        coalesce(u.name, case when (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id) or conf_shared_ok(e.shared_read, conf_viewer())) then nullif(coalesce(e.ref, '') || ' ' || coalesce(e.title, ''), ' ') else $1::text end, a.name, '')::text as label, (not coalesce((e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id) or conf_shared_ok(e.shared_read, conf_viewer())), false))::boolean as restricted,
        u.code as unit_code, mg.display_name as manager_name, a.nature, a.funding_source_id, a.cost_category_id, a.end_policy,
        case when (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id) or conf_shared_ok(e.shared_read, conf_viewer())) then a.note else '' end::text as note, a.archived,
        coalesce((select sum(m.amount_cents) from budget_movements m where m.allocation_id = a.id), 0)::bigint as allocated_cents
 from budget_allocations a
 left join org_units u on u.tenant_id = a.tenant_id and u.id = a.org_unit_id
-left join members mg on mg.tenant_id = u.tenant_id and mg.id = u.manager_id
+left join budget_funds bf on bf.tenant_id = a.tenant_id and bf.id = a.fund_id
+left join members mg on mg.tenant_id = a.tenant_id and mg.id = coalesce(u.manager_id, bf.owner_id)
 left join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id
 left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 where a.period_id::text = $2::text
@@ -191,6 +192,7 @@ type LoadNodesRow struct {
 	Kind            string
 	OrgUnitID       *string
 	ElementID       *string
+	FundID          *string
 	Label           string
 	Restricted      bool
 	UnitCode        *string
@@ -220,6 +222,7 @@ func (q *Queries) LoadNodes(ctx context.Context, arg LoadNodesParams) ([]LoadNod
 			&i.Kind,
 			&i.OrgUnitID,
 			&i.ElementID,
+			&i.FundID,
 			&i.Label,
 			&i.Restricted,
 			&i.UnitCode,
@@ -422,6 +425,47 @@ func (q *Queries) NodePendingBudgets(ctx context.Context, arg NodePendingBudgets
 			&i.PendingCents,
 			&i.ReplacedCents,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const nodePromises = `-- name: NodePromises :many
+select n.id as allocation_id, sum(p.amount_cents)::bigint as amount_cents
+from open_budget_promises p
+join lateral (select a.id from budget_allocations a where a.period_id = $1 and not a.archived
+    and (a.fund_id = p.fund_id or a.org_unit_id = p.org_unit_id) order by a.nature nulls first, a.id limit 1) n on true
+where p.starts_on between $2::date and $3::date
+group by n.id
+`
+
+type NodePromisesParams struct {
+	PeriodID    string
+	PeriodStart time.Time
+	PeriodEnd   time.Time
+}
+
+type NodePromisesRow struct {
+	AllocationID string
+	AmountCents  int64
+}
+
+// I soldi degli anni prima già promessi per i mesi del periodo: li paga il nodo del fondo o dell'area da cui sono nati.
+func (q *Queries) NodePromises(ctx context.Context, arg NodePromisesParams) ([]NodePromisesRow, error) {
+	rows, err := q.db.Query(ctx, nodePromises, arg.PeriodID, arg.PeriodStart, arg.PeriodEnd)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []NodePromisesRow{}
+	for rows.Next() {
+		var i NodePromisesRow
+		if err := rows.Scan(&i.AllocationID, &i.AmountCents); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

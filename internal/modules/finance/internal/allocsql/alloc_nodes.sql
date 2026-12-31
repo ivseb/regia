@@ -1,12 +1,13 @@
 -- name: LoadNodes :many
-select a.id, a.period_id, a.parent_id, a.kind, a.org_unit_id, a.element_id,
+select a.id, a.period_id, a.parent_id, a.kind, a.org_unit_id, a.element_id, a.fund_id,
        coalesce(u.name, case when (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id) or conf_shared_ok(e.shared_read, conf_viewer())) then nullif(coalesce(e.ref, '') || ' ' || coalesce(e.title, ''), ' ') else sqlc.arg(hidden_label)::text end, a.name, '')::text as label, (not coalesce((e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id) or conf_shared_ok(e.shared_read, conf_viewer())), false))::boolean as restricted,
        u.code as unit_code, mg.display_name as manager_name, a.nature, a.funding_source_id, a.cost_category_id, a.end_policy,
        case when (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id) or conf_shared_ok(e.shared_read, conf_viewer())) then a.note else '' end::text as note, a.archived,
        coalesce((select sum(m.amount_cents) from budget_movements m where m.allocation_id = a.id), 0)::bigint as allocated_cents
 from budget_allocations a
 left join org_units u on u.tenant_id = a.tenant_id and u.id = a.org_unit_id
-left join members mg on mg.tenant_id = u.tenant_id and mg.id = u.manager_id
+left join budget_funds bf on bf.tenant_id = a.tenant_id and bf.id = a.fund_id
+left join members mg on mg.tenant_id = a.tenant_id and mg.id = coalesce(u.manager_id, bf.owner_id)
 left join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id
 left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 where a.period_id::text = sqlc.arg(period_id)::text;
@@ -66,6 +67,15 @@ select f.work::text as work, coalesce(sum(r.amount_base_cents) filter (where r.k
 from family f
 join cost_rollups r on r.element_id = f.element_id and r.period >= date_trunc('month', sqlc.arg(period_start)::date)::date and r.period <= sqlc.arg(period_end)::date
 group by f.work;
+
+-- I soldi degli anni prima già promessi per i mesi del periodo: li paga il nodo del fondo o dell'area da cui sono nati.
+-- name: NodePromises :many
+select n.id as allocation_id, sum(p.amount_cents)::bigint as amount_cents
+from open_budget_promises p
+join lateral (select a.id from budget_allocations a where a.period_id = sqlc.arg(period_id) and not a.archived
+    and (a.fund_id = p.fund_id or a.org_unit_id = p.org_unit_id) order by a.nature nulls first, a.id limit 1) n on true
+where p.starts_on between sqlc.arg(period_start)::date and sqlc.arg(period_end)::date
+group by n.id;
 
 -- name: ManagedOrgUnits :many
 select managed_org_units(sqlc.arg(member_id)::uuid)::text as org_unit_id;

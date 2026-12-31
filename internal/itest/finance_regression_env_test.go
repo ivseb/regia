@@ -36,7 +36,7 @@ var financeRegressionExceptions = map[string]string{}
 // un'eccezione motivata; una rotta nuova senza prove fa fallire la suite.
 func TestRegressionFinanceCoversWritingRoutes(t *testing.T) {
 	covered := financeRegressionCovered(financeRegressionBudgetCases, financeRegressionAllocationCases,
-		financeRegressionClosingCases, financeRegressionCostCases, financeRegressionStructureCases)
+		financeRegressionClosingCases, financeRegressionCostCases, financeRegressionStructureCases, financeRegressionFundCases)
 	root := filepath.Join("..", "api", "finance")
 	routes := map[string]bool{}
 	err := filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {

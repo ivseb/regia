@@ -11,8 +11,9 @@ import (
 )
 
 const createCampaign = `-- name: CreateCampaign :one
-insert into demand_campaigns (tenant_id, fiscal_year_id, title, group_field, subgroup_field, note, created_by)
-values (app_tenant(), $1, $2, nullif($3::text, ''), nullif($4::text, ''), $5, $6)
+insert into demand_campaigns (tenant_id, fiscal_year_id, title, group_field, subgroup_field, note, created_by, fund_id)
+values (app_tenant(), $1, $2, nullif($3::text, ''), nullif($4::text, ''), $5, $6,
+  (select f.id from budget_funds f where not f.archived and not exists (select 1 from budget_funds o where not o.archived and o.id <> f.id)))
 returning id
 `
 
@@ -25,6 +26,7 @@ type CreateCampaignParams struct {
 	CreatedBy     *string
 }
 
+// Se l'organizzazione ha un fondo solo per i progetti, la gara nasce per quei soldi; si cambia nelle regole.
 func (q *Queries) CreateCampaign(ctx context.Context, arg CreateCampaignParams) (string, error) {
 	row := q.db.QueryRow(ctx, createCampaign,
 		arg.FiscalYearID,
@@ -67,7 +69,8 @@ func (q *Queries) FiscalYearName(ctx context.Context, id string) (string, error)
 
 const getCampaign = `-- name: GetCampaign :one
 select c.id, c.fiscal_year_id, f.name as fiscal_year, c.title, c.status, c.group_field, c.subgroup_field,
-       c.opened_at, c.closed_at, c.baseline_id, c.note, f.envelope_cents, c.created_at, c.hold_submissions, c.hold_budgets,
+       c.opened_at, c.closed_at, c.baseline_id, c.note, case when c.fund_id is null then f.envelope_cents else fund_open_cents(c.fund_id, c.fiscal_year_id, c.id) end as envelope_cents,
+       c.created_at, c.hold_submissions, c.hold_budgets, c.fund_id, coalesce((select bf.name from budget_funds bf where bf.id = c.fund_id), '')::text as fund,
        (select count(*) from ext_demand d
         join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id and e.deleted_at is null
         where d.campaign_id = c.id and d.merged_into_element_id is null) as requests,
@@ -92,6 +95,8 @@ type GetCampaignRow struct {
 	CreatedAt       time.Time
 	HoldSubmissions bool
 	HoldBudgets     bool
+	FundID          *string
+	Fund            string
 	Requests        int64
 	Invites         int64
 }
@@ -115,6 +120,8 @@ func (q *Queries) GetCampaign(ctx context.Context, id string) (GetCampaignRow, e
 		&i.CreatedAt,
 		&i.HoldSubmissions,
 		&i.HoldBudgets,
+		&i.FundID,
+		&i.Fund,
 		&i.Requests,
 		&i.Invites,
 	)
@@ -145,7 +152,8 @@ func (q *Queries) IsSingleValueField(ctx context.Context, key string) (bool, err
 
 const listCampaigns = `-- name: ListCampaigns :many
 select c.id, c.fiscal_year_id, f.name as fiscal_year, c.title, c.status, c.group_field, c.subgroup_field,
-       c.opened_at, c.closed_at, c.baseline_id, c.note, f.envelope_cents, c.created_at, c.hold_submissions, c.hold_budgets,
+       c.opened_at, c.closed_at, c.baseline_id, c.note, case when c.fund_id is null then f.envelope_cents else fund_open_cents(c.fund_id, c.fiscal_year_id, c.id) end as envelope_cents,
+       c.created_at, c.hold_submissions, c.hold_budgets, c.fund_id, coalesce((select bf.name from budget_funds bf where bf.id = c.fund_id), '')::text as fund,
        (select count(*) from ext_demand d
         join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id and e.deleted_at is null
         where d.campaign_id = c.id and d.merged_into_element_id is null) as requests,
@@ -170,6 +178,8 @@ type ListCampaignsRow struct {
 	CreatedAt       time.Time
 	HoldSubmissions bool
 	HoldBudgets     bool
+	FundID          *string
+	Fund            string
 	Requests        int64
 	Invites         int64
 }
@@ -199,6 +209,8 @@ func (q *Queries) ListCampaigns(ctx context.Context) ([]ListCampaignsRow, error)
 			&i.CreatedAt,
 			&i.HoldSubmissions,
 			&i.HoldBudgets,
+			&i.FundID,
+			&i.Fund,
 			&i.Requests,
 			&i.Invites,
 		); err != nil {
@@ -238,7 +250,8 @@ func (q *Queries) ListInvitedMembers(ctx context.Context, campaignID string) ([]
 
 const listOpenCampaigns = `-- name: ListOpenCampaigns :many
 select c.id, c.fiscal_year_id, f.name as fiscal_year, c.title, c.status, c.group_field, c.subgroup_field,
-       c.opened_at, c.closed_at, c.baseline_id, c.note, f.envelope_cents, c.created_at, c.hold_submissions, c.hold_budgets,
+       c.opened_at, c.closed_at, c.baseline_id, c.note, case when c.fund_id is null then f.envelope_cents else fund_open_cents(c.fund_id, c.fiscal_year_id, c.id) end as envelope_cents,
+       c.created_at, c.hold_submissions, c.hold_budgets, c.fund_id, coalesce((select bf.name from budget_funds bf where bf.id = c.fund_id), '')::text as fund,
        (select count(*) from ext_demand d
         join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id and e.deleted_at is null
         where d.campaign_id = c.id and d.merged_into_element_id is null) as requests,
@@ -263,6 +276,8 @@ type ListOpenCampaignsRow struct {
 	CreatedAt       time.Time
 	HoldSubmissions bool
 	HoldBudgets     bool
+	FundID          *string
+	Fund            string
 	Requests        int64
 	Invites         int64
 }
@@ -292,6 +307,8 @@ func (q *Queries) ListOpenCampaigns(ctx context.Context) ([]ListOpenCampaignsRow
 			&i.CreatedAt,
 			&i.HoldSubmissions,
 			&i.HoldBudgets,
+			&i.FundID,
+			&i.Fund,
 			&i.Requests,
 			&i.Invites,
 		); err != nil {
@@ -389,17 +406,23 @@ func (q *Queries) SetNote(ctx context.Context, arg SetNoteParams) error {
 }
 
 const setRules = `-- name: SetRules :exec
-update demand_campaigns set hold_submissions = $1, hold_budgets = $2, updated_at = now() where id = $3
+update demand_campaigns set hold_submissions = $1, hold_budgets = $2, fund_id = $3, updated_at = now() where id = $4
 `
 
 type SetRulesParams struct {
 	HoldSubmissions bool
 	HoldBudgets     bool
+	FundID          *string
 	ID              string
 }
 
 func (q *Queries) SetRules(ctx context.Context, arg SetRulesParams) error {
-	_, err := q.db.Exec(ctx, setRules, arg.HoldSubmissions, arg.HoldBudgets, arg.ID)
+	_, err := q.db.Exec(ctx, setRules,
+		arg.HoldSubmissions,
+		arg.HoldBudgets,
+		arg.FundID,
+		arg.ID,
+	)
 	return err
 }
 

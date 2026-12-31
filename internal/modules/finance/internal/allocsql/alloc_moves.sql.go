@@ -11,8 +11,9 @@ import (
 )
 
 const addAllocation = `-- name: AddAllocation :exec
-insert into budget_allocations (tenant_id, id, period_id, parent_id, kind, org_unit_id, element_id, nature, funding_source_id, cost_category_id, note, created_by)
-values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+insert into budget_allocations (tenant_id, id, period_id, parent_id, kind, org_unit_id, element_id, nature, funding_source_id, cost_category_id, note, created_by, fund_id, name)
+select app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8,
+  $9, $10, $11, $12, coalesce((select f.name from budget_funds f where f.id = $12::uuid), '')
 `
 
 type AddAllocationParams struct {
@@ -27,6 +28,7 @@ type AddAllocationParams struct {
 	CostCategoryID  *string
 	Note            string
 	CreatedBy       *string
+	FundID          *string
 }
 
 func (q *Queries) AddAllocation(ctx context.Context, arg AddAllocationParams) error {
@@ -42,6 +44,7 @@ func (q *Queries) AddAllocation(ctx context.Context, arg AddAllocationParams) er
 		arg.CostCategoryID,
 		arg.Note,
 		arg.CreatedBy,
+		arg.FundID,
 	)
 	return err
 }
@@ -194,7 +197,7 @@ const archivedAllocation = `-- name: ArchivedAllocation :one
 select id from budget_allocations
 where period_id = $1 and parent_id = $2 and archived
   and org_unit_id is not distinct from $3 and element_id is not distinct from $4
-  and nature is not distinct from $5 and funding_source_id is not distinct from $6
+  and fund_id is not distinct from $5 and nature is not distinct from $6 and funding_source_id is not distinct from $7
 `
 
 type ArchivedAllocationParams struct {
@@ -202,6 +205,7 @@ type ArchivedAllocationParams struct {
 	ParentID        *string
 	OrgUnitID       *string
 	ElementID       *string
+	FundID          *string
 	Nature          *string
 	FundingSourceID *string
 }
@@ -213,6 +217,7 @@ func (q *Queries) ArchivedAllocation(ctx context.Context, arg ArchivedAllocation
 		arg.ParentID,
 		arg.OrgUnitID,
 		arg.ElementID,
+		arg.FundID,
 		arg.Nature,
 		arg.FundingSourceID,
 	)
