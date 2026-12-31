@@ -10,6 +10,8 @@ Se la tua azienda sblocca i budget in certi periodi dell'anno, scrivi da quando 
 
 Se l'anno era già diviso tra i reparti e nessuno ha ancora usato i suoi soldi, Finanza può rifare la divisione per fare posto al fondo.
 
+Per cambiare un budget già mandato in approvazione premi **Ritira il budget per correggerlo**, nella richiesta: torna in bozza e **Correggi il budget** ti porta dove si scrive.
+
 ## 30 dicembre 2026 · Regia ti avvisa sul computer e sul telefono
 
 Dal **Profilo**, sezione **Notifiche**, premi **Attiva su questo dispositivo**: quando qualcosa ti aspetta compare un avviso del sistema, anche se stai facendo altro. In partenza arriva solo ciò che aspetta te; il resto lo scegli nella colonna **Sul dispositivo**. L'avviso dice che cosa ti aspetta, mai su quale richiesta, e se lo premi si apre il punto giusto. Quando esci da Regia si spengono.

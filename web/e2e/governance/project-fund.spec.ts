@@ -296,17 +296,28 @@ test("il fondo entra in un anno già diviso, con un budget del reparto che aspet
   // La direzione valeva quanto il suo reparto, quindi lo ha seguito.
   await expect(page.getByTestId("aree-anno").locator('[data-area="Direzione Clienti"]')).toContainText(/60\.000/);
 
-  // Il budget in attesa si ritira da dove si legge, e si rimanda al fondo.
+  // Il budget in attesa si ritira anche dalle approvazioni: da lì si arriva alla bozza, già da scrivere, e si rimanda al fondo.
   await page.goto(`/e/${dem.key}?tab=details`);
-  await page.getByRole("button", { name: "Ritira la richiesta di approvazione" }).click();
+  await expect(page.getByRole("button", { name: "Ritira il budget per correggerlo" })).toBeVisible();
+  await page.goto(`/e/${dem.key}?tab=approvals`);
+  await page.getByRole("button", { name: "Ritira il budget per correggerlo" }).click();
   await page.getByLabel("Perché la ritiri (resta nella storia)").fill("Lo paga il fondo");
   await page.getByRole("button", { name: "Ritira", exact: true }).click();
+  const again = page.getByTestId("budget-da-correggere");
+  await expect(again).toContainText("Il budget è tornato in bozza");
+  await page.screenshot({ path: test.info().outputPath("8-da-correggere.png"), fullPage: true });
+  await again.getByRole("button", { name: "Correggi il budget" }).click();
   const sheet = page.getByRole("form", { name: "Budget 2031" });
   await expect(sheet).toContainText("Ritirato: Lo paga il fondo");
+  await expect(sheet).toBeInViewport();
   await sheet.getByRole("radio", { name: /Fondo progetti/ }).check();
   await page.screenshot({ path: test.info().outputPath("8-ritirato.png"), fullPage: true });
   await sheet.getByRole("button", { name: "Manda in approvazione" }).click();
   await expect(page.getByTestId("budget-richiesta")).toContainText("Dal budget di Fondo progetti.");
+  // Rimandato il budget, la vecchia approvazione ritirata non invita più a correggerlo.
+  await page.goto(`/e/${dem.key}?tab=approvals`);
+  await expect(page.getByRole("button", { name: "Ritira il budget per correggerlo" })).toBeVisible();
+  await expect(again).toHaveCount(0);
 
   // Approvato il primo budget, oltre la soglia non si taglia più: la pagina lo dice prima di salvare e indica dove spostare.
   await sign(req, dem.key);

@@ -73,6 +73,8 @@ export default {
   "requestBudget.revise": "Chiedi una modifica del budget",
   "requestBudget.reviseHelp": "Oggi sono approvati {amount}: restano validi finché la modifica non è approvata.",
   "requestBudget.withdrawn": "Ritirato: {note}",
+  "requestBudget.again": "Il budget è tornato in bozza: ora lo puoi correggere.",
+  "requestBudget.fix": "Correggi il budget",
   "requestBudget.sentBack": "Non approvato: {note}",
   "requestBudget.noYear":
     "Non c'è un esercizio aperto: finché la finanza non lo crea, qui non si può scrivere un budget.",

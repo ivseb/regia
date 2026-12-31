@@ -5,6 +5,7 @@ import type it from "../it/withdrawal";
 export default {
   "withdrawal.budgetWithdrawn": "Withdrawn:",
   "withdrawal.button": "Withdraw the approval request",
+  "withdrawal.buttonBudget": "Withdraw the budget to change it",
   "withdrawal.buttonShort": "Withdraw",
   "withdrawal.hint": "The decision is no longer needed: whoever had to decide gets a notice.",
   "withdrawal.hintStage":

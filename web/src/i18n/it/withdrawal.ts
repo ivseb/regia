@@ -4,6 +4,7 @@ import type { Source } from "../types";
 export default {
   "withdrawal.budgetWithdrawn": "Ritirato:",
   "withdrawal.button": "Ritira la richiesta di approvazione",
+  "withdrawal.buttonBudget": "Ritira il budget per correggerlo",
   "withdrawal.buttonShort": "Ritira",
   "withdrawal.hint": "La decisione non serve più: chi doveva decidere riceve un avviso.",
   "withdrawal.hintStage":

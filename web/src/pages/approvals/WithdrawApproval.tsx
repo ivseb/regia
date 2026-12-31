@@ -2,14 +2,14 @@
 // Si usano nella sezione Approvazioni di una richiesta (ElementSections.tsx) e nella finanza (Finance.tsx)
 // per i budget inviati e i trasferimenti in attesa.
 import { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { approvalsApi, type ApprovalRequestMore } from "../../api/approvalsApi";
 import { ErrorNote, ago, date } from "../../components/ui";
 import { useT } from "../../i18n/react";
 
 export type WithdrawKind = "stage" | "budget" | "transfer";
 
-/** «Ritira la richiesta di approvazione»: chiede la motivazione, poi chiude l'approvazione come ritirata. */
+/** «Ritira la richiesta di approvazione», o «Ritira il budget per correggerlo»: chiede la motivazione, poi chiude l'approvazione come ritirata. */
 export function WithdrawApproval({
   requestId,
   kind,
@@ -24,11 +24,14 @@ export function WithdrawApproval({
   const t = useT();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
+  const qc = useQueryClient();
   const run = useMutation({
     mutationFn: () => approvalsApi.withdraw(requestId, reason),
     onSuccess: () => {
       setOpen(false);
       setReason("");
+      // Il budget ritirato torna una bozza: chi apre subito la sua scheda deve trovarlo già da scrivere.
+      if (kind !== "stage") void qc.invalidateQueries({ queryKey: ["finance"] });
       onDone();
     },
   });
@@ -41,7 +44,7 @@ export function WithdrawApproval({
   if (!open)
     return (
       <button type="button" className="btn btn-quiet touch-44" onClick={() => setOpen(true)}>
-        {short ? t("withdrawal.buttonShort") : t("withdrawal.button")}
+        {t(short ? "withdrawal.buttonShort" : kind === "budget" ? "withdrawal.buttonBudget" : "withdrawal.button")}
       </button>
     );
   return (

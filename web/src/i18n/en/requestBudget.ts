@@ -75,6 +75,8 @@ export default {
   "requestBudget.revise": "Ask to change the budget",
   "requestBudget.reviseHelp": "{amount} are approved today and stay valid until the change is approved.",
   "requestBudget.withdrawn": "Withdrawn: {note}",
+  "requestBudget.again": "The budget is a draft again: you can change it now.",
+  "requestBudget.fix": "Change the budget",
   "requestBudget.sentBack": "Not approved: {note}",
   "requestBudget.noYear": "There is no open fiscal year: until finance creates one, no budget can be written here.",
   "requestBudget.createYear": "Create the fiscal year",

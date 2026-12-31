@@ -53,7 +53,7 @@ test("l'amministratore chiede il budget e lo approva da Finanza, anche se chi de
   await expect(p2.getByTestId("budget-chi-decide")).toContainText("decide Marta Ferri (Sponsor)");
   // Può ritirare la richiesta, non deciderla.
   const comandi = p2.getByTestId("budget-chi-decide").getByRole("button");
-  await expect(comandi).toHaveText(["Ritira la richiesta di approvazione"]);
+  await expect(comandi).toHaveText(["Ritira il budget per correggerlo"]);
   await altra.close();
 
   // Sulla scheda della richiesta, in cima, la stessa cosa: chi si aspetta e il comando.

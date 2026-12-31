@@ -18,6 +18,7 @@ import { RemindApproval, WithdrawApproval } from "../approvals/WithdrawApproval"
 import type { ApprovalRequestMore } from "../../api/approvalsApi";
 import { RemedyButton, type Remedy } from "../../components/Remedy";
 import { DemandData } from "../demand/DemandData";
+import { BudgetAgain } from "../budget/BudgetAgain";
 import { BudgetInDecision } from "../budget/BudgetInDecision";
 import { RequestConditions } from "../committees/RequestConditions";
 import { DecideStep, isYourStep } from "../approvals/DecideStep";
@@ -249,6 +250,7 @@ export function Approvals({ detail, onDone }: { detail: ElementDetail; onDone: (
               <BudgetInDecision stepId={r.steps[0].id} />
             </div>
           )}
+          <BudgetAgain request={r} elementKey={detail.element.key || detail.element.id} />
           {r.status === "pending" && (r.can_withdraw || r.can_remind || r.due_at) && (
             <div className="flex flex-col gap-2 pl-4 md:pl-7">
               <RemindApproval request={r} onDone={onDone} />
