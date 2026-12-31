@@ -1,6 +1,9 @@
 package finance
 
-import "regia/internal/modules/finance"
+import (
+	"regia/internal/modules/finance"
+	"regia/internal/modules/finance/importprofile"
+)
 
 // itemList è la risposta degli elenchi: `{"items": [...]}`. Una lista nulla resta `null`,
 // come prima; i gestori che vogliono `[]` la passano già vuota.
@@ -13,8 +16,8 @@ func listOf[T any](items []T) itemList[T] { return itemList[T]{Items: items} }
 // profileList: i profili di import con i campi a cui si può mappare una colonna. I campi sono un
 // catalogo di codici ed etichette, quindi una mappa tipizzata.
 type profileList struct {
-	Items  []finance.Profile `json:"items"`
-	Fields map[string]string `json:"fields"`
+	Items  []importprofile.Profile `json:"items"`
+	Fields map[string]string       `json:"fields"`
 }
 
 // emptyBudgetTree è l'albero senza periodo scelto: solo i periodi tra cui scegliere.

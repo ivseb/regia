@@ -72,6 +72,7 @@ linters:
             - "!${base-path}/internal/modules/externals/*.go"
             - "!${base-path}/internal/modules/finance/*.go"
             - "!${base-path}/internal/modules/finance/funds/*.go"
+            - "!${base-path}/internal/modules/finance/importprofile/*.go"
             - "!${base-path}/internal/modules/finance/internal/closeplan/*.go"
             - "!${base-path}/internal/modules/finance/internal/evplan/*.go"
             - "!${base-path}/internal/modules/finance/internal/importcosts/*.go"
@@ -309,6 +310,7 @@ linters:
             - regia/internal/modules/finance/internal/allocsql$ # Stanziamenti, costi, tariffe e valore guadagnato.
             - regia/internal/modules/finance/internal/budgetsql$ # Budget, trasferimenti, chiusure e restituzioni.
             - regia/internal/modules/finance/internal/structuresql$ # Impostazioni, esercizi, categorie, unità e importazioni.
+            - regia/internal/modules/finance/importprofile$ # Mappature di colonne salvate per le importazioni.
             - regia/internal/modules/finance/internal/closeplan$ # Calcolo dei soldi non usati alla chiusura di un periodo.
             - regia/internal/modules/finance/internal/evplan$ # Piano e avanzamento per il valore guadagnato.
             - regia/internal/modules/finance/internal/importcosts$ # Controllo delle righe del file dei costi.
@@ -331,6 +333,13 @@ linters:
           allow:
             - regia/internal/modules/finance$ # Budget e stanziamenti su cui poggiano fondi, promesse e rate.
             - regia/internal/modules/finance/funds/internal/fundsql$ # Fondi, periodi di sblocco, promesse e rate.
+        finance-importprofile:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/finance/importprofile/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/finance/internal/importsheet$ # Campi e controlli di una mappatura.
+            - regia/internal/modules/finance/internal/structuresql$ # Profili salvati.
         finance-together:
           list-mode: lax
           files: ["${base-path}/internal/modules/finance/internal/together/*.go"]

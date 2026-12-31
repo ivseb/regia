@@ -1,4 +1,6 @@
-package finance
+// Package importprofile tiene le mappature di colonne salvate con un nome, per importare di nuovo costi e ore da fogli dello stesso
+// formato.
+package importprofile
 
 import (
 	"context"
@@ -8,48 +10,28 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"regia/internal/engine"
 	"regia/internal/modules/finance/internal/importsheet"
 	"regia/internal/modules/finance/internal/structuresql"
+	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/rbac"
 	"regia/internal/platform/sqlval"
 )
 
-// ---------------------------------------------------------------------
-// Profili
-// ---------------------------------------------------------------------
-
-// Le forme del foglio importato, lette dal pacchetto importsheet, che l'API espone con i nomi della finanza.
-type (
-	// Mapping è la mappatura di un profilo: colonne del file → campi, formati e valori di default.
-	Mapping = importsheet.Mapping
-	// RowError è un errore di una riga (la riga 1 è l'intestazione).
-	RowError = importsheet.RowError
-	// PreviewRow è una riga valida come verrà importata.
-	PreviewRow = importsheet.PreviewRow
-)
-
-// Destinazioni dell'importazione.
-const (
-	TargetCosts = importsheet.TargetCosts
-	TargetHours = importsheet.TargetHours
-)
-
-// ImportFieldsFor sono i campi a cui si può mappare una colonna, con l'etichetta (costi se la destinazione è vuota).
-func ImportFieldsFor(target string) map[string]string { return importsheet.FieldsFor(target) }
-
 // Profile è una mappatura di colonne salvata con un nome per importare di nuovo fogli dello stesso formato.
 type Profile struct {
-	ID        string    `json:"id"`
-	Name      string    `json:"name"`
-	Target    string    `json:"target"`
-	Mapping   Mapping   `json:"mapping"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID        string              `json:"id"`
+	Name      string              `json:"name"`
+	Target    string              `json:"target"`
+	Mapping   importsheet.Mapping `json:"mapping"`
+	UpdatedAt time.Time           `json:"updated_at"`
 }
 
-// Profiles elenca i profili del target (costi se vuoto).
-func (s *Service) Profiles(ctx context.Context, tx pgx.Tx, target string) ([]Profile, error) {
+// List elenca i profili del target (costi se vuoto).
+func List(ctx context.Context, tx pgx.Tx, target string) ([]Profile, error) {
 	target, err := importsheet.NormTarget(target)
 	if err != nil {
 		return nil, err
@@ -69,7 +51,8 @@ func (s *Service) Profiles(ctx context.Context, tx pgx.Tx, target string) ([]Pro
 	return out, nil
 }
 
-func (s *Service) profile(ctx context.Context, tx pgx.Tx, id string) (*Profile, error) {
+// Get legge un profilo; un id sconosciuto è un errore sul campo profile_id.
+func Get(ctx context.Context, tx pgx.Tx, id string) (*Profile, error) {
 	row, err := structuresql.New(tx).GetProfile(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.NotFound("profile_id", "profile", "profilo inesistente")
@@ -81,16 +64,16 @@ func (s *Service) profile(ctx context.Context, tx pgx.Tx, id string) (*Profile, 
 	return &p, json.Unmarshal(row.Mapping, &p.Mapping)
 }
 
-// ProfileInput è il salvataggio di un profilo di mappatura; Target vuoto vale costi e di un profilo esistente non cambia.
-type ProfileInput struct {
-	Name    string  `json:"name"`
-	Target  string  `json:"target"` // vuoto = costi; di un profilo esistente non cambia
-	Mapping Mapping `json:"mapping"`
+// Input è il salvataggio di un profilo di mappatura; Target vuoto vale costi e di un profilo esistente non cambia.
+type Input struct {
+	Name    string              `json:"name"`
+	Target  string              `json:"target"` // vuoto = costi; di un profilo esistente non cambia
+	Mapping importsheet.Mapping `json:"mapping"`
 }
 
-// SaveProfile crea (id vuoto) o sostituisce un profilo di import.
-func (s *Service) SaveProfile(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in ProfileInput) (*Profile, error) {
-	if err := requireWrite(actor); err != nil {
+// Save crea (id vuoto) o sostituisce un profilo di import.
+func Save(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in Input) (*Profile, error) {
+	if err := canWrite(actor); err != nil {
 		return nil, err
 	}
 	in.Name = strings.TrimSpace(in.Name)
@@ -102,7 +85,7 @@ func (s *Service) SaveProfile(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, err
 	}
 	if id != "" { // un profilo esistente tiene il suo target
-		old, err := s.profile(ctx, tx, id)
+		old, err := Get(ctx, tx, id)
 		if err != nil {
 			return nil, err
 		}
@@ -130,15 +113,15 @@ func (s *Service) SaveProfile(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		}
 		return nil, err
 	}
-	if err := s.audTyped(ctx, tx, actor, action, "import_profile", id, nil); err != nil {
+	if err := record(ctx, tx, actor, action, id); err != nil {
 		return nil, err
 	}
-	return s.profile(ctx, tx, id)
+	return Get(ctx, tx, id)
 }
 
-// DeleteProfile elimina un profilo di mappatura; serve il permesso di scrittura sulla finanza, ErrNotFound se non esiste.
-func (s *Service) DeleteProfile(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) error {
-	if err := requireWrite(actor); err != nil {
+// Delete elimina un profilo di mappatura; serve il permesso di scrittura sulla finanza, ErrNotFound se non esiste.
+func Delete(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) error {
+	if err := canWrite(actor); err != nil {
 		return err
 	}
 	n, err := structuresql.New(tx).DeleteProfile(ctx, id)
@@ -148,5 +131,22 @@ func (s *Service) DeleteProfile(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if n == 0 {
 		return engine.ErrNotFound
 	}
-	return s.audTyped(ctx, tx, actor, "import_profile.delete", "import_profile", id, nil)
+	return record(ctx, tx, actor, "import_profile.delete", id)
+}
+
+func canWrite(a engine.Actor) error {
+	if !a.Has(rbac.FinanceWrite) {
+		return engine.ErrForbidden
+	}
+	return nil
+}
+
+func isUnique(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23505"
+}
+
+func record(ctx context.Context, tx pgx.Tx, a engine.Actor, action, id string) error {
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: "import_profile", EntityID: id, ActorAccountID: a.AccountID,
+		ActorMemberID: a.MemberID, IP: a.IP}, nil)
 }

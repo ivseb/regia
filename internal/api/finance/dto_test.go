@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"regia/internal/modules/finance"
+	"regia/internal/modules/finance/importprofile"
 )
 
 func marshal(t *testing.T, v any) string {
@@ -28,7 +29,7 @@ func TestResponseShapesMatchTheOldMaps(t *testing.T) {
 		{"lista", listOf([]string{"a"}), `{"items":["a"]}`},
 		{"albero senza periodo", emptyBudgetTree{Periods: []finance.Period{}, Items: []struct{}{}}, `{"items":[],"periods":[]}`},
 		{"modifica senza padre", amountChange{}, `{"node":null,"parent":null}`},
-		{"profili", profileList{Items: []finance.Profile{}, Fields: map[string]string{"amount": "importo"}}, `{"fields":{"amount":"importo"},"items":[]}`},
+		{"profili", profileList{Items: []importprofile.Profile{}, Fields: map[string]string{"amount": "importo"}}, `{"fields":{"amount":"importo"},"items":[]}`},
 	}
 	for _, c := range cases {
 		var a, b any

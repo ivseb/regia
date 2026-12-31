@@ -9,6 +9,7 @@ import (
 
 	"regia/internal/api/shared"
 	"regia/internal/modules/finance"
+	"regia/internal/modules/finance/importprofile"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
@@ -489,7 +490,7 @@ func (s *Server) deleteRate(w http.ResponseWriter, r *http.Request, p *auth.Prin
 func (s *Server) listImportProfiles(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	financeJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		target := r.URL.Query().Get("target") // vuoto = costi; work_logs = ore
-		items, err := s.Finance.Profiles(r.Context(), tx, target)
+		items, err := importprofile.List(r.Context(), tx, target)
 		if err != nil {
 			return nil, err
 		}
@@ -499,7 +500,7 @@ func (s *Server) listImportProfiles(w http.ResponseWriter, r *http.Request, p *a
 
 // saveImportProfile crea un profilo di importazione (senza id nel percorso) o ne sostituisce uno esistente.
 func (s *Server) saveImportProfile(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in finance.ProfileInput
+	var in importprofile.Input
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -507,15 +508,15 @@ func (s *Server) saveImportProfile(w http.ResponseWriter, r *http.Request, p *au
 	if r.PathValue("id") == "" {
 		status = http.StatusCreated
 	}
-	financeJSON(s, w, r, p, false, status, func(tx pgx.Tx) (*finance.Profile, error) {
-		return s.Finance.SaveProfile(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), in)
+	financeJSON(s, w, r, p, false, status, func(tx pgx.Tx) (*importprofile.Profile, error) {
+		return importprofile.Save(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), in)
 	})
 }
 
 // deleteImportProfile elimina un profilo di importazione.
 func (s *Server) deleteImportProfile(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	financeJSON(s, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
-		return nil, s.Finance.DeleteProfile(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
+		return nil, importprofile.Delete(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 

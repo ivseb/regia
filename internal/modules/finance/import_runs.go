@@ -13,12 +13,32 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/finance/importprofile"
 	"regia/internal/modules/finance/internal/importcosts"
 	"regia/internal/modules/finance/internal/importsheet"
 	"regia/internal/modules/finance/internal/structuresql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
+
+// Le forme del foglio importato, lette dal pacchetto importsheet, che l'API espone con i nomi della finanza.
+type (
+	// Mapping è la mappatura di un profilo: colonne del file → campi, formati e valori di default.
+	Mapping = importsheet.Mapping
+	// RowError è un errore di una riga (la riga 1 è l'intestazione).
+	RowError = importsheet.RowError
+	// PreviewRow è una riga valida come verrà importata.
+	PreviewRow = importsheet.PreviewRow
+)
+
+// Destinazioni dell'importazione.
+const (
+	TargetCosts = importsheet.TargetCosts
+	TargetHours = importsheet.TargetHours
+)
+
+// ImportFieldsFor sono i campi a cui si può mappare una colonna, con l'etichetta (costi se la destinazione è vuota).
+func ImportFieldsFor(target string) map[string]string { return importsheet.FieldsFor(target) }
 
 // ---------------------------------------------------------------------
 // Esecuzioni: prova, conferma, annullamento
@@ -164,7 +184,7 @@ func (s *Service) mappingOf(ctx context.Context, tx pgx.Tx, in ImportInput) (str
 		return "", Mapping{}, "", engine.InvalidCode("validation.finance.csv_empty", "csv", "il file è vuoto")
 	}
 	if in.ProfileID != "" {
-		p, err := s.profile(ctx, tx, in.ProfileID)
+		p, err := importprofile.Get(ctx, tx, in.ProfileID)
 		if err != nil {
 			return "", Mapping{}, "", err
 		}
