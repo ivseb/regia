@@ -162,8 +162,8 @@ export default {
     "Areas already have money in the next period, so the closing can no longer be undone.",
   "errors.validation.finance.no_closing_to_undo": "There is no closing to undo.",
   "errors.validation.finance.node_has_allocated":
-    "The area still has {amount}. Bring its budget to zero before archiving it.",
-  "errors.validation.finance.node_has_budgets": "Some requests or projects use this area's money.",
+    "There is still {amount} here: bring the amount to zero and save, then it can be removed.",
+  "errors.validation.finance.node_has_budgets": "Some requests or projects use this money.",
   "errors.validation.finance.node_has_children": "Archive the areas below it first. There are {n}.",
   "errors.validation.finance.percent_over_100": "The percentages add up to {sum}%. The maximum is 100%.",
   "errors.validation.finance.period_closed": "The period is closed.",

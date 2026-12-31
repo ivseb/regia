@@ -179,8 +179,8 @@ export default {
     "Nel periodo successivo le aree hanno già dei soldi: la chiusura non si annulla più.",
   "errors.validation.finance.no_closing_to_undo": "Nessuna chiusura da annullare.",
   "errors.validation.finance.node_has_allocated":
-    "L'area ha ancora {amount}: porta il suo budget a zero prima di archiviarla.",
-  "errors.validation.finance.node_has_budgets": "Ci sono richieste o progetti che usano i soldi di quest'area.",
+    "Qui ci sono ancora {amount}: porta l'importo a zero e salva, poi si può togliere.",
+  "errors.validation.finance.node_has_budgets": "Ci sono richieste o progetti che usano questi soldi.",
   "errors.validation.finance.node_has_children": "Archivia prima le aree sotto: sono {n}.",
   "errors.validation.finance.percent_over_100": "Le percentuali sommano {sum}%: al massimo 100%.",
   "errors.validation.finance.period_closed": "Il periodo è chiuso.",
