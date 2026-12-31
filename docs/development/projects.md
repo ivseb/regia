@@ -117,7 +117,7 @@ La migrazione `0418_perimetro_impatti.sql` distingue tre insiemi. Usa lo stesso 
 - **Fornitore (passo 4):** `delivery_mode = supplier`, il fornitore del catalogo (`supplier_id`, tipo `ict_provider`), contratto, contatto del fornitore, SAL e deliverable: vedi «Fornitori» sotto.
 
 **Import dal timesheet aziendale:** i profili CSV dei costi (`import_profiles`, target `cost_entries`) riconoscono l'elemento per chiave, quindi anche un'attività (`ATT-12`); lo verifica il test.
-- Le ore come `work_logs` non hanno ancora un target di import: il vincolo di `import_profiles.target` prevede `work_logs`, ma `finance/importcsv.go` gestisce solo `cost_entries`.
+- Le ore come `work_logs` non hanno ancora un target di import: il vincolo di `import_profiles.target` prevede `work_logs`, ma `finance/internal/importcosts` gestisce solo `cost_entries`.
 - L'import di progetti (`importer`) scrive ore solo sugli elementi che crea, epic, story, task e bug in uno spazio di team.
 - Il passo minimo è un target `work_logs` nei profili CSV, con la colonna «elemento» per chiave, come per i costi.
 

@@ -73,6 +73,7 @@ linters:
             - "!${base-path}/internal/modules/finance/*.go"
             - "!${base-path}/internal/modules/finance/internal/closeplan/*.go"
             - "!${base-path}/internal/modules/finance/internal/evplan/*.go"
+            - "!${base-path}/internal/modules/finance/internal/importcosts/*.go"
             - "!${base-path}/internal/modules/finance/internal/importsheet/*.go"
             - "!${base-path}/internal/modules/finance/internal/returnplan/*.go"
             - "!${base-path}/internal/modules/finance/internal/shares/*.go"
@@ -309,6 +310,7 @@ linters:
             - regia/internal/modules/finance/internal/structuresql$ # Impostazioni, esercizi, categorie, unità e importazioni.
             - regia/internal/modules/finance/internal/closeplan$ # Calcolo dei soldi non usati alla chiusura di un periodo.
             - regia/internal/modules/finance/internal/evplan$ # Piano e avanzamento per il valore guadagnato.
+            - regia/internal/modules/finance/internal/importcosts$ # Controllo delle righe del file dei costi.
             - regia/internal/modules/finance/internal/importsheet$ # Lettura dei fogli di costi e ore.
             - regia/internal/modules/finance/internal/returnplan$ # Che cosa torna, e a chi, da un lavoro che lascia i suoi soldi.
             - regia/internal/modules/finance/internal/shares$ # Divisione di un importo in parti intere.
@@ -343,6 +345,13 @@ linters:
           list-mode: lax
           files: ["${base-path}/internal/modules/finance/internal/shares/*.go"]
           deny: *moduleImports
+        finance-importcosts:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/finance/internal/importcosts/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/finance/internal/importsheet$ # Il foglio già aperto e le sue colonne.
+            - regia/internal/modules/finance/internal/structuresql$ # Categorie, centri di costo e ordini con cui confrontare le righe.
         finance-importsheet:
           list-mode: lax
           files: ["${base-path}/internal/modules/finance/internal/importsheet/*.go"]

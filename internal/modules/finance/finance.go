@@ -21,6 +21,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
+	"regia/internal/modules/finance/internal/importcosts"
 	"regia/internal/modules/finance/internal/structuresql"
 	"regia/internal/platform/rbac"
 )
@@ -172,7 +173,7 @@ func normCurrency(c, base string) (string, error) {
 }
 
 // ErrNoRate: manca il cambio di una valuta per la data.
-var ErrNoRate = errors.New("cambio mancante")
+var ErrNoRate = importcosts.ErrNoRate
 
 // convert porta un importo nella valuta base con il cambio valido alla data (l'ultimo
 // con valid_on non successivo). Restituisce l'importo convertito e il cambio usato.

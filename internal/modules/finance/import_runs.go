@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/finance/internal/importcosts"
 	"regia/internal/modules/finance/internal/importsheet"
 	"regia/internal/modules/finance/internal/structuresql"
 	"regia/internal/platform/db"
@@ -184,7 +185,18 @@ func (s *Service) analyzeFor(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if target == TargetHours {
 		return s.analyzeHours(ctx, tx, actor, m, content)
 	}
-	return s.analyze(ctx, tx, actor, m, content)
+	base, err := BaseCurrency(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	return importcosts.Analyze(ctx, tx, importcosts.Lookup{
+		Element: func(key string) (*engine.Element, error) { return s.eng.Get(ctx, tx, actor, key) },
+		Convert: func(amount int64, currency string, on time.Time) (int64, string, error) {
+			return convert(ctx, tx, amount, currency, base, on)
+		},
+		Currency:     func(code string) (string, error) { return normCurrency(code, base) },
+		ClosedPeriod: func(day time.Time) (string, error) { return closedPeriodOn(ctx, tx, day) },
+	}, m, content)
 }
 
 // ConfirmInput conferma un'anteprima con lo stesso file.

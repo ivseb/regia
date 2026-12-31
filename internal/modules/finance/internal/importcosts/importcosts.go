@@ -1,4 +1,9 @@
-package finance
+// Package importcosts legge il file delle voci di costo e controlla ogni riga contro l'organizzazione: lavori, categorie,
+// centri di costo, ordini, cambi e periodi chiusi. Non salva niente.
+//
+// Reimportare lo stesso file non duplica: ogni riga ha un riferimento (la colonna mappata su source_ref, oppure
+// l'impronta dei suoi dati) e le righe già presenti si riconoscono.
+package importcosts
 
 import (
 	"context"
@@ -17,18 +22,24 @@ import (
 	"regia/internal/platform/sqlval"
 )
 
-// Import CSV delle voci di costo (demand.md §10): profili di mappatura salvati, prova senza
-// salvare con il report degli errori riga per riga, conferma dello stesso file (sha256) e
-// annullamento. Reimportare lo stesso file non duplica: ogni riga ha un riferimento
-// (colonna mappata su source_ref, oppure l'impronta dei suoi dati) e le righe già presenti
-// sono riconosciute come duplicati.
+// ErrNoRate: manca il cambio di una valuta per la data.
+var ErrNoRate = errors.New("cambio mancante")
 
-func (s *Service) analyze(ctx context.Context, tx pgx.Tx, actor engine.Actor, m Mapping, content string) (*importsheet.Analysis, error) {
+// Lookup è ciò che la lettura chiede al modulo della finanza e al motore.
+type Lookup struct {
+	// Element trova un lavoro per chiave o id, con la visibilità di chi importa.
+	Element func(key string) (*engine.Element, error)
+	// Convert porta un importo nella valuta base e dice il cambio usato; ErrNoRate se manca.
+	Convert func(amount int64, currency string, on time.Time) (int64, string, error)
+	// Currency normalizza il codice di una valuta (vuoto = quella base).
+	Currency func(code string) (string, error)
+	// ClosedPeriod è il nome del periodo chiuso in cui cade la data, vuoto se è aperto.
+	ClosedPeriod func(day time.Time) (string, error)
+}
+
+// Analyze legge il file con la mappatura indicata e restituisce le righe valide, gli errori e i doppioni.
+func Analyze(ctx context.Context, tx pgx.Tx, look Lookup, m importsheet.Mapping, content string) (*importsheet.Analysis, error) {
 	sh, err := importsheet.Open(m, content)
-	if err != nil {
-		return nil, err
-	}
-	base, err := BaseCurrency(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -53,7 +64,7 @@ func (s *Service) analyze(ctx context.Context, tx pgx.Tx, actor engine.Actor, m 
 	for _, u := range unitRows {
 		units[strings.ToLower(u.Name)] = u.ID
 	}
-	ci := &costImport{s: s, ctx: ctx, tx: tx, actor: actor, m: m, base: base, cats: cats, units: units,
+	ci := &costImport{look: look, ctx: ctx, tx: tx, m: m, cats: cats, units: units,
 		elements: map[string]*engine.Element{}, fx: map[string]string{}, refs: map[string]bool{},
 		orders: map[string][]structuresql.OrdersByRefRow{}, layout: importsheet.DateLayouts[m.DateFormat]}
 	a := &importsheet.Analysis{}
@@ -80,12 +91,10 @@ func (s *Service) analyze(ctx context.Context, tx pgx.Tx, actor engine.Actor, m 
 // costImport tiene lo stato dell'analisi del file dei costi: le tabelle di riferimento caricate una volta, le cache
 // di elementi e cambi e i riferimenti già visti.
 type costImport struct {
-	s        *Service
+	look     Lookup
 	ctx      context.Context
 	tx       pgx.Tx
-	actor    engine.Actor
-	m        Mapping
-	base     string
+	m        importsheet.Mapping
 	cats     map[string][2]string
 	units    map[string]string
 	elements map[string]*engine.Element
@@ -140,7 +149,7 @@ func (ci *costImport) row(a *importsheet.Analysis, line int, get func(f string) 
 		fail("currency", msg)
 		return nil
 	}
-	base2, rate, err := convert(ci.ctx, ci.tx, p.AmountCents, p.Currency, ci.base, p.Date)
+	base2, rate, err := ci.look.Convert(p.AmountCents, p.Currency, p.Date)
 	if errors.Is(err, ErrNoRate) {
 		ci.fx[k] = err.Error()
 		fail("currency", err.Error())
@@ -171,7 +180,7 @@ func (ci *costImport) row(a *importsheet.Analysis, line int, get func(f string) 
 func (ci *costImport) element(key string) (*engine.Element, error) {
 	el, seen := ci.elements[key]
 	if !seen && key != "" {
-		if e, err := ci.s.eng.Get(ci.ctx, ci.tx, ci.actor, key); err == nil {
+		if e, err := ci.look.Element(key); err == nil {
 			el = e
 		} else if !errors.Is(err, engine.ErrNotFound) {
 			return nil, err
@@ -229,7 +238,7 @@ func (ci *costImport) rowValues(p *importsheet.ParsedRow, order *structuresql.Or
 		ok = false
 	} else {
 		p.Date, p.EntryDate = d, d.Format(time.DateOnly)
-		if closed, err := closedPeriodOn(ci.ctx, ci.tx, d); err != nil {
+		if closed, err := ci.look.ClosedPeriod(d); err != nil {
 			return false, err
 		} else if closed != "" {
 			fail("entry_date", fmt.Sprintf("la data cade nel periodo %s, già chiuso: riapri il periodo o usa una data successiva", closed))
@@ -244,7 +253,7 @@ func (ci *costImport) rowValues(p *importsheet.ParsedRow, order *structuresql.Or
 		p.AmountCents = c
 	}
 	// Valuta
-	if cur, err := normCurrency(get("currency"), ci.base); err != nil {
+	if cur, err := ci.look.Currency(get("currency")); err != nil {
 		fail("currency", "valuta non valida")
 		ok = false
 	} else {
