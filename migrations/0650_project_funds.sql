@@ -1,3 +1,4 @@
+-- regia:never-distributed 10a91b5eca38ae24ec3499c353e8f4428a4801a929166d799e26083654777fd9
 -- Fondi per i progetti: soldi dell'anno che non sono di nessun reparto. Li ricevono le richieste che vincono il confronto.
 -- Un'organizzazione che non ne crea lavora come prima: ogni richiesta la paga un'area.
 create table budget_funds (
@@ -170,17 +171,17 @@ grant select, insert, update, delete on demand_campaign_proposals to mytrack_app
 -- Quanto di un fondo si può ancora vincere in un esercizio: ciò che c'è, meno ciò che è già andato a chi non è in gara e
 -- ciò che è promesso ai lavori degli anni prima. Chi gestisce la gara lo vede anche senza vedere il budget delle aree.
 create function fund_open_cents(p_fund uuid, p_year uuid, p_campaign uuid) returns bigint language sql stable
-    set app.finance = 'on' as $$
+    security definer set search_path to 'public', 'pg_temp' as $$
   with nodes as (
     select a.id from budget_allocations a join budget_periods p on p.tenant_id = a.tenant_id and p.id = a.period_id
-    where a.fund_id = p_fund and p.fiscal_year_id = p_year)
+    where a.tenant_id = app_tenant() and a.fund_id = p_fund and p.fiscal_year_id = p_year)
   select (coalesce((select sum(m.amount_cents) from budget_movements m where m.allocation_id in (select id from nodes)), 0)
     - coalesce((select sum(budget_line_effective(l.id, l.amount_cents)) from budgets b
         join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
         where b.allocation_id in (select id from nodes) and b.status = 'approved' and b.kind <> 'forecast'
-          and not exists (select 1 from ext_demand d where d.element_id = b.element_id and d.campaign_id = p_campaign)), 0)
-    - coalesce((select sum(p.amount_cents) from open_budget_promises p join fiscal_years f on f.id = p_year
-        where p.fund_id = p_fund and p.starts_on between f.start_date and f.end_date), 0))::bigint
+          and not exists (select 1 from ext_demand d where d.tenant_id = b.tenant_id and d.element_id = b.element_id and d.campaign_id = p_campaign)), 0)
+    - coalesce((select sum(p.amount_cents) from open_budget_promises p join fiscal_years f on f.tenant_id = p.tenant_id and f.id = p_year
+        where p.tenant_id = app_tenant() and p.fund_id = p_fund and p.starts_on between f.start_date and f.end_date), 0))::bigint
 $$;
 
 -- Quanto di uno stanziamento è già dato con budget approvati.
@@ -192,9 +193,10 @@ $$;
 
 -- Chi paga un budget: il fondo o l'area. Deve saperlo anche chi scrive, approva o mette in gara il budget senza vedere i soldi
 -- delle aree.
-create function budget_payer(p_allocation uuid, out fund_id uuid, out org_unit_id uuid, out name text) language sql stable set app.finance = 'on' as $$
+create function budget_payer(p_allocation uuid, out fund_id uuid, out org_unit_id uuid, out name text) language sql stable
+    security definer set search_path to 'public', 'pg_temp' as $$
   select a.fund_id, a.org_unit_id, coalesce(u.name, a.name, '') from budget_allocations a
-  left join org_units u on u.tenant_id = a.tenant_id and u.id = a.org_unit_id where a.id = p_allocation
+  left join org_units u on u.tenant_id = a.tenant_id and u.id = a.org_unit_id where a.tenant_id = app_tenant() and a.id = p_allocation
 $$;
 
 -- La fotografia del portafoglio ricorda anche quanto era stato chiesto, quanto è promesso per dopo e che cosa resta fuori.

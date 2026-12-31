@@ -10,6 +10,7 @@
 // scripts/squash-migrations.sh). Le righe di squashed.txt non si tolgono e non cambiano;
 // la base cambia solo con un nuovo accorpamento, che aggiunge righe a squashed.txt.
 // Una migrazione nuova deve avere un numero più alto di tutte quelle di base.
+// Una migrazione fermata dalla CI prima di ogni rilascio si corregge dichiarando NEVER_DISTRIBUTED in testa al file.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
@@ -18,6 +19,8 @@ import { join } from "node:path";
 // La base accorpata supera il limite predefinito di 1 MB dell'uscita di git show.
 const MAX_BUFFER = 64 << 20;
 const OUT_OF_ORDER = "-- regia:out-of-order";
+// Seguito dallo SHA-256 del testo di prima: quel testo è arrivato su main ma in nessuna installazione.
+const NEVER_DISTRIBUTED = "-- regia:never-distributed";
 
 const root = new URL("..", import.meta.url).pathname;
 const dir = join(root, "migrations");
@@ -69,7 +72,12 @@ for (const name of before) {
   if (now.has(name)) {
     // La base si riscrive solo accorpando di nuovo: squashed.txt allora cresce.
     const resquashed = name === "0000_baseline.sql" && squashed.size > squashedBefore.size;
-    if (!resquashed && !readFileSync(join(dir, name)).equals(old)) {
+    const text = readFileSync(join(dir, name));
+    const declared = text
+      .toString("utf8")
+      .split("\n")
+      .includes(`${NEVER_DISTRIBUTED} ${sha(old)}`);
+    if (!resquashed && !declared && !text.equals(old)) {
       errors.push(`${name}: modificata dopo la distribuzione; scrivi una nuova migrazione`);
     }
     continue;

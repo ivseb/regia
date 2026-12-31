@@ -136,6 +136,16 @@ func demandRegressionCampaignCases() []demandRegressionCase {
 			},
 		},
 		{
+			route: "PUT /api/v1/demand/campaigns/{id}/proposals/{element}", ok: gov, deny: "editor", denyAt: forbidden, isoAt: notFound,
+			setup: func(t *testing.T, e *demandRegressionEnv) demandRegressionTarget {
+				id := demandRegressionCampaign(t, e.a)
+				ref := demandRegressionLiveRequest(e.a)
+				e.a.u(gov).do("POST", demandRegressionCampaigns+"/"+id+"/candidates", map[string]any{"refs": []string{ref}}, http.StatusOK)
+				return demandRegressionTarget{path: demandRegressionCampaigns + "/" + id + "/proposals/" + ref,
+					body: map[string]any{"amount_cents": 0, "note": "Aspetta il prossimo anno"}, probe: demandRegressionCampaignProbe(e.a, id)}
+			},
+		},
+		{
 			route: "DELETE /api/v1/demand/campaigns/{id}/requests/{ref}", ok: gov, deny: "editor", denyAt: forbidden, isoAt: notFound,
 			setup: func(t *testing.T, e *demandRegressionEnv) demandRegressionTarget {
 				id := demandRegressionCampaign(t, e.a)

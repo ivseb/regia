@@ -24,6 +24,7 @@ DELETE /api/v1/architecture/diagrams/{id}	architecture	inTenant	tenant-actor
 DELETE /api/v1/architecture/relations/{id}	architecture	inTenant	tenant-actor
 DELETE /api/v1/architecture/technologies/{id}	architecture	inTenant	tenant-actor
 DELETE /api/v1/attachments/{id}	core	inTenant	tenant-actor
+DELETE /api/v1/budget/funds/{id}	core	inTenant	tenant-actor
 DELETE /api/v1/calendars/{id}	core	inTenant	tenant-actor
 DELETE /api/v1/change-blackouts/{id}	devsecops	inTenant	tenant-actor
 DELETE /api/v1/comments/{id}	core	inTenant	tenant-actor
@@ -221,6 +222,7 @@ GET /api/v1/budget/element-allocations	core	inTenant	tenant-actor
 GET /api/v1/budget/periods	core	inTenant+internalOnly	tenant-internal
 GET /api/v1/budget/periods/{id}/close-preview	core	inTenant	tenant-actor
 GET /api/v1/budget/periods/{id}/closures	core	inTenant	tenant-actor
+GET /api/v1/budget/periods/{id}/funds	core	inTenant+internalOnly	tenant-internal
 GET /api/v1/budget/settings	core	inTenant	tenant-actor
 GET /api/v1/budget/transfers	core	inTenant	tenant-actor
 GET /api/v1/budget/tree	core	inTenant+internalOnly	tenant-internal
@@ -261,6 +263,7 @@ GET /api/v1/deadlines	core	inTenant	tenant-actor
 GET /api/v1/demand/campaigns	demand	inTenant	tenant-actor
 GET /api/v1/demand/campaigns/current	demand	inTenant	tenant-actor
 GET /api/v1/demand/campaigns/fields	demand	inTenant	tenant-actor
+GET /api/v1/demand/campaigns/funds	demand	inTenant	tenant-actor
 GET /api/v1/demand/campaigns/years	demand	inTenant	tenant-actor
 GET /api/v1/demand/campaigns/{id}	demand	inTenant	tenant-actor
 GET /api/v1/demand/campaigns/{id}/baselines	demand	inTenant	tenant-actor
@@ -672,6 +675,7 @@ GET /api/v1/projects/{ref}/document-plan	projects	inTenant	tenant-actor
 GET /api/v1/projects/{ref}/document-plan/dossier	projects	inTenant	tenant-actor
 GET /api/v1/projects/{ref}/held-parts	projects	inTenant	tenant-actor
 GET /api/v1/projects/{ref}/impact-links	projects	inTenant	tenant-actor
+GET /api/v1/projects/{ref}/money	projects	inTenant	tenant-actor
 GET /api/v1/projects/{ref}/overview	projects	inTenant	tenant-actor
 GET /api/v1/projects/{ref}/parts	projects	inTenant	tenant-actor
 GET /api/v1/projects/{ref}/plan	projects	inTenant	tenant-actor
@@ -1018,11 +1022,15 @@ POST /api/v1/auth/setup	core	s.initialSetup	setup-code
 POST /api/v1/budget/allocations	core	inTenant	tenant-actor
 POST /api/v1/budget/allocations/{id}/ask	core	inTenant	tenant-actor
 POST /api/v1/budget/fiscal-years/{id}/periods	core	inTenant	tenant-actor
+POST /api/v1/budget/funds	core	inTenant	tenant-actor
 POST /api/v1/budget/periods/{id}/close	core	inTenant	tenant-actor
 POST /api/v1/budget/periods/{id}/open	core	inTenant	tenant-actor
 POST /api/v1/budget/periods/{id}/root	core	inTenant	tenant-actor
 POST /api/v1/budget/periods/{id}/start-closing	core	inTenant	tenant-actor
 POST /api/v1/budget/periods/{id}/undo-close	core	inTenant	tenant-actor
+POST /api/v1/budget/promises/{id}/confirm	core	inTenant	tenant-actor
+POST /api/v1/budget/promises/{id}/remove	core	inTenant	tenant-actor
+POST /api/v1/budget/promises/{id}/restore	core	inTenant	tenant-actor
 POST /api/v1/budget/transfers	core	inTenant	tenant-actor
 POST /api/v1/calendars	core	inTenant	tenant-actor
 POST /api/v1/calendars/preview	core	inTenant	tenant-actor
@@ -1446,6 +1454,7 @@ POST /api/v1/projects/{ref}/dependencies	projects	inTenant	tenant-actor
 POST /api/v1/projects/{ref}/document-plan/recalc	projects	inTenant	tenant-actor
 POST /api/v1/projects/{ref}/documentation-sheet	projects	inTenant	tenant-actor
 POST /api/v1/projects/{ref}/items	projects	inTenant	tenant-actor
+POST /api/v1/projects/{ref}/money/{year}/release	projects	inTenant	tenant-actor
 POST /api/v1/projects/{ref}/phases	projects	inTenant	tenant-actor
 POST /api/v1/projects/{ref}/plan/auto	projects	inTenant	tenant-actor
 POST /api/v1/projects/{ref}/plan/scenario	projects	inTenant	tenant-actor
@@ -1616,7 +1625,9 @@ PUT /api/v1/architecture/diagrams/{id}	architecture	inTenant	tenant-actor
 PUT /api/v1/architecture/settings	architecture	inTenant	tenant-actor
 PUT /api/v1/automation/settings	core	pa	tenant-actor
 PUT /api/v1/budget/allocations/{id}/amount	core	inTenant	tenant-actor
+PUT /api/v1/budget/funds/{id}	core	inTenant	tenant-actor
 PUT /api/v1/budget/periods/{id}/areas	core	inTenant	tenant-actor
+PUT /api/v1/budget/release-dates	core	inTenant	tenant-actor
 PUT /api/v1/budget/settings	core	inTenant	tenant-actor
 PUT /api/v1/calendars/{id}	core	inTenant	tenant-actor
 PUT /api/v1/change-blackouts/{id}	devsecops	inTenant	tenant-actor
@@ -1630,6 +1641,7 @@ PUT /api/v1/continuity/settings	continuity	inTenant	tenant-actor
 PUT /api/v1/continuity/tests/{ref}	continuity	inTenant	tenant-actor
 PUT /api/v1/dashboard/portfolio/layout	demand	inTenant	tenant-actor
 PUT /api/v1/deliverables/{id}/author	projects	inTenant	tenant-actor
+PUT /api/v1/demand/campaigns/{id}/proposals/{element}	demand	inTenant	tenant-actor
 PUT /api/v1/demand/drivers	demand	inTenant	tenant-actor
 PUT /api/v1/demand/questions/{id}/answer	demand	inTenant	tenant-actor
 PUT /api/v1/demand/requests/{ref}/ai-impacts/{id}/changes	demand	inTenant	tenant-actor
@@ -1745,6 +1757,7 @@ PUT /api/v1/projects/document-plan	projects	inTenant	tenant-actor
 PUT /api/v1/projects/settings	projects	inTenant	tenant-actor
 PUT /api/v1/projects/{ref}/deadline	projects	inTenant	tenant-actor
 PUT /api/v1/projects/{ref}/impact-links	projects	inTenant	tenant-actor
+PUT /api/v1/projects/{ref}/money/{year}	projects	inTenant	tenant-actor
 PUT /api/v1/projects/{ref}/program	projects	inTenant	tenant-actor
 PUT /api/v1/projects/{ref}/status-reports/schedule	projects	inTenant	tenant-actor
 PUT /api/v1/projects/{ref}/tolerance	projects	inTenant	tenant-actor

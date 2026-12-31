@@ -141,7 +141,38 @@ func projectsRegressionGovernanceCases() []demandRegressionCase {
 					probe: projectsRegressionProbe(e.a, project, "/api/v1/projects/"+project+"/tranches")}
 			},
 		},
+		{
+			route: "PUT /api/v1/projects/{ref}/money/{year}", ok: "finance", deny: "pm", denyAt: forbidden, isoAt: notFound, isoWho: "finance",
+			setup: func(t *testing.T, e *demandRegressionEnv) demandRegressionTarget {
+				path, probe := projectsRegressionMoney(t, e.a)
+				return demandRegressionTarget{path: path, probe: probe,
+					body: map[string]any{"installments": []map[string]any{{"position": 1, "amount_cents": 1000}}}}
+			},
+		},
+		{
+			route: "POST /api/v1/projects/{ref}/money/{year}/release", ok: "finance", deny: "pm", denyAt: forbidden, isoAt: notFound, isoWho: "finance",
+			setup: func(t *testing.T, e *demandRegressionEnv) demandRegressionTarget {
+				path, probe := projectsRegressionMoney(t, e.a)
+				return demandRegressionTarget{path: path + "/release", probe: probe, body: map[string]any{"position": 1}}
+			},
+		},
 	}
+}
+
+// projectsRegressionMoney prepara un progetto con un budget approvato da ricevere in due rate; i periodi di sblocco
+// valgono per tutta l'organizzazione, quindi a fine prova si tolgono.
+func projectsRegressionMoney(t *testing.T, o *demandRegressionOrg) (string, func(t *testing.T) string) {
+	t.Helper()
+	dates := func(list ...map[string]any) {
+		o.u("finance").do("PUT", "/api/v1/budget/release-dates", map[string]any{"dates": append([]map[string]any{}, list...)}, http.StatusOK)
+	}
+	dates(map[string]any{"month": 2}, map[string]any{"month": 9})
+	t.Cleanup(func() { dates() })
+	project, _ := projectsRegressionProject(o)
+	budgetApprovato(t, project)
+	money := "/api/v1/projects/" + project + "/money"
+	year := asObj(asList(o.u("finance").do("GET", money, nil, http.StatusOK)["years"])[0])["year_id"].(string)
+	return money + "/" + year, projectsRegressionProbe(o, project, money)
 }
 
 func TestRegressionProjectsGovernanceAllowed(t *testing.T) {
