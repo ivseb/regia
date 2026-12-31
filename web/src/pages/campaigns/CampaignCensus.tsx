@@ -30,7 +30,7 @@ export function CampaignCensus({ c }: { c: CampagnaPagina }) {
         {cen.items.length > 0 && (
           <dl className="m-0 flex flex-wrap gap-x-10 gap-y-3" data-testid="riepilogo-censimento">
             <Cifra
-              label={c.fund || t("campaign.census.plafond")}
+              label={c.fund ? t("campaign.census.inRace", { fund: c.fund }) : t("campaign.census.plafond")}
               value={cen.envelope_cents == null ? t("campaign.plafond.nessuno") : moneyExact(cen.envelope_cents)}
               testid="cifra-plafond"
             />

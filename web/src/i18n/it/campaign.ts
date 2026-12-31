@@ -179,6 +179,7 @@ export default {
   "campaign.census.leftOut": "Che cosa resta fuori",
   "campaign.census.whyNot": "Perché non ora",
   "campaign.census.notNow": "Non ora",
+  "campaign.census.inRace": "{fund}, in gara",
   "campaign.census.whoGets": "Chi riceve i soldi di «{fund}»",
   "campaign.census.byUnit": "Fuori dalla gara: le paga il reparto",
   "campaign.census.becomes": "Chiudendo la campagna, la proposta diventa l'importo da firmare.",

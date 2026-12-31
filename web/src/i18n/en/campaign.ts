@@ -183,6 +183,7 @@ export default {
   "campaign.census.leftOut": "What stays out",
   "campaign.census.whyNot": "Why not now",
   "campaign.census.notNow": "Not now",
+  "campaign.census.inRace": "{fund}, available here",
   "campaign.census.whoGets": "Who gets the money of “{fund}”",
   "campaign.census.byUnit": "Not competing: their unit pays",
   "campaign.census.becomes": "When the campaign closes, the proposal becomes the amount to sign.",
