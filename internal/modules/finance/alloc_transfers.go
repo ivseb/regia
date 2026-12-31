@@ -79,6 +79,7 @@ func (s *Service) allocTransfers(ctx context.Context, tx pgx.Tx, periodID string
 type AllocTransferInput struct {
 	FromID      string `json:"from_allocation_id"`
 	ToID        string `json:"to_allocation_id"`
+	ToFundID    string `json:"to_fund_id"` // al posto di ToID: un fondo che nel periodo può non avere ancora soldi
 	AmountCents int64  `json:"amount_cents"`
 	Reason      string `json:"reason"`
 }
@@ -160,6 +161,12 @@ func (s *Service) CreateAllocTransfer(ctx context.Context, tx pgx.Tx, a engine.A
 		return nil, engine.InvalidCode("validation.finance.transfer_node_same", "to_allocation_id", "scegli due aree diverse")
 	}
 	q := budgetsql.New(tx)
+	if in.ToFundID != "" {
+		var err error
+		if in.ToID, err = s.fundNode(ctx, tx, a, q, in); err != nil {
+			return nil, err
+		}
+	}
 	periodID, err := transferPeriod(ctx, q, in)
 	if err != nil {
 		return nil, err
@@ -214,6 +221,39 @@ func (s *Service) CreateAllocTransfer(ctx context.Context, tx pgx.Tx, a engine.A
 		}
 	}
 	return s.allocTransfer(ctx, tx, id)
+}
+
+// fundNode trova il posto del fondo nel periodo da cui partono i soldi; se non ce l'ha ancora, lo crea vuoto. Lo fa la finanza.
+func (s *Service) fundNode(ctx context.Context, tx pgx.Tx, a engine.Actor, q *budgetsql.Queries, in AllocTransferInput) (string, error) {
+	periodID, err := q.AllocationPeriodID(ctx, in.FromID)
+	if err != nil {
+		return "", engine.NotFound("from_allocation_id", "", "l'area da cui prendi i soldi non c'è più")
+	}
+	if err := requireWrite(a); err != nil {
+		return "", err
+	}
+	if _, err := s.writablePeriod(ctx, tx, a, periodID); err != nil {
+		return "", err
+	}
+	nodes, err := s.loadNodes(ctx, tx, periodID)
+	if err != nil {
+		return "", err
+	}
+	var root *Node
+	for _, n := range nodes {
+		switch {
+		case n.Kind == "root":
+			root = n
+		case !n.Archived && sqlval.Deref(n.FundID) == in.ToFundID:
+			return n.ID, nil
+		}
+	}
+	if open, err := q.OpenFund(ctx, in.ToFundID); err != nil {
+		return "", err
+	} else if !open || root == nil {
+		return "", engine.NotFound("to_fund_id", "", "il fondo che riceve i soldi non c'è più")
+	}
+	return s.insertNode(ctx, tx, a, root, NodeInput{PeriodID: periodID, ParentID: root.ID, FundID: &in.ToFundID})
 }
 
 // transferNodes sono i due nodi di un trasferimento con il nodo comune più vicino e il contesto per decidere chi approva.

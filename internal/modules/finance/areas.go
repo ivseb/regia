@@ -34,6 +34,9 @@ type AreasInput struct {
 	EnvelopeCents *int64       `json:"envelope_cents"`
 	Areas         []AreaAmount `json:"areas"`
 	Assign        bool         `json:"assign"`
+	// Redivide rifà la divisione di un anno già assegnato: gli importi scendono anche oltre la soglia degli spostamenti. Vale solo per
+	// la finanza e finché nessuno ha usato i soldi dell'anno.
+	Redivide bool `json:"redivide"`
 }
 
 // AreasResult dice com'è rimasto il periodo, chi è stato avvisato e quali aree con un budget non hanno un responsabile.
@@ -54,6 +57,7 @@ type areasEdit struct {
 	byUnit  map[string]*Node // per unità o per fondo
 	root    *Node
 	batch   string
+	redo    bool             // la divisione si rifà: la soglia degli spostamenti non vale
 	free    map[string]int64 // variazione di ciò che il nodo ha da dividere o da spendere
 	changed []string         // nodi il cui importo è cambiato, nell'ordine dell'organigramma
 }
@@ -89,15 +93,16 @@ func (s *Service) SaveAreas(ctx context.Context, tx pgx.Tx, a engine.Actor, in A
 			return nil, err
 		}
 	}
-	if err := allocAudit(ctx, tx, a, "budget.areas", "budget_period", e.period.ID, areasAudit{Changed: len(e.changed), Assigned: in.Assign}); err != nil {
+	if err := allocAudit(ctx, tx, a, "budget.areas", "budget_period", e.period.ID, areasAudit{Changed: len(e.changed), Assigned: in.Assign, Redivided: e.redo}); err != nil {
 		return nil, err
 	}
 	return e.finish(ctx, tx, in.Assign)
 }
 
 type areasAudit struct {
-	Changed  int  `json:"changed"`
-	Assigned bool `json:"assigned"`
+	Changed   int  `json:"changed"`
+	Assigned  bool `json:"assigned"`
+	Redivided bool `json:"redivided,omitempty"`
 }
 
 // checkAreas rifiuta importi negativi e tipi di spesa sconosciuti prima di toccare qualcosa.
@@ -129,6 +134,16 @@ func (s *Service) startAreas(ctx context.Context, tx pgx.Tx, a engine.Actor, in 
 	if !sc.finance && (in.EnvelopeCents != nil || in.Assign || p.Status == "planning") {
 		return nil, engine.ErrForbidden
 	}
+	if in.Redivide {
+		if !sc.finance {
+			return nil, engine.ErrForbidden
+		}
+		if unused, err := s.PeriodUnused(ctx, tx, p.ID); err != nil {
+			return nil, err
+		} else if !unused {
+			return nil, engine.InvalidCode("validation.finance.year_in_use", "redivide", "una parte dei soldi dell'anno è già approvata o spostata: la divisione non si rifà, si spostano gli importi da un'area all'altra")
+		}
+	}
 	if sc.finance {
 		if _, err := s.EnsureRoot(ctx, tx, a, RootInput{PeriodID: p.ID}); err != nil {
 			return nil, err
@@ -139,7 +154,7 @@ func (s *Service) startAreas(ctx context.Context, tx pgx.Tx, a engine.Actor, in 
 		return nil, err
 	}
 	e := &areasEdit{s: s, a: a, q: allocsql.New(tx), period: p, scope: sc, nodes: map[string]*Node{}, byUnit: map[string]*Node{},
-		batch: db.NewID(), free: map[string]int64{}}
+		batch: db.NewID(), redo: in.Redivide, free: map[string]int64{}}
 	for _, n := range list {
 		e.nodes[n.ID] = n
 		if n.Kind == "root" {
@@ -224,8 +239,10 @@ func (e *areasEdit) setArea(ctx context.Context, tx pgx.Tx, parents map[string]s
 	if delta == 0 {
 		return nil
 	}
-	if err := e.s.checkThreshold(ctx, tx, e.period, n.AllocatedCents, delta); err != nil {
-		return err
+	if !e.redo {
+		if err := e.s.checkThreshold(ctx, tx, e.period, n.AllocatedCents, delta); err != nil {
+			return err
+		}
 	}
 	kind := MoveAdjust
 	if n.AllocatedCents == 0 {
@@ -236,6 +253,16 @@ func (e *areasEdit) setArea(ctx context.Context, tx pgx.Tx, parents map[string]s
 	e.free[*n.ParentID] -= delta
 	e.changed = append(e.changed, n.ID)
 	return e.s.addMove(ctx, tx, e.a, e.period.ID, move{alloc: n.ID, counterpart: *n.ParentID, kind: kind, amount: delta, batch: e.batch})
+}
+
+// PeriodUnused dice se i soldi dell'esercizio del periodo sono ancora tutti da usare: nessun budget approvato e nessuno spostamento
+// deciso o in attesa.
+func (s *Service) PeriodUnused(ctx context.Context, tx pgx.Tx, periodID string) (unused bool, err error) {
+	err = WithFinance(ctx, tx, func() error {
+		unused, err = allocsql.New(tx).PeriodUnused(ctx, periodID)
+		return err
+	})
+	return unused, err
 }
 
 // mayChange: l'importo di un'area lo cambia la finanza o chi guida l'unità che sta sopra.

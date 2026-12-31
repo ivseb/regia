@@ -2911,8 +2911,11 @@ export const budgetApi = {
       granularity ? { granularity } : undefined,
     ),
   /** Budget dell'anno e importi delle aree insieme; `assign` apre il periodo e avvisa chi guida le aree. */
-  saveAreas: (period_id: string, a: { envelope_cents?: number; areas: AreaAmountInput[]; assign?: boolean }) =>
-    call<AreasResult>("PUT", `/budget/periods/${q(period_id)}/areas`, a),
+  /** `redivide`: rifà la divisione di un anno assegnato che nessuno ha ancora usato, senza la soglia degli spostamenti. */
+  saveAreas: (
+    period_id: string,
+    a: { envelope_cents?: number; areas: AreaAmountInput[]; assign?: boolean; redivide?: boolean },
+  ) => call<AreasResult>("PUT", `/budget/periods/${q(period_id)}/areas`, a),
   /** Altri soldi per un'area, a chi sta sopra: valgono dopo il suo sì. */
   askMoney: (allocation_id: string, amount_cents: number, reason: string) =>
     call<AllocationTransfer>("POST", `/budget/allocations/${q(allocation_id)}/ask`, { amount_cents, reason }),
@@ -2935,7 +2938,9 @@ export const budgetApi = {
     call<{ items: AllocationTransfer[] }>("GET", `/budget/transfers?${qs({ period_id })}`),
   requestTransfer: (t: {
     from_allocation_id: string;
-    to_allocation_id: string;
+    to_allocation_id?: string;
+    /** Al posto di `to_allocation_id`: un fondo che in questo periodo non ha ancora soldi. */
+    to_fund_id?: string;
     amount_cents: number;
     /** Obbligatorio solo se qualcuno deve decidere. */
     reason?: string;

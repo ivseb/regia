@@ -9,7 +9,8 @@ Regia chiama **fondo** i soldi messi da parte per i progetti. È facoltativo: se
 In **Finanza → Aree** chi gestisce i budget divide l'anno tra i reparti e i fondi.
 
 - **Crea un fondo:** nome, chi decide a chi vanno i soldi (un organo, oppure le regole di approvazione dei budget), chi lo segue, e da quale costo Regia lo propone a chi scrive una richiesta. I fondi possono essere più di uno.
-- **Periodi di sblocco:** i giorni dell'anno in cui i progetti ricevono i soldi approvati. Senza periodi un progetto può usare subito tutto. Si salvano appena si cambiano e valgono per tutti i progetti, anche per quelli pagati da un reparto.
+- **Periodi di sblocco:** da quando a quando, in quell'anno, si sbloccano i soldi approvati dei progetti. Le date di inizio e di fine le sceglie chi gestisce i budget; si salvano appena si cambiano e valgono per tutti i progetti, anche per quelli pagati da un reparto. Un anno senza periodi dà subito tutti i soldi. L'anno nuovo parte dai periodi di quello prima, da cambiare o togliere.
+- **Anno già assegnato:** finché nessun budget è approvato e nessun importo è stato spostato, Finanza può rifare la divisione anche oltre la soglia degli spostamenti. La pagina lo dice prima di salvare, e chi guida un'area che cambia riceve un avviso. Dopo, sopra la soglia si usa **Porta qui altri soldi** nell'area o nel fondo che li riceve: decide chi è indicato nelle regole.
 
 Un fondo si toglie solo se non ha dato né promesso soldi e se nessuna campagna aperta lo mette in gara.
 
@@ -31,7 +32,9 @@ Alla chiusura, i budget ancora in bozza di chi è dentro prendono l'importo prop
 
 Nella panoramica del progetto, **Soldi del progetto** dice chi li ha dati, quanti ne erano stati chiesti, che cosa resta fuori, e anno per anno quanti sono assegnati, promessi, sbloccati e spesi.
 
-Con dei periodi di sblocco, l'anno si divide in rate: nascono uguali e se ne cambia l'importo. Le rate devono coprire tutto l'assegnato. Le sblocca, una dopo l'altra, chi segue il fondo o chi gestisce i budget; quando una arriva al suo giorno compare tra le cose da fare. Niente si sblocca da solo.
+Con dei periodi di sblocco, l'anno si divide in rate: nascono uguali e se ne cambia l'importo. Le rate devono coprire tutto l'assegnato. Le sblocca, una dopo l'altra, chi segue il fondo o chi gestisce i budget; quando comincia il suo periodo compare tra le cose da fare, con il giorno entro cui sbloccarla. Niente si sblocca da solo; una rata si può sbloccare anche in anticipo o in ritardo, e la pagina lo dice.
+
+Se Finanza cambia i periodi, le rate non ancora sbloccate prendono le date nuove. Quelle già sbloccate restano com'erano.
 
 I soldi già sbloccati prima di accendere i periodi restano tali.
 
@@ -42,7 +45,7 @@ Preparando l'anno nuovo, in **Aree** compaiono i soldi **già promessi**: Finanz
 ## Per chi sviluppa
 
 - **Codice:** `internal/modules/finance/funds` (fondi, periodi, promesse, rate), `internal/modules/finance/later_years.go` (importi degli anni dopo), `internal/modules/demand/campaign_race.go` (la gara).
-- **API:** `/api/v1/budget/funds`, `/budget/periods/{id}/funds`, `/budget/release-dates`, `/budget/promises/{id}/confirm|remove|restore`, `/projects/{ref}/money`, `/demand/campaigns/{id}/proposals/{element}`.
-- **Web:** `web/src/pages/budget/` (`Funds`, `ReleaseDates`, `Promises`, `Payer`), `web/src/pages/campaigns/RaceRow.tsx`, `web/src/pages/projects/ProjectMoney.tsx`.
-- **Migrazione:** `0650_project_funds.sql`. Un fondo ha un nodo per ogni periodo nell'albero del budget (`budget_allocations.fund_id`); le rate sbloccate sono righe di `budget_tranches`, le stesse dello sblocco a mano.
+- **API:** `/api/v1/budget/funds`, `/budget/periods/{id}/funds`, `/budget/fiscal-years/{id}/release-periods`, `/budget/promises/{id}/confirm|remove|restore`, `/projects/{ref}/money`, `/demand/campaigns/{id}/proposals/{element}`.
+- **Web:** `web/src/pages/budget/` (`Funds`, `ReleasePeriods`, `Promises`, `Payer`), `web/src/pages/campaigns/RaceRow.tsx`, `web/src/pages/projects/ProjectMoney.tsx`.
+- **Migrazioni:** `0650_project_funds.sql`, `0651_release_periods.sql`. Un fondo ha un nodo per ogni periodo nell'albero del budget (`budget_allocations.fund_id`); le rate sbloccate sono righe di `budget_tranches`, le stesse dello sblocco a mano.
 - **Prove:** `internal/itest/finance_funds_test.go`, `web/e2e/governance/project-fund.spec.ts`.

@@ -24,12 +24,15 @@ function common(a: AllocationNode, b: AllocationNode, nodes: AllocationNode[]): 
 
 /** «Porta qui altri soldi»: da quale area, quanto, e mentre si scrive se vale subito o chi deve dire sì. */
 export function MoveMoney({
-  node,
+  node: area,
+  fund,
   nodes,
   cur,
   finance,
 }: {
-  node: AllocationNode;
+  node?: AllocationNode;
+  /** Il fondo che riceve, al posto di un'area: può non avere ancora soldi in questo periodo. */
+  fund?: { id: string; node_id: string };
   nodes: AllocationNode[];
   cur: string;
   finance: boolean;
@@ -38,8 +41,9 @@ export function MoveMoney({
   const qc = useQueryClient();
   const settings = useQuery({ queryKey: ["budget", "settings"], queryFn: budgetApi.settings });
   const decider = useDecider();
+  const node = area ?? nodes.find((n) => n.id === fund?.node_id);
   const sources = nodes
-    .filter((n) => n.id !== node.id && !n.archived && !n.restricted && (n.kind !== "root" || finance))
+    .filter((n) => n.id !== node?.id && !n.archived && !n.restricted && (n.kind !== "root" || finance))
     .sort((a, b) => Number(b.kind === "root") - Number(a.kind === "root"));
   const [fromId, setFrom] = useState("");
   const [amount, setAmount] = useState("");
@@ -49,7 +53,7 @@ export function MoveMoney({
     mutationFn: () =>
       budgetApi.requestTransfer({
         from_allocation_id: from.id,
-        to_allocation_id: node.id,
+        ...(node ? { to_allocation_id: node.id } : { to_fund_id: fund?.id }),
         amount_cents: parseAmount(amount) ?? 0,
         reason: reason.trim() || undefined,
       }),
@@ -64,7 +68,7 @@ export function MoveMoney({
   const cents = parseAmount(amount);
   const threshold = settings.data?.transfer_threshold_cents ?? null;
   const over = cents != null && threshold != null && cents > threshold;
-  const mine = finance || (common(from, node, nodes)?.can_allocate && settings.data?.free_allocation);
+  const mine = finance || (node && common(from, node, nodes)?.can_allocate && settings.data?.free_allocation);
   const asks = over || !mine;
   const tooMuch = cents != null && cents > free(from);
   return (

@@ -17,7 +17,7 @@ func (s *Server) fundRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/budget/funds", shared.InTenant(s.createFund))
 	mux.HandleFunc("PUT /api/v1/budget/funds/{id}", shared.InTenant(s.updateFund))
 	mux.HandleFunc("DELETE /api/v1/budget/funds/{id}", shared.InTenant(s.archiveFund))
-	mux.HandleFunc("PUT /api/v1/budget/release-dates", shared.InTenant(s.saveReleaseDates))
+	mux.HandleFunc("PUT /api/v1/budget/fiscal-years/{id}/release-periods", shared.InTenant(s.saveReleasePeriods))
 	mux.HandleFunc("POST /api/v1/budget/promises/{id}/confirm", shared.InTenant(s.confirmPromise))
 	mux.HandleFunc("POST /api/v1/budget/promises/{id}/remove", shared.InTenant(s.removePromise))
 	mux.HandleFunc("POST /api/v1/budget/promises/{id}/restore", shared.InTenant(s.restorePromise))
@@ -30,9 +30,9 @@ type createdFund struct {
 	ID string `json:"id"`
 }
 
-// releaseDates sono i giorni di ogni anno in cui i progetti ricevono una rata.
-type releaseDates struct {
-	Dates []funds.ReleaseDate `json:"dates"`
+// releasePeriodsInput sono gli intervalli di un esercizio in cui i progetti ricevono una rata.
+type releasePeriodsInput struct {
+	Periods []funds.ReleasePeriod `json:"periods"`
 }
 
 // removePromiseInput dice perché si tolgono i soldi promessi.
@@ -77,15 +77,14 @@ func (s *Server) archiveFund(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
-// saveReleaseDates riscrive i giorni di ogni anno in cui i progetti ricevono una rata; un elenco vuoto toglie le rate.
-func (s *Server) saveReleaseDates(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in releaseDates
+// saveReleasePeriods riscrive gli intervalli di un esercizio in cui i progetti ricevono una rata; un elenco vuoto toglie le rate.
+func (s *Server) saveReleasePeriods(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in releasePeriodsInput
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
-	BudgetJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (releaseDates, error) {
-		dates, err := s.funds().SaveDates(r.Context(), tx, shared.ActorOf(r, p), in.Dates)
-		return releaseDates{Dates: dates}, err
+	BudgetJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*funds.ReleasePlan, error) {
+		return s.funds().SavePeriods(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), in.Periods)
 	})
 }
 

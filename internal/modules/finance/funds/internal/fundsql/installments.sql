@@ -50,7 +50,7 @@ select coalesce((select array_agg(distinct bp.name order by bp.name) from paid p
 select exists (select 1 from budget_funds where id::text = any(sqlc.arg(ids)::text[]) and owner_id::text = sqlc.arg(member_id)::text)::boolean;
 
 -- name: Installments :many
-select i.fiscal_year_id::text as year_id, i.position, i.due_on, i.amount_cents, i.tranche_id, t.created_at as released_at, coalesce(m.display_name, '')::text as released_by
+select i.fiscal_year_id::text as year_id, i.position, i.due_on, i.ends_on, i.amount_cents, i.tranche_id, t.created_at as released_at, coalesce(m.display_name, '')::text as released_by
 from project_installments i left join project_budget_tranches t on t.tenant_id = i.tenant_id and t.id = i.tranche_id
 left join members m on m.tenant_id = t.tenant_id and m.id = t.created_by
 where i.project_id = $1 order by i.fiscal_year_id, i.position;
@@ -64,7 +64,7 @@ where t.project_id = $1 and not exists (select 1 from project_installments i whe
 delete from project_installments where project_id = $1 and fiscal_year_id = $2 and tranche_id is null;
 
 -- name: AddInstallment :exec
-insert into project_installments (project_id, fiscal_year_id, position, due_on, amount_cents) values ($1, $2, $3, $4, $5);
+insert into project_installments (project_id, fiscal_year_id, position, due_on, ends_on, amount_cents) values ($1, $2, $3, $4, $5, $6);
 
 -- name: MarkReleased :exec
 update project_installments set tranche_id = sqlc.arg(tranche_id)::uuid where project_id = $1 and fiscal_year_id = $2 and position = $3;

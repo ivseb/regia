@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { MoneyYear } from "../src/api/fundsApi.ts";
-import { nextInstallment, splitRest, written } from "../src/pages/projects/installments-model.ts";
+import { isLate, nextInstallment, splitRest, written } from "../src/pages/projects/installments-model.ts";
 
 const year = (amounts: number[], released = 0): MoneyYear => ({
   year_id: "y",
@@ -16,6 +16,7 @@ const year = (amounts: number[], released = 0): MoneyYear => ({
   installments: amounts.map((amount_cents, i) => ({
     position: i + 1,
     due_on: `2027-0${i + 1}-01`,
+    ends_on: `2027-0${i + 1}-20`,
     amount_cents,
     released_at: i < released ? "2027-01-02T10:00:00Z" : null,
     released_by: "",
@@ -42,4 +43,10 @@ test("splitting leaves what was released alone and always covers the year", () =
 test("only the first instalment not yet given, and with money, can be released", () => {
   assert.equal(nextInstallment(year([8_000_000, 0, 6_000_000], 1)), 3);
   assert.equal(nextInstallment(year([8_000_000], 1)), undefined);
+});
+
+test("an instalment is late only after its period, if it still has money to release", () => {
+  const [given, open, empty] = year([5_000_000, 5_000_000, 0], 1).installments;
+  assert.deepEqual([isLate(open, "2027-02-20"), isLate(open, "2027-02-21")], [false, true]);
+  assert.deepEqual([isLate(given, "2027-12-31"), isLate(empty, "2027-12-31")], [false, false]);
 });

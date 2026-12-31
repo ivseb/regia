@@ -69,6 +69,16 @@ export function areaRows(units: OrgUnitNode[], nodes: AllocationNode[], under?: 
   return out;
 }
 
+/** Le aree e i fondi a cui si toglie più della soglia degli spostamenti: di solito lo decide un altro. */
+export function bigCuts(
+  rows: { unit: string; name: string; saved: number }[],
+  amount: (unit: string) => number,
+  threshold: number | null | undefined,
+): string[] {
+  if (threshold == null) return [];
+  return rows.filter((r) => r.saved > 0 && r.saved - amount(r.unit) > threshold).map((r) => r.name);
+}
+
 /**
  * I testi dei campi com'erano salvati: vuoto dove non c'è un importo e dove è solo la somma delle righe sotto, che così
  * continua a seguirle quando cambiano.

@@ -51,9 +51,11 @@ var financeRegressionFundCases = []financeRegressionCase{
 	{route: "DELETE /api/v1/budget/funds/{id}", prepare: func(f *financeRegressionEnv) financeRegressionCall {
 		return financeRegressionCall{method: "DELETE", path: "/api/v1/budget/funds/" + f.fund("Fondo da togliere"), status: http.StatusNoContent, denied: financeRegressionFundDenied}
 	}},
-	{route: "PUT /api/v1/budget/release-dates", prepare: func(f *financeRegressionEnv) financeRegressionCall {
-		return financeRegressionCall{method: "PUT", path: "/api/v1/budget/release-dates", body: map[string]any{"dates": []map[string]any{{"month": 3}, {"month": 9}}},
-			status: http.StatusOK, denied: financeRegressionFundDenied, foreign: http.StatusOK}
+	{route: "PUT /api/v1/budget/fiscal-years/{id}/release-periods", prepare: func(f *financeRegressionEnv) financeRegressionCall {
+		year, first := f.year()
+		return financeRegressionCall{method: "PUT", path: "/api/v1/budget/fiscal-years/" + year + "/release-periods",
+			body:   map[string]any{"periods": []map[string]any{{"starts_on": first["start_date"], "ends_on": first["end_date"]}}},
+			status: http.StatusOK, denied: financeRegressionFundDenied}
 	}},
 	{route: "POST /api/v1/budget/promises/{id}/remove", prepare: func(f *financeRegressionEnv) financeRegressionCall {
 		id := f.promise()

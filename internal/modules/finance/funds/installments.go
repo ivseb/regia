@@ -47,15 +47,16 @@ type MoneyYear struct {
 	saved      bool // le rate sono scritte; altrimenti sono la divisione in parti uguali
 }
 
-// Installment è una rata: quanto arriva e da quando. Position parte da 1.
+// Installment è una rata: quanto arriva e in quale periodo si sblocca (da DueOn a EndsOn). Position parte da 1.
 type Installment struct {
 	Position    int        `json:"position"`
 	DueOn       string     `json:"due_on"`
+	EndsOn      string     `json:"ends_on"`
 	AmountCents int64      `json:"amount_cents"`
 	ReleasedAt  *time.Time `json:"released_at"`
 	ReleasedBy  string     `json:"released_by"`
 
-	due time.Time
+	due, end time.Time
 }
 
 // Money legge i soldi del progetto. Chi chiama ha già controllato che chi guarda possa vederli, o usa Follows.
@@ -93,15 +94,19 @@ func (s *Service) Follows(ctx context.Context, tx pgx.Tx, a engine.Actor, projec
 	return q.OwnsFund(ctx, fundsql.OwnsFundParams{Ids: head.Funds, MemberID: a.MemberID})
 }
 
-// installments mette a ogni anno le sue rate: quelle scritte, o la divisione in parti uguali finché nessuno le cambia.
+// installments mette a ogni anno le sue rate: quelle scritte, o la divisione in parti uguali finché nessuno le cambia. Un anno
+// senza periodi non ha rate: i suoi soldi sono disponibili da subito, se l'organizzazione non li sblocca a mano.
 func (s *Service) installments(ctx context.Context, q *fundsql.Queries, projectID string, m *ProjectMoney) error {
-	ds, err := dates(ctx, q)
+	periods, err := periodsByYear(ctx, q)
 	if err != nil {
 		return err
 	}
-	m.InInstallments = len(ds) > 0
-	if !m.InInstallments {
+	if m.InInstallments = len(periods) > 0; !m.InInstallments {
 		return nil
+	}
+	manual, err := q.ManualTranches(ctx)
+	if err != nil {
+		return err
 	}
 	rows, err := q.Installments(ctx, projectID)
 	if err != nil {
@@ -111,26 +116,66 @@ func (s *Service) installments(ctx context.Context, q *fundsql.Queries, projectI
 	if err != nil {
 		return err
 	}
+	inParts := func(y *MoneyYear) bool { return y.AssignedCents != 0 && (manual || len(periods[y.YearID]) > 0) }
+	for i := range m.Years {
+		if y := &m.Years[i]; !inParts(y) {
+			y.ReleasedCents = y.AssignedCents
+			loose -= y.AssignedCents
+		}
+	}
+	loose = max(loose, 0)
 	for i := range m.Years {
 		y := &m.Years[i]
-		if y.AssignedCents == 0 {
+		if !inParts(y) {
 			continue
 		}
 		y.EarlierCents = min(loose, y.AssignedCents)
 		loose -= y.EarlierCents
+		own := periods[y.YearID]
+		if len(own) == 0 {
+			own = []ReleasePeriod{newPeriod(y.start, y.end)}
+		}
+		var written []Installment
 		for _, r := range rows {
 			if r.YearID == y.YearID {
-				y.saved = true
-				y.Installments = append(y.Installments, Installment{Position: int(r.Position), DueOn: r.DueOn.Format(time.DateOnly), AmountCents: r.AmountCents,
-					ReleasedAt: r.ReleasedAt, ReleasedBy: r.ReleasedBy, due: r.DueOn})
+				written = append(written, Installment{Position: int(r.Position), AmountCents: r.AmountCents, ReleasedAt: r.ReleasedAt, ReleasedBy: r.ReleasedBy, due: r.DueOn, end: r.EndsOn})
 			}
 		}
-		if !y.saved {
-			y.Installments = equalParts(y.AssignedCents-y.EarlierCents, dueDates(ds, y.start, y.end))
+		if y.saved = len(written) > 0; y.saved {
+			y.Installments = follow(written, own)
+		} else {
+			y.Installments = equalParts(y.AssignedCents-y.EarlierCents, own)
+		}
+		for i := range y.Installments {
+			r := &y.Installments[i]
+			r.DueOn, r.EndsOn = r.due.Format(time.DateOnly), r.end.Format(time.DateOnly)
 		}
 		y.settle()
 	}
 	return nil
+}
+
+// follow mette le rate scritte nei periodi di adesso, che la finanza può aver cambiato: quelle già sbloccate restano com'erano,
+// le altre prendono le date del loro periodo. Un periodo in più porta una rata da riempire; una rata rimasta senza periodo se ne va
+// se è vuota, altrimenti tiene le sue date finché qualcuno non ne sposta i soldi.
+func follow(written []Installment, periods []ReleasePeriod) []Installment {
+	out := make([]Installment, 0, max(len(written), len(periods)))
+	last := 0
+	for _, r := range written {
+		last = max(last, r.Position)
+		if r.ReleasedAt == nil {
+			if r.Position <= len(periods) {
+				r.due, r.end = periods[r.Position-1].start, periods[r.Position-1].end
+			} else if r.AmountCents == 0 {
+				continue
+			}
+		}
+		out = append(out, r)
+	}
+	for i := last; i < len(periods); i++ {
+		out = append(out, Installment{Position: i + 1, due: periods[i].start, end: periods[i].end})
+	}
+	return out
 }
 
 // settle rifà i conti dell'anno sulle sue rate.
@@ -154,31 +199,14 @@ func (y *MoneyYear) next() *Installment {
 	return nil
 }
 
-// dueDates sono i giorni di sblocco che cadono nell'esercizio, in ordine; se nessuno ci cade, il suo primo giorno.
-func dueDates(ds []ReleaseDate, start, end time.Time) []time.Time {
-	var out []time.Time
-	for year := start.Year(); year <= end.Year(); year++ {
-		for _, d := range ds {
-			if day := time.Date(year, time.Month(d.Month), d.Day, 0, 0, 0, 0, time.UTC); !day.Before(start) && !day.After(end) {
-				out = append(out, day)
-			}
-		}
+// equalParts divide i soldi in rate uguali a euro interi, una per periodo; l'ultima prende il resto.
+func equalParts(cents int64, periods []ReleasePeriod) []Installment {
+	each := cents / int64(len(periods)) / 100 * 100
+	out := make([]Installment, len(periods))
+	for i, p := range periods {
+		out[i] = Installment{Position: i + 1, AmountCents: each, due: p.start, end: p.end}
 	}
-	if len(out) == 0 {
-		out = append(out, start)
-	}
-	slices.SortFunc(out, time.Time.Compare)
-	return out
-}
-
-// equalParts divide i soldi in rate uguali a euro interi; l'ultima prende il resto.
-func equalParts(cents int64, due []time.Time) []Installment {
-	each := cents / int64(len(due)) / 100 * 100
-	out := make([]Installment, len(due))
-	for i, d := range due {
-		out[i] = Installment{Position: i + 1, DueOn: d.Format(time.DateOnly), AmountCents: each, due: d}
-	}
-	out[len(out)-1].AmountCents = cents - each*int64(len(due)-1)
+	out[len(out)-1].AmountCents = cents - each*int64(len(periods)-1)
 	return out
 }
 
@@ -257,7 +285,7 @@ func write(ctx context.Context, q *fundsql.Queries, projectID string, y *MoneyYe
 			continue
 		}
 		if err := q.AddInstallment(ctx, fundsql.AddInstallmentParams{ProjectID: projectID, FiscalYearID: y.YearID, Position: int16(r.Position),
-			DueOn: r.due, AmountCents: r.AmountCents}); err != nil {
+			DueOn: r.due, EndsOn: r.end, AmountCents: r.AmountCents}); err != nil {
 			return err
 		}
 	}

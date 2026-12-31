@@ -2,13 +2,14 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { fundsApi, type MoneyYear, type ProjectMoney as Money } from "../../api/fundsApi";
 import { projectKeys } from "../../api/projectsApi";
+import { isoDay } from "../../api/tempoApi";
 import { trancheKeys } from "../../api/trancheApi";
 import { MoneyInput } from "../../components/MoneyInput";
 import { ErrorNote, SectionTitle } from "../../components/ui";
-import { fmtDate } from "../../i18n/format";
+import { fmtDate, fmtDayMonth } from "../../i18n/format";
 import { useT } from "../../i18n/react";
 import { amountText, moneyExact } from "../../lib/money";
-import { nextInstallment, splitRest, written, type InstallmentTexts } from "./installments-model";
+import { isLate, nextInstallment, splitRest, written, type InstallmentTexts } from "./installments-model";
 
 const moneyKey = (ref: string) => ["finance", "project-money", ref] as const;
 
@@ -136,6 +137,7 @@ function Installments({
     },
   });
   const next = nextInstallment(y);
+  const today = isoDay(new Date());
   const open = y.installments.filter((r) => !r.released_at).length;
   const width = (v: number) => `${(100 * Math.max(0, Math.min(v, y.assigned_cents))) / Math.max(1, y.assigned_cents)}%`;
   return (
@@ -170,7 +172,13 @@ function Installments({
             <span className="flex flex-col">
               <strong>{t("projectMoney.nth", { n: r.position })}</strong>
               <span className="text-[13px] text-muted">
-                {fmtDate(r.due_on, { day: "numeric", month: "long", year: undefined })}
+                {t("projectMoney.when", { from: fmtDayMonth(r.due_on), to: fmtDayMonth(r.ends_on) })}
+              </span>
+              {isLate(r, today) && (
+                <span className="text-[13px] font-semibold text-danger">{t("projectMoney.late")}</span>
+              )}
+              <span className="text-[13px] text-muted empty:hidden">
+                {canRelease && r.position === next && r.due_on > today ? t("projectMoney.early") : ""}
               </span>
             </span>
             {canRelease && !r.released_at ? (

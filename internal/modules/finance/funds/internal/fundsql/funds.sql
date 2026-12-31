@@ -57,11 +57,24 @@ select exists (select 1 from members where id::text = sqlc.arg(id)::text and sta
 -- name: BodyExists :one
 select exists (select 1 from governance_bodies where id::text = sqlc.arg(id)::text and not archived)::boolean;
 
--- name: ReleaseDates :many
-select month, day from budget_release_dates order by month, day;
+-- name: YearOfPeriod :one
+select y.id::text as id, y.name, y.start_date, y.end_date from budget_periods p join fiscal_years y on y.tenant_id = p.tenant_id and y.id = p.fiscal_year_id where p.id = $1;
 
--- name: ClearReleaseDates :exec
-delete from budget_release_dates;
+-- name: Year :one
+select y.id::text as id, y.name, y.start_date, y.end_date from fiscal_years y where y.id::text = sqlc.arg(id)::text for update;
 
--- name: AddReleaseDate :exec
-insert into budget_release_dates (month, day) values ($1, $2);
+-- name: ReleasePeriods :many
+select fiscal_year_id::text as year_id, starts_on, ends_on from budget_release_periods order by starts_on;
+
+-- name: SuggestedPeriods :many
+select starts_on::date as starts_on, ends_on::date as ends_on from suggested_release_periods(sqlc.arg(year_id)::uuid);
+
+-- name: ClearReleasePeriods :exec
+delete from budget_release_periods where fiscal_year_id = $1;
+
+-- name: AddReleasePeriod :exec
+insert into budget_release_periods (fiscal_year_id, starts_on, ends_on) values ($1, $2, $3);
+
+-- name: ManualTranches :one
+-- L'organizzazione sblocca i soldi dei progetti a mano: anche un anno senza periodi va sbloccato.
+select coalesce((select budget_tranches from project_settings), false)::boolean;

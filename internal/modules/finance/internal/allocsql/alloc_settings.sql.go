@@ -242,6 +242,20 @@ func (q *Queries) PeriodByID(ctx context.Context, id string) (PeriodByIDRow, err
 	return i, err
 }
 
+const periodUnused = `-- name: PeriodUnused :one
+select (not exists (select 1 from budgets b join budget_periods p on p.tenant_id = b.tenant_id and p.fiscal_year_id = b.fiscal_year_id
+    where p.id = $1::uuid and b.status = 'approved' and b.kind <> 'forecast')
+  and not exists (select 1 from allocation_transfers t join budget_allocations a on a.tenant_id = t.tenant_id and a.id = t.from_allocation_id
+    where a.period_id = $1::uuid and t.status in ('pending', 'approved')))::boolean
+`
+
+func (q *Queries) PeriodUnused(ctx context.Context, periodID string) (bool, error) {
+	row := q.db.QueryRow(ctx, periodUnused, periodID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const saveBudgetSettings = `-- name: SaveBudgetSettings :exec
 insert into finance_settings (tenant_id, period_granularity, end_policy, transfer_threshold_cents, transfer_body_kind, free_allocation, warn_days, approval_mode, updated_by, updated_at)
 values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, now())

@@ -80,8 +80,13 @@ export default {
     "“{label}” has already split its whole budget among its departments. For {budget}, choose the department that pays, or leave some of it unsplit.",
   "errors.validation.finance.fund_in_use":
     "The fund cannot be removed: it has already given or promised money, or an open campaign competes for it.",
-  "errors.validation.finance.release_date":
-    "Each period starts in a different month, on a day from 1 to 28; at most twelve a year.",
+  "errors.validation.finance.release_periods_max": "At most {max} periods in a year.",
+  "errors.validation.finance.release_period_dates": "Every period has a start day and an end day.",
+  "errors.validation.finance.release_period_order": "A period cannot end before it starts.",
+  "errors.validation.finance.release_period_outside": "Periods must fall within fiscal year {year}.",
+  "errors.validation.finance.release_period_same": "Two periods start on the same day.",
+  "errors.validation.finance.year_in_use":
+    "Part of the year's money is already approved or moved: it cannot be divided again. Move the amounts from one area to another.",
   "errors.validation.finance.promise_decided": "This money has already been confirmed or withdrawn: reload the page.",
   "errors.validation.finance.promise_no_year": "The year of this money is not open yet, or is already closed.",
   "errors.validation.finance.promise_no_money":

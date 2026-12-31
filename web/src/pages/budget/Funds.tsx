@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { budgetApi } from "../../api";
+import { budgetApi, type AllocationNode } from "../../api";
 import { fundsApi, type Fund, type FundInput, type Named, type PeriodFunds } from "../../api/fundsApi";
 import { MoneyInput } from "../../components/MoneyInput";
 import { EntitySelect, Select } from "../../components/select";
@@ -9,6 +9,7 @@ import { useT } from "../../i18n/react";
 import { amountText, parseAmount } from "../../lib/money";
 import type { AreaTexts } from "./areas-model";
 import { Field, mny } from "./budget-ui";
+import { MoveMoney } from "./MoveMoney";
 
 /** Ciò che cambia quando cambia un fondo: le aree, i budget delle richieste, la gara e le cose da fare. */
 export function useFundsChanged() {
@@ -25,9 +26,12 @@ export function Funds({
   cur,
   texts,
   onTexts,
+  nodes,
 }: {
   data: PeriodFunds;
   cur: string;
+  /** Le aree dell'anno in corso: da lì si portano altri soldi nel fondo. */
+  nodes?: AllocationNode[];
   texts?: AreaTexts;
   onTexts?: (changed: AreaTexts) => void;
 }) {
@@ -41,7 +45,7 @@ export function Funds({
         {t(data.funds.length ? "budgetFunds.help" : creating ? "budgetFunds.help" : "budgetFunds.none")}
       </p>
       {data.funds.map((f) => (
-        <FundCard key={f.id} fund={f} data={data} cur={cur} text={texts?.[f.id]} onText={onTexts} />
+        <FundCard key={f.id} fund={f} data={data} cur={cur} text={texts?.[f.id]} onText={onTexts} nodes={nodes} />
       ))}
       {creating ? (
         <FundForm bodies={data.bodies} onClose={() => setCreating(false)} />
@@ -62,15 +66,18 @@ function FundCard({
   cur,
   text,
   onText,
+  nodes,
 }: {
   fund: Fund;
   data: PeriodFunds;
   cur: string;
   text?: string;
   onText?: (changed: AreaTexts) => void;
+  nodes?: AllocationNode[];
 }) {
   const t = useT();
   const [edit, setEdit] = useState(false);
+  const [moving, setMoving] = useState(false);
   const changed = useFundsChanged();
   const remove = useMutation({ mutationFn: () => fundsApi.remove(fund.id), onSuccess: changed });
   const amount = onText ? (parseAmount(text ?? "") ?? 0) : fund.amount_cents;
@@ -105,6 +112,16 @@ function FundCard({
       <NewRace fund={fund} amount={amount} cur={cur} canManage={data.can_manage} />
       {data.can_manage && (
         <div className="flex flex-wrap gap-x-5">
+          {nodes && (
+            <button
+              type="button"
+              className="text-accent underline max-md:min-h-11"
+              aria-expanded={moving}
+              onClick={() => setMoving(!moving)}
+            >
+              {t("budgetAreas.move.title")}
+            </button>
+          )}
           <button type="button" className="text-accent underline max-md:min-h-11" onClick={() => setEdit(true)}>
             {t("budgetFunds.change")}
           </button>
@@ -118,6 +135,7 @@ function FundCard({
           </button>
         </div>
       )}
+      {moving && nodes && <MoveMoney fund={fund} nodes={nodes} cur={cur} finance />}
       <ErrorNote error={remove.error} />
     </div>
   );

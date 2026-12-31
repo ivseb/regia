@@ -163,15 +163,19 @@ func projectsRegressionGovernanceCases() []demandRegressionCase {
 // valgono per tutta l'organizzazione, quindi a fine prova si tolgono.
 func projectsRegressionMoney(t *testing.T, o *demandRegressionOrg) (string, func(t *testing.T) string) {
 	t.Helper()
-	dates := func(list ...map[string]any) {
-		o.u("finance").do("PUT", "/api/v1/budget/release-dates", map[string]any{"dates": append([]map[string]any{}, list...)}, http.StatusOK)
-	}
-	dates(map[string]any{"month": 2}, map[string]any{"month": 9})
-	t.Cleanup(func() { dates() })
 	project, _ := projectsRegressionProject(o)
 	budgetApprovato(t, project)
 	money := "/api/v1/projects/" + project + "/money"
 	year := asObj(asList(o.u("finance").do("GET", money, nil, http.StatusOK)["years"])[0])["year_id"].(string)
+	var start, end string
+	if err := testDB.Owner.QueryRow(t.Context(), `select start_date::text, end_date::text from fiscal_years where id = $1`, year).Scan(&start, &end); err != nil {
+		t.Fatal(err)
+	}
+	periods := func(list ...map[string]any) {
+		o.u("finance").do("PUT", "/api/v1/budget/fiscal-years/"+year+"/release-periods", map[string]any{"periods": append([]map[string]any{}, list...)}, http.StatusOK)
+	}
+	periods(map[string]any{"starts_on": start, "ends_on": start}, map[string]any{"starts_on": end, "ends_on": end})
+	t.Cleanup(func() { periods() })
 	return money + "/" + year, projectsRegressionProbe(o, project, money)
 }
 

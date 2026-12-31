@@ -1,17 +1,16 @@
 -- I periodi di sblocco decisi dalla finanza valgono come il budget a tranche acceso: i soldi arrivano a rate.
 -- name: TrancheSetting :one
-select case when exists (select 1 from budget_release_dates) then true else (select budget_tranches from project_settings) end as budget_tranches;
+select case when exists (select 1 from budget_release_periods) then true else (select budget_tranches from project_settings) end as budget_tranches;
 
 -- name: ReleaseCalendar :one
-select exists (select 1 from budget_release_dates)::boolean;
+select exists (select 1 from budget_release_periods)::boolean;
 
 -- name: SetTrancheSetting :exec
 insert into project_settings (tenant_id, budget_tranches, updated_by) values (app_tenant(), $1, $2)
 on conflict (tenant_id) do update set budget_tranches = excluded.budget_tranches, updated_by = excluded.updated_by, updated_at = now();
 
 -- name: Unlocked :many
-select project_id::text as project_id, coalesce(sum(amount_cents), 0)::bigint as amount_cents from project_budget_tranches
-where project_id = any(@project_ids::uuid[]) group by project_id;
+select p::text as project_id, project_unlocked_cents(p)::bigint as amount_cents from unnest(@project_ids::uuid[]) p;
 
 -- name: CurrentBudget :one
 select budget_cents from ext_work_package where element_id = $1;

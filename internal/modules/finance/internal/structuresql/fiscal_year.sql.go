@@ -10,6 +10,15 @@ import (
 	"time"
 )
 
+const copyReleasePeriods = `-- name: CopyReleasePeriods :exec
+insert into budget_release_periods (fiscal_year_id, starts_on, ends_on) select $1::uuid, s.starts_on, s.ends_on from suggested_release_periods($1::uuid) s
+`
+
+func (q *Queries) CopyReleasePeriods(ctx context.Context, yearID string) error {
+	_, err := q.db.Exec(ctx, copyReleasePeriods, yearID)
+	return err
+}
+
 const fiscalYearOverlaps = `-- name: FiscalYearOverlaps :one
 select exists (select 1 from fiscal_years where id::text <> $1::text and start_date <= $2 and end_date >= $3)
 `

@@ -11,7 +11,7 @@ import (
 )
 
 const addInstallment = `-- name: AddInstallment :exec
-insert into project_installments (project_id, fiscal_year_id, position, due_on, amount_cents) values ($1, $2, $3, $4, $5)
+insert into project_installments (project_id, fiscal_year_id, position, due_on, ends_on, amount_cents) values ($1, $2, $3, $4, $5, $6)
 `
 
 type AddInstallmentParams struct {
@@ -19,6 +19,7 @@ type AddInstallmentParams struct {
 	FiscalYearID string
 	Position     int16
 	DueOn        time.Time
+	EndsOn       time.Time
 	AmountCents  int64
 }
 
@@ -28,6 +29,7 @@ func (q *Queries) AddInstallment(ctx context.Context, arg AddInstallmentParams) 
 		arg.FiscalYearID,
 		arg.Position,
 		arg.DueOn,
+		arg.EndsOn,
 		arg.AmountCents,
 	)
 	return err
@@ -72,7 +74,7 @@ func (q *Queries) DropPlanned(ctx context.Context, arg DropPlannedParams) error 
 }
 
 const installments = `-- name: Installments :many
-select i.fiscal_year_id::text as year_id, i.position, i.due_on, i.amount_cents, i.tranche_id, t.created_at as released_at, coalesce(m.display_name, '')::text as released_by
+select i.fiscal_year_id::text as year_id, i.position, i.due_on, i.ends_on, i.amount_cents, i.tranche_id, t.created_at as released_at, coalesce(m.display_name, '')::text as released_by
 from project_installments i left join project_budget_tranches t on t.tenant_id = i.tenant_id and t.id = i.tranche_id
 left join members m on m.tenant_id = t.tenant_id and m.id = t.created_by
 where i.project_id = $1 order by i.fiscal_year_id, i.position
@@ -82,6 +84,7 @@ type InstallmentsRow struct {
 	YearID      string
 	Position    int16
 	DueOn       time.Time
+	EndsOn      time.Time
 	AmountCents int64
 	TrancheID   *string
 	ReleasedAt  *time.Time
@@ -101,6 +104,7 @@ func (q *Queries) Installments(ctx context.Context, projectID string) ([]Install
 			&i.YearID,
 			&i.Position,
 			&i.DueOn,
+			&i.EndsOn,
 			&i.AmountCents,
 			&i.TrancheID,
 			&i.ReleasedAt,

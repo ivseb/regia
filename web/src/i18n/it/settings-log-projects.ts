@@ -53,7 +53,7 @@ export default {
   "settings.audit.action.budget.fund.create": "Fondo creato",
   "settings.audit.action.budget.fund.update": "Fondo modificato",
   "settings.audit.action.budget.fund.archive": "Fondo tolto",
-  "settings.audit.action.budget.release_dates": "Periodi di sblocco cambiati",
+  "settings.audit.action.budget.release_periods": "Periodi di sblocco cambiati",
   "settings.audit.action.budget.promise.confirm": "Soldi promessi confermati",
   "settings.audit.action.budget.promise.remove": "Soldi promessi tolti",
   "settings.audit.action.budget.promise.restore": "Soldi promessi rimessi",

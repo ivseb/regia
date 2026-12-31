@@ -14,7 +14,7 @@ import { DivideYear, type AreasSaved } from "./DivideYear";
 import { Funds } from "./Funds";
 import { MyArea } from "./MyArea";
 import { Promises } from "./Promises";
-import { ReleaseDates } from "./ReleaseDates";
+import { ReleasePeriods } from "./ReleasePeriods";
 import { TransferRules } from "./TransferRules";
 import { Transfers } from "./Transfers";
 import { UnassignedBudgets } from "./UnassignedBudgets";
@@ -224,8 +224,8 @@ function PeriodBody({
       )}
       {!dividing && funds.data && !draft && (
         <>
-          <Funds data={funds.data} cur={cur} />
-          {finance && <ReleaseDates dates={funds.data.release_dates} canManage={funds.data.can_manage} />}
+          <Funds data={funds.data} cur={cur} nodes={period.status === "open" ? nodes : undefined} />
+          {finance && <ReleasePeriods plan={funds.data.release} canManage={funds.data.can_manage} />}
         </>
       )}
       {!draft && areas.length > 0 && <Transfers period={period} cur={cur} />}

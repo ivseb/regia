@@ -45,7 +45,7 @@ func (q *Queries) LockTranches(ctx context.Context, hashtextextended string) err
 }
 
 const releaseCalendar = `-- name: ReleaseCalendar :one
-select exists (select 1 from budget_release_dates)::boolean
+select exists (select 1 from budget_release_periods)::boolean
 `
 
 func (q *Queries) ReleaseCalendar(ctx context.Context) (bool, error) {
@@ -71,7 +71,7 @@ func (q *Queries) SetTrancheSetting(ctx context.Context, arg SetTrancheSettingPa
 }
 
 const trancheSetting = `-- name: TrancheSetting :one
-select case when exists (select 1 from budget_release_dates) then true else (select budget_tranches from project_settings) end as budget_tranches
+select case when exists (select 1 from budget_release_periods) then true else (select budget_tranches from project_settings) end as budget_tranches
 `
 
 // I periodi di sblocco decisi dalla finanza valgono come il budget a tranche acceso: i soldi arrivano a rate.
@@ -148,8 +148,7 @@ func (q *Queries) UnlockTranche(ctx context.Context, arg UnlockTrancheParams) (s
 }
 
 const unlocked = `-- name: Unlocked :many
-select project_id::text as project_id, coalesce(sum(amount_cents), 0)::bigint as amount_cents from project_budget_tranches
-where project_id = any($1::uuid[]) group by project_id
+select p::text as project_id, project_unlocked_cents(p)::bigint as amount_cents from unnest($1::uuid[]) p
 `
 
 type UnlockedRow struct {

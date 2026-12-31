@@ -18,5 +18,8 @@ select exists (select 1 from fiscal_years where id::text <> sqlc.arg(id)::text a
 insert into fiscal_years (tenant_id, id, name, start_date, end_date, base_currency, status, envelope_cents)
 values (app_tenant(), $1, $2, $3, $4, (select base_currency from tenants where id = app_tenant()), $5, $6);
 
+-- name: CopyReleasePeriods :exec
+insert into budget_release_periods (fiscal_year_id, starts_on, ends_on) select sqlc.arg(year_id)::uuid, s.starts_on, s.ends_on from suggested_release_periods(sqlc.arg(year_id)::uuid) s;
+
 -- name: UpdateFiscalYear :exec
 update fiscal_years set name = $2, start_date = $3, end_date = $4, status = $5, envelope_cents = $6 where id = $1;

@@ -1627,7 +1627,7 @@ PUT /api/v1/automation/settings	core	pa	tenant-actor
 PUT /api/v1/budget/allocations/{id}/amount	core	inTenant	tenant-actor
 PUT /api/v1/budget/funds/{id}	core	inTenant	tenant-actor
 PUT /api/v1/budget/periods/{id}/areas	core	inTenant	tenant-actor
-PUT /api/v1/budget/release-dates	core	inTenant	tenant-actor
+PUT /api/v1/budget/fiscal-years/{id}/release-periods	core	inTenant	tenant-actor
 PUT /api/v1/budget/settings	core	inTenant	tenant-actor
 PUT /api/v1/calendars/{id}	core	inTenant	tenant-actor
 PUT /api/v1/change-blackouts/{id}	devsecops	inTenant	tenant-actor

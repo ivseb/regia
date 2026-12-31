@@ -22,6 +22,9 @@ export function fmtDate(v: Dateish, opts?: Intl.DateTimeFormatOptions): string {
   return d ? d.toLocaleDateString(loc(), opts) : "—";
 }
 
+/** Giorno e mese per esteso, dove l'anno si legge già lì vicino. */
+export const fmtDayMonth = (v: Dateish) => fmtDate(v, { day: "numeric", month: "long" });
+
 /** Data e ora con giorno, mese e anno a cifre e ora a due cifre. */
 export function fmtDateTime(v: Dateish, opts?: Intl.DateTimeFormatOptions): string {
   const d = asDate(v);

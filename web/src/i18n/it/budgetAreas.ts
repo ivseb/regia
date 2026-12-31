@@ -55,6 +55,11 @@ export default {
   "budgetAreas.save": "Salva la bozza",
   "budgetAreas.assign": "Assegna alle aree",
   "budgetAreas.saveChange": "Salva gli importi",
+  "budgetAreas.redo.save": "Salva la nuova divisione",
+  "budgetAreas.redo.free":
+    "Togli più di {threshold} a: {names}. Di solito lo decide {who}, ma nessuno ha ancora usato i soldi del {year}: puoi rifare la divisione. Chi guida un'area che cambia riceve un avviso.",
+  "budgetAreas.redo.used":
+    "Togli più di {threshold} a: {names}. I soldi del {year} sono già in parte approvati o spostati, quindi decide {who}: usa «Porta qui altri soldi» nell'area o nel fondo che li riceve.",
   "budgetAreas.saved": "Bozza salvata. La vede solo Finanza.",
   "budgetAreas.savedOpen": "Importi salvati.",
   "budgetAreas.assigned": "Assegnato.",

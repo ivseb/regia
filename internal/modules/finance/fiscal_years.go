@@ -100,6 +100,9 @@ func (s *Service) SaveFiscalYear(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		id, action = db.NewID(), "fiscal_year.create"
 		err = q.InsertFiscalYear(ctx, structuresql.InsertFiscalYearParams{ID: id, Name: cur.name, StartDate: cur.start, EndDate: cur.end,
 			Status: cur.status, EnvelopeCents: cur.env})
+		if err == nil {
+			err = q.CopyReleasePeriods(ctx, id)
+		}
 	} else {
 		err = q.UpdateFiscalYear(ctx, structuresql.UpdateFiscalYearParams{ID: id, Name: cur.name, StartDate: cur.start, EndDate: cur.end,
 			Status: cur.status, EnvelopeCents: cur.env})

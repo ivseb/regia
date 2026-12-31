@@ -6,7 +6,9 @@ Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida 
 
 In **Finanza → Aree** puoi mettere da parte dei soldi per i progetti, separati da quelli dei reparti. Le richieste piccole le paga il reparto; quelle grandi chiedono al fondo, anche su più anni, e competono nella campagna. Lì chi la gestisce propone quanto dare a ciascuna, scrive che cosa resta fuori e vede dove i soldi finiscono.
 
-Se la tua azienda sblocca i budget in certi periodi dell'anno, li scrivi una volta: ogni progetto riceve i suoi soldi a rate, che si sbloccano con un clic. I soldi promessi per l'anno dopo si confermano quando si prepara l'anno nuovo. Leggi [Fondi per i progetti](project-funds.md).
+Se la tua azienda sblocca i budget in certi periodi dell'anno, scrivi da quando a quando: ogni progetto riceve i suoi soldi a rate, che si sbloccano con un clic. I soldi promessi per l'anno dopo si confermano quando si prepara l'anno nuovo. Leggi [Fondi per i progetti](project-funds.md).
+
+Se l'anno era già diviso tra i reparti e nessuno ha ancora usato i suoi soldi, Finanza può rifare la divisione per fare posto al fondo.
 
 ## 30 dicembre 2026 · Regia ti avvisa sul computer e sul telefono
 

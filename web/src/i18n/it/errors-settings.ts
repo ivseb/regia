@@ -92,8 +92,13 @@ export default {
     "«{label}» ha già diviso tutto il suo budget tra i suoi reparti. Per {budget} scegli il reparto che paga, oppure lascia qualcosa non diviso.",
   "errors.validation.finance.fund_in_use":
     "Il fondo non si può togliere: ha già dato o promesso dei soldi, oppure una campagna aperta lo mette in gara.",
-  "errors.validation.finance.release_date":
-    "Ogni periodo parte in un mese diverso, in un giorno dall'1 al 28; al massimo dodici in un anno.",
+  "errors.validation.finance.release_periods_max": "Al massimo {max} periodi in un anno.",
+  "errors.validation.finance.release_period_dates": "Ogni periodo ha un giorno di inizio e uno di fine.",
+  "errors.validation.finance.release_period_order": "Un periodo non può finire prima di cominciare.",
+  "errors.validation.finance.release_period_outside": "I periodi stanno dentro l'esercizio {year}.",
+  "errors.validation.finance.release_period_same": "Due periodi cominciano lo stesso giorno.",
+  "errors.validation.finance.year_in_use":
+    "Una parte dei soldi dell'anno è già approvata o spostata: la divisione non si rifà. Sposta gli importi da un'area all'altra.",
   "errors.validation.finance.promise_decided": "Questi soldi sono già stati confermati o tolti: ricarica la pagina.",
   "errors.validation.finance.promise_no_year": "L'anno di questi soldi non è ancora aperto, oppure è già chiuso.",
   "errors.validation.finance.promise_no_money":

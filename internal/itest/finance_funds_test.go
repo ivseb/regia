@@ -5,6 +5,8 @@ package itest
 import (
 	"fmt"
 	"net/http"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -171,6 +173,15 @@ func (e *fundEnv) requesterIsHeld(id, key string) {
 	}
 }
 
+// projectOf è il progetto che porta la richiesta.
+func (e *fundEnv) projectOf(requestID string) (key string) {
+	e.t.Helper()
+	if err := testDB.Owner.QueryRow(e.t.Context(), `select project_id::text from project_requests where request_id = $1`, requestID).Scan(&key); err != nil {
+		e.t.Fatal(err)
+	}
+	return key
+}
+
 // project è un progetto nato dalla richiesta, che ne porta il budget.
 func (e *fundEnv) project(requestID string) string {
 	e.t.Helper()
@@ -187,13 +198,15 @@ func (e *fundEnv) checkInstallments(requestID string) {
 		fmt.Sprint(m["payers"]) != "[Fondo progetti]" || m["left_out"] != "Le notifiche personalizzate" || m["decided_by"] == "" {
 		t.Fatalf("i soldi del progetto: %v", m)
 	}
-	e.fin.do("PUT", "/api/v1/budget/release-dates", map[string]any{"dates": []map[string]any{{"month": 9}, {"month": 1}, {"month": 5}, {"month": 5}}}, http.StatusUnprocessableEntity)
-	e.fin.do("PUT", "/api/v1/budget/release-dates", map[string]any{"dates": []map[string]any{{"month": 9}, {"month": 1}, {"month": 5}}}, http.StatusOK)
+	e.releasePeriods(e.fy, "release_period_same", "2098-01-01/2098-01-31", "2098-01-01/2098-02-28")
+	e.releasePeriods(e.fy, "release_period_order", "2098-01-31/2098-01-01")
+	e.releasePeriods(e.fy, "release_period_outside", "2098-12-01/2099-01-31")
+	e.releasePeriods(e.fy, "", "2098-09-10/2098-10-05", "2098-01-15/2098-02-20", "2098-05-01/2098-05-01")
 	years := asList(e.fin.do("GET", prj+"/money", nil, http.StatusOK)["years"])
 	if len(years) != 2 || i64(asObj(years[0])["assigned_cents"]) != 15_000_000 || i64(asObj(years[1])["promised_cents"]) != 10_000_000 {
 		t.Fatalf("anno per anno: %v", years)
 	}
-	if in := asList(asObj(years[0])["installments"]); len(in) != 3 || i64(asObj(in[0])["amount_cents"]) != 5_000_000 || asObj(in[2])["due_on"] != "2098-09-01" {
+	if in := asList(asObj(years[0])["installments"]); len(in) != 3 || i64(asObj(in[0])["amount_cents"]) != 5_000_000 || asObj(in[2])["due_on"] != "2098-09-10" || asObj(in[2])["ends_on"] != "2098-10-05" {
 		t.Fatalf("le rate nascono uguali, nei periodi della finanza: %v", in)
 	}
 	if r := e.fin.do("POST", prj+"/tranches", map[string]any{"amount_cents": 100}, http.StatusUnprocessableEntity); r["code"] != "validation.projects.tranche_calendar" {
@@ -226,15 +239,64 @@ func (e *fundEnv) checkInstallments(requestID string) {
 	}
 	release(e.team, 1, http.StatusUnprocessableEntity)
 	set(e.team, http.StatusUnprocessableEntity, 6_000_000, 5_000_000, 4_000_000)
+	e.installmentsFollowPeriods(prj)
 	if tr := e.fin.do("GET", prj+"/tranches", nil, http.StatusOK); i64(tr["unlocked_cents"]) != 7_000_000 || i64(tr["approved_cents"]) != 25_000_000 || tr["can_unlock"] != false {
 		t.Fatalf("le quote delle parti seguono le rate: %v", tr)
 	}
 }
 
+// releasePeriods scrive i periodi di sblocco di un esercizio, «inizio/fine»; code è l'errore atteso, vuoto se vanno bene.
+func (e *fundEnv) releasePeriods(year, code string, ranges ...string) {
+	e.t.Helper()
+	list, want := []map[string]any{}, http.StatusOK
+	for _, r := range ranges {
+		start, end, _ := strings.Cut(r, "/")
+		list = append(list, map[string]any{"starts_on": start, "ends_on": end})
+	}
+	if code != "" {
+		code, want = "validation.finance."+code, http.StatusUnprocessableEntity
+	}
+	if r := e.fin.do("PUT", "/api/v1/budget/fiscal-years/"+year+"/release-periods", map[string]any{"periods": list}, want); code != "" && r["code"] != code {
+		e.t.Fatalf("periodi %v: %v", ranges, r)
+	}
+}
+
+// installmentsFollowPeriods: se la finanza cambia i periodi, le rate non ancora date prendono le date nuove; quella data resta com'era.
+func (e *fundEnv) installmentsFollowPeriods(prj string) {
+	e.t.Helper()
+	dates := func() (out []string) {
+		y := asObj(asList(e.fin.do("GET", prj+"/money", nil, http.StatusOK)["years"])[0])
+		for _, r := range asList(y["installments"]) {
+			x := asObj(r)
+			out = append(out, fmt.Sprintf("%v/%v %d", x["due_on"], x["ends_on"], i64(x["amount_cents"])))
+		}
+		return out
+	}
+	e.releasePeriods(e.fy, "", "2098-03-01/2098-03-31", "2098-06-01/2098-07-15", "2098-09-10/2098-10-05", "2098-11-01/2098-11-30")
+	want := []string{"2098-01-15/2098-02-20 7000000", "2098-06-01/2098-07-15 5000000", "2098-09-10/2098-10-05 3000000", "2098-11-01/2098-11-30 0"}
+	if got := dates(); !slices.Equal(got, want) {
+		e.t.Fatalf("le rate seguono i periodi: %v", got)
+	}
+	// Un periodo tolto non fa sparire i soldi della sua rata.
+	e.releasePeriods(e.fy, "", "2098-03-01/2098-03-31", "2098-06-01/2098-07-15")
+	if got := dates(); len(got) != 3 || !strings.HasSuffix(got[2], " 3000000") {
+		e.t.Fatalf("rata senza periodo: %v", got)
+	}
+	e.releasePeriods(e.fy, "", "2098-01-15/2098-02-20", "2098-05-01/2098-05-01", "2098-09-10/2098-10-05")
+}
+
 func (e *fundEnv) checkNextYear(requestID string) {
 	t := e.t
-	next := e.periods(e.fiscalYear("2099", "2099-01-01", "2099-12-31", 0))[0]["id"].(string)
+	nextYear := e.fiscalYear("2099", "2099-01-01", "2099-12-31", 0)
+	next := e.periods(nextYear)[0]["id"].(string)
 	o := e.overview(next)
+	if p := asList(asObj(o["release"])["periods"]); len(p) != 3 || asObj(p[0])["starts_on"] != "2099-01-15" || asObj(p[2])["ends_on"] != "2099-10-05" {
+		t.Fatalf("l'esercizio nuovo parte dai periodi di quello prima: %v", o["release"])
+	}
+	e.releasePeriods(nextYear, "")
+	if r := asObj(e.overview(next)["release"]); len(asList(r["periods"])) != 0 || len(asList(r["suggested"])) != 3 {
+		t.Fatalf("senza periodi si propongono quelli dell'anno prima: %v", r)
+	}
 	list := asList(o["promises"])
 	if len(list) != 1 || i64(asObj(list[0])["amount_cents"]) != 10_000_000 || asObj(list[0])["element_id"] != requestID {
 		t.Fatalf("promessi per l'anno dopo: %v", list)
@@ -253,6 +315,14 @@ func (e *fundEnv) checkNextYear(requestID string) {
 	e.fin.do("POST", confirm, nil, http.StatusNoContent)
 	e.fin.do("POST", confirm, nil, http.StatusUnprocessableEntity)
 	f = asObj(asList(e.overview(next)["funds"])[0])
+	// Nell'anno senza periodi i soldi sono disponibili da subito, anche se l'altro anno li dà a rate.
+	money := e.fin.do("GET", "/api/v1/projects/"+e.projectOf(requestID)+"/money", nil, http.StatusOK)
+	if y := asObj(asList(money["years"])[1]); i64(y["released_cents"]) != 10_000_000 || len(asList(y["installments"])) != 0 {
+		t.Fatalf("anno senza periodi: %v", y)
+	}
+	if tr := e.fin.do("GET", "/api/v1/projects/"+e.projectOf(requestID)+"/tranches", nil, http.StatusOK); i64(tr["unlocked_cents"]) != 17_000_000 {
+		t.Fatalf("sbloccati in tutto: %v", tr)
+	}
 	if i64(f["promised_cents"]) != 0 || i64(f["given_cents"]) != 10_000_000 || asObj(f["previous"])["carry"] != true {
 		t.Fatalf("la promessa è diventata budget: %v", f)
 	}
@@ -322,7 +392,7 @@ func TestInstallmentDueInTodo(t *testing.T) {
 	if due(e.team) != 0 {
 		t.Fatal("senza periodi di sblocco non c'è niente da sbloccare")
 	}
-	e.fin.do("PUT", "/api/v1/budget/release-dates", map[string]any{"dates": []map[string]any{{"month": 1}}}, http.StatusOK)
+	e.releasePeriods(e.fy, "", fmt.Sprintf("%d-01-01/%d-12-31", year, year))
 	if due(e.team) != 1 || due(e.fin) != 0 || due(e.pm) != 0 {
 		t.Fatalf("la rata scaduta è di chi segue il fondo: %d %d %d", due(e.team), due(e.fin), due(e.pm))
 	}

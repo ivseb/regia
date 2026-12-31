@@ -6,7 +6,6 @@ package funds
 import (
 	"context"
 	"errors"
-	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -62,10 +61,12 @@ type Leftover struct {
 
 // Overview è tutto ciò che serve accanto alle aree di un periodo.
 type Overview struct {
-	Funds    []Fund        `json:"funds"`
-	Dates    []ReleaseDate `json:"release_dates"`
-	Promises []Promise     `json:"promises"`
-	Bodies   []Named       `json:"bodies"`
+	Funds    []Fund      `json:"funds"`
+	Release  ReleasePlan `json:"release"`
+	Promises []Promise   `json:"promises"`
+	Bodies   []Named     `json:"bodies"`
+	// Unused: nessuno ha ancora usato i soldi dell'anno, quindi la finanza può rifare la divisione senza chiedere.
+	Unused bool `json:"unused"`
 	// CanManage: chi guarda crea fondi, cambia i periodi e decide sulle promesse.
 	CanManage bool `json:"can_manage"`
 }
@@ -88,8 +89,18 @@ func (s *Service) Overview(ctx context.Context, tx pgx.Tx, a engine.Actor, perio
 			out.Funds = append(out.Funds, fundFromRow(r))
 		}
 	}
-	if out.Dates, err = dates(ctx, q); err != nil || !reads {
+	year, err := q.YearOfPeriod(ctx, periodID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, engine.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	if out.Release, err = releasePlan(ctx, q, fundsql.YearRow(year)); err != nil || !reads {
 		return out, err
+	}
+	if out.Unused, err = s.fin.PeriodUnused(ctx, tx, periodID); err != nil {
+		return nil, err
 	}
 	if out.Promises, err = promises(ctx, q, periodID); err != nil || !out.CanManage {
 		return out, err
@@ -231,56 +242,6 @@ func fundByID(ctx context.Context, q *fundsql.Queries, id string) (fundsql.FundR
 		return f, engine.ErrNotFound
 	}
 	return f, err
-}
-
-// ReleaseDate è il giorno in cui, ogni anno, i progetti ricevono una rata.
-type ReleaseDate struct {
-	Month int `json:"month"`
-	Day   int `json:"day"`
-}
-
-func dates(ctx context.Context, q *fundsql.Queries) ([]ReleaseDate, error) {
-	rows, err := q.ReleaseDates(ctx)
-	out := make([]ReleaseDate, len(rows))
-	for i, r := range rows {
-		out[i] = ReleaseDate{Month: int(r.Month), Day: int(r.Day)}
-	}
-	return out, err
-}
-
-// SaveDates riscrive i periodi di sblocco. Senza periodi i progetti hanno subito tutti i soldi approvati.
-func (s *Service) SaveDates(ctx context.Context, tx pgx.Tx, a engine.Actor, in []ReleaseDate) ([]ReleaseDate, error) {
-	if err := may(a, nil); err != nil {
-		return nil, err
-	}
-	seen := map[ReleaseDate]bool{}
-	for i := range in {
-		if in[i].Day == 0 {
-			in[i].Day = 1
-		}
-		if d := in[i]; d.Month < 1 || d.Month > 12 || d.Day < 1 || d.Day > 28 || seen[d] {
-			return nil, engine.InvalidCode("validation.finance.release_date", "release_dates", "ogni periodo ha un mese diverso e un giorno da 1 a 28")
-		}
-		seen[in[i]] = true
-	}
-	if len(in) > 12 {
-		return nil, engine.InvalidCode("validation.finance.release_date", "release_dates", "al massimo dodici periodi in un anno")
-	}
-	q := fundsql.New(tx)
-	if err := q.ClearReleaseDates(ctx); err != nil {
-		return nil, err
-	}
-	for _, d := range in {
-		if err := q.AddReleaseDate(ctx, fundsql.AddReleaseDateParams{Month: int16(d.Month), Day: int16(d.Day)}); err != nil {
-			return nil, err
-		}
-	}
-	if err := logged(ctx, tx, a, "budget.release_dates", "finance_settings", "", struct {
-		Dates []ReleaseDate `json:"dates"`
-	}{slices.Clone(in)}); err != nil {
-		return nil, err
-	}
-	return dates(ctx, q)
 }
 
 // may: fondi, periodi e promesse li gestisce chi gestisce il budget. L'errore già trovato si dice solo a chi può.

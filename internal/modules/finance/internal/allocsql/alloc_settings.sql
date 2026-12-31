@@ -48,3 +48,9 @@ update budget_periods set status = 'open' where id = $1;
 
 -- name: LockBudgetPeriod :one
 select true::boolean as locked from budget_periods where id::text = $1 for update;
+
+-- name: PeriodUnused :one
+select (not exists (select 1 from budgets b join budget_periods p on p.tenant_id = b.tenant_id and p.fiscal_year_id = b.fiscal_year_id
+    where p.id = sqlc.arg(period_id)::uuid and b.status = 'approved' and b.kind <> 'forecast')
+  and not exists (select 1 from allocation_transfers t join budget_allocations a on a.tenant_id = t.tenant_id and a.id = t.from_allocation_id
+    where a.period_id = sqlc.arg(period_id)::uuid and t.status in ('pending', 'approved')))::boolean;

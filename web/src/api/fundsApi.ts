@@ -23,8 +23,17 @@ export type Fund = {
 };
 export type FundInput = { name: string; owner_id: string; body_id: string; propose_over_cents: number | null };
 
-/** Il giorno in cui, ogni anno, i progetti ricevono una rata. */
-export type ReleaseDate = { month: number; day: number };
+/** Un intervallo dell'esercizio, estremi compresi, in cui i progetti ricevono una rata. */
+export type ReleasePeriod = { starts_on: string; ends_on: string };
+export type ReleasePlan = {
+  year_id: string;
+  year: string;
+  start_date: string;
+  end_date: string;
+  periods: ReleasePeriod[];
+  /** Quelli dell'esercizio prima, spostati in questo, se questo non ne ha. */
+  suggested: ReleasePeriod[];
+};
 
 /** Soldi approvati per un lavoro in un anno dopo il primo: Finanza li conferma quando prepara quell'anno. */
 export type Promised = {
@@ -42,16 +51,19 @@ export type Promised = {
 
 export type PeriodFunds = {
   funds: Fund[];
-  release_dates: ReleaseDate[];
+  release: ReleasePlan;
   promises: Promised[];
   bodies: Named[];
   can_manage: boolean;
+  /** Nessuno ha ancora usato i soldi dell'anno: Finanza può rifare la divisione senza chiedere. */
+  unused: boolean;
 };
 
-/** Una rata dell'anno: quanto arriva e da quando. */
+/** Una rata dell'anno: quanto arriva e in quale periodo si sblocca. */
 export type Installment = {
   position: number;
   due_on: string;
+  ends_on: string;
   amount_cents: number;
   released_at: string | null;
   released_by: string;
@@ -92,7 +104,8 @@ export const fundsApi = {
   create: (f: FundInput) => call<{ id: string }>("POST", "/budget/funds", f),
   update: (id: string, f: FundInput) => call<void>("PUT", `/budget/funds/${q(id)}`, f),
   remove: (id: string) => call<void>("DELETE", `/budget/funds/${q(id)}`),
-  saveDates: (dates: ReleaseDate[]) => call<{ dates: ReleaseDate[] }>("PUT", "/budget/release-dates", { dates }),
+  savePeriods: (year: string, periods: ReleasePeriod[]) =>
+    call<ReleasePlan>("PUT", `/budget/fiscal-years/${q(year)}/release-periods`, { periods }),
   confirm: (promise: string) => call<void>("POST", `/budget/promises/${q(promise)}/confirm`),
   unpromise: (promise: string, note: string) => call<void>("POST", `/budget/promises/${q(promise)}/remove`, { note }),
   ofProject: (project: string) => call<ProjectMoney>("GET", money(project)),

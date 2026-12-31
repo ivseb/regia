@@ -563,6 +563,7 @@ var ProjectInstallments = struct {
 	DueOn        Column
 	AmountCents  Column
 	TrancheID    Column
+	EndsOn       Column
 }{
 	TableName:    "project_installments",
 	TenantID:     Column{"tenant_id", "uuid", false},
@@ -572,6 +573,7 @@ var ProjectInstallments = struct {
 	DueOn:        Column{"due_on", "date", false},
 	AmountCents:  Column{"amount_cents", "bigint", false},
 	TrancheID:    Column{"tranche_id", "uuid", true},
+	EndsOn:       Column{"ends_on", "date", false},
 }
 
 // ProjectRequests descrive public.project_requests.

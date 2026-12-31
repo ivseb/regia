@@ -2032,6 +2032,9 @@
           "due_on": {
             "type": "string"
           },
+          "ends_on": {
+            "type": "string"
+          },
           "position": {
             "format": "int64",
             "type": "integer"
@@ -2050,6 +2053,7 @@
         "required": [
           "amount_cents",
           "due_on",
+          "ends_on",
           "position",
           "released_at",
           "released_by"

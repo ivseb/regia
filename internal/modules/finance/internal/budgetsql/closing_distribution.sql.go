@@ -36,3 +36,14 @@ func (q *Queries) NextPeriod(ctx context.Context, startDate time.Time) (NextPeri
 	err := row.Scan(&i.ID, &i.Name)
 	return i, err
 }
+
+const openFund = `-- name: OpenFund :one
+select exists (select 1 from budget_funds where id::text = $1::text and not archived)::boolean
+`
+
+func (q *Queries) OpenFund(ctx context.Context, id string) (bool, error) {
+	row := q.db.QueryRow(ctx, openFund, id)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}

@@ -84,6 +84,38 @@ func TestAreasKeepThresholdOnceAssigned(t *testing.T) {
 	}
 }
 
+// Finché nessuno ha usato i soldi dell'anno la finanza può rifare la divisione, se lo chiede; dopo si sposta con le regole di sempre.
+func TestAreasRedivideUnusedYear(t *testing.T) {
+	e := newBudgetEnv(t, "arrd")
+	period, ids := e.baseTree()
+	e.fin.do("PUT", "/api/v1/budget/settings", map[string]any{"transfer_threshold_cents": 1_000_000}, http.StatusOK)
+	fund := e.fin.do("POST", "/api/v1/budget/funds", map[string]any{"name": "Fondo progetti"}, http.StatusCreated)["id"].(string)
+	path := "/api/v1/budget/periods/" + period
+	unused := func() bool { return e.fin.do("GET", path+"/funds", nil, http.StatusOK)["unused"] == true }
+	redivide := func(u *user, amount, want int) map[string]any {
+		t.Helper()
+		return u.do("PUT", path+"/areas", map[string]any{"redivide": true, "areas": []any{map[string]any{"allocation_id": ids["mkt"], "amount_cents": amount}}}, want)
+	}
+	if !unused() {
+		t.Fatal("nessuno ha ancora usato i soldi")
+	}
+	redivide(e.area, 5_000_000, http.StatusForbidden)
+	redivide(e.fin, 5_000_000, http.StatusOK)
+	if n := e.tree(e.fin, period)["Marketing"]; num(n["allocated_cents"]) != 5_000_000 {
+		t.Fatalf("divisione rifatta: %v", n)
+	}
+	// Uno spostamento, anche verso un fondo che non ha ancora soldi, è già un uso dell'anno.
+	move := map[string]any{"from_allocation_id": ids["mkt"], "to_fund_id": fund, "amount_cents": 500_000}
+	e.area.do("POST", "/api/v1/budget/transfers", map[string]any{"from_allocation_id": ids["it"], "to_fund_id": fund, "amount_cents": 500_000}, http.StatusForbidden)
+	e.fin.do("POST", "/api/v1/budget/transfers", move, http.StatusCreated)
+	if n := e.tree(e.fin, period)["Fondo progetti"]; num(n["allocated_cents"]) != 500_000 {
+		t.Fatalf("il fondo riceve: %v", n)
+	}
+	if got := redivide(e.fin, 1_000_000, http.StatusUnprocessableEntity); unused() || got["code"] != "validation.finance.year_in_use" {
+		t.Fatalf("anno già usato: %v", got)
+	}
+}
+
 // Chi riceve il budget di un'area con reparti sotto lo trova in «Da fare», e può anche lasciarlo intero.
 func TestAreaBudgetInTodo(t *testing.T) {
 	e := newBudgetEnv(t, "arda")

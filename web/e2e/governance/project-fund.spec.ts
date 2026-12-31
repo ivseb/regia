@@ -29,6 +29,11 @@ async function writeBudget(req: APIRequestContext, key: string, year: string, no
 
 async function approve(req: APIRequestContext, key: string, budget: string) {
   await call(req, "POST", `/api/v1/finance/budgets/${budget}/submit`);
+  await sign(req, key);
+}
+
+/** Firma tutto ciò che sulla richiesta aspetta una firma. */
+async function sign(req: APIRequestContext, key: string) {
   for (;;) {
     const el = await call<{ approvals: { status: string; steps: { id: string; decision: string }[] }[] }>(
       req,
@@ -78,10 +83,18 @@ test("il fondo per i progetti: anno diviso, richiesta su due anni, gara e rate d
   await expect(form.getByTestId("non-assegnati")).toContainText("tutto il budget è diviso");
   for (const n of [1, 2, 3]) {
     await form.getByRole("button", { name: "Aggiungi un periodo" }).click();
-    await expect(form.getByRole("combobox", { name: `Mese del ${n}° periodo` })).toBeVisible();
+    await expect(form.getByLabel(`Fine del ${n}° periodo`)).toBeVisible();
   }
-  await scegli(form.getByRole("combobox", { name: "Mese del 3° periodo" }), /settembre/);
-  await expect(form.getByRole("combobox", { name: "Mese del 3° periodo" })).toContainText("settembre");
+  // Ogni periodo va da un giorno a un altro, scelti da chi gestisce; si salva da solo quando si esce dalle date.
+  const release = form.getByTestId("periodi-sblocco");
+  await expect(release).toContainText("Periodi di sblocco del 2031");
+  await release.getByLabel("Fine del 3° periodo").fill("2031-02-10");
+  await expect(release.getByRole("alert")).toContainText("La fine viene prima dell'inizio");
+  await release.getByLabel("Inizio del 3° periodo").fill("2031-09-10");
+  await release.getByLabel("Fine del 3° periodo").fill("2031-10-05");
+  await release.getByLabel("Fine del 3° periodo").press("Enter");
+  await expect(release.getByRole("status")).toContainText("Salvato");
+  await expect(form.getByLabel(/Budget dell'anno/)).toHaveValue("1.500.000");
   await shot("1-anno");
   expect(await axeSevere(page)).toEqual([]);
   await form.getByRole("button", { name: /^Assegna/ }).click();
@@ -185,6 +198,7 @@ test("il fondo per i progetti: anno diviso, richiesta su due anni, gara e rate d
   const money = page.getByTestId("soldi-del-progetto");
   await expect(money).toContainText("Approvati da: Fondo progetti");
   await expect(money).toContainText("Promesso, da confermare");
+  await expect(money.locator('[data-installment="3"]')).toContainText("10 settembre – 5 ottobre");
   await money.getByLabel("Importo della 3ª rata").fill("50.000");
   await expect(money).toContainText(/Mancano 16\.\d+(,\d+)?\s€|€ oltre/);
   await expect(money.getByRole("button", { name: "Sblocca" })).toBeDisabled();
@@ -214,6 +228,7 @@ test("il fondo per i progetti: anno diviso, richiesta su due anni, gara e rate d
   await page.goto(`/budget?period=${items.find((p) => p.fiscal_year === "2032")!.id}`);
   await expect(page.getByRole("heading", { name: "Già promessi" })).toBeVisible();
   await expect(page.getByTestId("gara-nuova")).toContainText(/150\.000/);
+  await expect(page.getByLabel("Fine del 3° periodo")).toHaveValue("2032-10-05");
   await shot("7-anno-dopo");
   expect(await axeSevere(page)).toEqual([]);
 });
@@ -250,6 +265,7 @@ test("il fondo entra in un anno già diviso, con un budget del reparto che aspet
     ],
     assign: true,
   });
+  await call(req, "PUT", "/api/v1/budget/settings", { transfer_threshold_cents: 1_000_000 });
   const dem = await call<{ id: string; key: string }>(req, "POST", "/api/v1/demand/requests", {
     title: "App per i clienti",
     description: "Serve a chi lavora con i clienti.",
@@ -268,14 +284,17 @@ test("il fondo entra in un anno già diviso, con un budget del reparto che aspet
   await form.getByLabel("Proponi il fondo alle richieste che costano più di").fill("50.000");
   await form.getByRole("button", { name: "Crea un fondo" }).click();
   await form.getByRole("button", { name: "Incolla da Excel" }).click();
-  await form.getByLabel("Righe copiate dal foglio").fill("Clienti;400.000\nFondo progetti;1.100.000");
+  await form.getByLabel("Righe copiate dal foglio").fill("Clienti;60.000\nFondo progetti;1.440.000");
   await form.getByRole("button", { name: "Riporta nella tabella" }).click();
   await expect(form.getByTestId("non-assegnati")).toContainText("tutto il budget è diviso");
-  await form.getByRole("button", { name: "Salva gli importi" }).click();
-  await expect(page.getByTestId("aree-anno").locator('[data-area="Fondo progetti"]')).toContainText(/1\.100\.000/);
+  // Si toglie più della soglia, ma nessuno ha ancora usato i soldi dell'anno: la divisione si rifà, e la pagina lo dice prima.
+  await expect(form.getByTestId("tagli-grandi")).toContainText(/Togli più di 10\.000\s€ a: Direzione Clienti, Clienti/);
+  await page.screenshot({ path: test.info().outputPath("8-divisione-rifatta.png"), fullPage: true });
+  await form.getByRole("button", { name: "Salva la nuova divisione" }).click();
+  await expect(page.getByTestId("aree-anno").locator('[data-area="Fondo progetti"]')).toContainText(/1\.440\.000/);
 
   // La direzione valeva quanto il suo reparto, quindi lo ha seguito.
-  await expect(page.getByTestId("aree-anno").locator('[data-area="Direzione Clienti"]')).toContainText(/400\.000/);
+  await expect(page.getByTestId("aree-anno").locator('[data-area="Direzione Clienti"]')).toContainText(/60\.000/);
 
   // Il budget in attesa si ritira da dove si legge, e si rimanda al fondo.
   await page.goto(`/e/${dem.key}?tab=details`);
@@ -288,4 +307,23 @@ test("il fondo entra in un anno già diviso, con un budget del reparto che aspet
   await page.screenshot({ path: test.info().outputPath("8-ritirato.png"), fullPage: true });
   await sheet.getByRole("button", { name: "Manda in approvazione" }).click();
   await expect(page.getByTestId("budget-richiesta")).toContainText("Dal budget di Fondo progetti.");
+
+  // Approvato il primo budget, oltre la soglia non si taglia più: la pagina lo dice prima di salvare e indica dove spostare.
+  await sign(req, dem.key);
+  await page.goto("/budget");
+  await page.getByRole("button", { name: "Cambia gli importi" }).click();
+  await form
+    .getByRole("textbox", { name: /: Clienti|Clienti$/ })
+    .last()
+    .fill("10.000");
+  await expect(form.getByTestId("tagli-grandi")).toContainText("Porta qui altri soldi");
+  await expect(form.getByRole("button", { name: "Salva gli importi" })).toBeDisabled();
+  await form.getByRole("button", { name: "Annulla" }).click();
+  await page.locator('[data-fund="Fondo progetti"]').getByRole("button", { name: "Porta qui altri soldi" }).click();
+  const move = page.getByRole("form", { name: "Porta qui altri soldi" });
+  await scegli(move.getByRole("combobox", { name: "Da" }), /^Clienti/);
+  await move.getByLabel("Quanto").fill("5.000");
+  await move.getByRole("button", { name: "Sposta" }).click();
+  await expect(page.getByTestId("aree-anno").locator('[data-area="Fondo progetti"]')).toContainText(/1\.445\.000/);
+  await page.screenshot({ path: test.info().outputPath("9-porta-soldi.png"), fullPage: true });
 });

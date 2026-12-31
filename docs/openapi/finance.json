@@ -121,13 +121,17 @@
           },
           "to_allocation_id": {
             "type": "string"
+          },
+          "to_fund_id": {
+            "type": "string"
           }
         },
         "required": [
           "amount_cents",
           "from_allocation_id",
           "reason",
-          "to_allocation_id"
+          "to_allocation_id",
+          "to_fund_id"
         ],
         "type": "object"
       },
@@ -199,12 +203,16 @@
               "integer",
               "null"
             ]
+          },
+          "redivide": {
+            "type": "boolean"
           }
         },
         "required": [
           "areas",
           "assign",
-          "envelope_cents"
+          "envelope_cents",
+          "redivide"
         ],
         "type": "object"
       },
@@ -1771,33 +1779,6 @@
         ],
         "type": "object"
       },
-      "Input": {
-        "properties": {
-          "body_id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "owner_id": {
-            "type": "string"
-          },
-          "propose_over_cents": {
-            "format": "int64",
-            "type": [
-              "integer",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "body_id",
-          "name",
-          "owner_id",
-          "propose_over_cents"
-        ],
-        "type": "object"
-      },
       "LaterAmount": {
         "properties": {
           "amount_cents": {
@@ -2808,11 +2789,11 @@
             },
             "type": "array"
           },
-          "release_dates": {
-            "items": {
-              "$ref": "#/components/schemas/ReleaseDate"
-            },
-            "type": "array"
+          "release": {
+            "$ref": "#/components/schemas/ReleasePlan"
+          },
+          "unused": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -2820,7 +2801,8 @@
           "can_manage",
           "funds",
           "promises",
-          "release_dates"
+          "release",
+          "unused"
         ],
         "type": "object"
       },
@@ -3082,25 +3064,6 @@
           "name",
           "target",
           "updated_at"
-        ],
-        "type": "object"
-      },
-      "ProfileInput": {
-        "properties": {
-          "mapping": {
-            "$ref": "#/components/schemas/Mapping"
-          },
-          "name": {
-            "type": "string"
-          },
-          "target": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "mapping",
-          "name",
-          "target"
         ],
         "type": "object"
       },
@@ -3393,20 +3356,55 @@
         ],
         "type": "object"
       },
-      "ReleaseDate": {
+      "ReleasePeriod": {
         "properties": {
-          "day": {
-            "format": "int64",
-            "type": "integer"
+          "ends_on": {
+            "type": "string"
           },
-          "month": {
-            "format": "int64",
-            "type": "integer"
+          "starts_on": {
+            "type": "string"
           }
         },
         "required": [
-          "day",
-          "month"
+          "ends_on",
+          "starts_on"
+        ],
+        "type": "object"
+      },
+      "ReleasePlan": {
+        "properties": {
+          "end_date": {
+            "type": "string"
+          },
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/ReleasePeriod"
+            },
+            "type": "array"
+          },
+          "start_date": {
+            "type": "string"
+          },
+          "suggested": {
+            "items": {
+              "$ref": "#/components/schemas/ReleasePeriod"
+            },
+            "type": "array"
+          },
+          "year": {
+            "type": "string"
+          },
+          "year_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "end_date",
+          "periods",
+          "start_date",
+          "suggested",
+          "year",
+          "year_id"
         ],
         "type": "object"
       },
@@ -5091,6 +5089,52 @@
         ],
         "type": "object"
       },
+      "funds_Input": {
+        "properties": {
+          "body_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "owner_id": {
+            "type": "string"
+          },
+          "propose_over_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "body_id",
+          "name",
+          "owner_id",
+          "propose_over_cents"
+        ],
+        "type": "object"
+      },
+      "importprofile_Input": {
+        "properties": {
+          "mapping": {
+            "$ref": "#/components/schemas/Mapping"
+          },
+          "name": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "mapping",
+          "name",
+          "target"
+        ],
+        "type": "object"
+      },
       "itemList_AllocTransfer": {
         "properties": {
           "items": {
@@ -5333,17 +5377,17 @@
         ],
         "type": "object"
       },
-      "releaseDates": {
+      "releasePeriodsInput": {
         "properties": {
-          "dates": {
+          "periods": {
             "items": {
-              "$ref": "#/components/schemas/ReleaseDate"
+              "$ref": "#/components/schemas/ReleasePeriod"
             },
             "type": "array"
           }
         },
         "required": [
-          "dates"
+          "periods"
         ],
         "type": "object"
       },
@@ -6303,6 +6347,107 @@
         ]
       }
     },
+    "/api/v1/budget/fiscal-years/{id}/release-periods": {
+      "put": {
+        "operationId": "finance_saveReleasePeriods",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/releasePeriodsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleasePlan"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Riscrive gli intervalli di un esercizio in cui i progetti ricevono una rata; un elenco vuoto toglie le rate",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
     "/api/v1/budget/funds": {
       "post": {
         "operationId": "finance_createFund",
@@ -6310,7 +6455,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Input"
+                "$ref": "#/components/schemas/funds_Input"
               }
             }
           },
@@ -6463,7 +6608,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Input"
+                "$ref": "#/components/schemas/funds_Input"
               }
             }
           },
@@ -7557,87 +7702,6 @@
           }
         },
         "summary": "Rimette una promessa tolta: torna da confermare",
-        "tags": [
-          "finance"
-        ]
-      }
-    },
-    "/api/v1/budget/release-dates": {
-      "put": {
-        "operationId": "finance_saveReleaseDates",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/releaseDates"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/releaseDates"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "401": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Errore"
-          }
-        },
-        "summary": "Riscrive i giorni di ogni anno in cui i progetti ricevono una rata; un elenco vuoto toglie le rate",
         "tags": [
           "finance"
         ]
@@ -10524,7 +10588,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ProfileInput"
+                "$ref": "#/components/schemas/importprofile_Input"
               }
             }
           },
@@ -10667,7 +10731,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ProfileInput"
+                "$ref": "#/components/schemas/importprofile_Input"
               }
             }
           },

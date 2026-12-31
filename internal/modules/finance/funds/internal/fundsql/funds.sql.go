@@ -7,6 +7,7 @@ package fundsql
 
 import (
 	"context"
+	"time"
 )
 
 const addFund = `-- name: AddFund :one
@@ -35,17 +36,18 @@ func (q *Queries) AddFund(ctx context.Context, arg AddFundParams) (string, error
 	return id, err
 }
 
-const addReleaseDate = `-- name: AddReleaseDate :exec
-insert into budget_release_dates (month, day) values ($1, $2)
+const addReleasePeriod = `-- name: AddReleasePeriod :exec
+insert into budget_release_periods (fiscal_year_id, starts_on, ends_on) values ($1, $2, $3)
 `
 
-type AddReleaseDateParams struct {
-	Month int16
-	Day   int16
+type AddReleasePeriodParams struct {
+	FiscalYearID string
+	StartsOn     time.Time
+	EndsOn       time.Time
 }
 
-func (q *Queries) AddReleaseDate(ctx context.Context, arg AddReleaseDateParams) error {
-	_, err := q.db.Exec(ctx, addReleaseDate, arg.Month, arg.Day)
+func (q *Queries) AddReleasePeriod(ctx context.Context, arg AddReleasePeriodParams) error {
+	_, err := q.db.Exec(ctx, addReleasePeriod, arg.FiscalYearID, arg.StartsOn, arg.EndsOn)
 	return err
 }
 
@@ -98,12 +100,12 @@ func (q *Queries) BodyExists(ctx context.Context, id string) (bool, error) {
 	return column_1, err
 }
 
-const clearReleaseDates = `-- name: ClearReleaseDates :exec
-delete from budget_release_dates
+const clearReleasePeriods = `-- name: ClearReleasePeriods :exec
+delete from budget_release_periods where fiscal_year_id = $1
 `
 
-func (q *Queries) ClearReleaseDates(ctx context.Context) error {
-	_, err := q.db.Exec(ctx, clearReleaseDates)
+func (q *Queries) ClearReleasePeriods(ctx context.Context, fiscalYearID string) error {
+	_, err := q.db.Exec(ctx, clearReleasePeriods, fiscalYearID)
 	return err
 }
 
@@ -228,6 +230,18 @@ func (q *Queries) Funds(ctx context.Context, periodID string) ([]FundsRow, error
 	return items, nil
 }
 
+const manualTranches = `-- name: ManualTranches :one
+select coalesce((select budget_tranches from project_settings), false)::boolean
+`
+
+// L'organizzazione sblocca i soldi dei progetti a mano: anche un anno senza periodi va sbloccato.
+func (q *Queries) ManualTranches(ctx context.Context) (bool, error) {
+	row := q.db.QueryRow(ctx, manualTranches)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const memberExists = `-- name: MemberExists :one
 select exists (select 1 from members where id::text = $1::text and status = 'active')::boolean
 `
@@ -264,25 +278,26 @@ func (q *Queries) OpenFundNodes(ctx context.Context, fundID *string) ([]string, 
 	return items, nil
 }
 
-const releaseDates = `-- name: ReleaseDates :many
-select month, day from budget_release_dates order by month, day
+const releasePeriods = `-- name: ReleasePeriods :many
+select fiscal_year_id::text as year_id, starts_on, ends_on from budget_release_periods order by starts_on
 `
 
-type ReleaseDatesRow struct {
-	Month int16
-	Day   int16
+type ReleasePeriodsRow struct {
+	YearID   string
+	StartsOn time.Time
+	EndsOn   time.Time
 }
 
-func (q *Queries) ReleaseDates(ctx context.Context) ([]ReleaseDatesRow, error) {
-	rows, err := q.db.Query(ctx, releaseDates)
+func (q *Queries) ReleasePeriods(ctx context.Context) ([]ReleasePeriodsRow, error) {
+	rows, err := q.db.Query(ctx, releasePeriods)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ReleaseDatesRow{}
+	items := []ReleasePeriodsRow{}
 	for rows.Next() {
-		var i ReleaseDatesRow
-		if err := rows.Scan(&i.Month, &i.Day); err != nil {
+		var i ReleasePeriodsRow
+		if err := rows.Scan(&i.YearID, &i.StartsOn, &i.EndsOn); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -329,4 +344,79 @@ func (q *Queries) SaveFund(ctx context.Context, arg SaveFundParams) error {
 		arg.ID,
 	)
 	return err
+}
+
+const suggestedPeriods = `-- name: SuggestedPeriods :many
+select starts_on::date as starts_on, ends_on::date as ends_on from suggested_release_periods($1::uuid)
+`
+
+type SuggestedPeriodsRow struct {
+	StartsOn time.Time
+	EndsOn   time.Time
+}
+
+func (q *Queries) SuggestedPeriods(ctx context.Context, yearID string) ([]SuggestedPeriodsRow, error) {
+	rows, err := q.db.Query(ctx, suggestedPeriods, yearID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SuggestedPeriodsRow{}
+	for rows.Next() {
+		var i SuggestedPeriodsRow
+		if err := rows.Scan(&i.StartsOn, &i.EndsOn); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const year = `-- name: Year :one
+select y.id::text as id, y.name, y.start_date, y.end_date from fiscal_years y where y.id::text = $1::text for update
+`
+
+type YearRow struct {
+	ID        string
+	Name      string
+	StartDate time.Time
+	EndDate   time.Time
+}
+
+func (q *Queries) Year(ctx context.Context, id string) (YearRow, error) {
+	row := q.db.QueryRow(ctx, year, id)
+	var i YearRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.StartDate,
+		&i.EndDate,
+	)
+	return i, err
+}
+
+const yearOfPeriod = `-- name: YearOfPeriod :one
+select y.id::text as id, y.name, y.start_date, y.end_date from budget_periods p join fiscal_years y on y.tenant_id = p.tenant_id and y.id = p.fiscal_year_id where p.id = $1
+`
+
+type YearOfPeriodRow struct {
+	ID        string
+	Name      string
+	StartDate time.Time
+	EndDate   time.Time
+}
+
+func (q *Queries) YearOfPeriod(ctx context.Context, id string) (YearOfPeriodRow, error) {
+	row := q.db.QueryRow(ctx, yearOfPeriod, id)
+	var i YearOfPeriodRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.StartDate,
+		&i.EndDate,
+	)
+	return i, err
 }

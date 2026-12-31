@@ -348,17 +348,19 @@ var BudgetPromises = struct {
 	DecidedAt:   Column{"decided_at", "timestamp with time zone", true},
 }
 
-// BudgetReleaseDates descrive public.budget_release_dates.
-var BudgetReleaseDates = struct {
-	TableName string
-	TenantID  Column
-	Month     Column
-	Day       Column
+// BudgetReleasePeriods descrive public.budget_release_periods.
+var BudgetReleasePeriods = struct {
+	TableName    string
+	TenantID     Column
+	FiscalYearID Column
+	StartsOn     Column
+	EndsOn       Column
 }{
-	TableName: "budget_release_dates",
-	TenantID:  Column{"tenant_id", "uuid", false},
-	Month:     Column{"month", "smallint", false},
-	Day:       Column{"day", "smallint", false},
+	TableName:    "budget_release_periods",
+	TenantID:     Column{"tenant_id", "uuid", false},
+	FiscalYearID: Column{"fiscal_year_id", "uuid", false},
+	StartsOn:     Column{"starts_on", "date", false},
+	EndsOn:       Column{"ends_on", "date", false},
 }
 
 // BudgetTransfers descrive public.budget_transfers.

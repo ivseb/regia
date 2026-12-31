@@ -45,7 +45,7 @@ from budgets b left join approval_requests ar on ar.tenant_id = b.tenant_id and 
 where b.element_id = sqlc.arg(element_id) and b.kind <> 'forecast' and b.status <> 'superseded'
 order by b.version desc, b.created_at desc limit 1;
 
--- Le rate arrivate al loro giorno e non ancora sbloccate, nell'anno in corso: le sblocca chi segue il fondo che paga; se il
+-- Le rate il cui periodo è cominciato e non ancora sbloccate, nell'anno in corso, con il giorno entro cui sbloccarle: le sblocca chi segue il fondo che paga; se il
 -- fondo non ha nessuno, o paga un'area, chi gestisce i budget.
 -- name: InstallmentsDue :many
 with paid as (
@@ -60,12 +60,12 @@ with paid as (
 	where b.status = 'approved' and b.kind <> 'forecast'
 	group by coalesce(r.project_id, b.element_id), y.id, y.name, y.start_date, y.end_date
 ), due as (
-	select p.project_id, count(*) as n, max(d.on_day) as on_day from paid p cross join budget_release_dates rd
-	cross join lateral (select make_date(s.yy, rd.month, rd.day) as on_day
-		from generate_series(date_part('year', p.start_date)::int, date_part('year', p.end_date)::int) as s(yy)) d
-	where d.on_day between p.start_date and least(p.end_date, current_date) group by p.project_id
+	select p.project_id, count(*) filter (where r.starts_on <= current_date) as n, array_agg(r.ends_on order by r.starts_on) as ends,
+		(select count(*) from project_installments i where i.project_id = p.project_id and i.fiscal_year_id = p.year_id
+			and (i.tranche_id is not null or i.amount_cents = 0)) as done
+	from paid p join budget_release_periods r on r.fiscal_year_id = p.year_id group by p.project_id, p.year_id
 )
-select e.id::text as id, e.ref, e.title, p.year::text as year, due.on_day::date as due_on
+select e.id::text as id, e.ref, e.title, p.year::text as year, due.ends[due.done + 1]::date as due_on
 from paid p join due on due.project_id = p.project_id
 join elements e on e.id = p.project_id and e.deleted_at is null and e.resolved_at is null
 	and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
@@ -73,6 +73,5 @@ join ext_project x on x.tenant_id = e.tenant_id and x.element_id = e.id
 where (p.owner_id = sqlc.arg(member_id)::text or (p.owner_id is null and sqlc.arg(prepares)::boolean))
 	and p.assigned > coalesce((select sum(t.amount_cents) from project_budget_tranches t where t.project_id = p.project_id
 		and not exists (select 1 from project_installments i where i.tranche_id = t.id and i.fiscal_year_id <> p.year_id)), 0)
-	and due.n > (select count(*) from project_installments i where i.project_id = p.project_id and i.fiscal_year_id = p.year_id
-		and (i.tranche_id is not null or i.amount_cents = 0))
-order by due.on_day, e.title limit 50;
+	and due.n > due.done
+order by due_on, e.title limit 50;

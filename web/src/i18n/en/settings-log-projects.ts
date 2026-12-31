@@ -51,7 +51,7 @@ export default {
   "settings.audit.action.budget.fund.create": "Fund created",
   "settings.audit.action.budget.fund.update": "Fund changed",
   "settings.audit.action.budget.fund.archive": "Fund removed",
-  "settings.audit.action.budget.release_dates": "Release periods changed",
+  "settings.audit.action.budget.release_periods": "Release periods changed",
   "settings.audit.action.budget.promise.confirm": "Promised money confirmed",
   "settings.audit.action.budget.promise.remove": "Promised money withdrawn",
   "settings.audit.action.budget.promise.restore": "Promised money restored",

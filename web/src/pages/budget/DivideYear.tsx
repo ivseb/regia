@@ -11,6 +11,7 @@ import {
   areaChanges,
   areaRows,
   areaSums,
+  bigCuts,
   fundAmounts,
   readPasted,
   savedTexts,
@@ -19,7 +20,8 @@ import {
 } from "./areas-model";
 import { Field, mny } from "./budget-ui";
 import { Funds } from "./Funds";
-import { ReleaseDates } from "./ReleaseDates";
+import { ReleasePeriods } from "./ReleasePeriods";
+import { useDecider } from "./TransferRules";
 
 export type AreasSaved = AreasResult & { assigned: boolean };
 
@@ -72,9 +74,19 @@ export function DivideYear({
   const left = (total ?? 0) - sums.total - inFunds.total;
   const areaOver = [...sums.left.values()].some((v) => v < 0);
   const wrong = sums.unreadable.length > 0 || inFunds.unreadable || total == null || left < 0 || areaOver;
+  const settings = useQuery({ queryKey: ["budget", "settings"], queryFn: budgetApi.settings, enabled: !draft });
+  const threshold = settings.data?.transfer_threshold_cents;
+  const decider = useDecider();
+  const cuts = draft
+    ? []
+    : bigCuts(
+        [...rows, ...funds.funds.map((f) => ({ unit: f.id, name: f.name, saved: f.amount_cents }))],
+        (id) => sums.amount.get(id) ?? parseAmount(texts[id] ?? "") ?? 0,
+        threshold,
+      );
   const save = useMutation({
     mutationFn: (assign: boolean) =>
-      budgetApi.saveAreas(period.id, { envelope_cents: total ?? 0, areas: changes, assign }),
+      budgetApi.saveAreas(period.id, { envelope_cents: total ?? 0, areas: changes, assign, redivide: cuts.length > 0 }),
     onSuccess: (r, assign) => {
       free();
       setChanged({});
@@ -122,7 +134,7 @@ export function DivideYear({
         <span className="tabular">{mny(sums.total, cur)}</span>
       </p>
       <Funds data={funds} cur={cur} texts={texts} onTexts={(x) => setChanged((c) => ({ ...c, ...x }))} />
-      <ReleaseDates dates={funds.release_dates} canManage={funds.can_manage} />
+      <ReleasePeriods plan={funds.release} canManage={funds.can_manage} />
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t-2 border-rule pt-3">
         <p className="m-0" aria-live="polite" data-testid="non-assegnati">
           {total == null && envelope.trim() === "" ? (
@@ -156,12 +168,33 @@ export function DivideYear({
           )}
           <button
             className="btn btn-primary"
-            disabled={wrong || save.isPending || (!draft && !changes.length && !envelopeChanged)}
+            disabled={
+              wrong ||
+              save.isPending ||
+              (!draft && !changes.length && !envelopeChanged) ||
+              (cuts.length > 0 && !funds.unused)
+            }
           >
-            {t(draft ? "budgetAreas.assign" : "budgetAreas.saveChange")}
+            {t(
+              draft
+                ? "budgetAreas.assign"
+                : cuts.length && funds.unused
+                  ? "budgetAreas.redo.save"
+                  : "budgetAreas.saveChange",
+            )}
           </button>
         </span>
       </div>
+      {cuts.length > 0 && !wrong && (
+        <p role="status" className={`m-0 max-w-[75ch] ${funds.unused ? "" : "text-danger"}`} data-testid="tagli-grandi">
+          {t(funds.unused ? "budgetAreas.redo.free" : "budgetAreas.redo.used", {
+            threshold: mny(threshold, cur),
+            who: decider,
+            year: funds.release.year,
+            names: cuts.join(", "),
+          })}
+        </p>
+      )}
       <ErrorNote error={save.error} />
     </form>
   );

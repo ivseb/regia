@@ -56,6 +56,11 @@ export default {
   "budgetAreas.save": "Save the draft",
   "budgetAreas.assign": "Assign to the areas",
   "budgetAreas.saveChange": "Save the amounts",
+  "budgetAreas.redo.save": "Save the new division",
+  "budgetAreas.redo.free":
+    "You take more than {threshold} from: {names}. Usually {who} decides, but nobody has used the {year} money yet: you can divide it again. The manager of an area that changes gets a notice.",
+  "budgetAreas.redo.used":
+    "You take more than {threshold} from: {names}. Part of the {year} money is already approved or moved, so {who} decides: use “Bring more money here” in the area or fund that receives it.",
   "budgetAreas.saved": "Draft saved. Only Finance sees it.",
   "budgetAreas.savedOpen": "Amounts saved.",
   "budgetAreas.assigned": "Assigned.",

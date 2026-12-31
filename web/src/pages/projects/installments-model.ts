@@ -1,5 +1,5 @@
 // Le rate di un anno mentre si scrivono (ProjectMoney.tsx), senza interfaccia.
-import type { MoneyYear } from "../../api/fundsApi";
+import type { Installment, MoneyYear } from "../../api/fundsApi";
 import { amountText, parseAmount } from "../../lib/money.ts";
 
 /** I testi dei campi, per posizione della rata. */
@@ -37,3 +37,6 @@ export function splitRest(year: MoneyYear): InstallmentTexts {
 /** La prossima rata da sbloccare: la prima non ancora data che ha dei soldi. */
 export const nextInstallment = (year: MoneyYear) =>
   year.installments.find((r) => !r.released_at && r.amount_cents > 0)?.position;
+
+/** Una rata con dei soldi non ancora sbloccata quando il suo periodo è già finito. */
+export const isLate = (r: Installment, today: string) => !r.released_at && r.amount_cents > 0 && r.ends_on < today;

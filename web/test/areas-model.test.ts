@@ -4,6 +4,7 @@ import {
   areaChanges,
   areaRows,
   areaSums,
+  bigCuts,
   fundAmounts,
   pasteDown,
   previousPeriod,
@@ -130,4 +131,21 @@ test("i fondi contano nel totale dell'anno e si salvano solo se cambiano", () =>
     [["f", 100_000]],
   );
   assert.equal(fundAmounts(funds, { f: "mille", g: "2" }).unreadable, true);
+});
+
+test("si segnalano solo i tagli oltre la soglia a chi aveva già dei soldi", () => {
+  const rows = [
+    { unit: "a", name: "A", saved: 5_000 },
+    { unit: "b", name: "B", saved: 5_000 },
+    { unit: "c", name: "C", saved: 0 },
+  ];
+  const now: Record<string, number> = { a: 3_000, b: 4_000, c: 0 };
+  assert.deepEqual(
+    bigCuts(rows, (u) => now[u], 1_000),
+    ["A"],
+  );
+  assert.deepEqual(
+    bigCuts(rows, (u) => now[u], null),
+    [],
+  );
 });
