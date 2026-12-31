@@ -87,6 +87,16 @@ test("senza modifiche non si invia niente; cambiare il solo tipo di spesa si inv
   ]);
 });
 
+test("un'area che vale la somma dei suoi reparti li segue; una con un importo suo resta com'è", () => {
+  const list = [unit("Div", null), unit("A", "Div"), unit("B", "Div")];
+  const saved = (div: number) =>
+    areaRows(list, [node("d", "Div", null, div), node("a", "A", "d", 37_000), node("b", "B", "d", 6_000)]);
+  assert.deepEqual(savedTexts(saved(43_000)), { Div: "", A: "370", B: "60" });
+  const sums = areaSums(saved(43_000), { ...savedTexts(saved(43_000)), A: "60" });
+  assert.equal(sums.total, 12_000);
+  assert.equal(savedTexts(saved(50_000)).Div, "500");
+});
+
 test("due colonne incollate da un foglio: i nomi doppi o sconosciuti si dicono, non si indovinano", () => {
   const rows = areaRows([...units, unit("Web2", "IT", { name: "Negozi" })], []);
   const { found, unknown } = readPasted("clienti\t450.000\nIT; 500000\nNegozi\t1\nSedi\t2\nWeb\tboh\n", rows);

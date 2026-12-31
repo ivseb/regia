@@ -227,7 +227,15 @@ test("il fondo entra in un anno già diviso, con un budget del reparto che aspet
   const org = await newOrganization(first.req);
   await first.req.dispose();
   const { req, me } = await apiAs(playwright, baseURL!, "admin", org.slug);
-  const unit = await call<{ id: string }>(req, "POST", "/api/v1/org/units", { name: "Clienti", kind: "department" });
+  const division = await call<{ id: string }>(req, "POST", "/api/v1/org/units", {
+    name: "Direzione Clienti",
+    kind: "division",
+  });
+  const unit = await call<{ id: string }>(req, "POST", "/api/v1/org/units", {
+    name: "Clienti",
+    kind: "department",
+    parent_id: division.id,
+  });
   const year = await call<{ id: string }>(req, "POST", "/api/v1/finance/fiscal-years", {
     name: "2031",
     start_date: "2031-01-01",
@@ -236,7 +244,10 @@ test("il fondo entra in un anno già diviso, con un budget del reparto che aspet
   });
   const { items } = await call<{ items: { id: string }[] }>(req, "GET", "/api/v1/budget/periods");
   await call(req, "PUT", `/api/v1/budget/periods/${items[0].id}/areas`, {
-    areas: [{ org_unit_id: unit.id, amount_cents: 37_000_000 }],
+    areas: [
+      { org_unit_id: division.id, amount_cents: 37_000_000 },
+      { org_unit_id: unit.id, amount_cents: 37_000_000 },
+    ],
     assign: true,
   });
   const dem = await call<{ id: string; key: string }>(req, "POST", "/api/v1/demand/requests", {
@@ -262,6 +273,9 @@ test("il fondo entra in un anno già diviso, con un budget del reparto che aspet
   await expect(form.getByTestId("non-assegnati")).toContainText("tutto il budget è diviso");
   await form.getByRole("button", { name: "Salva gli importi" }).click();
   await expect(page.getByTestId("aree-anno").locator('[data-area="Fondo progetti"]')).toContainText(/1\.100\.000/);
+
+  // La direzione valeva quanto il suo reparto, quindi lo ha seguito.
+  await expect(page.getByTestId("aree-anno").locator('[data-area="Direzione Clienti"]')).toContainText(/400\.000/);
 
   // Il budget in attesa si ritira da dove si legge, e si rimanda al fondo.
   await page.goto(`/e/${dem.key}?tab=details`);

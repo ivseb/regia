@@ -69,9 +69,17 @@ export function areaRows(units: OrgUnitNode[], nodes: AllocationNode[], under?: 
   return out;
 }
 
-/** I testi dei campi com'erano salvati: vuoto dove non c'è un importo. */
-export const savedTexts = (rows: AreaRow[]): AreaTexts =>
-  Object.fromEntries(rows.map((r) => [r.unit, r.saved ? amountText(r.saved) : ""]));
+/**
+ * I testi dei campi com'erano salvati: vuoto dove non c'è un importo e dove è solo la somma delle righe sotto, che così
+ * continua a seguirle quando cambiano.
+ */
+export function savedTexts(rows: AreaRow[]): AreaTexts {
+  const below = new Map<string, number>();
+  for (const r of rows) if (r.parent) below.set(r.parent, (below.get(r.parent) ?? 0) + r.saved);
+  return Object.fromEntries(
+    rows.map((r) => [r.unit, r.saved && r.saved !== below.get(r.unit) ? amountText(r.saved) : ""]),
+  );
+}
 
 export type AreaSums = {
   amount: Map<string, number>;
