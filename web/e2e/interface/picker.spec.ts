@@ -253,6 +253,8 @@ test("elenco aperto: se la pagina si allunga sopra il pulsante, le voci restano 
     const late = document.createElement("div");
     late.style.height = "1600px";
     document.querySelector("main")!.prepend(late);
+    // L'avviso dello scorrimento può arrivare prima di quello della nuova altezza.
+    window.dispatchEvent(new Event("scroll"));
   });
   await expect(voce).toBeInViewport();
   await voce.click();

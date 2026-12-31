@@ -391,6 +391,7 @@ function Panel({
   useLayoutEffect(() => {
     if (phone) return;
     let onScreen = true;
+    let height = 0;
     const place = () => {
       const a = anchor.current;
       if (!a) return;
@@ -398,6 +399,7 @@ function Panel({
       const vw = window.innerWidth;
       const vh = window.innerHeight;
       onScreen = r.bottom > 0 && r.top < vh;
+      height = document.body.scrollHeight;
       const width = Math.min(Math.max(r.width, 260), vw - 16);
       const left = Math.min(Math.max(8, r.left), vw - width - 8);
       const below = vh - r.bottom - 10;
@@ -413,7 +415,6 @@ function Panel({
     };
     place();
     window.addEventListener("resize", place);
-    window.addEventListener("scroll", place, true);
     // Se la pagina cambia altezza senza scorrere (contenuti che arrivano dopo), il pulsante si sposta:
     // l'elenco lo segue, invece di restare dov'era e finire fuori dallo schermo. Se è il pulsante a
     // uscire dallo schermo, lo si riporta in vista; non se è stato chi legge a scorrere altrove.
@@ -424,12 +425,15 @@ function Panel({
       anchor.current?.scrollIntoView({ block: "center" });
       place();
     };
+    // Se la pagina si allunga e scorre nello stesso istante, l'avviso dello scorrimento arriva per primo.
+    const scrolled = () => (document.body.scrollHeight === height ? place() : follow());
+    window.addEventListener("scroll", scrolled, true);
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(follow) : undefined;
     ro?.observe(document.body);
     if (anchor.current) ro?.observe(anchor.current);
     return () => {
       window.removeEventListener("resize", place);
-      window.removeEventListener("scroll", place, true);
+      window.removeEventListener("scroll", scrolled, true);
       ro?.disconnect();
     };
   }, [phone, anchor]);
