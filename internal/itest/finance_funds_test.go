@@ -129,6 +129,14 @@ func TestProjectFundFromRaceToInstallments(t *testing.T) {
 		t.Fatalf("la proposta: %v", b)
 	}
 	e.admin.do("POST", camp+"/close", map[string]any{}, http.StatusOK)
+	remembers := func(when string) {
+		t.Helper()
+		if b := row(e.admin.do("GET", camp+"/census", nil, http.StatusOK), bigID); i64(b["asked_cents"]) != 20_000_000 || i64(b["later_asked_cents"]) != 15_000_000 ||
+			i64(b["amount_cents"]) != 15_000_000 || b["note"] != give["note"] {
+			t.Fatalf("%s la gara ricorda quanto chiedeva e che cosa resta fuori: %v", when, b)
+		}
+	}
+	remembers("chiusa,")
 
 	// La bozza ha preso l'importo proposto e la firma l'organo del fondo.
 	s = e.fin.do("GET", "/api/v1/demand/requests/"+big+"/budget?fiscal_year_id="+e.fy, nil, http.StatusOK)
@@ -137,6 +145,7 @@ func TestProjectFundFromRaceToInstallments(t *testing.T) {
 		t.Fatalf("chiusa la gara si firma la proposta: %v", budget)
 	}
 	e.approveBudget(big, budget["id"].(string))
+	remembers("firmata,")
 	var steps int
 	if err := testDB.Owner.QueryRow(t.Context(), `select count(*) from approval_steps s join approval_requests r on r.id = s.request_id join budgets b on b.approval_request_id = r.id
 		where b.id = $1 and s.approver_body_id = $2`, budget["id"], e.body).Scan(&steps); err != nil || steps != 1 {

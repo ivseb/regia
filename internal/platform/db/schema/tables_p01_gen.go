@@ -554,6 +554,9 @@ var PortfolioBaselineItems = struct {
 	AmountSource  Column
 	Inside        Column
 	State         Column
+	AskedCents    Column
+	LaterCents    Column
+	Note          Column
 }{
 	TableName:     "portfolio_baseline_items",
 	TenantID:      Column{"tenant_id", "uuid", false},
@@ -569,31 +572,7 @@ var PortfolioBaselineItems = struct {
 	AmountSource:  Column{"amount_source", "text", false},
 	Inside:        Column{"inside", "boolean", false},
 	State:         Column{"state", "text", false},
-}
-
-// PortfolioBaselines descrive public.portfolio_baselines.
-var PortfolioBaselines = struct {
-	TableName     string
-	TenantID      Column
-	ID            Column
-	CampaignID    Column
-	FiscalYearID  Column
-	TakenAt       Column
-	TakenBy       Column
-	EnvelopeCents Column
-	TotalCents    Column
-	InsideCents   Column
-	Note          Column
-}{
-	TableName:     "portfolio_baselines",
-	TenantID:      Column{"tenant_id", "uuid", false},
-	ID:            Column{"id", "uuid", false},
-	CampaignID:    Column{"campaign_id", "uuid", false},
-	FiscalYearID:  Column{"fiscal_year_id", "uuid", false},
-	TakenAt:       Column{"taken_at", "timestamp with time zone", false},
-	TakenBy:       Column{"taken_by", "uuid", true},
-	EnvelopeCents: Column{"envelope_cents", "bigint", true},
-	TotalCents:    Column{"total_cents", "bigint", false},
-	InsideCents:   Column{"inside_cents", "bigint", false},
+	AskedCents:    Column{"asked_cents", "bigint", true},
+	LaterCents:    Column{"later_cents", "bigint", false},
 	Note:          Column{"note", "text", false},
 }

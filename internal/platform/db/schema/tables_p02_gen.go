@@ -2,6 +2,33 @@
 
 package schema
 
+// PortfolioBaselines descrive public.portfolio_baselines.
+var PortfolioBaselines = struct {
+	TableName     string
+	TenantID      Column
+	ID            Column
+	CampaignID    Column
+	FiscalYearID  Column
+	TakenAt       Column
+	TakenBy       Column
+	EnvelopeCents Column
+	TotalCents    Column
+	InsideCents   Column
+	Note          Column
+}{
+	TableName:     "portfolio_baselines",
+	TenantID:      Column{"tenant_id", "uuid", false},
+	ID:            Column{"id", "uuid", false},
+	CampaignID:    Column{"campaign_id", "uuid", false},
+	FiscalYearID:  Column{"fiscal_year_id", "uuid", false},
+	TakenAt:       Column{"taken_at", "timestamp with time zone", false},
+	TakenBy:       Column{"taken_by", "uuid", true},
+	EnvelopeCents: Column{"envelope_cents", "bigint", true},
+	TotalCents:    Column{"total_cents", "bigint", false},
+	InsideCents:   Column{"inside_cents", "bigint", false},
+	Note:          Column{"note", "text", false},
+}
+
 // PortfolioScenarios descrive public.portfolio_scenarios.
 var PortfolioScenarios = struct {
 	TableName   string
@@ -526,6 +553,27 @@ var ProjectImpactLinks = struct {
 	CreatedAt: Column{"created_at", "timestamp with time zone", false},
 }
 
+// ProjectInstallments descrive public.project_installments.
+var ProjectInstallments = struct {
+	TableName    string
+	TenantID     Column
+	ProjectID    Column
+	FiscalYearID Column
+	Position     Column
+	DueOn        Column
+	AmountCents  Column
+	TrancheID    Column
+}{
+	TableName:    "project_installments",
+	TenantID:     Column{"tenant_id", "uuid", false},
+	ProjectID:    Column{"project_id", "uuid", false},
+	FiscalYearID: Column{"fiscal_year_id", "uuid", false},
+	Position:     Column{"position", "smallint", false},
+	DueOn:        Column{"due_on", "date", false},
+	AmountCents:  Column{"amount_cents", "bigint", false},
+	TrancheID:    Column{"tranche_id", "uuid", true},
+}
+
 // ProjectRequests descrive public.project_requests.
 var ProjectRequests = struct {
 	TableName           string
@@ -543,48 +591,4 @@ var ProjectRequests = struct {
 	CreatedAt:           Column{"created_at", "timestamp with time zone", false},
 	CarriesRequestScope: Column{"carries_request_scope", "boolean", false},
 	CreationKey:         Column{"creation_key", "uuid", true},
-}
-
-// ProjectRoles descrive public.project_roles.
-var ProjectRoles = struct {
-	TableName          string
-	TenantID           Column
-	RoleID             Column
-	Required           Column
-	InheritFromRequest Column
-	Ordinal            Column
-}{
-	TableName:          "project_roles",
-	TenantID:           Column{"tenant_id", "uuid", false},
-	RoleID:             Column{"role_id", "uuid", false},
-	Required:           Column{"required", "boolean", false},
-	InheritFromRequest: Column{"inherit_from_request", "boolean", false},
-	Ordinal:            Column{"ordinal", "integer", false},
-}
-
-// ProjectSettings descrive public.project_settings.
-var ProjectSettings = struct {
-	TableName          string
-	TenantID           Column
-	DefaultTemplate    Column
-	ProgramsEnabled    Column
-	ProgressMethod     Column
-	UpdatedBy          Column
-	UpdatedAt          Column
-	ToleranceDays      Column
-	ToleranceBudgetPct Column
-	QualityBlockersMax Column
-	BudgetTranches     Column
-}{
-	TableName:          "project_settings",
-	TenantID:           Column{"tenant_id", "uuid", false},
-	DefaultTemplate:    Column{"default_template", "text", false},
-	ProgramsEnabled:    Column{"programs_enabled", "boolean", false},
-	ProgressMethod:     Column{"progress_method", "text", false},
-	UpdatedBy:          Column{"updated_by", "uuid", true},
-	UpdatedAt:          Column{"updated_at", "timestamp with time zone", false},
-	ToleranceDays:      Column{"tolerance_days", "integer", false},
-	ToleranceBudgetPct: Column{"tolerance_budget_pct", "numeric(5,2)", false},
-	QualityBlockersMax: Column{"quality_blockers_max", "integer", false},
-	BudgetTranches:     Column{"budget_tranches", "boolean", true},
 }

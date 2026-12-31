@@ -5,6 +5,7 @@ import type it from "../it/projectMoney";
 export default {
   "projectMoney.title": "Project money",
   "projectMoney.approvedBy": "Approved by: {payer}",
+  "projectMoney.overYears": { one: "over {count} year", other: "over {count} years" },
   "projectMoney.asked": "Asked",
   "projectMoney.leftOut": "What stays out: {what}.",
   "projectMoney.decidedBy": "Decided by: {who}.",

@@ -28,9 +28,9 @@ export default {
   "campaign.stato.closed": "Chiusa",
 
   "campaign.plafond.nessuno": "L'esercizio non ha un budget",
-  "campaign.plafond.impegnato": "richiesti {used}",
-  "campaign.plafond.di": "{used} richiesti su {envelope} di budget",
-  "campaign.plafond.beyond": "{over} oltre il budget",
+  "campaign.plafond.impegnato": "{used} proposti",
+  "campaign.plafond.di": "{used} proposti su {envelope}",
+  "campaign.plafond.beyond": "{over} in più",
 
   "campaign.form.esercizio": "Esercizio",
   "campaign.form.chooseFiscalYear": "Scegli l'esercizio",
@@ -191,7 +191,7 @@ export default {
   "campaign.census.sourceNone": "manca la stima",
   "campaign.census.insideTag": "Dentro",
   "campaign.census.beyondTag": "Oltre",
-  "campaign.census.linea": "Il budget finisce qui: {plafond}. Sotto, le richieste restano fuori.",
+  "campaign.census.linea": "I soldi finiscono qui: {plafond}. Sotto, le richieste restano fuori.",
   "campaign.census.outside": {
     one: "{count} richiesta non ancora in graduatoria",
     other: "{count} richieste non ancora in graduatoria",

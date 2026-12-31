@@ -137,9 +137,15 @@ function Dettaglio({ campaign, b }: { campaign: string; b: Baseline }) {
             {r.amount_cents < r.asked_cents && ` ${t("campaign.base.ofAsked", { asked: moneyShort(r.asked_cents) })}`}
           </span>
           <span
-            className={`border px-1.5 text-[11.5px] font-semibold ${r.inside ? "border-accent text-accent" : "border-danger text-danger"}`}
+            className={`border px-1.5 text-[11.5px] font-semibold ${r.inside ? "border-accent text-accent" : r.asked_cents > 0 && !r.amount_cents ? "border-hair text-muted" : "border-danger text-danger"}`}
           >
-            {r.inside ? t("campaign.census.insideTag") : t("campaign.census.beyondTag")}
+            {t(
+              r.inside
+                ? "campaign.census.insideTag"
+                : r.asked_cents > 0 && !r.amount_cents
+                  ? "campaign.census.notNow"
+                  : "campaign.census.beyondTag",
+            )}
           </span>
         </li>
       ))}

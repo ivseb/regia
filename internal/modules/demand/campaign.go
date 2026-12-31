@@ -452,7 +452,9 @@ func (c *Campaigns) decorate(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return err
 	}
 	for _, a := range reqs {
-		x.CommittedCents += a.AmountCents
+		if a.PaidBy == "" { // le altre le paga la loro area: non pesano sui soldi in gara
+			x.CommittedCents += a.AmountCents
+		}
 	}
 	return nil
 }

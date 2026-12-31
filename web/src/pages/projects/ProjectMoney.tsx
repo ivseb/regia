@@ -39,7 +39,14 @@ export function ProjectMoney({ refKey, currency }: { refKey: string; currency: s
         {figures.map(([label, value]) => (
           <div key={label}>
             <dt className="text-[13px] text-muted">{label}</dt>
-            <dd className="m-0 text-[20px] font-bold tabular">{eur(value)}</dd>
+            <dd className="m-0">
+              <span className="text-[20px] font-bold tabular">{eur(value)}</span>
+              {m.years.length > 1 && (
+                <span className="block text-[13px] text-muted">
+                  {t("projectMoney.overYears", { count: m.years.length })}
+                </span>
+              )}
+            </dd>
           </div>
         ))}
       </dl>
@@ -183,7 +190,7 @@ function Installments({
             ) : canRelease && r.position === next ? (
               <button
                 type="button"
-                className="btn btn-primary"
+                className="btn btn-primary justify-center"
                 disabled={act.isPending || now.missing !== 0 || now.changed}
                 onClick={() => act.mutate(r.position)}
               >

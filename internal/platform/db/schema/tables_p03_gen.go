@@ -2,6 +2,50 @@
 
 package schema
 
+// ProjectRoles descrive public.project_roles.
+var ProjectRoles = struct {
+	TableName          string
+	TenantID           Column
+	RoleID             Column
+	Required           Column
+	InheritFromRequest Column
+	Ordinal            Column
+}{
+	TableName:          "project_roles",
+	TenantID:           Column{"tenant_id", "uuid", false},
+	RoleID:             Column{"role_id", "uuid", false},
+	Required:           Column{"required", "boolean", false},
+	InheritFromRequest: Column{"inherit_from_request", "boolean", false},
+	Ordinal:            Column{"ordinal", "integer", false},
+}
+
+// ProjectSettings descrive public.project_settings.
+var ProjectSettings = struct {
+	TableName          string
+	TenantID           Column
+	DefaultTemplate    Column
+	ProgramsEnabled    Column
+	ProgressMethod     Column
+	UpdatedBy          Column
+	UpdatedAt          Column
+	ToleranceDays      Column
+	ToleranceBudgetPct Column
+	QualityBlockersMax Column
+	BudgetTranches     Column
+}{
+	TableName:          "project_settings",
+	TenantID:           Column{"tenant_id", "uuid", false},
+	DefaultTemplate:    Column{"default_template", "text", false},
+	ProgramsEnabled:    Column{"programs_enabled", "boolean", false},
+	ProgressMethod:     Column{"progress_method", "text", false},
+	UpdatedBy:          Column{"updated_by", "uuid", true},
+	UpdatedAt:          Column{"updated_at", "timestamp with time zone", false},
+	ToleranceDays:      Column{"tolerance_days", "integer", false},
+	ToleranceBudgetPct: Column{"tolerance_budget_pct", "numeric(5,2)", false},
+	QualityBlockersMax: Column{"quality_blockers_max", "integer", false},
+	BudgetTranches:     Column{"budget_tranches", "boolean", true},
+}
+
 // ProtectionBlocks descrive public.protection_blocks.
 var ProtectionBlocks = struct {
 	TableName    string

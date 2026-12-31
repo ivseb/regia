@@ -150,6 +150,10 @@
           "amount_source": {
             "type": "string"
           },
+          "asked_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
           "element_id": {
             "type": "string"
           },
@@ -166,6 +170,13 @@
             "type": "boolean"
           },
           "key": {
+            "type": "string"
+          },
+          "later_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "note": {
             "type": "string"
           },
           "rank": {
@@ -200,11 +211,14 @@
         "required": [
           "amount_cents",
           "amount_source",
+          "asked_cents",
           "element_id",
           "group_label",
           "group_value",
           "inside",
           "key",
+          "later_cents",
+          "note",
           "rank",
           "score",
           "state",
@@ -336,6 +350,12 @@
           "fiscal_year_id": {
             "type": "string"
           },
+          "fund": {
+            "type": "string"
+          },
+          "fund_id": {
+            "type": "string"
+          },
           "group_field": {
             "type": [
               "string",
@@ -398,6 +418,8 @@
           "envelope_cents",
           "fiscal_year",
           "fiscal_year_id",
+          "fund",
+          "fund_id",
           "group_field",
           "hold_budgets",
           "hold_submissions",
@@ -456,6 +478,10 @@
       },
       "Census": {
         "properties": {
+          "asked_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
           "campaign": {
             "oneOf": [
               {
@@ -499,6 +525,10 @@
             },
             "type": "array"
           },
+          "not_now_count": {
+            "format": "int64",
+            "type": "integer"
+          },
           "over_cents": {
             "format": "int64",
             "type": "integer"
@@ -534,6 +564,7 @@
           }
         },
         "required": [
+          "asked_cents",
           "campaign",
           "deadlines",
           "envelope_cents",
@@ -541,6 +572,7 @@
           "inside_cents",
           "inside_count",
           "items",
+          "not_now_count",
           "over_cents",
           "over_count",
           "overdue",
@@ -560,9 +592,16 @@
           "amount_source": {
             "type": "string"
           },
+          "asked_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
           "cumulative_cents": {
             "format": "int64",
             "type": "integer"
+          },
+          "decided": {
+            "type": "boolean"
           },
           "group": {
             "type": [
@@ -582,8 +621,25 @@
           "key": {
             "type": "string"
           },
+          "later_asked_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "later_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
           "mandatory": {
             "type": "boolean"
+          },
+          "not_now": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          },
+          "paid_by": {
+            "type": "string"
           },
           "position": {
             "format": "int64",
@@ -617,13 +673,20 @@
         "required": [
           "amount_cents",
           "amount_source",
+          "asked_cents",
           "cumulative_cents",
+          "decided",
           "group",
           "group_label",
           "id",
           "inside",
           "key",
+          "later_asked_cents",
+          "later_cents",
           "mandatory",
+          "not_now",
+          "note",
+          "paid_by",
           "position",
           "ranked",
           "score",
@@ -983,6 +1046,12 @@
           "fiscal_year_id": {
             "type": "string"
           },
+          "fund": {
+            "type": "string"
+          },
+          "fund_id": {
+            "type": "string"
+          },
           "group_field": {
             "type": [
               "string",
@@ -1048,6 +1117,8 @@
           "envelope_cents",
           "fiscal_year",
           "fiscal_year_id",
+          "fund",
+          "fund_id",
           "group_field",
           "hold_budgets",
           "hold_submissions",
@@ -1434,6 +1505,21 @@
         "required": [
           "data_type",
           "key",
+          "name"
+        ],
+        "type": "object"
+      },
+      "FundChoice": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
           "name"
         ],
         "type": "object"
@@ -2424,6 +2510,30 @@
         ],
         "type": "object"
       },
+      "ProposalInput": {
+        "properties": {
+          "amount_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "later_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount_cents",
+          "later_cents",
+          "note"
+        ],
+        "type": "object"
+      },
       "ProposalResult": {
         "properties": {
           "moved": {
@@ -2883,6 +2993,12 @@
       },
       "UpdateInput": {
         "properties": {
+          "fund_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "group_field": {
             "type": [
               "string",
@@ -2930,6 +3046,7 @@
           }
         },
         "required": [
+          "fund_id",
           "group_field",
           "hold_budgets",
           "hold_submissions",
@@ -4172,6 +4289,20 @@
           "items": {
             "items": {
               "$ref": "#/components/schemas/FieldChoice"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "itemsOut_FundChoice": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FundChoice"
             },
             "type": "array"
           }
@@ -5811,6 +5942,57 @@
         ]
       }
     },
+    "/api/v1/demand/campaigns/funds": {
+      "get": {
+        "operationId": "demand_campFunds",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/itemsOut_FundChoice"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Elenca i fondi per i progetti per cui le richieste di una campagna possono competere",
+        "tags": [
+          "demand"
+        ]
+      }
+    },
     "/api/v1/demand/campaigns/years": {
       "get": {
         "operationId": "demand_campYears",
@@ -7131,6 +7313,115 @@
           }
         },
         "summary": "Apre la campagna e avvisa le persone invitate",
+        "tags": [
+          "demand"
+        ]
+      }
+    },
+    "/api/v1/demand/campaigns/{id}/proposals/{element}": {
+      "put": {
+        "operationId": "demand_campSetProposal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "element",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposalInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Census"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Cambia quanto si propone di dare a una richiesta in gara e restituisce il censimento aggiornato",
         "tags": [
           "demand"
         ]

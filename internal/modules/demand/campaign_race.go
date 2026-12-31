@@ -50,10 +50,19 @@ func (rc *race) enter(r *campRequest, row campaignsql.ListCampaignRequestsRow) {
 		r.PaidBy = r.Key // soldi messi da parte proprio per questa richiesta
 	}
 	r.AmountCents, r.LaterCents = r.AskedCents, r.LaterAsked
-	if p, ok := rc.proposals[r.ID]; ok && !r.Decided {
-		r.Proposal = p.Note
-		r.AmountCents, r.LaterCents = min(p.AmountCents, r.AskedCents), min(p.LaterCents, r.LaterAsked)
+	p, ok := rc.proposals[r.ID]
+	if !ok {
+		return
 	}
+	// Il budget portato all'importo proposto, a gara chiusa, non dice più quanto la richiesta chiedeva: lo ricorda la proposta.
+	settled := r.AskedCents > 0 && r.AskedCents <= p.AmountCents && r.LaterAsked <= p.LaterCents
+	if exact := r.AskedCents == p.AmountCents && r.LaterAsked == p.LaterCents; settled && (exact || r.Decided) {
+		r.AskedCents, r.LaterAsked = p.AskedCents, p.LaterAskedCents
+	} else if r.Decided {
+		return
+	}
+	r.Proposal = p.Note
+	r.AmountCents, r.LaterCents = min(p.AmountCents, r.AmountCents), min(p.LaterCents, r.LaterCents)
 }
 
 // ProposalInput è quanto si propone di dare a una richiesta e perché meno di quanto chiede. Zero vuol dire «non ora».
@@ -107,7 +116,7 @@ func (c *Campaigns) SetProposal(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, engine.InvalidCode("validation.too_long", "note", "la nota è troppo lunga")
 	}
 	if err := campaignsql.New(tx).SaveProposal(ctx, campaignsql.SaveProposalParams{CampaignID: x.ID, ElementID: elementID, AmountCents: in.AmountCents,
-		LaterCents: later, AskedCents: req.AskedCents + req.LaterAsked, Note: note, UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
+		LaterCents: later, AskedCents: req.AskedCents, LaterAskedCents: req.LaterAsked, Note: note, UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
 	if err := audited(ctx, tx, actor, "demand.campaign.proposal", id, campaignProposal{elementID, in.AmountCents, later}); err != nil {

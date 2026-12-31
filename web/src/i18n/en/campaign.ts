@@ -29,9 +29,9 @@ export default {
   "campaign.stato.closed": "Closed",
 
   "campaign.plafond.nessuno": "The fiscal year has no budget",
-  "campaign.plafond.impegnato": "{used} requested",
-  "campaign.plafond.di": "{used} requested out of a {envelope} budget",
-  "campaign.plafond.beyond": "{over} over the budget",
+  "campaign.plafond.impegnato": "{used} proposed",
+  "campaign.plafond.di": "{used} proposed out of {envelope}",
+  "campaign.plafond.beyond": "{over} too much",
 
   "campaign.form.esercizio": "Fiscal year",
   "campaign.form.chooseFiscalYear": "Pick the fiscal year",
@@ -195,7 +195,7 @@ export default {
   "campaign.census.sourceNone": "no estimate",
   "campaign.census.insideTag": "Inside",
   "campaign.census.beyondTag": "Over",
-  "campaign.census.linea": "The budget runs out here: {plafond}. Below it, requests stay out.",
+  "campaign.census.linea": "The money runs out here: {plafond}. Below it, requests stay out.",
   "campaign.census.outside": {
     one: "{count} request not yet in the ranking",
     other: "{count} requests not yet in the ranking",

@@ -4,6 +4,7 @@ import type { Source } from "../types";
 export default {
   "projectMoney.title": "Soldi del progetto",
   "projectMoney.approvedBy": "Approvati da: {payer}",
+  "projectMoney.overYears": { one: "in {count} anno", other: "in {count} anni" },
   "projectMoney.asked": "Chiesti",
   "projectMoney.leftOut": "Resta fuori: {what}.",
   "projectMoney.decidedBy": "Deciso da: {who}.",

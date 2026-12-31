@@ -2,6 +2,43 @@
 
 package schema
 
+// Discoveries descrive public.discoveries.
+var Discoveries = struct {
+	TableName   string
+	TenantID    Column
+	ID          Column
+	OwnerID     Column
+	Title       Column
+	Goal        Column
+	Rev         Column
+	Archived    Column
+	Changed     Column
+	ReaderID    Column
+	AILimit     Column
+	TitleBy     Column
+	GoalBy      Column
+	NamingSince Column
+	NamingTries Column
+	NamingLease Column
+}{
+	TableName:   "discoveries",
+	TenantID:    Column{"tenant_id", "uuid", false},
+	ID:          Column{"id", "uuid", false},
+	OwnerID:     Column{"owner_id", "uuid", false},
+	Title:       Column{"title", "text", false},
+	Goal:        Column{"goal", "text", false},
+	Rev:         Column{"rev", "integer", false},
+	Archived:    Column{"archived", "boolean", false},
+	Changed:     Column{"changed", "timestamp with time zone", false},
+	ReaderID:    Column{"reader_id", "uuid", true},
+	AILimit:     Column{"ai_limit", "numeric(8,2)", false},
+	TitleBy:     Column{"title_by", "text", false},
+	GoalBy:      Column{"goal_by", "text", false},
+	NamingSince: Column{"naming_since", "timestamp with time zone", true},
+	NamingTries: Column{"naming_tries", "integer", false},
+	NamingLease: Column{"naming_lease", "timestamp with time zone", true},
+}
+
 // DiscoveryChats descrive public.discovery_chats.
 var DiscoveryChats = struct {
 	TableName   string
@@ -522,72 +559,4 @@ var DiscoverySources = struct {
 	Digest:      Column{"digest", "text", false},
 	Private:     Column{"private", "boolean", false},
 	Added:       Column{"added", "timestamp with time zone", false},
-}
-
-// DiscoverySuggestions descrive public.discovery_suggestions.
-var DiscoverySuggestions = struct {
-	TableName   string
-	TenantID    Column
-	DiscoveryID Column
-	ID          Column
-	SourceID    Column
-	Version     Column
-	Position    Column
-	Kind        Column
-	LeadKind    Column
-	TopicID     Column
-	NewTopic    Column
-	Text        Column
-	Why         Column
-	Quote       Column
-	Moment      Column
-	State       Column
-	LeadID      Column
-	Rev         Column
-	DeciderID   Column
-	DecidedAt   Column
-}{
-	TableName:   "discovery_suggestions",
-	TenantID:    Column{"tenant_id", "uuid", false},
-	DiscoveryID: Column{"discovery_id", "uuid", false},
-	ID:          Column{"id", "uuid", false},
-	SourceID:    Column{"source_id", "uuid", false},
-	Version:     Column{"version", "integer", false},
-	Position:    Column{"position", "integer", false},
-	Kind:        Column{"kind", "text", false},
-	LeadKind:    Column{"lead_kind", "text", false},
-	TopicID:     Column{"topic_id", "uuid", true},
-	NewTopic:    Column{"new_topic", "text", false},
-	Text:        Column{"text", "text", false},
-	Why:         Column{"why", "text", false},
-	Quote:       Column{"quote", "text", false},
-	Moment:      Column{"moment", "text", false},
-	State:       Column{"state", "text", false},
-	LeadID:      Column{"lead_id", "uuid", true},
-	Rev:         Column{"rev", "integer", false},
-	DeciderID:   Column{"decider_id", "uuid", true},
-	DecidedAt:   Column{"decided_at", "timestamp with time zone", true},
-}
-
-// DiscoveryTopicVersions descrive public.discovery_topic_versions.
-var DiscoveryTopicVersions = struct {
-	TableName   string
-	TenantID    Column
-	DiscoveryID Column
-	TopicID     Column
-	Version     Column
-	Title       Column
-	Known       Column
-	EditorID    Column
-	At          Column
-}{
-	TableName:   "discovery_topic_versions",
-	TenantID:    Column{"tenant_id", "uuid", false},
-	DiscoveryID: Column{"discovery_id", "uuid", false},
-	TopicID:     Column{"topic_id", "uuid", false},
-	Version:     Column{"version", "integer", false},
-	Title:       Column{"title", "text", false},
-	Known:       Column{"known", "text", false},
-	EditorID:    Column{"editor_id", "uuid", false},
-	At:          Column{"at", "timestamp with time zone", false},
 }

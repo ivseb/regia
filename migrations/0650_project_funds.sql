@@ -153,6 +153,7 @@ create table demand_campaign_proposals (
     amount_cents bigint not null check (amount_cents >= 0),
     later_cents bigint not null default 0 check (later_cents >= 0),
     asked_cents bigint not null default 0 check (asked_cents >= 0),
+    later_asked_cents bigint not null default 0 check (later_asked_cents >= 0),
     note text not null default '' check (length(note) <= 500),
     updated_by uuid,
     updated_at timestamptz not null default now(),

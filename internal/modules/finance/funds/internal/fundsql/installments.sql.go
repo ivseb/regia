@@ -186,7 +186,7 @@ with work as (
     (select p.budget_id from budget_promises p where p.new_budget_id = b.id limit 1) as promised_by
   from budgets b where b.element_id in (select id from work) and b.status = 'approved' and b.kind <> 'forecast'
 ), asked as (
-  select p.id, greatest(coalesce(p.presented_cents, p.total), coalesce((select max(c.asked_cents) from demand_campaign_proposals c where c.element_id = p.element_id), 0)) as cents
+  select p.id, greatest(coalesce(p.presented_cents, p.total), coalesce((select max(c.asked_cents + c.later_asked_cents) from demand_campaign_proposals c where c.element_id = p.element_id), 0)) as cents
   from paid p where p.promised_by is null
 )
 select coalesce((select array_agg(distinct bp.name order by bp.name) from paid p cross join lateral budget_payer(p.allocation_id) bp where coalesce(bp.name, '') <> ''), '{}')::text[] as payers,

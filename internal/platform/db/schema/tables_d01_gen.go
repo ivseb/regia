@@ -165,6 +165,33 @@ var DemandCampaignPhases = struct {
 	EndsOn:     Column{"ends_on", "date", true},
 }
 
+// DemandCampaignProposals descrive public.demand_campaign_proposals.
+var DemandCampaignProposals = struct {
+	TableName       string
+	TenantID        Column
+	CampaignID      Column
+	ElementID       Column
+	AmountCents     Column
+	LaterCents      Column
+	AskedCents      Column
+	LaterAskedCents Column
+	Note            Column
+	UpdatedBy       Column
+	UpdatedAt       Column
+}{
+	TableName:       "demand_campaign_proposals",
+	TenantID:        Column{"tenant_id", "uuid", false},
+	CampaignID:      Column{"campaign_id", "uuid", false},
+	ElementID:       Column{"element_id", "uuid", false},
+	AmountCents:     Column{"amount_cents", "bigint", false},
+	LaterCents:      Column{"later_cents", "bigint", false},
+	AskedCents:      Column{"asked_cents", "bigint", false},
+	LaterAskedCents: Column{"later_asked_cents", "bigint", false},
+	Note:            Column{"note", "text", false},
+	UpdatedBy:       Column{"updated_by", "uuid", true},
+	UpdatedAt:       Column{"updated_at", "timestamp with time zone", false},
+}
+
 // DemandCampaignReminders descrive public.demand_campaign_reminders.
 var DemandCampaignReminders = struct {
 	TableName  string
@@ -203,6 +230,7 @@ var DemandCampaigns = struct {
 	UpdatedAt       Column
 	HoldSubmissions Column
 	HoldBudgets     Column
+	FundID          Column
 }{
 	TableName:       "demand_campaigns",
 	TenantID:        Column{"tenant_id", "uuid", false},
@@ -223,6 +251,7 @@ var DemandCampaigns = struct {
 	UpdatedAt:       Column{"updated_at", "timestamp with time zone", false},
 	HoldSubmissions: Column{"hold_submissions", "boolean", false},
 	HoldBudgets:     Column{"hold_budgets", "boolean", false},
+	FundID:          Column{"fund_id", "uuid", true},
 }
 
 // DemandReturns descrive public.demand_returns.
@@ -536,41 +565,4 @@ var Diagrams = struct {
 	Version:     Column{"version", "integer", false},
 	CreatedBy:   Column{"created_by", "uuid", true},
 	UpdatedBy:   Column{"updated_by", "uuid", true},
-}
-
-// Discoveries descrive public.discoveries.
-var Discoveries = struct {
-	TableName   string
-	TenantID    Column
-	ID          Column
-	OwnerID     Column
-	Title       Column
-	Goal        Column
-	Rev         Column
-	Archived    Column
-	Changed     Column
-	ReaderID    Column
-	AILimit     Column
-	TitleBy     Column
-	GoalBy      Column
-	NamingSince Column
-	NamingTries Column
-	NamingLease Column
-}{
-	TableName:   "discoveries",
-	TenantID:    Column{"tenant_id", "uuid", false},
-	ID:          Column{"id", "uuid", false},
-	OwnerID:     Column{"owner_id", "uuid", false},
-	Title:       Column{"title", "text", false},
-	Goal:        Column{"goal", "text", false},
-	Rev:         Column{"rev", "integer", false},
-	Archived:    Column{"archived", "boolean", false},
-	Changed:     Column{"changed", "timestamp with time zone", false},
-	ReaderID:    Column{"reader_id", "uuid", true},
-	AILimit:     Column{"ai_limit", "numeric(8,2)", false},
-	TitleBy:     Column{"title_by", "text", false},
-	GoalBy:      Column{"goal_by", "text", false},
-	NamingSince: Column{"naming_since", "timestamp with time zone", true},
-	NamingTries: Column{"naming_tries", "integer", false},
-	NamingLease: Column{"naming_lease", "timestamp with time zone", true},
 }

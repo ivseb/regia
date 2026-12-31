@@ -130,6 +130,7 @@ var BudgetAllocations = struct {
 	UnitPath        Column
 	CreatedBy       Column
 	CreatedAt       Column
+	FundID          Column
 }{
 	TableName:       "budget_allocations",
 	TenantID:        Column{"tenant_id", "uuid", false},
@@ -149,6 +150,7 @@ var BudgetAllocations = struct {
 	UnitPath:        Column{"unit_path", "uuid[]", false},
 	CreatedBy:       Column{"created_by", "uuid", true},
 	CreatedAt:       Column{"created_at", "timestamp with time zone", false},
+	FundID:          Column{"fund_id", "uuid", true},
 }
 
 // BudgetClosures descrive public.budget_closures.
@@ -176,6 +178,46 @@ var BudgetClosures = struct {
 	CreatedAt:    Column{"created_at", "timestamp with time zone", false},
 	UndoneBy:     Column{"undone_by", "uuid", true},
 	UndoneAt:     Column{"undone_at", "timestamp with time zone", true},
+}
+
+// BudgetFunds descrive public.budget_funds.
+var BudgetFunds = struct {
+	TableName        string
+	TenantID         Column
+	ID               Column
+	Name             Column
+	OwnerID          Column
+	BodyID           Column
+	ProposeOverCents Column
+	Archived         Column
+	CreatedBy        Column
+	CreatedAt        Column
+}{
+	TableName:        "budget_funds",
+	TenantID:         Column{"tenant_id", "uuid", false},
+	ID:               Column{"id", "uuid", false},
+	Name:             Column{"name", "text", false},
+	OwnerID:          Column{"owner_id", "uuid", true},
+	BodyID:           Column{"body_id", "uuid", true},
+	ProposeOverCents: Column{"propose_over_cents", "bigint", true},
+	Archived:         Column{"archived", "boolean", false},
+	CreatedBy:        Column{"created_by", "uuid", true},
+	CreatedAt:        Column{"created_at", "timestamp with time zone", false},
+}
+
+// BudgetLineYears descrive public.budget_line_years.
+var BudgetLineYears = struct {
+	TableName   string
+	TenantID    Column
+	LineID      Column
+	YearOffset  Column
+	AmountCents Column
+}{
+	TableName:   "budget_line_years",
+	TenantID:    Column{"tenant_id", "uuid", false},
+	LineID:      Column{"line_id", "uuid", false},
+	YearOffset:  Column{"year_offset", "smallint", false},
+	AmountCents: Column{"amount_cents", "bigint", false},
 }
 
 // BudgetLines descrive public.budget_lines.
@@ -269,6 +311,54 @@ var BudgetPeriods = struct {
 	ClosedAt:     Column{"closed_at", "timestamp with time zone", true},
 	ClosedBy:     Column{"closed_by", "uuid", true},
 	CreatedAt:    Column{"created_at", "timestamp with time zone", false},
+}
+
+// BudgetPromises descrive public.budget_promises.
+var BudgetPromises = struct {
+	TableName   string
+	TenantID    Column
+	ID          Column
+	BudgetID    Column
+	ElementID   Column
+	StartsOn    Column
+	YearOffset  Column
+	AmountCents Column
+	FundID      Column
+	OrgUnitID   Column
+	Status      Column
+	Note        Column
+	NewBudgetID Column
+	DecidedBy   Column
+	DecidedAt   Column
+}{
+	TableName:   "budget_promises",
+	TenantID:    Column{"tenant_id", "uuid", false},
+	ID:          Column{"id", "uuid", false},
+	BudgetID:    Column{"budget_id", "uuid", false},
+	ElementID:   Column{"element_id", "uuid", false},
+	StartsOn:    Column{"starts_on", "date", false},
+	YearOffset:  Column{"year_offset", "smallint", false},
+	AmountCents: Column{"amount_cents", "bigint", false},
+	FundID:      Column{"fund_id", "uuid", true},
+	OrgUnitID:   Column{"org_unit_id", "uuid", true},
+	Status:      Column{"status", "text", false},
+	Note:        Column{"note", "text", false},
+	NewBudgetID: Column{"new_budget_id", "uuid", true},
+	DecidedBy:   Column{"decided_by", "uuid", true},
+	DecidedAt:   Column{"decided_at", "timestamp with time zone", true},
+}
+
+// BudgetReleaseDates descrive public.budget_release_dates.
+var BudgetReleaseDates = struct {
+	TableName string
+	TenantID  Column
+	Month     Column
+	Day       Column
+}{
+	TableName: "budget_release_dates",
+	TenantID:  Column{"tenant_id", "uuid", false},
+	Month:     Column{"month", "smallint", false},
+	Day:       Column{"day", "smallint", false},
 }
 
 // BudgetTransfers descrive public.budget_transfers.

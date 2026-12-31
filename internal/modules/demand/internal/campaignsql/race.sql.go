@@ -61,15 +61,16 @@ func (q *Queries) ListFunds(ctx context.Context) ([]ListFundsRow, error) {
 }
 
 const listProposals = `-- name: ListProposals :many
-select element_id::text as element_id, amount_cents, later_cents, asked_cents, note from demand_campaign_proposals where campaign_id = $1
+select element_id::text as element_id, amount_cents, later_cents, asked_cents, later_asked_cents, note from demand_campaign_proposals where campaign_id = $1
 `
 
 type ListProposalsRow struct {
-	ElementID   string
-	AmountCents int64
-	LaterCents  int64
-	AskedCents  int64
-	Note        string
+	ElementID       string
+	AmountCents     int64
+	LaterCents      int64
+	AskedCents      int64
+	LaterAskedCents int64
+	Note            string
 }
 
 func (q *Queries) ListProposals(ctx context.Context, campaignID string) ([]ListProposalsRow, error) {
@@ -86,6 +87,7 @@ func (q *Queries) ListProposals(ctx context.Context, campaignID string) ([]ListP
 			&i.AmountCents,
 			&i.LaterCents,
 			&i.AskedCents,
+			&i.LaterAskedCents,
 			&i.Note,
 		); err != nil {
 			return nil, err
@@ -99,20 +101,21 @@ func (q *Queries) ListProposals(ctx context.Context, campaignID string) ([]ListP
 }
 
 const saveProposal = `-- name: SaveProposal :exec
-insert into demand_campaign_proposals (tenant_id, campaign_id, element_id, amount_cents, later_cents, asked_cents, note, updated_by)
-values (app_tenant(), $1, $2, $3, $4, $5, $6, $7)
+insert into demand_campaign_proposals (tenant_id, campaign_id, element_id, amount_cents, later_cents, asked_cents, later_asked_cents, note, updated_by)
+values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8)
 on conflict (tenant_id, campaign_id, element_id) do update set amount_cents = excluded.amount_cents, later_cents = excluded.later_cents,
-  asked_cents = excluded.asked_cents, note = excluded.note, updated_by = excluded.updated_by, updated_at = now()
+  asked_cents = excluded.asked_cents, later_asked_cents = excluded.later_asked_cents, note = excluded.note, updated_by = excluded.updated_by, updated_at = now()
 `
 
 type SaveProposalParams struct {
-	CampaignID  string
-	ElementID   string
-	AmountCents int64
-	LaterCents  int64
-	AskedCents  int64
-	Note        string
-	UpdatedBy   *string
+	CampaignID      string
+	ElementID       string
+	AmountCents     int64
+	LaterCents      int64
+	AskedCents      int64
+	LaterAskedCents int64
+	Note            string
+	UpdatedBy       *string
 }
 
 func (q *Queries) SaveProposal(ctx context.Context, arg SaveProposalParams) error {
@@ -122,6 +125,7 @@ func (q *Queries) SaveProposal(ctx context.Context, arg SaveProposalParams) erro
 		arg.AmountCents,
 		arg.LaterCents,
 		arg.AskedCents,
+		arg.LaterAskedCents,
 		arg.Note,
 		arg.UpdatedBy,
 	)
