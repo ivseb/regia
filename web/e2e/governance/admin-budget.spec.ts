@@ -45,13 +45,15 @@ test("l'amministratore chiede il budget e lo approva da Finanza, anche se chi de
   await expect(chi).toContainText("decide Marta Ferri (Sponsor)");
   await expect(chi.getByTestId("passo-d-ufficio")).toBeVisible();
 
-  // Chi non amministra vede chi decide e nient'altro.
+  // Chi gestisce la finanza vede chi decide, ma non i pulsanti per decidere.
   const altra = await page.context().browser()!.newContext({ baseURL: baseURL! });
   const p2 = await altra.newPage();
   await login(p2, "finanza");
   await p2.goto(`/finance?request=${key}`);
   await expect(p2.getByTestId("budget-chi-decide")).toContainText("decide Marta Ferri (Sponsor)");
-  await expect(p2.getByTestId("budget-chi-decide").getByRole("button")).toHaveCount(0);
+  // Può ritirare la richiesta, non deciderla.
+  const comandi = p2.getByTestId("budget-chi-decide").getByRole("button");
+  await expect(comandi).toHaveText(["Ritira la richiesta di approvazione"]);
   await altra.close();
 
   // Sulla scheda della richiesta, in cima, la stessa cosa: chi si aspetta e il comando.
