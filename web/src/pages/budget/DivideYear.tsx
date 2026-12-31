@@ -106,7 +106,7 @@ export function DivideYear({
         <SectionTitle>{t("budgetFunds.units")}</SectionTitle>
         <p className="m-0 max-w-[75ch] text-muted">{t("budgetFunds.units.help")}</p>
       </div>
-      <Fill rows={rows} previous={previous} onFill={(x) => setChanged((c) => ({ ...c, ...x }))} />
+      <Fill rows={rows} funds={funds.funds} previous={previous} onFill={(x) => setChanged((c) => ({ ...c, ...x }))} />
       <AreaTable
         rows={rows}
         texts={texts}
@@ -170,10 +170,12 @@ export function DivideYear({
 /** Due modi per non riscrivere tutto: incollare due colonne da un foglio e ripartire dagli importi del periodo prima. */
 function Fill({
   rows,
+  funds,
   previous,
   onFill,
 }: {
   rows: AreaRow[];
+  funds: PeriodFunds["funds"];
   previous?: BudgetPeriod;
   onFill: (texts: AreaTexts) => void;
 }) {
@@ -231,7 +233,10 @@ function Fill({
             className="btn btn-primary self-start"
             disabled={!text.trim()}
             onClick={() => {
-              const { found, unknown } = readPasted(text, rows);
+              const { found, unknown } = readPasted(text, [
+                ...rows,
+                ...funds.map((f) => ({ unit: f.id, name: f.name })),
+              ]);
               onFill(found);
               setNote(
                 [

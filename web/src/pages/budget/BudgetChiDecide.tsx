@@ -3,6 +3,7 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api, type AllocationTransfer, type Step } from "../../api";
+import type { ApprovalRequestMore } from "../../api/approvalsApi";
 import { useT } from "../../i18n/react";
 import { Trans } from "../../i18n/Trans";
 import { DecideStep } from "../approvals/DecideStep";
@@ -30,9 +31,12 @@ export function BudgetChiDecide({
     enabled: !!requestId,
     retry: false,
   });
-  const open = (el.data?.approvals.find((a) => a.id === requestId)?.steps ?? []).filter(
-    (s) => s.decision === "pending" || s.decision === "",
-  );
+  const approval = el.data?.approvals.find((a) => a.id === requestId) as ApprovalRequestMore | undefined;
+  const done = () => {
+    refresh();
+    onDone?.();
+  };
+  const open = (approval?.steps ?? []).filter((s) => s.decision === "pending" || s.decision === "");
   const step = open.find((s) => s.can_decide);
   if (open.length === 0) {
     return (
@@ -56,16 +60,11 @@ export function BudgetChiDecide({
         <span className="font-semibold">{t("budget.whoDecides.decides", { who: chi(t, open) })}</span>
         {!step && <span className="text-[12.5px] text-muted">{t("budget.whoDecides.decidesHint")}</span>}
       </p>
-      {step && (
-        <DecideStep
-          key={step.id}
-          step={step}
-          outcome={false}
-          onDone={() => {
-            refresh();
-            onDone?.();
-          }}
-        />
+      {step && <DecideStep key={step.id} step={step} outcome={false} onDone={done} />}
+      {approval?.can_withdraw && (
+        <div>
+          <WithdrawApproval requestId={approval.id} kind="budget" onDone={done} />
+        </div>
       )}
     </div>
   );

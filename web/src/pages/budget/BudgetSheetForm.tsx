@@ -97,7 +97,9 @@ export function BudgetSheetForm({
     >
       {draft?.decision_note && (
         <p className="m-0 border-l-2 border-flag pl-3 text-[13.5px]">
-          {t("requestBudget.sentBack", { note: draft.decision_note })}
+          {t(draft.last_outcome === "withdrawn" ? "requestBudget.withdrawn" : "requestBudget.sentBack", {
+            note: draft.decision_note,
+          })}
         </p>
       )}
       {sheet.approved_cents != null && (

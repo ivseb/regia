@@ -24,7 +24,7 @@ export default {
   "budgetAreas.split": "Distingui investimento e gestione",
   "budgetAreas.paste": "Incolla da Excel",
   "budgetAreas.paste.help":
-    "Copia due colonne dal foglio, area e importo, e incollale qui. Prima di salvare vedi che cosa cambia.",
+    "Copia due colonne dal foglio, nome e importo, e incollale qui. Prima di salvare vedi che cosa cambia.",
   "budgetAreas.paste.rows": "Righe copiate dal foglio",
   "budgetAreas.paste.go": "Riporta nella tabella",
   "budgetAreas.paste.done": "Righe riportate: {count}.",

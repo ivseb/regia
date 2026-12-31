@@ -72,6 +72,7 @@ export default {
   "requestBudget.deleteConfirm": "Elimino la bozza del budget?",
   "requestBudget.revise": "Chiedi una modifica del budget",
   "requestBudget.reviseHelp": "Oggi sono approvati {amount}: restano validi finché la modifica non è approvata.",
+  "requestBudget.withdrawn": "Ritirato: {note}",
   "requestBudget.sentBack": "Non approvato: {note}",
   "requestBudget.noYear":
     "Non c'è un esercizio aperto: finché la finanza non lo crea, qui non si può scrivere un budget.",

@@ -1601,6 +1601,8 @@ export type Budget = {
   returned_cents: number;
   approval_request_id: string | null;
   approval_status: string | null;
+  /** Come si è chiusa l'ultima approvazione di una bozza. */
+  last_outcome?: "rejected" | "deferred" | "withdrawn" | null;
   approved_by: string | null;
   approved_at: string | null;
   submitted_at: string | null;

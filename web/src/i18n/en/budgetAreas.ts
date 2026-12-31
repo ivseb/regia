@@ -25,7 +25,7 @@ export default {
   "budgetAreas.split": "Separate investment and running costs",
   "budgetAreas.paste": "Paste from Excel",
   "budgetAreas.paste.help":
-    "Copy two columns from the sheet, area and amount, and paste them here. You see what changes before saving.",
+    "Copy two columns from the sheet, name and amount, and paste them here. You see what changes before saving.",
   "budgetAreas.paste.rows": "Rows copied from the sheet",
   "budgetAreas.paste.go": "Fill in the table",
   "budgetAreas.paste.done": "Rows filled in: {count}.",

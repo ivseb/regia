@@ -9,7 +9,6 @@ import { BudgetSource } from "../budget/BudgetSource";
 import { WaitingNote } from "../budget/WaitingNote";
 import { moneyExact } from "../../lib/money";
 import { fmtMonth } from "../../components/finance-ui";
-import { WithdrawApproval } from "../approvals/WithdrawApproval";
 import { BudgetChiDecide } from "../budget/BudgetChiDecide";
 import { Markdown } from "../../components/markdown";
 import { Field, OutcomeTag, Status, Table, Td, Th, useInvalidate, type WithOutcome } from "./finance-parts";
@@ -111,9 +110,6 @@ export function BudgetDetail({
       {d.status === "submitted" && (
         <div className="flex flex-col gap-2">
           <BudgetChiDecide elementKey={d.element_key} requestId={d.approval_request_id} onDone={invalidate} />
-          {ov.can_write && d.approval_request_id && (
-            <WithdrawApproval requestId={d.approval_request_id} kind="budget" onDone={invalidate} />
-          )}
         </div>
       )}
       <BudgetSource

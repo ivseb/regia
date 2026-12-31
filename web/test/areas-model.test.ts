@@ -92,6 +92,8 @@ test("due colonne incollate da un foglio: i nomi doppi o sconosciuti si dicono, 
   const { found, unknown } = readPasted("clienti\t450.000\nIT; 500000\nNegozi\t1\nSedi\t2\nWeb\tboh\n", rows);
   assert.deepEqual(found, { Clienti: "450.000", IT: "500.000" });
   assert.deepEqual(unknown, ["Negozi", "Sedi", "Web"]);
+  const fund = { unit: "f1", name: "Fondo progetti" };
+  assert.deepEqual(readPasted("Fondo progetti;1.100.000", [...rows, fund]).found, { f1: "1.100.000" });
 });
 
 test("più righe incollate in un campo riempiono i successivi; una sola si incolla come sempre", () => {

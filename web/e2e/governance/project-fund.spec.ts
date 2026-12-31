@@ -217,3 +217,61 @@ test("il fondo per i progetti: anno diviso, richiesta su due anni, gara e rate d
   await shot("7-anno-dopo");
   expect(await axeSevere(page)).toEqual([]);
 });
+
+test("il fondo entra in un anno già diviso, con un budget del reparto che aspetta la firma", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const first = await apiAs(playwright, baseURL!, "admin");
+  const org = await newOrganization(first.req);
+  await first.req.dispose();
+  const { req, me } = await apiAs(playwright, baseURL!, "admin", org.slug);
+  const unit = await call<{ id: string }>(req, "POST", "/api/v1/org/units", { name: "Clienti", kind: "department" });
+  const year = await call<{ id: string }>(req, "POST", "/api/v1/finance/fiscal-years", {
+    name: "2031",
+    start_date: "2031-01-01",
+    end_date: "2031-12-31",
+    envelope_cents: 150_000_000,
+  });
+  const { items } = await call<{ items: { id: string }[] }>(req, "GET", "/api/v1/budget/periods");
+  await call(req, "PUT", `/api/v1/budget/periods/${items[0].id}/areas`, {
+    areas: [{ org_unit_id: unit.id, amount_cents: 37_000_000 }],
+    assign: true,
+  });
+  const dem = await call<{ id: string; key: string }>(req, "POST", "/api/v1/demand/requests", {
+    title: "App per i clienti",
+    description: "Serve a chi lavora con i clienti.",
+    requesting_unit_id: unit.id,
+    sponsor_id: me.active_tenant!.member_id,
+  });
+  await call(req, "POST", `/api/v1/elements/${dem.id}/transitions`, { to: "Inviata" });
+  const { budget } = await writeBudget(req, dem.key, year.id, 35_000_000);
+  await call(req, "POST", `/api/v1/finance/budgets/${budget.id}/submit`);
+
+  await login(page, "admin", org.slug);
+  await page.goto("/budget");
+  await page.getByRole("button", { name: "Cambia gli importi" }).click();
+  const form = page.getByTestId("dividi-anno");
+  await form.getByRole("button", { name: "Crea un fondo" }).click();
+  await form.getByLabel("Proponi il fondo alle richieste che costano più di").fill("50.000");
+  await form.getByRole("button", { name: "Crea un fondo" }).click();
+  await form.getByRole("button", { name: "Incolla da Excel" }).click();
+  await form.getByLabel("Righe copiate dal foglio").fill("Clienti;400.000\nFondo progetti;1.100.000");
+  await form.getByRole("button", { name: "Riporta nella tabella" }).click();
+  await expect(form.getByTestId("non-assegnati")).toContainText("tutto il budget è diviso");
+  await form.getByRole("button", { name: "Salva gli importi" }).click();
+  await expect(page.getByTestId("aree-anno").locator('[data-area="Fondo progetti"]')).toContainText(/1\.100\.000/);
+
+  // Il budget in attesa si ritira da dove si legge, e si rimanda al fondo.
+  await page.goto(`/e/${dem.key}?tab=details`);
+  await page.getByRole("button", { name: "Ritira la richiesta di approvazione" }).click();
+  await page.getByLabel("Perché la ritiri (resta nella storia)").fill("Lo paga il fondo");
+  await page.getByRole("button", { name: "Ritira", exact: true }).click();
+  const sheet = page.getByRole("form", { name: "Budget 2031" });
+  await expect(sheet).toContainText("Ritirato: Lo paga il fondo");
+  await sheet.getByRole("radio", { name: /Fondo progetti/ }).check();
+  await page.screenshot({ path: test.info().outputPath("8-ritirato.png"), fullPage: true });
+  await sheet.getByRole("button", { name: "Manda in approvazione" }).click();
+  await expect(page.getByTestId("budget-richiesta")).toContainText("Dal budget di Fondo progetti.");
+});

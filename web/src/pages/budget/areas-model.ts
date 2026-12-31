@@ -134,8 +134,11 @@ export function fundAmounts(funds: Fund[], texts: AreaTexts) {
 
 const plain = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
 
-/** Due colonne copiate da un foglio, area e importo. Un nome che compare in più righe della tabella non si indovina. */
-export function readPasted(text: string, rows: AreaRow[]): { found: AreaTexts; unknown: string[] } {
+/** Due colonne copiate da un foglio, area o fondo e importo. Un nome che compare in più righe non si indovina. */
+export function readPasted(
+  text: string,
+  rows: { unit: string; name: string }[],
+): { found: AreaTexts; unknown: string[] } {
   const found: AreaTexts = {};
   const unknown: string[] = [];
   for (const line of text.split(/\r?\n/)) {
