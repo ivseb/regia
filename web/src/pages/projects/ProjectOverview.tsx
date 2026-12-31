@@ -13,6 +13,7 @@ import { ErrorNote, Loading, SectionTitle, date } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { BudgetMissing } from "./BudgetMissing";
 import { ProjectBudget } from "./ProjectBudget";
+import { ProjectMoney } from "./ProjectMoney";
 import { ItemLink, ProgressBar, SignalMark, useConflictText } from "./shared";
 import { WaitingList } from "./WaitingAcceptance";
 import { useMe } from "../../shell";
@@ -270,6 +271,7 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
       )}
       {/* I soldi si vedono anche senza un piano: budget e fatture arrivano spesso prima delle attività. */}
       {moduleOn(enabled, "demand") && n.budget_visible && <ProjectBudget data={q.data} refKey={refKey} />}
+      {moduleOn(enabled, "demand") && <ProjectMoney refKey={refKey} currency={n.budget?.currency ?? "EUR"} />}
       {/* Il resto, chiuso: serve di rado o sta già in una scheda. Senza piano resta così poco che non serve un contenitore. */}
       {empty ? (
         <>

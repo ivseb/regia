@@ -9,7 +9,8 @@ import { parseAmount } from "../../lib/money";
 import { Field, mny } from "./budget-ui";
 import { useDecider } from "./TransferRules";
 
-const free = (n: AllocationNode) => Math.max(0, Math.min(n.reserve_cents, n.residual_cents) - n.pending_cents);
+const free = (n: AllocationNode) =>
+  Math.max(0, Math.min(n.reserve_cents, n.residual_cents) - n.pending_cents - n.promised_cents);
 
 /** Il nodo più vicino che sta sopra a tutti e due (o è uno dei due). */
 function common(a: AllocationNode, b: AllocationNode, nodes: AllocationNode[]): AllocationNode | undefined {

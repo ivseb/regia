@@ -12,6 +12,8 @@ export default {
   "projects.tranche.allUnlocked": "Il budget approvato è tutto sbloccato.",
   "projects.tranche.none": "Nessuna tranche sbloccata: finché non ce n'è una, le parti non possono ricevere quote.",
   "projects.tranche.who": "Le tranche le sblocca chi governa il budget, quando lo decide.",
+  "projects.tranche.calendar":
+    "I soldi arrivano a rate: si vedono e si sbloccano in «Soldi del progetto», nella panoramica.",
   "projects.tranche.list": "Tranche sbloccate",
   "projects.tranche.col.date": "Data",
   "projects.tranche.col.amount": "Importo",

@@ -248,6 +248,8 @@ export type TodoItemKind =
   | "budget"
   // Il budget ricevuto da chi guida un'area, da dividere tra le unità sotto.
   | "area_budget"
+  // La rata di un progetto arrivata al suo giorno e non ancora sbloccata.
+  | "installment_due"
   // Verifica per compiti (internal/api/todo_tasks.go): progetto nato da impostare, rischi, sedute,
   // richieste dell'auditor seguite in sola lettura.
   | "project_setup"

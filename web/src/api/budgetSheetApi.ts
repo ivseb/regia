@@ -1,5 +1,5 @@
 import { call, q, queryString } from "../http";
-import type { Budget, BudgetWaiting } from "./index";
+import type { Budget, BudgetWaiting, LaterAmount } from "./index";
 
 /** Un lavoro che usa già i soldi di un'area. */
 export type SheetWork = { key: string; title: string; restricted?: boolean; cents: number };
@@ -8,6 +8,12 @@ export type SheetWork = { key: string; title: string; restricted?: boolean; cent
 export type SheetArea = {
   id: string;
   name: string;
+  kind: "unit" | "fund" | "element";
+  fund_id: string;
+  /** Un fondo si propone per ciò che costa di più; nullo: sempre. */
+  propose_over_cents: number | null;
+  /** L'area della richiesta: paga se il lavoro non va su un fondo. */
+  own: boolean;
   period_id: string;
   period: string;
   start_date: string;
@@ -19,6 +25,8 @@ export type SheetArea = {
   /** Quanto hanno già preso gli altri lavori; `taken` dice quali. */
   taken_cents: number;
   taken: SheetWork[];
+  /** Già promessi per quest'anno a lavori degli anni prima. */
+  promised_cents: number;
   /** Chiesto da altre richieste e non ancora deciso. */
   pending_cents: number;
   /** Altri soldi già chiesti per l'area; `ask_who` è chi risponde (vuoto = la finanza). */
@@ -45,12 +53,16 @@ export type RequestSheet = {
   no_area: "" | "no_unit" | "no_node";
   /** La campagna di cui si aspetta la chiusura per mandare il budget in approvazione. */
   waiting: BudgetWaiting | null;
+  /** Quanto costa secondo la stima: serve a proporre chi paga finché non c'è un importo. */
+  estimate_cents: number;
+  /** I nomi degli anni dopo quello del budget, dal primo. */
+  later_years: string[];
 };
 
 export type SheetInput = {
   fiscal_year_id: string;
   allocation_id: string | null;
-  lines: { id?: string; cost_category_id: string; amount_cents: number; note?: string }[];
+  lines: { id?: string; cost_category_id: string; amount_cents: number; note?: string; later?: LaterAmount[] }[];
   /** «save» resta in bozza, «send» va in approvazione, «ask» chiede per l'area ciò che manca. */
   action: "save" | "send" | "ask";
   reason?: string;

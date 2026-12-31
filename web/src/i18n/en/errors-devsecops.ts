@@ -32,6 +32,10 @@ export default {
   "errors.validation.campagna.phase_dates": "A phase cannot end before it starts.",
   "errors.validation.campagna.collect_dates":
     "To limit sending to the collection, its dates are needed: enter them in the collection phase.",
+  "errors.validation.campagna.proposal_decided":
+    "The budget of this request is already approved: the proposal can no longer change.",
+  "errors.validation.campagna.proposal_over":
+    "You cannot give more than the request asks: to give more, change its budget.",
   "errors.validation.campagna.closed":
     "The campaign is closed and can no longer be changed. For a new snapshot, take a new baseline.",
   "errors.validation.campagna.not_open": "The campaign is not open yet.",

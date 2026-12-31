@@ -90,6 +90,18 @@ export default {
     "A budget assegnato si tolgono al massimo {threshold} per volta. Per spostare di più usa «Porta qui altri soldi» nell'area che li riceve: decide chi approva gli spostamenti.",
   "errors.validation.finance.budget_area_all_divided":
     "«{label}» ha già diviso tutto il suo budget tra i suoi reparti. Per {budget} scegli il reparto che paga, oppure lascia qualcosa non diviso.",
+  "errors.validation.finance.fund_in_use":
+    "Il fondo non si può togliere: ha già dato o promesso dei soldi, oppure una campagna aperta lo mette in gara.",
+  "errors.validation.finance.release_date":
+    "Ogni periodo parte in un mese diverso, in un giorno dall'1 al 28; al massimo dodici in un anno.",
+  "errors.validation.finance.promise_decided": "Questi soldi sono già stati confermati o tolti: ricarica la pagina.",
+  "errors.validation.finance.promise_no_year": "L'anno di questi soldi non è ancora aperto, oppure è già chiuso.",
+  "errors.validation.finance.promise_no_money":
+    "«{payer}» non ha abbastanza soldi liberi per confermare: aumentalo, oppure togli la promessa.",
+  "errors.validation.finance.installment_released": "Una rata già sbloccata non si cambia.",
+  "errors.validation.finance.installments_uneven":
+    "Le rate insieme devono fare {assigned}: correggile prima di sbloccare.",
+  "errors.validation.finance.installment_not_next": "Le rate si sbloccano una dopo l'altra: ricarica la pagina.",
   "errors.validation.finance.order_not_found": "Questo ordine non c'è più.",
   "errors.validation.finance.order_closed": "L'ordine è chiuso: riaprilo prima di registrare altre fatture.",
   "errors.validation.finance.order_only_invoices": "Solo una fattura o una spesa può scalare un ordine.",

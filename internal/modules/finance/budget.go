@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/finance/internal/allocsql"
 	"regia/internal/modules/finance/internal/budgetsql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
@@ -23,16 +24,18 @@ type Budget struct {
 	ElementKey   string `json:"element_key"`
 	ElementTitle string `json:"element_title"`
 	// Restricted: il budget è di una richiesta riservata che chi guarda non vede: restano importi e stato, non di chi è.
-	Restricted      bool       `json:"restricted,omitempty"`
-	FiscalYearID    string     `json:"fiscal_year_id"`
-	FiscalYear      string     `json:"fiscal_year"`
-	Kind            string     `json:"kind"` // requested | revised | forecast
-	Version         int        `json:"version"`
-	Status          string     `json:"status"` // draft | submitted | approved | superseded | released (il lavoro è stato annullato)
-	Note            string     `json:"note"`
-	DecisionNote    *string    `json:"decision_note"`
-	BasedOnID       *string    `json:"based_on_id"`
-	TotalCents      int64      `json:"total_cents"`
+	Restricted   bool    `json:"restricted,omitempty"`
+	FiscalYearID string  `json:"fiscal_year_id"`
+	FiscalYear   string  `json:"fiscal_year"`
+	Kind         string  `json:"kind"` // requested | revised | forecast
+	Version      int     `json:"version"`
+	Status       string  `json:"status"` // draft | submitted | approved | superseded | released (il lavoro è stato annullato)
+	Note         string  `json:"note"`
+	DecisionNote *string `json:"decision_note"`
+	BasedOnID    *string `json:"based_on_id"`
+	TotalCents   int64   `json:"total_cents"`
+	// LaterYears: i nomi degli esercizi dopo, dal primo; solo leggendo un budget con le sue voci che ne ha.
+	LaterYears      []string   `json:"later_years,omitempty"`
 	LaterCents      int64      `json:"later_cents"`     // negli esercizi dopo: si approva insieme, ma resta promesso
 	EffectiveCents  int64      `json:"effective_cents"` // con i trasferimenti approvati, senza ciò che è tornato all'area
 	ReturnedCents   int64      `json:"returned_cents"`  // tornato all'area alla fine del lavoro
@@ -124,6 +127,11 @@ func (s *Service) Budget(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 	}
 	if b.Lines, err = lines(ctx, tx, b.ID); err != nil {
 		return nil, err
+	}
+	if b.LaterCents > 0 {
+		if b.LaterYears, err = allocsql.New(tx).LaterYearNames(ctx, b.FiscalYearID); err != nil {
+			return nil, err
+		}
 	}
 	if b.Status == "draft" {
 		if b.CanEdit, err = s.canWriteBudget(ctx, tx, actor, el); err != nil {

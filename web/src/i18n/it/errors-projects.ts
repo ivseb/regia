@@ -52,6 +52,8 @@ export default {
     "Il progetto non ha ancora un budget approvato: non c'è niente da sbloccare.",
   "errors.validation.projects.tranche_over_approved":
     "Le tranche non superano il budget approvato ({approved}): già sbloccati {unlocked}, restano da sbloccare {room}.",
+  "errors.validation.projects.tranche_calendar":
+    "I soldi dei progetti si sbloccano a rate: sblocca la prossima in «Soldi del progetto».",
   "errors.validation.projects.tranche_closed": "Il progetto è chiuso o annullato: non si sbloccano altre tranche.",
 
   "errors.validation.finance.mapping_hours_or_minutes": "Mappa una sola colonna tra ore e minuti.",

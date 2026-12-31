@@ -1,6 +1,7 @@
 package projects
 
 import (
+	"errors"
 	"net/http"
 
 	pgx "github.com/jackc/pgx/v5"
@@ -47,10 +48,14 @@ func (s *Server) moneyOf(r *http.Request, tx pgx.Tx, p *auth.Principal) (*funds.
 	return nil, out, engine.ErrForbidden
 }
 
-// projectMoney restituisce chi paga il progetto, i soldi assegnati, promessi, sbloccati e spesi per ogni anno e le rate.
+// projectMoney restituisce chi paga il progetto, i soldi assegnati, promessi, sbloccati e spesi per ogni anno e le rate. Chi vede
+// il progetto ma non i suoi importi riceve una risposta senza importi.
 func (s *Server) projectMoney(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*funds.ProjectMoney, error) {
 		service, proj, err := s.moneyOf(r, tx, p)
+		if errors.Is(err, engine.ErrForbidden) && proj.ID != "" {
+			return &funds.ProjectMoney{Payers: []string{}, Years: []funds.MoneyYear{}}, nil
+		}
 		if err != nil {
 			return nil, err
 		}

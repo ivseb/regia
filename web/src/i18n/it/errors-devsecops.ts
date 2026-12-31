@@ -32,6 +32,10 @@ export default {
   "errors.validation.campagna.phase_dates": "La fine di una fase non può precedere il suo inizio.",
   "errors.validation.campagna.collect_dates":
     "Per limitare gli invii alla raccolta servono le sue date: scrivile nella fase di raccolta.",
+  "errors.validation.campagna.proposal_decided":
+    "Il budget di questa richiesta è già approvato: la proposta non cambia più.",
+  "errors.validation.campagna.proposal_over":
+    "Non si può dare più di quanto la richiesta chiede: per darle di più va cambiato il suo budget.",
   "errors.validation.campagna.closed":
     "La campagna è chiusa: non si modifica più. Per una nuova fotografia si scrive una nuova baseline.",
   "errors.validation.campagna.not_open": "La campagna non è ancora aperta.",

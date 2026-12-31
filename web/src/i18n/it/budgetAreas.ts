@@ -48,6 +48,7 @@ export default {
   "budgetAreas.showBelow": "Mostra le unità sotto {area}",
   "budgetAreas.hideBelow": "Nascondi le unità sotto {area}",
   "budgetAreas.foot.left": "non assegnati: restano a Finanza",
+  "budgetAreas.foot.none": "da assegnare: tutto il budget è diviso",
   "budgetAreas.foot.over": "oltre il budget",
   "budgetAreas.foot.noEnvelope": "Scrivi il budget da dividere.",
   "budgetAreas.foot.areaOver": "Un'area divide più di quanto riceve.",

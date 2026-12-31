@@ -9,6 +9,7 @@ import { ErrorNote, Loading } from "../../components/ui";
 import { amountText, moneyExact, parseAmount } from "../../lib/money";
 import { useT } from "../../i18n/react";
 import { fmtMonth, versionLabel } from "../../components/finance-ui";
+import { laterTotals } from "./sheet-model";
 
 type BudgetReview = {
   /** Chi guarda decide l'ultimo passo e può indicare un importo approvato più basso. */
@@ -17,6 +18,9 @@ type BudgetReview = {
   previous: Budget | null;
   changes: { category: string; before_cents: number; after_cents: number }[];
 };
+
+/** Si firma tutto, anche ciò che resta promesso per gli anni dopo. */
+const totalOf = (b: Budget) => b.total_cents + b.later_cents;
 
 const budgetOfStep = (stepId: string) =>
   call<BudgetReview>("GET", `/approvals/steps/${encodeURIComponent(stepId)}/budget`);
@@ -32,7 +36,7 @@ const setApprovedAmount = (stepId: string, cents: number | null) =>
 function ApprovedAmount({ stepId, review }: { stepId: string; review: BudgetReview }) {
   const t = useT();
   const qc = useQueryClient();
-  const presented = review.budget.total_cents;
+  const presented = totalOf(review.budget);
   const target = review.budget.approved_target_cents ?? null;
   const [text, setText] = useState(target != null ? amountText(target) : "");
   const [msg, setMsg] = useState("");
@@ -153,10 +157,17 @@ export function BudgetInDecision({ stepId, defaultOpen = false }: { stepId: stri
                   <td className="border-b border-hair py-1 text-right tabular">{moneyExact(l.amount_cents)}</td>
                 </tr>
               ))}
+              {laterTotals(q.data.budget).map((y) => (
+                <tr key={y.name}>
+                  <td className="border-b border-hair py-1">{t("requestBudget.laterTotal", { year: y.name })}</td>
+                  <td className="hidden border-b border-hair sm:table-cell" />
+                  <td className="border-b border-hair py-1 text-right tabular">{moneyExact(y.cents)}</td>
+                </tr>
+              ))}
               <tr>
                 <td className="py-1 font-semibold">{t("budgetDecision.total")}</td>
                 <td className="hidden sm:table-cell" />
-                <td className="py-1 text-right font-semibold tabular">{moneyExact(q.data.budget.total_cents)}</td>
+                <td className="py-1 text-right font-semibold tabular">{moneyExact(totalOf(q.data.budget))}</td>
               </tr>
             </tbody>
           </table>
@@ -165,8 +176,8 @@ export function BudgetInDecision({ stepId, defaultOpen = false }: { stepId: stri
               <span className="font-semibold">
                 {t("budgetDecision.vsPrevious", {
                   version: versionLabel(q.data.previous.version, q.data.previous.kind),
-                  before: moneyExact(q.data.previous.total_cents),
-                  after: moneyExact(q.data.budget.total_cents),
+                  before: moneyExact(totalOf(q.data.previous)),
+                  after: moneyExact(totalOf(q.data.budget)),
                 })}
               </span>
               {q.data.changes.length === 0 ? (

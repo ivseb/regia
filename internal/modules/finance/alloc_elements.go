@@ -257,6 +257,8 @@ type ElementAllocation struct {
 	ProposeOver *int64 `json:"propose_over_cents"`
 	// Proposed: è il nodo che il sistema propone (il fondo se costa abbastanza, altrimenti l'unità richiedente, o la prima sopra di lei con un nodo).
 	Proposed bool `json:"proposed"`
+	// Own: è l'area da cui parte la richiesta, o la più vicina sopra di lei; paga se il lavoro non va su un fondo.
+	Own bool `json:"-"`
 }
 
 // ElementAllocationsResult: le opzioni di collegamento di un elemento; LinkedHidden dice che il budget è collegato
@@ -368,9 +370,9 @@ func allocationOptionItems(rows []allocsql.ElementAllocationOptionsRow, cents in
 		if o.Kind == "unit" && depth >= 0 && o.PeriodStatus != "closed" && (bestDepth < 0 || depth < bestDepth) {
 			bestDepth = depth
 			for i := range items {
-				items[i].Proposed = false
+				items[i].Own = false
 			}
-			o.Proposed = true
+			o.Own = true
 		}
 		items = append(items, o)
 	}
@@ -382,7 +384,7 @@ func allocationOptionItems(rows []allocsql.ElementAllocationOptionsRow, cents in
 		}
 	}
 	for i := range items {
-		items[i].Proposed = i == best || (best < 0 && items[i].Proposed)
+		items[i].Proposed = i == best || (best < 0 && items[i].Own)
 	}
 	return items
 }

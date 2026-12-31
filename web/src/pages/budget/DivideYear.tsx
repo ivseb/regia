@@ -1,18 +1,30 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { budgetApi, type AllocationNode, type AreasResult, type BudgetPeriod, type OrgUnitNode } from "../../api";
+import type { PeriodFunds } from "../../api/fundsApi";
 import { MoneyInput } from "../../components/MoneyInput";
-import { ErrorNote, useExitWarning } from "../../components/ui";
+import { ErrorNote, SectionTitle, useExitWarning } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { amountText, parseAmount } from "../../lib/money";
 import { AreaTable } from "./AreaTable";
-import { areaChanges, areaRows, areaSums, readPasted, savedTexts, type AreaRow, type AreaTexts } from "./areas-model";
+import {
+  areaChanges,
+  areaRows,
+  areaSums,
+  fundAmounts,
+  readPasted,
+  savedTexts,
+  type AreaRow,
+  type AreaTexts,
+} from "./areas-model";
 import { Field, mny } from "./budget-ui";
+import { Funds } from "./Funds";
+import { ReleaseDates } from "./ReleaseDates";
 
 export type AreasSaved = AreasResult & { assigned: boolean };
 
 /**
- * Finanza divide il budget tra le aree. Prima dell'assegnazione è una bozza che nessun altro vede; ad anno iniziato le
+ * Finanza divide il budget tra le aree e, se ce ne sono, i fondi per i progetti. Prima dell'assegnazione è una bozza che nessun altro vede; ad anno iniziato le
  * stesse righe correggono gli importi.
  */
 export function DivideYear({
@@ -20,6 +32,7 @@ export function DivideYear({
   previous,
   units,
   nodes,
+  funds,
   cur,
   oneYear,
   onSaved,
@@ -29,6 +42,7 @@ export function DivideYear({
   previous?: BudgetPeriod;
   units: OrgUnitNode[];
   nodes: AllocationNode[];
+  funds: PeriodFunds;
   cur: string;
   /** Il periodo è l'intero esercizio (altrimenti un trimestre, un mese…). */
   oneYear: boolean;
@@ -44,16 +58,20 @@ export function DivideYear({
   const [changed, setChanged] = useState<AreaTexts>({});
   const [split, setSplit] = useState(rows.some((r) => r.nature));
   const [picked, setPicked] = useState<Record<string, string>>({});
-  const texts = { ...start, ...changed };
+  const fundTexts = Object.fromEntries(
+    funds.funds.map((f) => [f.id, f.amount_cents ? amountText(f.amount_cents) : ""]),
+  );
+  const texts: AreaTexts = { ...start, ...fundTexts, ...changed };
   const natures = Object.fromEntries(rows.map((r) => [r.unit, split ? (picked[r.unit] ?? r.nature) : ""]));
   const sums = areaSums(rows, texts);
-  const changes = areaChanges(rows, sums, natures);
+  const inFunds = fundAmounts(funds.funds, texts);
+  const changes = [...areaChanges(rows, sums, natures), ...inFunds.changes];
   const total = parseAmount(envelope);
   const envelopeChanged = (total ?? 0) !== (root?.allocated_cents ?? 0);
   const free = useExitWarning(changes.length > 0 || envelopeChanged);
-  const left = (total ?? 0) - sums.total;
+  const left = (total ?? 0) - sums.total - inFunds.total;
   const areaOver = [...sums.left.values()].some((v) => v < 0);
-  const wrong = sums.unreadable.length > 0 || total == null || left < 0 || areaOver;
+  const wrong = sums.unreadable.length > 0 || inFunds.unreadable || total == null || left < 0 || areaOver;
   const save = useMutation({
     mutationFn: (assign: boolean) =>
       budgetApi.saveAreas(period.id, { envelope_cents: total ?? 0, areas: changes, assign }),
@@ -84,6 +102,10 @@ export function DivideYear({
           {t("budgetAreas.split")}
         </label>
       </div>
+      <div className="flex flex-col gap-2">
+        <SectionTitle>{t("budgetFunds.units")}</SectionTitle>
+        <p className="m-0 max-w-[75ch] text-muted">{t("budgetFunds.units.help")}</p>
+      </div>
       <Fill rows={rows} previous={previous} onFill={(x) => setChanged((c) => ({ ...c, ...x }))} />
       <AreaTable
         rows={rows}
@@ -95,6 +117,12 @@ export function DivideYear({
         cur={cur}
         firstColumn={t("budgetAreas.col.area")}
       />
+      <p className="m-0 flex justify-between gap-4 font-semibold" data-testid="totale-reparti">
+        <span>{t("budgetFunds.units.total")}</span>
+        <span className="tabular">{mny(sums.total, cur)}</span>
+      </p>
+      <Funds data={funds} cur={cur} texts={texts} onTexts={(x) => setChanged((c) => ({ ...c, ...x }))} />
+      <ReleaseDates dates={funds.release_dates} canManage={funds.can_manage} />
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t-2 border-rule pt-3">
         <p className="m-0" aria-live="polite" data-testid="non-assegnati">
           {total == null && envelope.trim() === "" ? (
@@ -106,7 +134,7 @@ export function DivideYear({
               <strong className={`text-[20px] tabular ${left < 0 ? "text-danger" : ""}`}>
                 {mny(Math.abs(left), cur)}
               </strong>{" "}
-              {t(left < 0 ? "budgetAreas.foot.over" : "budgetAreas.foot.left")}
+              {t(left < 0 ? "budgetAreas.foot.over" : left ? "budgetAreas.foot.left" : "budgetAreas.foot.none")}
             </>
           )}
         </p>

@@ -44,6 +44,28 @@ export default {
   "requestBudget.save": "Salva la bozza",
   "requestBudget.waits":
     "Prima si confrontano tutte le richieste dell'anno: il budget va in approvazione quando si chiude la campagna {campaign}. Intanto puoi prepararlo e salvarlo in bozza.",
+  "requestBudget.costIn": "Quanto costa la voce {n} nel {year}",
+  "requestBudget.addYear": "Aggiungi il {year}",
+  "requestBudget.removeYear": "Togli il {year}",
+  "requestBudget.payer": "Chi paga",
+  "requestBudget.proposedOver": "Proposto, perché costa più di {amount}.",
+  "requestBudget.proposedUnder": "Proposto, perché non supera {amount}.",
+  "requestBudget.fundRace": "Li riceve se vince il confronto di «{campaign}».",
+  "requestBudget.fundHelp": "Soldi messi da parte per i progetti.",
+  "requestBudget.unitHelp": "Con i soldi del reparto, senza gara.",
+  "requestBudget.otherArea": "Fai pagare un altro reparto",
+  "requestBudget.fundGiven": "Messi nel fondo",
+  "requestBudget.fundLeft": "Resterebbero nel fondo",
+  "requestBudget.fundShort": "In «{fund}» mancano {amount}.",
+  "requestBudget.promised": "Già promessi a lavori degli anni prima",
+  "requestBudget.inYear": "nel {year}",
+  "requestBudget.raceCrowded": "Le altre richieste in gara chiedono {amount}: non ci stanno tutte.",
+  "requestBudget.laterOne":
+    "I {amount} del {year} non si prendono adesso: se il budget è approvato restano promessi, e Finanza li conferma quando prepara il {year}.",
+  "requestBudget.laterMany":
+    "I {amount} degli anni dopo non si prendono adesso: se il budget è approvato restano promessi, e Finanza li conferma quando prepara ogni anno.",
+  "requestBudget.waitsFund":
+    "«{fund}» va alle richieste che vincono il confronto: il budget va in approvazione quando si chiude la campagna {campaign}. Intanto puoi prepararlo e salvarlo in bozza.",
   "requestBudget.send": "Manda in approvazione",
   "requestBudget.saved": "Bozza salvata.",
   "requestBudget.delete": "Elimina la bozza",
@@ -60,6 +82,7 @@ export default {
   "requestBudget.noNode":
     "Né il reparto della richiesta né chi gli sta sopra ha un budget nel {year}: lo assegna la finanza.",
   "requestBudget.assign": "Assegna il budget alle aree",
+  "requestBudget.laterTotal": "Più, nel {year}",
   "requestBudget.none": "Il budget non è ancora stato scritto.",
   "requestBudget.replaces": "Se approvato, prende il posto dei {amount} di oggi.",
   "requestBudget.released": "I {amount} approvati sono tornati liberi quando il lavoro è stato annullato.",

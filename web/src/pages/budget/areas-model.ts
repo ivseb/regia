@@ -1,6 +1,7 @@
 // La tabella delle aree, senza interfaccia: righe dall'organigramma e dagli importi già dati, somme, righe incollate da un
 // foglio e che cosa inviare al server.
 import type { AllocationNode, AreaAmountInput, BudgetPeriod, OrgUnitNode } from "../../api";
+import type { Fund } from "../../api/fundsApi";
 import { amountText, parseAmount } from "../../lib/money.ts";
 
 /** Una riga: un'unità dell'organigramma, con il suo stanziamento se c'è già. */
@@ -115,6 +116,20 @@ export function areaChanges(
     if (amount_cents === r.saved && nature === r.nature) return [];
     return [{ allocation_id: r.node ?? "", org_unit_id: r.unit, amount_cents, nature: nature as AreaRow["nature"] }];
   });
+}
+
+/** Gli importi dei fondi, accanto a quelli delle aree: la somma, che cosa inviare e se qualcosa non si legge. */
+export function fundAmounts(funds: Fund[], texts: AreaTexts) {
+  const typed = funds.map((f) => ({ fund: f, cents: texts[f.id]?.trim() ? parseAmount(texts[f.id]) : 0 }));
+  return {
+    total: typed.reduce((sum, x) => sum + (x.cents ?? 0), 0),
+    unreadable: typed.some((x) => x.cents == null || x.cents < 0),
+    changes: typed.flatMap(({ fund, cents }): AreaAmountInput[] =>
+      cents == null || cents === fund.amount_cents
+        ? []
+        : [{ allocation_id: "", org_unit_id: "", fund_id: fund.id, amount_cents: cents, nature: "" }],
+    ),
+  };
 }
 
 const plain = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");

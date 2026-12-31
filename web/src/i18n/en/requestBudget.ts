@@ -46,6 +46,28 @@ export default {
   "requestBudget.save": "Save the draft",
   "requestBudget.waits":
     "All the year's requests are compared first: the budget goes for approval when the {campaign} campaign closes. Meanwhile you can prepare it and save it as a draft.",
+  "requestBudget.costIn": "Cost of item {n} in {year}",
+  "requestBudget.addYear": "Add {year}",
+  "requestBudget.removeYear": "Remove {year}",
+  "requestBudget.payer": "Who pays",
+  "requestBudget.proposedOver": "Suggested, because it costs more than {amount}.",
+  "requestBudget.proposedUnder": "Suggested, because it does not exceed {amount}.",
+  "requestBudget.fundRace": "It gets the money if it wins the comparison in “{campaign}”.",
+  "requestBudget.fundHelp": "Money set aside for projects.",
+  "requestBudget.unitHelp": "With the unit's money, no comparison.",
+  "requestBudget.otherArea": "Let another unit pay",
+  "requestBudget.fundGiven": "Put in the fund",
+  "requestBudget.fundLeft": "Would remain in the fund",
+  "requestBudget.fundShort": "“{fund}” is short of {amount}.",
+  "requestBudget.promised": "Already promised to work from earlier years",
+  "requestBudget.inYear": "in {year}",
+  "requestBudget.raceCrowded": "The other competing requests ask for {amount}: they do not all fit.",
+  "requestBudget.laterOne":
+    "The {amount} for {year} are not taken now: if the budget is approved they stay promised, and Finance confirms them when preparing {year}.",
+  "requestBudget.laterMany":
+    "The {amount} for later years are not taken now: if the budget is approved they stay promised, and Finance confirms them when preparing each year.",
+  "requestBudget.waitsFund":
+    "“{fund}” goes to the requests that win the comparison: the budget goes to approval when the campaign {campaign} closes. Meanwhile you can prepare it and save it as a draft.",
   "requestBudget.send": "Send for approval",
   "requestBudget.saved": "Draft saved.",
   "requestBudget.delete": "Delete the draft",
@@ -61,6 +83,7 @@ export default {
   "requestBudget.noNode":
     "Neither the request's department nor the ones above it have a budget in {year}: finance assigns it.",
   "requestBudget.assign": "Assign the budget to areas",
+  "requestBudget.laterTotal": "Plus, in {year}",
   "requestBudget.none": "The budget has not been written yet.",
   "requestBudget.replaces": "If approved, it replaces today's {amount}.",
   "requestBudget.released": "The approved {amount} became free again when the work was cancelled.",

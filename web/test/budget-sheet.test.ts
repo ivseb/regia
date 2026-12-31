@@ -2,11 +2,25 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { SheetArea } from "../src/api/budgetSheetApi.ts";
-import { areaView, linesTotal, newLine, startLines, type LineText } from "../src/pages/budget/sheet-model.ts";
+import {
+  areaView,
+  laterAmounts,
+  linesTotal,
+  newLine,
+  proposedPayer,
+  setLaterCount,
+  startLines,
+  type LineText,
+} from "../src/pages/budget/sheet-model.ts";
 
 const area = (p: Partial<SheetArea> = {}): SheetArea => ({
   id: "a",
   name: "Sviluppo",
+  kind: "unit",
+  fund_id: "",
+  propose_over_cents: null,
+  own: false,
+  promised_cents: 0,
   period_id: "p",
   period: "2027",
   start_date: "2027-01-01",
@@ -76,7 +90,12 @@ test("the budget is ready only with every amount readable and every category cho
   assert.equal(linesTotal([line("sessanta")]).ready, false);
   assert.equal(linesTotal([line("0")]).ready, false);
   assert.equal(linesTotal([line("60.000", { category: "" })]).ready, false);
-  assert.deepEqual(linesTotal([line("60.000"), line("1.500,50")]), { cents: 6_150_050, ready: true });
+  assert.deepEqual(linesTotal([line("60.000"), line("1.500,50")]), {
+    cents: 6_150_050,
+    later: [],
+    all: 6_150_050,
+    ready: true,
+  });
 });
 
 test("a new line asks for its category, unless there is only one", () => {
@@ -87,4 +106,32 @@ test("a new line asks for its category, unless there is only one", () => {
   assert.equal(newLine(two).category, "");
   assert.equal(newLine(two.slice(0, 1)).category, "x");
   assert.equal(startLines({ budget: null, categories: two }).length, 1);
+});
+
+test("a budget over more years asks something in the first one and counts each year apart", () => {
+  const lines = setLaterCount([line("100.000"), line("")], 2);
+  lines[1].later = ["40.000", ""];
+  assert.deepEqual(linesTotal(lines), { cents: 10_000_000, later: [4_000_000, 0], all: 14_000_000, ready: true });
+  assert.deepEqual(laterAmounts(lines[1]), [
+    { offset: 1, amount_cents: 4_000_000 },
+    { offset: 2, amount_cents: 0 },
+  ]);
+  assert.equal(linesTotal(setLaterCount([line(""), line("")], 1)).ready, false);
+});
+
+test("the fund is proposed for what costs more than its threshold, the unit of the request for the rest", () => {
+  const own = area({ id: "own", own: true });
+  const fund = area({ id: "fund", kind: "fund", propose_over_cents: 5_000_000 });
+  const strategic = area({ id: "strategic", kind: "fund", propose_over_cents: 50_000_000 });
+  const all = [own, area({ id: "other" }), fund, strategic];
+  assert.equal(proposedPayer(all, 5_000_000)?.id, "own");
+  assert.equal(proposedPayer(all, 5_000_001)?.id, "fund");
+  assert.equal(proposedPayer(all, 60_000_000)?.id, "strategic");
+  assert.equal(proposedPayer([own], 60_000_000)?.id, "own");
+});
+
+test("money promised in earlier years is no longer free", () => {
+  const v = areaView(area({ taken_cents: 0, taken: [], promised_cents: 7_000_000 }), []);
+  assert.equal(v.left, 30_000_000);
+  assert.deepEqual(v.rows, [{ kind: "promised", cents: 7_000_000 }]);
 });

@@ -57,7 +57,7 @@ test("campagna: creazione, apertura, censimento con la linea, chiusura con la ba
   expect(esiti).toEqual(["si", "si", "si", "no"]);
   await expect(page.getByTestId("linea-plafond")).toBeVisible();
   await expect(page.getByTestId("cifra-dentro")).toContainText("900 €");
-  await expect(page.getByTestId("cifra-oltre")).toContainText("300 €");
+  await expect(page.getByTestId("cifra-chiesto")).toContainText("1.200 €");
   await expect(page.getByTestId("cifra-resta")).toContainText("100 €");
   const righe = page.locator('[data-testid="censimento"] > li');
   await expect(righe.nth(3)).toHaveAttribute("data-testid", "linea-plafond");

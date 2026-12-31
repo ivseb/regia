@@ -22,6 +22,8 @@ export type CampaignRules = {
   hold_submissions: boolean;
   /** I budget dell'anno vanno in approvazione solo dopo la chiusura. */
   hold_budgets: boolean;
+  /** La gara è per i soldi di questo fondo; vuoto: per tutto il budget dell'anno. */
+  fund_id: string;
 };
 
 export type Campagna = {
@@ -36,8 +38,10 @@ export type Campagna = {
   closed_at: string | null;
   baseline_id: string | null;
   note: string;
-  /** Il plafond dell'esercizio (non si copia). */
+  /** Quanto si può vincere: i soldi del fondo in gara o il budget dell'anno (non si copia). */
   envelope_cents: number | null;
+  /** Il nome del fondo in gara; vuoto se la gara è per tutto il budget dell'anno. */
+  fund: string;
   phases: CampaignStage[];
   current_phase: CampaignStage | null;
   requests: number;
@@ -88,11 +92,23 @@ export type InventoryEntry = {
   subgroup_label: string;
   mandatory: boolean;
   score: number | null;
+  /** Quanto chiede per l'anno e per quelli dopo; `amount_cents` e `later_cents` sono quanto si propone di darle. */
+  asked_cents: number;
   amount_cents: number;
-  amount_source: "approved_budget" | "estimate_high" | "none";
+  later_asked_cents: number;
+  later_cents: number;
+  /** Che cosa resta fuori, o perché non ora. */
+  note: string;
+  /** Il budget è già approvato: non si propone altro. */
+  decided: boolean;
+  /** L'area che la paga: non è in gara per il fondo. Vuoto: è in gara. */
+  paid_by: string;
+  amount_source: "approved_budget" | "written_budget" | "estimate_high" | "none";
   cumulative_cents: number;
   inside: boolean;
   ranked: boolean;
+  /** Proposta a zero: non riceve niente quest'anno. */
+  not_now: boolean;
 };
 
 export type GroupTotal = {
@@ -110,11 +126,14 @@ export type Census = {
   campaign: Campagna;
   envelope_cents: number | null;
   total_cents: number;
+  /** Quanto chiedono tutte, prima delle proposte. */
+  asked_cents: number;
   inside_cents: number;
   over_cents: number;
   remaining_cents: number | null;
   inside_count: number;
   over_count: number;
+  not_now_count: number;
   without_estimate: number;
   unranked: number;
   items: InventoryEntry[];
@@ -157,7 +176,10 @@ export type Baseline = {
     subgroup_value: string | null;
     subgroup_label: string;
     score: number | null;
+    asked_cents: number;
     amount_cents: number;
+    later_cents: number;
+    note: string;
     amount_source: InventoryEntry["amount_source"];
     inside: boolean;
     state: string;
@@ -237,6 +259,11 @@ export const campagnaApi = {
     call<{ added: number }>("POST", `${base}/${q(id)}/candidates`, b),
   removeRequest: (id: string, ref: string) => call<void>("DELETE", `${base}/${q(id)}/requests/${q(ref)}`),
   census: (id: string) => call<Census>("GET", `${base}/${q(id)}/census`),
+  /** I fondi per cui si può fare la gara. */
+  funds: () => call<{ items: { id: string; name: string }[] }>("GET", `${base}/funds`),
+  /** Quanto si propone di dare a una richiesta in gara, e perché meno di quanto chiede. */
+  propose: (id: string, element: string, b: { amount_cents: number; later_cents: number; note: string }) =>
+    call<Census>("PUT", `${base}/${q(id)}/proposals/${q(element)}`, b),
   workshop: (id: string, b: { meeting_id: string; group_value?: string | null; subgroup_value?: string | null }) =>
     call<{ added: string[]; already: string[] }>("POST", `${base}/${q(id)}/workshop`, b),
   close: (id: string, b: { note?: string; move_over_to?: string }) =>

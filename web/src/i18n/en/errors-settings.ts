@@ -78,6 +78,18 @@ export default {
     "Once the budget is assigned, you can take away at most {threshold} at a time. To move more, use “Bring more money here” in the area that receives it: whoever approves moves decides.",
   "errors.validation.finance.budget_area_all_divided":
     "“{label}” has already split its whole budget among its departments. For {budget}, choose the department that pays, or leave some of it unsplit.",
+  "errors.validation.finance.fund_in_use":
+    "The fund cannot be removed: it has already given or promised money, or an open campaign competes for it.",
+  "errors.validation.finance.release_date":
+    "Each period starts in a different month, on a day from 1 to 28; at most twelve a year.",
+  "errors.validation.finance.promise_decided": "This money has already been confirmed or withdrawn: reload the page.",
+  "errors.validation.finance.promise_no_year": "The year of this money is not open yet, or is already closed.",
+  "errors.validation.finance.promise_no_money":
+    "“{payer}” does not have enough free money to confirm: increase it, or withdraw the promise.",
+  "errors.validation.finance.installment_released": "A released instalment cannot be changed.",
+  "errors.validation.finance.installments_uneven":
+    "The instalments together must be {assigned}: correct them before releasing.",
+  "errors.validation.finance.installment_not_next": "Instalments are released one after the other: reload the page.",
   "errors.validation.finance.order_not_found": "This order no longer exists.",
   "errors.validation.finance.order_closed": "The order is closed: reopen it before recording more invoices.",
   "errors.validation.finance.order_only_invoices": "Only an invoice or an expense can draw on an order.",

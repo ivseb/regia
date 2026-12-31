@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { budgetApi, orgApi, type AllocationNode, type BudgetPeriod, type BudgetTree } from "../../api";
+import { fundsApi } from "../../api/fundsApi";
 import { FinanceTabs } from "../../components/FinanceTabs";
 import { OptionSelect } from "../../components/select";
 import { ErrorNote, Loading } from "../../components/ui";
@@ -10,7 +11,10 @@ import { useT } from "../../i18n/react";
 import { PageHeader, useMe } from "../../shell";
 import { ClosePeriod, UndoClose } from "./ClosePeriod";
 import { DivideYear, type AreasSaved } from "./DivideYear";
+import { Funds } from "./Funds";
 import { MyArea } from "./MyArea";
+import { Promises } from "./Promises";
+import { ReleaseDates } from "./ReleaseDates";
 import { TransferRules } from "./TransferRules";
 import { Transfers } from "./Transfers";
 import { UnassignedBudgets } from "./UnassignedBudgets";
@@ -144,6 +148,10 @@ function PeriodBody({
     queryFn: () => orgApi.units({ limit: 1000 }),
     enabled: finance || mine.length > 0,
   });
+  const funds = useQuery({
+    queryKey: ["budget", "funds", period.id],
+    queryFn: () => fundsApi.ofPeriod(period.id),
+  });
   const [saved, setSaved] = useState<AreasSaved | null>(null);
   const [changing, setChanging] = useState(false);
   const nodes = tree.items;
@@ -168,7 +176,7 @@ function PeriodBody({
   return (
     <>
       {saved && <Saved r={saved} />}
-      <ErrorNote error={units.error} />
+      <ErrorNote error={units.error ?? funds.error} />
       {period.status === "closed" && (
         <p className="m-0 text-muted" data-testid="period-closed-note">
           {t("budgetAreas.closed", { date: fmtDate(period.closed_at ?? period.end_date) })}
@@ -177,12 +185,14 @@ function PeriodBody({
       {!finance && areas.length === 0 && (
         <p className="m-0 max-w-[70ch] text-muted">{t(draft ? "budgetAreas.draftOnly" : "budgetAreas.notYours")}</p>
       )}
-      {dividing && units.data && (
+      {funds.data && <Promises items={funds.data.promises} cur={cur} canManage={funds.data.can_manage} />}
+      {dividing && units.data && funds.data && (
         <DivideYear
           period={period}
           previous={previousPeriod(periods, period)}
           units={units.data.items}
           nodes={nodes}
+          funds={funds.data}
           cur={cur}
           oneYear={oneYear}
           onSaved={onSaved}
@@ -210,6 +220,12 @@ function PeriodBody({
               {t("budgetAreas.change")}
             </button>
           )}
+        </>
+      )}
+      {!dividing && funds.data && !draft && (
+        <>
+          <Funds data={funds.data} cur={cur} />
+          {finance && <ReleaseDates dates={funds.data.release_dates} canManage={funds.data.can_manage} />}
         </>
       )}
       {!draft && areas.length > 0 && <Transfers period={period} cur={cur} />}

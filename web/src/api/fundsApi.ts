@@ -1,0 +1,104 @@
+import { call } from "../http";
+
+/** Una persona, un organo o un fondo da mostrare per nome. */
+export type Named = { id: string; name: string };
+
+/** Un fondo per i progetti, con i suoi numeri nel periodo che si guarda. */
+export type Fund = {
+  id: string;
+  name: string;
+  /** Chi lo segue: vede i suoi soldi e sblocca le rate dei progetti che paga. */
+  owner: Named | null;
+  /** L'organo che decide a chi va; nullo: valgono le regole di approvazione dei budget. */
+  body: Named | null;
+  /** Il fondo si propone per le richieste che costano di più; nullo: si propone sempre. */
+  propose_over_cents: number | null;
+  node_id: string;
+  amount_cents: number;
+  given_cents: number;
+  /** Già promessi, per questo periodo, a lavori partiti negli anni prima. */
+  promised_cents: number;
+  /** Quanto gli resta nel periodo prima, se è ancora aperto: passa a questo oppure torna a Finanza. */
+  previous: { node_id: string; period: string; left_cents: number; carry: boolean } | null;
+};
+export type FundInput = { name: string; owner_id: string; body_id: string; propose_over_cents: number | null };
+
+/** Il giorno in cui, ogni anno, i progetti ricevono una rata. */
+export type ReleaseDate = { month: number; day: number };
+
+/** Soldi approvati per un lavoro in un anno dopo il primo: Finanza li conferma quando prepara quell'anno. */
+export type Promised = {
+  id: string;
+  element_id: string;
+  /** Vuota se il lavoro è riservato a chi guarda. */
+  key: string;
+  title: string;
+  payer: string;
+  fund_id: string;
+  amount_cents: number;
+  status: "promised" | "confirmed" | "removed";
+  note: string;
+};
+
+export type PeriodFunds = {
+  funds: Fund[];
+  release_dates: ReleaseDate[];
+  promises: Promised[];
+  bodies: Named[];
+  can_manage: boolean;
+};
+
+/** Una rata dell'anno: quanto arriva e da quando. */
+export type Installment = {
+  position: number;
+  due_on: string;
+  amount_cents: number;
+  released_at: string | null;
+  released_by: string;
+};
+export type MoneyYear = {
+  year_id: string;
+  name: string;
+  assigned_cents: number;
+  /** Promessi: prima di usarli Finanza li conferma. */
+  promised_cents: number;
+  released_cents: number;
+  spent_cents: number;
+  /** Sbloccati prima che ci fossero le rate. */
+  earlier_cents: number;
+  /** Quanto manca alle rate per coprire l'assegnato; negativo: di troppo. */
+  missing_cents: number;
+  installments: Installment[];
+};
+/** I soldi di un progetto: chi li ha dati, quanti per ogni anno e le rate con cui arrivano. */
+export type ProjectMoney = {
+  can_see: boolean;
+  payers: string[];
+  approved_cents: number;
+  asked_cents: number;
+  left_out: string;
+  /** L'organo che decide sul fondo; vuoto se paga un'area. */
+  decided_by: string;
+  in_installments: boolean;
+  years: MoneyYear[];
+  can_release: boolean;
+};
+
+const q = encodeURIComponent;
+const money = (project: string) => `/projects/${q(project)}/money`;
+
+export const fundsApi = {
+  ofPeriod: (period: string) => call<PeriodFunds>("GET", `/budget/periods/${q(period)}/funds`),
+  create: (f: FundInput) => call<{ id: string }>("POST", "/budget/funds", f),
+  update: (id: string, f: FundInput) => call<void>("PUT", `/budget/funds/${q(id)}`, f),
+  remove: (id: string) => call<void>("DELETE", `/budget/funds/${q(id)}`),
+  saveDates: (dates: ReleaseDate[]) => call<{ dates: ReleaseDate[] }>("PUT", "/budget/release-dates", { dates }),
+  confirm: (promise: string) => call<void>("POST", `/budget/promises/${q(promise)}/confirm`),
+  unpromise: (promise: string, note: string) => call<void>("POST", `/budget/promises/${q(promise)}/remove`, { note }),
+  ofProject: (project: string) => call<ProjectMoney>("GET", money(project)),
+  saveInstallments: (project: string, year: string, installments: Pick<Installment, "position" | "amount_cents">[]) =>
+    call<ProjectMoney>("PUT", `${money(project)}/${q(year)}`, { installments }),
+  release: (project: string, year: string, position: number) =>
+    call<ProjectMoney>("POST", `${money(project)}/${q(year)}/release`, { position }),
+  restore: (promise: string) => call<void>("POST", `/budget/promises/${q(promise)}/restore`),
+};

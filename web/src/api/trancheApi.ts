@@ -13,6 +13,8 @@ export type Tranches = {
   enabled: boolean;
   /** Chi guarda vede gli importi del progetto; senza, il resto è vuoto. */
   can_see: boolean;
+  /** I soldi si sbloccano a rate, nei periodi decisi da Finanza («Soldi del progetto», nella panoramica). */
+  calendar: boolean;
   /** Chi guarda governa il budget e il progetto è aperto. */
   can_unlock: boolean;
   approved_cents: number | null;

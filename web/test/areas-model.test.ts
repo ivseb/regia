@@ -4,6 +4,7 @@ import {
   areaChanges,
   areaRows,
   areaSums,
+  fundAmounts,
   pasteDown,
   previousPeriod,
   readPasted,
@@ -103,4 +104,18 @@ test("si riparte dal periodo appena prima", () => {
   const p = (id: string, y: number) => ({ id, start_date: `${y}-01-01`, end_date: `${y}-12-31` }) as BudgetPeriod;
   assert.equal(previousPeriod([p("c", 2027), p("a", 2025), p("b", 2026)], p("c", 2027))?.id, "b");
   assert.equal(previousPeriod([p("c", 2027)], p("c", 2027)), undefined);
+});
+
+test("i fondi contano nel totale dell'anno e si salvano solo se cambiano", () => {
+  const funds = [
+    { id: "f", amount_cents: 100 },
+    { id: "g", amount_cents: 200 },
+  ] as Parameters<typeof fundAmounts>[0];
+  const f = fundAmounts(funds, { f: "1.000", g: "2" });
+  assert.equal(f.total, 100_200);
+  assert.deepEqual(
+    f.changes.map((c) => [c.fund_id, c.amount_cents]),
+    [["f", 100_000]],
+  );
+  assert.equal(fundAmounts(funds, { f: "mille", g: "2" }).unreadable, true);
 });

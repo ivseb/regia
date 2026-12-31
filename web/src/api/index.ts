@@ -1560,10 +1560,20 @@ export type BudgetLine = {
   effective_cents: number;
   pending_out_cents: number;
   note: string | null;
+  /** Quanto costa la voce negli anni dopo quello del budget: `offset` 1 è il primo. */
+  later: LaterAmount[];
 };
+export type LaterAmount = { offset: number; amount_cents: number };
 export type BudgetKind = "requested" | "revised" | "forecast";
 /** Finché la campagna è aperta le richieste dell'anno si confrontano: il budget resta in bozza. */
-export type BudgetWaiting = { campaign_id: string; campaign: string };
+export type BudgetWaiting = {
+  campaign_id: string;
+  campaign: string;
+  /** La gara è solo per i soldi di questo fondo; vuoto: per tutti i budget dell'anno. */
+  fund_id: string;
+  /** Quanto chiedono le altre richieste in gara per gli stessi soldi. */
+  others_cents: number;
+};
 export type Budget = {
   id: string;
   element_id: string;
@@ -1580,6 +1590,10 @@ export type Budget = {
   decision_note: string | null;
   based_on_id: string | null;
   total_cents: number;
+  /** Negli anni dopo: si approva insieme, ma resta promesso finché Finanza non lo conferma. */
+  later_cents: number;
+  /** I nomi degli anni dopo, dal primo; solo leggendo un budget con le sue voci. */
+  later_years?: string[];
   effective_cents: number;
   /** Tornato libero alla fine del lavoro: non è più nell'approvato. */
   returned_cents: number;
@@ -2670,13 +2684,16 @@ export type AllocationNumbers = {
   forecast_cents: number;
   /** Budget mandati in approvazione e non ancora decisi. */
   pending_cents: number;
+  /** Già promessi per questo periodo a lavori degli anni prima, da confermare. */
+  promised_cents: number;
 };
 export type AllocationNode = AllocationNumbers & {
   id: string;
   period_id: string;
   parent_id: string | null;
-  kind: "root" | "unit" | "element";
+  kind: "root" | "unit" | "fund" | "element";
   org_unit_id: string | null;
+  fund_id: string | null;
   element_id: string | null;
   label: string;
   unit_code: string | null;
@@ -2725,8 +2742,9 @@ export type BudgetTree = {
   /** I totali dell'esercizio: solo per chi legge la finanza. */
   year?: { unassigned_cents: number; unassigned: UnassignedBudget[] } | null;
 };
-/** L'importo di un'area: lo stanziamento se c'è già, altrimenti l'unità. */
+/** L'importo di un'area o di un fondo: lo stanziamento se c'è già, altrimenti l'unità o il fondo. */
 export type AreaAmountInput = {
+  fund_id?: string;
   allocation_id: string;
   org_unit_id: string;
   amount_cents: number;

@@ -50,6 +50,8 @@ export default {
     "The project has no approved budget yet: there is nothing to release.",
   "errors.validation.projects.tranche_over_approved":
     "Tranches cannot exceed the approved budget ({approved}): {unlocked} already released, {room} still to release.",
+  "errors.validation.projects.tranche_calendar":
+    "Project money is released in instalments: release the next one in “Project money”.",
   "errors.validation.projects.tranche_closed": "The project is closed or cancelled: no more tranches can be released.",
 
   "errors.validation.finance.mapping_hours_or_minutes": "Map just one column to hours or minutes, not both.",

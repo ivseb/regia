@@ -1,18 +1,16 @@
 import { useEffect, useRef, useState } from "react";
+import type { BudgetWaiting } from "../../api";
 import { budgetSheetApi, type RequestSheet, type SheetArea, type SheetInput } from "../../api/budgetSheetApi";
 import { ConfirmButton } from "../../components/adminUi";
 import { takeRemedy } from "../../components/Remedy";
-import { OptionSelect } from "../../components/select";
 import { ErrorNote, useExitWarning, useSingleSubmission } from "../../components/ui";
-import { Trans } from "../../i18n/Trans";
 import { useT } from "../../i18n/react";
 import { moneyExact, parseAmount } from "../../lib/money";
 import { AreaMoney } from "./AreaMoney";
 import { BudgetLinesForm } from "./BudgetLinesForm";
-import { Field } from "./budget-ui";
-import { NoAreaNote } from "./SheetNotes";
+import { Payer } from "./Payer";
 import { WaitingNote } from "./WaitingNote";
-import { areaView, linesTotal, startLines, type AreaView } from "./sheet-model";
+import { areaView, laterAmounts, linesTotal, proposedPayer, startLines, type AreaView } from "./sheet-model";
 
 type Action = SheetInput["action"];
 
@@ -35,7 +33,8 @@ export function BudgetSheetForm({
   const t = useT();
   const cur = sheet.currency;
   const [lines, setLinesState] = useState(() => startLines(sheet));
-  const [areaId, setAreaId] = useState(sheet.area_id);
+  // Chi paga si propone da quanto costa, finché qualcuno non lo sceglie o non lo salva.
+  const [picked, setPicked] = useState(sheet.budget?.allocation_id ?? "");
   const [dirty, setDirty] = useState(false);
   const free = useExitWarning(dirty);
   const form = useRef<HTMLFormElement>(null);
@@ -43,21 +42,26 @@ export function BudgetSheetForm({
   useEffect(() => {
     if (takeRemedy("budget")) form.current?.scrollIntoView({ block: "center" });
   }, []);
-  const area = sheet.areas.find((a) => a.id === areaId);
   const total = linesTotal(lines);
+  const proposed = proposedPayer(sheet.areas, total.all || sheet.estimate_cents);
+  const area = sheet.areas.find((a) => a.id === (picked || proposed?.id));
   const view = area && areaView(area, lines);
+  // La gara per un fondo ferma solo chi vuole i soldi di quel fondo.
+  const waiting =
+    sheet.waiting && (!sheet.waiting.fund_id || sheet.waiting.fund_id === area?.fund_id) ? sheet.waiting : null;
   const draft = sheet.budget?.status === "draft" ? sheet.budget : null;
 
   const save = useSingleSubmission({
     mutationFn: (action: Action) =>
       budgetSheetApi.save(refKey, {
         fiscal_year_id: sheet.fiscal_year_id,
-        allocation_id: areaId || null,
+        allocation_id: area?.id ?? null,
         lines: lines.map((l) => ({
           id: l.id,
           cost_category_id: l.category,
           amount_cents: parseAmount(l.amount) ?? 0,
           note: l.note.trim() || undefined,
+          later: laterAmounts(l),
         })),
         action,
       }),
@@ -66,7 +70,7 @@ export function BudgetSheetForm({
       setDirty(false);
       // Le voci salvate hanno un loro id: ripartire da quelle evita di perdere mese e centro di costo al secondo giro.
       setLinesState(startLines(next));
-      setAreaId(next.area_id);
+      setPicked(next.budget?.allocation_id ?? "");
       onDone(next);
     },
   });
@@ -105,27 +109,46 @@ export function BudgetSheetForm({
         lines={lines}
         categories={sheet.categories}
         cur={cur}
+        year={sheet.fiscal_year}
+        laterYears={sheet.later_years}
         onLines={(next) => {
           setLinesState(next);
           changed();
         }}
       />
-      <AreaChoice
+      <Payer
         sheet={sheet}
         area={area}
+        proposed={proposed}
         unit={unit}
         project={project}
         onArea={(id) => {
-          setAreaId(id);
+          setPicked(id);
           changed();
         }}
       />
-      {area && view && <AreaMoney area={area} view={view} cur={cur} project={project} />}
-      {area && view && total.ready && <Verdict area={area} view={view} cur={cur} />}
-      {sheet.waiting && <WaitingNote waiting={sheet.waiting} />}
+      {area && view && (
+        <AreaMoney
+          area={area}
+          view={view}
+          cur={cur}
+          project={project}
+          year={total.later.length ? sheet.fiscal_year : ""}
+        />
+      )}
+      {area && view && total.ready && <Verdict area={area} view={view} cur={cur} waiting={waiting} />}
+      {total.all > total.cents && (
+        <p className="m-0 max-w-2xl text-[13.5px]" data-testid="anni-dopo">
+          {t(total.later.length > 1 ? "requestBudget.laterMany" : "requestBudget.laterOne", {
+            amount: moneyExact(total.all - total.cents, cur),
+            year: sheet.later_years[0] ?? "",
+          })}
+        </p>
+      )}
+      {waiting && <WaitingNote waiting={waiting} fund={waiting.fund_id ? area?.name : undefined} />}
       <div className="flex flex-wrap items-center gap-2">
         <MainAction
-          waiting={!!sheet.waiting}
+          waiting={!!waiting}
           area={area}
           view={total.ready ? view : undefined}
           cur={cur}
@@ -138,7 +161,7 @@ export function BudgetSheetForm({
           disabled={!total.ready || save.isPending}
           onClick={() => save.mutate("save")}
         >
-          {t(total.ready && view && view.toAsk > 0 ? "requestBudget.saveLater" : "requestBudget.save")}
+          {t(total.ready && view && view.toAsk > 0 && !waiting ? "requestBudget.saveLater" : "requestBudget.save")}
         </button>
         {onCancel && (
           <button type="button" className="btn" onClick={onCancel}>
@@ -164,66 +187,34 @@ export function BudgetSheetForm({
   );
 }
 
-/** «Dal budget di …», con il perché; si cambia solo se c'è un'altra area da scegliere. */
-function AreaChoice({
-  sheet,
+/** Se i soldi ci sono, quanti ne mancano e quanti ne sono già stati chiesti. */
+function Verdict({
   area,
-  unit,
-  project,
-  onArea,
+  view,
+  cur,
+  waiting,
 }: {
-  sheet: RequestSheet;
-  area: SheetArea | undefined;
-  unit?: string | null;
-  project?: boolean;
-  onArea: (id: string) => void;
+  area: SheetArea;
+  view: AreaView;
+  cur: string;
+  waiting: BudgetWaiting | null;
 }) {
   const t = useT();
-  const [picking, setPicking] = useState(false);
-  const periods = new Set(sheet.areas.map((a) => a.period_id)).size > 1;
-  const name = (a: SheetArea) => (periods ? `${a.name} · ${a.period}` : a.name);
-  const others = sheet.areas.some((a) => a.id !== area?.id);
-  const why = !area?.proposed || !unit ? "fromChosen" : area.name === unit ? "fromUnit" : "fromAbove";
-  return (
-    <div className="flex flex-col gap-2">
-      <h4 className="m-0 text-[14px] font-bold">{t("requestBudget.from")}</h4>
-      {area && (
-        <p className="m-0 text-[13.5px]">
-          <Trans
-            k={`requestBudget.${why}`}
-            params={{ unit: unit ?? "" }}
-            slots={{ area: <strong>{name(area)}</strong> }}
-          />{" "}
-          {others && !picking && (
-            <button type="button" className="text-accent underline" onClick={() => setPicking(true)}>
-              {t("requestBudget.change")}
-            </button>
-          )}
-        </p>
-      )}
-      {!area && <NoAreaNote sheet={sheet} project={project} />}
-      {others && (picking || !area) && (
-        <Field label={t("requestBudget.area")} className="max-w-sm">
-          <OptionSelect
-            value={area?.id ?? ""}
-            noneLabel={area ? undefined : t("requestBudget.chooseArea")}
-            onChange={(id) => {
-              if (!id) return;
-              setPicking(false);
-              onArea(id);
-            }}
-            options={sheet.areas.map((a) => ({ value: a.id, label: name(a) }))}
-          />
-        </Field>
-      )}
-    </div>
-  );
-}
-
-/** Se i soldi ci sono, quanti ne mancano e quanti ne sono già stati chiesti. */
-function Verdict({ area, view, cur }: { area: SheetArea; view: AreaView; cur: string }) {
-  const t = useT();
   const eur = (v: number) => moneyExact(v, cur);
+  const fund = area.kind === "fund";
+  // In gara i soldi non sono di chi arriva prima: conta quanto chiedono tutti insieme.
+  if (fund && waiting) {
+    const crowded = waiting.others_cents > view.left;
+    return (
+      <p className={`m-0 text-[13.5px] font-semibold ${crowded ? "text-flag" : "text-ok"}`} aria-live="polite">
+        {!crowded
+          ? t("requestBudget.enough")
+          : waiting.others_cents
+            ? t("requestBudget.raceCrowded", { amount: eur(waiting.others_cents) })
+            : t("requestBudget.fundShort", { fund: area.name, amount: eur(-view.left) })}
+      </p>
+    );
+  }
   if (view.left >= 0)
     return (
       <p className={`m-0 text-[13.5px] font-semibold ${view.crowded ? "text-flag" : "text-ok"}`} aria-live="polite">
@@ -233,7 +224,12 @@ function Verdict({ area, view, cur }: { area: SheetArea; view: AreaView; cur: st
   return (
     <div className="flex flex-col gap-1 text-[13.5px]" aria-live="polite">
       <p className="m-0">
-        <strong>{t("requestBudget.short", { amount: eur(-view.left) })}</strong> {t("requestBudget.shortHelp")}
+        <strong>
+          {fund
+            ? t("requestBudget.fundShort", { fund: area.name, amount: eur(-view.left) })
+            : t("requestBudget.short", { amount: eur(-view.left) })}
+        </strong>{" "}
+        {t("requestBudget.shortHelp")}
       </p>
       {area.asked_cents > 0 && (
         <p className="m-0">
@@ -269,7 +265,7 @@ function MainAction({
         {t("requestBudget.send")}
       </button>
     );
-  if (view.toAsk === 0) return null;
+  if (view.toAsk === 0 || waiting) return null;
   const amount = moneyExact(view.toAsk, cur);
   return (
     <button type="button" className="btn btn-primary" disabled={disabled} onClick={() => onGo("ask")}>

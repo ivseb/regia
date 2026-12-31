@@ -11,6 +11,7 @@ export default {
 
   "settings.audit.action.demand.campaign.create": "Demand campaign created",
   "settings.audit.action.demand.campaign.update": "Demand campaign changed",
+  "settings.audit.action.demand.campaign.proposal": "Amount proposed for a request",
   "settings.audit.action.demand.campaign.open": "Demand campaign opened",
   "settings.audit.action.demand.campaign.close": "Demand campaign closed",
   "settings.audit.action.demand.campaign.invite": "Invitation to the demand campaign",

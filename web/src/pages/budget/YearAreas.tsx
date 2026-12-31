@@ -9,8 +9,8 @@ import { MoveMoney } from "./MoveMoney";
 import { History, NodeDetails } from "./NodePanels";
 import { mny } from "./budget-ui";
 
-/** Quanto resta da dare: ciò che non è impegnato, meno ciò che aspetta una firma. */
-const freeOf = (n: AllocationNode) => n.residual_cents - n.pending_cents;
+/** Quanto resta da dare: ciò che non è impegnato, meno ciò che aspetta una firma o è promesso a chi continua. */
+const freeOf = (n: AllocationNode) => n.residual_cents - n.pending_cents - n.promised_cents;
 
 /** Durante l'anno: i numeri del budget e, area per area, quanto è assegnato, approvato e libero. */
 export function YearAreas({
@@ -78,6 +78,12 @@ export function YearAreas({
                         {t("budgetAreas.yr.toDivide", { amount: mny(n.allocated_cents - n.distributed_cents, cur) })}
                       </span>
                     )}
+                    {n.kind === "fund" && <span className="pl-3 text-[12px] text-muted">{t("budgetFunds.row")}</span>}
+                    {n.promised_cents > 0 && (
+                      <span className="pl-3 text-[12px] text-muted">
+                        {t("budgetFunds.row.promised", { amount: mny(n.promised_cents, cur) })}
+                      </span>
+                    )}
                   </span>
                 </Td>
                 <Td right>{mny(n.allocated_cents, cur)}</Td>
@@ -137,6 +143,7 @@ function Figures({ n, cur, oneYear }: { n: AllocationNode; cur: string; oneYear:
     [t(oneYear ? "budgetAreas.envelopeYear" : "budgetAreas.envelopePeriod"), n.allocated_cents, false],
     [t("budgetAreas.fig.approved"), n.approved_cents, false],
     [t("budgetAreas.fig.pending"), n.pending_cents, false],
+    ...(n.promised_cents ? [[t("budgetFunds.promises"), n.promised_cents, false] as [string, number, boolean]] : []),
     [t("budgetAreas.fig.uncovered"), uncovered, uncovered > 0],
     [t(over ? "budgetAreas.fig.over" : "budgetAreas.fig.free"), Math.abs(freeOf(n)), over],
   ];

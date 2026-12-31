@@ -127,12 +127,14 @@ function Dettaglio({ campaign, b }: { campaign: string; b: Baseline }) {
           )}
           <span className={`min-w-0 flex-1 break-words ${r.restricted ? "text-muted" : ""}`}>
             {r.restricted ? t("projects.restricted") : r.title}
+            {r.note && <span className="block text-muted">{r.note}</span>}
           </span>
           <span className="text-[12px] text-muted">
             {[r.group_label, r.subgroup_label].filter(Boolean).join(" / ")}
           </span>
           <span className="tabular" title={moneyExact(r.amount_cents)}>
             {r.amount_source === "none" ? "—" : moneyShort(r.amount_cents)}
+            {r.amount_cents < r.asked_cents && ` ${t("campaign.base.ofAsked", { asked: moneyShort(r.asked_cents) })}`}
           </span>
           <span
             className={`border px-1.5 text-[11.5px] font-semibold ${r.inside ? "border-accent text-accent" : "border-danger text-danger"}`}

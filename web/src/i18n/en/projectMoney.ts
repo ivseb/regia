@@ -1,0 +1,38 @@
+// Traduzione inglese di it/projectMoney.ts: le note sui testi stanno lì.
+import type { Translation } from "../types";
+import type it from "../it/projectMoney";
+
+export default {
+  "projectMoney.title": "Project money",
+  "projectMoney.approvedBy": "Approved by: {payer}",
+  "projectMoney.asked": "Asked",
+  "projectMoney.leftOut": "What stays out: {what}.",
+  "projectMoney.decidedBy": "Decided by: {who}.",
+  "projectMoney.years": "Year by year",
+  "projectMoney.year": "Year",
+  "projectMoney.assigned": "Assigned",
+  "projectMoney.released": "Released",
+  "projectMoney.spent": "Spent",
+  "projectMoney.promised": "Promised, to be confirmed",
+  "projectMoney.installments": "{year} instalments",
+  "projectMoney.bar": "Spent {spent}, released {released} of {total}",
+  "projectMoney.canUse": "The project can use {released} of {total}.",
+  "projectMoney.spentSoFar": "It has spent {spent} so far.",
+  "projectMoney.earlier": "Of these, {amount} were released before the instalments.",
+  "projectMoney.nth": "Instalment {n}",
+  "projectMoney.amountOf": "Amount of instalment {n}",
+  "projectMoney.release": "Release",
+  "projectMoney.releasedOn": "Released on {date}",
+  "projectMoney.planned": "Planned",
+  "projectMoney.missing": "{amount} missing to reach {total}.",
+  "projectMoney.tooMuch": "{amount} over the {total} assigned.",
+  "projectMoney.covered": "The instalments cover the {total}.",
+  "projectMoney.split": "Split the rest equally",
+  "projectMoney.save": "Save the instalments",
+  "projectMoney.todo.title": "Release the instalment of {project}",
+  "projectMoney.todo.from": "The {year} money comes in instalments: this one is due",
+  "projectMoney.todo.open": "See the instalments",
+  "projectMoney.notif.promise_confirmed": "{project}: the {amount} promised for {year} are confirmed.",
+  "projectMoney.notif.promise_removed": "{project}: the {amount} promised for {year} have been withdrawn.",
+  "projectMoney.notif.installment_released": "{project} can use another {amount} of {year}.",
+} satisfies Translation<typeof it>;

@@ -17,6 +17,8 @@ import (
 // ProjectMoney sono i soldi di un progetto: chi li ha dati, quanti per ogni anno e, se la finanza ha deciso dei periodi di
 // sblocco, le rate con cui arrivano.
 type ProjectMoney struct {
+	// CanSee: chi guarda vede gli importi del progetto; senza, il resto è vuoto.
+	CanSee        bool     `json:"can_see"`
 	Payers        []string `json:"payers"`
 	ApprovedCents int64    `json:"approved_cents"` // comprende i soldi promessi
 	AskedCents    int64    `json:"asked_cents"`
@@ -63,7 +65,7 @@ func (s *Service) Money(ctx context.Context, tx pgx.Tx, a engine.Actor, projectI
 	if err != nil {
 		return nil, err
 	}
-	out := &ProjectMoney{Payers: head.Payers, AskedCents: head.AskedCents, LeftOut: head.LeftOut, DecidedBy: head.DecidedBy, Years: []MoneyYear{}}
+	out := &ProjectMoney{CanSee: true, Payers: head.Payers, AskedCents: head.AskedCents, LeftOut: head.LeftOut, DecidedBy: head.DecidedBy, Years: []MoneyYear{}}
 	rows, err := q.ProjectYears(ctx, projectID)
 	if err != nil {
 		return nil, err

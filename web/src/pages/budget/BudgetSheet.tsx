@@ -8,7 +8,7 @@ import { moneyExact } from "../../lib/money";
 import { BudgetSheetForm } from "./BudgetSheetForm";
 import { Field } from "./budget-ui";
 import { NoAreaNote, NoYearNote } from "./SheetNotes";
-import { budgetLines } from "./sheet-model";
+import { budgetLines, laterTotals } from "./sheet-model";
 
 /** Il budget di un lavoro in un anno; senza anno, quello del suo ultimo budget o quello in corso. */
 export function useBudgetSheet(refKey: string, year: string, enabled = true) {
@@ -118,6 +118,7 @@ function ReadSheet({ sheet, project }: { sheet: RequestSheet; project?: boolean 
       <p className="m-0 text-[13px] text-muted">{t("requestBudget.none")}</p>
     ) : null;
   const lines = budgetLines(budget, sheet.categories);
+  const later = laterTotals(budget);
   const area = sheet.areas.find((a) => a.id === sheet.area_id);
   return (
     <>
@@ -131,10 +132,16 @@ function ReadSheet({ sheet, project }: { sheet: RequestSheet; project?: boolean 
             <dd className="m-0 whitespace-nowrap">{moneyExact(l.cents, currency)}</dd>
           </div>
         ))}
-        {lines.length > 1 && (
+        {later.map((y) => (
+          <div key={y.name} className="flex items-baseline justify-between gap-4 border-b border-hair py-1.5">
+            <dt>{t("requestBudget.laterTotal", { year: y.name })}</dt>
+            <dd className="m-0 whitespace-nowrap">{moneyExact(y.cents, currency)}</dd>
+          </div>
+        ))}
+        {lines.length + later.length > 1 && (
           <div className="flex items-baseline justify-between gap-4 py-1.5 font-bold">
             <dt>{t("requestBudget.total")}</dt>
-            <dd className="m-0 whitespace-nowrap">{moneyExact(budget.total_cents, currency)}</dd>
+            <dd className="m-0 whitespace-nowrap">{moneyExact(budget.total_cents + budget.later_cents, currency)}</dd>
           </div>
         )}
       </dl>

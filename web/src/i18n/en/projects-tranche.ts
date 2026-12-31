@@ -11,6 +11,8 @@ export default {
   "projects.tranche.allUnlocked": "The whole approved budget is released.",
   "projects.tranche.none": "No tranche released: until there is one, the parts cannot receive shares.",
   "projects.tranche.who": "Tranches are released by whoever governs the budget, when they decide to.",
+  "projects.tranche.calendar":
+    "The money comes in instalments: see and release them in “Project money”, in the overview.",
   "projects.tranche.list": "Released tranches",
   "projects.tranche.col.date": "Date",
   "projects.tranche.col.amount": "Amount",

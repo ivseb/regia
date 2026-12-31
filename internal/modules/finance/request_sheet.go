@@ -72,6 +72,7 @@ type SheetArea struct {
 	StartDate      string `json:"start_date"`
 	EndDate        string `json:"end_date"`
 	Proposed       bool   `json:"proposed"`
+	Own            bool   `json:"own"` // l'area della richiesta: paga se il lavoro non va su un fondo
 	AllocatedCents int64  `json:"allocated_cents"`
 	// DividedCents: quanto l'area ha già diviso tra i suoi reparti.
 	DividedCents int64 `json:"divided_cents"`
@@ -311,7 +312,7 @@ func (s *Service) sheetAreas(ctx context.Context, tx pgx.Tx, a engine.Actor, el 
 			}
 			periods[o.PeriodID] = nodes
 		}
-		area := SheetArea{ID: o.ID, Name: o.Label, Kind: o.Kind, FundID: o.FundID, ProposeOverCents: o.ProposeOver, PeriodID: o.PeriodID, Period: o.Period, StartDate: o.StartDate, EndDate: o.EndDate, Proposed: o.Proposed,
+		area := SheetArea{ID: o.ID, Name: o.Label, Kind: o.Kind, FundID: o.FundID, ProposeOverCents: o.ProposeOver, PeriodID: o.PeriodID, Period: o.Period, StartDate: o.StartDate, EndDate: o.EndDate, Proposed: o.Proposed, Own: o.Own,
 			AllocatedCents: o.Allocated, DividedCents: o.Distributed, PendingCents: o.Pending}
 		if area.Name == "" {
 			area.Name = el.Title // soldi messi da parte proprio per questa richiesta, non di un reparto

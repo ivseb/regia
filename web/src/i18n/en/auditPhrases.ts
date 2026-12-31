@@ -23,6 +23,7 @@ export default {
   "auditPhrases.phrases.tipo.tenant": "Organization",
   "auditPhrases.phrases.tipo.org_unit": "Organizational unit",
   "auditPhrases.phrases.tipo.budget_allocation": "Area budget",
+  "auditPhrases.phrases.tipo.budget_fund": "Fund",
   "auditPhrases.phrases.tipo.budget_period": "Budget period",
   "auditPhrases.phrases.tipo.access_campaign": "Access review campaign",
   "auditPhrases.phrases.tipo.integration": "Integration",

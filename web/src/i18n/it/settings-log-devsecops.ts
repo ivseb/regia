@@ -11,6 +11,7 @@ export default {
   // Registro di audit: campagna di demand per esercizio (internal/modules/demand/campaign*.go).
   "settings.audit.action.demand.campaign.create": "Campagna di demand creata",
   "settings.audit.action.demand.campaign.update": "Campagna di demand modificata",
+  "settings.audit.action.demand.campaign.proposal": "Importo proposto per una richiesta",
   "settings.audit.action.demand.campaign.open": "Campagna di demand aperta",
   "settings.audit.action.demand.campaign.close": "Campagna di demand chiusa",
   "settings.audit.action.demand.campaign.invite": "Invito alla campagna di demand",

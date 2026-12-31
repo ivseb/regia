@@ -89,7 +89,9 @@ export function UnlockedBudget({ refKey }: { refKey: string }) {
       )}
       {d.can_unlock && toUnlock > 0 && <UnlockForm refKey={refKey} room={m(toUnlock)} />}
       {!d.can_unlock && toUnlock > 0 && (
-        <p className="m-0 max-w-3xl text-[12.5px] text-muted">{t("projects.tranche.who")}</p>
+        <p className="m-0 max-w-3xl text-[12.5px] text-muted">
+          {t(d.calendar ? "projects.tranche.calendar" : "projects.tranche.who")}
+        </p>
       )}
     </section>
   );

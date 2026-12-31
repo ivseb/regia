@@ -224,7 +224,9 @@ function ItemCard({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void
                   ? t("whoDoesWhat.todo.title", { count: Number(it.note ?? 0) })
                   : it.kind === "area_budget"
                     ? t("budgetAreas.todo.title", { area: it.title })
-                    : it.title || it.key}
+                    : it.kind === "installment_due"
+                      ? t("projectMoney.todo.title", { project: it.title })
+                      : it.title || it.key}
               </Target>
             </span>
             {/* Seconda riga, in piccolo: che cosa chiede · da quanto aspetta · fase. */}
@@ -240,7 +242,9 @@ function ItemCard({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void
                         ? t("committee.todo.kind")
                         : it.kind === "area_budget"
                           ? t("budgetAreas.todo.from", { period: it.context ?? "" })
-                          : (lookup(`todo.s.kind.${it.kind}`) ?? t(`todo.tasks.kind.${it.kind}` as Key))}
+                          : it.kind === "installment_due"
+                            ? t("projectMoney.todo.from", { year: it.context ?? "" })
+                            : (lookup(`todo.s.kind.${it.kind}`) ?? t(`todo.tasks.kind.${it.kind}` as Key))}
                 </span>
                 <Context it={it} />
               </span>
@@ -685,6 +689,8 @@ function Actions({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void 
       return open("todo.s.read");
     case "area_budget":
       return <AreaBudgetActions it={it} />;
+    case "installment_due":
+      return open("projectMoney.todo.open");
     case "budget":
       // La richiesta aspetta il budget: si scrive nella sua pagina.
       return (
