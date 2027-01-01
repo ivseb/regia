@@ -10,6 +10,7 @@ export default {
   "common.done": "Done",
   "common.cancel": "Cancel",
   "common.close": "Close",
+  "common.whatHappens": "What happens",
   "common.loading": "Loading…",
   "common.errorLabel": "Error",
   "common.language": "Language",

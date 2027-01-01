@@ -1,6 +1,6 @@
 // Conferma in pagina prima di un'azione che non si disfa (fissare la baseline, inviare uno status
 // report, pianificare le voci senza date): il primo clic apre la domanda con ciò che succederà, il
-// secondo la esegue. Niente finestre del browser: resta nel flusso della pagina e si legge a 375 px.
+// secondo la esegue. Con `effects` la domanda elenca le conseguenze: che cosa si perde, si sposta o resta a metà. Niente finestre del browser: resta nel flusso della pagina e si legge a 375 px.
 import { useState, type ReactNode } from "react";
 import { useT } from "../i18n/react";
 
@@ -11,6 +11,9 @@ export function ConfirmStep({
   onConfirm,
   disabled,
   primary = true,
+  danger,
+  link,
+  effects = [],
   className = "",
   testId,
   children,
@@ -21,6 +24,12 @@ export function ConfirmStep({
   onConfirm: () => void;
   disabled?: boolean;
   primary?: boolean;
+  /** L'azione cancella o toglie qualcosa. */
+  danger?: boolean;
+  /** Il primo clic è un collegamento nel testo, per le righe delle tabelle. */
+  link?: boolean;
+  /** «Che cosa succede»: una riga per conseguenza; le vuote non si mostrano. */
+  effects?: ReactNode[];
   className?: string;
   testId?: string;
   /** Campi dentro la domanda (per esempio una data di partenza). */
@@ -32,7 +41,7 @@ export function ConfirmStep({
     return (
       <button
         type="button"
-        className={`btn touch-44 ${primary ? "btn-primary" : ""} ${className}`}
+        className={`touch-44 ${link ? `underline ${danger ? "text-muted hover:text-danger" : "text-accent"}` : `btn ${danger ? "btn-danger" : primary ? "btn-primary" : ""}`} ${className}`}
         disabled={disabled}
         data-testid={testId}
         onClick={() => setAsking(true)}
@@ -40,6 +49,7 @@ export function ConfirmStep({
         {label}
       </button>
     );
+  const shown = effects.filter(Boolean);
   return (
     <div
       role="group"
@@ -48,11 +58,21 @@ export function ConfirmStep({
       data-testid={testId ? `${testId}-conferma` : undefined}
     >
       <p className="m-0 text-[13px]">{question}</p>
+      {shown.length > 0 && (
+        <div className="flex flex-col gap-1 text-[13px]">
+          <p className="m-0 font-semibold">{t("common.whatHappens")}</p>
+          <ul className="m-0 flex list-disc flex-col gap-0.5 pl-5">
+            {shown.map((e, i) => (
+              <li key={i}>{e}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {children}
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
-          className="btn btn-primary touch-44"
+          className={`btn touch-44 ${danger ? "btn-danger" : "btn-primary"}`}
           disabled={disabled}
           data-testid={testId ? `${testId}-si` : undefined}
           onClick={() => {
