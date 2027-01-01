@@ -13,6 +13,7 @@ import (
 	"regia/internal/engine/notify"
 	"regia/internal/modules/sendback/internal/sendbacksql"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/i18n"
 	"regia/internal/platform/sqlval"
 )
 
@@ -58,8 +59,19 @@ func (s *Service) decideVariation(ctx context.Context, tx pgx.Tx, a engine.Actor
 	return variation, s.tellDays(ctx, tx, a, ret.ProjectID, in)
 }
 
+// variationComment è il commento del passaggio, che si legge nella storia della richiesta: dice solo ciò che è stato chiesto.
 func variationComment(in DecideInput) string {
-	return strings.TrimSpace(fmt.Sprintf("Variazione chiesta dal business: +%d giorni, +%.2f € di budget. %s", in.ExtraDays, float64(in.ExtraBudgetCents)/100, in.Note))
+	var asked []string
+	if in.ExtraBudgetCents > 0 {
+		asked = append(asked, notify.Amount(i18n.It, in.ExtraBudgetCents)+" in più")
+	}
+	switch {
+	case in.ExtraDays == 1:
+		asked = append(asked, "un giorno in più")
+	case in.ExtraDays > 1:
+		asked = append(asked, fmt.Sprintf("%d giorni in più", in.ExtraDays))
+	}
+	return strings.TrimSpace("Il business chiede " + strings.Join(asked, " e ") + ". " + in.Note)
 }
 
 // askMoney manda alla firma i soldi in più; falso se non c'è un budget da rivedere.
