@@ -207,6 +207,8 @@ test("il fondo per i progetti: anno diviso, richiesta su due anni, gara e rate d
   await expect(money).toContainText(/Le rate coprono i 200\.000\s€/);
   await money.getByRole("button", { name: "Salva le rate" }).click();
   await expect(money.getByRole("button", { name: "Salva le rate" })).toHaveCount(0);
+  // Prima di sbloccare si legge che il lavoro non è ancora cominciato; non ferma.
+  await expect(money.getByTestId("prima-di-sbloccare")).toContainText("Il progetto non è ancora partito.");
   await money.getByRole("button", { name: "Sblocca" }).click();
   await expect(money).toContainText(/Il progetto può usare 80\.000\s€ su 200\.000\s€/);
   await expect(money.locator('[data-installment="1"]')).toContainText("Sbloccata il");
