@@ -1128,6 +1128,17 @@ export default {
   "governance.riskdetail.canale": "Canale",
   "governance.riskdetail.delete": "cancella",
   "governance.riskdetail.deleting_the_contract_is_not": "Cancellare il contratto {reference}? Non si può annullare.",
+  "governance.riskdetail.contract_delete_confirm": "Elimina il contratto",
+  "governance.riskdetail.contract_leaves_dora": "Il contratto esce dal registro delle informazioni DORA",
+  "governance.riskdetail.contract_leaves_register": "Il contratto esce dal registro dei contratti",
+  "governance.riskdetail.contract_loses_apps": {
+    one: "{count} applicazione resta senza questo contratto",
+    other: "{count} applicazioni restano senza questo contratto",
+  },
+  "governance.riskdetail.contract_loses_entities": {
+    one: "{count} entità legale resta senza questo contratto",
+    other: "{count} entità legali restano senza questo contratto",
+  },
   "governance.riskdetail.causa": "Causa",
   "governance.riskdetail.root_cause": "Causa principale",
   "governance.riskdetail.request_residual_acceptance": "Chiedi l'accettazione del residuo",
@@ -1521,6 +1532,7 @@ export default {
   "governance.vulnerabilities.revoca": "revoca",
   "governance.vulnerabilities.revoke_the_exception_the_vulnerabilities":
     "Revocare l'eccezione {key}? Le vulnerabilità tornano da correggere.",
+  "governance.vulnerabilities.revoke_reason": "Perché la revochi",
   "governance.vulnerabilities.revoked": "revocata",
   "governance.vulnerabilities.reopened": "riaperta",
   "governance.vulnerabilities.riapri": "Riapri…",
@@ -1532,7 +1544,6 @@ export default {
   "governance.vulnerabilities.confidential":
     "{count} le chiude solo chi fa sicurezza o il referente del team owner dell'applicazione.",
   "governance.vulnerabilities.confidential_critical":
-  "governance.vulnerabilities.revoke_reason": "Perché la revochi",
     "Le critiche le chiude chi fa sicurezza (permesso «Gestire le vulnerabilità») o il referente del team owner dell'applicazione: le altre selezionate si chiudono, quelle restano aperte.",
   "governance.vulnerabilities.fp_confidential":
     "Il falso positivo lo segna chi fa sicurezza (permesso «Gestire le vulnerabilità») o il referente del team owner dell'applicazione: per le altre la vulnerabilità resta com'è.",

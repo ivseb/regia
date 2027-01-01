@@ -16,6 +16,7 @@ import { useT } from "../../i18n/react";
 import { tr } from "../../i18n/core";
 import { useTypeNames } from "../../api/typesApi";
 import { useDebounced } from "../../lib/useDebounced";
+import { ConfirmStep } from "../../components/ConfirmStep";
 
 // Etichette lette al momento dell'uso, nella lingua corrente.
 const DIRECTIONS = {
@@ -304,20 +305,28 @@ function DependencyRow({ rel, fields, canWrite }: { rel: Relation; fields: AttrF
         </td>
         <td className="py-2 pl-3 text-right whitespace-nowrap">
           {canWrite && (
-            <span className="flex justify-end gap-3 text-[12px]">
+            <div className="flex flex-wrap justify-end gap-3 text-[12px]">
               {fields.length > 0 && (
                 <button className="text-accent underline" onClick={() => setEditing(!editing)}>
                   {editing ? t("ea.dependencies.close") : t("ea.dependencies.edit")}
                 </button>
               )}
-              <button
-                className="text-muted underline hover:text-danger"
+              <ConfirmStep
+                link
+                danger
+                className="whitespace-normal text-left"
+                label={t("ea.dependencies.delete")}
+                question={t("ea.dependencies.deleteQuestion", {
+                  source: rel.source_name,
+                  type: rel.type_name,
+                  target: rel.target_name,
+                })}
+                confirmLabel={t("ea.dependencies.deleteConfirm")}
+                effects={[t("ea.dependencies.deleteMap")]}
                 disabled={remove.isPending}
-                onClick={() => remove.mutate()}
-              >
-                {t("ea.dependencies.delete")}
-              </button>
-            </span>
+                onConfirm={() => remove.mutate()}
+              />
+            </div>
           )}
         </td>
       </tr>

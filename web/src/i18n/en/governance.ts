@@ -1121,6 +1121,17 @@ export default {
   "governance.riskdetail.canale": "Channel",
   "governance.riskdetail.delete": "delete",
   "governance.riskdetail.deleting_the_contract_is_not": "Delete contract {reference}? This cannot be undone.",
+  "governance.riskdetail.contract_delete_confirm": "Delete the contract",
+  "governance.riskdetail.contract_leaves_dora": "The contract leaves the DORA register of information",
+  "governance.riskdetail.contract_leaves_register": "The contract leaves the contract register",
+  "governance.riskdetail.contract_loses_apps": {
+    one: "{count} application is left without this contract",
+    other: "{count} applications are left without this contract",
+  },
+  "governance.riskdetail.contract_loses_entities": {
+    one: "{count} legal entity is left without this contract",
+    other: "{count} legal entities are left without this contract",
+  },
   "governance.riskdetail.causa": "Cause",
   "governance.riskdetail.root_cause": "Root cause",
   "governance.riskdetail.request_residual_acceptance": "Request acceptance of the residual risk",
@@ -1513,6 +1524,7 @@ export default {
   "governance.vulnerabilities.revoca": "revoke",
   "governance.vulnerabilities.revoke_the_exception_the_vulnerabilities":
     "Revoke exception {key}? The vulnerabilities go back to be fixed.",
+  "governance.vulnerabilities.revoke_reason": "Why you are revoking it",
   "governance.vulnerabilities.revoked": "revoked",
   "governance.vulnerabilities.reopened": "reopened",
   "governance.vulnerabilities.riapri": "Reopen…",
@@ -1524,7 +1536,6 @@ export default {
   "governance.vulnerabilities.confidential":
     "{count} can be closed only by security or the lead of the application’s owner team.",
   "governance.vulnerabilities.confidential_critical":
-  "governance.vulnerabilities.revoke_reason": "Why you are revoking it",
     "Critical ones are closed by security (“Manage vulnerabilities” permission) or by the lead of the application’s owner team: the other selected ones are closed, those stay open.",
   "governance.vulnerabilities.fp_confidential":
     "False positives are marked by security (“Manage vulnerabilities” permission) or by the lead of the application’s owner team: for the others the vulnerability stays as it is.",

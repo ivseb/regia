@@ -46,6 +46,7 @@ import { DurationInput } from "../continuity/ui";
 import { IncidentBreach } from "./IncidentBreach";
 import { REMEDY_EVENT, RISK_FORM_HASH, takeRemedy, type RemedyEvent } from "../../components/Remedy";
 import { Markdown } from "../../components/markdown";
+import { ConfirmStep } from "../../components/ConfirmStep";
 
 export default function GrcDetail({ refKey, type }: { refKey: string; type: string }) {
   if (type === "risk") return <RiskDetail refKey={refKey} />;
@@ -1815,12 +1816,13 @@ function ProviderApps({ p, refKey }: { p: ProviderView; refKey: string }) {
 
 function ContractBlock({ c, p, refKey }: { c: Contract; p: ProviderView; refKey: string }) {
   const [editing, setEditing] = useState(false);
+  const norme = useRegulations();
   const refresh = useRefresh(refKey);
   const del = useMutation({ mutationFn: () => riskApi.deleteContract(c.id), onSuccess: refresh });
   if (editing) return <ContractForm p={p} refKey={refKey} c={c} onDone={() => setEditing(false)} />;
   return (
     <article className="flex flex-col gap-1">
-      <p className="m-0 flex flex-wrap items-baseline gap-x-3 border-b border-hair pb-1 text-[13px]">
+      <div className="flex flex-wrap items-baseline gap-x-3 border-b border-hair pb-1 text-[13px]">
         <span className="font-mono font-semibold">{c.reference}</span>
         <span className="min-w-[11rem] flex-1">{c.service_type || c.services || "—"}</span>
         {c.end_date && (
@@ -1832,25 +1834,33 @@ function ContractBlock({ c, p, refKey }: { c: Contract; p: ProviderView; refKey:
           </span>
         )}
         {p.can.edit && (
-          <span className="flex gap-3 text-[12px]">
+          <div className="flex flex-wrap gap-3 text-[12px]">
             <button className="text-accent underline" onClick={() => setEditing(true)}>
               {tr("governance.riskdetail.modifica")}
             </button>
-            <button
-              className="text-muted underline hover:text-danger"
+            <ConfirmStep
+              link
+              danger
+              label={tr("governance.riskdetail.delete")}
+              question={tr("governance.riskdetail.deleting_the_contract_is_not", { reference: c.reference })}
+              confirmLabel={tr("governance.riskdetail.contract_delete_confirm")}
+              effects={[
+                norme.dora
+                  ? tr("governance.riskdetail.contract_leaves_dora")
+                  : tr("governance.riskdetail.contract_leaves_register"),
+                c.applications.length > 0
+                  ? tr("governance.riskdetail.contract_loses_apps", { count: c.applications.length })
+                  : "",
+                c.entities.length > 0
+                  ? tr("governance.riskdetail.contract_loses_entities", { count: c.entities.length })
+                  : "",
+              ]}
               disabled={del.isPending}
-              onClick={() => {
-                if (
-                  window.confirm(tr("governance.riskdetail.deleting_the_contract_is_not", { reference: c.reference }))
-                )
-                  del.mutate();
-              }}
-            >
-              {tr("governance.riskdetail.delete")}
-            </button>
-          </span>
+              onConfirm={() => del.mutate()}
+            />
+          </div>
         )}
-      </p>
+      </div>
       {/* Un dato vuoto resta solo a chi può compilarlo; la strategia di uscita sempre, perché la sua assenza pesa sulla scelta. */}
       <Facts>
         {(c.services || p.can.edit) && <Fact k={tr("governance.devsecops.servizi")}>{c.services || "—"}</Fact>}

@@ -15,6 +15,7 @@ import { Starter } from "./Starter";
 import { SettingsPointer } from "./SettingsPointer";
 import { useT } from "../../i18n/react";
 import { tr } from "../../i18n/core";
+import { ConfirmStep } from "../../components/ConfirmStep";
 
 const TIME_HELP = {
   get tolerate() {
@@ -542,14 +543,24 @@ export function Technologies({ canWrite }: { canWrite: boolean }) {
                 <td className="py-1.5 pl-3 text-right whitespace-nowrap">
                   {x.days_left !== null && x.days_left <= 180 && <span className="mr-3">{days(x.days_left)}</span>}
                   {canWrite && (
-                    <span className="inline-flex gap-3 text-[12px]">
+                    <div className="inline-flex flex-wrap justify-end gap-3 text-[12px]">
                       <button className="text-accent underline" onClick={() => edit(x)}>
                         {t("ea.rationalization.edit")}
                       </button>
-                      <button className="text-muted underline hover:text-danger" onClick={() => remove.mutate(x.id)}>
-                        {t("ea.rationalization.delete")}
-                      </button>
-                    </span>
+                      <ConfirmStep
+                        link
+                        danger
+                        className="whitespace-normal text-left"
+                        label={t("ea.rationalization.delete")}
+                        question={t("ea.rationalization.deleteQuestion", { name: `${x.name} ${x.version}`.trim() })}
+                        confirmLabel={t("ea.rationalization.deleteConfirm")}
+                        effects={
+                          x.applications > 0 ? [t("ea.rationalization.deleteApps", { count: x.applications })] : []
+                        }
+                        disabled={remove.isPending}
+                        onConfirm={() => remove.mutate(x.id)}
+                      />
+                    </div>
                   )}
                 </td>
               </tr>
