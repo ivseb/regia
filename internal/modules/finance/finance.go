@@ -216,7 +216,8 @@ func BaseCurrency(ctx context.Context, tx pgx.Tx) (string, error) {
 	return structuresql.New(tx).BaseCurrency(ctx)
 }
 
-func normCurrency(c, base string) (string, error) {
+// NormCurrency legge il codice di una valuta; vuoto = base.
+func NormCurrency(c, base string) (string, error) {
 	c = strings.ToUpper(strings.TrimSpace(c))
 	if c == "" {
 		return base, nil

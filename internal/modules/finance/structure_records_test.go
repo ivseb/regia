@@ -40,11 +40,6 @@ func TestStructureAuditPayloadsKeepTheirKeys(t *testing.T) {
 	jsonEqual(t, orgUnitMoveAudit{}, map[string]any{"parent_id": nil})
 }
 
-func TestFundingSourceAuditOmitsPreviousNameWhenUnchanged(t *testing.T) {
-	jsonEqual(t, fundingSourceAudit{Name: "A", Active: true}, map[string]any{"name": "A", "active": true})
-	jsonEqual(t, fundingSourceAudit{Name: "B", Active: false, PreviousName: "A"}, map[string]any{"name": "B", "active": false, "previous_name": "A"})
-}
-
 // Le politiche di partenza devono restare quelle lette dal motore delle approvazioni.
 func TestStarterPolicyRulesKeepTheirShape(t *testing.T) {
 	i64 := func(v int64) *int64 { return &v }

@@ -39,24 +39,6 @@ type fiscalYearAudit struct {
 	EnvelopeCents *int64 `json:"envelope_cents"`
 }
 
-type categoryAudit struct {
-	Nature   string `json:"nature"`
-	Sourcing string `json:"sourcing"`
-	Active   bool   `json:"active"`
-}
-
-type fundingSourceAudit struct {
-	Name         string `json:"name"`
-	Active       bool   `json:"active"`
-	PreviousName string `json:"previous_name,omitempty"`
-}
-
-type exchangeRateAudit struct {
-	Currency   string  `json:"currency"`
-	ValidOn    string  `json:"valid_on"`
-	RateToBase float64 `json:"rate_to_base"`
-}
-
 type orgUnitCreateAudit struct {
 	ParentID *string `json:"parent_id"`
 	Kind     string  `json:"kind"`

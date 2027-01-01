@@ -10,6 +10,7 @@ import (
 	"regia/internal/api/shared"
 	"regia/internal/modules/finance"
 	"regia/internal/modules/finance/importprofile"
+	"regia/internal/modules/finance/registries"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
@@ -144,12 +145,12 @@ func (s *Server) takeEVSnapshot(w http.ResponseWriter, r *http.Request, p *auth.
 }
 
 type financeOverview struct {
-	Settings       finance.Settings        `json:"settings"`
-	FiscalYears    []finance.FiscalYear    `json:"fiscal_years"`
-	Categories     []finance.Category      `json:"categories"`
-	FundingSources []finance.FundingSource `json:"funding_sources"`
-	ImportFields   map[string]string       `json:"import_fields"`
-	CanWrite       bool                    `json:"can_write"`
+	Settings       finance.Settings           `json:"settings"`
+	FiscalYears    []finance.FiscalYear       `json:"fiscal_years"`
+	Categories     []finance.Category         `json:"categories"`
+	FundingSources []registries.FundingSource `json:"funding_sources"`
+	ImportFields   map[string]string          `json:"import_fields"`
+	CanWrite       bool                       `json:"can_write"`
 	// Budget gerarchico: impostazioni del tenant e periodi.
 	BudgetSettings finance.BudgetSettings `json:"budget_settings"`
 	Periods        []finance.Period       `json:"periods"`
@@ -170,7 +171,7 @@ func (s *Server) financeOverview(w http.ResponseWriter, r *http.Request, p *auth
 		if out.Categories, err = s.Finance.Categories(ctx, tx); err != nil {
 			return nil, err
 		}
-		if out.FundingSources, err = s.Finance.FundingSources(ctx, tx); err != nil {
+		if out.FundingSources, err = registries.FundingSources(ctx, tx); err != nil {
 			return nil, err
 		}
 		if out.BudgetSettings, err = finance.GetBudgetSettings(ctx, tx); err != nil {
@@ -209,7 +210,7 @@ func (s *Server) saveFiscalYear(w http.ResponseWriter, r *http.Request, p *auth.
 
 // saveCategory crea una categoria di costo (senza id nel percorso) o ne modifica una esistente.
 func (s *Server) saveCategory(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in finance.CategoryInput
+	var in registries.CategoryInput
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -218,7 +219,7 @@ func (s *Server) saveCategory(w http.ResponseWriter, r *http.Request, p *auth.Pr
 		status = http.StatusCreated
 	}
 	financeJSON(s, w, r, p, false, status, func(tx pgx.Tx) (*finance.Category, error) {
-		return s.Finance.SaveCategory(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), in)
+		return registries.SaveCategory(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), in)
 	})
 }
 
@@ -231,45 +232,45 @@ func (s *Server) createFundingSource(w http.ResponseWriter, r *http.Request, p *
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
-	financeJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (*finance.FundingSource, error) {
-		return s.Finance.CreateFundingSource(r.Context(), tx, shared.ActorOf(r, p), in.Name, in.Code)
+	financeJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (*registries.FundingSource, error) {
+		return registries.CreateFundingSource(r.Context(), tx, shared.ActorOf(r, p), in.Name, in.Code)
 	})
 }
 
 // updateFundingSource rinomina o disattiva una fonte di finanziamento.
 func (s *Server) updateFundingSource(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in finance.FundingSourcePatch
+	var in registries.FundingSourcePatch
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
-	financeJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*finance.FundingSource, error) {
-		return s.Finance.UpdateFundingSource(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), in)
+	financeJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*registries.FundingSource, error) {
+		return registries.UpdateFundingSource(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), in)
 	})
 }
 
 // listExchangeRates elenca i tassi di cambio, filtrabili per valuta.
 func (s *Server) listExchangeRates(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	financeJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		items, err := s.Finance.ExchangeRates(r.Context(), tx, r.URL.Query().Get("currency"))
+		items, err := registries.ExchangeRates(r.Context(), tx, r.URL.Query().Get("currency"))
 		return listOf(items), err
 	})
 }
 
 // setExchangeRate imposta un tasso di cambio.
 func (s *Server) setExchangeRate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in finance.ExchangeRate
+	var in registries.ExchangeRate
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
-	financeJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*finance.ExchangeRate, error) {
-		return s.Finance.SetExchangeRate(r.Context(), tx, shared.ActorOf(r, p), in)
+	financeJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*registries.ExchangeRate, error) {
+		return registries.SetExchangeRate(r.Context(), tx, shared.ActorOf(r, p), in)
 	})
 }
 
 // deleteExchangeRate toglie un tasso di cambio non ancora usato da nessun costo.
 func (s *Server) deleteExchangeRate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	financeJSON(s, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
-		return nil, s.Finance.DeleteExchangeRate(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("currency"), r.PathValue("valid_on"))
+		return nil, registries.DeleteExchangeRate(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("currency"), r.PathValue("valid_on"))
 	})
 }
 

@@ -29,19 +29,19 @@ func TestNormCurrency(t *testing.T) {
 		{" gbp ", "EUR", "GBP"},
 	}
 	for _, c := range ok {
-		got, err := normCurrency(c.in, c.base)
+		got, err := NormCurrency(c.in, c.base)
 		if err != nil || got != c.want {
-			t.Errorf("normCurrency(%q, %q) = %q, %v; atteso %q", c.in, c.base, got, err, c.want)
+			t.Errorf("NormCurrency(%q, %q) = %q, %v; atteso %q", c.in, c.base, got, err, c.want)
 		}
 	}
 	for _, in := range []string{"EU", "EURO", "E1R", "€€€", "U$D"} {
-		_, err := normCurrency(in, "EUR")
+		_, err := NormCurrency(in, "EUR")
 		if err == nil {
-			t.Errorf("normCurrency(%q) senza errore", in)
+			t.Errorf("NormCurrency(%q) senza errore", in)
 			continue
 		}
 		if ve := validationOf(t, err); ve.Field != "currency" || ve.Code != "validation.invalid_value" {
-			t.Errorf("normCurrency(%q): campo %q, codice %q", in, ve.Field, ve.Code)
+			t.Errorf("NormCurrency(%q): campo %q, codice %q", in, ve.Field, ve.Code)
 		}
 	}
 }

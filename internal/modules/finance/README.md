@@ -6,7 +6,7 @@ L'area tiene tutto ciò che riguarda il denaro: esercizi fiscali, categorie e fo
 
 Schema in `migrations/0000_baseline.sql`; query in `internal/modules/finance/internal/{budgetsql,allocsql,structuresql}/*.sql`.
 
-- Esercizi, categorie, fonti, cambi, impostazioni → `fiscal_years`, `cost_categories`, `funding_sources`, `exchange_rates`, `finance_settings`.
+- Esercizi, categorie, fonti, cambi, impostazioni → `fiscal_years`, `cost_categories`, `funding_sources`, `exchange_rates`, `finance_settings`. Categorie, fonti e cambi si scrivono nel pacchetto `registries`.
 - Budget di richiesta e di progetto → `budgets` e `budget_lines`, con `budget_transfers` per i trasferimenti tra righe e `project_budget_returns` per la restituzione; `portfolio_settings` letta per l'esercizio di portafoglio.
 - Budget gerarchico → `budget_periods`, `budget_allocations`, `budget_movements`, `allocation_transfers`, `budget_closures`, con `org_units` e `unit_members`.
 - Costi e ore → `cost_entries`, `work_logs`, `rates`, `cost_rollups`; import CSV in `import_profiles` e `import_runs`.

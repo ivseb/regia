@@ -96,7 +96,7 @@ func (s *Service) SaveRate(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	if err != nil {
 		return nil, err
 	}
-	cur, err := normCurrency(in.Currency, base)
+	cur, err := NormCurrency(in.Currency, base)
 	if err != nil {
 		return nil, err
 	}

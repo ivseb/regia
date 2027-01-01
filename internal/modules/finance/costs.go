@@ -251,7 +251,7 @@ func (s *Service) prepareCost(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return nil, err
 	}
-	if v.currency, err = normCurrency(in.Currency, base); err != nil {
+	if v.currency, err = NormCurrency(in.Currency, base); err != nil {
 		return nil, err
 	}
 	v.amountBase, v.fxRate, err = convert(ctx, tx, in.AmountCents, v.currency, base, v.date)

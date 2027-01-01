@@ -74,6 +74,7 @@ linters:
             - "!${base-path}/internal/modules/finance/asks/*.go"
             - "!${base-path}/internal/modules/finance/funds/*.go"
             - "!${base-path}/internal/modules/finance/importprofile/*.go"
+            - "!${base-path}/internal/modules/finance/registries/*.go"
             - "!${base-path}/internal/modules/finance/internal/closeplan/*.go"
             - "!${base-path}/internal/modules/finance/internal/evplan/*.go"
             - "!${base-path}/internal/modules/finance/internal/importcosts/*.go"
@@ -357,6 +358,13 @@ linters:
           allow:
             - regia/internal/modules/finance/internal/importsheet$ # Campi e controlli di una mappatura.
             - regia/internal/modules/finance/internal/structuresql$ # Profili salvati.
+        finance-registries:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/finance/registries/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/finance$ # Categoria di costo e valuta base.
+            - regia/internal/modules/finance/internal/structuresql$ # Categorie, fonti e cambi.
         finance-together:
           list-mode: lax
           files: ["${base-path}/internal/modules/finance/internal/together/*.go"]

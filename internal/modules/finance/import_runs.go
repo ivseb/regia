@@ -248,7 +248,7 @@ func (s *Service) analyzeFor(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		Convert: func(amount int64, currency string, on time.Time) (int64, string, error) {
 			return convert(ctx, tx, amount, currency, base, on)
 		},
-		Currency:     func(code string) (string, error) { return normCurrency(code, base) },
+		Currency:     func(code string) (string, error) { return NormCurrency(code, base) },
 		ClosedPeriod: func(day time.Time) (string, error) { return closedPeriodOn(ctx, tx, day) },
 	}, m, content)
 }
