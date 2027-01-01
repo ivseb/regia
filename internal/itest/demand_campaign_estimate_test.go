@@ -4,6 +4,7 @@ package itest
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -60,6 +61,9 @@ func TestVerifierObjectsWhenCampaignGivesLess(t *testing.T) {
 	for _, it := range asList(c.team.do("GET", "/api/v1/notifications", nil, http.StatusOK)["items"]) {
 		if p := asObj(asObj(it)["payload"]); p["event"] == "campaign_short" {
 			told = append(told, p)
+			if text, _ := asObj(it)["text"].(string); !strings.Contains(text, "Hai verificato tu la stima") {
+				t.Fatalf("la pagina delle attività riceve la frase da mostrare: %v", it)
+			}
 		}
 	}
 	if len(told) != 1 || i64(told[0]["amount_cents"]) != 9_000_000 || i64(told[0]["asked_cents"]) != 11_000_000 || told[0]["note"] != "La parte delle foto" {

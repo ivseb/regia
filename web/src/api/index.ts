@@ -859,6 +859,8 @@ export type Notification = {
   actor_name: string;
   read_at: string | null;
   created_at: string;
+  /** La frase scritta dal server, per gli avvisi senza una resa propria nella pagina. */
+  text?: string;
 };
 export type NotificationPrefs = {
   kinds: {

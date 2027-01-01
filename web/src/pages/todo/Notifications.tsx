@@ -385,7 +385,7 @@ export function Describe({ n }: { n: Notification }) {
             />
           );
       }
-      return R("project.plain");
+      return n.text ? <>{n.text}</> : R("project.plain");
     case "program":
       if (p.condition === "late") return tr("programs.late");
       if (p.condition === "today") return tr("programs.today");

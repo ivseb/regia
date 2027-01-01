@@ -27,6 +27,8 @@ type Item struct {
 	ActorName  string         `json:"actor_name"`
 	ReadAt     *time.Time     `json:"read_at"`
 	CreatedAt  time.Time      `json:"created_at"`
+	// Text è la frase delle email, per gli avvisi che la pagina non racconta con parole sue.
+	Text string `json:"text,omitempty"`
 }
 
 // Page è una pagina di notifiche, dalla più recente; Next è il cursore della successiva.
@@ -64,10 +66,11 @@ func List(ctx context.Context, tx pgx.Tx, memberID string, unreadOnly bool, limi
 		out.Items = append(out.Items, it)
 	}
 	// Una notifica senza autore è del sistema: si chiama «Sistema» o «System» a seconda della
-	// lingua di chi legge (la si chiede una volta sola, e solo se serve).
+	// lingua di chi legge (la si chiede una volta sola, e solo se serve). Nella stessa lingua va la frase degli avvisi sui progetti.
 	lang := ""
 	for i := range out.Items {
-		if out.Items[i].ActorName != "" {
+		it := &out.Items[i]
+		if it.ActorName != "" && it.Kind != KindProject {
 			continue
 		}
 		if lang == "" {
@@ -76,7 +79,12 @@ func List(ctx context.Context, tx pgx.Tx, memberID string, unreadOnly bool, limi
 				return Page{}, err
 			}
 		}
-		out.Items[i].ActorName = i18n.T(lang, "notify.system")
+		if it.Kind == KindProject {
+			it.Text = DescribeLang(lang, *it)
+		}
+		if it.ActorName == "" {
+			it.ActorName = i18n.T(lang, "notify.system")
+		}
 	}
 	if len(out.Items) > limit {
 		out.Items = out.Items[:limit]
