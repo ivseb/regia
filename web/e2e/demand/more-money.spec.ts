@@ -47,10 +47,11 @@ async function signs(browser: Browser, baseURL: string, key: string, button: Reg
   await login(page, "sponsor");
   await page.goto(`/portal/requests/${key}`);
   const why = page.getByTestId("decisione-soldi-in-piu").first();
-  await expect(why).toContainText("Serve il collaudo con i clienti");
+  await expect(why).toContainText("20.000 € in più");
+  const item = page.getByTestId("portale-decisione").filter({ has: page.getByTestId("decisione-soldi-in-piu") });
+  await expect(item.getByTestId("firma-fatti")).toContainText("Serve il collaudo con i clienti");
   await photo(page, "firma");
-  const item = page.getByTestId("portale-decisione").filter({ has: why }).first();
-  await item.getByRole("textbox").first().fill(note);
+  await item.getByLabel("Nota o condizioni").fill(note);
   await item.getByRole("button", { name: button }).first().click();
   await expect(page.getByTestId("decisione-soldi-in-piu")).toHaveCount(0);
   await ctx.close();

@@ -6,6 +6,8 @@ export default {
     "Il primo budget non è ancora approvato: i soldi in più si aggiungono lì, o dopo la firma.",
   "errors.validation.finance.ask_below_zero": "Non si può togliere più di quanto vale il budget.",
   "errors.validation.finance.ask_not_waiting": "Questa domanda di soldi non è più da inviare.",
+  "errors.validation.finance.version_open":
+    "C'è già un'altra versione del budget di quest'anno, in preparazione o alla firma: va conclusa o eliminata prima di farne una nuova.",
   "errors.validation.finance.ask_deferred": "Chi decide ha rinviato: {note}",
   "errors.validation.finance.ask_withdrawn": "Il budget è stato ritirato dalla firma: {note}",
   "errors.validation.sendback.business_closes":

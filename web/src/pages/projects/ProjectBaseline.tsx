@@ -407,7 +407,7 @@ function ToleranceRow({
 }
 
 /** Scadenza e budget chiesti dalla change request: «dal … al …», «da … a …» e il rimando alla Finanza. */
-export function CRProposal({ cr }: { cr: ChangeRequest }) {
+export function CRProposal({ cr, signing = false }: { cr: ChangeRequest; signing?: boolean }) {
   const t = useT();
   const end = cr.proposed_end;
   const budget = cr.proposed_budget_cents;
@@ -435,7 +435,8 @@ export function CRProposal({ cr }: { cr: ChangeRequest }) {
               ? t("projects.governance.cr.budget", { from: euro(cr.current_budget_cents), to: euro(budget) })
               : t("projects.governance.cr.budgetNew", { to: euro(budget) })}
           </span>
-          {cr.status !== "rejected" && cr.status !== "withdrawn" && cr.status !== "approved" && (
+          {/* Chi sta firmando lo legge già accanto ai pulsanti. */}
+          {!signing && cr.status !== "rejected" && cr.status !== "withdrawn" && cr.status !== "approved" && (
             <span className="text-[12.5px] text-muted">
               {t(
                 cr.current_budget_cents != null

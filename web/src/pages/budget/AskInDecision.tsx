@@ -1,8 +1,7 @@
-// Chi firma un budget nato da una domanda di altri soldi legge qui quanto in più, perché e che cosa approva insieme: se la domanda
-// viene da una change request, con la stessa firma cambiano anche scadenza e piano del progetto.
+// Chi firma un budget nato da una domanda di altri soldi legge qui quanto in più, chi li chiede e che cosa approva insieme (il
+// perché sta subito sotto, tra i fatti del budget): se la domanda viene da una change request, con la stessa firma cambiano anche scadenza e piano del progetto.
 import { useQuery } from "@tanstack/react-query";
 import { moneyAskApi, moneyAskKeys } from "../../api/moneyAskApi";
-import { Markdown } from "../../components/markdown";
 import { useT } from "../../i18n/react";
 import { moneyExact } from "../../lib/money";
 import { ChangeScope } from "../projects/ChangeScope";
@@ -27,7 +26,6 @@ export function AskInDecision({ stepId }: { stepId: string }) {
           project: `${ask.project_key} ${ask.project_title}`.trim(),
         })}
       </p>
-      {ask.reason && <Markdown text={ask.reason} />}
       <p className="m-0 text-[13.5px]">
         {ask.asked_by && t("moneyAsk.sign.by", { who: ask.asked_by })}{" "}
         {ask.extra_days > 0 && t("moneyAsk.sign.days", { count: ask.extra_days })}
@@ -35,7 +33,7 @@ export function AskInDecision({ stepId }: { stepId: string }) {
       {change && (
         <>
           <ChangeScope cr={change} />
-          <CRProposal cr={change} />
+          <CRProposal cr={change} signing />
           {others.length > 0 && (
             <ul className="m-0 list-none p-0 text-[13px]">
               {others.map((d) => (

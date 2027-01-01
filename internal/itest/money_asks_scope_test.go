@@ -26,6 +26,7 @@ func TestMoneyAskOnAProjectTheBusinessCannotSee(t *testing.T) {
 // Una parte annullata dal suo processo segue la firma dei soldi: se il budget torna indietro aspetta, se è respinto torna dov'era.
 func TestChangeWithMoneyDecidesTheScopeToo(t *testing.T) {
 	e := newMoneyEnv(t, "mcp")
+	e.role(e.prjID, "sponsor", e.sponsor.member)
 	part := e.pm.do("POST", "/api/v1/projects/"+e.prj+"/items", map[string]any{"kind": "work_package", "title": "Sportello", "delivery_mode": "waterfall"}, http.StatusCreated)["id"].(string)
 	// La parte nuova entra nella baseline con il sì di chi firma le variazioni.
 	for _, a := range asList(e.admin.do("GET", "/api/v1/elements/"+e.prj, nil, http.StatusOK)["approvals"]) {

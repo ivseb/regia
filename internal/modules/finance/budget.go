@@ -233,7 +233,8 @@ func (s *Service) CreateFor(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return nil, err
 	}
 	if open {
-		return nil, engine.Duplicate("kind", "c'è già una versione in lavorazione per questo esercizio: completala o eliminala")
+		return nil, engine.InvalidParams("validation.finance.version_open", "kind", nil,
+			"c'è già un'altra versione del budget di quest'anno, in preparazione o alla firma: va conclusa o eliminata prima di farne una nuova")
 	}
 	basedOn, err := draftBasedOn(in.Kind, approvedID, forecastID)
 	if err != nil {

@@ -61,7 +61,7 @@ export default {
   "sendback.close.col.allocated": "Budget",
   "sendback.close.col.used": "Already ordered or spent",
   "sendback.close.col.returns": "Goes back",
-  "sendback.close.nothing": "There is no money to return: there is no budget, or it is all ordered or spent already.",
+  "sendback.close.nothing": "No area gets money back: the budget does not come from an area, or it is all ordered or spent already.",
   "sendback.close.skipped.closing": "The period {period} is closing: nothing goes back there.",
   "sendback.close.skipped.closed": "The period {period} is closed: nothing goes back there.",
   "sendback.close.requests": "The request is closed too: {keys}.",
@@ -128,7 +128,7 @@ export default {
     "The request is closed and the money not yet ordered or spent goes back to whoever gave it. Before confirming you see how much and to whom.",
   "sendback.held.confirm": "Close the request and free the money",
   "sendback.propose.intro":
-    "The project does not close now: {who} reads your reason and decides from the portal. If the answer is yes, the project is canceled and the money not yet ordered or spent goes back to whoever gave it.",
+    "The project does not close now: the proposal, with your reason, goes to {who} and the decision is made from the portal. With a yes, the project is canceled and the money not yet ordered or spent goes back to whoever gave it.",
   "sendback.propose.confirm": "Send the proposal",
   "sendback.portal.closeTitle": "Close the project? It is up to you",
   "sendback.portal.closeIntro": 'The lead of project "{project}" proposes to close it. Read the reason and choose.',

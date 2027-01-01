@@ -224,7 +224,8 @@ export function BudgetInDecision({ stepId, defaultOpen = false }: { stepId: stri
           ) : (
             <span className="text-muted">{t("budgetDecision.first")}</span>
           )}
-          {q.data.budget.note && (
+          {/* Di una nuova versione il perché si legge già in SigningFacts. */}
+          {q.data.budget.note && !(q.data.basis && q.data.previous?.status === "approved") && (
             <p className="m-0 text-muted">{t("budgetDecision.note", { note: q.data.budget.note })}</p>
           )}
           {q.data.can_set_amount && (

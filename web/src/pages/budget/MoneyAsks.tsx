@@ -5,12 +5,12 @@ import { date } from "../../components/ui";
 import { errorText } from "../../i18n/core";
 import { useT } from "../../i18n/react";
 import { moneyExact } from "../../lib/money";
-import { asksToShow } from "./money-asks-model";
+import { asksToShow, asSentence } from "./money-asks-model";
 
 /** Il motivo per cui il budget non è partito, in parole. */
 export function blockedText(b: AskBlocked): string {
   const params = b.params as Record<string, string | number> | undefined;
-  return errorText(b.code, String(params?.detail ?? ""), params);
+  return asSentence(errorText(b.code, String(params?.detail ?? ""), params));
 }
 
 /** Mostra le domande ancora aperte; se non ce ne sono, com'è finita l'ultima. Senza domande non mostra niente. */

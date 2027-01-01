@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { MoneyAsk } from "../src/api/moneyAskApi.ts";
-import { asksToShow } from "../src/pages/budget/money-asks-model.ts";
+import { asksToShow, asSentence } from "../src/pages/budget/money-asks-model.ts";
 
 const ask = (id: string, status: MoneyAsk["status"]) => ({ id, status }) as MoneyAsk;
 const shown = (...items: MoneyAsk[]) => asksToShow(items).map((a) => a.id);
@@ -18,4 +18,11 @@ test("senza domande aperte resta l'ultima decisa", () => {
 test("una domanda ritirata non si mostra, e non fa tornare quelle di prima", () => {
   assert.deepEqual(shown(ask("a", "withdrawn"), ask("b", "approved")), []);
   assert.deepEqual(shown(), []);
+});
+
+test("il motivo di un budget fermo finisce sempre con un punto", () => {
+  assert.equal(asSentence("manca un firmatario"), "manca un firmatario.");
+  assert.equal(asSentence("Manca un firmatario. "), "Manca un firmatario.");
+  assert.equal(asSentence("Chi decide ha rinviato: quando?"), "Chi decide ha rinviato: quando?");
+  assert.equal(asSentence(""), "");
 });

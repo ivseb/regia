@@ -62,7 +62,7 @@ export default {
   "sendback.close.col.allocated": "Budget",
   "sendback.close.col.used": "Già ordinato o speso",
   "sendback.close.col.returns": "Torna",
-  "sendback.close.nothing": "Non ci sono soldi da restituire: non c'è un budget, o è già tutto ordinato o speso.",
+  "sendback.close.nothing": "Nessun'area riceve soldi: il budget non viene da un'area, o è già tutto ordinato o speso.",
   "sendback.close.skipped.closing": "Il periodo {period} è in chiusura: lì non torna niente.",
   "sendback.close.skipped.closed": "Il periodo {period} è chiuso: lì non torna niente.",
   "sendback.close.requests": "Si chiude anche la richiesta: {keys}.",
@@ -128,7 +128,7 @@ export default {
     "La richiesta si chiude e i soldi non ancora ordinati o spesi tornano a chi li aveva dati. Prima di confermare vedi quanto e a chi.",
   "sendback.held.confirm": "Chiudi la richiesta e libera i soldi",
   "sendback.propose.intro":
-    "Il progetto non si chiude adesso: {who} legge il tuo motivo e decide dal portale. Se dice di sì il progetto si annulla e i soldi non ancora ordinati o spesi tornano a chi li aveva dati.",
+    "Il progetto non si chiude adesso: la proposta, con il tuo motivo, arriva a {who} e la decisione si prende dal portale. Con un sì il progetto si annulla e i soldi non ancora ordinati o spesi tornano a chi li aveva dati.",
   "sendback.propose.confirm": "Manda la proposta",
   "sendback.portal.closeTitle": "Chiudere il progetto? Tocca a te decidere",
   "sendback.portal.closeIntro": "Chi guida il progetto «{project}» propone di chiuderlo. Leggi il motivo e scegli.",
