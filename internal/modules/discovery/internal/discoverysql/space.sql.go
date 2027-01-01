@@ -106,6 +106,24 @@ func (q *Queries) CurrentMemberStillActive(ctx context.Context) (bool, error) {
 	return exists, err
 }
 
+const firstRead = `-- name: FirstRead :execrows
+insert into discovery_reads(discovery_id,rev) values($1::uuid,$2::int)
+on conflict(tenant_id,discovery_id,member_id) do nothing
+`
+
+type FirstReadParams struct {
+	ID  string
+	Rev int32
+}
+
+func (q *Queries) FirstRead(ctx context.Context, arg FirstReadParams) (int64, error) {
+	result, err := q.db.Exec(ctx, firstRead, arg.ID, arg.Rev)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const hasAccess = `-- name: HasAccess :one
 select ($1::boolean or discovery_can_create($2::uuid, $3::boolean) or exists(select from discoveries where owner_id=$2::uuid) or exists(select from role_assignments ra join roles r on r.id=ra.role_id and 'discovery'=any(r.scopes)
  where ra.discovery_id is not null and ra.revoked_at is null and assignment_active(ra.valid_from,ra.expires_at)
@@ -139,6 +157,17 @@ func (q *Queries) HasOverride(ctx context.Context, arg HasOverrideParams) (bool,
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const invitation = `-- name: Invitation :one
+select discovery_access_of($1::uuid, app_member())::text as access
+`
+
+func (q *Queries) Invitation(ctx context.Context, id string) (string, error) {
+	row := q.db.QueryRow(ctx, invitation, id)
+	var access string
+	err := row.Scan(&access)
+	return access, err
 }
 
 const isActiveStandardMember = `-- name: IsActiveStandardMember :one

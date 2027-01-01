@@ -160,7 +160,7 @@ func saveMaterial(tx pgx.Tx, e *discoveryEnv, h discoveryHead, m dsc.Material) (
 			return false, err
 		}
 	}
-	if err := writableSource(tx, e, h, m.SourceID); err != nil {
+	if err := writableSource(tx, e, h, m.SourceID, false); err != nil {
 		return false, err
 	}
 	return dsc.SaveMaterial(e.ctx, tx, h.ID, m)
@@ -171,6 +171,11 @@ func saveMaterial(tx pgx.Tx, e *discoveryEnv, h discoveryHead, m dsc.Material) (
 func changeSource(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryRequest) (bool, error) {
 	if !engine.IsUUID(in.ID) {
 		return false, engine.ErrNotFound
+	}
+	if e.admin {
+		if err := writableSource(tx, e, h, in.ID, true); err != nil {
+			return false, err
+		}
 	}
 	if in.Action == "source_delete" {
 		return dsc.DeleteSource(e.ctx, tx, h.ID, in.ID, in.Version, e.admin)
@@ -207,14 +212,14 @@ func describeSource(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryRe
 	return err
 }
 
-// writableSource nega la scrittura sulle fonti altrui, tranne gli incontri comuni; chi amministra può sempre.
-func writableSource(tx pgx.Tx, e *discoveryEnv, h discoveryHead, source string) error {
-	ok, err := dsc.SourceWritable(e.ctx, tx, h.ID, source)
+// writableSource richiede il motivo se chi amministra supera i diritti sulla singola fonte.
+func writableSource(tx pgx.Tx, e *discoveryEnv, h discoveryHead, source string, authorOnly bool) error {
+	ok, err := dsc.SourceWritable(e.ctx, tx, h.ID, source, authorOnly)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return engine.ErrNotFound
 	}
-	if err == nil && !ok && !e.admin {
-		err = engine.ErrForbidden
+	if err == nil && !ok {
+		return e.override(tx, h)
 	}
 	return err
 }

@@ -7,7 +7,7 @@ export default {
   "discovery.intro":
     "Metti insieme documenti, call e appunti, capisci che cosa serve davvero e trasformalo in una richiesta.",
   "discovery.new": "Nuova Discovery",
-  "discovery.private": "Solo per me",
+  "discovery.private": "Autore e amministratori",
   "discovery.search": "Cerca una Discovery",
   "discovery.empty": "Qui troverai le Discovery a cui ti invitano. Per crearne una chiedi a chi amministra.",
   "discovery.create": "Comincia",
@@ -69,7 +69,7 @@ export default {
   "discovery.invite": "Invita",
   "discovery.revoke": "Revoca",
   "discovery.peopleHint":
-    "Chi inviti legge tutto il materiale della Discovery, anche quello già caricato. Chi amministra l’organizzazione vede tutto, note personali comprese. Le domande che fai all’AI restano solo tue.",
+    "Chi inviti legge tutto il materiale condiviso, anche quello già caricato. Chi amministra l’organizzazione vede tutto, note personali comprese. Le domande che fai all’AI restano solo tue.",
   "discovery.text": "Testo",
   "discovery.history": "Versioni",
   "discovery.open": "Apri",

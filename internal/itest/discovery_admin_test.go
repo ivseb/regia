@@ -66,3 +66,58 @@ func (e *notebookEnv) audited(action string) (n int) {
 	}
 	return n
 }
+
+// L'apertura dalla chat e quella dalla scheda sono la stessa lettura amministrativa.
+func TestDiscoveryAdminOpensFromChat(t *testing.T) {
+	e := newPictureEnv(t, "dchat")
+	e.waitPicture("done", 1)
+	a := login(t, e.srv.URL, "admin@"+e.slug+".test", testPassword)
+	list := a.do("POST", "/api/v1/ai/ask", map[string]any{"question": "Che cosa sappiamo di «Come evolve Regia»?"}, 200)["messages"].([]any)
+	if text := list[len(list)-1].(map[string]any)["text"].(string); !strings.Contains(text, "accordo su quando partire") {
+		t.Fatal(text)
+	}
+	var channel string
+	err := testDB.Owner.QueryRow(t.Context(), `select payload->>'channel' from audit_log where tenant_id=$1 and action='discovery.admin_read' and actor_member_id=$2`, e.tenantID, a.member).Scan(&channel)
+	if err != nil || channel != "chat" {
+		t.Fatalf("canale %q, errore %v", channel, err)
+	}
+	a.do("GET", e.url, nil, 200)
+	if n := e.audited("discovery.admin_read"); n != 1 {
+		t.Fatalf("aperture nel registro: %d", n)
+	}
+}
+
+func TestDiscoveryAdminReaderNeedsReasonToArchive(t *testing.T) {
+	e := newNotebookEnv(t, "dread")
+	a := login(t, e.srv.URL, "admin@"+e.slug+".test", testPassword)
+	e.send(e.owner, 3, "invite", map[string]any{"member": a.member, "access": "read", "reason": "Lettura"}, 200)
+	a.do("GET", e.url, nil, 200)
+	if n := e.audited("discovery.admin_read"); n != 0 {
+		t.Fatalf("letture d'ufficio: %d", n)
+	}
+	if r := e.send(a, 4, "archive", map[string]any{}, 422); r["code"] != "validation.by_admin_reason" {
+		t.Fatal(r)
+	}
+	a.withReason("POST", e.url, map[string]any{"tenant": e.tenantID, "rev": 4, "action": "archive"}, "Chiusura chiesta dal titolare", 200)
+	e.send(a, 5, "restore", map[string]any{}, 200)
+	if n := e.audited("discovery.override"); n != 1 {
+		t.Fatalf("motivi nel registro: %d", n)
+	}
+}
+
+func TestDiscoveryAdminUsesInvitationForOrdinaryEdits(t *testing.T) {
+	e := newNotebookEnv(t, "dedit")
+	a := login(t, e.srv.URL, "admin@"+e.slug+".test", testPassword)
+	e.send(e.owner, 3, "invite", map[string]any{"member": a.member, "access": "edit", "reason": "Raccoglie i requisiti"}, 200)
+	e.entry(a, "topic", "topic", map[string]any{"title": "Esigenze urgenti"}, 200)
+	if n := e.audited("discovery.override"); n != 0 {
+		t.Fatalf("motivi nel registro: %d", n)
+	}
+	if r := e.send(a, 5, "archive", map[string]any{}, 422); r["code"] != "validation.by_admin_reason" {
+		t.Fatal(r)
+	}
+	id := e.send(e.owner, 5, "source", map[string]any{"kind": "note", "title": "Dettagli", "text": "Una nota comune", "consent": true}, 200)["id"]
+	if r := e.send(a, 6, "source_visibility", map[string]any{"id": id, "version": 1, "private": true}, 422); r["code"] != "validation.by_admin_reason" {
+		t.Fatal(r)
+	}
+}

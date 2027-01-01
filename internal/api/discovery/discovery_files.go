@@ -89,7 +89,7 @@ func (s *Server) uploadSource(w http.ResponseWriter, r *http.Request, p *auth.Pr
 			if !engine.IsUUID(meeting) {
 				return engine.ErrNotFound
 			}
-			if err := writableSource(tx, e, h, meeting); err != nil {
+			if err := writableSource(tx, e, h, meeting, false); err != nil {
 				return err
 			}
 		}

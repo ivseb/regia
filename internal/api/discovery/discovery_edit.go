@@ -15,19 +15,15 @@ import (
 	"regia/internal/platform/db"
 )
 
-func managesDiscovery(h discoveryHead) bool { return h.Access == "owner" || h.Access == "admin" }
-
-func publishesDiscovery(h discoveryHead) bool { return managesDiscovery(h) || h.Access == "publish" }
-
 func (s *Server) discoveryEdit(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in discoveryRequest) (any, error) {
 	ctx, id := e.ctx, h.ID
 	if res, handled, err := s.discoveryReadOnlyAction(tx, e, h, in); handled {
 		return res, err
 	}
-	if h.Access == "read" || (h.Archived && in.Action != "restore" && in.Action != "revoke") {
+	if h.Archived && in.Action != "restore" && in.Action != "revoke" {
 		return nil, engine.ErrForbidden
 	}
-	if err := e.mayChange(tx, h); err != nil {
+	if err := e.require(tx, h, requiredAccess(in.Action)); err != nil {
 		return nil, err
 	}
 	touched := true
@@ -36,16 +32,10 @@ func (s *Server) discoveryEdit(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in d
 	var meta editAudit
 	switch in.Action {
 	case "archive", "restore":
-		if !managesDiscovery(h) {
-			return nil, engine.ErrForbidden
-		}
 		err = dsc.SetArchived(ctx, tx, id, in.Action == "archive")
 	case "intent":
 		err = editIntent(tx, e, h, &in.Intent)
 	case "invite", "revoke":
-		if !managesDiscovery(h) {
-			return nil, engine.ErrForbidden
-		}
 		err = s.discoveryAccess(tx, e, h, in, &meta)
 	case "source":
 		var dupe *duplicateResult
@@ -56,7 +46,7 @@ func (s *Server) discoveryEdit(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in d
 	case "note":
 		err = s.editNote(tx, e, h, &in, &result)
 	case "publish", "transfer", "project":
-		if !publishesDiscovery(h) || !in.Consent || e.off["demand"] {
+		if !in.Consent || e.off["demand"] {
 			return nil, engine.ErrForbidden
 		}
 		err = s.discoveryHandOver(tx, e, h, in, &result)
@@ -92,6 +82,9 @@ func (s *Server) finishDiscoveryEdit(tx pgx.Tx, e *discoveryEnv, h discoveryHead
 func (s *Server) discoveryReadOnlyAction(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in discoveryRequest) (res any, handled bool, err error) {
 	ctx, id := e.ctx, h.ID
 	if in.Action == "seen" {
+		if err := dsc.RecordAdminRead(ctx, tx, e.actor, h, "discovery"); err != nil {
+			return nil, true, err
+		}
 		err := dsc.MarkRead(ctx, tx, id, h.Rev)
 		return map[string]bool{"ok": err == nil}, true, err
 	}
@@ -135,6 +128,11 @@ func editSource(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryReques
 		if !ok {
 			return nil, true, engine.ErrConflict
 		}
+		if e.admin {
+			if err := writableSource(tx, e, h, in.ID, false); err != nil {
+				return nil, true, err
+			}
+		}
 		if err := notFromCode(tx, e, id, in.ID); err != nil {
 			return nil, true, err
 		}
@@ -169,8 +167,10 @@ func (s *Server) editNote(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *disco
 	if !in.Content.Valid(in.Kind) {
 		return engine.InvalidValue("content", "Verifica testo, date, requisiti e titoli delle attività.")
 	}
-	if in.Content.Confirmed && !publishesDiscovery(h) {
-		return engine.ErrForbidden
+	if in.Content.Confirmed {
+		if err := e.require(tx, h, publishesDiscovery); err != nil {
+			return err
+		}
 	}
 	if err := checkNoteIdentity(tx, e, h, in); err != nil {
 		return err
@@ -203,8 +203,8 @@ func checkNoteIdentity(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discover
 	if v != in.Version {
 		return engine.ErrConflict
 	}
-	if confirmed && !publishesDiscovery(h) {
-		return engine.ErrForbidden
+	if confirmed && !in.Content.Confirmed {
+		return e.require(tx, h, publishesDiscovery)
 	}
 	return nil
 }
@@ -283,7 +283,7 @@ func (s *Server) discoveryContext(tx pgx.Tx, e *discoveryEnv, h discoveryHead, i
 			if x != nil || app.TypeKey != "application" {
 				continue
 			}
-			// Do not disclose unverified capability or dependency names from other objects.
+			// Non mostrare il nome di una capacità o dipendenza senza verificarne la visibilità.
 			if m.Capability != "" {
 				var ref string
 				ref, x = dsc.ApplicationCapabilityRef(e.ctx, tx, app.ID, m.Capability)

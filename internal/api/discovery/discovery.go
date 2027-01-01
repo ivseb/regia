@@ -16,7 +16,6 @@ import (
 	dsc "regia/internal/modules/discovery"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
-	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
 )
 
@@ -103,7 +102,8 @@ func (s *Server) discoverySession(r *http.Request, p *auth.Principal) (*discover
 }
 
 func (s *Server) discoveryTx(e *discoveryEnv, read bool, fn func(pgx.Tx) error) error {
-	return s.DB.InTenant(e.ctx, e.p.TenantID, db.TenantOpts{Member: e.p.MemberID, ReadOnly: read}, func(tx pgx.Tx) error {
+	// La prima lettura d’ufficio lascia una traccia nella stessa transazione che carica il contenuto.
+	return s.DB.InTenant(e.ctx, e.p.TenantID, db.TenantOpts{Member: e.p.MemberID, ReadOnly: read && !e.admin}, func(tx pgx.Tx) error {
 		var err error
 		e.off, err = shared.OffModules(e.ctx, tx)
 		if err != nil {
@@ -116,6 +116,8 @@ func (s *Server) discoveryTx(e *discoveryEnv, read bool, fn func(pgx.Tx) error) 
 	})
 }
 
+// discoveryHTTP gestisce le Discovery visibili nella sessione corrente. GET legge l'elenco, una Discovery o le versioni
+// di una voce. POST crea una Discovery o applica l'azione richiesta, verificando la revisione e i diritti sulla singola modifica.
 func (s *Server) discoveryHTTP(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.Quiet(r)
 	w.Header().Set("Cache-Control", "private, no-store")
@@ -137,7 +139,6 @@ func (s *Server) discoveryHTTP(w http.ResponseWriter, r *http.Request, p *auth.P
 	}
 	id, entry := r.PathValue("id"), r.PathValue("entry")
 	var out any
-	var h discoveryHead
 	err = s.discoveryTx(e, read, func(tx pgx.Tx) error {
 		if id == "" {
 			if read {
@@ -151,7 +152,7 @@ func (s *Server) discoveryHTTP(w http.ResponseWriter, r *http.Request, p *auth.P
 		if !engine.IsUUID(id) {
 			return engine.ErrNotFound
 		}
-		h, err = e.load(tx, id, !read)
+		h, err := e.load(tx, id, !read)
 		if err != nil {
 			return err
 		}
@@ -167,9 +168,6 @@ func (s *Server) discoveryHTTP(w http.ResponseWriter, r *http.Request, p *auth.P
 		}
 		return err
 	})
-	if err == nil && read && h.Outside && !h.Opened {
-		err = s.recordAdminRead(e, h)
-	}
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			err = engine.ErrNotFound
@@ -196,6 +194,9 @@ func (e *discoveryEnv) load(tx pgx.Tx, id string, lock bool) (h discoveryHead, e
 	h, err = dsc.LoadHead(e.ctx, tx, id, lock)
 	if err == nil && h.Access == "" {
 		err = engine.ErrNotFound
+	}
+	if err == nil && e.admin && !lock {
+		err = dsc.RecordAdminRead(e.ctx, tx, e.actor, h, "discovery")
 	}
 	return
 }
@@ -254,36 +255,6 @@ func (e *discoveryEnv) start(tx pgx.Tx, in discoveryRequest) (any, error) {
 		return nil, err
 	}
 	return map[string]string{"id": id}, e.auditDiscovery(tx, id, "create", startAudit{Member: e.actor.MemberID})
-}
-
-// recordAdminRead lascia nel registro la prima apertura di una Discovery a cui chi amministra non partecipa: può vederla
-// sempre, senza dire perché, ma si sa che l'ha aperta.
-func (s *Server) recordAdminRead(e *discoveryEnv, h discoveryHead) error {
-	return s.discoveryTx(e, false, func(tx pgx.Tx) error {
-		if err := dsc.MarkRead(e.ctx, tx, h.ID, h.Rev); err != nil {
-			return err
-		}
-		return e.auditDiscovery(tx, h.ID, "admin_read", nil)
-	})
-}
-
-// mayChange chiede a chi amministra, prima di modificare una Discovery a cui non partecipa, perché lo fa: una volta per
-// sessione, e resta nel registro. I lavori in background partono da una modifica già motivata.
-func (e *discoveryEnv) mayChange(tx pgx.Tx, h discoveryHead) error {
-	if !h.Outside || e.session == "" {
-		return nil
-	}
-	if done, err := dsc.HasOverride(e.ctx, tx, h.ID, e.session); err != nil || done {
-		return err
-	}
-	reason := clip.Runes(engine.ByAdminReasonOf(e.ctx), 500)
-	if reason == "" {
-		return engine.ErrByAdminReasonFor("discovery.change", h.Owner)
-	}
-	if err := dsc.SaveOverride(e.ctx, tx, h.ID, e.session, reason); err != nil {
-		return err
-	}
-	return e.auditDiscovery(tx, h.ID, "override", overrideAudit{Reason: reason})
 }
 
 func (e *discoveryEnv) history(tx pgx.Tx, id, entry string) (any, error) {

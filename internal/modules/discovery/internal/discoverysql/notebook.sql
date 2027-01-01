@@ -66,7 +66,7 @@ select file_name::text as file_name, file_mime::text as file_mime, file_sha256::
 from discovery_materials where discovery_id=sqlc.arg(discovery_id)::uuid and source_id=sqlc.arg(source_id)::uuid and file_sha256 is not null;
 
 -- name: SourceWritable :one
-select (not s.private and s.kind in ('interview','minutes') or s.author_id=app_member())::boolean as writable from discovery_sources s
+select (s.author_id=app_member() or (not sqlc.arg(author_only)::boolean and not s.private and s.kind in ('interview','minutes')))::boolean as writable from discovery_sources s
 where s.discovery_id=sqlc.arg(discovery_id)::uuid and s.id=sqlc.arg(id)::uuid order by s.version desc limit 1;
 
 -- name: DeleteSource :execrows

@@ -75,6 +75,9 @@ insert into discovery_overrides(discovery_id,member_id,session_hash,reason,expir
  select id,app_member(),sqlc.arg(session),sqlc.arg(reason),now()+interval '12 hours' from discoveries where id=sqlc.arg(id)::uuid
  on conflict(tenant_id,discovery_id,member_id,session_hash) do update set reason=excluded.reason,expires=excluded.expires;
 
+-- name: Invitation :one
+select discovery_access_of(sqlc.arg(id)::uuid, app_member())::text as access;
+
 -- name: HasOverride :one
 select exists(select from discovery_overrides where discovery_id=sqlc.arg(id)::uuid and member_id=app_member() and session_hash=sqlc.arg(session) and expires>now());
 
@@ -82,6 +85,10 @@ select exists(select from discovery_overrides where discovery_id=sqlc.arg(id)::u
 select (sqlc.arg(admin)::boolean or discovery_can_create(sqlc.arg(member)::uuid, sqlc.arg(requests)::boolean) or exists(select from discoveries where owner_id=sqlc.arg(member)::uuid) or exists(select from role_assignments ra join roles r on r.id=ra.role_id and 'discovery'=any(r.scopes)
  where ra.discovery_id is not null and ra.revoked_at is null and assignment_active(ra.valid_from,ra.expires_at)
  and assignment_held(ra.member_id,ra.group_id,ra.holder_unit_id,sqlc.arg(member)::uuid)))::boolean;
+
+-- name: FirstRead :execrows
+insert into discovery_reads(discovery_id,rev) values(sqlc.arg(id)::uuid,sqlc.arg(rev)::int)
+on conflict(tenant_id,discovery_id,member_id) do nothing;
 
 -- name: MarkRead :exec
 insert into discovery_reads(discovery_id,rev)values(sqlc.arg(id)::uuid,sqlc.arg(rev)::int) on conflict(tenant_id,discovery_id,member_id) do update set rev=greatest(discovery_reads.rev,excluded.rev);

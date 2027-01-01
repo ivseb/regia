@@ -9,7 +9,7 @@ export default {
   "discovery.intro":
     "Bring together documents, calls and notes, understand what is really needed and turn it into a request.",
   "discovery.new": "New Discovery",
-  "discovery.private": "Only me",
+  "discovery.private": "Author and administrators",
   "discovery.search": "Search discoveries",
   "discovery.empty": "Discoveries you are invited to will appear here. To create one, ask an administrator.",
   "discovery.create": "Start",
@@ -72,7 +72,7 @@ export default {
   "discovery.invite": "Invite",
   "discovery.revoke": "Revoke",
   "discovery.peopleHint":
-    "People you invite can read all the material in the Discovery, including what is already there. Administrators see everything, personal notes included. Your questions to the AI stay yours alone.",
+    "People you invite can read all shared material, including what is already there. Administrators see everything, personal notes included. Your questions to the AI stay yours alone.",
   "discovery.text": "Text",
   "discovery.history": "Versions",
   "discovery.open": "Open",

@@ -38,7 +38,7 @@ type discoveryIn struct {
 	Text      string `json:"text"`
 }
 
-func prepareDiscovery(ctx context.Context, _ *Services, tx pgx.Tx, _ Env, in json.RawMessage) (*Result, error) {
+func prepareDiscovery(ctx context.Context, _ *Services, tx pgx.Tx, env Env, in json.RawMessage) (*Result, error) {
 	var x discoveryIn
 	if err := decode(in, &x); err != nil {
 		return nil, err
@@ -58,7 +58,14 @@ func prepareDiscovery(ctx context.Context, _ *Services, tx pgx.Tx, _ Env, in jso
 	if err != nil {
 		return nil, err
 	}
-	return readDiscovery(ctx, tx, h, terms)
+	res, err := readDiscovery(ctx, tx, h, terms)
+	if err != nil {
+		return nil, err
+	}
+	if err := discovery.RecordAdminRead(ctx, tx, env.Actor, h, "chat"); err != nil {
+		return nil, err
+	}
+	return res, nil
 }
 
 func discoveryRef(h discovery.Head) Ref {

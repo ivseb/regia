@@ -172,8 +172,7 @@ func CreateSpace(ctx context.Context, tx pgx.Tx, title, goal string, admin, requ
 	return discoverysql.New(tx).CreateSpace(ctx, discoverysql.CreateSpaceParams{Title: title, Goal: goal, TitleBy: by, Admin: admin, Requests: requests})
 }
 
-// SaveOverride registra perché chi amministra modifica una Discovery a cui non partecipa: vale per la sua sessione, al
-// massimo dodici ore.
+// SaveOverride conserva per la sessione il motivo di un intervento d’ufficio, al massimo per dodici ore.
 func SaveOverride(ctx context.Context, tx pgx.Tx, id, session, reason string) error {
 	return discoverysql.New(tx).UpsertOverride(ctx, discoverysql.UpsertOverrideParams{ID: id, Session: session, Reason: reason})
 }

@@ -26,7 +26,7 @@ func (s *Server) editAssistant(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *
 		saved, err = askReading(tx, e, h, in)
 		result.ID = in.ID
 	case "assistant":
-		if !managesDiscovery(h) || in.Assistant.Reading && !in.Consent {
+		if in.Assistant.Reading && !in.Consent {
 			return true, false, engine.ErrForbidden
 		}
 		if in.Assistant.Limit < 0 || in.Assistant.Limit > 10000 {

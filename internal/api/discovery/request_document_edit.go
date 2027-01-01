@@ -355,7 +355,10 @@ func fieldsOf(fields []engine.FieldView, texts map[string]string, before []dsc.P
 // com'è adesso: ciò che arriva dal documento si aggiunge sotto, e chi manda vede la differenza prima di farlo.
 func (s *Server) attachRequest(tx pgx.Tx, e *discoveryEnv, h discoveryHead, ref string) (dsc.Record, error) {
 	out := dsc.Record{}
-	if !publishesDiscovery(h) || e.off["demand"] || !e.actor.Has("element.write") {
+	if err := e.require(tx, h, publishesDiscovery); err != nil {
+		return out, err
+	}
+	if e.off["demand"] || !e.actor.Has("element.write") {
 		return out, engine.ErrForbidden
 	}
 	req, err := s.Engine.Get(e.ctx, tx, e.actor, ref)

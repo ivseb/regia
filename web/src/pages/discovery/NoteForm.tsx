@@ -2,6 +2,7 @@ import { useState } from "react";
 import { writeDraft } from "../../lib/formDraft";
 import type { Desk } from "./model";
 import { useEntryDraft, useN, useSaveEntry } from "./notebook";
+import { PersonalSource } from "./PersonalSource";
 import { SaveError } from "./SaveError";
 import { TopicSelect } from "./TopicSelect";
 import { noteTitle } from "./today";
@@ -60,14 +61,7 @@ export function NoteForm({ d, topic = "", label }: { d: Desk; topic?: string; la
       {!!v.text.trim() && (
         <div className="ds-flex">
           {!topic && <TopicSelect d={d} value={v.topic} change={(id) => draft.change({ ...v, topic: id })} />}
-          <label className="ds-check">
-            <input
-              type="checkbox"
-              checked={v.private}
-              onChange={(ev) => draft.change({ ...v, private: ev.target.checked })}
-            />
-            {t("onlyMe")}
-          </label>
+          <PersonalSource value={v.private} change={(value) => draft.change({ ...v, private: value })} />
         </div>
       )}
       <SaveError error={save.error} />

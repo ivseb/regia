@@ -22,7 +22,7 @@ In **Partecipanti**, in alto a destra, scegli la persona, il gruppo o l’unità
 | Collaboratore | Aggiunge note, incontri, file e piste, conferma le proposte dell’AI, cerca nel codice, scrive il documento, segna le scelte e prepara le bozze di richiesta. |
 | Collaboratore con facoltà di pubblicare | Manda anche le bozze in Demand e nei progetti, nei limiti del ruolo nella destinazione. |
 | Titolare | Gestisce anche partecipanti e archiviazione. |
-| Amministratore | Può sempre creare una Discovery e decide chi altro può farlo in **Configurazione → Discovery**. Vede sempre tutte le Discovery e tutto il loro materiale, note personali comprese, senza invito e senza dire perché: nell’elenco quelle degli altri stanno sotto **Delle altre persone**. Resta nel registro che le ha aperte. Se ne modifica una a cui non partecipa, Regia gli chiede il motivo una volta sola. |
+| Amministratore | Può sempre creare una Discovery e decide chi altro può farlo in **Configurazione → Discovery**. Vede sempre tutte le Discovery e tutto il loro materiale, note personali comprese, senza invito e senza dire perché: nell’elenco quelle degli altri stanno sotto **Delle altre persone**. Resta nel registro che le ha aperte. Se interviene oltre i diritti del proprio incarico, Regia gli chiede il motivo una volta per sessione. Vale anche per chi è invitato a leggere e vuole archiviare la Discovery. |
 
 ## Il quadro: a che punto siete
 
@@ -69,7 +69,7 @@ Sopra l’elenco trovi **Carica un file**, **Prepara un incontro** e **Incolla u
   Se nel nome c’è una data, come «Verbale 5 maggio», Regia la usa per mettere il file al posto giusto nel tempo. Aprilo e premi **Cambia la data** o **Indica la data** per correggerla. Conta anche per l’AI, che così sa che cosa è venuto prima.
 - **Cerca** trova una parola in tutto il materiale che puoi leggere e apre il punto esatto. Puoi filtrare per tipo e per persona.
 
-Una nota con **La vedo solo io** resta tua. Tutto il resto è del gruppo, compreso chi verrà invitato dopo. In fondo a ciò che hai scritto trovi **Condividi con il gruppo**, **Rendi visibile solo a me** ed **Elimina**. Per divulgare solo una parte di un colloquio privato scrivi una nota separata.
+Se scegli **Visibile solo a te e agli amministratori**, la nota resta personale. La puoi leggere tu e la può leggere chi amministra l’organizzazione. Il gruppo, compreso chi verrà invitato dopo, vede tutto il materiale condiviso. In fondo a ciò che hai scritto trovi **Condividi con il gruppo**, **Limita ad autore e amministratori** ed **Elimina**. Per divulgare solo una parte di un colloquio privato scrivi una nota separata.
 
 ## Il documento
 
@@ -164,7 +164,7 @@ La conversazione conosce anche il quadro: che cosa è da decidere, da confermare
 - Con **Usa questa risposta** ne fai una nota, un’ipotesi o una frase di quello che si sa.
 - Le conversazioni restano salvate, le vedi solo tu e puoi eliminarle.
 
-Anche **Chiedi all’assistente**, nel menu, conosce le tue Discovery. Ad esempio, «Che cosa sappiamo dell’app per i clienti?». Risponde da quelle a cui partecipi, con il collegamento per aprirle; a chi amministra risponde da tutte. Agli altri non dice nemmeno che esistono. Lì puoi anche scegliere una o più richieste, progetti o applicazioni e ragionarci insieme ([Intelligenza artificiale](../ai.md#parlare-di-elementi-scelti)).
+Anche **Chiedi all’assistente**, nel menu, conosce le tue Discovery. Ad esempio, «Che cosa sappiamo dell’app per i clienti?». Risponde da quelle a cui partecipi, con il collegamento per aprirle; a chi amministra risponde da tutte. La prima lettura del contenuto di una Discovery a cui l’amministratore non partecipa resta nel registro anche se avviene dalla chat. Agli altri non dice nemmeno che esistono. Lì puoi anche scegliere una o più richieste, progetti o applicazioni e ragionarci insieme ([Intelligenza artificiale](../ai.md#parlare-di-elementi-scelti)).
 
 ### Quanto si spende
 

@@ -297,7 +297,7 @@ func (s *Server) updatePublishedRequest(tx pgx.Tx, e *discoveryEnv, prev dsc.Pub
 func (s *Server) discoveryDestination(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in discoveryRequest) (*engine.Element, dsc.Proposal, discoveryLink, error) {
 	var empty dsc.Proposal
 	var link discoveryLink
-	if !publishesDiscovery(h) || e.off["demand"] || e.off["projects"] || !e.actor.Has("projects.plan") {
+	if !publishesDiscovery(h.Access) || e.off["demand"] || e.off["projects"] || !e.actor.Has("projects.plan") {
 		return nil, empty, link, engine.ErrForbidden
 	}
 	links, err := s.discoveryLinks(tx, e, h.ID)

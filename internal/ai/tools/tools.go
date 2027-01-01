@@ -156,7 +156,9 @@ func (s *Services) Prepare(ctx context.Context, env Env, name string, in json.Ra
 		in = json.RawMessage("{}")
 	}
 	var res *Result
-	err := s.DB.InTenant(ctx, env.TenantID, db.TenantOpts{ReadOnly: true, Member: env.Actor.MemberID}, func(tx pgx.Tx) error {
+	// La prima lettura amministrativa di una Discovery scrive il registro prima di fornire materiale alla chat.
+	readOnly := name != ToolDiscovery || !env.Actor.Has("tenant.admin")
+	err := s.DB.InTenant(ctx, env.TenantID, db.TenantOpts{ReadOnly: readOnly, Member: env.Actor.MemberID}, func(tx pgx.Tx) error {
 		var err error
 		res, err = t.prepare(ctx, s, tx, env, in)
 		return err

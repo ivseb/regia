@@ -457,17 +457,18 @@ func (q *Queries) SetSourcePrivate(ctx context.Context, arg SetSourcePrivatePara
 }
 
 const sourceWritable = `-- name: SourceWritable :one
-select (not s.private and s.kind in ('interview','minutes') or s.author_id=app_member())::boolean as writable from discovery_sources s
-where s.discovery_id=$1::uuid and s.id=$2::uuid order by s.version desc limit 1
+select (s.author_id=app_member() or (not $1::boolean and not s.private and s.kind in ('interview','minutes')))::boolean as writable from discovery_sources s
+where s.discovery_id=$2::uuid and s.id=$3::uuid order by s.version desc limit 1
 `
 
 type SourceWritableParams struct {
+	AuthorOnly  bool
 	DiscoveryID string
 	ID          string
 }
 
 func (q *Queries) SourceWritable(ctx context.Context, arg SourceWritableParams) (bool, error) {
-	row := q.db.QueryRow(ctx, sourceWritable, arg.DiscoveryID, arg.ID)
+	row := q.db.QueryRow(ctx, sourceWritable, arg.AuthorOnly, arg.DiscoveryID, arg.ID)
 	var writable bool
 	err := row.Scan(&writable)
 	return writable, err

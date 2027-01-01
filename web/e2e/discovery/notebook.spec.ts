@@ -159,7 +159,7 @@ test("Discovery · un file ha la sua data e si legge impaginato @readability", a
   await shot(page, "09-file");
 });
 
-test("Discovery · due persone insieme, note personali e sola lettura @readability", async ({ page, browser }) => {
+test("Discovery · concurrent edits, personal notes and read-only access @readability", async ({ page, browser }) => {
   const { path, slug, send } = await newNotebook(page);
   const topic = await send("topic", {
     rev: 1,
@@ -190,11 +190,11 @@ test("Discovery · due persone insieme, note personali e sola lettura @readabili
     .click();
   await expect(desk(page).getByText("Il testo di Bruno")).toBeVisible();
 
-  // Una nota personale non la vede nessun altro, finché chi l'ha scritta non la condivide.
+  // Il gruppo non vede la nota personale finché l’autore non la condivide.
   await desk(page).getByLabel("Scrivi una nota su questo").fill("Dubbio riservato");
-  await desk(page).getByLabel("La vedo solo io").check();
+  await desk(page).getByLabel("Visibile solo a te e agli amministratori").check();
   await button(page, "Salva la nota").click();
-  await expect(button(page, /^Dubbio riservato/)).toContainText("solo tua");
+  await expect(button(page, /^Dubbio riservato/)).toContainText("autore e amministratori");
   await other.reload();
   await expect(desk(other).getByText("Il testo di Anna")).toBeVisible();
   await expect(desk(other).getByText("Dubbio riservato")).toHaveCount(0);
@@ -204,7 +204,7 @@ test("Discovery · due persone insieme, note personali e sola lettura @readabili
     .getByRole("group", { name: "Condividi con il gruppo" })
     .getByRole("button", { name: "Condividi con il gruppo" })
     .click();
-  await expect(button(page, "Rendi visibile solo a me")).toBeVisible();
+  await expect(button(page, "Limita ad autore e amministratori")).toBeVisible();
   await other.reload();
   await button(other, /^Dubbio riservato/).click();
   await expect(desk(other).getByText("Dubbio riservato").last()).toBeVisible();

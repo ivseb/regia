@@ -5,20 +5,11 @@ import { useDoc } from "./documentText";
 import type { Adding, Desk } from "./model";
 import { FileUpload } from "./FileUpload";
 import { useN, useSaveEntry } from "./notebook";
+import { PersonalSource } from "./PersonalSource";
 import { SaveError } from "./SaveError";
 import { TopicSelect } from "./TopicSelect";
 
 type FormProps = { d: Desk; seed: Adding; close: () => void };
-
-function OnlyMe({ value, change }: { value: boolean; change: (v: boolean) => void }) {
-  const t = useN();
-  return (
-    <label className="ds-check">
-      <input type="checkbox" checked={value} onChange={(ev) => change(ev.target.checked)} />
-      {t("onlyMe")}
-    </label>
-  );
-}
 
 function MeetingForm({ d, seed, close }: FormProps) {
   const t = useN();
@@ -84,7 +75,7 @@ function MeetingForm({ d, seed, close }: FormProps) {
         </label>
       </div>
       <TopicSelect d={d} value={v.topic} change={(topic) => set({ ...v, topic })} />
-      <OnlyMe value={v.private} change={(x) => set({ ...v, private: x })} />
+      <PersonalSource value={v.private} change={(x) => set({ ...v, private: x })} />
       <SaveError error={save.error} />
       <button className="btn btn-primary ds-fit" disabled={save.busy || !v.people.trim()}>
         {t("meeting.create")}
@@ -112,7 +103,7 @@ function FileForm({ d, close }: FormProps) {
   return (
     <div className="ds-stack">
       <KindPick value={kind} change={setKind} />
-      <OnlyMe value={hidden} change={hide} />
+      <PersonalSource value={hidden} change={hide} />
       <FileUpload
         d={d}
         kind={kind}
@@ -196,7 +187,7 @@ function TextForm({ d, seed, close }: FormProps) {
         </label>
       </div>
       <TopicSelect d={d} value={v.topic} change={(topic) => set({ ...v, topic })} />
-      <OnlyMe value={v.private} change={(x) => set({ ...v, private: x })} />
+      <PersonalSource value={v.private} change={(x) => set({ ...v, private: x })} />
       <SaveError error={save.error} />
       <button className="btn btn-primary ds-fit" disabled={save.busy || !v.title.trim() || !v.body.trim()}>
         {t("save")}

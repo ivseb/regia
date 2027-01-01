@@ -5,7 +5,7 @@ import { ConfirmButton } from "./ConfirmButton";
 import { ownsSource, useN, useSaveEntry } from "./notebook";
 import { SaveError } from "./SaveError";
 
-/** Chi vede una fonte, le versioni precedenti e l'eliminazione: le ultime scelte sono solo di chi l'ha scritta. */
+/** Chi vede una fonte, le versioni precedenti e l'eliminazione: visibilità ed eliminazione spettano all’autore o a chi interviene d’ufficio. */
 export function SourceFooter({ d, source, versions }: { d: Desk; source: Source; versions: SourceText[] }) {
   const t = useN();
   const save = useSaveEntry(d);

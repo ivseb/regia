@@ -287,9 +287,9 @@ func LoadMaterialFile(ctx context.Context, tx pgx.Tx, id, source string) (Materi
 	return MaterialFile{Name: r.FileName, Mime: r.FileMime, SHA256: hex.EncodeToString(r.FileSha256)}, err
 }
 
-// SourceWritable dice se la persona può scrivere sulla fonte: l'autore sempre, gli altri solo sugli incontri comuni.
-func SourceWritable(ctx context.Context, tx pgx.Tx, id, source string) (bool, error) {
-	return discoverysql.New(tx).SourceWritable(ctx, discoverysql.SourceWritableParams{DiscoveryID: id, ID: source})
+// SourceWritable permette al gruppo di modificare gli incontri comuni. Eliminazione e visibilità sono riservate all'autore.
+func SourceWritable(ctx context.Context, tx pgx.Tx, id, source string, authorOnly bool) (bool, error) {
+	return discoverysql.New(tx).SourceWritable(ctx, discoverysql.SourceWritableParams{DiscoveryID: id, ID: source, AuthorOnly: authorOnly})
 }
 
 // DeleteSource elimina una fonte con tutte le sue versioni, i dati che l'accompagnano e ciò che l'assistente ne ha ricavato. false se la versione non
