@@ -125,14 +125,18 @@ function FundCard({
           <button type="button" className="text-accent underline max-md:min-h-11" onClick={() => setEdit(true)}>
             {t("budgetFunds.change")}
           </button>
-          <button
-            type="button"
-            className="text-accent underline max-md:min-h-11"
-            disabled={remove.isPending}
-            onClick={() => remove.mutate()}
-          >
-            {t("budgetFunds.remove")}
-          </button>
+          {fund.kept ? (
+            <span className="text-[13px] text-muted">{fund.kept}</span>
+          ) : (
+            <button
+              type="button"
+              className="text-accent underline max-md:min-h-11"
+              disabled={remove.isPending}
+              onClick={() => remove.mutate()}
+            >
+              {t("budgetFunds.remove")}
+            </button>
+          )}
         </div>
       )}
       {moving && nodes && <MoveMoney fund={fund} nodes={nodes} cur={cur} finance />}

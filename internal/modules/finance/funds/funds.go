@@ -12,12 +12,23 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/notify"
 	"regia/internal/modules/finance"
 	"regia/internal/modules/finance/funds/internal/fundsql"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/i18n"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/sqlval"
 )
+
+func init() {
+	i18n.Register(map[string]i18n.Msg{
+		"finance.fund.kept_promised": {It: "Non si può togliere: {amount} sono promessi a dei progetti.", En: "It cannot be removed: {amount} is promised to projects."},
+		"finance.fund.kept_campaign": {It: "Non si può togliere finché la campagna «{campaign}» è in corso.", En: "It cannot be removed while the campaign “{campaign}” is running."},
+		"finance.fund.kept_money":    {It: "Non si può togliere: ha {amount}. Porta prima il suo budget a zero.", En: "It cannot be removed: it holds {amount}. Bring its budget to zero first."},
+		"finance.fund.kept_used":     {It: "Non si può togliere: dei lavori usano i suoi soldi.", En: "It cannot be removed: some work uses its money."},
+	})
+}
 
 const (
 	maxName = 120
@@ -43,6 +54,8 @@ type Fund struct {
 	GivenCents    int64     `json:"given_cents"`
 	PromisedCents int64     `json:"promised_cents"`
 	Previous      *Leftover `json:"previous"`
+	// Kept: perché adesso il fondo non si può togliere, per chi lo può fare; vuoto = si può.
+	Kept string `json:"kept"`
 }
 
 // Named è una persona o un organo da mostrare per nome.
@@ -105,11 +118,40 @@ func (s *Service) Overview(ctx context.Context, tx pgx.Tx, a engine.Actor, perio
 	if out.Promises, err = promises(ctx, q, periodID); err != nil || !out.CanManage {
 		return out, err
 	}
+	if err := keptWhy(ctx, q, out.Funds); err != nil {
+		return nil, err
+	}
 	bodies, err := q.Bodies(ctx)
 	for _, b := range bodies {
 		out.Bodies = append(out.Bodies, Named(b))
 	}
 	return out, err
+}
+
+// keptWhy scrive accanto a ogni fondo in uso perché non si può togliere.
+func keptWhy(ctx context.Context, q *fundsql.Queries, funds []Fund) error {
+	rows, err := q.FundsHeld(ctx)
+	if err != nil {
+		return err
+	}
+	lang := i18n.Lang(ctx)
+	why := make(map[string]string, len(rows))
+	for _, r := range rows {
+		switch {
+		case r.PromisedCents > 0:
+			why[r.ID] = i18n.T(lang, "finance.fund.kept_promised", i18n.P{"amount": notify.Amount(lang, r.PromisedCents)})
+		case r.Campaign != "":
+			why[r.ID] = i18n.T(lang, "finance.fund.kept_campaign", i18n.P{"campaign": r.Campaign})
+		case r.MoneyCents != 0:
+			why[r.ID] = i18n.T(lang, "finance.fund.kept_money", i18n.P{"amount": notify.Amount(lang, r.MoneyCents)})
+		case r.Used:
+			why[r.ID] = i18n.T(lang, "finance.fund.kept_used")
+		}
+	}
+	for i := range funds {
+		funds[i].Kept = why[funds[i].ID]
+	}
+	return nil
 }
 
 func fundFromRow(r fundsql.FundsRow) Fund {

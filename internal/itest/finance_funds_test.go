@@ -347,8 +347,15 @@ func TestFundPromiseRemovedAndFundArchived(t *testing.T) {
 	if m := e.fin.do("GET", e.project(id)+"/money", nil, http.StatusOK); i64(m["approved_cents"]) != 20_000_000 {
 		t.Fatalf("i soldi tolti non contano più: %v", m)
 	}
-	e.fin.do("POST", path+"/restore", nil, http.StatusNoContent)
+	e.admin.do("POST", path+"/restore", nil, http.StatusNoContent)
+	if got := e.eventi(e.fin, "promise_restored"); len(got) != 1 || i64(got[0]["amount_cents"]) != 15_000_000 || got[0]["year"] != "2099" {
+		t.Fatalf("chi sapeva dei soldi tolti sa che sono tornati: %v", got)
+	}
 
+	kept := func(i int) string { return asObj(asList(e.overview(e.period)["funds"])[i])["kept"].(string) }
+	if got := kept(0); got != "Non si può togliere: 150.000 € sono promessi a dei progetti." {
+		t.Fatalf("il motivo si sa prima: %q", got)
+	}
 	fund := "/api/v1/budget/funds/" + e.fund
 	e.fin.do("DELETE", fund, nil, http.StatusUnprocessableEntity)
 	e.fin.do("PUT", fund, map[string]any{"name": "Fondo innovazione", "owner_id": e.team.member, "body_id": e.body}, http.StatusNoContent)
@@ -359,6 +366,9 @@ func TestFundPromiseRemovedAndFundArchived(t *testing.T) {
 	e.fin.do("POST", "/api/v1/budget/funds", empty, http.StatusUnprocessableEntity)
 	empty["name"] = "Fondo vuoto"
 	other := e.fin.do("POST", "/api/v1/budget/funds", empty, http.StatusCreated)["id"].(string)
+	if got := kept(1); got != "" {
+		t.Fatalf("il fondo vuoto si può togliere: %q", got)
+	}
 	e.fin.do("DELETE", "/api/v1/budget/funds/"+other, nil, http.StatusNoContent)
 	if n := len(asList(e.overview(e.period)["funds"])); n != 1 {
 		t.Fatalf("fondi rimasti: %d", n)

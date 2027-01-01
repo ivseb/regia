@@ -78,3 +78,15 @@ insert into budget_release_periods (fiscal_year_id, starts_on, ends_on) values (
 -- name: ManualTranches :one
 -- L'organizzazione sblocca i soldi dei progetti a mano: anche un anno senza periodi va sbloccato.
 select coalesce((select budget_tranches from project_settings), false)::boolean;
+
+-- Ciò che tiene in uso i fondi: soldi promessi, soldi e lavori nei periodi ancora aperti, una campagna in corso. Gli stessi
+-- controlli di FundInUse e dell'archiviazione di un'area.
+-- name: FundsHeld :many
+select f.id::text as id,
+  coalesce((select sum(p.amount_cents) from open_budget_promises p where p.fund_id = f.id), 0)::bigint as promised_cents,
+  coalesce((select min(c.title) from demand_campaigns c where c.fund_id = f.id and c.status <> 'closed'), '')::text as campaign,
+  coalesce((select sum(v.amount_cents) from budget_allocations a join budget_periods p on p.tenant_id = a.tenant_id and p.id = a.period_id and p.status <> 'closed'
+            join budget_movements v on v.allocation_id = a.id where a.fund_id = f.id and not a.archived), 0)::bigint as money_cents,
+  exists (select 1 from budget_allocations a join budget_periods p on p.tenant_id = a.tenant_id and p.id = a.period_id and p.status <> 'closed'
+          join budgets b on b.allocation_id = a.id and b.status not in ('superseded', 'released') where a.fund_id = f.id and not a.archived)::boolean as used
+from budget_funds f where not f.archived;

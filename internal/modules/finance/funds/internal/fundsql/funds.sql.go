@@ -230,6 +230,53 @@ func (q *Queries) Funds(ctx context.Context, periodID string) ([]FundsRow, error
 	return items, nil
 }
 
+const fundsHeld = `-- name: FundsHeld :many
+select f.id::text as id,
+  coalesce((select sum(p.amount_cents) from open_budget_promises p where p.fund_id = f.id), 0)::bigint as promised_cents,
+  coalesce((select min(c.title) from demand_campaigns c where c.fund_id = f.id and c.status <> 'closed'), '')::text as campaign,
+  coalesce((select sum(v.amount_cents) from budget_allocations a join budget_periods p on p.tenant_id = a.tenant_id and p.id = a.period_id and p.status <> 'closed'
+            join budget_movements v on v.allocation_id = a.id where a.fund_id = f.id and not a.archived), 0)::bigint as money_cents,
+  exists (select 1 from budget_allocations a join budget_periods p on p.tenant_id = a.tenant_id and p.id = a.period_id and p.status <> 'closed'
+          join budgets b on b.allocation_id = a.id and b.status not in ('superseded', 'released') where a.fund_id = f.id and not a.archived)::boolean as used
+from budget_funds f where not f.archived
+`
+
+type FundsHeldRow struct {
+	ID            string
+	PromisedCents int64
+	Campaign      string
+	MoneyCents    int64
+	Used          bool
+}
+
+// Ciò che tiene in uso i fondi: soldi promessi, soldi e lavori nei periodi ancora aperti, una campagna in corso. Gli stessi
+// controlli di FundInUse e dell'archiviazione di un'area.
+func (q *Queries) FundsHeld(ctx context.Context) ([]FundsHeldRow, error) {
+	rows, err := q.db.Query(ctx, fundsHeld)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []FundsHeldRow{}
+	for rows.Next() {
+		var i FundsHeldRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.PromisedCents,
+			&i.Campaign,
+			&i.MoneyCents,
+			&i.Used,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const manualTranches = `-- name: ManualTranches :one
 select coalesce((select budget_tranches from project_settings), false)::boolean
 `

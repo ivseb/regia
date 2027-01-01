@@ -153,7 +153,7 @@ func (s *Service) Remove(ctx context.Context, tx pgx.Tx, a engine.Actor, id, not
 	return s.tell(ctx, tx, a, q, p, notify.PromiseRemovedEvent, p.StartsOn.Format("2006"), note)
 }
 
-// Restore rimette una promessa tolta: torna da confermare.
+// Restore rimette una promessa tolta: torna da confermare, e chi aveva saputo che i soldi non c'erano più lo sa.
 func (s *Service) Restore(ctx context.Context, tx pgx.Tx, a engine.Actor, id string) error {
 	q := fundsql.New(tx)
 	p, err := openPromise(ctx, q, a, id, "removed")
@@ -163,7 +163,10 @@ func (s *Service) Restore(ctx context.Context, tx pgx.Tx, a engine.Actor, id str
 	if err := q.RestorePromise(ctx, p.ID); err != nil {
 		return err
 	}
-	return logged(ctx, tx, a, "budget.promise.restore", "budget", p.BudgetID, promiseAudit{ElementID: p.ElementID, AmountCents: p.AmountCents})
+	if err := logged(ctx, tx, a, "budget.promise.restore", "budget", p.BudgetID, promiseAudit{ElementID: p.ElementID, AmountCents: p.AmountCents}); err != nil {
+		return err
+	}
+	return s.tell(ctx, tx, a, q, p, notify.PromiseRestoredEvent, p.StartsOn.Format("2006"), "")
 }
 
 // promiseNotice è l'avviso a chi segue il lavoro.

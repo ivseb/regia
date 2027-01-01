@@ -20,6 +20,8 @@ export type Fund = {
   promised_cents: number;
   /** Quanto gli resta nel periodo prima, se è ancora aperto: passa a questo oppure torna a Finanza. */
   previous: { node_id: string; period: string; left_cents: number; carry: boolean } | null;
+  /** Perché adesso non si può togliere; vuoto = si può. */
+  kept: string;
 };
 export type FundInput = { name: string; owner_id: string; body_id: string; propose_over_cents: number | null };
 
