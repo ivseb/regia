@@ -11,6 +11,7 @@ import {
   type Problem,
   type ProcessInfo,
   type ProcessMeta,
+  type TransitionRule,
 } from "../../api";
 import { ErrorNote, SectionTitle } from "../../components/ui";
 import { ConditionBuilder } from "./ConditionBuilder";
@@ -20,6 +21,7 @@ import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router"
 import { shouldSkipSave } from "../../configHub/restore";
 import { ActionEditor, Field } from "./ActionEditor";
 import { AddStep } from "./AddStep";
+import { PublishNow } from "../processes/PublishNow";
 import { Diagram, type Selection } from "./Diagram";
 import {
   ANY,
@@ -148,6 +150,8 @@ export default function ProcessEditor({ proc }: { proc: ProcessInfo }) {
   const [autosave, setAutosave] = useState(true);
   const [saved, setSaved] = useState<Date | null>(null);
   const [published, setPublished] = useState<number | null>(null);
+  // Ogni modifica del percorso chiude la domanda «Pubblicare?», che parlerebbe della bozza di prima.
+  const [edits, setEdits] = useState(0);
   const renames = useRef(new Map<string, string>()); // vecchio nome → nuovo, per le differenze
   const last = useRef<{ key: string; at: number }>({ key: "", at: 0 });
   const defRef = useRef(def);
@@ -168,6 +172,7 @@ export default function ProcessEditor({ proc }: { proc: ProcessInfo }) {
     last.current = { key: coalesce ?? "", at: now };
     setFuture([]);
     setDef(n);
+    setEdits((e) => e + 1);
     setDirty(true);
     setPublished(null);
   };
@@ -177,6 +182,7 @@ export default function ProcessEditor({ proc }: { proc: ProcessInfo }) {
     setFuture((f) => [def, ...f]);
     setHistory((h) => h.slice(0, -1));
     setDef(prev);
+    setEdits((e) => e + 1);
     setDirty(true);
     last.current = { key: "", at: 0 };
   };
@@ -186,6 +192,7 @@ export default function ProcessEditor({ proc }: { proc: ProcessInfo }) {
     setHistory((h) => [...h, def]);
     setFuture(rest);
     setDef(n);
+    setEdits((e) => e + 1);
     setDirty(true);
   };
 
@@ -255,9 +262,9 @@ export default function ProcessEditor({ proc }: { proc: ProcessInfo }) {
   }, [dirty]);
 
   const publish = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (transition: TransitionRule) => {
       if (dirtyRef.current || !draftV) await save.mutateAsync();
-      return api.publish(proc.key, notesRef.current);
+      return api.publishWith(proc.key, { notes: notesRef.current, transition });
     },
     onSuccess: (r) => {
       // Quattro occhi: con passi di approvazione la pubblicazione di chi non amministra è una proposta (202).
@@ -777,13 +784,16 @@ export default function ProcessEditor({ proc }: { proc: ProcessInfo }) {
           </label>
           <WaitingProposals kinds={["process_publish"]} objKey={proc.key} />
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              className="btn btn-primary"
+            <PublishNow
+              key={edits}
+              processKey={proc.key}
+              version={nextNumber}
               disabled={publish.isPending || save.isPending || checking || errors > 0 || (!draftV && !dirty)}
-              onClick={() => publish.mutate()}
-            >
-              {t("settings.processEditor.publishVersion", { version: nextNumber })}
-            </button>
+              saveFirst={async () => {
+                if (dirtyRef.current || !draftV) await save.mutateAsync();
+              }}
+              onPublish={(rule) => publish.mutate(rule)}
+            />
             {draftV &&
               (confirmDiscard ? (
                 <>

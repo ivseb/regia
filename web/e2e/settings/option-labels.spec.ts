@@ -53,6 +53,7 @@ test("etichette: opzione di un campo e fase di un processo tradotte in inglese",
   await expect(publish).toBeEnabled();
   const version = Number((await publish.innerText()).replace(/\D/g, ""));
   await publish.click();
+  await page.getByTestId("pubblica-si").click();
   await expect(page.getByRole("status").filter({ hasText: `Pubblicata la v${version}` })).toBeVisible();
 
   // Il nome resta quello italiano, l'etichetta inglese è disponibile per le liste.

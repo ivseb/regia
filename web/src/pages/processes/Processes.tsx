@@ -8,6 +8,7 @@ import {
   processEditorApi,
   type Definition,
   type ProcessInfo,
+  type TransitionRule,
   type Problem,
   type VersionInfo,
 } from "../../api";
@@ -42,6 +43,9 @@ import { ProcessGuides } from "./ProcessGuides";
 import { LatestChanges } from "../../configHub/LatestChanges";
 import { WhoApproves } from "../whoApproves/WhoApproves";
 import { RestoreVersion } from "./RestoreVersion";
+import { ConfirmStep } from "../../components/ConfirmStep";
+import { PublishNow } from "./PublishNow";
+import { archiveEffects } from "./processEffects";
 import { RestoreOutcome, avoidEditorSave, type Esito } from "../../configHub/restore";
 import { BlockTypes } from "../../components/Blocks";
 import { grantorsText, useGrantors } from "../../lib/chiConcede";
@@ -1028,14 +1032,29 @@ function Settings({ proc }: { proc: ProcessInfo }) {
             impact={t("configHub.processes.impact", { type: proc.type_name })}
           />
         </div>
-        <button
-          type="button"
-          className="btn"
-          disabled={save.isPending}
-          onClick={() => save.mutate({ archived: !proc.archived })}
-        >
-          {proc.archived ? t("settings.common.reactivate") : t("settings.common.archive")}
-        </button>
+        {proc.archived ? (
+          <button
+            type="button"
+            className="btn"
+            disabled={save.isPending}
+            onClick={() => save.mutate({ archived: false })}
+          >
+            {t("settings.common.reactivate")}
+          </button>
+        ) : (
+          // Senza l'elenco dei processi non si sa chi prenderà gli elementi nuovi: si aspetta di saperlo.
+          <ConfirmStep
+            label={t("settings.common.archive")}
+            question={t("settings.processEffects.archive.question", { name: proc.name })}
+            confirmLabel={t("settings.common.archive")}
+            effects={archiveEffects(proc, all.data?.items ?? [])}
+            disabled={save.isPending || !all.data}
+            primary={false}
+            onConfirm={() => save.mutate({ archived: true })}
+            testId="processo-archivia"
+          />
+        )}
+        <ErrorNote error={all.error} />
       </form>
     </section>
   );
@@ -1403,6 +1422,8 @@ function DraftEditor({ proc }: { proc: ProcessInfo }) {
   const draftV = proc.versions.find((v) => v.status === "draft");
   const base = proc.draft ?? proc.current;
   const [text, setText] = useState(() => JSON.stringify(base, null, 2));
+  // Si pubblica la bozza salvata, non il testo a schermo.
+  const unsaved = text !== JSON.stringify(base, null, 2);
   const [notes, setNotes] = useState(draftV?.notes ?? "");
   const [parseError, setParseError] = useState<string | null>(null);
   useEffect(() => {
@@ -1428,7 +1449,14 @@ function DraftEditor({ proc }: { proc: ProcessInfo }) {
     },
     onSuccess: done,
   });
-  const publish = useMutation({ mutationFn: () => api.publish(proc.key, notes), onSuccess: (r) => done(r.process) });
+  const publish = useMutation({
+    mutationFn: (transition: TransitionRule) => api.publishWith(proc.key, { notes, transition }),
+    onSuccess: (r) => {
+      // Con passi di approvazione la pubblicazione di chi non amministra è una proposta: il processo non cambia ancora.
+      if (r.process) done(r.process);
+      else qc.invalidateQueries({ queryKey: ["config-proposals"] });
+    },
+  });
   const discard = useMutation({
     mutationFn: () => api.discardDraft(proc.key),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["process", proc.key] }),
@@ -1481,19 +1509,22 @@ function DraftEditor({ proc }: { proc: ProcessInfo }) {
         </button>
         {draftV && (
           <>
-            <button
-              className="btn btn-primary"
-              disabled={publish.isPending || save.isPending}
-              onClick={() => publish.mutate()}
-            >
-              {t("settings.processEditor.publishVersion", { version: draftV.number })}
-            </button>
+            <PublishNow
+              key={text}
+              processKey={proc.key}
+              version={draftV.number}
+              disabled={publish.isPending || save.isPending || unsaved}
+              onPublish={(rule) => publish.mutate(rule)}
+            />
             <button className="btn btn-danger" disabled={discard.isPending} onClick={() => discard.mutate()}>
               {t("settings.common.discardDraft")}
             </button>
           </>
         )}
       </div>
+      {draftV && unsaved && (
+        <p className="m-0 text-[12.5px] text-muted">{t("settings.processEffects.publish.unsaved")}</p>
+      )}
       {draftV && <Problems problems={problems} />}
       <ErrorNote error={save.error instanceof SyntaxError ? null : save.error} />
       <ErrorNote error={publish.error} />

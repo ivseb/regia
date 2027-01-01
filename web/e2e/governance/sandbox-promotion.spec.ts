@@ -69,6 +69,7 @@ test("crea la prova, entra, cambia un processo e promuovi: il principale ha la f
   const publish = page.getByRole("button", { name: /^Pubblica v\d+$/ });
   await expect(publish).toBeEnabled();
   await publish.click();
+  await page.getByTestId("pubblica-si").click();
   await expect(page.getByRole("status").filter({ hasText: /Pubblicata la v\d+/ })).toBeVisible();
   await call(page.request, "PUT", "/api/v1/types/business_request/locks/estimate_max", { until });
 

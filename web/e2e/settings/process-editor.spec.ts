@@ -30,6 +30,7 @@ test("editor dei processi: aggiungi una fase e pubblica", async ({ page }) => {
   await expect(publish).toBeEnabled();
   const version = Number((await publish.innerText()).replace(/\D/g, ""));
   await publish.click();
+  await page.getByTestId("pubblica-si").click();
   await expect(page.getByRole("status").filter({ hasText: `Pubblicata la v${version}` })).toBeVisible();
 
   // La versione pubblicata contiene la fase nuova.
