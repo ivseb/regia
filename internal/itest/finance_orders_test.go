@@ -265,3 +265,36 @@ func TestYearMoneyByWork(t *testing.T) {
 	}
 	e.team.do("GET", "/api/v1/finance/works", nil, http.StatusForbidden)
 }
+
+// La chiusura dell'ordine cambia il residuo come una modifica di importo, anche quando si riapre.
+func TestOrderStateFrozenInClosedPeriod(t *testing.T) {
+	e := newOrderEnv(t, "ordf")
+	closed := e.cost(map[string]any{"source": "purchase_order", "source_ref": "PO-8", "amount_cents": 10_000_000}, http.StatusCreated)["id"].(string)
+	set := func(order string, closeOrder bool, want int) map[string]any {
+		t.Helper()
+		return e.fin.do("PUT", "/api/v1/finance/costs/"+order+"/closed", map[string]any{"closed": closeOrder}, want)
+	}
+	set(closed, true, http.StatusOK)
+	p := e.periods(e.fy)[0]["id"].(string)
+	e.fin.do("POST", "/api/v1/budget/periods/"+p+"/close", map[string]any{}, http.StatusOK)
+	e.totals("periodo chiuso", 0, 20_000_000)
+	for id, closeOrder := range map[string]bool{e.order: true, closed: false} {
+		if got := set(id, closeOrder, http.StatusUnprocessableEntity); got["code"] != "validation.finance.cost_period_closed" {
+			t.Fatalf("il periodo chiuso deve bloccare la modifica: %v", got)
+		}
+		e.totals("residuo invariato", 0, 20_000_000)
+	}
+}
+
+// Anche se la nota di credito azzera il fatturato, i due documenti appartengono ancora allo stesso lavoro.
+func TestOrderWithOffsettingInvoicesCannotMove(t *testing.T) {
+	e := newOrderEnv(t, "ordo")
+	e.cost(map[string]any{"order_id": e.order, "source_ref": "F1", "amount_cents": 1_000_000}, http.StatusCreated)
+	e.cost(map[string]any{"order_id": e.order, "source_ref": "N1", "amount_cents": -1_000_000}, http.StatusCreated)
+	other, _ := e.request("Secondo lavoro")
+	body := map[string]any{"element": other, "cost_category_id": e.categories()["CONS"], "entry_date": "2026-03-10", "amount_cents": 20_000_000}
+	if r := e.fin.do("PUT", "/api/v1/finance/costs/"+e.order, body, http.StatusUnprocessableEntity); r["code"] != "validation.finance.order_has_invoices" {
+		t.Fatalf("l'ordine ha ancora due documenti: %v", r)
+	}
+	e.totals("ordine ancora sul primo lavoro", 0, 20_000_000)
+}

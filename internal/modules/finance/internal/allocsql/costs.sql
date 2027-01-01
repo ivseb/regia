@@ -51,8 +51,12 @@ select id, element_id, cost_category_id, org_unit_id, supplier, capitalizable, a
 from cost_entries where id::text = $1 and kind = 'committed' for update;
 
 -- name: CostForUpdate :one
-select id, element_id, source, kind, entry_date, amount_base_cents, invoiced_base_cents, order_id, (work_log_id is not null)::boolean as from_hours
+select id, element_id, source, kind, entry_date, order_id, (work_log_id is not null)::boolean as from_hours
 from cost_entries where id::text = $1 for update;
+
+-- Dopo il blocco sull'ordine, una nuova lettura comprende anche le fatture confermate mentre si aspettava il blocco.
+-- name: OrderHasInvoices :one
+select exists (select 1 from cost_entries where order_id = sqlc.arg(order_id)::uuid)::boolean;
 
 -- name: UpdateCostEntry :exec
 update cost_entries set element_id = sqlc.arg(element_id), cost_category_id = sqlc.arg(cost_category_id), org_unit_id = sqlc.narg(org_unit_id),

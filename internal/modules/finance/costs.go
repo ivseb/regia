@@ -313,6 +313,26 @@ func (s *Service) CreateCost(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	return s.costWritten(ctx, tx, actor, "cost.create", id, in, v)
 }
 
+// editableCost blocca la voce prima di controllarne la data. Anche chiudere o riaprire un ordine modifica i conti del periodo.
+func editableCost(ctx context.Context, tx pgx.Tx, id string, orderOnly bool) (allocsql.CostForUpdateRow, error) {
+	old, err := allocsql.New(tx).CostForUpdate(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && orderOnly && old.Kind != "committed") {
+		return old, engine.ErrNotFound
+	}
+	if err != nil {
+		return old, err
+	}
+	if old.FromHours {
+		return old, engine.InvalidCode("validation.finance.cost_from_hours", "id", "il costo viene dalle ore: si cambia dalle ore")
+	}
+	if closed, err := closedPeriodOn(ctx, tx, old.EntryDate); err != nil {
+		return old, err
+	} else if closed != "" {
+		return old, periodClosedErr(closed)
+	}
+	return old, nil
+}
+
 // UpdateCost corregge una voce registrata a mano o importata: tutti i suoi valori, tranne se è una fattura o un ordine.
 // Un ordine con delle fatture non cambia lavoro, e una voce di un periodo chiuso non si tocca.
 func (s *Service) UpdateCost(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in CostInput) (*CostEntry, error) {
@@ -320,20 +340,9 @@ func (s *Service) UpdateCost(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	q := allocsql.New(tx)
-	old, err := q.CostForUpdate(ctx, id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, engine.ErrNotFound
-	}
+	old, err := editableCost(ctx, tx, id, false)
 	if err != nil {
 		return nil, err
-	}
-	if old.FromHours {
-		return nil, engine.InvalidCode("validation.finance.cost_from_hours", "id", "il costo viene dalle ore: si cambia dalle ore")
-	}
-	if closed, err := closedPeriodOn(ctx, tx, old.EntryDate); err != nil {
-		return nil, err
-	} else if closed != "" {
-		return nil, periodClosedErr(closed)
 	}
 	in.Source, in.Kind = "", old.Kind
 	v, err := s.prepareCost(ctx, tx, actor, &in, old.OrderID)
@@ -341,8 +350,15 @@ func (s *Service) UpdateCost(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	in.Source = old.Source
-	if old.InvoicedBaseCents != 0 && v.elementID != old.ElementID {
-		return nil, engine.InvalidCode("validation.finance.order_has_invoices", "element", "l'ordine ha già delle fatture: il lavoro non si cambia")
+	if old.Kind == "committed" && v.elementID != old.ElementID {
+		// Una nota di credito può azzerare la somma senza togliere il legame con il lavoro.
+		linked, err := q.OrderHasInvoices(ctx, old.ID)
+		if err != nil {
+			return nil, err
+		}
+		if linked {
+			return nil, engine.InvalidCode("validation.finance.order_has_invoices", "element", "l'ordine ha già delle fatture: il lavoro non si cambia")
+		}
 	}
 	if err := q.UpdateCostEntry(ctx, allocsql.UpdateCostEntryParams{ID: old.ID, ElementID: v.elementID, CostCategoryID: in.CategoryID,
 		OrgUnitID: presentOrNil(in.OrgUnitID), SourceRef: presentOrNil(in.SourceRef), EntryDate: v.date, AmountCents: in.AmountCents,
@@ -356,6 +372,9 @@ func (s *Service) UpdateCost(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 // SetOrderClosed chiude un ordine (il fornitore non fatturerà altro: ciò che resta torna libero) o lo riapre.
 func (s *Service) SetOrderClosed(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, closed bool) (*CostEntry, error) {
 	if err := requireReadWrite(actor); err != nil {
+		return nil, err
+	}
+	if _, err := editableCost(ctx, tx, id, true); err != nil {
 		return nil, err
 	}
 	n, err := allocsql.New(tx).SetOrderClosed(ctx, allocsql.SetOrderClosedParams{ID: id, Closed: closed})

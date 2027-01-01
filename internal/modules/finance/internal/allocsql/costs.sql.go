@@ -71,20 +71,18 @@ func (q *Queries) ClosedPeriodOn(ctx context.Context, startDate time.Time) (stri
 }
 
 const costForUpdate = `-- name: CostForUpdate :one
-select id, element_id, source, kind, entry_date, amount_base_cents, invoiced_base_cents, order_id, (work_log_id is not null)::boolean as from_hours
+select id, element_id, source, kind, entry_date, order_id, (work_log_id is not null)::boolean as from_hours
 from cost_entries where id::text = $1 for update
 `
 
 type CostForUpdateRow struct {
-	ID                string
-	ElementID         string
-	Source            string
-	Kind              string
-	EntryDate         time.Time
-	AmountBaseCents   int64
-	InvoicedBaseCents int64
-	OrderID           *string
-	FromHours         bool
+	ID        string
+	ElementID string
+	Source    string
+	Kind      string
+	EntryDate time.Time
+	OrderID   *string
+	FromHours bool
 }
 
 func (q *Queries) CostForUpdate(ctx context.Context, id string) (CostForUpdateRow, error) {
@@ -96,8 +94,6 @@ func (q *Queries) CostForUpdate(ctx context.Context, id string) (CostForUpdateRo
 		&i.Source,
 		&i.Kind,
 		&i.EntryDate,
-		&i.AmountBaseCents,
-		&i.InvoicedBaseCents,
 		&i.OrderID,
 		&i.FromHours,
 	)
@@ -363,6 +359,18 @@ func (q *Queries) OrderForInvoice(ctx context.Context, id string) (OrderForInvoi
 		&i.OrderClosed,
 	)
 	return i, err
+}
+
+const orderHasInvoices = `-- name: OrderHasInvoices :one
+select exists (select 1 from cost_entries where order_id = $1::uuid)::boolean
+`
+
+// Dopo il blocco sull'ordine, una nuova lettura comprende anche le fatture confermate mentre si aspettava il blocco.
+func (q *Queries) OrderHasInvoices(ctx context.Context, orderID string) (bool, error) {
+	row := q.db.QueryRow(ctx, orderHasInvoices, orderID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const setOrderClosed = `-- name: SetOrderClosed :execrows
