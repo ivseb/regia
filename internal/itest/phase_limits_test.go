@@ -69,3 +69,48 @@ func TestPhaseLimit(t *testing.T) {
 		t.Fatalf("la seconda permanenza ha il suo avviso: %d", n)
 	}
 }
+
+// Tempi e persone delle valutazioni cambiano insieme al percorso: entrano in vigore con la versione, non quando si
+// salva la bozza, e solo per mano di chi può cambiare quel tipo.
+func TestReviewSettingsFollowTheVersion(t *testing.T) {
+	e := newLinksEnv(t)
+	admin := e.admin
+	admin.do("PUT", "/api/v1/review-config/templates/q_short/draft", map[string]any{"definition": map[string]any{"name": "Breve",
+		"sections": []any{map[string]any{"key": "g", "title": "Generale", "questions": []any{
+			map[string]any{"key": "why", "label": "Perché?", "type": "text", "required": true}}}}}}, http.StatusOK)
+	admin.do("POST", "/api/v1/review-config/templates/q_short/publish", map[string]any{}, http.StatusOK)
+	unit := admin.do("POST", "/api/v1/org-units", map[string]any{"name": "Chi valuta", "kind": "department"}, http.StatusCreated)
+	admin.do("POST", "/api/v1/review-config/types", map[string]any{"key": "short", "name": "Breve", "unit_id": unit["id"],
+		"scope": "project", "template_key": "q_short"}, http.StatusCreated)
+	typ := func() map[string]any {
+		t.Helper()
+		return admin.do("GET", "/api/v1/review-config", nil, http.StatusOK)["types"].([]any)[0].(map[string]any)
+	}
+	was := typ()
+	key := was["key"].(string)
+	set := []any{map[string]any{"key": key, "compile_days": 7, "sla_days": 9, "watch_days": 3, "watch_roles": []string{"project_manager"}}}
+	def := admin.do("GET", "/api/v1/processes/project_standard", nil, http.StatusOK)["current"].(map[string]any)
+	def["phases"].([]any)[0].(map[string]any)["max_days"] = 12
+	admin.do("PUT", "/api/v1/processes/project_standard/draft",
+		map[string]any{"definition": def, "notes": "", "changes": map[string]any{"reviews": set}}, http.StatusOK)
+	if now := typ(); now["sla_days"] != was["sla_days"] {
+		t.Fatalf("la bozza non cambia niente: %v", now["sla_days"])
+	}
+	admin.do("POST", "/api/v1/processes/project_standard/publish", map[string]any{"notes": ""}, http.StatusOK)
+	if now := typ(); now["compile_days"] != float64(7) || now["sla_days"] != float64(9) || now["watch_days"] != float64(3) {
+		t.Fatalf("tempi dopo la pubblicazione: %v %v %v", now["compile_days"], now["sla_days"], now["watch_days"])
+	}
+
+	// Anche senza toccare il percorso; valori sbagliati e tipi inesistenti si rifiutano.
+	change := func(r map[string]any, want int) {
+		t.Helper()
+		admin.do("POST", "/api/v1/processes/project_standard/changes", map[string]any{"reviews": []any{r}}, want)
+	}
+	change(map[string]any{"key": key, "sla_days": 4}, http.StatusNoContent)
+	if now := typ(); now["sla_days"] != float64(4) || now["compile_days"] != float64(7) {
+		t.Fatalf("cambia solo ciò che si chiede: %v %v", now["sla_days"], now["compile_days"])
+	}
+	change(map[string]any{"key": key, "sla_days": 0}, http.StatusUnprocessableEntity)
+	change(map[string]any{"key": "inventata", "sla_days": 4}, http.StatusNotFound)
+	e.users["pm"].do("POST", "/api/v1/processes/project_standard/changes", map[string]any{"reviews": set}, http.StatusForbidden)
+}

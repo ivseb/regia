@@ -28,6 +28,8 @@ type (
 	Element                 = core.Element
 	ElementLink             = core.ElementLink
 	LinkSetting             = core.LinkSetting
+	ReviewSetting           = core.ReviewSetting
+	ReviewSettingsFuncs     = core.ReviewSettingsFuncs
 	LinkState               = core.LinkState
 	FactInfo                = core.FactInfo
 	Facts                   = core.Facts
