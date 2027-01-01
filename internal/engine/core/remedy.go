@@ -16,7 +16,7 @@ import (
 //     colonna di destra, senza cambiare scheda;
 //   - estimate: «Compila i dati» nei dati della domanda;
 //   - roles: Persone e ruoli (Target = chiave del ruolo da assegnare);
-//   - tab: una scheda della richiesta (Target = analisi, valutazioni, requisiti, dettagli…);
+//   - tab: una scheda della richiesta (Target = analysis, assessments, requirements, details…; il nome da leggere è «remedy.tabName.» nel catalogo);
 //   - budget: il budget della richiesta nella finanza (chi non la apre lo chiede a chi lo prepara);
 //   - link: un indirizzo interno dell'applicazione (Target, che inizia con «/»);
 //   - impacts: le stime attese dai team sugli impatti (chi deve stimare, con «Sollecita»): l'analisi
