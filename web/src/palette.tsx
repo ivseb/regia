@@ -506,7 +506,7 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
       [
         t("palette.page.requestsTable", { type: tn.plural("business_request", "Richieste").toLowerCase() }),
         "/requests",
-        { vista: "tabella" },
+        { view: "table" },
       ],
       [t("palette.page.dashboard"), "/dashboard"],
       [t("palette.page.roadmap"), "/roadmap"],

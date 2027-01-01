@@ -1837,7 +1837,7 @@ function Rules({
   const t = useT();
   const refs = useRuleRefs();
   const rules = def.rules ?? [];
-  const names = metaNames(meta);
+  const names = { ...metaNames(meta), reviewTypes: refs.reviewTypes };
   const add = () => {
     const key = keyFrom(
       t("settings.processEditor.newRule"),

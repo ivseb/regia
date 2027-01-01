@@ -277,12 +277,12 @@ function Editor({
   const tabs: Tab[] = canEdit
     ? ["structure", "punteggio", "rules", ...(wide ? [] : (["anteprima"] as Tab[])), "versions", "json"]
     : ["anteprima", "versions"];
-  const current = !wide && tab === "anteprima" ? "anteprima" : tab === "anteprima" && wide ? "struttura" : tab;
+  const current = !wide && tab === "anteprima" ? "anteprima" : tab === "anteprima" && wide ? "structure" : tab;
   const showPreview = canEdit ? wide : false;
 
   const panel = (
     <>
-      {current === "struttura" && (
+      {current === "structure" && (
         <div className="flex flex-col gap-6">
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <Field label={t("settings.qEditor.modelName")}>
@@ -461,7 +461,7 @@ function Editor({
 
       {canEdit &&
         findings.length > 0 &&
-        (current === "struttura" || current === "punteggio" || current === "rules") && (
+        (current === "structure" || current === "punteggio" || current === "rules") && (
           <FindingList findings={findings} go={go} />
         )}
 
