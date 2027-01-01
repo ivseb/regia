@@ -524,8 +524,11 @@ sql:
               type: "float64"
               pointer: false
 YAML
+    local start=$SECONDS generated
     sqlc generate -f "$config"
+    generated=$SECONDS
     sqlc vet -f "$config"
+    printf '%s generate=%ss vet=%ss\n' "$name" "$((generated-start))" "$((SECONDS-generated))"
     if "$check"; then
         for file in "$tmp/$name/"*.go; do
             diff -u "$dir/${file##*/}" "$file"
@@ -541,23 +544,20 @@ YAML
     done
 }
 
-# Esegue i pacchetti in parallelo (predefinito: 4 worker) per non analizzare le migrazioni in fila.
+# La coda assegna il prossimo pacchetto al primo processo libero. A parità di storico
+# si dà precedenza ai pacchetti con più SQL per non lasciare i più pesanti alla fine.
 jobs=${SQLC_JOBS:-4}
-pids=()
-failed=0
-for name do
-    run_one "$name" &
-    pids+=("$!")
-    if [ "${#pids[@]}" -ge "$jobs" ]; then
-        if ! wait "${pids[0]}"; then
-            failed=1
-        fi
-        pids=("${pids[@]:1}")
-    fi
-done
-for pid in "${pids[@]}"; do
-    if ! wait "$pid"; then
-        failed=1
-    fi
-done
-exit "$failed"
+[[ "$jobs" =~ ^[1-9][0-9]*$ ]] || exit 2
+export tmp check
+worker=$(declare -f run_one)
+python3 - "$@" <<'PYTHON' > "$tmp/order"
+from collections import Counter
+from pathlib import Path
+import sys
+weights = Counter()
+for path in Path("internal").rglob("*.sql"):
+    weights[path.parent.name] += path.stat().st_size
+for name in sorted(sys.argv[1:], key=lambda key: -weights[key]):
+    print(name)
+PYTHON
+xargs -n 1 -P "$jobs" bash -euo pipefail -c "$worker"$'\n''run_one "$1"' _ < "$tmp/order"

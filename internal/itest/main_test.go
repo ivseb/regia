@@ -4,6 +4,7 @@ package itest
 
 import (
 	"context"
+	"flag"
 	"fmt"
 	"log/slog"
 	"os"
@@ -25,6 +26,12 @@ var (
 )
 
 func TestMain(m *testing.M) {
+	// L'elenco delle prove serve al partizionamento prima di installare Postgres.
+	flag.Parse()
+	if flag.Lookup("test.list").Value.String() != "" {
+		os.Exit(m.Run())
+	}
+
 	// I test calcolano «oggi», «domani» e le scadenze con l'ora della macchina, mentre Regia usa il
 	// fuso dell'organizzazione (predefinito Europe/Rome). Con la macchina in UTC (la CI), tra la
 	// mezzanotte di Roma e quella UTC i due giorni non coincidono e i test sulle date falliscono:

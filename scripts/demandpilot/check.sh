@@ -27,10 +27,14 @@ export REGIA_APP_DATABASE_URL="postgresql://mytrack_app@/pilot?host=$dir&port=$P
 REGIA_ADMIN_PASSWORD="$(openssl rand -hex 21)Aa!"
 export REGIA_ADMIN_PASSWORD
 # Le prove verificano parità, isolamento e riservatezza sulle richieste: 500 richieste sintetiche bastano.
+start=$(date +%s)
 "$binary" bench seed --data "$dir/data" --dev --tenant bench --only-requests --members 0 --elements 500 --batch 500 >"$dir/seed.log" 2>&1 || {
     echo 'bench seed' >&2
     exit 1
 }
 unset REGIA_ADMIN_PASSWORD DATABASE_URL REGIA_APP_DATABASE_URL
+echo "Dati sintetici: $(($(date +%s) - start)) s"
+start=$(date +%s)
 ../generate-queries.sh --check
+echo "Generazione e verifica: $(($(date +%s) - start)) s"
 go test -mod=readonly -count=1 -v .

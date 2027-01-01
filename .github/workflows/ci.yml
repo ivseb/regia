@@ -61,6 +61,36 @@ jobs:
       - name: Dipendenze
         working-directory: web
         run: pnpm install --frozen-lockfile
+      - name: Build
+        working-directory: web
+        run: pnpm build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: webui
+          path: internal/webui/dist/app
+          retention-days: 1
+          if-no-files-found: error
+
+  web-check:
+    name: Verifiche frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Dipendenze
+        working-directory: web
+        run: pnpm install --frozen-lockfile
       - name: Contrasti dei temi (WCAG)
         run: node scripts/check-contrast.mjs
       - name: Commenti senza storia interna
@@ -77,19 +107,9 @@ jobs:
       - name: Test
         working-directory: web
         run: pnpm test
-      - name: Build
-        working-directory: web
-        run: pnpm build
       - name: Licenze npm (solo permissive)
         working-directory: web
         run: node ../scripts/check-npm-licenses.mjs
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: webui
-          path: internal/webui/dist/app
-          retention-days: 1
-          if-no-files-found: error
 
   lint:
     name: Formattazione e linter
@@ -136,12 +156,30 @@ jobs:
         run: make fmt-check
       - name: Prove delle misure di struttura
         run: go test ./scripts/structure
+      - name: Linter
+        run: make lint GOLANGCI=$HOME/go/bin/golangci-lint LINT_BASE=$LINT_BASE
+
+  contracts:
+    name: Contratti e controlli della pipeline
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Prove degli script di integrazione e rilascio
+        run: |
+          python3 -B -m unittest discover -s scripts/ci
+          node --test scripts/ci/*.test.mjs
       - name: Prove del generatore OpenAPI
         run: go test ./scripts/openapi
       - name: Descrizione OpenAPI aggiornata
         run: make openapi-check
-      - name: Linter
-        run: make lint GOLANGCI=$HOME/go/bin/golangci-lint LINT_BASE=$LINT_BASE
 
   postgres-external:
     name: PostgreSQL esterno ${{ matrix.major }}
@@ -364,8 +402,57 @@ jobs:
       - name: Pacchetto firmato e ritorno al binario precedente
         run: scripts/test-install-signed.sh
 
-  # Le prove d'integrazione non usano il frontend compilato: partono subito in parallelo al resto.
+  integration-build:
+    name: Compilazione e distribuzione delle prove
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: ${{ vars.REGIA_ITEST_CACHE != 'split' }}
+          cache-dependency-path: go.sum
+      - uses: actions/cache@v4
+        if: vars.REGIA_ITEST_CACHE == 'split'
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: itest-${{ runner.os }}-${{ runner.arch }}-${{ github.event_name == 'schedule' && 'race' || 'standard' }}-${{ hashFiles('go.mod', 'go.sum') }}
+      - name: Compila una sola volta con le opzioni del giro
+        run: |
+          mkdir -p bin
+          time go test -c -tags devtools ${{ github.event_name == 'schedule' && '-race' || '' }} -o bin/integration.test ./internal/itest
+      - name: Tempi dell'ultima esecuzione riuscita su main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name == 'schedule' && 'schedule' || 'push' }}
+        run: |
+          if run=$(gh run list -w ci.yml -b main -e "$EVENT" -s success -L 1 --json databaseId --jq '.[0].databaseId') &&
+             [ -n "$run" ] && gh run download "$run" --pattern 'integration-times-*' --dir bin/previous; then
+            mkdir -p bin/history
+            cp bin/previous/*/integration-*.json bin/history/
+          else
+            echo "Storico assente. Distribuzione uniforme."
+          fi
+      - name: Elenco senza database e assegnazione dei gruppi
+        run: python3 scripts/ci/integration.py prepare 6
+      - uses: actions/upload-artifact@v4
+        with:
+          name: integration-bundle
+          overwrite: true
+          retention-days: 1
+          if-no-files-found: error
+          path: |
+            bin/integration.test
+            bin/group-*.json
+
   itest:
+    needs: integration-build
     name: Integrazione (${{ matrix.shard }}/6)
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -380,7 +467,12 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-          cache-dependency-path: go.sum
+          cache: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: integration-bundle
+          path: bin
+      - run: chmod +x bin/integration.test
 
       - name: Postgres 18 per i test di integrazione
         run: |
@@ -391,7 +483,15 @@ jobs:
           echo "REGIA_PG_BIN=/usr/lib/postgresql/18/bin" >> "$GITHUB_ENV"
 
       - name: Prove d'integrazione (con il race detector solo di notte)
-        run: scripts/itest-shard.sh ${{ matrix.shard }} 6 ${{ github.event_name == 'schedule' && '-race' || '' }}
+        run: python3 scripts/ci/integration.py run ${{ matrix.shard }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: integration-times-${{ matrix.shard }}
+          path: bin/integration-${{ matrix.shard }}.json
+          retention-days: 7
+          overwrite: true
+          if-no-files-found: error
 
   docker:
     name: Immagine Docker
