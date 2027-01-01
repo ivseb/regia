@@ -11,6 +11,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
+	"regia/internal/engine/visibility"
 	"regia/internal/modules/finance"
 	"regia/internal/modules/finance/asks/internal/asksql"
 	"regia/internal/modules/finance/internal/shares"
@@ -150,7 +151,7 @@ func (s *Service) Send(ctx context.Context, tx pgx.Tx, a engine.Actor, id string
 		return nil, err
 	}
 	var out *Answer
-	err = db.WithFullView(ctx, tx, func() error {
+	err = visibility.WithFullView(ctx, tx, func() error {
 		out, err = s.send(ctx, tx, a, row.ID, a.MemberID != "" && a.MemberID == sqlval.Deref(row.AskedBy))
 		return err
 	})
@@ -200,7 +201,7 @@ func (s *Service) Close(ctx context.Context, tx pgx.Tx, a engine.Actor, id strin
 		}
 		status, granted = StatusApproved, &row.DeltaCents
 	}
-	return status, db.WithFullView(ctx, tx, func() error {
+	return status, visibility.WithFullView(ctx, tx, func() error {
 		if err := s.finish(ctx, tx, a, row, status, granted, in.Note); err != nil {
 			return err
 		}
