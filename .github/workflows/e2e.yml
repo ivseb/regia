@@ -45,6 +45,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: pnpm/action-setup@v4
         with:
@@ -68,7 +70,16 @@ jobs:
           echo "REGIA_PG_BIN=/usr/lib/postgresql/18/bin" >> "$GITHUB_ENV"
 
       - name: Binario di sviluppo con il frontend
-        run: make web build-dev
+        run: |
+          make web
+          bash scripts/ci/build.sh e2e
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fingerprints
+          path: bin/identities/
+          retention-days: 14
+          overwrite: true
+          if-no-files-found: error
 
       - name: Versione Playwright
         id: pw

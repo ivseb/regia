@@ -215,9 +215,17 @@ jobs:
           regia-token: ${{ secrets.REGIA_TOKEN }}
           service: regia
           version: ${{ needs.pacchetto.outputs.versione }}
+      - uses: actions/checkout@v4
+        if: vars.REGIA_SERVICE_ID != ''
+        with:
+          ref: ${{ needs.cancello.outputs.sha }}
+          persist-credentials: false
+          path: evidence-tools
+          sparse-checkout: scripts/ci
       - name: Registra in Regia le verifiche del commit
         if: vars.REGIA_SERVICE_ID != ''
         env:
+          BINARY: ${{ matrix.binary }}
           SERVICE: ${{ vars.REGIA_SERVICE_ID }}
           TOKEN: ${{ secrets.REGIA_TOKEN }}
           SHA: ${{ needs.cancello.outputs.sha }}
@@ -231,12 +239,11 @@ jobs:
             [ -n "$run" ] || continue
             kind=quality
             if [ "$run" = "$E2E_RUN" ]; then kind=test; fi
+            gh run download "$run" -R "$GITHUB_REPOSITORY" -n fingerprints -D "$RUNNER_TEMP/$run"
             gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" |
-              jq -e --arg service "$SERVICE" --arg sha "$SHA" --arg version "$VERSION" --arg digest "$REGIA_DIGEST" --arg kind "$kind" '
-                select(.head_sha==$sha and .conclusion=="success" and .head_branch=="main" and .event=="push") |
-                {service:$service, kind:$kind, source:("GitHub Actions / "+.name), reference:.html_url,
-                version:$version, source_version:$version, digest:$digest, source_digest:$digest,
-                commit:$sha, source_commit:$sha, observed_at:.updated_at, outcome:"passed"}' > evidence.json
+              jq -e --arg service "$SERVICE" --arg sha "$SHA" --arg version "$VERSION" --arg digest "$REGIA_DIGEST" \
+                --arg kind "$kind" --slurpfile identity "$RUNNER_TEMP/$run/$BINARY.json" \
+                -f evidence-tools/scripts/ci/evidence.jq > evidence.json
             curl -fsS -o /dev/null -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
               --data-binary @evidence.json "$REGIA_URL/api/v1/devsecops/artifact-evidence"
           done

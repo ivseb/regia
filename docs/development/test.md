@@ -24,13 +24,13 @@
 - Il pacchetto di deploy (`deploy.yml`) contiene `regia` (produzione) e `regia-dev` (per la demo); l'immagine demo (`deploy/Dockerfile.demo`) ricompila il binario con il tag.
 
 ### CI (`.github/workflows/ci.yml`)
-Nessun segreto richiesto; i controlli girano in parallelo per ridurre l'attesa:
+I controlli girano in parallelo senza segreti di progetto. Per tempi, ripetizioni, installazione e pubblicazione vedi [Dal push alla pubblicazione](ci.md).
 - **Frontend:** dipendenze con la cache di pnpm, contrasti dei temi, tipi, `pnpm test`, build e licenze npm. Il frontend compilato passa al job di build dei binari come artefatto.
 - **Formattazione e linter:** `gofmt`, Prettier, `golangci-lint` (lunghezza e complessità delle funzioni solo sul codice cambiato), prove dei generatori e `oxlint`.
 - **Test unitari Go (1/2…2/2):** partono subito in parallelo al frontend (non usano il frontend compilato né Postgres), con `go vet`, `go test -tags devtools -race` e licenze Go.
 - **Build binari:** compila `bin/regia` e `bin/regia-dev` (verificando che la produzione non importi `internal/devtools` né `internal/bench`) e li pubblica come artefatto riusato da `deploy.yml`.
 - **Schema e query Demand / Aggiornamento e pacchetto firmato:** partono subito in parallelo al resto per verificare catalogo dello schema, query Demand, aggiornamento dall'ultima release e installazione firmata con rollback.
-- **Integrazione (1/6…6/6):** le prove di `internal/itest` divise in sei lavori paralleli da `scripts/itest-shard.sh`, con `REGIA_ITEST_REQUIRE_PG=18`; senza `-race` a ogni push, con `-race` nel giro notturno del workflow.
+- **Integrazione (1/6…6/6):** un solo binario di `internal/itest` diviso in sei gruppi di prove da `scripts/ci/integration.py` in base alle durate precedenti, con `REGIA_ITEST_REQUIRE_PG=18`; senza `-race` a ogni push, con `-race` nel giro notturno del workflow.
 - **PostgreSQL esterno (16 e 18) e Immagine Docker:** verificano l'uso con Postgres esterno e la build Docker con avvio, `/healthz`, `doctor`, `backup` e arresto pulito.
 
 Il workflow si controlla con `go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12`.
@@ -50,7 +50,7 @@ pnpm e2e --headed --workers=1             # per guardarli
 - **Variabili:** `E2E_PORT` (8140-8149), `E2E_URL` (usa un server già avviato con seed e dati demo), `E2E_BIN`, `E2E_DATA` (cartella dei dati, da non cancellare), `E2E_SEED_ARCHIVE` (archivio `.tar.zst`/`.tar.gz` preparato da `scripts/e2e-prepare-seed.sh` per saltare il seed in CI), `E2E_CHANNEL=chromium` per il browser scaricato da Playwright (`pnpm exec playwright install chromium`).
 - **Cosa coprono:** login con cambio di organizzazione e MFA, portale del richiedente, stage-gate con gate bloccato, approvazione dall'inbox, analisi tecnica, Gantt, valutazione, requisiti con evidenza e deroga, board, campi personalizzati con query, editor dei processi, ⌘K, temi, graduatoria, cruscotto, 5 pagine a 375 px senza scorrimento orizzontale e un controllo di accessibilità (axe, WCAG A e AA) su tutte le pagine principali.
 - **Dati:** ogni test crea i propri elementi con nomi unici e gira in parallelo agli altri sullo stesso server; un test non deve dipendere dai conteggi globali (il cruscotto, ad esempio, si restringe a un'unità creata dal test).
-- **CI**. Il workflow `e2e.yml` parte sulle pull request, a ogni push su main e su avvio manuale: un job di preparazione compila una volta il binario e crea lo snapshot dei dati demo, poi otto shard funzionali, uno di leggibilità e uno di volumi girano ciascuno su una copia isolata. Il deploy dell'istanza di prova parte appena `ci` è verde; la demo pubblica si aggiorna quando anche `e2e` è verde.
+- **CI**. Il workflow `e2e.yml` parte sulle pull request, a ogni push su main e su avvio manuale: un job di preparazione compila una volta il binario e crea lo snapshot dei dati demo, poi otto gruppi funzionali bilanciati per durata, uno di leggibilità e uno di volumi girano ciascuno su una copia isolata. Il deploy dell'istanza di prova parte appena `ci` è verde; la demo pubblica si aggiorna quando anche `e2e` è verde.
 
 ## Benchmark (architecture.md §7)
 Strumento di sviluppo, incluso solo nel binario con il tag `devtools` (`make build-dev`); mai su database con dati veri.

@@ -297,21 +297,18 @@ jobs:
           fi
 
       - name: Build di produzione e sviluppo (linux/amd64)
-        run: |
-          set -euo pipefail
-          versione=$(git describe --tags --always); versione=${versione#v}
-          commit=$(git rev-parse --short HEAD)
-          mkdir -p bin
-          echo "$versione" >bin/version
-          # In sequenza: il secondo binario riusa la cache di compilazione del primo ed esce in pochi secondi.
-          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
-            -ldflags "-s -w -X main.version=$versione -X main.commit=$commit" -o bin/regia ./cmd/regia
-          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -tags devtools -trimpath \
-            -ldflags "-s -w -X main.version=$versione -X main.commit=$commit" -o bin/regia-dev ./cmd/regia
-
+        run: bash scripts/ci/build.sh ci
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fingerprints
+          path: bin/identities/
+          retention-days: 14
+          overwrite: true
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: binari-linux-amd64
+          overwrite: true
           path: |
             bin/regia
             bin/regia-dev
