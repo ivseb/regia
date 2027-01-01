@@ -269,6 +269,8 @@ export type TodoItemKind =
   | "project_step"
   // Il progetto ha riportato la richiesta al business: si decide come si prosegue.
   | "return_decide"
+  // Chi guida il progetto propone di chiuderlo: decide il business.
+  | "close_decide"
   // Soldi dei lavori approvati (internal/api/todo/todo_money.go): chiesti in più e non ancora alla firma, rimasti sulla
   // richiesta di un progetto annullato, giorni in più da mettere nel piano.
   | "money_ask"

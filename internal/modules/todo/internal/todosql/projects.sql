@@ -13,7 +13,7 @@ order by e.updated_at limit 100;
 
 -- name: OpenReturns :many
 -- Le richieste che un progetto ha riportato al business e su cui il membro può decidere: chi l'ha aperta o chi ha uno dei ruoli dati.
-select q.id::text as id, coalesce(q.ref, '')::text as key, q.title, coalesce(o.name, '')::text as state, d.reason, d.created_at,
+select q.id::text as id, coalesce(q.ref, '')::text as key, q.title, coalesce(o.name, '')::text as state, d.outcome, d.reason, d.created_at,
 	coalesce(m.display_name, '')::text as by, d.project_id::text as project_id,
 	coalesce(case when (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id)) then p.ref end, '')::text as project_key,
 	coalesce(case when (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id)) then p.title end, '')::text as project_title

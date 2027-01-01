@@ -25,6 +25,7 @@ export default {
     "«Rinvia» non è un no: la deroga torna a chi l'ha chiesta con la tua motivazione. «Respingi» la nega: il requisito resta da realizzare.",
   "todo.tasks.kind.project_step": "Il progetto aspetta te per andare avanti",
   "todo.tasks.kind.return_decide": "Il progetto dice che così non si può: decidi come si prosegue",
+  "todo.tasks.kind.close_decide": "Chi guida il progetto propone di chiuderlo: decidi tu",
   "todo.tasks.return.decide": "Apri e decidi",
   "todo.tasks.kind.project_cancelled": "Il progetto è stato annullato: decidi che fare della richiesta",
   "todo.tasks.cancelled.decide": "Apri la richiesta e decidi",

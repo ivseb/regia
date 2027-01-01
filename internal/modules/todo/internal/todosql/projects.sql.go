@@ -45,7 +45,7 @@ func (q *Queries) HeldProjects(ctx context.Context, memberID string) ([]string, 
 }
 
 const openReturns = `-- name: OpenReturns :many
-select q.id::text as id, coalesce(q.ref, '')::text as key, q.title, coalesce(o.name, '')::text as state, d.reason, d.created_at,
+select q.id::text as id, coalesce(q.ref, '')::text as key, q.title, coalesce(o.name, '')::text as state, d.outcome, d.reason, d.created_at,
 	coalesce(m.display_name, '')::text as by, d.project_id::text as project_id,
 	coalesce(case when (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id)) then p.ref end, '')::text as project_key,
 	coalesce(case when (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id)) then p.title end, '')::text as project_title
@@ -71,6 +71,7 @@ type OpenReturnsRow struct {
 	Key          string
 	Title        string
 	State        string
+	Outcome      string
 	Reason       string
 	CreatedAt    time.Time
 	By           string
@@ -94,6 +95,7 @@ func (q *Queries) OpenReturns(ctx context.Context, arg OpenReturnsParams) ([]Ope
 			&i.Key,
 			&i.Title,
 			&i.State,
+			&i.Outcome,
 			&i.Reason,
 			&i.CreatedAt,
 			&i.By,

@@ -29,7 +29,11 @@ func OpenReturns(ctx context.Context, tx pgx.Tx, memberID string) ([]Item, error
 	out := make([]Item, len(rows))
 	for i, r := range rows {
 		since := r.CreatedAt
-		out[i] = Item{Kind: "return_decide", ID: r.ID, Key: r.Key, Title: r.Title, State: r.State, Note: r.Reason, By: r.By, Since: &since,
+		kind := "return_decide"
+		if r.Outcome == "close_proposed" {
+			kind = "close_decide"
+		}
+		out[i] = Item{Kind: kind, ID: r.ID, Key: r.Key, Title: r.Title, State: r.State, Note: r.Reason, By: r.By, Since: &since,
 			Context: r.ProjectTitle, ContextKey: r.ProjectKey, ContextID: r.ProjectID}
 	}
 	return out, nil

@@ -26,6 +26,7 @@ export default {
     "“Defer” is not a no: the waiver goes back to whoever asked, with your reason. “Reject” denies it: the requirement still has to be met.",
   "todo.tasks.kind.project_step": "The project is waiting for you to move on",
   "todo.tasks.kind.return_decide": "The project says it cannot be done this way: decide how to go on",
+  "todo.tasks.kind.close_decide": "The project lead proposes to close the project: you decide",
   "todo.tasks.return.decide": "Open and decide",
   "todo.tasks.kind.project_cancelled": "The project was cancelled: decide what to do with the request",
   "todo.tasks.cancelled.decide": "Open the request and decide",

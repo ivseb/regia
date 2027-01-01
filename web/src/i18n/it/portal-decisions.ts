@@ -34,6 +34,7 @@ export default {
   "portal.steps.title": "Aspettano te",
   "portal.steps.project": "Il progetto è in «{phase}» e il passaggio dopo spetta a te.",
   "portal.steps.return": "Il progetto dice che così non si può fare: decidi come si prosegue.",
+  "portal.steps.close": "Chi guida il progetto propone di chiuderlo: decidi tu.",
   "portal.steps.box": "Tocca a te",
   "portal.decisioni.home.title": "Da decidere",
   "portal.decisioni.home.intro": "Queste approvazioni aspettano la tua decisione.",

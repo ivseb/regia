@@ -281,6 +281,7 @@ function ItemCard({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void
               it.kind === "close_asked" ||
               it.kind === "estimate_decide" ||
               it.kind === "return_decide" ||
+              it.kind === "close_decide" ||
               it.kind === "meeting_proposal") &&
               it.note && <p className="m-0 text-[12.5px] break-words text-muted">«{it.note}»</p>}
             {it.questions && (
@@ -495,6 +496,7 @@ function Context({
     case "project_follow":
     case "project_cancelled":
     case "return_decide":
+    case "close_decide":
     case "money_held":
       if (it.context) parts.push(t("todo.tasks.setup.context", { key: it.context_key ?? "", title: it.context }));
       break;
@@ -748,6 +750,7 @@ function Actions({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void 
     case "estimate_decide":
       return open("todo.tasks.estimate.decide");
     case "return_decide":
+    case "close_decide":
       // Si decide nella pagina del portale, che ha l'esito, le alternative e le tre strade.
       return (
         <Link

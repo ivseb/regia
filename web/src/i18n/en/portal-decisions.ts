@@ -34,6 +34,7 @@ export default {
   "portal.steps.title": "Waiting for you",
   "portal.steps.project": "The project is in “{phase}” and the next step is yours.",
   "portal.steps.return": "The project says it cannot be done this way: decide how to go on.",
+  "portal.steps.close": "The project lead proposes to close the project: you decide.",
   "portal.steps.box": "It is your turn",
   "portal.decisioni.home.title": "To decide",
   "portal.decisioni.home.intro": "These approvals are waiting for you: open them and decide.",

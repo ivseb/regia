@@ -11,7 +11,7 @@ import { useStateName } from "../../lib/stateLabels";
 import { StepAction } from "../todo/StepAction";
 import type { DoneMsg } from "../todo/TodoParts";
 
-const KINDS = ["project_step", "return_decide"];
+const KINDS = ["project_step", "return_decide", "close_decide"];
 
 /** «Aspettano te»: i progetti fermi su un passaggio di chi guarda e le richieste che un progetto ha riportato al business. */
 export function WaitingForMeHome() {
@@ -38,9 +38,9 @@ export function WaitingForMeHome() {
                 <span className="block text-[12.5px] font-medium text-muted">{i.key}</span> {i.title}
               </span>
               <span className="text-[13px] text-muted">
-                {i.kind === "return_decide"
-                  ? t("portal.steps.return")
-                  : t("portal.steps.project", { phase: stateName(i.state ?? "") })}
+                {i.kind === "project_step"
+                  ? t("portal.steps.project", { phase: stateName(i.state ?? "") })
+                  : t(i.kind === "close_decide" ? "portal.steps.close" : "portal.steps.return")}
               </span>
             </span>
             <Link
