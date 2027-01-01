@@ -23,7 +23,11 @@ Il progetto può riportare la richiesta al business («non fattibile così») da
 
 La fase di ritorno è un'impostazione del demand: senza scelta vale «Da ridecidere» se il processo la ha (starter delle organizzazioni nuove), altrimenti l'azione risponde `validation.sendback.not_configured`. I passaggi da e verso la fase sono di sistema e tracciati; se il processo non li prevede la risposta è `validation.sendback.transition_missing`. La fase è fuori percorso: la coerenza progetto-richiesta non la segnala come ritardo.
 
-API: `GET/PUT /demand/settings`, `GET/POST /projects/{ref}/return`, `GET /projects/{ref}/close-preview`, `POST /projects/{ref}/close-return`, `GET /portal/requests/{ref}/return`, `POST /portal/requests/{ref}/return/decide`.
+**Variazione con soldi.** Se la richiesta (o il progetto) ha un budget approvato, `decideVariation` crea una domanda in `budget_asks` con `internal/modules/finance/asks`, riporta la richiesta nella fase di partenza e non tocca la stima. Il pacchetto scrive per conto del business una nuova versione del budget (quella in vigore più la differenza) e la invia; chi ha chiesto risulta tra chi l'ha preparata, quindi non la firma. Se l'invio non riesce la bozza si annulla e la domanda resta `to_send` con il codice dell'errore. Senza budget approvato, o senza il servizio, resta il giro dell'approvazione della richiesta. I giorni stanno nella vista `days_to_plan` finché il piano non ha una baseline nuova o chi pianifica non li segna come fatti.
+
+**Chi chiude.** `demand_settings.business_closes` (di partenza vero) manda la chiusura al business: `close-return` risponde `validation.sendback.business_closes` e la proposta è un ritorno con `{"close": true}`, `outcome = close_proposed`. `close` in `GET /projects/{ref}/return` dice il modo (`direct`, `propose`) e il perché.
+
+API: `GET/PUT /demand/settings`, `GET/POST /projects/{ref}/return`, `GET /projects/{ref}/close-preview`, `POST /projects/{ref}/close-return`, `POST /projects/{ref}/return/plan-updated`, `GET /portal/requests/{ref}/return`, `POST /portal/requests/{ref}/return/decide`.
 
 ## Test
 `go test ./internal/api/demand -run 'TestPhaseLine|TestNextSteps|TestBuildTodo'` (logica pura); `web/e2e/interface/path-panel.spec.ts` (coerenza con valutazioni, impatti e fasi; pannello; termini da mouse e tastiera; impatto; telefono; inglese).

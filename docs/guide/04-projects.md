@@ -167,6 +167,8 @@ Il progetto è lo strumento di chi lo coordina e del business: mostra l'insieme.
 - **I deliverable della parte.** Su una parte non affidata a un fornitore i deliverable li aggiunge e li consegna chi la segue; li accetta chi coordina il progetto. Con un fornitore restano con contratto e SAL, nei dati della parte.
 - **Milestone interne e baseline.** Le milestone che chi segue la parte fissa dentro la sua parte non cambiano il perimetro del progetto: nate dopo la baseline non aprono una variazione. Una milestone contrattuale sì.
 - **La variazione la chiede anche chi segue una parte.** Se alla parte servono più tempo o più budget di quanto approvato, chi la segue apre la richiesta di variazione dal piano del progetto (il piano della parte porta lì); la decide chi approva il progetto.
+- **Se cambiano i soldi la firma è una sola.** Una change request che chiede un budget diverso da quello approvato si firma insieme alla nuova versione del budget che ne nasce: chi firma i soldi legge il motivo, la scadenza nuova e le parti aggiunte o tolte, e con la stessa firma cambiano budget, scadenza e baseline. Se dice di no non cambia niente. L'importo da scrivere è quello di tutto il progetto, su tutti gli anni. Se la nuova versione non può partire, la change request resta «Da inviare» e dice perché. Ritirando l'una si ritira anche l'altra. Senza un importo nuovo, o se il progetto non ha ancora un budget approvato, la decide chi approva il progetto.
+- **Un budget già firmato non si rifirma.** Quando si approva una nuova versione del budget la baseline prende i soldi nuovi da sola, con lo stesso piano, e la storia lo dice. Una previsione o una spesa oltre la tolleranza aprono invece una change request, come prima.
 
 ## Il piano documentale del progetto
 

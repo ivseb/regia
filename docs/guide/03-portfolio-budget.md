@@ -121,7 +121,9 @@ Apri **Simula** nel budget per provare un importo diverso. Espandi **Scenari** p
 
 Se il lavoro riparte, il suo budget torna in vigore da solo, purché i soldi ci siano ancora. Se nel frattempo li ha presi un altro lavoro, a un lavoro finito resta quanto aveva usato; per avere altro si scrive un budget nuovo e lo si manda in approvazione.
 
-Per un progetto in corso usa **Chiudi il progetto e libera i suoi soldi**: prima di confermare vedi quanto torna e a chi, e scrivi il perché. Alla conferma il progetto si annulla e la richiesta si chiude, se non ha altri progetti in corso. Lo fa chi segue la finanza, chi guida il progetto o il PMO. Gli anni e i periodi già chiusi non cambiano.
+Se annulli solo il progetto, la richiesta resta aperta e **i suoi soldi restano fermi lì**: la conferma dice quanti. Li liberi dalla pagina del progetto annullato con **Libera i soldi della richiesta**; chi cura la richiesta trova la voce in **Da fare**.
+
+Per un progetto in corso usa **Chiudi il progetto e libera i suoi soldi**: prima di confermare vedi quanto torna e a chi, e scrivi il perché. Alla conferma il progetto si annulla e la richiesta si chiude, se non ha altri progetti in corso. Lo fa chi segue la finanza; chi guida il progetto lo propone, e decide il business dal portale (vedi [Richieste](02-requests.md)). Gli anni e i periodi già chiusi non cambiano.
 
 ### 5. Scrivere il budget di una richiesta
 

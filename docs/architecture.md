@@ -96,7 +96,7 @@ Le aree del codice e i moduli attivabili in un’organizzazione hanno scopi dive
 | [`work`](../internal/modules/work) | Spazi di lavoro, Epic, Story, lavagne e sprint | — |
 | [`testmgmt`](../internal/modules/testmgmt) | Casi e cicli di test, collaudo, riserve e importazione da ALM | `deadlines`, `devsecops` |
 | [`finance`](../internal/modules/finance) | Budget dell’anno e delle aree, costi e chiusura dei periodi | `work` |
-| [`sendback`](../internal/modules/sendback) | Rinvio del progetto alla richiesta e restituzione del budget residuo | `finance`, `projects` |
+| [`sendback`](../internal/modules/sendback) | Rinvio del progetto alla richiesta, soldi e giorni in più, chiusura e restituzione del budget residuo | `finance`, `projects` |
 | [`collab`](../internal/modules/collab) | Commenti, menzioni, allegati e osservatori sugli elementi | — |
 | [`knowledge`](../internal/modules/knowledge) | Pagine, versioni, documenti controllati e revisioni periodiche | `collab` |
 | [`views`](../internal/modules/views) | Viste salvate e condivise degli elenchi | — |

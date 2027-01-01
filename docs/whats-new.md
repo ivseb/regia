@@ -2,6 +2,16 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 1 gennaio 2027 · I soldi in più arrivano al progetto
+
+Se per un progetto servono altri soldi, il business li chiede dal portale e la domanda va subito alla firma di chi approva i budget. Intanto il progetto continua con quelli che ha. Portale, richiesta e progetto dicono quanto si aspetta e da chi; alla fine lo sanno tutti, anche se la risposta è no, con il motivo. Se la domanda non può partire, la trova in **Da fare** chi gestisce i budget.
+
+**Una firma sola.** Una change request che cambia i soldi del progetto si firma insieme al nuovo budget: cambiano insieme budget, scadenza e piano. Un aumento già firmato non va firmato un'altra volta.
+
+**Chiudere un progetto lo decide il business.** Chi lo guida lo propone, con il motivo, e il business conferma dal portale. Se nella tua organizzazione deve chiudere chi guida il progetto, si cambia nelle impostazioni del portale.
+
+**Un progetto annullato dice dove restano i suoi soldi.** Se la richiesta resta aperta la conferma dice quanti soldi tiene fermi; si liberano anche dopo, e chi cura la richiesta ha una voce in **Da fare**. Leggi [Richieste](guide/02-requests.md) e [Progetti](guide/04-projects.md).
+
 ## 1 gennaio 2027 · I soldi bastano per il lavoro?
 
 **Nella campagna.** Accanto a quanto si propone si legge la stima e chi l'ha verificata. Se una richiesta prende meno della stima minima, Regia lo dice: va bene se il lavoro è stato ridotto. Lo ripete prima di chiudere, e si può chiudere lo stesso. Chi ha verificato la stima lo viene a sapere e, finché il budget non è firmato, può dire che non basta. Leggi [Campagne](demand-campaign.md).

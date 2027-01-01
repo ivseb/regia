@@ -121,7 +121,9 @@ Open **Simulate** in the budget panel to try a different amount. Expand **Scenar
 
 If the work restarts, its budget comes back by itself, as long as the money is still there. If another piece of work took it in the meantime, finished work keeps what it had used; to get more, write a new budget and send it for approval.
 
-For a project in progress use **Close the project and free its money**: before confirming you see how much goes back and to whom, and you write why. Confirming cancels the project and closes the request, if it has no other projects in progress. Finance, the project manager or the PMO can do it. Years and periods already closed do not change.
+If you cancel only the project, the request stays open and **its money stays held there**: the confirmation says how much. You free it from the page of the canceled project with **Free the request's money**; whoever looks after the request finds the item in **To do**.
+
+For a project in progress use **Close the project and free its money**: before confirming you see how much goes back and to whom, and you write why. Confirming cancels the project and closes the request, if it has no other projects in progress. Finance can do it; the project lead proposes it, and the business decides from the portal (see [Requests](02-requests.md)). Years and periods already closed do not change.
 
 ### 5. Write the budget of a request
 
