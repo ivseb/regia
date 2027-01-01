@@ -364,6 +364,16 @@
       },
       "BudgetReview": {
         "properties": {
+          "basis": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DecisionBasis"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "budget": {
             "oneOf": [
               {
@@ -405,6 +415,7 @@
           }
         },
         "required": [
+          "basis",
           "budget",
           "can_set_amount",
           "changes",
@@ -1224,6 +1235,56 @@
         ],
         "type": "object"
       },
+      "DecisionBasis": {
+        "properties": {
+          "amount_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "estimate": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EstimateBehind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "objection": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Objection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ordered_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "payer": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PayerMoney"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "spent_cents": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "amount_cents"
+        ],
+        "type": "object"
+      },
       "Destination": {
         "properties": {
           "contributors": {
@@ -1419,6 +1480,39 @@
           "items",
           "linked_hidden",
           "linked_id"
+        ],
+        "type": "object"
+      },
+      "EstimateBehind": {
+        "properties": {
+          "below_min": {
+            "type": "boolean"
+          },
+          "estimate_check": {
+            "type": "string"
+          },
+          "estimate_high_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "estimate_low_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "verified_by": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "below_min",
+          "estimate_high_cents",
+          "estimate_low_cents"
         ],
         "type": "object"
       },
@@ -2364,6 +2458,43 @@
         ],
         "type": "object"
       },
+      "Objection": {
+        "properties": {
+          "by": {
+            "type": "string"
+          },
+          "declined": {
+            "type": "string"
+          },
+          "declined_by": {
+            "type": "string"
+          },
+          "high_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "low_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "same": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "by",
+          "high_cents",
+          "low_cents",
+          "reason"
+        ],
+        "type": "object"
+      },
       "OpenDecision": {
         "properties": {
           "amount_cents": {
@@ -2731,6 +2862,32 @@
           "promises",
           "release",
           "unused"
+        ],
+        "type": "object"
+      },
+      "PayerMoney": {
+        "properties": {
+          "free_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "need_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "pending_cents": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "free_cents",
+          "name",
+          "need_cents",
+          "pending_cents"
         ],
         "type": "object"
       },

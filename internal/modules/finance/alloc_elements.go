@@ -56,49 +56,66 @@ func (s *Service) commitCheckWith(ctx context.Context, tx pgx.Tx, budgetID, allo
 	})
 }
 
+// payerRoom è quanto ha l'area (o il fondo) che paga un budget: i soldi che può dare da sé, quelli già presi dagli altri e
+// quelli che servono a questo.
+type payerRoom struct {
+	label                                string
+	distributed, allocated, others, mine int64
+	forecast                             bool // la previsione non impegna
+}
+
+// payerRoom fa i conti di chi paga, con la visibilità della finanza già aperta.
+func (s *Service) payerRoom(ctx context.Context, tx pgx.Tx, budgetID, allocID string) (payerRoom, error) {
+	var out payerRoom
+	q := allocsql.New(tx)
+	head, err := q.AllocationForCommit(ctx, allocsql.AllocationForCommitParams{AllocationID: allocID, HiddenLabel: engine.ConfLabel(ctx)})
+	if err != nil {
+		return out, engine.NotFound("allocation_id", "", "quest'area non ha un budget")
+	}
+	out.label = head.Label
+	if out.allocated, err = s.allocated(ctx, tx, allocID); err != nil {
+		return out, err
+	}
+	// Un nodo di unità ripartisce parte dei soldi ai figli: ai budget diretti resta la riserva.
+	if out.distributed, err = s.distributed(ctx, tx, allocID); err != nil {
+		return out, err
+	}
+	out.allocated -= out.distributed
+	sums, err := q.CommitTotals(ctx, allocsql.CommitTotalsParams{AllocationID: &allocID, BudgetID: budgetID, PeriodStart: head.StartDate, PeriodEnd: head.EndDate})
+	if err != nil {
+		return out, err
+	}
+	out.others, out.mine = sums.Others, sums.Mine
+	b, err := q.BudgetForCommit(ctx, budgetID)
+	if err != nil {
+		return out, err
+	}
+	if out.forecast = b.Forecast; out.forecast {
+		return out, nil
+	}
+	work, err := q.WorkOfElement(ctx, b.ElementID)
+	if err != nil {
+		return out, err
+	}
+	nodes, err := s.periodNodes(ctx, tx, head.ID)
+	if err != nil {
+		return out, err
+	}
+	if n := nodes[allocID]; n != nil {
+		out.others += n.overspent(work, b.ElementID) // chi ha speso oltre il suo budget ha già preso quei soldi
+		out.others += n.ownPromised                  // promessi l'anno prima ad altri lavori
+	}
+	return out, nil
+}
+
 // commitFits è il controllo di commitCheckWith senza bloccare il periodo, per chi vuole solo saperlo prima.
 func (s *Service) commitFits(ctx context.Context, tx pgx.Tx, budgetID, allocID string, extra int64) error {
 	return WithFinance(ctx, tx, func() error {
-		q := allocsql.New(tx)
-		head, err := q.AllocationForCommit(ctx, allocsql.AllocationForCommitParams{AllocationID: allocID, HiddenLabel: engine.ConfLabel(ctx)})
-		if err != nil {
-			return engine.NotFound("allocation_id", "", "quest'area non ha un budget")
-		}
-		periodID, ps, pe, label := head.ID, head.StartDate, head.EndDate, head.Label
-		allocated, err := s.allocated(ctx, tx, allocID)
-		if err != nil {
+		room, err := s.payerRoom(ctx, tx, budgetID, allocID)
+		if err != nil || room.forecast {
 			return err
 		}
-		// Un nodo di unità ripartisce parte dei soldi ai figli: ai budget diretti resta la riserva.
-		distributed, err := s.distributed(ctx, tx, allocID)
-		if err != nil {
-			return err
-		}
-		allocated -= distributed
-		sums, err := q.CommitTotals(ctx, allocsql.CommitTotalsParams{AllocationID: &allocID, BudgetID: budgetID, PeriodStart: ps, PeriodEnd: pe})
-		if err != nil {
-			return err
-		}
-		others, mine := sums.Others, sums.Mine+extra
-		b, err := q.BudgetForCommit(ctx, budgetID)
-		if err != nil {
-			return err
-		}
-		if b.Forecast {
-			return nil // la previsione non impegna
-		}
-		work, err := q.WorkOfElement(ctx, b.ElementID)
-		if err != nil {
-			return err
-		}
-		nodes, err := s.periodNodes(ctx, tx, periodID)
-		if err != nil {
-			return err
-		}
-		if n := nodes[allocID]; n != nil {
-			others += n.overspent(work, b.ElementID) // chi ha speso oltre il suo budget ha già preso quei soldi
-			others += n.ownPromised                  // promessi l'anno prima ad altri lavori
-		}
+		label, distributed, allocated, others, mine := room.label, room.distributed, room.allocated, room.others, room.mine+extra
 		if mine > 0 && distributed > 0 && allocated-others <= 0 {
 			return engine.InvalidParams("validation.finance.budget_area_all_divided", "allocation_id", errParams("label", label, "budget", money(mine)),
 				"«%s» ha già diviso tutto il suo budget tra i suoi reparti. Per %s scegli il reparto che paga, oppure lascia qualcosa non diviso", label, money(mine))

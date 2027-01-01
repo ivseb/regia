@@ -9,7 +9,8 @@ import { ErrorNote, Loading } from "../../components/ui";
 import { amountText, moneyExact, parseAmount } from "../../lib/money";
 import { useT } from "../../i18n/react";
 import { fmtMonth, versionLabel } from "../../components/finance-ui";
-import { DecidedNote } from "./DecidedNote";
+import type { SigningBasis } from "../../api/signingBasis";
+import { SigningFacts } from "./SigningFacts";
 import { laterTotals } from "./sheet-model";
 
 type BudgetReview = {
@@ -18,6 +19,8 @@ type BudgetReview = {
   budget: Budget;
   previous: Budget | null;
   decided: BudgetDecided | null;
+  /** Solo finché il budget aspetta una firma. */
+  basis: SigningBasis | null;
   changes: { category: string; before_cents: number; after_cents: number }[];
 };
 
@@ -133,11 +136,13 @@ export function BudgetInDecision({ stepId, defaultOpen = false }: { stepId: stri
   const q = useQuery({
     queryKey: ["approval-budget", stepId],
     queryFn: () => budgetOfStep(stepId),
-    enabled: open,
     staleTime: 30_000,
   });
   return (
     <div className="flex flex-col gap-2" data-testid="budget-in-decisione">
+      {q.data?.basis && (
+        <SigningFacts basis={q.data.basis} budget={q.data.budget} previous={q.data.previous} decided={q.data.decided} />
+      )}
       <button
         type="button"
         className="self-start text-[12.5px] font-semibold text-accent underline"
@@ -191,7 +196,6 @@ export function BudgetInDecision({ stepId, defaultOpen = false }: { stepId: stri
             </tbody>
           </table>
           {q.data.budget.payer && <p className="m-0">{t("requestBudget.fromChosen", { area: q.data.budget.payer })}</p>}
-          {q.data.decided && <DecidedNote decided={q.data.decided} cents={totalOf(q.data.budget)} />}
           {q.data.previous ? (
             <div className="flex flex-col gap-1">
               <span className="font-semibold">

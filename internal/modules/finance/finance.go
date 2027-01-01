@@ -51,6 +51,8 @@ type Service struct {
 	WaitsFor func(ctx context.Context, tx pgx.Tx, elementID, fiscalYearID string) (*Waiting, error)
 	// DecidedBy, se impostata, dice che cosa ha deciso per quella richiesta la campagna chiusa dell'esercizio (nil = niente).
 	DecidedBy func(ctx context.Context, tx pgx.Tx, elementID, fiscalYearID string) (*Decided, error)
+	// EstimateBehind, se impostata, dà la stima su cui si regge un budget di quell'importo (nil = non c'è).
+	EstimateBehind func(ctx context.Context, tx pgx.Tx, elementID string, cents int64) (*EstimateBehind, error)
 }
 
 // Decided è l'esito della richiesta nella campagna dell'anno: chi scrive il budget parte da qui, e chi firma vede se chiede

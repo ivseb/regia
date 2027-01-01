@@ -19,7 +19,7 @@ func (s *Server) CampagnaInit(mux *http.ServeMux) {
 	}
 	s.DemandCampaigns = demand.NewCampaigns(s.Engine, s.Portfolio, s.GovernanceService)
 	if s.Finance != nil {
-		s.Finance.WaitsFor, s.Finance.DecidedBy = budgetWaits, budgetDecided
+		s.Finance.WaitsFor, s.Finance.DecidedBy, s.Finance.EstimateBehind = budgetWaits, budgetDecided, budgetEstimate
 		s.DemandCampaigns.SetDraft = s.Finance.ResizeDraft
 	}
 	const base = "/api/v1/demand/campaigns"
@@ -69,6 +69,18 @@ func budgetDecided(ctx context.Context, tx pgx.Tx, elementID, fiscalYearID strin
 	}
 	return &finance.Decided{CampaignID: d.CampaignID, Campaign: d.Campaign, FundID: d.FundID, Inside: d.Inside, AmountCents: d.AmountCents, LaterCents: d.LaterCents,
 		AskedCents: d.AskedCents, Note: d.Note}, nil
+}
+
+func budgetEstimate(ctx context.Context, tx pgx.Tx, elementID string, cents int64) (*finance.EstimateBehind, error) {
+	b, err := demand.BasisFor(ctx, tx, elementID, cents)
+	if err != nil || b == nil {
+		return nil, err
+	}
+	out := &finance.EstimateBehind{LowCents: b.LowCents, HighCents: b.HighCents, Check: b.Check, VerifiedBy: b.VerifiedBy, BelowMin: b.BelowMin}
+	if p := b.Proposal; p != nil {
+		out.Objection = &finance.Objection{By: p.By, LowCents: p.Low, HighCents: p.High, Reason: p.Reason, Same: p.Same, Declined: p.Declined, DeclinedBy: p.DeclinedBy}
+	}
+	return out, nil
 }
 
 // campList elenca le campagne di demand dell'organizzazione.

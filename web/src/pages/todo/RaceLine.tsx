@@ -6,11 +6,12 @@ import { moneyExact } from "../../lib/money";
 export function RaceLine({ race }: { race: DecisionRace }) {
   const t = useT();
   const p = { campaign: race.campaign, amount: moneyExact(race.amount_cents), asked: moneyExact(race.asked_cents) };
-  if (race.open) return <li>{t("todo.decision.raceOpen", p)}</li>;
+  const key = race.open ? "todo.decision.raceOpen" : race.inside ? "todo.decision.raceWon" : "todo.decision.raceOut";
+  const tone = race.open ? "" : race.inside ? "text-ok" : "text-danger";
   return (
-    <li>
-      {t(race.inside ? "todo.decision.raceWon" : "todo.decision.raceOut", p)}
-      {race.note ? ` (${race.note})` : ""}
-    </li>
+    <span className={`text-[14px] font-semibold ${tone}`} data-testid="decisione-campagna">
+      {t(key, p)}
+      {!race.open && race.note ? ` (${race.note})` : ""}
+    </span>
   );
 }

@@ -15,6 +15,12 @@ import (
 func (e *budgetEnv) approveBudget(key, budget string) {
 	e.t.Helper()
 	e.fin.do("POST", "/api/v1/finance/budgets/"+budget+"/submit", nil, http.StatusOK)
+	e.signBudget(key, budget)
+}
+
+// signBudget approva ogni passo di un budget già inviato.
+func (e *budgetEnv) signBudget(key, budget string) {
+	e.t.Helper()
 	for range 6 {
 		done := true
 		for _, a := range asList(e.admin.do("GET", "/api/v1/elements/"+key, nil, http.StatusOK)["approvals"]) {

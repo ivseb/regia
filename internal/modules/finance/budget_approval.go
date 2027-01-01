@@ -249,6 +249,8 @@ type BudgetReview struct {
 	CanSetAmount bool `json:"can_set_amount"`
 	// Decided: quanto aveva deciso la campagna dell'anno; chi firma vede se il budget chiede di più.
 	Decided *Decided `json:"decided"`
+	// Basis: la stima, chi non è d'accordo, quanto è già speso e se chi paga ha i soldi.
+	Basis *DecisionBasis `json:"basis"`
 }
 
 // BudgetChange è la differenza di una categoria tra la versione precedente e quella in decisione.
@@ -292,6 +294,9 @@ func (s *Service) BudgetForApproval(ctx context.Context, tx pgx.Tx, actor engine
 		for _, l := range out.Previous.Lines {
 			before[l.Category] += l.AmountCents
 		}
+	}
+	if out.Basis, err = s.decisionBasis(ctx, tx, actor, b, out.Previous); err != nil {
+		return nil, err
 	}
 	after, order := map[string]int64{}, []string{}
 	for _, l := range b.Lines {

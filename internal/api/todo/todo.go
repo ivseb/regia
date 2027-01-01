@@ -489,8 +489,12 @@ func newTodoDecision(it approval.InboxItem, m todo.DecisionMeta, gp *todo.Decisi
 	}
 	if ri := byID[it.ElementID]; ri != nil && rk != nil {
 		pos := ri.Position
-		cum := ri.CumulativeCents
-		d.Score, d.Position, d.RankTotal, d.Funded, d.CumulativeCents, d.BudgetCents, d.Mandatory = ri.Score, &pos, len(rk.Items), ri.Funded, &cum, rk.BudgetCents, ri.IsMandatory
+		d.Score, d.Position, d.RankTotal, d.Mandatory = ri.Score, &pos, len(rk.Items), ri.IsMandatory
+		// La graduatoria somma le stime sul budget dell'anno: di chi ha già un budget, in firma o approvato, direbbe altro.
+		if it.ApprovalSubject != "budget" && !ri.BudgetApproved {
+			cum := ri.CumulativeCents
+			d.Funded, d.CumulativeCents, d.BudgetCents = ri.Funded, &cum, rk.BudgetCents
+		}
 		d.Race = decisionRace(rk.Campaign, ri.Race)
 	}
 	return d

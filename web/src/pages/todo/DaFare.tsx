@@ -607,7 +607,8 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
           </Link>
         </span>
         {/* In cima la risposta che serve allo sponsor: entra nel budget dell'anno, sì o no (decisione del 10/12). */}
-        {d.funded != null && cum != null && d.budget_cents != null && (
+        {d.race && d.approval_subject !== "budget" && <RaceLine race={d.race} />}
+        {!d.race && d.funded != null && cum != null && d.budget_cents != null && (
           <span
             className={`text-[14px] font-semibold ${d.funded ? "text-ok" : "text-danger"}`}
             data-testid="decisione-budget-anno"
@@ -671,9 +672,7 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
             {d.position != null && (
               <li>{t("todo.decision.positionExplained", { pos: d.position, total: d.rank_total })}</li>
             )}
-            {d.race ? (
-              <RaceLine race={d.race} />
-            ) : d.funded == null ? null : (
+            {d.race || d.funded == null ? null : (
               <>
                 {cum != null && d.budget_cents != null && d.budget_cents > 0 && (
                   <li>{t("todo.decision.cumExplained", { cum: euro(cum), budget: euro(d.budget_cents) })}</li>

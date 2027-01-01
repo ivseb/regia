@@ -213,7 +213,7 @@ function Verdict({
     return (
       <p className={`m-0 text-[13.5px] font-semibold ${crowded ? "text-flag" : "text-ok"}`} aria-live="polite">
         {!crowded
-          ? t("requestBudget.enough")
+          ? t("requestBudget.enoughFund")
           : waiting.others_cents
             ? t("requestBudget.raceCrowded", { amount: eur(waiting.others_cents) })
             : t("requestBudget.fundShort", { fund: area.name, amount: eur(-view.left) })}
@@ -223,7 +223,9 @@ function Verdict({
   if (view.left >= 0)
     return (
       <p className={`m-0 text-[13.5px] font-semibold ${view.crowded ? "text-flag" : "text-ok"}`} aria-live="polite">
-        {view.crowded ? t("requestBudget.crowded", { amount: eur(area.pending_cents) }) : t("requestBudget.enough")}
+        {view.crowded
+          ? t("requestBudget.crowded", { amount: eur(area.pending_cents) })
+          : t(fund ? "requestBudget.enoughFund" : "requestBudget.enough")}
       </p>
     );
   return (
