@@ -3,6 +3,8 @@ package finance
 import (
 	"strings"
 	"testing"
+
+	"regia/internal/modules/finance/internal/orgimport"
 )
 
 func TestOrgUnitInputClean(t *testing.T) {
@@ -59,7 +61,7 @@ func TestOrgUnitInputClean(t *testing.T) {
 }
 
 func TestKindWordsAreKnownKinds(t *testing.T) {
-	for word, kind := range kindWords {
+	for word, kind := range orgimport.Kinds {
 		if !orgKinds[kind] {
 			t.Errorf("%q porta a un tipo che non esiste: %q", word, kind)
 		}

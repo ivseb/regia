@@ -1,4 +1,4 @@
-package orgcsv
+package orgimport
 
 import (
 	"errors"

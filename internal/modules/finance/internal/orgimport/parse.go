@@ -1,5 +1,5 @@
-// Package orgcsv legge il file CSV dell'organigramma e ne riconosce le colonne. Non legge e non scrive il database.
-package orgcsv
+// Package orgimport legge il file CSV dell'organigramma, decide che cosa fare di ogni riga e lo applica.
+package orgimport
 
 import (
 	"encoding/csv"
