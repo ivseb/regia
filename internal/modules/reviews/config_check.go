@@ -122,20 +122,8 @@ func (in *TypeInput) resolveUnit(ctx context.Context, tx pgx.Tx) error {
 
 // checkBounds controlla i limiti dei numeri, la lunghezza del nome, l'ambito e chi decide.
 func (in *TypeInput) checkBounds() error {
-	if in.SLADays != nil && (*in.SLADays < 1 || *in.SLADays > 250) {
-		return engine.OutOfRange("sla_days", 1, 250, "lo SLA va da 1 a 250 giorni lavorativi")
-	}
-	if in.ReminderDays != nil && (*in.ReminderDays < 0 || *in.ReminderDays > 60) {
-		return engine.OutOfRange("reminder_days", 0, 60, "il sollecito va da 0 a 60 giorni lavorativi prima della scadenza")
-	}
-	if in.EscalationDays != nil && (*in.EscalationDays < 0 || *in.EscalationDays > 120) {
-		return engine.OutOfRange("escalation_days", 1, 120, "l'escalation va da 1 a 120 giorni lavorativi di ritardo (0 = nessuna)")
-	}
-	if in.CompileDays != nil && (*in.CompileDays < 0 || *in.CompileDays > 250) {
-		return engine.OutOfRange("compile_days", 0, 250, "chi compila ha da 1 a 250 giorni lavorativi (0 = nessun termine)")
-	}
-	if in.WatchDays != nil && (*in.WatchDays < 0 || *in.WatchDays > 120) {
-		return engine.OutOfRange("watch_days", 0, 120, "l'avviso agli altri parte da 1 a 120 giorni lavorativi di ritardo (0 = nessuno)")
+	if err := in.checkDays(); err != nil {
+		return err
 	}
 	if in.Name != nil {
 		if n := strings.TrimSpace(*in.Name); n == "" || len(n) > 120 {
@@ -147,6 +135,27 @@ func (in *TypeInput) checkBounds() error {
 	}
 	if in.Deciders != nil && *in.Deciders != "team" && *in.Deciders != "lead" {
 		return engine.InvalidCode("validation.reviews.deciders", "deciders", "chi decide: team oppure lead")
+	}
+	return nil
+}
+
+// checkDays controlla i giorni lavorativi di ogni termine e di ogni avviso.
+func (in *TypeInput) checkDays() error {
+	for _, d := range []struct {
+		field    string
+		value    *int
+		min, max int
+		message  string
+	}{
+		{"sla_days", in.SLADays, 1, 250, "lo SLA va da 1 a 250 giorni lavorativi"},
+		{"reminder_days", in.ReminderDays, 0, 60, "il sollecito va da 0 a 60 giorni lavorativi prima della scadenza"},
+		{"escalation_days", in.EscalationDays, 0, 120, "l'escalation va da 1 a 120 giorni lavorativi di ritardo (0 = nessuna)"},
+		{"compile_days", in.CompileDays, 0, 250, "chi compila ha da 1 a 250 giorni lavorativi (0 = nessun termine)"},
+		{"watch_days", in.WatchDays, 0, 120, "l'avviso agli altri parte da 1 a 120 giorni lavorativi di ritardo (0 = nessuno)"},
+	} {
+		if d.value != nil && (*d.value < d.min || *d.value > d.max) {
+			return engine.OutOfRange(d.field, d.min, d.max, d.message)
+		}
 	}
 	return nil
 }
