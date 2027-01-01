@@ -1,10 +1,9 @@
 // Che cosa si raggiunge da Internet (internal/api/devsecops/devsecops_reach.go): la mappa, ciò che manca per
 // disegnarla, le piattaforme su cui girano le applicazioni e le protezioni che stanno davanti.
-import { call, q } from "./";
-import { queryString } from "../http";
+import { call, q, queryString } from "../http";
 import type { AIStatus } from "./aiApi";
 import type { App, Ask } from "./postureApi";
-import type { ExposureBlock } from "../components/environments";
+import type { ExposureBlock } from "./environmentsApi";
 
 export type Priority = "" | "now" | "soon" | "planned";
 export type Why =

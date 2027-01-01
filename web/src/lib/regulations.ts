@@ -1,17 +1,9 @@
-// Norme a cui è soggetta l'organizzazione (scelta in Configurazione → Rischi e incidenti).
-// useNorme dice se vale DORA; etichettaCritica dà il nome dell'etichetta delle applicazioni con
-// funzione critica: «DORA» se la norma vale, altrimenti «Funzione critica».
 import { useQuery } from "@tanstack/react-query";
-import { call } from "../api";
+import { regulationsApi } from "../api/regulationsApi";
 import { useT } from "../i18n/react";
 import type { Bound } from "../i18n/core";
 
-export type Norme = { dora: boolean; can_edit: boolean };
-
-export const regulationsApi = {
-  get: () => call<Norme>("GET", "/regulations"),
-  save: (dora: boolean) => call<Norme>("PUT", "/regulations", { dora }),
-};
+export { regulationsApi, type Regulations as Norme } from "../api/regulationsApi";
 
 type T = Bound["t"];
 
@@ -22,7 +14,7 @@ export function criticalLabel(t: T, dora: boolean): string {
 
 /**
  * Le norme dell'organizzazione. Finché non arrivano vale «DORA spenta» (niente nome di norma).
- * `etichettaCritica(t)` dà l'etichetta già scelta.
+ * `criticalLabel(t)` dà l'etichetta già scelta.
  */
 export function useRegulations(): { dora: boolean; ready: boolean; criticalLabel: (t?: T) => string } {
   const t0 = useT();

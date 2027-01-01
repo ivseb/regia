@@ -2,7 +2,7 @@
 // attributi su <html> (data-skin, data-font); il chiaro/scuro resta in theme.ts.
 // La scelta effettiva arriva dal server (/me) e si copia nel browser, così al prossimo
 // caricamento si applica subito, prima che React disegni: niente sfarfallio.
-import { ApiError } from "./http";
+import { appearanceApi } from "./api/appearanceApi";
 
 export type ThemeKey = "atlante" | "petrolio" | "nebbia" | "contrasto";
 export type FontKey = "atkinson" | "plex" | "source" | "public";
@@ -10,7 +10,7 @@ export type Appearance = { theme: ThemeKey; font: FontKey };
 /** Scelta parziale: null = segue il livello sopra (organizzazione, poi prodotto). */
 export type AppearanceChoice = { theme: ThemeKey | null; font: FontKey | null };
 
-// Le chiavi devono coincidere con internal/api/appearance.go. Le descrizioni stanno nel catalogo
+// Le chiavi devono coincidere con internal/api/profile/appearance.go. Le descrizioni stanno nel catalogo
 // (profile.theme.<chiave>, profile.font.<chiave>).
 export const THEMES: { key: ThemeKey; name: string; swatch: { light: string[]; dark: string[] } }[] = [
   {
@@ -133,37 +133,6 @@ export function applyAppearance(a: Partial<Appearance> | null | undefined): Prom
   }
   return done;
 }
-
-// ---------------------------------------------------------------------
-// API (appearance.go)
-// ---------------------------------------------------------------------
-
-export type Preferences = {
-  appearance: AppearanceChoice;
-  tenant_default: AppearanceChoice | null;
-  effective: Appearance;
-  options: { themes: string[]; fonts: string[] };
-};
-export type TenantAppearance = AppearanceChoice & { updated_at: string | null; updated_by: string | null };
-
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await fetch(`/api/v1${path}`, {
-    method,
-    credentials: "same-origin",
-    headers: body === undefined ? {} : { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(res.status, data.code ?? "unknown", data.detail ?? res.statusText, data.field);
-  return data as T;
-}
-
-export const appearanceApi = {
-  preferences: () => call<Preferences>("GET", "/me/preferences"),
-  savePreferences: (appearance: AppearanceChoice) => call<Preferences>("PUT", "/me/preferences", { appearance }),
-  tenant: () => call<TenantAppearance>("GET", "/tenant/appearance"),
-  saveTenant: (a: AppearanceChoice) => call<TenantAppearance>("PUT", "/tenant/appearance", a),
-};
 
 /**
  * Tiene l'interfaccia allineata alla scelta del server: GET /me porta l'aspetto effettivo;

@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { call, type Member } from "../../api";
+import { guidedApi, type Draft, type Edit } from "../../api/guidedApi";
+import { useDebounced } from "../../lib/useDebounced";
 import { ErrorNote } from "../../components/ui";
 import { useT } from "../../i18n/react";
-import type { Draft, Edit } from "./guidedModel";
 
 /** Chi lavora sulla bozza: la apre il titolare, invitando un collega alla volta. */
 export function GuidedPeople({
@@ -19,14 +19,10 @@ export function GuidedPeople({
 }) {
   const t = useT();
   const [typed, write] = useState("");
-  const [q, set] = useState("");
-  useEffect(() => {
-    const id = setTimeout(() => set(typed.trim()), 300);
-    return () => clearTimeout(id);
-  }, [typed]);
+  const q = useDebounced(typed.trim(), 300);
   const people = useQuery({
     queryKey: ["guided-people", d.id, q],
-    queryFn: () => call<{ items: Member[] }>("GET", "/members?q=" + encodeURIComponent(q)),
+    queryFn: ({ signal }) => guidedApi.members(q, signal),
     enabled: owner && q.length >= 2,
     retry: false,
     gcTime: 0,

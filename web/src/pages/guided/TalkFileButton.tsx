@@ -2,7 +2,7 @@ import { useRef } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { ErrorNote } from "../../components/ui";
 import { useT } from "../../i18n/react";
-import { guidedApi, type TalkFile } from "./guidedModel";
+import { guidedApi, type TalkFile } from "../../api/guidedApi";
 
 /** Sceglie un file, ne legge il testo e lo mostra come allegato di ciò che si sta scrivendo. */
 export function TalkFileButton({

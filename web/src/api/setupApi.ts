@@ -152,7 +152,7 @@ export type RestorePreview = {
   original: Definition;
 };
 
-// Incoerenze per area (internal/api/setup_path.go), mostrate da «Inizia da qui» sotto il passo che le riguarda.
+// Incoerenze per area (internal/api/setup/setup_path.go), mostrate da «Inizia da qui» sotto il passo che le riguarda.
 export type TappaKey = "people" | "team" | "processes" | "assessments" | "spaces" | "modules";
 export type IssueCode =
   | "team_without_members"
@@ -195,6 +195,9 @@ export type LaunchTask = {
   state: "open" | "review" | "done";
 };
 export const setupApi = {
+  initialize: (input: Record<string, FormDataEntryValue>) => call<void>("POST", "/auth/setup", input),
+  changeTask: (input: { owner: string; state: LaunchTask["state"] | "cancel"; revision: number }) =>
+    call("POST", "/setup/assignments", input),
   tasks: () => call<{ items: LaunchTask[] }>("GET", "/setup/assignments"),
   percorso: () => call<DependencyPath>("GET", "/setup/path"),
   state: () => call<SetupState>("GET", "/setup"),

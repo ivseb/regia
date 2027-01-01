@@ -1,11 +1,11 @@
 import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { call } from "../../api";
+import { discoveryApi } from "../../api/discoveryApi";
 import { discoveryNotebookApi } from "../../api/discoveryNotebookApi";
 import { ErrorNote, useSingleSubmission } from "../../components/ui";
 import { fileTypes } from "./FileUpload";
-import { useD, type Result, type Session } from "./model";
+import { useD, type Session } from "./model";
 import { useN } from "./notebook";
 
 type Refused = { name: string; error: unknown };
@@ -23,7 +23,7 @@ function useStart({ tenant }: Session) {
   const start = useSingleSubmission({
     mutationFn: async ({ text, files }: { text: string; files: File[] }) => {
       const kind = files.length ? "files" : "";
-      const { id } = await call<Result>("POST", "/discovery", { action: "create", tenant, text, kind });
+      const { id } = await discoveryApi.create(tenant, text, kind);
       const out: Refused[] = [];
       for (const file of files) {
         setSending(file.name);

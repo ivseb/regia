@@ -1,5 +1,30 @@
-import { call, q } from "../http";
-import type { Entry } from "../pages/discovery/model";
+import { call, q, queryString } from "../http";
+
+export type Task = { title: string; app?: string; start?: string; end?: string; days?: number };
+export type Proposal = {
+  title: string;
+  body: string;
+  answer?: string;
+  confirmed?: boolean;
+  evidence?: string[];
+  requirements?: string[];
+  criteria?: string;
+  impacts?: string;
+  estimate?: string;
+  tasks?: Task[];
+  /** Le cose che servono da cui la bozza è nata. */
+  needs?: string[];
+  /** Il testo viene dal documento; `base` è quello che la richiesta aveva già, `apps` le applicazioni da proporre. */
+  document?: boolean;
+  base?: string;
+  apps?: { id: string; name: string; reason: string }[];
+  /** I campi della richiesta che il documento compila; `base` è quello che il campo aveva già. */
+  fields?: { key: string; name: string; base?: string; text: string }[];
+  /** Le cose da decidere: sulla richiesta restano aperte finché qualcuno risponde. */
+  questions?: { question: string; who?: string }[];
+};
+/** Una versione di una bozza di richiesta. */
+export type Entry = { id: string; kind: "candidate"; version: number; content: Proposal; name: string; at: string };
 
 export type TopicState = "open" | "undecided" | "clear";
 export type Topic = {
@@ -86,7 +111,13 @@ export const discoveryNotebookApi = {
       signal,
     ),
   search: (id: string, text: string, signal?: AbortSignal) =>
-    call<{ hits: SourceHit[] }>("GET", "/discovery/" + q(id) + "/search?q=" + q(text), undefined, undefined, signal),
+    call<{ hits: SourceHit[] }>(
+      "GET",
+      "/discovery/" + q(id) + "/search" + queryString({ q: text }),
+      undefined,
+      undefined,
+      signal,
+    ),
   upload: (id: string, tenant: string, file: File, f: { kind: SourceKind; private: boolean; meeting?: string }) => {
     const form = new FormData();
     form.append("tenant", tenant);

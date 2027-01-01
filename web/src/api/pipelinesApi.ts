@@ -1,7 +1,6 @@
 // Le pipeline viste applicazione per applicazione (internal/modules/devsecops/flow): chi deve muoversi perché le
 // modifiche escano.
-import { call } from "./";
-import { queryString } from "../http";
+import { call, queryString } from "../http";
 import type { AssetRef } from "./fleetApi";
 import type { Ramo } from "./panelsApi";
 import type { App } from "./postureApi";
@@ -29,7 +28,71 @@ export type Line = {
 };
 export type Flow = { at: string; items: Line[]; days: number };
 
+export type PipelineCheck = {
+  name: string;
+  mode: string;
+  outcome: string;
+  stage?: string;
+  duration_ms?: number;
+  url?: string;
+  skip?: { by: string; reason?: string };
+};
+type Run = {
+  id: string;
+  commit: string;
+  ref: string;
+  at: string;
+  url?: string;
+  verdict: string;
+  checks: PipelineCheck[];
+  duration_ms?: number;
+};
+type Service = {
+  id: string;
+  ref?: string;
+  name: string;
+  title?: string;
+  team?: string;
+  branch?: string;
+  status: string;
+  commit?: string;
+  at?: string;
+  checks: PipelineCheck[];
+  url?: string;
+  runs: number;
+  failed: number;
+  retries: number;
+  duration_ms: number | null;
+  recovery_seconds: number | null;
+  version?: string;
+  environment?: string;
+  started_at?: string;
+};
+type Fleet = {
+  total: number;
+  items: Service[];
+  fleet: number;
+  failed: number;
+  active: number;
+  passed: number;
+  unknown: number;
+};
+
+type Filters = { status: string; application: string; q: string; offset: number };
+type Delivery = {
+  successful: number;
+  episodes: number;
+  reworked: number;
+  pending: number;
+  recovery_seconds: number | null;
+};
+
 export const pipelinesApi = {
-  list: (mine: boolean) =>
-    call<Flow>("GET", `/devsecops/pipelines/applications${queryString({ mine: mine ? "1" : undefined })}`),
+  fleet: (filters: Filters, signal?: AbortSignal) =>
+    call<Fleet>("GET", "/devsecops/pipelines" + queryString(filters), undefined, undefined, signal),
+  runs: (service: string, offset: number) =>
+    call<{ total: number; items: Run[] }>("GET", "/devsecops/pipelines" + queryString({ service, offset })),
+  delivery: (application: string, team: string) =>
+    call<Delivery>("GET", "/devsecops/delivery-summary" + queryString({ application, team })),
+  list: (mine: boolean) => call<Flow>("GET", `/devsecops/pipelines/applications${queryString({ mine }, "1")}`),
 };

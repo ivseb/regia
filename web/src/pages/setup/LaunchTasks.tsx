@@ -1,6 +1,5 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { call } from "../../http";
 import { useT } from "../../i18n/react";
 import { useMe } from "../../shell";
 import { ErrorNote, Loading } from "../../components/ui";
@@ -9,7 +8,6 @@ import { ownersApi } from "../../api/ownersApi";
 import { objectLink, ownerText } from "../../components/OwnersUi";
 
 type State = LaunchTask["state"];
-const path = "/setup/assignments";
 export function useLaunchTasks(enabled: boolean) {
   const active = useMe().data?.active_tenant;
   return useQuery({
@@ -26,7 +24,7 @@ export function LaunchTasks({ admin = false }: { admin?: boolean }) {
   const tasks = useLaunchTasks(true);
   const all = useQuery({ queryKey: ["config-owners", "all"], queryFn: () => ownersApi.owners(), enabled: admin });
   const change = useMutation({
-    mutationFn: (input: { owner: string; state: State | "cancel"; revision: number }) => call("POST", path, input),
+    mutationFn: setupApi.changeTask,
     onSuccess: () => qc.invalidateQueries({ queryKey: ["avvio"] }),
   });
   if (tasks.error) return <ErrorNote error={tasks.error} />;

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { Asked } from "../../api/discoveryAssistantApi";
 import { AiMark } from "../../components/AiMark";
 import { ErrorNote, Loading, useSingleSubmission } from "../../components/ui";
@@ -32,7 +32,7 @@ export function Guide({
   /** Le voci di cui la persona ha scelto di parlare, e quelle che ha davanti sullo schermo. */
   points: string[];
   setPoints: (ids: string[]) => void;
-  front: RefObject<string[]>;
+  front: string[];
   item?: string;
   note: (text: string) => void;
   close: () => void;
@@ -53,23 +53,23 @@ export function Guide({
   const ask = useSingleSubmission({
     mutationFn: (question: string) => {
       const start = id ? { chat: id } : { ...scope, consent };
-      return send<Asked>(
-        d,
-        { action: "ask", text: question, item, items: points, open: front.current, ...start },
-        true,
-      );
+      return send<Asked>(d, { action: "ask", text: question, item, items: points, open: front, ...start }, true);
     },
     onSuccess: (r: Asked) => {
       keep(r);
       write("");
     },
   });
-  useEffect(() => {
-    if (!question) return;
-    write(question);
-    if (id || consent) ask.mutate(question);
+  // Solo una nuova domanda scelta sulla pagina avvia l'invio. Un cambio di consenso
+  // o l'aggiornamento della chat non deve inviare di nuovo la stessa domanda.
+  const receiveQuestion = useEffectEvent((value: string) => {
+    write(value);
+    if (id || consent) ask.mutate(value);
     taken();
-  }, [question, id, consent, ask, taken]);
+  });
+  useEffect(() => {
+    if (question) receiveQuestion(question);
+  }, [question]);
   // Alla domanda in attesa si lavora anche a pannello chiuso: chi torna la ritrova qui.
   const all = (id && talk.data?.exchanges) || [];
   const waiting = all.find((x) => x.answer.state === "running");

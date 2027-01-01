@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { call, type Application } from "../../api";
+import { discoveryApi } from "../../api/discoveryApi";
 import { fmtDate } from "../../i18n/format";
 import { ErrorNote } from "../../components/ui";
 import { useDebounced } from "../../lib/useDebounced";
@@ -49,14 +49,7 @@ function AppPicker({ d, value, change }: { d: Desk; value: string; change: (key:
     enabled: q.length >= 2,
     gcTime: 0,
     retry: false,
-    queryFn: ({ signal }) =>
-      call<{ items: Application[] }>(
-        "GET",
-        "/architecture/applications?limit=8&q=" + encodeURIComponent(q),
-        undefined,
-        undefined,
-        signal,
-      ),
+    queryFn: ({ signal }) => discoveryApi.applications(q, signal),
   });
   return (
     <div className="ds-stack">

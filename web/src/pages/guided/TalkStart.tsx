@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ErrorNote } from "../../components/ui";
 import { useT } from "../../i18n/react";
-import type { TalkFile } from "./guidedModel";
+import type { TalkFile } from "../../api/guidedApi";
 import { TalkConsent } from "./TalkConsent";
 import { TalkFileButton } from "./TalkFileButton";
 

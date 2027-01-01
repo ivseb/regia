@@ -1,5 +1,6 @@
-// Modelli di change standard e CAB. Server: internal/api/cab.go, internal/modules/changemodel.
-import { call, q } from "./";
+// Modelli di change standard e CAB. Server: internal/api/governance/cab.go, internal/modules/changemodel.
+import { call, q } from "../http";
+import type { ChangeView } from "./changeApi";
 import type { CondCount } from "./configHubApi";
 
 /** La finestra in cui si può eseguire un change del modello (giorni da 1 = lunedì a 7 = domenica). */
@@ -41,7 +42,51 @@ export type ChangeModelInput = {
   sample_rate?: number;
 };
 
+type CabTask = {
+  meeting: string;
+  body: string;
+  at: string;
+  key: string;
+  title: string;
+  purpose: string;
+  outcome: string;
+  version?: string;
+};
+type CabFileData = {
+  version: string;
+  previous?: string;
+  reviewed_at?: string;
+  changed?: ("window" | "change" | "owners" | "checks" | "releases")[];
+  change: ChangeView;
+  sessions: CabTask[];
+  references?: string[];
+  conflicts: { message: string }[];
+  releases: {
+    tests?: number;
+    passed: number;
+    acceptance: number;
+    signed: number;
+    attested: number;
+    id: string;
+    service: string;
+    environment: string;
+    version: string;
+    digest: string;
+    commit: string;
+    current: string;
+    replaced: boolean;
+    planned: boolean;
+    proofs: { valid: number; review: number; missing: number; blocked: number; latest_at?: string };
+  }[];
+};
+
+const files = "/devsecops/cab/files";
+
 export const cabApi = {
+  inbox: () => call<{ items: CabTask[] }>("GET", "/devsecops/cab/inbox"),
+  file: (reference: string) => call<CabFileData>("GET", `${files}/${q(reference)}`),
+  reviewFile: (reference: string, version: string) =>
+    call<{ ok: boolean }>("POST", `${files}/${q(reference)}/review`, { version }),
   models: () => call<{ items: ChangeModel[] }>("GET", "/change-models"),
   model: (ref: string) => call<ChangeModel>("GET", `/change-models/${q(ref)}`),
   create: (m: ChangeModelInput & { title: string }) => call<ChangeModel>("POST", "/change-models", m),

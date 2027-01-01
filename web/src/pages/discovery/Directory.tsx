@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { call } from "../../api";
+import { discoveryApi } from "../../api/discoveryApi";
 import { PageHeader } from "../../shell";
 import { ErrorNote, Loading } from "../../components/ui";
 import { NewDiscovery } from "./NewDiscovery";
-import { useD, day, url, type Head, type Index, type Session } from "./model";
+import { useD, day, type Head, type Session } from "./model";
 
 function Row({ head: s }: { head: Head }) {
   const t = useD();
@@ -39,8 +39,7 @@ export function Directory({ tenant, member }: Session) {
   }, [query]);
   const index = useQuery({
     queryKey: ["discovery", tenant, member, "index", filter, offset],
-    queryFn: ({ signal }) =>
-      call<Index>("GET", url + "?q=" + encodeURIComponent(filter) + "&offset=" + offset, undefined, undefined, signal),
+    queryFn: ({ signal }) => discoveryApi.list(filter, offset, signal),
     retry: false,
     gcTime: 0,
     refetchInterval: 15000,

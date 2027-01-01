@@ -3,26 +3,23 @@ import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMe } from "../../shell";
 import { useT } from "../../i18n/react";
-import { ApiError, call } from "../../api";
+import { ApiError } from "../../http";
 import { reportApi } from "../../api/reportApi";
 import { aiApi, aiPatience } from "../../api/aiApi";
 import { AiMark } from "../../components/AiMark";
 import { moduleOn } from "../../modules";
 import { ErrorNote } from "../../components/ui";
-import type { GuideIndex } from "./GuidedEntry";
 import {
-  fieldsOf,
-  formRows,
-  question,
-  report,
-  titleOf,
+  guidedApi,
   type Draft,
   type Edit,
   type Field,
+  type GuideIndex,
   type Note,
   type Point,
   type TalkFile,
-} from "./guidedModel";
+} from "../../api/guidedApi";
+import { fieldsOf, formRows, question, report, titleOf } from "./guidedModel";
 import { GuidedPeople } from "./GuidedPeople";
 import { Talk } from "./Talk";
 import { TalkStart } from "./TalkStart";
@@ -87,7 +84,7 @@ export default function GuidedDesk({
   const draft = useQuery({
     queryKey: key(id),
     enabled: !!id,
-    queryFn: () => call<Draft>("GET", "/demand/guides/" + id),
+    queryFn: ({ signal }) => guidedApi.get(id, signal),
     retry: false,
     staleTime: 0,
     gcTime: 0,
@@ -99,12 +96,12 @@ export default function GuidedDesk({
   const [alone, writeAlone] = useState(false);
   const start = useMutation({
     mutationFn: ({ existing, file }: { existing?: boolean; file?: TalkFile }) =>
-      call<Draft>("POST", "/demand/guides", {
+      guidedApi.start(
         tenant,
-        ...(existing
+        existing
           ? { request: request.trim() }
-          : { text: idea.trim() || t("ideaGuide.talk.fromFile", { name: file?.name ?? "" }) }),
-      }),
+          : { text: idea.trim() || t("ideaGuide.talk.fromFile", { name: file?.name ?? "" }) },
+      ),
     onSuccess: (d) => {
       qc.setQueryData(key(d.id), d);
       pick(d.id);
@@ -353,14 +350,8 @@ function Editor({
   const [alone, writeAlone] = useState(!first && !d.turns.length);
   const [typing, setTyping] = useState(false);
   const [waiting, setWaiting] = useState(false);
-  const url = "/demand/guides/" + d.id;
   const save = useMutation({
-    mutationFn: (e: Edit) =>
-      call<Draft>(e.field === "delete" ? "DELETE" : "PATCH", url, {
-        ...e,
-        tenant,
-        revision: review?.revision ?? edit?.revision ?? d.revision,
-      }),
+    mutationFn: (e: Edit) => guidedApi.save(d.id, tenant, review?.revision ?? edit?.revision ?? d.revision, e),
     onSuccess: (result, e) => {
       if (!["invite", "revoke"].includes(e.field)) {
         setEdit(undefined);
@@ -381,13 +372,7 @@ function Editor({
   const suggest = useMutation({
     mutationFn: async () => ({
       revision: d.revision,
-      note: await call<Note>(
-        "POST",
-        url + "/suggest",
-        { tenant, revision: d.revision, consent: true },
-        undefined,
-        AbortSignal.timeout(aiPatience),
-      ),
+      note: await guidedApi.suggest(d.id, tenant, d.revision, AbortSignal.timeout(aiPatience)),
     }),
     onSuccess: (result) => {
       setProposal(result);

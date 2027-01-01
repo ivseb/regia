@@ -2,13 +2,11 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useT } from "../../i18n/react";
-import { call } from "../../api";
+import { impactLinksApi } from "../../api/impactLinksApi";
 import { Select } from "../../components/select";
 import { ErrorNote } from "../../components/ui";
 import { type PlanItem } from "../../api/projectsApi";
 
-type Impact = { key: string; id: string; title: string; note: string; included: boolean; packages: string[] };
-type Trace = { items: Impact[]; minutes: number; actual: number; estimate: number | null; currency: string };
 type Props = { project: string; parts: PlanItem[] };
 
 export function ImpactsTrace(props: Props) {
@@ -28,11 +26,11 @@ export function ImpactsTrace(props: Props) {
 function Board({ project, parts }: Props) {
   const t = useT();
   const qc = useQueryClient();
-  const url = `/projects/` + encodeURIComponent(project) + "/impact-links";
+
   const key = ["project-trace", project];
-  const q = useQuery({ queryKey: key, queryFn: () => call<Trace>("GET", url) });
+  const q = useQuery({ queryKey: key, queryFn: () => impactLinksApi.read(project) });
   const attach = useMutation({
-    mutationFn: (input: { package: string; impact: string; remove: boolean }) => call<Trace>("PUT", url, input),
+    mutationFn: (input: { package: string; impact: string; remove: boolean }) => impactLinksApi.update(project, input),
     onSuccess: (data) => qc.setQueryData(key, data),
   });
   const locale = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 });

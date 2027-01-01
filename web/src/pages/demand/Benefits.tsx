@@ -1,52 +1,18 @@
 import { useState } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ElementDetail, call } from "../../api";
+import { benefitsApi } from "../../api/benefitsApi";
+import type { ElementDetail } from "../../api";
 import { ErrorNote } from "../../components/ui";
 import { useMe } from "../../shell";
 import { EntitySelect } from "../../components/select";
 import { tr as t } from "../../i18n/core";
 
-type Check = {
-  approval_id?: string | null;
-  mine?: boolean;
-  day: number;
-  due: string | null;
-  ready: boolean | null;
-  actual: number | null;
-  evidence: string | null;
-  decision: string | null;
-  author: string | null;
-  decider: string | null;
-};
-type Plan = {
-  metric: string;
-  source: string;
-  unit: string;
-  baseline: number;
-  target: number;
-  owner: string;
-  owner_name: string;
-  revision: number;
-  start: string | null;
-  origin: string;
-  steps: Check[];
-};
-type Outcome = {
-  formal: boolean;
-  office: boolean;
-  plan: Plan | null;
-  production: string | null;
-  created: string;
-  can_plan: boolean;
-  can_decide: boolean;
-  admin: boolean;
-};
 const field = "flex min-w-0 flex-col gap-1 text-[13px]";
 const button = "btn btn-primary";
 export function Benefits({ detail }: { detail: ElementDetail }) {
   const me = useMe().data?.active_tenant?.member_id ?? "";
-  const path = `/elements/${encodeURIComponent(detail.element.id)}/outcome`;
+
   const key = ["benefici", me, detail.element.id];
   const qc = useQueryClient();
   const hash = useLocation({ select: (l) => l.hash });
@@ -55,11 +21,11 @@ export function Benefits({ detail }: { detail: ElementDetail }) {
   const [owner, pick] = useState("");
   const q = useQuery({
     queryKey: key,
-    queryFn: () => call<Outcome>("GET", path),
+    queryFn: () => benefitsApi.read(detail.element.id),
     enabled: visible,
   });
   const save = useMutation({
-    mutationFn: (b: Record<string, unknown>) => call<Outcome>("POST", path, b),
+    mutationFn: (b: Record<string, unknown>) => benefitsApi.update(detail.element.id, b),
     onSuccess: (x) => {
       qc.setQueryData(key, x);
       edit(false);
@@ -273,19 +239,12 @@ export function Benefits({ detail }: { detail: ElementDetail }) {
     </details>
   );
 }
-type Reminder = {
-  key: string;
-  metric: string;
-  day: number;
-  due: string;
-  review: boolean;
-};
 export function BenefitDeadlines() {
   const me = useMe().data?.active_tenant;
   const { data } = useQuery({
     queryKey: ["checkpoints", me?.member_id],
     enabled: !!me?.permissions.some((p) => p === "*" || p === "element.read"),
-    queryFn: () => call<{ items: Reminder[] }>("GET", "/portfolio/checkpoints"),
+    queryFn: benefitsApi.deadlines,
   });
   if (!data?.items.length) return null;
   return (

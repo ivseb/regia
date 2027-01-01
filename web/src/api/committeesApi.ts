@@ -1,6 +1,6 @@
 // Comitati: seduta modificabile e annullata con la motivazione
 //, correzione e rettifica delle decisioni, condizioni delle approvazioni come voci.
-// Server: internal/api/committees.go, internal/modules/governance/corrections.go, internal/engine/approval/conditions.go.
+// Server: internal/api/governance/committees.go, internal/modules/governance/corrections.go, internal/engine/approval/conditions.go.
 import { call, type AgendaItem, type MeetingDetail, q } from "./";
 
 /** Correzione prima del verbale («correction») o rettifica dopo («rectification»). */
@@ -158,3 +158,15 @@ export const comitatiApi = {
   meet: (id: string, note: string) => call<Condition>("POST", `/approval-conditions/${q(id)}/met`, { note }),
   reopen: (id: string) => call<Condition>("POST", `/approval-conditions/${q(id)}/reopen`),
 };
+
+export type OpenCondition = {
+  id: string;
+  text: string;
+  owner: string | null;
+  due: string | null;
+  late: boolean;
+  request: { id: string; key: string; title: string };
+};
+
+export const openConditions = (ref: string) =>
+  call<{ items: OpenCondition[] }>("GET", `/elements/${q(ref)}/open-conditions`);

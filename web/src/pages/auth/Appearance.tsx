@@ -1,11 +1,11 @@
 import { Select } from "../../components/select";
 import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { appearanceApi } from "../../api/appearanceApi";
 import type { State } from "../../api";
 import {
   FONTS,
   THEMES,
-  appearanceApi,
   applyAppearance,
   fontName,
   loadFont,

@@ -1,31 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { aiApi, aiPatience } from "../../api/aiApi";
-import { call } from "../../http";
+import { planScenarioApi, type Step, type Preview } from "../../api/planScenarioApi";
 import { fmt, today } from "../../lib/calendar";
 import { useT } from "../../i18n/react";
 import type { ProjectPlan } from "../../api/projectsApi";
 import { Select } from "../../components/select";
 import { ErrorNote } from "../../components/ui";
 import { AiMark } from "../../components/AiMark";
-
-type Step = { title: string; effort: number; after: number; milestone: boolean; reason?: string };
-type Suggestion = { steps: Step[]; advice: string };
-type Preview = {
-  fingerprint: string;
-  finish: string;
-  late: number;
-  outside: boolean;
-  capacity: number;
-  lines: {
-    title: string;
-    start: string;
-    end: string;
-    original_start?: string;
-    original_end?: string;
-    overlap?: boolean;
-  }[];
-};
 
 // Le barre usano la stessa scala per tutte le righe dell’anteprima.
 function timeline(lines: Preview["lines"]) {
@@ -70,7 +52,7 @@ export function PlanScenario({ plan, refKey, invalidate }: Props) {
   useEffect(() => () => controller.current?.abort(), []);
   const delay = mode === "delay";
   const busy = !!working;
-  const url = `/projects/${encodeURIComponent(refKey)}/plan/`;
+
   const scenario = delay ? { move: move || options[0]?.id, days } : { steps, from, phase, parent };
   const clear = () => {
     setError(undefined);
@@ -105,13 +87,7 @@ export function PlanScenario({ plan, refKey, invalidate }: Props) {
     setWorking("model");
     setError(undefined);
     try {
-      const result = await call<Suggestion>(
-        "POST",
-        url + "suggest",
-        { goal, consent, scenario },
-        undefined,
-        abort.signal,
-      );
+      const result = await planScenarioApi.suggest(refKey, { goal, consent, scenario }, abort.signal);
       if (abort.signal.aborted) return;
       setAdvice(result.advice);
       if (!delay) {
@@ -132,7 +108,7 @@ export function PlanScenario({ plan, refKey, invalidate }: Props) {
     setWorking(confirm ? "save" : "preview");
     setError(undefined);
     try {
-      const result = await call<Preview>("POST", url + "scenario", { scenario, confirm });
+      const result = await planScenarioApi.compute(refKey, scenario, confirm);
       if (confirm) {
         setMode(null);
         reset();

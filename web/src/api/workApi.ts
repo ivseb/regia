@@ -284,6 +284,8 @@ export type SprintInput = { title?: string; goal?: string; start?: string; end?:
 const sp = (key: string) => `/work/spaces/${q(key)}`;
 
 export const workApi = {
+  archiveTeam: (id: string, archived: boolean) => call<void>("POST", `/teams/${q(id)}/archive`, { archived }),
+  archivedTeams: () => call<{ items: { id: string; name: string }[] }>("GET", "/teams/archived"),
   spaces: () => call<{ items: TeamSpace[]; teams_without_space: TeamWithoutSpace[] }>("GET", "/work/spaces"),
   createSpace: (team_id: string, key?: string, model?: string) =>
     call<TeamSpace>("POST", "/work/spaces", { team_id, key: key ?? "", model: model ?? "" }),

@@ -1,35 +1,9 @@
-// Moduli accendibili per tenant e profilo di menu del revisore. Le chiavi coincidono con internal/api/modules.go. Un modulo spento sparisce da
+// Moduli accendibili per tenant e profilo di menu del revisore. Le chiavi coincidono con internal/api/shared/modules.go. Un modulo spento sparisce da
 // barra laterale, ⌘K e pagine; i suoi dati restano e le sue API rispondono 404.
-import { call, type Me } from "./api";
+import type { Me } from "./api";
+import type { ModuleKey } from "./api/modulesApi";
 
-export type ModuleKey =
-  | "discovery"
-  | "demand"
-  | "projects"
-  | "work"
-  | "timesheet"
-  | "knowledge"
-  | "devsecops"
-  | "grc"
-  | "architecture"
-  | "continuity"
-  | "testing";
-
-export type ModuleInfo = {
-  key: ModuleKey;
-  name: string;
-  description: string;
-  effect: string;
-  enabled: boolean;
-  updated_at: string | null;
-  updated_by: string | null;
-};
-
-export const modulesApi = {
-  list: () => call<{ items: ModuleInfo[] }>("GET", "/tenant/modules"),
-  save: (modules: Partial<Record<ModuleKey, boolean>>) =>
-    call<{ items: ModuleInfo[] }>("PUT", "/tenant/modules", { modules }),
-};
+export type { ModuleInfo, ModuleKey } from "./api/modulesApi";
 
 /** Percorsi (e sottopercorsi) che appartengono a ciascun modulo. */
 const MODULE_PATHS: Record<ModuleKey, string[]> = {

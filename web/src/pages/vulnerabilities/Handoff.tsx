@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { call } from "../../api";
 import { useT } from "../../i18n/react";
 import { EntitySelect } from "../../components/select";
 import { ErrorNote } from "../../components/ui";
-import type { Handoff, Item } from "../../api/vulnApi";
+import { vulnApi, type Handoff, type Item } from "../../api/vulnApi";
 import { Dialog } from "../../components/work-ui";
 
 function Edit({ item, prior, close }: { item: Item; prior?: Handoff; close: () => void }) {
@@ -21,7 +20,7 @@ function Edit({ item, prior, close }: { item: Item; prior?: Handoff; close: () =
     next: prior?.next ?? "",
   });
   const save = useMutation({
-    mutationFn: () => call<void>("PUT", "/devsecops/vuln/items/" + item.id + "/handoff", draft),
+    mutationFn: () => vulnApi.handoff(item.id, draft),
     onSuccess: async () => {
       await Promise.all(["vuln", "pannelli"].map((key) => qc.invalidateQueries({ queryKey: [key] })));
       close();

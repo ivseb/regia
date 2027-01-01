@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { OwnerUnitField, useOwnerUnit } from "../../components/OwnerUnitField";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { call } from "../../api";
+import { projectBriefApi, type Outcome } from "../../api/projectBriefApi";
 import { projectKeys, projectsApi } from "../../api/projectsApi";
 import { plandocApi } from "../../api/docplanApi";
 import { useMe } from "../../shell";
@@ -10,15 +10,13 @@ import { useT } from "../../i18n/react";
 import { Select } from "../../components/select";
 import { ErrorNote, useSingleSubmission } from "../../components/ui";
 
-type Match = { status: string; key?: string; title?: string };
-
 export function AlreadyStarted() {
   const tenant = useMe().data?.active_tenant?.tenant_id;
   const qc = useQueryClient();
   const nav = useNavigate();
   const t = useT();
   const [values, set] = useState({ title: "", origin: "", summary: "", phase: "" });
-  const [result, show] = useState<Match>();
+  const [result, show] = useState<Outcome>();
   const unit = useOwnerUnit();
   const phases = useQuery({
     queryKey: ["brief-phases", tenant, null],
@@ -32,7 +30,7 @@ export function AlreadyStarted() {
   const ready = !!values.title.trim() && !!values.origin.trim() && !!values.summary.trim();
   const save = useSingleSubmission({
     mutationFn: () =>
-      call<Match>("POST", "/projects/brief", {
+      projectBriefApi.submit({
         tenant,
         unit_id: unit.unitId,
         mode: result?.status === "new" ? "save" : "check",

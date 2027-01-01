@@ -2,14 +2,12 @@ import { EntitySelect, Select } from "../../components/select";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { call } from "../../api";
+import { fmtDateTime } from "../../i18n/format";
 import { dsoApi } from "../../api/devsecopsApi";
 import { useT } from "../../i18n/react";
 import { panelsApi } from "../../api/panelsApi";
 import { useMe } from "../../shell";
 import { ErrorNote } from "../../components/ui";
-
-const dateText = (at?: string | null) => (at ? new Date(at).toLocaleString() : "—");
 
 function AppChoice({ value, choose }: { value: string; choose: (id: string) => void }) {
   const t = useT();
@@ -39,7 +37,7 @@ export function UnmappedServices({ link = true }: { link?: boolean }) {
   const [service, setService] = useState("");
   const [owner, setOwner] = useState("");
   const assign = useMutation({
-    mutationFn: () => call("PATCH", "/devsecops/services/" + encodeURIComponent(service), { intake_owner_id: owner }),
+    mutationFn: () => dsoApi.assignIntake(service, owner),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["pannelli", "segnali"] }),
   });
   const [app, setApp] = useState("");
@@ -114,7 +112,10 @@ export function UnmappedServices({ link = true }: { link?: boolean }) {
           </div>
           {selected && (
             <span>
-              {t("adoption.dates", { first: dateText(selected.first_seen_at), last: dateText(selected.last_seen_at) })}
+              {t("adoption.dates", {
+                first: fmtDateTime(selected.first_seen_at),
+                last: fmtDateTime(selected.last_seen_at),
+              })}
             </span>
           )}
           {selected && canMap && (

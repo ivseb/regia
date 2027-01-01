@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { call, financeApi, type Budget, type BudgetLine, type FinOverview, type Transfer } from "../../api";
+import { previewTransfer } from "../../api/transferApi";
+import { financeApi, type Budget, type BudgetLine, type FinOverview, type Transfer } from "../../api";
 import type { DecisionRoute } from "../../api/projectsApi";
 import { MoneyInput } from "../../components/MoneyInput";
 import { ConfidentialEntry, fmtMonth } from "../../components/finance-ui";
@@ -166,7 +167,7 @@ function MoveForm({
     queryKey: ["finance", "transfer-preview", fromLine, cents],
     enabled: !!fromLine && cents > 0 && !tooMuch,
     queryFn: () =>
-      call<DecisionRoute | null>("POST", "/finance/transfers/preview", {
+      previewTransfer({
         from_line_id: fromLine,
         amount_cents: cents,
       }),

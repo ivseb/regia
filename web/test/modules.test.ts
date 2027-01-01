@@ -1,17 +1,8 @@
 // Quali pagine restano aperte con i moduli spenti (src/modules.ts). `pnpm test` (node:test).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
 import type { Me } from "../src/api/index.ts";
-
-registerHooks({
-  resolve(specifier, context, next) {
-    if (specifier === "./api" && context.parentURL?.endsWith("/src/modules.ts"))
-      return { url: "data:text/javascript,export const call = () => { throw new Error('api'); };", shortCircuit: true };
-    return next(specifier, context);
-  },
-});
-const { pathOn } = await import("../src/modules.ts");
+import { pathOn } from "../src/modules.ts";
 
 const me = (modules: Record<string, boolean>): Me => ({
   account_id: "a",

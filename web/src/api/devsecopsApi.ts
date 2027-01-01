@@ -313,6 +313,8 @@ export const dsoApi = {
   branches: () => call<Branches>("GET", "/devsecops/config/branches"),
   saveBranches: (b: { durable_branches: string[]; branch_days?: number }) =>
     call<Branches>("PUT", "/devsecops/config/branches", b),
+  assignIntake: (id: string, owner: string) =>
+    call<ServiceHistory>("PATCH", `/devsecops/services/${q(id)}`, { intake_owner_id: owner }),
   mapService: (id: string, application: string) =>
     call<ServiceHistory>("PATCH", `/devsecops/services/${q(id)}`, { application }),
   archiveService: (id: string, archived: boolean, note?: string) =>

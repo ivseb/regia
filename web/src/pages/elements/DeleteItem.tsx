@@ -1,22 +1,16 @@
 // «Elimina» per gli elementi di catalogo rimasti: applicazioni,
 // asset logici, rischi, controlli e fornitori ICT creati per errore o doppi dopo un import.
 // Si elimina solo ciò che non ha storia (GET /elements/{ref}/deletion dice cosa la impedisce);
-// il resto si chiude con il suo processo. internal/api/delete_items.go.
+// il resto si chiude con il suo processo. internal/api/elements/delete_items.go.
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { call, type ElementDetail, q } from "../../api";
+import { deletionApi } from "../../api/deletionApi";
+import type { ElementDetail } from "../../api";
 import { ErrorNote, useSingleSubmission } from "../../components/ui";
 import { tr } from "../../i18n/core";
 
-type DeletionCheck = {
-  allowed: boolean;
-  can_delete: boolean;
-  blockers: { code: string; count: number }[];
-  relations: number;
-};
-
-/** L'elenco di provenienza di ogni tipo eliminabile (internal/api/delete_items.go, deletablePerm). */
+/** L'elenco di provenienza di ogni tipo eliminabile (internal/api/elements/delete_items.go, deletablePerm). */
 function listOf(type: string | undefined) {
   switch (type) {
     case "application":
@@ -40,10 +34,10 @@ export default function DeleteItem({ refKey }: { refKey: string }) {
   const [confirm, setConfirm] = useState(false);
   const check = useQuery({
     queryKey: ["element-deletion", refKey],
-    queryFn: () => call<DeletionCheck>("GET", `/elements/${q(refKey)}/deletion`),
+    queryFn: () => deletionApi.check(refKey),
   });
   const del = useSingleSubmission({
-    mutationFn: () => call<void>("DELETE", `/elements/${q(refKey)}`),
+    mutationFn: () => deletionApi.remove(refKey),
     onSuccess: () => {
       // Si torna all'elenco da cui l'elemento viene (il catalogo delle applicazioni per
       // un'applicazione), al posto della sua pagina: con «indietro» non riappare. La scheda in

@@ -1,12 +1,11 @@
 // Archiviare un team: i doppioni dell'import e i team sciolti escono
-// da elenchi, board e capacità; ore e assegnazioni restano. internal/api/team_archive.go.
+// da elenchi, board e capacità; ore e assegnazioni restano. internal/api/architecture/team_archive.go.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, call, q } from "../../api";
+import { workApi } from "../../api/workApi";
+import { api } from "../../api";
 import { ConfirmStep } from "../../components/ConfirmStep";
 import { ErrorNote } from "../../components/ui";
 import { tr } from "../../i18n/core";
-
-const archive = (id: string, archived: boolean) => call<void>("POST", `/teams/${q(id)}/archive`, { archived });
 
 function useRefresh() {
   const qc = useQueryClient();
@@ -22,7 +21,7 @@ function useRefresh() {
 export function ArchiveTeam({ id, name }: { id: string; name: string }) {
   const refresh = useRefresh();
   const teams = useQuery({ queryKey: ["teams"], queryFn: api.teams });
-  const m = useMutation({ mutationFn: () => archive(id, true), onSuccess: refresh });
+  const m = useMutation({ mutationFn: () => workApi.archiveTeam(id, true), onSuccess: refresh });
   const owned = teams.data?.items.find((x) => x.id === id)?.applications ?? 0;
   if (owned > 0)
     return (
@@ -53,9 +52,9 @@ export function ArchivedTeams() {
   const refresh = useRefresh();
   const list = useQuery({
     queryKey: ["teams-archived"],
-    queryFn: () => call<{ items: { id: string; name: string }[] }>("GET", "/teams/archived"),
+    queryFn: workApi.archivedTeams,
   });
-  const m = useMutation({ mutationFn: (id: string) => archive(id, false), onSuccess: refresh });
+  const m = useMutation({ mutationFn: (id: string) => workApi.archiveTeam(id, false), onSuccess: refresh });
   const items = list.data?.items ?? [];
   if (items.length === 0) return null;
   return (

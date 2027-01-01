@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { fundsApi, type MoneyYear, type ProjectMoney as Money } from "../../api/fundsApi";
 import { projectKeys } from "../../api/projectsApi";
+import { useLocalDay } from "../../lib/useLocalDay";
 import { isoDay } from "../../api/tempoApi";
 import { trancheKeys } from "../../api/trancheApi";
 import { MoneyInput } from "../../components/MoneyInput";
@@ -131,7 +132,7 @@ function Installments({ y, refKey, eur }: { y: MoneyYear; refKey: string; eur: (
     },
   });
   const next = nextInstallment(y);
-  const today = isoDay(new Date());
+  const today = isoDay(useLocalDay());
   const open = y.installments.filter((r) => !r.released_at).length;
   const width = (v: number) => `${(100 * Math.max(0, Math.min(v, y.assigned_cents))) / Math.max(1, y.assigned_cents)}%`;
   return (

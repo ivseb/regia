@@ -1,6 +1,6 @@
 // Il cruscotto DevSecOps (GET /devsecops/dashboard, internal/modules/devsecops/metrics/dashboard.go): una riga per
 // installazione. Filtri, somme e raggruppamenti si fanno qui, così un clic su un grafico aggiorna tutti gli altri.
-import type { EnvColumn, Origine } from "../components/environments";
+import type { EnvColumn, Origine } from "../api/environmentsApi";
 
 export type Coppia = { critical: number; high: number };
 export type Gravita = Coppia & {

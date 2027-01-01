@@ -180,6 +180,15 @@ function clientCalls(): Call[] {
     const src = readFileSync(f, "utf8");
     texts.push(src);
     const program: Node = parseSync(f, src).program;
+    // Usa lo stesso albero delle chiamate per intercettare anche un import con alias.
+    if (!f.startsWith(join(root, "web", "src", "api") + "/")) {
+      for (const statement of program.body) {
+        if (statement.type !== "ImportDeclaration") continue;
+        for (const specifier of statement.specifiers) {
+          assert.notEqual(specifier.imported?.name, "call", "Sposta la chiamata HTTP da " + f + " in src/api");
+        }
+      }
+    }
     const decls = declarations(program.body);
     const walk = (n: Node, up: Node[]) => {
       if (Array.isArray(n)) return n.forEach((x) => walk(x, up));

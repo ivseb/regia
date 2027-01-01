@@ -1,12 +1,9 @@
-// I nomi della criticità delle applicazioni scelti dall'azienda (Configurazione → Applicazioni,
-// internal/api/criticality.go). I valori di sistema (low, medium, high, critical) restano quelli che usano gli SLA e
-// le regole delle vulnerabilità: qui cambia solo come si chiamano a schermo. Senza un nome dell'azienda vale
-// quello di sistema. I nomi stanno in un deposito di modulo, così CRITICALITY (ui.tsx) e CRIT_NAME (vulnApi.ts)
-// li leggono senza cambiare forma; useCriticalityLabels li carica e fa ridisegnare chi li mostra.
+// Le etichette dell’organizzazione cambiano solo i nomi mostrati a schermo.
+// SLA e regole delle vulnerabilità continuano a usare i valori di sistema.
 import { useQuery } from "@tanstack/react-query";
-import { call } from "../api";
+import { criticalityApi as client, type CriticalityLabel } from "../api/criticalityApi";
 
-export type CriticalityLabel = { value: string; label: string };
+export type { CriticalityLabel } from "../api/criticalityApi";
 
 export const CRITICALITY_VALUES = ["low", "medium", "high", "critical"] as const;
 
@@ -17,15 +14,14 @@ export function critLabel(value: string, fallback: string): string {
   return labels[value] || fallback;
 }
 
+// Anche chi legge le etichette dalla configurazione aggiorna i nomi usati da CRITICALITY e CRIT_NAME.
 export const criticalityApi = {
-  /** Legge i nomi e li mette nel deposito: chi arriva dopo li trova già (il menu li carica all'ingresso). */
+  ...client,
   labels: async () => {
-    const r = await call<{ items: CriticalityLabel[] }>("GET", "/architecture/criticality-labels");
-    setCriticalityLabels(r.items);
-    return r;
+    const result = await client.labels();
+    setCriticalityLabels(result.items);
+    return result;
   },
-  save: (items: CriticalityLabel[]) =>
-    call<{ items: CriticalityLabel[] }>("PUT", "/architecture/criticality-labels", { items }),
 };
 
 /** Aggiorna il deposito dall'elenco ricevuto dal server (anche dopo un salvataggio). */

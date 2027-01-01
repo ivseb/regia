@@ -1,48 +1,18 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { call } from "../../api";
+import { responsibilitiesApi, switches, type Rules, type State } from "../../api/responsibilitiesApi";
 import { adminReviewLabel } from "../audit/auditLabels";
 import { useT } from "../../i18n/react";
 import { useMe } from "../../shell";
 import { ErrorNote } from "../../components/ui";
 
-const switches = [
-  "coverage",
-  "independent_reviews",
-  "controlled_docs",
-  "independent_bia",
-  "benefits",
-  "mandates",
-  "config_reason",
-] as const;
-type Rules = Partial<Record<(typeof switches)[number], boolean>>;
-type State = {
-  revision: number;
-  rules: Rules;
-  tom: boolean;
-  groups: { id: string; name: string; size: number; uses: number }[];
-  bodies: { name: string; size: number; quorum: number; shared: string[] }[];
-  named: { name: string; person: string; active: boolean; backups: string[] }[];
-  offices: { area: string; kind: string; key: string; size: number }[];
-  reviews: {
-    id: string;
-    action: string;
-    actor: string;
-    mine: boolean;
-    reason: string;
-    at: string;
-    ref?: string;
-  }[];
-  pending: number;
-};
-const path = "/admin/responsibilities";
 function useStateOfDuties() {
   const me = useMe().data?.active_tenant;
   const key = ["responsibilities", me?.member_id];
   const state = useQuery({
     queryKey: key,
-    queryFn: () => call<State>("GET", path),
+    queryFn: responsibilitiesApi.read,
     staleTime: 15000,
     enabled: !!me,
   });
@@ -87,7 +57,7 @@ function Panel({ data: d, cache }: { data: State; cache: (string | undefined)[] 
   const rules = draft?.rules ?? d.rules;
   const action = useMutation({
     mutationFn: ({ action, id, text }: { action: string; id?: string; text?: string }) =>
-      call<State>("POST", path, {
+      responsibilitiesApi.change({
         action,
         id,
         note: text ?? note,

@@ -3,51 +3,12 @@ import { useFilteredPages } from "../../components/Pages";
 import { useEffect } from "react";
 import { Link, useParams } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { call } from "../../api";
-import type { ChangeView } from "../../api/changeApi";
+import { cabApi } from "../../api/cabApi";
 import { PageHeader, useMe } from "../../shell";
 import { pathOn } from "../../modules";
 import { ErrorNote, Loading } from "../../components/ui";
 import { fmtDateTime } from "../../i18n/format";
 import { useT } from "../../i18n/react";
-
-type CabTask = {
-  meeting: string;
-  body: string;
-  at: string;
-  key: string;
-  title: string;
-  purpose: string;
-  outcome: string;
-  version?: string;
-};
-type CabFileData = {
-  version: string;
-  previous?: string;
-  reviewed_at?: string;
-  changed?: ("window" | "change" | "owners" | "checks" | "releases")[];
-  change: ChangeView;
-  sessions: CabTask[];
-  references?: string[];
-  conflicts: { message: string }[];
-  releases: {
-    tests?: number;
-    passed: number;
-    acceptance: number;
-    signed: number;
-    attested: number;
-    id: string;
-    service: string;
-    environment: string;
-    version: string;
-    digest: string;
-    commit: string;
-    current: string;
-    replaced: boolean;
-    planned: boolean;
-    proofs: { valid: number; review: number; missing: number; blocked: number; latest_at?: string };
-  }[];
-};
 
 export function CabInbox() {
   const t = useT();
@@ -58,7 +19,7 @@ export function CabInbox() {
       !!me.data &&
       pathOn(me.data, "/change/cab") &&
       me.data.active_tenant?.permissions.some((p) => p === "*" || p === "element.read"),
-    queryFn: () => call<{ items: CabTask[] }>("GET", "/devsecops/cab/inbox"),
+    queryFn: cabApi.inbox,
   });
   const page = useFilteredPages(q.data?.items ?? [], (x) => [x.title, x.key, x.body, fmtDateTime(x.at)], 12);
   if (q.error) return <ErrorNote error={q.error} />;
@@ -117,14 +78,13 @@ export function CabEvidence({
   const t = useT();
   const me = useMe();
   const qc = useQueryClient();
-  const path = "/devsecops/cab/files/" + encodeURIComponent(reference);
   const q = useQuery({
     queryKey: ["cab-file", reference],
-    queryFn: () => call<CabFileData>("GET", path),
+    queryFn: () => cabApi.file(reference),
     retry: false,
   });
   const review = useMutation({
-    mutationFn: (version: string) => call("POST", path + "/review", { version }),
+    mutationFn: (version: string) => cabApi.reviewFile(reference, version),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["cab-file", reference] }),
   });
   useEffect(

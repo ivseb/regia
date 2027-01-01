@@ -2,7 +2,8 @@ import { unzipSync } from "fflate";
 import type { Application } from "../../api";
 import type { Capability, GraphEdge } from "../../api/eaApi";
 
-export type Passage = { id: number; text: string };
+import type { Passage } from "../../api/projectBriefApi";
+export type { Passage };
 export type DocumentText = {
   lines: Passage[];
   tables: number;

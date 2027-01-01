@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../api";
-import { modulesApi, type ModuleKey } from "../../modules";
+import { modulesApi, type ModuleKey } from "../../api/modulesApi";
 import { PageHeader } from "../../shell";
 import { ErrorNote, Loading, SectionTitle } from "../../components/ui";
 import { useT } from "../../i18n/react";

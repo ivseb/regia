@@ -8,11 +8,11 @@
 // apre l'editor (ElementPage, useFieldRemedy).
 //
 // Il budget si scrive nella pagina della richiesta: chi può farlo ci va; gli altri lo chiedono
-// a chi lo prepara («Chiedi il budget alla finanza», internal/api/todo_budget.go).
+// a chi lo prepara («Chiedi il budget alla finanza», internal/api/todo/todo_budget.go).
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { call } from "../api";
+import { remedyApi } from "../api/remedyApi";
 import { budgetSheetApi } from "../api/budgetSheetApi";
 import { projectKeys, projectsApi } from "../api/projectsApi";
 import { lookup } from "../i18n/core";
@@ -181,31 +181,20 @@ function OpenProject({ elementKey, className }: { elementKey: string; className?
   );
 }
 
-type AwaitedEstimate = {
-  key: string;
-  application: string;
-  team: string;
-  who: string;
-  nudged: boolean;
-  can_nudge: boolean;
-};
-
 /**
  * «Stima di Modulo pagamenti attesa dal team Payments (Davide Costa)» con «Sollecita», per ogni impatto
- * ancora da stimare (internal/api/expected_estimates.go): il referente riceve un avviso, una volta al giorno.
+ * ancora da stimare (internal/api/demand/expected_estimates.go): il referente riceve un avviso, una volta al giorno.
  */
 export function EstimatesAwaited({ elementKey }: { elementKey: string }) {
   const t = useT();
-  const path = `/elements/${encodeURIComponent(elementKey)}/estimates-awaited`;
   const q = useQuery({
     queryKey: ["element", elementKey, "stime-attese"],
-    queryFn: () => call<{ items: AwaitedEstimate[] }>("GET", path),
+    queryFn: () => remedyApi.estimatesAwaited(elementKey),
     retry: false,
   });
   const [sent, setSent] = useState<Record<string, "sent" | "already">>({});
   const nudge = useMutation({
-    mutationFn: (key: string) =>
-      call<{ sent: number; already: boolean }>("POST", `${path}/${encodeURIComponent(key)}/nudge`),
+    mutationFn: (key: string) => remedyApi.nudgeEstimate(elementKey, key),
     onSuccess: (r, key) => setSent((s) => ({ ...s, [key]: r.already ? "already" : "sent" })),
   });
   if (!q.data) return null;
@@ -260,8 +249,7 @@ export function EstimatesAwaited({ elementKey }: { elementKey: string }) {
 export function AskBudget({ elementKey, className }: { elementKey: string; className?: string }) {
   const t = useT();
   const ask = useMutation({
-    mutationFn: () =>
-      call<{ sent: number; already: boolean }>("POST", `/elements/${encodeURIComponent(elementKey)}/budget-ask`),
+    mutationFn: () => remedyApi.askBudget(elementKey),
   });
   const done = ask.data;
   return (

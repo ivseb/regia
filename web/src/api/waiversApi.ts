@@ -1,6 +1,6 @@
-// Deroghe ed eccezioni uniformi (internal/api/waivers.go, docs/waivers.md): classi, coda delle scadenze,
+// Deroghe ed eccezioni uniformi (internal/api/deadlines/waivers.go, docs/waivers.md): classi, coda delle scadenze,
 // rinnovi, tappe dei piani di rimedio e decisioni da ratificare.
-import { call } from "./";
+import { call, q } from "./";
 
 export type WaiverKind = "requirement" | "vulnerability" | "remediation_plan" | "override" | "pentest";
 export const WAIVER_KINDS: WaiverKind[] = ["requirement", "vulnerability", "remediation_plan"];
@@ -122,5 +122,6 @@ export const waiversApi = {
   revokeOverride: (id: string, reason: string) =>
     call<unknown>("POST", `/devsecops/gate/overrides/${id}/revoke`, { reason }),
   stepDone: (id: string, note: string) => call<unknown>("POST", `/devsecops/vuln/plan-steps/${id}/done`, { note }),
-  toRatify: (bodyId: string) => call<{ items: RatifyItem[] }>("GET", `/governance/bodies/${bodyId}/to-ratify`),
+  cabToRatify: (bodyId: string) => call<{ items: RatifyItem[] }>("GET", `/devsecops/cab/bodies/${q(bodyId)}/to-ratify`),
+  toRatify: (bodyId: string) => call<{ items: RatifyItem[] }>("GET", `/governance/bodies/${q(bodyId)}/to-ratify`),
 };

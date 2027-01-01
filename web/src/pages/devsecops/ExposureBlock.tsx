@@ -2,61 +2,15 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { tr } from "../../i18n/core";
-import { call } from "../../api";
+import { exposureApi, type Supplier } from "../../api/exposureApi";
 import { Pages, useFilteredPages } from "../../components/Pages";
 import { Loading, ErrorNote } from "../../components/ui";
 import { Sezione } from "./parts";
-type Supplier = {
-  id: string;
-  name: string;
-  services: number;
-  unknown: number;
-  issues: number;
-  accepted: number;
-  overdue: number;
-  kev: number;
-};
-type Risk = {
-  id: string;
-  environment_id: string;
-  environment: string;
-  name: string;
-  owner?: string;
-  team?: string;
-  ref?: string;
-  title?: string;
-  kev: boolean;
-  epss: number | null;
-  critical_function: boolean;
-  version: string;
-  cve?: string;
-  package: string;
-  severity: string;
-  stage: string;
-  accepted: boolean;
-  until?: string;
-  exposure?: string;
-  overdue: boolean;
-  due_at?: string;
-};
-type Exposure = {
-  installs: number;
-  unverified: number;
-  total: number;
-  accepted: number;
-  open: number;
-  overdue: number;
-  kev: number;
-  internet: number;
-  items: Risk[];
-  suppliers: Supplier[];
-};
 export function useExposure(status: string, page: number, application = "", origin = "", mine = false, enabled = true) {
-  const params = new URLSearchParams({ status, application, origin, mine: mine ? "1" : "", offset: String(25 * page) });
+  const filters = { status, application, origin, mine, offset: 25 * page };
   return useQuery({
-    queryKey: ["pannelli", "exposure", params.toString()],
-    queryFn: ({ signal }) =>
-      call<Exposure>("GET", "/devsecops/vuln/exposure?" + params.toString(), undefined, undefined, signal),
+    queryKey: ["pannelli", "exposure", filters],
+    queryFn: ({ signal }) => exposureApi.list(filters, signal),
     enabled,
     refetchInterval: 60000,
   });

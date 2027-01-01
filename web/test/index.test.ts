@@ -6,14 +6,9 @@ import { registerHooks } from "node:module";
 import { setLang } from "../src/i18n/core.ts";
 import type { Me } from "../src/api/index.ts";
 
-// L'indice guarda i moduli accesi (modules.ts), che importano il client dell'API: qui basta il
-// filtro sui percorsi, quindi «./api» diventa un modulo vuoto e gli import senza estensione
-// trovano il file .ts (Node non li risolve da solo).
+// Node richiede l’estensione per risolvere gli import locali senza bundler.
 registerHooks({
   resolve(specifier, context, next) {
-    if (specifier === "./api" && context.parentURL?.endsWith("/src/modules.ts")) {
-      return { url: "data:text/javascript,export const call = () => { throw new Error('api'); };", shortCircuit: true };
-    }
     if (specifier.startsWith(".") && !/\.[a-z]+$/.test(specifier) && context.parentURL?.includes("/src/")) {
       return next(`${specifier}.ts`, context);
     }

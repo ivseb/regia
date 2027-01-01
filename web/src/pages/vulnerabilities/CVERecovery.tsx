@@ -1,19 +1,13 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { call } from "../../api";
+import { cveProfileApi, type Gap, type Source } from "../../api/cveProfileApi";
+import { fmtDateTime } from "../../i18n/format";
 import { useT } from "../../i18n/react";
 import { Select } from "../../components/select";
 import { ErrorNote } from "../../components/ui";
 
-type Gap = { id: string; started_at: string; resumed_at: string | null; checked_at?: string };
-type Receipt = { id: string; event_id: string; received_at: string; occurred_at: string; attempts: number };
-type Manifest = { retention_days: number; replay: string; expected: string[]; none: boolean };
-type Source = Manifest & { service_id: string; service: string; source: string; kind: string; received: Receipt[] };
-type Check = { sources: Source[]; evidence?: string; checked_at?: string; checked_by?: string };
 type Draft = { retention: string; replay: string; events: string; none: boolean };
-const url = "/tenant/cve-gaps";
-const date = (d: string) => new Date(d).toLocaleString();
 
 function compare(f: Source, draft?: Draft) {
   const values = draft ?? {
@@ -61,15 +55,14 @@ function Reconciliation({ gap }: { gap: Gap }) {
   const [note, setNote] = useState("");
   const [none, setNone] = useState(false);
   const [inputs, setInputs] = useState<Record<string, Draft>>({});
-  const endpoint = url + "/" + gap.id;
-  const q = useQuery({ queryKey: ["cve-profile", "recovery", gap.id], queryFn: () => call<Check>("GET", endpoint) });
+  const q = useQuery({ queryKey: ["cve-profile", "recovery", gap.id], queryFn: () => cveProfileApi.gap(gap.id) });
   const checks = (q.data?.sources ?? []).map((f) => {
     const key = JSON.stringify([f.service_id, f.source, f.kind]);
     return { f, key, ...compare(f, inputs[key]) };
   });
   const save = useMutation({
     mutationFn: () =>
-      call<void>("POST", endpoint, {
+      cveProfileApi.reconcile(gap.id, {
         evidence: note.trim(),
         no_sources: !checks.length && none,
         sources: checks.map((c) => c.manifest),
@@ -151,7 +144,9 @@ function Reconciliation({ gap }: { gap: Gap }) {
               {f.received.map((r) => (
                 <p key={r.id} className="my-2 flex flex-col gap-1 text-[13px]">
                   <code>{r.event_id}</code>
-                  <span>{t("proof.eventTime", { event: date(r.occurred_at), received: date(r.received_at) })}</span>
+                  <span>
+                    {t("proof.eventTime", { event: fmtDateTime(r.occurred_at), received: fmtDateTime(r.received_at) })}
+                  </span>
                   <span>{t("proof.receipt", { id: r.id, attempts: r.attempts })}</span>
                 </p>
               ))}
@@ -167,7 +162,8 @@ function Reconciliation({ gap }: { gap: Gap }) {
       })}
       {locked ? (
         <span>
-          {t("proof.checked", { at: date(q.data.checked_at!), who: q.data.checked_by ?? "—" })} · {q.data.evidence}
+          {t("proof.checked", { at: fmtDateTime(q.data.checked_at!), who: q.data.checked_by ?? "—" })} ·{" "}
+          {q.data.evidence}
         </span>
       ) : (
         <>
@@ -202,7 +198,8 @@ export function Recovery({ gap }: { gap: Gap }) {
   return (
     <section className="flex min-w-0 flex-col gap-2 border-l-4 border-flag px-3 py-1">
       <strong>
-        {t("adoption.gap")} · {date(gap.started_at)} – {gap.resumed_at ? date(gap.resumed_at) : t("adoption.paused")}
+        {t("adoption.gap")} · {fmtDateTime(gap.started_at)} –{" "}
+        {gap.resumed_at ? fmtDateTime(gap.resumed_at) : t("adoption.paused")}
       </strong>
       {gap.resumed_at && (
         <details onToggle={(e) => setOpen(e.currentTarget.open)}>
@@ -219,7 +216,7 @@ export function RecoveryHistory() {
   const [open, setOpen] = useState(false);
   const q = useQuery({
     queryKey: ["cve-profile", "recovery"],
-    queryFn: () => call<{ items: Gap[] }>("GET", url),
+    queryFn: cveProfileApi.history,
     enabled: open,
   });
   return (

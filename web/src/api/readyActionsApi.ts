@@ -1,8 +1,7 @@
-// Azioni pronte: anteprima e conferma (internal/api/ready_actions.go).
-import { call } from "./";
-import type { ActionName } from "../pages/guided/readyActionsModel";
+import { call, q } from "../http";
+import type { ActionName } from "./readyActionsTypes";
 
-export { AZIONI, isAction, type ActionName, type ActionSearch } from "../pages/guided/readyActionsModel";
+export { actionNames as AZIONI, isAction, type ActionName, type ActionSearch } from "./readyActionsTypes";
 
 export type ActionLink = {
   kind: "process" | "template" | "proposal" | "vulns" | "requirement";
@@ -25,10 +24,11 @@ export type ActionResult = {
   data: Record<string, unknown>;
 };
 
-/** Il corpo dell'azione: i campi cambiano da un'azione all'altra (vedi internal/api/azioni_pronte*.go). */
+/** Il corpo dell'azione: i campi cambiano da un'azione all'altra (vedi internal/api/todo/ready_actions.go). */
 export type ActionInput = Record<string, unknown>;
 
 export const actionsApi = {
-  preview: (nome: ActionName, body: ActionInput) => call<ActionResult>("POST", `/ready-actions/${nome}/preview`, body),
-  apply: (nome: ActionName, body: ActionInput) => call<ActionResult>("POST", `/ready-actions/${nome}`, body),
+  preview: (name: ActionName, body: ActionInput) =>
+    call<ActionResult>("POST", `/ready-actions/${q(name)}/preview`, body),
+  apply: (name: ActionName, body: ActionInput) => call<ActionResult>("POST", `/ready-actions/${q(name)}`, body),
 };

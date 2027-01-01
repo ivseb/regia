@@ -8,9 +8,6 @@ import type { Me } from "../src/api/index.ts";
 
 registerHooks({
   resolve(specifier, context, next) {
-    if (specifier === "./api" && context.parentURL?.endsWith("/src/modules.ts")) {
-      return { url: "data:text/javascript,export const call = () => { throw new Error('api'); };", shortCircuit: true };
-    }
     if (specifier.startsWith(".") && !/\.[a-z]+$/.test(specifier) && context.parentURL?.includes("/src/")) {
       return next(`${specifier}.ts`, context);
     }

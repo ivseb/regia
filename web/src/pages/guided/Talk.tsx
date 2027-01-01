@@ -4,11 +4,10 @@ import { aiPatience } from "../../api/aiApi";
 import { AiMark } from "../../components/AiMark";
 import { ErrorNote } from "../../components/ui";
 import { useT } from "../../i18n/react";
-import { guidedApi, talkErrorKey, type Draft, type TalkFile, type Turn } from "./guidedModel";
+import { guidedApi, type Say, type Draft, type TalkFile, type Turn } from "../../api/guidedApi";
+import { talkErrorKey } from "./guidedModel";
 import { TalkConsent } from "./TalkConsent";
 import { TalkFileButton } from "./TalkFileButton";
-
-type Say = { text?: string; unknown?: boolean; file?: TalkFile };
 
 /** Il racconto: ciò che si è detto, la domanda aperta e la risposta. La richiesta si scrive accanto. */
 export function Talk({

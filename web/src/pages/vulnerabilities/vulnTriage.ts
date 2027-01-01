@@ -1,21 +1,13 @@
 // Regole pure del triage delle vulnerabilità e dell'orologio per fase (pages/vulnerabilities/):
 // durate in parole, larghezze della barra delle fasi, ambito di una dichiarazione, EPSS in
 // percentuale, date «AAAA-MM-GG» nel giorno locale e controllo del modulo di triage.
-// Niente import: le prove (web/test/vulnTriage.test.ts) le usano così come sono.
+import type { PhaseHours } from "../../api/vulnApi";
+
+export type Fasi = PhaseHours;
 
 export type Fase = "triage" | "fix" | "approval" | "release";
 /** Le quattro fasi nell'ordine in cui passa il tempo di una vulnerabilità. */
 export const FASI: Fase[] = ["triage", "fix", "approval", "release"];
-
-/** Il tempo di una vulnerabilità per fase, in ore (GET …/vuln/items/{id}, campo phases). */
-export type Fasi = {
-  triage_hours: number;
-  fix_hours: number;
-  approval_hours: number;
-  release_hours: number;
-  /** triage, fix, approval, exception (orologio fermo), release o done. */
-  current: string;
-};
 
 /** Ore di una fase: mai negative, zero se il dato manca. */
 export function oreDi(p: Fasi, f: Fase): number {

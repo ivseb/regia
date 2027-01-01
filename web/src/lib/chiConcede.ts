@@ -1,14 +1,11 @@
-// Chi concede ruoli e deleghe (GET /api/v1/grantors, internal/api/who_grants.go): dove manca un
-// permesso l'interfaccia dice «chiedilo a …» con dei nomi invece di un errore (seconda verifica per
-// compiti). Sono gli amministratori dell'organizzazione, al massimo tre, escluso chi guarda.
 import { useQuery } from "@tanstack/react-query";
-import { call } from "../api";
+import { whoDoesWhatApi } from "../api/whoDoesWhatApi";
 import { tr } from "../i18n/core";
 
 export function useGrantors(enabled = true) {
   return useQuery({
     queryKey: ["grantors"],
-    queryFn: () => call<{ names: string[] }>("GET", "/grantors"),
+    queryFn: whoDoesWhatApi.grantors,
     enabled,
     staleTime: 300_000,
   });

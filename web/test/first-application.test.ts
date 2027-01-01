@@ -1,17 +1,8 @@
 // Da dove si comincia senza applicazioni (src/lib/firstApplication.ts): un pulsante c'è solo per chi può usarlo.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
 import type { Me } from "../src/api/index.ts";
-
-registerHooks({
-  resolve(specifier, context, next) {
-    if (specifier === "./api" && context.parentURL?.endsWith("/src/modules.ts"))
-      return { url: "data:text/javascript,export const call = () => { throw new Error('api'); };", shortCircuit: true };
-    return next(specifier, context);
-  },
-});
-const { firstStep, namesContacts } = await import("../src/lib/firstApplication.ts");
+import { firstStep, namesContacts } from "../src/lib/firstApplication.ts";
 
 const me = (permissions: string[], modules: Record<string, boolean> = {}, menu_profile = ""): Me =>
   ({ active_tenant: { permissions, modules, menu_profile } }) as unknown as Me;

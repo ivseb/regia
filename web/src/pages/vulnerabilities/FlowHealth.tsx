@@ -2,17 +2,12 @@ import { Select } from "../../components/select";
 import { useState } from "react";
 import { Recovery, RecoveryHistory } from "./CVERecovery";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { call } from "../../api";
+import { cveProfileApi, type Profile } from "../../api/cveProfileApi";
 import { adminApi } from "../../api/adminApi";
 import { useT } from "../../i18n/react";
 import { ErrorNote, SectionTitle } from "../../components/ui";
-import { cveChoices, type CVEFeature } from "../../modules";
+import { cveChoices } from "../../modules";
 import { useMe } from "../../shell";
-
-type Profile = { features?: CVEFeature[]; scope: "off" | "group" | "all"; group_id: string };
-type Gap = { id: string; started_at: string; resumed_at: string | null };
-type Info = { profile: Profile; open: number; unowned: number; services: number; gaps: Gap[] };
-const url = "/tenant/cve-profile";
 
 export function FlowHealth() {
   const t = useT();
@@ -20,7 +15,7 @@ export function FlowHealth() {
   const perms = useMe().data?.active_tenant?.permissions ?? [];
   const admin = perms.includes("*") || perms.includes("tenant.admin");
   const [draft, setDraft] = useState<Profile>();
-  const q = useQuery({ queryKey: ["cve-profile"], queryFn: () => call<Info>("GET", url), enabled: admin });
+  const q = useQuery({ queryKey: ["cve-profile"], queryFn: cveProfileApi.read, enabled: admin });
   const selected = draft ?? q.data?.profile;
   const groups = useQuery({
     queryKey: ["admin", "cve-groups"],
@@ -28,7 +23,7 @@ export function FlowHealth() {
     enabled: admin && selected?.scope === "group",
   });
   const save = useMutation({
-    mutationFn: (profile: Profile) => call<Profile>("PUT", url, profile),
+    mutationFn: cveProfileApi.save,
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ["cve-profile"] });
       setDraft(undefined);

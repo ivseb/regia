@@ -3,16 +3,12 @@ import { createPortal } from "react-dom";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { useMe } from "../../shell";
 import { useT } from "../../i18n/react";
-import { call } from "../../api";
+import { guidedApi } from "../../api/guidedApi";
 import { moduleOn } from "../../modules";
 import { writesWholeOrg } from "../../lib/orgReach";
 import { ErrorNote } from "../../components/ui";
 
 const Desk = lazy(() => import("./GuidedDesk"));
-export type GuideIndex = {
-  enabled: boolean;
-  items: { id: string; title: string; stage: string; owner: string; at: string; published: boolean; source?: string }[];
-};
 function useIndex() {
   const { data: me } = useMe();
   const active = me?.active_tenant;
@@ -23,7 +19,7 @@ function useIndex() {
   return useQuery({
     queryKey: ["guided", active?.tenant_id, active?.member_id],
     enabled,
-    queryFn: () => call<GuideIndex>("GET", "/demand/guides"),
+    queryFn: ({ signal }) => guidedApi.list(signal),
     staleTime: 15000,
     retry: false,
   });
@@ -35,7 +31,7 @@ export function GuidedConfig() {
   const index = useIndex();
   const tenant = useMe().data?.active_tenant?.tenant_id;
   const set = useMutation({
-    mutationFn: (enabled: boolean) => call("PUT", "/tenant/guided-drafts", { tenant, enabled }),
+    mutationFn: (enabled: boolean) => guidedApi.configure(tenant, enabled),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["guided"] }),
   });
   if (!index.data) return <ErrorNote error={index.error} />;

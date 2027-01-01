@@ -1,45 +1,20 @@
 import { usePages } from "./Pages";
-import { EntitySelect } from "./select";
+import { EntitySelect, Select } from "./select";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { call } from "../api";
+import { scopeApi, type ScopePlan } from "../api/scopeApi";
 import { pathOn, pathVisible } from "../modules";
 import { readsWholeOrg } from "../lib/orgReach";
 import { useMe } from "../shell";
 import { ErrorNote } from "./ui";
 import { tr as t } from "../i18n/core";
-import { Select } from "./select";
-import { releasesApi, type ScheduledWindow, type ReleaseDetail, type ReleaseItem } from "../api/releasesApi";
+import { releasesApi, type ReleaseDetail, type ReleaseItem } from "../api/releasesApi";
 import { PlanButton } from "../pages/devsecops/PlanButton";
 import { ReleaseWindow } from "../pages/devsecops/ReleaseWindow";
 
-type Plan = {
-  window?: ScheduledWindow;
-  change?: string;
-  id: string;
-  version: string;
-  name: string;
-  team: string;
-  environment: string;
-  date: string | null;
-  frozen: boolean;
-  keys: string[];
-  done: number;
-};
-type Edit = {
-  action: "assign" | "remove" | "move" | "name" | "confirm" | "freeze" | "duty";
-  member?: string;
-  duty?: string;
-  backup?: string;
-  plan: string;
-  keys?: string[];
-  from?: string;
-  name?: string;
-  reason?: string;
-};
-const empty: Plan[] = [];
-const label = (p: Plan) => [p.name, p.version, p.team, p.environment].filter(Boolean).join(" · ");
+const empty: ScopePlan[] = [];
+const label = (p: ScopePlan) => [p.name, p.version, p.team, p.environment].filter(Boolean).join(" · ");
 export function useScope() {
   const me = useMe().data;
   const q = useQuery({
@@ -47,13 +22,13 @@ export function useScope() {
     // I piani di rilascio seguono le applicazioni di tutta l'organizzazione: come la voce «Rilasci» del
     // menu, li legge chi legge l'organizzazione.
     enabled: !!me?.active_tenant && pathVisible(me, "/releases") && readsWholeOrg(me),
-    queryFn: () => call<{ plans: Plan[]; manage: boolean }>("GET", "/devsecops/scope"),
+    queryFn: scopeApi.board,
     staleTime: 20000,
     retry: false,
   });
   const plans = q.data?.plans ?? empty;
   const index = useMemo(() => {
-    const m = new Map<string, Plan[]>();
+    const m = new Map<string, ScopePlan[]>();
     for (const p of plans) for (const k of p.keys) m.set(k, [...(m.get(k) ?? []), p]);
     return m;
   }, [plans]);
@@ -68,7 +43,7 @@ export function useScope() {
 function useEdit(done?: () => void) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (e: Edit) => call("POST", "/devsecops/scope", e),
+    mutationFn: scopeApi.update,
     onSuccess: async () => {
       await Promise.all(
         ["scope", "release", "releases", "pannelli", "certification"].map((k) =>

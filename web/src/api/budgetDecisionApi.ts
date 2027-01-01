@@ -1,6 +1,6 @@
 // Il budget che si può leggere in virtù del singolo passo di firma.
 import { call, q } from "../http";
-import type { Budget, BudgetDecided } from "./";
+import type { Budget, BudgetDecided } from "./financeTypes";
 import type { SigningBasis } from "./signingBasis";
 
 export type BudgetReview = {

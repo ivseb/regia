@@ -1,45 +1,29 @@
 // Elenchi di entità per il selettore (web/src/components/select.tsx): ricerca sul server con limite e lettura
 // in blocco dei nomi delle voci già scelte. Un tipo di elemento per volta, stesso comportamento con 60 o 60.000 voci.
 import { useEffect, useSyncExternalStore } from "react";
-import { call } from "../http";
+import { entitiesApi, type EntityCollection, type EntitySummary } from "../api/entitiesApi";
 import { tr } from "../i18n/core";
 import { SERVER_LIMIT, type Opt } from "./selectLogic";
 
-export type EntityKind =
-  "member" | "group" | "team" | "unit" | "branch" | "application" | "supplier" | "risk" | "element";
-
-type Conf = { path: string; parse: (x: Record<string, unknown>) => Opt };
-const s = (v: unknown) => (typeof v === "string" ? v : "");
+export type EntityKind = EntityCollection | "branch" | "element";
 
 /** «branch» è un reparto o un team: chi può rispondere di qualcosa quando non è una persona. */
 const BRANCH = ["unit", "team"] as const;
 
-const CONF: Record<Exclude<EntityKind, "element" | "branch">, Conf> = {
-  member: {
-    path: "/members",
-    parse: (x) => ({
-      value: s(x.id),
-      label: s(x.display_name),
-      detail: x.member_type === "requester" ? tr("common.role.requester") : s(x.email) || undefined,
-      requester: x.member_type === "requester" || undefined,
-    }),
-  },
-  group: { path: "/groups", parse: (x) => ({ value: s(x.id), label: s(x.name) }) },
-  team: { path: "/teams", parse: (x) => ({ value: s(x.id), label: s(x.name) }) },
-  unit: { path: "/org-units", parse: (x) => ({ value: s(x.id), label: s(x.name), detail: s(x.code) || undefined }) },
-  application: {
-    path: "/architecture/applications",
-    parse: (x) => ({ value: s(x.id), label: s(x.name), detail: s(x.code) || s(x.key) || undefined }),
-  },
-  supplier: {
-    path: "/ict/providers",
-    parse: (x) => ({ value: s(x.id), label: s(x.name), detail: s(x.key) || undefined }),
-  },
-  // I rischi da collegare a un progetto: chiave e titolo, anche per il project manager che non legge il registro.
-  risk: { path: "/risks/linkable", parse: (x) => ({ value: s(x.id), label: `${s(x.key)} ${s(x.title)}` }) },
+const toOption: Record<EntityCollection, (entity: EntitySummary) => Opt> = {
+  member: (x) => ({
+    value: x.id,
+    label: x.display_name ?? "",
+    detail: x.member_type === "requester" ? tr("common.role.requester") : x.email || undefined,
+    requester: x.member_type === "requester" || undefined,
+  }),
+  group: (x) => ({ value: x.id, label: x.name ?? "" }),
+  team: (x) => ({ value: x.id, label: x.name ?? "" }),
+  unit: (x) => ({ value: x.id, label: x.name ?? "", detail: x.code || undefined }),
+  application: (x) => ({ value: x.id, label: x.name ?? "", detail: x.code || x.key || undefined }),
+  supplier: (x) => ({ value: x.id, label: x.name ?? "", detail: x.key || undefined }),
+  risk: (x) => ({ value: x.id, label: `${x.key ?? ""} ${x.title ?? ""}` }),
 };
-
-const qs = (v: string) => encodeURIComponent(v);
 
 const elementOpt = (e: { id: string; key: string; title: string; type_name?: string }): Opt => ({
   value: e.id,
@@ -59,7 +43,7 @@ export async function searchEntities(
     const typed =
       (opts.types?.length ? `tipo: ${opts.types.join(", ")} ` : "") + (opts.space ? `spazio: ${opts.space} ` : "");
     const body = /^[A-Za-z][A-Za-z0-9_]*-\d+$/.test(text) ? `chiave: ${text.toUpperCase()}` : text;
-    const { api } = await import("../api");
+    const { api } = await import("../api/coreApi");
     const r = await api.search(typed + body, undefined, limit);
     return r.items.map(elementOpt);
   }
@@ -68,9 +52,8 @@ export async function searchEntities(
     remember(kind, out);
     return out;
   }
-  const c = CONF[kind];
-  const r = await call<{ items: Record<string, unknown>[] }>("GET", `${c.path}?q=${qs(q.trim())}&limit=${limit}`);
-  const out = r.items.map(c.parse);
+  const r = await entitiesApi.search(kind, q, limit);
+  const out = r.items.map(toOption[kind]);
   remember(kind, out);
   return out;
 }
@@ -110,14 +93,11 @@ export function knownEntity(kind: EntityKind, id: string): Opt | undefined {
 }
 
 /** I nomi delle voci indicate, a gruppi di cento. */
-async function readNames(kind: EntityKind, c: Conf, list: string[]) {
+async function readNames(kind: EntityKind, collection: EntityCollection, list: string[]) {
   for (let i = 0; i < list.length; i += 100) {
     const part = list.slice(i, i + 100);
-    const r = await call<{ items: Record<string, unknown>[] }>(
-      "GET",
-      `${c.path}?ids=${qs(part.join(","))}&limit=${part.length}`,
-    );
-    remember(kind, r.items.map(c.parse));
+    const r = await entitiesApi.byIds(collection, part);
+    remember(kind, r.items.map(toOption[collection]));
   }
 }
 
@@ -130,7 +110,7 @@ async function flush() {
       const list = [...ids];
       try {
         if (kind === "element") {
-          const { api } = await import("../api");
+          const { api } = await import("../api/coreApi");
           const found = await Promise.all(
             list.map((id) =>
               api
@@ -144,7 +124,7 @@ async function flush() {
             found.filter((o): o is Opt => !!o),
           );
         } else {
-          for (const k of kind === "branch" ? BRANCH : [kind]) await readNames(kind, CONF[k], list);
+          for (const k of kind === "branch" ? BRANCH : [kind]) await readNames(kind, k, list);
         }
       } catch {
         /* il nome resta quello di riserva */

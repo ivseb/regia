@@ -1,25 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { call } from "../../api";
-import type { Passage } from "../brief/brief";
+import { projectBriefApi, type ProjectDoc, type Passage } from "../../api/projectBriefApi";
 import { useT } from "../../i18n/react";
 import { ErrorNote, date } from "../../components/ui";
 import { BriefEntry } from "../brief/BriefEntry";
-
-export const kinds = ["br", "analysis", "minutes", "test", "other"] as const;
-export type Row = { ref: number; text: string; test?: string; application?: string; create?: boolean; key?: string };
-export type ProjectDoc = {
-  verifier?: string;
-  title: string;
-  summary: string;
-  kind: (typeof kinds)[number];
-  phase: string;
-  origin: string;
-  sources: Passage[];
-  requirements: Row[];
-  systems: Row[];
-  questions: Row[];
-};
-type Version = { revision: number; when: string; who: string; document: ProjectDoc };
 
 export function Excerpts({ lines }: { lines: Passage[] }) {
   const t = useT();
@@ -69,8 +52,7 @@ export function ProjectBriefHistory({ refKey }: { refKey: string }) {
   const t = useT();
   const history = useQuery({
     queryKey: ["brief-history", refKey],
-    queryFn: () =>
-      call<{ items: Version[] | null; edit: boolean }>("GET", "/projects/" + encodeURIComponent(refKey) + "/briefs"),
+    queryFn: () => projectBriefApi.history(refKey),
   });
   return (
     <>

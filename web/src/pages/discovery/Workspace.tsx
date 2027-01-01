@@ -1,9 +1,9 @@
-import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { AssistantScope } from "../ai/assistantScope";
-import { call } from "../../api";
+import { discoveryApi } from "../../api/discoveryApi";
 import { AiMark } from "../../components/AiMark";
 import { ErrorNote, Loading } from "../../components/ui";
 import { useT } from "../../i18n/react";
@@ -14,17 +14,7 @@ import { useDoc } from "./documentText";
 import { Guide } from "./Guide";
 import { Intent } from "./Intent";
 import { MaterialPage } from "./MaterialPage";
-import {
-  isPublish,
-  useD,
-  type Adding,
-  type Change,
-  type Desk,
-  type Page,
-  type Result,
-  type Session,
-  type View,
-} from "./model";
+import { isPublish, useD, type Adding, type Change, type Desk, type Page, type Session, type View } from "./model";
 import { useN } from "./notebook";
 import { seedNote } from "./NoteForm";
 import { NowPage } from "./NowPage";
@@ -42,7 +32,7 @@ function useSeen(id: string, tenant: string, rev: number) {
     const ac = new AbortController();
     const timer = setTimeout(() => {
       if (document.visibilityState === "visible")
-        void call("POST", "/discovery/" + id, { tenant, action: "seen", rev }, undefined, ac.signal).catch(() => {});
+        void discoveryApi.change(id, tenant, rev, { action: "seen" }, ac.signal).catch(() => {});
     }, 700);
     return () => {
       clearTimeout(timer);
@@ -130,19 +120,18 @@ export function Workspace({ tenant, member, id, page, item }: Session & { id: st
   const taken = useCallback(() => setQuestion(""), []);
   // Le voci di cui la persona ha scelto di parlare, e quelle che ha davanti: la chat le riceve con ogni domanda.
   const [points, setPoints] = useState<string[]>([]);
-  const front = useRef<string[]>([]);
-  const looking = useCallback((items: string[]) => void (front.current = items), []);
+  const [front, looking] = useState<string[]>([]);
   const root = ["discovery", tenant, member, id];
   const view = useQuery({
     queryKey: root,
-    queryFn: ({ signal }) => call<View>("GET", "/discovery/" + id, undefined, undefined, signal),
+    queryFn: ({ signal }) => discoveryApi.view(id, signal),
     retry: false,
     gcTime: 0,
     refetchInterval: (q) => (replying(q.state.data) ? 1500 : working(q.state.data) ? 3000 : 10000),
     refetchOnWindowFocus: "always",
   });
   const mutation = useMutation({
-    mutationFn: (ch: Change) => call<Result>("POST", "/discovery/" + id, { ...ch, tenant, rev: view.data?.space.rev }),
+    mutationFn: (ch: Change) => discoveryApi.change(id, tenant, view.data?.space.rev, ch),
     onSuccess: async (r, ch) => {
       if (ch.action === "end_override") {
         cache.removeQueries({ queryKey: root });

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { call } from "../../http";
+import { setupApi } from "../../api/setupApi";
 import { ErrorNote } from "../../components/ErrorNote";
 import { useT, useLang } from "../../i18n/react";
 import { Logo } from "../../components/brand";
@@ -17,7 +17,7 @@ export default function InitialSetup({ picker, ssoOnly }: { picker: ReactNode; s
     mutationFn: (form: HTMLFormElement) => {
       const fields = Object.fromEntries(new FormData(form));
       delete fields.confirm;
-      return call<void>("POST", "/auth/setup", { ...fields, language });
+      return setupApi.initialize({ ...fields, language });
     },
     onSuccess: () => window.location.replace("/settings/setup"),
   });

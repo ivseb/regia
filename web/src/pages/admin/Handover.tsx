@@ -1,14 +1,14 @@
 // Sospensione con passaggio di consegne.
 //
 // Prima di sospendere una persona, Regia mostra cosa resterebbe senza responsabile
-// (GET /admin/members/{id}/handover, internal/api/handover.go) e offre di passare tutto a
+// (GET /admin/members/{id}/handover, internal/api/handover/handover.go) e offre di passare tutto a
 // un'altra persona nello stesso passo: i ruoli sugli elementi uno per uno con l'editor dei ruoli
 // (PUT /elements/{ref}/stakeholders/{role}), il resto in blocco (POST …/handover), poi la
 // sospensione. Se un ruolo non passa, la sospensione aspetta e l'errore resta sulla riga.
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { call, q } from "../../api";
+import { handoverApi, KINDS, type HandoverItem, type Kind } from "../../api/handoverApi";
 import { ApiError } from "../../http";
 import { rolesApi } from "../../api/rolesApi";
 import { EntitySelect } from "../../components/select";
@@ -17,50 +17,8 @@ import { tr } from "../../i18n/core";
 import type { Key } from "../../i18n/core";
 import { ConfirmButton } from "../../components/adminUi";
 
-/** I tipi di voce, nell'ordine in cui si mostrano: il lavoro che non può aspettare sta prima delle responsabilità. */
-const KINDS = [
-  "approval",
-  "role",
-  "work",
-  "condition",
-  "finding",
-  "test",
-  "audit_request",
-  "control",
-  "body",
-  "team",
-  "space",
-  "unit",
-  "assignment",
-  "config",
-  "delegation",
-] as const;
-type Kind = (typeof KINDS)[number];
 /** Chi ha centinaia di attività non le scorre tutte: il numero del gruppo resta quello vero. */
 const SHOWN = 50;
-
-export type HandoverItem = {
-  kind: Kind;
-  id: string;
-  key: string;
-  title: string;
-  role?: string;
-  role_name?: string;
-  single?: boolean;
-  others?: number;
-  detail?: string;
-};
-export type Handover = { member: string; items: HandoverItem[] };
-
-export const handoverApi = {
-  get: (id: string) => call<Handover>("GET", `/admin/members/${q(id)}/handover`),
-  apply: (id: string, to: string, reason: string) =>
-    call<{ moved: Record<string, number>; left: { id: string; code: string; detail: string }[] }>(
-      "POST",
-      `/admin/members/${q(id)}/handover`,
-      { to, reason },
-    ),
-};
 
 const LINKED: Kind[] = ["role", "control", "approval", "work", "condition", "audit_request"];
 

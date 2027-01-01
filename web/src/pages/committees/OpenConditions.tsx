@@ -4,18 +4,9 @@
 // qui si vede prima che cosa manca e a chi tocca, con la richiesta da aprire.
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { call } from "../../api";
+import { openConditions } from "../../api/committeesApi";
 import { useT } from "../../i18n/react";
 import { date } from "../../components/ui";
-
-export type OpenCondition = {
-  id: string;
-  text: string;
-  owner: string | null;
-  due: string | null;
-  late: boolean;
-  request: { id: string; key: string; title: string };
-};
 
 export const openConditionsKey = (ref: string) => ["element", ref, "open-conditions"] as const;
 
@@ -24,7 +15,7 @@ export function OpenConditions({ refKey, withRequest = false }: { refKey: string
   const t = useT();
   const q = useQuery({
     queryKey: openConditionsKey(refKey),
-    queryFn: () => call<{ items: OpenCondition[] }>("GET", `/elements/${encodeURIComponent(refKey)}/open-conditions`),
+    queryFn: () => openConditions(refKey),
   });
   const items = q.data?.items ?? [];
   if (items.length === 0) return null;

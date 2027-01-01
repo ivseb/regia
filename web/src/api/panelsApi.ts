@@ -1,8 +1,8 @@
-// I cinque pannelli DevSecOps (internal/api/devsecops_board.go): Da decidere, Sviluppo, Rilasci e
+// I cinque pannelli DevSecOps: Da decidere, Sviluppo, Rilasci e
 // certificazioni, Vulnerabilità per intervento, percorso di un'applicazione. La matrice degli
-// ambienti sta in environments.tsx. Il server manda codici e numeri; le frasi le compone la pagina.
-import { call } from "./";
-import { qs, type MatrixCell, type MatrixFilters, type Origine } from "../components/environments";
+// ambienti sta in environmentsApi.ts. Il server manda codici e numeri; le frasi le compone la pagina.
+import { call } from "../http";
+import { qs, type MatrixCell, type MatrixFilters, type Origine } from "./environmentsApi";
 import type { Cruscotto, Periodo } from "../lib/dashboard";
 import type { OpKind } from "../pages/vulnerabilities/vulnOps";
 

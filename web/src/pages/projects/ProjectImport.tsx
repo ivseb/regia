@@ -1,10 +1,10 @@
 import { useState, useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ProjectDoc, type Row, Excerpts, PriorDoc, kinds } from "./ProjectBriefHistory";
+import { Excerpts, PriorDoc } from "./ProjectBriefHistory";
 import { requirementsApi } from "../../api/requirementsApi";
 import { projectsApi, projectKeys } from "../../api/projectsApi";
-import { call } from "../../api";
+import { projectBriefApi, type Outcome, type ProjectDoc, type Row, kinds } from "../../api/projectBriefApi";
 import type { Draft, Packet } from "../brief/brief";
 import { useMe } from "../../shell";
 import { moduleOn } from "../../modules";
@@ -24,16 +24,6 @@ type Props = {
   busy: boolean;
   setBusy: (v: boolean) => void;
 };
-type Outcome = {
-  status: "duplicate" | "restricted" | "ambiguous" | "new" | "review" | "simulated" | "saved";
-  key?: string;
-  title?: string;
-  revision: number;
-  can_update: boolean;
-  match?: "origin" | "title" | "similar" | "exact" | "extract";
-  previous?: ProjectDoc;
-};
-
 function suggestKind(s: string): ProjectDoc["kind"] {
   if (/\b(br|brd|business requirements?|requisiti di business)\b/i.test(s)) return "br";
   if (/\b(verbale|minutes|trascrizione)\b/i.test(s)) return "minutes";
@@ -200,7 +190,7 @@ function ImportForm({
     fail(undefined);
     trialDone(false);
     try {
-      const reply = await call<Outcome>("POST", "/projects/brief", {
+      const reply = await projectBriefApi.submit({
         tenant: data.tenant,
         unit_id: unit.unitId,
         mode,

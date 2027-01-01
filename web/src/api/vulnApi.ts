@@ -6,7 +6,6 @@ import type { ManualInfo } from "./findingsApi";
 import { call, q, queryString } from "./";
 import { tr } from "../i18n/core";
 import { critLabel } from "../lib/criticality";
-import type { Fasi } from "../pages/vulnerabilities/vulnTriage";
 import type { OpItem } from "./vulnOpsApi";
 
 export type Sev = "critical" | "high" | "medium" | "low";
@@ -272,6 +271,16 @@ export type PlanStep = {
   done: boolean;
   note: string;
 };
+/** Il tempo di una vulnerabilità per fase, in ore (GET …/vuln/items/{id}, campo phases). */
+export type PhaseHours = {
+  triage_hours: number;
+  fix_hours: number;
+  approval_hours: number;
+  release_hours: number;
+  /** triage, fix, approval, exception (orologio fermo), release o done. */
+  current: string;
+};
+
 export type Detail = Item & {
   event_page?: { total: number };
   /** Un segreto che funziona ancora, con regole che non ammettono un'eccezione. */
@@ -280,7 +289,7 @@ export type Detail = Item & {
   events: VEvent[];
   exceptions: Exception[];
   others: Item[];
-  phases?: Fasi;
+  phases?: PhaseHours;
   fixes?: FixItem[];
   path?: DepPath | null;
   manual?: ManualInfo;
@@ -423,6 +432,9 @@ export type Handoff = {
   backup_active: boolean;
   by: string;
   at: string;
+};
+type HandoffInput = Pick<Handoff, "revision" | "owner" | "backup" | "ticket" | "change" | "next"> & {
+  previous: string;
 };
 export type CVEDetail = Omit<CVERow, "statements"> & {
   statement_page?: { total: number };
@@ -605,6 +617,7 @@ export const vulnApi = {
   items: (f: Filters) =>
     call<{ items: Item[]; total: number; distinct: number }>("GET", `/devsecops/vuln/items${qs(f)}`),
   item: (id: string, page: WindowParams) => call<Detail>("GET", `/devsecops/vuln/items/${q(id)}${qs(page)}`),
+  handoff: (id: string, input: HandoffInput) => call<void>("PUT", `/devsecops/vuln/items/${q(id)}/handoff`, input),
   bulk: (b: BulkBody) => call<BulkResult>("POST", "/devsecops/vuln/bulk", b),
   exceptions: (status: string, page: WindowParams) =>
     call<{ items: Exception[]; page: { total: number } }>(

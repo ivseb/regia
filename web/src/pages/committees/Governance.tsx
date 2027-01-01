@@ -7,7 +7,6 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   api,
-  call,
   portfolioApi,
   type BodyInput,
   type CalendarBy,
@@ -49,7 +48,7 @@ import {
 } from "../cab/AgendaByPurpose";
 import { Markdown } from "../../components/markdown";
 import { PageMarkdown } from "../../components/kbMarkdown";
-import { waiversApi, type RatifyItem } from "../../api/waiversApi";
+import { waiversApi } from "../../api/waiversApi";
 import { BookableFields, agendaFieldsOf, agendaFieldsInput } from "../agenda/BookableFields";
 import { MeetingBookingsList } from "../agenda/MeetingBookingsList";
 import { BodyCalendar } from "./calendar/BodyCalendar";
@@ -1387,10 +1386,7 @@ export function DaRatificare({ bodyId, cab = false }: { bodyId: string; cab?: bo
   const t = useT();
   const q = useQuery({
     queryKey: ["to-ratify", bodyId, cab],
-    queryFn: () =>
-      cab
-        ? call<{ items: RatifyItem[] }>("GET", "/devsecops/cab/bodies/" + bodyId + "/to-ratify")
-        : waiversApi.toRatify(bodyId),
+    queryFn: () => (cab ? waiversApi.cabToRatify(bodyId) : waiversApi.toRatify(bodyId)),
   });
   const items = q.data?.items ?? [];
   if (q.error) return <ErrorNote error={q.error} />;
