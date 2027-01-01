@@ -24,6 +24,9 @@ const AreaAssignedEvent = "area_assigned"
 // BudgetLostEvent: il lavoro è ripartito, ma una parte dei soldi che aveva lasciato non c'è più.
 const BudgetLostEvent = "budget_lost"
 
+// BudgetThresholdEvent: speso e ordinato hanno raggiunto una delle percentuali scelte dall'organizzazione.
+const BudgetThresholdEvent = "budget_threshold"
+
 func init() { Kinds = append(Kinds, KindBudget) }
 
 // Amount scrive centesimi come negli avvisi sui soldi, nella lingua indicata.
@@ -56,9 +59,9 @@ func describeBudget(lang string, it Item) string {
 		pr, _ := it.Payload["presented_cents"].(float64)
 		ap, _ := it.Payload["approved_cents"].(float64)
 		if en {
-			return fmt.Sprintf("Budget of %s approved for %s instead of the %s you submitted", it.ElementKey, euroEn(int64(ap)), euroEn(int64(pr)))
+			return withNote(fmt.Sprintf("Budget of %s approved for %s instead of the %s submitted", it.ElementKey, euroEn(int64(ap)), euroEn(int64(pr))), str("note"))
 		}
-		return fmt.Sprintf("Budget di %s approvato per %s invece dei %s presentati", it.ElementKey, euro(int64(ap)), euro(int64(pr)))
+		return withNote(fmt.Sprintf("Budget di %s approvato per %s invece dei %s presentati", it.ElementKey, euro(int64(ap)), euro(int64(pr))), str("note"))
 	case BudgetLostEvent:
 		amt, _ := it.Payload["amount_cents"].(float64)
 		if en {
@@ -73,6 +76,14 @@ func describeBudget(lang string, it Item) string {
 			return fmt.Sprintf("Budget exceeded on %s: %s spent and committed against %s approved", str("key"), euroEn(int64(ex)), euroEn(int64(ap)))
 		}
 		return fmt.Sprintf("Budget superato su %s: speso e impegnato %s su %s approvati", str("key"), euro(int64(ex)), euro(int64(ap)))
+	case BudgetThresholdEvent:
+		pct, _ := it.Payload["percent"].(float64)
+		ap, _ := it.Payload["approved_cents"].(float64)
+		ex, _ := it.Payload["exposure_cents"].(float64)
+		if en {
+			return fmt.Sprintf("%s has reached %d%% of its budget: %s spent and ordered against %s approved", str("key"), int(pct), euroEn(int64(ex)), euroEn(int64(ap)))
+		}
+		return fmt.Sprintf("%s è arrivato al %d%% del budget: %s tra speso e ordinato su %s approvati", str("key"), int(pct), euro(int64(ex)), euro(int64(ap)))
 	case "transfer_done":
 		// Trasferimento tra aree valso subito, senza approvazione (finance.CreateAllocTransfer).
 		amt, _ := it.Payload["amount_cents"].(float64)
@@ -209,8 +220,13 @@ func describeMoneyYear(en bool, event, key, year string, cents int64, note strin
 	default:
 		text = fmt.Sprintf("%s può usare altri %s del budget %s", key, euro(cents), year)
 	}
-	if note != "" {
-		text += ": " + note
+	return withNote(text, note)
+}
+
+// withNote aggiunge a un avviso le parole di chi ha deciso.
+func withNote(text, note string) string {
+	if note == "" {
+		return text
 	}
-	return text
+	return text + ": " + note
 }

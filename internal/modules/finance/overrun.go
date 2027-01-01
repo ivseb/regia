@@ -2,12 +2,10 @@ package finance
 
 import (
 	"context"
-	"strconv"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
-	"regia/internal/engine/notify"
 	"regia/internal/modules/finance/internal/allocsql"
 )
 
@@ -34,9 +32,6 @@ type overrunNotice struct {
 	ExposureCents int64  `json:"exposure_cents"`
 	OverCents     int64  `json:"over_cents"`
 }
-
-// overrunRoles: chi viene avvisato dello sforamento, tra i ruoli sull'elemento.
-var overrunRoles = []string{"project_manager", "sponsor", "business_owner"}
 
 // budgetScope trova a chi appartiene il costo di un elemento: il progetto sopra di lui con le sue richieste,
 // oppure il primo elemento, risalendo, che ha un budget approvato. Il primo id è quello a cui si riferisce l'avviso.
@@ -73,8 +68,8 @@ func (s *Service) budgetScope(ctx context.Context, tx pgx.Tx, elementID string) 
 }
 
 // noteOverrun controlla, dopo una voce di costo sull'elemento, se speso e impegnato superano il budget approvato.
-// Se sì lo restituisce (chi registra lo legge subito) e avvisa una volta sola, per ogni importo approvato,
-// project manager, sponsor e referente di business.
+// Se sì lo restituisce (chi registra lo legge subito) e avvisa una volta sola, per ogni importo approvato, chi segue il
+// lavoro e chi gestisce i budget. Prima di arrivarci avvisa alle percentuali scelte dall'organizzazione.
 func (s *Service) noteOverrun(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID string) (*Overrun, error) {
 	var out *Overrun
 	err := WithFinance(ctx, tx, func() error {
@@ -91,44 +86,26 @@ func (s *Service) noteOverrun(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			return err
 		}
 		t := totals[ids[0]]
+		if t.ApprovedCents == nil || *t.ApprovedCents <= 0 {
+			return nil
+		}
+		who, err := s.moneyPeople(ctx, tx, ids, spendRoles)
+		if err != nil {
+			return err
+		}
+		sp := spending{element: ids[0], approved: *t.ApprovedCents + t.ReturnedCents, exposure: t.ActualCents + t.CommittedCents}
+		if sp.key, sp.title, err = elementName(ctx, tx, ids[0]); err != nil {
+			return err
+		}
 		if t.OverrunCents == nil {
-			return nil
+			return sp.noteThreshold(ctx, tx, who, st.AlertThresholds)
 		}
-		o := &Overrun{ElementID: ids[0], Currency: t.Currency, ApprovedCents: *t.ApprovedCents + t.ReturnedCents,
-			ExposureCents: t.ActualCents + t.CommittedCents, OverCents: *t.OverrunCents}
-		q := allocsql.New(tx)
-		head, err := q.OverrunTitle(ctx, ids[0])
-		if err != nil {
+		out = &Overrun{ElementID: ids[0], ElementKey: sp.key, ElementTitle: sp.title, Currency: t.Currency, ApprovedCents: sp.approved,
+			ExposureCents: sp.exposure, OverCents: *t.OverrunCents}
+		if err := s.tellOverrun(ctx, tx, actor, who, out); err != nil {
 			return err
 		}
-		o.ElementKey, o.ElementTitle = head.Ref, head.Title
-		out = o
-		seen := map[string]bool{}
-		var who []string
-		for _, id := range ids {
-			holders, _, err := engine.RoleHolders(ctx, tx, id, overrunRoles)
-			if err != nil {
-				return err
-			}
-			for _, h := range holders {
-				if !seen[h] {
-					seen[h] = true
-					who = append(who, h)
-				}
-			}
-		}
-		if len(who) == 0 {
-			return nil
-		}
-		// Una volta sola per persona e per importo approvato: una revisione del budget riapre l'avviso.
-		fresh, err := q.OverrunFreshRecipients(ctx, allocsql.OverrunFreshRecipientsParams{Members: who, Kind: notify.KindBudget,
-			ElementID: o.ElementID, ApprovedCents: strconv.FormatInt(o.ApprovedCents, 10)})
-		if err != nil {
-			return err
-		}
-		_, err = notify.EmitDirectPayload(ctx, tx, notify.KindBudget, fresh, overrunNotice{Event: "budget_overrun", ElementID: o.ElementID,
-			Key: o.ElementKey, Title: o.ElementTitle, ApprovedCents: o.ApprovedCents, ExposureCents: o.ExposureCents, OverCents: o.OverCents})
-		return err
+		return sp.noteThreshold(ctx, tx, who, over100(st.AlertThresholds))
 	})
 	if err != nil || out == nil {
 		return out, err

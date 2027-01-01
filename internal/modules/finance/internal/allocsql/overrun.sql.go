@@ -146,3 +146,47 @@ func (q *Queries) ProjectRequestIDs(ctx context.Context, projectID string) ([]st
 	}
 	return items, nil
 }
+
+const thresholdFreshRecipients = `-- name: ThresholdFreshRecipients :many
+select m::text from unnest($1::uuid[]) m
+where not exists (select 1 from notifications x where x.member_id = m and x.kind = $2::text
+		and x.payload->>'event' = $3::text and x.payload->>'element_id' = $4::text
+		and x.payload->>'approved_cents' = $5::text and (x.payload->>'percent')::int >= $6::int)
+  and conf_can_see((select e.confidential_root_id from elements e where e.id::text = $4::text), m)
+`
+
+type ThresholdFreshRecipientsParams struct {
+	Members       []string
+	Kind          string
+	Event         string
+	ElementID     string
+	ApprovedCents string
+	Percent       int32
+}
+
+func (q *Queries) ThresholdFreshRecipients(ctx context.Context, arg ThresholdFreshRecipientsParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, thresholdFreshRecipients,
+		arg.Members,
+		arg.Kind,
+		arg.Event,
+		arg.ElementID,
+		arg.ApprovedCents,
+		arg.Percent,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var m string
+		if err := rows.Scan(&m); err != nil {
+			return nil, err
+		}
+		items = append(items, m)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

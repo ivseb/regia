@@ -4,6 +4,7 @@ package itest
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -75,5 +76,56 @@ func TestBudgetOverrunIsFlagged(t *testing.T) {
 	}
 	if n != 1 {
 		t.Fatalf("lo sponsor riceve un solo avviso di sforamento, ne ha %d", n)
+	}
+}
+
+// Le percentuali scelte dall'organizzazione avvisano chi segue il lavoro prima che i soldi finiscano: una volta sola per
+// percentuale, e oltre il budget parla lo sforamento, che arriva anche a chi gestisce i budget.
+func TestBudgetWarnsAtChosenPercentages(t *testing.T) {
+	e := newBudgetEnv(t, "bvb3")
+	e.baseTree()
+	cat := e.categories()["CONS"]
+	e.fin.do("PUT", "/api/v1/finance/settings", map[string]any{"alert_thresholds": []int{50, 80, 150}}, http.StatusOK)
+	key, _ := e.requestWithUnit("Rinnovo delle casse", e.dsv)
+	b := e.newBudget(key, cat, 1_000_000, nil) // 10.000 €
+	e.fin.do("POST", "/api/v1/finance/budgets/"+b["id"].(string)+"/submit", nil, http.StatusOK)
+	e.decideInbox(e.sponsor, "Budget 2026 · v1", "approved")
+
+	cost := func(u *user, kind string, cents int64) {
+		t.Helper()
+		u.do("POST", "/api/v1/finance/costs", map[string]any{"element": key, "cost_category_id": cat, "entry_date": "2026-05-10",
+			"kind": kind, "amount_cents": cents, "source": "invoice", "description": "Fornitura"}, http.StatusCreated)
+	}
+	percents := func() []int64 {
+		out := []int64{}
+		for _, p := range e.eventi(e.sponsor, "budget_threshold") {
+			out = append(out, i64(p["percent"]))
+		}
+		slices.Sort(out)
+		return out
+	}
+	for _, step := range []struct {
+		kind  string
+		cents int64
+		want  []int64
+	}{
+		{"actual", 400_000, []int64{}},            // 40%
+		{"committed", 150_000, []int64{50}},       // 55%: conta anche l'ordinato
+		{"actual", 50_000, []int64{50}},           // 60%: già detto
+		{"actual", 250_000, []int64{50, 80}},      // 85%
+		{"actual", 300_000, []int64{50, 80}},      // 115%: parla lo sforamento
+		{"actual", 400_000, []int64{50, 80, 150}}, // 155%
+	} {
+		cost(e.fin, step.kind, step.cents)
+		if got := percents(); !slices.Equal(got, step.want) {
+			t.Fatalf("dopo %d %s: avvisi %v, attesi %v", step.cents, step.kind, got, step.want)
+		}
+	}
+	if n := len(e.eventi(e.sponsor, "budget_overrun")); n != 1 {
+		t.Fatalf("un solo avviso di sforamento, ne ha %d", n)
+	}
+	// Chi registra la spesa lo legge già: l'avviso alla finanza arriva quando la registra un altro.
+	if n := len(e.eventi(e.fin, "budget_overrun")); n != 0 {
+		t.Fatalf("chi registra lo sforamento non riceve l'avviso: %d", n)
 	}
 }

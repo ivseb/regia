@@ -442,6 +442,7 @@ export default {
   "budget.notif.requested": "{actor} asks for the budget of {key}: write it in the request",
   "budget.notif.overrunLabel": "Budget exceeded:",
   "budget.notif.overrun": "Budget exceeded on {key}: {exposure} spent and ordered against {approved} approved.",
+  "budget.notif.threshold": "{key} has reached {percent}% of its budget: {exposure} spent and ordered against {approved} approved.",
   "budget.notif.transferDoneLabel": "Money moved by Finance:",
   "budget.notif.transferDone": "{amount} from “{from}” to “{to}”.",
   "budget.notif.reduced": "Budget approved for {approved} instead of the {presented} submitted.",
