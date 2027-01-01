@@ -40,12 +40,15 @@ func TestDemandDataAfterCreation(t *testing.T) {
 	patch(e.dm, map[string]any{"desired_date": "2027-02-30"}, http.StatusUnprocessableEntity)
 	patch(e.cur, map[string]any{"driver": "risk"}, http.StatusNoContent) // chi scrive l'elemento può (permesso element.write)
 
-	// Approvata per 40.000 €; poi la stima sale a 90.000 €.
+	// Approvata con una stima di 40.000 €, ma i soldi sono i 10.000 € del budget; poi la stima sale a 90.000 €.
 	budgetApprovato(t, id) // si chiede l'approvazione con il budget approvato
 	e.dm.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Approvazione"}, http.StatusOK)
 	e.approveAll(key)
 	if s := state(t, e.dm, key); s != "Pianificazione" {
 		t.Fatalf("richiesta dopo l'approvazione: %q", s)
+	}
+	if d := demandOf(); i64(d["approved_cents"]) != 1_000_000 {
+		t.Fatalf("l'importo approvato è quello del budget: %v", d["approved_cents"])
 	}
 	// Con i blocchi per fase del processo di partenza la stima approvata non si cambia più (engine_stage_blocks_test.go).
 	if got := patch(e.dm, map[string]any{"estimate_high_cents": 9_000_000, "reason": "x"}, http.StatusUnprocessableEntity); got["code"] != "validation.field_locked" {
@@ -67,7 +70,7 @@ func TestDemandDataAfterCreation(t *testing.T) {
 		m := a.(map[string]any)
 		if m["field_key"] == "estimate_over" {
 			ad := m["added"].(map[string]any)
-			over = i64(ad["excess_cents"]) == 5_000_000 && i64(ad["approved_cents"]) == 4_000_000 && ad["reason"] == "integrazione con il protocollo"
+			over = i64(ad["excess_cents"]) == 8_000_000 && i64(ad["approved_cents"]) == 1_000_000 && ad["reason"] == "integrazione con il protocollo"
 		}
 	}
 	if !over {
@@ -75,7 +78,7 @@ func TestDemandDataAfterCreation(t *testing.T) {
 	}
 	found := false
 	for _, a := range e.dm.do("GET", "/api/v1/elements/"+key+"/summary", nil, http.StatusOK)["missing"].([]any) {
-		if m := a.(map[string]any); m["kind"] == "estimate_over" && i64(m["count"]) == 5_000_000 {
+		if m := a.(map[string]any); m["kind"] == "estimate_over_budget" && i64(m["count"]) == 1_000_000 {
 			found = true
 		}
 	}

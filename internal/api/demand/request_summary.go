@@ -278,7 +278,7 @@ func (s *Server) buildRequestSummary(r *http.Request, p *auth.Principal, tx pgx.
 		return nil, err
 	}
 	if dv != nil {
-		if err := s.summaryBudget(ctx, tx, actor, el, out, apr, dv.EstimateHighCents, closed); err != nil {
+		if err := s.summaryBudget(ctx, tx, actor, el, out, apr, dv, closed); err != nil {
 			return nil, err
 		}
 	}

@@ -71,7 +71,8 @@ func approvalProgress(apr []approval.RequestView) (bool, *int64) {
 
 // summaryBudget aggiunge alla Sintesi lo stato del budget, i numeri della decisione e il controllo.
 func (s *Server) summaryBudget(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, out *requestSummaryOut,
-	apr []approval.RequestView, estimate *int64, closed bool) error {
+	apr []approval.RequestView, dv *demand.View, closed bool) error {
+	estimate, basis := dv.EstimateHighCents, demand.EstimateBasis{LowCents: dv.EstimateLowCents, HighCents: dv.EstimateHighCents}
 	st, err := demand.BudgetStateOf(ctx, tx, el.ID)
 	if err != nil {
 		return err
@@ -95,8 +96,20 @@ func (s *Server) summaryBudget(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if b.Warning {
 		out.Missing = append(out.Missing, SummaryAction{Kind: "budget_unapproved", Detail: st.State, Remedy: &engine.Remedy{Kind: "budget"}})
 	}
-	// La stima è salita oltre l'importo approvato: serve una nuova approvazione.
-	if !closed && approved != nil && estimate != nil && *estimate > *approved {
+	budget, err := demand.ApprovedBudget(ctx, tx, el.ID)
+	if err != nil {
+		return err
+	}
+	switch {
+	case closed:
+	case budget != nil:
+		// I soldi decisi possono stare sotto la stima massima; sotto la minima conviene controllare che il lavoro sia stato ridotto.
+		if basis.Below(*budget) {
+			out.Missing = append(out.Missing, SummaryAction{Kind: "estimate_over_budget", Count: int(*basis.Floor() - *budget), Tab: "details"})
+		}
+		// Con un budget approvato l'importo firmato prima non conta più.
+		approved = nil
+	case approved != nil && estimate != nil && *estimate > *approved:
 		out.Missing = append(out.Missing, SummaryAction{Kind: "estimate_over", Count: int(*estimate - *approved), Tab: "details"})
 	}
 	if out.Decision != nil {

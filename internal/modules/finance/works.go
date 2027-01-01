@@ -181,6 +181,9 @@ func workCards(ctx context.Context, q *allocsql.Queries, rows []allocsql.WorksMo
 	out := make([]WorkMoney, len(cards))
 	for i, c := range cards {
 		m := money[c.Work]
+		if kept := keptOf(m.ReleasedCents, m.SpentCents+m.OrdersCents-m.ApprovedCents); kept > 0 {
+			m.ApprovedCents, m.ReturnedCents = m.ApprovedCents+kept, m.ReturnedCents+m.ReleasedCents-kept
+		}
 		out[i] = WorkMoney{ElementID: c.ElementID, ElementKey: c.ElementKey, ElementTitle: c.ElementTitle, Restricted: c.Restricted,
 			IsProject: c.IsProject, BudgetKey: c.BudgetKey, EstimateLowCents: c.LowCents, EstimateHighCents: c.HighCents, ApprovedCents: m.ApprovedCents,
 			ReturnedCents: m.ReturnedCents, PendingCents: m.PendingCents, OrderedCents: m.OrdersCents, SpentCents: m.SpentCents,

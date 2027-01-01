@@ -460,6 +460,7 @@ type View struct {
 	EstimateLowCents   *int64     `json:"estimate_low_cents"`
 	EstimateHighCents  *int64     `json:"estimate_high_cents"`
 	EstimateEffortDays *float64   `json:"estimate_effort_days"`
+	ApprovedCents      *int64     `json:"approved_cents"` // ApprovedMoney
 	Currency           string     `json:"currency"`
 	Score              *float64   `json:"score"`
 	BudgetPeriodID     *string    `json:"budget_period_id"`
@@ -502,6 +503,9 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, elementID string) (*View,
 		return v, nil // bozza personale: nessun blocco
 	}
 	if err != nil {
+		return nil, err
+	}
+	if v.ApprovedCents, err = ApprovedMoney(ctx, tx, el.ID); err != nil {
 		return nil, err
 	}
 	v.PeriodFrom, v.PeriodTo = periodOf(el)

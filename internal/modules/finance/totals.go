@@ -21,7 +21,7 @@ type Totals struct {
 	// Budget approvato (versioni correnti, con i trasferimenti), in lavorazione, consuntivo, impegnato.
 	ApprovedCents  *int64 `json:"approved_cents"`
 	ReturnedCents  int64  `json:"returned_cents"` // tornato all'area alla fine del lavoro: non è più nell'approvato
-	PendingCents   *int64 `json:"pending_cents"`  // versione inviata o in bozza
+	PendingCents   *int64 `json:"pending_cents"`  // versione inviata, che qualcuno deve decidere
 	ActualCents    int64  `json:"actual_cents"`
 	CommittedCents int64  `json:"committed_cents"`
 	CapexCents     int64  `json:"capex_actual_cents"`
@@ -41,6 +41,8 @@ type Totals struct {
 	// CanSeeDetails: l'attore ha finance.read (voci, tariffe, pagina /finance).
 	CanSeeDetails bool `json:"can_see_details"`
 	CanEdit       bool `json:"can_edit"`
+
+	released int64 // il budget che il lavoro aveva prima di essere annullato
 }
 
 // CatTotal è il budget, il consuntivo e l'impegnato di una categoria di costo, in centesimi.
@@ -120,7 +122,7 @@ func (t *Totals) sumBudgetKinds() {
 		case b.Kind == "forecast":
 		case b.Status == "approved":
 			approved, hasApproved = approved+b.TotalCents, true
-		default:
+		case b.Status == "submitted": // una bozza, anche se torna da un rifiuto, non aspetta nessuno
 			pending, hasPending = pending+b.TotalCents, true
 		}
 	}
@@ -135,6 +137,24 @@ func (t *Totals) sumBudgetKinds() {
 		t.ForecastCents, t.ForecastSource = &forecast, &src
 	}
 }
+
+// keepSpent conta come approvato ciò che un lavoro annullato ha speso e ordinato dentro il budget di allora: il resto è tornato
+// libero. Senza, spese regolari sembrerebbero fatte senza soldi.
+func (t *Totals) keepSpent() {
+	var approved int64
+	if t.ApprovedCents != nil {
+		approved = *t.ApprovedCents
+	}
+	kept := keptOf(t.released, t.ActualCents+t.CommittedCents-approved)
+	if kept == 0 {
+		return
+	}
+	approved += kept
+	t.ApprovedCents, t.ReturnedCents = &approved, t.ReturnedCents+t.released-kept
+}
+
+// keptOf: quanto di un budget tornato libero resta a coprire ciò che è già speso o ordinato.
+func keptOf(released, used int64) int64 { return max(0, min(released, used)) }
 
 // setConsumption calcola consumo, esposizione e sforamento rispetto al budget approvato (se c'è e non è zero).
 func (t *Totals) setConsumption() {
@@ -178,6 +198,13 @@ func (s *Service) totalsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 		t.Budgets = append(t.Budgets, BudgetRef{ID: b.ID, ElementKey: b.ElementKey, Restricted: b.Restricted, FiscalYear: b.FiscalYear,
 			Kind: b.Kind, Version: int(b.Version), Status: b.Status, TotalCents: b.TotalCents})
 	}
+	released, err := q.TotalsReleased(ctx, allocsql.TotalsReleasedParams{OwnerIds: pairOwners, ElementIds: pairElements})
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range released {
+		out[r.OwnerID].released = r.Cents
+	}
 	if err := addCosts(ctx, q, out, pairOwners, pairElements); err != nil {
 		return nil, err
 	}
@@ -194,6 +221,7 @@ func (s *Service) totalsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 	}
 	for owner, t := range out {
 		t.sumBudgetKinds()
+		t.keepSpent()
 		t.setConsumption()
 		t.EVEnabled = earned[owner].EvEnabled
 		// La previsione vale per tutto il lavoro: la richiesta legge quella del suo progetto e viceversa.

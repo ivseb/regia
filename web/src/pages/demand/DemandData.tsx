@@ -40,18 +40,6 @@ const patchDemand = (id: string, d: DemandPatch) =>
 
 const day = (iso: string | null | undefined) => (iso ? iso.slice(0, 10) : "");
 
-/** Importo dell'ultima approvazione di fase della richiesta, se c'è. */
-export function approvedAmount(detail: ElementDetail): number | null {
-  for (const r of detail.approvals as (ElementDetail["approvals"][number] & { subject?: string })[]) {
-    if (
-      (r.subject ?? "stage_gate") === "stage_gate" &&
-      (r.status === "approved" || r.status === "approved_with_conditions")
-    )
-      return r.amount_cents;
-  }
-  return null;
-}
-
 type Form = {
   unit: string;
   driver: string;
@@ -190,11 +178,11 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
     else notes.push({ lock: l, names: [l.name] });
   }
   const refKey = detail.element.key || detail.element.id;
-  const approved = approvedAmount(detail);
+  const approved = d.approved_cents ?? null;
   const newHigh = parseAmount(f.high);
   const estimateChanged =
     parseAmount(f.low) !== (d.estimate_low_cents ?? null) || newHigh !== (d.estimate_high_cents ?? null);
-  const over = approved != null && newHigh != null && newHigh > approved ? newHigh - approved : 0;
+  const over = estimateChanged && approved != null && newHigh != null && newHigh > approved ? newHigh - approved : 0;
   // Mentre si corregge un dato bloccato il motivo lo chiede il dialogo, con l'effetto della correzione.
   const needReason = f.mandatory !== d.is_mandatory || (approved != null && estimateChanged);
   const row = (id: string, name: string, value: string, ...keys: string[]): DataRow => ({

@@ -31,7 +31,7 @@ import (
 
 // changeCheck è ciò che la modifica cambia rispetto a ora.
 type changeCheck struct {
-	approved  *int64 // importo dell'ultima approvazione della richiesta (nil = mai approvata)
+	approved  *int64 // i soldi approvati della richiesta (nil = mai approvata)
 	high      *int64 // stima massima di adesso
 	estimate  bool   // la stima cambia
 	mandatory bool   // l'obbligo normativo cambia
@@ -66,7 +66,7 @@ func (s *Service) checkChange(ctx context.Context, tx pgx.Tx, elementID string, 
 	c.estimate = differs(d.EstimateHighCents, c.high) || differs(d.EstimateLowCents, low) ||
 		(d.clears("estimate_high_cents") && c.high != nil) || (d.clears("estimate_low_cents") && low != nil)
 	c.mandatory = d.IsMandatory != nil && *d.IsMandatory != cur.IsMandatory
-	if c.approved, err = ApprovedAmount(ctx, tx, elementID); err != nil {
+	if c.approved, err = ApprovedMoney(ctx, tx, elementID); err != nil {
 		return c, err
 	}
 	reason := ""

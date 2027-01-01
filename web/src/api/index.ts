@@ -170,6 +170,8 @@ export type DemandView = {
   estimate_low_cents: number | null;
   estimate_high_cents: number | null;
   estimate_effort_days: number | null;
+  /** I soldi approvati: il budget se c'è, altrimenti l'importo firmato con l'approvazione. */
+  approved_cents?: number | null;
   currency: string;
   /** Periodo di budget di competenza. */
   budget_period_id?: string | null;

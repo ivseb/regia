@@ -14,6 +14,18 @@ join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 where b.status not in ('superseded', 'released')
 order by f.start_date, b.element_id = sc.owner_id desc, e.number, b.kind = 'forecast', b.version;
 
+-- name: TotalsReleased :many
+-- Il budget che aveva un lavoro annullato, se non ne è stato approvato un altro: serve a dire se ciò che ha speso ci stava.
+select sc.owner_id::text as owner_id, sum(x.cents)::bigint as cents
+from (select distinct s.owner_id, s.element_id from unnest(sqlc.arg(owner_ids)::uuid[], sqlc.arg(element_ids)::uuid[]) as s(owner_id, element_id)) sc
+join elements h on h.id = sc.owner_id join options o on o.tenant_id = h.tenant_id and o.id = h.state_id and o.category in ('done', 'cancelled')
+cross join lateral (select distinct on (b.fiscal_year_id) b.id,
+    (select coalesce(sum(budget_line_effective(l.id, l.amount_cents)), 0) from budget_lines l where l.tenant_id = b.tenant_id and l.budget_id = b.id) as cents
+  from budgets b where b.element_id = sc.element_id and b.status = 'released' and b.kind <> 'forecast'
+    and not exists (select 1 from budgets n where n.element_id = b.element_id and n.fiscal_year_id = b.fiscal_year_id and n.status = 'approved' and n.kind <> 'forecast')
+  order by b.fiscal_year_id, b.version desc) x
+group by sc.owner_id;
+
 -- name: TotalsByCategory :many
 with scope as (
 	select distinct s.owner_id, s.element_id from unnest(sqlc.arg(owner_ids)::uuid[], sqlc.arg(element_ids)::uuid[]) as s(owner_id, element_id)

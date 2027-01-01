@@ -2747,6 +2747,13 @@
       },
       "View": {
         "properties": {
+          "approved_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "budget_period": {
             "type": [
               "string",
@@ -2852,6 +2859,7 @@
           }
         },
         "required": [
+          "approved_cents",
           "budget_period",
           "budget_period_id",
           "currency",

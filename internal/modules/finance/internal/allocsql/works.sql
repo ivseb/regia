@@ -1,6 +1,6 @@
 -- I soldi di ogni lavoro in un esercizio. Ogni budget e ogni costo sale alla prima richiesta o al primo progetto sopra di
 -- lui (gli interventi alla loro richiesta) e da lì al suo lavoro (finance_work): richiesta e progetto stanno su una riga.
--- replaced_cents è il budget approvato che quello in attesa sostituirebbe.
+-- replaced_cents è il budget approvato che quello in attesa sostituirebbe; released_cents quello che un lavoro annullato aveva.
 -- name: WorksMoney :many
 with recursive cost as (
   select r.element_id, coalesce(sum(r.amount_base_cents) filter (where r.kind = 'actual'), 0) as spent,
@@ -14,10 +14,17 @@ with recursive cost as (
   from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
   where b.fiscal_year_id = sqlc.arg(fiscal_year_id) and b.kind <> 'forecast' and b.status in ('approved', 'submitted')
     and (l.period is null or (l.period >= date_trunc('month', sqlc.arg(year_start)::date)::date and l.period <= sqlc.arg(year_end)::date)) group by b.element_id
+), gone as (
+  select distinct on (b.element_id) b.element_id,
+         (select coalesce(sum(budget_line_effective(l.id, l.amount_cents)), 0) from budget_lines l where l.tenant_id = b.tenant_id and l.budget_id = b.id
+            and (l.period is null or (l.period >= date_trunc('month', sqlc.arg(year_start)::date)::date and l.period <= sqlc.arg(year_end)::date))) as cents
+  from budgets b join elements e on e.id = b.element_id join options o on o.tenant_id = e.tenant_id and o.id = e.state_id and o.category in ('done', 'cancelled')
+  where b.fiscal_year_id = sqlc.arg(fiscal_year_id) and b.kind <> 'forecast' and b.status = 'released' and not exists (select 1 from budget n where n.element_id = b.element_id)
+  order by b.element_id, b.version desc
 ), up as (
   select s.element_id as seed, e.id, e.parent_id, 0 as depth,
          exists (select 1 from ext_demand d where d.element_id = e.id) or exists (select 1 from ext_project p where p.element_id = e.id) as is_work
-  from (select element_id from cost union select element_id from budget) s join elements e on e.id = s.element_id
+  from (select element_id from cost union select element_id from budget union select element_id from gone) s join elements e on e.id = s.element_id
   union all
   select u.seed, e.id, e.parent_id, u.depth + 1,
          exists (select 1 from ext_demand d where d.element_id = e.id) or exists (select 1 from ext_project p where p.element_id = e.id)
@@ -30,10 +37,11 @@ with recursive cost as (
 )
 select m.work::text as work, sum(coalesce(b.approved, 0))::bigint as approved_cents, sum(coalesce(b.returned, 0))::bigint as returned_cents, sum(coalesce(b.pending, 0))::bigint as pending_cents,
        sum(case when b.revised then b.approved else 0 end)::bigint as replaced_cents,
+       sum(coalesce(g.cents, 0))::bigint as released_cents,
        sum(coalesce(c.spent, 0))::bigint as spent_cents, sum(coalesce(c.orders, 0))::bigint as orders_cents
 from root r join member m on m.root = r.id
-left join cost c on c.element_id = r.seed left join budget b on b.element_id = r.seed
-group by m.work;
+left join cost c on c.element_id = r.seed left join budget b on b.element_id = r.seed left join gone g on g.element_id = r.seed
+group by m.work having count(c.element_id) + count(b.element_id) > 0;
 
 -- Come si chiama un lavoro: il progetto se c'è, altrimenti la richiesta; chi chiede il budget, la stima e le aree che pagano.
 -- name: WorkCards :many

@@ -91,7 +91,16 @@ func TestChainRejectedBudgetDoesNotTouch(t *testing.T) {
 	e.admin.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Approvazione"}, http.StatusOK)
 	b := e.newBudget(key, cat, 1_500_000, map[string]any{"kind": "revised"})
 	e.fin.do("POST", "/api/v1/finance/budgets/"+b["id"].(string)+"/submit", nil, http.StatusOK)
+	pending := func() any {
+		return e.fin.do("GET", "/api/v1/demand/requests/"+key+"/finance", nil, http.StatusOK)["pending_cents"]
+	}
+	if got := pending(); i64(got) != 1_500_000 {
+		t.Fatalf("in approvazione: %v", got)
+	}
 	e.decideInbox(e.sponsor, "Budget 2026 · v2", "rejected")
+	if got := pending(); got != nil {
+		t.Fatalf("respinto non è più in approvazione: %v", got)
+	}
 	if req := e.approvalRequest(key); req == nil || req["status"] != "pending" || e.statusOf(key) != "Approvazione" {
 		t.Fatalf("la richiesta resta in attesa: %v", req)
 	}

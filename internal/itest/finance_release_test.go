@@ -45,6 +45,17 @@ func TestCancelledRequestFreesTheAreaMoney(t *testing.T) {
 	start := e.statusOf(key)
 	e.moveTo(id, "Ritirata")
 	check("annullata", 0, 2_000_000, 0)
+	// Ciò che ha speso stava nel budget di allora: non risulta speso senza soldi, né nel lavoro né nell'elenco dei lavori.
+	money := e.fin.do("GET", "/api/v1/demand/requests/"+key+"/finance", nil, http.StatusOK)
+	work := asObj(asList(e.fin.do("GET", "/api/v1/finance/works?fiscal_year="+e.fy, nil, http.StatusOK)["works"])[0])
+	if money["overrun_cents"] != nil || work["element_key"] != key || i64(work["left_cents"]) != 0 {
+		t.Fatalf("annullata dopo una spesa regolare: %v, %v", money["overrun_cents"], work)
+	}
+	for _, m := range []map[string]any{money, work} {
+		if i64(m["approved_cents"]) != 2_000_000 || i64(m["returned_cents"]) != 10_000_000 {
+			t.Fatalf("annullata: approvato %v, tornato %v", m["approved_cents"], m["returned_cents"])
+		}
+	}
 	e.moveTo(id, start)
 	check("ripartita", 12_000_000, 12_000_000, 12_000_000)
 
