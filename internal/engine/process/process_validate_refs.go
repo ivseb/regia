@@ -132,6 +132,11 @@ func (rc *refsCheck) checkGateRefs(w *core.Workflow, knownGuards map[string]bool
 				rc.problem("error", fmt.Sprintf("gates[%d].check", i), fmt.Sprintf("controllo %q non disponibile", g.Check), "")
 			}
 		}
+		for _, r := range g.Roles {
+			if !slices.Contains(rc.roleKeys, r) {
+				rc.problem("error", fmt.Sprintf("gates[%d].roles", i), fmt.Sprintf("ruolo %q inesistente", r), "")
+			}
+		}
 	}
 }
 

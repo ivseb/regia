@@ -1209,6 +1209,17 @@ export default {
   "settings.processEditor.diff.stageLeavesPath": "La fase «{name}» esce dal percorso principale.",
   "settings.processEditor.diff.stageJoinsPath": "La fase «{name}» entra nel percorso principale.",
   "settings.processEditor.diff.stageDescription": "Cambiata la descrizione della fase «{name}».",
+  "settings.processEditor.diff.stageLimit": {
+    one: "«{name}»: ci si resta al massimo {count} giorno lavorativo.",
+    other: "«{name}»: ci si resta al massimo {count} giorni lavorativi.",
+  },
+  "settings.processEditor.diff.stageNoLimit": "«{name}»: nessun limite di permanenza.",
+  "settings.processEditor.diff.stageLate": "«{name}»: se passa il limite si avvisa {list}.",
+  "settings.processEditor.diff.stageLateNobody": "«{name}»: se passa il limite non si avvisa nessuno.",
+  "settings.processEditor.diff.gateWarns": "«{name}»: se manca, avvisa e lascia passare.",
+  "settings.processEditor.diff.gateStops": "«{name}»: se manca, non si passa.",
+  "settings.processEditor.diff.gateCare": "«{name}»: se ne occupa {list}.",
+  "settings.processEditor.diff.gateCareNobody": "«{name}»: se ne occupa chi può fare il passaggio.",
   "settings.processEditor.diff.stageColor": "Cambiato il colore della fase «{name}».",
   "settings.processEditor.diff.order": "Cambiato l'ordine delle fasi del percorso principale.",
   "settings.processEditor.diff.initial": "La fase iniziale ora è «{after}» (prima «{before}»).",
@@ -1268,6 +1279,7 @@ export default {
   "settings.processEditor.viewingCurrent":
     "Stai guardando la versione corrente v{current}. Alla prima modifica nasce la bozza v{next}: gli elementi continuano a usare la v{current} finché non pubblichi.",
   "settings.processEditor.draftNotice.label": "Modifiche in bozza",
+  "settings.processEditor.draftNotice.first": "Prima versione in bozza: il processo non è ancora in vigore",
   "settings.processEditor.draftNotice.title": {
     one: "{count} modifica in bozza (v{version}), non ancora in vigore",
     other: "{count} modifiche in bozza (v{version}), non ancora in vigore",

@@ -68,7 +68,7 @@ function Reading(props: Shown) {
 function Loaded({ item, items, processKey, data }: Shown & { data: ElementData }) {
   const t = useT();
   const navigate = useNavigate();
-  const { tab = "path", phase: wanted } = elementPanelRoute.useSearch();
+  const { tab = "path", phase: wanted, from: origin } = elementPanelRoute.useSearch();
   const typeKey = item.type.key;
   const perms = useMe().data?.active_tenant?.permissions ?? [];
   const may = (...ks: string[]) =>
@@ -85,7 +85,7 @@ function Loaded({ item, items, processKey, data }: Shown & { data: ElementData }
   const [outcome, setOutcome] = useState<Outcome>("");
   const s = draft.draft;
   const names = useMemo(() => ({ ...metaNames(meta), reviewTypes: refs.reviewTypes }), [meta, refs.reviewTypes]);
-  const search = (next: { tab?: Tab; phase?: string }) =>
+  const search = (next: { tab?: Tab; phase?: string; from?: string }) =>
     navigate({
       to: "/settings/elements/$type",
       params: { type: typeKey },
@@ -126,13 +126,18 @@ function Loaded({ item, items, processKey, data }: Shown & { data: ElementData }
     canLocks: canPath && data.locks.can_edit,
     canLinks: canPath && may("process.admin"),
     phase,
-    pick: (name) => void search({ phase: name }),
+    from: s.def.phases.find((x) => origin && same(x.name, origin))?.name ?? "",
+    pick: (name, from) => void search({ phase: name, from }),
     goTab: (k, field) => {
       setOpenField(field ?? "");
       void search({ tab: k });
     },
     goType: (k, ph) =>
-      void navigate({ to: "/settings/elements/$type", params: { type: k }, search: { phase: ph, tab: undefined } }),
+      void navigate({
+        to: "/settings/elements/$type",
+        params: { type: k },
+        search: { phase: ph, from: undefined, tab: undefined },
+      }),
   };
   const newField = (from: string) => {
     const key = keyFrom(

@@ -1205,6 +1205,17 @@ export default {
   "settings.processEditor.diff.stageLeavesPath": "Stage “{name}” leaves the main path.",
   "settings.processEditor.diff.stageJoinsPath": "Stage “{name}” joins the main path.",
   "settings.processEditor.diff.stageDescription": "Changed the description of stage “{name}”.",
+  "settings.processEditor.diff.stageLimit": {
+    one: "“{name}”: {count} business day at most.",
+    other: "“{name}”: {count} business days at most.",
+  },
+  "settings.processEditor.diff.stageNoLimit": "“{name}”: no time limit.",
+  "settings.processEditor.diff.stageLate": "“{name}”: past the limit, {list} gets a notice.",
+  "settings.processEditor.diff.stageLateNobody": "“{name}”: past the limit, nobody gets a notice.",
+  "settings.processEditor.diff.gateWarns": "“{name}”: if missing, warns and lets through.",
+  "settings.processEditor.diff.gateStops": "“{name}”: if missing, the step is blocked.",
+  "settings.processEditor.diff.gateCare": "“{name}”: {list} takes care of it.",
+  "settings.processEditor.diff.gateCareNobody": "“{name}”: whoever can take the step takes care of it.",
   "settings.processEditor.diff.stageColor": "Changed the color of stage “{name}”.",
   "settings.processEditor.diff.order": "Changed the order of the main path stages.",
   "settings.processEditor.diff.initial": "The initial stage is now “{after}” (was “{before}”).",
@@ -1264,6 +1275,7 @@ export default {
   "settings.processEditor.viewingCurrent":
     "You're viewing the current version v{current}. Your first edit creates draft v{next}: items keep using v{current} until you publish.",
   "settings.processEditor.draftNotice.label": "Draft changes",
+  "settings.processEditor.draftNotice.first": "First version in draft: the process isn't in force yet",
   "settings.processEditor.draftNotice.title": {
     one: "{count} change in draft (v{version}), not in force yet",
     other: "{count} changes in draft (v{version}), not in force yet",

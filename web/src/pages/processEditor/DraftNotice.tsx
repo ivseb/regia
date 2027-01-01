@@ -25,7 +25,11 @@ export function DraftNotice({
       data-testid="avviso-bozza"
     >
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <strong>{t("settings.processEditor.draftNotice.title", { count: changes.length, version })}</strong>
+        <strong>
+          {current === undefined
+            ? t("settings.processEditor.draftNotice.first")
+            : t("settings.processEditor.draftNotice.title", { count: changes.length, version })}
+        </strong>
         {current !== undefined && (
           <span className="text-muted">{t("settings.processEditor.draftNotice.current", { version: current })}</span>
         )}
@@ -33,7 +37,7 @@ export function DraftNotice({
           {t("settings.processEditor.draftNotice.open")}
         </button>
       </div>
-      {changes.length > 0 && (
+      {current !== undefined && changes.length > 0 && (
         <ul className="m-0 flex list-disc flex-col gap-0.5 pl-5">
           {changes.slice(0, SHOWN).map((c, i) => (
             <li key={i}>{c}</li>

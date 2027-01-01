@@ -90,6 +90,9 @@ type Gate struct {
 	Remedy *Remedy `json:"remedy,omitempty"`
 	// Warn: il controllo non blocca, chiede conferma (remedy.go): il passaggio resta possibile.
 	Warn bool `json:"warn,omitempty"`
+	// Roles: chi se ne occupa, tra i ruoli sull'elemento. Non cambia il controllo: dice a chi legge e a chi sollecita
+	// chi deve muoversi; vuoto = chi può fare il passaggio.
+	Roles []string `json:"roles,omitempty"`
 }
 
 // Rule reagisce a un evento del processo: "create", "enter:<fase>", "exit:<fase>".

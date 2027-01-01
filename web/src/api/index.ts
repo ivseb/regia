@@ -502,7 +502,17 @@ export type ProcessTransition = {
   approval?: string;
   comment_required?: boolean;
 };
-export type Gate = { key: string; name: string; condition?: string; check?: string; message?: string };
+export type Gate = {
+  key: string;
+  name: string;
+  condition?: string;
+  check?: string;
+  message?: string;
+  /** Se manca chiede conferma e lascia passare. */
+  warn?: boolean;
+  /** Chi se ne occupa: ruoli sull'elemento, per chi legge e per chi sollecita. */
+  roles?: string[];
+};
 export type RuleAction = {
   kind: string;
   role?: string;

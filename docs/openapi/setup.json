@@ -203,6 +203,12 @@
               }
             ]
           },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "warn": {
             "type": "boolean"
           }

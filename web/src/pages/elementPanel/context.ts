@@ -6,7 +6,7 @@ import { tr, type Key } from "../../i18n/core.ts";
 import type { Names, RuleRefs } from "../processEditor/rulePhrases.ts";
 import { linkFrom, linkTo, rolesNamed, type PanelState } from "./model.ts";
 
-export type Tab = "path" | "data" | "links";
+export type Tab = "path" | "reviews" | "data" | "links";
 export type Panel = {
   typeKey: string;
   processKey: string;
@@ -27,7 +27,10 @@ export type Panel = {
   canLocks: boolean;
   canLinks: boolean;
   phase: string;
-  pick: (phase: string) => void;
+  /** La fase da cui parte la freccia scelta; vuota = si guarda la fase. */
+  from: string;
+  /** Sceglie una fase, o la freccia che ci arriva da un'altra. */
+  pick: (phase: string, from?: string) => void;
   goTab: (t: Tab, field?: string) => void;
   goType: (typeKey: string, phase?: string) => void;
 };

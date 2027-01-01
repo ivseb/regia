@@ -1057,9 +1057,12 @@ const ElementPanel = lazyRouteComponent(() => import("./pages/elementPanel/Eleme
 const elementPanelRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/elements/$type",
-  validateSearch: (s: Record<string, unknown>): { tab?: "data" | "links"; phase?: string; process?: string } => ({
-    tab: s.tab === "data" || s.tab === "links" ? s.tab : undefined,
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { tab?: "reviews" | "data" | "links"; phase?: string; from?: string; process?: string } => ({
+    tab: s.tab === "reviews" || s.tab === "data" || s.tab === "links" ? s.tab : undefined,
     phase: typeof s.phase === "string" && s.phase ? s.phase : undefined,
+    from: typeof s.from === "string" && s.from ? s.from : undefined,
     process: typeof s.process === "string" && s.process ? s.process : undefined,
   }),
   component: ElementPanel,
