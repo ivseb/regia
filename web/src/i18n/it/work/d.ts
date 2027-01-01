@@ -277,6 +277,7 @@ export default {
     one: "escalation al responsabile: in ritardo di {count} giorni lavorativi",
     other: "escalation al responsabile: in ritardo di {count} giorni lavorativi",
   },
+  "work.elementsections.h.slaChased": "sollecito inviato per «{what}»",
   "work.elementsections.h.slaLate": "valutazione in ritardo: scadeva il {due}",
   "work.elementsections.h.slaCompileLate": "compilazione in ritardo: andava finita entro il {due}",
   "work.elementsections.h.workAssigned": "ha assegnato a {name}",

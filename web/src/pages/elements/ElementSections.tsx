@@ -670,6 +670,7 @@ export function describe(
     case "prescription":
       return field === "added" ? h("prescriptionAdded", { text: s(added?.text) }) : h("prescriptionUpdated");
     case "sla":
+      if (field === "chased") return h("slaChased", { what: s(added?.what) });
       return field === "escalation"
         ? h("slaEscalation", { count: Number(added?.late_days) || 0 })
         : h(field === "compile_overdue" ? "slaCompileLate" : "slaLate", { due: s(added?.due) });

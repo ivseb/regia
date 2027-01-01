@@ -248,6 +248,8 @@ export function Describe({ n }: { n: Notification }) {
         case "phase_limit":
           return R("sla.phase_limit", { count: Number(p.days) || 0, phase: str(p.phase), limit: str(p.limit) });
       }
+      if (ev === "chased")
+        return R("sla.chased", { count: Number(p.days) || 0, what: str(p.what), project: str(p.project) });
       return R("sla.plain");
     case "report":
       switch (ev) {

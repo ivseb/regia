@@ -184,6 +184,7 @@ Un progetto non decide da solo quali documenti gli servono: lo dice il **piano d
 
 ## Per approfondire
 
+- [Governo dei progetti](../projects-oversight.md): quali progetti guardare, chi aspetta chi e dove il processo non è stato seguito.
 - [Come funziona Regia](../how-it-works.md): il percorso dalla richiesta alla produzione.
 - [Progetti: piano, modi di consegna, panoramica, baseline](../development/projects.md)
 - [Coinvolgere i team](../development/involve-team.md)

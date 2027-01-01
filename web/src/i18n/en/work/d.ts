@@ -276,6 +276,7 @@ export default {
     one: "escalated to the owner: {count} business day late",
     other: "escalated to the owner: {count} business days late",
   },
+  "work.elementsections.h.slaChased": "reminder sent for “{what}”",
   "work.elementsections.h.slaLate": "review overdue: it was due on {due}",
   "work.elementsections.h.slaCompileLate": "overdue answers: they had to be completed by {due}",
   "work.elementsections.h.workAssigned": "assigned to {name}",

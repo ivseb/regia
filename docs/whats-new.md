@@ -2,6 +2,14 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 1 gennaio 2027 · Il governo dei progetti in una pagina
+
+Chi coordina tutti i progetti ha una pagina sua, **Governo dei progetti**: quali guardare e perché, chi aspetta chi, dove il processo non è stato seguito e quanto ci mettono i team a rispondere.
+
+**I ritardi si sollecitano da lì.** Il nome della persona compare solo su ciò che è in ritardo; tempi e confronti sono sempre per team.
+
+**Chi salta un passo lascia un motivo**, e chi governa lo rilegge. Dopo ogni riunione la pagina dice che cosa è peggiorato e che cosa è tornato in regola. Leggi [Governo dei progetti](projects-oversight.md).
+
 ## 1 gennaio 2027 · Come funzionano richieste e progetti, a colpo d'occhio
 
 **Le frecce del percorso si cliccano.** Dicono che cosa serve per passare alla fase dopo, chi ci pensa, entro quando e che cosa succede se manca: si ferma tutto, o si avvisa e basta. Ogni fase può avere un numero massimo di giorni, con chi avvisare se si supera.

@@ -204,6 +204,10 @@ export default {
     one: "{key} è in «{phase}» da {count} giorno lavorativo: il limite è {limit}",
     other: "{key} è in «{phase}» da {count} giorni lavorativi: il limite è {limit}",
   },
+  "work.notifications.sla.chased": {
+    one: "<d>Sollecito:</d> «{what}» aspetta da {count} giorno lavorativo (progetto «{project}»)",
+    other: "<d>Sollecito:</d> «{what}» aspetta da {count} giorni lavorativi (progetto «{project}»)",
+  },
   "work.notifications.sla.plain": "Scadenza di {key}",
   "work.notifications.report.due": "Status report di {key} da scrivere entro il {due}",
   "work.notifications.report.overdue": "<d>Status report in ritardo:</d> {key}, era atteso il {due}",

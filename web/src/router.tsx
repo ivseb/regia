@@ -21,6 +21,7 @@ import { PERIODI, SOLO, type DashboardSearch } from "./lib/dashboard";
 import { isAction } from "./pages/guided/readyActionsModel";
 import { Loading } from "./components/ui";
 import type { Me } from "./api";
+import type { OversightSearch } from "./pages/oversight/Oversight";
 import { queryClient } from "./session";
 import { validateChart } from "./lib/charts";
 import { validateHome } from "./lib/home";
@@ -2252,6 +2253,18 @@ const ModelliPianoPage = lazyRouteComponent(() => import("./pages/projects/PlanM
 const ProjectConfigPage = lazyRouteComponent(() => import("./pages/configuration/ConfigProject"), "ConfigProject");
 const FascicoloPage = lazyRouteComponent(() => import("./pages/projects/Dossier"), "FascicoloPage");
 const DocumentoStampaPage = lazyRouteComponent(() => import("./pages/projects/Dossier"), "DocumentoStampaPage");
+const OversightPage = lazyRouteComponent(() => import("./pages/oversight/Oversight"), "OversightPage");
+export const oversightRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/projects/oversight",
+  validateSearch: (s: Record<string, unknown>): OversightSearch => ({
+    tab: s.tab === "waits" || s.tab === "skipped" || s.tab === "times" ? s.tab : undefined,
+    project: searchText(s.project),
+    pm: searchText(s.pm),
+    unit: searchText(s.unit),
+  }),
+  component: OversightPage,
+}); // i18n-ok: codice TypeScript letto come testo
 // Rimando: /projects/PRJ-5 porta alla pagina vera del progetto.
 const projectDeferralRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -2278,6 +2291,7 @@ const projectRoutes = [
   createRoute({ getParentRoute: () => rootRoute, path: "/projects/new", component: NewProjectPage }), // i18n-ok: codice TypeScript letto come testo
   createRoute({ getParentRoute: () => rootRoute, path: "/projects/$key/plan", component: ProjectPlanRoute }), // i18n-ok: codice TypeScript letto come testo
   projectDeferralRoute,
+  oversightRoute,
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/projects", component: ProjectSettingsPage }), // i18n-ok: codice TypeScript letto come testo
 ];
 

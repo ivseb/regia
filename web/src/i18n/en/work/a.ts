@@ -206,6 +206,10 @@ export default {
     one: "{key} has been in “{phase}” for {count} business day: the limit is {limit}",
     other: "{key} has been in “{phase}” for {count} business days: the limit is {limit}",
   },
+  "work.notifications.sla.chased": {
+    one: "<d>Reminder:</d> “{what}” has been waiting for {count} business day (project “{project}”)",
+    other: "<d>Reminder:</d> “{what}” has been waiting for {count} business days (project “{project}”)",
+  },
   "work.notifications.sla.plain": "Deadline for {key}",
   "work.notifications.report.due": "Status report for {key} due by {due}",
   "work.notifications.report.overdue": "<d>Status report overdue:</d> {key}, it was expected on {due}",

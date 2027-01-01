@@ -161,6 +161,10 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
         ...(writesAll || has("projects.plan")
           ? [{ to: "/projects/new", label: names.create("project", "Progetto") }]
           : []),
+        // Solo chi coordina tutti i progetti e chi verifica: il server rifiuta gli altri.
+        ...(has("projects.plan", "audit.read")
+          ? [{ to: "/projects/oversight", label: tr("projects.oversight.nav") }]
+          : []),
       ]
     : [];
 
