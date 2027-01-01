@@ -214,6 +214,7 @@ var Meetings = struct {
 	Capacity          Column
 	DurationMinutes   Column
 	SeriesID          Column
+	MinutesBasedAt    Column
 }{
 	TableName:         "meetings",
 	TenantID:          Column{"tenant_id", "uuid", false},
@@ -239,6 +240,7 @@ var Meetings = struct {
 	Capacity:          Column{"capacity", "integer", true},
 	DurationMinutes:   Column{"duration_minutes", "integer", true},
 	SeriesID:          Column{"series_id", "uuid", true},
+	MinutesBasedAt:    Column{"minutes_based_at", "timestamp with time zone", true},
 }
 
 // MemberAbsences descrive public.member_absences.

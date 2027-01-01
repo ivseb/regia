@@ -264,200 +264,6 @@
         ],
         "type": "object"
       },
-      "Budget": {
-        "properties": {
-          "allocation_auto": {
-            "type": "boolean"
-          },
-          "allocation_id": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "approval_request_id": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "approval_status": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "approved_at": {
-            "format": "date-time",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "approved_by": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "approved_target_cents": {
-            "format": "int64",
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "based_on_id": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "can_edit": {
-            "type": "boolean"
-          },
-          "created_at": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "decision_note": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "effective_cents": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "element_id": {
-            "type": "string"
-          },
-          "element_key": {
-            "type": "string"
-          },
-          "element_title": {
-            "type": "string"
-          },
-          "fiscal_year": {
-            "type": "string"
-          },
-          "fiscal_year_id": {
-            "type": "string"
-          },
-          "id": {
-            "type": "string"
-          },
-          "kind": {
-            "type": "string"
-          },
-          "last_outcome": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "later_cents": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "later_years": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "lines": {
-            "items": {
-              "$ref": "#/components/schemas/Line"
-            },
-            "type": "array"
-          },
-          "note": {
-            "type": "string"
-          },
-          "payer": {
-            "type": "string"
-          },
-          "pending_transfers": {
-            "type": "boolean"
-          },
-          "presented_cents": {
-            "format": "int64",
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "restricted": {
-            "type": "boolean"
-          },
-          "returned_cents": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "status": {
-            "type": "string"
-          },
-          "submitted_at": {
-            "format": "date-time",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "total_cents": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "version": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "waiting": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/Waiting"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "allocation_auto",
-          "allocation_id",
-          "approval_request_id",
-          "approval_status",
-          "approved_at",
-          "approved_by",
-          "approved_target_cents",
-          "based_on_id",
-          "can_edit",
-          "created_at",
-          "decision_note",
-          "effective_cents",
-          "element_id",
-          "element_key",
-          "element_title",
-          "fiscal_year",
-          "fiscal_year_id",
-          "id",
-          "kind",
-          "last_outcome",
-          "later_cents",
-          "note",
-          "pending_transfers",
-          "presented_cents",
-          "returned_cents",
-          "status",
-          "submitted_at",
-          "total_cents",
-          "version"
-        ],
-        "type": "object"
-      },
       "BudgetChange": {
         "properties": {
           "after_cents": {
@@ -561,7 +367,7 @@
           "budget": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/Budget"
+                "$ref": "#/components/schemas/finance_Budget"
               },
               {
                 "type": "null"
@@ -590,7 +396,7 @@
           "previous": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/Budget"
+                "$ref": "#/components/schemas/finance_Budget"
               },
               {
                 "type": "null"
@@ -877,6 +683,9 @@
           "status": {
             "type": "string"
           },
+          "undo_blocked": {
+            "type": "string"
+          },
           "undone_at": {
             "format": "date-time",
             "type": [
@@ -894,6 +703,7 @@
           "period_id",
           "return_cents",
           "status",
+          "undo_blocked",
           "undone_at"
         ],
         "type": "object"
@@ -1014,6 +824,12 @@
             "format": "int64",
             "type": "integer"
           },
+          "open_decisions": {
+            "items": {
+              "$ref": "#/components/schemas/OpenDecision"
+            },
+            "type": "array"
+          },
           "period_id": {
             "type": "string"
           },
@@ -1033,8 +849,35 @@
           "next_period_id",
           "next_period_missing",
           "open_commitments",
+          "open_decisions",
           "period_id",
           "return_cents"
+        ],
+        "type": "object"
+      },
+      "Contents": {
+        "properties": {
+          "budgets": {
+            "items": {
+              "$ref": "#/components/schemas/unitcontents_Budget"
+            },
+            "type": "array"
+          },
+          "children": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "open_work": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "budgets",
+          "children",
+          "open_work"
         ],
         "type": "object"
       },
@@ -1726,6 +1569,9 @@
           "id": {
             "type": "string"
           },
+          "kept": {
+            "type": "string"
+          },
           "name": {
             "type": "string"
           },
@@ -1769,6 +1615,7 @@
           "body",
           "given_cents",
           "id",
+          "kept",
           "name",
           "node_id",
           "owner",
@@ -2514,6 +2361,34 @@
           "end_policy",
           "nature",
           "note"
+        ],
+        "type": "object"
+      },
+      "OpenDecision": {
+        "properties": {
+          "amount_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "place": {
+            "type": "string"
+          },
+          "towards": {
+            "type": "string"
+          },
+          "work": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount_cents",
+          "kind",
+          "place",
+          "towards",
+          "work"
         ],
         "type": "object"
       },
@@ -3409,6 +3284,38 @@
         ],
         "type": "object"
       },
+      "RecostPreview": {
+        "properties": {
+          "after_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "before_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "changed_hours": {
+            "type": "number"
+          },
+          "closed_periods": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "uncosted_hours": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "after_cents",
+          "before_cents",
+          "changed_hours",
+          "closed_periods",
+          "uncosted_hours"
+        ],
+        "type": "object"
+      },
       "ReleasePeriod": {
         "properties": {
           "ends_on": {
@@ -3482,7 +3389,7 @@
           "budget": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/Budget"
+                "$ref": "#/components/schemas/finance_Budget"
               },
               {
                 "type": "null"
@@ -3797,6 +3704,16 @@
           },
           "target": {
             "type": "string"
+          },
+          "undo": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RunUndo"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -3816,6 +3733,42 @@
           "rows_total",
           "status",
           "target"
+        ],
+        "type": "object"
+      },
+      "RunUndo": {
+        "properties": {
+          "amount_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "blocked": {
+            "type": "boolean"
+          },
+          "closed_periods": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "first_day": {
+            "type": "string"
+          },
+          "last_day": {
+            "type": "string"
+          },
+          "rows": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "amount_cents",
+          "blocked",
+          "closed_periods",
+          "first_day",
+          "last_day",
+          "rows"
         ],
         "type": "object"
       },
@@ -5153,6 +5106,200 @@
         ],
         "type": "object"
       },
+      "finance_Budget": {
+        "properties": {
+          "allocation_auto": {
+            "type": "boolean"
+          },
+          "allocation_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "approval_request_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "approval_status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "approved_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "approved_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "approved_target_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "based_on_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "can_edit": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "decision_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effective_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "element_id": {
+            "type": "string"
+          },
+          "element_key": {
+            "type": "string"
+          },
+          "element_title": {
+            "type": "string"
+          },
+          "fiscal_year": {
+            "type": "string"
+          },
+          "fiscal_year_id": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "last_outcome": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "later_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "later_years": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/Line"
+            },
+            "type": "array"
+          },
+          "note": {
+            "type": "string"
+          },
+          "payer": {
+            "type": "string"
+          },
+          "pending_transfers": {
+            "type": "boolean"
+          },
+          "presented_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "restricted": {
+            "type": "boolean"
+          },
+          "returned_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "submitted_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "total_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "waiting": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Waiting"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "allocation_auto",
+          "allocation_id",
+          "approval_request_id",
+          "approval_status",
+          "approved_at",
+          "approved_by",
+          "approved_target_cents",
+          "based_on_id",
+          "can_edit",
+          "created_at",
+          "decision_note",
+          "effective_cents",
+          "element_id",
+          "element_key",
+          "element_title",
+          "fiscal_year",
+          "fiscal_year_id",
+          "id",
+          "kind",
+          "last_outcome",
+          "later_cents",
+          "note",
+          "pending_transfers",
+          "presented_cents",
+          "returned_cents",
+          "status",
+          "submitted_at",
+          "total_cents",
+          "version"
+        ],
+        "type": "object"
+      },
       "funds_Input": {
         "properties": {
           "body_id": {
@@ -5217,7 +5364,7 @@
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/Budget"
+              "$ref": "#/components/schemas/finance_Budget"
             },
             "type": "array"
           }
@@ -5480,6 +5627,22 @@
         },
         "required": [
           "rows"
+        ],
+        "type": "object"
+      },
+      "unitcontents_Budget": {
+        "properties": {
+          "amount_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "period": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount_cents",
+          "period"
         ],
         "type": "object"
       }
@@ -8844,7 +9007,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Budget"
+                  "$ref": "#/components/schemas/finance_Budget"
                 }
               }
             },
@@ -8987,7 +9150,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Budget"
+                  "$ref": "#/components/schemas/finance_Budget"
                 }
               }
             },
@@ -9079,7 +9242,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Budget"
+                  "$ref": "#/components/schemas/finance_Budget"
                 }
               }
             },
@@ -9198,7 +9361,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Budget"
+                  "$ref": "#/components/schemas/finance_Budget"
                 }
               }
             },
@@ -9289,7 +9452,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Budget"
+                  "$ref": "#/components/schemas/finance_Budget"
                 }
               }
             },
@@ -12191,6 +12354,75 @@
       }
     },
     "/api/v1/finance/work-logs/recompute": {
+      "get": {
+        "operationId": "finance_previewRecompute",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "without_rate",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecostPreview"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Dice che cosa cambierebbe ricalcolando i costi delle ore o, con without_rate, eliminando quella tariffa",
+        "tags": [
+          "finance"
+        ]
+      },
       "post": {
         "operationId": "finance_recomputeWorkLogs",
         "responses": {
@@ -12891,6 +13123,77 @@
           }
         },
         "summary": "Modifica i dati di un'unità organizzativa",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/v1/org/units/{id}/contents": {
+      "get": {
+        "operationId": "finance_orgUnitContents",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Contents"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Dice che cosa contiene un'unità (unità sotto, lavoro aperto, budget), da leggere prima di archiviarla",
         "tags": [
           "finance"
         ]

@@ -10,6 +10,7 @@ export default {
   "common.done": "Fatto",
   "common.cancel": "Annulla",
   "common.close": "Chiudi",
+  "common.leaveAsIs": "Lascia com'è",
   "common.whatHappens": "Che cosa succede",
   "common.loading": "Caricamento…",
   "common.errorLabel": "Errore",

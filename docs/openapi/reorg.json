@@ -1,6 +1,26 @@
 {
   "components": {
     "schemas": {
+      "Failure": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "code",
+          "detail"
+        ],
+        "type": "object"
+      },
       "History": {
         "properties": {
           "at": {
@@ -244,6 +264,16 @@
           "effective_on": {
             "type": "string"
           },
+          "failure": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Failure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "type": "string"
           },
@@ -268,6 +298,7 @@
           "created_at",
           "created_by",
           "effective_on",
+          "failure",
           "id",
           "moves",
           "note",

@@ -394,29 +394,35 @@ var OrgReorgMoves = struct {
 
 // OrgReorgs descrive public.org_reorgs.
 var OrgReorgs = struct {
-	TableName   string
-	TenantID    Column
-	ID          Column
-	Title       Column
-	Note        Column
-	EffectiveOn Column
-	Status      Column
-	CreatedBy   Column
-	CreatedAt   Column
-	ScheduledBy Column
-	AppliedAt   Column
+	TableName     string
+	TenantID      Column
+	ID            Column
+	Title         Column
+	Note          Column
+	EffectiveOn   Column
+	Status        Column
+	CreatedBy     Column
+	CreatedAt     Column
+	ScheduledBy   Column
+	AppliedAt     Column
+	FailedAt      Column
+	FailureCode   Column
+	FailureDetail Column
 }{
-	TableName:   "org_reorgs",
-	TenantID:    Column{"tenant_id", "uuid", false},
-	ID:          Column{"id", "uuid", false},
-	Title:       Column{"title", "text", false},
-	Note:        Column{"note", "text", true},
-	EffectiveOn: Column{"effective_on", "date", false},
-	Status:      Column{"status", "text", false},
-	CreatedBy:   Column{"created_by", "uuid", true},
-	CreatedAt:   Column{"created_at", "timestamp with time zone", false},
-	ScheduledBy: Column{"scheduled_by", "uuid", true},
-	AppliedAt:   Column{"applied_at", "timestamp with time zone", true},
+	TableName:     "org_reorgs",
+	TenantID:      Column{"tenant_id", "uuid", false},
+	ID:            Column{"id", "uuid", false},
+	Title:         Column{"title", "text", false},
+	Note:          Column{"note", "text", true},
+	EffectiveOn:   Column{"effective_on", "date", false},
+	Status:        Column{"status", "text", false},
+	CreatedBy:     Column{"created_by", "uuid", true},
+	CreatedAt:     Column{"created_at", "timestamp with time zone", false},
+	ScheduledBy:   Column{"scheduled_by", "uuid", true},
+	AppliedAt:     Column{"applied_at", "timestamp with time zone", true},
+	FailedAt:      Column{"failed_at", "timestamp with time zone", true},
+	FailureCode:   Column{"failure_code", "text", true},
+	FailureDetail: Column{"failure_detail", "text", true},
 }
 
 // OrgUnitHistory descrive public.org_unit_history.

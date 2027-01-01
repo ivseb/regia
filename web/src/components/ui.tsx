@@ -155,7 +155,7 @@ export function Loading({ className = "", rows = 3, label }: { className?: strin
 
 export function SectionTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
-    <div className="flex items-baseline justify-between border-b-2 border-rule pb-1.5">
+    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b-2 border-rule pb-1.5">
       <h3 className="label m-0">{children}</h3>
       {aside}
     </div>

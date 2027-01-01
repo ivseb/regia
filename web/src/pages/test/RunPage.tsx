@@ -418,6 +418,7 @@ function Finish({ d, onDone }: { d: RunView; onDone: (r: RunView) => void }) {
             label={t("testing.run.abort")}
             question={t("testing.run.abortQuestion")}
             confirmLabel={t("testing.run.abort")}
+            cancelLabel={t("common.leaveAsIs")}
             effects={[t("testing.run.abortLoses", { count: losses.recorded, total: losses.total })]}
             disabled={abort.isPending}
             onConfirm={() => abort.mutate()}

@@ -55,6 +55,7 @@ export function ImportRuns({ ov, target }: { ov: FinOverview; target: ImportTarg
                     label={t("budget.fin.annulla")}
                     question={t("budget.fin.undoImportAsk", { file: r.file_name })}
                     confirmLabel={t("budget.fin.undoImportYes")}
+                    cancelLabel={t("common.leaveAsIs")}
                     disabled={rollback.isPending}
                     effects={undoEffects(t, r, ov.settings.base_currency)}
                     testId={`annulla-importazione-${r.id}`}

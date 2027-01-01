@@ -76,6 +76,9 @@ linters:
             - "!${base-path}/internal/modules/finance/internal/closeplan/*.go"
             - "!${base-path}/internal/modules/finance/internal/evplan/*.go"
             - "!${base-path}/internal/modules/finance/internal/importcosts/*.go"
+            - "!${base-path}/internal/modules/finance/unitcontents/*.go"
+            - "!${base-path}/internal/modules/finance/internal/workmoney/*.go"
+            - "!${base-path}/internal/modules/finance/internal/orgimport/*.go"
             - "!${base-path}/internal/modules/finance/internal/importsheet/*.go"
             - "!${base-path}/internal/modules/finance/internal/returnplan/*.go"
             - "!${base-path}/internal/modules/finance/internal/shares/*.go"
@@ -315,9 +318,11 @@ linters:
             - regia/internal/modules/finance/internal/evplan$ # Piano e avanzamento per il valore guadagnato.
             - regia/internal/modules/finance/internal/importcosts$ # Controllo delle righe del file dei costi.
             - regia/internal/modules/finance/internal/importsheet$ # Lettura dei fogli di costi e ore.
+            - regia/internal/modules/finance/internal/orgimport$ # Lettura del file dell'organigramma e piano delle unità.
             - regia/internal/modules/finance/internal/returnplan$ # Che cosa torna, e a chi, da un lavoro che lascia i suoi soldi.
             - regia/internal/modules/finance/internal/shares$ # Divisione di un importo in parti intere.
             - regia/internal/modules/finance/internal/together$ # Catena di approvazione unica per budget e richiesta.
+            - regia/internal/modules/finance/internal/workmoney$ # Che cosa succede ai soldi di un lavoro che si annulla, finisce o riparte.
             - regia/internal/modules/finance/internal/yearsplit$ # Divisione di un esercizio in periodi.
             - regia/internal/modules/work$ # L’importazione delle ore interpreta le durate e verifica che la giornata sia aperta.
         finance-evplan:
@@ -369,6 +374,24 @@ linters:
           allow:
             - regia/internal/modules/finance/internal/importsheet$ # Il foglio già aperto e le sue colonne.
             - regia/internal/modules/finance/internal/structuresql$ # Categorie, centri di costo e ordini con cui confrontare le righe.
+        finance-orgimport:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/finance/internal/orgimport/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/finance/internal/structuresql$ # Unità e responsabili già presenti.
+        finance-workmoney:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/finance/internal/workmoney/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/finance/internal/budgetsql$ # Soldi e approvazioni del lavoro.
+        finance-unitcontents:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/finance/unitcontents/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/finance/internal/structuresql$ # Unità sotto, lavoro aperto e budget.
         finance-importsheet:
           list-mode: lax
           files: ["${base-path}/internal/modules/finance/internal/importsheet/*.go"]

@@ -17,6 +17,7 @@ export function ConfirmStep({
   effects = [],
   className = "",
   testId,
+  cancelLabel,
   children,
 }: {
   label: ReactNode;
@@ -33,6 +34,8 @@ export function ConfirmStep({
   link?: boolean;
   /** «Che cosa succede»: una riga per conseguenza; le vuote non si mostrano. */
   effects?: ReactNode[];
+  /** Per non confondere la rinuncia con l'azione, quando anche questa si chiama «Annulla». */
+  cancelLabel?: string;
   className?: string;
   testId?: string;
   /** Campi dentro la domanda (per esempio una data di partenza). */
@@ -86,7 +89,7 @@ export function ConfirmStep({
           {confirmLabel}
         </button>
         <button type="button" className="btn touch-44" onClick={() => setAsking(false)}>
-          {t("projects.governance.confirm.cancel")}
+          {cancelLabel ?? t("projects.governance.confirm.cancel")}
         </button>
       </div>
     </div>

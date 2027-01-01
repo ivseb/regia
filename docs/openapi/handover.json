@@ -23,8 +23,33 @@
         ],
         "type": "object"
       },
+      "HandoverLeft": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "detail",
+          "id"
+        ],
+        "type": "object"
+      },
       "HandoverResult": {
         "properties": {
+          "left": {
+            "items": {
+              "$ref": "#/components/schemas/HandoverLeft"
+            },
+            "type": "array"
+          },
           "moved": {
             "additionalProperties": {
               "format": "int64",
@@ -34,6 +59,7 @@
           }
         },
         "required": [
+          "left",
           "moved"
         ],
         "type": "object"
@@ -230,7 +256,7 @@
         ]
       },
       "post": {
-        "description": "Risponde con quante voci per tipo sono passate; senza motivazione ne usa una standard (massimo 500 caratteri) e registra il passaggio nel registro di audit.",
+        "description": "Risponde con quante voci per tipo sono passate e quali sono rimaste (left), con il motivo; senza motivazione ne usa una standard (massimo 500 caratteri) e registra il passaggio nel registro di audit.",
         "operationId": "handover_adminHandoverApply",
         "parameters": [
           {

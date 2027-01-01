@@ -767,6 +767,7 @@ function DeliverableRow({
               label={t("projects.manageables.deliverable.cancel")}
               question={t("projects.manageables.deliverable.cancelAsk", { title: d.title })}
               confirmLabel={t("projects.manageables.deliverable.cancelYes")}
+              cancelLabel={t("common.leaveAsIs")}
               disabled={busy}
               effects={stepWarnings<GateResult>(cancel).map((g) => g.message)}
               testId={`deliverable-annulla-${d.key}`}

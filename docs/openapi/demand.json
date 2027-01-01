@@ -2199,6 +2199,12 @@
           "closed": {
             "type": "boolean"
           },
+          "effects": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "open_approvals": {
             "format": "int64",
             "type": "integer"
@@ -2218,6 +2224,7 @@
         },
         "required": [
           "closed",
+          "effects",
           "open_approvals",
           "phase",
           "requester",
