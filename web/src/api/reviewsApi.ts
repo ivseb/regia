@@ -17,7 +17,7 @@ import {
 } from "./";
 import type { AIStatus } from "./aiApi";
 
-/** Esito di «Proponi le risposte» (internal/api/reviews_ai.go). */
+/** Esito di «Proponi le risposte» (internal/api/reviews/reviews_ai.go). */
 export type AIProposeResult = {
   section: string;
   proposed: number;

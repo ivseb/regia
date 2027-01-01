@@ -6,7 +6,8 @@
 //   3. le proposte numerate: «proposta 9»;
 //   4. le verifiche e le valutazioni di usabilità citate come origine di una modifica;
 //   5. i rimandi a documenti che non sono nel repository: un file .md che non esiste, oppure un «§»
-//      senza un documento del repository o uno standard (RFC, licenza…) nello stesso commento.
+//      senza un documento del repository o uno standard (RFC, licenza…) nello stesso commento;
+//   6. i percorsi dei gestori Go spostati o rimossi.
 // La storia sta in git. Un commento spiega perché il codice fa quello che fa, non quando e per chi
 // è stato scritto.
 //
@@ -159,6 +160,7 @@ const PROPOSAL = /\bpropost[ae]\s+\d+|\bproposal\s+#?\d+/i;
 const USABILITY = /\b(?:verifica|valutazione|rilievi?|giro)\s+di\s+usabilità(?![\p{L}\d])/iu;
 // Un documento citato con la sua sezione («demand.md §7») o un file della cartella replica/, che non è nel repository.
 const DOC_SECTION = /([\w./-]+\.md)\s*§/g;
+const HANDLER_PATH = /\binternal\/api\/[\w./-]+\.go\b/g;
 const REPLICA = /\breplica\/[\w./-]+/;
 // Chi cita uno standard o una licenza può rimandare ai suoi paragrafi con «§».
 const STANDARD = /\bRFC\s*\d+|\b(?:A?GPL|MIT|ISO|NIST|OWASP|PCI)\b/;
@@ -200,6 +202,9 @@ export function findHistory(code, lang, docExists = () => true) {
       if (USABILITY.test(text)) flag(n, "usability", text);
       if ([...text.matchAll(DOC_SECTION)].some((m) => !docExists(m[1])) || REPLICA.test(text))
         flag(n, "document", text);
+      for (const [path] of text.matchAll(HANDLER_PATH)) {
+        if (!docExists(path)) flag(n, "handler", text);
+      }
       if (text.includes("§") && !hasStandard && !hasDoc) flag(n, "section", text);
     }
   }
@@ -236,10 +241,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
   if (total) {
     console.error(
-      `\n${total} commenti con la storia interna. Togli la sigla, l'ondata o il rimando e tieni la spiegazione; ` +
+      `\n${total} commenti con riferimenti interni o percorsi non validi. Togli la sigla, l'ondata o il rimando e tieni la spiegazione; ` +
         "per un caso legittimo scrivi `history-ok: motivo` sulla riga o su quella prima.",
     );
     process.exit(1);
   }
-  console.log(`Commenti senza storia interna (${files.length} file).`);
+  console.log(`Commenti e riferimenti verificati (${files.length} file).`);
 }

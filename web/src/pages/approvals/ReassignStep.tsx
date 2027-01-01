@@ -1,4 +1,4 @@
-// Riassegnare un passo di approvazione fermo, dalla scheda Approvazioni della richiesta (ElementSections.tsx).
+// Riassegnare un passo di approvazione fermo, dalla scheda Approvazioni della richiesta (ElementApprovals.tsx).
 // Chi amministra l'iter sceglie una persona precisa e scrive perché; il passo resta con la riga
 // «Riassegnato da … a … il …» (internal/engine/approval/reassign.go, reassignApi.ts). Qui anche la riga del
 // passo salito di livello perché nessuno poteva firmare (internal/engine/approval/signer_climb.go).

@@ -1,5 +1,5 @@
 // Il modulo di una voce del catalogo del portale: i passi con i loro campi, le stesse parti per il wizard del
-// richiedente (Portal.tsx) e per l'anteprima dal vivo dell'editor (PortalCatalogConfig.tsx).
+// richiedente (PortalWizard.tsx) e per l'anteprima dal vivo dell'editor (PortalCatalogConfig.tsx).
 import { useDrivers, type Drivers } from "../../components/drivers";
 import { Select } from "../../components/select";
 import { type ReactNode } from "react";

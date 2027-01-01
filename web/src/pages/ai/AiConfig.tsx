@@ -169,7 +169,7 @@ function TierPicker(props: {
 
 type Draft = Omit<AISettings, "saved" | "regulated">;
 
-/** Indirizzo del server MCP di questa installazione (internal/api/ai.go, MCPPath). */
+/** Indirizzo del server MCP di questa installazione (internal/api/ai/ai.go, MCPPath). */
 export function mcpURL(): string {
   return `${window.location.origin}/api/v1/mcp`;
 }

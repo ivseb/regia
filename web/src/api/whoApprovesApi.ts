@@ -1,4 +1,4 @@
-// «Chi approva»: politiche di approvazione modificabili (internal/api/approval_policies.go,
+// «Chi approva»: politiche di approvazione modificabili (internal/api/approvals/approval_policies.go,
 // docs/development/who-approves.md).
 import { call } from "./";
 

@@ -114,7 +114,7 @@ export default {
   "errors.validation.who_approves.outcome_phase": "La fase «{phase}» non esiste nel processo.",
   "errors.validation.who_approves.stage_not_creatable": "Questo iter di approvazione non si crea da qui ({stage}).",
 
-  // Messaggi di «Chi può farlo» (internal/api/who_does_what.go).
+  // Messaggi di «Chi può farlo» (internal/api/responsibilities/who_does_what.go).
   "errors.validation.who_can.perm": "Permesso sconosciuto: non si può dire chi lo ha.",
 
   // Errori dei comandi per cambiare ciò che si vede (conformità gestibile).
@@ -162,7 +162,7 @@ export default {
   "errors.idp.mapping_exists": "La mappatura c'è già.",
   "errors.scim.too_many_tokens": "Al massimo 5 token SCIM attivi: revocane uno.",
 
-  // Errori del collegamento delle app con OAuth (internal/api/oauth.go).
+  // Errori del collegamento delle app con OAuth (internal/api/oauth/oauth.go).
   "errors.oauth.request_not_found": "Richiesta di collegamento inesistente o scaduta: ricomincia dall'app.",
   "errors.oauth.disabled": "Il collegamento delle app con OAuth è spento in questa istanza.",
   "errors.oauth.tenant_unavailable": "In questa organizzazione il collegamento delle app non è disponibile.",
@@ -201,7 +201,7 @@ export default {
   "errors.validation.docplan.author_inactive": "Questa persona non è attiva: scegline un'altra.",
   "errors.validation.docplan.author_group": "Il gruppo indicato non esiste.",
 
-  // Errori dei «quattro occhi» (internal/engine/config/four_eyes.go, internal/api/four_eyes.go).
+  // Errori dei «quattro occhi» (internal/engine/config/four_eyes.go, internal/api/configuration/four_eyes.go).
   "errors.four_eyes.closed": "La modifica è già stata decisa o ritirata.",
   "errors.four_eyes.stale":
     "L'oggetto è cambiato dopo che la modifica era stata preparata, quindi non vale più. Va preparata di nuovo.",
@@ -218,11 +218,11 @@ export default {
   "errors.validation.confidential_inherited": "La riservatezza viene dalla richiesta madre: si cambia da lì.",
   "errors.validation.group_not_found": "Il gruppo indicato non esiste.",
 
-  // Errori delle capacità dei ruoli: chi nomina un ruolo (internal/api/stakeholders_nomina.go).
+  // Errori delle capacità dei ruoli: chi nomina un ruolo (internal/api/elements/stakeholders_nomina.go).
   "errors.validation.stakeholders.not_appointer":
     "Questo ruolo lo assegna solo chi è indicato nella configurazione del ruolo (e l'amministratore).",
 
-  // Errori dell'editor dei ruoli nella scheda (internal/api/stakeholders.go).
+  // Errori dell'editor dei ruoli nella scheda (internal/api/elements/stakeholders.go).
   "errors.validation.stakeholder_holder": "Indica una persona o un gruppo.",
   "errors.validation.stakeholder_confidential":
     "La richiesta ha l'accesso ristretto e chi hai scelto non la vede: aggiungilo prima in «Chi la vede».",

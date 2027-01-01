@@ -34,7 +34,7 @@ export type SumDecision = {
   budget_state?: string;
 };
 
-/** Stato del budget della richiesta (internal/api/summary_budget.go). */
+/** Stato del budget della richiesta (internal/api/demand/summary_budget.go). */
 export type SumBudget = {
   approved: boolean;
   /** Il totale approvato (anche delle richieste d'origine di un progetto). */

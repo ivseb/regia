@@ -1248,7 +1248,7 @@ const progressConfigRoute = createRoute({
   path: "/settings/progress",
   component: ProgressConfig,
 });
-// Fornitori delegati (internal/api/suppliers.go): gestione in Configurazione (?sel=<id> o «nuovo») e
+// Fornitori delegati (internal/api/suppliers/suppliers.go): gestione in Configurazione (?sel=<id> o «nuovo») e
 // portale delle persone dei fornitori (/supplier, con il suo guscio: shell.tsx e fornitori/Portal.tsx).
 const FornitoriPage = lazyRouteComponent(() => import("./pages/suppliers/Management"), "FornitoriPage");
 const FornitoreHome = lazyRouteComponent(() => import("./pages/suppliers/Portal"), "FornitoreHome");

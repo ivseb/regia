@@ -75,7 +75,7 @@ func (s *Service) reviewConditionalPhase(ctx context.Context, tx pgx.Tx, ev engi
 }
 
 // FieldsChanged: è cambiato un campo del progetto. Se una fase del suo modello dipende da quel campo, si riguarda.
-// Si registra dopo il piano documentale (internal/api/docplan.go): prima cadono i documenti non più richiesti, poi la
+// Si registra dopo il piano documentale (internal/api/docplan/docplan.go): prima cadono i documenti non più richiesti, poi la
 // fase rimasta vuota.
 func (s *Service) FieldsChanged(ctx context.Context, tx pgx.Tx, ev engine.FieldsChangedEvent) error {
 	if ev.Element == nil || ev.Element.TypeKey != core.TypeProject || ev.Element.StateCategory == "done" || ev.Element.StateCategory == "cancelled" {

@@ -1,4 +1,4 @@
-// API della wiki personale. Rispecchia internal/api/wiki.go.
+// API della wiki personale. Rispecchia internal/api/knowledge/wiki.go.
 import { call } from "./";
 import type { DiffLine } from "./knowledgeApi";
 

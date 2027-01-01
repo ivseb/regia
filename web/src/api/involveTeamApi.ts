@@ -1,4 +1,4 @@
-// Procedura guidata «Coinvolgi un team»: anteprima e conferma (internal/api/involve_team.go).
+// Procedura guidata «Coinvolgi un team»: anteprima e conferma (internal/api/demand/involve_team.go).
 import { call } from "./";
 
 export type InvolveInput = {

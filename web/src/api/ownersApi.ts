@@ -1,4 +1,4 @@
-// Responsabili della configurazione, cioè gli incarichi «Gestore …» (internal/api/config_owners.go,
+// Responsabili della configurazione, cioè gli incarichi «Gestore …» (internal/api/configuration/config_owners.go,
 // docs/development/config-owners.md): chiamate e query. Tipi e regole pure sono in
 // ownersModel.ts (rilette qui sotto).
 import { useQuery } from "@tanstack/react-query";

@@ -1,7 +1,7 @@
 package admin
 
 // SCIM 2.0 (RFC 7643/7644): le operazioni su utenti e gruppi, già tradotte dal protocollo
-// (internal/api/scim.go). Chi agisce è il token SCIM dell'organizzazione.
+// (internal/api/scim/scim.go). Chi agisce è il token SCIM dell'organizzazione.
 //
 //   - Utente = membro. La creazione riusa l'account con la stessa email e non dà ruoli.
 //   - active=false e DELETE sospendono (suspended_source = idp): niente cancellazioni,

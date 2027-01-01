@@ -2,6 +2,8 @@
 
 Per orientarti, parti dalla [mappa delle aree](#mappa-delle-aree) o cerca il [gestore HTTP](#dove-cercare-un-gestore-http) della rotta. Per seguire una scrittura dalla rotta alla query puoi leggere [come si crea una richiesta Demand](#creare-una-richiesta-demand) o [come si firma un passo di approvazione](#firmare-un-passo-di-approvazione). Le regole di scrittura sono in [AGENTS.md](../AGENTS.md) e gli approfondimenti in [development.md](development.md).
 
+Per avviare il progetto e fare la prima modifica segui la [guida al primo giorno](onboarding.md). Per cercare un tipo o una funzione Go, esegui `make docs` e apri `bin/docs/index.html`.
+
 ## In una frase
 
 Regia è un solo binario Go (`cmd/regia`) che contiene il server HTTP, le migrazioni del database e il frontend React già compilato. PostgreSQL isola i dati delle organizzazioni (tenant) con la sicurezza a livello di riga (RLS).
@@ -27,6 +29,12 @@ docs               documentazione per chi usa, amministra e sviluppa
 deploy, ci         immagini, unità systemd, involucri per le pipeline dei clienti
 scripts            generatori (i18n, contrasto) e dati di prova
 ```
+
+## Come seguire una chiamata dal browser
+
+Parti dalla pagina in [pages](../web/src/pages/) e segui la funzione usata da React Query. I [client HTTP](../web/src/api/) raccolgono le chiamate per area. [index.ts](../web/src/api/index.ts) riesporta i simboli comuni per mantenere validi gli import esistenti. Aggiungi i nuovi metodi al client dell’area e usa [http.ts](../web/src/http.ts) per codificare i parametri e gestire le risposte.
+
+Per esempio, [BudgetDecision](../web/src/pages/budget/BudgetDecision.tsx) legge i dati del passo con [budgetDecisionApi](../web/src/api/budgetDecisionApi.ts) e [moneyAskApi](../web/src/api/moneyAskApi.ts). Cerca il metodo e il percorso nel [registro delle rotte](../internal/api/testdata/routes.tsv) per trovare il gestore Go e confronta le risposte con [il contratto di finanza](openapi/finance.json).
 
 ## Strati e dipendenze
 
@@ -66,9 +74,9 @@ Il controllo ordinario di lunghezza e complessità in `make lint` usa le differe
 
 ## Mappa delle aree
 
-Ogni riga corrisponde a una cartella di `internal/modules`. Per seguire una funzione parti dalla seconda colonna. Per capire che cosa può cambiare se modifichi un pacchetto, cercane il nome nella terza colonna delle altre righe.
+Ogni riga corrisponde a una cartella di `internal/modules`. Il `README.md` di ciascuna area ne descrive le responsabilità e i punti di ingresso. Per seguire una funzione parti dalla seconda colonna. Per capire che cosa può cambiare se modifichi un pacchetto, cercane il nome nella terza colonna delle altre righe.
 
-La mappa comprende **45 aree e 61 dipendenze dirette** tra aree. Ogni sottopacchetto conta per la propria area. Per esempio, un import di un connettore da parte di `testmgmt` compare come dipendenza da `devsecops`. Più import fra le stesse due aree contano una volta. Il trattino indica che il codice di produzione non importa altre aree. Restano fuori dal conteggio il nucleo, la piattaforma, le prove e i collegamenti tramite funzioni registrate o tabelle condivise.
+La mappa comprende **46 aree e 60 dipendenze dirette** tra aree. Ogni sottopacchetto conta per la propria area. Per esempio, un import di un connettore da parte di `testmgmt` compare come dipendenza da `devsecops`. Più import fra le stesse due aree contano una volta. Il trattino indica che il codice di produzione non importa altre aree. Restano fuori dal conteggio il nucleo, la piattaforma, le prove e i collegamenti tramite funzioni registrate o tabelle condivise.
 
 Le aree del codice e i moduli attivabili in un’organizzazione hanno scopi diversi. Per sapere quale opzione abilita una rotta consulta il [contratto delle rotte](#contratto-delle-rotte). Per esempio, il contratto assegna le decisioni di approvazione a `core`. Il servizio si trova in `engine/approval`.
 
@@ -144,17 +152,17 @@ Le aree del codice e i moduli attivabili in un’organizzazione hanno scopi dive
 | [`setup`](../internal/modules/setup) | Guida alla configurazione iniziale e modelli applicati | — |
 | [`processmap`](../internal/modules/processmap) | Mappa dei processi pubblicati, delle valutazioni e delle approvazioni | — |
 | [`demandproject`](../internal/modules/demandproject) | Modello di avvio «Dal demand al progetto» | `demand`, `docplan`, `projects`, `regulated`, `reviews` |
-| [`regulated`](../internal/modules/regulated) | Modello di avvio «SDLC regolato» | `changemodel`, `deadlines`, `devsecops`, `docplan`, `governance`, `projects`, `requirements`, `reviews`, `sectest`, `testmgmt` |
+| [`regulated`](../internal/modules/regulated) | Modello di avvio «SDLC regolato» | `changemodel`, `deadlines`, `devsecops`, `docplan`, `projects`, `requirements`, `reviews`, `sectest`, `testmgmt` |
 | [`sandbox`](../internal/modules/sandbox) | Ambiente di prova, confronto e promozione della configurazione | — |
 | [`importer`](../internal/modules/importer) | Analisi, importazione e annullamento di dati da CSV, Jira e YouTrack | `architecture`, `collab`, `finance`, `work` |
 
 ## Dove cercare un gestore HTTP
 
-Se conosci il metodo e il percorso, cerca la registrazione in `internal/api/<area>/routes.go`. Per esempio, [Demand](../internal/api/demand/routes.go) registra direttamente la creazione delle richieste. Per le rotte raggruppate sotto un prefisso segui la funzione chiamata da `Register`, come `s.involveRoutes(mux)`. Cerca il metodo del gestore nello stesso pacchetto HTTP. Il tipo dei dati in ingresso può appartenere al modulo di dominio.
+Se conosci il metodo e il percorso, cerca la rotta in [testdata/routes.tsv](../internal/api/testdata/routes.tsv), poi cerca il percorso sotto `internal/api/`. Di solito la registrazione è in `<area>/routes.go`. Per esempio, [Demand](../internal/api/demand/routes.go) registra direttamente la creazione delle richieste. Per le rotte raggruppate sotto un prefisso segui la funzione chiamata da `Register`, come `s.involveRoutes(mux)`. Cerca il metodo del gestore nello stesso pacchetto HTTP. Il tipo dei dati in ingresso può appartenere al modulo di dominio.
 
 | Cosa vuoi trovare | Dove guardare |
 | --- | --- |
-| Avvio e instradamento | [`api/server.go`](../internal/api/server.go) costruisce i servizi con `New`. In `Server.Handler` trovi le chiamate a `Register` delle aree, le sonde, il flusso di eventi e la composizione dei middleware. [SCIM](../internal/api/scim/scim.go) usa un mux separato e il token dell’organizzazione. |
+| Avvio e instradamento | [`api/server.go`](../internal/api/server.go) costruisce i servizi con `New`. Da `Server.Handler` segui `registerAreaRoutes` per trovare le chiamate a `Register` delle aree. In `Handler` trovi anche le sonde, il flusso di eventi e la composizione dei middleware. [SCIM](../internal/api/scim/scim.go) usa un mux separato e il token dell’organizzazione. |
 | Servizi e cache | [`shared.State`](../internal/api/shared/state.go) contiene i servizi e le cache dell’istanza. I server delle aree incorporano lo stesso puntatore, come in [`demand/handler.go`](../internal/api/demand/handler.go). Per trovare il servizio dietro `s.Demand.Create`, segui il tipo del campo `Demand`. |
 | Accesso e visibilità | [`shared/middleware.go`](../internal/api/shared/middleware.go) identifica la persona e controlla i permessi. [`shared/perimeter.go`](../internal/api/shared/perimeter.go) limita l’accesso dei fornitori. [`shared/modules.go`](../internal/api/shared/modules.go) associa il percorso al modulo attivabile e verifica se è disponibile. |
 | Corpo e risposta | [`shared/problem.go`](../internal/api/shared/problem.go) contiene `DecodeJSON`, `WriteJSON` e `WriteProblem`. [`shared/errors.go`](../internal/api/shared/errors.go) traduce gli errori del dominio in risposte HTTP. |
@@ -185,10 +193,10 @@ Torna a `demand.go`. Il modulo crea l’elemento con l’unità responsabile (qu
 1. [`api/approvals/routes.go`](../internal/api/approvals/routes.go) collega la rotta a `shared.InTenant(s.decide)`.
 2. [`api/approvals/decisions.go`](../internal/api/approvals/decisions.go) raccoglie in `decide` la decisione, il commento e le condizioni. Dentro `s.DB.InTenant` passa a `s.Approvals.Decide` la persona ricavata con `shared.ActorOf`, l’identificativo del passo da `r.PathValue("id")` e i dati in `approval.DecideInput`.
 3. [`platform/db/db.go`](../internal/platform/db/db.go) apre in `DB.InTenant` la transazione sul pool applicativo. Per le scritture chiama `verifyWrite` prima di eseguire il codice del gestore.
-4. [`engine/approval/approval.go`](../internal/engine/approval/approval.go) contiene `Service.Decide`. La query su `approval_steps` e `approval_requests` blocca entrambe le righe con `for update of st, rq`. Il servizio verifica che richiesta e passo siano ancora in attesa e che sia il turno di quel passo. Per la decisione individuale, `mayDecideWhy` controlla chi può firmare, comprese deleghe ed esclusioni.
+4. [`engine/approval/decide.go`](../internal/engine/approval/decide.go) contiene `Service.Decide`. In `lockPendingStep`, la query `LockStepForDecision` su `approval_steps` e `approval_requests` blocca entrambe le righe con `for update of st, rq`. Il servizio verifica che richiesta e passo siano ancora in attesa e che sia il turno di quel passo. Per la decisione individuale, `mayDecideWhy` controlla chi può firmare, comprese deleghe ed esclusioni.
 5. [`engine/approval/signatures.go`](../internal/engine/approval/signatures.go) contiene `sign`. Controlla se la persona ha già firmato, anche per delega, registra la firma in `approval_step_signatures` e conta quelle mancanti con `signersLeft`.
 
-Se mancano firme, `Decide` lascia il passo in attesa. Dopo l’ultima firma `Decide` esegue `update approval_steps set decision` in `approval.go`. Il gestore risponde `204 No Content` in entrambi i casi. La prova `TestApprovalAllOrOne` verifica la differenza tra una firma registrata e un passo completato.
+Se mancano firme, `Decide` lascia il passo in attesa. Dopo l’ultima firma `persistDecision` registra la decisione con `RecordDecision`. Trovi entrambe le query in [`decision.sql`](../internal/engine/approval/internal/approvalsql/decision.sql). Il gestore risponde `204 No Content` in entrambi i casi. La prova `TestApprovalAllOrOne` verifica la differenza tra una firma registrata e un passo completato.
 
 ### Contratto delle rotte
 
@@ -197,6 +205,8 @@ Ogni registrazione in `internal/api` compare in [testdata/routes.tsv](../interna
 - `core` indica le funzioni sempre disponibili. Le altre chiavi corrispondono ai moduli che l'organizzazione può attivare.
 - La terza colonna indica la funzione che protegge la rotta, compreso l'eventuale permesso. Per esempio, `inTenant` corrisponde a `shared.InTenant`. Gli alias locali `pa`, `h` e `read` usano lo stesso controllo, `ad` richiede l'amministrazione dell'organizzazione, `fr` la lettura finanziaria e `push` la scrittura DevSecOps anche su unità.
 - `tenant-actor` limita la lettura all'organizzazione e al perimetro della persona. Il modulo verifica le unità, gli incarichi e la riservatezza dell'oggetto. `tenant-internal` esclude gli utenti limitati al portale. `supplier` copre anche la pagina iniziale del portale dei fornitori. Le rotte di accesso dichiarano separatamente credenziali, codice di prima configurazione, secondo fattore, link monouso e stato OIDC. I due gestori di percorsi sconosciuti non leggono dati (`none`).
+
+Per esaminare i parametri, il corpo e le risposte HTTP, apri la [descrizione OpenAPI](openapi/) dell’area. Il generatore legge i gestori e usa la prima frase del loro commento come sommario. Dopo una modifica rigenera i file con `make openapi` e controlla che siano allineati con `make openapi-check`. Verifica anche le risposte effettive con una prova mirata, in particolare quando lo schema è aperto. Vedi [come si genera la specifica](development.md#descrizione-openapi) e la [guida alle API per le integrazioni](api.md).
 
 Le sonde `/healthz` e `/readyz` ignorano le credenziali. Sulle rotte con autenticazione di Regia, quando la richiesta contiene `Authorization`, il server ignora il cookie e rifiuta credenziali assenti, non valide o ripetute. Prima del corpo risolve il membro, i ruoli e i limiti del token. Le transazioni di scrittura dell'organizzazione verificano nuovamente la credenziale e i permessi sulla stessa connessione della modifica. Un diritto perso interrompe la richiesta, un diritto acquisito sarà disponibile dalla richiesta successiva.
 
@@ -246,7 +256,7 @@ I protocolli OAuth, SCIM e MCP mantengono i rispettivi formati interoperabili. I
 |---|---|---|
 | Unitarie Go | accanto al codice | `go test ./internal/<pacchetto>` |
 | Integrazione | `internal/itest` | `go test -tags devtools -run TestNome ./internal/itest` (avvia un PostgreSQL incorporato; il tag `devtools` è obbligatorio) |
-| Unitarie web | `web/test` | `cd web && pnpm test` |
+| Unitarie web | `web/test` | `cd web && node --test test/<file>.test.ts` |
 | Browser | `web/e2e/<area>` | `make web build-dev && cd web && E2E_BIN=bin/regia-dev pnpm exec playwright test e2e/<area>/<file>` |
 
 La suite completa gira su GitHub a ogni push su `main` (workflow `ci` ed `e2e`); se entrambi sono verdi, il workflow `deploy` installa l'istanza di prova e la demo.

@@ -1,5 +1,5 @@
 // API del connettore GitHub e dei profili di pipeline (DevSecOps, fase 1).
-// Rispecchia internal/api/devsecops_github.go.
+// Rispecchia internal/api/devsecops/devsecops_github.go.
 import { call, q } from "./";
 
 const G = "/devsecops/github";

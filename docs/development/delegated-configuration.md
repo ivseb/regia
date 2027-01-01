@@ -1,58 +1,56 @@
 # Configurazione delegata
 
-Le configurazioni devono poter passare ai responsabili d'area (sicurezza, architetture, PMO, legale…), che non sono tecnici. Questa pagina raccoglie le prime tre ondate; la quarta riguarda l'approvazione a quattro occhi, il ripristino delle versioni e il registro per area.
+Una persona, un gruppo o un’unità può ricevere la responsabilità di un’area o di un singolo oggetto, per esempio un processo. Questa guida indica dove verificare i permessi, quali effetti produce una modifica e come controllarne la storia.
 
-## «Correggi la fase» (R1)
+## Responsabili e permessi
 
-**Motore** (`internal/engine/lifecycle/fix.go`). `PhaseCorrectionOf` dice se l'elemento si può correggere: chi guarda ha `process.admin` o `tenant.admin`, la richiesta ha un processo ed è in una fase finale (`done`, `cancelled`) o fuori percorso. Le fasi di arrivo sono quelle già attraversate, lette dalla storia (`activities` di tipo `state`, nome nuovo e vecchio), che esistono nella versione dell'elemento e non sono finali, nell'ordine del processo. Restituisce anche le approvazioni in attesa e il nome del richiedente, per l'anteprima.
+1. **Individua l’incarico.** Gli incarichi sono in `role_assignments`. La vista `config_assignments` ne espone l’area e l’eventuale oggetto. In [ConfigManagerRoles](../../internal/platform/rbac/config_managers.go) trovi i ruoli «Gestore …» e i permessi assegnati sull’intera area. Un incarico su un singolo oggetto lascia invariati i permessi globali. Vedi [Responsabili della configurazione](config-owners.md).
+2. **Verifica i permessi effettivi.** Per i membri interni [`orgPermissions`](../../internal/platform/auth/service.go) applica le [regole dell’organizzazione](../../internal/platform/rbac/responsibilities.go). Normalmente `process.admin` implica `requirements.admin`. Con `Mandates` attivo servono incarichi espliciti per `requirements.admin`, `devsecops.admin` e `projects.plan`, salvo il permesso totale o `tenant.admin`. Il solo `architecture.write` non concede `devsecops.admin`.
+3. **Controlla l’oggetto sul server.** [`CanConfigure`](../../internal/engine/config/config_owner.go) considera amministrazione, permesso globale, incarichi sull’area o sull’oggetto e, per le valutazioni, la responsabilità del team. Per gli elenchi, `RequireAnyConfigure` restituisce il perimetro da applicare. Per una scrittura su un oggetto preciso usa `RequireConfigure`.
+4. **Distingui la visibilità delle richieste.** La [riservatezza](confidentiality.md) dipende da `elements.confidential_root_id` e `element_visibility`. Segui [`CanRead`](../../internal/engine/visibility/can_read.go) e [`ConfOK`](../../internal/engine/visibility/confidentiality.go). Se un figlio ha un proprio elenco di visibilità, la propagazione dal genitore si ferma lì.
 
-`CorrectPhase` controlla motivazione e fase di arrivo, scrive lo stato con `writeState` (la stessa scrittura di `Transition`, che azzera `resolved_at` uscendo da una fase finale), chiude le `approval_requests` in attesa (`cancelled`), scrive la storia (`state` con `corrected: true` e la motivazione), l'audit `element.correct_phase` e l'avviso `phase` a chi segue la richiesta (richiedente compreso). Non esegue le regole di uscita e di ingresso né le reazioni dei moduli (`AfterTransition`), e non tocca il processo.
+Le prove [TestSeparateMandates](../../internal/platform/rbac/responsibilities_test.go) e [TestSeparatePermissions](../../internal/itest/access_separate_permissions_test.go) coprono le regole sui permessi.
 
-**API**: `POST /api/v1/elements/{ref}/correct-phase` con `{to, reason}`; il percorso (`GET /api/v1/elements/{ref}/path`) restituisce `phase_correction` (null se non serve o se chi guarda non amministra i processi). Errori: `validation.element.correct_phase_not_needed`, `validation.element.correct_phase_target`, `reason` obbligatoria.
+## Configurazione nell’interfaccia
 
-**Interfaccia**: `web/src/pages/demand/FixRequestStage.tsx` nel pannello Percorso, accanto a «Riprendi» (`RequestPathVersions.tsx`); testi in `path-fix-stage.ts`, etichetta dell'audit in `settings-fix-stage-audit.ts`, riga della storia `work.elementsections.h.stateCorrected`.
+Le domande «Cosa vuoi fare?» in [questions.ts](../../web/src/configHub/questions.ts) collegano le azioni alle pagine disponibili per la persona e per i moduli attivi. In [configIndex.ts](../../web/src/configHub/configIndex.ts) `Def.keywords` aggiunge sinonimi alla ricerca e `Def.editPerms` consente di segnalare le voci in sola lettura. I testi delle domande sono nei cataloghi `web/src/i18n/{it,en}/configHub-questions.ts`. Le prove sono in [index.test.ts](../../web/test/index.test.ts) e [settings-what-to-do.spec.ts](../../web/e2e/settings/settings-what-to-do.spec.ts).
 
-**Test**: `internal/itest/engine_stage_correction_test.go`, `web/e2e/projects/stage-correction.spec.ts`.
+Segui il [glossario](../../web/src/i18n/GLOSSARIO.md). Nelle fasi del processo un gate si chiama «controllo». Per i rilasci DevSecOps resta «gate». Un override è una «deroga».
 
-## Pubblicazione che sposta le richieste toccate (R2)
+## Processi e richieste in corso
 
-`DefaultTransitionRule(prev, next)` (`internal/engine/process/versions.go`) mette in «auto», oltre alle fasi iniziali, le fasi presenti in entrambe le versioni di cui la bozza cambia i passaggi in uscita (`ChangedExits`). Conta ciò che decide chi esce, a quali condizioni e dove arriva (destinazione, ruoli, passaggio di sistema, `when`, controlli con condizione e controllo del codice, requisiti, approvazione, commento obbligatorio); non contano etichette e nomi. Il confronto non dipende dall'ordine. L'anteprima di pubblicazione restituisce `exits_changed`; il controllo dal vivo della bozza (`POST /api/v1/processes/{ref}/check`) restituisce `moving` (`MovesOnPublish`), che l'editor mostra sotto «+ Nuovo passaggio da questa fase». Senza regola esplicita la pubblicazione continua a non spostare nulla: la regola la manda l'interfaccia, presa dall'anteprima.
+### Correggere una fase
 
-**Test**: `TestVersioniUnit`, `internal/itest/engine_publish_exits_test.go`, `web/e2e/governance/move-exits.spec.ts`.
+In [fix.go](../../internal/engine/lifecycle/fix.go), `mayCorrectPhase` verifica i permessi globali, l’incarico sul processo e i ruoli ammessi per il tipo di elemento. `portfolio.admin` vale sui tipi elencati in `portfolioTypes`.
 
-## «Coinvolgi un team» (R6)
+`PhaseCorrectionOf` restituisce le fasi già attraversate ancora presenti nella versione dell’elemento. Esclude la fase corrente e quelle finali. Da una fase in corso sono ammesse solo le precedenti nel percorso. L’anteprima riporta anche le approvazioni in attesa, il richiedente e gli effetti previsti.
 
-Vedi [Coinvolgi un team](involve-team.md): ora basta `process.admin`; un team nuovo richiede anche `architecture.write` o `tenant.admin`.
+- I [gestori HTTP](../../internal/api/demand/request_path.go) espongono l’anteprima con `GET /api/v1/elements/{ref}/correct-phase` e nel campo `phase_correction` del percorso. La pagina usa [FixRequestStage.tsx](../../web/src/pages/demand/FixRequestStage.tsx).
+- `POST /api/v1/elements/{ref}/correct-phase` richiede `to` e `reason`. `CorrectPhase` ricontrolla la destinazione, scrive lo stato con `process.WriteState`, annulla le approvazioni in attesa, registra la motivazione nella storia e nell’evento `element.correct_phase` e avvisa chi segue la richiesta.
+- La correzione esegue le funzioni registrate in `Hooks.Corrected`. Salta le regole di uscita e ingresso e le reazioni ordinarie di `AfterTransition`.
 
-## Impostazioni: «Cosa vuoi fare?» e sola lettura (R3)
+Vedi [TestFixStage](../../internal/itest/engine_stage_correction_test.go) e [stage-correction.spec.ts](../../web/e2e/projects/stage-correction.spec.ts).
 
-`web/src/configHub/questions.ts`: le domande frequenti, ognuna con destinazione e permessi (si mostra solo a chi può farla e se il modulo è acceso). `web/src/configHub/configIndex.ts`: `Def.keywords` (chiave i18n `casa.indice.e.<id>.k`, sinonimi cercati da `searchEntries`) e `Def.editPerms` (permessi che l'API controlla per scrivere: chi vede la voce senza averli la trova marcata «sola lettura», nel suo obiettivo). Testi in `casa-what-to-do.ts`; test `web/test/index.test.ts` e `web/e2e/settings/settings-what-to-do.spec.ts`.
+### Pubblicare una versione
 
-## Seconda ondata: chi approva, sostituti, passi fermi
+In [versions.go](../../internal/engine/process/versions.go), `ChangedExits` individua i cambiamenti ai passaggi in uscita, ignorando ordine ed etichette. `DefaultTransitionRule` propone lo spostamento automatico delle fasi iniziali e di quelle con passaggi modificati presenti in entrambe le versioni. L’anteprima di pubblicazione restituisce `exits_changed`. Il controllo della bozza con `POST /api/v1/processes/{ref}/check` restituisce `moving`. Al momento della pubblicazione l’interfaccia invia la regola scelta. Senza una regola esplicita le richieste restano sulla versione in uso.
 
-Base comune: `internal/engine/approval/admin.go` (`AdminPerm`, `CanAdminister`) dice chi amministra un iter, per la politica e per le richieste aperte con quella politica.
+Vedi [TestVersionsUnit](../../internal/itest/engine_versions_in_force_test.go), [TestPublicationChangedOutputs](../../internal/itest/engine_publish_exits_test.go) e [move-exits.spec.ts](../../web/e2e/governance/move-exits.spec.ts).
 
-- [Chi approva](who-approves.md): una vista unica per gli iter di approvazione, modificabili da chi amministra l'area, con versioni (`approval_policy_versions`, migrazione 0163), anteprima «Cosa cambia» e approvazioni aperte che restano con le regole di prima (`approval_requests.policy_version`).
-- [Sostituti per assenza](substitutes.md): `delegations` scritta dal Profilo e dalla scheda della persona (migrazione 0164), controlli di sovrapposizioni, catene e cicli, avviso al sostituto, «come sostituto di» nella casella.
-- [Riassegnare un passo fermo](reassign-step.md): `POST /api/v1/approvals/steps/{id}/reassign` (migrazione 0165), motivazione obbligatoria, storia e audit.
+## Approvazioni
 
-Guida per chi usa Regia: [Approvazioni](../approvals.md).
+[`AdminPerm`](../../internal/engine/approval/admin.go) associa l’iter al permesso d’area. Per esempio, serve `requirements.admin` per `@exception` e `devsecops.admin` per `@vuln_exception` e `@gate_override`. `CanAdministerIn` considera anche l’incarico sul singolo iter.
 
-## Linguaggio (R5)
+- [Chi approva](who-approves.md) descrive le versioni delle politiche. Le richieste aperte conservano la versione in `approval_requests.policy_version`.
+- [Sostituti per assenza](substitutes.md) spiega le deleghe temporanee e i controlli su sovrapposizioni, catene e cicli.
+- [Riassegnare un passo fermo](reassign-step.md) descrive `POST /api/v1/approvals/steps/{id}/reassign`, con motivazione, storia e registro.
 
-Nei testi di configurazione il gate di processo è «controllo» (il gate di rilascio DevSecOps resta «gate»), l'override è «deroga», la migrazione è «sposta le richieste alla versione nuova»; i JSON stanno sotto «Opzioni avanzate», chiuso. I termini sono in `web/src/i18n/GLOSSARIO.md`.
+Per chi usa Regia è disponibile la [guida alle approvazioni](../approvals.md).
 
-## Terza ondata: responsabili, permessi separati, riservatezza
+## Modifiche sensibili, ripristino e avvisi
 
-- [Responsabili della configurazione](config-owners.md): `role_assignments` con i ruoli «Gestore …» (migrazione 0568) per area o per oggetto, con titolare gruppo o persona; `engine.CanConfigure(ctx, tx, actor, area, kind, key)` è l'unico punto che decide (amministratore, permesso globale dell'area, incarico d'area, incarico sull'oggetto, responsabile del team valutatore). Gli incarichi sull'area intera dei requisiti e di DevSecOps valgono il permesso dell'area (`internal/platform/auth/config_owners.go`).
-- Permessi separati: `requirements.admin` (`rbac/requirements.go`) e `devsecops.admin` (`rbac/devsecops.go`), con la sola implicazione `process.admin ⇒ requirements.admin` in `rbac.Implied`. Chi gestisce il catalogo con `architecture.write` riceve la configurazione DevSecOps solo su delega esplicita. Le implicazioni sono applicate da `rbac.Expand` nel calcolo dei permessi del membro (`loadTenant`, `memberPermissions`) e dei token. `approval.AdminPerm` passa `@exception` a `requirements.admin` e `@vuln_exception`/`@gate_override` a `devsecops.admin`. L'import di un pacchetto dei requisiti salta le modifiche ai processi se manca `process.admin`. Test: `internal/itest/access_separate_permissions_test.go`, `TestImplicazioni` e `TestDescrizioniComincianoConVerbo` in `rbac`.
-- [Riservatezza della richiesta](confidentiality.md): `elements.confidential_root_id` e `element_visibility` (migrazione 0167), `app.viewer` impostato da `db.InTenant`, filtro in `CanRead`, nel piano delle query e nelle query dei moduli (`engine.ConfOK`). Le radici annidate (un figlio marcato a sé) tengono il loro elenco: la propagazione si ferma lì.
-
-## Quarta ondata: quattro occhi, azioni pronte, ritorno alle versioni, registro, calendario, avvisi
-
-- [Quattro occhi](four-eyes.md): `config_proposals` e `config_sensitive_settings` (migrazione 0168), registro `engine.FourEyes` con `Register`/`SubmitOrApply`; le rotte di salvataggio sensibili rispondono 202 con la proposta; «Da fare», avvisi `config_change`, pagina `/settings/proposals`. Il motore delle approvazioni non è stato riusato: gli approvatori qui sono dinamici (chi supera `CanConfigure` sull'oggetto, tranne chi propone).
-- [Azioni pronte](ready-actions.md): procedure brevi sul modello di «Coinvolgi un team», con anteprima eseguita e annullata, permesso dell'oggetto e quattro occhi per gli oggetti sensibili.
-- [Torna a questa versione](restore-version.md): «Riporta la vN in bozza» per i processi, «Torna a questa versione» per «Chi approva», «Ripristina questi valori» dal registro per le impostazioni non versionate.
-- [Registro leggibile](config-log.md): etichette per ogni azione (controllate da `TestOgniAzioneHaLEtichetta`), aree (`audit.AreaOf`, indice nella migrazione 0169), `GET /api/v1/config-audit` e il riquadro «Ultime modifiche qui».
-- [Calendario aziendale](company-calendar.md): calendari per sede, team e persona (migrazione 0170), area `organization` in `config_assignments`.
-- [Avvisi dell'organizzazione](org-notices.md): `org_notification_rules` (migrazione 0171), tipo `org` obbligatorio in app.
+- [Quattro occhi](four-eyes.md) descrive come [`FourEyes.SubmitOrApply`](../../internal/engine/config/four_eyes.go) gestisce le proposte. Per una proposta in attesa il server risponde con 202. Può approvarla chi ha i diritti sull’oggetto, escluso chi l’ha presentata.
+- [Azioni pronte](ready-actions.md) e [Coinvolgi un team](involve-team.md) descrivono le procedure con anteprima e conferma.
+- [Torna a questa versione](restore-version.md) descrive il ripristino di processi, iter e impostazioni dal registro.
+- [Registro leggibile](config-log.md) spiega le aree di `audit.AreaOf`, le etichette verificate da [TestEveryActionHasLabel](../../internal/platform/audit/labels_test.go) e la lettura con `GET /api/v1/config-audit`.
+- [Calendario aziendale](company-calendar.md) e [Avvisi dell’organizzazione](org-notices.md) descrivono le impostazioni per calendari e notifiche.

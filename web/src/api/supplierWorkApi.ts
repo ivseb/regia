@@ -1,4 +1,4 @@
-// Story e difetti delle applicazioni affidate, nel portale del fornitore (internal/api/supplier_work.go).
+// Story e difetti delle applicazioni affidate, nel portale del fornitore (internal/api/suppliers/supplier_work.go).
 import { call, q } from "./";
 
 export type SupplierWorkRow = {

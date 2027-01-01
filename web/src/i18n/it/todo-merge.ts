@@ -3,7 +3,7 @@
 import type { Source } from "../types";
 
 export default {
-  // Budget da preparare (internal/api/todo_budget.go)
+  // Budget da preparare (internal/api/todo/todo_budget.go)
   "todo.s.kind.budget": "Budget da preparare",
   "todo.s.askedBy": "Chiesto da {name}",
   "todo.s.budgetState.none": "Nessun budget",

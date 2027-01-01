@@ -1,4 +1,4 @@
-// API delle operazioni fuori produzione (DevSecOps, passo 4; internal/api/devsecops_ops.go):
+// API delle operazioni fuori produzione (DevSecOps, passo 4; internal/api/devsecops/devsecops_ops.go):
 // catalogo delle azioni consentite, verifica e approvazione degli SHA, limiti, richieste e
 // cronologia. Le regole pure stanno in vulnOps.ts.
 import { call, q, queryString } from "./";

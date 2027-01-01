@@ -1,4 +1,4 @@
-// API del connettore ServiceNow (DevSecOps, sola lettura). Rispecchia internal/api/devsecops_servicenow.go.
+// API del connettore ServiceNow (DevSecOps, sola lettura). Rispecchia internal/api/devsecops/devsecops_servicenow.go.
 // Regia legge incidenti P1-P2 e change request dei servizi CMDB associati alle applicazioni:
 // non scrive mai su ServiceNow.
 import { call, q, queryString } from "./";

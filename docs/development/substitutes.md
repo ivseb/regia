@@ -95,5 +95,5 @@ Gli elenchi tengono le sostituzioni finite per 90 giorni.
 - **Scheda della persona** (Configurazione → Persone): la stessa sezione per un'altra persona (`SostitutiSection memberId memberName`).
 - **«Come sostituto di …»:**
   - casella delle approvazioni (`Inbox.tsx`);
-  - chip nella decisione di «Da fare» (`DaFare.tsx`: `TodoDecision` eredita il campo da `InboxItem`);
-  - sopra i pulsanti del passo nella scheda della richiesta (`ElementSections.tsx`).
+  - chip nella decisione di «Da fare» (`TodoDecisions.tsx`, dove `TodoDecision` eredita il campo da `InboxItem`);
+  - sopra i pulsanti del passo nella scheda della richiesta (`ElementApprovals.tsx`).

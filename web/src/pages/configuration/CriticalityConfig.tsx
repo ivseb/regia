@@ -1,4 +1,4 @@
-// Configurazione → Applicazioni: i nomi della criticità scelti dall'azienda (internal/api/criticality.go,
+// Configurazione → Applicazioni: i nomi della criticità scelti dall'azienda (internal/api/architecture/criticality.go,
 // docs/fields.md). I quattro valori di sistema restano quelli che usano i tempi di correzione delle
 // vulnerabilità e le regole; qui cambia solo come si chiamano a schermo («Tier 1», «Tier 2»…). Un nome vuoto
 // lascia il nome di sistema. Serve architecture.write o tenant.admin.

@@ -1,5 +1,5 @@
 // API del connettore SonarQube Server / SonarQube Cloud (DevSecOps, sola lettura). Rispecchia
-// internal/api/devsecops_sonar.go. Regia legge il quality gate e le metriche dei progetti Sonar
+// internal/api/devsecops/devsecops_sonar.go. Regia legge il quality gate e le metriche dei progetti Sonar
 // associati alle applicazioni: non scrive mai su Sonar.
 import { call, q, queryString } from "./";
 import type { SyncStatus } from "./githubApi";

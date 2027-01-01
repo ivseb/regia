@@ -1,4 +1,4 @@
-// Ritiro e sollecito delle richieste di approvazione (internal/api/approval_reassign.go): chi ha chiesto l'approvazione, il demand manager e il PMO la ritirano con una
+// Ritiro e sollecito delle richieste di approvazione (internal/api/approvals/approval_reassign.go): chi ha chiesto l'approvazione, il demand manager e il PMO la ritirano con una
 // motivazione, o sollecitano chi deve decidere. Lo stesso comando vale per i budget e i trasferimenti.
 import { call, type ApprovalRequest, q } from "./";
 

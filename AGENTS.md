@@ -47,7 +47,7 @@ Queste regole valgono per le persone e per gli agenti (Codex, Claude e altri). L
 ## Permessi e sicurezza
 
 - Il server decide sempre: permessi, visibilità e riservatezza si controllano nel backend anche se l'interfaccia nasconde il pulsante.
-- Chi amministra l'organizzazione (`tenant.admin`) passa ogni controllo, con motivazione obbligatoria e traccia nel registro.
+- Chi amministra l’organizzazione (`tenant.admin`) può intervenire d’ufficio. Quando il ruolo ordinario non basta per l’azione, servono motivazione e traccia nel registro. La sola lettura segue [le regole di accesso amministrativo](docs/admin-ex-officio.md). L’apertura di una richiesta riservata o di una Discovery a cui non si partecipa viene registrata senza chiedere il motivo.
 - Segreti, token e dati personali reali non entrano nel repository, nei test, nei log o nei messaggi di commit.
 
 ## Frontend

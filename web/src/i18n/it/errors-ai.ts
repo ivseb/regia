@@ -95,7 +95,7 @@ export default {
   "errors.ai.wiki_no_tools":
     "Il modello della wiki non sa usare gli strumenti: chi amministra l'organizzazione deve sceglierne un altro.",
 
-  // Errori dell'AI (internal/ai, internal/api/ai.go).
+  // Errori dell'AI (internal/ai, internal/api/ai/ai.go).
   "errors.ai.disabled": "L'AI non è attiva in questa organizzazione.",
   "errors.ai.not_configured":
     "Manca il modello: chi amministra l'organizzazione deve completare le impostazioni dell'AI.",

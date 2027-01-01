@@ -72,3 +72,10 @@ test("una riga con più motivi è un solo risultato, con il numero di riga", () 
   assert.equal(hits[0].line, 3);
   assert.deepEqual(hits[0].kinds.sort(), ["tag", "usability", "wave"]);
 });
+
+test("handler paths must match a file in the repository", () => {
+  const exists = (p: string) => p === "internal/api/shared/portal.go";
+  assert.deepEqual(kinds("// internal/api/shared/portal.go", "ts", exists), []);
+  assert.deepEqual(kinds("// internal/api/shared/portal.go e internal/api/missing.go", "ts", exists), [["handler"]]);
+  assert.deepEqual(kinds('const p = "internal/api/missing.go"', "ts", exists), []);
+});

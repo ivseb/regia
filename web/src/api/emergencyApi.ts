@@ -1,4 +1,4 @@
-// Client dell'accesso d'emergenza (internal/api/emergency.go, internal/modules/emergency).
+// Client dell'accesso d'emergenza (internal/api/emergency/emergency.go, internal/modules/emergency).
 import { call, q } from "./";
 
 export type EmergencyRole = { id: string; name: string; scopes: string[] };

@@ -12,7 +12,7 @@ const files = execFileSync("git", ["grep", "-l", 'Kind: *"tab"', "--", "internal
   encoding: "utf8",
 });
 
-test("ogni scheda a cui rimanda un controllo del server ha un nome nelle due lingue", () => {
+test("each tab referenced by a server check is named in both languages", () => {
   const tabs = new Set<string>();
   for (const f of files.trim().split("\n"))
     for (const m of readFileSync(new URL(f, root), "utf8").matchAll(/Kind: *"tab", *Target: *"(\w+)"/g)) tabs.add(m[1]);

@@ -1,4 +1,4 @@
-// Client degli incarichi su un'unità (internal/api/assignments.go, docs/development/access.md): chi ha
+// Client degli incarichi su un'unità (internal/api/assignments/assignments.go, docs/development/access.md): chi ha
 // quale ruolo sull'unità, chi può assegnarne e la revoca; unità responsabile e condivisioni di un elemento.
 import { call, q } from "../http";
 import type { SeparationWarning } from "./separationApi";

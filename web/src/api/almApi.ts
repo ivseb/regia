@@ -1,4 +1,4 @@
-// API del connettore ALM/Quality Center (DevSecOps, sola lettura). Rispecchia internal/api/devsecops_alm.go.
+// API del connettore ALM/Quality Center (DevSecOps, sola lettura). Rispecchia internal/api/devsecops/devsecops_alm.go.
 // Regia legge test set, esecuzioni e difetti dei progetti ALM indicati e li lega ai numeri di
 // change: non scrive mai su ALM.
 import { call, q, queryString } from "./";

@@ -1,4 +1,4 @@
-// Organizzazioni (tenant) dall'interfaccia, solo per il superamministratore: vedi internal/api/platform.go.
+// Organizzazioni (tenant) dall'interfaccia, solo per il superamministratore: vedi internal/api/platform/platform.go.
 import { call } from "./";
 
 export type OrgRow = {

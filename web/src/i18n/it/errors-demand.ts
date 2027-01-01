@@ -11,7 +11,7 @@ export default {
     "Per creare un team nuovo serve il permesso di modificare l'architettura: scegli un team che c'è già.",
   "errors.validation.involve.phase_unknown": "La fase «{phase}» non esiste nel processo.",
 
-  // Errori delle letture per modulo (internal/engine/visibility/type_reads.go, internal/api/portal_reads.go).
+  // Errori delle letture per modulo (internal/engine/visibility/type_reads.go, internal/api/shared/portal.go).
   "errors.element.read_denied.risk":
     "Questo rischio lo vedi solo in breve: per aprirlo serve il permesso «Vedere i rischi». Chiedilo a chi amministra l'organizzazione.",
   "errors.element.read_denied.incident":

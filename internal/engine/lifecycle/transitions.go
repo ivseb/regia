@@ -335,7 +335,7 @@ type Stakeholder struct {
 }
 
 // RemoveStakeholder toglie un titolare (persona o gruppo) da un ruolo dell'elemento. I permessi
-// li controlla chi chiama (l'editor dei ruoli, internal/api/stakeholders.go). Nella storia resta
+// li controlla chi chiama (l'editor dei ruoli, internal/api/elements/stakeholders.go). Nella storia resta
 // una riga «stakeholder_removed» con il ruolo e chi lo aveva.
 func RemoveStakeholder(ctx context.Context, tx pgx.Tx, actor core.Actor, elementID, roleKey, memberID, groupID string) error {
 	if (memberID == "") == (groupID == "") {

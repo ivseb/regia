@@ -1,5 +1,5 @@
 // Client della revisione degli accessi (docs/development/access-review.md): scadenze, campagne su
-// Regia e sulle applicazioni del catalogo, conti delle applicazioni. Rispecchia internal/api/access.go.
+// Regia e sulle applicazioni del catalogo, conti delle applicazioni. Rispecchia internal/api/access/access.go.
 import { ApiError, call, q, queryString } from "./";
 
 export type Person = { id: string; name: string };

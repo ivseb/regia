@@ -1,4 +1,4 @@
-// API del connettore GitLab (DevSecOps, fase 5b). Rispecchia internal/api/devsecops_gitlab.go.
+// API del connettore GitLab (DevSecOps, fase 5b). Rispecchia internal/api/devsecops/devsecops_gitlab.go.
 // I profili di pipeline sono quelli di tutti i connettori (githubApi.profiles e compagnia).
 import { call, q } from "./";
 import type { Preview, Preset, RateLimit, Repository, SyncStatus } from "./githubApi";

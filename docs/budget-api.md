@@ -1,6 +1,6 @@
 # API del budget gerarchico
 
-Questo file descrive ciò che il backend espone (passi 1-3: organizzazione, stanziamenti, fine periodo e trasferimenti). I tipi TypeScript e le chiamate sono in `web/src/api/index.ts` (`orgApi`, `budgetApi`).
+Questo file descrive ciò che il backend espone (passi 1-3: organizzazione, stanziamenti, fine periodo e trasferimenti). I client TypeScript sono [orgApi](../web/src/api/orgApi.ts) e [budgetApi](../web/src/api/budgetApi.ts). Le strutture dati sono in [organizationTypes](../web/src/api/organizationTypes.ts) e [allocationTypes](../web/src/api/allocationTypes.ts).
 
 Convenzioni:
 - Tutti gli importi sono **centesimi** nella valuta base del tenant.
@@ -139,7 +139,8 @@ Il quadro è in [project-funds.md](project-funds.md).
 - I nodi del tree con un elemento hanno `budgets[]`: `id`, `kind`, `version`, `status`, `total_cents`, `element_key`, `element_title`, `committed_cents` (il totale se approvato e non previsione, altrimenti 0).
 - L'**invio** e l'**approvazione** controllano che il totale del budget (le linee dei mesi del periodo, più quelle senza mese) stia nello stanziamento insieme agli altri budget approvati sul nodo; l'approvazione lo **impegna** (`committed_cents`). Chi decide l'approvazione non ha bisogno di vedere il nodo. Un budget senza `allocation_id` funziona come prima.
 - `GET /api/v1/elements/{ref}/budget-asks`: i soldi chiesti in più per un lavoro approvato, dal business o con una change request, per chi può vederne i soldi. Ogni voce ha `status` (`to_send`, `submitted`, `approved`, `rejected`, `withdrawn`), `delta_cents`, `waiting_on` (chi deve firmare) e, se non è partita, `blocked` con il codice del motivo.
-- `POST /api/v1/finance/budget-asks/{id}/send` riprova a mandarla alla firma; `POST /api/v1/finance/budget-asks/{id}/close` `{note, included?}` la chiude senza mandarla: risponde di no, o con `included` dice che i soldi sono già in un budget approvato. Servono i permessi di chi prepara i budget.
+- `POST /api/v1/finance/budget-asks/{id}/send` riprova a inviare alla firma una domanda in stato `to_send`. Se lo stato è già cambiato, risponde con HTTP 422 e codice `validation.finance.ask_not_waiting`.
+- `POST /api/v1/finance/budget-asks/{id}/close` chiude la domanda senza inviarla. La nota `note` è obbligatoria. Con la sola nota la domanda è respinta. Con `included: true` si indica che i soldi sono già in un budget approvato. Per entrambi i comandi servono i permessi di chi prepara i budget.
 - `GET /api/v1/approvals/steps/{id}/budget-ask`: che cosa c'è dietro la versione che si sta firmando (motivo, importo e, se c'è, la change request che si approva con la stessa firma).
 
 ## Fine periodo

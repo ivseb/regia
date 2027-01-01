@@ -1,6 +1,6 @@
 import type { WindowParams } from "../components/HistoryPages";
 // API delle campagne con ricette e di Renovate governato (DevSecOps, passo 5;
-// internal/api/devsecops_campaign.go). Le regole pure stanno in vulnCampaign.ts.
+// internal/api/devsecops/devsecops_campaign.go). Le regole pure stanno in vulnCampaign.ts.
 import { call, q, queryString } from "./";
 
 /** Un pacchetto bloccato da una correzione in corso (GET /devsecops/fix-locks, FixLock nel server). */

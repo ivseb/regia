@@ -52,7 +52,7 @@ export default {
   "errors.validation.campagna.meeting_required": "Scegli la seduta.",
 
   // Errori di Renovate governato e delle campagne (internal/modules/devsecops/remedy/renovate.go, campaigns.go;
-  // internal/api/devsecops_campaign.go, connectors/github/renovate.go).
+  // internal/api/devsecops/devsecops_campaign.go, connectors/github/renovate.go).
   "errors.validation.devsecops.renovate_classes": "Indica giorni di stabilità e unione da sé per ogni criticità.",
   "errors.validation.devsecops.renovate_days": "I giorni di stabilità vanno da 0 a {max}.",
   "errors.validation.devsecops.renovate_automerge_critical":

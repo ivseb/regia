@@ -18,7 +18,7 @@ const (
 	DutyAdvised = "advised"
 )
 
-// Duty è un'azione del lavoro quotidiano. Module è la chiave del modulo (internal/api/modules.go):
+// Duty è un'azione del lavoro quotidiano. Module è la chiave del modulo (internal/api/shared/modules.go):
 // vuota = sempre accesa. Basta uno dei permessi di Perms. Il nome e la spiegazione stanno nelle
 // traduzioni dell'interfaccia (chifacosa.duty.<Key>).
 type Duty struct {

@@ -1,5 +1,5 @@
 // Lingue dell'interfaccia. Il nome è sempre nella lingua stessa, così si riconosce anche
-// quando l'interfaccia è in un'altra. Le chiavi coincidono con internal/api/language.go.
+// quando l'interfaccia è in un'altra. Le chiavi coincidono con internal/api/profile/language.go.
 import type { Lang } from "./types";
 
 export const LANGUAGES: { key: Lang; name: string; locale: string }[] = [

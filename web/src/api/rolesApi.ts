@@ -1,4 +1,4 @@
-// Client dell'editor dei ruoli (internal/api/stakeholders.go): chi ha
+// Client dell'editor dei ruoli (internal/api/elements/stakeholders.go): chi ha
 // quale ruolo su un elemento, chi lo può cambiare, e la creazione del progetto con il PM scelto.
 import { call, type Element, q } from "./";
 

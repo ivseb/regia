@@ -188,7 +188,7 @@ type NewMember struct {
 	// AccessUntil: scadenza dell'accesso (facoltativa), per esempio per un consulente esterno.
 	AccessUntil *time.Time `json:"access_until"`
 	// SupplierID: la persona è del fornitore indicato (tipo «supplier»). Non arriva dal JSON:
-	// la imposta solo l'API dei fornitori (internal/api/suppliers.go).
+	// la imposta solo l'API dei fornitori (internal/api/suppliers/suppliers.go).
 	SupplierID string `json:"-"`
 }
 

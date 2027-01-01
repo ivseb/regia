@@ -1,5 +1,5 @@
 // API di Persone e accessi, Registro di audit, MFA, link monouso e webhook (piano, passo 15).
-// Rispecchia internal/api/admin.go, mfa.go, webhooks.go.
+// Rispecchia internal/api/admin/admin.go, mfa.go, webhooks.go.
 import { call, q } from "./";
 import { queryString } from "../http";
 import type { SeparationWarning } from "./separationApi";
@@ -431,7 +431,7 @@ export function absoluteLink(l: OneTimeLink): string {
 }
 
 // ---------------------------------------------------------------------------
-// Identità aziendale: creazione al primo accesso, gruppi dell'IdP, SCIM (internal/api/idp.go)
+// Identità aziendale: creazione al primo accesso, gruppi dell'IdP, SCIM (internal/api/admin/idp.go)
 // ---------------------------------------------------------------------------
 
 export type IdPSettings = {

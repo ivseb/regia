@@ -1,4 +1,4 @@
-// Client della riservatezza della singola richiesta (internal/api/elements.go setConfidential,
+// Client della riservatezza della singola richiesta (internal/api/elements/elements.go setConfidential,
 // docs/development/confidentiality.md).
 import { call } from "./";
 

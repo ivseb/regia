@@ -9,7 +9,7 @@ export default {
   "settings.audit.action.governance.meeting.decision_correct": "Decisione della seduta corretta",
   "settings.audit.action.governance.minutes.rectify": "Decisione rettificata dopo il verbale",
 
-  // Registro di audit: fornitori delegati e affidamenti delle applicazioni (internal/api/suppliers.go).
+  // Registro di audit: fornitori delegati e affidamenti delle applicazioni (internal/api/suppliers/suppliers.go).
   "settings.audit.action.supplier.create": "Fornitore aggiunto",
   "settings.audit.action.supplier.update": "Fornitore modificato",
   "settings.audit.action.supplier.assign": "Applicazione affidata a un fornitore",

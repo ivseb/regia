@@ -73,7 +73,7 @@ export default {
   "errors.validation.who_approves.step_mode":
     "Soglia {rule}, passo {step}: scegli se devono firmare tutti o ne basta uno.",
 
-  // Errori della «Chiedi il budget alla finanza» (internal/api/todo_budget.go).
+  // Errori della «Chiedi il budget alla finanza» (internal/api/todo/todo_budget.go).
   "errors.validation.budget.ask_approved": "Il budget è già approvato: non serve chiederlo alla finanza.",
 
   // Messaggi: rischi segnalati, passaggio di consegne,

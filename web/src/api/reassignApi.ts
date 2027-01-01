@@ -1,4 +1,4 @@
-// Riassegnazione di un passo di approvazione fermo (internal/api/approval_reassign.go): chi amministra
+// Riassegnazione di un passo di approvazione fermo (internal/api/approvals/approval_reassign.go): chi amministra
 // l'iter sposta un passo aperto su una persona precisa, con una motivazione che resta nella storia.
 import { call, q } from "./";
 

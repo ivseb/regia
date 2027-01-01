@@ -1,4 +1,4 @@
-// Lavoro: la riassegnazione di un passo di approvazione nella storia della richiesta (ElementSections.tsx, describe).
+// Lavoro: la riassegnazione di un passo di approvazione nella storia della richiesta (describeActivity.ts, describe).
 import type { Source } from "../../types";
 
 export default {

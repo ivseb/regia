@@ -1,5 +1,5 @@
 // Ritiro e sollecito di una richiesta di approvazione (approvalsApi.ts).
-// Si usano nella sezione Approvazioni di una richiesta (ElementSections.tsx) e nella finanza (Finance.tsx)
+// Si usano nella sezione Approvazioni di una richiesta (ElementApprovals.tsx) e nella finanza (Finance.tsx)
 // per i budget inviati e i trasferimenti in attesa.
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";

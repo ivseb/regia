@@ -1,5 +1,5 @@
 // La decisione su un passo di approvazione, la stessa ovunque si legga il passo: la scheda Approvazioni
-// (ElementSections.tsx), il budget in Finanza e «Budget e costi» della richiesta. Chi amministra l'organizzazione
+// (ElementApprovals.tsx), il budget in Finanza e «Budget e costi» della richiesta. Chi amministra l'organizzazione
 // la trova sempre, d'ufficio: anche sul passo di altri e anche se l'approvazione l'ha chiesta lui.
 import { useEffect, useState } from "react";
 import { useMutation } from "@tanstack/react-query";

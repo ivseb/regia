@@ -1,4 +1,4 @@
-// Client della separazione dei compiti sui ruoli (internal/api/admin_separation.go, assignments.go): la regola
+// Client della separazione dei compiti sui ruoli (internal/api/admin/admin_separation.go, assignments.go): la regola
 // dell'organizzazione, i ruoli incompatibili di ciascun ruolo e l'anteprima di un incarico.
 import { call, q } from "../http";
 import type { AssignmentInput } from "./assignmentsApi";

@@ -1,6 +1,6 @@
 // Agenda prenotabile degli organi: finestre pubblicate dall'organo, prenotazioni di chi porta
 // un'iniziativa, data promessa dell'esito e consegna.
-// Server: internal/api/governance_agenda.go, internal/modules/governance/booking.go e slots.go.
+// Server: internal/api/governance/governance_agenda.go, internal/modules/governance/booking.go e slots.go.
 import { call, q } from "./";
 
 /** Una finestra: una seduta pianificata dell'organo con una capienza. */

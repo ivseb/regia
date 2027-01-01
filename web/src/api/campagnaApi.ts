@@ -1,4 +1,4 @@
-// Campagna di demand per esercizio. Server: internal/api/demand_campaign.go e
+// Campagna di demand per esercizio. Server: internal/api/demand/demand_campaign.go e
 // internal/modules/demand/campaign*.go.
 import type { EstimateBasis } from "./estimateBasis";
 import { call, q } from "./";

@@ -17,7 +17,7 @@ export default {
   "remedy.tabName.approvals": "le approvazioni",
   "remedy.tabName.wp": "le parti",
   "remedy.blockedBy": "Per «{step}»:",
-  // Chi non apre la finanza chiede il budget a chi lo prepara (internal/api/todo_budget.go).
+  // Chi non apre la finanza chiede il budget a chi lo prepara (internal/api/todo/todo_budget.go).
   "remedy.askBudget": "Chiedi il budget alla finanza",
   "remedy.askBudget.sent": {
     one: "Chiesto: la finanza ha l'avviso e la voce in «Da fare».",

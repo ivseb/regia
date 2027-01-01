@@ -1,7 +1,7 @@
 # Primo giorno nel codice di Regia
 
 Questa guida accompagna chi arriva nuovo con tre percorsi: una richiesta HTTP, un campo nuovo, un passo nuovo in un processo.
-Ogni passo cita file e funzioni che esistono nel repository.
+Per sfogliare i pacchetti e le firme delle funzioni Go, esegui `make docs` e apri `bin/docs/index.html`.
 Le regole di scrittura sono in [AGENTS.md](../AGENTS.md), il quadro d'insieme in [Architettura del codice](architecture.md).
 
 ## Che cosa installare
@@ -48,7 +48,7 @@ La tabella completa, con ciò che ogni strato non contiene, è in `AGENTS.md`.
 
 | Quando | Guarda |
 | --- | --- |
-| una rotta risponde 404 o 403 | `internal/api/<area>/routes.go`, poi `internal/api/shared/middleware.go` (`Authed`, `Can`) |
+| una rotta risponde 404 o 403 | [contratto delle rotte](architecture.md#contratto-delle-rotte), registrazione in `internal/api/<area>`, poi `internal/api/shared/middleware.go` (`Authed`, `Can`) ed `errors.go` (`InTenant`) |
 | non so dove nasce un errore | il campo `code` della risposta `application/problem+json`, poi `grep` del codice in `internal/api/shared/errors.go` e nel modulo |
 | un dato di un'altra organizzazione compare (o manca) | `db.InTenant` in `internal/platform/db/db.go` e la politica `tenant_isolation` della tabella |
 | devo sapere che cosa è cambiato e chi l'ha fatto | `internal/platform/audit` e la pagina del registro |
@@ -58,7 +58,7 @@ La tabella completa, con ciò che ogni strato non contiene, è in `AGENTS.md`.
 | un testo sbagliato in interfaccia | `web/src/i18n/{it,en}/`, con il glossario `web/src/i18n/GLOSSARIO.md` |
 | una condizione di un processo non scatta | `internal/engine/core/condition.go` e i fatti in `internal/engine/facts/process.go` (`ElementFacts`) |
 | un passaggio di fase è bloccato | `internal/engine/facts/process.go` (`CheckGates`) e `internal/engine/lifecycle/transitions.go` |
-| una firma o un'approvazione | `internal/engine/approval/approval.go` (`Decide`) |
+| una firma o un'approvazione | [`internal/engine/approval/decide.go`](../internal/engine/approval/decide.go) e il [percorso di una firma](architecture.md#firmare-un-passo-di-approvazione) |
 | una variabile d'ambiente | `internal/platform/config/config.go` e [configuration.md](configuration.md) |
 | l'avvio si ferma | `regia doctor`, `cmd/regia/bootstrap.go` (`start`), [operations.md](operations.md) |
 
@@ -67,13 +67,13 @@ La tabella completa, con ciò che ogni strato non contiene, è in `AGENTS.md`.
 Esempio: `POST /api/v1/demand/requests`, la creazione di una richiesta Demand.
 [Architettura del codice](architecture.md#una-richiesta-dallinizio-alla-fine) la racconta dal lato del dominio; qui si segue la richiesta anche attraverso la sicurezza, il registro, gli errori e la telemetria.
 
-1. **Instradamento.** `Handler()` in `internal/api/server.go` costruisce il `ServeMux` e chiama `demandhttp.Register(mux, s.State)`. In `internal/api/demand/routes.go` la rotta è questa riga:
+1. **Instradamento.** `Handler()` in `internal/api/server.go` costruisce il `ServeMux`. Da `registerAreaRoutes` segui `demandhttp.Register(mux, s.State)`. In `internal/api/demand/routes.go` la rotta è questa riga:
 
    ```go
    mux.HandleFunc("POST /api/v1/demand/requests", shared.InTenant(s.createRequest))
    ```
 
-   Ogni rotta nuova va dichiarata anche in `internal/api/testdata/routes.tsv`: `TestRouteContract` (`internal/api/route_contract_test.go`) confronta l'elenco con il codice.
+   Ogni rotta nuova va dichiarata anche in `internal/api/testdata/routes.tsv`: `TestRouteContract` (`internal/api/route_contract_test.go`) confronta l'elenco con il codice. Scrivi il commento del gestore pensando a chi legge la specifica OpenAPI. La prima frase descrive l’operazione.
 
 2. **Middleware.** Alla fine di `Handler()` il `mux` è avvolto così:
 
@@ -121,7 +121,7 @@ Esempio: `POST /api/v1/demand/requests`, la creazione di una richiesta Demand.
 
    Nessuna query concatena testo dell'utente: i parametri sono `$1`, `$2`, … (vedi [schema.md](schema.md#query-tipizzate)).
 
-8. **Registro.** Nella stessa transazione `engine.Service.Create` (`internal/engine/lifecycle/elements.go`) scrive l'evento con `audit.Append` (`internal/platform/audit/audit.go`):
+8. **Registro.** Nella stessa transazione `lifecycle.Service.Create` ([`elements.go`](../internal/engine/lifecycle/elements.go)) scrive l'evento con `audit.Append` (`internal/platform/audit/audit.go`):
 
    ```go
    audit.Append(ctx, tx, audit.Event{
@@ -130,7 +130,7 @@ Esempio: `POST /api/v1/demand/requests`, la creazione di una richiesta Demand.
    })
    ```
 
-   Gli eventi formano una catena per organizzazione, protetta da un blocco consultivo (`internal/platform/audit/internal/auditsql/chain.sql.go`). Nel payload vanno solo identificativi, mai dati personali in chiaro. Se la funzione restituisce un errore, `pgx.BeginTxFunc` annulla anche l'evento.
+   Gli eventi formano una catena per organizzazione, protetta da un blocco consultivo (`internal/platform/audit/internal/auditsql/chain.sql`). Nel payload vanno solo identificativi, mai dati personali in chiaro. Se la funzione restituisce un errore, `pgx.BeginTxFunc` annulla anche l'evento.
 
 9. **Risposta.** Dopo il commit `createRequest` imposta `Location` e risponde `201` con `shared.WriteJSON`. In caso di errore `s.EngineError` (`internal/api/shared/errors.go`) lo traduce: `*engine.ValidationError` → 422 con `code` e `field`, `engine.ErrNotFound` → 404 `element.not_found`, `engine.ErrForbidden` → 403 `auth.forbidden`, e così via.
 
@@ -153,11 +153,7 @@ I campi personalizzati sono gestiti dal nucleo (`internal/engine/fields/fields.g
 
 Per la colonna, i passi sono questi. L'esempio è `ext_demand.desired_date`, che puoi seguire in ogni file.
 
-1. **Migrazione.** Un file nuovo in `migrations/`, numerato dopo l'ultimo (oggi `0583_api_token_mfa.sql`) e con nome in inglese. Una migrazione già distribuita non si modifica mai (`scripts/check-migrations.mjs`, in `make vet`). Il contenuto di `0583_api_token_mfa.sql`:
-
-   ```sql
-   alter table api_tokens add column mfa_verified boolean not null default false;
-   ```
+1. **Migrazione.** Cerca l’ultima migrazione con `ls migrations/*.sql | sort | tail -1`. Usa il numero successivo e un nome in inglese. La colonna `desired_date` dell’esempio esiste già in [`0000_baseline.sql`](../migrations/0000_baseline.sql). Per vedere come aggiungere una colonna a una tabella esistente, leggi [`0583_api_token_mfa.sql`](../migrations/0583_api_token_mfa.sql). Una migrazione già distribuita non si modifica mai (`scripts/check-migrations.mjs`, in `make vet`).
 
    Regole di `AGENTS.md` e di `migrations/README.md`: compatibile con la versione precedente durante il rilascio; per una tabella nuova `tenant_id`, chiave primaria che lo comprende, `select enable_tenant_rls('<tabella>')` e privilegi espliciti a `mytrack_app`; indice per ogni chiave esterna verso tabelle grandi.
 
@@ -177,14 +173,9 @@ Per la colonna, i passi sono questi. L'esempio è `ext_demand.desired_date`, che
 
 5. **Fatti per i processi, se serve.** Un dato che le condizioni devono poter leggere si aggiunge ai fatti del modulo (`s.facts`, registrata con `eng.Facts(TypeKey, s.facts)` in `Register`, e `loadDemandFacts` per l'anteprima) e si descrive per l'editor con `eng.DescribeFacts` nella stessa `Register` (vedi il percorso 3).
 
-6. **Frontend.** I tipi della risposta sono in `web/src/api/index.ts` (cerca `desired_date`). Le chiamate passano da `call<T>()` di `web/src/http.ts`; quelle di un'area stanno in un file `web/src/api/<area>Api.ts`. Lo stato del server si legge con react-query. In `web/src/pages/demand/DemandData.tsx`:
+6. **Frontend.** Cerca `desired_date` nella risposta in [`elementTypes.ts`](../web/src/api/elementTypes.ts), nei dati di creazione in [`requestTypes.ts`](../web/src/api/requestTypes.ts) e nella modifica in [`demandApi.ts`](../web/src/api/demandApi.ts). Segui poi il modulo di creazione [`NewRequest.tsx`](../web/src/pages/demand/NewRequest.tsx) e in [`DemandData.tsx`](../web/src/pages/demand/DemandData.tsx) per la modifica. Aggiorna il tipo della risposta, `DemandPatch` e [demandChanges](../web/src/pages/demand/demandDataModel.ts), che compone le modifiche. I campi sono in [DemandDataFields](../web/src/pages/demand/DemandDataFields.tsx) e il riepilogo è in [DemandDataSummary](../web/src/pages/demand/DemandDataSummary.tsx). Un dato si modifica dove si legge. Il server decide permessi e stati.
 
-   ```ts
-   const patchDemand = (id: string, d: DemandPatch) =>
-     call<void>("PATCH", `/demand/requests/${encodeURIComponent(id)}`, d);
-   ```
-
-   Aggiungi il campo a `DemandPatch`, al modulo di modifica e alla lettura: un dato si modifica dove si legge. Non mettere nella pagina regole su permessi o stati: li decide il server.
+   Raccogli le chiamate in `web/src/api/<area>Api.ts` e usa React Query nella pagina. Importa `call<T>()`, `q()` per i segmenti variabili del percorso e `queryString()` per i parametri da [`web/src/http.ts`](../web/src/http.ts).
 
 7. **Testi in entrambe le lingue.** Ogni testo visibile è una chiave nel catalogo, mai una stringa nel codice. La chiave `work.elementsections.desiredDate` sta in `web/src/i18n/it/work/d.ts` e in `web/src/i18n/en/work/d.ts`. La chiave ha il prefisso dell'area (prima del trattino del nome del file) e si scrive in inglese; usa i termini di `web/src/i18n/GLOSSARIO.md`. Controllo: `cd web && node --test test/i18n.test.ts` e, in `pnpm test`, `scripts/check-i18n.mjs`. I messaggi del server sono in `internal/platform/i18n`.
 
@@ -193,21 +184,19 @@ Per la colonna, i passi sono questi. L'esempio è `ext_demand.desired_date`, che
    - *D'integrazione* in `internal/itest`, con tag `devtools`: per un campo della richiesta si estende `TestDemandDataAfterCreation` (`demand_request_data_test.go`) con un `PATCH` e una lettura. Ogni correzione di un difetto porta una prova che senza la correzione fallisce.
    - *Dal browser* in `web/e2e/<area>/` (per esempio `web/e2e/demand/`, `web/e2e/settings/fields.spec.ts` per i campi personalizzati). Si lancia con `make e2e`, di solito solo su GitHub.
 
-9. **Documentazione.** Una funzione nuova ha il suo file sotto `docs/development/`; chi unisce aggiorna l'indice in [development.md](development.md).
-
-La specifica OpenAPI generata è in arrivo: oggi il contratto delle rotte è `internal/api/testdata/routes.tsv` e i tipi del frontend sono scritti a mano in `web/src/api/index.ts`.
+9. **Documentazione.** Per una funzionalità nuova scrivi una guida in `docs/development/` e aggiornane l’indice in [development.md](development.md). Se cambia un contratto HTTP, rigenera [OpenAPI](openapi/) con `make openapi`, controlla i cambiamenti nel JSON dell’area e verifica con `make openapi-check`. Il file [`routes.tsv`](../internal/api/testdata/routes.tsv) descrive percorsi e accessi. Gli schemi derivano dal codice Go dei gestori, mentre i tipi in `web/src/api/` vanno aggiornati a mano. Leggi [come si genera OpenAPI](development.md#descrizione-openapi) e la [guida alle API per le integrazioni](api.md).
 
 ## Percorso 3: come si aggiunge un passo a un processo
 
 ### Come sono fatti i processi
 
-Un processo è un `Workflow` (`internal/engine/core/workflow.go`): fasi, `Transition` fra le fasi, `Gate` (cancelli) che devono passare, `Rule` che reagiscono a eventi (`create`, `enter:<fase>`, `exit:<fase>`) con `Action`. Il nucleo lo gestisce in:
+Un processo è un `Workflow` (`internal/engine/core/workflow.go`): fasi, `Transition` fra le fasi, `Gate` (controlli) che devono passare, `Rule` che reagiscono a eventi (`create`, `enter:<fase>`, `exit:<fase>`) con `Action`. Il nucleo lo gestisce in:
 
-- `internal/engine/facts/process.go`: fatti (`ElementFacts`), valutazione dei cancelli (`CheckGates`);
+- `internal/engine/facts/process.go`: fatti (`ElementFacts`), valutazione dei controlli (`CheckGates`);
 - `internal/engine/lifecycle/transitions.go`: i passaggi di fase;
 - `internal/engine/core/condition.go`: le condizioni (`Facts` è una mappa `chiave → valori`);
 - `internal/engine/process/process_editor.go`, `process_validate.go`, `versions.go`: editor, controlli alla pubblicazione, bozza e versioni;
-- `internal/engine/approval/`: politiche di approvazione, passi, firme, deleghe (`approval.go`, `policies.go`, `signatures.go`).
+- `internal/engine/approval/`: politiche di approvazione, passi, firme, deleghe (`policies.go`, `decide.go`, `signatures.go`).
 
 Le versioni pubblicate non cambiano: le richieste già avviate restano sulla versione con cui sono partite, finché non si migrano (`/api/v1/processes/{ref}/migration`). Le rotte dell'editor sono in `internal/api/processes/routes.go`; l'editor web è in `web/src/pages/processes/Processes.tsx` e `web/src/pages/processEditor/`.
 
@@ -216,15 +205,15 @@ Le versioni pubblicate non cambiano: le richieste già avviate restano sulla ver
 | Che cosa | Dove | Codice? |
 | --- | --- | --- |
 | Una **fase** nuova, un passaggio, una condizione su dati che esistono già, una regola con azioni che esistono già, un passo di approvazione | l'editor dei processi (Configurazione → Processi): si lavora su una **bozza** (`PUT /api/v1/processes/{ref}/draft`), si controlla e si **pubblica** (`POST …/publish`) come nuova versione | no |
-| Un **tipo di cancello** (`Check`), un **fatto** (`Facts`) o un'**azione** che nessun modulo offre | codice in `internal/modules/<area>` | sì |
+| Un **tipo di controllo** (`Check`), un **fatto** (`Facts`) o un'**azione** che nessun modulo offre | codice in `internal/modules/<area>` | sì |
 
 Quando basta l'editor, non scrivere codice: la guida di chi configura è in [guided-processes.md](development/guided-processes.md) e [approvals.md](approvals.md), il modello delle versioni in [development/versions-in-force.md](development/versions-in-force.md).
 
-### Aggiungere al codice un cancello, un fatto o un'azione
+### Aggiungere al codice un controllo, un fatto o un'azione
 
 Tutto si registra nella funzione `Register` del modulo, che riceve `*engine.Service`. `cmd/regia/serve.go` chiama le `Register` di tutti i moduli all'avvio.
 
-1. **Un cancello di tipo codice.** Un `Gate` può avere una `Condition` (sui fatti) oppure un `Check`: il nome di un controllo registrato con `eng.Guard`. È un `GuardFunc`: restituisce `nil` se il passaggio è permesso, un `*engine.ValidationError` per bloccarlo con un messaggio. Da `internal/modules/demand/demand.go`:
+1. **Un controllo in Go.** Un `Gate` può avere una `Condition` (sui fatti) oppure un `Check`: il nome di un controllo registrato con `eng.Guard`. È un `GuardFunc`: restituisce `nil` se il passaggio è permesso, un `*engine.ValidationError` per bloccarlo con un messaggio. Da `internal/modules/demand/demand.go`:
 
    ```go
    eng.Guard("estimate", func(ctx context.Context, tx pgx.Tx, el *engine.Element) error {
@@ -237,7 +226,7 @@ Tutto si registra nella funzione `Register` del modulo, che riceve `*engine.Serv
    })
    ```
 
-   Un processo che nomina un `Check` non registrato non si pubblica (`process_validate.go`), e a runtime il cancello risulta «non disponibile» (`CheckGates`). Il controllo gira nella transazione del passaggio: usa solo `tx`, niente chiamate di rete.
+   Un processo che nomina un `Check` non registrato non si pubblica (`process_validate.go`), e a runtime il controllo risulta «non disponibile» (`CheckGates`). Il controllo gira nella transazione del passaggio: usa solo `tx`, niente chiamate di rete.
 
 2. **Un fatto.** Un fatto è una chiave che le condizioni leggono. Lo aggiungi con `eng.Facts(<tipo>, fn)`, dove `fn` ha la firma `FactsFunc` e scrive con `f.Set("chiave", valori…)`. Si descrive anche per l'editor con `eng.DescribeFacts`, altrimenti le persone non lo vedono nel costruttore delle condizioni. Esempio vero, `registerBudgetFacts` in `internal/modules/demand/budget_facts.go`:
 
@@ -257,14 +246,14 @@ Tutto si registra nella funzione `Register` del modulo, che riceve `*engine.Serv
 
    Se l'azione non ha niente da fare restituisci `engine.ErrNoEffect`: la regola prosegue senza scrivere nella storia. Le azioni girano nella transazione dell'evento: gli effetti verso l'esterno (posta, webhook) passano dalle code, non da chiamate dirette.
 
-4. **Altri punti di estensione.** `engine.Hooks` (`internal/engine/core/engine.go`) elenca anche `GateItems` (chi sblocca un cancello), `OnFieldsChanged`, `OnVariantChanged`, `AfterTransition`.
+4. **Altri punti di estensione.** `engine.Hooks` (`internal/engine/core/engine.go`) elenca anche `GateItems` (chi sblocca un controllo), `OnFieldsChanged`, `OnVariantChanged`, `AfterTransition`.
 
 5. **Nomi.** I nomi che l'editor mostra (`Name` dei fatti, `Name` e `Description` degli schemi) sono scritti in italiano nel modulo; `i18n.Name` (`internal/platform/i18n/i18n.go`) li traduce con la tabella `namesEn` (`names_en.go`) e, senza voce, restano in italiano: aggiungi la traduzione inglese insieme al nome.
 
 ### Come si prova
 
-- Il nucleo ha prove unitarie in `internal/engine/*_test.go` (per esempio `condition_test.go`, `rule_validate_test.go`).
-- Il comportamento di un processo si prova in `internal/itest`: `TestConfigurableProcess` (`engine_process_test.go`) crea un processo, lo pubblica e fa passare un elemento; `engine_process_editor_test.go` copre l'editor; `projects_stages_gates_test.go` e `devsecops_gate_versions_test.go` i cancelli.
+- Le prove unitarie del nucleo sono accanto al codice, per esempio [`core/condition_test.go`](../internal/engine/core/condition_test.go) e [`process/rule_validate_test.go`](../internal/engine/process/rule_validate_test.go).
+- Il comportamento di un processo si prova in `internal/itest`: `TestConfigurableProcess` (`engine_process_test.go`) crea un processo, lo pubblica e fa passare un elemento; `engine_process_editor_test.go` copre l'editor; `projects_stages_gates_test.go` e `devsecops_gate_versions_test.go` i controlli.
 - Per una modifica all'editor web, la prova unitaria sta in `web/test/` e quella dal browser in `web/e2e/settings/` o `web/e2e/demand/`.
 
 Se il passo cambia l'esito di un processo già in uso, ricorda che le richieste aperte restano sulla loro versione: la pubblicazione lo dice e propone la migrazione con anteprima.

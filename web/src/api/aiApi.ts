@@ -1,4 +1,4 @@
-// API dell'AI. Rispecchia internal/api/ai.go.
+// API dell'AI. Rispecchia internal/api/ai/ai.go.
 import { ApiError, call, q } from "./";
 import { fmtCurrency } from "../i18n/format";
 

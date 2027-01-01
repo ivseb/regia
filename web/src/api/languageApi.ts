@@ -1,4 +1,4 @@
-// Lingua dell'interfaccia (internal/api/language.go): scelta del membro e predefinita del tenant.
+// Lingua dell'interfaccia (internal/api/profile/language.go): scelta del membro e predefinita del tenant.
 import { call, type LanguageInfo } from "./";
 import type { Lang } from "../i18n/types";
 

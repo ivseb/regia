@@ -1,4 +1,4 @@
-// Ambiente di prova e promuovi: vedi internal/api/sandbox.go.
+// Ambiente di prova e promuovi: vedi internal/api/sandbox/sandbox.go.
 import { call, type Definition } from "./";
 
 export type TestRole = "none" | "main" | "sandbox";

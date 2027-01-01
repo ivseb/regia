@@ -1,4 +1,4 @@
-// GRC assistito. Rispecchia internal/api/ai_grc.go e internal/api/risk_drafts.go.
+// GRC assistito. Rispecchia internal/api/ai/ai_grc.go e internal/api/risk/risk_drafts.go.
 import { call, q } from "./";
 import type { AIStatus, Ref } from "./aiApi";
 import type { Notification } from "./riskApi";

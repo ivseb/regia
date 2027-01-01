@@ -1,4 +1,4 @@
-// API del connettore Gitea (DevSecOps, ). Rispecchia internal/api/devsecops_gitea.go.
+// API del connettore Gitea (DevSecOps, ). Rispecchia internal/api/devsecops/devsecops_gitea.go.
 // I profili di pipeline sono quelli di tutti i connettori (githubApi.profiles e compagnia).
 import { call, q } from "./";
 import type { DiscoverResult, Preview, Preset, RateLimit, Repository, SyncStatus, TagFilterResult } from "./githubApi";

@@ -1,6 +1,6 @@
 // Lo sviluppatore del fornitore lavora sulle story e sui difetti dell'applicazione affidata: le vede nel
 // suo portale, ne modifica titolo e descrizione, crea un difetto, e non vede il lavoro delle altre
-// applicazioni (internal/api/supplier_work.go).
+// applicazioni (internal/api/suppliers/supplier_work.go).
 import { test, expect } from "@playwright/test";
 import { PASSWORD, apiAs, call, uniq } from "../fixtures";
 import { createHmac } from "node:crypto";

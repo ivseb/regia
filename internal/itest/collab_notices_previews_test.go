@@ -38,7 +38,7 @@ func listen(t *testing.T, u *user) (<-chan string, context.CancelFunc) {
 }
 
 // silent esegue fn e verifica che alle pagine aperte non arrivi nessun avviso: è così per le anteprime e per le
-// letture fatte in POST (internal/api/events.go). Se l'avviso partisse, la pagina che mostra l'anteprima si
+// letture fatte in POST (internal/api/shared/events.go). Se l'avviso partisse, la pagina che mostra l'anteprima si
 // ricaricherebbe, la richiederebbe di nuovo e così all'infinito.
 func silent(t *testing.T, u *user, what string, fn func()) {
 	t.Helper()

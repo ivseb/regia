@@ -1,4 +1,4 @@
-// Story e difetti delle applicazioni affidate al fornitore (portale, internal/api/supplier_work.go):
+// Story e difetti delle applicazioni affidate al fornitore (portale, internal/api/suppliers/supplier_work.go):
 // l'elenco, la modifica di titolo e descrizione, il passaggio di stato secondo il processo e la
 // segnalazione di un difetto. Dell'assegnatario si vede solo il nome.
 import { useState } from "react";

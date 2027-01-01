@@ -1,4 +1,4 @@
-// Client delle riorganizzazioni dell'albero e della storia degli accessi (internal/api/reorg.go).
+// Client delle riorganizzazioni dell'albero e della storia degli accessi (internal/api/reorg/reorg.go).
 import { call, q } from "../http";
 
 export type ReorgMove = {

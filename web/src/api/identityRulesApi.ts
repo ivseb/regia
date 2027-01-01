@@ -1,5 +1,5 @@
 // Client delle regole «gruppo IdP ⇒ ruolo» e della coda dei reparti da collocare
-// (internal/api/idp_rules.go, internal/modules/identityrules).
+// (internal/api/admin/idp_rules.go, internal/modules/identityrules).
 import { call, q } from "../http";
 
 export type RuleScope = "primary_unit" | "org";

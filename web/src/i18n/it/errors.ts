@@ -1,4 +1,4 @@
-// Errori dell'API: una voce per ogni `code` dei Problem (internal/api/problem.go), più i due
+// Errori dell'API: una voce per ogni `code` dei Problem (internal/api/shared/problem.go), più i due
 // del client. In italiano si mostra il `detail` del server, che ha i dettagli; questo testo
 // è la sorgente per la traduzione e la riserva se il detail manca. Il test web/test/errors
 // controlla che ogni code scritto nel backend abbia la sua voce.

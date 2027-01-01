@@ -1,4 +1,4 @@
-// API di «Prepara le vulnerabilità» (internal/api/devsecops_prepare.go, internal/modules/devsecops/remedy/prepare.go):
+// API di «Prepara le vulnerabilità» (internal/api/devsecops/devsecops_prepare.go, internal/modules/devsecops/remedy/prepare.go):
 // per ogni applicazione con servizi, se i suoi dati arrivano e i cinque passi facoltativi per averne di più. Le regole stanno nel server; qui i tipi e qualche funzione pura per la pagina.
 import { call } from "./";
 import type { ConnectionState, Why } from "./connectionsApi";

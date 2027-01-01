@@ -34,7 +34,7 @@ API: `GET/PUT /demand/settings`, `GET/POST /projects/{ref}/return`, `GET /projec
 
 ## Firma di progetto nel portale Business
 
-Per un utente di tipo `requester`, un collegamento a `/e/{chiave}` può arrivare al portale con la chiave di un progetto. Quando la ricerca della richiesta non lo trova e il tipo o la posta confermano il progetto, `Portal.tsx` mostra la scheda di firma nel portale. Evita un nuovo rinvio alla pagina interna.
+Per un utente di tipo `requester`, un collegamento a `/e/{chiave}` può arrivare al portale con la chiave di un progetto. Quando la ricerca della richiesta non lo trova e il tipo o la posta confermano il progetto, [PortalRequestPage.tsx](../../web/src/pages/portal/PortalRequestPage.tsx) mostra la scheda di firma nel portale. Evita un nuovo rinvio alla pagina interna.
 
 `PortalDecisions.tsx` filtra i passi assegnati alla persona per quella chiave. Il collaudo (`test_acceptance`) apre `/portal/signature/{step}`. Una risposta positiva senza passi mostra il messaggio di assenza di decisioni. Un errore di lettura deve restare distinguibile da una lista vuota.
 

@@ -108,7 +108,7 @@ export default {
   "settings.audit.action.project.days_planned": "Giorni in più messi nel piano",
   "settings.audit.action.docplan.author": "Autore di un documento del piano cambiato",
 
-  // Registro di audit: etichette delle azioni dell'editor dei ruoli nella scheda (internal/api/stakeholders.go).
+  // Registro di audit: etichette delle azioni dell'editor dei ruoli nella scheda (internal/api/elements/stakeholders.go).
   "settings.audit.action.element.stakeholder.set": "Ruolo assegnato su un elemento",
   "settings.audit.action.element.stakeholder.remove": "Ruolo tolto da un elemento",
   "settings.audit.action.stakeholder_role.capabilities": "Capacità del ruolo modificate",
