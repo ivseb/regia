@@ -65,7 +65,7 @@ func codeOf(targets github.Targets, key string) (out []github.SourceTarget) {
 }
 
 // previewReach mostra quali applicazioni si guarderanno, prima di spendere qualcosa.
-func (s *Server) previewReach(tx pgx.Tx, e *discoveryEnv, starts []string) (any, error) {
+func (s *Server) previewReach(tx pgx.Tx, e *discoveryEnv, starts []string) (*reachResponse, error) {
 	ids, err := s.startApps(tx, e, starts)
 	if err != nil {
 		return nil, err

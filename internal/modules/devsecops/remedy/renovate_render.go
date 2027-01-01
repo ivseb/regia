@@ -34,7 +34,7 @@ type renovateRule struct {
 }
 
 // L'ordine dei campi è quello del file: json.Marshal di una struttura lo rispetta.
-type renovateFile struct {
+type RenovateFile struct {
 	Schema               string         `json:"$schema"`
 	Description          string         `json:"description"`
 	Extends              []string       `json:"extends"`
@@ -87,7 +87,7 @@ func RenderRenovate(p RenovatePolicy, crit string, locks []string) []byte {
 		crit = "medium"
 	}
 	c := p.Classes[crit]
-	f := renovateFile{
+	f := RenovateFile{
 		Schema: "https://docs.renovatebot.com/renovate-schema.json",
 		Description: fmt.Sprintf("Generato da Regia dalla politica di Renovate (criticità %s). Le modifiche si fanno in Regia: "+
 			"questo file si riallinea con una pull request.", metrics.CritName[crit]),

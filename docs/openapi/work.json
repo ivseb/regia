@@ -8709,6 +8709,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/TimeRecords"
                 }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "description": "OK"
@@ -8868,6 +8873,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TimeReport"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
                 }
               }
             },

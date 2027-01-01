@@ -599,6 +599,32 @@
         ],
         "type": "object"
       },
+      "CatalogFile": {
+        "properties": {
+          "format": {
+            "type": "string"
+          },
+          "framework": {
+            "$ref": "#/components/schemas/FrameworkMeta"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CatalogItem"
+            },
+            "type": "array"
+          },
+          "version": {
+            "$ref": "#/components/schemas/VersionMeta"
+          }
+        },
+        "required": [
+          "format",
+          "framework",
+          "items",
+          "version"
+        ],
+        "type": "object"
+      },
       "CatalogItem": {
         "properties": {
           "kind": {
@@ -3253,6 +3279,72 @@
         ],
         "type": "object"
       },
+      "OSCALDocument": {
+        "properties": {
+          "catalog": {
+            "$ref": "#/components/schemas/oscalCatalog"
+          }
+        },
+        "required": [
+          "catalog"
+        ],
+        "type": "object"
+      },
+      "Package": {
+        "properties": {
+          "catalogs": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/CatalogFile"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "description": {
+            "type": "string"
+          },
+          "exported_at": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          },
+          "mappings": {
+            "items": {
+              "$ref": "#/components/schemas/MappingInput"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/RuleInput"
+            },
+            "type": "array"
+          },
+          "settings": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Settings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "format"
+        ],
+        "type": "object"
+      },
       "PairControlView": {
         "properties": {
           "coverage": {
@@ -5299,6 +5391,224 @@
         "required": [
           "items",
           "relations"
+        ],
+        "type": "object"
+      },
+      "oscalCatalog": {
+        "properties": {
+          "controls": {
+            "items": {
+              "$ref": "#/components/schemas/oscalControl"
+            },
+            "type": "array"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/oscalGroup"
+            },
+            "type": "array"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/oscalMetadata"
+          },
+          "uuid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "metadata",
+          "uuid"
+        ],
+        "type": "object"
+      },
+      "oscalControl": {
+        "properties": {
+          "class": {
+            "type": "string"
+          },
+          "controls": {
+            "items": {
+              "$ref": "#/components/schemas/oscalControl"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/oscalPart"
+            },
+            "type": "array"
+          },
+          "props": {
+            "items": {
+              "$ref": "#/components/schemas/oscalProp"
+            },
+            "type": "array"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "type": "object"
+      },
+      "oscalGroup": {
+        "properties": {
+          "class": {
+            "type": "string"
+          },
+          "controls": {
+            "items": {
+              "$ref": "#/components/schemas/oscalControl"
+            },
+            "type": "array"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/oscalGroup"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/oscalPart"
+            },
+            "type": "array"
+          },
+          "props": {
+            "items": {
+              "$ref": "#/components/schemas/oscalProp"
+            },
+            "type": "array"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "oscalLink": {
+        "properties": {
+          "href": {
+            "type": "string"
+          },
+          "rel": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "href"
+        ],
+        "type": "object"
+      },
+      "oscalMetadata": {
+        "properties": {
+          "last-modified": {
+            "type": "string"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/oscalLink"
+            },
+            "type": "array"
+          },
+          "oscal-version": {
+            "type": "string"
+          },
+          "props": {
+            "items": {
+              "$ref": "#/components/schemas/oscalProp"
+            },
+            "type": "array"
+          },
+          "published": {
+            "type": "string"
+          },
+          "remarks": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "last-modified",
+          "oscal-version",
+          "title",
+          "version"
+        ],
+        "type": "object"
+      },
+      "oscalPart": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/oscalPart"
+            },
+            "type": "array"
+          },
+          "prose": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "oscalProp": {
+        "properties": {
+          "class": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ns": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "type": "object"
+      },
+      "proposedOut": {
+        "properties": {
+          "proposal_id": {
+            "type": "string"
+          },
+          "proposed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "proposed"
         ],
         "type": "object"
       },
@@ -8504,7 +8814,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ControlView"
+                }
               }
             },
             "description": "OK"
@@ -8512,7 +8824,9 @@
           "202": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/proposedOut"
+                }
               }
             },
             "description": "Accepted"
@@ -9373,7 +9687,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/Package"
+                }
               }
             },
             "description": "OK"
@@ -10048,7 +10364,16 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/OSCALDocument"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CatalogFile"
+                    }
+                  ]
+                }
               },
               "text/csv": {
                 "schema": {
@@ -10318,6 +10643,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Package"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -10328,6 +10663,16 @@
               }
             },
             "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
           },
           "401": {
             "content": {
@@ -11519,7 +11864,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/RequirementDetail"
+                }
               }
             },
             "description": "OK"
@@ -11527,7 +11874,9 @@
           "202": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/proposedOut"
+                }
               }
             },
             "description": "Accepted"

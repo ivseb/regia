@@ -18,6 +18,36 @@
         },
         "type": "object"
       },
+      "Change": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "Choice": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name"
+        ],
+        "type": "object"
+      },
       "ConditionCount": {
         "properties": {
           "error": {
@@ -349,6 +379,29 @@
         ],
         "type": "object"
       },
+      "Manager": {
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "owner": {
+            "type": "boolean"
+          },
+          "people": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "owner"
+        ],
+        "type": "object"
+      },
       "NewDelegation": {
         "properties": {
           "from": {
@@ -505,6 +558,319 @@
         "required": [
           "outcomes",
           "rules"
+        ],
+        "type": "object"
+      },
+      "PolicyDetail": {
+        "properties": {
+          "ambiguous": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/Choice"
+              },
+              "type": "array"
+            },
+            "type": "object"
+          },
+          "area": {
+            "type": "string"
+          },
+          "can_edit": {
+            "type": "boolean"
+          },
+          "fact_type": {
+            "type": "string"
+          },
+          "fact_types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "has_outcomes": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "managed_by": {
+            "items": {
+              "$ref": "#/components/schemas/Manager"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "names": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "needs_steps": {
+            "type": "boolean"
+          },
+          "open_requests": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "perm": {
+            "type": "string"
+          },
+          "phases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "processes": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyProcess"
+            },
+            "type": "array"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/Policy"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "thresholds": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ambiguous",
+          "area",
+          "can_edit",
+          "fact_type",
+          "fact_types",
+          "has_outcomes",
+          "id",
+          "managed_by",
+          "name",
+          "names",
+          "needs_steps",
+          "open_requests",
+          "perm",
+          "phases",
+          "processes",
+          "rules",
+          "stage",
+          "thresholds",
+          "type",
+          "updated_at",
+          "updated_by",
+          "version"
+        ],
+        "type": "object"
+      },
+      "PolicyProcess": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phase": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "phase"
+        ],
+        "type": "object"
+      },
+      "PolicySummary": {
+        "properties": {
+          "area": {
+            "type": "string"
+          },
+          "can_edit": {
+            "type": "boolean"
+          },
+          "fact_type": {
+            "type": "string"
+          },
+          "fact_types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "has_outcomes": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "managed_by": {
+            "items": {
+              "$ref": "#/components/schemas/Manager"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "needs_steps": {
+            "type": "boolean"
+          },
+          "open_requests": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "perm": {
+            "type": "string"
+          },
+          "processes": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyProcess"
+            },
+            "type": "array"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "thresholds": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "area",
+          "can_edit",
+          "fact_type",
+          "fact_types",
+          "has_outcomes",
+          "id",
+          "managed_by",
+          "name",
+          "needs_steps",
+          "open_requests",
+          "perm",
+          "processes",
+          "stage",
+          "thresholds",
+          "type",
+          "updated_at",
+          "updated_by",
+          "version"
+        ],
+        "type": "object"
+      },
+      "PolicyVersion": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "current": {
+            "type": "boolean"
+          },
+          "replaced_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "replaced_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rules": {},
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "at",
+          "by",
+          "current",
+          "replaced_at",
+          "replaced_by",
+          "rules",
+          "version"
+        ],
+        "type": "object"
+      },
+      "Preview": {
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/Change"
+            },
+            "type": "array"
+          },
+          "open_requests": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "changes",
+          "open_requests",
+          "version"
         ],
         "type": "object"
       },
@@ -725,6 +1091,77 @@
         ],
         "type": "object"
       },
+      "policyApproversResponse": {
+        "properties": {
+          "bodies": {
+            "items": {
+              "$ref": "#/components/schemas/Choice"
+            },
+            "type": "array"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/Choice"
+            },
+            "type": "array"
+          },
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/Choice"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "bodies",
+          "groups",
+          "roles"
+        ],
+        "type": "object"
+      },
+      "policyHistoryResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyVersion"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "policyListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PolicySummary"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "proposedOut": {
+        "properties": {
+          "proposal_id": {
+            "type": "string"
+          },
+          "proposed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "proposed"
+        ],
+        "type": "object"
+      },
       "remindResponse": {
         "properties": {
           "to": {
@@ -782,7 +1219,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/policyListResponse"
+                }
               }
             },
             "description": "OK"
@@ -872,7 +1311,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyDetail"
+                }
               }
             },
             "description": "OK"
@@ -880,7 +1321,9 @@
           "202": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/proposedOut"
+                }
               }
             },
             "description": "Accepted"
@@ -949,7 +1392,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/policyApproversResponse"
+                }
               }
             },
             "description": "OK"
@@ -1018,7 +1463,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyDetail"
+                }
               }
             },
             "description": "OK"
@@ -1124,7 +1571,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyDetail"
+                }
               }
             },
             "description": "OK"
@@ -1132,7 +1581,9 @@
           "202": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/proposedOut"
+                }
               }
             },
             "description": "Accepted"
@@ -1221,7 +1672,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/policyHistoryResponse"
+                }
               }
             },
             "description": "OK"
@@ -1319,7 +1772,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
+                }
               }
             },
             "description": "OK"

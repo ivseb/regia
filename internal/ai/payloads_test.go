@@ -57,6 +57,6 @@ func TestBriefRequestKeepsKeyOrder(t *testing.T) {
 
 func TestBriefResultKeepsMapContract(t *testing.T) {
 	answer := map[string]any{"title": "x"}
-	sameJSON(t, "briefResult", briefResult{Answer: answer, Usage: briefUsage{Input: 10, Ms: 5, Output: 3, USD: 0.25}},
+	sameJSON(t, "BriefResult", BriefResult{Answer: answer, Usage: briefUsage{Input: 10, Ms: 5, Output: 3, USD: 0.25}},
 		map[string]any{"answer": answer, "usage": map[string]any{"input": int64(10), "output": int64(3), "ms": int64(5), "usd": 0.25}})
 }

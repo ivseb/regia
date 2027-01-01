@@ -135,22 +135,26 @@ func meetingInput(h discoveryHead, source dsc.AssistantSource, book dsc.Notebook
 // listChats elenca le conversazioni di chi chiede, dall'ultima usata.
 func (s *Server) listChats(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var out chatsResponse
-	s.readDiscovery(w, r, p, &out, func(tx pgx.Tx, e *discoveryEnv, id string) (err error) {
+	if s.readDiscovery(w, r, p, func(tx pgx.Tx, e *discoveryEnv, id string) (err error) {
 		out.Items, err = dsc.Chats(e.ctx, tx, id)
 		return err
-	})
+	}) {
+		shared.WriteJSON(w, http.StatusOK, out)
+	}
 }
 
 // getChat legge una conversazione di chi chiede con domande e risposte.
 func (s *Server) getChat(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var out chatResponse
-	s.readDiscovery(w, r, p, &out, func(tx pgx.Tx, e *discoveryEnv, id string) (err error) {
+	if s.readDiscovery(w, r, p, func(tx pgx.Tx, e *discoveryEnv, id string) (err error) {
 		if !engine.IsUUID(r.PathValue("chat")) {
 			return engine.ErrNotFound
 		}
 		out.Chat, out.Exchanges, err = dsc.LoadChat(e.ctx, tx, id, r.PathValue("chat"))
 		return err
-	})
+	}) {
+		shared.WriteJSON(w, http.StatusOK, out)
+	}
 }
 
 // deleteChat elimina una conversazione di chi chiede.
@@ -180,18 +184,20 @@ func (s *Server) deleteChat(w http.ResponseWriter, r *http.Request, p *auth.Prin
 // listSuggestions elenca ciò che l'assistente propone: di una fonte (parametro `source`) o tutto ciò che aspetta una decisione.
 func (s *Server) listSuggestions(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var out suggestionsResponse
-	s.readDiscovery(w, r, p, &out, func(tx pgx.Tx, e *discoveryEnv, id string) (err error) {
+	if s.readDiscovery(w, r, p, func(tx pgx.Tx, e *discoveryEnv, id string) (err error) {
 		source := r.URL.Query().Get("source")
 		if source != "" && !engine.IsUUID(source) {
 			return engine.ErrNotFound
 		}
 		out.Items, err = dsc.Suggestions(e.ctx, tx, id, source, source == "")
 		return err
-	})
+	}) {
+		shared.WriteJSON(w, http.StatusOK, out)
+	}
 }
 
-// readDiscovery apre una Discovery in sola lettura e risponde con ciò che fn ha riempito.
-func (s *Server) readDiscovery(w http.ResponseWriter, r *http.Request, p *auth.Principal, out any, fn func(pgx.Tx, *discoveryEnv, string) error) {
+// readDiscovery verifica l’accesso e gestisce gli errori. Il chiamante invia i dati solo dopo il commit.
+func (s *Server) readDiscovery(w http.ResponseWriter, r *http.Request, p *auth.Principal, fn func(pgx.Tx, *discoveryEnv, string) error) bool {
 	shared.Quiet(r)
 	w.Header().Set("Cache-Control", "private, no-store")
 	e, err := s.discoverySession(r, p)
@@ -209,7 +215,7 @@ func (s *Server) readDiscovery(w http.ResponseWriter, r *http.Request, p *auth.P
 	}
 	if err != nil {
 		s.fail(w, r, err)
-		return
+		return false
 	}
-	shared.WriteJSON(w, http.StatusOK, out)
+	return true
 }

@@ -9,11 +9,17 @@ import (
 )
 
 // generated rigenera la descrizione di un'area dai sorgenti, come fa make openapi.
-func generated(t *testing.T, area string) map[string]any {
+func generated(t *testing.T, area string, registered map[string]bool) map[string]any {
 	t.Helper()
-	data, _, err := generate("../..", area)
+	data, rep, err := generate("../..", area)
 	if err != nil {
 		t.Fatal(err)
+	}
+	for _, path := range rep.catchAll {
+		if !registered[path] {
+			t.Errorf("percorso senza metodo assente dal registro o duplicato: %s", path)
+		}
+		delete(registered, path)
 	}
 	if data == nil {
 		return nil
@@ -47,12 +53,13 @@ func TestContract(t *testing.T) {
 	for _, area := range areas {
 		t.Run(area, func(t *testing.T) {
 			checked++
-			doc := generated(t, area)
+			doc := generated(t, area, registered)
 			if doc == nil {
 				return
 			}
 			described++
 			checkDocument(t, doc)
+			checkExamples(t, area, operations(doc))
 			for key, op := range operations(doc) {
 				if !registered[key] {
 					t.Errorf("operazione assente dal registro o duplicata: %s", key)
@@ -196,6 +203,9 @@ func registeredRoutes(t *testing.T) map[string]bool {
 	for _, line := range strings.Split(string(data), "\n") {
 		pattern, _, _ := strings.Cut(line, "\t")
 		method, path, ok := strings.Cut(pattern, " ")
+		if !ok && strings.HasPrefix(pattern, "/") {
+			routes[pattern] = true
+		}
 		if ok && method != "#" {
 			routes[method+" "+normalizePattern(path)] = true
 		}

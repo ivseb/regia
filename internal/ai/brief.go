@@ -82,12 +82,12 @@ func (a BriefApp) valid(ids map[int]bool, keys map[string]bool) bool {
 }
 
 // Brief propone titolo, requisiti, domande aperte e impatti sugli applicativi a partire dagli estratti ricevuti. Serve portal.submit o element.write, e anche element.read con element.write se ci sono applicativi; l'organizzazione deve essere quella dell'input. Restituisce la risposta del modello e l'uso (token, ms, dollari); ErrForbidden se manca un permesso.
-func (s *Service) Brief(ctx context.Context, tenant string, actor engine.Actor, in BriefInput) (any, error) {
+func (s *Service) Brief(ctx context.Context, tenant string, actor engine.Actor, in BriefInput) (*BriefResult, error) {
 	return s.BriefProgress(ctx, tenant, actor, in, nil)
 }
 
-// BriefProgress emits only lifecycle events, never partial or unvalidated model output.
-func (s *Service) BriefProgress(ctx context.Context, tenant string, actor engine.Actor, in BriefInput, progress func(string)) (any, error) {
+// BriefProgress comunica solo le fasi di elaborazione. Il testo del modello resta riservato fino alla validazione.
+func (s *Service) BriefProgress(ctx context.Context, tenant string, actor engine.Actor, in BriefInput, progress func(string)) (*BriefResult, error) {
 	if !canBrief(actor, tenant, in) {
 		return nil, ErrForbidden
 	}
@@ -149,7 +149,7 @@ func (s *Service) BriefProgress(ctx context.Context, tenant string, actor engine
 	if resp.Stop == StopRefusal || parseJSONObject(resp.Message.Text, &answer) != nil || answer["title"] == nil {
 		return nil, &Error{Status: 502, Code: "ai.brief_incomplete", Msg: "Proposta incompleta. Riduci il testo e riprova."}
 	}
-	return briefResult{Answer: answer, Usage: briefUsage{Input: resp.InputTokens, Ms: time.Since(start).Milliseconds(), Output: resp.OutputTokens,
+	return &BriefResult{Answer: answer, Usage: briefUsage{Input: resp.InputTokens, Ms: time.Since(start).Milliseconds(), Output: resp.OutputTokens,
 		USD: CostCached(target.Provider, target.Model, resp.InputTokens, resp.CacheReadTokens, resp.CacheWriteTokens, resp.OutputTokens)}}, nil
 }
 
@@ -171,8 +171,8 @@ type briefRequest struct {
 	Sources []BriefSource `json:"sources"`
 }
 
-// briefResult è la risposta della proposta: il JSON del modello e il consumo.
-type briefResult struct {
+// BriefResult raccoglie la proposta del modello in formato libero e i consumi misurati dal servizio.
+type BriefResult struct {
 	Answer map[string]any `json:"answer"`
 	Usage  briefUsage     `json:"usage"`
 }

@@ -12,6 +12,7 @@ import (
 
 	"regia/internal/api/shared"
 	"regia/internal/modules/grc"
+	"regia/internal/modules/grc/catalog"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 )
@@ -122,7 +123,9 @@ func (s *Server) grcExportCatalog(w http.ResponseWriter, r *http.Request, p *aut
 			s.Internal(w, r, err)
 			return
 		}
-		Download(w, "application/json", base+".oscal.json", body)
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Content-Disposition", `attachment; filename="`+base+`.oscal.json"`)
+		shared.WriteJSONFile[catalog.OSCALDocument](w, body)
 	case "csv":
 		var b bytes.Buffer
 		if err := grc.WriteCatalogCSV(&b, c); err != nil {

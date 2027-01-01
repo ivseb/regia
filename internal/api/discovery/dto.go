@@ -55,16 +55,27 @@ type searchResponse struct {
 	Hits []dsc.SourceHit `json:"hits"`
 }
 
-// editResult è l'esito di una modifica: l'identificativo e, per la pubblicazione o il trasferimento, ciò che ne è nato.
-type editResult struct {
-	ID       string    `json:"id"`
-	Requests *[]string `json:"requests,omitempty"`
-	Project  *string   `json:"project,omitempty"`
+type startResponse struct {
+	ID string `json:"id"`
 }
 
-type duplicateResult struct {
+type actionResponse struct {
+	OK bool `json:"ok"`
+}
+
+type reachResponse = dsc.Reach
+
+// editResult è l'esito di una modifica: l'identificativo e, per la pubblicazione o il trasferimento, ciò che ne è nato.
+type editResult struct {
+	ID        string    `json:"id"`
+	Requests  *[]string `json:"requests,omitempty"`
+	Project   *string   `json:"project,omitempty"`
+	Duplicate bool      `json:"duplicate,omitempty"`
+}
+
+type uploadResponse struct {
 	ID        string `json:"id"`
-	Duplicate bool   `json:"duplicate"`
+	Duplicate bool   `json:"duplicate,omitempty"`
 }
 
 type knowledgeHits struct {

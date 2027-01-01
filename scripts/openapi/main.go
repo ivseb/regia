@@ -72,21 +72,23 @@ func runAll(root string, check bool, start time.Time) error {
 	described := map[string]bool{}
 	for _, area := range areas {
 		data, rep, err := generate(root, area)
+		if rep != nil && rep.routes > 0 {
+			total.add(rep)
+			fmt.Println(rep.line(area))
+		}
 		if err == nil && data != nil {
 			described[area] = true
 			err = store(destination(root, area), data, check)
 		}
 		if err != nil {
 			failed = append(failed, fmt.Sprintf("%s: %v", area, err))
-			continue
-		}
-		if data != nil {
-			total.add(rep)
-			fmt.Println(rep.line(area))
 		}
 	}
-	if err := orphans(root, described, check); err != nil {
-		failed = append(failed, err.Error())
+	// Una generazione incompleta non deve eliminare il file dell’area in errore.
+	if len(failed) == 0 {
+		if err := orphans(root, described, check); err != nil {
+			failed = append(failed, err.Error())
+		}
 	}
 	fmt.Printf("%s\nAree descritte: %d. Tempo: %s.\n", total.line("totale"), len(described), time.Since(start).Round(10*time.Millisecond))
 	if len(failed) > 0 {
@@ -149,10 +151,25 @@ func generate(root, area string) ([]byte, *report, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	if err := rep.validate(); err != nil {
+		return nil, rep, err
+	}
 	if doc == nil {
 		return nil, rep, nil
 	}
 	return encode(doc), rep, nil
+}
+
+func (r *report) validate() error {
+	if len(r.todo) == 0 {
+		return nil
+	}
+	var details []string
+	for _, item := range r.todo {
+		details = append(details, fmt.Sprintf("%s %s: %s", item.at, item.fn, item.reason))
+	}
+	sort.Strings(details)
+	return fmt.Errorf("%d contratti irrisolti\n%s", len(details), strings.Join(details, "\n"))
 }
 
 // encode serializza con le chiavi in ordine, così il file non cambia da una corsa all’altra.
@@ -217,12 +234,13 @@ func lineDiff(have, want string) string {
 
 // line riassume un'area in una riga.
 func (r *report) line(name string) string {
-	return fmt.Sprintf("%-16s rotte %4d, operazioni %4d, corpo tipizzato %3d/%-3d, risposta 2xx tipizzata %4d, da tipizzare %3d",
-		name, r.routes, r.operations, r.typedBody, r.withBody, r.typedSuccess, len(r.todo))
+	return fmt.Sprintf("%-16s rotte %4d, senza metodo %d, operazioni %4d, corpo tipizzato %3d/%-3d, risposta 2xx tipizzata %4d, da tipizzare %3d",
+		name, r.routes, len(r.catchAll), r.operations, r.typedBody, r.withBody, r.typedSuccess, len(r.todo))
 }
 
 func (r *report) add(o *report) {
 	r.routes += o.routes
+	r.catchAll = append(r.catchAll, o.catchAll...)
 	r.operations += o.operations
 	r.withBody += o.withBody
 	r.typedBody += o.typedBody
@@ -234,18 +252,6 @@ func (r *report) print(elapsed time.Duration) {
 	fmt.Printf("Rotte trovate: %d. Operazioni generate: %d.\n", r.routes, r.operations)
 	fmt.Printf("Con corpo della richiesta: %d (tipizzato: %d). Con risposta 2xx tipizzata: %d. Schemi in components: %d.\n", r.withBody, r.typedBody, r.typedSuccess, r.components)
 	fmt.Printf("Campi senza schema preciso (any, RawMessage, MarshalJSON): %d.\n", len(r.looseFields))
-	sort.Slice(r.todo, func(i, j int) bool {
-		if r.todo[i].at != r.todo[j].at {
-			return r.todo[i].at < r.todo[j].at
-		}
-		return r.todo[i].reason < r.todo[j].reason
-	})
-	if len(r.todo) > 0 {
-		fmt.Printf("\nDa tipizzare (%d):\n", len(r.todo))
-		for _, t := range r.todo {
-			fmt.Printf("  %s:%s: %s\n", t.at, t.fn, t.reason)
-		}
-	}
 	if len(r.looseFields) > 0 {
 		fmt.Printf("\nCampi senza schema preciso:\n  %s\n", strings.Join(r.looseFields, "\n  "))
 	}

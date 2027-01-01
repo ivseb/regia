@@ -2647,6 +2647,21 @@
         ],
         "type": "object"
       },
+      "proposedOut": {
+        "properties": {
+          "proposal_id": {
+            "type": "string"
+          },
+          "proposed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "proposed"
+        ],
+        "type": "object"
+      },
       "publishCatalogRequest": {
         "properties": {
           "notes": {
@@ -3936,7 +3951,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/Policy"
+                }
               }
             },
             "description": "OK"
@@ -3944,7 +3961,9 @@
           "202": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/proposedOut"
+                }
               }
             },
             "description": "Accepted"
@@ -4071,6 +4090,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Package"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -4081,6 +4110,16 @@
               }
             },
             "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
           },
           "401": {
             "content": {

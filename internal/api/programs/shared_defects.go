@@ -28,7 +28,7 @@ func (s *Server) defectRoutes(m *http.ServeMux) {
 
 // listDefects elenca i difetti condivisi visibili a chi chiama, con le azioni che può fare su ciascuno.
 func (s *Server) listDefects(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (json.RawMessage, error) {
+	shared.TenantRawJSON[[]programs.DefectView](s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (json.RawMessage, error) {
 		return programs.Defects(r.Context(), tx, shared.ActorOf(r, p))
 	})
 }

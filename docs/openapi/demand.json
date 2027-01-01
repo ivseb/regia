@@ -5778,6 +5778,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/ImpactsBacktest"
                 }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "description": "OK"

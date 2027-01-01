@@ -99,6 +99,34 @@
         ],
         "type": "object"
       },
+      "scimEmailInput": {
+        "properties": {
+          "primary": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "type": "object"
+      },
+      "scimEnterpriseInput": {
+        "properties": {
+          "costCenter": {
+            "type": "string"
+          },
+          "department": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "scimEnterpriseUser": {
         "properties": {
           "department": {
@@ -107,6 +135,31 @@
         },
         "required": [
           "department"
+        ],
+        "type": "object"
+      },
+      "scimErrorBody": {
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "schemas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "scimType": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail",
+          "schemas",
+          "status"
         ],
         "type": "object"
       },
@@ -163,6 +216,37 @@
           "meta",
           "schemas"
         ],
+        "type": "object"
+      },
+      "scimGroupInput": {
+        "properties": {
+          "displayName": {
+            "type": "string"
+          },
+          "externalId": {
+            "type": "string"
+          },
+          "members": {
+            "items": {
+              "properties": {
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "schemas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
         "type": "object"
       },
       "scimGroupMember": {
@@ -340,6 +424,41 @@
         "required": [
           "location",
           "resourceType"
+        ],
+        "type": "object"
+      },
+      "scimOp": {
+        "properties": {
+          "op": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "value": {}
+        },
+        "required": [
+          "op"
+        ],
+        "type": "object"
+      },
+      "scimPatchInput": {
+        "properties": {
+          "Operations": {
+            "items": {
+              "$ref": "#/components/schemas/scimOp"
+            },
+            "type": "array"
+          },
+          "schemas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "Operations"
         ],
         "type": "object"
       },
@@ -579,6 +698,41 @@
         ],
         "type": "object"
       },
+      "scimUserInput": {
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "emails": {
+            "items": {
+              "$ref": "#/components/schemas/scimEmailInput"
+            },
+            "type": "array"
+          },
+          "externalId": {
+            "type": "string"
+          },
+          "name": {
+            "$ref": "#/components/schemas/scimUserName"
+          },
+          "schemas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User": {
+            "$ref": "#/components/schemas/scimEnterpriseInput"
+          },
+          "userName": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "scimUserMeta": {
         "properties": {
           "created": {
@@ -676,6 +830,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
               }
             },
             "description": "Unauthorized"
@@ -685,6 +844,11 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
                 }
               }
             },
@@ -696,15 +860,40 @@
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
               }
             },
             "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
+              }
+            },
+            "description": "Internal Server Error"
           },
           "default": {
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
                 }
               }
             },
@@ -719,6 +908,16 @@
       "post": {
         "description": "Se lo stesso identificativo era già stato scritto a mano o visto nel claim, il gruppo si adotta.",
         "operationId": "scim_scimCreateGroup",
+        "requestBody": {
+          "content": {
+            "application/scim+json": {
+              "schema": {
+                "$ref": "#/components/schemas/scimGroupInput"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "201": {
             "content": {
@@ -730,11 +929,31 @@
             },
             "description": "Created"
           },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
           "401": {
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
                 }
               }
             },
@@ -746,15 +965,70 @@
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
               }
             },
             "description": "Forbidden"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
+              }
+            },
+            "description": "Internal Server Error"
           },
           "default": {
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
                 }
               }
             },
@@ -790,6 +1064,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
               }
             },
             "description": "Unauthorized"
@@ -799,6 +1078,11 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
                 }
               }
             },
@@ -810,15 +1094,40 @@
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
               }
             },
             "description": "Not Found"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
+              }
+            },
+            "description": "Internal Server Error"
           },
           "default": {
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
                 }
               }
             },
@@ -867,6 +1176,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
               }
             },
             "description": "Unauthorized"
@@ -876,6 +1190,11 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
                 }
               }
             },
@@ -887,6 +1206,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
               }
             },
             "description": "Not Found"
@@ -897,15 +1221,40 @@
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
               }
             },
             "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
+              }
+            },
+            "description": "Internal Server Error"
           },
           "default": {
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
                 }
               }
             },
@@ -930,6 +1279,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/scim+json": {
+              "schema": {
+                "$ref": "#/components/schemas/scimPatchInput"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -941,11 +1300,31 @@
             },
             "description": "OK"
           },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
           "401": {
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
                 }
               }
             },
@@ -957,6 +1336,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
               }
             },
             "description": "Forbidden"
@@ -967,15 +1351,70 @@
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
               }
             },
             "description": "Not Found"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
+              }
+            },
+            "description": "Internal Server Error"
           },
           "default": {
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
                 }
               }
             },
@@ -1000,6 +1439,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/scim+json": {
+              "schema": {
+                "$ref": "#/components/schemas/scimGroupInput"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -1011,11 +1460,31 @@
             },
             "description": "OK"
           },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
           "401": {
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
                 }
               }
             },
@@ -1027,6 +1496,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
               }
             },
             "description": "Forbidden"
@@ -1037,15 +1511,70 @@
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
               }
             },
             "description": "Not Found"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
+              }
+            },
+            "description": "Internal Server Error"
           },
           "default": {
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
                 }
               }
             },
@@ -1257,6 +1786,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
               }
             },
             "description": "Unauthorized"
@@ -1266,6 +1800,11 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
                 }
               }
             },
@@ -1277,15 +1816,40 @@
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
               }
             },
             "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
+              }
+            },
+            "description": "Internal Server Error"
           },
           "default": {
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
                 }
               }
             },
@@ -1299,6 +1863,16 @@
       },
       "post": {
         "operationId": "scim_scimCreateUser",
+        "requestBody": {
+          "content": {
+            "application/scim+json": {
+              "schema": {
+                "$ref": "#/components/schemas/scimUserInput"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "201": {
             "content": {
@@ -1310,11 +1884,31 @@
             },
             "description": "Created"
           },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
           "401": {
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
                 }
               }
             },
@@ -1326,15 +1920,70 @@
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
               }
             },
             "description": "Forbidden"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
+              }
+            },
+            "description": "Internal Server Error"
           },
           "default": {
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
                 }
               }
             },
@@ -1370,6 +2019,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
               }
             },
             "description": "Unauthorized"
@@ -1379,6 +2033,11 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
                 }
               }
             },
@@ -1390,15 +2049,40 @@
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
               }
             },
             "description": "Not Found"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
+              }
+            },
+            "description": "Internal Server Error"
           },
           "default": {
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
                 }
               }
             },
@@ -1439,6 +2123,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
               }
             },
             "description": "Unauthorized"
@@ -1448,6 +2137,11 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
                 }
               }
             },
@@ -1459,15 +2153,40 @@
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
               }
             },
             "description": "Not Found"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
+              }
+            },
+            "description": "Internal Server Error"
           },
           "default": {
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
                 }
               }
             },
@@ -1492,6 +2211,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/scim+json": {
+              "schema": {
+                "$ref": "#/components/schemas/scimPatchInput"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -1503,11 +2232,31 @@
             },
             "description": "OK"
           },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
           "401": {
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
                 }
               }
             },
@@ -1519,6 +2268,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
               }
             },
             "description": "Forbidden"
@@ -1529,15 +2283,70 @@
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
               }
             },
             "description": "Not Found"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
+              }
+            },
+            "description": "Internal Server Error"
           },
           "default": {
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
                 }
               }
             },
@@ -1562,6 +2371,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/scim+json": {
+              "schema": {
+                "$ref": "#/components/schemas/scimUserInput"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -1573,11 +2392,31 @@
             },
             "description": "OK"
           },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
           "401": {
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
                 }
               }
             },
@@ -1589,6 +2428,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
               }
             },
             "description": "Forbidden"
@@ -1599,15 +2443,70 @@
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
               }
             },
             "description": "Not Found"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
+                }
+              }
+            },
+            "description": "Internal Server Error"
           },
           "default": {
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/scim+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scimErrorBody"
                 }
               }
             },

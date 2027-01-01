@@ -239,6 +239,83 @@
         ],
         "type": "object"
       },
+      "BundleField": {
+        "properties": {
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "data_type": {
+            "type": "string"
+          },
+          "default": {},
+          "help": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "multi": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "option_set": {
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/BundleOption"
+            },
+            "type": "array"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/FieldSettings"
+          },
+          "types": {
+            "items": {
+              "$ref": "#/components/schemas/FieldAssoc"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data_type",
+          "key",
+          "name",
+          "settings"
+        ],
+        "type": "object"
+      },
+      "BundleOption": {
+        "properties": {
+          "archived": {
+            "type": "boolean"
+          },
+          "color": {
+            "type": "string"
+          },
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "CatalogSet": {
         "properties": {
           "fields": {
@@ -1218,6 +1295,27 @@
           "section",
           "settings",
           "visible"
+        ],
+        "type": "object"
+      },
+      "FieldsBundle": {
+        "properties": {
+          "exported_at": {
+            "type": "string"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/BundleField"
+            },
+            "type": "array"
+          },
+          "format": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "fields",
+          "format"
         ],
         "type": "object"
       },
@@ -4967,7 +5065,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/FieldsBundle"
+                }
               }
             },
             "description": "OK"
@@ -5026,7 +5126,9 @@
         "requestBody": {
           "content": {
             "application/json": {
-              "schema": {}
+              "schema": {
+                "$ref": "#/components/schemas/FieldsBundle"
+              }
             }
           },
           "required": true

@@ -1856,7 +1856,7 @@
             "name": "budget_cents",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           },
           {
@@ -1953,7 +1953,7 @@
             "name": "budget_cents",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "integer"
             }
           },
           {

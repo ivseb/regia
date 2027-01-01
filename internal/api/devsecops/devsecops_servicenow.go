@@ -83,6 +83,10 @@ func (s *Server) snRemote(w http.ResponseWriter, r *http.Request, err error) {
 	s.ghError(w, r, err)
 }
 
+type serviceNowList[T any] struct {
+	Items []T `json:"items"`
+}
+
 // snTx esegue fn nella transazione del tenant e scrive il risultato.
 func snTx[T any](s *Server, w http.ResponseWriter, r *http.Request, p *auth.Principal, readOnly bool, fn func(tx pgx.Tx) (T, error)) {
 	var out T
@@ -273,9 +277,9 @@ func (s *Server) snIncidents(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		s.EngineError(w, r, engine.ErrForbidden)
 		return
 	}
-	snTx(s, w, r, p, true, func(tx pgx.Tx) (any, error) {
+	snTx(s, w, r, p, true, func(tx pgx.Tx) (serviceNowList[snconn.Incident], error) {
 		items, err := snconn.Incidents(r.Context(), tx, f)
-		return itemsOut{Items: items}, err
+		return serviceNowList[snconn.Incident]{Items: items}, err
 	})
 }
 
@@ -288,9 +292,9 @@ func (s *Server) snChanges(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	}
 	q := r.URL.Query()
 	f := snconn.ChangeFilter{IntegrationID: q.Get("integration"), ApplicationID: q.Get("application"), Limit: snLimit(r)}
-	snTx(s, w, r, p, true, func(tx pgx.Tx) (any, error) {
+	snTx(s, w, r, p, true, func(tx pgx.Tx) (serviceNowList[snconn.Change], error) {
 		items, err := snconn.Changes(r.Context(), tx, f)
-		return itemsOut{Items: items}, err
+		return serviceNowList[snconn.Change]{Items: items}, err
 	})
 }
 

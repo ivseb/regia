@@ -63,6 +63,30 @@ func (o *OCR) Allowed(p *auth.Principal) bool {
 		(p.Can("portal.submit") || p.Can("element.write") || p.Can("element.read") && p.Can("projects.plan"))
 }
 
+// Il proxy inoltra il JSON del lettore senza ricodificarlo. Questi tipi descrivono
+// solo i campi pubblici dei lavori definiti in deploy/ocr/service.py e reader.py.
+type ocrAccepted struct {
+	ID string `json:"id"`
+}
+
+// ocrStatus contiene le pagine a lettura conclusa e il motivo solo in caso di errore.
+type ocrStatus struct {
+	State  string    `json:"state"`
+	Total  int       `json:"total"`
+	Done   int       `json:"done"`
+	Pages  []ocrPage `json:"pages,omitempty"`
+	Reason string    `json:"reason,omitempty"`
+}
+
+// ocrPage ha un punteggio solo per il testo riconosciuto da un’immagine. Anche zero è un punteggio valido.
+type ocrPage struct {
+	Text   string `json:"text"`
+	OCR    bool   `json:"ocr"`
+	Tables int    `json:"tables"`
+	Check  bool   `json:"check"`
+	Score  *int   `json:"score,omitempty"`
+}
+
 const maxOCRBytes = 16 << 20
 
 var ocrID = regexp.MustCompile("^[0-9a-f]{32}$")

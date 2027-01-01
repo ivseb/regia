@@ -20,6 +20,28 @@
         ],
         "type": "object"
       },
+      "ApplicationView": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "team": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "team"
+        ],
+        "type": "object"
+      },
       "Assignment": {
         "properties": {
           "duty": {
@@ -44,6 +66,438 @@
           "member",
           "team",
           "until"
+        ],
+        "type": "object"
+      },
+      "AudienceMember": {
+        "properties": {
+          "duties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "planning": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "duties",
+          "id",
+          "name",
+          "planning"
+        ],
+        "type": "object"
+      },
+      "ConditionView": {
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "application": {
+            "type": "string"
+          },
+          "canClose": {
+            "type": "boolean"
+          },
+          "cycle": {
+            "type": "string"
+          },
+          "due": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "workaround": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "app",
+          "application",
+          "canClose",
+          "cycle",
+          "due",
+          "id",
+          "name",
+          "target",
+          "workaround"
+        ],
+        "type": "object"
+      },
+      "ConfigurationView": {
+        "properties": {
+          "applications": {
+            "items": {
+              "$ref": "#/components/schemas/ApplicationView"
+            },
+            "type": "array"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/Option"
+            },
+            "type": "array"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/Option"
+            },
+            "type": "array"
+          },
+          "programs": {
+            "items": {
+              "$ref": "#/components/schemas/ConfiguredProgram"
+            },
+            "type": "array"
+          },
+          "spaces": {
+            "items": {
+              "$ref": "#/components/schemas/SpaceView"
+            },
+            "type": "array"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/TeamView"
+            },
+            "type": "array"
+          },
+          "units": {
+            "items": {
+              "$ref": "#/components/schemas/Option"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "applications",
+          "groups",
+          "members",
+          "programs",
+          "spaces",
+          "teams",
+          "units"
+        ],
+        "type": "object"
+      },
+      "ConfiguredProgram": {
+        "properties": {
+          "applications": {
+            "items": {
+              "$ref": "#/components/schemas/Application"
+            },
+            "type": "array"
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "assignments": {
+            "items": {
+              "$ref": "#/components/schemas/Assignment"
+            },
+            "type": "array"
+          },
+          "descendants": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "owner": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "spaces": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "triage": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "until": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "applications",
+          "archived",
+          "assignments",
+          "descendants",
+          "id",
+          "mode",
+          "name",
+          "owner",
+          "revision",
+          "spaces",
+          "triage",
+          "unit",
+          "until"
+        ],
+        "type": "object"
+      },
+      "DefectUpdateView": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "internal": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "at",
+          "file",
+          "id",
+          "internal",
+          "message",
+          "name"
+        ],
+        "type": "object"
+      },
+      "DefectView": {
+        "properties": {
+          "actions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "application": {
+            "type": "string"
+          },
+          "environment": {
+            "type": "string"
+          },
+          "expected": {
+            "type": "string"
+          },
+          "headline": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "impact": {
+            "type": "string"
+          },
+          "observed": {
+            "type": "string"
+          },
+          "origin": {
+            "type": "string"
+          },
+          "program": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "team": {
+            "type": "string"
+          },
+          "technical": {
+            "type": "boolean"
+          },
+          "updates": {
+            "items": {
+              "$ref": "#/components/schemas/DefectUpdateView"
+            },
+            "type": "array"
+          },
+          "urgency": {
+            "type": "string"
+          },
+          "verifier": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "actions",
+          "application",
+          "environment",
+          "expected",
+          "headline",
+          "id",
+          "impact",
+          "observed",
+          "origin",
+          "program",
+          "ref",
+          "revision",
+          "severity",
+          "stage",
+          "team",
+          "technical",
+          "updates",
+          "urgency",
+          "verifier",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ItemView": {
+        "properties": {
+          "milestone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "owner": {
+            "type": "string"
+          },
+          "program": {
+            "type": "string"
+          },
+          "ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summary": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "milestone",
+          "owner",
+          "program",
+          "ref",
+          "summary",
+          "title"
+        ],
+        "type": "object"
+      },
+      "Option": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "OverviewView": {
+        "properties": {
+          "admin": {
+            "type": "boolean"
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/ConditionView"
+            },
+            "type": "array"
+          },
+          "explore": {
+            "type": "boolean"
+          },
+          "planning": {
+            "type": "boolean"
+          },
+          "programs": {
+            "items": {
+              "$ref": "#/components/schemas/ProgramView"
+            },
+            "type": "array"
+          },
+          "shared": {
+            "type": "boolean"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskView"
+            },
+            "type": "array"
+          },
+          "units": {
+            "items": {
+              "$ref": "#/components/schemas/UnitView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "admin",
+          "conditions",
+          "explore",
+          "planning",
+          "programs",
+          "shared",
+          "tasks",
+          "units"
         ],
         "type": "object"
       },
@@ -174,6 +628,39 @@
         ],
         "type": "object"
       },
+      "ProgramView": {
+        "properties": {
+          "apps": {
+            "items": {
+              "$ref": "#/components/schemas/Option"
+            },
+            "type": "array"
+          },
+          "duties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "apps",
+          "duties",
+          "id",
+          "mode",
+          "name"
+        ],
+        "type": "object"
+      },
       "Publication": {
         "properties": {
           "headline": {
@@ -263,6 +750,123 @@
         ],
         "type": "object"
       },
+      "SaveView": {
+        "properties": {
+          "after": {
+            "items": {
+              "$ref": "#/components/schemas/AudienceMember"
+            },
+            "type": "array"
+          },
+          "before": {
+            "items": {
+              "$ref": "#/components/schemas/AudienceMember"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "after",
+          "before",
+          "id"
+        ],
+        "type": "object"
+      },
+      "SpaceView": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name"
+        ],
+        "type": "object"
+      },
+      "TaskView": {
+        "properties": {
+          "cycle": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cycle",
+          "id",
+          "name",
+          "version"
+        ],
+        "type": "object"
+      },
+      "TeamView": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "space": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "ready",
+          "space"
+        ],
+        "type": "object"
+      },
+      "UnitView": {
+        "properties": {
+          "depth": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "depth",
+          "id",
+          "kind",
+          "name"
+        ],
+        "type": "object"
+      },
       "Update": {
         "properties": {
           "action": {
@@ -311,7 +915,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/OverviewView"
+                }
               }
             },
             "description": "OK"
@@ -360,7 +966,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigurationView"
+                }
               }
             },
             "description": "OK"
@@ -427,7 +1035,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/SaveView"
+                }
               }
             },
             "description": "OK"
@@ -515,7 +1125,12 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ItemView"
+                  },
+                  "type": "array"
+                }
               }
             },
             "description": "OK"
@@ -647,7 +1262,12 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DefectView"
+                  },
+                  "type": "array"
+                }
               }
             },
             "description": "OK"
@@ -855,16 +1475,30 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "in": "query",
-            "name": "reason",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
           }
         ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "204": {
             "description": "No Content"
@@ -898,16 +1532,6 @@
               }
             },
             "description": "Not Found"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
           },
           "default": {
             "content": {

@@ -321,7 +321,14 @@ func (s *Server) ready(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte("ready\n"))
 }
 
+type healthResponse struct {
+	Commit  string `json:"commit"`
+	Source  string `json:"source"`
+	Status  string `json:"status"`
+	Version string `json:"version"`
+}
+
 // health indica versione e provenienza del server attivo.
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"status": "ok", "version": s.Version, "commit": s.Commit, "source": shared.SourceLink(s.Source, s.Commit)})
+	shared.WriteJSON(w, http.StatusOK, healthResponse{Status: "ok", Version: s.Version, Commit: s.Commit, Source: shared.SourceLink(s.Source, s.Commit)})
 }

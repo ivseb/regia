@@ -34,8 +34,24 @@ func TestEditResultJSON(t *testing.T) {
 	if got, want := jsonOf(t, editResult{ID: "a", Project: &project}), `{"id":"a","project":"p"}`; got != want {
 		t.Fatalf("trasferimento: %s", got)
 	}
-	if got, want := jsonOf(t, duplicateResult{ID: "d", Duplicate: true}), `{"id":"d","duplicate":true}`; got != want {
+	if got, want := jsonOf(t, editResult{ID: "d", Duplicate: true}), `{"id":"d","duplicate":true}`; got != want {
 		t.Fatalf("duplicato: %s", got)
+	}
+}
+
+func TestDiscoveryActionResponsesJSON(t *testing.T) {
+	for _, c := range []struct {
+		value any
+		want  string
+	}{
+		{startResponse{ID: "a"}, `{"id":"a"}`},
+		{actionResponse{OK: true}, `{"ok":true}`},
+		{uploadResponse{ID: "f"}, `{"id":"f"}`},
+		{uploadResponse{ID: "f", Duplicate: true}, `{"id":"f","duplicate":true}`},
+	} {
+		if got := jsonOf(t, c.value); got != c.want {
+			t.Errorf("%T: got %s, want %s", c.value, got, c.want)
+		}
 	}
 }
 

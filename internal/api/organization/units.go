@@ -13,6 +13,10 @@ import (
 	"regia/internal/platform/db"
 )
 
+type choiceList[T any] struct {
+	Items []T `json:"items"`
+}
+
 // listOrgUnits elenca le unità dell'albero gestionale, con ricerca nel nome o nel codice (q), massimo di righe (limit) e restrizione a certi identificativi (ids).
 func (s *Server) listOrgUnits(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var items []demand.OrgUnit
@@ -26,7 +30,7 @@ func (s *Server) listOrgUnits(w http.ResponseWriter, r *http.Request, p *auth.Pr
 		s.EngineError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+	shared.WriteJSON(w, http.StatusOK, choiceList[demand.OrgUnit]{Items: items})
 }
 
 // createOrgUnit crea un'unità dell'albero gestionale; solo chi amministra l'organizzazione.
@@ -72,5 +76,5 @@ func (s *Server) listMembers(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		s.EngineError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+	shared.WriteJSON(w, http.StatusOK, choiceList[elementshttp.MemberView]{Items: items})
 }

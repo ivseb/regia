@@ -13,20 +13,17 @@ const apiPrefix = "regia/internal/api/"
 func (w *walker) protocol(call *ast.CallExpr, fn *types.Func) bool {
 	a := call.Args
 	switch qualified(fn) {
-	case "net/http.Redirect":
-		if code, ok := w.s.constInt(a[3]); ok {
-			w.op.redirects[code] = true
+	case apiPrefix + "scim.scimFail", apiPrefix + "oauth.oauthFail":
+		w.problem(a[1])
+		w.op.scim = fn.Name() == "scimFail"
+		if obj := w.s.pkg.Scope().Lookup(strings.TrimSuffix(fn.Name(), "Fail") + "ErrorBody"); obj != nil {
+			w.op.protocolError = obj.Type()
+		} else {
+			w.todo(call, "formato di errore non risolto")
 		}
-	case "net/http.Header.Set":
-		if k, _ := w.s.stringValue(a[0], 0); strings.EqualFold(k, "Content-Type") {
-			w.mediaType(a[1])
-		}
-	case "net/http.ServeContent":
-		if len(w.op.media) == 0 {
-			w.op.media["*/*"] = true
-		}
-	case apiPrefix + "grc.Download":
-		w.mediaType(a[1])
+	case sharedPath + ".TenantRawJSON":
+		_, id := w.s.callee(call)
+		w.respond(call, a[5], w.s.info.Instances[id].TypeArgs.At(0), nil)
 	case apiPrefix + "oauth.oauthJSON", apiPrefix + "scim.scimWrite":
 		w.op.scim = fn.Name() == "scimWrite"
 		w.respond(call, a[1], w.s.info.TypeOf(a[2]), nil)
@@ -46,7 +43,7 @@ func (w *walker) protocol(call *ast.CallExpr, fn *types.Func) bool {
 	case sharedPath + ".DocumentReader.Forward":
 		w.ocr(call)
 	default:
-		return false
+		return w.writeProtocol(call, fn)
 	}
 	return true
 }
@@ -74,32 +71,25 @@ func (w *walker) scimList(call *ast.CallExpr) {
 	}
 }
 
-// La configurazione può applicarsi subito oppure produrre una proposta ai quattro occhi.
-func (w *walker) submit(call *ast.CallExpr) {
-	w.respond(call, call.Args[6], types.Universe.Lookup("any").Type(), nil)
-	for _, pkg := range w.s.pkg.Imports() {
-		if pkg.Path() != apiPrefix+"configuration" {
-			continue
-		}
-		if proposed := pkg.Scope().Lookup("proposedOut"); proposed != nil {
-			w.record(call, http.StatusAccepted, proposed.Type())
-			return
-		}
-	}
-	w.record(call, http.StatusAccepted, types.Universe.Lookup("any").Type())
-}
-
 func (w *walker) ocr(call *ast.CallExpr) {
+	w.op.errStatus[503] = true
 	if w.route.method == http.MethodDelete {
 		w.record(call, http.StatusNoContent, nil)
 		return
 	}
-	result := types.Universe.Lookup("any").Type()
-	w.record(call, http.StatusOK, result)
+	name, code := "ocrStatus", http.StatusOK
+	w.op.errStatus[502] = true
 	if w.route.method == http.MethodPost {
+		name, code = "ocrAccepted", http.StatusAccepted
 		w.op.upload = map[string]bool{"application/pdf": true, "image/jpeg": true, "image/png": true, "application/octet-stream": true}
-		w.op.errStatus[413], w.op.errStatus[415] = true, true
-		w.record(call, http.StatusAccepted, result)
+		for _, status := range []int{413, 415, 422, 429} {
+			w.op.errStatus[status] = true
+		}
+	}
+	if result := w.s.pkg.Scope().Lookup(name); result != nil {
+		w.record(call, code, result.Type())
+	} else {
+		w.todo(call, "risposta OCR %s non risolta", name)
 	}
 }
 
@@ -110,36 +100,16 @@ func (w *walker) complete() {
 		w.op.bodies = nil
 	}
 	if r.owner.pkg.Path() == apiPrefix+"discovery" && w.handler == "discoveryHTTP" {
-		w.discovery()
+		if r.method != http.MethodGet || r.pattern != "/api/v1/discovery" {
+			clear(w.op.query)
+		}
 	}
 	if w.s.pkg.Path() == apiPrefix+"devsecops" && r.handler.Type().(*types.Signature).Results().Len() == 2 {
 		for _, t := range w.resultTypes(r.decl.Body) {
-			w.op.responses[200] = appendType(w.op.responses[200], t)
+			w.record(r.decl, 200, t)
 		}
 	}
 	if len(w.op.responses) == 0 && len(w.op.media) > 0 {
 		w.op.responses[200] = nil
-	}
-}
-
-func (w *walker) discovery() {
-	if w.route.pattern != "/api/v1/discovery" || w.route.method != http.MethodGet {
-		clear(w.op.query)
-	}
-	if w.route.method == http.MethodPost {
-		if w.route.pattern == "/api/v1/discovery" {
-			w.op.responses[200] = []types.Type{types.NewMap(types.Typ[types.String], types.Typ[types.String])}
-		}
-		return
-	}
-	name := "viewResponse"
-	switch {
-	case strings.Contains(w.route.pattern, "{entry}"):
-		name = "historyResponse"
-	case !strings.Contains(w.route.pattern, "{id}"):
-		name = "indexResponse"
-	}
-	if obj := w.s.pkg.Scope().Lookup(name); obj != nil {
-		w.op.responses[200] = []types.Type{obj.Type()}
 	}
 }

@@ -107,11 +107,6 @@ func financeJSON[T any](s *Server, w http.ResponseWriter, r *http.Request, p *au
 // maxImportBody: un CSV di costi può superare il limite generale dei corpi JSON.
 const maxImportBody = 16 << 20
 
-// decodeLargeJSON è decodeJSON con un limite più alto (import CSV).
-func decodeLargeJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
-	return shared.DecodeJSONLimit(w, r, dst, maxImportBody)
-}
-
 // getProjectEV restituisce i dati di valore guadagnato (EV) del progetto di una richiesta.
 func (s *Server) getProjectEV(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*finance.Project, error) {
@@ -547,7 +542,7 @@ func (s *Server) getImport(w http.ResponseWriter, r *http.Request, p *auth.Princ
 // previewImport carica un file da importare e ne restituisce l'anteprima; nulla viene scritto finché non si conferma.
 func (s *Server) previewImport(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in finance.ImportInput
-	if !decodeLargeJSON(w, r, &in) {
+	if !shared.DecodeJSONLimit(w, r, &in, maxImportBody) {
 		return
 	}
 	financeJSON(s, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (*finance.Run, error) {
@@ -558,7 +553,7 @@ func (s *Server) previewImport(w http.ResponseWriter, r *http.Request, p *auth.P
 // confirmImport conferma un'importazione dopo l'anteprima.
 func (s *Server) confirmImport(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in finance.ConfirmInput
-	if !decodeLargeJSON(w, r, &in) {
+	if !shared.DecodeJSONLimit(w, r, &in, maxImportBody) {
 		return
 	}
 	financeJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*finance.Run, error) {

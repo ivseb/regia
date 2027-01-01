@@ -121,3 +121,20 @@ func DecodeJSONLimit(w http.ResponseWriter, r *http.Request, dst any, limit int6
 	}
 	return true
 }
+
+// WriteIndentedJSON mantiene leggibili le esportazioni allegando l’a capo finale.
+func WriteIndentedJSON(w http.ResponseWriter, value any) {
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	_ = enc.Encode(value)
+}
+
+// WriteJSONFile serve il documento già serializzato nel formato del produttore.
+// T è il tipo usato per produrlo, così il contratto resta visibile anche dopo la codifica.
+func WriteJSONFile[T any](w http.ResponseWriter, data []byte) {
+	if w.Header().Get("Content-Type") == "" {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	}
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(data)
+}

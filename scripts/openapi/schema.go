@@ -285,7 +285,7 @@ func isLoose(t types.Type) bool {
 			return true
 		}
 		return isLoose(x.Underlying())
-	case *types.Interface:
+	case *types.Interface, *types.TypeParam:
 		return true
 	}
 	return false

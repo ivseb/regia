@@ -1379,6 +1379,41 @@
         ],
         "type": "object"
       },
+      "Ref": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "state_category": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "type_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "state",
+          "state_category",
+          "title",
+          "token",
+          "type",
+          "type_name"
+        ],
+        "type": "object"
+      },
       "RefInfo": {
         "properties": {
           "key": {
@@ -1571,6 +1606,34 @@
         ],
         "type": "object"
       },
+      "Share": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "target_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "created_at",
+          "id",
+          "kind",
+          "name",
+          "target_id"
+        ],
+        "type": "object"
+      },
       "Space": {
         "properties": {
           "access": {
@@ -1716,6 +1779,99 @@
         "required": [
           "pages",
           "space"
+        ],
+        "type": "object"
+      },
+      "State": {
+        "properties": {
+          "auto": {
+            "type": "boolean"
+          },
+          "last_error": {
+            "type": "string"
+          },
+          "last_note": {
+            "type": "string"
+          },
+          "last_outcome": {
+            "type": "string"
+          },
+          "last_pages": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "last_run_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requested_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "running": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "auto",
+          "last_pages",
+          "running"
+        ],
+        "type": "object"
+      },
+      "Summary": {
+        "properties": {
+          "audience": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "excerpt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "owner": {
+            "type": "string"
+          },
+          "promoted_key": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "shared": {
+            "type": "boolean"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updated_by": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "excerpt",
+          "id",
+          "shared",
+          "title",
+          "updated_at",
+          "updated_by",
+          "version"
         ],
         "type": "object"
       },
@@ -2423,6 +2579,21 @@
         ],
         "type": "object"
       },
+      "wikiAI": {
+        "properties": {
+          "masked": {
+            "type": "boolean"
+          },
+          "ready": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "masked",
+          "ready"
+        ],
+        "type": "object"
+      },
       "wikiAdded": {
         "properties": {
           "page": {
@@ -2451,6 +2622,97 @@
           "id",
           "title",
           "version"
+        ],
+        "type": "object"
+      },
+      "wikiHome": {
+        "properties": {
+          "ai": {
+            "$ref": "#/components/schemas/wikiAI"
+          },
+          "context_tokens": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/Summary"
+            },
+            "type": "array"
+          },
+          "shared": {
+            "items": {
+              "$ref": "#/components/schemas/Summary"
+            },
+            "type": "array"
+          },
+          "state": {
+            "$ref": "#/components/schemas/State"
+          }
+        },
+        "required": [
+          "ai",
+          "context_tokens",
+          "pages",
+          "shared",
+          "state"
+        ],
+        "type": "object"
+      },
+      "wikiOwnPageDetail": {
+        "properties": {
+          "page": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/wiki_Page"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "refs": {
+            "items": {
+              "$ref": "#/components/schemas/Ref"
+            },
+            "type": "array"
+          },
+          "shares": {
+            "items": {
+              "$ref": "#/components/schemas/Share"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "page",
+          "refs",
+          "shares"
+        ],
+        "type": "object"
+      },
+      "wikiPageDetail": {
+        "properties": {
+          "page": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/wiki_Page"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "refs": {
+            "items": {
+              "$ref": "#/components/schemas/Ref"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "page",
+          "refs"
         ],
         "type": "object"
       },
@@ -2823,7 +3085,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "oneOf": [
+                  "anyOf": [
                     {
                       "$ref": "#/components/schemas/PageView"
                     },
@@ -2919,7 +3181,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "oneOf": [
+                  "anyOf": [
                     {
                       "$ref": "#/components/schemas/PageView"
                     },
@@ -3035,7 +3297,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "oneOf": [
+                  "anyOf": [
                     {
                       "$ref": "#/components/schemas/PageView"
                     },
@@ -3149,7 +3411,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "oneOf": [
+                  "anyOf": [
                     {
                       "$ref": "#/components/schemas/PageView"
                     },
@@ -3263,7 +3525,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "oneOf": [
+                  "anyOf": [
                     {
                       "$ref": "#/components/schemas/PageView"
                     },
@@ -3389,7 +3651,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "oneOf": [
+                  "anyOf": [
                     {
                       "$ref": "#/components/schemas/PageView"
                     },
@@ -6427,6 +6689,31 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "dry": {
+                    "type": "string"
+                  },
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  },
+                  "parent": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -7313,7 +7600,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/wikiHome"
+                }
               }
             },
             "description": "OK"
@@ -7557,7 +7846,16 @@
           "201": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/wikiPageDetail"
+                    },
+                    {
+                      "$ref": "#/components/schemas/wikiOwnPageDetail"
+                    }
+                  ]
+                }
               }
             },
             "description": "Created"
@@ -7698,7 +7996,16 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/wikiPageDetail"
+                    },
+                    {
+                      "$ref": "#/components/schemas/wikiOwnPageDetail"
+                    }
+                  ]
+                }
               }
             },
             "description": "OK"
@@ -7775,7 +8082,16 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/wikiPageDetail"
+                    },
+                    {
+                      "$ref": "#/components/schemas/wikiOwnPageDetail"
+                    }
+                  ]
+                }
               }
             },
             "description": "OK"
@@ -8244,7 +8560,16 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/wikiPageDetail"
+                    },
+                    {
+                      "$ref": "#/components/schemas/wikiOwnPageDetail"
+                    }
+                  ]
+                }
               }
             },
             "description": "OK"
@@ -8361,7 +8686,16 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/wikiPageDetail"
+                    },
+                    {
+                      "$ref": "#/components/schemas/wikiOwnPageDetail"
+                    }
+                  ]
+                }
               }
             },
             "description": "OK"
@@ -8458,7 +8792,16 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/wikiPageDetail"
+                    },
+                    {
+                      "$ref": "#/components/schemas/wikiOwnPageDetail"
+                    }
+                  ]
+                }
               }
             },
             "description": "OK"
@@ -8597,7 +8940,9 @@
           "202": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/wikiHome"
+                }
               }
             },
             "description": "Accepted"
@@ -8735,7 +9080,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/wikiHome"
+                }
               }
             },
             "description": "OK"

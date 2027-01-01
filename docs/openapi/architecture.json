@@ -3621,7 +3621,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "oneOf": [
+                  "anyOf": [
                     {
                       "$ref": "#/components/schemas/pageResponse_NameOnly"
                     },
@@ -4859,7 +4859,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/EABundle"
+                }
               },
               "text/csv": {
                 "schema": {
@@ -5778,6 +5780,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ImpactResult"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
                 }
               }
             },
@@ -7669,7 +7676,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "oneOf": [
+                  "anyOf": [
                     {
                       "$ref": "#/components/schemas/itemsResponse_Any"
                     },

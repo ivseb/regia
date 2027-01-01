@@ -16,10 +16,15 @@ import (
 )
 
 func (s *Server) discoveryEdit(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in discoveryRequest) (any, error) {
-	ctx, id := e.ctx, h.ID
 	if res, handled, err := s.discoveryReadOnlyAction(tx, e, h, in); handled {
 		return res, err
 	}
+	return s.updateDiscovery(tx, e, h, in)
+}
+
+// updateDiscovery applica le modifiche della scheda e dei caricamenti, con gli stessi controlli sulla scrittura.
+func (s *Server) updateDiscovery(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in discoveryRequest) (*editResult, error) {
+	ctx, id := e.ctx, h.ID
 	if h.Archived && in.Action != "restore" && in.Action != "revoke" {
 		return nil, engine.ErrForbidden
 	}
@@ -38,10 +43,10 @@ func (s *Server) discoveryEdit(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in d
 	case "invite", "revoke":
 		err = s.discoveryAccess(tx, e, h, in, &meta)
 	case "source":
-		var dupe *duplicateResult
+		var dupe *editResult
 		dupe, touched, err = editSource(tx, e, h, &in, &result)
 		if dupe != nil {
-			return *dupe, nil
+			return dupe, nil
 		}
 	case "note":
 		err = s.editNote(tx, e, h, &in, &result)
@@ -60,7 +65,7 @@ func (s *Server) discoveryEdit(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in d
 	if err != nil {
 		return nil, err
 	}
-	return result, s.finishDiscoveryEdit(tx, e, h, in, touched, &meta)
+	return &result, s.finishDiscoveryEdit(tx, e, h, in, touched, &meta)
 }
 
 // finishDiscoveryEdit aggiorna la data di modifica, completa i dati del registro e scrive la traccia dopo l'azione.
@@ -86,11 +91,11 @@ func (s *Server) discoveryReadOnlyAction(tx pgx.Tx, e *discoveryEnv, h discovery
 			return nil, true, err
 		}
 		err := dsc.MarkRead(ctx, tx, id, h.Rev)
-		return map[string]bool{"ok": err == nil}, true, err
+		return actionResponse{OK: err == nil}, true, err
 	}
 	if in.Action == "talk_drop" {
 		err := dropDraft(tx, e, id, in.Talk)
-		return map[string]bool{"ok": err == nil}, true, err
+		return actionResponse{OK: err == nil}, true, err
 	}
 	if in.Action == "context" {
 		res, err = s.discoveryContext(tx, e, h, in)
@@ -104,7 +109,7 @@ func (s *Server) discoveryReadOnlyAction(tx pgx.Tx, e *discoveryEnv, h discovery
 }
 
 // editSource salva una nuova versione di una fonte; dupe è valorizzato se lo stesso testo esiste già e non si scrive nulla.
-func editSource(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryRequest, result *editResult) (dupe *duplicateResult, touched bool, err error) {
+func editSource(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryRequest, result *editResult) (dupe *editResult, touched bool, err error) {
 	ctx, id := e.ctx, h.ID
 	if !dsc.Valid(in.Title, 240) || (in.Text != "" || in.Kind != "interview") && !dsc.Valid(in.Text, maxSourceText) || !slices.Contains([]string{"interview", "note", "document", "minutes"}, in.Kind) {
 		return nil, true, engine.InvalidValue("source", "Verifica titolo e contenuto della fonte.")
@@ -148,7 +153,7 @@ func editSource(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryReques
 		err = pgx.ErrNoRows
 	}
 	if err == nil {
-		return &duplicateResult{ID: dupID, Duplicate: true}, true, nil
+		return &editResult{ID: dupID, Duplicate: true}, true, nil
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return nil, true, err

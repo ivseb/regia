@@ -71,19 +71,23 @@ func (s *Server) discoveryAssist(w http.ResponseWriter, r *http.Request, p *auth
 		return
 	}
 	a := &assistRun{s: s, e: e, id: id, in: in, limit: limit, run: &dai.Run{TenantID: p.TenantID, Actor: e.actor, Lang: s.MemberLang(r, p)}}
-	var out any
 	switch in.Action {
 	case "ask":
-		out, err = a.ask()
+		assistReply(s, w, r, http.StatusOK, a.ask)
 	case "stop":
-		out, err = a.stop()
+		assistReply(s, w, r, http.StatusOK, a.stop)
 	case "tidy":
-		out, err = a.tidy()
+		assistReply(s, w, r, http.StatusOK, a.tidy)
 	case "prepare":
-		out, err = a.prepare()
+		assistReply(s, w, r, http.StatusOK, a.prepare)
 	default:
-		err = engine.ErrNotFound
+		s.AiError(w, r, engine.ErrNotFound)
 	}
+}
+
+// assistReply conserva il tipo di risposta di ogni azione e traduce nello stesso modo gli errori di accesso.
+func assistReply[T any](s *Server, w http.ResponseWriter, r *http.Request, status int, run func() (T, error)) {
+	out, err := run()
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			err = engine.ErrNotFound
@@ -91,7 +95,7 @@ func (s *Server) discoveryAssist(w http.ResponseWriter, r *http.Request, p *auth
 		s.AiError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, out)
+	shared.WriteJSON(w, status, out)
 }
 
 // assistRun è una richiesta all'assistente: prima si legge, poi si chiama il modello, infine si ricontrollano i

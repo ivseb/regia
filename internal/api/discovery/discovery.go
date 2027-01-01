@@ -201,7 +201,7 @@ func (e *discoveryEnv) load(tx pgx.Tx, id string, lock bool) (h discoveryHead, e
 	return
 }
 
-func (e *discoveryEnv) index(tx pgx.Tx, q string, offset int) (any, error) {
+func (e *discoveryEnv) index(tx pgx.Tx, q string, offset int) (*indexResponse, error) {
 	requests, err := demand.CanOpenRequests(e.ctx, tx, e.actor)
 	if err != nil {
 		return nil, err
@@ -214,7 +214,7 @@ func (e *discoveryEnv) index(tx pgx.Tx, q string, offset int) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return indexResponse{Items: items, Create: e.admin || create}, nil
+	return &indexResponse{Items: items, Create: e.admin || create}, nil
 }
 
 func (e *discoveryEnv) auditDiscovery(tx pgx.Tx, id, op string, extra any) error {
@@ -235,7 +235,7 @@ func (e *discoveryEnv) member(tx pgx.Tx, id string) error {
 	return nil
 }
 
-func (e *discoveryEnv) start(tx pgx.Tx, in discoveryRequest) (any, error) {
+func (e *discoveryEnv) start(tx pgx.Tx, in discoveryRequest) (*startResponse, error) {
 	if in.Action != "create" {
 		return nil, engine.ErrForbidden
 	}
@@ -254,10 +254,10 @@ func (e *discoveryEnv) start(tx pgx.Tx, in discoveryRequest) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return map[string]string{"id": id}, e.auditDiscovery(tx, id, "create", startAudit{Member: e.actor.MemberID})
+	return &startResponse{ID: id}, e.auditDiscovery(tx, id, "create", startAudit{Member: e.actor.MemberID})
 }
 
-func (e *discoveryEnv) history(tx pgx.Tx, id, entry string) (any, error) {
+func (e *discoveryEnv) history(tx pgx.Tx, id, entry string) (*historyResponse, error) {
 	if !engine.IsUUID(entry) {
 		return nil, engine.ErrNotFound
 	}
@@ -279,10 +279,10 @@ func (e *discoveryEnv) history(tx pgx.Tx, id, entry string) (any, error) {
 			return nil, err
 		}
 	}
-	return historyResponse{Records: records, Sources: sources, Topics: topics}, nil
+	return &historyResponse{Records: records, Sources: sources, Topics: topics}, nil
 }
 
-func (s *Server) discoveryView(tx pgx.Tx, e *discoveryEnv, h discoveryHead) (any, error) {
+func (s *Server) discoveryView(tx pgx.Tx, e *discoveryEnv, h discoveryHead) (*viewResponse, error) {
 	people, err := dsc.ListPeople(e.ctx, tx, h.ID)
 	if err != nil {
 		return nil, err
@@ -342,7 +342,7 @@ func (s *Server) discoveryView(tx pgx.Tx, e *discoveryEnv, h discoveryHead) (any
 	if err != nil {
 		return nil, err
 	}
-	return viewResponse{Production: live && producedBy(repos, targets, ""), Space: h, People: people, Sources: sources, Records: notes, Links: links,
+	return &viewResponse{Production: live && producedBy(repos, targets, ""), Space: h, People: people, Sources: sources, Records: notes, Links: links,
 		Topics: notebook.Topics, Leads: notebook.Leads, Materials: notebook.Materials, Decisions: notebook.Decisions, Needs: notebook.Needs, Readings: readings, Assistant: assistant, Lookups: lookups, Picture: picture, Document: document, Replies: replies,
 		AI: reason == "", AIReason: reason, Configure: e.admin, Repositories: repos,
 		Demand: !e.off["demand"] && e.actor.Has("element.write"), Projects: !e.off["projects"] && e.actor.Has("projects.plan"),

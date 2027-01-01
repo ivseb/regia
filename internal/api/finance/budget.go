@@ -191,7 +191,7 @@ type orgImportBody struct {
 // orgImportPreview mostra l'esito di un'importazione CSV dell'organizzazione senza salvare nulla.
 func (s *Server) orgImportPreview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in orgImportBody
-	if !decodeLargeJSON(w, r, &in) {
+	if !shared.DecodeJSONLimit(w, r, &in, maxImportBody) {
 		return
 	}
 	BudgetJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*finance.OrgImportReport, error) {
@@ -202,7 +202,7 @@ func (s *Server) orgImportPreview(w http.ResponseWriter, r *http.Request, p *aut
 // orgImportConfirm importa da CSV l'organizzazione; serve l'impronta SHA-256 del file mostrato in anteprima.
 func (s *Server) orgImportConfirm(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in orgImportBody
-	if !decodeLargeJSON(w, r, &in) {
+	if !shared.DecodeJSONLimit(w, r, &in, maxImportBody) {
 		return
 	}
 	BudgetJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*finance.OrgImportReport, error) {

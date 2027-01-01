@@ -1095,6 +1095,21 @@
         ],
         "type": "object"
       },
+      "ConfirmInput": {
+        "properties": {
+          "csv": {
+            "type": "string"
+          },
+          "skip_errors": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "csv",
+          "skip_errors"
+        ],
+        "type": "object"
+      },
       "Contents": {
         "properties": {
           "budgets": {
@@ -2050,6 +2065,40 @@
           "active",
           "code",
           "name"
+        ],
+        "type": "object"
+      },
+      "ImportInput": {
+        "properties": {
+          "csv": {
+            "type": "string"
+          },
+          "file_name": {
+            "type": "string"
+          },
+          "mapping": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Mapping"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "profile_id": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "csv",
+          "file_name",
+          "mapping",
+          "profile_id",
+          "target"
         ],
         "type": "object"
       },
@@ -6170,6 +6219,25 @@
         ],
         "type": "object"
       },
+      "orgImportBody": {
+        "properties": {
+          "csv": {
+            "type": "string"
+          },
+          "delimiter": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "csv",
+          "delimiter",
+          "sha256"
+        ],
+        "type": "object"
+      },
       "profileList": {
         "properties": {
           "fields": {
@@ -8941,7 +9009,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "oneOf": [
+                  "anyOf": [
                     {
                       "$ref": "#/components/schemas/emptyBudgetTree"
                     },
@@ -12130,7 +12198,9 @@
         "requestBody": {
           "content": {
             "application/json": {
-              "schema": {}
+              "schema": {
+                "$ref": "#/components/schemas/ImportInput"
+              }
             }
           },
           "required": true
@@ -12206,6 +12276,25 @@
     "/api/v1/finance/imports/sheet": {
       "post": {
         "operationId": "finance_readSheet",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -12361,7 +12450,9 @@
         "requestBody": {
           "content": {
             "application/json": {
-              "schema": {}
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmInput"
+              }
             }
           },
           "required": true
@@ -13665,7 +13756,9 @@
         "requestBody": {
           "content": {
             "application/json": {
-              "schema": {}
+              "schema": {
+                "$ref": "#/components/schemas/orgImportBody"
+              }
             }
           },
           "required": true
@@ -13744,7 +13837,9 @@
         "requestBody": {
           "content": {
             "application/json": {
-              "schema": {}
+              "schema": {
+                "$ref": "#/components/schemas/orgImportBody"
+              }
             }
           },
           "required": true
@@ -13931,7 +14026,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "oneOf": [
+                  "anyOf": [
                     {
                       "$ref": "#/components/schemas/itemList_NameOnly"
                     },

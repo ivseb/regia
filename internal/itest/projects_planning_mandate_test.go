@@ -19,6 +19,7 @@ import (
 	"regia/internal/engine/approval"
 	"regia/internal/modules/demand"
 	"regia/internal/modules/projects"
+	"regia/internal/modules/responsibilities"
 	"regia/internal/modules/work"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
@@ -60,14 +61,14 @@ func TestGovernanceOwnership(t *testing.T) {
 	path := "/api/v1/admin/responsibilities"
 	sponsor.do("GET", path, nil, 403)
 	opt := map[string]any{"action": "rules", "rules": map[string]bool{"mandates": true, "coverage": true, "controlled_docs": true, "independent_reviews": true, "independent_bia": true, "benefits": true}, "note": "Test delle separazioni"}
-	admin.do("GET", path, nil, 200)
-	saved := admin.do("POST", path, opt, 200)
+	requireSQLDocument[responsibilities.OrganizationView](t, admin.doRaw("GET", path, nil))
+	saved := requireSQLDocument[responsibilities.OrganizationView](t, admin.doRaw("POST", path, opt))
 	admin.do("POST", path, opt, 422)
-	reviews := saved["reviews"].([]any)
+	reviews := saved.Reviews
 	if len(reviews) == 0 {
 		t.Fatal("manca il riesame")
 	}
-	admin.do("POST", path, map[string]any{"action": "review", "note": "controllo personale", "id": reviews[0].(map[string]any)["id"]}, 422)
+	admin.do("POST", path, map[string]any{"action": "review", "note": "controllo personale", "id": reviews[0].ID}, 422)
 	if x := admin.do("POST", path, map[string]any{"action": "tom", "note": "matrice incarichi"}, 200); x["tom"] != true {
 		t.Fatal(x)
 	}

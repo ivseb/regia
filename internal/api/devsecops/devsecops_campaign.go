@@ -11,6 +11,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops"
 	ghconn "regia/internal/modules/devsecops/connectors/github"
+	"regia/internal/modules/devsecops/remedy"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
@@ -57,9 +58,7 @@ func (s *Server) dsoRenovateConfig(w http.ResponseWriter, r *http.Request, p *au
 		return
 	}
 	if q.Get("format") == "file" {
-		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte(v.Content))
+		shared.WriteJSONFile[remedy.RenovateFile](w, []byte(v.Content))
 		return
 	}
 	shared.WriteJSON(w, http.StatusOK, dependencyViewOut{Application: v.AppKey, Comparison: v.Comparison, Config: v.Config, Criticality: v.Criticality, Locks: v.Locks, Path: v.Path, Service: v.Service})

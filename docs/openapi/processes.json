@@ -2145,6 +2145,46 @@
         ],
         "type": "object"
       },
+      "processPublishOut": {
+        "properties": {
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/core_Problem"
+            },
+            "type": "array"
+          },
+          "process": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProcessInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "problems",
+          "process"
+        ],
+        "type": "object"
+      },
+      "proposedOut": {
+        "properties": {
+          "proposal_id": {
+            "type": "string"
+          },
+          "proposed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "proposed"
+        ],
+        "type": "object"
+      },
       "restoreVersionInput": {
         "properties": {
           "replace": {
@@ -2824,7 +2864,9 @@
         "requestBody": {
           "content": {
             "application/json": {
-              "schema": {}
+              "schema": {
+                "$ref": "#/components/schemas/Bundle"
+              }
             }
           },
           "required": true
@@ -3452,7 +3494,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/Bundle"
+                }
               }
             },
             "description": "OK"
@@ -4165,7 +4209,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/processPublishOut"
+                }
               }
             },
             "description": "OK"
@@ -4173,7 +4219,9 @@
           "202": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/proposedOut"
+                }
               }
             },
             "description": "Accepted"

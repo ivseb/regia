@@ -1,7 +1,6 @@
 package risk
 
 import (
-	"encoding/json"
 	"net/http"
 	"strconv"
 	"strings"
@@ -51,9 +50,7 @@ func (s *Server) notificationDraftExport(w http.ResponseWriter, r *http.Request,
 	if r.URL.Query().Get("format") == "json" {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.Header().Set("Content-Disposition", `attachment; filename="`+name+`.json"`)
-		enc := json.NewEncoder(w)
-		enc.SetIndent("", "  ")
-		_ = enc.Encode(draftExport{Format: "regia.notification-draft/v1", Incident: n.IncidentKey, IncidentTitle: n.Incident,
+		shared.WriteIndentedJSON(w, draftExport{Format: "regia.notification-draft/v1", Incident: n.IncidentKey, IncidentTitle: n.Incident,
 			Scheme: n.SchemeKey, SchemeName: n.SchemeName, Stage: n.StageKey, StageName: n.StageName,
 			Version: v.Version, Source: v.Source, CreatedBy: v.CreatedBy, CreatedAt: v.CreatedAt,
 			Submitted: false, Sources: risk.SourcesFor(n), Fields: v.Fields, Content: v.Content})

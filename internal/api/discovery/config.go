@@ -19,7 +19,7 @@ const maxCreators = 200
 // getSettings dà le impostazioni di Discovery dell'organizzazione: chi può crearne una e i repository in eccezione.
 // Serve essere amministratore dell'organizzazione.
 func (s *Server) getSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	s.settingsHTTP(w, r, p, true, func(e *discoveryEnv, tx pgx.Tx) (any, error) { return dsc.LoadSettings(e.ctx, tx) })
+	s.settingsHTTP(w, r, p, true, func(e *discoveryEnv, tx pgx.Tx) (dsc.Settings, error) { return dsc.LoadSettings(e.ctx, tx) })
 }
 
 // putSettings sostituisce le impostazioni di Discovery dell'organizzazione.
@@ -29,31 +29,31 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
-	s.settingsHTTP(w, r, p, false, func(e *discoveryEnv, tx pgx.Tx) (any, error) {
+	s.settingsHTTP(w, r, p, false, func(e *discoveryEnv, tx pgx.Tx) (dsc.Settings, error) {
 		if err := checkSettings(&in); err != nil {
-			return nil, err
+			return dsc.Settings{}, err
 		}
 		ok, err := dsc.SaveSettings(e.ctx, tx, in)
 		if err != nil {
-			return nil, err
+			return dsc.Settings{}, err
 		}
 		if !ok {
-			return nil, engine.InvalidCode("validation.discovery.creators", "creators", "una delle scelte non c'è più: toglila e riprova")
+			return dsc.Settings{}, engine.InvalidCode("validation.discovery.creators", "creators", "una delle scelte non c'è più: toglila e riprova")
 		}
 		out, err := dsc.LoadSettings(e.ctx, tx)
 		if err != nil {
-			return nil, err
+			return dsc.Settings{}, err
 		}
 		return out, e.auditDiscovery(tx, p.TenantID, "settings", settingsAudit(out))
 	})
 }
 
-func (s *Server) settingsHTTP(w http.ResponseWriter, r *http.Request, p *auth.Principal, read bool, fn func(*discoveryEnv, pgx.Tx) (any, error)) {
+func (s *Server) settingsHTTP(w http.ResponseWriter, r *http.Request, p *auth.Principal, read bool, fn func(*discoveryEnv, pgx.Tx) (dsc.Settings, error)) {
 	e, err := s.discoverySession(r, p)
 	if err == nil && !e.admin {
 		err = engine.ErrForbidden
 	}
-	var out any
+	var out dsc.Settings
 	if err == nil {
 		err = s.discoveryTx(e, read, func(tx pgx.Tx) (err error) {
 			out, err = fn(e, tx)

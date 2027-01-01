@@ -72,11 +72,11 @@ type readyAction struct {
 
 func (s *Server) readyActions() []readyAction {
 	return []readyAction{
-		{"question", "ready_action.question", (*actionEnv).domanda},
-		{"field", "ready_action.field", (*actionEnv).requiredField},
-		{"sla", "ready_action.sla", (*actionEnv).slaVulnerability},
-		{"regulation", "ready_action.regulation", (*actionEnv).applicationRegulation},
-		{"back", "ready_action.back", (*actionEnv).handoffBack},
+		newReadyAction("question", "ready_action.question", (*actionEnv).domanda),
+		newReadyAction("field", "ready_action.field", (*actionEnv).requiredField),
+		newReadyAction("sla", "ready_action.sla", (*actionEnv).slaVulnerability),
+		newReadyAction("regulation", "ready_action.regulation", (*actionEnv).applicationRegulation),
+		newReadyAction("back", "ready_action.back", (*actionEnv).handoffBack),
 	}
 }
 
@@ -168,13 +168,16 @@ func (s *Server) actionError(w http.ResponseWriter, r *http.Request, err error) 
 	(&reviewshttp.Server{State: s.State}).ReviewsError(w, r, err)
 }
 
-// actionInput legge il corpo dell'azione senza campi sconosciuti.
-func actionInput[T any](raw json.RawMessage) (T, error) {
-	var v T
-	if err := strictjson.Unmarshal(raw, &v); err != nil {
-		return v, engine.InvalidValue("input", "dati non validi: %v", err)
-	}
-	return v, nil
+// Il registro lega il tipo del corpo all’azione che lo esegue. La stessa
+// decodifica rigorosa vale per l’anteprima e per la conferma.
+func newReadyAction[T any](name, audit string, run func(*actionEnv, T) (*actionResult, error)) readyAction {
+	return readyAction{name: name, audit: audit, run: func(e *actionEnv, raw json.RawMessage) (*actionResult, error) {
+		var in T
+		if err := strictjson.Unmarshal(raw, &in); err != nil {
+			return nil, engine.InvalidValue("input", "dati non validi: %v", err)
+		}
+		return run(e, in)
+	}}
 }
 
 // azioneDone completa un risultato con l'esito dei quattro occhi: se la modifica è diventata una
@@ -295,11 +298,7 @@ type questionIn struct {
 // domanda: bozza del modello e pubblicazione con le stesse funzioni dell'editor dei questionari.
 // Il permesso è quello del modello (CanConfigure review_template): chi guida il team valutatore
 // dei tipi che lo usano.
-func (e *actionEnv) domanda(raw json.RawMessage) (*actionResult, error) {
-	in, err := actionInput[questionIn](raw)
-	if err != nil {
-		return nil, err
-	}
+func (e *actionEnv) domanda(in questionIn) (*actionResult, error) {
 	key := strings.TrimSpace(in.Template)
 	if key == "" {
 		return nil, engine.Required("template", "scegli il questionario")

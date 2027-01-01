@@ -143,6 +143,44 @@
         ],
         "type": "object"
       },
+      "AccountIn": {
+        "properties": {
+          "account": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "last_login_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "privileged": {
+            "type": "boolean"
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "account",
+          "email",
+          "last_login_at",
+          "name",
+          "privileged",
+          "roles"
+        ],
+        "type": "object"
+      },
       "AccountsView": {
         "properties": {
           "accounts": {
@@ -797,6 +835,24 @@
           "unchanged",
           "unmatched",
           "verified"
+        ],
+        "type": "object"
+      },
+      "ImportInput": {
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/AccountIn"
+            },
+            "type": "array"
+          },
+          "mode": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "accounts",
+          "mode"
         ],
         "type": "object"
       },
@@ -2582,6 +2638,43 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportInput"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  },
+                  "mode": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            },
+            "text/csv": {
+              "schema": {
+                "type": "string"
+              }
+            },
+            "text/plain": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {

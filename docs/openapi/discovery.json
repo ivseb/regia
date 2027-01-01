@@ -79,6 +79,34 @@
         ],
         "type": "object"
       },
+      "Chat": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "company": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "own_notes": {
+            "type": "boolean"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "company",
+          "id",
+          "own_notes",
+          "title"
+        ],
+        "type": "object"
+      },
       "ChatAnswer": {
         "properties": {
           "about": {
@@ -220,6 +248,24 @@
         "required": [
           "id",
           "text"
+        ],
+        "type": "object"
+      },
+      "Conflict": {
+        "properties": {
+          "question": {
+            "type": "string"
+          },
+          "sides": {
+            "items": {
+              "$ref": "#/components/schemas/Side"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "question",
+          "sides"
         ],
         "type": "object"
       },
@@ -873,6 +919,36 @@
         ],
         "type": "object"
       },
+      "Match": {
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "capability": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "recorded": {
+            "type": "boolean"
+          },
+          "via": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "app",
+          "capability",
+          "code",
+          "key",
+          "recorded"
+        ],
+        "type": "object"
+      },
       "Material": {
         "properties": {
           "area": {
@@ -900,7 +976,7 @@
           },
           "questions": {
             "items": {
-              "$ref": "#/components/schemas/Question"
+              "$ref": "#/components/schemas/modules_discovery_Question"
             },
             "type": "array"
           },
@@ -1437,21 +1513,6 @@
         ],
         "type": "object"
       },
-      "Question": {
-        "properties": {
-          "done": {
-            "type": "boolean"
-          },
-          "text": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "done",
-          "text"
-        ],
-        "type": "object"
-      },
       "Reach": {
         "properties": {
           "apps": {
@@ -1724,6 +1785,51 @@
         ],
         "type": "object"
       },
+      "SearchHit": {
+        "properties": {
+          "excerpt": {
+            "items": {
+              "$ref": "#/components/schemas/Segment"
+            },
+            "type": "array"
+          },
+          "key": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "excerpt",
+          "key",
+          "state",
+          "title",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "Segment": {
+        "properties": {
+          "hit": {
+            "type": "boolean"
+          },
+          "t": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "t"
+        ],
+        "type": "object"
+      },
       "Settings": {
         "properties": {
           "creator_mode": {
@@ -1746,6 +1852,28 @@
           "creator_mode",
           "creators",
           "repositories"
+        ],
+        "type": "object"
+      },
+      "Side": {
+        "properties": {
+          "cites": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "text": {
+            "type": "string"
+          },
+          "who": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cites",
+          "text",
+          "who"
         ],
         "type": "object"
       },
@@ -1808,6 +1936,75 @@
         "required": [
           "id",
           "passage"
+        ],
+        "type": "object"
+      },
+      "Suggestion": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "lead_id": {
+            "type": "string"
+          },
+          "lead_kind": {
+            "type": "string"
+          },
+          "moment": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "new_topic": {
+            "type": "string"
+          },
+          "quote": {
+            "type": "string"
+          },
+          "rev": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "topic_id": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "why": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "lead_id",
+          "lead_kind",
+          "moment",
+          "name",
+          "new_topic",
+          "quote",
+          "rev",
+          "source_id",
+          "state",
+          "text",
+          "topic_id",
+          "version",
+          "why"
         ],
         "type": "object"
       },
@@ -1944,6 +2141,61 @@
         ],
         "type": "object"
       },
+      "actionResponse": {
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "type": "object"
+      },
+      "ai_discovery_Question": {
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "why"
+        ],
+        "type": "object"
+      },
+      "applicationMatches": {
+        "properties": {
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/Match"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "matches"
+        ],
+        "type": "object"
+      },
+      "askResponse": {
+        "properties": {
+          "chat": {
+            "$ref": "#/components/schemas/Chat"
+          },
+          "exchange": {
+            "$ref": "#/components/schemas/Exchange"
+          }
+        },
+        "required": [
+          "chat",
+          "exchange"
+        ],
+        "type": "object"
+      },
       "assistRequest": {
         "properties": {
           "action": {
@@ -2018,6 +2270,38 @@
         "required": [
           "limit",
           "reading"
+        ],
+        "type": "object"
+      },
+      "chatResponse": {
+        "properties": {
+          "chat": {
+            "$ref": "#/components/schemas/Chat"
+          },
+          "exchanges": {
+            "items": {
+              "$ref": "#/components/schemas/Exchange"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "chat",
+          "exchanges"
+        ],
+        "type": "object"
+      },
+      "chatsResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Chat"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -2335,6 +2619,35 @@
         ],
         "type": "object"
       },
+      "editResult": {
+        "properties": {
+          "duplicate": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "project": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requests": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
       "historyResponse": {
         "properties": {
           "records": {
@@ -2410,6 +2723,35 @@
         ],
         "type": "object"
       },
+      "knowledgeHits": {
+        "properties": {
+          "hits": {
+            "items": {
+              "$ref": "#/components/schemas/SearchHit"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "hits"
+        ],
+        "type": "object"
+      },
+      "modules_discovery_Question": {
+        "properties": {
+          "done": {
+            "type": "boolean"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "done",
+          "text"
+        ],
+        "type": "object"
+      },
       "notebookRequest": {
         "properties": {
           "decision": {
@@ -2478,6 +2820,20 @@
         ],
         "type": "object"
       },
+      "prepareResponse": {
+        "properties": {
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/ai_discovery_Question"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "questions"
+        ],
+        "type": "object"
+      },
       "reachLinkRequest": {
         "properties": {
           "app": {
@@ -2531,6 +2887,42 @@
         ],
         "type": "object"
       },
+      "startResponse": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "stopResponse": {
+        "properties": {
+          "stopped": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "stopped"
+        ],
+        "type": "object"
+      },
+      "suggestionsResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Suggestion"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "talkChoice": {
         "properties": {
           "changes": {
@@ -2551,6 +2943,100 @@
           "changes",
           "chat",
           "seq"
+        ],
+        "type": "object"
+      },
+      "tidyResponse": {
+        "properties": {
+          "conflicts": {
+            "items": {
+              "$ref": "#/components/schemas/Conflict"
+            },
+            "type": "array"
+          },
+          "known": {
+            "type": "string"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "rev": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "conflicts",
+          "known",
+          "missing",
+          "rev"
+        ],
+        "type": "object"
+      },
+      "transferPlan": {
+        "properties": {
+          "check": {
+            "type": "string"
+          },
+          "content": {
+            "$ref": "#/components/schemas/Proposal"
+          },
+          "existing": {
+            "items": {
+              "$ref": "#/components/schemas/transferWP"
+            },
+            "type": "array"
+          },
+          "project": {
+            "type": "string"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "check",
+          "content",
+          "existing",
+          "project",
+          "revision"
+        ],
+        "type": "object"
+      },
+      "transferWP": {
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "app",
+          "key",
+          "title"
+        ],
+        "type": "object"
+      },
+      "uploadResponse": {
+        "properties": {
+          "duplicate": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
         ],
         "type": "object"
       },
@@ -2818,10 +3304,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "type": "object"
+                  "$ref": "#/components/schemas/startResponse"
                 }
               }
             },
@@ -2892,7 +3375,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
               }
             },
             "description": "OK"
@@ -2950,7 +3435,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
               }
             },
             "description": "OK"
@@ -3110,7 +3597,28 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/actionResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Reach"
+                    },
+                    {
+                      "$ref": "#/components/schemas/knowledgeHits"
+                    },
+                    {
+                      "$ref": "#/components/schemas/applicationMatches"
+                    },
+                    {
+                      "$ref": "#/components/schemas/transferPlan"
+                    },
+                    {
+                      "$ref": "#/components/schemas/editResult"
+                    }
+                  ]
+                }
               }
             },
             "description": "OK"
@@ -3210,7 +3718,22 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/askResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/stopResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/tidyResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/prepareResponse"
+                    }
+                  ]
+                }
               }
             },
             "description": "OK"
@@ -3299,7 +3822,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/chatsResponse"
+                }
               }
             },
             "description": "OK"
@@ -3446,7 +3971,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/chatResponse"
+                }
               }
             },
             "description": "OK"
@@ -3583,11 +4110,47 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "consent": {
+                    "type": "string"
+                  },
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "meeting": {
+                    "type": "string"
+                  },
+                  "private": {
+                    "type": "string"
+                  },
+                  "tenant": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "201": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/uploadResponse"
+                }
               }
             },
             "description": "Created"
@@ -3964,7 +4527,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/suggestionsResponse"
+                }
               }
             },
             "description": "OK"

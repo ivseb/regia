@@ -5,6 +5,7 @@ import (
 
 	"regia/internal/ai"
 	"regia/internal/api/shared"
+	"regia/internal/modules/grc"
 	"regia/internal/platform/auth"
 )
 
@@ -32,7 +33,7 @@ func (s *Server) aiGRCMap(w http.ResponseWriter, r *http.Request, p *auth.Princi
 
 // aiGRCDecide applica o scarta una proposta di collegamento tra evidenza e controllo. Collega solo con i permessi di chi decide (`grc.admin` o responsabile del controllo).
 func (s *Server) aiGRCDecide(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	aiHandler(s, func(r *http.Request, p *auth.Principal, in ai.GRCDecision) (any, error) {
+	aiHandler(s, func(r *http.Request, p *auth.Principal, in ai.GRCDecision) (*grc.LinkResult, error) {
 		return s.Assistant.GRCDecide(r.Context(), p.TenantID, shared.ActorOf(r, p), in)
 	})(w, r, p)
 }

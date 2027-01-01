@@ -1208,6 +1208,32 @@
         ],
         "type": "object"
       },
+      "backIn": {
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "process": {
+            "type": "string"
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "process",
+          "roles",
+          "to"
+        ],
+        "type": "object"
+      },
       "budgetAskOut": {
         "properties": {
           "already": {
@@ -1221,6 +1247,25 @@
         "required": [
           "already",
           "sent"
+        ],
+        "type": "object"
+      },
+      "campoIn": {
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "phase": {
+            "type": "string"
+          },
+          "process": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "phase",
+          "process"
         ],
         "type": "object"
       },
@@ -1358,6 +1403,21 @@
         ],
         "type": "object"
       },
+      "normaIn": {
+        "properties": {
+          "application": {
+            "type": "string"
+          },
+          "requirement": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "application",
+          "requirement"
+        ],
+        "type": "object"
+      },
       "notify_Item": {
         "properties": {
           "actor_name": {
@@ -1413,6 +1473,51 @@
           "payload",
           "read_at",
           "title",
+          "type"
+        ],
+        "type": "object"
+      },
+      "questionIn": {
+        "properties": {
+          "help": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "question": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "section": {
+            "type": "string"
+          },
+          "template": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "mode",
+          "options",
+          "question",
+          "required",
+          "section",
+          "template",
           "type"
         ],
         "type": "object"
@@ -1567,6 +1672,26 @@
           "team",
           "urgent",
           "version"
+        ],
+        "type": "object"
+      },
+      "slaIn": {
+        "properties": {
+          "criticality": {
+            "type": "string"
+          },
+          "days": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "severity": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "criticality",
+          "days",
+          "severity"
         ],
         "type": "object"
       },
@@ -3284,7 +3409,25 @@
         "requestBody": {
           "content": {
             "application/json": {
-              "schema": {}
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/questionIn"
+                  },
+                  {
+                    "$ref": "#/components/schemas/campoIn"
+                  },
+                  {
+                    "$ref": "#/components/schemas/slaIn"
+                  },
+                  {
+                    "$ref": "#/components/schemas/normaIn"
+                  },
+                  {
+                    "$ref": "#/components/schemas/backIn"
+                  }
+                ]
+              }
             }
           },
           "required": true
@@ -3383,7 +3526,25 @@
         "requestBody": {
           "content": {
             "application/json": {
-              "schema": {}
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/questionIn"
+                  },
+                  {
+                    "$ref": "#/components/schemas/campoIn"
+                  },
+                  {
+                    "$ref": "#/components/schemas/slaIn"
+                  },
+                  {
+                    "$ref": "#/components/schemas/normaIn"
+                  },
+                  {
+                    "$ref": "#/components/schemas/backIn"
+                  }
+                ]
+              }
             }
           },
           "required": true

@@ -103,8 +103,8 @@ func (s *Server) scimError(w http.ResponseWriter, r *http.Request, err error) {
 
 // scimBody legge il corpo in ingresso come mappa: PUT e PATCH dei provider (Entra ID, Okta) hanno attributi
 // di forma variabile (value scalare, oggetto o lista, estensioni, nomi con maiuscole diverse), che le
-// funzioni apply* leggono con confronti senza distinzione di maiuscole. Le mappe qui sotto restano per lo stesso motivo.
-func scimBody(w http.ResponseWriter, r *http.Request) (map[string]any, bool) {
+// funzioni apply* leggono con confronti senza distinzione di maiuscole. T descrive gli attributi standard per OpenAPI.
+func scimBody[T any](w http.ResponseWriter, r *http.Request) (map[string]any, bool) {
 	b, err := io.ReadAll(io.LimitReader(r.Body, scimMaxBody+1))
 	if err != nil || len(b) > scimMaxBody {
 		scimFail(w, http.StatusRequestEntityTooLarge, "", "corpo troppo grande")
@@ -397,7 +397,7 @@ func (s *Server) scimGetUser(w http.ResponseWriter, r *http.Request, a admin.SCI
 
 // scimCreateUser crea un utente SCIM: riusa l'account se esiste e crea un membro senza ruoli.
 func (s *Server) scimCreateUser(w http.ResponseWriter, r *http.Request, a admin.SCIMActor) {
-	m, ok := scimBody(w, r)
+	m, ok := scimBody[scimUserInput](w, r)
 	if !ok {
 		return
 	}
@@ -417,7 +417,7 @@ func (s *Server) scimCreateUser(w http.ResponseWriter, r *http.Request, a admin.
 
 // scimPutUser sostituisce gli attributi di un utente SCIM. L'email dell'account non cambia: è globale e vale anche altrove.
 func (s *Server) scimPutUser(w http.ResponseWriter, r *http.Request, a admin.SCIMActor) {
-	m, ok := scimBody(w, r)
+	m, ok := scimBody[scimUserInput](w, r)
 	if !ok {
 		return
 	}
@@ -440,9 +440,9 @@ func (s *Server) scimPutUser(w http.ResponseWriter, r *http.Request, a admin.SCI
 }
 
 type scimOp struct {
-	Op    string
-	Path  string
-	Value any
+	Op    string `json:"op"`
+	Path  string `json:"path,omitempty"`
+	Value any    `json:"value,omitempty"`
 }
 
 func scimOps(m map[string]any) ([]scimOp, error) {
@@ -467,7 +467,7 @@ func scimOps(m map[string]any) ([]scimOp, error) {
 
 // scimPatchUser modifica un utente SCIM con le operazioni `add`, `replace` e `remove` di una PatchOp. L'email dell'account non cambia.
 func (s *Server) scimPatchUser(w http.ResponseWriter, r *http.Request, a admin.SCIMActor) {
-	m, ok := scimBody(w, r)
+	m, ok := scimBody[scimPatchInput](w, r)
 	if !ok {
 		return
 	}

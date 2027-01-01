@@ -20,7 +20,7 @@ func (s *Server) acceptancePlanRoutes(m *http.ServeMux) {
 
 // acceptancePlan restituisce il piano di accettazione di un ciclo di test.
 func (s *Server) acceptancePlan(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (json.RawMessage, error) {
+	shared.TenantRawJSON[testmgmt.AcceptancePlanView](s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (json.RawMessage, error) {
 		return s.TestManagement.AcceptancePlan(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }

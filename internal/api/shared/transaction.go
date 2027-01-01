@@ -1,6 +1,7 @@
 package shared
 
 import (
+	"encoding/json"
 	"net/http"
 
 	pgx "github.com/jackc/pgx/v5"
@@ -26,4 +27,10 @@ func TenantJSON[T any](s *State, w http.ResponseWriter, r *http.Request, p *auth
 		return
 	}
 	WriteJSON(w, status, out)
+}
+
+// TenantRawJSON conserva il JSON prodotto dalla query senza deserializzarlo.
+// T descrive il contenuto per OpenAPI e per le prove del contratto.
+func TenantRawJSON[T any](s *State, w http.ResponseWriter, r *http.Request, p *auth.Principal, readOnly bool, status int, fn func(tx pgx.Tx) (json.RawMessage, error)) {
+	TenantJSON(s, w, r, p, readOnly, status, fn)
 }

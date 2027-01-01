@@ -16,6 +16,7 @@ import (
 // report sono i numeri e gli elenchi che il programma stampa a fine corsa.
 type report struct {
 	routes, operations   int
+	catchAll             []string
 	withBody, typedBody  int
 	typedSuccess         int
 	todo                 []todoItem
@@ -49,6 +50,10 @@ func buildDocument(s *source, area string) (map[string]any, *report, error) {
 	problem := g.schema(problemType)
 	paths := map[string]any{}
 	for _, r := range routes {
+		if r.catchAll {
+			rep.catchAll = append(rep.catchAll, r.pattern)
+			continue
+		}
 		if r.problem != "" {
 			rep.todo = append(rep.todo, todoItem{at: r.at, fn: r.pattern, reason: r.problem})
 			continue
@@ -63,6 +68,10 @@ func buildDocument(s *source, area string) (map[string]any, *report, error) {
 		if item == nil {
 			item = map[string]any{}
 			paths[path] = item
+		}
+		if _, exists := item[strings.ToLower(r.method)]; exists {
+			rep.todo = append(rep.todo, todoItem{at: r.at, fn: r.method + " " + path, reason: "operazione duplicata"})
+			continue
 		}
 		item[strings.ToLower(r.method)] = doc
 		rep.operations++
@@ -142,21 +151,19 @@ func describe(s *source, g *schemaGen, r route, op *operation, area string, ids 
 	if len(params) > 0 {
 		out["parameters"] = params
 	}
-	if len(op.bodies) > 0 {
+	if content := requestContent(g, op); len(content) > 0 {
 		rep.withBody++
 		if !isLooseAny(op.bodies) {
 			rep.typedBody++
 		}
-		out["requestBody"] = map[string]any{"required": true, "content": map[string]any{"application/json": map[string]any{"schema": union(g, op.bodies)}}}
-	}
-	if op.upload != nil {
-		out["requestBody"] = map[string]any{"required": true, "content": mediaContent(op.upload)}
+		out["requestBody"] = map[string]any{"required": !op.optionalBody, "content": content}
 	}
 	for _, m := range documentedError.FindAllStringSubmatch(r.decl.Doc.Text(), -1) {
 		code, _ := strconv.Atoi(m[1])
 		op.errStatus[code] = true
 	}
 	out["responses"] = responses(g, r, op, problem, rep)
+	validateContent(r, out, rep)
 	return out, true
 }
 
@@ -184,7 +191,8 @@ func union(g *schemaGen, list []types.Type) map[string]any {
 	for _, t := range list {
 		alts = append(alts, g.schema(t))
 	}
-	return map[string]any{"oneOf": alts}
+	// Le viste estese possono soddisfare anche lo schema di base.
+	return map[string]any{"anyOf": alts}
 }
 
 func parameters(pattern string, op *operation) []any {
@@ -218,15 +226,20 @@ func responses(g *schemaGen, r route, op *operation, problem map[string]any, rep
 				withType = append(withType, t)
 			}
 		}
+		content := map[string]any{}
+		if code != noContent && (code == http.StatusOK || len(withType) == 0) {
+			content = mediaContent(op.media)
+		}
 		if len(withType) > 0 {
 			mime := "application/json"
 			if op.scim {
 				mime = "application/scim+json"
 			}
-			entry["content"] = map[string]any{mime: map[string]any{"schema": union(g, withType)}}
+			content[mime] = map[string]any{"schema": union(g, withType)}
 			typed = typed || !isLooseAny(withType)
-		} else if code != noContent && len(op.media) > 0 {
-			entry["content"] = mediaContent(op.media)
+		}
+		if len(content) > 0 {
+			entry["content"] = content
 		}
 		out[fmt.Sprint(code)] = entry
 	}
@@ -243,14 +256,22 @@ func responses(g *schemaGen, r route, op *operation, problem map[string]any, rep
 	}
 	errors := errorCodes(r.pattern, op)
 	for _, code := range errors {
-		out[fmt.Sprint(code)] = problemResponse(http.StatusText(code), problem)
+		out[fmt.Sprint(code)] = problemResponse(http.StatusText(code), problem, g, op)
 	}
-	out["default"] = problemResponse("Errore", problem)
+	out["default"] = problemResponse("Errore", problem, g, op)
 	return out
 }
 
-func problemResponse(desc string, problem map[string]any) map[string]any {
-	return map[string]any{"description": desc, "content": map[string]any{"application/problem+json": map[string]any{"schema": problem}}}
+func problemResponse(desc string, problem map[string]any, g *schemaGen, op *operation) map[string]any {
+	content := map[string]any{"application/problem+json": map[string]any{"schema": problem}}
+	if op.protocolError != nil {
+		mime := "application/json"
+		if op.scim {
+			mime = "application/scim+json"
+		}
+		content[mime] = map[string]any{"schema": g.schema(op.protocolError)}
+	}
+	return map[string]any{"description": desc, "content": content}
 }
 
 // Le sonde di stato sono pubbliche. Per le risorse protette riportiamo anche gli

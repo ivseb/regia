@@ -25,7 +25,7 @@ func (s *Server) programRoutes(m *http.ServeMux) {
 
 // programOverview restituisce il quadro dei programmi visibili a chi chiama, con i loro avanzamenti.
 func (s *Server) programOverview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (json.RawMessage, error) {
+	shared.TenantRawJSON[programs.OverviewView](s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (json.RawMessage, error) {
 		return programs.Overview(r.Context(), tx, shared.ActorOf(r, p))
 	})
 }
@@ -34,14 +34,14 @@ func (s *Server) programOverview(w http.ResponseWriter, r *http.Request, p *auth
 // Richiede il permesso element.read.
 func (s *Server) programItems(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (json.RawMessage, error) {
+	shared.TenantRawJSON[[]programs.ItemView](s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (json.RawMessage, error) {
 		return programs.Items(r.Context(), tx, shared.ActorOf(r, p), q.Get("program"), q.Get("mine") == "true")
 	})
 }
 
 // programConfiguration restituisce la configurazione dei programmi (programmi, incarichi e applicazioni); riservata a chi amministra l'organizzazione.
 func (s *Server) programConfiguration(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (json.RawMessage, error) {
+	shared.TenantRawJSON[programs.ConfigurationView](s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (json.RawMessage, error) {
 		return programs.Configuration(r.Context(), tx, shared.ActorOf(r, p))
 	})
 }
@@ -52,7 +52,7 @@ func (s *Server) saveProgramConfiguration(w http.ResponseWriter, r *http.Request
 	if !shared.DecodeJSON(w, r, &a) {
 		return
 	}
-	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (json.RawMessage, error) {
+	shared.TenantRawJSON[programs.SaveView](s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (json.RawMessage, error) {
 		return programs.Save(r.Context(), tx, shared.ActorOf(r, p), a, r.URL.Query().Get("preview") == "true")
 	})
 }

@@ -54,6 +54,29 @@
           "type"
         ],
         "type": "object"
+      },
+      "healthResponse": {
+        "properties": {
+          "commit": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "commit",
+          "source",
+          "status",
+          "version"
+        ],
+        "type": "object"
       }
     }
   },
@@ -123,8 +146,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "type": "object"
+                  "$ref": "#/components/schemas/healthResponse"
                 }
               }
             },

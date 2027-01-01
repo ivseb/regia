@@ -70,18 +70,18 @@ func (s *Server) uploadSource(w http.ResponseWriter, r *http.Request, p *auth.Pr
 		s.EngineError(w, r, err)
 		return
 	}
-	var out any
+	var out uploadResponse
 	err = s.discoveryTx(e, false, func(tx pgx.Tx) error {
 		h, err := e.writable(tx, id, true)
 		if err != nil {
 			return err
 		}
-		out, err = s.discoveryEdit(tx, e, h, in)
+		source, err := s.updateDiscovery(tx, e, h, in)
 		if err != nil {
 			return err
 		}
-		source, isNew := out.(editResult)
-		if !isNew {
+		out = uploadResponse{ID: source.ID, Duplicate: source.Duplicate}
+		if source.Duplicate {
 			return nil
 		}
 		meeting := form.fields["meeting"]

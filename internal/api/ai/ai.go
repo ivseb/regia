@@ -181,7 +181,7 @@ type aiItems[T any] struct {
 	Items []T `json:"items"`
 }
 
-func (s *Server) aiSettingsView(r *http.Request, tx pgx.Tx) (any, error) {
+func (s *Server) aiSettingsView(r *http.Request, tx pgx.Tx) (*aiSettingsBody, error) {
 	st, err := ai.LoadSettings(r.Context(), tx)
 	if err != nil {
 		return nil, err
@@ -203,7 +203,7 @@ func (s *Server) aiSettingsView(r *http.Request, tx pgx.Tx) (any, error) {
 		kinds = append(kinds, aiKindView{Key: k.Key, NeedsKey: k.NeedsKey, NeedsURL: k.NeedsURL, OptionalURL: k.OptionalURL,
 			DefaultURL: k.DefaultURL, Cloud: k.Cloud, External: k.External, Tools: k.Tools, Proposed: prop})
 	}
-	return aiSettingsBody{Settings: st, Providers: provs, Kinds: kinds, Features: ai.Features, Budget: bud, Dev: s.Dev}, nil
+	return &aiSettingsBody{Settings: st, Providers: provs, Kinds: kinds, Features: ai.Features, Budget: bud, Dev: s.Dev}, nil
 }
 
 // aiSettings restituisce le impostazioni dell'assistente AI: funzioni, fornitori, tipi di fornitore disponibili e budget. Solo per l'amministratore dell'organizzazione.

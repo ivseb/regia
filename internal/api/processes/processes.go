@@ -203,9 +203,7 @@ func (s *Server) exportProcess(w http.ResponseWriter, r *http.Request, p *auth.P
 	}
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s-v%d.json"`, out.Key, out.Version))
 	w.Header().Set("Content-Type", "application/json")
-	enc := json.NewEncoder(w)
-	enc.SetIndent("", "  ")
-	_ = enc.Encode(out)
+	shared.WriteIndentedJSON(w, out)
 }
 
 // importProcess importa un pacchetto JSON di un processo e restituisce il processo con gli eventuali problemi.

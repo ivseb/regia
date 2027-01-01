@@ -1,7 +1,6 @@
 package todo
 
 import (
-	"encoding/json"
 	"errors"
 	"slices"
 	"strconv"
@@ -23,11 +22,7 @@ type campoIn struct {
 
 // requiredField aggiunge, ai passaggi che entrano nella fase, il controllo (gate) «il campo è
 // compilato»: lo stesso che si scrive a mano nell'editor dei processi. Poi bozza e pubblicazione.
-func (e *actionEnv) requiredField(raw json.RawMessage) (*actionResult, error) {
-	in, err := actionInput[campoIn](raw)
-	if err != nil {
-		return nil, err
-	}
+func (e *actionEnv) requiredField(in campoIn) (*actionResult, error) {
 	if strings.TrimSpace(in.Process) == "" {
 		return nil, engine.Required("process", "scegli il processo")
 	}
@@ -97,11 +92,7 @@ type backIn struct {
 // handoffBack aggiunge un passaggio da X a Y nella bozza e pubblica spostando le richieste
 // ferme in X alla versione nuova (le fasi di cui cambiano i passaggi in uscita passano da sole, come
 // nell'editor: DefaultTransitionRule e ChangedExits).
-func (e *actionEnv) handoffBack(raw json.RawMessage) (*actionResult, error) {
-	in, err := actionInput[backIn](raw)
-	if err != nil {
-		return nil, err
-	}
+func (e *actionEnv) handoffBack(in backIn) (*actionResult, error) {
 	if strings.TrimSpace(in.Process) == "" {
 		return nil, engine.Required("process", "scegli il processo")
 	}
@@ -170,11 +161,7 @@ type slaIn struct {
 // politica delle vulnerabilità (SaveVulnPolicy: stesso controllo, stesso ricalcolo delle scadenze).
 // L'anteprima dice quante vulnerabilità aperte cambiano scadenza (PreviewVulnPolicy). Il permesso
 // è quello di DevSecOps (devsecops.admin, anche come incarico dell'area).
-func (e *actionEnv) slaVulnerability(raw json.RawMessage) (*actionResult, error) {
-	in, err := actionInput[slaIn](raw)
-	if err != nil {
-		return nil, err
-	}
+func (e *actionEnv) slaVulnerability(in slaIn) (*actionResult, error) {
 	if !slices.Contains(devsecops.VulnSeverities, in.Severity) {
 		return nil, engine.InvalidValue("severity", "scegli la gravità")
 	}
@@ -278,11 +265,7 @@ type normaIn struct {
 // applicationRegulation aggiunge una decisione «applicabile» per l'applicazione, tenendo quelle già prese a
 // mano sul requisito (SetRequirementApplicability le sostituisce tutte). Voce sensibile
 // `requirement_applicability`: chi non amministra crea una proposta.
-func (e *actionEnv) applicationRegulation(raw json.RawMessage) (*actionResult, error) {
-	in, err := actionInput[normaIn](raw)
-	if err != nil {
-		return nil, err
-	}
+func (e *actionEnv) applicationRegulation(in normaIn) (*actionResult, error) {
 	reqID := strings.TrimSpace(in.Requirement)
 	if reqID == "" {
 		return nil, engine.Required("requirement", "scegli la norma")

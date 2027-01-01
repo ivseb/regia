@@ -1,6 +1,31 @@
 {
   "components": {
     "schemas": {
+      "MemberChoice": {
+        "properties": {
+          "display_name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "member_type": {
+            "type": "string"
+          },
+          "service": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "display_name",
+          "id",
+          "member_type"
+        ],
+        "type": "object"
+      },
       "OrgUnit": {
         "properties": {
           "code": {
@@ -87,6 +112,34 @@
           "type"
         ],
         "type": "object"
+      },
+      "choiceList_MemberChoice": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MemberChoice"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "choiceList_OrgUnit": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OrgUnit"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
       }
     }
   },
@@ -132,8 +185,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "type": "object"
+                  "$ref": "#/components/schemas/choiceList_MemberChoice"
                 }
               }
             },
@@ -220,8 +272,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "type": "object"
+                  "$ref": "#/components/schemas/choiceList_OrgUnit"
                 }
               }
             },

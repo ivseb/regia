@@ -1112,6 +1112,21 @@
         ],
         "type": "object"
       },
+      "setupParams": {
+        "properties": {
+          "board_key": {
+            "type": "string"
+          },
+          "team_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "board_key",
+          "team_name"
+        ],
+        "type": "object"
+      },
       "setupPreview": {
         "properties": {
           "applied": {
@@ -2686,6 +2701,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/setupParams"
+              }
+            }
+          },
+          "required": false
+        },
         "responses": {
           "201": {
             "content": {

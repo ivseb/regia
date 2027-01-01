@@ -1,10 +1,12 @@
 package ai
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -109,4 +111,36 @@ func TestOCRTransport(t *testing.T) {
 	run("DELETE", "tenant", id, "", 204)
 	s.Modules.Put("tenant", map[string]bool{"demand": true, "projects": true})
 	run("POST", "tenant", "", "%PDF-1.6", 403)
+}
+
+// I campi del lettore dipendono dallo stato e dal tipo di pagina. Nessun campo interno del lavoro viene inoltrato.
+func TestOCRResponseJSON(t *testing.T) {
+	for _, raw := range []string{
+		`{"id":"0123456789abcdef0123456789abcdef"}`,
+		`{"state":"reading","total":0,"done":0}`,
+		`{"state":"ready","total":2,"done":2,"pages":[{"text":"a","ocr":false,"tables":0,"check":false},{"text":"b","ocr":true,"tables":1,"check":true,"score":0}]}`,
+		`{"state":"failed","total":1,"done":0,"reason":"invalid"}`,
+	} {
+		var want, got map[string]any
+		if err := json.Unmarshal([]byte(raw), &want); err != nil {
+			t.Fatal(err)
+		}
+		var response any = &ocrStatus{}
+		if _, ok := want["id"]; ok {
+			response = &ocrAccepted{}
+		}
+		if err := json.Unmarshal([]byte(raw), response); err != nil {
+			t.Fatal(err)
+		}
+		b, err := json.Marshal(response)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(b, &got); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("OCR response: got %s, want %s", b, raw)
+		}
+	}
 }

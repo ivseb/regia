@@ -22,7 +22,8 @@ import (
 const oscalNS = "urn:regia:grc"
 const oscalVersion = "1.1.2"
 
-type oscalDoc struct {
+// OSCALDocument è il documento di scambio usato sia in lettura sia in esportazione.
+type OSCALDocument struct {
 	Catalog oscalCatalog `json:"catalog"`
 }
 
@@ -180,13 +181,13 @@ func ToOSCAL(c *CatalogFile, now time.Time) ([]byte, error) {
 			cat.Controls = append(cat.Controls, control(it))
 		}
 	}
-	return json.MarshalIndent(oscalDoc{Catalog: cat}, "", "  ")
+	return json.MarshalIndent(OSCALDocument{Catalog: cat}, "", "  ")
 }
 
 // FromOSCAL legge un catalogo OSCAL (JSON). meta completa ciò che il file non dice: chiave
 // della normativa (obbligatoria se manca la proprietà framework-key), nome, tipo, versione.
 func FromOSCAL(raw []byte, meta FrameworkMeta, version string) (*CatalogFile, error) {
-	var doc oscalDoc
+	var doc OSCALDocument
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	if err := dec.Decode(&doc); err != nil {
 		return nil, engine.InvalidValue("content", "OSCAL non valido: %v", err)

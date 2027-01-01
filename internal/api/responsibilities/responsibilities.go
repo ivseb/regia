@@ -2,6 +2,7 @@ package responsibilities
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"strings"
 
@@ -32,7 +33,7 @@ func (s *Server) responsibilities(w http.ResponseWriter, r *http.Request, p *aut
 	if write && !shared.DecodeJSON(w, r, &in) {
 		return
 	}
-	shared.TenantJSON(s.State, w, r, p, !write, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	shared.TenantRawJSON[responsibilities.OrganizationView](s.State, w, r, p, !write, http.StatusOK, func(tx pgx.Tx) (json.RawMessage, error) {
 		if !engine.ActsAsAdmin(a) {
 			return nil, engine.ErrForbidden
 		}

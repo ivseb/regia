@@ -22,15 +22,21 @@ type todoItem struct{ at, fn, reason string }
 
 // operation raccoglie ciò che l'analisi ricava da un gestore.
 type operation struct {
-	bodies    []types.Type
-	responses map[int][]types.Type // un tipo nil vale «nessun contenuto»
-	query     map[string]string    // nome → tipo dello schema
-	errStatus map[int]bool
-	todo      []todoItem
-	media     map[string]bool
-	upload    map[string]bool
-	redirects map[int]bool
-	scim      bool
+	bodies        []types.Type
+	responses     map[int][]types.Type // un tipo nil vale «nessun contenuto»
+	query         map[string]string    // nome → tipo dello schema
+	errStatus     map[int]bool
+	todo          []todoItem
+	media         map[string]bool
+	upload        map[string]bool
+	redirects     map[int]bool
+	scim          bool
+	protocolError types.Type
+	form          map[string]any
+	formType      string
+	optionalBody  bool
+	eventBody     bool
+	scimInput     bool
 }
 
 // walker segue un gestore e le funzioni del pacchetto che esso chiama.
@@ -38,6 +44,8 @@ type walker struct {
 	s           *source
 	op          *operation
 	handler     string
+	block       *ast.BlockStmt
+	bindings    map[types.Type]types.Type
 	visited     map[*ast.FuncDecl]bool
 	route       route
 	codes       map[types.Object][]int
@@ -58,8 +66,12 @@ func (w *walker) walk(decl *ast.FuncDecl, depth int) {
 		return
 	}
 	w.visited[decl] = true
+	previous := w.block
+	w.block = decl.Body
+	defer func() { w.block = previous }()
 	ast.Inspect(decl.Body, func(n ast.Node) bool {
 		w.collectStatus(n)
+		w.formFields(n)
 		if call, ok := n.(*ast.CallExpr); ok {
 			w.call(call, depth)
 		}
@@ -113,6 +125,9 @@ func qualified(fn *types.Func) string {
 
 func (w *walker) call(call *ast.CallExpr, depth int) {
 	fn, _ := w.s.callee(call)
+	if w.inputProtocol(call, fn) {
+		return
+	}
 	if fn == nil {
 		return
 	}
@@ -124,7 +139,13 @@ func (w *walker) call(call *ast.CallExpr, depth int) {
 	switch q := qualified(fn); q {
 	case sharedPath + ".WriteJSON":
 		if need(3) {
-			w.respond(call, args[1], w.s.info.TypeOf(args[2]), nil)
+			values := w.valueTypes(w.block, args[2], 0)
+			if len(values) == 0 {
+				values = []types.Type{w.s.info.TypeOf(args[2])}
+			}
+			for _, t := range values {
+				w.respond(call, args[1], t, nil)
+			}
 		}
 	case sharedPath + ".WriteJSONCompressed":
 		if need(3) {
@@ -146,9 +167,9 @@ func (w *walker) call(call *ast.CallExpr, depth int) {
 		if need(3) {
 			w.problem(args[2])
 		}
-	case "net/url.Values.Get", "net/url.Values.Has", "net/http.Request.FormValue":
+	case "net/url.Values.Get", "net/url.Values.Has":
 		w.queryName(args)
-	case "net/http.ResponseWriter.Write", "net/http.Error", "net/http.Redirect", "net/http.ServeContent", "net/http.ServeFile":
+	case "net/http.Error", "net/http.ServeFile":
 		w.todo(call, "scrittura diretta sulla risposta (%s)", fn.Name())
 	default:
 		w.other(call, fn, depth)
@@ -163,7 +184,21 @@ func (w *walker) other(call *ast.CallExpr, fn *types.Func, depth int) {
 	}
 	if decl := w.s.decls[fn]; decl != nil {
 		w.passStatus(call, fn)
-		w.walk(decl, depth+1)
+		if params := fn.Signature().TypeParams(); params.Len() > 0 {
+			_, id := w.s.callee(call)
+			child := *w
+			child.bindings = map[types.Type]types.Type{}
+			for i := 0; i < params.Len(); i++ {
+				child.bindings[params.At(i)] = w.bound(w.s.info.Instances[id].TypeArgs.At(i))
+			}
+			// Lo stesso aiuto può essere istanziato più volte nella stessa rotta.
+			if !w.visited[decl] {
+				child.walk(decl, depth+1)
+				delete(w.visited, decl)
+			}
+		} else {
+			w.walk(decl, depth+1)
+		}
 		return
 	}
 	if !w.passesWriter(call) {
@@ -224,6 +259,10 @@ func (w *walker) queryName(args []ast.Expr) {
 		return
 	}
 	name := constant.StringVal(tv.Value)
+	if w.op.formType == urlEncoded {
+		w.op.form[name] = stringField()
+		return
+	}
 	if _, ok := w.op.query[name]; !ok {
 		w.op.query[name] = "string"
 	}
@@ -245,17 +284,6 @@ func (s *source) constInt(e ast.Expr) (int, bool) {
 	}
 	v, ok := constant.Int64Val(tv.Value)
 	return int(v), ok
-}
-
-func (w *walker) body(call *ast.CallExpr, dst ast.Expr) {
-	t := w.s.info.TypeOf(dst)
-	if p, ok := t.(*types.Pointer); ok {
-		t = p.Elem()
-	}
-	if t == nil || isLoose(t) {
-		w.todo(call, "corpo della richiesta di tipo %s: non tipizzabile", typeLabel(t))
-	}
-	w.op.bodies = appendType(w.op.bodies, t)
 }
 
 // respond registra una risposta. Se il tipo è un'interfaccia e il valore
@@ -280,7 +308,7 @@ func (w *walker) respond(call *ast.CallExpr, status ast.Expr, t types.Type, fn a
 func (w *walker) respondCode(call *ast.CallExpr, code int, t types.Type, fn ast.Expr) {
 	if t != nil && isInterface(t) {
 		if lit, ok := ast.Unparen(fn).(*ast.FuncLit); ok && code != noContent {
-			if found := w.returnTypes(lit); len(found) > 0 {
+			if found := w.resultTypes(lit.Body); len(found) > 0 {
 				for _, ft := range found {
 					w.record(call, code, ft)
 				}
@@ -294,7 +322,7 @@ func (w *walker) respondCode(call *ast.CallExpr, code int, t types.Type, fn ast.
 	w.record(call, code, t)
 }
 
-func (w *walker) record(call *ast.CallExpr, code int, t types.Type) {
+func (w *walker) record(call ast.Node, code int, t types.Type) {
 	if code < minSuccess || code > maxSuccess {
 		return
 	}
@@ -302,37 +330,6 @@ func (w *walker) record(call *ast.CallExpr, code int, t types.Type) {
 		w.todo(call, "risposta %d di tipo %s: non tipizzabile", code, typeLabel(t))
 	}
 	w.op.responses[code] = appendType(w.op.responses[code], t)
-}
-
-// returnTypes dà il tipo del primo valore di ogni return della funzione letterale.
-func (w *walker) returnTypes(lit *ast.FuncLit) []types.Type {
-	return w.resultTypes(lit.Body)
-}
-
-func (w *walker) resultTypes(body *ast.BlockStmt) []types.Type {
-	var out []types.Type
-	ast.Inspect(body, func(n ast.Node) bool {
-		switch x := n.(type) {
-		case *ast.FuncLit:
-			return false
-		case *ast.ReturnStmt:
-			if len(x.Results) == 0 {
-				return true
-			}
-			t := w.s.info.TypeOf(x.Results[0])
-			if tuple, ok := t.(*types.Tuple); ok && tuple.Len() > 0 {
-				t = tuple.At(0).Type()
-			}
-			if b, ok := t.(*types.Basic); ok && b.Kind() == types.UntypedNil {
-				return true
-			}
-			if t != nil {
-				out = appendType(out, t)
-			}
-		}
-		return true
-	})
-	return out
 }
 
 func appendType(list []types.Type, t types.Type) []types.Type {

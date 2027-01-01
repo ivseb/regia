@@ -16,6 +16,7 @@ type route struct {
 	decl            *ast.FuncDecl
 	at              string
 	problem         string
+	catchAll        bool
 	owner           *source
 }
 
@@ -120,6 +121,10 @@ func (s *source) registrations(call *ast.CallExpr, ranges map[types.Object][]ast
 func (s *source) newRoute(call *ast.CallExpr, text string) route {
 	r := route{at: s.position(call.Pos()), owner: s}
 	method, pattern, ok := strings.Cut(text, " ")
+	if !ok && strings.HasPrefix(text, "/") && !strings.ContainsAny(text, "\t\n") {
+		r.pattern, r.catchAll = text, true
+		return r
+	}
 	if !ok || !strings.HasPrefix(pattern, "/") {
 		r.problem = "schema senza metodo o senza percorso: " + text
 		return r

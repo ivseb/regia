@@ -121,7 +121,7 @@ func (s *Server) scimGetGroup(w http.ResponseWriter, r *http.Request, a admin.SC
 
 // scimCreateGroup crea un gruppo dell'IdP. Se lo stesso identificativo era già stato scritto a mano o visto nel claim, il gruppo si adotta.
 func (s *Server) scimCreateGroup(w http.ResponseWriter, r *http.Request, a admin.SCIMActor) {
-	m, ok := scimBody(w, r)
+	m, ok := scimBody[scimGroupInput](w, r)
 	if !ok {
 		return
 	}
@@ -138,7 +138,7 @@ func (s *Server) scimCreateGroup(w http.ResponseWriter, r *http.Request, a admin
 
 // scimPutGroup sostituisce nome e membri di un gruppo SCIM. L'identificativo esterno resta com'è: le mappature lo usano.
 func (s *Server) scimPutGroup(w http.ResponseWriter, r *http.Request, a admin.SCIMActor) {
-	m, ok := scimBody(w, r)
+	m, ok := scimBody[scimGroupInput](w, r)
 	if !ok {
 		return
 	}
@@ -160,7 +160,7 @@ func (s *Server) scimPutGroup(w http.ResponseWriter, r *http.Request, a admin.SC
 
 // scimPatchGroup modifica nome e membri di un gruppo SCIM con le operazioni `add`, `replace` e `remove` di una PatchOp. L'identificativo esterno non cambia.
 func (s *Server) scimPatchGroup(w http.ResponseWriter, r *http.Request, a admin.SCIMActor) {
-	m, ok := scimBody(w, r)
+	m, ok := scimBody[scimPatchInput](w, r)
 	if !ok {
 		return
 	}

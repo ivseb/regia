@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"regia/internal/modules/programs"
 	"regia/internal/modules/testmgmt"
 	"regia/internal/platform/db"
 )
@@ -19,14 +20,14 @@ func TestProgramVisibility(t *testing.T) {
 	input := map[string]any{"name": "Digital", "owner": e.pm.member, "mode": "summary", "reason": "Configurazione iniziale",
 		"assignments": []any{map[string]any{"member": e.tester.member, "duty": "read", "until": "2000-01-01"}}}
 	e.ref.do("POST", path+"/configuration", input, 403)
-	preview := e.admin.do("POST", path+"/configuration?preview=true", input, 200)
-	if len(preview["after"].([]any)) != 1 {
+	preview := requireSQLDocument[programs.SaveView](t, e.admin.doRaw("POST", path+"/configuration?preview=true", input))
+	if len(preview.After) != 1 {
 		t.Fatal(preview)
 	}
 	if len(e.pm.do("GET", path, nil, 200)["programs"].([]any)) != 0 {
 		t.Fatal("preview was persisted")
 	}
-	id := e.admin.do("POST", path+"/configuration", input, 200)["id"]
+	id := requireSQLDocument[programs.SaveView](t, e.admin.doRaw("POST", path+"/configuration", input)).ID
 	project := e.admin.do("POST", "/api/v1/projects", map[string]any{"title": "Titolo privato", "template": "mixed"}, 201)
 	key := project["key"].(string)
 	e.admin.do("POST", path+"/items", map[string]any{"ref": key, "program": id, "headline": "Canali", "summary": "Nuova versione", "reason": "Condivisione"}, 204)
@@ -34,6 +35,10 @@ func TestProgramVisibility(t *testing.T) {
 	e.tester.do("GET", "/api/v1/elements/"+key, nil, 404)
 	e.ref2.do("GET", "/api/v1/elements/"+key, nil, 404)
 	summary := e.ref2.doRaw("GET", path+"/items?program=all", nil)
+	items := requireSQLDocument[[]programs.ItemView](t, summary)
+	if len(items) != 1 || items[0].Ref != nil || items[0].Milestone != nil {
+		t.Fatal("la sintesi deve avere riferimento e scadenza nulli")
+	}
 	if !strings.Contains(summary.body, "Canali") || strings.Contains(summary.body, "Titolo privato") || strings.Contains(summary.body, key) {
 		t.Fatal(summary.body)
 	}
@@ -57,6 +62,7 @@ func TestSharedDefect(t *testing.T) {
 	input := map[string]any{"name": "Retail", "owner": e.pm.member, "mode": "summary", "reason": "Configurazione iniziale",
 		"triage": team, "assignments": assignments, "applications": []any{map[string]any{"id": app}}}
 	program := e.admin.do("POST", "/api/v1/org/programs/configuration", input, 200)["id"]
+	requireSQLDocument[programs.ConfigurationView](t, e.admin.doRaw("GET", "/api/v1/org/programs/configuration", nil))
 	const base = "/api/v1/work/defects"
 	report := map[string]any{"program": program, "application": app, "request": "11111111-2222-4333-8444-555555555555",
 		"origin": "production", "headline": "Bonifico", "impact": "Operazione bloccata", "urgency": "Oggi", "observed": "Errore", "expected": "Conferma", "severity": "high"}
@@ -82,7 +88,8 @@ func TestSharedDefect(t *testing.T) {
 	checkTechnicalClose(e, id, change)
 	for _, u := range []*user{e.ref, e.qa, e.ref2} {
 		res := u.doRaw("GET", base, nil)
-		if res.status != 200 || strings.Contains(res.body, "Messaggio internal") != (u == e.qa) || strings.Contains(res.body, "Messaggio comment") != (u != e.ref2) {
+		requireSQLDocument[[]programs.DefectView](t, res)
+		if strings.Contains(res.body, "Messaggio internal") != (u == e.qa) || strings.Contains(res.body, "Messaggio comment") != (u != e.ref2) {
 			t.Fatal(res)
 		}
 	}
@@ -150,7 +157,7 @@ func TestProgramAcceptancePlan(t *testing.T) {
 	a, b := makeCycle("Digital"), makeCycle("Retail")
 	path := base + "/cycles/" + a + "/acceptance-plan"
 	e.ref.do("GET", path, nil, 403)
-	e.qa.do("GET", path, nil, 200)
+	requireSQLDocument[testmgmt.AcceptancePlanView](t, e.qa.doRaw("GET", path, nil))
 	t2 := map[string]any{"program": second, "mandatory": true, "signer": e.ref2.member}
 	plan := map[string]any{"targets": []any{map[string]any{"program": first, "mandatory": true, "cycle": a, "signer": e.ref.member}, t2}, "final_member": e.pm.member}
 	e.qa.do("PUT", path, plan, 204)
@@ -161,7 +168,7 @@ func TestProgramAcceptancePlan(t *testing.T) {
 	t2["cycle"] = b
 	plan["revision"] = 1
 	e.qa.do("PUT", path, plan, 204)
-	e.qa.do("GET", base+"/cycles/"+b+"/acceptance-plan", nil, 200)
+	requireSQLDocument[testmgmt.AcceptancePlanView](t, e.qa.doRaw("GET", base+"/cycles/"+b+"/acceptance-plan", nil))
 	rule := map[string]any{"kind": "acceptance", "enabled": true, "level": "block", "params": map[string]any{}}
 	e.admin.do("PUT", "/api/v1/devsecops/gate/policies/prod", map[string]any{"mode": "block", "rules": []any{rule}, "override_enabled": false, "override_hours": 24}, 200)
 	gate := func(want string) {
@@ -264,7 +271,8 @@ func failedBusinessCase(t *testing.T) (*tracEnv, string, string, string, string,
 	e.qa.do("PUT", path, map[string]any{"days": 10, "targets": []any{map[string]any{"program": program, "mandatory": true, "cycle": id, "signer": e.ref2.member}}}, 204)
 	start := base + "/items/" + item + "/runs"
 	e.tester.do("POST", start, nil, 403)
-	if len(e.ref.do("GET", "/api/v1/org/programs", nil, 200)["tasks"].([]any)) != 1 {
+	overview := requireSQLDocument[programs.OverviewView](t, e.ref.doRaw("GET", "/api/v1/org/programs", nil))
+	if len(overview.Tasks) != 1 {
 		t.Fatal("incarico mancante")
 	}
 	run := e.ref.do("POST", start, nil, 200)["id"].(string)
@@ -297,7 +305,9 @@ func TestBusinessRunAndCondition(t *testing.T) {
 		t.Fatal("riserva mancante")
 	}
 	e.ref2.do("POST", decision+"/decision", map[string]any{"decision": "approved"}, 204)
-	if len(e.ref.do("GET", "/api/v1/org/programs", nil, 200)["conditions"].([]any)) != 1 {
+	requireSQLDocument[testmgmt.AcceptancePlanView](t, e.qa.doRaw("GET", path, nil))
+	overview := requireSQLDocument[programs.OverviewView](t, e.ref.doRaw("GET", "/api/v1/org/programs", nil))
+	if len(overview.Conditions) != 1 {
 		t.Fatal("riserva non assegnata")
 	}
 	if tag, err := testDB.Owner.Exec(context.Background(), `update elements e set state_id=(select id from options where tenant_id=$1 and name='Chiuso' and category='done' limit 1) where e.tenant_id=$1 and e.ref=$2`, e.tenantID, project); err != nil || tag.RowsAffected() != 1 {

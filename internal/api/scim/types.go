@@ -138,3 +138,42 @@ type scimGroupDoc struct {
 	Meta        scimUserMeta       `json:"meta"`
 	Schemas     []string           `json:"schemas"`
 }
+
+// Il lettore SCIM tratta gli attributi senza distinguere maiuscole e
+// minuscole e conserva le estensioni. Questi tipi descrivono gli ingressi
+// standard senza imporre gli attributi generati dal server (id, meta).
+type scimUserInput struct {
+	Schemas     []string            `json:"schemas,omitempty"`
+	UserName    string              `json:"userName,omitempty"`
+	ExternalID  string              `json:"externalId,omitempty"`
+	DisplayName string              `json:"displayName,omitempty"`
+	Name        scimUserName        `json:"name,omitempty"`
+	Active      bool                `json:"active,omitempty"`
+	Emails      []scimEmailInput    `json:"emails,omitempty"`
+	Enterprise  scimEnterpriseInput `json:"urn:ietf:params:scim:schemas:extension:enterprise:2.0:User,omitempty"`
+}
+
+type scimEnterpriseInput struct {
+	Department string `json:"department,omitempty"`
+	CostCenter string `json:"costCenter,omitempty"`
+}
+
+type scimEmailInput struct {
+	Value   string `json:"value"`
+	Primary bool   `json:"primary,omitempty"`
+	Type    string `json:"type,omitempty"`
+}
+
+type scimGroupInput struct {
+	Schemas     []string `json:"schemas,omitempty"`
+	DisplayName string   `json:"displayName,omitempty"`
+	ExternalID  string   `json:"externalId,omitempty"`
+	Members     []struct {
+		Value string `json:"value"`
+	} `json:"members,omitempty"`
+}
+
+type scimPatchInput struct {
+	Schemas    []string `json:"schemas,omitempty"`
+	Operations []scimOp `json:"Operations"`
+}

@@ -106,3 +106,8 @@ type oauthPlatformBody struct {
 	MaxClients int                    `json:"max_clients"`
 	Settings   auth.OAuthSettings     `json:"settings"`
 }
+
+type oauthErrorBody struct {
+	Error       string `json:"error"`
+	Description string `json:"error_description"`
+}

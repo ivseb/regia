@@ -141,9 +141,7 @@ func (s *Server) exportFields(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	}
 	w.Header().Set("Content-Disposition", `attachment; filename="fields.json"`)
 	w.Header().Set("Content-Type", "application/json")
-	enc := json.NewEncoder(w)
-	enc.SetIndent("", "  ")
-	_ = enc.Encode(out)
+	shared.WriteIndentedJSON(w, out)
 }
 
 // errFieldsDryRun annulla la transazione dell'import di prova dopo aver calcolato l'esito.

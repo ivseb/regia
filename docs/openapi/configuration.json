@@ -962,6 +962,24 @@
         },
         "type": "object"
       },
+      "auditItemsOut": {
+        "properties": {
+          "can_audit": {
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/configAuditItem"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "can_audit",
+          "items"
+        ],
+        "type": "object"
+      },
       "auditPageOut": {
         "properties": {
           "actors": {
@@ -1002,6 +1020,72 @@
           "entities",
           "items",
           "restorable"
+        ],
+        "type": "object"
+      },
+      "configAuditItem": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "actor_account_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "actor_member_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "actor_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "area": {
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "entity_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "entity_type": {
+            "type": "string"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "restorable": {
+            "type": "boolean"
+          },
+          "seq": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "action",
+          "actor_account_id",
+          "actor_member_id",
+          "actor_name",
+          "area",
+          "at",
+          "entity_id",
+          "entity_type",
+          "payload",
+          "restorable",
+          "seq"
         ],
         "type": "object"
       },
@@ -1344,7 +1428,55 @@
         "parameters": [
           {
             "in": "query",
+            "name": "action",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "actor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "area",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "before",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "entity_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "entity_type",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
             "required": false,
             "schema": {
               "type": "string"
@@ -1356,6 +1488,14 @@
             "required": false,
             "schema": {
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -1477,7 +1617,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/auditItemsOut"
+                }
               }
             },
             "description": "OK"

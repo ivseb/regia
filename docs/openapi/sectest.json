@@ -771,6 +771,44 @@
         ],
         "type": "object"
       },
+      "FindingInput": {
+        "properties": {
+          "application": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "requirements": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "application",
+          "description",
+          "reference",
+          "requirements",
+          "severity",
+          "title",
+          "url"
+        ],
+        "type": "object"
+      },
       "FindingsResult": {
         "properties": {
           "created": {
@@ -2609,7 +2647,30 @@
         "requestBody": {
           "content": {
             "application/json": {
-              "schema": {}
+              "schema": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "$ref": "#/components/schemas/FindingInput"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "properties": {
+                      "findings": {
+                        "items": {
+                          "$ref": "#/components/schemas/FindingInput"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "findings"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
             }
           },
           "required": true

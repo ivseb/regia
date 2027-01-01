@@ -1,6 +1,7 @@
 package devsecops
 
 import (
+	"encoding/json"
 	"net/http"
 	"strconv"
 
@@ -9,6 +10,7 @@ import (
 	"regia/internal/api/shared"
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops"
+	"regia/internal/modules/devsecops/devboard"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/rbac"
 )
@@ -21,10 +23,10 @@ func (s *Server) boardRoutes(mux *http.ServeMux) {
 		}
 	}
 	read := func(f board) http.HandlerFunc { return shared.InTenant(serve(f)) }
-	mux.HandleFunc("GET /api/v1/devsecops/delivery-summary", read(s.deliveryDesk))
-	mux.HandleFunc("GET /api/v1/devsecops/pipelines", read(s.pipelineDesk))
+	mux.HandleFunc("GET /api/v1/devsecops/delivery-summary", shared.InTenant(s.deliveryDesk))
+	mux.HandleFunc("GET /api/v1/devsecops/pipelines", shared.InTenant(s.pipelineDesk))
 	mux.HandleFunc("GET /api/v1/devsecops/pipelines/applications", read(s.pipelinesByApplication))
-	mux.HandleFunc("GET /api/v1/devsecops/vuln/exposure", shared.Reads(rbac.VulnRead, serve(s.exposureDesk)))
+	mux.HandleFunc("GET /api/v1/devsecops/vuln/exposure", shared.Reads(rbac.VulnRead, s.exposureDesk))
 	mux.HandleFunc("GET /api/v1/devsecops/dashboard", read(s.serviceDashboard))
 	mux.HandleFunc("GET /api/v1/devsecops/decisions", read(s.decisionsDesk))
 	mux.HandleFunc("GET /api/v1/devsecops/development", read(s.developmentDesk))
@@ -37,16 +39,27 @@ func (s *Server) boardRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/devsecops/releases/{id}/certify", shared.InTenant(s.certifyRelease))
 }
 
-// deliveryDesk restituisce il riepilogo della consegna: lo stato delle applicazioni nel perimetro filtrato.
-func (s *Server) deliveryDesk(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
-	return s.DevSecOps.DeliveryDesk(r.Context(), tx, a, fl)
+// deliveryDesk riepiloga le consegne fuori piano e i tempi di ripristino in produzione negli ultimi 90 giorni.
+func (s *Server) deliveryDesk(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	shared.TenantRawJSON[devboard.DeliveryView](s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (json.RawMessage, error) {
+		return s.DevSecOps.DeliveryDesk(r.Context(), tx, shared.ActorOf(r, p), boardFilter(r))
+	})
 }
 
-// pipelineDesk elenca le pipeline, filtrabili per stato e servizio, con paginazione per `offset`.
-func (s *Server) pipelineDesk(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
+// pipelineDesk elenca i servizi con l'ultimo esito, filtrabili per stato.
+// Con service restituisce invece la cronologia dei controlli di quel servizio.
+func (s *Server) pipelineDesk(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	offset, _ := strconv.Atoi(q.Get("offset"))
-	return s.DevSecOps.PipelineDesk(r.Context(), tx, a, fl, q.Get("status"), q.Get("service"), offset)
+	service := q.Get("service")
+	query := func(tx pgx.Tx) (json.RawMessage, error) {
+		return s.DevSecOps.PipelineDesk(r.Context(), tx, shared.ActorOf(r, p), boardFilter(r), q.Get("status"), service, offset)
+	}
+	if service != "" {
+		shared.TenantRawJSON[devboard.PipelineHistoryView](s.State, w, r, p, true, http.StatusOK, query)
+		return
+	}
+	shared.TenantRawJSON[devboard.PipelineFleetView](s.State, w, r, p, true, http.StatusOK, query)
 }
 
 // pipelinesByApplication restituisce le applicazioni con le loro pipeline, divise per chi deve muoversi: il ramo principale che non passa i controlli, le modifiche che aspettano chi le guarda, quelle da sistemare. `mine=1` restringe a quelle dei team di chi chiede.
@@ -55,10 +68,12 @@ func (s *Server) pipelinesByApplication(tx pgx.Tx, r *http.Request, a engine.Act
 }
 
 // exposureDesk restituisce l'esposizione alle vulnerabilità, filtrabile per stato, con paginazione per `offset`. Richiede il permesso di lettura delle vulnerabilità.
-func (s *Server) exposureDesk(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
+func (s *Server) exposureDesk(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	offset, _ := strconv.Atoi(q.Get("offset"))
-	return s.DevSecOps.ExposureDesk(r.Context(), tx, a, fl, q.Get("status"), offset)
+	shared.TenantRawJSON[devboard.ExposureView](s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (json.RawMessage, error) {
+		return s.DevSecOps.ExposureDesk(r.Context(), tx, shared.ActorOf(r, p), boardFilter(r), q.Get("status"), offset)
+	})
 }
 
 // serviceDashboard restituisce il cruscotto dei servizi sul periodo di `days` giorni. Senza `days` usa il periodo predefinito, un valore non numerico o non positivo è rifiutato.
