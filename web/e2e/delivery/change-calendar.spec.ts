@@ -58,6 +58,8 @@ test("calendario dei change: un blocco condiviso si aggiunge, si vede e si togli
   await expect(riga).toBeVisible();
   await expect(riga).toContainText("prod, collaudo");
   await riga.getByRole("button", { name: "Togli" }).click();
+  await expect(riga.getByTestId("togli-blocco-conferma")).toContainText("prod, collaudo");
+  await riga.getByTestId("togli-blocco-si").click();
   await expect(elenco.getByText(label2)).toHaveCount(0);
 
   // Mese successivo e ritorno.

@@ -19,6 +19,7 @@ import { fmtDate, fmtDateTime, fmtTime } from "../../i18n/format";
 import { PlanButton } from "../devsecops/PlanButton";
 import { windowText } from "../devsecops/ReleaseWindow";
 import { NewChangeButton, NewChangeDialog, useCanCreateChange } from "./NewChangeDialog";
+import { ConfirmStep } from "../../components/ConfirmStep";
 
 const CLASS_TONE: Record<string, CalendarTone> = {
   standard: "ok",
@@ -460,14 +461,26 @@ function Blackouts({ data, canEdit, onChanged }: { data: ChangeCalendar; canEdit
                 {b.source === "shared" ? t("calendar.sourceShared") : t("calendar.sourceRule")}
               </span>
               {canEdit && b.id && (
-                <button
-                  type="button"
-                  className="touch-44 text-[12px] text-muted underline"
+                <ConfirmStep
+                  link
+                  danger
+                  className="text-[12px]"
+                  label={t("calendar.remove")}
+                  question={t("calendar.removeQuestion", {
+                    name: b.label || t("calendar.blackout"),
+                    from: fmtDate(b.from),
+                    to: fmtDate(b.to),
+                  })}
+                  confirmLabel={t("calendar.removeConfirm")}
+                  effects={[
+                    b.environments.length
+                      ? t("calendar.removeEffectEnvs", { envs: b.environments.join(", ") })
+                      : t("calendar.removeEffect"),
+                  ]}
                   disabled={remove.isPending}
-                  onClick={() => remove.mutate(b.id!)}
-                >
-                  {t("calendar.remove")}
-                </button>
+                  onConfirm={() => remove.mutate(b.id!)}
+                  testId="togli-blocco"
+                />
               )}
             </li>
           ))}
