@@ -1,16 +1,11 @@
-# Immagine demo di Regia: l'immagine normale, con il binario ricompilato con il tag devtools, più gli
-# script dei dati di prova. Al primo avvio crea le organizzazioni di prova e carica la demo completa
-# (richieste, progetti, rilasci, test, conformità, AI con il fornitore finto…), poi resta in ascolto;
-# agli avvii successivi trova i dati già pronti.
-# Gira in modalità sviluppo (--dev): fornitore AI finto e connettori finti, che l'immagine normale
-# non contiene (internal/devtools): per questo il binario si ricompila qui. SOLO PER PROVARE:
-# le password sono quelle di sviluppo, pubbliche (docs/operations.md). Non usarla con dati veri.
-#
+# syntax=docker/dockerfile:1
+# I dati di prova sono pubblici. Usare la demo solo in locale con dati inventati.
+# Il binario include i connettori e il fornitore AI di sviluppo.
 #   docker build -f deploy/Dockerfile.demo --build-arg BASE=regia -t regia-demo .
-#   docker run -d --name regia-demo -p 8080:8080 regia-demo
+#   docker run -d --name regia-demo -p 127.0.0.1:8080:8080 regia-demo
 ARG BASE=ghcr.io/ivseb/regia:latest
 
-FROM node:24-alpine AS web
+FROM --platform=$BUILDPLATFORM node:24-alpine AS web
 WORKDIR /src/web
 RUN corepack enable
 COPY web/package.json web/pnpm-lock.yaml ./
@@ -19,7 +14,7 @@ COPY web/ ./
 COPY scripts/check-contrast.mjs scripts/gen-i18n.mjs /src/scripts/
 RUN pnpm build
 
-FROM golang:1.26-alpine AS go
+FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS native
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
@@ -32,15 +27,30 @@ ARG COMMIT=sconosciuto
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 go build -tags devtools -trimpath -ldflags "-s -w -X main.version=${VERSION} -X main.commit=${COMMIT}" -o /regia ./cmd/regia
 
-FROM ${BASE}
+# La popolazione richiede molte chiamate locali. Si esegue una sola volta
+# sull’architettura del builder, senza rete esterna né accesso a dati reali.
+FROM --platform=$BUILDPLATFORM ${BASE} AS seed
 USER root
-COPY --from=go /regia /usr/local/bin/regia
 RUN apk add --no-cache bash coreutils curl python3
-COPY scripts/ /opt/regia-demo/scripts/
-COPY deploy/demo-setup.sh /usr/local/bin/regia-demo
-RUN chmod 755 /usr/local/bin/regia-demo /opt/regia-demo/scripts/*.sh
+COPY --from=native /regia /usr/local/bin/regia
+COPY scripts/demo-applications.csv scripts/dev-seed.sh scripts/dev-demo-*.sh scripts/e2e-prepare-seed.sh /opt/demo/scripts/
 USER regia
+RUN --network=none --mount=type=tmpfs,target=/tmp \
+    E2E_BIN=/usr/local/bin/regia bash /opt/demo/scripts/e2e-prepare-seed.sh /data/demo.tar
+
+# Riutilizziamo il binario nativo per il suo sistema e compiliamo gli altri
+# senza eseguire il generatore in emulazione.
+FROM native AS target
+ARG TARGETARCH
+ARG BUILDARCH
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    if [ "$TARGETARCH" != "$BUILDARCH" ]; then \
+        CGO_ENABLED=0 GOARCH="$TARGETARCH" go build -tags devtools -trimpath -ldflags "-s -w -X main.version=${VERSION} -X main.commit=${COMMIT}" -o /regia ./cmd/regia; \
+    fi
+
+# Utente, tini e sonda HTTP restano quelli della produzione.
+FROM ${BASE}
+COPY --from=target /regia /usr/local/bin/regia
+COPY --from=seed --chown=regia:regia /data/demo.tar /opt/demo.tar
 ENV REGIA_DEMO=1
-HEALTHCHECK --interval=30s --timeout=3s --start-period=600s --retries=3 \
-    CMD wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1
-ENTRYPOINT ["/sbin/tini", "--", "/usr/local/bin/regia-demo"]
+CMD ["dev", "demo"]

@@ -25,7 +25,7 @@ I tredici capitoli seguono una richiesta dall’idea alla produzione. Puoi comin
 Le guide usano l'organizzazione di esempio «Demo S.p.A.», che l'immagine demo contiene già:
 
 ```bash
-docker run -d --name regia-demo -p 8080:8080 ghcr.io/ivseb/regia:demo
+docker run -d --name regia-demo -p 127.0.0.1:8080:8080 ghcr.io/ivseb/regia:demo
 ```
 
 Si entra da <http://localhost:8080>. Le persone dell'esempio hanno tutte l'indirizzo `<nome>@demo.test` (per esempio `dm@demo.test` per il demand manager, `sponsor@demo.test` per lo sponsor) e la password pubblica della demo, scritta nel [README](../../README.it.md#provarlo). Ogni capitolo dice con chi entrare.

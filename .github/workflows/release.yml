@@ -117,7 +117,7 @@ jobs:
 
   demo:
     name: Immagine demo
-    # L'immagine normale più gli script dei dati di prova (deploy/Dockerfile.demo): solo ai tag,
+    # L’immagine normale con i dati di prova già preparati (deploy/Dockerfile.demo), solo ai tag,
     # dopo che l'immagine della stessa versione è pubblicata.
     needs: image
     if: github.ref_type == 'tag'

@@ -24,6 +24,7 @@ type Config struct {
 	TrustedProxies     []netip.Prefix `env:"REGIA_TRUSTED_PROXIES" area:"Sicurezza" desc:"IP o reti CIDR fidati per X-Forwarded-For, separati da spazi o virgole."`
 	SessionTTL         time.Duration  `env:"REGIA_SESSION_TTL" default:"12h" area:"Sicurezza" desc:"Durata positiva delle sessioni di accesso."`
 	AdminPassword      string         `env:"REGIA_ADMIN_PASSWORD" secret:"true" area:"Sicurezza" desc:"Password iniziale per tenant create o per le misure di sviluppo."`
+	DevPassword        string         `env:"REGIA_DEV_PASSWORD" secret:"true" area:"Sicurezza" desc:"Password degli account di prova al primo avvio della demo su un volume nuovo."`
 	MemberPassword     string         `env:"REGIA_MEMBER_PASSWORD" secret:"true" area:"Sicurezza" desc:"Password iniziale per member add."`
 	Collab             Collab
 	Workers            Workers

@@ -27,7 +27,7 @@ if [ "$#" -eq 0 ]; then
         archsql \
         reviewsql \
         membersql rolesql idpsql \
-        authsql \
+        demosql authsql \
         tenantsql \
         modulesql \
         aisql \
@@ -80,7 +80,7 @@ tmp=$(mktemp -d ./.queries.XXXXXXXX)
 trap 'rm -rf "$tmp"' EXIT
 
 run_one() {
-    local name="$1" dir export_queries config file
+    local name="$1" dir export_queries config file build_tags=""
     case "$name" in
         requestsql|campaignsql|planningsql) dir="internal/modules/demand/internal/$name" ;;
         fundsql) dir="internal/modules/finance/funds/internal/$name" ;;
@@ -103,6 +103,7 @@ run_one() {
         archsql) dir="internal/modules/architecture/internal/$name" ;;
         reviewsql) dir="internal/modules/reviews/internal/$name" ;;
         membersql|rolesql|idpsql) dir="internal/platform/admin/internal/$name" ;;
+        demosql) dir="internal/devtools/demo/internal/$name"; build_tags="devtools" ;;
         authsql) dir="internal/platform/auth/internal/$name" ;;
         tenantsql) dir="internal/platform/tenant/internal/$name" ;;
         modulesql) dir="internal/platform/modules/internal/$name" ;;
@@ -182,6 +183,7 @@ sql:
         package: "$name"
         out: "$name"
         sql_package: "pgx/v5"
+        build_tags: "$build_tags"
         emit_pointers_for_null_types: true
         emit_empty_slices: true
         emit_exported_queries: $export_queries

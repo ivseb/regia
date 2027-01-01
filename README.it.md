@@ -20,10 +20,10 @@ Piattaforma enterprise per governare il lavoro di un'azienda, dalla richiesta al
 
 ## Provarlo
 
-Per provarlo subito, l'immagine demo parte con le organizzazioni di prova già piene di dati (il primo avvio richiede qualche minuto):
+Al primo avvio la demo ripristina le organizzazioni di prova incluse nell’immagine. I riavvii sullo stesso volume conservano le modifiche.
 
 ```bash
-docker run -d --name regia-demo -p 8080:8080 ghcr.io/ivseb/regia:demo
+docker run -d --name regia-demo -p 127.0.0.1:8080:8080 ghcr.io/ivseb/regia:demo
 ```
 
 Si entra da <http://localhost:8080> come `admin@demo.test`, password `prova-locale-2026!`. Le password della demo sono pubbliche: solo per provare, mai con dati veri.

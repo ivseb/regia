@@ -526,9 +526,25 @@ docker buildx build --pull --no-cache-filter pg,runtime --load -f deploy/Dockerf
 grype docker:regia:verifica --by-cve
 ```
 
-L’immagine di produzione comprende i pacchetti Alpine installati in una radice separata e il loro inventario apk. Per avviare Postgres contiene la shell Dash. Il comando `cat` usato al primo accesso è fornito da uutils. La demo aggiunge altri strumenti e va analizzata separatamente.
+L’immagine di produzione comprende i pacchetti Alpine installati in una radice separata e il loro inventario apk. Per avviare Postgres contiene la shell Dash. Il comando `cat` usato al primo accesso è fornito da uutils.
 
 Postgres, Dash e pgvector sono copiati dagli stadi di compilazione. Verificane le versioni anche nel registro di build, perché uno scanner basato sui pacchetti può non riconoscere questi file. Il Dockerfile compila pgvector per Postgres 18 e controlla l’impronta dell’archivio prima di estrarlo. Quando aggiorni `PGVECTOR_VERSION`, verifica e aggiorna anche `PGVECTOR_SHA256`. Per controllare la versione disponibile nell’immagine usa `docker run --rm --entrypoint cat regia:verifica /usr/share/postgresql18/extension/vector.control`.
+
+### Immagine demo
+
+La demo usa lo stesso insieme di pacchetti della produzione. Durante la build uno stadio isolato senza accesso alla rete esterna prepara i dati con gli script di sviluppo e crea un backup logico per entrambe le architetture. Le date relative degli esempi si riferiscono alla build. Nell’immagine finale entrano il backup e il binario con il tag `devtools`. Bash, curl, Python e gli script restano nello stadio di preparazione.
+
+Al primo avvio su un volume nuovo, `regia dev demo` ripristina il backup, elimina le sessioni e i token API di preparazione e ricifra le credenziali fittizie con una chiave nuova per il volume. L’archivio e la chiave degli esempi sono pubblici. Per cambiare la password iniziale imposta `REGIA_DEV_PASSWORD_FILE` al primo avvio. Usa esclusivamente dati di prova e pubblica la porta solo su `127.0.0.1`.
+
+La demo richiede il Postgres incluso. Il file `.demo-pronta` permette di riusare i volumi delle demo precedenti. Senza questo indicatore, la presenza di un database, di chiavi o di allegati blocca l’avvio per evitare sovrascritture. Per provare un nuovo insieme di esempi usa un volume nuovo.
+
+Con la base appena costruita puoi verificare pacchetti, accesso e persistenza delle richieste dopo il riavvio.
+
+```bash
+docker buildx build --builder default --load --build-arg BASE=regia:verifica -f deploy/Dockerfile.demo -t regia:demo .
+scripts/check-demo-image.sh regia:demo regia:verifica
+grype docker:regia:demo --by-cve
+```
 
 ## Codice sorgente (AGPL-3.0 §13)
 

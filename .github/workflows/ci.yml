@@ -436,3 +436,8 @@ jobs:
           docker stop -t 60 regia
           docker logs regia 2>&1 | tail -n 5
           docker logs regia 2>&1 | grep -q "Postgres incluso arrestato"
+      - name: Verifica i pacchetti della demo, i dati e il riavvio
+        run: |
+          # Il builder locale vede la base caricata nel motore Docker dal passo precedente.
+          docker buildx build --builder default --load --build-arg BASE=regia:ci -f deploy/Dockerfile.demo -t regia:demo .
+          scripts/check-demo-image.sh regia:demo regia:ci

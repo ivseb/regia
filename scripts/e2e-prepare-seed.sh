@@ -83,6 +83,15 @@ rm -rf "$data/run"
 
 mkdir -p "$(dirname "$out")"
 case "$out" in
+  # La demo usa un backup logico per poterlo ripristinare anche su altre architetture.
+  *.tar)
+    # Solo la chiave dei connettori fittizi serve per ricifrarli al primo avvio.
+    mv "$data/keys/secrets.key" "$dir/secrets.key"
+    rm -rf "$data/keys"
+    mkdir -m 700 "$data/keys"
+    mv "$dir/secrets.key" "$data/keys/"
+    "$bin" backup --data "$data" --out "$out"
+    ;;
   *.tar.zst) tar --zstd -cf "$out" -C "$dir" data ;;
   *) tar -czf "$out" -C "$dir" data ;;
 esac

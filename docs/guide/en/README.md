@@ -25,7 +25,7 @@ The thirteen chapters follow a request from idea to production. Start with the t
 The guides use the sample organisation "Demo S.p.A.", which ships in the demo image:
 
 ```bash
-docker run -d --name regia-demo -p 8080:8080 ghcr.io/ivseb/regia:demo
+docker run -d --name regia-demo -p 127.0.0.1:8080:8080 ghcr.io/ivseb/regia:demo
 ```
 
 Open <http://localhost:8080>. Every sample person signs in as `<name>@demo.test` (for example `dm@demo.test` for the demand manager, `sponsor@demo.test` for the sponsor) with the public demo password given in the [README](../../../README.md#try-it-in-one-command). Each chapter says who to sign in as.

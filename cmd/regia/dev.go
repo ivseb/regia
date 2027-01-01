@@ -26,6 +26,8 @@ import (
 func cmdDev(ctx context.Context, args []string) error {
 	if len(args) > 0 {
 		switch args[0] {
+		case "demo":
+			return cmdDevDemo(ctx, args[1:])
 		case "fake-gitlab": // un finto GitLab: dev_gitlab.go
 			return cmdDevGitLab(ctx, args[1:])
 		case "fake-alm": // un finto ALM/Quality Center: dev_alm.go
@@ -42,7 +44,8 @@ func cmdDev(ctx context.Context, args []string) error {
 			return cmdDevGitHub(ctx, args[1:])
 		}
 	}
-	return errors.New("uso: regia dev fake-github [--addr 127.0.0.1:8122] [--enterprise] [--write] [--key chiave.pem]\n" +
+	return errors.New("uso: regia dev demo\n" +
+		"     regia dev fake-github [--addr 127.0.0.1:8122] [--enterprise] [--write] [--key chiave.pem]\n" +
 		"     regia dev fake-gitlab [--addr 127.0.0.1:8174] [--token glpat-…]\n" +
 		"     regia dev fake-servicenow [--addr 127.0.0.1:8190] [--user …] [--password …] [--regia-demo]\n" +
 		"     regia dev fake-alm [--addr 127.0.0.1:8191] [--legacy] [--client-id …] [--client-secret …] [--regia-demo]\n" +

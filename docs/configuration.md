@@ -71,6 +71,7 @@ Non impostare sia il valore sia la variante `_FILE` nella stessa fonte. La varia
 | `REGIA_TRUSTED_PROXIES` | `—` | no | no | IP o reti CIDR fidati per X-Forwarded-For, separati da spazi o virgole. |
 | `REGIA_SESSION_TTL` | `12h` | no | no | Durata positiva delle sessioni di accesso. |
 | `REGIA_ADMIN_PASSWORD` | `—` | no | sì, `REGIA_ADMIN_PASSWORD_FILE` | Password iniziale per tenant create o per le misure di sviluppo. |
+| `REGIA_DEV_PASSWORD` | `—` | no | sì, `REGIA_DEV_PASSWORD_FILE` | Password degli account di prova al primo avvio della demo su un volume nuovo. |
 | `REGIA_MEMBER_PASSWORD` | `—` | no | sì, `REGIA_MEMBER_PASSWORD_FILE` | Password iniziale per member add. |
 
 ## Posta

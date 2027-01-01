@@ -47,10 +47,10 @@ Large organisations usually spread one change across many tools: requests in one
 The demo image starts with sample organisations already filled in: requests, projects, releases, tests, risks, an AI assistant with a fake provider.
 
 ```bash
-docker run -d --name regia-demo -p 8080:8080 ghcr.io/ivseb/regia:demo
+docker run -d --name regia-demo -p 127.0.0.1:8080:8080 ghcr.io/ivseb/regia:demo
 ```
 
-The first start takes a few minutes while it loads the data (`docker logs -f regia-demo` says when it is ready). Then open <http://localhost:8080> and sign in as `admin@demo.test` with the password `prova-locale-2026!`. The demo uses public development passwords: use it only to try Regia, never with real data.
+On first start Regia restores the sample data packaged with the image. Subsequent starts keep your changes on the same volume. Once the container is healthy, open <http://localhost:8080> and sign in as `admin@demo.test` with the password `prova-locale-2026!`. The demo uses public development passwords: use it only to try Regia, never with real data.
 
 ## Quick start
 
