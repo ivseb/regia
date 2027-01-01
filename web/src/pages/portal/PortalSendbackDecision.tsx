@@ -16,19 +16,26 @@ export function PortalSendbackDecision({ refKey, ended = false }: { refKey: stri
   const v = q.data;
   if (!v?.return) return null;
   const r = v.return;
+  const closing = r.outcome === "close_proposed";
   if (r.status !== "open") return <Decided r={r} ended={ended} />;
   return (
     <section
       className="flex flex-col gap-3 border-l-4 border-flag bg-sel/40 py-3 pr-3 pl-4"
-      aria-label={t("sendback.portal.title")}
+      aria-label={t(closing ? "sendback.portal.closeTitle" : "sendback.portal.title")}
       data-testid="portale-ritorno"
     >
-      <h2 className="m-0 text-[20px] font-bold">{t("sendback.portal.title")}</h2>
-      <p className="m-0 text-[14px]">{t("sendback.portal.intro", { project: r.project_title })}</p>
+      <h2 className="m-0 text-[20px] font-bold">
+        {t(closing ? "sendback.portal.closeTitle" : "sendback.portal.title")}
+      </h2>
+      <p className="m-0 text-[14px]">
+        {t(closing ? "sendback.portal.closeIntro" : "sendback.portal.intro", { project: r.project_title })}
+      </p>
       <dl className="m-0 flex flex-col gap-2 text-[14px]">
         <div>
           <dt className="label text-muted">{t("sendback.portal.outcome")}</dt>
-          <dd className="m-0 font-semibold">{t("sendback.portal.notFeasible")}</dd>
+          <dd className="m-0 font-semibold">
+            {t(closing ? "sendback.portal.closeOutcome" : "sendback.portal.notFeasible")}
+          </dd>
         </div>
         {r.review && (
           <div>
@@ -51,7 +58,7 @@ export function PortalSendbackDecision({ refKey, ended = false }: { refKey: stri
         )}
       </dl>
       {v.can_decide ? (
-        <DecideForm refKey={refKey} r={r} byAdmin={v.by_admin} />
+        <DecideForm refKey={refKey} r={r} byAdmin={v.by_admin} projectOpen={v.project_open} />
       ) : (
         <p className="m-0 text-[13.5px] text-muted">{t("sendback.portal.readOnly")}</p>
       )}
@@ -63,7 +70,7 @@ function Decided({ r, ended }: { r: ReturnRecord; ended: boolean }) {
   const t = useT();
   return (
     <p role="status" className="m-0 border-l-2 border-ok pl-3 text-[14px]" data-testid="portale-ritorno-deciso">
-      {t(`sendback.portal.decided.${r.status}` as Key, {
+      {t(`sendback.portal.decided.${goesOn(r) ? "goOn" : r.status}` as Key, {
         who: r.decided_by ?? "",
         day: r.decided_at ? date(r.decided_at) : "",
       })}
@@ -73,10 +80,23 @@ function Decided({ r, ended }: { r: ReturnRecord; ended: boolean }) {
   );
 }
 
-function DecideForm({ refKey, r, byAdmin }: { refKey: string; r: ReturnRecord; byAdmin: boolean }) {
+/** «Prosegui» senza un'alternativa da scegliere: si va avanti com'era. */
+const goesOn = (r: ReturnRecord) => r.status === "proceed" && r.outcome === "close_proposed";
+
+function DecideForm({
+  refKey,
+  r,
+  byAdmin,
+  projectOpen,
+}: {
+  refKey: string;
+  r: ReturnRecord;
+  byAdmin: boolean;
+  projectOpen: boolean;
+}) {
   const t = useT();
   const qc = useQueryClient();
-  const [choice, setChoice] = useState<ReturnDecision>("proceed");
+  const [choice, setChoice] = useState<ReturnDecision>(r.outcome === "close_proposed" ? "close" : "proceed");
   const [alt, setAlt] = useState<number | null>(r.alternatives.length === 1 ? 0 : null);
   const [note, setNote] = useState("");
   const [budget, setBudget] = useState("");
@@ -91,7 +111,13 @@ function DecideForm({ refKey, r, byAdmin }: { refKey: string; r: ReturnRecord; b
         extra_days: choice === "variation" && days ? Number(days) : undefined,
       }),
     onSuccess: () => {
-      for (const k of [returnKeys.request(refKey), ["portal"], ["portal-request", refKey], ["notifications"]])
+      for (const k of [
+        returnKeys.request(refKey),
+        ["portal"],
+        ["portal-request", refKey],
+        ["budget-asks"],
+        ["notifications"],
+      ])
         void qc.invalidateQueries({ queryKey: k });
     },
   });
@@ -102,7 +128,14 @@ function DecideForm({ refKey, r, byAdmin }: { refKey: string; r: ReturnRecord; b
     e.preventDefault();
     if (!needsAlt && !needsNote && !needsVar && !decide.isPending) decide.mutate();
   };
-  const choices: ReturnDecision[] = ["proceed", "variation", "close"];
+  const closing = r.outcome === "close_proposed";
+  // A progetto già annullato si decide solo se liberare i suoi soldi.
+  const choices: ReturnDecision[] = !projectOpen
+    ? ["close", "proceed"]
+    : closing
+      ? ["close", "proceed", "variation"]
+      : ["proceed", "variation", "close"];
+  const wordsOf = (c: ReturnDecision) => (c !== "proceed" ? c : !projectOpen ? "keep" : closing ? "goOn" : c);
   return (
     <form onSubmit={submit} className="flex flex-col gap-3" data-testid="portale-ritorno-decidi">
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
@@ -118,8 +151,8 @@ function DecideForm({ refKey, r, byAdmin }: { refKey: string; r: ReturnRecord; b
               data-testid={`ritorno-scelta-${c}`}
             />
             <span className="flex flex-col">
-              <span className="font-semibold">{t(`sendback.portal.choice.${c}` as Key)}</span>
-              <span className="text-[13px] text-muted">{t(`sendback.portal.choiceHint.${c}` as Key)}</span>
+              <span className="font-semibold">{t(`sendback.portal.choice.${wordsOf(c)}` as Key)}</span>
+              <span className="text-[13px] text-muted">{t(`sendback.portal.choiceHint.${wordsOf(c)}` as Key)}</span>
             </span>
           </label>
         ))}

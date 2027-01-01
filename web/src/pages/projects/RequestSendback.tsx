@@ -9,19 +9,14 @@ import { ErrorNote, SectionTitle, date } from "../../components/ui";
 import { moneyExact, parseAmount } from "../../lib/money";
 import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
-import {
-  returnApi,
-  returnKeys,
-  type ReturnAlternatives,
-  type ReturnProject,
-  type ReturnRecord,
-} from "../../api/sendbackApi";
+import { returnApi, returnKeys, type ReturnAlternatives, type ReturnProject } from "../../api/sendbackApi";
 import { BudgetRefund } from "../budget/BudgetRefund";
+import { SendbackNotices } from "./SendbackNotices";
 
 type Row = { text: string; cost: string; days: string };
 
 /**
- * part="attesa": solo l'avviso «in attesa della decisione del business», che è uno stato e sta in cima alla Panoramica.
+ * part="attesa": solo ciò che chiede attenzione (SendbackNotices.tsx), in cima alla Panoramica.
  * part="resto": il resto (proposte, azioni, storia, restituzioni), in fondo alla Panoramica.
  */
 export function RequestSendback({ refKey, part = "resto" }: { refKey: string; part?: "attesa" | "resto" }) {
@@ -32,13 +27,18 @@ export function RequestSendback({ refKey, part = "resto" }: { refKey: string; pa
   const d = q.data;
   if (q.error || !d) return null;
   const mayAct = d.project_open && (d.can_return || d.can_close);
-  if (part === "attesa") return d.waiting ? <Waiting r={d.waiting} /> : null;
+  if (part === "attesa") return <SendbackNotices refKey={refKey} data={d} />;
   const adminHint = !!d.waiting && d.can_close && d.project_open && !closing;
   const nothing = d.history.length === 0 && d.budget_returns.length === 0 && !mayAct && !adminHint && !form;
   if (nothing) return null;
   const hasOpenRequest = d.requests.some((r) => r.open);
   // «Riporta alla richiesta» che oggi non si può usare (manca la configurazione o una richiesta aperta): sta nel gruppo «Altre azioni» con la sua spiegazione.
   const returnBlocked = d.can_return && (!d.configured || !hasOpenRequest);
+  const proposes = d.close.mode === "propose";
+  // Chi non decide per il business di solito propone; se può chiudere da solo, la pagina dice perché.
+  const closeHint = proposes
+    ? t("sendback.action.proposeHint", { who: d.close.deciders.join(", ") })
+    : d.close.why && t(`sendback.action.why.${d.close.why}` as Key);
   return (
     <section className="flex flex-col gap-3" aria-label={t("sendback.title")} data-testid="ritorno-richiesta">
       <SectionTitle>{t("sendback.title")}</SectionTitle>
@@ -91,12 +91,17 @@ export function RequestSendback({ refKey, part = "resto" }: { refKey: string; pa
                 onClick={() => setClosing(true)}
                 data-testid="ritorno-chiudi"
               >
-                {t("sendback.action.close")}
+                {t(proposes ? "sendback.action.propose" : "sendback.action.close")}
               </button>
             )}
           </div>
           {d.can_return && !returnBlocked && (
             <p className="m-0 text-[13px] text-muted">{t("sendback.action.hint", { phase: d.return_phase })}</p>
+          )}
+          {d.can_close && closeHint && (
+            <p className="m-0 text-[13px] text-muted" data-testid="chi-chiude">
+              {closeHint}
+            </p>
           )}
           {returnBlocked && (
             <details className="text-[13px]" data-testid="ritorno-altre-azioni">
@@ -119,7 +124,7 @@ export function RequestSendback({ refKey, part = "resto" }: { refKey: string; pa
       )}
       {adminHint && <p className="m-0 text-[13px] text-muted">{t("sendback.waiting.adminHint")}</p>}
       {form && <ReturnForm refKey={refKey} data={d} reviewId={form.reviewId} onDone={() => setForm(null)} />}
-      {closing && <BudgetRefund refKey={refKey} onDone={() => setClosing(false)} />}
+      {closing && <BudgetRefund refKey={refKey} close={d.close} onDone={() => setClosing(false)} />}
       {d.budget_returns.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13.5px]" data-testid="ritorno-restituzioni">
           {d.budget_returns.map((b) => (
@@ -163,36 +168,6 @@ function Chosen({ a }: { a: ReturnAlternatives }) {
       {a.cost_cents != null && <span className="text-muted"> · {moneyExact(a.cost_cents)}</span>}
       {a.days != null && <span className="text-muted"> · {t("sendback.days", { count: a.days })}</span>}
     </span>
-  );
-}
-
-function Waiting({ r }: { r: ReturnRecord }) {
-  const t = useT();
-  return (
-    <div
-      className="flex flex-col gap-1.5 border-l-4 border-flag bg-sel/40 py-2.5 pr-3 pl-4"
-      role="status"
-      data-testid="ritorno-attesa"
-    >
-      <p className="m-0 font-semibold">{t("sendback.waiting.title")}</p>
-      <p className="m-0 text-[13.5px]">
-        {t("sendback.waiting.text", { request: r.request_key, day: date(r.created_at), who: r.created_by })}
-      </p>
-      <p className="m-0 text-[13.5px]">
-        <span className="text-muted">{t("sendback.reason")}:</span> {r.reason}
-      </p>
-      {r.alternatives.length > 0 && (
-        <ol className="m-0 pl-5 text-[13.5px]">
-          {r.alternatives.map((a, i) => (
-            <li key={i}>
-              {a.text}
-              {a.cost_cents != null && <span className="text-muted"> · {moneyExact(a.cost_cents)}</span>}
-              {a.days != null && <span className="text-muted"> · {t("sendback.days", { count: a.days })}</span>}
-            </li>
-          ))}
-        </ol>
-      )}
-    </div>
   );
 }
 

@@ -50,6 +50,7 @@ export default {
   "projects.baseline.inForce": "in force",
   "projects.baseline.span": "{from} to {to}",
   "projects.baseline.by": "set on {date} by {who}",
+  "projects.baseline.fromBudget": "took the approved budget, same plan",
   "projects.baseline.settings.title": "Baseline tolerances",
   "projects.baseline.settings.help":
     "When a plan change moves a milestone or the project end beyond the given days against the baseline, a change request to approve is raised on its own. The same happens when the forecast budget goes beyond the percentage, or when work packages and milestones are added or removed. A single project can have its own tolerances, from the «Plan» tab.",

@@ -12,6 +12,7 @@ import { moneyExact } from "../../lib/money";
 import { ErrorNote } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
+import { AskInDecision } from "../budget/AskInDecision";
 import { BudgetInDecision } from "../budget/BudgetInDecision";
 import { projectsApi } from "../../api/projectsApi";
 import { Markdown } from "../../components/markdown";
@@ -191,6 +192,7 @@ function Riquadro({ item, onDone }: { item: InboxItem; onDone: (d: Decision) => 
           </div>
         )}
       </dl>
+      {item.approval_subject === "budget" && <AskInDecision stepId={item.step_id} />}
       {item.approval_subject === "budget" && <BudgetInDecision stepId={item.step_id} defaultOpen />}
       {item.approval_subject === "change_request" && <CRInDecisione projectKey={item.element_key} stage={item.stage} />}
       {item.inline_decision ? (

@@ -269,6 +269,11 @@ export type TodoItemKind =
   | "project_step"
   // Il progetto ha riportato la richiesta al business: si decide come si prosegue.
   | "return_decide"
+  // Soldi dei lavori approvati (internal/api/todo/todo_money.go): chiesti in più e non ancora alla firma, rimasti sulla
+  // richiesta di un progetto annullato, giorni in più da mettere nel piano.
+  | "money_ask"
+  | "money_held"
+  | "plan_days"
   | "risk_assess"
   | "risk_treat"
   | "risk_treatment_late"
@@ -315,6 +320,10 @@ export type TodoItem = {
   unattended?: boolean;
   percent?: number;
   amount_cents?: number;
+  /** I giorni in più dati dal business (plan_days). */
+  days?: number;
+  /** Perché la voce è ferma (money_ask): codice di errore e parametri. */
+  blocked?: { code: string; params?: Record<string, unknown> };
   severity?: string;
   resume?: boolean;
   step?: TodoTransition;

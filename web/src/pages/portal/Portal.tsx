@@ -54,6 +54,7 @@ import { portalPriority } from "./portalPriority";
 import { ToDecideHome, ToDecideRequest, useToDecide } from "./PortalDecisions";
 import { ProjectStepsBox, WaitingForMeHome } from "./PortalProjectSteps";
 import { PortalSendbackDecision } from "./PortalSendbackDecision";
+import { MoneyAsks } from "../budget/MoneyAsks";
 import { PortalProjectView } from "./PortalProjectView";
 import { DocumentsToWrite } from "./PortalDocuments";
 import { CorrectionBox, DocsToDo, FromRegia, QuestionHistory, ReturnReply } from "./PortalClarifications";
@@ -1404,6 +1405,7 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
           <OpenQuestions r={r} />
           {focus === "documenti" && <DocsToDo asks={r.asks} />}
           <PortalSendbackDecision refKey={r.key} ended={ended} />
+          {!ended && <MoneyAsks refKey={r.key} />}
           {r.returned && !ended && <ReturnedBox note={r.returned} />}
           <section className="flex flex-col gap-3" aria-label={t("work.portal.status")}>
             <SectionTitle>{t("work.portal.status")}</SectionTitle>

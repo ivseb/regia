@@ -22,6 +22,7 @@ import { announceRemedy } from "../../components/Remedy";
 import { StepAction } from "./StepAction";
 import { RemindApproval } from "../approvals/WithdrawApproval";
 import { dutyName } from "../../lib/whoDoesWhat";
+import { isMoneyTodo, MoneyTodoActions, MoneyTodoKind, MoneyTodoNote } from "./MoneyTodo";
 import { CloseAskedActions, MeetingProposalActions } from "./TodoClosing";
 import { QUESTIONS_ID } from "../demand/openQuestions";
 import { useMe } from "../../shell";
@@ -235,17 +236,21 @@ function ItemCard({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void
               <span>
                 <span className="text-[12px] font-semibold text-muted">
                   {/* Ferma per un controllo: lo dice subito, il motivo e il rimedio sono sotto. */}
-                  {it.step && it.step.blocked.length > 0
-                    ? t("todo.s.blockedTitle", { label: it.step.label || it.step.to })
-                    : it.kind === "close_asked"
-                      ? t("requesterWithdrawal.todo.kind")
-                      : it.kind === "meeting_proposal"
-                        ? t("committee.todo.kind")
-                        : it.kind === "area_budget"
-                          ? t("budgetAreas.todo.from", { period: it.context ?? "" })
-                          : it.kind === "installment_due"
-                            ? t("projectMoney.todo.from", { year: it.context ?? "" })
-                            : (lookup(`todo.s.kind.${it.kind}`) ?? t(`todo.tasks.kind.${it.kind}` as Key))}
+                  {it.step && it.step.blocked.length > 0 ? (
+                    t("todo.s.blockedTitle", { label: it.step.label || it.step.to })
+                  ) : it.kind === "close_asked" ? (
+                    t("requesterWithdrawal.todo.kind")
+                  ) : it.kind === "meeting_proposal" ? (
+                    t("committee.todo.kind")
+                  ) : it.kind === "area_budget" ? (
+                    t("budgetAreas.todo.from", { period: it.context ?? "" })
+                  ) : it.kind === "installment_due" ? (
+                    t("projectMoney.todo.from", { year: it.context ?? "" })
+                  ) : isMoneyTodo(it) ? (
+                    <MoneyTodoKind it={it} />
+                  ) : (
+                    (lookup(`todo.s.kind.${it.kind}`) ?? t(`todo.tasks.kind.${it.kind}` as Key))
+                  )}
                 </span>
                 <Context it={it} />
               </span>
@@ -258,6 +263,7 @@ function ItemCard({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void
                   : t("todo.s.sentBackNoNote", { by: it.by })}
               </p>
             )}
+            {isMoneyTodo(it) && <MoneyTodoNote it={it} />}
             {it.kind === "breach" && <p className="m-0 text-[12.5px] text-muted">{t("todo.s.breach72")}</p>}
             {it.kind === "coverage" && <p className="m-0 text-[12.5px] text-muted">{t("whoDoesWhat.todo.hint")}</p>}
             {/* Nessuno ha il ruolo: la voce arriva all'amministratore, che lo assegna o decide d'ufficio. */}
@@ -474,6 +480,8 @@ function Context({
       if (it.context) parts.push(it.context);
       break;
     case "budget":
+    case "money_ask":
+    case "plan_days":
     case "update_asked":
     case "close_asked":
     case "estimate_decide":
@@ -487,6 +495,7 @@ function Context({
     case "project_follow":
     case "project_cancelled":
     case "return_decide":
+    case "money_held":
       if (it.context) parts.push(t("todo.tasks.setup.context", { key: it.context_key ?? "", title: it.context }));
       break;
     case "risk_assess":
@@ -753,6 +762,10 @@ function Actions({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void 
     case "project_cancelled":
       // Il progetto è annullato: la richiesta si chiude o si rimette in portafoglio dalla sua scheda.
       return open("todo.tasks.cancelled.decide");
+    case "money_ask":
+    case "money_held":
+    case "plan_days":
+      return <MoneyTodoActions it={it} onDone={onDone} />;
     case "update_asked":
       return open("todo.tasks.update.write");
     case "close_asked":

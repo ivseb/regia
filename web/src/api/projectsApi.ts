@@ -519,6 +519,8 @@ export type Baseline = BaselineHead & {
   budget: Budget | null;
   items?: BaselineItem[];
   current: boolean;
+  /** Nata dalla firma di un nuovo budget: stesso piano, soldi nuovi. */
+  from_budget: boolean;
 };
 
 export type CRStatus = "draft" | "pending" | "approved" | "rejected" | "withdrawn";
@@ -563,7 +565,7 @@ export type ChangeRequest = {
   /** Nuova scadenza chiesta (diventa quella del progetto all'approvazione) e quella in vigore alla nascita. */
   proposed_end?: string | null;
   current_target?: string | null;
-  /** Nuovo budget dichiarato (non cambia da qui: serve una revisione in Finanza) e quello in vigore; solo a chi vede il budget. */
+  /** Nuovo budget chiesto, in tutto e su tutti gli anni, e quello in vigore; solo a chi vede il budget. */
   proposed_budget_cents?: number | null;
   current_budget_cents?: number | null;
 };
@@ -961,7 +963,11 @@ export const projectsApi = {
   /** Fissa la prima baseline (le altre nascono dalle change request approvate). */
   createBaseline: (ref: string, note = "") => call<Baseline>("POST", `/projects/${q(ref)}/baselines`, { note }),
   changeRequests: (ref: string) =>
-    call<{ items: ChangeRequest[] }>("GET", `/projects/${q(ref)}/change-requests`).then((r) => ({
+    call<{ items: ChangeRequest[]; budget_in_force_cents: number | null }>(
+      "GET",
+      `/projects/${q(ref)}/change-requests`,
+    ).then((r) => ({
+      ...r,
       items: r.items.map(veilCR),
     })),
   createChangeRequest: (

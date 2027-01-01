@@ -1,6 +1,6 @@
 // Impostazioni del demand: la fase in cui la richiesta torna al business quando il progetto dice «così non si
 // può» (senza una scelta vale «Da ridecidere» se il processo della richiesta la ha, organizzazioni nuove) e,
-// sopra, la richiesta ferma dopo l'ingresso in portafoglio (StalledRequest.tsx).
+// sopra, la richiesta ferma dopo l'ingresso in portafoglio (StalledRequest.tsx) e chi decide di chiudere un progetto (WhoCloses.tsx).
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Select } from "../../components/select";
@@ -8,6 +8,7 @@ import { ErrorNote, SectionTitle } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { returnApi, returnKeys } from "../../api/sendbackApi";
 import { StalledRequest } from "./StalledRequest";
+import { WhoCloses } from "./WhoCloses";
 
 export function SendbackSettings() {
   const t = useT();
@@ -28,6 +29,7 @@ export function SendbackSettings() {
   return (
     <>
       <StalledRequest settings={d} />
+      <WhoCloses settings={d} />
       <section
         className="flex max-w-2xl flex-col gap-2"
         aria-label={t("sendback.settings.title")}

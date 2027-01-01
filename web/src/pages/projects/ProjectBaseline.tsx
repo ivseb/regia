@@ -129,6 +129,7 @@ export function BaselinePanel({ plan, refKey }: { plan: ProjectPlan; refKey: str
         (asking ? (
           <AskForm
             busy={busy}
+            inForce={crs.data?.budget_in_force_cents ?? null}
             onCancel={() => setAsking(false)}
             onSubmit={(body) =>
               run(() => projectsApi.createChangeRequest(refKey, body)).then((ok) => ok && setAsking(false))
@@ -169,6 +170,7 @@ function BaselineRow({ b }: { b: Baseline }) {
         {t("projects.baseline.by", { date: date(b.created_at), who: b.created_by ?? t("projects.common.none") })}
       </span>
       {b.change_request && <ItemLink itemKey={b.change_request.key} />}
+      {b.from_budget && <span className="text-muted">{t("projects.baseline.fromBudget")}</span>}
       {b.note && <span className="basis-full text-muted">{b.note}</span>}
     </li>
   );
@@ -279,7 +281,7 @@ function CRRow({
 }
 
 /** Uno scostamento della change request: date (milestone o fine), perimetro o budget. */
-function DeviationText({ d }: { d: Deviation }) {
+export function DeviationText({ d }: { d: Deviation }) {
   const t = useT();
   switch (d.kind) {
     case "scope_added":
@@ -433,7 +435,15 @@ export function CRProposal({ cr }: { cr: ChangeRequest }) {
               ? t("projects.governance.cr.budget", { from: euro(cr.current_budget_cents), to: euro(budget) })
               : t("projects.governance.cr.budgetNew", { to: euro(budget) })}
           </span>
-          <span className="text-[12.5px] text-muted">{t("projects.governance.cr.budgetViaFinance")}</span>
+          {cr.status !== "rejected" && cr.status !== "withdrawn" && cr.status !== "approved" && (
+            <span className="text-[12.5px] text-muted">
+              {t(
+                cr.current_budget_cents != null
+                  ? "projects.governance.cr.oneSignature"
+                  : "projects.governance.cr.noBudget",
+              )}
+            </span>
+          )}
         </li>
       )}
     </ul>
@@ -442,10 +452,13 @@ export function CRProposal({ cr }: { cr: ChangeRequest }) {
 
 function AskForm({
   busy,
+  inForce,
   onCancel,
   onSubmit,
 }: {
   busy: boolean;
+  /** Quanto ha oggi il progetto in tutto; null se non ha un budget approvato o chi guarda non lo vede. */
+  inForce: number | null;
   onCancel: () => void;
   onSubmit: (body: { title?: string; reason: string; proposed_end?: string; proposed_budget_cents?: number }) => void;
 }) {
@@ -504,7 +517,9 @@ function AskForm({
           <span className="label">{t("projects.governance.cr.proposedBudget")}</span>
           <MoneyInput value={budget} onValue={setBudget} aria-describedby="cr-budget-help" />
           <span id="cr-budget-help" className="text-[12px] text-muted">
-            {t("projects.governance.cr.budgetHelp")}
+            {inForce != null
+              ? t("projects.governance.cr.budgetHelp", { amount: euro(inForce) })
+              : t("projects.governance.cr.noBudget")}
           </span>
         </label>
       </div>

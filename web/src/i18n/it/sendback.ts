@@ -27,7 +27,7 @@ export default {
   "sendback.returned": "Soldi non usati restituiti: {amount} il {day}",
   "sendback.status.open": "{request}: in attesa della decisione del business",
   "sendback.status.proceed": "{request}: il business ha deciso di proseguire",
-  "sendback.status.variation": "{request}: il business ha chiesto una variazione",
+  "sendback.status.variation": "{request}: il business ha chiesto più soldi o più tempo",
   "sendback.status.closed": "{request}: il business ha chiuso",
   "sendback.history.reason": "Motivo: {reason}",
   "sendback.history.chosen": "Strada scelta: {text}",
@@ -78,17 +78,16 @@ export default {
   "sendback.portal.constraints": "Vincoli",
   "sendback.portal.readOnly": "La decisione spetta a chi ha aperto la richiesta o allo sponsor.",
   "sendback.portal.decided.proceed": "Hai deciso di proseguire con un'alternativa ({who}, {day}).",
-  "sendback.portal.decided.variation":
-    "È stata chiesta una variazione ({who}, {day}): la richiesta è tornata in approvazione.",
+  "sendback.portal.decided.variation": "{who} ha chiesto più soldi o più tempo ({day}).",
   "sendback.portal.decided.closed": "Il business ha scelto di chiudere ({who}, {day}).",
   "sendback.portal.choose": "Come vuoi andare avanti?",
   "sendback.portal.choice.proceed": "Prosegui con un'alternativa",
-  "sendback.portal.choice.variation": "Chiedi una variazione",
+  "sendback.portal.choice.variation": "Chiedi più soldi o più tempo",
   "sendback.portal.choice.close": "Chiudi la richiesta",
   "sendback.portal.choiceHint.proceed":
     "La richiesta torna dov'era e il progetto continua. Se cambiano perimetro, tempi o costo, chi guida il progetto apre la change request.",
   "sendback.portal.choiceHint.variation":
-    "Serve più budget o più tempo: la richiesta torna in approvazione con la variazione.",
+    "I soldi in più vanno alla firma di chi approva i budget; intanto il progetto va avanti con quelli che ha. I giorni in più li mette nel piano chi guida il progetto.",
   "sendback.portal.choiceHint.close":
     "Il progetto si annulla e i soldi non ancora usati tornano all'area che li aveva dati. La richiesta si chiude, a meno che abbia altri progetti in corso.",
   "sendback.portal.alternatives": "Con quale alternativa?",
@@ -110,4 +109,39 @@ export default {
   "sendback.settings.transitions":
     "Il processo deve prevedere, come passaggi di sistema, l'andata dalla fase in cui si trova la richiesta e il ritorno verso quelle da cui riparte.",
   "sendback.settings.save": "Salva",
+  "sendback.action.propose": "Proponi di chiudere il progetto",
+  "sendback.action.proposeHint": "La chiusura la decide il business: la tua proposta arriva a {who}, con il motivo.",
+  "sendback.action.why.setting": "In questa organizzazione chiude chi guida il progetto, senza il sì del business.",
+  "sendback.action.why.no_request":
+    "Il progetto non ha una richiesta aperta: si chiude da qui, senza il sì del business.",
+  "sendback.action.why.nobody": "Nessuno decide per il business su questa richiesta: il progetto si chiude da qui.",
+  "sendback.action.why.decider": "Sulla richiesta decidi tu per il business: puoi chiudere subito.",
+  "sendback.action.why.finance": "Gestisci i budget: puoi chiudere subito.",
+  "sendback.action.why.admin": "Di solito lo decide il business. Chi amministra può chiudere subito, con il motivo.",
+  "sendback.waiting.closeTitle": "Il business deve dire se chiudere il progetto",
+  "sendback.waiting.closeText":
+    "{who} ha proposto di chiudere il {day}. Il progetto resta com'è finché il business non decide, dalla richiesta {request} nel portale.",
+  "sendback.held.title": "Il progetto è annullato, ma i suoi soldi sono ancora fermi su {request}",
+  "sendback.held.text": "Finché la richiesta resta aperta nessun altro può usarli.",
+  "sendback.held.action": "Libera i soldi della richiesta",
+  "sendback.held.intro":
+    "La richiesta si chiude e i soldi non ancora ordinati o spesi tornano a chi li aveva dati. Prima di confermare vedi quanto e a chi.",
+  "sendback.held.confirm": "Chiudi la richiesta e libera i soldi",
+  "sendback.propose.intro":
+    "Il progetto non si chiude adesso: {who} legge il tuo motivo e decide dal portale. Se dice di sì il progetto si annulla e i soldi non ancora ordinati o spesi tornano a chi li aveva dati.",
+  "sendback.propose.confirm": "Manda la proposta",
+  "sendback.portal.closeTitle": "Chiudere il progetto? Tocca a te decidere",
+  "sendback.portal.closeIntro": "Chi guida il progetto «{project}» propone di chiuderlo. Leggi il motivo e scegli.",
+  "sendback.portal.closeOutcome": "Propone di chiudere il progetto",
+  "sendback.portal.choice.goOn": "Vai avanti lo stesso",
+  "sendback.portal.choiceHint.goOn": "Il progetto continua con i soldi e i tempi di adesso.",
+  "sendback.portal.choice.keep": "Tieni aperta la richiesta",
+  "sendback.portal.choiceHint.keep":
+    "Il progetto è già annullato. La richiesta resta aperta con i suoi soldi, per un altro progetto.",
+  "sendback.portal.decided.goOn": "{who} ha deciso di andare avanti ({day}).",
+  "sendback.settings.closes.title": "Chi decide di chiudere un progetto",
+  "sendback.settings.closes.check": "Lo decide il business",
+  "sendback.settings.closes.help":
+    "Chi guida il progetto lo propone con il motivo, e chi ha aperto la richiesta o lo sponsor conferma dal portale. Se togli la spunta, chi guida il progetto chiude da solo. Chi gestisce i budget e chi amministra possono sempre chiudere.",
+  "sendback.settings.closes.saved": "Salvato.",
 } satisfies Source;

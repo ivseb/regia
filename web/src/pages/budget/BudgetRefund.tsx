@@ -6,9 +6,22 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ErrorNote, Loading } from "../../components/ui";
 import { moneyExact, moneyShort } from "../../lib/money";
 import { useT } from "../../i18n/react";
-import { returnApi, returnKeys } from "../../api/sendbackApi";
+import { returnApi, returnKeys, type CloseMode } from "../../api/sendbackApi";
 
-export function BudgetRefund({ refKey, onDone }: { refKey: string; onDone: () => void }) {
+export function BudgetRefund({
+  refKey,
+  close: mode,
+  held = false,
+  onDone,
+}: {
+  refKey: string;
+  /** Chi decide: se tocca al business, da qui parte solo la proposta. */
+  close: CloseMode;
+  /** Il progetto è già annullato: si chiude la richiesta, che ne tiene ancora i soldi. */
+  held?: boolean;
+  onDone: () => void;
+}) {
+  const proposes = mode.mode === "propose";
   const t = useT();
   const qc = useQueryClient();
   const q = useQuery({
@@ -18,7 +31,10 @@ export function BudgetRefund({ refKey, onDone }: { refKey: string; onDone: () =>
   });
   const [reason, setReason] = useState("");
   const close = useMutation({
-    mutationFn: () => returnApi.close(refKey, reason.trim()),
+    mutationFn: async () => {
+      if (proposes) await returnApi.create(refKey, { reason: reason.trim(), alternatives: [], close: true });
+      else await returnApi.close(refKey, reason.trim());
+    },
     onSuccess: () => {
       for (const k of [
         returnKeys.project(refKey),
@@ -27,6 +43,7 @@ export function BudgetRefund({ refKey, onDone }: { refKey: string; onDone: () =>
         ["projects"],
         ["element"],
         ["budget"],
+        ["todo"],
       ])
         void qc.invalidateQueries({ queryKey: k });
       onDone();
@@ -47,15 +64,19 @@ export function BudgetRefund({ refKey, onDone }: { refKey: string; onDone: () =>
   const closing = keysOf(false);
   const staying = keysOf(true);
   const blocked = q.data.waiting && !q.data.by_admin;
+  const title = t(held ? "sendback.held.action" : proposes ? "sendback.action.propose" : "sendback.close.title");
+  const who = mode.deciders.join(", ");
   return (
     <form
       onSubmit={submit}
       className="flex max-w-[720px] flex-col gap-3 border border-hair p-3"
       data-testid="restituzione-form"
-      aria-label={t("sendback.close.title")}
+      aria-label={title}
     >
-      <h4 className="m-0 text-[15px] font-bold">{t("sendback.close.title")}</h4>
-      <p className="m-0 text-[13px] text-muted">{t("sendback.close.intro")}</p>
+      <h4 className="m-0 text-[15px] font-bold">{title}</h4>
+      <p className="m-0 text-[13px] text-muted">
+        {proposes ? t("sendback.propose.intro", { who }) : t(held ? "sendback.held.intro" : "sendback.close.intro")}
+      </p>
       {q.data.waiting && (
         <p className="m-0 border-l-2 border-flag pl-3 text-[13px]" role="note">
           {t(q.data.by_admin ? "sendback.close.waitingAdmin" : "sendback.close.waiting")}
@@ -136,7 +157,7 @@ export function BudgetRefund({ refKey, onDone }: { refKey: string; onDone: () =>
           disabled={!reason.trim() || close.isPending || blocked}
           data-testid="restituzione-conferma"
         >
-          {t("sendback.close.confirm")}
+          {t(proposes ? "sendback.propose.confirm" : held ? "sendback.held.confirm" : "sendback.close.confirm")}
         </button>
         <button type="button" className="btn btn-quiet touch-44" onClick={onDone}>
           {t("sendback.form.cancel")}

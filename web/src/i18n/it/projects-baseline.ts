@@ -49,6 +49,7 @@ export default {
   "projects.baseline.inForce": "in vigore",
   "projects.baseline.span": "dal {from} al {to}",
   "projects.baseline.by": "fissata il {date} da {who}",
+  "projects.baseline.fromBudget": "ha preso il budget approvato, con lo stesso piano",
   "projects.baseline.settings.title": "Tolleranze della baseline",
   "projects.baseline.settings.help":
     "Quando una modifica del piano porta una milestone o la fine del progetto oltre i giorni indicati rispetto alla baseline, nasce da sola una change request da approvare. Lo stesso quando il budget previsto supera la percentuale o quando si aggiungono o tolgono work package e milestone. Un singolo progetto può avere tolleranze proprie, dalla scheda «Piano».",

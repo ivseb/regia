@@ -15,7 +15,8 @@ export type ReturnRecord = {
   request_key: string;
   request_title: string;
   review?: { id: string; key: string; title: string; outcome_label: string; note: string };
-  outcome: "not_feasible";
+  /** close_proposed: chi guida il progetto propone di chiuderlo. */
+  outcome: "not_feasible" | "close_proposed";
   reason: string;
   constraints: string;
   alternatives: ReturnAlternatives[];
@@ -79,6 +80,16 @@ export type ReturnRequestRef = {
   stays_open: boolean;
 };
 
+/**
+ * Chi chiude il progetto: direct, subito chi guarda; propose, chi guarda lo propone e decide il business. why dice perché:
+ * setting (scelta dell'organizzazione), no_request, nobody (nessuno decide per il business), decider, finance, admin, business.
+ */
+export type CloseMode = {
+  mode: "direct" | "propose" | "";
+  why: "business" | "setting" | "no_request" | "nobody" | "decider" | "finance" | "admin" | "";
+  deciders: string[];
+};
+
 export type ReturnProject = {
   project_id: string;
   requests: ReturnRequestRef[];
@@ -87,6 +98,11 @@ export type ReturnProject = {
   can_return: boolean;
   can_close: boolean;
   project_open: boolean;
+  /** Il progetto è annullato ma la richiesta ne tiene ancora i soldi. */
+  money_held: boolean;
+  close: CloseMode;
+  /** I giorni in più dati dal business che il piano non ha ancora. */
+  plan_days: { return_id: string; days: number; note: string; decided_at: string | null }[];
   waiting: ReturnRecord | null;
   history: ReturnRecord[];
   proposals: ReturnProposal[];
@@ -99,6 +115,8 @@ export type ReturnCreate = {
   reason: string;
   constraints?: string;
   alternatives: { text: string; cost_cents?: number | null; days?: number | null }[];
+  /** Propone di chiudere il progetto, invece di dire che così non si può. */
+  close?: boolean;
 };
 
 export type ReturnDecide = {
@@ -113,6 +131,8 @@ export type ReturnView = {
   return: ReturnRecord | null;
   can_decide: boolean;
   by_admin: boolean;
+  /** Falso se il progetto è già annullato: resta da decidere se liberare i suoi soldi. */
+  project_open: boolean;
   past: ReturnRecord[];
 };
 
@@ -136,6 +156,8 @@ export type DemandSettings = {
   configured: boolean;
   phases: string[];
   freeze_after_portfolio: boolean;
+  /** La chiusura di un progetto che ha una richiesta la decide il business. */
+  business_closes: boolean;
 };
 
 export const returnKeys = {
@@ -148,6 +170,7 @@ export const returnKeys = {
 export const returnApi = {
   project: (ref: string) => call<ReturnProject>("GET", `/projects/${q(ref)}/return`),
   create: (ref: string, b: ReturnCreate) => call<ReturnRecord>("POST", `/projects/${q(ref)}/return`, b),
+  planUpdated: (ref: string) => call<ReturnProject>("POST", `/projects/${q(ref)}/return/plan-updated`),
   closePreview: (ref: string) => call<ReturnClosePreview>("GET", `/projects/${q(ref)}/close-preview`),
   close: (ref: string, reason: string) =>
     call<ReturnCloseResult>("POST", `/projects/${q(ref)}/close-return`, { reason }),
@@ -158,6 +181,8 @@ export const returnApi = {
   saveSettings: (return_phase: string) => call<DemandSettings>("PUT", "/demand/settings", { return_phase }),
   saveFreeze: (freeze_after_portfolio: boolean) =>
     call<DemandSettings>("PUT", "/demand/settings", { freeze_after_portfolio }),
+  saveBusinessCloses: (business_closes: boolean) =>
+    call<DemandSettings>("PUT", "/demand/settings", { business_closes }),
   commonFacts: (types: string[]) =>
     call<{ facts: import("./").FactInfo[] }>("GET", `/conditions/common-facts?types=${q(types.join(","))}`),
 };

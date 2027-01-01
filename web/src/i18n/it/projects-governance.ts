@@ -8,13 +8,15 @@ export default {
   "projects.governance.cr.proposedEnd": "Nuova scadenza (facoltativa)",
   "projects.governance.cr.proposedBudget": "Nuovo budget (facoltativo)",
   "projects.governance.cr.budgetHelp":
-    "L'importo in euro. Qui si dichiara soltanto: il budget cambia con una revisione in Finanza.",
+    "Quanto costa il progetto in tutto, su tutti gli anni. Oggi ha {amount}. Chi firma il nuovo budget approva anche la change request: basta una firma.",
+  "projects.governance.cr.noBudget":
+    "Il progetto non ha ancora un budget approvato: qui l'importo si dichiara soltanto.",
+  "projects.governance.cr.oneSignature": "Chi firma il nuovo budget approva anche la change request.",
   "projects.governance.cr.endHelp": "Se la change request è approvata, questa diventa la scadenza del progetto.",
   "projects.governance.cr.deadline": "Scadenza: dal {from} al {to}",
   "projects.governance.cr.deadlineNew": "Scadenza: al {to}",
   "projects.governance.cr.budget": "Budget: da {from} a {to}",
   "projects.governance.cr.budgetNew": "Budget: a {to}",
-  "projects.governance.cr.budgetViaFinance": "Il budget si aggiorna con una revisione in Finanza.",
   "projects.governance.cr.deadlineApplied": "Approvata: la scadenza del progetto è ora quella nuova.",
   "projects.governance.cr.reason": "Motivo",
   "projects.governance.cr.openTitle": "Change request da decidere",

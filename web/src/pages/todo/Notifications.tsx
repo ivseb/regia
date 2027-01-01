@@ -12,6 +12,7 @@ import { tr, type Key, type Params } from "../../i18n/core";
 import { fmtDate, fmtTime } from "../../i18n/format";
 import { moneyExact } from "../../lib/money";
 import { ModuleChip, type UiModule } from "../../components/moduleIcon";
+import { isMoneyNotice, MoneyNotice } from "./MoneyNotice";
 import { weekLabel } from "../../api/tempoApi";
 import { AccessDescribe, AccessNotifLink } from "../access/notif";
 import { dayText } from "../../api/substitutesApi";
@@ -564,6 +565,7 @@ export function Describe({ n }: { n: Notification }) {
             })}
           </>
         );
+      if (isMoneyNotice(ev)) return <MoneyNotice event={ev} p={p} item={key} />;
       if (ev === "budget_overrun")
         return (
           <>

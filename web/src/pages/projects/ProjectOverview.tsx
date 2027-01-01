@@ -27,6 +27,7 @@ import { BusinessRequest } from "../demand/WhatIsAsked";
 import { RisksList, useCanManageRisks } from "./ProjectRisks";
 import { RequestSendback } from "./RequestSendback";
 import { ChangeScope } from "./ChangeScope";
+import { MoneyAsks } from "../budget/MoneyAsks";
 import { CRProposal } from "./ProjectBaseline";
 import { TermHint, type TermKey } from "../../components/help";
 import { daysSince } from "../../lib/dates";
@@ -77,6 +78,7 @@ export function ProjectOverview({ refKey, onTab }: { refKey: string; onTab: (t: 
     <div className="flex max-w-[1000px] flex-col gap-7">
       {/* Stato: se la richiesta è tornata al business e si attende la sua decisione, si vede subito; il resto sta in fondo. */}
       <RequestSendback refKey={refKey} part="attesa" />
+      <MoneyAsks refKey={refKey} />
       {/* Da quale richiesta nasce il progetto: cosa si chiede, con obiettivi e requisiti. */}
       <BusinessRequest requests={q.data.project.requests} projectKey={refKey} />
       {empty ? (

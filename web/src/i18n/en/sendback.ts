@@ -25,7 +25,7 @@ export default {
   "sendback.returned": "Unused money returned: {amount} on {day}",
   "sendback.status.open": "{request}: waiting for the business's decision",
   "sendback.status.proceed": "{request}: the business decided to go on",
-  "sendback.status.variation": "{request}: the business asked for a variation",
+  "sendback.status.variation": "{request}: the business asked for more money or more time",
   "sendback.status.closed": "{request}: the business closed it",
   "sendback.history.reason": "Reason: {reason}",
   "sendback.history.chosen": "Chosen option: {text}",
@@ -77,16 +77,16 @@ export default {
   "sendback.portal.constraints": "Constraints",
   "sendback.portal.readOnly": "The decision belongs to whoever opened the request or to the sponsor.",
   "sendback.portal.decided.proceed": "You decided to go on with an alternative ({who}, {day}).",
-  "sendback.portal.decided.variation": "A variation was requested ({who}, {day}): the request went back to approval.",
+  "sendback.portal.decided.variation": "{who} asked for more money or more time ({day}).",
   "sendback.portal.decided.closed": "The business chose to close ({who}, {day}).",
   "sendback.portal.choose": "How do you want to go on?",
   "sendback.portal.choice.proceed": "Go on with an alternative",
-  "sendback.portal.choice.variation": "Ask for a variation",
+  "sendback.portal.choice.variation": "Ask for more money or more time",
   "sendback.portal.choice.close": "Close the request",
   "sendback.portal.choiceHint.proceed":
     "The request goes back where it was and the project continues. If scope, time or cost change, the project manager opens the change request.",
   "sendback.portal.choiceHint.variation":
-    "More budget or more time is needed: the request goes back to approval with the variation.",
+    "The extra money goes for signature to whoever approves the budgets; meanwhile the project goes on with what it has. The project lead puts the extra days in the plan.",
   "sendback.portal.choiceHint.close":
     "The project is cancelled and the money not used yet goes back to the area that gave it. The request is closed, unless it has other projects in progress.",
   "sendback.portal.alternatives": "With which alternative?",
@@ -108,4 +108,40 @@ export default {
   "sendback.settings.transitions":
     "The process must allow, as system transitions, the move from the phase the request is in and the way back to the phases it restarts from.",
   "sendback.settings.save": "Save",
+  "sendback.action.propose": "Propose to close the project",
+  "sendback.action.proposeHint": "The business decides whether to close: your proposal goes to {who}, with the reason.",
+  "sendback.action.why.setting":
+    "In this organization the project lead closes the project, without the business's yes.",
+  "sendback.action.why.no_request":
+    "The project has no open request: it is closed from here, without the business's yes.",
+  "sendback.action.why.nobody": "Nobody decides for the business on this request: the project is closed from here.",
+  "sendback.action.why.decider": "You decide for the business on this request: you can close right away.",
+  "sendback.action.why.finance": "You manage the budgets: you can close right away.",
+  "sendback.action.why.admin": "The business usually decides. An administrator can close right away, with the reason.",
+  "sendback.waiting.closeTitle": "The business has to say whether to close the project",
+  "sendback.waiting.closeText":
+    "{who} proposed to close it on {day}. The project stays as it is until the business decides, from request {request} in the portal.",
+  "sendback.held.title": "The project is canceled, but its money is still held on {request}",
+  "sendback.held.text": "Nobody else can use it while the request stays open.",
+  "sendback.held.action": "Free the request's money",
+  "sendback.held.intro":
+    "The request is closed and the money not yet ordered or spent goes back to whoever gave it. Before confirming you see how much and to whom.",
+  "sendback.held.confirm": "Close the request and free the money",
+  "sendback.propose.intro":
+    "The project does not close now: {who} reads your reason and decides from the portal. If the answer is yes, the project is canceled and the money not yet ordered or spent goes back to whoever gave it.",
+  "sendback.propose.confirm": "Send the proposal",
+  "sendback.portal.closeTitle": "Close the project? It is up to you",
+  "sendback.portal.closeIntro": 'The lead of project "{project}" proposes to close it. Read the reason and choose.',
+  "sendback.portal.closeOutcome": "Proposes to close the project",
+  "sendback.portal.choice.goOn": "Go on anyway",
+  "sendback.portal.choiceHint.goOn": "The project goes on with the money and time it has now.",
+  "sendback.portal.choice.keep": "Keep the request open",
+  "sendback.portal.choiceHint.keep":
+    "The project is already canceled. The request stays open with its money, for another project.",
+  "sendback.portal.decided.goOn": "{who} decided to go on ({day}).",
+  "sendback.settings.closes.title": "Who decides to close a project",
+  "sendback.settings.closes.check": "The business decides",
+  "sendback.settings.closes.help":
+    "The project lead proposes it with a reason, and whoever opened the request or the sponsor confirms from the portal. If you clear the box, the project lead closes alone. Whoever manages the budgets and administrators can always close.",
+  "sendback.settings.closes.saved": "Saved.",
 } satisfies Source;

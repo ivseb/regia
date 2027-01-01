@@ -51,6 +51,7 @@ import { ProgramEntry } from "../programs/ProgramEntry";
 import { WhoYouAreForRegia } from "./TodoRole";
 import { StalledProjects, OnlyRows } from "./TodoStalled";
 import { proposalTitle } from "../../api/fourEyesApi";
+import { AskInDecision } from "../budget/AskInDecision";
 import { BudgetInDecision } from "../budget/BudgetInDecision";
 import { CrToDecide } from "../change/CrToDecide";
 import type { Proposal } from "../../lib/fourEyesModel";
@@ -730,6 +731,7 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
         changeBox
       )}
       {/* Chi decide un budget ne vede le righe e il confronto con la versione precedente. */}
+      {d.approval_subject === "budget" && <AskInDecision stepId={d.step_id} />}
       {d.approval_subject === "budget" && <BudgetInDecision stepId={d.step_id} />}
       {d.inline_decision ? (
         <>

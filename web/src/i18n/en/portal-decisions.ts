@@ -14,7 +14,7 @@ export default {
   "portal.decisioni.title": "It is your turn to decide",
   "portal.decisioni.what": "What you approve",
   "portal.decisioni.cr.ifApprove":
-    "If you approve: the proposed deadline becomes the project's, with a new baseline. The budget does not change with this signature: it is updated with a revision in Finance.",
+    "If you approve: the proposed deadline becomes the project's, with a new baseline. The budget does not change with this signature.",
   "portal.decisioni.cr.ifReject":
     "If you reject: today's deadline and budget stay; your reason stays in the change request's history.",
   "portal.decisioni.amount": "Total amount",

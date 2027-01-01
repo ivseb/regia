@@ -19,6 +19,8 @@ import type { ApprovalRequestMore } from "../../api/approvalsApi";
 import { RemedyButton, type Remedy } from "../../components/Remedy";
 import { DemandData } from "../demand/DemandData";
 import { BudgetAgain } from "../budget/BudgetAgain";
+import { moneyHistory } from "./moneyHistory";
+import { AskInDecision } from "../budget/AskInDecision";
 import { BudgetInDecision } from "../budget/BudgetInDecision";
 import { RequestConditions } from "../committees/RequestConditions";
 import { DecideStep, isYourStep } from "../approvals/DecideStep";
@@ -235,6 +237,7 @@ export function Approvals({ detail, onDone }: { detail: ElementDetail; onDone: (
           {/* Prima ciò che serve per decidere, poi i pulsanti. */}
           {r.subject === "budget" && r.steps[0] && (
             <div className="pl-4 md:pl-7">
+              {r.status === "pending" && <AskInDecision stepId={r.steps[0].id} />}
               <BudgetInDecision stepId={r.steps[0].id} />
             </div>
           )}
@@ -809,7 +812,7 @@ export function describe(
     case "import":
       return h("import", { sprint: s(added?.sprint ?? ""), source: s(added?.source ?? h("otherTool")) }).trim();
     default:
-      return words(kind);
+      return moneyHistory(t, field, added) ?? words(kind);
   }
 }
 

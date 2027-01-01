@@ -14,7 +14,7 @@ export default {
   "portal.decisioni.title": "Tocca a te decidere",
   "portal.decisioni.what": "Cosa approvi",
   "portal.decisioni.cr.ifApprove":
-    "Se approvi: la scadenza proposta diventa quella del progetto, con una nuova baseline. Il budget non cambia con questa firma: si aggiorna con una revisione in Finanza.",
+    "Se approvi: la scadenza proposta diventa quella del progetto, con una nuova baseline. Il budget non cambia con questa firma.",
   "portal.decisioni.cr.ifReject":
     "Se respingi: restano la scadenza e il budget di oggi; la tua motivazione resta nella storia della change request.",
   "portal.decisioni.amount": "Importo totale",

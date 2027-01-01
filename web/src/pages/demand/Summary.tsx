@@ -11,6 +11,7 @@ import { periodLabel } from "./quarters";
 import { lookup } from "../../i18n/core";
 import { useT } from "../../i18n/react";
 import { fmtNumber } from "../../i18n/format";
+import { MoneyAsks } from "../budget/MoneyAsks";
 import { BudgetCheckBlock, DecisionNumbers } from "../budget/SummaryBudget";
 import { OpenConditions } from "../committees/OpenConditions";
 import { Collapsible } from "../../components/Collapsible";
@@ -69,6 +70,7 @@ function RequestSummaryBody({
       <Suspense fallback={null}>
         <RequestProjectBanner refKey={detail.element.key || detail.element.id} summary />
       </Suspense>
+      <MoneyAsks refKey={detail.element.key || detail.element.id} />
       {decision && (
         <section
           aria-label={t("summary.req.decision")}
