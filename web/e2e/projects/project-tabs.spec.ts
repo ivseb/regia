@@ -95,8 +95,15 @@ test("progetto con un'approvazione in corso: a 1440 px nessuna scheda è tagliat
     "nomi troncati a 375 px",
   ).toEqual([]);
   await expectNoHorizontalScroll(page);
-  await nav.evaluate((el) => (el.scrollLeft = el.scrollWidth));
-  await expect(nav.getByRole("button", { name: "Storia", exact: true })).toBeInViewport({ ratio: 1 });
+  // Le ultime schede arrivano dopo le prime e allungano la riga: si scorre finché l'ultima si vede. Lo scorrimento si ferma al
+  // pixel intero, quindi una frazione di pixel può restare fuori senza che manchi niente.
+  await expect(async () => {
+    await nav.evaluate((el) => (el.scrollLeft = el.scrollWidth));
+    await expect(nav.getByRole("button", { name: "Storia", exact: true })).toBeInViewport({
+      ratio: 0.99,
+      timeout: 500,
+    });
+  }).toPass({ timeout: 10_000 });
   await expectNoHorizontalScroll(page);
   await page.screenshot({ path: test.info().outputPath("schede-375.png") });
   // Il selettore raggiunge anche una scheda in un gruppo chiuso senza trascinare la barra.

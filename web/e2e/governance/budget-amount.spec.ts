@@ -130,6 +130,7 @@ test("chi chiude la catena approva un importo più basso: albero, avviso degli a
   await box.getByRole("button", { name: "Imposta l'importo" }).click();
   await expect(box.getByRole("alert")).toContainText("non può superare");
   await box.getByLabel("Importo approvato (facoltativo)").fill("25000");
+  await box.getByLabel("Perché meno di quanto chiesto").fill("Le casse del magazzino restano quelle di oggi");
   await box.getByRole("button", { name: "Imposta l'importo" }).click();
   await expect(box.getByTestId("importo-esito")).toContainText(/Si approverà .*25\.?000.* invece di .*40\.?000/);
   await photo(page, "importo-approvato", box);
