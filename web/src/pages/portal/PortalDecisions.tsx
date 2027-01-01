@@ -99,8 +99,11 @@ export function ToDecideHome() {
   );
 }
 
-/** Il riquadro nella pagina della richiesta: compare solo se la persona ha un passo in attesa su quell'elemento. */
-export function ToDecideRequest({ refKey, project = false }: { refKey: string; project?: boolean }) {
+/**
+ * Il riquadro nella pagina della richiesta: compare solo se la persona ha un passo in attesa su quell'elemento. Nella
+ * pagina di un progetto «alone» dice anche che non c'è niente da decidere; «quiet» no, perché lì c'è già altro da fare.
+ */
+export function ToDecideRequest({ refKey, project }: { refKey: string; project?: "alone" | "quiet" }) {
   const t = useT();
   const q = useToDecide();
   const [done, setDone] = useState<{ what: string; decision: Decision } | null>(null);
@@ -114,7 +117,7 @@ export function ToDecideRequest({ refKey, project = false }: { refKey: string; p
   }
   if (project && q.error) return <ErrorNote error={q.error} />;
   if (items.length === 0)
-    return project && q.isSuccess ? (
+    return project === "alone" && q.isSuccess ? (
       <p role="status" className="ux-panel m-0" data-testid="portale-progetto-nessuna-firma">
         {t("portal.decisioni.noProjectStep")}
       </p>

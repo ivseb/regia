@@ -22,11 +22,14 @@ export function StepAction({
   onDone,
   secondary,
   primaryLink,
+  quiet = false,
 }: {
   it: TodoItem;
   onDone: (msg: DoneMsg) => void;
   secondary?: ReactNode;
   primaryLink?: ReactNode;
+  /** Non è la strada principale (torna indietro, sospende): il pulsante resta discreto. */
+  quiet?: boolean;
 }) {
   const t = useT();
   const stateName = useStateName();
@@ -76,7 +79,7 @@ export function StepAction({
         {primaryLink}
         <button
           type="button"
-          className={`btn touch-44 ${primaryLink ? "" : "btn-primary"}`}
+          className={`btn touch-44 ${primaryLink || quiet ? "" : "btn-primary"}`}
           disabled={!!blocked || run.isPending}
           title={blocked}
           aria-describedby={blocked ? `blocco-${it.id}` : undefined}

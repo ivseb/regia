@@ -52,6 +52,7 @@ import { useT } from "../../i18n/react";
 import { currentPhase } from "../projects/currentStage";
 import { portalPriority } from "./portalPriority";
 import { ToDecideHome, ToDecideRequest, useToDecide } from "./PortalDecisions";
+import { ProjectStepsBox, WaitingForMeHome } from "./PortalProjectSteps";
 import { PortalSendbackDecision } from "./PortalSendbackDecision";
 import { PortalProjectView } from "./PortalProjectView";
 import { DocumentsToWrite } from "./PortalDocuments";
@@ -175,6 +176,7 @@ export function PortalHome() {
         )}
         {/* Le approvazioni che aspettano la sua decisione (è sponsor): prima di tutto. */}
         <ToDecideHome />
+        <WaitingForMeHome />
         {/* Le domande affidate a lei su una richiesta, sua o di altri: risponde da qui. */}
         <QuestionsHome />
         <ProgramEntry />
@@ -1269,6 +1271,7 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
   // Un link a /e viene riportato qui dalla shell del portale. Per un progetto
   // si decide sul posto usando esclusivamente i passi restituiti dalla propria posta.
   const element = inRegia.data?.element;
+  const hasSteps = !!inRegia.data?.transitions.length;
   const assigned = decisions.data?.find((i) => i.element_key === refKey && i.element_type === "project");
   if (portalOnly && notFound && (element?.type === "project" || assigned)) {
     return (
@@ -1278,7 +1281,12 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
           <h1 className="m-0 break-words text-[24px] font-bold">{element?.title ?? assigned?.title}</h1>
           {element?.state && <span className="text-muted">{phaseName(element.state)}</span>}
         </header>
-        <ToDecideRequest key={refKey} refKey={refKey} project />
+        {inRegia.data && <ProjectStepsBox key={`passi-${refKey}`} detail={inRegia.data} />}
+        <ToDecideRequest
+          key={refKey}
+          refKey={refKey}
+          project={inRegia.isSuccess ? (hasSteps ? "quiet" : "alone") : "quiet"}
+        />
         <Link to="/portal" className="touch-44 inline-flex items-center self-start text-accent underline">
           {t("work.portal.backToPortal")}
         </Link>
