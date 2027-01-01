@@ -14,16 +14,47 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-  packages: write
+  contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: regia-publication
   cancel-in-progress: false
 
 jobs:
+  gate:
+    name: Verifica il commit del tag
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ci/release-gate.sh
+      - id: version
+        run: |
+          version=$(printf '0.0.0-prova-%s' "$GITHUB_RUN_ID")
+          if [ "$GITHUB_EVENT_NAME" = push ]; then version=$(echo "$GITHUB_REF_NAME" | cut -c2-); fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  images:
+    needs: gate
+    uses: ./.github/workflows/images.yml
+    with:
+      source: ${{ github.sha }}
+      version: ${{ needs.gate.outputs.version }}
+
   binaries:
     name: Binari
+    needs: gate
+    env:
+      VERSION: ${{ needs.gate.outputs.version }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -41,10 +72,10 @@ jobs:
           go-version-file: go.mod
       - name: Interfaccia
         run: make web
+      - run: bash scripts/ci/scanner.sh syft
       - name: Binari per piattaforma
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          [ "$GITHUB_REF_TYPE" = "tag" ] || VERSION="0.0.0-prova+${GITHUB_SHA::7}"
+          set -euo pipefail
           mkdir -p dist
           for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
             os="${target%/*}"; arch="${target#*/}"
@@ -55,100 +86,96 @@ jobs:
               -o "dist/$name/regia" ./cmd/regia
             cp LICENSE NOTICE README.md "dist/$name/"
             tar -C dist -czf "dist/$name.tar.gz" "$name"
+            syft scan "file:dist/$name/regia" -o "cyclonedx-json=dist/$name.cdx.json"
+            jq -e '.bomFormat=="CycloneDX" and (.components|length)>0' "dist/$name.cdx.json" >/dev/null
+            tar -xOzf "dist/$name.tar.gz" "$name/regia" | cmp - "dist/$name/regia"
             rm -rf "dist/$name"
           done
-          (cd dist && sha256sum *.tar.gz > SHA256SUMS)
+          (cd dist && sha256sum *.tar.gz *.cdx.json > SHA256SUMS && sha256sum -c SHA256SUMS)
           ls -l dist
       - uses: actions/upload-artifact@v4
         with:
           name: binari
           path: dist/
-      - name: Release su GitHub
-        if: github.ref_type == 'tag'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "$GITHUB_REF_NAME" dist/*.tar.gz dist/SHA256SUMS \
-            --title "Regia $GITHUB_REF_NAME" --generate-notes --verify-tag
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 7
 
-  image:
-    name: Immagine Docker
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
-        if: github.ref_type == 'tag'
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ github.token }}
-      - id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ghcr.io/${{ github.repository }}
-          tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest,enable=${{ github.ref_type == 'tag' }}
-            type=sha,enable=${{ github.ref_type != 'tag' }}
-          labels: |
-            org.opencontainers.image.title=Regia
-            org.opencontainers.image.description=Enterprise platform for demand, delivery, DevSecOps, compliance and enterprise architecture. Single Go binary with Postgres included.
-            org.opencontainers.image.licenses=AGPL-3.0-only
-      - uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: deploy/Dockerfile
-          # Anche con una base invariata, Alpine può aver pubblicato correzioni.
-          pull: true
-          no-cache-filters: pg,runtime
-          platforms: linux/amd64,linux/arm64
-          push: ${{ github.ref_type == 'tag' }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          build-args: |
-            VERSION=${{ github.ref_type == 'tag' && github.ref_name || github.sha }}
-            COMMIT=${{ github.sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-
-  demo:
-    name: Immagine demo
-    # L’immagine normale con i dati di prova già preparati (deploy/Dockerfile.demo), solo ai tag,
-    # dopo che l'immagine della stessa versione è pubblicata.
-    needs: image
-    if: github.ref_type == 'tag'
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [gate, binaries, images]
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
+    env:
+      VERSION: ${{ needs.gate.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: binari
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: verified-*
+      - name: Verifica degli archivi e delle distinte delle immagini
+        run: |
+          set -euo pipefail
+          bash scripts/ci/release-gate.sh
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)" = "$GITHUB_SHA"
+          cd dist
+          sha256sum -c SHA256SUMS
+          cp ../verified-*/*.cdx.json .
+          test "$(find . -name '*.cdx.json' | wc -l)" = 8
+          sha256sum *.tar.gz *.cdx.json > SHA256SUMS
+      - uses: actions/attest@v4
+        with:
+          subject-path: dist/*
+          create-storage-record: false
+      - name: Crea o riprendi la bozza del tag
+        run: |
+          set -euo pipefail
+          if draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft); then
+            test "$draft" = true
+          else
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --generate-notes --title "Regia $GITHUB_REF_NAME"
+          fi
+          gh release upload "$GITHUB_REF_NAME" dist/* --clobber
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
-      - name: Versione
-        id: v
-        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
-      - uses: docker/build-push-action@v6
+      - uses: docker/setup-buildx-action@v3
+      - name: Crea gli indici con le immagini verificate
+        id: stage
+        run: bash scripts/ci/promote.sh stage
+      - uses: actions/attest@v4
         with:
-          context: .
-          file: deploy/Dockerfile.demo
-          platforms: linux/amd64,linux/arm64
-          push: true
-          build-args: |
-            VERSION=${{ github.ref_name }}
-            COMMIT=${{ github.sha }}
-            BASE=ghcr.io/${{ github.repository }}:${{ steps.v.outputs.version }}
-          tags: |
-            ghcr.io/${{ github.repository }}:demo
-            ghcr.io/${{ github.repository }}:${{ steps.v.outputs.version }}-demo
-          labels: |
-            org.opencontainers.image.title=Regia (demo)
-            org.opencontainers.image.description=Regia with sample organisations and data, for trying it out only.
-            org.opencontainers.image.licenses=AGPL-3.0-only
+          subject-name: ghcr.io/${{ github.repository }}
+          subject-digest: ${{ steps.stage.outputs.server }}
+          create-storage-record: false
+          push-to-registry: true
+      - uses: actions/attest@v4
+        with:
+          subject-name: ghcr.io/${{ github.repository }}
+          subject-digest: ${{ steps.stage.outputs.demo }}
+          create-storage-record: false
+          push-to-registry: true
+      - name: Pubblica la versione e infine le etichette mobili
+        env:
+          SERVER: ${{ steps.stage.outputs.server }}
+          DEMO: ${{ steps.stage.outputs.demo }}
+        run: |
+          set -euo pipefail
+          bash scripts/ci/promote.sh version
+          gh release edit "$GITHUB_REF_NAME" --draft=false --verify-tag
+          bash scripts/ci/promote.sh aliases

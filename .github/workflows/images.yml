@@ -1,0 +1,67 @@
+name: images
+on:
+  workflow_call:
+    inputs:
+      source:
+        required: true
+        type: string
+      version:
+        required: true
+        type: string
+      nightly:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Produzione e demo ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    env:
+      ARCH: ${{ matrix.arch }}
+      VERSION: ${{ inputs.version }}
+      SOURCE: source
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source }}
+          path: source
+          persist-credentials: false
+      - run: bash scripts/ci/scanner.sh syft
+      - name: Avvio, arresto, dati demo, riavvio e inventari
+        run: bash scripts/ci/images.sh
+      - if: inputs.nightly
+        run: bash scripts/ci/scanner.sh grype
+      - name: Confronta la stessa architettura con la versione pubblicata
+        if: inputs.nightly
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}
+        run: |
+          set -euo pipefail
+          grype db update
+          export GRYPE_DB_AUTO_UPDATE=false
+          bash scripts/ci/nightly.sh scan "registry:$IMAGE:$VERSION" "$ARCH" before
+          bash scripts/ci/nightly.sh scan "docker:regia:server-$ARCH" "$ARCH" after
+          cp before after "out/$ARCH/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-${{ matrix.arch }}
+          path: out/${{ matrix.arch }}
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+          overwrite: true
