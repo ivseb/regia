@@ -1261,14 +1261,17 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
     },
   });
   // se la richiesta non si apre nel portale ma la persona la vede in Regia, lo si dice, con il collegamento.
-  const notFound = req.error instanceof ApiError && req.error.status === 404;
+  const missing = req.error instanceof ApiError && req.error.status === 404;
   const inRegia = useQuery({
     queryKey: ["portal-request-regia", refKey],
     queryFn: () => api.element(refKey),
-    enabled: notFound,
+    enabled: missing,
     retry: false,
   });
-  if (req.error && notFound && inRegia.isLoading) return <Loading className="px-4 py-6 text-muted md:px-7" />;
+  // A ogni cambiamento in azienda la richiesta si rilegge, e intanto il suo errore sparisce: la pagina resta com'è, con la conferma
+  // aperta o il motivo che la persona sta scrivendo.
+  const notFound = missing || (!req.data && !req.error && inRegia.isFetched);
+  if (missing && !inRegia.isFetched) return <Loading className="px-4 py-6 text-muted md:px-7" />;
   // Un link a /e viene riportato qui dalla shell del portale. Per un progetto
   // si decide sul posto usando esclusivamente i passi restituiti dalla propria posta.
   const element = inRegia.data?.element;
@@ -1297,7 +1300,7 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
   // Non dipende dall'errore: mentre la richiesta si rilegge la pagina resta, con la risposta che la persona sta scrivendo.
   if (portalOnly && !req.data && element && element.type !== "project" && !assigned)
     return <QuestionsOnly refKey={refKey} title={element.title} />;
-  if (req.error && notFound && inRegia.data) {
+  if (notFound && inRegia.data) {
     return (
       <div className="flex flex-col gap-4 px-4 py-6 md:px-7">
         <FromRegia refKey={refKey} />

@@ -51,6 +51,11 @@ test("chi ha solo il portale fa il passaggio del progetto che spetta a lui", asy
     started = true;
     await route.fulfill({ json: {} });
   });
+  let slow = false;
+  await page.route(`**/api/v1/portal/requests/${project.key}`, async (route) => {
+    if (slow) await new Promise((done) => setTimeout(done, 1500));
+    await route.continue();
+  });
   await page.goto("/portal");
   const home = page.getByTestId("portale-aspetta-te");
   await expect(home).toContainText("il passaggio dopo spetta a te");
@@ -66,6 +71,14 @@ test("chi ha solo il portale fa il passaggio del progetto che spetta a lui", asy
   const ask = box.getByTestId("conferma-passaggio");
   await expect(ask).toBeVisible();
   expect(started).toBe(false);
+  // Se intanto un collega cambia qualcosa la pagina si rilegge, ma la conferma resta aperta.
+  slow = true;
+  const again = page.waitForRequest(`**/api/v1/portal/requests/${project.key}`);
+  await call(admin.req, "POST", `/api/v1/elements/${project.key}/comments`, { body: "Ci siamo quasi" });
+  await again;
+  await page.waitForTimeout(300);
+  expect(await ask.isVisible()).toBe(true);
+  slow = false;
   await ask.getByRole("button").first().click();
   await expect(page.getByTestId("portale-passaggio-fatto")).toContainText(project.key);
   await page.goto("/portal");
