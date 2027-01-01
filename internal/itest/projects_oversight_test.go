@@ -35,7 +35,12 @@ func newOversightEnv(t *testing.T) *oversightEnv {
 	def := e.definition("project_standard")
 	first := def["initial"].(string)
 	phases := def["phases"].([]any)
-	phases[0].(map[string]any)["max_days"] = 10
+	for _, x := range phases {
+		// Un massimo anche sulle fasi finali, da cui non si esce: fra i tempi non devono comparire lo stesso.
+		if ph := x.(map[string]any); ph["name"] == first || ph["category"] == "done" {
+			ph["max_days"] = 10
+		}
+	}
 	def["gates"] = append(def["gates"].([]any),
 		map[string]any{"key": "exams", "name": "Gli esami sono chiusi", "condition": "-open_mandatory_project_assessments: >0", "message": "manca un esame", "warn": true})
 	for _, x := range def["transitions"].([]any) {

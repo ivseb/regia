@@ -343,6 +343,7 @@ from process_versions v
 join process_definitions p on p.tenant_id = v.tenant_id and p.id = v.process_id
 cross join lateral jsonb_array_elements(coalesce(v.definition->'phases', '[]'::jsonb)) with ordinality as ph(def, ordinal)
 where v.id = any($1::uuid[]) and not coalesce((ph.def->>'off_path')::boolean, false)
+  and coalesce(ph.def->>'category', '') not in ('done', 'cancelled')
 order by v.process_id, v.number, ph.ordinal
 `
 
@@ -356,7 +357,7 @@ type ProcessPhasesRow struct {
 	MaxDays   int32
 }
 
-// Le fasi dei processi con cui lavorano i progetti, versione per versione.
+// Le fasi dei processi con cui lavorano i progetti, versione per versione. Dalle fasi finali non si esce: non hanno un tempo.
 func (q *Queries) ProcessPhases(ctx context.Context, versionIds []string) ([]ProcessPhasesRow, error) {
 	rows, err := q.db.Query(ctx, processPhases, versionIds)
 	if err != nil {
