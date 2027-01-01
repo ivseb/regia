@@ -38,20 +38,42 @@ export function liveRefresh(client: QueryClient) {
   };
 }
 
+// Un evento arriva per ogni modifica di chiunque nell'organizzazione e fa rileggere tutta la pagina aperta. Il primo
+// si segue subito; i successivi si raccolgono, perché con molte persone al lavoro la pagina non si rilegga di continuo.
+const SETTLE = 250;
+const GAP = 3000;
+
+export function paced(run: () => void) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let last = -Infinity;
+  return {
+    event() {
+      if (timer !== undefined) return;
+      const wait = Math.max(SETTLE, last + GAP - Date.now());
+      timer = setTimeout(() => {
+        timer = undefined;
+        last = Date.now();
+        run();
+      }, wait);
+    },
+    stop() {
+      clearTimeout(timer);
+      timer = undefined;
+    },
+  };
+}
+
 export function useLiveUpdates(tenantId: string | undefined) {
   const qc = useQueryClient();
   useEffect(() => {
     if (!tenantId || typeof EventSource === "undefined") return;
     const es = new EventSource("/api/v1/events");
     const live = liveRefresh(qc);
-    let timer: number | undefined;
-    es.onmessage = () => {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(live.refresh, 250);
-    };
+    const pace = paced(live.refresh);
+    es.onmessage = pace.event;
     return () => {
       live.stop();
-      window.clearTimeout(timer);
+      pace.stop();
       es.close();
     };
   }, [tenantId, qc]);
