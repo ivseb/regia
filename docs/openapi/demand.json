@@ -301,156 +301,6 @@
         ],
         "type": "object"
       },
-      "Campaign": {
-        "properties": {
-          "baseline_id": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "budgets_sent": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "can_close_early": {
-            "type": "boolean"
-          },
-          "can_manage": {
-            "type": "boolean"
-          },
-          "closed_at": {
-            "format": "date-time",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "closes_from": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "committed_cents": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "created_at": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "current_phase": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/Phase"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "envelope_cents": {
-            "format": "int64",
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "fiscal_year": {
-            "type": "string"
-          },
-          "fiscal_year_id": {
-            "type": "string"
-          },
-          "fund": {
-            "type": "string"
-          },
-          "fund_id": {
-            "type": "string"
-          },
-          "group_field": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "hold_budgets": {
-            "type": "boolean"
-          },
-          "hold_submissions": {
-            "type": "boolean"
-          },
-          "id": {
-            "type": "string"
-          },
-          "invites": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "note": {
-            "type": "string"
-          },
-          "opened_at": {
-            "format": "date-time",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "phases": {
-            "items": {
-              "$ref": "#/components/schemas/Phase"
-            },
-            "type": "array"
-          },
-          "requests": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "status": {
-            "type": "string"
-          },
-          "subgroup_field": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "title": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "baseline_id",
-          "budgets_sent",
-          "can_close_early",
-          "can_manage",
-          "closed_at",
-          "closes_from",
-          "committed_cents",
-          "created_at",
-          "current_phase",
-          "envelope_cents",
-          "fiscal_year",
-          "fiscal_year_id",
-          "fund",
-          "fund_id",
-          "group_field",
-          "hold_budgets",
-          "hold_submissions",
-          "id",
-          "invites",
-          "note",
-          "opened_at",
-          "phases",
-          "requests",
-          "status",
-          "subgroup_field",
-          "title"
-        ],
-        "type": "object"
-      },
       "Candidate": {
         "properties": {
           "campaign": {
@@ -501,7 +351,7 @@
           "campaign": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/Campaign"
+                "$ref": "#/components/schemas/demand_Campaign"
               },
               {
                 "type": "null"
@@ -743,7 +593,7 @@
           "campaign": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/Campaign"
+                "$ref": "#/components/schemas/demand_Campaign"
               },
               {
                 "type": "null"
@@ -2669,6 +2519,38 @@
         ],
         "type": "object"
       },
+      "Race": {
+        "properties": {
+          "amount_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "asked_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "later_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "note": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "paid_by": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount_cents",
+          "asked_cents",
+          "later_cents",
+          "outcome"
+        ],
+        "type": "object"
+      },
       "Remedy": {
         "properties": {
           "kind": {
@@ -3957,6 +3839,156 @@
         ],
         "type": "object"
       },
+      "demand_Campaign": {
+        "properties": {
+          "baseline_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "budgets_sent": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "can_close_early": {
+            "type": "boolean"
+          },
+          "can_manage": {
+            "type": "boolean"
+          },
+          "closed_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "closes_from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "committed_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "current_phase": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Phase"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "envelope_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "fiscal_year": {
+            "type": "string"
+          },
+          "fiscal_year_id": {
+            "type": "string"
+          },
+          "fund": {
+            "type": "string"
+          },
+          "fund_id": {
+            "type": "string"
+          },
+          "group_field": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hold_budgets": {
+            "type": "boolean"
+          },
+          "hold_submissions": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "invites": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "note": {
+            "type": "string"
+          },
+          "opened_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phases": {
+            "items": {
+              "$ref": "#/components/schemas/Phase"
+            },
+            "type": "array"
+          },
+          "requests": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "subgroup_field": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "baseline_id",
+          "budgets_sent",
+          "can_close_early",
+          "can_manage",
+          "closed_at",
+          "closes_from",
+          "committed_cents",
+          "created_at",
+          "current_phase",
+          "envelope_cents",
+          "fiscal_year",
+          "fiscal_year_id",
+          "fund",
+          "fund_id",
+          "group_field",
+          "hold_budgets",
+          "hold_submissions",
+          "id",
+          "invites",
+          "note",
+          "opened_at",
+          "phases",
+          "requests",
+          "status",
+          "subgroup_field",
+          "title"
+        ],
+        "type": "object"
+      },
       "driversDTO": {
         "properties": {
           "items": {
@@ -4298,7 +4330,7 @@
             "items": {
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/Campaign"
+                  "$ref": "#/components/schemas/demand_Campaign"
                 },
                 {
                   "type": "null"
@@ -4860,6 +4892,69 @@
         ],
         "type": "object"
       },
+      "portfolio_Campaign": {
+        "properties": {
+          "envelope_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "fiscal_year": {
+            "type": "string"
+          },
+          "fund": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "inside_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "inside_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "not_now_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "over_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "remaining_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "envelope_cents",
+          "fiscal_year",
+          "fund",
+          "id",
+          "inside_cents",
+          "inside_count",
+          "not_now_count",
+          "over_count",
+          "remaining_cents",
+          "status",
+          "title"
+        ],
+        "type": "object"
+      },
       "proposedSponsorDTO": {
         "properties": {
           "proposal": {
@@ -5222,6 +5317,16 @@
               "null"
             ]
           },
+          "campaign": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/portfolio_Campaign"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "cumulative_cents": {
             "format": "int64",
             "type": "integer"
@@ -5258,6 +5363,16 @@
           "position": {
             "format": "int64",
             "type": "integer"
+          },
+          "race": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Race"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "total": {
             "format": "int64",
@@ -5820,7 +5935,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Campaign"
+                  "$ref": "#/components/schemas/demand_Campaign"
                 }
               }
             },
@@ -6184,7 +6299,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Campaign"
+                  "$ref": "#/components/schemas/demand_Campaign"
                 }
               }
             },
@@ -7308,7 +7423,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Campaign"
+                  "$ref": "#/components/schemas/demand_Campaign"
                 }
               }
             },
@@ -7498,7 +7613,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Campaign"
+                  "$ref": "#/components/schemas/demand_Campaign"
                 }
               }
             },

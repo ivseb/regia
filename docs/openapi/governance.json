@@ -1277,6 +1277,69 @@
         ],
         "type": "object"
       },
+      "Campaign": {
+        "properties": {
+          "envelope_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "fiscal_year": {
+            "type": "string"
+          },
+          "fund": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "inside_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "inside_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "not_now_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "over_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "remaining_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "envelope_cents",
+          "fiscal_year",
+          "fund",
+          "id",
+          "inside_cents",
+          "inside_count",
+          "not_now_count",
+          "over_count",
+          "remaining_cents",
+          "status",
+          "title"
+        ],
+        "type": "object"
+      },
       "ChangeFileAuth": {
         "properties": {
           "at": {
@@ -3060,6 +3123,38 @@
         ],
         "type": "object"
       },
+      "Race": {
+        "properties": {
+          "amount_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "asked_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "later_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "note": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "paid_by": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount_cents",
+          "asked_cents",
+          "later_cents",
+          "outcome"
+        ],
+        "type": "object"
+      },
       "Ranking": {
         "properties": {
           "budget_cents": {
@@ -3071,6 +3166,16 @@
           },
           "budget_source": {
             "$ref": "#/components/schemas/BudgetSource"
+          },
+          "campaign": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Campaign"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "can_admin": {
             "type": "boolean"
@@ -5072,6 +5177,16 @@
           "position": {
             "format": "int64",
             "type": "integer"
+          },
+          "race": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Race"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "regulatory_deadline": {
             "format": "date-time",

@@ -48,8 +48,10 @@ type Item struct {
 	PinnedBy        *string    `json:"pinned_by"`
 	PinnedAt        *time.Time `json:"pinned_at"`
 	CanMove         bool       `json:"can_move"`
-	pin             int
-	createdAt       time.Time
+	// Race: l'esito nella campagna che decide per il portafoglio; nil se la richiesta non è in gara o non c'è una campagna.
+	Race      *Race `json:"race,omitempty"`
+	pin       int
+	createdAt time.Time
 }
 
 // Ranking è la graduatoria del portafoglio.
@@ -69,6 +71,8 @@ type Ranking struct {
 	BudgetSource BudgetSource `json:"budget_source"`
 	// Scope c'è quando la graduatoria è ristretta a un'area e a un periodo.
 	Scope *Scope `json:"scope,omitempty"`
+	// Campaign c'è quando chi entra lo decide una campagna: allora Cut è nil.
+	Campaign *Campaign `json:"campaign,omitempty"`
 }
 
 // RankFilter restringe la graduatoria: richieste dell'unità (e di quelle sotto) e del periodo di competenza

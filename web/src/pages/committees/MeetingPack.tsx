@@ -1,133 +1,66 @@
-import { Fragment, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { portfolioApi, type MeetingItem, type MeetingPackage } from "../../api";
-import { fmtDate, fmtDateTime, fmtNumber } from "../../i18n/format";
+import { fmtDateTime, fmtNumber } from "../../i18n/format";
 import type { Key } from "../../i18n/core";
 import { useT } from "../../i18n/react";
-import { OptionSelect } from "../../components/select";
 import { ErrorNote } from "../../components/ui";
 import { moneyExact } from "../../lib/money";
-import { Field } from "../budget/budget-ui";
-import { ConflictAlert, AgendaItemContext } from "./AgendaItemContext";
-import type { AgendaItemMore } from "../../api/committeesApi";
 import { Gruppo } from "../../components/tidy";
 import "../../control-room-print.css";
 
-// Pacchetto della seduta: l'ordine del giorno con importo, punteggio, posizione in graduatoria, esito delle
-// valutazioni e requisiti. «Genera verbale» crea la pagina in Knowledge (collegata alle richieste decise);
-// «Stampa» manda al PDF del browser solo il pacchetto (@media print, vedi control-room-print.css).
+// Il pacchetto della seduta: l'ordine del giorno con importo, punteggio, posizione in graduatoria, esito delle
+// valutazioni e requisiti, da leggere o da stampare prima di riunirsi (@media print, vedi control-room-print.css).
+// «Genera verbale» crea la pagina in Knowledge, collegata alle richieste decise.
 
 const score = (n: number | null) => (n == null ? "—" : fmtNumber(n, { maximumFractionDigits: 1 }));
 
-export function ControlRoomMeeting() {
+/** Il pacchetto si prepara quando c'è qualcosa all'ordine del giorno. `started`: il verbale ha qualcosa da dire. */
+export function MeetingPack({ id, started }: { id: string; started: boolean }) {
   const t = useT();
   const qc = useQueryClient();
-  const meetings = useQuery({ queryKey: ["cabina", "sedute"], queryFn: () => portfolioApi.meetings() });
-  const list = (meetings.data?.items ?? []).filter((m) => m.status !== "cancelled");
-  // Chi può mettere in calendario una seduta lo dice il server, organo per organo; serve solo se non ce n'è nessuna.
-  const bodies = useQuery({
-    queryKey: ["bodies"],
-    queryFn: () => portfolioApi.bodies(),
-    enabled: !!meetings.data && list.length === 0,
-  });
-  const canPlan = !!bodies.data?.items.some((b) => b.can_schedule);
-  const [picked, setPicked] = useState("");
-  // Senza scelta: la prima seduta non ancora svolta, altrimenti l'ultima.
-  const now = Date.now();
-  const sorted = list.slice().sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at));
-  const fallback =
-    (sorted.find((m) => Date.parse(m.scheduled_at) >= now && m.status !== "minuted") ?? sorted[sorted.length - 1])
-      ?.id ?? "";
-  const id = picked || fallback;
-  const pk = useQuery({
-    queryKey: ["cabina", "seduta", id],
-    queryFn: () => portfolioApi.sessionPackage(id),
-    enabled: !!id,
-  });
-  const verbale = useMutation({
+  const key = ["cabina", "seduta", id];
+  const pk = useQuery({ queryKey: key, queryFn: () => portfolioApi.sessionPackage(id), retry: false });
+  const minutes = useMutation({
     mutationFn: () => portfolioApi.generateMinutes(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["cabina", "seduta", id] }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: key }),
   });
   const [printing, setPrinting] = useState(false);
-  if (meetings.data && list.length === 0) {
-    return (
-      <section aria-label={t("work.cabina.pack.title")} className="flex flex-col gap-2">
-        <h2 className="label m-0">{t("work.cabina.pack.title")}</h2>
-        <p className="m-0 text-muted">
-          {t("work.cabina.pack.none")}{" "}
-          {canPlan && (
-            <Link to="/governance" className="text-accent underline">
-              {t("work.cabina.pack.plan")}
-            </Link>
-          )}
-        </p>
-      </section>
-    );
-  }
   const d = pk.data;
-  const started = !!d && Date.parse(d.scheduled_at) <= now;
+  if (!d || d.items.length === 0) return null;
   return (
     <section aria-label={t("work.cabina.pack.title")} className="flex flex-col" data-cabina-pack>
-      <Gruppo
-        id="portafoglio-pacchetto"
-        title={t("work.cabina.pack.title")}
-        recap={d ? `${d.title} · ${fmtDate(d.scheduled_at)}` : undefined}
-      >
-        <ErrorNote error={meetings.error ?? pk.error} />
+      <Gruppo id="seduta-pacchetto" title={t("work.cabina.pack.title")} recap={t("work.cabina.pack.recap")}>
         <div className="flex flex-wrap items-end gap-3">
-          <Field label={t("work.cabina.pack.meeting")} className="w-80 max-w-full">
-            <OptionSelect
-              value={id}
-              onChange={setPicked}
-              options={sorted.map((m) => ({
-                value: m.id,
-                label: `${m.title} · ${fmtDate(m.scheduled_at)}`,
-                detail: m.body,
-              }))}
-            />
-          </Field>
-          {d && (
-            <>
-              <button type="button" className="btn touch-44" onClick={() => setPrinting(true)}>
-                {t("work.cabina.pack.print")}
-              </button>
-              {/* Prima della seduta il verbale è solo una traccia: si può preparare se c'è già qualcosa all'ordine del
-                  giorno, ma non è la cosa da fare. */}
-              {d.can_manage && (started || d.items.length > 0) && (
-                <button
-                  type="button"
-                  className={`btn touch-44 ${started ? "btn-primary" : ""}`}
-                  disabled={verbale.isPending}
-                  onClick={() => verbale.mutate()}
-                >
-                  {t("work.cabina.pack.minutes")}
-                </button>
-              )}
-              <Link
-                to="/governance/meetings/$id"
-                params={{ id: d.id }}
-                className="touch-44 flex items-center text-accent underline"
-              >
-                {t("work.cabina.pack.open")}
-              </Link>
-            </>
+          <button type="button" className="btn touch-44" onClick={() => setPrinting(true)}>
+            {t("work.cabina.pack.print")}
+          </button>
+          {d.can_manage && started && (
+            <button
+              type="button"
+              className="btn touch-44"
+              disabled={minutes.isPending}
+              onClick={() => minutes.mutate()}
+            >
+              {t("work.cabina.pack.minutes")}
+            </button>
           )}
         </div>
-        <ErrorNote error={verbale.error} />
-        {verbale.data && (
+        <ErrorNote error={minutes.error} />
+        {minutes.data && (
           <p className="m-0 border-l-2 border-accent pl-3" role="status" data-verbale>
-            {t(verbale.data.created ? "work.cabina.pack.minutesCreated" : "work.cabina.pack.minutesExists", {
-              linked: verbale.data.linked,
+            {t(minutes.data.created ? "work.cabina.pack.minutesCreated" : "work.cabina.pack.minutesExists", {
+              linked: minutes.data.linked,
             })}{" "}
-            <Link to="/documents/$key" params={{ key: verbale.data.key }} className="font-mono text-accent underline">
-              {verbale.data.key}
+            <Link to="/documents/$key" params={{ key: minutes.data.key }} className="font-mono text-accent underline">
+              {minutes.data.key}
             </Link>
           </p>
         )}
-        {d && <Agenda d={d} />}
-        {printing && <PrintPackage d={d!} onDone={() => setPrinting(false)} />}
+        <Agenda d={d} />
+        {printing && <PrintPackage d={d} onDone={() => setPrinting(false)} />}
       </Gruppo>
     </section>
   );
@@ -145,12 +78,6 @@ function Reviews({ it }: { it: MeetingItem }) {
       ))}
     </ul>
   );
-}
-
-/** Il punto ha decisioni precedenti, un budget o un avviso di conflitto da mostrare sotto la riga. */
-function hasContext(it: MeetingItem): boolean {
-  const x = it as unknown as AgendaItemMore;
-  return (x.prior_decisions?.length ?? 0) > 0 || !!x.budget || (x.conflicts?.length ?? 0) > 0;
 }
 
 function Agenda({ d }: { d: MeetingPackage }) {
@@ -189,73 +116,51 @@ function Agenda({ d }: { d: MeetingPackage }) {
         </thead>
         <tbody>
           {d.items.map((it, i) => (
-            <Fragment key={it.element_id}>
-              <tr className={`align-top text-[13px] ${hasContext(it) ? "" : "border-b border-hair"}`}>
-                <td className="py-2 pr-2 font-mono">{i + 1}</td>
-                <td className="px-2 py-2">
-                  <Link
-                    to="/e/$key"
-                    params={{ key: it.key }}
-                    className="font-medium text-fg no-underline hover:underline"
-                  >
-                    {it.title}
-                  </Link>
-                  <span className="block font-mono text-[11.5px] text-accent">
-                    {it.key}
-                    {it.is_mandatory ? ` · ${t("budget.rank.row.mandatory")}` : ""}
-                  </span>
-                </td>
-                <td className="px-2 py-2 text-right font-mono whitespace-nowrap">{moneyExact(it.amount_cents)}</td>
-                <td className="px-2 py-2 text-right font-mono">{score(it.score)}</td>
-                <td className="px-2 py-2 text-right font-mono">{it.position ?? "—"}</td>
-                <td className="px-2 py-2">
-                  <Reviews it={it} />
-                </td>
-                <td className="px-2 py-2 font-mono whitespace-nowrap">
-                  {it.requirements.total > 0
-                    ? t("work.cabina.pack.reqOf", { done: it.requirements.verified, total: it.requirements.total })
-                    : "—"}
-                </td>
-                <td className="py-2 pl-2">
-                  {it.outcome ? (
-                    <span className="font-semibold">{t(`work.governance.outcome.${it.outcome}` as Key)}</span>
-                  ) : (
-                    <span className="text-muted">{t("work.cabina.pack.pending")}</span>
-                  )}
-                </td>
-              </tr>
-              {hasContext(it) && (
-                <tr className="border-b border-hair">
-                  <td />
-                  <td colSpan={7} className="pb-3">
-                    <div className="sticky left-0 -ml-9 flex max-w-[min(56rem,calc(100vw-2.5rem))] flex-col gap-2">
-                      <ConflictAlert it={it as unknown as AgendaItemMore} />
-                      <AgendaItemContext it={it as unknown as AgendaItemMore} />
-                    </div>
-                  </td>
-                </tr>
-              )}
-            </Fragment>
+            <tr key={it.element_id} className="border-b border-hair align-top text-[13px]">
+              <td className="py-2 pr-2 font-mono">{i + 1}</td>
+              <td className="px-2 py-2">
+                <Link
+                  to="/e/$key"
+                  params={{ key: it.key }}
+                  className="font-medium text-fg no-underline hover:underline"
+                >
+                  {it.title}
+                </Link>
+                <span className="block font-mono text-[11.5px] text-accent">
+                  {it.key}
+                  {it.is_mandatory ? ` · ${t("budget.rank.row.mandatory")}` : ""}
+                </span>
+              </td>
+              <td className="px-2 py-2 text-right font-mono whitespace-nowrap">{moneyExact(it.amount_cents)}</td>
+              <td className="px-2 py-2 text-right font-mono">{score(it.score)}</td>
+              <td className="px-2 py-2 text-right font-mono">{it.position ?? "—"}</td>
+              <td className="px-2 py-2">
+                <Reviews it={it} />
+              </td>
+              <td className="px-2 py-2 font-mono whitespace-nowrap">
+                {it.requirements.total > 0
+                  ? t("work.cabina.pack.reqOf", { done: it.requirements.verified, total: it.requirements.total })
+                  : "—"}
+              </td>
+              <td className="py-2 pl-2">
+                {it.outcome ? (
+                  <span className="font-semibold">{t(`work.governance.outcome.${it.outcome}` as Key)}</span>
+                ) : (
+                  <span className="text-muted">{t("work.cabina.pack.pending")}</span>
+                )}
+              </td>
+            </tr>
           ))}
-          {d.items.length === 0 && (
-            <tr>
-              <td colSpan={8} className="py-3 text-muted">
-                {t("work.cabina.pack.emptyAgenda")}
-              </td>
-            </tr>
-          )}
         </tbody>
-        {d.items.length > 0 && (
-          <tfoot>
-            <tr className="text-[13px] font-semibold">
-              <td colSpan={2} className="py-2 pr-2">
-                {t("work.cabina.pack.total")}
-              </td>
-              <td className="px-2 py-2 text-right font-mono">{moneyExact(d.total_cents)}</td>
-              <td colSpan={5} />
-            </tr>
-          </tfoot>
-        )}
+        <tfoot>
+          <tr className="text-[13px] font-semibold">
+            <td colSpan={2} className="py-2 pr-2">
+              {t("work.cabina.pack.total")}
+            </td>
+            <td className="px-2 py-2 text-right font-mono">{moneyExact(d.total_cents)}</td>
+            <td colSpan={5} />
+          </tr>
+        </tfoot>
       </table>
     </div>
   );

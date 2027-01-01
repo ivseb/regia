@@ -132,17 +132,7 @@ export function Roadmap() {
 }
 
 /** La roadmap come componente: la usano la pagina Roadmap e la cabina di portafoglio (con la linea di taglio). */
-export function RoadmapChart({
-  items,
-  zoom,
-  cutAfter,
-  error,
-}: {
-  items: RequestWindow[];
-  zoom: Zoom;
-  cutAfter?: number | null;
-  error?: unknown;
-}) {
+export function RoadmapChart({ items, zoom, error }: { items: RequestWindow[]; zoom: Zoom; error?: unknown }) {
   const t = useT();
   const drivers = useDrivers();
   const qc = useQueryClient();
@@ -222,7 +212,7 @@ export function RoadmapChart({
     shift.mutate({ key: r.key, s: sp.s, e: sp.e });
   }
 
-  if (narrow) return <RoadmapMonths items={items} cutAfter={cutAfter} error={error} />;
+  if (narrow) return <RoadmapMonths items={items} error={error} />;
   return (
     <>
       <ErrorNote error={error ?? shift.error} />
@@ -231,17 +221,12 @@ export function RoadmapChart({
           <TimeHeader from={from} days={days} px={px} zoom={zoom} label={label} />
           <div className="relative flex">
             <div className="sticky left-0 z-20 shrink-0 border-r border-hair bg-bg" style={{ width: label }}>
-              {items.map((r, i) => (
+              {items.map((r) => (
                 <div
                   key={r.id}
-                  className={`relative flex flex-col justify-center border-b border-hair/60 px-3 ${cutAfter != null && i >= cutAfter ? "bg-hair/25" : ""}`}
+                  className="relative flex flex-col justify-center border-b border-hair/60 px-3"
                   style={{ height: ROW }}
                 >
-                  {cutAfter != null && i === cutAfter && (
-                    <span className="absolute -top-px left-0 z-30 bg-accent px-1 font-mono text-[10px] leading-[14px] font-semibold text-accent-fg">
-                      {t("work.cabina.cutLabel")}
-                    </span>
-                  )}
                   <Link
                     to="/requests/$key/plan"
                     params={{ key: r.key }}
@@ -260,13 +245,6 @@ export function RoadmapChart({
             <div className="relative" style={{ width: days * px, height }}>
               <NonWorkdays from={from} days={days} px={px} height={height} />
               <Markers from={from} px={px} height={height} markers={[]} />
-              {cutAfter != null && items.length > 0 && (
-                <div
-                  data-cut-line
-                  className="pointer-events-none absolute left-0 z-30 h-0.5 bg-accent"
-                  style={{ top: Math.min(cutAfter, items.length) * ROW - 1, width: days * px }}
-                />
-              )}
               {items.map((r, i) => {
                 const top = i * ROW;
                 const sp = span(r);
@@ -320,7 +298,7 @@ export function RoadmapChart({
                         onKeyDown={(e) => {
                           if (e.key === "Enter") nav({ to: "/requests/$key/plan", params: { key: r.key } });
                         }}
-                        className={`absolute top-[11px] z-[15] flex h-[22px] cursor-grab overflow-hidden select-none ${drag?.key === r.key ? "shadow-[0_0_0_2px_var(--accent)]" : ""} ${late ? "outline-2 outline-danger" : ""} ${cutAfter != null && i >= cutAfter ? "opacity-45" : ""}`}
+                        className={`absolute top-[11px] z-[15] flex h-[22px] cursor-grab overflow-hidden select-none ${drag?.key === r.key ? "shadow-[0_0_0_2px_var(--accent)]" : ""} ${late ? "outline-2 outline-danger" : ""}`}
                         style={{
                           left: xOf(sp.s),
                           width: Math.max((cal.diffDays(sp.s, sp.e) + 1) * px, 8),
@@ -355,18 +333,10 @@ export function RoadmapChart({
 }
 
 /** Sul telefono la roadmap è una lista per mese: niente scorrimento orizzontale, bersagli da 44 px. */
-function RoadmapMonths({
-  items,
-  cutAfter,
-  error,
-}: {
-  items: RequestWindow[];
-  cutAfter?: number | null;
-  error?: unknown;
-}) {
+function RoadmapMonths({ items, error }: { items: RequestWindow[]; error?: unknown }) {
   const t = useT();
-  const groups = new Map<string, { label: string; rows: { r: RequestWindow; out: boolean }[] }>();
-  items.forEach((r, i) => {
+  const groups = new Map<string, { label: string; rows: RequestWindow[] }>();
+  items.forEach((r) => {
     const iso = r.start ?? r.desired_date ?? r.regulatory_deadline;
     const k = iso ? iso.slice(0, 7) : "~";
     if (!groups.has(k))
@@ -374,7 +344,7 @@ function RoadmapMonths({
         label: iso ? fmtDate(`${k}-01`, { month: "long", year: "numeric" }) : t("work.roadmap.noMonth"),
         rows: [],
       });
-    groups.get(k)!.rows.push({ r, out: cutAfter != null && i >= cutAfter });
+    groups.get(k)!.rows.push(r);
   });
   const keys = [...groups.keys()].sort();
   return (
@@ -384,11 +354,8 @@ function RoadmapMonths({
         <section key={k} aria-label={groups.get(k)!.label}>
           <h3 className="label m-0 border-b-2 border-rule pb-1.5 capitalize">{groups.get(k)!.label}</h3>
           <ul className="m-0 flex list-none flex-col p-0">
-            {groups.get(k)!.rows.map(({ r, out }) => (
-              <li
-                key={r.id}
-                className={`flex min-h-[44px] items-center gap-3 border-b border-hair/60 py-1.5 ${out ? "text-muted" : ""}`}
-              >
+            {groups.get(k)!.rows.map((r) => (
+              <li key={r.id} className="flex min-h-[44px] items-center gap-3 border-b border-hair/60 py-1.5">
                 <Link
                   to="/requests/$key/plan"
                   params={{ key: r.key }}
@@ -406,7 +373,6 @@ function RoadmapMonths({
                       {t("work.roadmap.deadline", { date: date(r.regulatory_deadline) })}
                     </span>
                   )}
-                  {out && <span className="font-semibold">{t("work.cabina.outBadge")}</span>}
                 </span>
               </li>
             ))}

@@ -175,7 +175,8 @@ What you saw is the example of **this** organisation: scores, thresholds and app
 
 - The panel's budget is a **simulation** until you change the area's budget in Finance: moving the line or the k EUR saves nothing, saving a scenario does.
 - Scenarios belong to the tenant: others see them too and they can be deleted with the x beside the name.
-- Under the scenarios there is the **Meeting pack**, which prepares a committee's agenda with the requests, their position and their reviews (not shown in the video).
+- The **Meeting pack**, with the requests on the agenda, their position and their reviews, opens and prints from the meeting: **Boards and meetings**, then the meeting (not shown in the video).
+- If there is an open or closed **campaign**, it decides what gets in: the Portfolio shows how much it gives each request, without the cut line and the scenarios.
 - Whoever is neither in finance nor the area's owner sees the year's budget, not the area's: if the numbers look wrong, check this.
 
 ## If something is not working

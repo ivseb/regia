@@ -298,6 +298,39 @@
         ],
         "type": "object"
       },
+      "CampaignResult": {
+        "properties": {
+          "amount_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "asked_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "campaign": {
+            "type": "string"
+          },
+          "later_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "note": {
+            "type": "string"
+          },
+          "won": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "amount_cents",
+          "asked_cents",
+          "campaign",
+          "later_cents",
+          "won"
+        ],
+        "type": "object"
+      },
       "CatalogConfig": {
         "properties": {
           "can_edit": {
@@ -2655,6 +2688,16 @@
               "$ref": "#/components/schemas/DocAsk"
             },
             "type": "array"
+          },
+          "campaign": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CampaignResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "can_answer": {
             "type": "boolean"

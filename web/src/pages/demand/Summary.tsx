@@ -14,6 +14,7 @@ import { fmtNumber } from "../../i18n/format";
 import { BudgetCheckBlock, DecisionNumbers } from "../budget/SummaryBudget";
 import { OpenConditions } from "../committees/OpenConditions";
 import { Collapsible } from "../../components/Collapsible";
+import { CampaignDecision } from "../../components/CampaignDecision";
 import { Block, RiskList, Stat, keyCls, link, type SummaryTab } from "./summaryParts";
 
 // «È nato il progetto»: il modulo dei progetti si carica a parte.
@@ -55,6 +56,8 @@ function RequestSummaryBody({
   const rank = s.rank;
   const evaluated = s.score?.value != null;
   const area = rank?.area;
+  // La linea di taglio vale finché chi entra non lo decide una campagna: allora i suoi conti direbbero un'altra cosa.
+  const cutRank = evaluated && rank?.in_ranking && !rank.campaign ? rank : null;
   const decision = s.decision;
   const stageName = (st: string) => lookup(`work.reviews.stage${st.charAt(0).toUpperCase()}${st.slice(1)}`) ?? st;
   // I riquadri senza niente dentro non si mostrano e non si nominano.
@@ -95,6 +98,10 @@ function RequestSummaryBody({
             {decision.can_decide ? t("summary.req.decide") : t("summary.req.openDecision")}
           </button>
         </section>
+      )}
+
+      {rank?.campaign?.status === "closed" && rank.race && rank.race.outcome !== "paid" && (
+        <CampaignDecision r={{ ...rank.race, campaign: rank.campaign.title, won: rank.race.outcome === "inside" }} />
       )}
 
       <OpenConditions refKey={detail.element.key || detail.element.id} />
@@ -139,20 +146,20 @@ function RequestSummaryBody({
                     : t("summary.req.rankOut")
                   : t("summary.vista.rankAfterEval")
               }
-              tone={evaluated && rank?.in_ranking && rank.funded === false ? "flag" : undefined}
+              tone={cutRank?.funded === false ? "flag" : undefined}
             >
               {/* Finché la richiesta non è valutata (nessun punteggio) non ha una posizione che valga: niente «8 di 8, sotto la linea». */}
-              {evaluated && rank?.in_ranking && rank.funded != null && (
-                <span className={rank.funded ? "text-ok" : "text-flag"}>
-                  {rank.funded ? t("summary.req.rankFunded") : t("summary.req.rankUnfunded")}
+              {cutRank?.funded != null && (
+                <span className={cutRank.funded ? "text-ok" : "text-flag"}>
+                  {cutRank.funded ? t("summary.req.rankFunded") : t("summary.req.rankUnfunded")}
                 </span>
               )}
-              {evaluated && rank?.in_ranking && rank.funded == null && <span>{t("summary.req.rankNoBudget")}</span>}
-              {evaluated && rank?.in_ranking && rank.budget_cents != null && (
+              {cutRank && cutRank.funded == null && <span>{t("summary.req.rankNoBudget")}</span>}
+              {cutRank?.budget_cents != null && (
                 <span>
                   {t("summary.req.rankBudget", {
-                    budget: euro(rank.budget_cents),
-                    cumulative: euro(rank.cumulative_cents),
+                    budget: euro(cutRank.budget_cents),
+                    cumulative: euro(cutRank.cumulative_cents),
                   })}
                 </span>
               )}
@@ -224,6 +231,8 @@ function RequestSummaryBody({
                       : t("summary.req.areaNoAlloc", { unit: area.unit })}
                   </span>
                   {(() => {
+                    // Una richiesta in gara non la paga l'area: se ci sta o no nel suo budget non conta.
+                    if (rank.race && rank.race.outcome !== "paid") return null;
                     // Numeri omogenei: quanto chiede la richiesta, quanto chiede chi la precede e quanto resta nell'area.
                     const a = area as typeof area & {
                       requested_cents?: number | null;

@@ -17,6 +17,8 @@ type PortalRequest struct {
 	Path        []PathStep `json:"path"`
 	// Outcome: come è finita una richiesta chiusa o respinta (in quale fase, quando, per mano di chi, con quale motivo).
 	Outcome *Outcome `json:"outcome,omitempty"`
+	// Campaign: che cosa le ha dato la campagna chiusa in cui era; la riempie l'API, che conosce le campagne.
+	Campaign *CampaignResult `json:"campaign,omitempty"`
 	// Delivered: cosa è stato consegnato (progetto, rilascio e data in produzione), per una richiesta conclusa.
 	Delivered *Delivered `json:"delivered,omitempty"`
 	// Project: il progetto nato dalla richiesta e il suo avanzamento (portal_project.go); assente se non c'è.
@@ -148,4 +150,15 @@ type Action struct {
 	Blocked         string `json:"blocked,omitempty"`
 	// Missing: i campi obbligatori che mancano per il passaggio: il portale li scrive sotto il pulsante spento.
 	Missing []string `json:"missing,omitempty"`
+}
+
+// CampaignResult è l'esito di una richiesta in una campagna chiusa. Won: ottiene AmountCents
+// nell'esercizio e LaterCents negli anni dopo; Note è che cosa resta fuori, o perché non ora.
+type CampaignResult struct {
+	Campaign    string `json:"campaign"`
+	Won         bool   `json:"won"`
+	AmountCents int64  `json:"amount_cents"`
+	LaterCents  int64  `json:"later_cents"`
+	AskedCents  int64  `json:"asked_cents"`
+	Note        string `json:"note,omitempty"`
 }

@@ -20,7 +20,6 @@ import {
   type PortfolioScenario,
   type RankItem,
   type RankScope,
-  type RequestWindow,
 } from "../../api";
 import { fmtNumber } from "../../i18n/format";
 import type { Key } from "../../i18n/core";
@@ -36,11 +35,9 @@ import { Field, defaultPeriod, periodOptions } from "../budget/budget-ui";
 import { ScoreBar } from "../demand/Evaluation";
 import { ScorecardConfig } from "./ScorecardConfig";
 import { moduleOn } from "../../modules";
-import { RoadmapChart } from "../programs/Roadmap";
-import { ZoomSwitch, type Zoom } from "../../components/timeline";
 import { AreaBudgets } from "./AreaBudgets";
-import { ControlRoomMeeting } from "../committees/MeetingPack";
 import { SimulatePortfolio } from "./SimulatePortfolio";
+import { CampaignSummary, RaceCell, raceInside } from "./CampaignSummary";
 import {
   autoCut,
   evalCut,
@@ -54,9 +51,9 @@ import {
 import { PortfolioTabs } from "../../components/portfolio-ui";
 import { Altro, Gruppo, Numero, useRicordato, useExplain } from "../../components/tidy";
 
-// Cabina di portafoglio: graduatoria, budget, capacità dei team, roadmap, scenari
-// e pacchetto della seduta sulla stessa pagina, con un solo carico di dati (GET /portfolio/control-room).
-// La linea di taglio si sposta (trascinando o con le frecce) e tutto il resto si ricalcola nel browser.
+// Cabina di portafoglio: graduatoria, budget, capacità dei team e scenari sulla stessa pagina, con un solo carico di
+// dati (GET /portfolio/control-room). La linea di taglio si sposta (trascinando o con le frecce) e tutto il resto si
+// ricalcola nel browser. Con una campagna aperta o chiusa la linea non c'è: chi entra lo dice la campagna.
 
 export type Pending = { item: RankItem; from: number; to: number | null };
 
@@ -166,7 +163,6 @@ export function CabinaPage({
           </div>
           {!unit && seesAreas && <AreaBudgets />}
           {q.data && <Body key={`${unit}|${period}`} cab={q.data} unit={unit} period={period} slot={slot} />}
-          <ControlRoomMeeting />
         </div>
       )}
     </>
@@ -186,13 +182,16 @@ function Body({ cab, unit, period, slot }: { cab: Cabina; unit?: string; period?
   const [team, setTeam] = useState<string | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [reason, setReason] = useState("");
-  const [zoom, setZoom] = useState<Zoom>("mesi");
-  // La roadmap è una vista di approfondimento: parte chiusa, con titolo e numero di richieste.
-  const [roadmapOpen, setRoadmapOpen] = useState(false);
 
   const budget = override ?? cab.ranking.budget_cents;
-  const cut = Math.min(manualCut ?? autoCut(items, budget), items.length);
-  const ev = useMemo(() => evalCut(cab, items, cut, budget), [cab, items, cut, budget]);
+  const campaign = cab.ranking.campaign;
+  // Il carico dei team si conta sulle prime `cut` righe: con una campagna prima chi entra, che non è per forza in testa.
+  const counted = useMemo(
+    () => (campaign ? [...items.filter(raceInside), ...items.filter((i) => !raceInside(i))] : items),
+    [campaign, items],
+  );
+  const cut = campaign ? items.filter(raceInside).length : Math.min(manualCut ?? autoCut(items, budget), items.length);
+  const ev = useMemo(() => evalCut(cab, counted, cut, budget), [cab, counted, cut, budget]);
 
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ["cabina"] });
@@ -217,28 +216,29 @@ function Body({ cab, unit, period, slot }: { cab: Cabina; unit?: string; period?
     setPending({ item, from: item.position, to });
   };
 
-  const windows = items.map((i) => cab.windows[i.id]).filter(Boolean) as RequestWindow[];
-  const cutAfter = items.slice(0, cut).filter((i) => cab.windows[i.id]).length;
-
   const budgetPanel =
     slot &&
     createPortal(
-      <BudgetPanel
-        cab={cab}
-        budget={budget}
-        override={override}
-        ev={ev}
-        total={items.length}
-        onBudget={setBudget}
-        onCutBy={cutBy}
-        estimateTotal={items.reduce((c, i) => c + (i.estimate_cents ?? 0), 0)}
-        onSaved={() => {
-          setOverride(null);
-          refresh();
-        }}
-        unit={unit}
-        period={period}
-      />,
+      campaign ? (
+        <CampaignSummary c={campaign} />
+      ) : (
+        <BudgetPanel
+          cab={cab}
+          budget={budget}
+          override={override}
+          ev={ev}
+          total={items.length}
+          onBudget={setBudget}
+          onCutBy={cutBy}
+          estimateTotal={items.reduce((c, i) => c + (i.estimate_cents ?? 0), 0)}
+          onSaved={() => {
+            setOverride(null);
+            refresh();
+          }}
+          unit={unit}
+          period={period}
+        />
+      ),
       slot,
     );
   // Senza richieste non c'è niente da ordinare, disegnare o confrontare: resta il budget, che si può preparare prima.
@@ -260,6 +260,7 @@ function Body({ cab, unit, period, slot }: { cab: Cabina; unit?: string; period?
           setReason={setReason}
           busy={move.isPending}
           error={move.error}
+          hint={!campaign}
           onConfirm={() => move.mutate(pending)}
           onCancel={() => {
             setPending(null);
@@ -279,13 +280,15 @@ function Body({ cab, unit, period, slot }: { cab: Cabina; unit?: string; period?
         onMove={openMove}
       />
       <p className="m-0 text-[12.5px] text-muted">
-        {t(mandatoryFirst ? "budget.rank.order.mandatory" : "budget.rank.order.plain", {
-          basis: t(`budget.rank.basis.${cab.ranking.settings.estimate_basis}`),
-        })}
+        {campaign
+          ? t(mandatoryFirst ? "work.cabina.race.orderMandatory" : "work.cabina.race.order")
+          : t(mandatoryFirst ? "budget.rank.order.mandatory" : "budget.rank.order.plain", {
+              basis: t(`budget.rank.basis.${cab.ranking.settings.estimate_basis}`),
+            })}
       </p>
       <CapacityPanel
         cab={cab}
-        items={items}
+        items={counted}
         ev={ev}
         cut={cut}
         mandatoryFirst={mandatoryFirst}
@@ -293,32 +296,7 @@ function Body({ cab, unit, period, slot }: { cab: Cabina; unit?: string; period?
         onTeam={setTeam}
         onMove={openMove}
       />
-      <section aria-label={t("work.cabina.roadmap")} className="flex flex-col gap-2" data-testid="cabina-roadmap">
-        <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 border-b border-hair">
-          <h2 className="label m-0">
-            <button
-              type="button"
-              className="touch-44 flex items-baseline gap-2 text-left font-bold"
-              aria-expanded={roadmapOpen}
-              aria-controls="cabina-roadmap-grafico"
-              onClick={() => setRoadmapOpen((v) => !v)}
-            >
-              <span aria-hidden="true" className={`inline-block w-2 text-muted ${roadmapOpen ? "rotate-90" : ""}`}>
-                ›
-              </span>
-              <span>{t("work.cabina.roadmap")}</span>
-              <span className="text-[13px] font-normal text-muted tabular">
-                {t("work.cabina.roadmapCount", { count: windows.length })}
-              </span>
-            </button>
-          </h2>
-          {roadmapOpen && <ZoomSwitch value={zoom} options={["settimane", "mesi", "trimestri"]} onChange={setZoom} />}
-        </div>
-        <div id="cabina-roadmap-grafico" hidden={!roadmapOpen}>
-          {roadmapOpen && <RoadmapChart items={windows} zoom={zoom} cutAfter={cutAfter} />}
-        </div>
-      </section>
-      <Scenarios cab={cab} items={items} ev={ev} budget={budget} />
+      {!campaign && <Scenarios cab={cab} items={items} ev={ev} budget={budget} />}
     </>
   );
 }
@@ -695,6 +673,7 @@ function RankList(props: {
 }) {
   const t = useT();
   const { cab, items, ev, cut } = props;
+  const campaign = cab.ranking.campaign;
   const rows = useRef<(HTMLTableRowElement | null)[]>([]);
   const drag = useRef(false);
   // Trascinamento di una riga con il mouse: porta allo stesso riquadro di conferma delle frecce.
@@ -708,7 +687,7 @@ function RankList(props: {
   const [refused, setRefused] = useState<string | null>(null);
   // Sopra la linea di taglio si vedono tutte le richieste; sotto solo le prime SOTTO_LINEA, il resto dietro «Mostra tutte».
   const [tutte, setAll] = useState(false);
-  const visibleOnes = tutte ? items.length : Math.min(items.length, cut + SOTTO_LINEA);
+  const visibleOnes = tutte || campaign ? items.length : Math.min(items.length, cut + SOTTO_LINEA);
   const overById = new Map(ev.overloaded.map((s) => [s.id, s]));
   // Obblighi normativi in testa: non si scavalcano né si passa sopra di loro.
   const mandatory = props.mandatoryFirst ? items.filter((i) => i.is_mandatory).length : 0;
@@ -745,9 +724,10 @@ function RankList(props: {
     }
   }
 
+  const isOut = (it: RankItem, i: number) => (campaign ? !raceInside(it) : i >= cut);
   // La riga è «in sovraccarico» se sta sopra la linea e carica un team che ha settimane oltre la capacità.
   function overloadOf(it: RankItem, i: number): TeamStat | null {
-    if (i >= cut) return null;
+    if (isOut(it, i)) return null;
     const row = cab.rows[it.id];
     let best: TeamStat | null = null;
     for (const e of row?.efforts ?? []) {
@@ -827,8 +807,11 @@ function RankList(props: {
   );
 
   return (
-    <section aria-label={t("work.cabina.ranking")} className="flex flex-col gap-1">
-      <h2 className="sr-only">{t("work.cabina.ranking")}</h2>
+    <section
+      aria-label={t(campaign ? "work.cabina.race.ranking" : "work.cabina.ranking")}
+      className="flex flex-col gap-1"
+    >
+      <h2 className="sr-only">{t(campaign ? "work.cabina.race.ranking" : "work.cabina.ranking")}</h2>
       {/* L'avviso è fisso in basso: si vede anche a metà di una graduatoria lunga e non sposta le righe sotto il mouse. */}
       {refused && (
         <div
@@ -868,9 +851,15 @@ function RankList(props: {
               <th scope="col" className="w-px whitespace-nowrap hidden px-2 lg:table-cell">
                 {t("budget.rank.col.due")}
               </th>
-              <th scope="col" className="w-px whitespace-nowrap hidden px-2 text-right xl:table-cell">
-                {t("budget.rank.col.cumulative")}
-              </th>
+              {campaign ? (
+                <th scope="col" className="hidden px-2 md:table-cell">
+                  {t("work.cabina.race.col")}
+                </th>
+              ) : (
+                <th scope="col" className="w-px whitespace-nowrap hidden px-2 text-right xl:table-cell">
+                  {t("budget.rank.col.cumulative")}
+                </th>
+              )}
               <th scope="col" className="w-px whitespace-nowrap hidden px-2 lg:table-cell">
                 {t("work.cabina.col.dates")}
               </th>
@@ -881,7 +870,7 @@ function RankList(props: {
           </thead>
           <tbody>
             {items.slice(0, visibleOnes).map((it, i) => {
-              const out = i >= cut;
+              const out = isOut(it, i);
               const row = cab.rows[it.id];
               const win = cab.windows[it.id];
               const why = whyHere(items, i, props.mandatoryFirst, {
@@ -908,7 +897,7 @@ function RankList(props: {
               const downLabel = t("controlRoom.row.down", { key: it.key, n: i + 1 });
               return (
                 <Fragment key={it.id}>
-                  {i === cut && cutRow(`cut-${i}`)}
+                  {!campaign && i === cut && cutRow(`cut-${i}`)}
                   <tr
                     ref={(el) => {
                       rows.current[i] = el;
@@ -1053,6 +1042,11 @@ function RankList(props: {
                           {euroRange(it.estimate_low_cents, it.estimate_high_cents)}
                           {win?.start && win.end ? ` · ${date(win.start)} – ${date(win.end)}` : ""}
                         </span>
+                        {campaign && (
+                          <span className="text-[12.5px] md:hidden">
+                            {t("work.cabina.race.col")}: <RaceCell it={it} />
+                          </span>
+                        )}
                       </span>
                     </td>
                     <td className="hidden px-2 py-2 whitespace-nowrap md:table-cell">
@@ -1082,12 +1076,18 @@ function RankList(props: {
                         "—"
                       )}
                     </td>
-                    <td
-                      title={it.estimate_cents == null ? undefined : moneyExact(cumulative)}
-                      className="hidden px-2 py-2 text-right text-[13px] whitespace-nowrap text-muted xl:table-cell"
-                    >
-                      {it.estimate_cents == null ? t("budget.rank.row.noEstimate") : euro(cumulative)}
-                    </td>
+                    {campaign ? (
+                      <td className="hidden px-2 py-2 text-[13px] md:table-cell" data-race={it.race?.outcome ?? "out"}>
+                        <RaceCell it={it} />
+                      </td>
+                    ) : (
+                      <td
+                        title={it.estimate_cents == null ? undefined : moneyExact(cumulative)}
+                        className="hidden px-2 py-2 text-right text-[13px] whitespace-nowrap text-muted xl:table-cell"
+                      >
+                        {it.estimate_cents == null ? t("budget.rank.row.noEstimate") : euro(cumulative)}
+                      </td>
+                    )}
                     <td className="hidden px-2 py-2 text-[12.5px] whitespace-nowrap lg:table-cell">
                       {win?.start && win.end ? `${date(win.start)} – ${date(win.end)}` : "—"}
                     </td>
@@ -1109,11 +1109,11 @@ function RankList(props: {
                 </Fragment>
               );
             })}
-            {cut === items.length && cutRow("cut-end")}
+            {!campaign && cut === items.length && cutRow("cut-end")}
           </tbody>
         </table>
       </div>
-      {items.length > cut + SOTTO_LINEA && (
+      {!campaign && items.length > cut + SOTTO_LINEA && (
         <button
           type="button"
           className="touch-44 self-start font-semibold text-accent underline"
@@ -1124,9 +1124,11 @@ function RankList(props: {
           {tutte ? t("work.cabina.rank.less") : t("work.cabina.rank.all", { count: items.length })}
         </button>
       )}
-      <p className="sr-only" aria-live="polite">
-        {t("budget.rank.cut.sr", { cut, total: items.length })}
-      </p>
+      {!campaign && (
+        <p className="sr-only" aria-live="polite">
+          {t("budget.rank.cut.sr", { cut, total: items.length })}
+        </p>
+      )}
     </section>
   );
 }
@@ -1163,7 +1165,9 @@ function CapacityPanel(props: {
           )
         }
       >
-        <p className="m-0 text-[12.5px] text-muted">{t("work.cabina.capacityHelp")}</p>
+        <p className="m-0 text-[12.5px] text-muted">
+          {t(cab.ranking.campaign ? "work.cabina.race.capacityHelp" : "work.cabina.capacityHelp")}
+        </p>
         <ul className="m-0 flex list-none flex-col p-0">
           {sorted.map((s) => (
             <li key={s.id} className="border-b border-hair/60">
@@ -1226,7 +1230,8 @@ function WhoOccupies(props: {
   const t = useT();
   const { cab, items, cut, stat } = props;
   const occ = occupants(cab, items, cut, stat.id);
-  const sug = suggestMove(cab, items, cut, stat.id, props.mandatoryFirst);
+  // Con una campagna un posto più in basso non toglie la richiesta dal piano: lo fa la gara, e non si propone.
+  const sug = cab.ranking.campaign ? null : suggestMove(cab, items, cut, stat.id, props.mandatoryFirst);
   return (
     <div
       id="cabina-chi-occupa"
@@ -1284,7 +1289,7 @@ function WhoOccupies(props: {
           )}
         </div>
       ) : (
-        stat.overloaded && <p className="m-0 text-muted">{t("work.cabina.suggest.none")}</p>
+        stat.overloaded && !cab.ranking.campaign && <p className="m-0 text-muted">{t("work.cabina.suggest.none")}</p>
       )}
     </div>
   );
@@ -1475,6 +1480,8 @@ export function MovePanel(props: {
   setReason: (s: string) => void;
   busy: boolean;
   error: unknown;
+  /** La linea di taglio c'è e mostra già l'effetto dello spostamento. */
+  hint?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -1502,7 +1509,7 @@ export function MovePanel(props: {
                 to: <span className="font-mono font-semibold tabular">{pending.to}</span>,
               }}
             />
-            <span className="text-muted"> {t("budget.rank.move.cutHint")}</span>
+            {props.hint && <span className="text-muted"> {t("budget.rank.move.cutHint")}</span>}
           </>
         )}
       </p>

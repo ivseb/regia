@@ -136,6 +136,7 @@ var (
 
 // Tipi del pacchetto portal che il resto di Regia usa attraverso il modulo.
 type (
+	CampaignResult      = portal.CampaignResult
 	CatalogConfig       = portal.CatalogConfig
 	Choice              = portal.Choice
 	Clarification       = portal.Clarification

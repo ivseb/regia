@@ -222,6 +222,38 @@
         ],
         "type": "object"
       },
+      "DecisionRace": {
+        "properties": {
+          "amount_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "asked_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "campaign": {
+            "type": "string"
+          },
+          "inside": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          },
+          "open": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "amount_cents",
+          "asked_cents",
+          "campaign",
+          "inside",
+          "open"
+        ],
+        "type": "object"
+      },
       "ExcFinding": {
         "properties": {
           "cve": {
@@ -2079,6 +2111,16 @@
             "type": [
               "integer",
               "null"
+            ]
+          },
+          "race": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DecisionRace"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "rank_total": {

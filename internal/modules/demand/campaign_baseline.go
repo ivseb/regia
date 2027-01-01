@@ -118,6 +118,9 @@ func (c *Campaigns) Close(ctx context.Context, tx pgx.Tx, actor engine.Actor, id
 	}); err != nil {
 		return nil, err
 	}
+	if err := c.tellOutcome(ctx, tx, actor, x, cen); err != nil {
+		return nil, err
+	}
 	payload := campaignClosed{
 		campaignBaseline: b.auditData(), Inside: b.InsideItems,
 		Moved: len(res.Moved), Skipped: len(res.Skipped), Early: x.ClosesFrom != nil,

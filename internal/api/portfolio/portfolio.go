@@ -136,7 +136,8 @@ func BudgetParam(w http.ResponseWriter, r *http.Request) (*int64, bool) {
 // RankingScoped calcola la graduatoria, ristretta a ?unit= e ?period= se presenti. Con un'area e un periodo
 // il budget è il residuo dello stanziamento dell'area: lo vedono chi guida l'area, la finanza e chi governa il
 // portafoglio (SeeingAreas); senza stanziamento
-// visibile non c'è un budget con cui confrontarla. ?budget_cents= ha la precedenza (simulazione).
+// visibile non c'è un budget con cui confrontarla. ?budget_cents= ha la precedenza (simulazione). Con una campagna aperta o
+// chiusa chi entra lo dice la campagna.
 func (s *Server) RankingScoped(r *http.Request, p *auth.Principal, tx pgx.Tx, budget *int64) (*portfolio.Ranking, error) {
 	return s.RankingScopedIn(r, p, tx, budget, "")
 }
@@ -145,8 +146,10 @@ func (s *Server) RankingScoped(r *http.Request, p *auth.Principal, tx pgx.Tx, bu
 // collegato): le richieste con un budget già approvato in quell'esercizio sono «dentro» e non entrano nel cumulato.
 func (s *Server) RankingScopedIn(r *http.Request, p *auth.Principal, tx pgx.Tx, budget *int64, residualFY string) (rk *portfolio.Ranking, err error) {
 	err = SeeingAreas(r, p, tx, func() error {
-		rk, err = s.rankingIn(r, p, tx, budget, residualFY)
-		return err
+		if rk, err = s.rankingIn(r, p, tx, budget, residualFY); err != nil || r.URL.Query().Get("budget_cents") != "" {
+			return err
+		}
+		return s.DemandCampaigns.FollowRanking(r.Context(), tx, shared.ActorOf(r, p), rk)
 	})
 	return rk, err
 }

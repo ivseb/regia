@@ -20,13 +20,14 @@ func (s *Server) summaryRank(r *http.Request, p *auth.Principal, tx pgx.Tx, el *
 	if ok, err2 := soft(err); err2 != nil {
 		return err2
 	} else if ok {
-		out.Rank = &sumRank{Total: len(rk.Items), Cut: rk.Cut, BudgetCents: rk.BudgetCents}
+		out.Rank = &sumRank{Total: len(rk.Items), Cut: rk.Cut, BudgetCents: rk.BudgetCents, Campaign: rk.Campaign}
 		for _, it := range rk.Items {
 			if it.ID != el.ID {
 				continue
 			}
 			out.Rank.InRanking, out.Rank.Position, out.Rank.Funded, out.Rank.Pinned = true, it.Position, it.Funded, it.Pinned
 			out.Rank.EstimateCents, out.Rank.Cumulative, out.Rank.ValuePerCost, out.Rank.Mandatory = it.EstimateCents, it.CumulativeCents, it.ValuePerCost, it.IsMandatory
+			out.Rank.Race = it.Race
 			out.Score = &sumScore{Value: it.Score, Version: it.ScoreVersion, Stale: it.ScoreStale}
 		}
 		if rk.Scorecard != nil && out.Score != nil {

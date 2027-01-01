@@ -136,6 +136,8 @@ func DecidedFor(ctx context.Context, tx pgx.Tx, elementID, fiscalYearID string) 
 	d := &Decision{CampaignID: r.ID, Campaign: r.Title, FundID: r.FundID, Inside: r.Inside, AskedCents: r.AskedCents, Note: r.Note}
 	if r.Inside {
 		d.AmountCents, d.LaterCents = r.AmountCents, r.LaterCents
+	} else if r.AmountCents > 0 {
+		d.Note = "" // oltre il budget: la nota diceva che cosa togliere per farla entrare
 	}
 	return d, nil
 }

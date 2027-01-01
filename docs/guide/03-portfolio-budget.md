@@ -175,7 +175,8 @@ Quello che hai visto è l'esempio di **questa** organizzazione: punteggi, soglie
 
 - Il budget del pannello è una **simulazione** finché non cambi il budget dell'area in Finanza: spostare la linea o i k€ non salva nulla, salvare uno scenario sì.
 - Gli scenari sono del tenant: li vedono anche gli altri e si possono eliminare con la x accanto al nome.
-- Sotto gli scenari c'è il **Pacchetto della seduta**, che prepara l'ordine del giorno di un comitato con le richieste, la posizione e le valutazioni (non è mostrato nel video).
+- Il **Pacchetto della seduta**, con le richieste all'ordine del giorno, la loro posizione e le valutazioni, si apre e si stampa dalla seduta: **Organi e sedute**, poi la seduta (non è mostrato nel video).
+- Se c'è una **campagna** aperta o chiusa, chi entra lo decide lei: il Portafoglio mostra quanto dà a ogni richiesta, e la linea di taglio e gli scenari non ci sono. Vedi [Campagne](../demand-campaign.md).
 - Chi non è della finanza né responsabile dell'area vede il budget dell'esercizio e non quello dell'area: se i numeri sembrano quelli sbagliati, controlla questo.
 
 ## Se qualcosa non va

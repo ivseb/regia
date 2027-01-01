@@ -407,6 +407,14 @@ export type DocAsk = {
   page_state?: string;
   page_category?: string;
 };
+export type CampaignResult = {
+  campaign: string;
+  won: boolean;
+  amount_cents: number;
+  later_cents: number;
+  asked_cents: number;
+  note?: string;
+};
 export type PortalRequest = {
   id: string;
   key: string;
@@ -419,6 +427,8 @@ export type PortalRequest = {
   path: { name: string; state: "done" | "current" | "stopped" | "todo"; at?: string }[];
   /** Come è finita una richiesta chiusa o respinta: fase, data, chi, motivo. */
   outcome?: { from: string; at: string; by?: string; comment?: string };
+  /** Che cosa le ha dato la campagna chiusa in cui era. */
+  campaign?: CampaignResult;
   /** Cosa è stato consegnato: progetto, rilascio e data in produzione. */
   delivered?: { project?: { key: string; title: string }; release?: string; released_at?: string };
   /** Il progetto nato dalla richiesta, col suo avanzamento. */

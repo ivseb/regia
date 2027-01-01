@@ -876,8 +876,8 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
         >
           {body}
         </Link>
-      ) : n.kind === "project" && str(n.payload.event).startsWith("campaign_") ? (
-        // L'invito alla campagna porta dove si apre la richiesta; il sollecito, alle richieste.
+      ) : n.kind === "project" && str(n.payload.event).startsWith("campaign_") && !n.element_key ? (
+        // L'esito della campagna porta alla sua richiesta, come ogni avviso su un elemento. L'invito alla campagna porta dove si apre la richiesta; il sollecito, alle richieste.
         <Link
           to={str(n.payload.event) === "campaign_reminder" ? "/portal" : "/portal/new"}
           className={cls}

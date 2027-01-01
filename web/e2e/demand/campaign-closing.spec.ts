@@ -64,6 +64,21 @@ test("chiudere la campagna: gli avvisi, la decisione che resta e la riapertura",
 
   // Prima del consolidamento chi amministra può chiudere, scrivendo perché; prima vede che cosa è rimasto a metà.
   await login(page, "admin", org.slug);
+  // Con una campagna il Portafoglio ne riporta l'esito, senza una linea di taglio che direbbe altro.
+  const portfolio = async (name: string, decided: string) => {
+    await page.goto("/control-room");
+    await expect(page.getByTestId("portafoglio-campagna")).toContainText(decided);
+    await expect(page.getByRole("row").filter({ hasText: "Rinnovo dell'app" })).toContainText("40.000");
+    await expect(page.getByRole("row").filter({ hasText: "Archivio digitale" })).toContainText("Non ora");
+    await expect(page.getByRole("slider")).toHaveCount(0);
+    await shot(name);
+    expect(await axeSevere(page)).toEqual([]);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expectNoHorizontalScroll(page);
+    await shot(`${name}-375`);
+    await page.setViewportSize({ width: 1400, height: 900 });
+  };
+  await portfolio("0-portafoglio-aperta", "Chi entra lo decide «Campagna 2031», ancora aperta.");
   await page.goto(`/campaigns/${campaign.id}`);
   await page.getByTestId("chiudi-campagna").click();
   const close = page.getByTestId("chiudi-dialogo");
@@ -86,6 +101,14 @@ test("chiudere la campagna: gli avvisi, la decisione che resta e la riapertura",
   await shot("2-rimasta-dov-era");
   await close.getByRole("button", { name: "Chiudi" }).click();
   await expect(page.getByTestId("stato-campagna")).toContainText("Chiusa");
+
+  await portfolio("3-portafoglio-chiusa", "Chi entra lo ha deciso «Campagna 2031».");
+  await page.goto(`/portal/requests/${keys[1]}`);
+  await expect(page.getByTestId("esito-campagna")).toContainText("Perché: Aspetta il nuovo archivio");
+  await shot("3-portale-esito");
+  await page.goto(`/requests/${keys[0]}`);
+  await expect(page.getByTestId("esito-campagna")).toContainText("ottenuti 40.000 € su 60.000 € richiesti");
+  await shot("3-richiesta-esito");
 
   // Il budget scritto adesso parte da quanto è stato deciso; chiedere di più si può, e si vede.
   await page.goto(`/e/${keys[0]}?tab=details`);

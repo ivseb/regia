@@ -1068,8 +1068,33 @@ export type RankItem = {
   pinned_by: string | null;
   pinned_at: string | null;
   can_move: boolean;
+  /** L'esito nella campagna che decide per il portafoglio; assente se la richiesta non è in gara. */
+  race?: RankRace;
+};
+export type RankRace = {
+  outcome: "inside" | "over" | "not_now" | "paid";
+  asked_cents: number;
+  amount_cents: number;
+  later_cents: number;
+  paid_by?: string;
+  note?: string;
+};
+/** La campagna aperta o chiusa che decide chi entra: con lei la graduatoria non ha una linea di taglio. */
+export type RankCampaign = {
+  id: string;
+  title: string;
+  fiscal_year: string;
+  status: "open" | "closed";
+  fund: string;
+  envelope_cents: number | null;
+  remaining_cents: number | null;
+  inside_cents: number;
+  inside_count: number;
+  over_count: number;
+  not_now_count: number;
 };
 export type Ranking = {
+  campaign?: RankCampaign;
   items: RankItem[];
   settings: PortfolioSettings;
   budget_cents: number | null;

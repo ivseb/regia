@@ -9,6 +9,14 @@ import type { ConfirmKind } from "./goBackApi";
 import type { Remedy } from "../components/Remedy";
 import type { Decisione } from "./panelsApi";
 
+export type DecisionRace = {
+  campaign: string;
+  open: boolean;
+  inside: boolean;
+  amount_cents: number;
+  asked_cents: number;
+  note?: string;
+};
 export type TodoDecision = InboxItem & {
   subject: string;
   type: string;
@@ -21,6 +29,8 @@ export type TodoDecision = InboxItem & {
   cumulative_cents: number | null;
   budget_cents: number | null;
   mandatory: boolean;
+  /** Che cosa ha dato alla richiesta la campagna che decide chi entra. */
+  race?: DecisionRace;
   reviews_open: number;
   reviews_mandatory_open: number;
   requirements_to_accept: number;

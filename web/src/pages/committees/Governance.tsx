@@ -28,6 +28,7 @@ import { fmtDate, loc } from "../../i18n/format";
 import { PortfolioTabs } from "../../components/portfolio-ui";
 import { LatestChanges } from "../../configHub/LatestChanges";
 import { type AgendaItemMore, type ConditionInput, type MeetingMore } from "../../api/committeesApi";
+import { MeetingPack } from "./MeetingPack";
 import { MeetingCancelled, MeetingActions, MeetingPanel } from "./MeetingActions";
 import { CorrectDecision, FixHistory, lastRectification } from "./CorrectDecision";
 import { ConditionsInput, emptyCondition } from "./ConditionsInput";
@@ -859,6 +860,10 @@ function Session({ id, cab }: { id: string; cab: boolean }) {
             })()}
             {canAddItems && <Proposals m={m} onDone={set} />}
           </section>
+          {/* Si rilegge quando cambiano i punti o le decisioni. */}
+          {!cab && m.items.length > 0 && m.status !== "cancelled" && (
+            <MeetingPack key={`${m.items.length}|${decided}`} id={id} started={started} />
+          )}
           {!cab && <MeetingBookingsList meetingId={id} />}
         </div>
         <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-6">

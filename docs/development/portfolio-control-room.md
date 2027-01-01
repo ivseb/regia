@@ -1,12 +1,18 @@
 # Cabina di portafoglio
 
-> **Dall'accordatura (dicembre 2026):** questa pagina è l'unico «Portafoglio». Nell'interfaccia la parola «Cabina» non compare più; `/ranking` reindirizza a `/control-room` (con `vista`, `unita`, `periodo`) e `Ranking.tsx` non esiste più. La Cabina ha assorbito scorecard, budget simulato, spostamento con motivazione e colonne valore/costo, scadenza e cumulata. Nel codice e nelle API il nome resta «cabina».
+Pagina `/control-room`, nel menu «Portafoglio» (`/ranking` ci rimanda): graduatoria, budget, capacità dei team e scenari insieme. Nel codice e nelle API il nome è «cabina». Il codice sta in `web/src/pages/governance/ControlRoom.tsx`, `CampaignSummary.tsx` e `control-room-calc.ts` (calcoli puri, provati in `web/test/control-room-calc.test.ts`). La roadmap ha la sua pagina, il pacchetto della seduta sta nella seduta.
 
-Pagina `/control-room` (ondata 3, proposta 9): graduatoria, budget, capacità dei team, roadmap, scenari e pacchetto della seduta insieme. Il codice sta in `web/src/pages/governance/ControlRoom.tsx`, `ControlRoomMeeting.tsx` e `control-room-calc.ts` (calcoli puri, provati in `web/test/control-room-calc.test.ts`).
+## Con una campagna decide la campagna
+
+Se c'è una campagna di demand aperta o chiusa per un esercizio non ancora finito, la graduatoria ne riporta l'esito e non ha una linea di taglio: due conti sugli stessi soldi si smentirebbero. La sceglie `PortfolioCampaign` (`campaignsql/outcome.sql`): prima quelle aperte, poi quella dell'esercizio che alimenta il portafoglio, poi la più vicina.
+
+`Campaigns.FollowRanking` (`internal/modules/demand/campaign_outcome.go`) mette `campaign` nella graduatoria e `race` in ogni richiesta: `inside`, `over`, `not_now` o `paid` (la paga qualcun altro). `cut` è nullo e `funded` segue la gara. A campagna chiusa vale la baseline della chiusura: rifare i conti sulle bozze, già portate all'importo deciso, farebbe sembrare che la richiesta chiedesse proprio quello. Con `?budget_cents=` si sta provando un altro budget, e la linea di taglio torna.
+
+La pagina nasconde budget, cursore, scenari e proposta di spostamento; la capacità dei team si conta sulle richieste che ottengono un importo.
 
 ## Una chiamata sola
 
-`GET /api/v1/portfolio/control-room?unit=&period=&budget_cents=` (`internal/api/governance/control_room.go`) restituisce tutto: la graduatoria di sempre (`ranking`), il plafond dell'esercizio (`plafond`), per ogni richiesta sponsor, unità, rischio di esecuzione e sforzo per team (`rows`), le finestre della roadmap (`windows`), la capacità settimanale dei team e il carico del resto del piano (`weeks`, `teams`, da `planning.PortfolioLoad`) e gli scenari. Nessuna chiamata per riga.
+`GET /api/v1/portfolio/control-room?unit=&period=&budget_cents=` (`internal/api/governance/control_room.go`) restituisce tutto: la graduatoria di sempre (`ranking`), il plafond dell'esercizio (`plafond`), per ogni richiesta sponsor, unità, rischio di esecuzione e sforzo per team (`rows`), le date previste (`windows`), la capacità settimanale dei team e il carico del resto del piano (`weeks`, `teams`, da `planning.PortfolioLoad`) e gli scenari. Nessuna chiamata per riga.
 
 La linea di taglio, il budget residuo, i team in sovraccarico e la fine prevista si ricalcolano nel browser (`evalCut`) mentre si sposta la linea: il carico di un team in una settimana è `base + somma degli sforzi delle richieste sopra la linea`, contro la capacità (festività e assenze già tolte dal server).
 
@@ -34,11 +40,11 @@ Per seguire l’esempio della demo vedi [Portafoglio e budget](../guide/03-portf
 
 ## Pacchetto della seduta
 
-`GET /api/v1/portfolio/meetings/{id}/pack`: l'ordine del giorno con importo, punteggio, posizione in graduatoria, esito delle valutazioni e requisiti verificati. `POST .../verbale` crea la pagina in Knowledge (`knowledge.CreatePage`, primo spazio scrivibile o `space`) e la collega con la relazione «documenta» (`knowledge.Link`) alle richieste decise; per seduta e giorno la pagina è una sola (rigenerare aggiunge solo i collegamenti). Il verbale è un testo di partenza: l'approvazione ufficiale resta quella della seduta (Governance). «Stampa il pacchetto» usa `#print-root` e `web/src/control-room-print.css`.
+Nella pagina della seduta (`web/src/pages/committees/MeetingPack.tsx`), quando c'è almeno un punto. `GET /api/v1/portfolio/meetings/{id}/pack`: l'ordine del giorno con importo, punteggio, posizione in graduatoria, esito delle valutazioni e requisiti verificati. `POST .../verbale` crea la pagina in Knowledge (`knowledge.CreatePage`, primo spazio scrivibile o `space`) e la collega con la relazione «documenta» (`knowledge.Link`) alle richieste decise; per seduta e giorno la pagina è una sola (rigenerare aggiunge solo i collegamenti). Il pulsante compare a seduta iniziata. Il verbale è un testo di partenza: l'approvazione ufficiale resta quella della seduta (Governance). «Stampa il pacchetto» usa `#print-root` e `web/src/control-room-print.css`.
 
 ## Telefono
 
-Sotto i 768 px `RoadmapChart` (anche nella pagina Roadmap) diventa una lista per mese, senza scorrimento orizzontale; i controlli della cabina hanno bersagli da 44 px.
+I controlli della cabina hanno bersagli da 44 px.
 
 ## Non c'è ancora
 

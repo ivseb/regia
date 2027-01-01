@@ -143,15 +143,10 @@ test("cabina: linea di taglio, sovraccarico, scenari, verbale e telefono", async
   expect(pack.items[0]).toMatchObject({ key: a.key, outcome: "informational" });
   expect(pack.items[0].position).toBeGreaterThan(0);
 
-  await page.reload();
-  await networkStalled(page); // a pagina ferma: i contenuti che arrivano dopo spostano la tendina
+  // Il pacchetto sta nella seduta, non nel Portafoglio: vale per i punti di quel giorno.
+  await page.goto(`/governance/meetings/${meeting.id}`);
   const pk = page.locator("[data-cabina-pack]");
   await openGroup(page, "Pacchetto della seduta");
-  // Sotto carico gli altri test aggiornano la cabina e l'elenco a comparsa si riposiziona di continuo:
-  // la seduta si sceglie per identificativo, senza aspettare che l'elenco stia fermo.
-  await pk.getByRole("combobox", { name: "Seduta" }).click();
-  await page.locator(`[role=option][data-value="${meeting.id}"]`).click({ force: true });
-  await expect(page.getByRole("listbox")).toHaveCount(0);
   const agenda = pk.locator("[data-cabina-agenda]");
   await expect(agenda.getByRole("row").filter({ hasText: a.key })).toContainText("presa d'atto");
   await pk.getByRole("button", { name: "Genera verbale" }).click();
@@ -166,13 +161,10 @@ test("cabina: linea di taglio, sovraccarico, scenari, verbale e telefono", async
   await pk.getByRole("button", { name: "Genera verbale" }).click();
   await expect(done).toContainText(/Il verbale c'era già/);
 
-  // Telefono: la roadmap è una lista per mese, niente scorrimento orizzontale, bersagli da 44 px.
+  // Telefono: niente scorrimento orizzontale, bersagli da 44 px.
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.reload();
+  await page.goto("/control-room");
   await expect(page.getByRole("heading", { level: 1, name: "Portafoglio" })).toBeVisible();
-  // La roadmap è un gruppo chiuso con titolo e numero di richieste: si apre dal titolo.
-  await page.getByRole("button", { name: /^Roadmap con la linea di taglio/ }).click();
-  await expect(page.locator("[data-roadmap-months]")).toBeVisible();
   await networkStalled(page);
   await expectNoHorizontalScroll(page);
   for (const name of ["Aggiungi 100 k€", "Togli 10 k€"]) {

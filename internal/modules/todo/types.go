@@ -18,17 +18,19 @@ type Decision struct {
 	Type    string `json:"type"`
 	Body    string `json:"body,omitempty"`
 	// Contesto di una richiesta: punteggio, posizione in graduatoria, budget, cosa manca.
-	IsRequest            bool     `json:"is_request"`
-	Score                *float64 `json:"score"`
-	Position             *int     `json:"position"`
-	RankTotal            int      `json:"rank_total"`
-	Funded               *bool    `json:"funded"`
-	CumulativeCents      *int64   `json:"cumulative_cents"`
-	BudgetCents          *int64   `json:"budget_cents"`
-	Mandatory            bool     `json:"mandatory"`
-	ReviewsOpen          int      `json:"reviews_open"`
-	ReviewsMandatoryOpen int      `json:"reviews_mandatory_open"`
-	RequirementsToAccept int      `json:"requirements_to_accept"`
+	IsRequest       bool     `json:"is_request"`
+	Score           *float64 `json:"score"`
+	Position        *int     `json:"position"`
+	RankTotal       int      `json:"rank_total"`
+	Funded          *bool    `json:"funded"`
+	CumulativeCents *int64   `json:"cumulative_cents"`
+	BudgetCents     *int64   `json:"budget_cents"`
+	Mandatory       bool     `json:"mandatory"`
+	// Race: che cosa ha dato alla richiesta la campagna che decide chi entra.
+	Race                 *DecisionRace `json:"race,omitempty"`
+	ReviewsOpen          int           `json:"reviews_open"`
+	ReviewsMandatoryOpen int           `json:"reviews_mandatory_open"`
+	RequirementsToAccept int           `json:"requirements_to_accept"`
 	// Dove va l'elemento a seconda dell'esito (fasi d'arrivo della regola con cui si è aperta la richiesta; vuoto se
 	// l'esito non sposta la fase): l'interfaccia lo dice sotto la motivazione.
 	ToApprove string `json:"to_approve,omitempty"`
@@ -216,4 +218,14 @@ type Item struct {
 	Fallback string `json:"fallback,omitempty"`
 	// Unattended: il passaggio spetta a un gruppo vuoto, quindi la voce arriva a chi amministra.
 	Unattended bool `json:"unattended,omitempty"`
+}
+
+// DecisionRace è l'esito della richiesta nella campagna; con Open gli importi sono ancora proposte.
+type DecisionRace struct {
+	Campaign    string `json:"campaign"`
+	Open        bool   `json:"open"`
+	Inside      bool   `json:"inside"`
+	AmountCents int64  `json:"amount_cents"`
+	AskedCents  int64  `json:"asked_cents"`
+	Note        string `json:"note,omitempty"`
 }

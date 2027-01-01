@@ -2,7 +2,7 @@
 // vista 360 dell'applicazione. Una sola richiesta per scheda: il server compone i numeri con le stesse
 // funzioni delle pagine che li mostrano per esteso. Un blocco che manca (null) non è leggibile dalla
 // persona o appartiene a un modulo spento.
-import { call, q } from "./";
+import { call, q, type RankCampaign, type RankRace } from "./";
 import type { EstimateCheck, RequestQuestions } from "./requestQuestionsApi";
 
 /** Cosa manca o richiede un'azione: il testo lo sceglie il client dal `kind`. */
@@ -84,6 +84,9 @@ export type SumRank = {
   budget_cents: number | null;
   value_per_cost: number | null;
   mandatory: boolean;
+  /** La campagna che decide chi entra e che cosa ha dato a questa richiesta. */
+  campaign?: RankCampaign;
+  race?: RankRace;
   area: SumRankArea | null;
 };
 

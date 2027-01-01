@@ -174,6 +174,9 @@ func describeOther(lang string, it Item, p i18n.P, event string) (string, bool) 
 	case KindExternalService:
 		return byEvent(lang, "notify.external_service", event, p), true
 	case KindProject:
+		if event == CampaignWon || event == CampaignLeftOut {
+			return describeCampaignOutcome(lang, it, p), true
+		}
 		return byEvent(lang, "notify.project", event, p), true
 	case KindConfigChange:
 		return byEvent(lang, "notify.config_change", event, p), true

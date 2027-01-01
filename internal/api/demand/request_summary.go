@@ -13,6 +13,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
 	"regia/internal/modules/demand"
+	"regia/internal/modules/portfolio"
 	"regia/internal/platform/auth"
 )
 
@@ -68,6 +69,9 @@ type sumRank struct {
 	BudgetCents   *int64   `json:"budget_cents"`
 	ValuePerCost  *float64 `json:"value_per_cost"`
 	Mandatory     bool     `json:"mandatory"`
+	// Campaign e Race: la campagna che decide chi entra e che cosa ha dato a questa richiesta.
+	Campaign *portfolio.Campaign `json:"campaign,omitempty"`
+	Race     *portfolio.Race     `json:"race,omitempty"`
 	// Area: la graduatoria ristretta all'area richiedente (e al periodo), quando c'è.
 	Area *sumRankArea `json:"area"`
 }

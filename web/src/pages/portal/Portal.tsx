@@ -47,6 +47,7 @@ import {
 } from "./PortalForm";
 import { SponsorField } from "./PortalSponsor";
 import { DraftFiles } from "./PortalAttachments";
+import { CampaignDecision } from "../../components/CampaignDecision";
 import { useT } from "../../i18n/react";
 import { currentPhase } from "../projects/currentStage";
 import { portalPriority } from "./portalPriority";
@@ -1438,6 +1439,7 @@ export function PortalRequestPage({ refKey, justSent }: { refKey: string; justSe
                   : r.text}
               </p>
             )}
+            {r.campaign && !ended && <CampaignDecision r={r.campaign} />}
             {r.delivered && (
               <dl
                 className="m-0 flex max-w-2xl flex-col text-[14px]"

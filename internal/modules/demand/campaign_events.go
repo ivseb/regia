@@ -136,3 +136,25 @@ func (p campaignNotification) send(ctx context.Context, tx pgx.Tx, members []str
 	_, err := notify.EmitDirectPayload(ctx, tx, notify.KindProject, members, p)
 	return err
 }
+
+// campaignOutcome è ciò che la campagna ha deciso per una richiesta; Note è che cosa resta fuori, o perché non ora.
+type campaignOutcome struct {
+	Event       string `json:"event"`
+	CampaignID  string `json:"campaign_id"`
+	Campaign    string `json:"campaign"`
+	AmountCents int64  `json:"amount_cents,omitempty"`
+	LaterCents  int64  `json:"later_cents,omitempty"`
+	AskedCents  int64  `json:"asked_cents"`
+	Note        string `json:"note,omitempty"`
+}
+
+func (x *Campaign) outcome(it CensusItem) campaignOutcome {
+	p := campaignOutcome{Event: notify.CampaignLeftOut, CampaignID: x.ID, Campaign: x.Title, AskedCents: it.AskedCents}
+	if it.Inside {
+		p.Event, p.AmountCents, p.LaterCents = notify.CampaignWon, it.AmountCents, it.LaterCents
+	}
+	if it.Inside || it.NotNow {
+		p.Note = it.Note
+	}
+	return p
+}

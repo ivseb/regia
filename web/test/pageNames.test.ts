@@ -9,7 +9,6 @@ const KEYS = [
   "errors.validation.approval.body_not_configured",
   "errors.validation.projects.gate_no_policy",
   "errors.validation.projects.cr_no_policy",
-  "work.cabina.pack.plan",
 ];
 
 const pages = {

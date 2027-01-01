@@ -70,3 +70,14 @@ func TestCampaignNotificationJSON(t *testing.T) {
 		`{"event":"campaign_reminder","campaign_id":"c","campaign":"Plan","year":"2026","phase":"Estimate",
 		"due":"2026-03-16","days_left":-1,"incomplete":2,"group":"Team"}`)
 }
+
+func TestCampaignOutcomeJSON(t *testing.T) {
+	x := Campaign{ID: "c", Title: "Plan"}
+	checkCampaignJSON(t, x.outcome(CensusItem{Inside: true, AskedCents: 10, LaterAsked: 5, AmountCents: 8, LaterCents: 2, Note: "No photos"}),
+		`{"event":"campaign_won","campaign_id":"c","campaign":"Plan","amount_cents":8,"later_cents":2,"asked_cents":10,"note":"No photos"}`)
+	checkCampaignJSON(t, x.outcome(CensusItem{NotNow: true, AskedCents: 10, Note: "No benefit yet"}),
+		`{"event":"campaign_left_out","campaign_id":"c","campaign":"Plan","asked_cents":10,"note":"No benefit yet"}`)
+	// Oltre il budget la nota dice che cosa si toglieva per farla entrare: non è il perché è rimasta fuori.
+	checkCampaignJSON(t, x.outcome(CensusItem{AskedCents: 10, AmountCents: 8, Note: "No photos"}),
+		`{"event":"campaign_left_out","campaign_id":"c","campaign":"Plan","asked_cents":10}`)
+}

@@ -164,6 +164,9 @@ export default {
   "todo.decision.positionExplained": "Posizione {pos} di {total} nella graduatoria delle richieste.",
   "todo.decision.cumExplained":
     "Sommando le richieste che la precedono in graduatoria si arriva a {cum}; il budget dell'anno ancora libero è {budget}.",
+  "todo.decision.raceOpen": "«{campaign}» è ancora aperta: la proposta è {amount} su {asked}.",
+  "todo.decision.raceWon": "«{campaign}» le ha dato {amount} su {asked}.",
+  "todo.decision.raceOut": "«{campaign}» per ora non le ha dato budget.",
   "todo.decision.cutExplained":
     "La linea di taglio è il punto della graduatoria dove il budget dell'anno finisce: chi sta sopra entra, chi sta sotto no.",
   "todo.decision.reviewsOpen": {

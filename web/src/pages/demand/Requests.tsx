@@ -257,11 +257,6 @@ export function Requests() {
             </table>
           </>
         )}
-        extraTabs={
-          <Link to="/roadmap" role="tab" aria-selected="false" className="pb-2.5 text-muted no-underline hover:text-fg">
-            Roadmap{/* i18n-ok: nome della sezione, uguale in inglese */}
-          </Link>
-        }
         detail={sel ? <Detail refKey={sel} /> : undefined}
       />
       {canWrite && <BulkBar ids={[...selection.sel]} space="DEM" requests onClear={selection.clear} />}

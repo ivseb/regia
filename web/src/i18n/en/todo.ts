@@ -158,6 +158,9 @@ export default {
   "todo.decision.positionExplained": "Position {pos} of {total} in the requests ranking.",
   "todo.decision.cumExplained":
     "Adding up the requests ranked before it comes to {cum}; the budget still free this year is {budget}.",
+  "todo.decision.raceOpen": "“{campaign}” is still open: the proposal is {amount} of {asked}.",
+  "todo.decision.raceWon": "“{campaign}” gave it {amount} of {asked}.",
+  "todo.decision.raceOut": "“{campaign}” gave it no budget for now.",
   "todo.decision.cutExplained":
     "The cut line is the point in the ranking where this year's budget runs out: those above are in, those below are not.",
   "todo.decision.reviewsOpen": {

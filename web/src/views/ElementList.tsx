@@ -57,7 +57,6 @@ export function ElementList({
   renderTitle,
   renderList,
   detail,
-  extraTabs,
   selection,
   hideHeader,
 }: {
@@ -77,7 +76,6 @@ export function ElementList({
   }) => ReactNode;
   /** Pannello di anteprima a destra. */
   detail?: ReactNode;
-  extraTabs?: ReactNode;
   selection?: Selection;
   hideHeader?: boolean;
 }) {
@@ -352,7 +350,6 @@ export function ElementList({
             {t("views.modeTable")}
           </span>
         )}
-        {extraTabs}
       </div>
 
       <div className="flex min-h-0 flex-1 flex-wrap">

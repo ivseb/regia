@@ -63,6 +63,10 @@ Chi gestisce la campagna può proporre per ogni richiesta un importo più basso 
 
 Regia somma gli importi e traccia **la linea del budget**: sopra la linea le richieste che ci stanno, sotto quelle che lo superano. Il censimento dice anche quanto resta e quali richieste non hanno ancora una stima. Le richieste ancora in bozza non sono in graduatoria e compaiono a parte.
 
+## Il Portafoglio segue la campagna
+
+Con una campagna aperta o chiusa la pagina **Portafoglio** mostra il suo esito: quanto c'è da dividere, quanto resta e, per ogni richiesta, l'importo che ottiene. Non c'è un'altra linea di taglio: direbbe il contrario della campagna, perché somma le stime e non le proposte. Torna quando non c'è una campagna.
+
 ## Chiusura e baseline
 
 Dalla fase di consolidamento la campagna si chiude; prima, al posto del pulsante c'è la data da cui si può. Chi amministra può chiudere anche prima, scrivendo il perché.
@@ -74,6 +78,8 @@ La chiusura scrive la **baseline del portafoglio**: la fotografia del censimento
 I budget ancora in bozza di chi è dentro prendono l'importo proposto. Se il budget si scrive **dopo** la chiusura, parte dall'importo deciso e dal fondo che l'ha dato; se chiede di più, lo vedono chi lo scrive e chi lo firma.
 
 La chiusura non sposta le richieste. Se si sceglie, quelle rimaste fuori passano a una fase del processo, ma solo se quel passaggio esiste: il motivo è quello scritto nel censimento, e alla fine Regia dice quali non si sono potute spostare.
+
+Alla chiusura **chi ha chiesto e lo sponsor ricevono un avviso** con quanto ottiene la loro richiesta, che cosa resta fuori o perché non ora. Lo stesso esito sta nella pagina della richiesta e nel portale. Prima della chiusura non parte niente: gli importi sono ancora proposte.
 
 Una campagna chiusa si può **riaprire**, scrivendo il perché, finché nessun budget deciso lì è andato in approvazione. I budget in bozza tornano a quanto la richiesta chiedeva, le baseline già scritte restano e le richieste spostate restano dove sono.
 

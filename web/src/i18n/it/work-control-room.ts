@@ -1,17 +1,14 @@
-// Cabina di portafoglio: ControlRoom.tsx, ControlRoomMeeting.tsx e i pezzi nuovi della roadmap.
+// Cabina di portafoglio: ControlRoom.tsx, CampaignSummary.tsx e, per il pacchetto della seduta, MeetingPack.tsx.
 import type { Source } from "../types";
 
 export default {
   "work.cabina.rank.all": "Mostra tutte ({count})",
   "work.cabina.rank.less": "Mostra solo fino alla linea e le prime sotto",
-  "work.cabina.roadmapCount": { one: "{count} richiesta", other: "{count} richieste" },
   "work.cabina.ranking": "Graduatoria e linea di taglio",
-  "work.cabina.roadmap": "Roadmap con la linea di taglio",
   "work.cabina.capacity": "Capacità dei team",
   "work.cabina.capacityHelp":
     "Carico delle richieste sopra la linea più il resto del piano, sulla capacità settimanale di ogni team. Tocca un team per vedere chi lo occupa.",
   "work.cabina.scenarios": "Scenari",
-  "work.cabina.outBadge": "Fuori dal taglio",
   "work.cabina.csv": "Esporta il CSV",
   "work.roadmap.noMonth": "Da pianificare",
 
@@ -119,12 +116,9 @@ export default {
 
   // Pacchetto della seduta
   "work.cabina.pack.title": "Pacchetto della seduta",
-  "work.cabina.pack.none": "Nessuna seduta in calendario.",
-  "work.cabina.pack.plan": "Pianificala in «Organi e sedute»",
-  "work.cabina.pack.meeting": "Seduta",
+  "work.cabina.pack.recap": "Valutazioni, requisiti e posizione di ogni punto, da stampare",
   "work.cabina.pack.print": "Stampa il pacchetto",
   "work.cabina.pack.minutes": "Genera verbale",
-  "work.cabina.pack.open": "Apri la seduta",
   "work.cabina.pack.minutesCreated": "Verbale creato in Knowledge e collegato a {linked} richieste decise.",
   "work.cabina.pack.minutesExists": "Il verbale c'era già: collegate {linked} richieste decise.",
   "work.cabina.pack.caption": "Ordine del giorno di {title}",
@@ -138,9 +132,32 @@ export default {
   "work.cabina.pack.reviewOpen": "in corso",
   "work.cabina.pack.reqOf": "{done} verificati su {total}",
   "work.cabina.pack.total": "Totale",
-  "work.cabina.pack.emptyAgenda": "Nessun punto all'ordine del giorno.",
   "work.cabina.pack.printHead": {
     one: "{count} punto all'ordine del giorno · {total}",
     other: "{count} punti all'ordine del giorno · {total}",
   },
+
+  // Con una campagna chi entra lo decide la gara
+  "work.cabina.race.decides": "Chi entra lo decide «{campaign}», ancora aperta.",
+  "work.cabina.race.decided": "Chi entra lo ha deciso «{campaign}».",
+  "work.cabina.race.provisional": "Gli importi sono proposte: valgono dalla chiusura.",
+  "work.cabina.race.fund": "Da dividere · {fund}",
+  "work.cabina.race.envelope": "Da dividere",
+  "work.cabina.race.inside": { one: "A {count} richiesta", other: "A {count} richieste" },
+  "work.cabina.race.left": "Restano",
+  "work.cabina.race.overCount": "Oltre il budget",
+  "work.cabina.race.notNow": "Non ora",
+  "work.cabina.race.open": "Apri la campagna",
+  "work.cabina.race.col": "Dalla campagna",
+  "work.cabina.race.of": "su {asked}",
+  "work.cabina.race.over": "oltre il budget",
+  "work.cabina.race.paid": "La paga {who}",
+  "work.cabina.race.out": "Fuori dalla campagna",
+  "work.cabina.race.ranking": "Graduatoria",
+  "work.cabina.race.orderMandatory":
+    "Ordine: prima gli obblighi normativi, poi il punteggio della scorecard; a parità, la scadenza più vicina. Le posizioni forzate a mano restano finché non si torna all'ordine automatico.",
+  "work.cabina.race.order":
+    "Ordine: il punteggio della scorecard; a parità, la scadenza più vicina. Le posizioni forzate a mano restano finché non si torna all'ordine automatico.",
+  "work.cabina.race.capacityHelp":
+    "Carico delle richieste che ottengono budget dalla campagna più il resto del piano, sulla capacità settimanale di ogni team. Tocca un team per vedere chi lo occupa.",
 } satisfies Source;

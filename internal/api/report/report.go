@@ -427,6 +427,14 @@ func (s *Server) submitPortalDraft(w http.ResponseWriter, r *http.Request, p *au
 // portalRequest restituisce una richiesta come la vede chi l'ha aperta.
 func (s *Server) portalRequest(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*report.PortalRequest, error) {
-		return s.Report.PortalRequest(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
+		out, err := s.Report.PortalRequest(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
+		if err != nil {
+			return nil, err
+		}
+		d, err := demand.OutcomeFor(r.Context(), tx, out.ID)
+		if d != nil {
+			out.Campaign = &report.CampaignResult{Campaign: d.Campaign, Won: d.Inside, AmountCents: d.AmountCents, LaterCents: d.LaterCents, AskedCents: d.AskedCents, Note: d.Note}
+		}
+		return out, err
 	})
 }

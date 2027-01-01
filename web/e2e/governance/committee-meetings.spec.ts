@@ -2,17 +2,7 @@
 // chi decide in seduta vede le decisioni dei passi precedenti, il budget in decisione con lo stanziamento
 // dell'area e l'avviso di conflitto d'interesse; il verbale chiede conferma; il registro si esporta e parla italiano.
 import { test, expect, type Page } from "@playwright/test";
-import {
-  apiAs,
-  call,
-  expectNoHorizontalScroll,
-  login,
-  openGroup,
-  memberId,
-  newRequest,
-  scegli,
-  uniq,
-} from "../fixtures";
+import { apiAs, call, expectNoHorizontalScroll, login, openGroup, memberId, newRequest, uniq } from "../fixtures";
 
 const SHOTS = "test-results/schermate/voltaria-f";
 
@@ -137,14 +127,13 @@ test("seduta: contesto del budget, avviso di conflitto con conferma e verbale co
   });
 
   await login(page, "admin");
-  // Il pacchetto della seduta (Cabina di regia) porta lo stesso contesto sotto la riga del punto.
-  await page.goto("/control-room");
-  await openGroup(page, "Pacchetto della seduta");
-  await scegli(page.getByRole("combobox", { name: "Seduta" }), new RegExp(titolo));
-  await expect(page.getByTestId("punto-budget")).toContainText("Budget in decisione: 300.000");
-  await expect(page.getByTestId("avviso-conflitto")).toContainText("Marta Ferri è sponsor di questa richiesta");
-  await photo(page, "cabina-pacchetto", page.locator("[data-cabina-agenda]"));
   await page.goto(`/governance/meetings/${meeting.id}`);
+  // Il pacchetto della seduta porta lo stesso contesto sotto la riga del punto.
+  await openGroup(page, "Pacchetto della seduta");
+  const agenda = page.locator("[data-cabina-agenda]");
+  await expect(agenda.getByTestId("punto-budget")).toContainText("Budget in decisione: 300.000");
+  await expect(agenda.getByTestId("avviso-conflitto")).toContainText("Marta Ferri è sponsor di questa richiesta");
+  await photo(page, "cabina-pacchetto", agenda);
   const punto = page.getByRole("listitem").filter({ has: page.getByText(key, { exact: true }) });
   // il budget in decisione, quanto resta nell'area, le decisioni dei passi precedenti.
   const ctx = punto.getByTestId("punto-contesto");

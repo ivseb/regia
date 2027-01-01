@@ -5,14 +5,11 @@ import type it from "../it/work-control-room";
 export default {
   "work.cabina.rank.all": "Show all ({count})",
   "work.cabina.rank.less": "Show only up to the line and the first few below",
-  "work.cabina.roadmapCount": { one: "{count} request", other: "{count} requests" },
   "work.cabina.ranking": "Ranking and cut line",
-  "work.cabina.roadmap": "Roadmap with the cut line",
   "work.cabina.capacity": "Team capacity",
   "work.cabina.capacityHelp":
     "Load of the requests above the line plus the rest of the plan, against each team's weekly capacity. Tap a team to see who occupies it.",
   "work.cabina.scenarios": "Scenarios",
-  "work.cabina.outBadge": "Below the cut",
   "work.cabina.csv": "Export CSV",
   "work.roadmap.noMonth": "To plan",
 
@@ -107,12 +104,9 @@ export default {
   "work.cabina.cmp.onlyHere": "inside only here: {keys}",
 
   "work.cabina.pack.title": "Meeting pack",
-  "work.cabina.pack.none": "No meetings scheduled.",
-  "work.cabina.pack.plan": "Plan one in “Boards and meetings”",
-  "work.cabina.pack.meeting": "Meeting",
+  "work.cabina.pack.recap": "Reviews, requirements and position of each item, ready to print",
   "work.cabina.pack.print": "Print the pack",
   "work.cabina.pack.minutes": "Generate minutes",
-  "work.cabina.pack.open": "Open the meeting",
   "work.cabina.pack.minutesCreated": "Minutes created in Knowledge and linked to {linked} decided requests.",
   "work.cabina.pack.minutesExists": "The minutes already existed: {linked} decided requests linked.",
   "work.cabina.pack.caption": "Agenda of {title}",
@@ -126,6 +120,29 @@ export default {
   "work.cabina.pack.reviewOpen": "in progress",
   "work.cabina.pack.reqOf": "{done} verified of {total}",
   "work.cabina.pack.total": "Total",
-  "work.cabina.pack.emptyAgenda": "No items on the agenda.",
   "work.cabina.pack.printHead": { one: "{count} agenda item · {total}", other: "{count} agenda items · {total}" },
+
+  // With a campaign, the race decides who gets in
+  "work.cabina.race.decides": "“{campaign}” decides who gets in, and it is still open.",
+  "work.cabina.race.decided": "“{campaign}” decided who gets in.",
+  "work.cabina.race.provisional": "Amounts are proposals: they count once it is closed.",
+  "work.cabina.race.fund": "To share out · {fund}",
+  "work.cabina.race.envelope": "To share out",
+  "work.cabina.race.inside": { one: "To {count} request", other: "To {count} requests" },
+  "work.cabina.race.left": "Left",
+  "work.cabina.race.overCount": "Over budget",
+  "work.cabina.race.notNow": "Not now",
+  "work.cabina.race.open": "Open the campaign",
+  "work.cabina.race.col": "From the campaign",
+  "work.cabina.race.of": "of {asked}",
+  "work.cabina.race.over": "over budget",
+  "work.cabina.race.paid": "Paid by {who}",
+  "work.cabina.race.out": "Not in the campaign",
+  "work.cabina.race.ranking": "Ranking",
+  "work.cabina.race.orderMandatory":
+    "Order: regulatory obligations first, then the scorecard score; on a tie, the nearest deadline. Positions set by hand stay until you go back to the automatic order.",
+  "work.cabina.race.order":
+    "Order: the scorecard score; on a tie, the nearest deadline. Positions set by hand stay until you go back to the automatic order.",
+  "work.cabina.race.capacityHelp":
+    "Load of the requests that get budget from the campaign plus the rest of the plan, against each team's weekly capacity. Tap a team to see who fills it.",
 } satisfies Translation<typeof it>;

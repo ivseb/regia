@@ -1,3 +1,4 @@
+import { RaceLine } from "./RaceLine";
 import { CabInbox } from "../cab/CabFile";
 import { moduleOn } from "../../modules";
 // «Da fare»: una sola pagina con ciò che aspetta la persona. Sezioni: decisioni,
@@ -670,10 +671,16 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
             {d.position != null && (
               <li>{t("todo.decision.positionExplained", { pos: d.position, total: d.rank_total })}</li>
             )}
-            {cum != null && d.budget_cents != null && d.budget_cents > 0 && (
-              <li>{t("todo.decision.cumExplained", { cum: euro(cum), budget: euro(d.budget_cents) })}</li>
+            {d.race ? (
+              <RaceLine race={d.race} />
+            ) : d.funded == null ? null : (
+              <>
+                {cum != null && d.budget_cents != null && d.budget_cents > 0 && (
+                  <li>{t("todo.decision.cumExplained", { cum: euro(cum), budget: euro(d.budget_cents) })}</li>
+                )}
+                <li className="text-muted">{t("todo.decision.cutExplained")}</li>
+              </>
             )}
-            <li className="text-muted">{t("todo.decision.cutExplained")}</li>
           </ul>
         </details>
       )}

@@ -491,6 +491,7 @@ func newTodoDecision(it approval.InboxItem, m todo.DecisionMeta, gp *todo.Decisi
 		pos := ri.Position
 		cum := ri.CumulativeCents
 		d.Score, d.Position, d.RankTotal, d.Funded, d.CumulativeCents, d.BudgetCents, d.Mandatory = ri.Score, &pos, len(rk.Items), ri.Funded, &cum, rk.BudgetCents, ri.IsMandatory
+		d.Race = decisionRace(rk.Campaign, ri.Race)
 	}
 	return d
 }
@@ -565,4 +566,12 @@ func (s *Server) setSilence(w http.ResponseWriter, r *http.Request, p *auth.Prin
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// decisionRace: niente se la richiesta non è in gara, o la paga qualcun altro.
+func decisionRace(c *portfolio.Campaign, r *portfolio.Race) *todo.DecisionRace {
+	if c == nil || r == nil || r.Outcome == portfolio.RacePaid {
+		return nil
+	}
+	return &todo.DecisionRace{Campaign: c.Title, Open: c.Status == "open", Inside: r.Inside, AmountCents: r.AmountCents, AskedCents: r.AskedCents, Note: r.Note}
 }

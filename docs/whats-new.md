@@ -8,6 +8,10 @@ Prima di chiudere una campagna, Regia elenca con i nomi che cosa è rimasto a me
 
 Quello che si è deciso non si perde: un budget scritto dopo parte dall'importo deciso, e chi firma vede se chiede di più. Una campagna chiusa troppo presto si riapre, finché nessun budget è andato in approvazione. Leggi [Campagne](demand-campaign.md).
 
+**Chi ha chiesto lo sa.** Alla chiusura, chi ha aperto la richiesta e lo sponsor ricevono un avviso: quanto ottiene, che cosa resta fuori o perché non ora. Lo ritrovano nella pagina della richiesta.
+
+**Il Portafoglio dice la stessa cosa.** Con una campagna mostra quanto dà a ogni richiesta, senza un'altra linea di taglio che direbbe il contrario. La roadmap resta nella sua voce di menu, e il **Pacchetto della seduta** si apre dalla seduta a cui serve.
+
 ## 31 dicembre 2026 · I progetti grandi hanno un fondo loro
 
 In **Finanza → Aree** puoi mettere da parte dei soldi per i progetti, separati da quelli dei reparti. Le richieste piccole le paga il reparto; quelle grandi chiedono al fondo, anche su più anni, e competono nella campagna. Lì chi la gestisce propone quanto dare a ciascuna, scrive che cosa resta fuori e vede dove i soldi finiscono.
