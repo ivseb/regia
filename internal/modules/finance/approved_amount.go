@@ -127,6 +127,11 @@ func (s *Service) applyApprovedTarget(ctx context.Context, tx pgx.Tx, actor engi
 	if err := audTyped(ctx, tx, actor, "budget.reduce", "budget", id, reduce); err != nil {
 		return err
 	}
+	if s.Asks != nil {
+		if followed, err := s.Asks.Follows(ctx, tx, id); err != nil || followed {
+			return err
+		}
+	}
 	return s.tellReduced(ctx, tx, actor, reducedNotice{"budget_reduced", "", total, *target, st.Reason}, elementID, createdBy)
 }
 

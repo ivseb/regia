@@ -61,6 +61,8 @@ type Service struct {
 
 // AskFollower segue una versione del budget dall'invio alla decisione.
 type AskFollower interface {
+	// Follows: la versione nasce da una domanda, e com'è finita lo dice l'avviso della domanda.
+	Follows(ctx context.Context, tx pgx.Tx, budgetID string) (bool, error)
 	// Submitting: la versione sta per partire, prima che si scelga chi la firma.
 	Submitting(ctx context.Context, tx pgx.Tx, actor engine.Actor, b *Budget) error
 	// Submitted: la versione aspetta la firma.

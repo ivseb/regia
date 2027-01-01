@@ -239,7 +239,7 @@ func (s *Service) close(ctx context.Context, tx pgx.Tx, a engine.Actor, row asks
 }
 
 // finish chiude la domanda con l'esito, lo dice a chi l'ha fatta e avvisa chi aspettava i soldi.
-func (s *Service) finish(ctx context.Context, tx pgx.Tx, a engine.Actor, row asksql.BudgetAsk, status string, granted *int64, note string) error {
+func (s *Service) finish(ctx context.Context, tx pgx.Tx, a engine.Actor, row asksql.BudgetAsk, status string, granted *int64, note string, also ...string) error {
 	if err := s.close(ctx, tx, a, row, status, granted, note); err != nil {
 		return err
 	}
@@ -258,7 +258,6 @@ func (s *Service) finish(ctx context.Context, tx pgx.Tx, a engine.Actor, row ask
 			n.AmountCents = *granted
 		}
 	}
-	var also []string
 	if row.AskedBy != nil {
 		also = append(also, *row.AskedBy)
 	}

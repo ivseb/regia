@@ -624,3 +624,25 @@ func TestMultiYearBudgetCountsWhole(t *testing.T) {
 		}
 	})
 }
+
+// Se chi firma dà meno di quanto chiesto, chi aspetta i soldi riceve un avviso solo, che dice anche perché.
+func TestMoneyAskGrantedForLessIsToldOnce(t *testing.T) {
+	e := newMoneyEnv(t, "mls")
+	e.decides(moreBudget(), http.StatusOK)
+	less := int64(1_000_000)
+	for step := e.budgetStep(); step != ""; step = e.budgetStep() {
+		// L'importo si abbassa all'ultima firma: prima la richiesta è rifiutata.
+		e.admin.doRaw("PUT", "/api/v1/approvals/steps/"+step+"/approved-amount", map[string]any{"approved_cents": 9_000_000 + less, "reason": "Solo il collaudo interno"})
+		e.admin.do("POST", "/api/v1/approvals/steps/"+step+"/decision", map[string]any{"decision": "approved", "comment": "Va bene."}, http.StatusNoContent)
+	}
+	if got := e.approved(); got != 9_000_000+less {
+		t.Fatalf("il progetto ha i soldi approvati: %d", got)
+	}
+	e.hears("chi guida il progetto", e.pm, "money_granted", less, "Va bene. Solo il collaudo interno")
+	e.hears("il business", e.sponsor, "money_granted", less, "Va bene. Solo il collaudo interno")
+	for who, u := range map[string]*user{"chi guida il progetto": e.pm, "il business": e.sponsor} {
+		if got := e.eventi(u, "budget_reduced"); len(got) != 0 {
+			t.Fatalf("%s riceve due avvisi per la stessa firma: %v", who, got)
+		}
+	}
+}

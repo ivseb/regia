@@ -43,7 +43,7 @@ select l.tenant_id, sqlc.arg(id)::uuid, l.budget_id, l.cost_category_id, l.org_u
 from budget_lines l where l.budget_id = sqlc.arg(budget_id) order by l.amount_cents desc, l.id limit 1;
 
 -- name: BudgetTotal :one
-select b.status, b.approval_request_id, (coalesce((select sum(l.amount_cents) from budget_lines l where l.budget_id = b.id), 0)
+select b.status, b.approval_request_id, b.created_by, coalesce(b.reduction_reason, '')::text as reduction_reason, (coalesce((select sum(l.amount_cents) from budget_lines l where l.budget_id = b.id), 0)
   + coalesce((select sum(y.amount_cents) from budget_lines l join budget_line_years y on y.line_id = l.id where l.budget_id = b.id), 0))::bigint as cents
 from budgets b where b.id = $1;
 

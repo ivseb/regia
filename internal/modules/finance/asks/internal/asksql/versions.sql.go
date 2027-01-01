@@ -34,7 +34,7 @@ func (q *Queries) AddIncrease(ctx context.Context, arg AddIncreaseParams) error 
 }
 
 const budgetTotal = `-- name: BudgetTotal :one
-select b.status, b.approval_request_id, (coalesce((select sum(l.amount_cents) from budget_lines l where l.budget_id = b.id), 0)
+select b.status, b.approval_request_id, b.created_by, coalesce(b.reduction_reason, '')::text as reduction_reason, (coalesce((select sum(l.amount_cents) from budget_lines l where l.budget_id = b.id), 0)
   + coalesce((select sum(y.amount_cents) from budget_lines l join budget_line_years y on y.line_id = l.id where l.budget_id = b.id), 0))::bigint as cents
 from budgets b where b.id = $1
 `
@@ -42,13 +42,21 @@ from budgets b where b.id = $1
 type BudgetTotalRow struct {
 	Status            string
 	ApprovalRequestID *string
+	CreatedBy         *string
+	ReductionReason   string
 	Cents             int64
 }
 
 func (q *Queries) BudgetTotal(ctx context.Context, id string) (BudgetTotalRow, error) {
 	row := q.db.QueryRow(ctx, budgetTotal, id)
 	var i BudgetTotalRow
-	err := row.Scan(&i.Status, &i.ApprovalRequestID, &i.Cents)
+	err := row.Scan(
+		&i.Status,
+		&i.ApprovalRequestID,
+		&i.CreatedBy,
+		&i.ReductionReason,
+		&i.Cents,
+	)
 	return i, err
 }
 

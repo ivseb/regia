@@ -3,6 +3,7 @@ package asks
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -16,6 +17,15 @@ import (
 type follower struct{ *Service }
 
 var _ finance.AskFollower = follower{}
+
+// Follows dice se la versione nasce da una domanda ancora aperta.
+func (f follower) Follows(ctx context.Context, tx pgx.Tx, budgetID string) (bool, error) {
+	_, err := asksql.New(tx).OpenAskOfBudget(ctx, budgetID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	return err == nil, err
+}
 
 // Submitting collega alla domanda ferma la versione scritta a mano che la copre, e mette a nome di chi la invia quella preparata
 // per conto di un altro.
@@ -89,7 +99,11 @@ func (f follower) Decided(ctx context.Context, tx pgx.Tx, a engine.Actor, budget
 		if row.BaseCents != nil {
 			granted = now.Cents - *row.BaseCents
 		}
-		return true, f.finish(ctx, tx, a, row, StatusApproved, &granted, comment)
+		if granted != row.DeltaCents {
+			// Chi aspetta i soldi legge perché sono meno di quelli chiesti, accanto al commento di chi ha firmato.
+			comment = strings.TrimSpace(strings.TrimSpace(comment) + " " + now.ReductionReason)
+		}
+		return true, f.finish(ctx, tx, a, row, StatusApproved, &granted, comment, sqlval.Deref(now.CreatedBy))
 	case "rejected":
 		return true, f.finish(ctx, tx, a, row, StatusRejected, nil, comment)
 	}
