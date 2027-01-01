@@ -264,6 +264,7 @@ jobs:
           versione=$(git describe --tags --always); versione=${versione#v}
           commit=$(git rev-parse --short HEAD)
           mkdir -p bin
+          echo "$versione" >bin/version
           # In sequenza: il secondo binario riusa la cache di compilazione del primo ed esce in pochi secondi.
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
             -ldflags "-s -w -X main.version=$versione -X main.commit=$commit" -o bin/regia ./cmd/regia
@@ -276,7 +277,8 @@ jobs:
           path: |
             bin/regia
             bin/regia-dev
-          retention-days: 1
+            bin/version
+          retention-days: 7
           if-no-files-found: error
 
   # Non usa il frontend compilato (internal/webui ha il segnaposto README.txt): parte subito a T=0.

@@ -36,7 +36,7 @@ jobs:
     name: Main verde
     if: >-
       github.repository == 'ivseb/regia' &&
-      (github.event_name == 'workflow_dispatch' ||
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
        (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -46,6 +46,9 @@ jobs:
       demo: ${{ steps.verde.outputs.demo }}
       sha: ${{ steps.verde.outputs.sha }}
       giro_ci: ${{ steps.verde.outputs.giro_ci }}
+      giro_e2e: ${{ steps.verde.outputs.giro_e2e }}
+      reuse: ${{ steps.verde.outputs.reuse }}
+      package: ${{ steps.verde.outputs.package }}
     steps:
       - name: Stato di ci ed e2e sull'ultimo commit di main
         id: verde
@@ -78,24 +81,29 @@ jobs:
             exit 0
           fi
 
-          esito_ci=$(leggi_github "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$sha&event=push&per_page=1" \
-            --jq '.workflow_runs[0].conclusion // "in corso"')
-          esito_e2e=$(leggi_github "repos/$GITHUB_REPOSITORY/actions/workflows/e2e.yml/runs?head_sha=$sha&event=push&per_page=1" \
-            --jq '.workflow_runs[0].conclusion // "in corso"')
-          echo "ci.yml su ${sha:0:8}: $esito_ci"
-          echo "e2e.yml su ${sha:0:8}: $esito_e2e"
-
-          # Nessun ambiente si aggiorna finché ci non è verde.
-          if [ "$esito_ci" != success ]; then
-            echo "vai=no" >> "$GITHUB_OUTPUT"
-            echo "prova=no" >> "$GITHUB_OUTPUT"
-            echo "demo=no" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          giro_ci=$(leggi_github "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$sha&event=push&per_page=1" \
-            --jq '.workflow_runs[0].id')
-          echo "giro_ci=$giro_ci" >> "$GITHUB_OUTPUT"
+          # Accetta esclusivamente i push su main, anche se lo stesso SHA compare su altri rami.
+          for kind in ci e2e; do
+            run=$(leggi_github "repos/$GITHUB_REPOSITORY/actions/workflows/$kind.yml/runs?branch=main&head_sha=$sha&event=push&per_page=1" --jq '.workflow_runs[0]')
+            status=$(jq -r '.conclusion // "pending"' <<<"$run")
+            echo "$kind $sha $status"
+            echo "giro_$kind=$(jq -r .id <<<"$run")" >> "$GITHUB_OUTPUT"
+            if [ "$kind" = ci ]; then
+              if [ "$status" != success ]; then exit 0; fi
+              package="signed-$(jq -r '.id,.run_attempt' <<<"$run" | paste -sd- -)"
+              echo "package=$package" >> "$GITHUB_OUTPUT"
+            else
+              esito_e2e=$status
+            fi
+          done
+          # La firma resta quella del primo giro attendibile per questa specifica build.
+          previous=$(leggi_github "repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/runs?branch=main&head_sha=$sha&status=success&per_page=20" \
+            --jq '.workflow_runs[] | select(.event=="workflow_run" or .event=="workflow_dispatch") | .id')
+          reuse=""
+          for rid in $previous; do
+            count=$(leggi_github "repos/$GITHUB_REPOSITORY/actions/runs/$rid/artifacts?name=$package" --jq '[.artifacts[] | select(.expired==false)] | length')
+            if [ "$count" = 1 ]; then reuse=$rid; break; fi
+          done
+          echo "reuse=$reuse" >> "$GITHUB_OUTPUT"
 
           prova=no
           demo=no
@@ -109,19 +117,7 @@ jobs:
           elif [ "$WORKFLOW_EVENTO" = "e2e" ] && [ "$esito_e2e" = success ]; then
             demo=si
             # La demo segue sempre un'istanza di prova già installata bene su questo commit.
-            prova_gia_installata=0
-            for rid in $(leggi_github "repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/runs?head_sha=$sha&status=completed&per_page=10" \
-              --jq '.workflow_runs[] | select(.conclusion == "success" and .id != '"$GITHUB_RUN_ID"') | .id'); do
-              esito_job=$(leggi_github "repos/$GITHUB_REPOSITORY/actions/runs/$rid/jobs" \
-                --jq '[.jobs[] | select((.name == "Istanza di prova e demo" or .name == "Istanza di prova e demo (dopo il gate)") and .conclusion == "success")] | length')
-              if [ "$esito_job" -gt 0 ]; then
-                prova_gia_installata=1
-                break
-              fi
-            done
-            if [ "$prova_gia_installata" -eq 0 ]; then
-              prova=si
-            fi
+            if [ -z "$reuse" ]; then prova=si; fi
           fi
 
           echo "Piano su ${sha:0:8}: prova=$prova, demo=$demo"
@@ -141,91 +137,42 @@ jobs:
     timeout-minutes: 30
     outputs:
       versione: ${{ steps.build.outputs.versione }}
-      digest: ${{ steps.build.outputs.digest }}
+      trial: ${{ steps.build.outputs.trial }}
+      demo: ${{ steps.build.outputs.demo }}
+      targets: ${{ steps.build.outputs.targets }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.cancello.outputs.sha }}
-          fetch-depth: 0
           persist-credentials: false
-
-      # Riusa i binari linux/amd64 già compilati dal giro push di ci.yml sullo stesso commit;
-      # se l'artefatto è scaduto (dura un giorno) li ricompila qui.
-      - name: Binari dal giro del CI
-        id: binari
-        continue-on-error: true
+      - name: Pacchetto già firmato per questa build
+        if: needs.cancello.outputs.reuse != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.cancello.outputs.package }}
+          run-id: ${{ needs.cancello.outputs.reuse }}
+          github-token: ${{ github.token }}
+          path: pacchetto
+      - name: Binari verificati dalla CI
+        if: needs.cancello.outputs.reuse == ''
         uses: actions/download-artifact@v4
         with:
           name: binari-linux-amd64
           path: bin
           run-id: ${{ needs.cancello.outputs.giro_ci }}
           github-token: ${{ github.token }}
-
-      - if: steps.binari.outcome != 'success'
-        uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-          cache-dependency-path: go.sum
-      - name: Interfaccia dal giro del CI
-        id: webui
-        if: steps.binari.outcome != 'success'
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: webui
-          path: internal/webui/dist/app
-          run-id: ${{ needs.cancello.outputs.giro_ci }}
-          github-token: ${{ github.token }}
-      - if: steps.binari.outcome != 'success' && steps.webui.outcome != 'success'
-        uses: pnpm/action-setup@v4
-        with:
-          package_json_file: web/package.json
-      - if: steps.binari.outcome != 'success' && steps.webui.outcome != 'success'
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
-      - name: Interfaccia compilata qui
-        if: steps.binari.outcome != 'success' && steps.webui.outcome != 'success'
-        run: make web
-
-      - name: Binario e script
+      - name: Controlla commit, ambiente e impronta di ogni binario
         id: build
         env:
-          BINARI_PRONTI: ${{ steps.binari.outcome }}
-        run: |
-          set -euo pipefail
-          # La versione è quella di git describe senza la v: la stessa per binario, analisi e deploy.
-          versione=$(git describe --tags --always); versione=${versione#v}
-          commit=$(git rev-parse --short HEAD)
-          mkdir pacchetto
-          if [ "$BINARI_PRONTI" = "success" ] && [ -f bin/regia ] && [ -f bin/regia-dev ]; then
-            chmod +x bin/regia bin/regia-dev
-            mv bin/regia pacchetto/regia
-            mv bin/regia-dev pacchetto/regia-dev
-          else
-            CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
-              -ldflags "-s -w -X main.version=$versione -X main.commit=$commit" -o pacchetto/regia ./cmd/regia &
-            # Il binario di sviluppo (tag devtools: finti connettori, AI finta, «regia dev») è per la
-            # demo; quello di produzione, senza, è per l'istanza di prova.
-            CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -tags devtools -trimpath \
-              -ldflags "-s -w -X main.version=$versione -X main.commit=$commit" -o pacchetto/regia-dev ./cmd/regia &
-            wait -n && wait -n
-          fi
-          tar -czf pacchetto/scripts.tgz scripts
-          {
-            echo "versione=$versione"
-            echo "commit=$commit"
-            echo "sha256 regia=$(sha256sum pacchetto/regia | cut -d' ' -f1)"
-            echo "sha256 regia-dev=$(sha256sum pacchetto/regia-dev | cut -d' ' -f1)"
-            echo "sha256 scripts.tgz=$(sha256sum pacchetto/scripts.tgz | cut -d' ' -f1)"
-          } > pacchetto/MANIFEST
-          cat pacchetto/MANIFEST
-          echo "versione=$versione" >> "$GITHUB_OUTPUT"
-          echo "digest=sha256:$(sha256sum pacchetto/regia | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          SOURCE_SHA: ${{ needs.cancello.outputs.sha }}
+          REUSE: ${{ needs.cancello.outputs.reuse }}
+          TRIAL: ${{ needs.cancello.outputs.prova }}
+          DEMO: ${{ needs.cancello.outputs.demo }}
+          TRIAL_ENV: ${{ vars.REGIA_AMBIENTE || 'prod' }}
+        run: python3 scripts/ci/package.py
 
       - name: Firma
+        if: needs.cancello.outputs.reuse == ''
         env:
           DEPLOY_FIRMA: ${{ secrets.DEPLOY_FIRMA }}
         run: |
@@ -236,43 +183,69 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: pacchetto
+          name: ${{ needs.cancello.outputs.package }}
           path: pacchetto/
-          retention-days: 7
+          retention-days: 14
+          overwrite: true
           if-no-files-found: error
 
-  # Nel giro della sola demo (senza politica bloccante) lo SBOM per questo digest è già stato inviato
-  # al deploy dell'istanza di prova. Con «enforce» il gate si controlla comunque.
   analisi:
-    name: SBOM e vulnerabilità
+    name: Analisi ${{ matrix.environment }}
+    if: needs.pacchetto.result == 'success'
     needs: [cancello, pacchetto]
-    if: needs.cancello.outputs.prova == 'si' || vars.REGIA_DEPLOY_POLICY == 'enforce'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.pacchetto.outputs.targets) }}
+    env:
+      REGIA_DIGEST: ${{ matrix.digest }}
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: pacchetto
+          name: ${{ needs.cancello.outputs.package }}
           path: pacchetto
-      # Con regia-ci, lo stesso comando che Regia propone a chi collega la propria pipeline (ci/).
-      - name: SBOM e analisi del binario installato, inviati a Regia
+      - name: SBOM e analisi del binario scelto per l’ambiente
         uses: ivseb/regia/ci/github@main
-        env:
-          REGIA_DIGEST: ${{ needs.pacchetto.outputs.digest }}
         with:
-          comando: scan --file pacchetto/regia
+          comando: scan --file pacchetto/${{ matrix.binary }}
+          environment: ${{ matrix.environment }}
           regia-url: ${{ env.REGIA_URL }}
           regia-token: ${{ secrets.REGIA_TOKEN }}
           service: regia
           version: ${{ needs.pacchetto.outputs.versione }}
-
-      # La richiesta di una politica bloccante è esplicita e per ambiente.
-      - name: Verifica il gate per il binario da installare
+      - name: Registra in Regia le verifiche del commit
+        if: vars.REGIA_SERVICE_ID != ''
+        env:
+          SERVICE: ${{ vars.REGIA_SERVICE_ID }}
+          TOKEN: ${{ secrets.REGIA_TOKEN }}
+          SHA: ${{ needs.cancello.outputs.sha }}
+          VERSION: ${{ needs.pacchetto.outputs.versione }}
+          CI_RUN: ${{ needs.cancello.outputs.giro_ci }}
+          E2E_RUN: ${{ matrix.binary == 'regia-dev' && needs.cancello.outputs.giro_e2e || '' }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for run in "$CI_RUN" "$E2E_RUN"; do
+            [ -n "$run" ] || continue
+            kind=quality
+            if [ "$run" = "$E2E_RUN" ]; then kind=test; fi
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" |
+              jq -e --arg service "$SERVICE" --arg sha "$SHA" --arg version "$VERSION" --arg digest "$REGIA_DIGEST" --arg kind "$kind" '
+                select(.head_sha==$sha and .conclusion=="success" and .head_branch=="main" and .event=="push") |
+                {service:$service, kind:$kind, source:("GitHub Actions / "+.name), reference:.html_url,
+                version:$version, source_version:$version, digest:$digest, source_digest:$digest,
+                commit:$sha, source_commit:$sha, observed_at:.updated_at, outcome:"passed"}' > evidence.json
+            curl -fsS -o /dev/null -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+              --data-binary @evidence.json "$REGIA_URL/api/v1/devsecops/artifact-evidence"
+          done
+      - name: Verifica il gate per la stessa impronta
         if: vars.REGIA_DEPLOY_POLICY == 'enforce'
         uses: ivseb/regia/ci/github@main
         with:
-          comando: gate --require-block --digest ${{ needs.pacchetto.outputs.digest }}
-          environment: ${{ vars.REGIA_AMBIENTE || 'prod' }}
+          comando: gate --require-block --digest ${{ matrix.digest }}
+          environment: ${{ matrix.environment }}
           regia-url: ${{ env.REGIA_URL }}
           regia-token: ${{ secrets.REGIA_TOKEN }}
           service: regia
@@ -292,7 +265,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: pacchetto
+          name: ${{ needs.cancello.outputs.package }}
           path: pacchetto
       - name: Istanza di prova
         id: prova
@@ -317,7 +290,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: pacchetto
+          name: ${{ needs.cancello.outputs.package }}
           path: pacchetto
       - name: Istanza di prova
         id: prova
@@ -348,22 +321,25 @@ jobs:
         if: needs.installa.outputs.prova == 'success' || needs.installa-gate.outputs.prova == 'success'
         uses: ivseb/regia/ci/github@main
         env:
-          REGIA_DIGEST: ${{ needs.pacchetto.outputs.digest }}
+          REGIA_DIGEST: ${{ needs.pacchetto.outputs.trial }}
         with:
           # Il nome dell'ambiente come lo conosce Regia: variabile del repository, «prod» se manca.
-          comando: deploy --environment ${{ vars.REGIA_AMBIENTE || 'prod' }}
+          comando: deploy --ref ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }} --environment ${{ vars.REGIA_AMBIENTE || 'prod' }}
           regia-url: ${{ env.REGIA_URL }}
           regia-token: ${{ secrets.REGIA_TOKEN }}
           service: regia
           version: ${{ needs.pacchetto.outputs.versione }}
       - name: Demo pubblica
-        if: needs.installa.outputs.demo == 'success' || needs.installa-gate.outputs.demo == 'success'
+        if: ${{ !cancelled() && (needs.installa.outputs.demo == 'success' || needs.installa-gate.outputs.demo == 'success') }}
         uses: ivseb/regia/ci/github@main
         env:
-          REGIA_DIGEST: ${{ needs.pacchetto.outputs.digest }}
+          REGIA_DIGEST: ${{ needs.pacchetto.outputs.demo }}
         with:
-          comando: deploy --environment demo
+          comando: deploy --ref ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }} --environment demo
           regia-url: ${{ env.REGIA_URL }}
           regia-token: ${{ secrets.REGIA_TOKEN }}
           service: regia
           version: ${{ needs.pacchetto.outputs.versione }}
+      - name: Recupero della dichiarazione
+        if: failure()
+        run: echo "Installazione riuscita. Rilancia solo questo job per completare la registrazione senza reinstallare." >> "$GITHUB_STEP_SUMMARY"
