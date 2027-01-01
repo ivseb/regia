@@ -31,6 +31,9 @@ export type Panel = {
   from: string;
   /** Sceglie una fase, o la freccia che ci arriva da un'altra. */
   pick: (phase: string, from?: string) => void;
+  /** La valutazione aperta nella scheda «Valutazioni»; vuota = nessuna. */
+  review: string;
+  pickReview: (key: string) => void;
   goTab: (t: Tab, field?: string) => void;
   goType: (typeKey: string, phase?: string) => void;
 };

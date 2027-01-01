@@ -1059,10 +1059,11 @@ const elementPanelRoute = createRoute({
   path: "/settings/elements/$type",
   validateSearch: (
     s: Record<string, unknown>,
-  ): { tab?: "reviews" | "data" | "links"; phase?: string; from?: string; process?: string } => ({
+  ): { tab?: "reviews" | "data" | "links"; phase?: string; from?: string; review?: string; process?: string } => ({
     tab: s.tab === "reviews" || s.tab === "data" || s.tab === "links" ? s.tab : undefined,
     phase: typeof s.phase === "string" && s.phase ? s.phase : undefined,
     from: typeof s.from === "string" && s.from ? s.from : undefined,
+    review: typeof s.review === "string" && s.review ? s.review : undefined,
     process: typeof s.process === "string" && s.process ? s.process : undefined,
   }),
   component: ElementPanel,

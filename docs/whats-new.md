@@ -2,6 +2,12 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 1 gennaio 2027 · Come funzionano richieste e progetti, a colpo d'occhio
+
+**Le frecce del percorso si cliccano.** Dicono che cosa serve per passare alla fase dopo, chi ci pensa, entro quando e che cosa succede se manca: si ferma tutto, o si avvisa e basta. Ogni fase può avere un numero massimo di giorni, con chi avvisare se si supera.
+
+**Le valutazioni hanno la loro scheda.** Una riga per valutazione: per quali progetti, quando si apre, chi la compila, chi risponde ed entro quanti giorni. Si cambia con delle scelte, senza scrivere regole, e prima di mettere in vigore si legge com'era. Anche chi compila può avere un termine. Leggi [Come funzionano gli elementi](elements.md).
+
 ## 1 gennaio 2027 · I soldi in più arrivano al progetto
 
 Se per un progetto servono altri soldi, il business li chiede dal portale e la domanda va subito alla firma di chi approva i budget. Intanto il progetto continua con quelli che ha. Portale, richiesta e progetto dicono quanto si aspetta e da chi; alla fine lo sanno tutti, anche se la risposta è no, con il motivo. Se la domanda non può partire, la trova in **Da fare** chi gestisce i budget.
