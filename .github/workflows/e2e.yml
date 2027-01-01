@@ -85,12 +85,24 @@ jobs:
         working-directory: web
         run: pnpm exec playwright install chromium
 
+      - name: Distribuzione delle prove e controllo degli identificativi
+        working-directory: web
+        run: node ../scripts/ci/e2e.mjs prepare
+      - uses: actions/upload-artifact@v4
+        with:
+          name: metrics-plan
+          path: web/test-results/plan.json
+          retention-days: 7
+          overwrite: true
+          if-no-files-found: error
+
       - name: Snapshot del database demo
         run: bash scripts/e2e-prepare-seed.sh e2e-seed.tar.zst
 
       - uses: actions/upload-artifact@v4
         with:
           name: e2e-bundle
+          overwrite: true
           path: |
             bin/regia-dev
             e2e-seed.tar.zst
@@ -100,6 +112,8 @@ jobs:
   e2e:
     name: ${{ matrix.shard == 'readability' && 'Leggibilità · tutti i moduli' || matrix.shard == 'volumes' && 'Volumi · percorsi critici' || format('e2e ({0}/8)', matrix.shard) }}
     needs: prepare
+    env:
+      E2E_SHARD: ${{ matrix.shard }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -156,10 +170,15 @@ jobs:
       - name: Cataloghi i18n generati
         run: node scripts/gen-i18n.mjs
 
+      - uses: actions/download-artifact@v4
+        if: matrix.shard != 'readability' && matrix.shard != 'volumes'
+        with:
+          name: metrics-plan
+          path: web
       - name: Test end-to-end
         if: matrix.shard != 'readability' && matrix.shard != 'volumes'
         working-directory: web
-        run: pnpm e2e --grep-invert '@readability|volumes[.]spec[.]ts' --shard=${{ matrix.shard }}/8
+        run: node ../scripts/ci/e2e.mjs run "$E2E_SHARD"
         env:
           E2E_BIN: bin/regia-dev
           E2E_CHANNEL: chromium
@@ -185,10 +204,44 @@ jobs:
           E2E_SEED_ARCHIVE: ${{ github.workspace }}/e2e-seed.tar.zst
 
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: ${{ !cancelled() }}
         with:
+          name: metrics-${{ matrix.shard }}
+          path: web/test-results/${{ matrix.shard }}.json
+          retention-days: 7
+          overwrite: true
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: failure() || hashFiles('web/test-results/flaky') != ''
+        with:
+          overwrite: true
           name: playwright-report-${{ matrix.shard }}
           path: |
             web/playwright-report
             web/test-results
           retention-days: 7
+
+  coverage:
+    name: Copertura e durate delle prove
+    needs: e2e
+    if: ${{ !cancelled() && needs.e2e.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: metrics-*
+          merge-multiple: true
+          path: metrics
+      - run: node scripts/ci/e2e.mjs summary metrics >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e2e-times
+          path: metrics/times.json
+          overwrite: true
+          retention-days: 14
+          if-no-files-found: error

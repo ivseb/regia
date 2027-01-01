@@ -23,7 +23,11 @@ export default defineConfig({
   workers: process.env.CI ? 3 : 4,
   retries: process.env.CI ? 1 : 0,
   forbidOnly: !!process.env.CI,
-  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
+  reporter: process.env.E2E_SHARD
+    ? [["list"], ["html", { open: "never" }], ["./e2e/metrics.ts"]]
+    : process.env.CI
+      ? [["list"], ["html", { open: "never" }]]
+      : "list",
   use: {
     baseURL,
     locale: "it-IT",

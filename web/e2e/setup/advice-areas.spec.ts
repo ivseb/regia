@@ -26,6 +26,8 @@ test("a new organization has empty places and the administrator chooses who give
   const panel = page.getByRole("region", { name: "Chi dà i pareri" });
   const privacy = panel.getByRole("combobox", { name: /Privacy/ });
   await expect(privacy).toContainText("Da assegnare");
+  // I pareri e i reparti arrivano con due richieste indipendenti.
+  await expect(page.locator('[data-unit="Ufficio legale"]')).toHaveCount(1);
   await scegli(privacy, "Ufficio legale");
   await expect(page.locator('[data-unit="Ufficio legale"]')).toContainText("Dà il parere: Privacy");
   const infrastructure = panel.getByRole("combobox", { name: /Infrastruttura/ });

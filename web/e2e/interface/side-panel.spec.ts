@@ -58,8 +58,12 @@ test("ogni tipo di elemento: nessuna sezione vuota nella colonna laterale", asyn
   for (const [tipo, { key }] of chosenOnes) {
     await page.goto(`/e/${key}`);
     const column = page.getByRole("complementary", COLONNA);
-    await column.waitFor({ timeout: 8000 }).catch(() => {});
-    if ((await column.count()) === 0) continue; // pagina propria, senza colonna laterale
+    // I documenti aprono la propria pagina. Sulle altre schede l'assenza della colonna è un errore.
+    if (tipo === "page") {
+      await expect(page).toHaveURL(new RegExp("/documents/" + key));
+      continue;
+    }
+    await expect(column).toBeVisible();
     await networkStalled(page, 3000);
     emptyF.push(
       ...(await column

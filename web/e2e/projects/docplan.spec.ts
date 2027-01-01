@@ -11,7 +11,8 @@ async function photo(page: Page, nome: string) {
   ] as const) {
     await page.setViewportSize({ width: w, height: h });
     await expectNoHorizontalScroll(page);
-    await page.screenshot({ path: test.info().outputPath(`${nome}-${tag}.png`), fullPage: true });
+    if (!process.env.CI || process.env.E2E_PHOTOS)
+      await page.screenshot({ path: test.info().outputPath(`${nome}-${tag}.png`), fullPage: true });
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
 }
@@ -169,7 +170,8 @@ test("piano documentale: configurazione, documento nato dai dati, completamento,
   await expect(page.locator("#print-root")).toContainText(`Piano di collaudo ${sfx}`);
   await page.emulateMedia({ media: "print" });
   await expect(page.getByRole("button", { name: "Stampa o PDF" })).toBeHidden();
-  await page.screenshot({ path: test.info().outputPath("piano-stampa.png"), fullPage: true });
+  if (!process.env.CI || process.env.E2E_PHOTOS)
+    await page.screenshot({ path: test.info().outputPath("piano-stampa.png"), fullPage: true });
   await page.emulateMedia({ media: "screen" });
 
   // Modelli di piano: se ne aggiunge uno con il cancello.
