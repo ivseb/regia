@@ -9,7 +9,13 @@ import { ErrorNote, SectionTitle, date } from "../../components/ui";
 import { moneyExact, parseAmount } from "../../lib/money";
 import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
-import { returnApi, returnKeys, type ReturnProject, type ReturnRecord } from "../../api/sendbackApi";
+import {
+  returnApi,
+  returnKeys,
+  type ReturnAlternatives,
+  type ReturnProject,
+  type ReturnRecord,
+} from "../../api/sendbackApi";
 import { BudgetRefund } from "../budget/BudgetRefund";
 
 type Row = { text: string; cost: string; days: string };
@@ -132,6 +138,9 @@ export function RequestSendback({ refKey, part = "resto" }: { refKey: string; pa
                 {t(`sendback.status.${r.status}` as Key, { request: r.request_key })}
               </span>
               <span className="text-muted">{t("sendback.history.reason", { reason: r.reason })}</span>
+              {r.status === "proceed" && r.chosen_alternative != null && r.alternatives[r.chosen_alternative] && (
+                <Chosen a={r.alternatives[r.chosen_alternative]} />
+              )}
               {r.decision_note && (
                 <span className="text-muted">
                   {t("sendback.history.note", { who: r.decided_by ?? "", note: r.decision_note })}
@@ -142,6 +151,18 @@ export function RequestSendback({ refKey, part = "resto" }: { refKey: string; pa
         </ul>
       )}
     </section>
+  );
+}
+
+/** La strada scelta dal business: è ciò che il progetto deve fare da qui in avanti, quindi non sta nel grigio. */
+function Chosen({ a }: { a: ReturnAlternatives }) {
+  const t = useT();
+  return (
+    <span data-testid="ritorno-scelta">
+      {t("sendback.history.chosen", { text: a.text })}
+      {a.cost_cents != null && <span className="text-muted"> · {moneyExact(a.cost_cents)}</span>}
+      {a.days != null && <span className="text-muted"> · {t("sendback.days", { count: a.days })}</span>}
+    </span>
   );
 }
 

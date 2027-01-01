@@ -27,7 +27,8 @@ export default {
   "financeSettings.addRate": "Aggiungi un cambio",
   "financeSettings.alerts": "Avvisi e Portafoglio",
   "financeSettings.thresholds": "Avvisa quando si è speso (in %)",
-  "financeSettings.thresholdsHelp": "Una o più percentuali del budget, separate da una virgola. Conta ciò che è speso e ciò che è ordinato; l'avviso arriva a chi guida il progetto, allo sponsor e al referente di business.",
+  "financeSettings.thresholdsHelp":
+    "Una o più percentuali del budget, separate da una virgola. Conta ciò che è speso e ciò che è ordinato; l'avviso arriva a chi guida il progetto, allo sponsor e al referente di business.",
   "financeSettings.thresholdsBad": "Scrivi percentuali intere da 1 a 200, separate da una virgola.",
   "financeSettings.basis": "Il Portafoglio confronta le richieste con",
   "financeSettings.basis.residual": "I soldi ancora liberi",

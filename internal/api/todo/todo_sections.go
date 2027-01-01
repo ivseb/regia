@@ -102,7 +102,12 @@ func (s *Server) collectSections(ctx context.Context, tx pgx.Tx, off map[string]
 			}
 			// Le domande aperte a cui deve rispondere chi guarda (todo_questions.go).
 			questions, err := s.todoQuestions(ctx, tx, actor)
-			return slices.Concat(asks, closes, back, questions, estimates, reqs), err
+			if err != nil {
+				return nil, err
+			}
+			// Quelle che un progetto ha riportato al business: il progetto aspetta la decisione.
+			returns, err := todo.OpenReturns(ctx, tx, actor.MemberID)
+			return slices.Concat(asks, closes, returns, back, questions, estimates, reqs), err
 		}, &out.Requests, &c.Requests, "requests"},
 		{!off["projects"], func() ([]todoItem, error) {
 			// Prima gli aggiornamenti dello status report chiesti al PM (todo_update.go).
@@ -110,8 +115,13 @@ func (s *Server) collectSections(ctx context.Context, tx pgx.Tx, off map[string]
 			if err != nil {
 				return nil, err
 			}
+			// Poi i progetti fermi su un passaggio che spetta a chi guarda (todo_project_steps.go).
+			steps, err := s.todoProjectSteps(ctx, tx, actor)
+			if err != nil {
+				return nil, err
+			}
 			items, err := s.todoProjects(ctx, tx, actor)
-			return append(asks, items...), err
+			return slices.Concat(asks, steps, items), err
 		}, &out.Projects, &c.Projects, "projects"},
 		{!off["testing"], func() ([]todoItem, error) { return s.todoTests(ctx, tx, actor) }, &out.Tests, &c.Tests, "tests"},
 		{!off["devsecops"], func() ([]todoItem, error) { return s.todoSecurity(ctx, tx, actor) }, &out.Security, &c.Security, "security"},

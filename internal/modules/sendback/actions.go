@@ -13,6 +13,7 @@ import (
 	"regia/internal/engine/notify"
 	"regia/internal/modules/sendback/internal/sendbacksql"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/sqlval"
 )
 
@@ -458,5 +459,10 @@ func (s *Service) recordDecision(ctx context.Context, tx pgx.Tx, a engine.Actor,
 	if in.Decision == DecisionClose {
 		cat = "cancelled"
 	}
-	return s.notifyProject(ctx, tx, a, ret.ProjectID, "Decisione del business", map[string]string{DecisionProceed: "Prosegue", DecisionVariation: "Chiede una variazione", DecisionClose: "Chiude"}[in.Decision], cat)
+	outcome := map[string]string{DecisionProceed: "Prosegue", DecisionVariation: "Chiede una variazione", DecisionClose: "Chiude"}[in.Decision]
+	// Chi guida il progetto deve sapere quale strada è stata scelta, non solo che si prosegue.
+	if i := in.Alternative; in.Decision == DecisionProceed && i != nil && *i >= 0 && *i < len(ret.Alternatives) {
+		outcome += ": " + clip.Ellipsis(ret.Alternatives[*i].Text, 200)
+	}
+	return s.notifyProject(ctx, tx, a, ret.ProjectID, "Decisione del business", outcome, cat)
 }

@@ -5,6 +5,7 @@ package itest
 import (
 	"context"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -42,6 +43,21 @@ func TestReturnToRequest(t *testing.T) {
 	if got := e.statusOf(reqKey); got != "Da ridecidere" {
 		t.Fatalf("la richiesta deve tornare al business: %q", got)
 	}
+	// Chi decide per il business la trova in «Da fare», con il motivo; chi non c'entra no.
+	waits := func(u *user) (out []map[string]any) {
+		for _, x := range u.do("GET", "/api/v1/todo", nil, http.StatusOK)["requests"].([]any) {
+			if it := x.(map[string]any); it["kind"] == "return_decide" {
+				out = append(out, it)
+			}
+		}
+		return out
+	}
+	if w := waits(e.sponsor); len(w) != 1 || w[0]["key"] != reqKey || w[0]["context_key"] != prjKey || w[0]["note"] != body["reason"] {
+		t.Fatalf("il ritorno deve stare in «Da fare» di chi decide: %v", w)
+	}
+	if w := waits(e.team); len(w) != 0 {
+		t.Fatalf("il ritorno non riguarda chi non ha un ruolo: %v", w)
+	}
 	// Una richiesta può tornare una volta sola finché non si decide.
 	if c := errorCode(e.admin.doRaw("POST", "/api/v1/projects/"+prjKey+"/return", body)); c != "validation.sendback.already_open" {
 		t.Fatalf("doppio ritorno: %q", c)
@@ -73,6 +89,9 @@ func TestReturnToRequest(t *testing.T) {
 		t.Fatalf("serve l'alternativa: %q", c)
 	}
 	// Strada 1: prosegue con un'alternativa, la richiesta torna in esecuzione.
+	if r := e.admin.doRaw("PUT", "/api/v1/elements/"+prjKey+"/stakeholders/project_manager", map[string]any{"member_id": e.pm.member, "reason": "prova"}); r.status/100 != 2 {
+		t.Fatalf("project manager: %d %s", r.status, r.body)
+	}
 	d := e.sponsor.do("POST", "/api/v1/portal/requests/"+reqKey+"/return/decide", map[string]any{"decision": "proceed", "alternative": 0, "note": "Va bene in due rilasci"}, http.StatusOK)
 	dr := d["return"].(map[string]any)
 	if dr["status"] != "proceed" || num(dr["chosen_alternative"]) != 0 || dr["decided_by"] != "sponsor" || dr["decision_note"] != "Va bene in due rilasci" {
@@ -80,6 +99,13 @@ func TestReturnToRequest(t *testing.T) {
 	}
 	if got := e.statusOf(reqKey); got != "In esecuzione" {
 		t.Fatalf("dopo «prosegui»: %q", got)
+	}
+	// Deciso: la voce se ne va, e chi guida il progetto legge quale strada è stata scelta.
+	if w := waits(e.sponsor); len(w) != 0 {
+		t.Fatalf("dopo la decisione non c'è più niente da decidere: %v", w)
+	}
+	if r := e.pm.doRaw("GET", "/api/v1/notifications", nil); !strings.Contains(r.body, "Prosegue: Consegna in due rilasci") {
+		t.Fatalf("il project manager deve leggere l'alternativa scelta: %s", r.body)
 	}
 	e.sponsor.do("POST", "/api/v1/portal/requests/"+reqKey+"/return/decide", map[string]any{"decision": "close", "note": "x"}, http.StatusUnprocessableEntity)
 	if ps = e.admin.do("GET", "/api/v1/projects/"+prjKey+"/return", nil, http.StatusOK); ps["waiting"] != nil || len(ps["history"].([]any)) != 1 {

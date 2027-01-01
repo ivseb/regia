@@ -454,7 +454,8 @@ export default {
   "budget.notif.requested": "{actor} chiede il budget di {key}: scrivilo nella richiesta",
   "budget.notif.overrunLabel": "Budget superato:",
   "budget.notif.overrun": "Budget superato su {key}: {exposure} tra speso e ordinato su {approved} approvati.",
-  "budget.notif.threshold": "{key} è arrivato al {percent}% del budget: {exposure} tra speso e ordinato su {approved} approvati.",
+  "budget.notif.threshold":
+    "{key} è arrivato al {percent}% del budget: {exposure} tra speso e ordinato su {approved} approvati.",
   "budget.notif.transferDoneLabel": "Soldi spostati dalla finanza:",
   "budget.notif.transferDone": "{amount} da «{from}» a «{to}».",
   "budget.notif.reduced": "Budget approvato per {approved} invece dei {presented} presentati.",

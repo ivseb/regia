@@ -30,6 +30,7 @@ export default {
   "sendback.status.variation": "{request}: il business ha chiesto una variazione",
   "sendback.status.closed": "{request}: il business ha chiuso",
   "sendback.history.reason": "Motivo: {reason}",
+  "sendback.history.chosen": "Strada scelta: {text}",
   "sendback.history.note": "{who}: {note}",
   "sendback.form.title": "Riporta alla richiesta",
   "sendback.form.intro":

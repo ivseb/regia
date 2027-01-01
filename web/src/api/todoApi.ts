@@ -265,6 +265,10 @@ export type TodoItemKind =
   | "project_setup"
   | "project_follow"
   | "project_cancelled"
+  // Il progetto aspetta un passaggio che il processo riserva a un ruolo di chi guarda.
+  | "project_step"
+  // Il progetto ha riportato la richiesta al business: si decide come si prosegue.
+  | "return_decide"
   | "risk_assess"
   | "risk_treat"
   | "risk_treatment_late"

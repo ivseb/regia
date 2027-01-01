@@ -413,9 +413,27 @@ func TestDemandProjectModel(t *testing.T) {
 	if all := admin.do("GET", "/api/v1/projects/"+pk+"/parts", nil, http.StatusOK); all["started"] != false {
 		t.Fatalf("in attesa del business il progetto non è ancora partito: %v", all)
 	}
+	// Chi rappresenta il business lo trova in «Da fare», con il suo passaggio; chi coordina no.
+	waits := func(u *user) (out []map[string]any) {
+		for _, x := range list(u.do("GET", "/api/v1/todo", nil, http.StatusOK)["projects"]) {
+			if it := obj(x); it["kind"] == "project_step" && it["id"] == pid {
+				out = append(out, it)
+			}
+		}
+		return out
+	}
+	if w := waits(sponsor); len(w) != 1 || obj(w[0]["step"])["to"] != "In esecuzione" {
+		t.Fatalf("il business deve trovare il progetto in «Da fare»: %v", w)
+	}
+	if w := waits(pmo); len(w) != 0 {
+		t.Fatalf("l'avvio non spetta a chi coordina: %v", w)
+	}
 	// L'avvio spetta a chi rappresenta il business: chi coordina non lo fa al suo posto.
 	move(pmo, pid, "In esecuzione", http.StatusForbidden)
 	move(sponsor, pid, "In esecuzione", http.StatusOK)
+	if w := waits(sponsor); len(w) != 0 {
+		t.Fatalf("partito il progetto la voce se ne va: %v", w)
+	}
 	if all := admin.do("GET", "/api/v1/projects/"+pk+"/parts", nil, http.StatusOK); all["started"] != true {
 		t.Fatalf("il quadro delle parti dice che il progetto è partito: %v", all)
 	}

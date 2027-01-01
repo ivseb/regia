@@ -27,7 +27,8 @@ export default {
   "financeSettings.addRate": "Add an exchange rate",
   "financeSettings.alerts": "Alerts and Portfolio",
   "financeSettings.thresholds": "Alert when this much is spent (in %)",
-  "financeSettings.thresholdsHelp": "One or more percentages of the budget, separated by a comma. Both spent and ordered amounts count; the notice goes to the project lead, the sponsor and the business owner.",
+  "financeSettings.thresholdsHelp":
+    "One or more percentages of the budget, separated by a comma. Both spent and ordered amounts count; the notice goes to the project lead, the sponsor and the business owner.",
   "financeSettings.thresholdsBad": "Enter whole percentages from 1 to 200, separated by a comma.",
   "financeSettings.basis": "The Portfolio compares requests with",
   "financeSettings.basis.residual": "The money still free",

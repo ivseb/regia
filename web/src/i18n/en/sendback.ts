@@ -28,6 +28,7 @@ export default {
   "sendback.status.variation": "{request}: the business asked for a variation",
   "sendback.status.closed": "{request}: the business closed it",
   "sendback.history.reason": "Reason: {reason}",
+  "sendback.history.chosen": "Chosen option: {text}",
   "sendback.history.note": "{who}: {note}",
   "sendback.form.title": "Send back to the request",
   "sendback.form.intro":

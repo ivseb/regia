@@ -275,6 +275,7 @@ function ItemCard({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void
               it.kind === "update_asked" ||
               it.kind === "close_asked" ||
               it.kind === "estimate_decide" ||
+              it.kind === "return_decide" ||
               it.kind === "meeting_proposal") &&
               it.note && <p className="m-0 text-[12.5px] break-words text-muted">«{it.note}»</p>}
             {it.questions && (
@@ -486,6 +487,7 @@ function Context({
     case "project_setup":
     case "project_follow":
     case "project_cancelled":
+    case "return_decide":
       if (it.context) parts.push(t("todo.tasks.setup.context", { key: it.context_key ?? "", title: it.context }));
       break;
     case "risk_assess":
@@ -648,6 +650,7 @@ function Actions({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void 
     case "approval":
     case "start":
     case "wp":
+    case "project_step":
       return <StepAction it={it} onDone={onDone} secondary={open("todo.s.open", true)} />;
     case "resubmit":
       // Prima si corregge: «Apri e correggi» è il pulsante principale, il rinvio è accanto.
@@ -736,6 +739,18 @@ function Actions({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void 
       return open("todo.tasks.estimate.verify");
     case "estimate_decide":
       return open("todo.tasks.estimate.decide");
+    case "return_decide":
+      // Si decide nella pagina del portale, che ha l'esito, le alternative e le tre strade.
+      return (
+        <Link
+          to="/portal/requests/$key"
+          params={{ key: it.key ?? it.id }}
+          className="btn btn-primary touch-44 self-start no-underline"
+        >
+          {t("todo.tasks.return.decide")}
+          {it.title && <span className="sr-only"> «{it.title}»</span>}
+        </Link>
+      );
     case "project_cancelled":
       // Il progetto è annullato: la richiesta si chiude o si rimette in portafoglio dalla sua scheda.
       return open("todo.tasks.cancelled.decide");
