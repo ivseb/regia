@@ -40,6 +40,8 @@ export type AIProvider = {
   /** Regione del cloud (Bedrock, Vertex) e progetto Google Cloud (Vertex): non sono segreti. */
   region: string;
   project_id: string;
+  /** Chi lo usa: i livelli («deep», «fast») e le funzioni con una strada propria. Finché c'è qualcuno non si toglie. */
+  used_by: string[];
 };
 
 /** Modello del fornitore; tools: il servizio dichiara se sa usare gli strumenti (Ollama). */

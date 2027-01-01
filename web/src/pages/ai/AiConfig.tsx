@@ -29,6 +29,7 @@ import { useT } from "../../i18n/react";
 import { lookup } from "../../i18n/core";
 import { fmtNumber } from "../../i18n/format";
 import { TenantOAuthSection } from "../admin/ConnectedApps";
+import { ConfirmStep } from "../../components/ConfirmStep";
 
 /** Regioni d'esempio (codici dei cloud, non testi): una europea per ciascuno. */
 const REGION_EXAMPLE = { aws: "eu-central-1", gcp: "europe-west8" } as const;
@@ -534,10 +535,29 @@ function ProviderRow({
         <button className="btn py-1" onClick={() => setEditing(true)}>
           {t("ai.cfg.edit")}
         </button>
-        <button className="btn btn-danger py-1" disabled={del.isPending} onClick={() => del.mutate()}>
-          {t("ai.cfg.remove")}
-        </button>
+        {p.used_by.length > 0 ? (
+          <button className="btn btn-danger py-1" disabled>
+            {t("ai.cfg.remove")}
+          </button>
+        ) : (
+          <ConfirmStep
+            danger
+            label={t("ai.cfg.remove")}
+            question={t("ai.cfg.removeQuestion", { name: p.name })}
+            confirmLabel={t("ai.cfg.removeConfirm")}
+            effects={p.has_key ? [t("ai.cfg.removeLosesKey")] : []}
+            disabled={del.isPending}
+            onConfirm={() => del.mutate()}
+          />
+        )}
       </div>
+      {p.used_by.length > 0 && (
+        <p className="m-0 text-[12.5px] text-muted" data-testid="fornitore-in-uso">
+          {t("ai.cfg.removeInUse", {
+            users: p.used_by.map((k) => (k === "deep" || k === "fast" ? tierName(k) : featureName(k))).join(", "),
+          })}
+        </p>
+      )}
       {test.data && (
         <div className="flex flex-col gap-1 text-[12.5px]" role="status" data-testid="prova-esito">
           <span className="text-ok">

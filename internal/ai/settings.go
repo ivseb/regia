@@ -181,7 +181,9 @@ type ProviderRow struct {
 	// Region e ProjectID: regione e progetto del cloud (Bedrock, Vertex). Non sono segreti.
 	Region    string `json:"region"`
 	ProjectID string `json:"project_id"`
-	secret    []byte
+	// UsedBy: i livelli e le funzioni che lo usano; finché ce n'è uno non si toglie.
+	UsedBy []string `json:"used_by"`
+	secret []byte
 }
 
 // regulated: il tenant ha almeno una normativa (regolamento o direttiva) attiva.

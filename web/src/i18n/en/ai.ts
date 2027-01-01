@@ -153,6 +153,10 @@ export default {
   "ai.cfg.modelsFound": { one: "{count} model available", other: "{count} models available" },
   "ai.cfg.edit": "Edit",
   "ai.cfg.remove": "Remove",
+  "ai.cfg.removeQuestion": "Remove the provider “{name}”?",
+  "ai.cfg.removeConfirm": "Remove the provider",
+  "ai.cfg.removeLosesKey": "The saved key is lost: you will have to enter it again to use the provider",
+  "ai.cfg.removeInUse": "It cannot be removed while in use by: {users}. Choose another provider for them first.",
   "ai.cfg.settings": "AI settings",
   "ai.cfg.tiers": "Tiers",
   "ai.cfg.tiersHelp":

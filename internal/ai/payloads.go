@@ -36,6 +36,11 @@ type providerUpdateAudit struct {
 	Region     string `json:"region"`
 }
 
+// providerDeletedAudit è il nome del fornitore tolto: dopo, dall'identificativo non si risale più a quale fosse.
+type providerDeletedAudit struct {
+	Name string `json:"name"`
+}
+
 type providerTestAudit struct {
 	Model   string   `json:"model"`
 	Models  int      `json:"models"`

@@ -471,7 +471,7 @@ func (s *Service) StatusFor(ctx context.Context, tx pgx.Tx) (Status, error) {
 		out.Billing[FeatureAssistant] = true
 	}
 	if st.Enabled {
-		if out.Local, err = s.usesLocal(ctx, tx, st); err != nil {
+		if out.Local, err = s.usesLocal(ctx, tx); err != nil {
 			return out, err
 		}
 		for _, f := range append(CardFeatures[:len(CardFeatures):len(CardFeatures)], FeatureWiki, FeatureGRC, FeatureQuestionnaire, FeatureTestCases, FeatureRegression, FeatureImpacts, FeatureStories, FeaturePlan) {

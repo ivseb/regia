@@ -187,9 +187,17 @@ func TestAIFondamenta(t *testing.T) {
 	if saved["enabled"] != true || saved["retention_days"] != float64(30) || len(obj(saved["routes"])) != 1 {
 		t.Fatalf("impostazioni salvate: %v", saved)
 	}
-	// Un fornitore in uso non si toglie.
+	// Un fornitore in uso non si toglie, e la pagina lo sa prima: l'elenco dice chi lo usa.
+	usedBy := map[string]string{}
+	for _, x := range list(admin.do("GET", "/api/v1/ai/settings", nil, http.StatusOK)["providers"]) {
+		usedBy[obj(x)["id"].(string)] = jsonString(obj(x)["used_by"])
+	}
+	if usedBy[fakeID] != `["deep","fast"]` || usedBy[ollama["id"].(string)] != `["wiki"]` || usedBy[claude["id"].(string)] != `[]` {
+		t.Fatalf("chi usa i fornitori: %v", usedBy)
+	}
 	admin.do("DELETE", "/api/v1/ai/providers/"+ollama["id"].(string), nil, http.StatusConflict)
 	admin.do("DELETE", "/api/v1/ai/providers/"+claude["id"].(string), nil, http.StatusNoContent)
+	wantDeletedName(t, "ai.provider.delete", claude["id"].(string), "Claude UE")
 	if st := ed.do("GET", "/api/v1/ai/status", nil, http.StatusOK); st["ready"] != true || st["tools"] != true || st["model"] != fakeai.ModelFast {
 		t.Fatalf("stato acceso: %v", st)
 	}

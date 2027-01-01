@@ -40,7 +40,7 @@ func (s *Service) TimeFor(ctx context.Context, tenantID string, usual time.Durat
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
 		st, err := LoadSettings(ctx, tx)
 		if err == nil && st.Enabled {
-			local, err = s.usesLocal(ctx, tx, st)
+			local, err = s.usesLocal(ctx, tx)
 		}
 		return err
 	})
@@ -54,11 +54,7 @@ func (s *Service) TimeFor(ctx context.Context, tenantID string, usual time.Durat
 }
 
 // usesLocal dice se un livello o una funzione usa un fornitore della rete interna.
-func (s *Service) usesLocal(ctx context.Context, tx pgx.Tx, st Settings) (bool, error) {
-	used := []string{st.Fast.ProviderID, st.Deep.ProviderID}
-	for _, r := range st.Routes {
-		used = append(used, r.ProviderID)
-	}
+func (s *Service) usesLocal(ctx context.Context, tx pgx.Tx) (bool, error) {
 	list, err := s.listProviders(ctx, tx)
-	return slices.ContainsFunc(list, func(p ProviderRow) bool { return p.Local && slices.Contains(used, p.ID) }), err
+	return slices.ContainsFunc(list, func(p ProviderRow) bool { return p.Local && len(p.UsedBy) > 0 }), err
 }

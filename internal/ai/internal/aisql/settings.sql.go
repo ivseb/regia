@@ -83,7 +83,12 @@ func (q *Queries) HasActiveRegulation(ctx context.Context) (bool, error) {
 const listProviders = `-- name: ListProviders :many
 select id::text as id, kind, name, coalesce(base_url, '')::text as base_url, secret_enc, no_tools_models,
 	price_input_usd, price_output_usd, coalesce(region, '')::text as region, coalesce(project_id, '')::text as project_id,
-	coalesce(billing_error_at > now() - interval '5 minutes', false)::boolean as billing_paused, updated_at
+	coalesce(billing_error_at > now() - interval '5 minutes', false)::boolean as billing_paused, updated_at,
+	array(select u.key from ai_settings s
+		cross join lateral (values (1, 'deep', s.deep_provider_id::text), (2, 'fast', s.fast_provider_id::text)
+			union all select 3, r.key, r.value->>'provider_id'
+			from jsonb_each(case when jsonb_typeof(s.routes) = 'object' then s.routes else '{}'::jsonb end) r) u(place, key, provider)
+		where s.tenant_id = app_tenant() and u.provider = ai_providers.id::text order by u.place, u.key)::text[] as used_by
 from ai_providers order by created_at, name
 `
 
@@ -100,8 +105,10 @@ type ListProvidersRow struct {
 	ProjectID      string
 	BillingPaused  bool
 	UpdatedAt      time.Time
+	UsedBy         []string
 }
 
+// used_by: i livelli («deep», «fast») e le funzioni con una strada propria che usano il fornitore. Finché ce n'è uno non si toglie.
 func (q *Queries) ListProviders(ctx context.Context) ([]ListProvidersRow, error) {
 	rows, err := q.db.Query(ctx, listProviders)
 	if err != nil {
@@ -124,6 +131,7 @@ func (q *Queries) ListProviders(ctx context.Context) ([]ListProvidersRow, error)
 			&i.ProjectID,
 			&i.BillingPaused,
 			&i.UpdatedAt,
+			&i.UsedBy,
 		); err != nil {
 			return nil, err
 		}

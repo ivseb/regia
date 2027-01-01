@@ -31,7 +31,7 @@ func (s *Service) listProviders(ctx context.Context, tx pgx.Tx) ([]ProviderRow, 
 	list := make([]ProviderRow, len(rows))
 	for i, r := range rows {
 		p := ProviderRow{ID: r.ID, Kind: r.Kind, Name: r.Name, BaseURL: r.BaseUrl, secret: r.SecretEnc, NoToolsModels: r.NoToolsModels,
-			PriceInput: r.PriceInputUsd, PriceOutput: r.PriceOutputUsd, Region: r.Region, ProjectID: r.ProjectID,
+			PriceInput: r.PriceInputUsd, PriceOutput: r.PriceOutputUsd, Region: r.Region, ProjectID: r.ProjectID, UsedBy: r.UsedBy,
 			BillingPaused: r.BillingPaused, configuredAt: r.UpdatedAt}
 		p.HasKey = len(p.secret) > 0
 		p.Local = s.isLocal(p)
@@ -305,25 +305,18 @@ func (s *Service) UpdateProvider(ctx context.Context, tx pgx.Tx, actor engine.Ac
 
 // DeleteProvider toglie un fornitore che nessun livello e nessuna funzione usa.
 func (s *Service) DeleteProvider(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) error {
-	if _, err := s.provider(ctx, tx, id); err != nil {
-		return err
-	}
-	st, err := LoadSettings(ctx, tx)
+	p, err := s.provider(ctx, tx, id)
 	if err != nil {
 		return err
 	}
-	used := st.Fast.ProviderID == id || st.Deep.ProviderID == id
-	for _, r := range st.Routes {
-		used = used || r.ProviderID == id
-	}
-	if used {
+	if len(p.UsedBy) > 0 {
 		return &Error{Status: 409, Code: "ai.provider_in_use", Msg: "il fornitore è usato da un livello o da una funzione: cambiali prima di toglierlo"}
 	}
 	if err := aisql.New(tx).DeleteProvider(ctx, id); err != nil {
 		return err
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "ai.provider.delete", EntityType: "ai_provider", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "ai.provider.delete", EntityType: "ai_provider", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, providerDeletedAudit{Name: p.Name})
 }
 
 // instance crea l'adattatore del fornitore con la chiave decifrata (solo in memoria).

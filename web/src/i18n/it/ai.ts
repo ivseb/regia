@@ -156,6 +156,10 @@ export default {
   "ai.cfg.modelsFound": { one: "{count} modello disponibile", other: "{count} modelli disponibili" },
   "ai.cfg.edit": "Modifica",
   "ai.cfg.remove": "Togli",
+  "ai.cfg.removeQuestion": "Togliere il fornitore «{name}»?",
+  "ai.cfg.removeConfirm": "Togli il fornitore",
+  "ai.cfg.removeLosesKey": "Si perde la chiave salvata: per riusarlo va inserita di nuovo",
+  "ai.cfg.removeInUse": "Non si può togliere finché lo usano: {users}. Scegli prima un altro fornitore per loro.",
   "ai.cfg.settings": "Impostazioni dell'AI",
   "ai.cfg.tiers": "Livelli",
   "ai.cfg.tiersHelp":
