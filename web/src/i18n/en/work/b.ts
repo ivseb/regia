@@ -64,6 +64,7 @@ export default {
     "Read only: the person who started the questionnaire and anyone with an assigned section can fill it in.",
   "work.reviews.deadline": "Due date",
   "work.reviews.teamHasUntil": "The team has until {due}",
+  "work.reviews.compileUntil": "To be filled in by {due}",
   "work.reviews.lateDays": "{n} business days late.",
   "work.reviews.slaPausedClarifications": "SLA paused during clarifications.",
   "work.reviews.slaStarts": "The SLA starts when the questionnaire is sent to the team.",

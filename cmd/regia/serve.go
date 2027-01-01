@@ -330,6 +330,8 @@ func (st *serveState) startPeriodicJobs(apiSrv *api.Server) {
 	// Versioni dei processi programmate: alla data di entrata in vigore la precedente diventa deprecata e
 	// le richieste previste dalla regola di transizione migrano.
 	jobs.withDB(intervals.Process, eng.RunVersions)
+	// Limiti di permanenza nelle fasi: avviso una volta per permanenza.
+	jobs.withDB(intervals.ReviewSLA, eng.RunPhaseLimits)
 	jobs.withDB(intervals.Requirement, mods.req.RunExpiry)
 	jobs.withDB(intervals.Knowledge, mods.kb.RunReminders)
 	// Revisione degli accessi: scadenze, promemoria delle campagne, segnalazioni all'IdP verificate.

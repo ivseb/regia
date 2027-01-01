@@ -723,6 +723,12 @@ export default {
   "settings.review.valutazioni": "Valutazioni",
   "settings.review.archiviato": "· archiviato",
   "settings.review.choose": "Scegli…",
+  "settings.review.compileDays": "Per compilare (giorni lavorativi, 0 = senza termine)",
+  "settings.review.compileSummary": {
+    one: "{count} giorno lavorativo per compilare",
+    other: "{count} giorni lavorativi per compilare",
+  },
+  "settings.review.compileNone": "senza termine per compilare",
   "settings.review.slaWorkingDays": "SLA (giorni lavorativi)",
   "settings.review.reminderDaysBefore": "Sollecito (giorni prima)",
   "settings.review.escalationAfterDaysOf": "Escalation dopo (giorni di ritardo, 0 = mai)",

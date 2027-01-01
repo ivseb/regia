@@ -672,7 +672,7 @@ export function describe(
     case "sla":
       return field === "escalation"
         ? h("slaEscalation", { count: Number(added?.late_days) || 0 })
-        : h("slaLate", { due: s(added?.due) });
+        : h(field === "compile_overdue" ? "slaCompileLate" : "slaLate", { due: s(added?.due) });
     // Work management: assegnatario, sprint, epic, ore.
     case "work": {
       const ref = (v: Record<string, unknown> | null) => (v?.key ? `${s(v.key)} ${s(v.title ?? "")}`.trim() : "");

@@ -437,6 +437,9 @@ var ReviewTypes = struct {
 	ReminderDays   Column
 	EscalationDays Column
 	AreaKey        Column
+	CompileDays    Column
+	WatchDays      Column
+	WatchRoles     Column
 }{
 	TableName:      "review_types",
 	TenantID:       Column{"tenant_id", "uuid", false},
@@ -459,6 +462,9 @@ var ReviewTypes = struct {
 	ReminderDays:   Column{"reminder_days", "integer", false},
 	EscalationDays: Column{"escalation_days", "integer", true},
 	AreaKey:        Column{"area_key", "text", true},
+	CompileDays:    Column{"compile_days", "integer", true},
+	WatchDays:      Column{"watch_days", "integer", true},
+	WatchRoles:     Column{"watch_roles", "text[]", false},
 }
 
 // RiskMatrices descrive public.risk_matrices.

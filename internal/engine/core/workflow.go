@@ -44,6 +44,10 @@ type Phase struct {
 	// Labels: nome della fase per lingua (lingua → nome). Solo etichetta di visualizzazione: il codice, le
 	// condizioni e i processi citano sempre Name.
 	Labels map[string]string `json:"labels,omitempty"`
+	// MaxDays: per quanti giorni lavorativi un elemento resta al massimo in questa fase; 0 = nessun limite. Superarlo non
+	// blocca niente: si avvisano i ruoli di LateRoles e chi segue l'andamento lo vede.
+	MaxDays   int      `json:"max_days,omitempty"`
+	LateRoles []string `json:"late_roles,omitempty"`
 }
 
 // Transition è un passaggio di stato del flusso di un tipo: da quali stati, verso quale, chi può farlo e che cosa deve valere (condizione When, cancelli, controlli, approvazione).

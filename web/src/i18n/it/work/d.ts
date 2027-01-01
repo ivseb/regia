@@ -278,6 +278,7 @@ export default {
     other: "escalation al responsabile: in ritardo di {count} giorni lavorativi",
   },
   "work.elementsections.h.slaLate": "valutazione in ritardo: scadeva il {due}",
+  "work.elementsections.h.slaCompileLate": "compilazione in ritardo: andava finita entro il {due}",
   "work.elementsections.h.workAssigned": "ha assegnato a {name}",
   "work.elementsections.h.workUnassigned": "ha tolto l'assegnatario",
   "work.elementsections.h.workSprint": "ha pianificato in {ref}",

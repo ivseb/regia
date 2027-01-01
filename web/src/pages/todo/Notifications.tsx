@@ -240,6 +240,13 @@ export function Describe({ n }: { n: Notification }) {
           return R("sla.overdue", { due: str(p.due) });
         case "escalation":
           return R("sla.escalation", { count: Number(p.late_days) || 0, team: str(p.team) });
+        case "compile_reminder":
+        case "compile_overdue":
+          return R(`sla.${ev}`, { due: str(p.due), team: str(p.team) });
+        case "watch":
+          return R("sla.watch", { count: Number(p.late_days) || 0, team: str(p.team) });
+        case "phase_limit":
+          return R("sla.phase_limit", { count: Number(p.days) || 0, phase: str(p.phase), limit: str(p.limit) });
       }
       return R("sla.plain");
     case "report":

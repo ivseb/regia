@@ -22,8 +22,10 @@ import (
 // durante i chiarimenti e si ferma all'esito. Il job, nel processo, manda:
 //   - il sollecito al team reminder_days giorni lavorativi prima della scadenza;
 //   - l'avviso di ritardo al team e a chi compila il primo giorno dopo la scadenza;
-//   - l'escalation al responsabile dopo escalation_days giorni lavorativi di ritardo.
-// Ogni avviso parte una volta sola (reminded_at, overdue_notified_at, escalated_at).
+//   - l'escalation al responsabile dopo escalation_days giorni lavorativi di ritardo;
+//   - l'avviso agli altri ruoli scelti sul tipo (watch_roles) dopo watch_days giorni di ritardo.
+// Chi compila ha il suo termine (compile_days), con gli stessi avvisi: sla_compile.go.
+// Ogni avviso parte una volta sola (reminded_at, overdue_notified_at, escalated_at, watched_at).
 
 // SLAReport conta gli avvisi mandati da un giro del job.
 type SLAReport struct {
@@ -110,7 +112,7 @@ func (s *Service) CheckSLATenant(ctx context.Context, tx pgx.Tx) (SLAReport, err
 			return rep, err
 		}
 	}
-	return rep, nil
+	return rep, checkCompilers(ctx, tx, q, cal, today, &rep)
 }
 
 // checkReviewSLA manda il sollecito, l'avviso di ritardo o l'escalation che spettano a una valutazione, una volta sola ciascuno, e li conta nel rapporto.
@@ -168,7 +170,7 @@ func checkReviewSLA(ctx context.Context, tx pgx.Tx, q *reviewsql.Queries, cal *c
 		}
 		rep.Escalations++
 	}
-	return nil
+	return notifyWatchers(ctx, tx, q, r.ID, late, base, rep)
 }
 
 // slaPayload è il contenuto degli avvisi e delle voci di storia dello SLA: Event e LateDays

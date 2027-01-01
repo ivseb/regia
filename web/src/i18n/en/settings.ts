@@ -722,6 +722,12 @@ export default {
   "settings.review.valutazioni": "Assessments",
   "settings.review.archiviato": "· archived",
   "settings.review.choose": "Choose…",
+  "settings.review.compileDays": "To fill it in (business days, 0 = no deadline)",
+  "settings.review.compileSummary": {
+    one: "{count} business day to fill it in",
+    other: "{count} business days to fill it in",
+  },
+  "settings.review.compileNone": "no deadline to fill it in",
   "settings.review.slaWorkingDays": "SLA (working days)",
   "settings.review.reminderDaysBefore": "Reminder (days before)",
   "settings.review.escalationAfterDaysOf": "Escalate after (days late, 0 = never)",

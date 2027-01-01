@@ -487,6 +487,9 @@ export type Phase = {
   off_path?: boolean;
   meaning?: string;
   labels?: Record<string, string>;
+  /** Giorni lavorativi di permanenza al massimo, e ruoli da avvisare quando si supera. */
+  max_days?: number;
+  late_roles?: string[];
 };
 export type ProcessTransition = {
   from: string[];
@@ -2153,6 +2156,11 @@ export type ReviewType = {
   sla_days: number;
   reminder_days: number;
   escalation_days: number | null;
+  /** Giorni lavorativi di chi compila, dall'apertura; vuoto = nessun termine. */
+  compile_days: number | null;
+  /** Dopo quanti giorni lavorativi di ritardo si avvisano anche i ruoli di watch_roles; vuoto = nessuno in più. */
+  watch_days: number | null;
+  watch_roles: string[];
   /** Cosa scrive la valutazione sull'elemento quando si conclude (internal/modules/reviews/exits.go). */
   output_fields: ReviewOutputField[];
   archived: boolean;

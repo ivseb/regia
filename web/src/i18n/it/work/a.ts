@@ -193,6 +193,17 @@ export default {
     one: "<d>Escalation:</d> {key} è in ritardo di {count} giorno lavorativo (team {team})",
     other: "<d>Escalation:</d> {key} è in ritardo di {count} giorni lavorativi (team {team})",
   },
+  "work.notifications.sla.compile_reminder": "{key} va compilata entro il {due}: il team {team} la aspetta",
+  "work.notifications.sla.compile_overdue":
+    "<d>In ritardo:</d> {key} andava compilata entro il {due}, il team {team} la aspetta ancora",
+  "work.notifications.sla.watch": {
+    one: "<d>In ritardo:</d> {key} da {count} giorno lavorativo (team {team})",
+    other: "<d>In ritardo:</d> {key} da {count} giorni lavorativi (team {team})",
+  },
+  "work.notifications.sla.phase_limit": {
+    one: "{key} è in «{phase}» da {count} giorno lavorativo: il limite è {limit}",
+    other: "{key} è in «{phase}» da {count} giorni lavorativi: il limite è {limit}",
+  },
   "work.notifications.sla.plain": "Scadenza di {key}",
   "work.notifications.report.due": "Status report di {key} da scrivere entro il {due}",
   "work.notifications.report.overdue": "<d>Status report in ritardo:</d> {key}, era atteso il {due}",

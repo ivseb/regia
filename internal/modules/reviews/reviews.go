@@ -348,7 +348,8 @@ func (s *Service) actionStage(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		}
 	case StageClarification, StageCompile:
 		// Lo SLA si ferma mentre il team aspetta i compilatori.
-		if err := reviewsql.New(tx).PauseReviewStage(ctx, reviewsql.PauseReviewStageParams{ElementID: el.ID, Stage: a.Ref, Today: today}); err != nil {
+		if err := reviewsql.New(tx).PauseReviewStage(ctx, reviewsql.PauseReviewStageParams{ElementID: el.ID, Stage: a.Ref, Today: today,
+			CompileDueOn: s.compileDue(ctx, tx, r.CompileDays)}); err != nil {
 			return "", err
 		}
 		if a.Ref == StageClarification {
@@ -382,6 +383,15 @@ func (s *Service) resume(ctx context.Context, tx pgx.Tx, r *reviewRow, stage str
 		return reviewsql.New(tx).ResumeReviewShifted(ctx, reviewsql.ResumeReviewShiftedParams{ElementID: r.ID, Stage: stage, DueOn: due, RestartAlerts: n > 0})
 	}
 	return reviewsql.New(tx).ResumeReview(ctx, reviewsql.ResumeReviewParams{ElementID: r.ID, Stage: stage})
+}
+
+// compileDue è il giorno entro cui chi compila deve finire, contando da oggi; nil se il tipo non dà un termine.
+func (s *Service) compileDue(ctx context.Context, tx pgx.Tx, days *int) *time.Time {
+	if days == nil {
+		return nil
+	}
+	due := orgCal(ctx, tx).AddWorkdays(s.today(), *days)
+	return &due
 }
 
 func (s *Service) today() time.Time {

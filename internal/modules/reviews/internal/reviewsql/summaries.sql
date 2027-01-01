@@ -8,7 +8,7 @@
 select e.id, e.ref::text as key, e.title, rt.key as type_key, rt.name as type_name, rt.scope, x.mandatory, coalesce(t.name, aa.name, '')::text as team, (x.unit_id is null)::bool as unassigned, x.stage,
        coalesce(o.name, '') as state, coalesce(o.category, '') as state_category, re.ref::text as request_key, re.title as request_title,
        case when ie.id is null then null else ie.ref end as impact_key, (case when true then ap.title end) as application,
-       x.due_on, (x.paused_on is not null)::bool as paused, x.outcome_label, x.outcome_polarity, x.required_total, x.required_missing,
+       x.due_on, x.compile_due_on, (x.paused_on is not null)::bool as paused, x.outcome_label, x.outcome_polarity, x.required_total, x.required_missing,
        (x.superseded_by is not null)::bool as superseded, e.created_at, (x.project_id is not null)::bool as on_project,
        (x.dispute_at is not null and x.dispute_decided_at is null)::bool as dispute_open
 from ext_review x
@@ -39,7 +39,7 @@ order by x.superseded_by is not null, coalesce(ie.number, 0), rt.name, e.number 
 select e.id, e.ref::text as key, e.title, rt.key as type_key, rt.name as type_name, rt.scope, x.mandatory, coalesce(t.name, aa.name, '')::text as team, (x.unit_id is null)::bool as unassigned, x.stage,
        coalesce(o.name, '') as state, coalesce(o.category, '') as state_category, re.ref::text as request_key, re.title as request_title,
        case when ie.id is null then null else ie.ref end as impact_key, (case when true then ap.title end) as application,
-       x.due_on, (x.paused_on is not null)::bool as paused, x.outcome_label, x.outcome_polarity, x.required_total, x.required_missing,
+       x.due_on, x.compile_due_on, (x.paused_on is not null)::bool as paused, x.outcome_label, x.outcome_polarity, x.required_total, x.required_missing,
        (x.superseded_by is not null)::bool as superseded, e.created_at, (x.project_id is not null)::bool as on_project,
        (x.dispute_at is not null and x.dispute_decided_at is null)::bool as dispute_open
 from ext_review x
@@ -63,4 +63,4 @@ left join ext_work_package xw on xw.tenant_id = x.tenant_id and xw.element_id = 
 cross join lateral (select coalesce(xi.application_id, xw.application_id) as id offset 0) ap_key
 left join lateral (select ap.title from elements ap
 	where (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = ap_key.id limit 1) ap on true
-where x.element_id = any(sqlc.arg(ids)::uuid[]) order by x.due_on nulls last, x.element_id;
+where x.element_id = any(sqlc.arg(ids)::uuid[]) order by case when x.stage in ('compile','clarification') then coalesce(x.compile_due_on, x.due_on) else x.due_on end nulls last, x.element_id;
