@@ -68,13 +68,13 @@ function usePicture(id: string) {
   const empty = q.data && !(q.data.c4?.nodes?.length || q.data.layout?.nodes?.length || q.data.layout?.notes?.length);
   useEffect(() => {
     set({});
-  }, [id, q.data, q.dataUpdatedAt]);
+  }, [id, q.data]);
   return {
     doc: q.data,
-    capture: ok && !q.isFetching && !q.isError ? result.capture : undefined,
+    // Una rilettura che torna uguale non toglie il disegno: il pulsante si spegnerebbe sotto il clic.
+    capture: ok && !q.isError ? result.capture : undefined,
     error: q.isError || empty || result.error,
-    render:
-      q.data && !empty && !q.isError ? <Render key={id + "-" + q.dataUpdatedAt} doc={q.data} ready={set} /> : null,
+    render: q.data && !empty && !q.isError ? <Render key={id} doc={q.data} ready={set} /> : null,
   };
 }
 

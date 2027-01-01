@@ -129,6 +129,9 @@ export function Dialog({
 }) {
   const t = useT();
   const ref = useRef<HTMLDivElement>(null);
+  // Chi apre la finestra passa quasi sempre una funzione nuova a ogni disegno: il fuoco si sposta solo all'apertura.
+  const dismiss = useRef(onClose);
+  dismiss.current = onClose;
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
     // Il fuoco va sul primo campo; se non ce n'è, sul primo pulsante («Chiudi»).
@@ -137,13 +140,13 @@ export function Dialog({
       el?.querySelector<HTMLElement>("input:not([type=hidden]), select, textarea") ??
       el?.querySelector<HTMLElement>("button")
     )?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && dismiss.current();
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
       prev?.focus?.();
     };
-  }, [onClose]);
+  }, []);
   return (
     <div
       className="fixed inset-0 z-[60] flex items-end justify-center bg-fg/30 md:items-center"
