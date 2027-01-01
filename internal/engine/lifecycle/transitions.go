@@ -146,6 +146,17 @@ func (s *Service) pickTransition(ctx context.Context, tx pgx.Tx, fl *core.Flow, 
 	return core.Transition{}, core.Invalid("to", "passaggio da %q a %q non previsto dal processo", from.Name, to)
 }
 
+// openGateKeys raccoglie le chiavi dei controlli non superati, compresi quelli che chiedono solo conferma.
+func openGateKeys(gates []facts.GateResult) []string {
+	var open []string
+	for _, g := range gates {
+		if !g.Passed || g.Warning {
+			open = append(open, g.Key)
+		}
+	}
+	return open
+}
+
 // authorizeTransition controlla che chi agisce possa eseguire il passaggio (il motore e le regole hanno
 // la loro autorità) e dice se lo fa forzando un passaggio riservato a un ruolo che non ha.
 func (s *Service) authorizeTransition(ctx context.Context, tx pgx.Tx, actor core.Actor, el *core.Element, tr core.Transition, o automation.TransitionOpts) (override bool, err error) {
@@ -420,6 +431,10 @@ func transitionActivityPayload(ctx context.Context, d transitionDone, o automati
 	}
 	if len(d.overridden) > 0 {
 		added["gates_overridden"] = d.overridden
+	}
+	// Quali controlli erano aperti, per chiave: i messaggi cambiano con i dati e non dicono a quale controllo si riferiscono.
+	if open := openGateKeys(d.gates); len(open) > 0 {
+		added["gates_open"] = open
 	}
 	if run, ok := element.RunOf(ctx); ok && o.Rule {
 		added["rule"] = run.Rule.Name // la storia dice che il passaggio l'ha fatto una regola

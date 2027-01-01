@@ -5,6 +5,7 @@ import (
 	"regia/internal/modules/projects/core"
 	"regia/internal/modules/projects/gates"
 	"regia/internal/modules/projects/numbers"
+	"regia/internal/modules/projects/oversight"
 	"regia/internal/modules/projects/part"
 	"regia/internal/modules/projects/plan"
 	"regia/internal/modules/projects/program"
@@ -169,4 +170,11 @@ type (
 	PortfolioProject = program.PortfolioProject
 	ProgramInput     = program.ProgramInput
 	ProgramView      = program.ProgramView
+)
+
+// Tipi del pacchetto oversight che il resto di Regia usa attraverso il modulo.
+type (
+	FollowedPath   = oversight.Path
+	Oversight      = oversight.Overview
+	OversightTimes = oversight.Times
 )

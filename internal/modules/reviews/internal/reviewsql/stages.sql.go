@@ -140,8 +140,9 @@ func (q *Queries) ResumeReview(ctx context.Context, arg ResumeReviewParams) erro
 
 const resumeReviewShifted = `-- name: ResumeReviewShifted :exec
 update ext_review set stage = $2::text, paused_on = null, due_on = $3::date,
-  reminded_at = case when $4::bool then null else reminded_at end,
-  overdue_notified_at = case when $4::bool then null else overdue_notified_at end,
+  paused_days = paused_days + $4::int,
+  reminded_at = case when $5::bool then null else reminded_at end,
+  overdue_notified_at = case when $5::bool then null else overdue_notified_at end,
   watched_at = null
 where element_id = $1
 `
@@ -150,6 +151,7 @@ type ResumeReviewShiftedParams struct {
 	ElementID     string
 	Stage         string
 	DueOn         time.Time
+	PausedDays    int32
 	RestartAlerts bool
 }
 
@@ -158,6 +160,7 @@ func (q *Queries) ResumeReviewShifted(ctx context.Context, arg ResumeReviewShift
 		arg.ElementID,
 		arg.Stage,
 		arg.DueOn,
+		arg.PausedDays,
 		arg.RestartAlerts,
 	)
 	return err

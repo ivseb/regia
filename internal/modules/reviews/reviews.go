@@ -381,7 +381,7 @@ func (s *Service) resume(ctx context.Context, tx pgx.Tx, r *reviewRow, stage str
 		cal := orgCal(ctx, tx)
 		n := cal.Late(*r.PausedOn, today)
 		due := cal.AddWorkdays(*r.DueOn, n)
-		return reviewsql.New(tx).ResumeReviewShifted(ctx, reviewsql.ResumeReviewShiftedParams{ElementID: r.ID, Stage: stage, DueOn: due, RestartAlerts: n > 0})
+		return reviewsql.New(tx).ResumeReviewShifted(ctx, reviewsql.ResumeReviewShiftedParams{ElementID: r.ID, Stage: stage, DueOn: due, PausedDays: int32(n), RestartAlerts: n > 0})
 	}
 	return reviewsql.New(tx).ResumeReview(ctx, reviewsql.ResumeReviewParams{ElementID: r.ID, Stage: stage})
 }

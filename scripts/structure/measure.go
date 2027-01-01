@@ -371,6 +371,7 @@ var queryPackages = map[string]bool{
 	"internal/engine/internal/visibilitysql":                                  true,
 	"internal/modules/projects/internal/projectsql":                           true,
 	"internal/modules/projects/internal/itemssql":                             true,
+	"internal/modules/projects/internal/oversightsql":                         true,
 	"internal/modules/projects/internal/suppliersql":                          true,
 	"internal/modules/projects/internal/changesql":                            true,
 	"internal/modules/finance/internal/structuresql":                          true,

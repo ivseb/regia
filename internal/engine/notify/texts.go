@@ -104,6 +104,7 @@ func textsReviews() map[string]i18n.Msg {
 		"notify.sla.compile_overdue":      {It: "{key} andava compilata entro il {due}: il team {team} la aspetta ancora", En: "{key} had to be filled in by {due}: the {team} team is still waiting for it"},
 		"notify.sla.phase_limit":          {It: "{key} è in «{phase}» da {days} giorni lavorativi: il limite è {limit}", En: "{key} has been in “{phase}” for {days} business days: the limit is {limit}"},
 		"notify.sla.watch":                {It: "{key} è in ritardo di {late_days} giorni lavorativi (team {team})", En: "{key} is {late_days} business days late ({team} team)"},
+		"notify.sla.chased":               {It: "Sollecito: «{what}» aspetta da {days} giorni lavorativi (progetto «{project}»)", En: "Reminder: “{what}” has been waiting for {days} business days (project “{project}”)"},
 		"notify.sla":                      {It: "Scadenza di {key}", En: "Deadline of {key}"},
 
 		// Status report

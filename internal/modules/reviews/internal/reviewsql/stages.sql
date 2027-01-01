@@ -13,6 +13,7 @@ update ext_review set stage = 'cancelled' where element_id = $1;
 
 -- name: ResumeReviewShifted :exec
 update ext_review set stage = sqlc.arg(stage)::text, paused_on = null, due_on = sqlc.arg(due_on)::date,
+  paused_days = paused_days + sqlc.arg(paused_days)::int,
   reminded_at = case when sqlc.arg(restart_alerts)::bool then null else reminded_at end,
   overdue_notified_at = case when sqlc.arg(restart_alerts)::bool then null else overdue_notified_at end,
   watched_at = null

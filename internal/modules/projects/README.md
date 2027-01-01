@@ -13,11 +13,12 @@ La radice è la facciata: `projects.go` registra il modulo sul nucleo (fatti, re
 | `plan` | piano: creazione, voci, fasi, dipendenze, date, baseline, tolleranze, modelli, avanzamento, quadro delle parti |
 | `numbers` | numeri del progetto e semaforo, elenco dei progetti, qualità, tranche di budget |
 | `supplier` | contratto, SAL, deliverable e modifiche contrattuali dei fornitori |
+| `oversight` | governo dei progetti: quali guardare, chi aspetta chi, passi saltati, tempi dei team e delle fasi |
 | `part` | cruscotto delle parti, lavoro in arrivo sul team, applicazione nel tempo |
 | `change` | change request e scostamenti dalla baseline |
 | `program` | programmi di progetti, portafoglio, dipendenze fra progetti |
 
-`core` non importa gli altri. `gates` importa `core`; `plan` importa `core` e `gates`; `numbers` e `supplier` importano `core`, `gates` e `plan`; `change` importa `core`, `plan` e `numbers`; `part` importa `core`, `gates`, `plan`, `numbers` e `supplier`; `program` importa gli stessi di `part`. Il piano è la parte che quasi tutte le altre usano, per questo `plan` resta grosso. Quattro punti d'innesto all'indietro, attraverso l'interfaccia `Upstream` che `newService()` collega al servizio del modulo: `gates` chiama `Phase` e `PhaseProject` di `plan`; `plan` chiama `CheckTolerances` di `change` e `NotifyDeps` di `program`. `upstream_test.go` prova che ogni metodo di `Upstream` ha un'implementazione.
+`core` non importa gli altri. `gates` importa `core`; `plan` importa `core` e `gates`; `numbers` e `supplier` importano `core`, `gates` e `plan`; `change` importa `core`, `plan` e `numbers`; `part` importa `core`, `gates`, `plan`, `numbers` e `supplier`; `program` importa gli stessi di `part`; `oversight` importa `core` e `numbers`. Il piano è la parte che quasi tutte le altre usano, per questo `plan` resta grosso. Quattro punti d'innesto all'indietro, attraverso l'interfaccia `Upstream` che `newService()` collega al servizio del modulo: `gates` chiama `Phase` e `PhaseProject` di `plan`; `plan` chiama `CheckTolerances` di `change` e `NotifyDeps` di `program`. `upstream_test.go` prova che ogni metodo di `Upstream` ha un'implementazione.
 
 ## Entità e tabelle
 
@@ -41,7 +42,7 @@ Le query sono in `internal/projectsql`, `internal/itemssql`, `internal/changesql
 
 ## Punti d'ingresso
 
-Rotte registrate da `internal/api/projects/routes.go` (`projects.go`, `projects_amendments.go`, `projects_part.go`, `projects_tranche.go`, `projects_stalled.go`, `projects_documents.go`, `project_briefs.go`, `project_scenario.go`, `open_conditions.go`):
+Rotte registrate da `internal/api/projects/routes.go` (`projects.go`, `projects_amendments.go`, `projects_part.go`, `projects_tranche.go`, `projects_stalled.go`, `projects_oversight.go`, `projects_documents.go`, `project_briefs.go`, `project_scenario.go`, `open_conditions.go`):
 
 - Progetto (`/api/v1/projects`): elenco, creazione, `{ref}/plan`, `plan/auto`, `plan/scenario`, `plan/suggest`, `overview`, `settings`, `tolerance`, `deadline`, `requests`, `request-candidates`, `held-parts`, `tranches`, `program`, `incoming`, `portfolio`, `by-application`, `documentation-sheet`, `brief`.
 - Voci del piano (`/api/v1/plan-items/{id}`): lettura, modifica, `schedule`, `dependencies`, `progress`, `epic`/`epics`, `part` e `part/board`, `supplier`, `claims`, `deliverables`, `contracts`; `GET /api/v1/project-parts/mine`.
