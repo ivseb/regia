@@ -225,7 +225,7 @@ func TestSessionShowsAllocationToDecider(t *testing.T) {
 	if r := c.spo.doRaw("PUT", "/api/v1/approvals/steps/"+sid(2)+"/approved-amount", map[string]any{"approved_cents": 20_000_000}); r.status == http.StatusOK {
 		t.Fatalf("lo sponsor non decide il passo del comitato: %d %s", r.status, r.body)
 	}
-	c.seg.do("PUT", "/api/v1/approvals/steps/"+sid(2)+"/approved-amount", map[string]any{"approved_cents": 20_000_000}, http.StatusOK)
+	c.seg.do("PUT", "/api/v1/approvals/steps/"+sid(2)+"/approved-amount", map[string]any{"approved_cents": 20_000_000, "reason": "Solo la prima parte"}, http.StatusOK)
 	c.seg.do("POST", "/api/v1/governance/meetings/"+mid+"/items/"+key+"/decision", map[string]any{"decision": "approved", "note": "ok, a 200 mila"}, http.StatusOK)
 	done := fin.do("GET", "/api/v1/finance/budgets/"+b["id"].(string), nil, http.StatusOK)
 	if done["status"] != "approved" || i64(done["total_cents"]) != 20_000_000 || i64(done["presented_cents"]) != 30_000_000 {

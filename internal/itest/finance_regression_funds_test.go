@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// Fondi per i progetti, periodi di sblocco e soldi promessi: li decide chi gestisce il budget.
+// Fondi per i progetti, periodi di sblocco, soldi promessi e domande di altri soldi: li decide chi gestisce il budget.
 
 func (f *financeRegressionEnv) fund(name string) string {
 	return f.a.fin.do("POST", "/api/v1/budget/funds", map[string]any{"name": f.name(name)}, http.StatusCreated)["id"].(string)
@@ -33,6 +33,30 @@ func (f *financeRegressionEnv) promiseStatus(id, want string) {
 	var got string
 	if err := testDB.Owner.QueryRow(f.t.Context(), `select status from budget_promises where id = $1`, id).Scan(&got); err != nil || got != want {
 		f.t.Fatalf("promessa: %s (%v), atteso %s", got, err, want)
+	}
+}
+
+// blockedAsk è una domanda di altri 2.000 € per un lavoro con il budget approvato, che non è ancora partita per la firma.
+func (f *financeRegressionEnv) blockedAsk() (id string) {
+	f.t.Helper()
+	_, ids := f.base()
+	key, req := f.a.request(f.name("Richiesta che chiede altri soldi"))
+	b := f.a.newBudget(req, f.a.categories()["CONS"], 100_000, map[string]any{"allocation_id": ids["mkt"]})
+	f.a.approveBudget(key, b["id"].(string))
+	prj := f.a.admin.do("POST", "/api/v1/projects", map[string]any{"title": f.name("Progetto"), "template": "mixed"}, http.StatusCreated)["id"]
+	f.a.sql(`insert into project_requests (tenant_id, project_id, request_id, carries_request_scope) values ($1, $2, $3, true)`, f.a.tenantID, prj, req)
+	if err := testDB.Owner.QueryRow(f.t.Context(), `insert into budget_asks (tenant_id, origin, source_id, element_id, project_id, delta_cents, reason)
+		values ($1, 'business', gen_random_uuid(), $2, $3, 200000, 'Serve il collaudo') returning id::text`, f.a.tenantID, req, prj).Scan(&id); err != nil {
+		f.t.Fatal(err)
+	}
+	return id
+}
+
+func (f *financeRegressionEnv) askStatus(id, want string) {
+	f.t.Helper()
+	var got string
+	if err := testDB.Owner.QueryRow(f.t.Context(), `select status from budget_asks where id = $1`, id).Scan(&got); err != nil || got != want {
+		f.t.Fatalf("domanda di soldi: %s (%v), atteso %s", got, err, want)
 	}
 }
 
@@ -77,6 +101,16 @@ var financeRegressionFundCases = []financeRegressionCase{
 		}
 		return financeRegressionCall{method: "POST", path: "/api/v1/budget/promises/" + id + "/confirm", status: http.StatusNoContent,
 			denied: financeRegressionFundDenied, verify: func() { f.promiseStatus(id, "confirmed") }}
+	}},
+	{route: "POST /api/v1/finance/budget-asks/{id}/send", prepare: func(f *financeRegressionEnv) financeRegressionCall {
+		id := f.blockedAsk()
+		return financeRegressionCall{method: "POST", path: "/api/v1/finance/budget-asks/" + id + "/send", status: http.StatusOK,
+			denied: financeRegressionFundDenied, verify: func() { f.askStatus(id, "submitted") }}
+	}},
+	{route: "POST /api/v1/finance/budget-asks/{id}/close", prepare: func(f *financeRegressionEnv) financeRegressionCall {
+		id := f.blockedAsk()
+		return financeRegressionCall{method: "POST", path: "/api/v1/finance/budget-asks/" + id + "/close", body: map[string]any{"note": "Quest'anno non si può"},
+			status: http.StatusOK, denied: financeRegressionFundDenied, verify: func() { f.askStatus(id, "rejected") }}
 	}},
 }
 
