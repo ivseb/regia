@@ -26,6 +26,11 @@ import { moneyExact } from "../../lib/money";
 import { fmtDateTime, fmtDuration, fmtNumber } from "../../i18n/format";
 import { Markdown } from "../../components/markdown";
 import { environmentName } from "../../components/environments";
+import { ConfirmStep } from "../../components/ConfirmStep";
+import { StepEffects } from "../../components/StepEffects";
+import { needsConfirm } from "../../lib/transitions";
+import { useStateName } from "../../lib/stateLabels";
+import type { Transition } from "../../api/goBackApi";
 
 type T = ReturnType<typeof useT>;
 
@@ -50,7 +55,6 @@ const pending = (n: Notification) => n.status === "pending" || n.status === "dra
 
 export function IncidentCrisisPage({ refKey }: { refKey: string }) {
   const t = useT();
-  const refresh = useRefresh(refKey);
   const view = useQuery({
     queryKey: ["risk", "crisis", refKey],
     queryFn: () => crisisApi.crisis(refKey),
@@ -125,10 +129,12 @@ export function IncidentCrisisPage({ refKey }: { refKey: string }) {
         <ActionBar
           x={x}
           refKey={refKey}
-          forward={d.transitions.filter((tr) => tr.forward && tr.blocked.length === 0 && !tr.comment_required)}
+          elementId={d.element.id}
+          forward={(d.transitions as Transition[]).filter(
+            (tr) => tr.forward && tr.blocked.length === 0 && !tr.comment_required,
+          )}
           onRecord={setRecording}
           onDraft={goDraft}
-          onMove={(to) => moveTo(d.element.id, to, refresh)}
         />
       )}
 
@@ -152,10 +158,6 @@ export function IncidentCrisisPage({ refKey }: { refKey: string }) {
       )}
     </article>
   );
-}
-
-function moveTo(id: string, to: string, refresh: () => void) {
-  void api.transition(id, to).then(refresh);
 }
 
 // ---------------------------------------------------------------------
@@ -310,21 +312,24 @@ function NextCard({ next, stale }: { next: NextAction; stale: number }) {
 function ActionBar({
   x,
   refKey,
+  elementId,
   forward,
   onRecord,
   onDraft,
-  onMove,
 }: {
   x: CrisisView;
   refKey: string;
-  forward: { to: string; label: string }[];
+  elementId: string;
+  forward: Transition[];
   onRecord: (k: "choose" | "decision" | "communication" | "update" | "contained") => void;
   onDraft: () => void;
-  onMove: (to: string) => void;
 }) {
   const t = useT();
   const refresh = useRefresh(refKey);
+  const stateName = useStateName();
+  const move = useMutation({ mutationFn: (to: string) => api.transition(elementId, to), onSuccess: refresh });
   const classify = useMutation({ mutationFn: () => riskApi.classify(refKey, false), onSuccess: refresh });
+  const failed = classify.error ?? move.error;
   const kind = x.next.kind;
   let primary: ReactNode = null;
   const btn = "btn btn-primary min-h-[44px] flex-[1_1_0] justify-center";
@@ -359,8 +364,19 @@ function ActionBar({
       </Link>
     );
   else if (kind === "close" && forward[0])
-    primary = (
-      <button type="button" className={btn} onClick={() => onMove(forward[0].to)}>
+    primary = needsConfirm(forward[0]) ? (
+      <ConfirmStep
+        label={forward[0].label}
+        question={t("budgetCheck.confirmTitle", { step: forward[0].label })}
+        confirmLabel={t("transitions.go", { label: forward[0].label })}
+        disabled={move.isPending}
+        className="min-h-[44px] flex-[1_1_0] justify-center"
+        onConfirm={() => move.mutate(forward[0].to)}
+      >
+        <StepEffects step={forward[0]} itemKey={x.incident.key} phase={stateName(forward[0].to)} />
+      </ConfirmStep>
+    ) : (
+      <button type="button" className={btn} disabled={move.isPending} onClick={() => move.mutate(forward[0].to)}>
         {forward[0].label}
       </button>
     );
@@ -373,7 +389,7 @@ function ActionBar({
   return (
     <nav
       aria-label={t("crisis.bar.label")}
-      className="fixed inset-x-0 bottom-0 z-40 flex gap-2 border-t-2 border-rule bg-bg px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:static md:z-auto md:border-b md:border-t-0 md:border-hair md:px-7 md:py-3"
+      className="fixed inset-x-0 bottom-0 z-40 flex flex-wrap gap-2 border-t-2 border-rule bg-bg px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:static md:z-auto md:border-b md:border-t-0 md:border-hair md:px-7 md:py-3"
     >
       {primary}
       <button type="button" className="btn min-h-[44px] flex-[1_1_0] justify-center" onClick={() => onRecord("choose")}>
@@ -384,10 +400,10 @@ function ActionBar({
           {t("crisis.bar.draft")}
         </button>
       )}
-      {classify.error != null && (
-        <span className="sr-only">
-          <ErrorNote error={classify.error} />
-        </span>
+      {failed != null && (
+        <div className="order-first basis-full">
+          <ErrorNote error={failed} />
+        </div>
       )}
     </nav>
   );

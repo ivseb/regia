@@ -37,6 +37,7 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 	eng.Facts(core.RiskType, s.RiskFacts)
 	eng.FixedPhases(core.RiskType, "In trattamento")
 	eng.Facts(core.IncidentType, s.IncidentFacts)
+	eng.OnTransitionWarning(s.CancelNotice)
 	eng.Facts(core.ProviderType, s.ProviderFacts)
 	eng.Facts(core.AppType, s.AppFacts, "ict_suppliers", "risks_over_threshold")
 	eng.FactModule(core.AppType, modules.GRC, "ict_suppliers", "risks_over_threshold")

@@ -510,6 +510,12 @@ func TestGRCRisks(t *testing.T) {
 		t.Fatalf("scadenza della relazione intermedia: %+v", ns)
 	}
 	im.do("POST", "/api/v1/regulatory-notifications/"+ns["dora/initial"].id+"/submit", map[string]any{"content": "di nuovo"}, http.StatusUnprocessableEntity)
+	// Annullarlo si può, ma prima si legge quali notifiche alle autorità restano aperte.
+	if steps := jsonString(im.do("GET", "/api/v1/elements/"+incKey, nil, http.StatusOK)["transitions"]); !strings.Contains(steps, "notifiche alle autorità restano aperte: ") ||
+		!strings.Contains(steps, "(entro il ") {
+		t.Fatalf("avvisi dell'annullamento: %s", steps)
+	}
+
 	// Più clienti in percentuale: l'incidente diventa significativo anche per NIS2.
 	// Un numero scritto per errore si svuota; uno che manca dalla modifica resta com'è.
 	im.do("PATCH", "/api/v1/incidents/"+incKey, map[string]any{"member_states": 3, "clients_affected": 40}, http.StatusOK)
