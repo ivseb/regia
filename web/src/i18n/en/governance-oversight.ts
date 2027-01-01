@@ -43,6 +43,10 @@ export default {
   "governance.teamArchive.archive": "Archive team",
   "governance.teamArchive.conferma":
     "Archive “{name}”? It leaves lists, boards and capacity; time entries and assignments stay.",
+  "governance.teamArchive.owns": {
+    one: "To archive it, first hand over the application it owns to another team.",
+    other: "To archive it, first hand over the {count} applications it owns to other teams.",
+  },
   "governance.teamArchive.archived_pl": { one: "{count} archived team", other: "{count} archived teams" },
   "governance.teamArchive.ripristina": "Restore",
   "governance.commonModels.path": "Settings / Organization",

@@ -1,6 +1,6 @@
 -- name: TeamsSearch :many
 select t.id, t.name, t.manager_id as lead_id, m.display_name as lead,
-	(select count(*) from ext_application a where a.owner_team_id = t.id) as applications,
+	(select count(*) from ext_application a join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id where a.owner_team_id = t.id and e.deleted_at is null) as applications,
 	case when true then unit_weekly_hours(t.id)::float8 / 8 end as capacity_days_week, t.parent_id as parent_id
 from org_units t left join members m on m.tenant_id = t.tenant_id and m.id = t.manager_id
 where t.kind = 'team' and not t.archived and (sqlc.arg(q)::text = '' or t.name ilike '%' || sqlc.arg(q)::text || '%') and (cardinality(sqlc.arg(ids)::text[]) = 0 or t.id::text = any(sqlc.arg(ids)::text[]))

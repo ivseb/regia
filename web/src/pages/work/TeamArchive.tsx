@@ -1,8 +1,8 @@
 // Archiviare un team: i doppioni dell'import e i team sciolti escono
 // da elenchi, board e capacità; ore e assegnazioni restano. internal/api/team_archive.go.
-import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { call, q } from "../../api";
+import { api, call, q } from "../../api";
+import { ConfirmStep } from "../../components/ConfirmStep";
 import { ErrorNote } from "../../components/ui";
 import { tr } from "../../i18n/core";
 
@@ -18,28 +18,31 @@ function useRefresh() {
   };
 }
 
-/** «Archivia il team», con conferma. */
+/** «Archivia il team», con conferma. Un team proprietario di applicazioni il server lo rifiuta: lo si dice al posto del pulsante. */
 export function ArchiveTeam({ id, name }: { id: string; name: string }) {
   const refresh = useRefresh();
-  const [confirm, setConfirm] = useState(false);
+  const teams = useQuery({ queryKey: ["teams"], queryFn: api.teams });
   const m = useMutation({ mutationFn: () => archive(id, true), onSuccess: refresh });
+  const owned = teams.data?.items.find((x) => x.id === id)?.applications ?? 0;
+  if (owned > 0)
+    return (
+      <p className="m-0 text-[12.5px] text-muted" data-testid="team-archivia-no">
+        {tr("governance.teamArchive.owns", { count: owned })}
+      </p>
+    );
   return (
-    <div className="flex flex-col gap-1 text-[12.5px]">
-      {confirm ? (
-        <span className="flex flex-wrap items-center gap-2">
-          <span>{tr("governance.teamArchive.conferma", { name })}</span>
-          <button className="btn btn-danger py-1" disabled={m.isPending} onClick={() => m.mutate()}>
-            {tr("governance.teamArchive.archive")}
-          </button>
-          <button className="btn py-1" onClick={() => setConfirm(false)}>
-            {tr("governance.compliance.annulla")}
-          </button>
-        </span>
-      ) : (
-        <button className="self-start text-[12px] text-muted underline hover:text-fg" onClick={() => setConfirm(true)}>
-          {tr("governance.teamArchive.archive")}
-        </button>
-      )}
+    <div className="flex flex-col items-start gap-1 text-[12.5px]">
+      <ConfirmStep
+        link
+        danger
+        className="text-[12px]"
+        label={tr("governance.teamArchive.archive")}
+        question={tr("governance.teamArchive.conferma", { name })}
+        confirmLabel={tr("governance.teamArchive.archive")}
+        disabled={m.isPending || teams.isPending}
+        onConfirm={() => m.mutate()}
+        testId="team-archivia"
+      />
       <ErrorNote error={m.error} />
     </div>
   );

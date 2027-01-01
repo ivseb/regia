@@ -45,6 +45,10 @@ export default {
   "governance.teamArchive.archive": "Archivia il team",
   "governance.teamArchive.conferma":
     "Archiviare «{name}»? Esce da elenchi, board e capacità; ore e assegnazioni restano.",
+  "governance.teamArchive.owns": {
+    one: "Per archiviarlo, passa prima a un altro team l'applicazione di cui è proprietario.",
+    other: "Per archiviarlo, passa prima ad altri team le {count} applicazioni di cui è proprietario.",
+  },
   "governance.teamArchive.archived_pl": { one: "{count} team archiviato", other: "{count} team archiviati" },
   "governance.teamArchive.ripristina": "Ripristina",
   "governance.commonModels.path": "Impostazioni / Organizzazione",
