@@ -14,11 +14,13 @@ import { ErrorNote, euro } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { lookup, type Key } from "../../i18n/core";
 import { fmtDate, fmtDateTime, fmtNumber, loc } from "../../i18n/format";
-import { todoApi, type Todo, type TodoItem, type TodoTransition } from "../../api/todoApi";
+import { todoApi, type Todo, type TodoItem } from "../../api/todoApi";
 import { testingApi } from "../../api/testingApi";
 import { Card, CardRow, Chip, Section, SECTION_ID, useRefreshTodo, type DoneMsg } from "./TodoParts";
 import { SupplierDecide } from "../projects/WaitingAcceptance";
 import { announceRemedy, RemedyButton } from "../../components/Remedy";
+import { StepEffects } from "../../components/StepEffects";
+import { needsConfirm } from "../../lib/transitions";
 import { RemindApproval } from "../approvals/WithdrawApproval";
 import { dutyName } from "../../lib/whoDoesWhat";
 import { CloseAskedActions, MeetingProposalActions } from "./TodoClosing";
@@ -800,10 +802,6 @@ function WaitingActions({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) =
   );
 }
 
-const warningsOf = (s: TodoTransition) => (s.gates ?? []).filter((g) => g.warning);
-/** Come nella scheda (Transitions.tsx): i passaggi importanti e quelli con un avviso chiedono conferma. */
-const needsConfirm = (s: TodoTransition) => !!s.confirm || warningsOf(s).length > 0;
-
 /**
  * Il passaggio di fase dalla voce. Come nella scheda (Transitions.tsx): i passaggi importanti («Avvia
  * l'esecuzione», chiusure, annullamenti) e quelli con un controllo che avvisa (budget non approvato,
@@ -916,19 +914,12 @@ function StepAction({
               <p id={formId} className="m-0 font-semibold">
                 {t("budgetCheck.confirmTitle", { step: step.label })}
               </p>
-              <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-[13px]">
-                {step.confirm && (
-                  <li>
-                    {t(`transitions.confirm.${step.confirm}`, { label: step.label, key, to: stateName(step.to) })}
-                  </li>
-                )}
-                {warningsOf(step).map((g) => (
-                  <li key={g.key}>
-                    {g.message} {it.key && <RemedyButton remedy={g.remedy} gateKey={g.key} elementKey={it.key} />}
-                  </li>
-                ))}
-                {step.confirm && <li className="text-muted">{t("transitions.undo")}</li>}
-              </ul>
+              <StepEffects
+                step={step}
+                itemKey={key}
+                phase={stateName(step.to)}
+                remedy={(g) => it.key && <RemedyButton remedy={g.remedy} gateKey={g.key} elementKey={it.key} />}
+              />
             </>
           )}
           {step.comment_required && (

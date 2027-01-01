@@ -24,6 +24,10 @@ import { configEntries, entryHref, searchEntries, workEntries } from "./configHu
 
 import { ALL_TYPES, paletteQuery, useRelatedResults, useSearchTypes } from "./globalSearch";
 import { useDebounced } from "./lib/useDebounced";
+import { asksFirst, needsConfirm } from "./lib/transitions";
+import { useStateName } from "./lib/stateLabels";
+import { StepEffects } from "./components/StepEffects";
+import type { Transition } from "./api/goBackApi";
 export { paletteQuery } from "./globalSearch";
 function readRecent(key: string): string[] {
   try {
@@ -91,6 +95,7 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
   const tn = useTypeNames();
   const workTypes = useWorkTypes();
   const t = useT();
+  const stateName = useStateName();
   const kindLabel = useKindLabel();
   const say = notify ?? (() => {});
   const types = useSearchTypes(me);
@@ -103,7 +108,9 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
   const recentKey = `regia.palette.recenti.${me?.active_tenant?.member_id}`;
   const recent = useMemo(() => readRecent(recentKey), [recentKey]);
   const saveRecent = (value: string) => storeRecent(recentKey, value);
-  const [pending, setPending] = useState<{ el: Element; t: TransitionView } | null>(null);
+  const [pending, setPending] = useState<{ el: Element; t: Transition } | null>(null);
+  // Nei rischi la nota è facoltativa, come nella scheda.
+  const writes = !!pending && (pending.t.comment_required || pending.el.type === "risk");
   const [comment, setComment] = useState("");
   const only = start?.only;
 
@@ -244,7 +251,7 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
     const d = detail.data;
     if (d && current) {
       const key = d.element.key || current;
-      for (const tr of d.transitions) {
+      for (const tr of d.transitions as Transition[]) {
         const blocked = tr.blocked.length > 0;
         if (match(tr.label, tr.to, t("palette.kw.stage"))) {
           out.push({
@@ -257,7 +264,9 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
               : t(tr.comment_required ? "palette.detail.moveToComment" : "palette.detail.moveTo", { to: tr.to }),
             disabled: blocked,
             run: () =>
-              tr.comment_required ? setPending({ el: d.element, t: tr }) : move.mutate({ el: d.element, t: tr }),
+              asksFirst(tr, d.element.type)
+                ? setPending({ el: d.element, t: tr })
+                : move.mutate({ el: d.element, t: tr }),
           });
         }
       }
@@ -678,7 +687,7 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
             className="flex flex-col gap-3 p-4"
             onSubmit={(e) => {
               e.preventDefault();
-              move.mutate({ el: pending.el, t: pending.t, note: comment });
+              move.mutate({ el: pending.el, t: pending.t, note: comment.trim() || undefined });
             }}
             onKeyDown={(e) => {
               if (e.key === "Escape") {
@@ -689,25 +698,41 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
             }}
           >
             <span className="font-mono text-[12px] text-accent">{pending.el.key}</span>
-            <label className="flex flex-col gap-1">
-              <span className="label">{t("palette.reasonFor", { name: pending.t.label })}</span>
-              <textarea
-                autoFocus
-                required
-                className="field min-h-24"
-                value={comment}
-                onChange={(e) => setComment(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-                    e.preventDefault();
-                    e.currentTarget.form?.requestSubmit();
-                  }
-                }}
-              />
-            </label>
+            {needsConfirm(pending.t) && (
+              <>
+                <p className="m-0 font-semibold">{t("budgetCheck.confirmTitle", { step: pending.t.label })}</p>
+                <StepEffects step={pending.t} itemKey={pending.el.key} phase={stateName(pending.t.to)} />
+              </>
+            )}
+            {writes && (
+              <label className="flex flex-col gap-1">
+                <span className="label">
+                  {pending.t.comment_required
+                    ? t("palette.reasonFor", { name: pending.t.label })
+                    : t("risks.norme.conferma.nota")}
+                </span>
+                <textarea
+                  autoFocus
+                  required={pending.t.comment_required}
+                  className="field min-h-24"
+                  value={comment}
+                  onChange={(e) => setComment(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                      e.preventDefault();
+                      e.currentTarget.form?.requestSubmit();
+                    }
+                  }}
+                />
+              </label>
+            )}
             <ErrorNote error={move.error} />
             <div className="flex gap-2">
-              <button className="btn btn-primary" disabled={move.isPending || !comment.trim()}>
+              <button
+                className="btn btn-primary"
+                autoFocus={!writes}
+                disabled={move.isPending || (pending.t.comment_required && !comment.trim())}
+              >
                 {t("palette.confirm")}
               </button>
               <button type="button" className="btn" onClick={() => setPending(null)}>

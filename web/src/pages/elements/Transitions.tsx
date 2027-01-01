@@ -8,7 +8,8 @@ import { useEffect, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { api, type ElementDetail, type GateItem, type GateResult } from "../../api";
-import { primaryFirst } from "../../lib/transitions";
+import { needsConfirm, primaryFirst, stepWarnings } from "../../lib/transitions";
+import { StepEffects } from "../../components/StepEffects";
 import { ErrorNote } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { useStateName } from "../../lib/stateLabels";
@@ -22,8 +23,6 @@ import { EstimateFirst } from "../demand/EstimateCheck";
 const gateId = (to: string) => `gate-${to.replace(/\s+/g, "-")}`;
 
 type Gate = GateResult & { warning?: boolean; remedy?: Remedy | null };
-const warningsOf = (tv: Transition) => (tv.gates as Gate[]).filter((g) => g.warning);
-const needsConfirm = (tv: Transition) => !!tv.confirm || warningsOf(tv).length > 0;
 
 // Nel rischio ogni passaggio di fase (valutazione, avvio e fine del trattamento, chiusura) chiede prima
 // conferma, con una nota facoltativa che resta nella cronologia.
@@ -84,7 +83,7 @@ export function backLine(
  */
 export const goesToOther = (x: Transition, gateFirst = false) =>
   (x.forward === false && !x.back && (x.blocked.length === 0 || !!x.can_override)) ||
-  (gateFirst && x.forward !== false && !x.override && !x.back && !x.blocked.length && !warningsOf(x).length);
+  (gateFirst && x.forward !== false && !x.override && !x.back && !x.blocked.length && !stepWarnings(x).length);
 
 /** quietForward: il passaggio in avanti non è il pulsante in evidenza (nel progetto «Avvia l'esecuzione» è secondario: prima viene la fase del piano). */
 /**
@@ -366,19 +365,12 @@ export function Transitions({
               <p id="conferma-passaggio" className="m-0 font-semibold">
                 {tr("budgetCheck.confirmTitle", { step: pending.label })}
               </p>
-              <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-[13px]">
-                {pending.confirm && (
-                  <li>
-                    {tr(`transitions.confirm.${pending.confirm}`, { label: pending.label, key, to: nm(pending.to) })}
-                  </li>
-                )}
-                {warningsOf(pending).map((g) => (
-                  <li key={g.key}>
-                    {g.message} <RemedyButton remedy={g.remedy} gateKey={g.key} elementKey={key} />
-                  </li>
-                ))}
-                {pending.confirm && <li className="text-muted">{tr("transitions.undo")}</li>}
-              </ul>
+              <StepEffects
+                step={{ ...pending, gates: pending.gates as Gate[] }}
+                itemKey={key}
+                phase={nm(pending.to)}
+                remedy={(g) => <RemedyButton remedy={g.remedy} gateKey={g.key} elementKey={key} />}
+              />
             </>
           )}
           {note && (
