@@ -25,6 +25,9 @@ import { RoleCapacity } from "./RolesCapacity";
 import { ConfirmButton, CopyBox, KV, MutError, SidePanel, Tag, dateTime } from "../../components/adminUi";
 import { ObjectAccess } from "./AdminObjectAccess";
 import { AccessExplainSection } from "./AdminAccess";
+import { ConfirmStep } from "../../components/ConfirmStep";
+import { DeleteRole } from "./DeleteRole";
+import { unassignGroupEffects, unassignPersonEffects } from "./roleEffects";
 import { RoleMarks } from "./RoleMarks";
 import { RoleMenuAreas } from "./RoleMenuAreas";
 import { EmergencySetting } from "../access/EmergencySetting";
@@ -1148,13 +1151,7 @@ function RolePanel({
             <button className="btn" onClick={onDuplicate}>
               {t("settings.common.duplica")}
             </button>
-            <ConfirmButton
-              label={t("settings.admin.deleteRole")}
-              confirm={t("settings.admin.deleteWithAssignments")}
-              danger
-              pending={del.isPending}
-              onConfirm={() => del.mutate()}
-            />
+            <DeleteRole role={role} pending={del.isPending} onDelete={() => del.mutate()} />
           </div>
           <ErrorNote error={del.error} />
         </>
@@ -1173,34 +1170,42 @@ function RolePanel({
         </SectionTitle>
         <ul className="m-0 flex list-none flex-col p-0">
           {role.groups.map((h) => (
-            <li key={h.assignment_id} className="flex items-center gap-2 border-b border-hair py-1.5">
+            <li key={h.assignment_id} className="flex flex-wrap items-center gap-2 border-b border-hair py-1.5">
               <span className="flex-1">
                 <span className="text-muted">{t("settings.admin.gruppo")}</span> {h.name}
               </span>
-              <button
-                type="button"
-                className="text-[12px] text-muted underline hover:text-danger"
-                onClick={() => unassign.mutate(h.assignment_id)}
-              >
-                {t("settings.common.drop2")}
-              </button>
+              <ConfirmStep
+                link
+                danger
+                className="text-[12px]"
+                label={t("settings.common.drop2")}
+                question={t("settings.roleEffects.unassignQuestion", { role: role.name, name: h.name })}
+                confirmLabel={t("settings.roleEffects.confirm")}
+                effects={unassignGroupEffects(role, h.id, groups.data?.items ?? [])}
+                onConfirm={() => unassign.mutate(h.assignment_id)}
+                testId="ruolo-togli"
+              />
             </li>
           ))}
           {role.members.map((h) => (
-            <li key={h.assignment_id} className="flex items-center gap-2 border-b border-hair py-1.5">
+            <li key={h.assignment_id} className="flex flex-wrap items-center gap-2 border-b border-hair py-1.5">
               <span className="flex-1">
                 {h.name}
                 {h.status && h.status !== "active" && (
                   <span className="text-muted"> · {STATUS_LABELS[h.status] ?? h.status}</span>
                 )}
               </span>
-              <button
-                type="button"
-                className="text-[12px] text-muted underline hover:text-danger"
-                onClick={() => unassign.mutate(h.assignment_id)}
-              >
-                {t("settings.common.drop2")}
-              </button>
+              <ConfirmStep
+                link
+                danger
+                className="text-[12px]"
+                label={t("settings.common.drop2")}
+                question={t("settings.roleEffects.unassignQuestion", { role: role.name, name: h.name })}
+                confirmLabel={t("settings.roleEffects.confirm")}
+                effects={unassignPersonEffects(role, h, groups.data?.items ?? [])}
+                onConfirm={() => unassign.mutate(h.assignment_id)}
+                testId="ruolo-togli"
+              />
             </li>
           ))}
           {role.members.length + role.groups.length === 0 && (

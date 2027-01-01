@@ -162,6 +162,7 @@ GET /api/v1/admin/object-access/{ref}	core	adminOnly	tenant-admin
 GET /api/v1/admin/responsibilities	core	adminOnly	tenant-admin
 GET /api/v1/admin/role-separation	core	adminOnly	tenant-admin
 GET /api/v1/admin/roles	core	adminOnly	tenant-admin
+GET /api/v1/admin/roles/{id}/reach	core	adminOnly	tenant-admin
 GET /api/v1/admin/security	core	adminOnly	tenant-admin
 GET /api/v1/admin/stakeholder-roles	core	adminOnly	tenant-admin
 GET /api/v1/admin/webhooks	core	adminOnly	tenant-admin
@@ -606,6 +607,7 @@ GET /api/v1/org/reorgs	core	inTenant	tenant-actor
 GET /api/v1/org/reorgs/{id}/preview	core	inTenant	tenant-actor
 GET /api/v1/org/units	core	inTenant	tenant-actor
 GET /api/v1/org/units/{id}/assignments	core	inTenant	tenant-actor
+GET /api/v1/org/units/{id}/contents	core	inTenant	tenant-actor
 GET /api/v1/org/units/{id}/members	core	inTenant	tenant-actor
 GET /api/v1/plan-baselines/{id}	projects	inTenant	tenant-actor
 GET /api/v1/plan-items/{id}	projects	inTenant	tenant-actor

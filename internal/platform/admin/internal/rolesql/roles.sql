@@ -63,3 +63,16 @@ select key::text as key from roles where id = sqlc.arg(id) and 'object' = any(sc
 
 -- name: SetStakeholderRoleCapabilities :exec
 update roles set capabilities = sqlc.arg(capabilities)::jsonb where id = sqlc.arg(id);
+
+-- Chi ha il ruolo oggi, per qualunque strada: un incarico suo, del suo gruppo o della sua unità, oppure il ruolo che
+-- l'unità dà a chi ne fa parte.
+-- name: RolePeople :one
+select count(*) from members m where m.status <> 'anonymized' and (
+  exists (select 1 from role_assignments ra where ra.role_id = sqlc.arg(role_id)::uuid and ra.revoked_at is null
+    and assignment_active(ra.valid_from, ra.expires_at) and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id))
+  or exists (select 1 from unit_members x join org_units u on u.tenant_id = x.tenant_id and u.id = x.unit_id
+    where x.member_id = m.id and u.member_role_id = sqlc.arg(role_id)::uuid and unit_open(u.archived, u.expires_on)
+      and (x.valid_to is null or x.valid_to >= current_date)));
+
+-- name: RoleUnits :many
+select name from org_units where member_role_id = sqlc.arg(role_id)::uuid and not archived order by lower(name);

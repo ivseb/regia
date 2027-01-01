@@ -1077,7 +1077,6 @@ export default {
   "settings.admin.suspendNow": "Sospendi ora",
   "settings.admin.roleDetail": "Dettaglio del ruolo",
   "settings.admin.deleteRole": "Elimina il ruolo",
-  "settings.admin.deleteWithAssignments": "Elimina, con le assegnazioni",
   "settings.admin.persone": "Persone",
   "settings.admin.groupDetail": "Dettaglio del gruppo",
   "settings.admin.regoleDeiProcessi": "Regole dei processi",

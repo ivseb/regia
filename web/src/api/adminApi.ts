@@ -103,6 +103,8 @@ export type GroupUsage = {
   elements: number;
   approvals: number;
 };
+/** A chi arriva un ruolo: persone contate una volta sola, e unità che lo danno a chi ne fa parte. */
+export type RoleReach = { people: number; units: string[] };
 export type AdminGroup = {
   id: string;
   name: string;
@@ -276,6 +278,7 @@ export const adminApi = {
   resetMfa: (id: string) => call<void>("POST", `/admin/members/${q(id)}/mfa-reset`),
 
   roles: () => call<{ items: AdminRole[]; permissions: Permission[] }>("GET", "/admin/roles"),
+  roleReach: (id: string) => call<RoleReach>("GET", `/admin/roles/${q(id)}/reach`),
   createRole: (r: { name: string; description: string; permissions: string[]; copy_of?: string }) =>
     call<{ id: string }>("POST", "/admin/roles", r),
   updateRole: (id: string, r: { name: string; description: string; permissions: string[] }) =>

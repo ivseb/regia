@@ -253,6 +253,48 @@ func (q *Queries) RoleKeyAndNameTaken(ctx context.Context, arg RoleKeyAndNameTak
 	return i, err
 }
 
+const rolePeople = `-- name: RolePeople :one
+select count(*) from members m where m.status <> 'anonymized' and (
+  exists (select 1 from role_assignments ra where ra.role_id = $1::uuid and ra.revoked_at is null
+    and assignment_active(ra.valid_from, ra.expires_at) and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id))
+  or exists (select 1 from unit_members x join org_units u on u.tenant_id = x.tenant_id and u.id = x.unit_id
+    where x.member_id = m.id and u.member_role_id = $1::uuid and unit_open(u.archived, u.expires_on)
+      and (x.valid_to is null or x.valid_to >= current_date)))
+`
+
+// Chi ha il ruolo oggi, per qualunque strada: un incarico suo, del suo gruppo o della sua unità, oppure il ruolo che
+// l'unità dà a chi ne fa parte.
+func (q *Queries) RolePeople(ctx context.Context, roleID string) (int64, error) {
+	row := q.db.QueryRow(ctx, rolePeople, roleID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const roleUnits = `-- name: RoleUnits :many
+select name from org_units where member_role_id = $1::uuid and not archived order by lower(name)
+`
+
+func (q *Queries) RoleUnits(ctx context.Context, roleID string) ([]string, error) {
+	rows, err := q.db.Query(ctx, roleUnits, roleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const seenRoleNotice = `-- name: SeenRoleNotice :execrows
 update role_notices set seen_at = now(), seen_by = $1::uuid where role_id = $2 and kind = $3 and seen_at is null
 `

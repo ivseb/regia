@@ -64,6 +64,7 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/admin/members/{id}/mfa-reset", shared.AdminSession(s.adminResetMFA))
 
 	mux.HandleFunc("GET /api/v1/admin/roles", shared.AdminOnly(s.adminRoles))
+	mux.HandleFunc("GET /api/v1/admin/roles/{id}/reach", shared.AdminOnly(s.adminRoleReach))
 	mux.HandleFunc("POST /api/v1/admin/roles", shared.AdminSession(s.adminCreateRole))
 	mux.HandleFunc("PATCH /api/v1/admin/roles/{id}", shared.AdminSession(s.adminUpdateRole))
 	mux.HandleFunc("DELETE /api/v1/admin/roles/{id}", shared.AdminSession(s.adminDeleteRole))
@@ -286,6 +287,16 @@ func (s *Server) adminRoles(w http.ResponseWriter, r *http.Request, p *auth.Prin
 		return
 	}
 	shared.WriteJSON(w, http.StatusOK, rolesResponse{Items: items, Permissions: rbac.Catalog()})
+}
+
+// adminRoleReach dice quante persone hanno il ruolo e quali unità lo danno: chi lo elimina lo vede prima.
+func (s *Server) adminRoleReach(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	out, err := s.Administration.Admin.RoleReach(r.Context(), p.TenantID, r.PathValue("id"))
+	if err != nil {
+		s.AdminError(w, r, err)
+		return
+	}
+	shared.WriteJSON(w, http.StatusOK, out)
 }
 
 // adminCreateRole crea un ruolo e restituisce il suo id.
