@@ -5,6 +5,7 @@ import { responsibilitiesApi, switches, type Rules, type State } from "../../api
 import { adminReviewLabel } from "../audit/auditLabels";
 import { useT } from "../../i18n/react";
 import { useMe } from "../../shell";
+import { ResponsibilityReviewNote } from "./ResponsibilityReviewNote";
 import { ErrorNote } from "../../components/ui";
 
 function useStateOfDuties() {
@@ -218,8 +219,7 @@ function Panel({ data: d, cache }: { data: State; cache: (string | undefined)[] 
                   {x.mine ? (
                     <p>{t("projects.mandati.mine")}</p>
                   ) : (
-                    <ReviewNote
-                      id={x.id}
+                    <ResponsibilityReviewNote
                       pending={action.isPending}
                       submit={(text) => {
                         action.mutate({ action: "review", id: x.id, text });
@@ -282,25 +282,5 @@ function Panel({ data: d, cache }: { data: State; cache: (string | undefined)[] 
       )}
       <p className="m-0 text-xs text-muted">{t("projects.mandati.description")}</p>
     </section>
-  );
-}
-function ReviewNote({ submit, pending }: { id: string; pending: boolean; submit: (v: string) => void }) {
-  const [v, set] = useState("");
-  const t = useT();
-  return (
-    <div className="grid gap-2">
-      <label>
-        {t("projects.mandati.note")}
-        <textarea maxLength={1000} className="field w-full" value={v} onChange={(e) => set(e.target.value)} />
-      </label>
-      <button
-        type="button"
-        className="btn justify-self-start"
-        disabled={pending || !v.trim()}
-        onClick={() => submit(v)}
-      >
-        {t("projects.mandati.review")}
-      </button>
-    </div>
   );
 }

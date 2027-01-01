@@ -5,25 +5,12 @@ import { planScenarioApi, type Step, type Preview } from "../../api/planScenario
 import { fmt, today } from "../../lib/calendar";
 import { useT } from "../../i18n/react";
 import type { ProjectPlan } from "../../api/projectsApi";
-import { Select } from "../../components/select";
 import { ErrorNote } from "../../components/ui";
 import { AiMark } from "../../components/AiMark";
+import { ScenarioPreview } from "./ScenarioPreview";
+import { ScenarioSettings, field } from "./ScenarioSettings";
+import { ScenarioSteps } from "./ScenarioSteps";
 
-// Le barre usano la stessa scala per tutte le righe dell’anteprima.
-function timeline(lines: Preview["lines"]) {
-  const starts = lines.map((l) => Date.parse(l.original_start ?? l.start));
-  const origin = Math.min(...starts);
-  const day = 86_400_000;
-  const span = Math.max(...lines.map((l) => Date.parse(l.end))) + day - origin;
-  return (start: string, end: string) => ({
-    marginLeft: `${(100 * (Date.parse(start) - origin)) / span}%`,
-    width: `${(100 * (Date.parse(end) - Date.parse(start) + day)) / span}%`,
-  });
-}
-
-const range = (s: string, e: string) => (s === e ? s : s + " – " + e);
-const field = "flex min-w-0 flex-col gap-1 text-[13px]";
-const row = "grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-3";
 type Props = { plan: ProjectPlan; refKey: string; invalidate: () => Promise<void> };
 
 export function PlanScenario({ plan, refKey, invalidate }: Props) {
@@ -122,7 +109,6 @@ export function PlanScenario({ plan, refKey, invalidate }: Props) {
       setWorking(undefined);
     }
   };
-  const bar = preview && timeline(preview.lines);
   if (!plan.can_edit || ["done", "cancelled"].includes(plan.project.state_category) || (!ai && !options.length))
     return null;
   const active = delay ? options.length > 0 : ai && mode === "plan";
@@ -168,112 +154,40 @@ export function PlanScenario({ plan, refKey, invalidate }: Props) {
         <div className="flex min-w-0 flex-col gap-3 rounded border border-hair bg-side/40 p-3 [overflow-wrap:anywhere]">
           <p className="m-0 text-[13px] text-muted">{delay ? t("ai.plan.delayHelp") : t("ai.plan.help")}</p>
           <fieldset className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0" disabled={busy}>
-            <div className={row}>
-              {delay ? (
-                <>
-                  <label className={field}>
-                    {t("ai.plan.voice")}
-                    <Select
-                      className="field"
-                      disabled={busy}
-                      value={move || options[0]?.id}
-                      onChange={(e) => {
-                        reset();
-                        setMove(e.target.value);
-                      }}
-                    >
-                      {options.map((i) => (
-                        <option key={i.id} value={i.id}>
-                          {i.key} · {i.title}
-                        </option>
-                      ))}
-                    </Select>
-                  </label>
-                  <label className={field}>
-                    {t("ai.plan.days")}
-                    <input
-                      type="number"
-                      className="field"
-                      min={1}
-                      max={365}
-                      value={days || ""}
-                      onChange={(e) => {
-                        reset();
-                        setDays(Number(e.target.value));
-                      }}
-                    />
-                  </label>
-                </>
-              ) : (
-                <>
-                  <label className={field}>
-                    {t("ai.plan.parent")}
-                    <Select
-                      className="field"
-                      disabled={busy}
-                      value={parent}
-                      onChange={(e) => {
-                        reset();
-                        setParent(e.target.value);
-                        setPhase("");
-                      }}
-                    >
-                      <option value="">{t("ai.plan.root")}</option>
-                      {parents.map((i) => (
-                        <option key={i.id} value={i.id}>
-                          {i.key} · {i.title}
-                        </option>
-                      ))}
-                    </Select>
-                  </label>
-                  {!parent && (
-                    <label className={field}>
-                      {t("ai.plan.phase")}
-                      <Select
-                        className="field"
-                        disabled={busy}
-                        value={phase}
-                        onChange={(e) => {
-                          reset();
-                          setPhase(e.target.value);
-                        }}
-                      >
-                        <option value="">{t("ai.plan.none")}</option>
-                        {plan.phases
-                          .filter((p) => !p.frozen && !["approved", "pending"].includes(p.gate_status))
-                          .map((p) => (
-                            <option key={p.id} value={p.id}>
-                              {p.name}
-                            </option>
-                          ))}
-                      </Select>
-                    </label>
-                  )}
-                  <label className={field}>
-                    {t("ai.plan.from")}
-                    <input
-                      type="date"
-                      className="field"
-                      value={from}
-                      onChange={(e) => {
-                        clear();
-                        setFrom(e.target.value);
-                      }}
-                    />
-                  </label>
-                </>
-              )}
-            </div>
-            {delay && (
-              <button
-                type="button"
-                className="btn self-start"
-                disabled={days < 1 || days > 365 || !Number.isInteger(days)}
-                onClick={() => compute()}
-              >
-                {t("ai.plan.check")}
-              </button>
-            )}
+            <ScenarioSettings
+              delay={delay}
+              busy={busy}
+              move={move}
+              days={days}
+              parent={parent}
+              phase={phase}
+              from={from}
+              options={options}
+              parents={parents}
+              phases={plan.phases}
+              setMove={(value) => {
+                reset();
+                setMove(value);
+              }}
+              setDays={(value) => {
+                reset();
+                setDays(value);
+              }}
+              setParent={(value) => {
+                reset();
+                setParent(value);
+                setPhase("");
+              }}
+              setPhase={(value) => {
+                reset();
+                setPhase(value);
+              }}
+              setFrom={(value) => {
+                clear();
+                setFrom(value);
+              }}
+              compute={compute}
+            />
             {ai && !blocked && (!delay || preview) && !steps.length && (
               <>
                 <label className={field}>
@@ -311,72 +225,7 @@ export function PlanScenario({ plan, refKey, invalidate }: Props) {
               </p>
             )}
             {steps.length > 0 && (
-              <>
-                <strong>{t("ai.plan.edit")}</strong>
-                {steps.map((s, i) => (
-                  <div key={i} className="flex flex-col gap-1 border-t border-hair py-2">
-                    <div className="flex flex-wrap items-end gap-2">
-                      <label className={field + " flex-[2_1_15rem]"}>
-                        {i + 1} · {s.milestone ? t("ai.plan.milestone") : t("ai.plan.item")}
-                        <input
-                          className="field"
-                          value={s.title}
-                          maxLength={180}
-                          onChange={(e) => edit(i, { title: e.target.value })}
-                        />
-                      </label>
-                      {!s.milestone && (
-                        <label className={field}>
-                          {t("ai.plan.effort")}
-                          <input
-                            type="number"
-                            className="field w-32"
-                            min={1}
-                            max={120}
-                            value={s.effort || ""}
-                            onChange={(e) => edit(i, { effort: Number(e.target.value) })}
-                          />
-                        </label>
-                      )}
-                      <label className={field + " flex-[1_1_12rem]"}>
-                        {t("ai.plan.deps")}
-                        <Select
-                          className="field"
-                          disabled={busy}
-                          value={String(s.after)}
-                          onChange={(e) => edit(i, { after: Number(e.target.value) })}
-                        >
-                          <option value="0">{t("ai.plan.independent")}</option>
-                          {steps.slice(0, i).map((v, n) => (
-                            <option key={n} value={n + 1}>
-                              {n + 1} · {v.title}
-                            </option>
-                          ))}
-                        </Select>
-                      </label>
-                      <button type="button" className="btn" onClick={() => remove(i)}>
-                        {t("ai.plan.remove")}
-                      </button>
-                    </div>
-                    {s.reason && <span className="text-[12.5px] text-muted">{s.reason}</span>}
-                  </div>
-                ))}
-                <button
-                  type="button"
-                  className="btn self-start"
-                  disabled={
-                    !from ||
-                    steps.some(
-                      (s) =>
-                        !s.title.trim() ||
-                        (!s.milestone && (!Number.isInteger(s.effort) || s.effort < 1 || s.effort > 120)),
-                    )
-                  }
-                  onClick={() => compute()}
-                >
-                  {t("ai.plan.check")}
-                </button>
-              </>
+              <ScenarioSteps steps={steps} busy={busy} from={from} edit={edit} remove={remove} compute={compute} />
             )}
           </fieldset>
           {working === "model" && (
@@ -387,60 +236,7 @@ export function PlanScenario({ plan, refKey, invalidate }: Props) {
               </button>
             </div>
           )}
-          {preview && (
-            <div
-              className="flex flex-col gap-2 rounded border border-rule bg-bg p-3 text-[13px]"
-              data-testid="plan-compare"
-            >
-              <strong>{t("ai.plan.compare")}</strong>
-              {preview.lines.map((l, i) => (
-                <div key={i} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-hair pb-2">
-                  <b className="min-w-0 flex-[1_1_13rem]">{l.title}</b>
-                  {l.original_start && l.original_end && (
-                    <span className="text-muted">
-                      {t("ai.plan.old")} · {range(l.original_start, l.original_end)}
-                    </span>
-                  )}
-                  <span className="text-accent">
-                    {t("ai.plan.new")} · {range(l.start, l.end)}
-                  </span>
-                  {bar && (
-                    <div
-                      aria-hidden="true"
-                      className="flex basis-full flex-col gap-0.5 overflow-hidden rounded-sm bg-side"
-                    >
-                      {l.original_start && l.original_end && (
-                        <div
-                          className="h-1.5 min-w-0.5 rounded-sm bg-muted"
-                          style={bar(l.original_start, l.original_end)}
-                        />
-                      )}
-                      <div className="h-2 min-w-0.5 rounded-sm bg-accent" style={bar(l.start, l.end)} />
-                    </div>
-                  )}
-                  {l.overlap && <span className="basis-full text-flag">{t("ai.plan.overlap")}</span>}
-                </div>
-              ))}
-              <b>
-                {t("ai.plan.finish")} · {preview.finish}
-                {plan.project.target && ` · ${t("ai.plan.target")} ${plan.project.target}`}
-              </b>
-              {preview.late > 0 && <span className="text-flag">{t("ai.plan.late", { n: preview.late })}</span>}
-              {preview.outside && <span className="text-flag">{t("ai.plan.outside")}</span>}
-              {!delay && (
-                <span>{preview.capacity ? t("ai.plan.capacity", { n: preview.capacity }) : t("ai.plan.fallback")}</span>
-              )}
-              {plan.baseline && <span className="text-muted">{t("ai.plan.baseline")}</span>}
-              <button
-                type="button"
-                className="btn btn-primary self-start"
-                disabled={busy}
-                onClick={() => compute(preview.fingerprint)}
-              >
-                {t("ai.plan.confirm")}
-              </button>
-            </div>
-          )}
+          {preview && <ScenarioPreview plan={plan} preview={preview} delay={delay} busy={busy} compute={compute} />}
           <ErrorNote error={error} />
           <button
             type="button"

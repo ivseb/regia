@@ -1,18 +1,18 @@
 import { useState, useRef } from "react";
-import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Excerpts, PriorDoc } from "./ProjectBriefHistory";
 import { requirementsApi } from "../../api/requirementsApi";
 import { projectsApi, projectKeys } from "../../api/projectsApi";
-import { projectBriefApi, type Outcome, type ProjectDoc, type Row, kinds } from "../../api/projectBriefApi";
+import { projectBriefApi, type Outcome, type ProjectDoc, type Row } from "../../api/projectBriefApi";
 import type { Draft, Packet } from "../brief/brief";
 import { useMe } from "../../shell";
 import { moduleOn } from "../../modules";
 import { plandocApi } from "../../api/docplanApi";
-import { EntitySelect, Select } from "../../components/select";
 import { ErrorNote } from "../../components/ui";
 import { OwnerUnitField, useOwnerUnit } from "../../components/OwnerUnitField";
 import { useT } from "../../i18n/react";
+import { ProjectImportFields, type Metadata } from "./ProjectImportFields";
+import { ProjectImportMatch } from "./ProjectImportMatch";
+import { ProjectImportRows } from "./ProjectImportRows";
 
 type Props = {
   draft: Draft;
@@ -32,45 +32,8 @@ function suggestKind(s: string): ProjectDoc["kind"] {
   return "other";
 }
 
-function Delta({ before, after }: { before: ProjectDoc; after: ProjectDoc }) {
-  const t = useT();
-  const diff = (a: ProjectDoc, b: ProjectDoc) => a.sources.filter((x) => !b.sources.some((y) => x.text === y.text));
-  const added = diff(after, before),
-    missing = diff(before, after);
-  return (
-    <div className="mt-3 border-t border-rule pt-3">
-      <strong>{t("work.br.p.diff")}</strong>
-      <p>{t(added.length + missing.length ? "work.br.p.diffHelp" : "work.br.p.unchanged")}</p>
-      {[added, missing].map((rows, i) => (
-        <details key={i} className="mb-1">
-          <summary className="cursor-pointer font-semibold">
-            {t(i ? "work.br.p.missing" : "work.br.p.added", { n: rows.length })}
-          </summary>
-          {rows.map((x) => (
-            <p key={x.id}>
-              {t("work.br.source", { id: x.id })} · {x.text}
-            </p>
-          ))}
-        </details>
-      ))}
-      <details>
-        <summary className="cursor-pointer">{t("work.br.p.previous")}</summary>
-        <PriorDoc doc={before} />
-      </details>
-    </div>
-  );
-}
-
-type Metadata = {
-  phase: string;
-  source: "" | "demand" | "external";
-  requestID: string;
-  origin: string;
-  kind?: ProjectDoc["kind"];
-};
-
-// Keep the user's choices when a generated draft replaces the textual preview.
-// Recreate the proposal rows and always check duplicates again.
+// La bozza generata mantiene le scelte sulla provenienza del documento.
+// Cambiano le righe proposte, quindi occorre controllare di nuovo i duplicati.
 export function ProjectImport(props: Props) {
   const [meta, setMeta] = useState<Metadata>({ phase: "", source: "", requestID: "", origin: "" });
   return <ImportForm key={String(!!props.result)} {...props} meta={meta} setMeta={setMeta} />;
@@ -175,8 +138,6 @@ function ImportForm({
     trialDone(false);
     if ("title" in patch || "origin" in patch) reset();
   };
-  const patchRow = (field: "requirements" | "systems", i: number, value: Partial<Row>) =>
-    change({ [field]: doc[field].map((r, j) => (i === j ? { ...r, ...value } : r)) });
   const incomplete =
     (meta.source === "demand" && (!meta.requestID || !demand)) ||
     (meta.source === "external" && !meta.origin.trim()) ||
@@ -230,157 +191,20 @@ function ImportForm({
     }
   };
 
-  const field = "field mt-1 w-full";
-  const chooser = (list: "requirements" | "systems") =>
-    doc[list].map((r, i) => {
-      const wp = list === "systems";
-      const known = out?.previous?.[list]?.some(
-        (x) => x.key && (wp ? x.application === r.application : x.text === r.text),
-      );
-      const canCreate = !known && (!wp || draft.impacts[i].kind !== "none");
-      return (
-        <div key={i} className="border-t border-hair py-2">
-          <label className="flex items-start gap-2">
-            {canCreate && (
-              <input
-                type="checkbox"
-                className="mt-1 size-4 shrink-0"
-                checked={!!r.create}
-                onChange={(e) => patchRow(list, i, { create: e.target.checked })}
-              />
-            )}
-            <span>
-              {canCreate && <strong>{t(wp ? "work.br.p.work" : "work.br.p.req")} · </strong>}
-              {r.text}
-              {known && <span className="block text-muted">{t("work.br.p.known")}</span>}
-            </span>
-          </label>
-          {r.create && !wp && (
-            <>
-              <textarea
-                className={field}
-                aria-label={t("work.br.requirements")}
-                value={r.text}
-                onChange={(e) => patchRow(list, i, { text: e.target.value })}
-              />
-              <label>
-                {t("work.br.test")}
-                <textarea
-                  className={field}
-                  value={r.test || ""}
-                  onChange={(e) => patchRow(list, i, { test: e.target.value })}
-                />
-              </label>
-            </>
-          )}
-          <details open={r.create} className="mt-1 text-muted">
-            <summary className="cursor-pointer text-accent">{t("work.br.source", { id: r.ref })}</summary>
-            <p>{data.sources.find((x) => x.id === r.ref)?.text}</p>
-          </details>
-        </div>
-      );
-    });
   return (
     <div className="flex min-w-0 flex-col gap-3" data-testid="project-import">
       {!saved && (
         <>
-          <p className="m-0 font-semibold">{t(result ? "work.br.p.reviewedP" : "work.br.p.localP")}</p>
-          <fieldset className="m-0 grid min-w-0 gap-3 border-0 p-0 md:grid-cols-2" disabled={busy}>
-            <label>
-              {t("work.br.p.docKind")}
-              <Select
-                className={field}
-                disabled={busy}
-                value={doc.kind}
-                onChange={(e) => change({ kind: e.target.value as ProjectDoc["kind"] })}
-              >
-                {kinds.map((k) => (
-                  <option key={k} value={k}>
-                    {t(`work.br.p.${k}`)}
-                  </option>
-                ))}
-              </Select>
-            </label>
-            <label>
-              {t("work.br.p.phase")}
-              <Select
-                className={field}
-                aria-label={t("work.br.p.phase")}
-                disabled={busy || !phases.data?.length}
-                value={meta.phase}
-                onChange={(e) => metadata({ phase: e.target.value })}
-              >
-                <option value="">{t(phases.isPending ? "work.br.p.loadingPhases" : "work.br.p.unknownPhase")}</option>
-                {phases.data?.map((name) => (
-                  <option value={name} key={name}>
-                    {name}
-                  </option>
-                ))}
-              </Select>
-              <ErrorNote error={phases.error} />
-            </label>
-            <label className="md:col-span-2">
-              {t("work.br.p.pTitle")}
-              <input
-                className={field}
-                value={doc.title}
-                maxLength={240}
-                onChange={(e) => change({ title: e.target.value })}
-              />
-            </label>
-            <label>
-              {t("work.br.p.origin")}
-              <Select
-                className={field}
-                aria-label={t("work.br.p.origin")}
-                value={meta.source}
-                disabled={busy}
-                onChange={(e) => metadata({ source: e.target.value as Metadata["source"], requestID: "", origin: "" })}
-              >
-                <option value="">{t("work.br.p.noOrigin")}</option>
-                {demand && <option value="demand">{t("work.br.p.inRegia")}</option>}
-                <option value="external">{t("work.br.p.external")}</option>
-              </Select>
-            </label>
-            {demand && meta.source === "demand" && (
-              <label>
-                {t("work.br.p.pickDemand")}
-                <EntitySelect
-                  kind="element"
-                  types={["business_request"]}
-                  memory="project-brief-demand"
-                  className={field}
-                  aria-label={t("work.br.p.pickDemand")}
-                  disabled={busy}
-                  placeholder={t("work.br.p.findDemand")}
-                  value={meta.requestID}
-                  onChange={(requestID) => metadata({ requestID })}
-                />
-              </label>
-            )}
-            {meta.source === "external" && (
-              <label>
-                {t("work.br.p.externalRef")}
-                <input
-                  className={field}
-                  maxLength={140}
-                  value={meta.origin}
-                  onChange={(e) => metadata({ origin: e.target.value })}
-                />
-              </label>
-            )}
-            <p className="m-0 text-muted md:col-span-2">{t("work.br.p.t0")}</p>
-            <label className="md:col-span-2">
-              {t("work.br.p.summaryP")}
-              <textarea
-                className={field + " min-h-24"}
-                value={doc.summary}
-                onChange={(e) => change({ summary: e.target.value })}
-              />
-            </label>
-          </fieldset>
-          <Excerpts lines={doc.sources} />
-          <p className="m-0 text-muted">{t("work.br.p.consentP")}</p>
+          <ProjectImportFields
+            doc={doc}
+            meta={meta}
+            change={change}
+            metadata={metadata}
+            phases={phases}
+            busy={busy}
+            demand={demand}
+            result={result}
+          />
           <button
             type="button"
             className="btn btn-primary self-start"
@@ -392,106 +216,19 @@ function ImportForm({
         </>
       )}
       <div ref={panel} aria-live="polite">
-        {out && (
-          <div className="rounded-lg border border-rule bg-sel p-4" data-testid="project-match">
-            <strong className="block text-[17px]">{t(`work.br.p.${out.status}`)}</strong>
-            {out.key && (
-              <Link
-                className="my-2 block font-semibold text-accent underline"
-                to="/e/$key"
-                params={{ key: out.key }}
-                search={{ tab: "documents" }}
-              >
-                {t("work.br.p.openP")} · {out.key} · {out.title}
-              </Link>
-            )}
-            {out.status === "new" && <p>{t("work.br.p.newHelp")}</p>}
-            {out.status === "duplicate" && (
-              <p>{t(out.match === "extract" ? "work.br.p.sameExtract" : "work.br.p.same")}</p>
-            )}
-            {review && (
-              <>
-                {out.match && (
-                  <p>
-                    {t(
-                      out.match === "origin"
-                        ? "work.br.p.originMatch"
-                        : out.match === "title"
-                          ? "work.br.p.titleMatch"
-                          : "work.br.p.near",
-                    )}
-                  </p>
-                )}
-                <p>
-                  {t(different ? "work.br.p.different" : !out.can_update ? "work.br.p.noEdit" : "work.br.p.preserve")}
-                </p>
-                {out.previous && <Delta before={out.previous} after={doc} />}
-              </>
-            )}
-            {saved && <p>{t("work.br.p.version", { n: out.revision })}</p>}
-          </div>
-        )}
+        {out && <ProjectImportMatch out={out} doc={doc} different={different} />}
       </div>
       {(!out || ready) && (
-        <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0">
-          <legend className="font-bold">{t("work.br.p.rows")}</legend>
-          <p className="text-muted">{t("work.br.p.rowsHint")}</p>
-          {(["requirements", "systems"] as const).map(
-            (f) =>
-              !!doc[f].length && (
-                <details key={f} className="my-2 rounded-lg border border-hair p-3">
-                  <summary className="cursor-pointer font-semibold">
-                    {f === "systems"
-                      ? t("work.br.impacts", { count: doc.systems.length })
-                      : t("work.br.requirements") + " · " + doc.requirements.length}
-                  </summary>
-                  {chooser(f)}
-                </details>
-              ),
-          )}
-          {reqSelected && (
-            <div className="mb-3">
-              <strong>{t("work.br.p.verifier")}</strong>
-              <Select
-                aria-label={t("work.br.p.verifier")}
-                className={field}
-                value={doc.verifier || ""}
-                onChange={(e) => change({ verifier: e.target.value })}
-              >
-                <option value="">{t("work.br.p.select")}</option>
-                <optgroup label={t("work.br.p.teams")}>
-                  {cfg.data?.teams
-                    .filter((x) => !x.archived)
-                    .map((x) => (
-                      <option key={x.key} value={"team:" + x.key}>
-                        {x.name}
-                      </option>
-                    ))}
-                </optgroup>
-                <optgroup label={t("work.br.p.roles")}>
-                  {cfg.data?.roles.map((x) => (
-                    <option key={x.key} value={"role:" + x.key}>
-                      {x.name}
-                    </option>
-                  ))}
-                </optgroup>
-              </Select>
-              <ErrorNote error={cfg.error} />
-            </div>
-          )}
-          {!!doc.questions.length && (
-            <details className="my-2 rounded-lg border border-hair p-3">
-              <summary className="cursor-pointer font-semibold">
-                {t("work.br.questions")} · {doc.questions.length}
-              </summary>
-              {doc.questions.map((q, i) => (
-                <p key={i}>
-                  {q.text} · {t("work.br.source", { id: q.ref })}
-                </p>
-              ))}
-            </details>
-          )}
-        </fieldset>
+        <ProjectImportRows
+          doc={doc}
+          change={change}
+          cfg={cfg}
+          reqSelected={reqSelected}
+          busy={busy}
+          out={out}
+          draft={draft}
+          data={data}
+        />
       )}
       {ready && (
         <>
