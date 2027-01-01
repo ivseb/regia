@@ -19,8 +19,23 @@ type risposta struct {
 	Corpo []byte
 }
 
+// Dopo un timeout del proxy non sappiamo se il server abbia già salvato il deploy.
+// Solo con un riferimento stabile il secondo invio aggiorna la stessa registrazione.
+func retryResponse(status int, path string, body []byte) bool {
+	switch status {
+	case 502, 503, 504:
+		return true
+	case 522:
+		var event struct {
+			Reference string `json:"external_ref"`
+		}
+		return path == "/api/v1/devsecops/deployments" && json.Unmarshal(body, &event) == nil && event.Reference != ""
+	}
+	return false
+}
+
 // invia manda una richiesta a Regia. Restituisce (nil, nil) con --dry-run. Gli errori di rete e
-// le risposte 502/503/504 si ritentano (tre tentativi in tutto); ogni altra risposta fuori da
+// le risposte temporanee riconosciute da retryResponse si ritentano (tre tentativi in tutto); ogni altra risposta fuori da
 // 2xx e da `accetta` si stampa e dà errore (uscita 2). Gli errori sono già stampati.
 func (a *app) invia(percorso, tipo string, corpo []byte, gz bool, accepts ...int) (*risposta, error) {
 	base := strings.TrimRight(a.g.url, "/")
@@ -75,7 +90,7 @@ func (a *app) invia(percorso, tipo string, corpo []byte, gz bool, accepts ...int
 		dati, _ := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 		resp.Body.Close()
 		r := &risposta{Stato: resp.StatusCode, Corpo: dati}
-		if resp.StatusCode == 502 || resp.StatusCode == 503 || resp.StatusCode == 504 {
+		if retryResponse(resp.StatusCode, percorso, corpo) {
 			ultimo = fmt.Errorf("Regia ha risposto %d", resp.StatusCode)
 			continue
 		}

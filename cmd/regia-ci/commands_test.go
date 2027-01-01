@@ -497,3 +497,27 @@ func TestHelpAndVersion(t *testing.T) {
 		t.Errorf("comando sconosciuto: uscita %d", u)
 	}
 }
+
+func TestDeploymentTimeoutReusesReference(t *testing.T) {
+	p := nuova(t, nil, func(n int, _ call) (int, string) {
+		if n == 1 {
+			return 522, "timeout"
+		}
+		return 202, `{"result":{"summary":"ok"}}`
+	})
+	if code := p.a.run([]string{"deploy", "--environment", "demo", "--ref", "run-123"}); code != 0 || len(p.chiam) != 2 {
+		t.Fatalf("uscita %d, chiamate %d: %s", code, len(p.chiam), p.tutto())
+	}
+	if !bytes.Equal(p.chiam[0].Grezzo, p.chiam[1].Grezzo) || p.chiam[1].Corpo["external_ref"] != "run-123#demo" {
+		t.Fatal("il secondo tentativo deve identificare la stessa installazione")
+	}
+}
+
+func TestDeploymentTimeoutWithoutReference(t *testing.T) {
+	p := nuova(t, map[string]string{"GITHUB_ACTIONS": "", "GITHUB_RUN_ID": ""}, func(int, call) (int, string) {
+		return 522, "timeout"
+	})
+	if code := p.a.run([]string{"deploy", "--environment", "demo", "--service", "example", "--version-id", "1.2.3"}); code != 2 || len(p.chiam) != 1 {
+		t.Fatalf("uscita %d, chiamate %d: %s", code, len(p.chiam), p.tutto())
+	}
+}
