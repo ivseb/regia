@@ -128,11 +128,11 @@ test("seduta: contesto del budget, avviso di conflitto con conferma e verbale co
 
   await login(page, "admin");
   await page.goto(`/governance/meetings/${meeting.id}`);
-  // Il pacchetto della seduta porta lo stesso contesto sotto la riga del punto.
+  // Il pacchetto della seduta è una tabella da stampare: il contesto si legge nel punto, qui sopra, e non si ripete.
   await openGroup(page, "Pacchetto della seduta");
   const agenda = page.locator("[data-cabina-agenda]");
-  await expect(agenda.getByTestId("punto-budget")).toContainText("Budget in decisione: 300.000");
-  await expect(agenda.getByTestId("avviso-conflitto")).toContainText("Marta Ferri è sponsor di questa richiesta");
+  await expect(agenda.getByRole("row").filter({ hasText: key })).toContainText("300.000");
+  await expect(agenda.getByTestId("punto-budget")).toHaveCount(0);
   await photo(page, "cabina-pacchetto", agenda);
   const punto = page.getByRole("listitem").filter({ has: page.getByText(key, { exact: true }) });
   // il budget in decisione, quanto resta nell'area, le decisioni dei passi precedenti.
