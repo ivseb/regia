@@ -444,7 +444,7 @@ func (s *Service) cost(ctx context.Context, tx pgx.Tx, actor engine.Actor, id st
 }
 
 // DeleteCost elimina una voce inserita a mano o importata (quelle da ore si tolgono
-// eliminando le ore).
+// eliminando le ore). In un periodo chiuso non si tocca: i suoi conti sono fatti, come per chi la registra o la corregge.
 func (s *Service) DeleteCost(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) error {
 	if err := requireWrite(actor); err != nil {
 		return err
@@ -455,6 +455,12 @@ func (s *Service) DeleteCost(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	if err != nil {
 		return err
+	}
+	if period, err := closedPeriodOn(ctx, tx, del.EntryDate); err != nil {
+		return err
+	} else if period != "" {
+		return engine.InvalidParam("validation.finance.cost_delete_period_closed", "id", "period", period,
+			"la voce cade nel periodo %s, già chiuso: riapri il periodo prima di eliminarla", period)
 	}
 	return audit.AppendPayload(ctx, tx, audit.Event{Action: "cost.delete", EntityType: "cost_entry", EntityID: id, ActorAccountID: actor.AccountID,
 		ActorMemberID: actor.MemberID, IP: actor.IP}, costDeleteAudit{ElementID: del.ElementID, Source: del.Source, AmountBaseCents: del.AmountBaseCents})

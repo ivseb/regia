@@ -65,7 +65,7 @@ where id = sqlc.arg(id);
 update cost_entries set order_closed = sqlc.arg(closed), updated_at = now() where id::text = sqlc.arg(id)::text and kind = 'committed';
 
 -- name: DeleteManualCost :one
-delete from cost_entries where id::text = $1 and source <> 'work_log' returning source, element_id::text as element_id, amount_base_cents;
+delete from cost_entries where id::text = $1 and source <> 'work_log' returning source, element_id::text as element_id, amount_base_cents, entry_date;
 
 -- name: ClosedPeriodOn :one
 select name from budget_periods where status = 'closed' and start_date <= $1 and end_date >= $1 order by start_date limit 1;

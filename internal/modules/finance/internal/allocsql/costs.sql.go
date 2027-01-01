@@ -308,19 +308,25 @@ func (q *Queries) CostTotals(ctx context.Context, arg CostTotalsParams) (CostTot
 }
 
 const deleteManualCost = `-- name: DeleteManualCost :one
-delete from cost_entries where id::text = $1 and source <> 'work_log' returning source, element_id::text as element_id, amount_base_cents
+delete from cost_entries where id::text = $1 and source <> 'work_log' returning source, element_id::text as element_id, amount_base_cents, entry_date
 `
 
 type DeleteManualCostRow struct {
 	Source          string
 	ElementID       string
 	AmountBaseCents int64
+	EntryDate       time.Time
 }
 
 func (q *Queries) DeleteManualCost(ctx context.Context, id string) (DeleteManualCostRow, error) {
 	row := q.db.QueryRow(ctx, deleteManualCost, id)
 	var i DeleteManualCostRow
-	err := row.Scan(&i.Source, &i.ElementID, &i.AmountBaseCents)
+	err := row.Scan(
+		&i.Source,
+		&i.ElementID,
+		&i.AmountBaseCents,
+		&i.EntryDate,
+	)
 	return i, err
 }
 

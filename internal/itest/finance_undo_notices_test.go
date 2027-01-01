@@ -90,6 +90,10 @@ func TestUndoingImportSaysWhatGoesAndKeepsClosedPeriods(t *testing.T) {
 	if r := e.fin.do("POST", path+"/rollback", nil, http.StatusUnprocessableEntity); r["code"] != "validation.finance.import_period_closed" {
 		t.Fatalf("costi di un periodo chiuso: %v", r)
 	}
+	entry := "/api/v1/finance/costs/" + asObj(asList(e.fin.do("GET", "/api/v1/finance/costs", nil, http.StatusOK)["items"])[0])["id"].(string)
+	if r := e.fin.do("DELETE", entry, nil, http.StatusUnprocessableEntity); r["code"] != "validation.finance.cost_delete_period_closed" {
+		t.Fatalf("neanche una voce sola si toglie: %v", r)
+	}
 	e.fin.do("POST", "/api/v1/budget/periods/"+period+"/undo-close", nil, http.StatusOK)
 	e.fin.do("POST", path+"/rollback", nil, http.StatusOK)
 }

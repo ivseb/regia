@@ -494,6 +494,8 @@ export default {
     "L'importo approvato ({approved}) non può superare quello presentato ({presented}).",
   "errors.validation.finance.budget_over_ceiling":
     "Il budget ({budget}) supera quello dell'anno, {ceiling}: già approvati {approved}, disponibili {available}.",
+  "errors.validation.finance.cost_delete_period_closed":
+    "La voce cade nel periodo {period}, già chiuso: riapri il periodo prima di eliminarla.",
   "errors.validation.finance.cost_period_closed":
     "La data cade nel periodo {period}, già chiuso: riapri il periodo o usa una data successiva.",
 
