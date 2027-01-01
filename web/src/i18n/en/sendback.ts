@@ -61,7 +61,8 @@ export default {
   "sendback.close.col.allocated": "Budget",
   "sendback.close.col.used": "Already ordered or spent",
   "sendback.close.col.returns": "Goes back",
-  "sendback.close.nothing": "No area gets money back: the budget does not come from an area, or it is all ordered or spent already.",
+  "sendback.close.nothing":
+    "No area gets money back: the budget does not come from an area, or it is all ordered or spent already.",
   "sendback.close.skipped.closing": "The period {period} is closing: nothing goes back there.",
   "sendback.close.skipped.closed": "The period {period} is closed: nothing goes back there.",
   "sendback.close.requests": "The request is closed too: {keys}.",

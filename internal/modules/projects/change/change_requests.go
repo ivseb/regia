@@ -431,6 +431,20 @@ func (s *Service) ChangeRequestClosed(ctx context.Context, tx pgx.Tx, actor engi
 	return s.closeChange(ctx, tx, actor, crID, outcome, comment)
 }
 
+// closedAs traduce l'esito di una firma nello stato della change request e nella sua fase.
+func closedAs(outcome string) (status, state string) {
+	switch outcome {
+	case "approved", "approved_with_conditions":
+		return "approved", "Approvata"
+	case "rejected":
+		return "rejected", "Respinta"
+	case "withdrawn":
+		return "withdrawn", "Ritirata"
+	default:
+		return "draft", "Da inviare"
+	}
+}
+
 // closeChange applica l'esito a una change request aperta, chiunque l'abbia deciso: chi firma le variazioni o chi ha firmato i
 // soldi che chiedeva.
 func (s *Service) closeChange(ctx context.Context, tx pgx.Tx, actor engine.Actor, crID, outcome, comment string) error {
@@ -443,17 +457,7 @@ func (s *Service) closeChange(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return err
 	}
 	projectID := row.ProjectID
-	var status, state string
-	switch outcome {
-	case "approved", "approved_with_conditions":
-		status, state = "approved", "Approvata"
-	case "rejected":
-		status, state = "rejected", "Respinta"
-	case "withdrawn":
-		status, state = "withdrawn", "Ritirata"
-	default:
-		status, state = "draft", "Da inviare"
-	}
+	status, state := closedAs(outcome)
 	var newID *string
 	if status == "approved" {
 		var sn plan.Snapshot

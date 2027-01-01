@@ -129,6 +129,14 @@ test("richiesta approvata: il progetto, la Panoramica e i work package agili", a
   await page.screenshot({ path: "test-results/chiusura-progetto-aggiuntivo.png" });
   await close.getByTestId("restituzione-conferma").click();
   await expect(close).toBeHidden();
+  // Chi guida il progetto propone: si chiude quando il business dice di sì.
+  await expect(page.getByTestId("ritorno-attesa")).toContainText("Il business deve dire se chiudere il progetto");
+  const business = await apiAs(playwright, baseURL!, "richiedente");
+  await call(business.req, "POST", `/api/v1/portal/requests/${key}/return/decide`, {
+    decision: "close",
+    note: "Va bene così",
+  });
+  await business.req.dispose();
   await page.goto(`/e/${key}?tab=summary`);
   await expect(nato).toHaveCount(1);
   await expect(page.getByTestId("progetto-annullato")).toBeVisible();
