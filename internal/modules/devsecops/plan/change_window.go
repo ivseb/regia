@@ -248,14 +248,15 @@ func DeleteBlackout(ctx context.Context, tx pgx.Tx, actor engine.Actor, id strin
 	if !core.CanConfigure(actor) {
 		return engine.ErrForbidden
 	}
-	label, err := plansql.New(tx).DeleteBlackout(ctx, id)
+	gone, err := plansql.New(tx).DeleteBlackout(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return engine.ErrNotFound
 	}
 	if err != nil {
 		return err
 	}
-	return PlanOpsAudit(ctx, tx, actor, "devsecops.blackout.deleted", "change_blackout", id, blackoutDeletedPayload{Label: label})
+	return PlanOpsAudit(ctx, tx, actor, "devsecops.blackout.deleted", "change_blackout", id,
+		BlackoutPayload{From: gone.DateFrom, To: gone.DateTo, Label: gone.Label, Environments: gone.Environments})
 }
 
 // SharedBlackouts sono i blocchi condivisi che coprono il giorno (AAAA-MM-GG) per l'ambiente, come blocchi della regola.

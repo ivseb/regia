@@ -356,14 +356,14 @@ func (s *Service) Delete(ctx context.Context, a Actor, id string) error {
 		return ErrNotFound
 	}
 	return s.o.DB.InTenant(ctx, a.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		n, err := sonarsql.New(tx).DeleteIntegration(ctx, id)
+		name, err := sonarsql.New(tx).DeleteIntegration(ctx, id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
 		if err != nil {
 			return err
 		}
-		if n == 0 {
-			return ErrNotFound
-		}
-		return audited(ctx, tx, a, "devsecops.sonar.delete", "integration", id, nil)
+		return audited(ctx, tx, a, "devsecops.sonar.delete", "integration", id, ghconn.DeletedAudit{Name: name})
 	})
 }
 

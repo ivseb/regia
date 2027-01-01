@@ -24,17 +24,13 @@ type changeRevokedPayload struct {
 	Reason string `json:"reason"`
 }
 
-// BlackoutPayload è il dato scritto nel registro quando si crea o si modifica un blocco dei
-// rilasci: periodo (AAAA-MM-GG), etichetta e ambienti coperti.
+// BlackoutPayload è il dato scritto nel registro quando si crea, si modifica o si toglie un blocco dei
+// rilasci: periodo (AAAA-MM-GG), etichetta (che può mancare) e ambienti coperti.
 type BlackoutPayload struct {
 	From         string   `json:"from"`
 	To           string   `json:"to"`
 	Label        string   `json:"label"`
 	Environments []string `json:"environments"`
-}
-
-type blackoutDeletedPayload struct {
-	Label string `json:"label"`
 }
 
 type changeLinkPayload struct {

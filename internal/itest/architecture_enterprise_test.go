@@ -153,6 +153,9 @@ func TestEnterpriseArchitecture(t *testing.T) {
 	}
 	tmp := rel("uses_app", "F", "E", nil, http.StatusCreated)
 	arch.do("DELETE", base+"/relations/"+tmp["id"].(string), nil, http.StatusNoContent)
+	if p := audited(t, t.Context(), "relation.delete", tmp["id"].(string)); p["from"] != tmp["source_id"] || p["to"] != tmp["target_id"] {
+		t.Fatalf("il registro non dice che cosa univa la dipendenza tolta: %v", p)
+	}
 	if n := len(eaItems(view.do("GET", base+"/relations?category=dependency", nil, http.StatusOK))); n != 7 {
 		t.Fatalf("dipendenze: %d", n)
 	}
@@ -223,6 +226,9 @@ func TestEnterpriseArchitecture(t *testing.T) {
 	java := arch.do("POST", base+"/technologies", map[string]any{"name": "Java", "version": "8", "vendor": "Oracle", "end_of_support": soon}, http.StatusCreated)
 	pg := arch.do("POST", base+"/technologies", map[string]any{"name": "PostgreSQL", "version": "17", "end_of_support": "2029-11-08"}, http.StatusCreated)
 	arch.do("POST", base+"/technologies", map[string]any{"name": "java", "version": "8"}, http.StatusUnprocessableEntity)
+	old := arch.do("POST", base+"/technologies", map[string]any{"name": "Delphi", "version": "7"}, http.StatusCreated)["id"].(string)
+	arch.do("DELETE", base+"/technologies/"+old, nil, http.StatusNoContent)
+	wantDeletedName(t, "technology.delete", old, "Delphi 7")
 	arch.do("POST", base+"/technologies", map[string]any{"name": "Cobol", "end_of_life": "31-12-2026"}, http.StatusUnprocessableEntity)
 	arch.do("PUT", base+"/applications/A/technologies", map[string]any{"technology_ids": []string{java["id"].(string), pg["id"].(string)}}, http.StatusNoContent)
 	if d := java["days_left"].(float64); d < 29 || d > 31 {

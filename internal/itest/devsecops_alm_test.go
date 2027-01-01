@@ -350,6 +350,7 @@ func TestAlmConnector(t *testing.T) {
 		t.Fatalf("test set visti da un altro tenant: %v", l)
 	}
 	admin.do("DELETE", almAPI+"/integrations/"+id, nil, http.StatusNoContent)
+	wantDeletedName(t, "devsecops.alm.delete", id, "ALM collaudo")
 	if l := list(admin.do("GET", almAPI+"/test-sets", nil, http.StatusOK)["items"]); len(l) != 0 {
 		t.Fatalf("test set dopo la cancellazione: %v", l)
 	}

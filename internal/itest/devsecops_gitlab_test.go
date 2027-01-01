@@ -553,4 +553,7 @@ func TestGitLabConnectorPreview(t *testing.T) {
 	e.admin.do("POST", glAPI+"/integrations/"+id+"/preview", map[string]any{"repository": "esempio/negozio/ordini-api", "definition": map[string]any{"format": "x"}}, http.StatusUnprocessableEntity)
 	// Un progetto non scoperto nemmeno.
 	e.admin.do("POST", glAPI+"/integrations/"+id+"/preview", map[string]any{"repository": "esempio/altro"}, http.StatusUnprocessableEntity)
+	name := e.admin.do("GET", glAPI+"/integrations/"+id, nil, http.StatusOK)["name"].(string)
+	e.admin.do("DELETE", glAPI+"/integrations/"+id, nil, http.StatusNoContent)
+	wantDeletedName(t, "devsecops.gitlab.delete", id, name)
 }

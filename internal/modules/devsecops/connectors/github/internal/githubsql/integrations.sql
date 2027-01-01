@@ -32,8 +32,8 @@ update integrations set name = $2, config = $3, secret_enc = $4, active = $5, up
 update connector_sync_state set next_run_at = least(next_run_at, now() + make_interval(mins => sqlc.arg(minutes)::int))
 where integration_id = $1;
 
--- name: DeleteIntegration :execrows
-delete from integrations where id = $1 and kind = 'github';
+-- name: DeleteIntegration :one
+delete from integrations where id = $1 and kind = 'github' returning name;
 
 -- name: UpdateIntegrationSecret :exec
 update integrations set secret_enc = $2, updated_at = now() where id = $1;

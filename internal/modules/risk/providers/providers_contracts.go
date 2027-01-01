@@ -446,7 +446,7 @@ func (s *Service) DeleteContract(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err := engine.AddActivity(ctx, tx, gone.ProviderID, actor.MemberID, "contract", "deleted", nil, contractRef{Reference: gone.Reference}); err != nil {
 		return err
 	}
-	return core.AuditedValue(ctx, tx, actor, "ict_contract.delete", "ict_contract", id, contractProvider{Provider: gone.ProviderID})
+	return core.AuditedValue(ctx, tx, actor, "ict_contract.delete", "ict_contract", id, contractDeleted{contractProvider{Provider: gone.ProviderID}, contractRef{Reference: gone.Reference}})
 }
 
 // Contracts elenca i contratti (provider.read); expiring = solo quelli in scadenza o scaduti. Chi non legge i

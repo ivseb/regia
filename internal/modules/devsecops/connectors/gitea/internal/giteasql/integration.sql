@@ -33,8 +33,8 @@ where id = sqlc.arg(id);
 update connector_sync_state set next_run_at = least(next_run_at, now() + make_interval(mins => sqlc.arg(interval_minutes)))
 where integration_id = sqlc.arg(integration_id);
 
--- name: DeleteIntegration :execrows
-delete from integrations where id = $1 and kind = 'gitea';
+-- name: DeleteIntegration :one
+delete from integrations where id = $1 and kind = 'gitea' returning name;
 
 -- name: SetIntegrationSecrets :exec
 update integrations set secret_enc = sqlc.arg(secret_enc), updated_at = now() where id = sqlc.arg(id);

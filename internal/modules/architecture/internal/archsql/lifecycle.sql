@@ -22,8 +22,8 @@ update technologies set name = coalesce(sqlc.narg(name)::text, name), version = 
 	end_of_life = case when sqlc.arg(set_end_of_life)::boolean then sqlc.narg(end_of_life)::date else end_of_life end, notes = coalesce(sqlc.narg(notes)::text, notes), updated_at = now()
 where id = sqlc.arg(id);
 
--- name: DeleteTechnology :execrows
-delete from technologies where id = $1;
+-- name: DeleteTechnology :one
+delete from technologies where id = $1 returning trim(name || ' ' || version)::text as name;
 
 -- name: ReleaseApplicationTechnologies :exec
 delete from application_technologies where application_id = sqlc.arg(application_id) and not technology_id = any(sqlc.arg(ids)::uuid[]);

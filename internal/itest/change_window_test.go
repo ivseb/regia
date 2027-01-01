@@ -123,6 +123,9 @@ func TestChangeWindowAndGate(t *testing.T) {
 	rule(map[string]any{"emergency_ignores_window": true, "emergency_ignores_blackout": true})
 	want("emergenza nel blocco condiviso", "CHG-W-2", "pass", "non vale per l'emergenza")
 	admin.do("DELETE", "/api/v1/change-blackouts/"+bo["id"].(string), nil, http.StatusNoContent)
+	if p := audited(t, t.Context(), "devsecops.blackout.deleted", bo["id"].(string)); p["label"] != "Chiusura contabile" || p["from"] != "2026-12-01" || p["to"] != "2026-12-02" {
+		t.Fatalf("il registro non dice quale blocco è stato tolto: %v", p)
+	}
 	admin.do("DELETE", "/api/v1/change-blackouts/"+other["id"].(string), nil, http.StatusNoContent)
 	admin.do("DELETE", "/api/v1/change-blackouts/"+other["id"].(string), nil, http.StatusNotFound)
 	rule(nil)

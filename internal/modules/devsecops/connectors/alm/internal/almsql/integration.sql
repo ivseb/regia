@@ -39,5 +39,5 @@ where integration_id = sqlc.arg(integration_id)::uuid;
 -- name: ClearTesters :exec
 update test_runs set tester = null where integration_id = sqlc.arg(integration_id)::uuid and tester is not null;
 
--- name: DeleteIntegration :execrows
-delete from integrations where id = $1 and kind = 'alm';
+-- name: DeleteIntegration :one
+delete from integrations where id = $1 and kind = 'alm' returning name;

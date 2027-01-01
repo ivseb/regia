@@ -52,14 +52,27 @@ func (q *Queries) ChangeScheduleFields(ctx context.Context, arg ChangeScheduleFi
 }
 
 const deleteBlackout = `-- name: DeleteBlackout :one
-delete from change_blackouts where id = $1 returning label
+delete from change_blackouts where id = $1
+returning to_char(date_from, 'YYYY-MM-DD') as date_from, to_char(date_to, 'YYYY-MM-DD') as date_to, label, environments
 `
 
-func (q *Queries) DeleteBlackout(ctx context.Context, id string) (string, error) {
+type DeleteBlackoutRow struct {
+	DateFrom     string
+	DateTo       string
+	Label        string
+	Environments []string
+}
+
+func (q *Queries) DeleteBlackout(ctx context.Context, id string) (DeleteBlackoutRow, error) {
 	row := q.db.QueryRow(ctx, deleteBlackout, id)
-	var label string
-	err := row.Scan(&label)
-	return label, err
+	var i DeleteBlackoutRow
+	err := row.Scan(
+		&i.DateFrom,
+		&i.DateTo,
+		&i.Label,
+		&i.Environments,
+	)
+	return i, err
 }
 
 const insertBlackout = `-- name: InsertBlackout :one

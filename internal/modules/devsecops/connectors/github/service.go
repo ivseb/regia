@@ -19,6 +19,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -184,6 +185,11 @@ type RepoCounts struct {
 	Confirmed int `json:"confirmed"`
 	Suggested int `json:"suggested"`
 	Ignored   int `json:"ignored"`
+}
+
+// DeletedAudit è il nome dell'integrazione tolta: dopo la cancellazione il registro non può più risalirci dall'identificativo.
+type DeletedAudit struct {
+	Name string `json:"name"`
 }
 
 // SyncState è lo stato della sincronizzazione di un'integrazione.
@@ -414,14 +420,14 @@ func (s *Service) Delete(ctx context.Context, a Actor, id string) error {
 		return ErrNotFound
 	}
 	err := s.o.DB.InTenant(ctx, a.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		n, err := githubsql.New(tx).DeleteIntegration(ctx, id)
+		name, err := githubsql.New(tx).DeleteIntegration(ctx, id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
 		if err != nil {
 			return err
 		}
-		if n == 0 {
-			return ErrNotFound
-		}
-		return audited(ctx, tx, a, "devsecops.github.delete", "integration", id, nil)
+		return audited(ctx, tx, a, "devsecops.github.delete", "integration", id, DeletedAudit{Name: name})
 	})
 	if err == nil {
 		s.tokens.Forget(id)

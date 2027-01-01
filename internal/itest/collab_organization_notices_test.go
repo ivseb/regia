@@ -279,6 +279,14 @@ func repeat(s string, n int) string {
 	return string(out)
 }
 
+// wantDeletedName: dopo un'eliminazione il registro dice ancora il nome di ciò che è stato tolto.
+func wantDeletedName(t *testing.T, action, id, name string) {
+	t.Helper()
+	if p := audited(t, context.Background(), action, id); p["name"] != name {
+		t.Fatalf("%s: nel registro manca il nome %q: %v", action, name, p)
+	}
+}
+
 // audited: il payload dell'ultimo evento di audit con quell'azione per la regola.
 func audited(t *testing.T, ctx context.Context, action, id string) map[string]any {
 	t.Helper()

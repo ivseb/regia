@@ -250,4 +250,9 @@ func TestGRCEntitiesAndNotifications(t *testing.T) {
 	if c := list(rm.do("GET", "/api/v1/ict/contracts", nil, http.StatusOK)["items"]); len(c) != 2 || len(list(obj(c[0])["entities"])) != 1 {
 		t.Fatalf("contratti dopo la cancellazione dell'entità: %s", jsonString(c))
 	}
+	// Il registro conserva il riferimento del contratto cancellato.
+	rm.do("DELETE", "/api/v1/ict/contracts/"+c1["id"].(string), nil, http.StatusNoContent)
+	if p := audited(t, t.Context(), "ict_contract.delete", c1["id"].(string)); p["reference"] != "C-1" {
+		t.Fatalf("contratto cancellato nel registro: %v", p)
+	}
 }

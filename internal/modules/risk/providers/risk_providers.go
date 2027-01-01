@@ -56,6 +56,12 @@ type contractProvider struct {
 	Provider string `json:"provider"`
 }
 
+// contractDeleted è il payload del registro quando si cancella un contratto: il riferimento resta leggibile anche dopo.
+type contractDeleted struct {
+	contractProvider
+	contractRef
+}
+
 // registerExported è il payload del registro all'esportazione del registro delle informazioni.
 type registerExported struct {
 	Columns   int    `json:"columns"`

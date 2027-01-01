@@ -97,16 +97,15 @@ func (q *Queries) CountTechnologies(ctx context.Context, ids []string) (int64, e
 	return count, err
 }
 
-const deleteTechnology = `-- name: DeleteTechnology :execrows
-delete from technologies where id = $1
+const deleteTechnology = `-- name: DeleteTechnology :one
+delete from technologies where id = $1 returning trim(name || ' ' || version)::text as name
 `
 
-func (q *Queries) DeleteTechnology(ctx context.Context, id string) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteTechnology, id)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+func (q *Queries) DeleteTechnology(ctx context.Context, id string) (string, error) {
+	row := q.db.QueryRow(ctx, deleteTechnology, id)
+	var name string
+	err := row.Scan(&name)
+	return name, err
 }
 
 const insertTechnology = `-- name: InsertTechnology :exec

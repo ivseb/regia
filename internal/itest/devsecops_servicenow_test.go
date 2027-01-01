@@ -173,6 +173,7 @@ func TestServiceNowConnector(t *testing.T) {
 		t.Fatalf("prova OAuth con segreto errato: %v", tr)
 	}
 	admin.do("DELETE", snAPI+"/integrations/"+oauth, nil, http.StatusNoContent)
+	wantDeletedName(t, "devsecops.servicenow.delete", oauth, "OAuth")
 	admin.do("DELETE", snAPI+"/integrations/"+wrong, nil, http.StatusNoContent)
 
 	// --- Scoperta: tre servizi; «Ordini online» proposto per codice, «Pagamenti» per nome.

@@ -138,6 +138,14 @@ type relationAudit struct {
 	Type string `json:"type"`
 }
 
+// relationDeletedAudit dice anche che cosa univa la relazione tolta: due identificativi, che il registro mostra con il
+// nome solo a chi può vedere gli elementi.
+type relationDeletedAudit struct {
+	relationAudit
+	From string `json:"from"`
+	To   string `json:"to"`
+}
+
 // UpdateRelation sostituisce gli attributi di una relazione dopo averli ripuliti con lo schema del suo tipo; serve PermWrite.
 func (s *Service) UpdateRelation(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, attrs map[string]any) (*Relation, error) {
 	if !actor.Has(PermWrite) {
@@ -191,5 +199,5 @@ func (s *Service) DeleteRelation(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}{rel.TargetID}); err != nil {
 		return err
 	}
-	return s.auditEA(ctx, tx, actor, "relation.delete", "relation", id, relationAudit{rel.Type})
+	return s.auditEA(ctx, tx, actor, "relation.delete", "relation", id, relationDeletedAudit{relationAudit{rel.Type}, rel.SourceID, rel.TargetID})
 }

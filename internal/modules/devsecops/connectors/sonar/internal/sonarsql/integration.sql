@@ -34,5 +34,5 @@ where integration_id = sqlc.arg(integration_id);
 -- name: DeleteQualities :exec
 delete from code_quality where integration_id = $1;
 
--- name: DeleteIntegration :execrows
-delete from integrations where id = $1 and kind = 'sonar';
+-- name: DeleteIntegration :one
+delete from integrations where id = $1 and kind = 'sonar' returning name;

@@ -252,7 +252,9 @@ func TestSonarConnector(t *testing.T) {
 
 	// --- Isolamento tra tenant e cancellazione.
 	adminB.do("GET", sonarAPI+"/integrations/"+id, nil, http.StatusNotFound)
+	name := admin.do("GET", sonarAPI+"/integrations/"+id, nil, http.StatusOK)["name"].(string)
 	admin.do("DELETE", sonarAPI+"/integrations/"+id, nil, http.StatusNoContent)
+	wantDeletedName(t, "devsecops.sonar.delete", id, name)
 	if l := list(admin.do("GET", sonarAPI+"/quality", nil, http.StatusOK)["items"]); len(l) != 0 {
 		t.Fatalf("qualità dopo la cancellazione: %v", l)
 	}

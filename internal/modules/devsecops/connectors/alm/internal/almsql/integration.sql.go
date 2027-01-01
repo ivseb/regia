@@ -30,16 +30,15 @@ func (q *Queries) CountIntegrations(ctx context.Context) (int64, error) {
 	return count, err
 }
 
-const deleteIntegration = `-- name: DeleteIntegration :execrows
-delete from integrations where id = $1 and kind = 'alm'
+const deleteIntegration = `-- name: DeleteIntegration :one
+delete from integrations where id = $1 and kind = 'alm' returning name
 `
 
-func (q *Queries) DeleteIntegration(ctx context.Context, id string) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteIntegration, id)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+func (q *Queries) DeleteIntegration(ctx context.Context, id string) (string, error) {
+	row := q.db.QueryRow(ctx, deleteIntegration, id)
+	var name string
+	err := row.Scan(&name)
+	return name, err
 }
 
 const insertIntegration = `-- name: InsertIntegration :exec

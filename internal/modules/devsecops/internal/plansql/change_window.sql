@@ -22,7 +22,8 @@ where id = sqlc.arg(id)
 returning id, to_char(date_from, 'YYYY-MM-DD') as date_from, to_char(date_to, 'YYYY-MM-DD') as date_to, label, environments, created_at;
 
 -- name: DeleteBlackout :one
-delete from change_blackouts where id = $1 returning label;
+delete from change_blackouts where id = $1
+returning to_char(date_from, 'YYYY-MM-DD') as date_from, to_char(date_to, 'YYYY-MM-DD') as date_to, label, environments;
 
 -- name: SharedBlackouts :many
 select to_char(date_from, 'YYYY-MM-DD') as date_from, to_char(date_to, 'YYYY-MM-DD') as date_to, label from change_blackouts

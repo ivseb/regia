@@ -6,6 +6,7 @@ package architecture
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -244,6 +245,11 @@ func (s *Service) SaveTechnology(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	return nil, engine.ErrNotFound
 }
 
+// technologyDeletedAudit è il nome, con la versione, della tecnologia tolta.
+type technologyDeletedAudit struct {
+	Name string `json:"name"`
+}
+
 // DeleteTechnology elimina una tecnologia; serve PermWrite, ErrNotFound se non esiste.
 func (s *Service) DeleteTechnology(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) error {
 	if !actor.Has(PermWrite) {
@@ -252,14 +258,14 @@ func (s *Service) DeleteTechnology(ctx context.Context, tx pgx.Tx, actor engine.
 	if !uuidRe.MatchString(id) {
 		return engine.ErrNotFound
 	}
-	deleted, err := archsql.New(tx).DeleteTechnology(ctx, id)
+	name, err := archsql.New(tx).DeleteTechnology(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return engine.ErrNotFound
+	}
 	if err != nil {
 		return err
 	}
-	if deleted == 0 {
-		return engine.ErrNotFound
-	}
-	return s.auditEA(ctx, tx, actor, "technology.delete", "technology", id, nil)
+	return s.auditEA(ctx, tx, actor, "technology.delete", "technology", id, technologyDeletedAudit{Name: name})
 }
 
 // SetTechnologies sostituisce le tecnologie usate da un'applicazione.
