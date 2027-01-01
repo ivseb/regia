@@ -99,7 +99,9 @@ export default {
   "settings.audit.action.plan.epic.link": "Epic linked to a work package",
   "settings.audit.action.plan.epic.unlink": "Epic detached from a work package",
   "settings.audit.action.plan.deliverable.update": "Supplier deliverable edited",
+  "settings.audit.action.plan.baseline.budget": "Approved budget in the baseline",
   "settings.audit.action.project.request_remove": "Request removed from a project",
+  "settings.audit.action.project.days_planned": "Extra days added to the plan",
   "settings.audit.action.docplan.author": "Document plan author changed",
 
   "settings.audit.action.element.stakeholder.set": "Role assigned on an element",

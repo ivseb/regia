@@ -103,7 +103,9 @@ export default {
   "settings.audit.action.plan.epic.link": "Epic collegata a un work package",
   "settings.audit.action.plan.epic.unlink": "Epic staccata da un work package",
   "settings.audit.action.plan.deliverable.update": "Deliverable del fornitore modificato",
+  "settings.audit.action.plan.baseline.budget": "Budget approvato nella baseline",
   "settings.audit.action.project.request_remove": "Richiesta tolta da un progetto",
+  "settings.audit.action.project.days_planned": "Giorni in più messi nel piano",
   "settings.audit.action.docplan.author": "Autore di un documento del piano cambiato",
 
   // Registro di audit: etichette delle azioni dell'editor dei ruoli nella scheda (internal/api/stakeholders.go).

@@ -231,6 +231,8 @@ export default {
   "settings.audit.action.approval.remind": "Decisione sollecitata",
   "settings.audit.action.budget.withdrawn": "Budget ritirato dall'approvazione",
   "settings.audit.action.budget.transfer.cancelled": "Trasferimento di budget ritirato",
+  "settings.audit.action.budget.ask": "Soldi in più chiesti",
+  "settings.audit.action.budget.ask.closed": "Domanda di soldi chiusa",
   "settings.audit.action.process.budget_check": "Controllo del budget cambiato nel processo",
   "settings.audit.action.demand.estimate_over_approved": "Stima oltre l'importo approvato",
 

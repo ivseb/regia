@@ -223,6 +223,8 @@ export default {
   "settings.audit.action.approval.remind": "Decision reminder sent",
   "settings.audit.action.budget.withdrawn": "Budget withdrawn from approval",
   "settings.audit.action.budget.transfer.cancelled": "Budget transfer withdrawn",
+  "settings.audit.action.budget.ask": "Extra money requested",
+  "settings.audit.action.budget.ask.closed": "Money request closed",
   "settings.audit.action.process.budget_check": "Budget check changed in the process",
   "settings.audit.action.demand.estimate_over_approved": "Estimate above the approved amount",
 
