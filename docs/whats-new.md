@@ -2,6 +2,16 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 1 gennaio 2027 · Chi decide sa che cosa decide
+
+**Togliere una parte si chiede.** Se un progetto ha un piano approvato e chi lo guida ne toglie una parte, quella resta nel piano finché chi firma le modifiche non dice sì. Chi firma legge per nome che cosa esce e che cosa entra; chi ha aperto la richiesta riceve un avviso quando si chiede e quando si decide. Se la risposta è no, tutto resta com'era. Se la tua organizzazione non ha previsto chi firma le modifiche, la parte esce subito.
+
+**Meno soldi, con un perché.** Chi approva un budget per un importo più basso di quello chiesto scrive il motivo, che si legge nel budget e nell'avviso a chi lo aveva chiesto.
+
+**Gli avvisi sulla spesa arrivano.** Alle percentuali scelte in **Finanza → Impostazioni**, chi segue il progetto riceve un avviso quando tra speso e ordinato si raggiunge quella soglia.
+
+**Il business dà il via dove lavora.** Un progetto fermo in attesa del business compare in **Da fare** e nel portale di chi deve dare il via, con il pulsante per farlo. Ci compaiono anche le decisioni che un progetto ha riportato a chi ha chiesto il lavoro.
+
 ## 1 gennaio 2027 · Chiudere una campagna senza sorprese
 
 Prima di chiudere una campagna, Regia elenca con i nomi che cosa è rimasto a metà: chi ha ottenuto i soldi ma non ha un budget scritto, chi prende meno senza un perché, chi resta fuori solo perché i soldi finiscono. Puoi chiudere lo stesso.

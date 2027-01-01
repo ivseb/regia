@@ -31,7 +31,7 @@ export default {
   "projects.manageables.remove.supplier":
     "If progress claims or deliverables were already delivered it cannot be deleted: cancel it from the header.",
   "projects.manageables.remove.baseline":
-    "It is part of the approved plan: it stays until whoever signs the changes says yes.",
+    "It is part of the approved plan: if changes need a signature, it stays until the yes arrives.",
   "projects.manageables.remove.final": "This cannot be undone from here.",
   "projects.manageables.remove.yes": "Yes, delete",
   "projects.manageables.request.detach": "Remove from the project",

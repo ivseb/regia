@@ -65,6 +65,15 @@ func TestRemovingApprovedPartWaitsForTheSignature(t *testing.T) {
 		t.Fatalf("chi ha chiesto il lavoro lo viene a sapere: %s", s)
 	}
 
+	// Chi firma la legge per intero anche se del progetto vede soltanto il portale; gli altri no.
+	if _, err := e.d.Owner.Exec(context.Background(), `update role_assignments set role_id = (select id from roles where tenant_id = $1 and key = 'requester') where tenant_id = $1 and member_id = $2 and element_id is null`, e.tenantID, e.area.member); err != nil {
+		t.Fatal(err)
+	}
+	seen := e.area.do("GET", "/api/v1/projects/"+pk+"/change-requests", nil, http.StatusOK)["items"].([]any)
+	if len(seen) != 1 || seen[0].(map[string]any)["deviations"].([]any)[0].(map[string]any)["title"] == "" {
+		t.Fatalf("chi firma non legge che cosa firma: %v", seen)
+	}
+
 	// Respinta: resta tutto com'era.
 	e.decideInbox(e.area, "Change request: "+change()["key"].(string), "rejected")
 	if got := items(); len(got) != 3 || got["Sportello"] != nil || got["Foto"] != nil {

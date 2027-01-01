@@ -263,10 +263,12 @@ function CRInDecisione({ projectKey, stage }: { projectKey: string; stage: strin
       )}
       <ChangeScope cr={cr} />
       <CRProposal cr={cr} />
-      <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-[13px] text-muted">
-        <li>{t("portal.decisioni.cr.ifApprove")}</li>
-        <li>{t("portal.decisioni.cr.ifReject")}</li>
-      </ul>
+      {(!!cr.proposed_end || cr.proposed_budget_cents != null) && (
+        <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-[13px] text-muted">
+          <li>{t("portal.decisioni.cr.ifApprove")}</li>
+          <li>{t("portal.decisioni.cr.ifReject")}</li>
+        </ul>
+      )}
     </div>
   );
 }

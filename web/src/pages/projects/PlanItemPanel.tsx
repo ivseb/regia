@@ -133,6 +133,7 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
           </span>
         </p>
       )}
+      <RemovalAsked changeKey={item.removal_asked} long />
       {wp && view === "parte" && <PartHeadline item={item} milestones={milestones} />}
       {wp && view === "piano" && <PartTimeline item={item} activities={activities} milestones={milestones} />}
       {wp && view === "piano" && (canDates || item.start || item.end) && (
@@ -481,7 +482,6 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
         />
       )}
 
-      <RemovalAsked changeKey={item.removal_asked} long />
       {canEdit && !item.removal_asked && on("dati") && (
         <section
           className="flex max-w-3xl flex-col gap-2 border-t border-hair pt-4"

@@ -31,7 +31,7 @@ export default {
   "projects.manageables.remove.supplier":
     "Se ci sono già SAL o deliverable consegnati non si elimina: si annulla dalla testata.",
   "projects.manageables.remove.baseline":
-    "Fa parte del piano approvato: resta finché chi firma le modifiche non dice sì.",
+    "Fa parte del piano approvato: se per le modifiche serve una firma, resta finché non arriva il sì.",
   "projects.manageables.remove.final": "Da qui non si annulla.",
   "projects.manageables.remove.yes": "Sì, elimina",
   "projects.manageables.request.detach": "Togli dal progetto",
