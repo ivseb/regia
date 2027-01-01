@@ -48,7 +48,7 @@ export default {
   "settings.processEditor.noDifferenceFromVersion": "Nessuna differenza dalla versione corrente.",
   "settings.common.publication": "Pubblicazione",
   "settings.processEditor.publishingTheDraftBecomes":
-    "Pubblicando, la bozza diventa la versione corrente: le nuove richieste la usano da subito. Quelle già avviate restano sulla loro versione finché non le sposti (più sotto, «Sposta le richieste alla versione nuova»).",
+    "Pubblicando, la bozza diventa la versione corrente: vale da subito per chi nasce da ora in poi. Chi è già avviato resta sulla sua versione finché non lo sposti (più sotto, «Sposta chi è già avviato alla versione nuova»).",
   "settings.common.versionNotes": "Note della versione",
   "settings.common.whatChangesAndWhy": "Cosa cambia e perché",
   "settings.processEditor.unpublishedChanges": "Le modifiche non pubblicate si perdono.",
@@ -67,7 +67,7 @@ export default {
   "settings.common.nessuno": "nessuno",
   "settings.processEditor.whatHappensInThis": "Cosa succede in questa fase",
   "settings.processEditor.positionInPath": "Posizione nel percorso",
-  "settings.processEditor.initialStageRequests": "Fase iniziale (le richieste nuove partono da qui)",
+  "settings.processEditor.initialStageRequests": "Fase iniziale (gli elementi nuovi partono da qui)",
   "settings.processEditor.outsideMainPath": "Fuori dal percorso principale (sospensioni, esiti negativi)",
   "settings.processEditor.prima": "← Prima",
   "settings.processEditor.dopo": "Dopo →",
@@ -322,7 +322,7 @@ export default {
     "Le azioni automatiche. Esempio: quando una richiesta normativa entra in Valutazione, il ruolo Compliance va al gruppo Compliance.",
   "settings.processes.howProcessesWork": "Come funzionano i processi",
   "settings.processes.aProcessDescribesHow":
-    "Un processo descrive come un tipo di elemento avanza dalla nascita alla chiusura. Si modifica una bozza con l'editor visuale e la si pubblica: le richieste nuove usano subito la nuova versione, quelle già avviate restano sulla loro finché non le sposti alla versione nuova.",
+    "Un processo descrive come un tipo di elemento avanza dalla nascita alla chiusura. Si modifica una bozza con l'editor visuale e la si pubblica: gli elementi nuovi usano subito la nuova versione, quelli già avviati restano sulla loro finché non li sposti alla versione nuova.",
   "settings.processes.ifMultipleProcessesApply":
     "Se più processi valgono per lo stesso tipo, vince il primo per priorità (numero più basso) la cui condizione è vera.",
   "settings.processes.startsFrom": "Si parte",
@@ -354,7 +354,7 @@ export default {
   "settings.common.modifica": "Modifica",
   "settings.processes.sponsorRolePresent": "role.sponsor: presente",
   "settings.processes.processDefinitionIn": "Definizione del processo in JSON",
-  "settings.processes.requestsMigrationIn": "Sposta le richieste alla versione nuova",
+  "settings.processes.requestsMigrationIn": "Sposta chi è già avviato alla versione nuova",
   "settings.processes.chooseAStage": "scegli una fase…",
   "settings.processes.testACondition": "Prova una condizione",
   "settings.common.condizione": "Condizione",
@@ -1260,7 +1260,17 @@ export default {
   "settings.processEditor.draftVersion": "bozza v{version}",
   "settings.processEditor.sameAsVersion": "uguale alla v{version}",
   "settings.processEditor.viewingCurrent":
-    "Stai guardando la versione corrente v{current}. Alla prima modifica nasce la bozza v{next}: le richieste continuano a usare la v{current} finché non pubblichi.",
+    "Stai guardando la versione corrente v{current}. Alla prima modifica nasce la bozza v{next}: gli elementi continuano a usare la v{current} finché non pubblichi.",
+  "settings.processEditor.draftNotice.label": "Modifiche in bozza",
+  "settings.processEditor.draftNotice.title": {
+    one: "{count} modifica in bozza (v{version}), non ancora in vigore",
+    other: "{count} modifiche in bozza (v{version}), non ancora in vigore",
+  },
+  "settings.processEditor.draftNotice.current": "Oggi vale la v{version}.",
+  "settings.processEditor.draftNotice.open": "Pubblica o scarta",
+  "settings.processEditor.draftNotice.more": { one: "e un'altra", other: "e altre {count}" },
+  "settings.processes.identityClean": "Nessuna modifica a nome, descrizione e condizione.",
+  "settings.processes.identitySave": "Salva nome e condizione",
   "settings.processEditor.scalePercent": "scala {percent} %",
   "settings.processEditor.comparedWith": "rispetto alla v{version}",
   "settings.processEditor.publishVersion": "Pubblica v{version}",
@@ -1268,7 +1278,7 @@ export default {
     one: "La pubblicazione ha trovato {count} problema: è elencato sopra.",
     other: "La pubblicazione ha trovato {count} problemi: sono elencati sopra.",
   },
-  "settings.processEditor.published": "Pubblicata la v{version}: le nuove richieste la usano da adesso.",
+  "settings.processEditor.published": "Pubblicata la v{version}: vale per chi nasce da adesso.",
   "settings.processEditor.whereStage": "fase «{name}»",
   "settings.processEditor.whereTransition": "passaggio «{label}» verso {to}",
   "settings.processEditor.whereTransitionOnly": "passaggio",
@@ -1401,7 +1411,7 @@ export default {
     other: "{count} richieste sono ancora su {versions}",
   },
   "settings.processes.currentParen": "(corrente v{version})",
-  "settings.processes.migrate": "Sposta le richieste alla versione nuova",
+  "settings.processes.migrate": "Sposta chi è già avviato alla versione nuova",
   "settings.processes.introStages":
     "Le tappe, in ordine. Per una richiesta: {flow}. Le fasi fuori percorso, come {onHold} o {rejected}, sono pause ed esiti.",
   "settings.processes.introTransitions":

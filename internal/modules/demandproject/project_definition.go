@@ -11,6 +11,9 @@ import (
 	"regia/internal/modules/reviews"
 )
 
+// ReviewRef è un tipo di valutazione con il nome che l'organizzazione gli dà.
+type ReviewRef struct{ Key, Name string }
+
 // Condizioni con cui si aprono le valutazioni dei work package, per tipo (fatti del work package); le altre sempre.
 var wpReviewWhen = map[string]string{
 	"security_review_wp": "criticality: high, critical",
@@ -152,7 +155,7 @@ func refreshProjectDefinition(w *engine.Workflow, planning, running string) bool
 
 // addProjectDesign aggiunge al processo del progetto la fase «Disegno», i cancelli del coordinatore e del costo nel
 // budget, i passaggi relativi e le regole che aprono le valutazioni dei work package.
-func addProjectDesign(w *engine.Workflow, planning, running string, wpReviews []string) {
+func addProjectDesign(w *engine.Workflow, planning, running string, wpReviews []ReviewRef) {
 	w.Phases = append([]engine.Phase{{Name: phaseDesign, Category: "todo", Color: "#6B7280",
 		Description: "Il progetto prende forma: si nomina chi lo coordina, si completa il documento dei requisiti di business e si imposta il disegno.",
 		Labels:      map[string]string{"en": "Design"}}}, w.Phases...)
@@ -180,9 +183,9 @@ func addProjectDesign(w *engine.Workflow, planning, running string, wpReviews []
 	businessStep(w, planning, running)
 	// Le valutazioni stanno sul progetto e sui suoi work package, non sulla richiesta: entrando in pianificazione
 	// (i work package nati dagli impatti ci sono già) si aprono quelle previste per i work package.
-	for _, k := range wpReviews {
-		w.Rules = withRule(w.Rules, engine.Rule{Key: "dp_valuta_" + k, Name: "Entrando in pianificazione si apre la valutazione dei work package: " + k, On: "enter:" + planning,
-			Actions: []engine.Action{{Kind: reviews.ActionOpen, Ref: k, When: wpReviewWhen[k]}}})
+	for _, r := range wpReviews {
+		w.Rules = withRule(w.Rules, engine.Rule{Key: "dp_valuta_" + r.Key, Name: "Entrando in pianificazione si apre «" + r.Name + "» su ogni applicazione toccata", On: "enter:" + planning,
+			Actions: []engine.Action{{Kind: reviews.ActionOpen, Ref: r.Key, When: wpReviewWhen[r.Key]}}})
 	}
 	w.Rules = withRule(w.Rules, engine.Rule{Key: "dp_registra_in_portafoglio", Name: "Il progetto senza richiesta entra nel portafoglio", On: "enter:" + running,
 		Actions: []engine.Action{{Kind: projects.ActionRegisterInPortfolio}}})
@@ -190,7 +193,7 @@ func addProjectDesign(w *engine.Workflow, planning, running string, wpReviews []
 
 // ProjectDefinition porta il processo del progetto a partire da «Disegno»: si nomina chi coordina, poi si
 // pianifica, e l'esecuzione parte solo se il costo pianificato sta nel budget approvato della richiesta.
-func ProjectDefinition(w *engine.Workflow, wpReviews []string) (bool, error) {
+func ProjectDefinition(w *engine.Workflow, wpReviews []ReviewRef) (bool, error) {
 	var planning, running string
 	for _, p := range w.Phases {
 		if p.OffPath {

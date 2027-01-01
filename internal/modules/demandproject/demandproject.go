@@ -181,6 +181,11 @@ func applyRoles(ctx context.Context, tx pgx.Tx, lang string, res *Result) error 
 		if err := q.InsertObjectRole(ctx, demandprojectsql.InsertObjectRoleParams{ID: db.NewID(), Key: roleProjectPMO, Name: pmoName, Capabilities: caps}); err != nil {
 			return err
 		}
+		// Il progetto può partire anche con il solo PMO di progetto: senza un project manager i questionari
+		// sono suoi, non di chi ha messo l'ultima firma. Solo quando il ruolo nasce: poi decide l'organizzazione.
+		if err := q.AddReviewOwner(ctx, demandprojectsql.AddReviewOwnerParams{After: "project_manager", Role: roleProjectPMO}); err != nil {
+			return err
+		}
 	}
 	res.add("setting", roleProjectPMO, pick(lang, "Ruolo: ", "Role: ")+pmoName, !ok)
 	// È tra i ruoli che l'editor propone sul progetto, dopo quelli che ci sono già.
@@ -377,9 +382,13 @@ func applyRequestProcess(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Ac
 }
 
 func applyProjectProcess(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res *Result) error {
-	types, err := demandprojectsql.New(tx).WorkPackageReviewTypes(ctx)
+	rows, err := demandprojectsql.New(tx).WorkPackageReviewTypes(ctx)
 	if err != nil {
 		return err
+	}
+	types := make([]ReviewRef, len(rows))
+	for i, r := range rows {
+		types[i] = ReviewRef{Key: r.Key, Name: r.Name}
 	}
 	return publishNew(ctx, tx, d, actor, res, projectProc, phaseDesign, func(w *engine.Workflow) (bool, error) { return ProjectDefinition(w, types) })
 }

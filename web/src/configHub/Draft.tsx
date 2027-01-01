@@ -93,6 +93,8 @@ type BarProps = {
   blocked?: boolean;
   /** Testo del pulsante; «Pubblica» se manca. */
   publishLabel?: string;
+  /** Che cosa si legge quando non c'è nulla da salvare; serve dove nella stessa pagina c'è un'altra bozza. */
+  cleanLabel?: string;
   /** Subito dopo la pubblicazione: «Pubblicato.» */
   published?: boolean;
   /** Informazioni sulla versione pubblicata («v3, pubblicata da…»). */
@@ -109,6 +111,7 @@ export function DraftBar({
   error,
   blocked,
   publishLabel,
+  cleanLabel,
   published,
   version,
   testId = "bozza",
@@ -123,7 +126,7 @@ export function DraftBar({
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <span className="text-[13px] font-semibold" aria-live="polite">
-          {n > 0 ? t("configHub.bozza.unsaved", { count: n }) : t("configHub.bozza.clean")}
+          {n > 0 ? t("configHub.bozza.unsaved", { count: n }) : (cleanLabel ?? t("configHub.bozza.clean"))}
         </span>
         {version && <span className="text-[12px] text-muted">{version}</span>}
         <span className="ml-auto flex flex-wrap items-center gap-2">

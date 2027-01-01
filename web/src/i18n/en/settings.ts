@@ -48,7 +48,7 @@ export default {
   "settings.processEditor.noDifferenceFromVersion": "No differences from the current version.",
   "settings.common.publication": "Publishing",
   "settings.processEditor.publishingTheDraftBecomes":
-    "When you publish, the draft becomes the current version: new requests use it right away. Requests already started stay on their version until you move them (see “Move requests to the new version” below).",
+    "When you publish, the draft becomes the current version: it applies right away to anything created from now on. What is already under way stays on its version until you move it (see “Move what is under way to the new version” below).",
   "settings.common.versionNotes": "Version notes",
   "settings.common.whatChangesAndWhy": "What changes and why",
   "settings.processEditor.unpublishedChanges": "Unpublished changes are lost.",
@@ -67,7 +67,7 @@ export default {
   "settings.common.nessuno": "none",
   "settings.processEditor.whatHappensInThis": "What happens in this stage",
   "settings.processEditor.positionInPath": "Position in the path",
-  "settings.processEditor.initialStageRequests": "Initial stage (new requests start here)",
+  "settings.processEditor.initialStageRequests": "Initial stage (new items start here)",
   "settings.processEditor.outsideMainPath": "Off the main path (suspensions, negative outcomes)",
   "settings.processEditor.prima": "← Earlier",
   "settings.processEditor.dopo": "Later →",
@@ -322,7 +322,7 @@ export default {
     "Automatic actions. Example: when a regulatory request enters Assessment, the Compliance role goes to the Compliance group.",
   "settings.processes.howProcessesWork": "How processes work",
   "settings.processes.aProcessDescribesHow":
-    "A process describes how a type of item moves from creation to closure. You edit a draft in the visual editor and publish it: new requests use the new version right away, those already started stay on theirs until you move them to the new version.",
+    "A process describes how a type of item moves from creation to closure. You edit a draft in the visual editor and publish it: new items use the new version right away, those already started stay on theirs until you move them to the new version.",
   "settings.processes.ifMultipleProcessesApply":
     "If several processes apply to the same type, the first by priority (lowest number) whose condition is true wins.",
   "settings.processes.startsFrom": "You start",
@@ -356,7 +356,7 @@ export default {
   "settings.common.modifica": "Edit",
   "settings.processes.sponsorRolePresent": "role.sponsor: presente",
   "settings.processes.processDefinitionIn": "Process definition in JSON",
-  "settings.processes.requestsMigrationIn": "Move requests to the new version",
+  "settings.processes.requestsMigrationIn": "Move what is under way to the new version",
   "settings.processes.chooseAStage": "choose a stage…",
   "settings.processes.testACondition": "Test a condition",
   "settings.common.condizione": "Condition",
@@ -1256,7 +1256,17 @@ export default {
   "settings.processEditor.draftVersion": "draft v{version}",
   "settings.processEditor.sameAsVersion": "same as v{version}",
   "settings.processEditor.viewingCurrent":
-    "You're viewing the current version v{current}. Your first edit creates draft v{next}: requests keep using v{current} until you publish.",
+    "You're viewing the current version v{current}. Your first edit creates draft v{next}: items keep using v{current} until you publish.",
+  "settings.processEditor.draftNotice.label": "Draft changes",
+  "settings.processEditor.draftNotice.title": {
+    one: "{count} change in draft (v{version}), not in force yet",
+    other: "{count} changes in draft (v{version}), not in force yet",
+  },
+  "settings.processEditor.draftNotice.current": "Today v{version} applies.",
+  "settings.processEditor.draftNotice.open": "Publish or discard",
+  "settings.processEditor.draftNotice.more": { one: "and one more", other: "and {count} more" },
+  "settings.processes.identityClean": "No changes to name, description and condition.",
+  "settings.processes.identitySave": "Save name and condition",
   "settings.processEditor.scalePercent": "scale {percent}%",
   "settings.processEditor.comparedWith": "compared with v{version}",
   "settings.processEditor.publishVersion": "Publish v{version}",
@@ -1264,7 +1274,7 @@ export default {
     one: "Publishing found {count} issue: it is listed above.",
     other: "Publishing found {count} issues: they are listed above.",
   },
-  "settings.processEditor.published": "Published v{version}: new requests use it from now on.",
+  "settings.processEditor.published": "Published v{version}: it applies to anything created from now on.",
   "settings.processEditor.whereStage": "stage “{name}”",
   "settings.processEditor.whereTransition": "transition “{label}” to {to}",
   "settings.processEditor.whereTransitionOnly": "transition",
@@ -1399,7 +1409,7 @@ export default {
     other: "{count} requests are still on {versions}",
   },
   "settings.processes.currentParen": "(current v{version})",
-  "settings.processes.migrate": "Move requests to the new version",
+  "settings.processes.migrate": "Move what is under way to the new version",
   "settings.processes.introStages":
     "The steps, in order. For a request: {flow}. Off-path stages, like {onHold} or {rejected}, are pauses and outcomes.",
   "settings.processes.introTransitions":

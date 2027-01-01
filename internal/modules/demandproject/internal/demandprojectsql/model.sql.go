@@ -20,6 +20,25 @@ func (q *Queries) AddProjectRole(ctx context.Context, key string) error {
 	return err
 }
 
+const addReviewOwner = `-- name: AddReviewOwner :exec
+update review_types
+set owner_roles = array_cat(
+  array_append(owner_roles[:array_position(owner_roles, $1::text)], $2::text),
+  owner_roles[array_position(owner_roles, $1::text) + 1:])
+where scope in ('project', 'work_package') and $1::text = any (owner_roles) and not $2::text = any (owner_roles)
+`
+
+type AddReviewOwnerParams struct {
+	After string
+	Role  string
+}
+
+// Chi compila le valutazioni del progetto e delle sue applicazioni: il ruolo nuovo subito dopo quello indicato, che resta il primo.
+func (q *Queries) AddReviewOwner(ctx context.Context, arg AddReviewOwnerParams) error {
+	_, err := q.db.Exec(ctx, addReviewOwner, arg.After, arg.Role)
+	return err
+}
+
 const addTypeField = `-- name: AddTypeField :exec
 insert into type_fields (tenant_id, id, type_id, field_id, ordinal)
 select app_tenant(), $1::uuid, $2::uuid, $3::uuid, coalesce((select max(ordinal) + 1 from type_fields where type_id = $2::uuid), 0)
@@ -295,22 +314,27 @@ func (q *Queries) TwinBudgetRules(ctx context.Context, arg TwinBudgetRulesParams
 }
 
 const workPackageReviewTypes = `-- name: WorkPackageReviewTypes :many
-select key from review_types where scope = 'work_package' and not archived
+select key, name from review_types where scope = 'work_package' and not archived order by key
 `
 
-func (q *Queries) WorkPackageReviewTypes(ctx context.Context) ([]string, error) {
+type WorkPackageReviewTypesRow struct {
+	Key  string
+	Name string
+}
+
+func (q *Queries) WorkPackageReviewTypes(ctx context.Context) ([]WorkPackageReviewTypesRow, error) {
 	rows, err := q.db.Query(ctx, workPackageReviewTypes)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []string{}
+	items := []WorkPackageReviewTypesRow{}
 	for rows.Next() {
-		var key string
-		if err := rows.Scan(&key); err != nil {
+		var i WorkPackageReviewTypesRow
+		if err := rows.Scan(&i.Key, &i.Name); err != nil {
 			return nil, err
 		}
-		items = append(items, key)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

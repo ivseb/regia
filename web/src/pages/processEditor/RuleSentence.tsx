@@ -2,8 +2,15 @@ import { EntitySelect, Select } from "../../components/select";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { processEditorApi, type Definition, type ProcessMeta, type Rule, type RuleAction } from "../../api";
-import { homeApi } from "../../api/configHubApi";
+import {
+  processEditorApi,
+  type Definition,
+  type FactInfo,
+  type ProcessMeta,
+  type Rule,
+  type RuleAction,
+} from "../../api";
+import { homeApi, useTypeFacts } from "../../api/configHubApi";
 import { fmtDate, fmtDateTime } from "../../i18n/format";
 import { requirementsApi } from "../../api/requirementsApi";
 import { reviewsApi } from "../../api/reviewsApi";
@@ -22,6 +29,8 @@ import {
   actionTypeKey,
   changeFacts,
   factOfChangeField,
+  eventChoice,
+  eventFor,
   eventPhrase,
   fieldName,
   formatEvent,
@@ -51,7 +60,14 @@ export function useRuleRefs(): RuleRefs {
     retry: false,
     staleTime: 60_000,
   });
+  const applications = useTypeFacts("work_package").facts;
+  const impacts = useTypeFacts("impact").facts;
+  const named = (facts: FactInfo[]) => ({
+    facts: Object.fromEntries(facts.map((f) => [f.key, f.name])),
+    values: factValueNames(facts),
+  });
   return {
+    reached: { work_package: named(applications), impact: named(impacts) },
     reviewTypes: (rev.data?.types ?? []).map((x) => ({ key: x.key, name: x.name, scope: x.scope })),
     catalogs: (cat.data?.catalogs ?? []).map((x) => ({ key: x.key, name: x.name })),
     loaded: !rev.isPending,
@@ -112,20 +128,8 @@ export function RuleSentence({
   const hasLinked = (LINKED_TYPES as readonly string[]).includes(meta.type?.key ?? "");
   const ev = parseEvent(rule.on);
   // Il menu dell'evento sceglie il genere; i dettagli (campo, giorni, data, giorno della settimana) stanno accanto.
-  const choice =
-    ev.kind === "change"
-      ? "change"
-      : ev.kind === "review"
-        ? "review"
-        : ev.kind === "at"
-          ? "at"
-          : ev.kind === "every"
-            ? ev.weekday
-              ? "every:week"
-              : "every:day"
-            : ev.kind === "linked"
-              ? "linked"
-              : rule.on;
+  const choice = eventChoice(rule.on);
+  const kept = useRef<Record<string, string>>({});
   const known =
     ev.kind === "create" ||
     ev.kind === "linked" ||
@@ -137,12 +141,8 @@ export function RuleSentence({
   const setOn = (on: string) => setRule((x) => (x.on = on), "on");
   const choose = (v: string) => {
     if (v === choice) return;
-    if (v === "change") setOn(formatEvent({ kind: "change", field: meta.fields?.[0]?.key ?? "titolo" }));
-    else if (v === "review") setOn(formatEvent({ kind: "review", review: "*" }));
-    else if (v === "at") setOn(formatEvent({ kind: "at", date: meta.dates?.[0]?.key ?? "due", offset: -7 }));
-    else if (v === "every:week") setOn("every:week:1");
-    else if (v === "linked") setOn(formatEvent({ kind: "linked", mode: "meaning", value: "execution" }));
-    else setOn(v);
+    kept.current[choice] = rule.on;
+    setOn(eventFor(v, { field: meta.fields?.[0]?.key, date: meta.dates?.[0]?.key }, kept.current));
   };
   const facts = ev.kind === "change" ? [...meta.facts, ...changeFacts(t, rule.on, meta.facts, names)] : meta.facts;
   return (

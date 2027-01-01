@@ -162,7 +162,7 @@ test("processo: bozza → differenze → pubblica (e scarta)", async ({ page }) 
   // Pubblica: la priorità cambia davvero.
   await priorita.fill("907");
   await expect(bozza.getByTestId("bozza-differenze")).toContainText(/900\s*→\s*907/);
-  await bozza.getByRole("button", { name: "Pubblica", exact: true }).click();
+  await bozza.getByRole("button", { name: "Salva nome e condizione" }).click();
   await expect(bozza.getByRole("status")).toContainText("Pubblicato.");
   const p = await call<{ priority: number }>(page.request, "GET", `/api/v1/processes/${key}`);
   expect(p.priority).toBe(907);
@@ -299,7 +299,7 @@ test.describe("in inglese", () => {
     );
     const bozza = page.getByTestId("bozza").first();
     await expect(bozza).toContainText("1 unsaved change");
-    await expect(bozza.getByRole("button", { name: "Publish", exact: true })).toBeVisible();
+    await expect(bozza.getByRole("button", { name: "Save name and condition" })).toBeVisible();
     await expect(bozza.getByRole("button", { name: "Discard changes" })).toBeVisible();
     await bozza.getByRole("button", { name: "Discard changes" }).click();
 

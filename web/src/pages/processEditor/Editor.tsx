@@ -15,6 +15,7 @@ import {
 } from "../../api";
 import { ErrorNote, SectionTitle } from "../../components/ui";
 import { ConditionBuilder } from "./ConditionBuilder";
+import { DraftNotice } from "./DraftNotice";
 import { RuleSentence, metaNames, ruleSentence, useRuleRefs } from "./RuleSentence";
 import { MEANING_HELP, MEANING_NAME } from "./meanings";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
@@ -555,6 +556,16 @@ export default function ProcessEditor({ proc }: { proc: ProcessInfo }) {
           {t("settings.processEditor.viewingCurrent", { current: curV.number, next: nextNumber })}
         </p>
       )}
+      {working && diff.length > 0 && (
+        <DraftNotice
+          changes={diff}
+          version={nextNumber}
+          current={curV?.number}
+          onShow={() =>
+            document.getElementById("editor-changes")?.scrollIntoView({ behavior: "smooth", block: "start" })
+          }
+        />
+      )}
       <ErrorNote error={save.error} />
       <ErrorNote error={checkError} />
 
@@ -740,7 +751,7 @@ export default function ProcessEditor({ proc }: { proc: ProcessInfo }) {
       )}
 
       {working && (
-        <section className="flex flex-col gap-2">
+        <section id="editor-changes" className="flex scroll-mt-4 flex-col gap-2">
           <SectionTitle
             aside={
               curV && (
