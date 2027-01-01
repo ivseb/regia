@@ -70,6 +70,8 @@ test("importa le ore da un CSV: prova con l'errore di una riga, conferma, ore vi
   const recent = page.getByRole("row", { name: /ore\.csv/ }).first();
   await expect(recent).toContainText(/importato/);
   await recent.getByRole("button", { name: "Annulla" }).click();
+  await expect(recent).toContainText(/Si (toglie|tolgono) \d+ registrazion[ei] di ore/);
+  await recent.getByRole("button", { name: "Sì, annulla l'importazione" }).click();
   await expect
     .poll(
       async () =>

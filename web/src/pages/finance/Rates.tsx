@@ -8,6 +8,8 @@ import { useT } from "../../i18n/react";
 import { ErrorNote, SectionTitle, date, useSingleSubmission } from "../../components/ui";
 import { amountText, parseAmount } from "../../lib/money";
 import { ConfidentialEntry, money } from "../../components/finance-ui";
+import { ConfirmStep } from "../../components/ConfirmStep";
+import { DeleteRate, RecomputeCosts } from "./Recost";
 import { COST_TYPES, ElementPick } from "../budget/ElementPick";
 import { Field, Table, Td, Th, today, useInvalidate } from "./finance-parts";
 
@@ -77,28 +79,33 @@ export function RatesTab({ ov, richiesta }: { ov: FinOverview; richiesta?: strin
                     <button className="text-accent underline" onClick={() => setEdit(r)}>
                       {t("budget.fin.modifica")}
                     </button>
-                    <button className="text-muted underline hover:text-danger" onClick={() => del.mutate(r.id)}>
-                      {t("budget.fin.elimina")}
-                    </button>
+                    <DeleteRate
+                      rate={r}
+                      cur={cur}
+                      disabled={del.isPending}
+                      onDelete={() => del.mutate(r.id)}
+                      onEnd={() => setEdit({ ...r, valid_to: today() })}
+                    />
                   </span>
                 )}
               </Td>
             </tr>
           ))}
         </Table>
-        {ov.can_write && <RateForm key={edit?.id ?? "nuova"} rate={edit} currency={cur} onDone={() => setEdit(null)} />}
+        {ov.can_write && (
+          <RateForm
+            key={edit ? `${edit.id} ${edit.valid_to ?? ""}` : "nuova"}
+            rate={edit}
+            currency={cur}
+            onDone={() => setEdit(null)}
+          />
+        )}
       </section>
       <section className="flex flex-col gap-3">
         <SectionTitle
           aside={
             ov.can_write ? (
-              <button
-                className="text-[12px] text-accent underline"
-                disabled={recompute.isPending}
-                onClick={() => recompute.mutate()}
-              >
-                {t("budget.fin.recompute")}
-              </button>
+              <RecomputeCosts cur={cur} disabled={recompute.isPending} onConfirm={() => recompute.mutate()} />
             ) : undefined
           }
         >
@@ -153,12 +160,29 @@ export function RatesTab({ ov, richiesta }: { ov: FinOverview; richiesta?: strin
               </Td>
               <Td right>
                 {ov.can_write && !w.restricted && (
-                  <button
-                    className="text-[12px] text-muted underline hover:text-danger"
-                    onClick={() => delLog.mutate(w.id)}
-                  >
-                    {t("budget.fin.elimina")}
-                  </button>
+                  <ConfirmStep
+                    link
+                    danger
+                    className="text-left text-[12px]"
+                    label={t("budget.fin.elimina")}
+                    question={t("budget.fin.deleteHoursAsk", {
+                      hours: fmtNumber(w.hours),
+                      who: w.member,
+                      date: date(w.work_date),
+                      key: w.element_key,
+                    })}
+                    confirmLabel={t("budget.fin.deleteHoursYes")}
+                    disabled={delLog.isPending}
+                    effects={[
+                      w.cost_base_cents
+                        ? t("budget.fin.deleteHoursCost", {
+                            amount: money(w.cost_base_cents, cur, true),
+                            key: w.element_key,
+                          })
+                        : "",
+                    ]}
+                    onConfirm={() => delLog.mutate(w.id)}
+                  />
                 )}
               </Td>
             </tr>

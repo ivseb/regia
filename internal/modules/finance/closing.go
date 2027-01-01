@@ -57,8 +57,20 @@ type ClosurePreview struct {
 	NextPeriodMissing bool `json:"next_period_missing"`
 	NeedsApproval     bool `json:"needs_approval"` // c'è un riporto: va confermato in modo esplicito
 	CanConfirm        bool `json:"can_confirm"`
+	// Le decisioni sui soldi del periodo che la chiusura lascia a metà.
+	OpenDecisions []OpenDecision `json:"open_decisions"`
 	// Interni: i movimenti da scrivere.
 	moves []closeplan.Move
+}
+
+// OpenDecision è una decisione ancora aperta sui soldi del periodo: un budget o uno spostamento in approvazione (budget, transfer),
+// o una promessa di un anno prima da confermare (promise). Work è il lavoro, Place l'area o il fondo che paga, Towards chi riceve.
+type OpenDecision struct {
+	Kind        string `json:"kind"`
+	Work        string `json:"work"`
+	Place       string `json:"place"`
+	Towards     string `json:"towards"`
+	AmountCents int64  `json:"amount_cents"`
 }
 
 // planClosure prepara l'anteprima della chiusura con il calcolo di closeplan, nell'ordine dell'albero.
@@ -114,7 +126,16 @@ func (s *Service) ClosePreview(ctx context.Context, tx pgx.Tx, a engine.Actor, p
 	if _, err := s.computeNumbers(ctx, tx, p, nodes); err != nil {
 		return nil, err
 	}
-	return s.planClosure(ctx, tx, p, nodes)
+	pv, err := s.planClosure(ctx, tx, p, nodes)
+	if err != nil {
+		return nil, err
+	}
+	open, err := budgetsql.New(tx).OpenDecisionsOfPeriod(ctx, budgetsql.OpenDecisionsOfPeriodParams{PeriodID: periodID, HiddenLabel: engine.ConfLabel(ctx)})
+	pv.OpenDecisions = make([]OpenDecision, len(open))
+	for i, o := range open {
+		pv.OpenDecisions[i] = OpenDecision(o)
+	}
+	return pv, err
 }
 
 // StartClosing porta il periodo in chiusura: da qui solo la finanza modifica gli stanziamenti.
@@ -194,6 +215,13 @@ type Closure struct {
 	LapseCents   int64      `json:"lapse_cents"`
 	CreatedAt    time.Time  `json:"created_at"`
 	UndoneAt     *time.Time `json:"undone_at"`
+	// UndoBlocked è il codice del motivo per cui la chiusura non si annulla più; vuoto se si può.
+	UndoBlocked string `json:"undo_blocked"`
+}
+
+func closureOf(r budgetsql.ClosureByIDRow) Closure {
+	return Closure{ID: r.ID, PeriodID: r.PeriodID, NextPeriodID: r.NextPeriodID, Status: r.Status, ReturnCents: r.ReturnCents, CarryCents: r.CarryCents,
+		LapseCents: r.LapseCents, CreatedAt: r.CreatedAt, UndoneAt: r.UndoneAt}
 }
 
 // CloseInput conferma la chiusura. Se c'è un riporto serve approve_carry: il riporto lo
@@ -285,18 +313,44 @@ func (s *Service) closure(ctx context.Context, tx pgx.Tx, id string) (*Closure, 
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
-	c := Closure(row)
+	c := closureOf(row)
 	return &c, err
 }
 
-// Closures elenca le chiusure di un periodo.
+// Closures elenca le chiusure di un periodo; di quella in vigore dice se non si annulla più.
 func (s *Service) Closures(ctx context.Context, tx pgx.Tx, periodID string) ([]Closure, error) {
-	rows, err := budgetsql.New(tx).ClosuresOfPeriod(ctx, periodID)
+	q := budgetsql.New(tx)
+	rows, err := q.ClosuresOfPeriod(ctx, periodID)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]Closure, len(rows))
 	for i, r := range rows {
-		out[i] = Closure(r)
+		out[i] = closureOf(budgetsql.ClosureByIDRow(r))
+		if r.Status != "confirmed" {
+			continue
+		}
+		ms, err := q.ClosureMovements(ctx, &r.ID)
+		if err != nil {
+			return nil, err
+		}
+		if !carriedInto(ms, r.NextPeriodID) {
+			continue
+		}
+		var why *engine.ValidationError
+		if err := nextPeriodUntouched(ctx, q, *r.NextPeriodID); errors.As(err, &why) {
+			out[i].UndoBlocked = why.Code
+		} else if err != nil {
+			return nil, err
+		}
 	}
-	return out, err
+	return out, nil
+}
+
+// carriedInto dice se la chiusura ha passato dei soldi al periodo dopo. Senza un riporto quel periodo non è stato toccato: i
+// suoi importi non impediscono di tornare indietro.
+func carriedInto(ms []budgetsql.ClosureMovementsRow, next *string) bool {
+	return next != nil && slices.ContainsFunc(ms, func(m budgetsql.ClosureMovementsRow) bool { return m.PeriodID == *next })
 }
 
 // UndoClose annulla l'ultima chiusura del periodo; se dei soldi sono passati al periodo successivo, solo finché lì non ci sono
@@ -325,9 +379,11 @@ func (s *Service) UndoClose(ctx context.Context, tx pgx.Tx, a engine.Actor, peri
 	if err != nil {
 		return nil, err
 	}
-	// Senza un riporto il periodo dopo non è stato toccato: i suoi importi non impediscono di tornare indietro.
-	if next != nil && slices.ContainsFunc(ms, func(m budgetsql.ClosureMovementsRow) bool { return m.PeriodID == *next }) {
-		if err := s.checkNextPeriodUndoable(ctx, tx, q, *next); err != nil {
+	if carriedInto(ms, next) {
+		if _, err := s.lockPeriod(ctx, tx, *next); err != nil {
+			return nil, err
+		}
+		if err := nextPeriodUntouched(ctx, q, *next); err != nil {
 			return nil, err
 		}
 	}
@@ -360,12 +416,9 @@ func (s *Service) UndoClose(ctx context.Context, tx pgx.Tx, a engine.Actor, peri
 	return s.period(ctx, tx, periodID)
 }
 
-// checkNextPeriodUndoable verifica che il periodo successivo a una chiusura non abbia ripartizioni né sia già in chiusura,
-// altrimenti la chiusura non si annulla più; blocca il periodo prima di leggerlo.
-func (s *Service) checkNextPeriodUndoable(ctx context.Context, tx pgx.Tx, q *budgetsql.Queries, next string) error {
-	if _, err := s.lockPeriod(ctx, tx, next); err != nil {
-		return err
-	}
+// nextPeriodUntouched verifica che il periodo successivo a una chiusura non abbia ripartizioni né sia già in chiusura,
+// altrimenti la chiusura non si annulla più.
+func nextPeriodUntouched(ctx context.Context, q *budgetsql.Queries, next string) error {
 	n, err := q.CountAllocationMovements(ctx, next)
 	if err != nil {
 		return err

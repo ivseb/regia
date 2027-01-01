@@ -155,6 +155,8 @@ export default {
   "errors.validation.finance.import_file_changed": "The file differs from the one you tested. Run the test again.",
   "errors.validation.finance.import_not_preview": "This run isn't a preview waiting for confirmation.",
   "errors.validation.finance.import_rows_with_errors": "{n} rows have errors. Fix them or confirm and skip them.",
+  "errors.validation.finance.import_period_closed":
+    "Some imported costs fall in a period already closed ({periods}): reopen the period before undoing the import.",
   "errors.validation.finance.import_undo_only_completed": "Only completed imports can be undone.",
   "errors.validation.finance.item_not_allocatable": "The budget of a request or project can't be split any further.",
   "errors.validation.finance.mapping_column_missing": "The file has no column “{column}”.",

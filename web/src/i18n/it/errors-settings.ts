@@ -172,6 +172,8 @@ export default {
   "errors.validation.finance.import_file_changed": "Il file è diverso da quello provato: rifai la prova.",
   "errors.validation.finance.import_not_preview": "Questa esecuzione non è un'anteprima da confermare.",
   "errors.validation.finance.import_rows_with_errors": "{n} righe hanno errori: correggile o conferma ignorandole.",
+  "errors.validation.finance.import_period_closed":
+    "Dei costi importati cadono in un periodo già chiuso ({periods}): riapri il periodo prima di annullare l'importazione.",
   "errors.validation.finance.import_undo_only_completed": "Si annullano solo gli import completati.",
   "errors.validation.finance.item_not_allocatable": "Il budget di una richiesta o di un progetto non si divide ancora.",
   "errors.validation.finance.mapping_column_missing": "Nel file manca la colonna «{column}».",

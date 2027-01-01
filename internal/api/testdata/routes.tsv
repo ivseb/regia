@@ -485,6 +485,7 @@ GET /api/v1/finance/projects	demand	fr	tenant-actor
 GET /api/v1/finance/rates	timesheet	fr	tenant-actor
 GET /api/v1/finance/transfers	demand	fr	tenant-actor
 GET /api/v1/finance/work-logs	timesheet	fr	tenant-actor
+GET /api/v1/finance/work-logs/recompute	timesheet	fr	tenant-actor
 GET /api/v1/finance/works	demand	fr	tenant-actor
 GET /api/v1/governance/bodies	demand	inTenant	tenant-actor
 GET /api/v1/governance/bodies/{id}/slots	demand	inTenant	tenant-actor

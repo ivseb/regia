@@ -59,6 +59,7 @@ func (s *Server) financeRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/finance/work-logs", fr(s.createWorkLog))
 	mux.HandleFunc("DELETE /api/v1/finance/work-logs/{id}", fr(s.deleteWorkLog))
 	mux.HandleFunc("POST /api/v1/finance/work-logs/recompute", fr(s.recomputeWorkLogs))
+	mux.HandleFunc("GET /api/v1/finance/work-logs/recompute", fr(s.previewRecompute))
 	mux.HandleFunc("GET /api/v1/finance/rates", fr(s.listRates))
 	mux.HandleFunc("POST /api/v1/finance/rates", fr(s.saveRate))
 	mux.HandleFunc("PATCH /api/v1/finance/rates/{id}", fr(s.saveRate))
@@ -456,6 +457,13 @@ func (s *Server) recomputeWorkLogs(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// previewRecompute dice che cosa cambierebbe ricalcolando i costi delle ore o, con without_rate, eliminando quella tariffa.
+func (s *Server) previewRecompute(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	financeJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*finance.RecostPreview, error) {
+		return s.Finance.PreviewRecompute(r.Context(), tx, shared.ActorOf(r, p), r.URL.Query().Get("without_rate"))
+	})
+}
+
 // listRates elenca le tariffe.
 func (s *Server) listRates(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	financeJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
@@ -523,7 +531,7 @@ func (s *Server) deleteImportProfile(w http.ResponseWriter, r *http.Request, p *
 // listImports elenca le importazioni eseguite, filtrabili per destinazione.
 func (s *Server) listImports(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	financeJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		items, err := s.Finance.Runs(r.Context(), tx, r.URL.Query().Get("target"))
+		items, err := s.Finance.Runs(r.Context(), tx, shared.ActorOf(r, p), r.URL.Query().Get("target"))
 		return listOf(items), err
 	})
 }

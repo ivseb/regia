@@ -1900,6 +1900,23 @@ export type ImportRun = {
   created_by: string | null;
   created_at: string;
   finished_at: string | null;
+  /** Che cosa toglie annullarla: solo nell'elenco, per chi può farlo. */
+  undo?: {
+    rows: number;
+    amount_cents: number;
+    first_day: string;
+    last_day: string;
+    closed_periods: string[];
+    blocked: boolean;
+  };
+};
+/** Che cosa cambia ricalcolando il costo delle ore, o eliminando una tariffa. */
+export type RecostPreview = {
+  changed_hours: number;
+  uncosted_hours: number;
+  before_cents: number;
+  after_cents: number;
+  closed_periods: string[];
 };
 export type FinTotals = {
   currency: string;
@@ -2050,6 +2067,8 @@ export const financeApi = {
   createWorkLog: (w: WorkLogInput) => call<WorkLog>("POST", "/finance/work-logs", w),
   deleteWorkLog: (id: string) => call<void>("DELETE", `/finance/work-logs/${q(id)}`),
   recompute: () => call<{ costed: number; without_rate: number }>("POST", "/finance/work-logs/recompute"),
+  recomputePreview: (without_rate?: string) =>
+    call<RecostPreview>("GET", `/finance/work-logs/recompute?${qs({ without_rate })}`),
   rates: () => call<{ items: Rate[] }>("GET", "/finance/rates"),
   createRate: (r: RateInput) => call<Rate>("POST", "/finance/rates", r),
   updateRate: (id: string, r: RateInput) => call<Rate>("PATCH", `/finance/rates/${q(id)}`, r),
@@ -2844,6 +2863,17 @@ export type ClosurePreview = {
   /** C'è un riporto: la conferma richiede approve_carry. */
   needs_approval: boolean;
   can_confirm: boolean;
+  /** Le decisioni sui soldi del periodo che la chiusura lascia a metà. */
+  open_decisions: OpenDecision[];
+};
+/** Budget o spostamento in approvazione, o promessa di un anno prima da confermare. */
+export type OpenDecision = {
+  kind: "budget" | "transfer" | "promise";
+  work: string;
+  /** L'area o il fondo che paga; `towards` chi riceve, per gli spostamenti. */
+  place: string;
+  towards: string;
+  amount_cents: number;
 };
 export type PeriodClosure = {
   id: string;
@@ -2855,6 +2885,8 @@ export type PeriodClosure = {
   lapse_cents: number;
   created_at: string;
   undone_at: string | null;
+  /** Il codice del motivo per cui non si annulla più; vuoto se si può. */
+  undo_blocked: "" | "validation.finance.next_period_closed" | "validation.finance.next_period_has_allocations";
 };
 
 export type AllocationTransfer = {

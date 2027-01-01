@@ -63,6 +63,18 @@ type Run struct {
 	CreatedBy  *string      `json:"created_by"`
 	CreatedAt  time.Time    `json:"created_at"`
 	FinishedAt *time.Time   `json:"finished_at"`
+	Undo       *RunUndo     `json:"undo,omitempty"` // solo nell'elenco, per chi può annullarla
+}
+
+// RunUndo è ciò che toglie annullare un'importazione: le voci rimaste, il loro importo e i giorni in cui cadono. ClosedPeriods sono i
+// periodi già chiusi che ne cambierebbero: per i costi vietano l'annullamento, come per i costi uno per uno.
+type RunUndo struct {
+	Rows          int64    `json:"rows"`
+	AmountCents   int64    `json:"amount_cents"`
+	FirstDay      string   `json:"first_day"`
+	LastDay       string   `json:"last_day"`
+	ClosedPeriods []string `json:"closed_periods"`
+	Blocked       bool     `json:"blocked"`
 }
 
 // runFromRow compone un'esecuzione dalla riga letta; errori e anteprima sono JSON salvati nella tabella.
@@ -77,7 +89,7 @@ func runFromRow(r structuresql.ListRunsRow) (Run, error) {
 }
 
 // Runs elenca le ultime esecuzioni del target (costi se vuoto).
-func (s *Service) Runs(ctx context.Context, tx pgx.Tx, target string) ([]Run, error) {
+func (s *Service) Runs(ctx context.Context, tx pgx.Tx, actor engine.Actor, target string) ([]Run, error) {
 	target, err := importsheet.NormTarget(target)
 	if err != nil {
 		return nil, err
@@ -95,7 +107,29 @@ func (s *Service) Runs(ctx context.Context, tx pgx.Tx, target string) ([]Run, er
 		x.Preview, x.Errors = []PreviewRow{}, []RowError{} // l'elenco resta leggero: anteprima ed errori nel dettaglio
 		runs = append(runs, x)
 	}
-	return runs, nil
+	if requireWrite(actor) != nil {
+		return runs, nil
+	}
+	ids := make([]string, len(runs))
+	for i := range runs {
+		ids[i] = runs[i].ID
+	}
+	undo, err := undoOf(ctx, tx, target, ids...)
+	for i := range runs {
+		runs[i].Undo = undo[runs[i].ID]
+	}
+	return runs, err
+}
+
+// undoOf dice, importazione per importazione, che cosa toglierebbe annullarla.
+func undoOf(ctx context.Context, tx pgx.Tx, target string, ids ...string) (map[string]*RunUndo, error) {
+	rows, err := structuresql.New(tx).RunsToUndo(ctx, ids)
+	out := make(map[string]*RunUndo, len(rows))
+	for _, r := range rows {
+		out[r.ID] = &RunUndo{Rows: r.Rows, AmountCents: r.AmountCents, FirstDay: r.FirstDay.Format(time.DateOnly), LastDay: r.LastDay.Format(time.DateOnly),
+			ClosedPeriods: r.ClosedPeriods, Blocked: target != TargetHours && len(r.ClosedPeriods) > 0}
+	}
+	return out, err
 }
 
 // RunDetail è un'esecuzione con gli errori e l'anteprima.
@@ -330,6 +364,15 @@ func (s *Service) Rollback(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	}
 	if status != "done" {
 		return nil, engine.InvalidCode("validation.finance.import_undo_only_completed", "status", "si annullano solo gli import completati")
+	}
+	undo, err := undoOf(ctx, tx, target, runID)
+	if err != nil {
+		return nil, err
+	}
+	if u := undo[runID]; u != nil && u.Blocked {
+		names := strings.Join(u.ClosedPeriods, ", ")
+		return nil, engine.InvalidParam("validation.finance.import_period_closed", "id", "periods", names,
+			"dei costi importati cadono in un periodo già chiuso (%s): riapri il periodo prima di annullare l'importazione", names)
 	}
 	var deleted int64
 	if target == TargetHours {

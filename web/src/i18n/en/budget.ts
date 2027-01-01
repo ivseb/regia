@@ -100,6 +100,12 @@ export default {
   "budget.close.confirm": "Confirm the close",
   "budget.close.done":
     "Period closed. {ret} goes back to the budget of the year, {carry} moves to the next period, {lapse} is lost.",
+  "budget.close.open.title": "Still to be decided with the money of this period",
+  "budget.close.open.budget": "{work}: budget of {amount} waiting for approval, from “{place}”",
+  "budget.close.open.transfer": "Transfer of {amount} waiting for approval, from “{place}” to “{towards}”",
+  "budget.close.open.promise": "{work}: {amount} promised the year before by “{place}”, to be confirmed",
+  "budget.close.open.help":
+    "It is better to decide them first. After the close this money can no longer be taken from this period.",
   "budget.close.undo": "Undo the close",
 
   "budget.org.path": "configuration / organization",
@@ -280,6 +286,33 @@ export default {
   "budget.fin.alreadyPresent": "Already there",
   "budget.fin.hoursLogged": "Logged hours",
   "budget.fin.hoursUnit": "h",
+  "budget.fin.closedChange": "The spending of periods already closed changes too: {periods}.",
+  "budget.fin.undoImportAsk": "Undo the import of “{file}”?",
+  "budget.fin.undoImportYes": "Yes, undo the import",
+  "budget.fin.undoImportCosts": {
+    one: "{count} imported cost is removed, for {amount}, dated {from}.",
+    other: "{count} imported costs are removed, for {amount}, from {from} to {to}.",
+  },
+  "budget.fin.undoImportHours": {
+    one: "{count} hours entry of {from} is removed, and {amount} of cost with it.",
+    other: "{count} hours entries are removed, from {from} to {to}, and {amount} of costs with them.",
+  },
+  "budget.fin.undoImportClosed":
+    "It cannot be undone: it has costs in a period already closed ({periods}). Reopen the period first.",
+  "budget.fin.deleteRateAsk": "Delete the rate of {who}, {rate} per hour?",
+  "budget.fin.deleteRateYes": "Yes, delete the rate",
+  "budget.fin.rateUnused": "No hours change cost.",
+  "budget.fin.hoursChange": "{hours} hours change cost.",
+  "budget.fin.hoursLose": "{hours} hours are left without a cost.",
+  "budget.fin.hoursMoney": "The cost of these hours goes from {before} to {after}.",
+  "budget.fin.endRateInstead":
+    "If the rate no longer applies, an end date is enough: the hours up to {date} keep their cost.",
+  "budget.fin.endRate": "Set the end date",
+  "budget.fin.recomputeAsk": "Recalculate the cost of all hours with the current rates and exchange rates?",
+  "budget.fin.recomputeNothing": "The costs are already up to date: nothing changes.",
+  "budget.fin.deleteHoursAsk": "Delete the {hours} hours of {who} on {date} for {key}?",
+  "budget.fin.deleteHoursYes": "Yes, delete the hours",
+  "budget.fin.deleteHoursCost": "Their cost, {amount}, is removed from the spending of {key}.",
   "budget.fin.recentImports": "Recent imports",
   "budget.fin.imported": "Imported",
   "budget.fin.inApproval":

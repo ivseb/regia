@@ -202,6 +202,42 @@ type RecomputeResult struct {
 	WithoutRate int64 `json:"without_rate"` // ore senza tariffa valida (o senza cambio)
 }
 
+// RecostPreview dice che cosa cambierebbe ricalcolando adesso il costo delle ore: le ore che cambiano costo, quelle che restano senza, la
+// loro spesa prima e dopo e i periodi già chiusi che ne cambierebbero.
+type RecostPreview struct {
+	ChangedHours  float64  `json:"changed_hours"`
+	UncostedHours float64  `json:"uncosted_hours"`
+	BeforeCents   int64    `json:"before_cents"`
+	AfterCents    int64    `json:"after_cents"`
+	ClosedPeriods []string `json:"closed_periods"`
+}
+
+// PreviewRecompute è l'anteprima di Recompute o, con una tariffa, quella della sua eliminazione. Non scrive.
+func (s *Service) PreviewRecompute(ctx context.Context, tx pgx.Tx, actor engine.Actor, withoutRate string) (*RecostPreview, error) {
+	if err := requireReadWrite(actor); err != nil {
+		return nil, err
+	}
+	base, err := BaseCurrency(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	q := allocsql.New(tx)
+	in := allocsql.RecostPreviewParams{AllLogs: withoutRate == "", WithoutRate: sqlval.OptionalString(withoutRate), BaseCurrency: base}
+	if withoutRate != "" {
+		h, err := q.RateHolder(ctx, withoutRate)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, engine.ErrNotFound
+		}
+		if err != nil {
+			return nil, err
+		}
+		in.MemberID, in.RoleKey = h.MemberID, h.RoleKey
+	}
+	r, err := q.RecostPreview(ctx, in)
+	return &RecostPreview{ChangedHours: float64(r.ChangedMinutes) / 60, UncostedHours: float64(r.UncostedMinutes) / 60,
+		BeforeCents: r.BeforeCents, AfterCents: r.AfterCents, ClosedPeriods: r.ClosedPeriods}, err
+}
+
 // recompute calcola le voci di costo delle ore, in un'unica istruzione per tutte:
 // tariffa della persona valida alla data se c'è, altrimenti quella del ruolo con cui si è
 // lavorato; importo = minuti × tariffa / 60, convertito con il cambio del giorno. Le ore

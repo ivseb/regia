@@ -337,6 +337,10 @@ func TestFundPromiseRemovedAndFundArchived(t *testing.T) {
 	next := e.periods(e.fiscalYear("2099", "2099-01-01", "2099-12-31", 0))[0]["id"].(string)
 	promise := func() map[string]any { return asObj(asList(e.overview(next)["promises"])[0]) }
 	path := "/api/v1/budget/promises/" + promise()["id"].(string)
+	if o := asList(e.fin.do("GET", "/api/v1/budget/periods/"+next+"/close-preview", nil, http.StatusOK)["open_decisions"]); len(o) != 1 ||
+		asObj(o[0])["kind"] != "promise" || asObj(o[0])["work"] != key+" App cliente" || i64(asObj(o[0])["amount_cents"]) != 15_000_000 {
+		t.Fatalf("chiudendo il periodo la promessa resta da confermare: %v", o)
+	}
 	e.admin.do("POST", path+"/remove", map[string]any{"note": "Si ferma alla prima versione"}, http.StatusNoContent)
 	if p := promise(); p["status"] != "removed" || p["note"] != "Si ferma alla prima versione" {
 		t.Fatalf("promessa tolta: %v", p)

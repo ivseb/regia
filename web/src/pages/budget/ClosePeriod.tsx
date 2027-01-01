@@ -6,6 +6,7 @@ import { budgetApi, type BudgetPeriod } from "../../api";
 import { useT } from "../../i18n/react";
 import { ErrorNote, Loading } from "../../components/ui";
 import { ClosingLines } from "./ClosingLines";
+import { OpenDecisions } from "./OpenDecisions";
 import { mny } from "./budget-ui";
 
 export function ClosePeriod({ period, cur, onClose }: { period: BudgetPeriod; cur: string; onClose: () => void }) {
@@ -80,6 +81,7 @@ export function ClosePeriod({ period, cur, onClose }: { period: BudgetPeriod; cu
           {p.next_period && p.carry_cents > 0 && (
             <p className="m-0 text-[12.5px] text-muted">{t("budget.close.next", { name: p.next_period })}</p>
           )}
+          <OpenDecisions items={p.open_decisions} cur={cur} />
           <ClosingLines lines={p.lines} cur={cur} />
           {period.status === "open" && (
             <div className="flex flex-col gap-2">
@@ -124,10 +126,15 @@ export function ClosePeriod({ period, cur, onClose }: { period: BudgetPeriod; cu
   );
 }
 
-/** Annulla l'ultima chiusura di un periodo chiuso. */
+/** Annulla l'ultima chiusura di un periodo chiuso; se non si può più, dice perché. */
 export function UndoClose({ period }: { period: BudgetPeriod }) {
   const t = useT();
   const qc = useQueryClient();
+  const closures = useQuery({
+    queryKey: ["budget", "closures", period.id],
+    queryFn: () => budgetApi.closures(period.id),
+  });
+  const blocked = closures.data?.items.find((c) => c.status === "confirmed")?.undo_blocked;
   const undo = useMutation({
     mutationFn: () => budgetApi.undoClose(period.id),
     onSuccess: () => {
@@ -137,10 +144,11 @@ export function UndoClose({ period }: { period: BudgetPeriod }) {
   });
   return (
     <span className="flex flex-col gap-1">
-      <button className="btn" disabled={undo.isPending} onClick={() => undo.mutate()}>
+      <button className="btn" disabled={undo.isPending || !closures.data || !!blocked} onClick={() => undo.mutate()}>
         {t("budget.close.undo")}
       </button>
-      <ErrorNote error={undo.error} />
+      {blocked && <span className="text-[12.5px] text-muted">{t(`errors.${blocked}`)}</span>}
+      <ErrorNote error={closures.error ?? undo.error} />
     </span>
   );
 }

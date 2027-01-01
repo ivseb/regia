@@ -106,6 +106,12 @@ export default {
   "budget.close.confirm": "Conferma la chiusura",
   "budget.close.done":
     "Periodo chiuso. {ret} tornano nel budget dell'anno, {carry} passano al periodo dopo, {lapse} si perdono.",
+  "budget.close.open.title": "Ancora da decidere con i soldi di questo periodo",
+  "budget.close.open.budget": "{work}: budget di {amount} in approvazione, da «{place}»",
+  "budget.close.open.transfer": "Spostamento di {amount} in approvazione, da «{place}» a «{towards}»",
+  "budget.close.open.promise": "{work}: {amount} promessi l'anno prima da «{place}», da confermare",
+  "budget.close.open.help":
+    "Conviene deciderle prima. Dopo la chiusura questi soldi non si potranno più prendere da questo periodo.",
   "budget.close.undo": "Annulla la chiusura",
 
   // Organizzazione
@@ -292,6 +298,33 @@ export default {
   "budget.fin.alreadyPresent": "Già presenti",
   "budget.fin.hoursLogged": "Ore registrate",
   "budget.fin.hoursUnit": "h",
+  "budget.fin.closedChange": "Cambia anche la spesa di periodi già chiusi: {periods}.",
+  "budget.fin.undoImportAsk": "Annullare l'importazione di «{file}»?",
+  "budget.fin.undoImportYes": "Sì, annulla l'importazione",
+  "budget.fin.undoImportCosts": {
+    one: "Si toglie {count} costo importato, per {amount}, del {from}.",
+    other: "Si tolgono {count} costi importati, per {amount}, dal {from} al {to}.",
+  },
+  "budget.fin.undoImportHours": {
+    one: "Si toglie {count} registrazione di ore del {from}, e con lei {amount} di costo.",
+    other: "Si tolgono {count} registrazioni di ore, dal {from} al {to}, e con loro {amount} di costi.",
+  },
+  "budget.fin.undoImportClosed":
+    "Non si annulla: ha costi in un periodo già chiuso ({periods}). Riapri prima il periodo.",
+  "budget.fin.deleteRateAsk": "Eliminare la tariffa di {who}, {rate} all'ora?",
+  "budget.fin.deleteRateYes": "Sì, elimina la tariffa",
+  "budget.fin.rateUnused": "Nessuna ora cambia costo.",
+  "budget.fin.hoursChange": "{hours} ore cambiano costo.",
+  "budget.fin.hoursLose": "{hours} ore restano senza costo.",
+  "budget.fin.hoursMoney": "Il costo di queste ore passa da {before} a {after}.",
+  "budget.fin.endRateInstead":
+    "Se la tariffa non vale più, basta una data di fine: le ore fino al {date} tengono il loro costo.",
+  "budget.fin.endRate": "Metti la data di fine",
+  "budget.fin.recomputeAsk": "Ricalcolare il costo di tutte le ore con le tariffe e i cambi di adesso?",
+  "budget.fin.recomputeNothing": "I costi sono già aggiornati: non cambia niente.",
+  "budget.fin.deleteHoursAsk": "Eliminare le {hours} ore di {who} del {date} su {key}?",
+  "budget.fin.deleteHoursYes": "Sì, elimina le ore",
+  "budget.fin.deleteHoursCost": "Il loro costo, {amount}, si toglie dalla spesa di {key}.",
   "budget.fin.recentImports": "Importazioni recenti",
   "budget.fin.imported": "Importate",
   "budget.fin.inApproval":
