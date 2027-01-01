@@ -76,7 +76,9 @@ test("richiesta approvata: il progetto, la Panoramica e i work package agili", a
   // La Sintesi della richiesta approvata nomina il progetto nato da lei.
   await page.goto(`/e/${key}?tab=summary`);
   const nato = page.getByTestId("progetto-nato");
-  await expect(nato).toContainText(/È nato il progetto PRJ-\d+/);
+  // I progetti nati si leggono dopo il resto della Sintesi: sui runner condivisi possono superare i dieci secondi.
+  const slow = { timeout: 30_000 };
+  await expect(nato).toContainText(/È nato il progetto PRJ-\d+/, slow);
   await expect(nato.getByRole("link", { name: "Apri il progetto" })).toBeVisible();
   await page.goto(`/e/${key}?tab=plan`);
   const banner = page.getByTestId("progetto-della-richiesta");
@@ -114,7 +116,7 @@ test("richiesta approvata: il progetto, la Panoramica e i work package agili", a
   await page.getByRole("tab", { name: "Panoramica" }).click();
   await expect(page.getByText("Il piano non ha ancora voci")).toBeVisible();
   await page.goto(`/e/${key}?tab=summary`);
-  await expect(nato).toHaveCount(2);
+  await expect(nato).toHaveCount(2, slow);
   await expect(nato.first()).not.toContainText(extra);
   await expect(nato.last()).toContainText(extra);
 
