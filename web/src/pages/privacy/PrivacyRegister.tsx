@@ -10,6 +10,8 @@ import { EntitySelect, OptionSelect } from "../../components/select";
 import { ErrorNote, Loading, date } from "../../components/ui";
 import { Dialog } from "../../components/work-ui";
 import { Check, DataBadges, DpiaBadge, Empty, IssueBadge, TField, splitList } from "./privacy-ui";
+import { ConfirmStep } from "../../components/ConfirmStep";
+import { treatmentLosses } from "./treatmentDeletionModel";
 
 /** Il trattamento vuoto (con le applicazioni di partenza, se si arriva da un'applicazione senza trattamento). */
 export function emptyTreatment(apps: string[] = []): TreatmentInput {
@@ -184,7 +186,6 @@ export function TreatmentDialog({
   const [f, setF] = useState<TreatmentInput>(treatment ? inputOf(treatment) : (initial ?? emptyTreatment()));
   const [subjects, setSubjects] = useState(f.data_subjects.join(", "));
   const [cats, setCats] = useState(f.data_categories.join(", "));
-  const [confirmDelete, setConfirmDelete] = useState(false);
   function set<K extends keyof TreatmentInput>(k: K, v: TreatmentInput[K]) {
     setF((p) => ({ ...p, [k]: v }));
   }
@@ -331,26 +332,24 @@ export function TreatmentDialog({
               {t("governance.privacy.dpia.open")}
             </button>
           )}
-          {canWrite && treatment && !confirmDelete && (
-            <button
-              type="button"
-              className="btn btn-quiet ml-auto min-h-[44px] justify-center"
-              onClick={() => setConfirmDelete(true)}
-            >
-              {t("governance.privacy.delete")}
-            </button>
-          )}
-          {canWrite && treatment && confirmDelete && (
-            <button
-              type="button"
-              className="btn btn-danger ml-auto min-h-[44px] justify-center"
-              disabled={del.isPending}
-              onClick={() => del.mutate()}
-            >
-              {t("governance.privacy.deleteConfirm")}
-            </button>
-          )}
         </div>
+        {canWrite && treatment && (
+          <ConfirmStep
+            danger
+            className="self-start"
+            label={t("governance.privacy.delete")}
+            question={t("governance.privacy.delete.question", { name: treatment.name })}
+            confirmLabel={t("governance.privacy.deleteConfirm")}
+            effects={treatmentLosses(treatment)}
+            disabled={del.isPending}
+            onConfirm={() => del.mutate()}
+            testId="elimina-trattamento"
+          >
+            {treatment.status === "active" && (
+              <p className="m-0 text-[13px]">{t("governance.privacy.delete.instead")}</p>
+            )}
+          </ConfirmStep>
+        )}
       </form>
     </Dialog>
   );

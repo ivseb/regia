@@ -60,6 +60,8 @@ type Treatment struct {
 	// DPIARequired: almeno un criterio dell'art. 35 (categorie particolari, larga scala, profilazione) o il giudizio del DPO.
 	DPIARequired bool      `json:"dpia_required"`
 	DPIA         *DPIAStub `json:"dpia"`
+	// Incidents: le violazioni che citano il trattamento.
+	Incidents int `json:"incidents"`
 	// Issues: no_basis, no_purpose, no_application, dpia_missing.
 	Issues []string `json:"issues"`
 }
@@ -90,7 +92,7 @@ func treatmentOf(r privacysql.ListTreatmentsRow) Treatment {
 	t := Treatment{ID: r.ID, Name: r.Name, Purpose: r.Purpose, LegalBasis: r.LegalBasis, LegalBasisNote: r.LegalBasisNote,
 		DataSubjects: r.DataSubjects, DataCategories: r.DataCategories, SpecialCategories: r.SpecialCategories, LargeScale: r.LargeScale,
 		Profiling: r.Profiling, HighRisk: r.HighRisk, Recipients: r.Recipients, TransfersExtraEU: r.TransfersExtraEu, TransferDetails: r.TransferDetails,
-		Retention: r.Retention, OwnerID: r.OwnerID, Owner: r.Owner, Status: r.Status, UpdatedAt: r.UpdatedAt, Applications: []AppRef{}}
+		Retention: r.Retention, OwnerID: r.OwnerID, Owner: r.Owner, Status: r.Status, UpdatedAt: r.UpdatedAt, Applications: []AppRef{}, Incidents: int(r.Incidents)}
 	if r.DpiaID != nil {
 		t.DPIA = &DPIAStub{ID: *r.DpiaID, Status: *r.DpiaStatus}
 	}
@@ -347,17 +349,17 @@ func (s *Service) DeleteTreatment(ctx context.Context, tx pgx.Tx, actor engine.A
 	if !isUUID(id) {
 		return engine.ErrNotFound
 	}
-	n, err := privacysql.New(tx).DeleteTreatment(ctx, id)
+	name, err := privacysql.New(tx).DeleteTreatment(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return engine.ErrNotFound
+	}
 	if err != nil {
 		return err
 	}
-	if n == 0 {
-		return engine.ErrNotFound
-	}
-	return auditEv(ctx, tx, actor, "privacy.treatment.delete", "privacy_treatment", id, nil)
+	return auditEv(ctx, tx, actor, "privacy.treatment.delete", "privacy_treatment", id, treatmentAudit{Name: name})
 }
 
-// treatmentAudit è il dato registrato alla creazione e alla modifica di un trattamento.
+// treatmentAudit è il dato registrato alla creazione, alla modifica e all'eliminazione di un trattamento.
 type treatmentAudit struct {
 	Name string `json:"name"`
 }

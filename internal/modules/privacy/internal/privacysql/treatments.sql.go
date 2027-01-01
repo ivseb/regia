@@ -90,16 +90,15 @@ func (q *Queries) CreateTreatment(ctx context.Context, arg CreateTreatmentParams
 	return err
 }
 
-const deleteTreatment = `-- name: DeleteTreatment :execrows
-delete from privacy_treatments where id = $1
+const deleteTreatment = `-- name: DeleteTreatment :one
+delete from privacy_treatments where id = $1 returning name
 `
 
-func (q *Queries) DeleteTreatment(ctx context.Context, id string) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteTreatment, id)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+func (q *Queries) DeleteTreatment(ctx context.Context, id string) (string, error) {
+	row := q.db.QueryRow(ctx, deleteTreatment, id)
+	var name string
+	err := row.Scan(&name)
+	return name, err
 }
 
 const linkTreatmentApps = `-- name: LinkTreatmentApps :exec
@@ -121,7 +120,8 @@ const listTreatments = `-- name: ListTreatments :many
 select t.id::text as id, t.name, t.purpose, coalesce(t.legal_basis, '') as legal_basis, t.legal_basis_note, t.data_subjects, t.data_categories,
   t.special_categories, t.large_scale, t.profiling, t.high_risk, t.recipients, t.transfers_extra_eu, t.transfer_details,
   t.retention, t.owner_id, m.display_name as owner, t.status, t.updated_at,
-  d.id as dpia_id, d.status as dpia_status
+  d.id as dpia_id, d.status as dpia_status,
+  (select count(*) from privacy_incident_treatments x where x.treatment_id = t.id) as incidents
 from privacy_treatments t
 left join members m on m.tenant_id = t.tenant_id and m.id = t.owner_id
 left join privacy_dpias d on d.tenant_id = t.tenant_id and d.treatment_id = t.id
@@ -156,9 +156,11 @@ type ListTreatmentsRow struct {
 	UpdatedAt         time.Time
 	DpiaID            *string
 	DpiaStatus        *string
+	Incidents         int64
 }
 
 // I trattamenti del registro con la DPIA collegata; «id» nullo li prende tutti, «archived» comprende gli archiviati.
+// Le violazioni si contano tutte, anche quelle che chi legge non vede: eliminando il trattamento il legame si perde comunque.
 func (q *Queries) ListTreatments(ctx context.Context, arg ListTreatmentsParams) ([]ListTreatmentsRow, error) {
 	rows, err := q.db.Query(ctx, listTreatments, arg.ID, arg.Archived)
 	if err != nil {
@@ -190,6 +192,7 @@ func (q *Queries) ListTreatments(ctx context.Context, arg ListTreatmentsParams) 
 			&i.UpdatedAt,
 			&i.DpiaID,
 			&i.DpiaStatus,
+			&i.Incidents,
 		); err != nil {
 			return nil, err
 		}

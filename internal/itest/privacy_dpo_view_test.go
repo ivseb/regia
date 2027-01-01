@@ -284,7 +284,12 @@ func TestOndata3VistaDPO(t *testing.T) {
 
 	// --- Elimina: il trattamento se ne va con la DPIA.
 	ed.do("DELETE", "/api/v1/privacy/treatments/"+tid, nil, http.StatusForbidden)
+	// Prima di eliminare si sa quante violazioni perdono il legame.
+	if x := dpo.do("GET", "/api/v1/privacy/treatments/"+tid, nil, http.StatusOK); x["incidents"] != float64(1) {
+		t.Fatalf("violazioni legate al trattamento: %v", x["incidents"])
+	}
 	dpo.do("DELETE", "/api/v1/privacy/treatments/"+tid, nil, http.StatusNoContent)
+	wantDeletedName(t, "privacy.treatment.delete", tid, "Gestione degli ordini online")
 	if err := d.Owner.QueryRow(ctx, `select count(*) from privacy_dpias`).Scan(&n); err != nil || n != 0 {
 		t.Fatalf("la DPIA segue il trattamento: %d %v", n, err)
 	}

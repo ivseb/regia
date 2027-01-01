@@ -1,9 +1,11 @@
 -- name: ListTreatments :many
 -- I trattamenti del registro con la DPIA collegata; «id» nullo li prende tutti, «archived» comprende gli archiviati.
+-- Le violazioni si contano tutte, anche quelle che chi legge non vede: eliminando il trattamento il legame si perde comunque.
 select t.id::text as id, t.name, t.purpose, coalesce(t.legal_basis, '') as legal_basis, t.legal_basis_note, t.data_subjects, t.data_categories,
   t.special_categories, t.large_scale, t.profiling, t.high_risk, t.recipients, t.transfers_extra_eu, t.transfer_details,
   t.retention, t.owner_id, m.display_name as owner, t.status, t.updated_at,
-  d.id as dpia_id, d.status as dpia_status
+  d.id as dpia_id, d.status as dpia_status,
+  (select count(*) from privacy_incident_treatments x where x.treatment_id = t.id) as incidents
 from privacy_treatments t
 left join members m on m.tenant_id = t.tenant_id and m.id = t.owner_id
 left join privacy_dpias d on d.tenant_id = t.tenant_id and d.treatment_id = t.id
@@ -48,5 +50,5 @@ update privacy_treatments set name = sqlc.arg(name), purpose = sqlc.arg(purpose)
   transfers_extra_eu = sqlc.arg(transfers_extra_eu), transfer_details = sqlc.arg(transfer_details), retention = sqlc.arg(retention),
   owner_id = sqlc.narg(owner_id), status = sqlc.arg(status), updated_at = now() where id = sqlc.arg(id);
 
--- name: DeleteTreatment :execrows
-delete from privacy_treatments where id = sqlc.arg(id);
+-- name: DeleteTreatment :one
+delete from privacy_treatments where id = sqlc.arg(id) returning name;

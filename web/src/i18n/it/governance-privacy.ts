@@ -18,6 +18,15 @@ export default {
   "governance.privacy.close": "Chiudi",
   "governance.privacy.delete": "Elimina",
   "governance.privacy.deleteConfirm": "Conferma l'eliminazione",
+  "governance.privacy.delete.question": "Eliminare il trattamento «{name}»? Non si può annullare.",
+  "governance.privacy.delete.register": "Il trattamento esce dal registro",
+  "governance.privacy.delete.dpia": "Si cancella anche la sua DPIA, con le valutazioni e i pareri",
+  "governance.privacy.delete.incidents": {
+    one: "{count} violazione perde il legame con questo trattamento",
+    other: "{count} violazioni perdono il legame con questo trattamento",
+  },
+  "governance.privacy.delete.instead":
+    "Se il trattamento è solo finito, spunta «Archiviato» e salva: resta consultabile con la sua storia.",
 
   // Tipi di dato dell'applicazione (campo «Dati» del catalogo)
   "governance.privacy.data.personal": "Personali",

@@ -18,6 +18,15 @@ export default {
   "governance.privacy.close": "Close",
   "governance.privacy.delete": "Delete",
   "governance.privacy.deleteConfirm": "Confirm deletion",
+  "governance.privacy.delete.question": "Delete the processing activity “{name}”? This cannot be undone.",
+  "governance.privacy.delete.register": "The processing activity leaves the register",
+  "governance.privacy.delete.dpia": "Its DPIA is deleted too, with its assessments and opinions",
+  "governance.privacy.delete.incidents": {
+    one: "{count} breach loses its link to this processing activity",
+    other: "{count} breaches lose their link to this processing activity",
+  },
+  "governance.privacy.delete.instead":
+    "If the processing has just ended, tick “Archived” and save: it stays available with its history.",
 
   "governance.privacy.data.personal": "Personal",
   "governance.privacy.data.credentials": "Credentials",

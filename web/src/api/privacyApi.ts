@@ -38,6 +38,8 @@ export type Treatment = {
   applications: AppRef[];
   dpia_required: boolean;
   dpia: { id: string; status: DpiaStatus } | null;
+  /** Quante violazioni sono legate al trattamento, comprese quelle che chi legge non vede. */
+  incidents: number;
   issues: Issue[];
 };
 
