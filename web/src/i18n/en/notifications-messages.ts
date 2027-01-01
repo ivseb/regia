@@ -42,5 +42,8 @@ export default {
     "{actor} changed <b>{count} meetings</b> of {body}: the first is on <b>{date} at {time}</b>",
   "notifications.meeting.notif.series_cancelled":
     "{actor} <d>cancelled</d> <b>{count} meetings</b> of {body}, from {date}: {reason}",
+  "notifications.meeting.notif.booking_removed":
+    "{actor} <d>removed</d> {key} from the agenda of {body} on <b>{date}</b>: the booking is cancelled{why}",
+  "notifications.meeting.notif.why": ". Reason: {reason}",
   "notifications.meeting.notif.plain": "News about the meeting <b>{title}</b> ({body}) on {date}",
 } satisfies Translation<typeof it>;

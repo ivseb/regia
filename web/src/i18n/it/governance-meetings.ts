@@ -28,5 +28,19 @@ export default {
   "governance.sedute.minutes.confirmText":
     "Dopo l'approvazione il verbale non si modifica più: resta com'è, con la sua impronta SHA-256 per verificarlo. Se qualcosa non torna, correggilo prima.",
   "governance.sedute.minutes.confirm": "Sì, approva il verbale",
-  "governance.sedute.minutes.back": "Torna al verbale",
+  "governance.sedute.minutes.missing": {
+    one: "Dopo questa bozza è stato deciso ancora {items}: il testo può non riportarlo.",
+    other: "Dopo questa bozza sono stati decisi ancora {count} punti: {items}. Il testo può non riportarli.",
+  },
+  "governance.sedute.minutes.regenerateHint":
+    "Riscrive il testo con tutte le decisioni: le correzioni fatte a mano si perdono.",
+  "governance.sedute.minutes.undecided": {
+    one: "Resta senza esito {items}.",
+    other: "Restano senza esito {count} punti: {items}.",
+  },
+  "governance.sedute.minutes.noQuorum": "Il quorum non è raggiunto: votanti presenti {present}, richiesti {required}.",
+  "governance.sedute.remove.question": "Togliere {item} dall'ordine del giorno?",
+  "governance.sedute.remove.confirm": "Sì, toglilo",
+  "governance.sedute.remove.booked": "La prenotazione si annulla e {name} riceve un avviso.",
+  "governance.sedute.remove.reason": "Perché lo togli (facoltativo, si legge nell'avviso)",
 } satisfies Source;

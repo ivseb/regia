@@ -51,7 +51,8 @@ func init() {
 			En: "The proposal of {key} for “{body}” was not accepted: {reason}"},
 		"notify.meeting.proposal_withdrawn": {It: "{actor} ha ritirato la proposta di {key} per «{body}»: non c'è più niente da mettere all'ordine del giorno",
 			En: "{actor} withdrew the proposal of {key} for “{body}”: there is nothing left to put on the agenda"},
-		"notify.meeting": {It: "Novità sulla seduta «{title}» ({body}) del {date}", En: "News about the meeting “{title}” ({body}) on {date}"},
+		"notify.meeting.reason": {It: "Motivo: {reason}", En: "Reason: {reason}"},
+		"notify.meeting":        {It: "Novità sulla seduta «{title}» ({body}) del {date}", En: "News about the meeting “{title}” ({body}) on {date}"},
 	})
 }
 
@@ -88,6 +89,10 @@ func MeetingChanged(ctx context.Context, tx pgx.Tx, n MeetingNotice) ([]string, 
 func describeMeeting(lang string, it Item, p i18n.P) string {
 	str := func(k string) string { s, _ := it.Payload[k].(string); return s }
 	p["date"], p["before_date"] = dayIn(lang, str("date")), dayIn(lang, str("before_date"))
+	p["reason_suffix"] = ""
+	if reason := str("reason"); reason != "" {
+		p["reason_suffix"] = ". " + i18n.T(lang, "notify.meeting.reason", i18n.P{"reason": reason})
+	}
 	return byEvent(lang, "notify.meeting", eventOf(it), p)
 }
 

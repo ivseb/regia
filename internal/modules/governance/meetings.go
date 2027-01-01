@@ -100,6 +100,8 @@ type Item struct {
 	// Ask e Summary: che cosa si chiede di decidere (dalla proposta) e la descrizione breve della richiesta.
 	Ask     string `json:"ask"`
 	Summary string `json:"summary"`
+	// BookedBy: chi ha prenotato il punto e riceve l'avviso se lo si toglie; vuoto se nessuno.
+	BookedBy string `json:"booked_by,omitempty"`
 	// Corrections: correzioni prima del verbale e rettifiche dopo, dalla più vecchia (corrections.go).
 	Corrections []Correction `json:"corrections" db:"-"`
 	// PriorDecisions, Budget, Conflicts: il contesto per chi decide (context.go).
@@ -179,6 +181,10 @@ type Meeting struct {
 	MinutesApprovedAt *time.Time `json:"minutes_approved_at"`
 	MinutesApprovedBy *string    `json:"minutes_approved_by"`
 	MinutesHash       *string    `json:"minutes_hash"`
+	// MinutesBasedAt: a quando risalgono le decisioni da cui nasce il testo salvato; una decisione successiva può mancare.
+	// Vuoto se non c'è un testo o non si sa. MinutesDraftAt è il momento della bozza generata, da rimandare al salvataggio.
+	MinutesBasedAt *time.Time `json:"minutes_based_at"`
+	MinutesDraftAt time.Time  `json:"minutes_draft_at"`
 	// Notified: quante persone sono state avvisate dall'ultimo punto aggiunto (solo a seduta convocata).
 	Notified  int  `json:"notified,omitempty"`
 	CanManage bool `json:"can_manage"` // presidente, segretario o governo del portafoglio
@@ -224,7 +230,7 @@ func (s *Service) head(ctx context.Context, tx pgx.Tx, actor engine.Actor, id st
 	m := &Meeting{actor: actor, ID: r.ID, BodyID: r.BodyID, Body: r.Body, BodyKind: r.BodyKind, Title: r.Title, ScheduledAt: r.ScheduledAt, Location: r.Location,
 		Link: r.Link, Status: r.Status, ConvenedAt: r.ConvenedAt, HeldAt: r.HeldAt, ChairID: r.ChairID, Chair: r.Chair, SecretaryID: r.SecretaryID,
 		Secretary: r.Secretary, Minutes: r.MinutesText, MinutesApprovedAt: r.MinutesApprovedAt, MinutesApprovedBy: r.MinutesApprovedBy,
-		MinutesHash: r.MinutesHash, localTime: r.LocalTime.Time, CancelReason: r.CancelReason, CancelledAt: r.CancelledAt, CancelledBy: r.CancelledBy,
+		MinutesHash: r.MinutesHash, MinutesBasedAt: r.MinutesBasedAt, MinutesDraftAt: r.ReadAt, localTime: r.LocalTime.Time, CancelReason: r.CancelReason, CancelledAt: r.CancelledAt, CancelledBy: r.CancelledBy,
 		DurationMinutes: intOf(r.DurationMinutes), Capacity: intOf(r.Capacity), SeriesID: r.SeriesID}
 	if r.Quorum != nil {
 		quorum := int(*r.Quorum)
@@ -289,7 +295,7 @@ func (s *Service) fill(ctx context.Context, tx pgx.Tx, m *Meeting) error {
 		m.Items[i] = Item{Ordinal: int(r.Ordinal), ElementID: r.ElementID, Key: r.Key, Title: r.Title, State: r.State, StateCategory: r.StateCategory,
 			IsMandatory: r.IsMandatory, AmountCents: r.AmountCents, Score: r.Score, Proposed: r.Proposed, StepActive: r.StepActive, Outcome: r.Outcome,
 			Note: r.Note, Conditions: r.Conditions, DecidedBy: r.DecidedBy, DecidedAt: r.DecidedAt, Purpose: r.Purpose, TypeKey: r.TypeKey,
-			TypeName: r.TypeName, Ask: r.Ask, Summary: r.Summary}
+			TypeName: r.TypeName, Ask: r.Ask, Summary: r.Summary, BookedBy: r.BookedBy}
 	}
 	for i := range m.Items {
 		m.Items[i].PurposeName = Purposes[m.Items[i].Purpose]

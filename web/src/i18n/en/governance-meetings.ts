@@ -29,5 +29,18 @@ export default {
   "governance.sedute.minutes.confirmText":
     "Once approved, the minutes can no longer be changed: they stay as they are, with their SHA-256 fingerprint to verify them. If something is wrong, fix it first.",
   "governance.sedute.minutes.confirm": "Yes, approve the minutes",
-  "governance.sedute.minutes.back": "Back to the minutes",
+  "governance.sedute.minutes.missing": {
+    one: "After this draft {items} was also decided: the text may not include it.",
+    other: "After this draft {count} more items were decided: {items}. The text may not include them.",
+  },
+  "governance.sedute.minutes.regenerateHint": "Rewrites the text with every decision: edits made by hand are lost.",
+  "governance.sedute.minutes.undecided": {
+    one: "{items} is left without an outcome.",
+    other: "{count} items are left without an outcome: {items}.",
+  },
+  "governance.sedute.minutes.noQuorum": "Quorum is not reached: {present} voters present, {required} required.",
+  "governance.sedute.remove.question": "Remove {item} from the agenda?",
+  "governance.sedute.remove.confirm": "Yes, remove it",
+  "governance.sedute.remove.booked": "The booking is cancelled and {name} receives a notice.",
+  "governance.sedute.remove.reason": "Why you are removing it (optional, shown in the notice)",
 } satisfies Translation<typeof it>;

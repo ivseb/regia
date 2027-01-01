@@ -194,7 +194,7 @@ const meetingHead = `-- name: MeetingHead :one
 select m.id, b.id as body_id, b.name as body, b.kind as body_kind, m.title, m.scheduled_at, m.location, m.link, m.status, m.convened_at, m.held_at,
        b.chair_id, c.display_name as chair, b.secretary_id, sec.display_name as secretary, m.minutes_text, m.minutes_approved_at, ma.display_name as minutes_approved_by,
        m.minutes_hash, b.quorum, (m.scheduled_at at time zone coalesce((select t.default_timezone from tenants t where t.id = m.tenant_id), 'Europe/Rome')) as local_time,
-       m.cancel_reason, m.cancelled_at, cb.display_name as cancelled_by, m.duration_minutes, m.capacity, coalesce(m.series_id::text, '')::text as series_id
+       m.cancel_reason, m.cancelled_at, cb.display_name as cancelled_by, m.duration_minutes, m.capacity, coalesce(m.series_id::text, '')::text as series_id, m.minutes_based_at, now()::pg_catalog.timestamptz as read_at
 from meetings m join governance_bodies b on b.tenant_id = m.tenant_id and b.id = m.body_id
 left join members c on c.tenant_id = b.tenant_id and c.id = b.chair_id
 left join members sec on sec.tenant_id = b.tenant_id and sec.id = b.secretary_id
@@ -231,6 +231,8 @@ type MeetingHeadRow struct {
 	DurationMinutes   *int32
 	Capacity          *int32
 	SeriesID          string
+	MinutesBasedAt    *time.Time
+	ReadAt            time.Time
 }
 
 func (q *Queries) MeetingHead(ctx context.Context, id string) (MeetingHeadRow, error) {
@@ -264,6 +266,8 @@ func (q *Queries) MeetingHead(ctx context.Context, id string) (MeetingHeadRow, e
 		&i.DurationMinutes,
 		&i.Capacity,
 		&i.SeriesID,
+		&i.MinutesBasedAt,
+		&i.ReadAt,
 	)
 	return i, err
 }
@@ -272,7 +276,7 @@ const meetingHeadLocked = `-- name: MeetingHeadLocked :one
 select m.id, b.id as body_id, b.name as body, b.kind as body_kind, m.title, m.scheduled_at, m.location, m.link, m.status, m.convened_at, m.held_at,
        b.chair_id, c.display_name as chair, b.secretary_id, sec.display_name as secretary, m.minutes_text, m.minutes_approved_at, ma.display_name as minutes_approved_by,
        m.minutes_hash, b.quorum, (m.scheduled_at at time zone coalesce((select t.default_timezone from tenants t where t.id = m.tenant_id), 'Europe/Rome')) as local_time,
-       m.cancel_reason, m.cancelled_at, cb.display_name as cancelled_by, m.duration_minutes, m.capacity, coalesce(m.series_id::text, '')::text as series_id
+       m.cancel_reason, m.cancelled_at, cb.display_name as cancelled_by, m.duration_minutes, m.capacity, coalesce(m.series_id::text, '')::text as series_id, m.minutes_based_at, now()::pg_catalog.timestamptz as read_at
 from meetings m join governance_bodies b on b.tenant_id = m.tenant_id and b.id = m.body_id
 left join members c on c.tenant_id = b.tenant_id and c.id = b.chair_id
 left join members sec on sec.tenant_id = b.tenant_id and sec.id = b.secretary_id
@@ -309,6 +313,8 @@ type MeetingHeadLockedRow struct {
 	DurationMinutes   *int32
 	Capacity          *int32
 	SeriesID          string
+	MinutesBasedAt    *time.Time
+	ReadAt            time.Time
 }
 
 func (q *Queries) MeetingHeadLocked(ctx context.Context, id string) (MeetingHeadLockedRow, error) {
@@ -342,6 +348,8 @@ func (q *Queries) MeetingHeadLocked(ctx context.Context, id string) (MeetingHead
 		&i.DurationMinutes,
 		&i.Capacity,
 		&i.SeriesID,
+		&i.MinutesBasedAt,
+		&i.ReadAt,
 	)
 	return i, err
 }
@@ -358,7 +366,8 @@ select i.ordinal, e.id as element_id, coalesce(e.ref, '')::text as key, e.title,
          join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id and rq.status = 'pending'
          where a.tenant_id = e.tenant_id and a.body_id = $1::uuid and rq.element_id = e.id)::bool as step_active,
        i.outcome, i.note, i.conditions, dm.display_name as decided_by, i.decided_at, i.purpose, t.key as type_key, t.name as type_name,
-       coalesce(i.ask, '')::text as ask, left(coalesce(e.body_text, ''), 300)::text as summary
+       coalesce(i.ask, '')::text as ask, left(coalesce(e.body_text, ''), 300)::text as summary,
+       coalesce(bm.display_name, '')::text as booked_by
 from meeting_items i
 join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = i.tenant_id and e.id = i.element_id
 join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
@@ -366,6 +375,8 @@ join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
 left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 left join ext_demand d on d.tenant_id = e.tenant_id and d.element_id = e.id
 left join members dm on dm.tenant_id = i.tenant_id and dm.id = i.decided_by
+left join meeting_bookings bk on bk.tenant_id = i.tenant_id and bk.meeting_id = i.meeting_id and bk.element_id = i.element_id and bk.status = 'booked'
+left join members bm on bm.tenant_id = bk.tenant_id and bm.id = bk.booked_by
 where i.meeting_id = $2 order by i.ordinal, e.number
 `
 
@@ -396,6 +407,7 @@ type MeetingItemsRow struct {
 	TypeName      string
 	Ask           string
 	Summary       string
+	BookedBy      string
 }
 
 func (q *Queries) MeetingItems(ctx context.Context, arg MeetingItemsParams) ([]MeetingItemsRow, error) {
@@ -429,6 +441,7 @@ func (q *Queries) MeetingItems(ctx context.Context, arg MeetingItemsParams) ([]M
 			&i.TypeName,
 			&i.Ask,
 			&i.Summary,
+			&i.BookedBy,
 		); err != nil {
 			return nil, err
 		}

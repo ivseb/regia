@@ -1307,7 +1307,13 @@ export type BodyUse = {
   by_kind: boolean;
   ambiguous: boolean;
 };
-export type BodyUsage = { policies: BodyUse[]; open_steps: number };
+export type BodyUsage = {
+  policies: BodyUse[];
+  open_steps: number;
+  /** Sedute future non ancora tenute, con la data della prima. */
+  upcoming_meetings: number;
+  next_meeting: string | null;
+};
 export type BodyInput = {
   name: string;
   kind: string;
@@ -1431,6 +1437,9 @@ export type MeetingDetail = Omit<MeetingSummary, "items" | "decided"> & {
   minutes_approved_at: string | null;
   minutes_approved_by: string | null;
   minutes_hash: string | null;
+  /** A quando risalgono le decisioni del testo salvato, e il momento della bozza generata adesso. */
+  minutes_based_at: string | null;
+  minutes_draft_at: string;
   can_manage: boolean;
   can_decide: boolean;
   can_approve: boolean;
@@ -1511,12 +1520,14 @@ export const portfolioApi = {
   updateMeeting: (id: string, m: MeetingInput) => call<MeetingDetail>("PATCH", mp(id), m),
   meetingStatus: (id: string, status: MeetingStatus) => call<MeetingDetail>("POST", `${mp(id)}/status`, { status }),
   addItem: (id: string, element: string) => call<MeetingDetail>("POST", `${mp(id)}/items`, { element }),
-  removeItem: (id: string, element: string) => call<MeetingDetail>("DELETE", `${mp(id)}/items/${q(element)}`),
+  removeItem: (id: string, element: string, reason: string) =>
+    call<MeetingDetail>("DELETE", `${mp(id)}/items/${q(element)}`, { reason }),
   attendance: (id: string, attendance: { member_id: string; present: boolean }[]) =>
     call<MeetingDetail>("PUT", `${mp(id)}/attendance`, { attendance }),
   decide: (id: string, element: string, decision: string, note?: string, conditions?: string) =>
     call<MeetingDetail>("POST", `${mp(id)}/items/${q(element)}/decision`, { decision, note, conditions }),
-  saveMinutes: (id: string, text: string) => call<MeetingDetail>("PUT", `${mp(id)}/minutes`, { text }),
+  saveMinutes: (id: string, text: string, based_at: string | null) =>
+    call<MeetingDetail>("PUT", `${mp(id)}/minutes`, { text, based_at }),
   // «Proponi al comitato».
   proposals: (ref: string) => call<CommitteeProposals>("GET", `/governance/requests/${q(ref)}/proposals`),
   propose: (ref: string, body_id: string, ask: string) =>

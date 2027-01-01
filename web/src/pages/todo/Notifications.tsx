@@ -31,6 +31,7 @@ const MEETING_EVENTS = [
   "cancelled",
   "series_moved",
   "series_cancelled",
+  "booking_removed",
 ];
 
 function usePortalOnly(): boolean {
@@ -434,6 +435,7 @@ export function Describe({ n }: { n: Notification }) {
         before_time: str(p.before_time),
         reason: str(p.reason),
         count: Number(p.count) || 0,
+        why: str(p.reason) ? t("notifications.meeting.notif.why", { reason: str(p.reason) }) : "",
       };
       // Proposta al comitato e punto aggiunto.
       if (ev === "proposal")
@@ -448,7 +450,7 @@ export function Describe({ n }: { n: Notification }) {
       if (ev === "agenda_added")
         return <Rich k="committee.notif.agendaAdded" params={{ ...params, item: str(p.item) }} slots={{ actor }} />;
       const k = MEETING_EVENTS.includes(ev) ? ev : "plain";
-      return <Rich k={`notifications.meeting.notif.${k}` as Key} params={params} slots={{ actor }} />;
+      return <Rich k={`notifications.meeting.notif.${k}` as Key} params={params} slots={{ actor, key }} />;
     }
     case "org": {
       const known = ["phase_enter", "created", "approval_opened"].includes(ev);

@@ -355,12 +355,13 @@ func (q *Queries) RebookBooking(ctx context.Context, arg RebookBookingParams) er
 }
 
 const removeBookedItem = `-- name: RemoveBookedItem :one
-update meeting_bookings set status = 'cancelled', cancelled_at = now(), cancelled_by = $1::uuid, cancel_reason = 'punto tolto dall''ordine del giorno'
-where meeting_id = $2 and element_id = $3 and status = 'booked' returning id::text as id, booked_by
+update meeting_bookings set status = 'cancelled', cancelled_at = now(), cancelled_by = $1::uuid, cancel_reason = coalesce($2::text, 'punto tolto dall''ordine del giorno')
+where meeting_id = $3 and element_id = $4 and status = 'booked' returning id::text as id, booked_by
 `
 
 type RemoveBookedItemParams struct {
 	CancelledBy *string
+	Reason      *string
 	MeetingID   string
 	ElementID   string
 }
@@ -371,7 +372,12 @@ type RemoveBookedItemRow struct {
 }
 
 func (q *Queries) RemoveBookedItem(ctx context.Context, arg RemoveBookedItemParams) (RemoveBookedItemRow, error) {
-	row := q.db.QueryRow(ctx, removeBookedItem, arg.CancelledBy, arg.MeetingID, arg.ElementID)
+	row := q.db.QueryRow(ctx, removeBookedItem,
+		arg.CancelledBy,
+		arg.Reason,
+		arg.MeetingID,
+		arg.ElementID,
+	)
 	var i RemoveBookedItemRow
 	err := row.Scan(&i.ID, &i.BookedBy)
 	return i, err

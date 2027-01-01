@@ -71,6 +71,14 @@ export default {
   "bodies.archive.archiveTitle": "Archiviare «{name}»?",
   "bodies.archive.archiveEffect":
     "Non si potranno più convocare sedute né fare proposte a questo organo, e le finestre da prenotare spariscono. Le sedute e le decisioni passate restano. Lo puoi ripristinare quando vuoi.",
+  "bodies.archive.openSteps": {
+    one: "Un'approvazione aspetta ancora questo organo e resta aperta.",
+    other: "{count} approvazioni aspettano ancora questo organo e restano aperte.",
+  },
+  "bodies.archive.upcoming": {
+    one: "Resta in calendario una seduta, il {date}: se non si terrà, annullala.",
+    other: "Restano in calendario {count} sedute, la prima il {date}: se non si terranno, annullale.",
+  },
   "bodies.archive.regole": {
     one: "Una regola di «Chi approva» lo nomina e non lo troverà più: cambiala prima di archiviare.",
     other: "{count} regole di «Chi approva» lo nominano e non lo troveranno più: cambiale prima di archiviare.",

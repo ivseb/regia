@@ -7,6 +7,7 @@ package govsql
 
 import (
 	"context"
+	"time"
 )
 
 const bodiesOfMember = `-- name: BodiesOfMember :many
@@ -126,6 +127,30 @@ func (q *Queries) BodyPolicies(ctx context.Context, arg BodyPoliciesParams) ([]B
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const bodyUpcomingMeetings = `-- name: BodyUpcomingMeetings :many
+select scheduled_at from meetings where body_id = $1 and status in ('planned', 'convened') and scheduled_at >= now() order by scheduled_at
+`
+
+func (q *Queries) BodyUpcomingMeetings(ctx context.Context, bodyID string) ([]time.Time, error) {
+	rows, err := q.db.Query(ctx, bodyUpcomingMeetings, bodyID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []time.Time{}
+	for rows.Next() {
+		var scheduled_at time.Time
+		if err := rows.Scan(&scheduled_at); err != nil {
+			return nil, err
+		}
+		items = append(items, scheduled_at)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

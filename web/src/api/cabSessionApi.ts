@@ -34,7 +34,8 @@ export const cabSession = {
   attendance: (id: string, attendance: Parameters<typeof portfolioApi.attendance>[1]) =>
     call<MeetingDetail>("PUT", meeting(id) + "/attendance", { attendance }),
   addItem: (id: string, element: string) => call<MeetingDetail>("POST", meeting(id) + "/items", { element }),
-  removeItem: (id: string, element: string) => call<MeetingDetail>("DELETE", meeting(id) + "/items/" + q(element)),
+  removeItem: (id: string, element: string, reason: string) =>
+    call<MeetingDetail>("DELETE", meeting(id) + "/items/" + q(element), { reason }),
   decide: (
     id: string,
     element: string,
@@ -53,7 +54,8 @@ export const cabSession = {
     }),
   correct: (id: string, element: string, input: Parameters<typeof comitatiApi.correct>[2]) =>
     call<MeetingMore>("POST", meeting(id) + "/items/" + q(element) + "/correction", input),
-  saveMinutes: (id: string, text: string) => call<MeetingDetail>("PUT", meeting(id) + "/minutes", { text }),
+  saveMinutes: (id: string, text: string, based_at: string | null) =>
+    call<MeetingDetail>("PUT", meeting(id) + "/minutes", { text, based_at }),
   approveMinutes: (id: string) => call<MeetingDetail>("POST", meeting(id) + "/minutes/approve"),
   compose: (id: string) => call<MeetingMore>("POST", meeting(id) + "/compose"),
 };

@@ -13,7 +13,7 @@ order by m.scheduled_at, m.id limit 500;
 select m.id, b.id as body_id, b.name as body, b.kind as body_kind, m.title, m.scheduled_at, m.location, m.link, m.status, m.convened_at, m.held_at,
        b.chair_id, c.display_name as chair, b.secretary_id, sec.display_name as secretary, m.minutes_text, m.minutes_approved_at, ma.display_name as minutes_approved_by,
        m.minutes_hash, b.quorum, (m.scheduled_at at time zone coalesce((select t.default_timezone from tenants t where t.id = m.tenant_id), 'Europe/Rome')) as local_time,
-       m.cancel_reason, m.cancelled_at, cb.display_name as cancelled_by, m.duration_minutes, m.capacity, coalesce(m.series_id::text, '')::text as series_id
+       m.cancel_reason, m.cancelled_at, cb.display_name as cancelled_by, m.duration_minutes, m.capacity, coalesce(m.series_id::text, '')::text as series_id, m.minutes_based_at, now()::pg_catalog.timestamptz as read_at
 from meetings m join governance_bodies b on b.tenant_id = m.tenant_id and b.id = m.body_id
 left join members c on c.tenant_id = b.tenant_id and c.id = b.chair_id
 left join members sec on sec.tenant_id = b.tenant_id and sec.id = b.secretary_id
@@ -25,7 +25,7 @@ where m.id = sqlc.arg(id);
 select m.id, b.id as body_id, b.name as body, b.kind as body_kind, m.title, m.scheduled_at, m.location, m.link, m.status, m.convened_at, m.held_at,
        b.chair_id, c.display_name as chair, b.secretary_id, sec.display_name as secretary, m.minutes_text, m.minutes_approved_at, ma.display_name as minutes_approved_by,
        m.minutes_hash, b.quorum, (m.scheduled_at at time zone coalesce((select t.default_timezone from tenants t where t.id = m.tenant_id), 'Europe/Rome')) as local_time,
-       m.cancel_reason, m.cancelled_at, cb.display_name as cancelled_by, m.duration_minutes, m.capacity, coalesce(m.series_id::text, '')::text as series_id
+       m.cancel_reason, m.cancelled_at, cb.display_name as cancelled_by, m.duration_minutes, m.capacity, coalesce(m.series_id::text, '')::text as series_id, m.minutes_based_at, now()::pg_catalog.timestamptz as read_at
 from meetings m join governance_bodies b on b.tenant_id = m.tenant_id and b.id = m.body_id
 left join members c on c.tenant_id = b.tenant_id and c.id = b.chair_id
 left join members sec on sec.tenant_id = b.tenant_id and sec.id = b.secretary_id
@@ -45,7 +45,8 @@ select i.ordinal, e.id as element_id, coalesce(e.ref, '')::text as key, e.title,
          join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id and rq.status = 'pending'
          where a.tenant_id = e.tenant_id and a.body_id = sqlc.arg(body_id)::uuid and rq.element_id = e.id)::bool as step_active,
        i.outcome, i.note, i.conditions, dm.display_name as decided_by, i.decided_at, i.purpose, t.key as type_key, t.name as type_name,
-       coalesce(i.ask, '')::text as ask, left(coalesce(e.body_text, ''), 300)::text as summary
+       coalesce(i.ask, '')::text as ask, left(coalesce(e.body_text, ''), 300)::text as summary,
+       coalesce(bm.display_name, '')::text as booked_by
 from meeting_items i
 join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = i.tenant_id and e.id = i.element_id
 join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
@@ -53,6 +54,8 @@ join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
 left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 left join ext_demand d on d.tenant_id = e.tenant_id and d.element_id = e.id
 left join members dm on dm.tenant_id = i.tenant_id and dm.id = i.decided_by
+left join meeting_bookings bk on bk.tenant_id = i.tenant_id and bk.meeting_id = i.meeting_id and bk.element_id = i.element_id and bk.status = 'booked'
+left join members bm on bm.tenant_id = bk.tenant_id and bm.id = bk.booked_by
 where i.meeting_id = sqlc.arg(meeting_id) order by i.ordinal, e.number;
 
 -- name: BodyProposals :many

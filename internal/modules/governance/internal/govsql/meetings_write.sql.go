@@ -174,16 +174,21 @@ func (q *Queries) RemoveUndecidedItem(ctx context.Context, arg RemoveUndecidedIt
 }
 
 const saveMinutesText = `-- name: SaveMinutesText :exec
-update meetings set minutes_text = $1 where id = $2
+update meetings set minutes_text = $1,
+    minutes_based_at = case when $2::pg_catalog.timestamptz is not null then least($2::pg_catalog.timestamptz, now())
+        when minutes_text is null then now() else minutes_based_at end
+where id = $3
 `
 
 type SaveMinutesTextParams struct {
-	Text *string
-	ID   string
+	Text    *string
+	BasedAt *time.Time
+	ID      string
 }
 
+// La data delle decisioni è quella della bozza da cui nasce il testo: ritoccare una bozza salvata non la sposta.
 func (q *Queries) SaveMinutesText(ctx context.Context, arg SaveMinutesTextParams) error {
-	_, err := q.db.Exec(ctx, saveMinutesText, arg.Text, arg.ID)
+	_, err := q.db.Exec(ctx, saveMinutesText, arg.Text, arg.BasedAt, arg.ID)
 	return err
 }
 

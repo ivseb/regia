@@ -203,10 +203,16 @@ func (s *Server) addMeetingItem(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
-// removeMeetingItem toglie un elemento dall'ordine del giorno di una seduta.
+// removeMeetingItem toglie un elemento dall'ordine del giorno di una seduta. Il corpo è facoltativo: con il motivo, chi aveva prenotato il punto lo legge nell'avviso.
 func (s *Server) removeMeetingItem(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in struct {
+		Reason string `json:"reason"`
+	}
+	if r.ContentLength != 0 && !shared.DecodeJSON(w, r, &in) {
+		return
+	}
 	govJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*governance.Meeting, error) {
-		return s.GovernanceService.RemoveItem(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), r.PathValue("element"))
+		return s.GovernanceService.RemoveItem(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), r.PathValue("element"), in.Reason)
 	})
 }
 
@@ -246,12 +252,14 @@ func (s *Server) meetingDecision(w http.ResponseWriter, r *http.Request, p *auth
 func (s *Server) saveMinutes(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Text string `json:"text"`
+		// BasedAt: il minutes_draft_at della bozza generata da cui parte il testo; assente se si ritocca un testo salvato.
+		BasedAt *time.Time `json:"based_at"`
 	}
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
 	govJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*governance.Meeting, error) {
-		return s.GovernanceService.SaveMinutes(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), in.Text)
+		return s.GovernanceService.SaveMinutes(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), in.Text, in.BasedAt)
 	})
 }
 

@@ -55,6 +55,14 @@ export default {
   "bodies.archive.archiveTitle": "Archive “{name}”?",
   "bodies.archive.archiveEffect":
     "You will no longer be able to call meetings or make proposals to this board, and its bookable windows disappear. Past meetings and decisions stay. You can restore it any time.",
+  "bodies.archive.openSteps": {
+    one: "One approval is still waiting for this board and stays open.",
+    other: "{count} approvals are still waiting for this board and stay open.",
+  },
+  "bodies.archive.upcoming": {
+    one: "One meeting stays in the calendar, on {date}: cancel it if it will not take place.",
+    other: "{count} meetings stay in the calendar, the first on {date}: cancel them if they will not take place.",
+  },
   "bodies.archive.regole": {
     one: "One “Who approves” rule names it and will no longer find it: change it before archiving.",
     other: "{count} “Who approves” rules name it and will no longer find it: change them before archiving.",

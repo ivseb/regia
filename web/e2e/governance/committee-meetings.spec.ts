@@ -162,13 +162,13 @@ test("seduta: contesto del budget, avviso di conflitto con conferma e verbale co
 
   // il verbale chiede conferma prima di diventare immutabile.
   await page.getByRole("button", { name: "Approva il verbale" }).click();
-  const cv = page.getByTestId("conferma-verbale");
+  const cv = page.getByTestId("verbale-conferma");
   await expect(cv).toContainText("Dopo l'approvazione il verbale non si modifica più");
   await photo(page, "seduta-conferma-verbale", cv);
-  await cv.getByRole("button", { name: "Torna al verbale" }).click();
+  await cv.getByRole("button", { name: "Annulla" }).click();
   await expect(cv).toHaveCount(0);
   await page.getByRole("button", { name: "Approva il verbale" }).click();
-  await page.getByTestId("conferma-verbale").getByRole("button", { name: "Sì, approva il verbale" }).click();
+  await page.getByTestId("verbale-conferma").getByRole("button", { name: "Sì, approva il verbale" }).click();
   await expect(page.getByText("SHA-256")).toBeVisible();
   await sp.dispose();
   await pmo.dispose();

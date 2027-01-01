@@ -25,3 +25,6 @@ select count(distinct coalesce(rq.element_id, rq.id))::int from approval_step_as
 join approval_steps st on st.tenant_id = a.tenant_id and st.id = a.step_id and st.decision = 'pending'
 join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id and rq.status = 'pending'
 where a.body_id = sqlc.arg(body_id);
+
+-- name: BodyUpcomingMeetings :many
+select scheduled_at from meetings where body_id = sqlc.arg(body_id) and status in ('planned', 'convened') and scheduled_at >= now() order by scheduled_at;

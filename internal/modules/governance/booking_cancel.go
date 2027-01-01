@@ -132,9 +132,10 @@ func (s *Service) bookingsOnStatus(ctx context.Context, tx pgx.Tx, actor engine.
 }
 
 // bookingRemoved: un punto prenotato è stato tolto dall'ordine del giorno: la prenotazione si annulla e lo
-// sa chi l'aveva fatta.
-func (s *Service) bookingRemoved(ctx context.Context, tx pgx.Tx, actor engine.Actor, m *Meeting, elementID string) error {
-	removed, err := govsql.New(tx).RemoveBookedItem(ctx, govsql.RemoveBookedItemParams{MeetingID: m.ID, ElementID: elementID, CancelledBy: sqlval.OptionalString(actor.MemberID)})
+// sa chi l'aveva fatta, con il motivo se chi l'ha tolto l'ha scritto.
+func (s *Service) bookingRemoved(ctx context.Context, tx pgx.Tx, actor engine.Actor, m *Meeting, elementID, reason string) error {
+	removed, err := govsql.New(tx).RemoveBookedItem(ctx, govsql.RemoveBookedItemParams{MeetingID: m.ID, ElementID: elementID, CancelledBy: sqlval.OptionalString(actor.MemberID),
+		Reason: sqlval.OptionalString(reason)})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
@@ -155,5 +156,5 @@ func (s *Service) bookingRemoved(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if by == nil {
 		return nil
 	}
-	return s.notifyBooking(ctx, tx, actor, elementID, "booking_removed", []string{*by}, m.ID, m.Body, m.ScheduledAt, "")
+	return s.notifyBooking(ctx, tx, actor, elementID, "booking_removed", []string{*by}, m.ID, m.Body, m.ScheduledAt, reason)
 }

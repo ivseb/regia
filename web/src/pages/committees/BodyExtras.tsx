@@ -7,6 +7,7 @@ import { portfolioApi, type BodyAway, type GovBody } from "../../api";
 import { ErrorNote } from "../../components/ui";
 import { Select } from "../../components/select";
 import { useT } from "../../i18n/react";
+import { fmtDate } from "../../i18n/format";
 import { dayOf } from "../agenda/parts";
 import { Chip } from "../todo/TodoParts";
 import type { Key } from "../../i18n/core";
@@ -283,6 +284,19 @@ export function ArchiveBody({ body }: { body: GovBody }) {
           <p className="m-0 text-[13px]">
             {t(body.archived ? "bodies.archive.restoreEffect" : "bodies.archive.archiveEffect")}
           </p>
+          {!body.archived && usage.data && (usage.data.open_steps > 0 || usage.data.upcoming_meetings > 0) && (
+            <ul className="m-0 list-disc pl-5 text-[13px]" data-testid="organo-archivia-in-corso">
+              {usage.data.open_steps > 0 && <li>{t("bodies.archive.openSteps", { count: usage.data.open_steps })}</li>}
+              {usage.data.upcoming_meetings > 0 && (
+                <li>
+                  {t("bodies.archive.upcoming", {
+                    count: usage.data.upcoming_meetings,
+                    date: fmtDate(usage.data.next_meeting ?? ""),
+                  })}
+                </li>
+              )}
+            </ul>
+          )}
           {!body.archived && rules.length > 0 && (
             <div className="text-[13px]" data-testid="organo-archivia-regole">
               <p className="m-0 font-semibold text-danger">{t("bodies.archive.regole", { count: rules.length })}</p>

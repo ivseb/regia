@@ -55,7 +55,7 @@ update meeting_bookings set status = 'cancelled', cancelled_at = now(), cancelle
 where meeting_id = sqlc.arg(meeting_id) and status = 'booked' returning id::text as id, element_id::text as element_id, booked_by;
 
 -- name: RemoveBookedItem :one
-update meeting_bookings set status = 'cancelled', cancelled_at = now(), cancelled_by = sqlc.narg(cancelled_by)::uuid, cancel_reason = 'punto tolto dall''ordine del giorno'
+update meeting_bookings set status = 'cancelled', cancelled_at = now(), cancelled_by = sqlc.narg(cancelled_by)::uuid, cancel_reason = coalesce(sqlc.narg(reason)::text, 'punto tolto dall''ordine del giorno')
 where meeting_id = sqlc.arg(meeting_id) and element_id = sqlc.arg(element_id) and status = 'booked' returning id::text as id, booked_by;
 
 -- name: PromiseBooking :exec

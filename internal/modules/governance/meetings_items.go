@@ -2,6 +2,7 @@ package governance
 
 import (
 	"context"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -79,7 +80,11 @@ func (s *Service) AddItemFor(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 }
 
 // RemoveItem toglie un punto non ancora deciso.
-func (s *Service) RemoveItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, ref string) (*Meeting, error) {
+func (s *Service) RemoveItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, ref, reason string) (*Meeting, error) {
+	reason = strings.TrimSpace(reason)
+	if len([]rune(reason)) > 500 {
+		return nil, engine.TooLong("reason", 500, "motivazione troppo lunga")
+	}
 	m, err := s.head(ctx, tx, actor, id, true)
 	if err != nil {
 		return nil, err
@@ -101,13 +106,14 @@ func (s *Service) RemoveItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if removed == 0 {
 		return nil, engine.InvalidParams("validation.governance.agenda_item_missing", "element", map[string]any{"key": el.Key}, "%s non è all'ordine del giorno o è già stato deciso", el.Key)
 	}
-	if err := s.bookingRemoved(ctx, tx, actor, m, el.ID); err != nil { // un punto prenotato tolto annulla la prenotazione
+	if err := s.bookingRemoved(ctx, tx, actor, m, el.ID, reason); err != nil { // un punto prenotato tolto annulla la prenotazione
 		return nil, err
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "governance.meeting.item_remove", EntityType: "meeting", EntityID: id,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
 		ElementID string `json:"element_id"`
-	}{el.ID}); err != nil {
+		Reason    string `json:"reason,omitempty"`
+	}{el.ID, reason}); err != nil {
 		return nil, err
 	}
 	return s.Meeting(ctx, tx, actor, id)

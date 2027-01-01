@@ -2,6 +2,7 @@ package governance
 
 import (
 	"context"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -28,10 +29,13 @@ type BodyUse struct {
 	Ambiguous bool `json:"ambiguous"`
 }
 
-// BodyUsage dice dove interviene un organo; Meetings e OpenSteps danno la misura di quanto lavoro porta.
+// BodyUsage dice dove interviene un organo; OpenSteps e UpcomingMeetings danno la misura del lavoro che resta a metà se lo si archivia.
 type BodyUsage struct {
 	Policies  []BodyUse `json:"policies"`
 	OpenSteps int       `json:"open_steps"` // richieste in attesa dell'organo
+	// UpcomingMeetings: sedute future pianificate o convocate; NextMeeting è la prima.
+	UpcomingMeetings int        `json:"upcoming_meetings"`
+	NextMeeting      *time.Time `json:"next_meeting"`
 }
 
 // Usage elenca le regole che nominano l'organo.
@@ -60,6 +64,16 @@ func (s *Service) Usage(ctx context.Context, tx pgx.Tx, actor engine.Actor, id s
 			Area: approval.AreaOf(r.Stage, r.TypeKey), ByKind: r.ByKind, Ambiguous: r.ByKind && body.SameKind > 1})
 	}
 	steps, err := q.BodyOpenSteps(ctx, &id)
+	if err != nil {
+		return nil, err
+	}
 	out.OpenSteps = int(steps)
-	return out, err
+	next, err := q.BodyUpcomingMeetings(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if out.UpcomingMeetings = len(next); len(next) > 0 {
+		out.NextMeeting = &next[0]
+	}
+	return out, nil
 }

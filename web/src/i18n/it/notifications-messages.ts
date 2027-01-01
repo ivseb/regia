@@ -44,5 +44,8 @@ export default {
     "{actor} ha cambiato <b>{count} sedute</b> di {body}: la prima è il <b>{date} alle {time}</b>",
   "notifications.meeting.notif.series_cancelled":
     "{actor} ha <d>annullato</d> <b>{count} sedute</b> di {body}, dal {date}: {reason}",
+  "notifications.meeting.notif.booking_removed":
+    "{actor} ha <d>tolto</d> {key} dall'ordine del giorno di {body} del <b>{date}</b>: la prenotazione è annullata{why}",
+  "notifications.meeting.notif.why": ". Motivo: {reason}",
   "notifications.meeting.notif.plain": "Novità sulla seduta <b>{title}</b> ({body}) del {date}",
 } satisfies Source;

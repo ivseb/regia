@@ -2,7 +2,7 @@ import { EntitySelect, Select } from "../../components/select";
 import { CabContext, cabSession, useMeetingApi } from "../../api/cabSessionApi";
 import { pathOn } from "../../modules";
 import { CabEvidence } from "../cab/CabFile";
-import { useContext, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useContext, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -29,6 +29,9 @@ import { PortfolioTabs } from "../../components/portfolio-ui";
 import { LatestChanges } from "../../configHub/LatestChanges";
 import { type AgendaItemMore, type ConditionInput, type MeetingMore } from "../../api/committeesApi";
 import { MeetingPack } from "./MeetingPack";
+import { ApproveMinutes } from "./ApproveMinutes";
+import { RemoveAgendaItem } from "./RemoveAgendaItem";
+import { decidedAfter, itemNames, minutesBasis } from "./minutesModel";
 import { MeetingCancelled, MeetingActions, MeetingPanel } from "./MeetingActions";
 import { CorrectDecision, FixHistory, lastRectification } from "./CorrectDecision";
 import { ConditionsInput, emptyCondition } from "./ConditionsInput";
@@ -921,7 +924,6 @@ function AgendaRow({
     },
   });
   const attempt = (decision: string) => (conflicts.length > 0 ? setAsk(decision) : decide.mutate(decision));
-  const remove = useMutation({ mutationFn: () => portfolioApi.removeItem(m.id, it.key), onSuccess: onDone });
   const canDecide = m.can_decide && m.status === "held" && !it.outcome && (!file || !!version);
   // Dopo il verbale vale l'ultima rettifica: il punto del verbale resta com'era.
   const rect = lastRectification(it);
@@ -929,7 +931,7 @@ function AgendaRow({
   const good = outcome?.startsWith("approved");
   return (
     <li className="flex flex-col gap-2 border-b border-hair py-3">
-      <div className="flex items-start gap-3">
+      <div className="flex flex-wrap items-start gap-3">
         <span className="w-6 shrink-0 font-mono text-[15px] font-bold tabular">{n}</span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <Link to="/e/$key" params={{ key: it.key }} className="font-semibold text-fg no-underline hover:underline">
@@ -973,16 +975,7 @@ function AgendaRow({
             {rect && <span className="font-normal"> · {t("committees.fix.amended")}</span>}
           </span>
         ) : (
-          m.can_manage &&
-          m.status !== "minuted" && (
-            <button
-              className="shrink-0 text-[12px] text-muted underline hover:text-danger"
-              disabled={remove.isPending}
-              onClick={() => remove.mutate()}
-            >
-              {t("work.governance.remove")}
-            </button>
-          )
+          m.can_manage && m.status !== "minuted" && <RemoveAgendaItem meetingId={m.id} item={it} onDone={onDone} />
         )}
       </div>
       {file && <CabEvidence reference={it.key} onVersion={setVersion} decided={!!outcome} />}
@@ -1113,7 +1106,6 @@ function AgendaRow({
           <ErrorNote error={decide.error} />
         </div>
       )}
-      <ErrorNote error={remove.error} />
     </li>
   );
 }
@@ -1276,30 +1268,31 @@ function Attendance({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail
 function Minutes({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail) => void }) {
   const portfolioApi = useMeetingApi();
   const t = useT();
-  const [text, setText] = useState(m.minutes ?? m.minutes_draft);
-  const [dirty, setDirty] = useState(false);
-  useEffect(() => {
-    if (!dirty) setText(m.minutes ?? m.minutes_draft);
-  }, [m.minutes, m.minutes_draft, dirty]);
+  // Ciò che è stato toccato e non ancora salvato; senza, si vede il verbale salvato o, se non c'è, la bozza generata.
+  const [edited, setEdited] = useState<{ text: string; basis: string | null } | null>(null);
+  const dirty = edited !== null;
+  const text = edited?.text ?? m.minutes ?? m.minutes_draft;
+  // Il momento della bozza generata da cui parte il testo sullo schermo; null se si ritocca quello salvato.
+  const basis = edited ? edited.basis : m.minutes == null ? m.minutes_draft_at : null;
+  const missing = decidedAfter(m.items, minutesBasis(basis, m.minutes_based_at));
+  const regenerate = () => setEdited({ text: m.minutes_draft, basis: m.minutes_draft_at });
   const save = useMutation({
-    mutationFn: () => portfolioApi.saveMinutes(m.id, text),
+    mutationFn: () => portfolioApi.saveMinutes(m.id, text, basis),
     onSuccess: (d) => {
-      setDirty(false);
+      setEdited(null);
       onDone(d);
     },
   });
   const approve = useMutation({
     mutationFn: async () => {
-      if (dirty) await portfolioApi.saveMinutes(m.id, text);
+      if (dirty) await portfolioApi.saveMinutes(m.id, text, basis);
       return portfolioApi.approveMinutes(m.id);
     },
     onSuccess: (d) => {
-      setDirty(false);
+      setEdited(null);
       onDone(d);
     },
   });
-  // Dopo l'approvazione il verbale è immutabile: un clic non basta, serve la conferma in pagina.
-  const [confirming, setConfirming] = useState(false);
   const changedFromDraft = useMemo(
     () => m.minutes != null && m.minutes !== m.minutes_draft,
     [m.minutes, m.minutes_draft],
@@ -1342,53 +1335,34 @@ function Minutes({ m, onDone }: { m: MeetingDetail; onDone: (m: MeetingDetail) =
         </>
       ) : (
         <>
+          {missing.length > 0 && (
+            <p className="m-0 text-[12.5px] font-semibold text-danger" data-testid="verbale-vecchio">
+              {t("governance.sedute.minutes.missing", { count: missing.length, items: itemNames(missing) })}
+            </p>
+          )}
           <textarea
             className="field min-h-[300px] text-[12.5px] leading-relaxed"
             aria-label={t("work.governance.minutesAria")}
             value={text}
-            onChange={(e) => {
-              setText(e.target.value);
-              setDirty(true);
-            }}
+            onChange={(e) => setEdited({ text: e.target.value, basis })}
           />
           <div className="flex flex-wrap gap-2">
             <button className="btn" disabled={save.isPending || !dirty} onClick={() => save.mutate()}>
               {t("work.governance.saveDraft")}
             </button>
-            <button
-              className="btn"
-              onClick={() => {
-                setText(m.minutes_draft);
-                setDirty(true);
-              }}
-            >
+            <button className="btn" onClick={regenerate}>
               {t("work.governance.regenerate")}
             </button>
-            {m.can_approve && !confirming && (
-              <button className="btn btn-primary" disabled={approve.isPending} onClick={() => setConfirming(true)}>
-                {t("work.governance.approveMinutes")}
-              </button>
+            {m.can_approve && (
+              <ApproveMinutes
+                m={m}
+                missing={missing}
+                busy={approve.isPending}
+                onRegenerate={regenerate}
+                onApprove={() => approve.mutate()}
+              />
             )}
           </div>
-          {m.can_approve && confirming && (
-            <div
-              className="flex flex-col gap-2 border border-flag p-2"
-              role="alertdialog"
-              aria-label={t("governance.sedute.minutes.confirmTitle")}
-              data-testid="conferma-verbale"
-            >
-              <span className="font-semibold">{t("governance.sedute.minutes.confirmTitle")}</span>
-              <p className="m-0 text-[12.5px]">{t("governance.sedute.minutes.confirmText")}</p>
-              <div className="flex flex-wrap gap-2">
-                <button className="btn btn-primary" disabled={approve.isPending} onClick={() => approve.mutate()}>
-                  {t("governance.sedute.minutes.confirm")}
-                </button>
-                <button className="btn" onClick={() => setConfirming(false)}>
-                  {t("governance.sedute.minutes.back")}
-                </button>
-              </div>
-            </div>
-          )}
           {!m.can_approve && (
             <p className="m-0 text-[12px] text-muted">
               {m.chair

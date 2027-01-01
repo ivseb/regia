@@ -56,6 +56,8 @@ export type AgendaItemMore = AgendaItem & {
   prior_decisions?: PriorDecision[];
   budget?: ItemBudget;
   conflicts?: Conflict[];
+  /** Chi ha prenotato il punto: riceve un avviso se lo si toglie. */
+  booked_by?: string;
 };
 
 export type MeetingMore = MeetingDetail & {

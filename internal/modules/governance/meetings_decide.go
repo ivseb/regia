@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -154,8 +155,9 @@ func (s *Service) decideBodyStep(ctx context.Context, tx pgx.Tx, q *govsql.Queri
 	return stepID, nil
 }
 
-// SaveMinutes salva la bozza del verbale (a seduta svolta, prima dell'approvazione).
-func (s *Service) SaveMinutes(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, text string) (*Meeting, error) {
+// SaveMinutes salva la bozza del verbale (a seduta svolta, prima dell'approvazione). basedAt è il momento della bozza
+// generata da cui parte il testo (MinutesDraftAt); nil se si ritocca un testo già salvato.
+func (s *Service) SaveMinutes(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, text string, basedAt *time.Time) (*Meeting, error) {
 	m, err := s.head(ctx, tx, actor, id, true)
 	if err != nil {
 		return nil, err
@@ -173,7 +175,7 @@ func (s *Service) SaveMinutes(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if len(text) > 100_000 {
 		return nil, engine.InvalidCode("validation.governance.text_too_long", "text", "verbale troppo lungo")
 	}
-	if err := govsql.New(tx).SaveMinutesText(ctx, govsql.SaveMinutesTextParams{ID: id, Text: sqlval.OptionalString(text)}); err != nil {
+	if err := govsql.New(tx).SaveMinutesText(ctx, govsql.SaveMinutesTextParams{ID: id, Text: sqlval.OptionalString(text), BasedAt: basedAt}); err != nil {
 		return nil, err
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "governance.minutes.draft", EntityType: "meeting", EntityID: id,

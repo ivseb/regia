@@ -42,7 +42,11 @@ update meeting_attendance set present = sqlc.arg(present) where meeting_id = sql
 select (outcome is not null)::bool as decided, purpose from meeting_items where meeting_id = sqlc.arg(meeting_id) and element_id = sqlc.arg(element_id) for update;
 
 -- name: SaveMinutesText :exec
-update meetings set minutes_text = sqlc.narg(text) where id = sqlc.arg(id);
+-- La data delle decisioni è quella della bozza da cui nasce il testo: ritoccare una bozza salvata non la sposta.
+update meetings set minutes_text = sqlc.narg(text),
+    minutes_based_at = case when sqlc.narg(based_at)::pg_catalog.timestamptz is not null then least(sqlc.narg(based_at)::pg_catalog.timestamptz, now())
+        when minutes_text is null then now() else minutes_based_at end
+where id = sqlc.arg(id);
 
 -- name: ApproveMinutesText :exec
 update meetings set status = 'minuted', minutes_text = sqlc.arg(text)::text, minutes_hash = sqlc.arg(hash)::text,
