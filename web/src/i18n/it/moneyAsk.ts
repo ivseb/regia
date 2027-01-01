@@ -3,6 +3,7 @@
 import type { Source } from "../types";
 
 export default {
+  "moneyAsk.sign.retry": "Riprova a caricare i dati della firma",
   "moneyAsk.title": "Soldi chiesti in più",
   "moneyAsk.waiting": "{amount} in più aspettano la firma di {who}.",
   "moneyAsk.waitingLess": "Il taglio di {amount} aspetta la firma di {who}.",

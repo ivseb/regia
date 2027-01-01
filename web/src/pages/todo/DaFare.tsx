@@ -51,8 +51,7 @@ import { ProgramEntry } from "../programs/ProgramEntry";
 import { WhoYouAreForRegia } from "./TodoRole";
 import { StalledProjects, OnlyRows } from "./TodoStalled";
 import { proposalTitle } from "../../api/fourEyesApi";
-import { AskInDecision } from "../budget/AskInDecision";
-import { BudgetInDecision } from "../budget/BudgetInDecision";
+import { BudgetDecision } from "../budget/BudgetDecision";
 import { CrToDecide } from "../change/CrToDecide";
 import type { Proposal } from "../../lib/fourEyesModel";
 
@@ -731,72 +730,72 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
         changeBox
       )}
       {/* Chi decide un budget ne vede le righe e il confronto con la versione precedente. */}
-      {d.approval_subject === "budget" && <AskInDecision stepId={d.step_id} />}
-      {d.approval_subject === "budget" && <BudgetInDecision stepId={d.step_id} />}
-      {d.inline_decision ? (
-        <>
-          <div
-            role="group"
-            aria-label={t("todo.decision.group", { key: d.element_key || d.title })}
-            className="flex flex-wrap gap-2"
-          >
-            {DECISIONS.filter((x) => d.element_key || x.key !== "approved_with_conditions").map((x) => (
-              <button
-                key={x.key}
-                type="button"
-                aria-pressed={choice === x.key}
-                className={`btn ${x.quiet ? "btn-quiet" : ""} ${choice === x.key ? "btn-primary" : ""}`}
-                onClick={() => setChoice(choice === x.key ? null : x.key)}
-              >
-                {t(d.by_admin && x.key === "approved" ? "separation.byAdmin.approve" : x.label)}
-              </button>
-            ))}
-          </div>
-          {choice && (
-            <form ref={form} onSubmit={submit} className="flex flex-wrap items-center gap-2">
-              {withConds && (
-                <div className="min-w-0 basis-full">
-                  <ConditionsInput value={conds} onChange={setConds} />
-                </div>
-              )}
-              <label className="flex min-w-0 flex-[1_1_260px] flex-col gap-1">
-                <span className="label text-muted">{noteLabel}</span>
-                <input
-                  ref={input}
-                  className="field"
-                  value={text}
-                  maxLength={2000}
-                  required={needsText}
-                  onChange={(e) => setText(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Escape") setChoice(null);
-                  }}
-                />
-              </label>
-              <span className="flex items-end gap-2 self-end">
+      <BudgetDecision stepId={d.approval_subject === "budget" ? d.step_id : undefined}>
+        {d.inline_decision ? (
+          <>
+            <div
+              role="group"
+              aria-label={t("todo.decision.group", { key: d.element_key || d.title })}
+              className="flex flex-wrap gap-2"
+            >
+              {DECISIONS.filter((x) => d.element_key || x.key !== "approved_with_conditions").map((x) => (
                 <button
-                  className="btn btn-primary"
-                  disabled={decide.isPending || (needsText && !text.trim()) || (withConds && !condsOk)}
+                  key={x.key}
+                  type="button"
+                  aria-pressed={choice === x.key}
+                  className={`btn ${x.quiet ? "btn-quiet" : ""} ${choice === x.key ? "btn-primary" : ""}`}
+                  onClick={() => setChoice(choice === x.key ? null : x.key)}
                 >
-                  {decide.isPending ? t("todo.decision.sending") : t("todo.decision.send")}
+                  {t(d.by_admin && x.key === "approved" ? "separation.byAdmin.approve" : x.label)}
                 </button>
-                <button type="button" className="btn btn-quiet" onClick={() => setChoice(null)}>
-                  {t("todo.cancel")}
-                </button>
-              </span>
-              <OutcomeNote d={d} choice={choice} />
-            </form>
-          )}
-          <ErrorNote error={decide.error} />
-        </>
-      ) : (
-        <div className="flex flex-col items-start gap-1.5">
-          <p className="m-0 text-[12.5px] text-muted">{t("todo.decision.packageFirst")}</p>
-          <Link {...doveSiDecide(d)} className="btn btn-primary no-underline">
-            {t("todo.decision.openPackage")}
-          </Link>
-        </div>
-      )}
+              ))}
+            </div>
+            {choice && (
+              <form ref={form} onSubmit={submit} className="flex flex-wrap items-center gap-2">
+                {withConds && (
+                  <div className="min-w-0 basis-full">
+                    <ConditionsInput value={conds} onChange={setConds} />
+                  </div>
+                )}
+                <label className="flex min-w-0 flex-[1_1_260px] flex-col gap-1">
+                  <span className="label text-muted">{noteLabel}</span>
+                  <input
+                    ref={input}
+                    className="field"
+                    value={text}
+                    maxLength={2000}
+                    required={needsText}
+                    onChange={(e) => setText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") setChoice(null);
+                    }}
+                  />
+                </label>
+                <span className="flex items-end gap-2 self-end">
+                  <button
+                    className="btn btn-primary"
+                    disabled={decide.isPending || (needsText && !text.trim()) || (withConds && !condsOk)}
+                  >
+                    {decide.isPending ? t("todo.decision.sending") : t("todo.decision.send")}
+                  </button>
+                  <button type="button" className="btn btn-quiet" onClick={() => setChoice(null)}>
+                    {t("todo.cancel")}
+                  </button>
+                </span>
+                <OutcomeNote d={d} choice={choice} />
+              </form>
+            )}
+            <ErrorNote error={decide.error} />
+          </>
+        ) : (
+          <div className="flex flex-col items-start gap-1.5">
+            <p className="m-0 text-[12.5px] text-muted">{t("todo.decision.packageFirst")}</p>
+            <Link {...doveSiDecide(d)} className="btn btn-primary no-underline">
+              {t("todo.decision.openPackage")}
+            </Link>
+          </div>
+        )}
+      </BudgetDecision>
     </Card>
   );
 }

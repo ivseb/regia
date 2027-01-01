@@ -12,8 +12,7 @@ import { moneyExact } from "../../lib/money";
 import { ErrorNote } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
-import { AskInDecision } from "../budget/AskInDecision";
-import { BudgetInDecision } from "../budget/BudgetInDecision";
+import { BudgetDecision } from "../budget/BudgetDecision";
 import { projectsApi } from "../../api/projectsApi";
 import { Markdown } from "../../components/markdown";
 import { ChangeScope } from "../projects/ChangeScope";
@@ -192,48 +191,48 @@ function Riquadro({ item, onDone }: { item: InboxItem; onDone: (d: Decision) => 
           </div>
         )}
       </dl>
-      {item.approval_subject === "budget" && <AskInDecision stepId={item.step_id} />}
-      {item.approval_subject === "budget" && <BudgetInDecision stepId={item.step_id} defaultOpen />}
       {item.approval_subject === "change_request" && <CRInDecisione projectKey={item.element_key} stage={item.stage} />}
-      {item.inline_decision ? (
-        <>
-          <label className="flex flex-col gap-1">
-            <span className="label text-muted">{t("portal.decisioni.note")}</span>
-            <textarea
-              className="field min-h-16"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              aria-describedby="portale-decisione-aiuto"
-            />
-            <span id="portale-decisione-aiuto" className="text-[12.5px] text-muted">
-              {t("portal.decisioni.noteHint")}
-            </span>
-          </label>
-          <div className="flex flex-wrap gap-2">
-            {go("approved", t("portal.decisioni.approve"), true)}
-            {item.element_key && go("approved_with_conditions", t("portal.decisioni.conditions"))}
-            {go("deferred", t("portal.decisioni.defer"))}
-            {go("rejected", t("portal.decisioni.reject"))}
-          </div>
-          {needText && (
-            <p
-              id={`portale-nota-${item.step_id}`}
-              className="m-0 text-[12.5px] text-muted"
-              data-testid="portale-nota-motivo"
-            >
-              {t("shell.tweaks.portale.noteNeeded")}
-            </p>
-          )}
-          <ErrorNote error={decide.error} />
-        </>
-      ) : (
-        <p className="m-0 text-[14px]">
-          {t("portal.decisioni.inMeeting")}{" "}
-          <Link to="/todo" className="text-accent underline">
-            {t("portal.decisioni.todo")}
-          </Link>
-        </p>
-      )}
+      <BudgetDecision stepId={item.approval_subject === "budget" ? item.step_id : undefined} defaultOpen>
+        {item.inline_decision ? (
+          <>
+            <label className="flex flex-col gap-1">
+              <span className="label text-muted">{t("portal.decisioni.note")}</span>
+              <textarea
+                className="field min-h-16"
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                aria-describedby="portale-decisione-aiuto"
+              />
+              <span id="portale-decisione-aiuto" className="text-[12.5px] text-muted">
+                {t("portal.decisioni.noteHint")}
+              </span>
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {go("approved", t("portal.decisioni.approve"), true)}
+              {item.element_key && go("approved_with_conditions", t("portal.decisioni.conditions"))}
+              {go("deferred", t("portal.decisioni.defer"))}
+              {go("rejected", t("portal.decisioni.reject"))}
+            </div>
+            {needText && (
+              <p
+                id={`portale-nota-${item.step_id}`}
+                className="m-0 text-[12.5px] text-muted"
+                data-testid="portale-nota-motivo"
+              >
+                {t("shell.tweaks.portale.noteNeeded")}
+              </p>
+            )}
+            <ErrorNote error={decide.error} />
+          </>
+        ) : (
+          <p className="m-0 text-[14px]">
+            {t("portal.decisioni.inMeeting")}{" "}
+            <Link to="/todo" className="text-accent underline">
+              {t("portal.decisioni.todo")}
+            </Link>
+          </p>
+        )}
+      </BudgetDecision>
     </section>
   );
 }

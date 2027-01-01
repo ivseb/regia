@@ -131,3 +131,37 @@ test("chi guida il progetto propone di chiuderlo e il business conferma dal port
   expect(await state()).not.toBe(before);
   await ctx.close();
 });
+
+test("the assigned step supplies both the budget and its scope before signing", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const { admin, key, project } = await projectFromRequest(playwright, baseURL!, uniq("Budget con due firme"));
+  await asks(page, admin, key, project);
+  await login(page, "admin");
+  // Il primo passo è già firmato da un'altra persona. Il passo reale resta quello su cui decidere.
+  await page.route(`**/api/v1/elements/${key}`, async (route) => {
+    const response = await route.fetch();
+    const detail = await response.json();
+    const approval = detail.approvals.find(
+      (a: { subject: string; status: string }) => a.subject === "budget" && a.status === "pending",
+    );
+    const first = { ...approval.steps[0], id: "previous", can_decide: false, decision: "approved" };
+    approval.steps.unshift(first);
+    await route.fulfill({ response, json: detail });
+  });
+  // Un errore nel leggere le modifiche non equivale a un budget senza variazioni.
+  await page.route(
+    "**/api/v1/approvals/steps/*/budget-ask",
+    (route) => route.fulfill({ status: 503, json: { detail: "Servizio indisponibile" } }),
+    { times: 1 },
+  );
+  await page.goto(`/e/${key}?tab=approvals`);
+  const retry = page.getByRole("button", { name: "Riprova a caricare i dati della firma" }).first();
+  await expect(retry).toBeVisible();
+  await expect(page.locator("[data-decision]")).toHaveCount(0);
+  await retry.click();
+  await expect(page.getByTestId("decisione-soldi-in-piu").first()).toContainText("20.000");
+  await expect(page.locator("[data-decision]").first()).toBeVisible();
+});

@@ -36,6 +36,7 @@ import { MeetingCancelled, MeetingActions, MeetingPanel } from "./MeetingActions
 import { CorrectDecision, FixHistory, lastRectification } from "./CorrectDecision";
 import { ConditionsInput, emptyCondition } from "./ConditionsInput";
 import { DoesNotMoveRequest } from "./DoesNotMoveRequest";
+import { BudgetDecision } from "../budget/BudgetDecision";
 import { ConflictAlert, AgendaItemContext, ConflictsRecap, pointsWithConflict, roleName } from "./AgendaItemContext";
 import {
   ScopeOutcomes,
@@ -997,115 +998,119 @@ function AgendaRow({
           <CorrectDecision m={m} it={it} onDone={onDone} />
         </div>
       )}
-      {canDecide && (
-        <div className="flex flex-col gap-2 pl-9">
-          <DoesNotMoveRequest it={it} />
-          {ask ? (
-            <div
-              className="flex flex-col gap-2 border border-flag p-2"
-              role="alertdialog"
-              aria-label={t("governance.sedute.conflict.title")}
-              data-testid="conferma-conflitto"
-            >
-              <p className="m-0 text-[12.5px]">
-                {t("governance.sedute.conflict.confirmText", {
-                  names: conflicts.map((c) => `${c.name} (${roleName(c, t)})`).join(", "),
-                })}
-              </p>
-              <div className="flex gap-2">
-                <button className="btn btn-primary" disabled={decide.isPending} onClick={() => decide.mutate(ask)}>
-                  {t("governance.sedute.conflict.confirm")}
-                </button>
-                <button className="btn" onClick={() => setAsk(null)}>
-                  {t("governance.sedute.conflict.back")}
-                </button>
-              </div>
-            </div>
-          ) : !mode && purposeOf(it.purpose) !== "decision" ? (
-            <ScopeOutcomes
-              purpose={purposeOf(it.purpose)}
-              quorumReached={m.quorum.reached}
-              pending={decide.isPending}
-              attempt={attempt}
-              setMode={setMode}
-            />
-          ) : !mode ? (
-            <div className="decisioni">
-              <button
-                className="btn btn-primary py-1.5"
-                disabled={decide.isPending || !m.quorum.reached}
-                onClick={() => attempt("approved")}
+      <BudgetDecision stepId={it.budget?.step_id} historical={!!it.outcome}>
+        {canDecide && (
+          <div className="flex flex-col gap-2 pl-9">
+            <DoesNotMoveRequest it={it} />
+            {ask ? (
+              <div
+                className="flex flex-col gap-2 border border-flag p-2"
+                role="alertdialog"
+                aria-label={t("governance.sedute.conflict.title")}
+                data-testid="conferma-conflitto"
               >
-                {t("work.governance.approve")}
-              </button>
-              <button
-                className="btn py-1.5"
-                disabled={!m.quorum.reached}
-                onClick={() => setMode("approved_with_conditions")}
-              >
-                {t("work.governance.withConditions")}
-              </button>
-              <button className="btn py-1.5" disabled={!m.quorum.reached} onClick={() => setMode("deferred")}>
-                {t("work.governance.defer")}
-              </button>
-              <button
-                className="btn btn-danger py-1.5"
-                disabled={!m.quorum.reached}
-                onClick={() => setMode("rejected")}
-              >
-                {t("work.governance.reject")}
-              </button>
-              <button className="btn py-1.5" disabled={decide.isPending} onClick={() => setMode("informational")}>
-                {t("work.governance.acknowledge")}
-              </button>
-              {!m.quorum.reached && (
-                <span className="self-center text-[12px] text-danger">{t("work.governance.noQuorum")}</span>
-              )}
-              {/* «Respingi la chiude» è vero solo quando il punto decide un passo dell'iter; altrimenti resta agli atti. */}
-              <p className="m-0 basis-full text-[12px] text-muted">
-                {t(it.step_active ? "governance.deferExplain" : "governance.deferExplainMinutes")}
-              </p>
-            </div>
-          ) : (
-            <form
-              className="flex flex-col gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                attempt(mode);
-              }}
-            >
-              {mode === "approved_with_conditions" && <ConditionsInput value={conditions} onChange={setConditions} />}
-              <label className="flex flex-col gap-1">
-                <span className="label">
-                  {mode === "rejected" || mode === "deferred"
-                    ? t("work.governance.reason")
-                    : t("work.governance.notes")}
-                </span>
-                <textarea
-                  className="field min-h-14"
-                  required={mode === "rejected" || mode === "deferred"}
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                />
-              </label>
-              <div className="flex gap-2">
-                <button
-                  className={`btn ${mode === "rejected" ? "btn-danger" : "btn-primary"}`}
-                  disabled={decide.isPending}
-                >
-                  {t("work.governance.record", {
-                    outcome: t(scopeOutcome(it.purpose, mode) ?? OUTCOMES[mode] ?? "work.governance.outcome.approved"),
+                <p className="m-0 text-[12.5px]">
+                  {t("governance.sedute.conflict.confirmText", {
+                    names: conflicts.map((c) => `${c.name} (${roleName(c, t)})`).join(", "),
                   })}
-                </button>
-                <button type="button" className="btn" onClick={() => setMode(null)}>
-                  {t("work.governance.cancel")}
-                </button>
+                </p>
+                <div className="flex gap-2">
+                  <button className="btn btn-primary" disabled={decide.isPending} onClick={() => decide.mutate(ask)}>
+                    {t("governance.sedute.conflict.confirm")}
+                  </button>
+                  <button className="btn" onClick={() => setAsk(null)}>
+                    {t("governance.sedute.conflict.back")}
+                  </button>
+                </div>
               </div>
-            </form>
-          )}
-          <ErrorNote error={decide.error} />
-        </div>
-      )}
+            ) : !mode && purposeOf(it.purpose) !== "decision" ? (
+              <ScopeOutcomes
+                purpose={purposeOf(it.purpose)}
+                quorumReached={m.quorum.reached}
+                pending={decide.isPending}
+                attempt={attempt}
+                setMode={setMode}
+              />
+            ) : !mode ? (
+              <div className="decisioni">
+                <button
+                  className="btn btn-primary py-1.5"
+                  disabled={decide.isPending || !m.quorum.reached}
+                  onClick={() => attempt("approved")}
+                >
+                  {t("work.governance.approve")}
+                </button>
+                <button
+                  className="btn py-1.5"
+                  disabled={!m.quorum.reached}
+                  onClick={() => setMode("approved_with_conditions")}
+                >
+                  {t("work.governance.withConditions")}
+                </button>
+                <button className="btn py-1.5" disabled={!m.quorum.reached} onClick={() => setMode("deferred")}>
+                  {t("work.governance.defer")}
+                </button>
+                <button
+                  className="btn btn-danger py-1.5"
+                  disabled={!m.quorum.reached}
+                  onClick={() => setMode("rejected")}
+                >
+                  {t("work.governance.reject")}
+                </button>
+                <button className="btn py-1.5" disabled={decide.isPending} onClick={() => setMode("informational")}>
+                  {t("work.governance.acknowledge")}
+                </button>
+                {!m.quorum.reached && (
+                  <span className="self-center text-[12px] text-danger">{t("work.governance.noQuorum")}</span>
+                )}
+                {/* «Respingi la chiude» è vero solo quando il punto decide un passo dell'iter; altrimenti resta agli atti. */}
+                <p className="m-0 basis-full text-[12px] text-muted">
+                  {t(it.step_active ? "governance.deferExplain" : "governance.deferExplainMinutes")}
+                </p>
+              </div>
+            ) : (
+              <form
+                className="flex flex-col gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  attempt(mode);
+                }}
+              >
+                {mode === "approved_with_conditions" && <ConditionsInput value={conditions} onChange={setConditions} />}
+                <label className="flex flex-col gap-1">
+                  <span className="label">
+                    {mode === "rejected" || mode === "deferred"
+                      ? t("work.governance.reason")
+                      : t("work.governance.notes")}
+                  </span>
+                  <textarea
+                    className="field min-h-14"
+                    required={mode === "rejected" || mode === "deferred"}
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                  />
+                </label>
+                <div className="flex gap-2">
+                  <button
+                    className={`btn ${mode === "rejected" ? "btn-danger" : "btn-primary"}`}
+                    disabled={decide.isPending}
+                  >
+                    {t("work.governance.record", {
+                      outcome: t(
+                        scopeOutcome(it.purpose, mode) ?? OUTCOMES[mode] ?? "work.governance.outcome.approved",
+                      ),
+                    })}
+                  </button>
+                  <button type="button" className="btn" onClick={() => setMode(null)}>
+                    {t("work.governance.cancel")}
+                  </button>
+                </div>
+              </form>
+            )}
+            <ErrorNote error={decide.error} />
+          </div>
+        )}
+      </BudgetDecision>
     </li>
   );
 }

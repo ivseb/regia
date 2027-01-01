@@ -3,6 +3,7 @@ import type { Translation } from "../types";
 import type it from "../it/moneyAsk";
 
 export default {
+  "moneyAsk.sign.retry": "Retry loading approval details",
   "moneyAsk.title": "More money asked for",
   "moneyAsk.waiting": "{amount} more is waiting for the signature of {who}.",
   "moneyAsk.waitingLess": "The cut of {amount} is waiting for the signature of {who}.",

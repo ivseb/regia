@@ -1,41 +1,20 @@
-// Le righe del budget per chi lo decide (internal/api/budget_approvals.go):
+// Le righe del budget per chi lo decide (internal/api/finance/budget_approvals.go):
 // lo sponsor non ha il permesso della finanza, ma vede le voci della versione in decisione e cosa cambia
 // rispetto alla precedente.
 import { MoneyInput } from "../../components/MoneyInput";
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { call, type Budget, type BudgetDecided } from "../../api";
-import { ErrorNote, Loading } from "../../components/ui";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import type { Budget } from "../../api";
+import { setApprovedAmount, type BudgetReview } from "../../api/budgetDecisionApi";
+import { ErrorNote } from "../../components/ui";
 import { amountText, moneyExact, parseAmount } from "../../lib/money";
 import { useT } from "../../i18n/react";
 import { fmtMonth, versionLabel } from "../../components/finance-ui";
-import type { SigningBasis } from "../../api/signingBasis";
 import { SigningFacts } from "./SigningFacts";
 import { laterTotals } from "./sheet-model";
 
-type BudgetReview = {
-  /** Chi guarda decide l'ultimo passo e può indicare un importo approvato più basso. */
-  can_set_amount?: boolean;
-  budget: Budget;
-  previous: Budget | null;
-  decided: BudgetDecided | null;
-  /** Solo finché il budget aspetta una firma. */
-  basis: SigningBasis | null;
-  changes: { category: string; before_cents: number; after_cents: number }[];
-};
-
 /** Si firma tutto, anche ciò che resta promesso per gli anni dopo. */
 const totalOf = (b: Budget) => b.total_cents + b.later_cents;
-
-const budgetOfStep = (stepId: string) =>
-  call<BudgetReview>("GET", `/approvals/steps/${encodeURIComponent(stepId)}/budget`);
-
-const setApprovedAmount = (stepId: string, cents: number | null, reason: string) =>
-  call<{ presented_cents: number; approved_cents: number | null }>(
-    "PUT",
-    `/approvals/steps/${encodeURIComponent(stepId)}/approved-amount`,
-    { approved_cents: cents, reason },
-  );
 
 /** «Importo approvato»: chi chiude la catena può approvare meno del presentato, prima di decidere. */
 function ApprovedAmount({ stepId, review }: { stepId: string; review: BudgetReview }) {
@@ -130,18 +109,21 @@ function ApprovedAmount({ stepId, review }: { stepId: string; review: BudgetRevi
   );
 }
 
-export function BudgetInDecision({ stepId, defaultOpen = false }: { stepId: string; defaultOpen?: boolean }) {
+export function BudgetInDecision({
+  stepId,
+  review,
+  defaultOpen = false,
+}: {
+  stepId: string;
+  review: BudgetReview;
+  defaultOpen?: boolean;
+}) {
   const t = useT();
   const [open, setOpen] = useState(defaultOpen);
-  const q = useQuery({
-    queryKey: ["approval-budget", stepId],
-    queryFn: () => budgetOfStep(stepId),
-    staleTime: 30_000,
-  });
   return (
     <div className="flex flex-col gap-2" data-testid="budget-in-decisione">
-      {q.data?.basis && (
-        <SigningFacts basis={q.data.basis} budget={q.data.budget} previous={q.data.previous} decided={q.data.decided} />
+      {review.basis && (
+        <SigningFacts basis={review.basis} budget={review.budget} previous={review.previous} decided={review.decided} />
       )}
       <button
         type="button"
@@ -151,13 +133,11 @@ export function BudgetInDecision({ stepId, defaultOpen = false }: { stepId: stri
       >
         {open ? t("budgetDecision.hide") : t("budgetDecision.show")}
       </button>
-      {open && q.isPending && <Loading className="text-muted" />}
-      {open && q.error && <ErrorNote error={q.error} />}
-      {open && q.data && (
+      {open && (
         <div className="flex flex-col gap-2 text-[13px]">
           <table className="w-full border-collapse">
             <caption className="sr-only">
-              {t("budgetDecision.caption", { version: versionLabel(q.data.budget.version, q.data.budget.kind) })}
+              {t("budgetDecision.caption", { version: versionLabel(review.budget.version, review.budget.kind) })}
             </caption>
             <thead>
               <tr className="text-left text-[12px] text-muted">
@@ -169,7 +149,7 @@ export function BudgetInDecision({ stepId, defaultOpen = false }: { stepId: stri
               </tr>
             </thead>
             <tbody>
-              {(q.data.budget.lines ?? []).map((l) => (
+              {(review.budget.lines ?? []).map((l) => (
                 <tr key={l.id}>
                   <td className="border-b border-hair py-1">
                     {l.category}
@@ -181,7 +161,7 @@ export function BudgetInDecision({ stepId, defaultOpen = false }: { stepId: stri
                   <td className="border-b border-hair py-1 text-right tabular">{moneyExact(l.amount_cents)}</td>
                 </tr>
               ))}
-              {laterTotals(q.data.budget).map((y) => (
+              {laterTotals(review.budget).map((y) => (
                 <tr key={y.name}>
                   <td className="border-b border-hair py-1">{t("requestBudget.laterTotal", { year: y.name })}</td>
                   <td className="hidden border-b border-hair sm:table-cell" />
@@ -191,25 +171,25 @@ export function BudgetInDecision({ stepId, defaultOpen = false }: { stepId: stri
               <tr>
                 <td className="py-1 font-semibold">{t("budgetDecision.total")}</td>
                 <td className="hidden sm:table-cell" />
-                <td className="py-1 text-right font-semibold tabular">{moneyExact(totalOf(q.data.budget))}</td>
+                <td className="py-1 text-right font-semibold tabular">{moneyExact(totalOf(review.budget))}</td>
               </tr>
             </tbody>
           </table>
-          {q.data.budget.payer && <p className="m-0">{t("requestBudget.fromChosen", { area: q.data.budget.payer })}</p>}
-          {q.data.previous ? (
+          {review.budget.payer && <p className="m-0">{t("requestBudget.fromChosen", { area: review.budget.payer })}</p>}
+          {review.previous ? (
             <div className="flex flex-col gap-1">
               <span className="font-semibold">
                 {t("budgetDecision.vsPrevious", {
-                  version: versionLabel(q.data.previous.version, q.data.previous.kind),
-                  before: moneyExact(totalOf(q.data.previous)),
-                  after: moneyExact(totalOf(q.data.budget)),
+                  version: versionLabel(review.previous.version, review.previous.kind),
+                  before: moneyExact(totalOf(review.previous)),
+                  after: moneyExact(totalOf(review.budget)),
                 })}
               </span>
-              {q.data.changes.length === 0 ? (
+              {review.changes.length === 0 ? (
                 <span className="text-muted">{t("budgetDecision.noChanges")}</span>
               ) : (
                 <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
-                  {q.data.changes.map((c) => (
+                  {review.changes.map((c) => (
                     <li key={c.category}>
                       {t("budgetDecision.change", {
                         category: c.category,
@@ -225,14 +205,14 @@ export function BudgetInDecision({ stepId, defaultOpen = false }: { stepId: stri
             <span className="text-muted">{t("budgetDecision.first")}</span>
           )}
           {/* Di una nuova versione il perché si legge già in SigningFacts. */}
-          {q.data.budget.note && !(q.data.basis && q.data.previous?.status === "approved") && (
-            <p className="m-0 text-muted">{t("budgetDecision.note", { note: q.data.budget.note })}</p>
+          {review.budget.note && !(review.basis && review.previous?.status === "approved") && (
+            <p className="m-0 text-muted">{t("budgetDecision.note", { note: review.budget.note })}</p>
           )}
-          {q.data.can_set_amount && (
+          {review.can_set_amount && (
             <ApprovedAmount
-              key={`${stepId}-${q.data.budget.approved_target_cents ?? "x"}`}
+              key={`${stepId}-${review.budget.approved_target_cents ?? "x"}`}
               stepId={stepId}
-              review={q.data}
+              review={review}
             />
           )}
         </div>

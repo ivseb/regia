@@ -31,6 +31,7 @@ export type PriorDecision = {
 };
 /** Il budget in decisione e quanto resta nell'area da cui attinge. */
 export type ItemBudget = {
+  step_id?: string;
   kind: string;
   version: number;
   fiscal_year: string;

@@ -20,8 +20,7 @@ import { RemedyButton, type Remedy } from "../../components/Remedy";
 import { DemandData } from "../demand/DemandData";
 import { BudgetAgain } from "../budget/BudgetAgain";
 import { moneyHistory } from "./moneyHistory";
-import { AskInDecision } from "../budget/AskInDecision";
-import { BudgetInDecision } from "../budget/BudgetInDecision";
+import { BudgetDecision } from "../budget/BudgetDecision";
 import { RequestConditions } from "../committees/RequestConditions";
 import { DecideStep, isYourStep } from "../approvals/DecideStep";
 import { scrollToDecisionSettled } from "./decisionScroll";
@@ -234,12 +233,9 @@ export function Approvals({ detail, onDone }: { detail: ElementDetail; onDone: (
             {r.amount_cents ? ` · ${euro(r.amount_cents)}` : ""} · {decisionName(r.status)}
             {r.requested_by ? <> · {t("withdrawal.requestedBy", { name: r.requested_by })}</> : null}
           </div>
-          {/* Prima ciò che serve per decidere, poi i pulsanti. */}
-          {r.subject === "budget" && r.steps[0] && (
-            <div className="pl-4 md:pl-7">
-              {r.status === "pending" && <AskInDecision stepId={r.steps[0].id} />}
-              <BudgetInDecision stepId={r.steps[0].id} />
-            </div>
+          {/* Per lo storico senza azioni basta il primo passo. Ogni firma attiva carica i dati col proprio identificativo. */}
+          {r.subject === "budget" && r.steps.length > 0 && !r.steps.some((s) => s.can_decide) && (
+            <BudgetDecision stepId={r.steps[0].id} historical={r.status !== "pending"} />
           )}
           {r.steps.map((st) => (
             <StepRow
@@ -348,7 +344,9 @@ function StepRow({
       )}
       {step.can_decide && (
         <div className="pl-4 md:pl-7">
-          <DecideStep step={step} onDone={onDone} onOpen={setDeciding} subject={subject} />
+          <BudgetDecision stepId={subject === "budget" ? step.id : undefined}>
+            <DecideStep step={step} onDone={onDone} onOpen={setDeciding} subject={subject} />
+          </BudgetDecision>
         </div>
       )}
     </div>

@@ -1,8 +1,6 @@
 // Il contesto di un punto all'ordine del giorno per chi decide:
 // le decisioni già prese nei passi precedenti, il budget in decisione con quanto resta nell'area e gli avvisi di
 // conflitto d'interesse (internal/modules/governance/context.go).
-import { AskInDecision } from "../budget/AskInDecision";
-import { BudgetInDecision } from "../budget/BudgetInDecision";
 import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
 import { fmtDate } from "../../i18n/format";
@@ -28,7 +26,6 @@ export function AgendaItemContext({ it }: { it: AgendaItemMore }) {
   const b = it.budget;
   if (prior.length === 0 && !b) return null;
   const exceeds = b?.numbers_known ? b.total_cents - b.available_cents : 0;
-  const stepId = (b as { step_id?: string } | undefined)?.step_id;
   return (
     <div className="flex flex-col gap-2 pl-9 text-[12.5px]" data-testid="punto-contesto">
       {b && (
@@ -64,9 +61,6 @@ export function AgendaItemContext({ it }: { it: AgendaItemMore }) {
           ) : (
             !b.has_node && <span className="text-muted">{t("governance.sedute.budget.noNode")}</span>
           )}
-          {/* Righe del budget e, per chi chiude la catena, l'importo approvato più basso di quello presentato. */}
-          {stepId && <AskInDecision stepId={stepId} />}
-          {stepId && <BudgetInDecision stepId={stepId} />}
         </div>
       )}
       {prior.length > 0 && (

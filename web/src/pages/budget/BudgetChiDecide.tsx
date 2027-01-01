@@ -6,6 +6,7 @@ import { api, type AllocationTransfer, type Step } from "../../api";
 import type { ApprovalRequestMore } from "../../api/approvalsApi";
 import { useT } from "../../i18n/react";
 import { Trans } from "../../i18n/Trans";
+import { BudgetDecision } from "./BudgetDecision";
 import { DecideStep } from "../approvals/DecideStep";
 import { useRefreshElement } from "../elements/ElementSections";
 import { RemindApproval, WithdrawApproval } from "../approvals/WithdrawApproval";
@@ -60,7 +61,11 @@ export function BudgetChiDecide({
         <span className="font-semibold">{t("budget.whoDecides.decides", { who: chi(t, open) })}</span>
         {!step && <span className="text-[12.5px] text-muted">{t("budget.whoDecides.decidesHint")}</span>}
       </p>
-      {step && <DecideStep key={step.id} step={step} outcome={false} onDone={done} />}
+      {step && (
+        <BudgetDecision key={step.id} stepId={step.id}>
+          <DecideStep step={step} subject="budget" outcome={false} onDone={done} />
+        </BudgetDecision>
+      )}
       {approval?.can_withdraw && (
         <div>
           <WithdrawApproval requestId={approval.id} kind="budget" onDone={done} />

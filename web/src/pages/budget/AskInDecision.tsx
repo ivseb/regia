@@ -1,18 +1,14 @@
 // Chi firma un budget nato da una domanda di altri soldi legge qui quanto in più, chi li chiede e che cosa approva insieme (il
 // perché sta subito sotto, tra i fatti del budget): se la domanda viene da una change request, con la stessa firma cambiano anche scadenza e piano del progetto.
-import { useQuery } from "@tanstack/react-query";
-import { moneyAskApi, moneyAskKeys } from "../../api/moneyAskApi";
+import type { SignedAsk } from "../../api/moneyAskApi";
 import { useT } from "../../i18n/react";
 import { moneyExact } from "../../lib/money";
 import { ChangeScope } from "../projects/ChangeScope";
 import { CRProposal, DeviationText } from "../projects/ProjectBaseline";
 
-export function AskInDecision({ stepId }: { stepId: string }) {
+export function AskInDecision({ ask, change }: SignedAsk) {
   const t = useT();
-  const q = useQuery({ queryKey: moneyAskKeys.step(stepId), queryFn: () => moneyAskApi.ofStep(stepId), retry: false });
-  const ask = q.data?.ask;
   if (!ask) return null;
-  const change = q.data?.change;
   // Ciò che entra e ciò che esce lo dice già ChangeScope, per nome.
   const others = (change?.deviations ?? []).filter((d) => !d.kind.startsWith("scope_"));
   return (
