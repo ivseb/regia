@@ -787,6 +787,12 @@
           },
           "region": {
             "type": "string"
+          },
+          "used_by": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -800,7 +806,8 @@
           "price_input_usd",
           "price_output_usd",
           "project_id",
-          "region"
+          "region",
+          "used_by"
         ],
         "type": "object"
       },

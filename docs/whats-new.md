@@ -12,6 +12,12 @@ Quello che si è deciso non si perde: un budget scritto dopo parte dall'importo 
 
 **Il Portafoglio dice la stessa cosa.** Con una campagna mostra quanto dà a ogni richiesta, senza un'altra linea di taglio che direbbe il contrario. La roadmap resta nella sua voce di menu, e il **Pacchetto della seduta** si apre dalla seduta a cui serve.
 
+## 1 gennaio 2027 · Prima di confermare si legge che cosa succede
+
+Prima di eliminare un collegamento con uno strumento, un trattamento, un contratto, una tecnologia, una dipendenza o un blocco dei rilasci, Regia dice che cosa si perde e, dove c'è, come evitarlo. Lo stesso quando si tolgono le regole di un gate, si chiude un incarico di audit o si annulla un test già iniziato.
+
+Per revocare un'eccezione o ritirare il superamento di un gate si scrive il perché, che resta nel registro. Nel registro delle attività si legge anche il nome di ciò che è stato eliminato.
+
 ## 31 dicembre 2026 · I progetti grandi hanno un fondo loro
 
 In **Finanza → Aree** puoi mettere da parte dei soldi per i progetti, separati da quelli dei reparti. Le richieste piccole le paga il reparto; quelle grandi chiedono al fondo, anche su più anni, e competono nella campagna. Lì chi la gestisce propone quanto dare a ciascuna, scrive che cosa resta fuori e vede dove i soldi finiscono.

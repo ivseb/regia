@@ -523,7 +523,7 @@ function ProviderRow({
         <span className="text-[12.5px] text-muted">{p.has_key ? t("ai.cfg.hasKey") : t("ai.cfg.noKey")}</span>
         <span className="text-[12.5px] text-muted">{p.local ? t("ai.cfg.local") : t("ai.cfg.external")}</span>
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-start gap-2">
         {p.billing_paused && (
           <p role="status" className="m-0 w-full text-flag">
             {t("ai.reason.billing")}
