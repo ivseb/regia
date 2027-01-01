@@ -65,13 +65,21 @@ Regia somma gli importi e traccia **la linea del budget**: sopra la linea le ric
 
 ## Chiusura e baseline
 
-Dalla fase di consolidamento la campagna si chiude. La chiusura scrive la **baseline del portafoglio**: la fotografia del censimento, con data e autore, che non si modifica più. Si può prendere una baseline nuova in seguito: quella vecchia resta.
+Dalla fase di consolidamento la campagna si chiude; prima, al posto del pulsante c'è la data da cui si può. Chi amministra può chiudere anche prima, scrivendo il perché.
 
-I budget ancora in bozza di chi è dentro prendono l'importo proposto. La chiusura non sposta le richieste. Se si sceglie, quelle oltre il budget passano a una fase del processo, ma solo se quel passaggio esiste.
+La finestra **Chiudi la campagna** elenca **che cosa è rimasto a metà**, richiesta per richiesta: chi ottiene i soldi ma non ha un budget scritto, chi prende meno senza un perché, chi resta fuori solo perché i soldi finiscono, chi non ha una stima e chi non è in graduatoria. È un avviso: si può chiudere lo stesso.
+
+La chiusura scrive la **baseline del portafoglio**: la fotografia del censimento, con data e autore, che non si modifica più. Si può prendere una baseline nuova in seguito: quella vecchia resta.
+
+I budget ancora in bozza di chi è dentro prendono l'importo proposto. Se il budget si scrive **dopo** la chiusura, parte dall'importo deciso e dal fondo che l'ha dato; se chiede di più, lo vedono chi lo scrive e chi lo firma.
+
+La chiusura non sposta le richieste. Se si sceglie, quelle rimaste fuori passano a una fase del processo, ma solo se quel passaggio esiste: il motivo è quello scritto nel censimento, e alla fine Regia dice quali non si sono potute spostare.
+
+Una campagna chiusa si può **riaprire**, scrivendo il perché, finché nessun budget deciso lì è andato in approvazione. I budget in bozza tornano a quanto la richiesta chiedeva, le baseline già scritte restano e le richieste spostate restano dove sono.
 
 ## Per chi sviluppa
 
-- **API:** `/api/v1/demand/campaigns` (elenco, dettaglio, fasi, scadenze, inviti, candidature, censimento, proposte, workshop, chiusura, baseline).
-- **Regole facoltative:** `internal/modules/demand/campaign_rules.go`; sugli invii come blocco del passaggio (`OnTransitionWarning`), sui budget con `finance.Service.WaitsFor`, collegato in `internal/api/demand/demand_campaign.go`.
+- **API:** `/api/v1/demand/campaigns` (elenco, dettaglio, fasi, scadenze, inviti, candidature, censimento, proposte, workshop, chiusura, riapertura, baseline).
+- **Regole facoltative:** `internal/modules/demand/campaign_rules.go`; sugli invii come blocco del passaggio (`OnTransitionWarning`), sui budget con `finance.Service.WaitsFor` (e `DecidedBy` per ciò che la campagna ha deciso), collegato in `internal/api/demand/demand_campaign.go`.
 - **Migrazioni:** 0340-0342, 0647, 0648, 0650.
 - **Registro:** le azioni sono `demand.campaign.*`.

@@ -50,6 +50,11 @@ export type Campagna = {
   invites: number;
   can_manage: boolean;
   created_at: string;
+  /** Da quando si può chiudere, se quel giorno non è ancora arrivato. */
+  closes_from: string | null;
+  can_close_early: boolean;
+  /** I budget decisi qui e andati in approvazione dopo la chiusura: se ce n'è, la campagna non si riapre più. */
+  budgets_sent: number;
 } & CampaignRules;
 
 export type Scadenza = {
@@ -272,6 +277,7 @@ export const campagnaApi = {
       `${base}/${q(id)}/close`,
       b,
     ),
+  reopen: (id: string, reason: string) => call<Campagna>("POST", `${base}/${q(id)}/reopen`, { reason }),
   takeBaseline: (id: string, note?: string) =>
     call<Baseline>("POST", `${base}/${q(id)}/baseline`, { note: note ?? "" }),
   baselines: (id: string) => call<{ items: Baseline[] }>("GET", `${base}/${q(id)}/baselines`),

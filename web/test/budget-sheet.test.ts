@@ -4,12 +4,14 @@ import test from "node:test";
 import type { SheetArea } from "../src/api/budgetSheetApi.ts";
 import {
   areaView,
+  beyondDecision,
   laterAmounts,
   linesTotal,
   newLine,
   proposedPayer,
   setLaterCount,
   startLines,
+  wonFund,
   type LineText,
 } from "../src/pages/budget/sheet-model.ts";
 
@@ -134,4 +136,31 @@ test("money promised in earlier years is no longer free", () => {
   const v = areaView(area({ taken_cents: 0, taken: [], promised_cents: 7_000_000 }), []);
   assert.equal(v.left, 30_000_000);
   assert.deepEqual(v.rows, [{ kind: "promised", cents: 7_000_000 }]);
+});
+
+test("a budget written after the campaign starts from what was decided", () => {
+  const decided = {
+    campaign_id: "k",
+    campaign: "Campagna 2027",
+    fund_id: "f",
+    inside: true,
+    amount_cents: 4_000_000,
+    later_cents: 0,
+    asked_cents: 6_000_000,
+    note: "",
+  };
+  const start = (d: typeof decided | null) =>
+    startLines({ budget: null, categories: [{ id: "c", name: "C" }], decided: d });
+  assert.equal(linesTotal(start(decided)).cents, 4_000_000);
+  assert.equal(linesTotal(start({ ...decided, later_cents: 1_000_000 })).all, 5_000_000);
+  assert.equal(start({ ...decided, inside: false, amount_cents: 0 })[0].amount, "");
+  assert.equal(start(null)[0].amount, "");
+  assert.equal(beyondDecision(decided, 6_000_000), 2_000_000);
+  assert.equal(beyondDecision(decided, 3_000_000), 0);
+  assert.equal(beyondDecision(null, 3_000_000), 0);
+  // Ridotta sotto la soglia del fondo, la paga comunque chi le ha dato i soldi.
+  const areas = [area({ own: true }), area({ id: "x", kind: "fund", fund_id: "f", propose_over_cents: 5_000_000 })];
+  assert.equal(proposedPayer(areas, 4_000_000)?.id, "a");
+  assert.equal(wonFund({ areas, decided })?.id, "x");
+  assert.equal(wonFund({ areas, decided: null }), undefined);
 });

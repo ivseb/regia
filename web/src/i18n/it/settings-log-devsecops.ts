@@ -14,6 +14,7 @@ export default {
   "settings.audit.action.demand.campaign.proposal": "Importo proposto per una richiesta",
   "settings.audit.action.demand.campaign.open": "Campagna di demand aperta",
   "settings.audit.action.demand.campaign.close": "Campagna di demand chiusa",
+  "settings.audit.action.demand.campaign.reopen": "Campagna di demand riaperta",
   "settings.audit.action.demand.campaign.invite": "Invito alla campagna di demand",
   "settings.audit.action.demand.campaign.deadline": "Scadenza della campagna di demand",
   "settings.audit.action.demand.campaign.baseline": "Baseline del portafoglio scritta",

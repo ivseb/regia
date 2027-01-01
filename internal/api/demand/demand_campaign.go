@@ -19,7 +19,7 @@ func (s *Server) CampagnaInit(mux *http.ServeMux) {
 	}
 	s.DemandCampaigns = demand.NewCampaigns(s.Engine, s.Portfolio, s.GovernanceService)
 	if s.Finance != nil {
-		s.Finance.WaitsFor = budgetWaits
+		s.Finance.WaitsFor, s.Finance.DecidedBy = budgetWaits, budgetDecided
 		s.DemandCampaigns.SetDraft = s.Finance.ResizeDraft
 	}
 	const base = "/api/v1/demand/campaigns"
@@ -46,6 +46,7 @@ func (s *Server) CampagnaInit(mux *http.ServeMux) {
 	mux.HandleFunc("PUT "+base+"/{id}/proposals/{element}", shared.InTenant(s.campSetProposal))
 	mux.HandleFunc("POST "+base+"/{id}/workshop", shared.InTenant(s.campWorkshop))
 	mux.HandleFunc("POST "+base+"/{id}/close", shared.InTenant(s.campClose))
+	mux.HandleFunc("POST "+base+"/{id}/reopen", shared.InTenant(s.campReopen))
 	mux.HandleFunc("POST "+base+"/{id}/baseline", shared.InTenant(s.campBaseline))
 	mux.HandleFunc("GET "+base+"/{id}/baselines", shared.InTenant(s.campBaselines))
 	mux.HandleFunc("GET "+base+"/{id}/baselines/{baseline}", shared.InTenant(s.campBaselineGet))
@@ -58,6 +59,16 @@ func budgetWaits(ctx context.Context, tx pgx.Tx, elementID, fiscalYearID string)
 		return nil, err
 	}
 	return &finance.Waiting{CampaignID: h.ID, Campaign: h.Title, FundID: h.FundID, OthersCents: h.OthersCents}, nil
+}
+
+// budgetDecided porta alla finanza ciò che una campagna chiusa ha deciso per una richiesta.
+func budgetDecided(ctx context.Context, tx pgx.Tx, elementID, fiscalYearID string) (*finance.Decided, error) {
+	d, err := demand.DecidedFor(ctx, tx, elementID, fiscalYearID)
+	if err != nil || d == nil {
+		return nil, err
+	}
+	return &finance.Decided{CampaignID: d.CampaignID, Campaign: d.Campaign, FundID: d.FundID, Inside: d.Inside, AmountCents: d.AmountCents, LaterCents: d.LaterCents,
+		AskedCents: d.AskedCents, Note: d.Note}, nil
 }
 
 // campList elenca le campagne di demand dell'organizzazione.
@@ -249,6 +260,17 @@ func (s *Server) campClose(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	}
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*demand.CloseResult, error) {
 		return s.DemandCampaigns.Close(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), in)
+	})
+}
+
+// campReopen riapre una campagna chiusa, con il motivo, finché nessun budget deciso lì è andato in approvazione.
+func (s *Server) campReopen(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in demand.ReopenInput
+	if !shared.DecodeJSON(w, r, &in) {
+		return
+	}
+	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*demand.Campaign, error) {
+		return s.DemandCampaigns.Reopen(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), in)
 	})
 }
 

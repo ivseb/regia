@@ -2,19 +2,18 @@ import { TabRail } from "../../components/TabRail";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "../../api";
 import { PageHeader } from "../../shell";
 import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
-import { OptionSelect } from "../../components/select";
-import { useStateName } from "../../lib/stateLabels";
-import { ErrorNote, Loading, date, useSingleSubmission } from "../../components/ui";
+import { ErrorNote, Loading, date } from "../../components/ui";
 import { campagnaApi, type CampagnaPagina } from "../../api/campagnaApi";
 import { CeilingBar, StatusChip } from "./campaign-ui";
 import { CampaignStages } from "./CampaignStages";
 import { CampaignCandidates } from "./CampaignCandidates";
 import { CampaignCensus } from "./CampaignCensus";
 import { CampaignBaseline } from "./CampaignBaseline";
+import { CloseCampaign } from "./CloseCampaign";
+import { ReopenCampaign } from "./ReopenCampaign";
 
 // La pagina di una campagna, a schede: fasi e scadenze, candidature, censimento e baseline.
 
@@ -93,16 +92,18 @@ export function CampagnaPage({ id }: { id: string }) {
   );
 }
 
-/** Apri e chiudi: le due azioni che cambiano lo stato della campagna. */
+/** Apri, chiudi e riapri: le azioni che cambiano lo stato della campagna. Se adesso non si può, al posto del pulsante c'è il perché. */
 function Azioni({ c }: { c: CampagnaPagina }) {
   const t = useT();
   const qc = useQueryClient();
-  const [closing, setClosing] = useState(false);
+  const [dialog, setDialog] = useState<"close" | "reopen" | null>(null);
   const open = useMutation({
     mutationFn: () => campagnaApi.open(c.id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["campagne"] }),
   });
-  if (!c.can_manage || c.status === "closed") return null;
+  if (!c.can_manage) return null;
+  const tooEarly = c.status === "open" && c.closes_from && !c.can_close_early;
+  const sent = c.status === "closed" ? c.budgets_sent : 0;
   return (
     <>
       {c.status === "draft" && (
@@ -115,72 +116,26 @@ function Azioni({ c }: { c: CampagnaPagina }) {
           {t("campaign.open")}
         </button>
       )}
-      {c.status === "open" && (
-        <button className="btn" onClick={() => setClosing(true)} aria-haspopup="dialog" data-testid="chiudi-campagna">
+      {(tooEarly || sent > 0) && (
+        <span className="text-[13px] text-muted" data-testid="perche-no">
+          {tooEarly
+            ? t("campaign.close.from", { date: date(c.closes_from) })
+            : t("campaign.reopen.sent", { count: sent })}
+        </span>
+      )}
+      {c.status === "open" && !tooEarly && (
+        <button className="btn" onClick={() => setDialog("close")} aria-haspopup="dialog" data-testid="chiudi-campagna">
           {t("campaign.close")}
         </button>
       )}
+      {c.status === "closed" && sent === 0 && (
+        <button className="btn" onClick={() => setDialog("reopen")} aria-haspopup="dialog">
+          {t("campaign.reopen")}
+        </button>
+      )}
       {open.error && <ErrorNote error={open.error} />}
-      {closing && <CloseCampaign c={c} onDone={() => setClosing(false)} />}
+      {dialog === "close" && <CloseCampaign c={c} onDone={() => setDialog(null)} />}
+      {dialog === "reopen" && <ReopenCampaign c={c} onDone={() => setDialog(null)} />}
     </>
-  );
-}
-
-function CloseCampaign({ c, onDone }: { c: CampagnaPagina; onDone: () => void }) {
-  const t = useT();
-  const qc = useQueryClient();
-  const stateName = useStateName();
-  const type = useQuery({ queryKey: ["type", "business_request"], queryFn: () => api.type("business_request") });
-  const [note, setNote] = useState("");
-  const [move, setMove] = useState("");
-  const close = useSingleSubmission({
-    mutationFn: () => campagnaApi.close(c.id, { note, move_over_to: move || undefined }),
-    onSuccess: async () => {
-      await qc.invalidateQueries({ queryKey: ["campagne"] });
-      onDone();
-    },
-  });
-  return (
-    <div
-      role="dialog"
-      aria-modal="false"
-      aria-label={t("campaign.close.titolo")}
-      className="fixed inset-x-0 bottom-0 z-30 flex max-h-[85vh] flex-col gap-3 overflow-y-auto border-t-2 border-fg bg-bg p-4 shadow-lg md:inset-x-auto md:right-6 md:bottom-6 md:w-[460px] md:border-2"
-      data-testid="chiudi-dialogo"
-    >
-      <h2 className="m-0 text-[17px] font-bold">{t("campaign.close.titolo")}</h2>
-      <p className="m-0 text-[13px] text-muted">{t("campaign.close.testo")}</p>
-      <label className="flex flex-col gap-1">
-        <span className="label text-muted">{t("campaign.close.nota")}</span>
-        <textarea className="field" rows={2} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
-      </label>
-      <label className="flex flex-col gap-1">
-        <span className="label text-muted">{t("campaign.close.sposta")}</span>
-        <OptionSelect
-          className="field"
-          value={move}
-          onChange={setMove}
-          noneLabel={t("campaign.close.remain")}
-          options={(type.data?.states ?? [])
-            .filter((s) => s.category !== "done")
-            .map((s) => ({ value: s.name, label: stateName(s.name, s.labels) }))}
-        />
-        <span className="text-[12px] text-muted">{t("campaign.close.moveHelp", { year: c.fiscal_year })}</span>
-      </label>
-      <ErrorNote error={close.error} />
-      <div className="flex flex-wrap gap-2">
-        <button
-          className="btn btn-primary"
-          disabled={close.isPending}
-          onClick={() => close.mutate()}
-          data-testid="conferma-chiusura"
-        >
-          {t("campaign.close.conferma")}
-        </button>
-        <button className="btn" onClick={onDone}>
-          {t("common.cancel")}
-        </button>
-      </div>
-    </div>
   );
 }

@@ -42,6 +42,11 @@ export default {
   "errors.validation.campagna.already_open": "La campagna è già aperta.",
   "errors.validation.campagna.close_too_early":
     "Si chiude dal consolidamento in poi: sposta le date delle fasi o chiedi a chi amministra l'organizzazione.",
+  "errors.validation.campagna.early_reason": "Scrivi perché chiudi la campagna prima del consolidamento.",
+  "errors.validation.campagna.not_closed": "La campagna non è chiusa.",
+  "errors.validation.campagna.reopen_sent":
+    "Ci sono budget già andati in approvazione: la campagna non si riapre più. Per cambiare un importo si corregge quel budget.",
+  "errors.validation.campagna.reopen_reason": "Scrivi perché riapri la campagna.",
   "errors.validation.campagna.subgroup_without_group": "Per un sottogruppo serve anche il gruppo.",
   "errors.validation.campagna.not_a_request": "{key} non è una richiesta.",
   "errors.validation.campagna.meeting_required": "Scegli la seduta.",

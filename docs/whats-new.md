@@ -2,6 +2,12 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 1 gennaio 2027 · Chiudere una campagna senza sorprese
+
+Prima di chiudere una campagna, Regia elenca con i nomi che cosa è rimasto a metà: chi ha ottenuto i soldi ma non ha un budget scritto, chi prende meno senza un perché, chi resta fuori solo perché i soldi finiscono. Puoi chiudere lo stesso.
+
+Quello che si è deciso non si perde: un budget scritto dopo parte dall'importo deciso, e chi firma vede se chiede di più. Una campagna chiusa troppo presto si riapre, finché nessun budget è andato in approvazione. Leggi [Campagne](demand-campaign.md).
+
 ## 31 dicembre 2026 · I progetti grandi hanno un fondo loro
 
 In **Finanza → Aree** puoi mettere da parte dei soldi per i progetti, separati da quelli dei reparti. Le richieste piccole le paga il reparto; quelle grandi chiedono al fondo, anche su più anni, e competono nella campagna. Lì chi la gestisce propone quanto dare a ciascuna, scrive che cosa resta fuori e vede dove i soldi finiscono.

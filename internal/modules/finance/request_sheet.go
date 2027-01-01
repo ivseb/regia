@@ -40,6 +40,8 @@ type RequestSheet struct {
 	// Waiting: la campagna che tiene ferma l'approvazione; il budget si scrive e resta in bozza. Se la gara è per un fondo
 	// vale solo quando paga quel fondo.
 	Waiting *Waiting `json:"waiting"`
+	// Decided: quanto ha deciso la campagna chiusa dell'anno, finché il budget si scrive o si decide.
+	Decided *Decided `json:"decided"`
 	// EstimateCents: quanto costa secondo la stima, finché il budget non è scritto; serve a proporre chi paga.
 	EstimateCents int64 `json:"estimate_cents"`
 	// LaterYears: i nomi degli esercizi dopo quello del budget, dal primo.
@@ -201,11 +203,14 @@ func (s *Service) requestSheet(ctx context.Context, tx pgx.Tx, a engine.Actor, e
 	if out.LaterYears, err = allocsql.New(tx).LaterYearNames(ctx, out.FiscalYearID); err != nil {
 		return nil, err
 	}
-	if out.Budget == nil || out.Budget.Status == "draft" {
-		kind := "requested"
-		if out.Budget != nil {
-			kind = out.Budget.Kind
-		}
+	kind, status := "requested", "draft"
+	if out.Budget != nil {
+		kind, status = out.Budget.Kind, out.Budget.Status
+	}
+	if out.Decided, err = s.decided(ctx, tx, kind, status, el.ID, out.FiscalYearID); err != nil {
+		return nil, err
+	}
+	if status == "draft" {
 		if out.Waiting, err = s.waiting(ctx, tx, kind, el.ID, out.FiscalYearID); err != nil {
 			return nil, err
 		}

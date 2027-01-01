@@ -179,6 +179,15 @@ func demandRegressionCampaignCases() []demandRegressionCase {
 			},
 		},
 		{
+			route: "POST /api/v1/demand/campaigns/{id}/reopen", ok: gov, deny: "editor", denyAt: forbidden, isoAt: notFound,
+			setup: func(t *testing.T, e *demandRegressionEnv) demandRegressionTarget {
+				id := demandRegressionOpenCampaign(t, e.a)
+				e.a.u("admin").do("POST", demandRegressionCampaigns+"/"+id+"/close", map[string]any{"note": "chiusa dalla prova"}, http.StatusOK)
+				return demandRegressionTarget{path: demandRegressionCampaigns + "/" + id + "/reopen", body: map[string]any{"reason": "riaperta dalla prova"},
+					probe: demandRegressionCampaignProbe(e.a, id)}
+			},
+		},
+		{
 			route: "POST /api/v1/demand/campaigns/{id}/baseline", ok: gov, deny: "editor", denyAt: forbidden, isoAt: notFound,
 			setup: func(t *testing.T, e *demandRegressionEnv) demandRegressionTarget {
 				id := demandRegressionOpenCampaign(t, e.a)

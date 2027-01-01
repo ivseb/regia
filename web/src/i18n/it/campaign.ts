@@ -182,7 +182,8 @@ export default {
   "campaign.census.inRace": "{fund}, in gara",
   "campaign.census.whoGets": "Chi riceve i soldi di «{fund}»",
   "campaign.census.byUnit": "Fuori dalla gara: le paga il reparto",
-  "campaign.census.becomes": "Chiudendo la campagna, la proposta diventa l'importo da firmare.",
+  "campaign.census.becomes":
+    "Se dai meno di quanto chiesto, sotto la riga compare dove scrivere il perché. Chiudendo la campagna, la proposta diventa l'importo da firmare.",
   "campaign.census.esito": "Esito",
   "campaign.census.posizione": "Posizione {n}",
   "campaign.census.obbligatoria": "Obbligatoria",
@@ -218,12 +219,58 @@ export default {
 
   "campaign.close.titolo": "Chiudi la campagna",
   "campaign.close.testo":
-    "La chiusura scrive la baseline, cioè la fotografia del censimento di oggi, e non si può disfare. I budget in bozza delle richieste dentro prendono l'importo proposto. Le richieste non si spostano da sole.",
+    "La chiusura scrive la baseline, cioè la fotografia del censimento di oggi. I budget in bozza delle richieste dentro prendono l'importo proposto e possono andare in approvazione. La campagna si può riaprire finché nessuno di quei budget è partito.",
+  "campaign.close.from": "Si chiude dal {date}",
+  "campaign.close.before": "Prima di chiudere",
+  "campaign.close.complete": "Non manca niente.",
+  "campaign.close.gap.noBudget": {
+    one: "{count} richiesta ottiene i soldi ma non ha un budget scritto.",
+    other: "{count} richieste ottengono i soldi ma non hanno un budget scritto.",
+  },
+  "campaign.close.gapHelp.noBudget": "Si può scrivere anche dopo: parte dall'importo deciso qui.",
+  "campaign.close.gap.noReason": {
+    one: "{count} richiesta prende meno senza un perché.",
+    other: "{count} richieste prendono meno senza un perché.",
+  },
+  "campaign.close.gapHelp.noReason": "Chi l'ha presentata non saprà che cosa resta fuori: si scrive nel Censimento.",
+  "campaign.close.gap.beyond": {
+    one: "{count} richiesta resta fuori perché i soldi finiscono prima.",
+    other: "{count} richieste restano fuori perché i soldi finiscono prima.",
+  },
+  "campaign.close.gapHelp.beyond": "Se è una scelta, nel Censimento metti la proposta a zero e scrivi il perché.",
+  "campaign.close.gap.noEstimate": {
+    one: "{count} richiesta non ha una stima.",
+    other: "{count} richieste non hanno una stima.",
+  },
+  "campaign.close.gapHelp.noEstimate": "Conta zero e non ottiene niente.",
+  "campaign.close.gap.notRanked": {
+    one: "{count} richiesta non è in graduatoria.",
+    other: "{count} richieste non sono in graduatoria.",
+  },
+  "campaign.close.gapHelp.notRanked": "Resta fuori dalla fotografia.",
+  "campaign.close.early": "Il consolidamento comincia il {date}: stai chiudendo prima.",
+  "campaign.close.earlyWhy": "Perché chiudi prima",
+  "campaign.close.done": "Campagna chiusa",
+  "campaign.close.skipped": {
+    one: "{keys} è rimasta dov'era: dalla sua fase quel passaggio non c'è, o non si può ancora fare.",
+    other:
+      "{count} richieste sono rimaste dov'erano ({keys}): dalla loro fase quel passaggio non c'è, o non si può ancora fare.",
+  },
+  "campaign.reopen": "Riapri la campagna…",
+  "campaign.reopen.title": "Riapri la campagna",
+  "campaign.reopen.text":
+    "Si torna a discutere le proposte. I budget ancora in bozza tornano a quanto la richiesta chiedeva; la baseline già scritta resta. Le richieste spostate alla chiusura restano dove sono.",
+  "campaign.reopen.why": "Perché la riapri",
+  "campaign.reopen.confirm": "Riapri",
+  "campaign.reopen.sent": {
+    one: "Non si riapre più: {count} budget è già andato in approvazione",
+    other: "Non si riapre più: {count} budget sono già andati in approvazione",
+  },
   "campaign.close.nota": "Nota sulla baseline (facoltativa)",
-  "campaign.close.sposta": "Le richieste oltre il budget passano a",
+  "campaign.close.sposta": "Le richieste rimaste fuori passano a",
   "campaign.close.remain": "Restano dove sono",
   "campaign.close.moveHelp":
-    "Passano solo quelle per cui il processo ha un passaggio valido, con la motivazione «Oltre il budget della campagna {year}».",
+    "Passano solo quelle per cui il processo ha un passaggio valido, con il perché scritto nel Censimento. Chi resta fuori solo perché i soldi finiscono prende «Oltre il budget della campagna {year}».",
   "campaign.close.conferma": "Chiudi e scrivi la baseline",
 
   "campaign.fascia.etichetta": "Campagna di demand",

@@ -2,7 +2,6 @@ package demand
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"time"
 
@@ -70,7 +69,8 @@ type CloseResult struct {
 	Skipped []string `json:"skipped"`
 }
 
-// Close chiude la campagna scrivendo la baseline. Si può dal consolidamento in poi (chi amministra anche prima).
+// Close chiude la campagna scrivendo la baseline. Si può dal consolidamento in poi; chi amministra anche prima, scrivendo
+// perché nella nota.
 // Non sposta le richieste, salvo la scelta «le richieste oltre il plafond passano a».
 func (c *Campaigns) Close(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in CloseInput) (*CloseResult, error) {
 	if err := c.requireManage(actor); err != nil {
@@ -86,9 +86,8 @@ func (c *Campaigns) Close(ctx context.Context, tx pgx.Tx, actor engine.Actor, id
 	case CampaignClosed:
 		return nil, engine.InvalidCode("validation.campagna.closed", "status", "la campagna è già chiusa")
 	}
-	early := !phaseReached(x.Phases, PhaseConsolidate, day(time.Now().UTC()))
-	if early && !actor.Has("tenant.admin") {
-		return nil, engine.InvalidCode("validation.campagna.close_too_early", "status", "si chiude dal consolidamento in poi")
+	if err := x.checkEarly(in.Note); err != nil {
+		return nil, err
 	}
 	cen, err := c.census(ctx, tx, actor, x, day(time.Now().UTC()))
 	if err != nil {
@@ -103,12 +102,11 @@ func (c *Campaigns) Close(ctx context.Context, tx pgx.Tx, actor engine.Actor, id
 	}
 	res := &CloseResult{Baseline: b, Moved: []string{}, Skipped: []string{}}
 	if to := strings.TrimSpace(in.MoveOverTo); to != "" {
-		reason := fmt.Sprintf("Oltre il budget della campagna %s", x.FiscalYear)
 		for _, it := range cen.Items {
 			if !it.Ranked || it.Inside {
 				continue
 			}
-			if c.moveTo(ctx, tx, actor, it.ID, to, reason) {
+			if c.moveTo(ctx, tx, actor, it.ID, to, x.leftOutReason(ctx, it)) {
 				res.Moved = append(res.Moved, it.Key)
 			} else {
 				res.Skipped = append(res.Skipped, it.Key)
@@ -122,7 +120,7 @@ func (c *Campaigns) Close(ctx context.Context, tx pgx.Tx, actor engine.Actor, id
 	}
 	payload := campaignClosed{
 		campaignBaseline: b.auditData(), Inside: b.InsideItems,
-		Moved: len(res.Moved), Skipped: len(res.Skipped), Early: early,
+		Moved: len(res.Moved), Skipped: len(res.Skipped), Early: x.ClosesFrom != nil,
 	}
 	if err := audited(ctx, tx, actor, "demand.campaign.close", id, payload); err != nil {
 		return nil, err
@@ -131,16 +129,6 @@ func (c *Campaigns) Close(ctx context.Context, tx pgx.Tx, actor engine.Actor, id
 		return nil, err
 	}
 	return res, nil
-}
-
-// phaseReached: oggi è nella fase indicata o dopo (senza date, la fase conta come raggiunta).
-func phaseReached(ph []Phase, key, today string) bool {
-	for _, p := range ph {
-		if p.Key == key {
-			return p.StartsOn == nil || *p.StartsOn <= today
-		}
-	}
-	return true
 }
 
 // moveTo porta la richiesta in una fase se il processo ha un passaggio valido; in un punto di salvataggio, così un

@@ -19,6 +19,9 @@ update budget_lines set amount_cents = $2 where id = $1;
 -- name: SetLaterAmount :exec
 update budget_line_years set amount_cents = $3 where line_id = $1 and year_offset = $2;
 
+-- name: AddLaterAmount :exec
+insert into budget_line_years (tenant_id, line_id, year_offset, amount_cents) values (app_tenant(), $1, 1, $2);
+
 -- name: DropLaterAmount :exec
 delete from budget_line_years where line_id = $1 and year_offset = $2;
 

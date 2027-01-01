@@ -186,7 +186,8 @@ export default {
   "campaign.census.inRace": "{fund}, available here",
   "campaign.census.whoGets": "Who gets the money of “{fund}”",
   "campaign.census.byUnit": "Not competing: their unit pays",
-  "campaign.census.becomes": "When the campaign closes, the proposal becomes the amount to sign.",
+  "campaign.census.becomes":
+    "If you give less than requested, a field to explain why appears under the row. When the campaign closes, the proposal becomes the amount to sign.",
   "campaign.census.esito": "Outcome",
   "campaign.census.posizione": "Position {n}",
   "campaign.census.obbligatoria": "Mandatory",
@@ -222,12 +223,58 @@ export default {
 
   "campaign.close.titolo": "Close the campaign",
   "campaign.close.testo":
-    "Closing writes the baseline, the snapshot of today's census, and cannot be undone. The draft budgets of the requests inside take the proposed amount. Requests do not move on their own.",
+    "Closing writes the baseline, the snapshot of today's census. The draft budgets of the requests inside take the proposed amount and can go for approval. The campaign can be reopened until one of those budgets has been sent.",
+  "campaign.close.from": "Can be closed from {date}",
+  "campaign.close.before": "Before closing",
+  "campaign.close.complete": "Nothing is missing.",
+  "campaign.close.gap.noBudget": {
+    one: "{count} request gets the money but has no written budget.",
+    other: "{count} requests get the money but have no written budget.",
+  },
+  "campaign.close.gapHelp.noBudget": "It can also be written later: it starts from the amount decided here.",
+  "campaign.close.gap.noReason": {
+    one: "{count} request gets less without a reason.",
+    other: "{count} requests get less without a reason.",
+  },
+  "campaign.close.gapHelp.noReason": "Whoever submitted it won't know what is left out: write it in the Census.",
+  "campaign.close.gap.beyond": {
+    one: "{count} request is left out because the money runs out first.",
+    other: "{count} requests are left out because the money runs out first.",
+  },
+  "campaign.close.gapHelp.beyond": "If it is a choice, set the proposal to zero in the Census and explain why.",
+  "campaign.close.gap.noEstimate": {
+    one: "{count} request has no estimate.",
+    other: "{count} requests have no estimate.",
+  },
+  "campaign.close.gapHelp.noEstimate": "It counts as zero and gets nothing.",
+  "campaign.close.gap.notRanked": {
+    one: "{count} request is not in the ranking.",
+    other: "{count} requests are not in the ranking.",
+  },
+  "campaign.close.gapHelp.notRanked": "It stays out of the snapshot.",
+  "campaign.close.early": "Consolidation starts on {date}: you are closing early.",
+  "campaign.close.earlyWhy": "Why you are closing early",
+  "campaign.close.done": "Campaign closed",
+  "campaign.close.skipped": {
+    one: "{keys} stayed where it was: its phase has no such transition, or it cannot be made yet.",
+    other:
+      "{count} requests stayed where they were ({keys}): their phase has no such transition, or it cannot be made yet.",
+  },
+  "campaign.reopen": "Reopen the campaign…",
+  "campaign.reopen.title": "Reopen the campaign",
+  "campaign.reopen.text":
+    "The proposals are open for discussion again. Budgets still in draft go back to what the request asked for; the baseline already written stays. Requests moved at closing stay where they are.",
+  "campaign.reopen.why": "Why you are reopening it",
+  "campaign.reopen.confirm": "Reopen",
+  "campaign.reopen.sent": {
+    one: "Can no longer be reopened: {count} budget has already gone for approval",
+    other: "Can no longer be reopened: {count} budgets have already gone for approval",
+  },
   "campaign.close.nota": "Baseline note (optional)",
-  "campaign.close.sposta": "Requests over the budget move to",
+  "campaign.close.sposta": "Requests left out move to",
   "campaign.close.remain": "They stay where they are",
   "campaign.close.moveHelp":
-    'Only requests for which the process has a valid transition move, with the reason "Over the budget of the {year} campaign".',
+    "Only requests for which the process has a valid transition move, with the reason written in the Census. Those left out only because the money runs out get “Beyond the budget of the {year} campaign”.",
   "campaign.close.conferma": "Close and take the baseline",
 
   "campaign.fascia.etichetta": "Demand campaign",

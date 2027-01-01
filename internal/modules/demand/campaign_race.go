@@ -142,6 +142,26 @@ func (c *Campaigns) settleRace(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	return nil
 }
 
+// unsettleRace riporta a quanto la richiesta chiedeva le bozze che la chiusura aveva portato all'importo proposto.
+func (c *Campaigns) unsettleRace(ctx context.Context, tx pgx.Tx, actor engine.Actor, x *Campaign) error {
+	if c.SetDraft == nil {
+		return nil
+	}
+	reqs, err := requestsOf(ctx, tx, x)
+	if err != nil {
+		return err
+	}
+	for _, r := range reqs {
+		if !r.Draft || r.PaidBy != "" || (r.AmountCents == r.AskedCents && r.LaterCents == r.LaterAsked) {
+			continue
+		}
+		if err := c.SetDraft(ctx, tx, actor, r.ID, x.FiscalYearID, r.AskedCents, r.LaterAsked); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // FundChoice è un fondo per cui si può fare la gara.
 type FundChoice struct {
 	ID   string `json:"id"`

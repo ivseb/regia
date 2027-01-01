@@ -1,4 +1,5 @@
-// Pezzi comuni della campagna di demand: stato, barra del plafond e testi delle date.
+// Pezzi comuni della campagna di demand: stato, finestra delle decisioni, barra del plafond e testi delle date.
+import type { ReactNode } from "react";
 import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
 import { moneyShort } from "../../lib/money";
@@ -24,6 +25,22 @@ export function StatusChip({ status }: { status: CampaignStatus }) {
     <span className={`inline-block border px-1.5 text-[11.5px] font-semibold ${tone}`} data-testid="stato-campagna">
       {t(STATI[status])}
     </span>
+  );
+}
+
+/** La finestra in cui si decide: resta a lato, così il censimento si legge ancora. */
+export function CampaignDialog({ title, testid, children }: { title: string; testid: string; children: ReactNode }) {
+  return (
+    <div
+      role="dialog"
+      aria-modal="false"
+      aria-label={title}
+      className="fixed inset-x-0 bottom-0 z-30 flex max-h-[85vh] flex-col gap-3 overflow-y-auto border-t-2 border-fg bg-bg p-4 shadow-lg md:inset-x-auto md:right-6 md:bottom-6 md:w-[460px] md:border-2"
+      data-testid={testid}
+    >
+      <h2 className="m-0 text-[17px] font-bold">{title}</h2>
+      {children}
+    </div>
   );
 }
 

@@ -309,11 +309,24 @@
               "null"
             ]
           },
+          "budgets_sent": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "can_close_early": {
+            "type": "boolean"
+          },
           "can_manage": {
             "type": "boolean"
           },
           "closed_at": {
             "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "closes_from": {
             "type": [
               "string",
               "null"
@@ -410,8 +423,11 @@
         },
         "required": [
           "baseline_id",
+          "budgets_sent",
+          "can_close_early",
           "can_manage",
           "closed_at",
+          "closes_from",
           "committed_cents",
           "created_at",
           "current_phase",
@@ -999,11 +1015,24 @@
               "null"
             ]
           },
+          "budgets_sent": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "can_close_early": {
+            "type": "boolean"
+          },
           "can_manage": {
             "type": "boolean"
           },
           "closed_at": {
             "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "closes_from": {
             "type": [
               "string",
               "null"
@@ -1108,8 +1137,11 @@
         },
         "required": [
           "baseline_id",
+          "budgets_sent",
+          "can_close_early",
           "can_manage",
           "closed_at",
+          "closes_from",
           "committed_cents",
           "created_at",
           "current_phase",
@@ -2651,6 +2683,17 @@
         },
         "required": [
           "kind"
+        ],
+        "type": "object"
+      },
+      "ReopenInput": {
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
         ],
         "type": "object"
       },
@@ -7422,6 +7465,107 @@
           }
         },
         "summary": "Cambia quanto si propone di dare a una richiesta in gara e restituisce il censimento aggiornato",
+        "tags": [
+          "demand"
+        ]
+      }
+    },
+    "/api/v1/demand/campaigns/{id}/reopen": {
+      "post": {
+        "operationId": "demand_campReopen",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReopenInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Campaign"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Riapre una campagna chiusa, con il motivo, finché nessun budget deciso lì è andato in approvazione",
         "tags": [
           "demand"
         ]

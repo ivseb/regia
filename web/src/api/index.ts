@@ -1574,6 +1574,20 @@ export type BudgetWaiting = {
   /** Quanto chiedono le altre richieste in gara per gli stessi soldi. */
   others_cents: number;
 };
+/** Che cosa ha deciso la campagna chiusa dell'anno per una richiesta. */
+export type BudgetDecided = {
+  campaign_id: string;
+  campaign: string;
+  /** I soldi in gara erano di questo fondo; vuoto: di tutto il budget dell'anno. */
+  fund_id: string;
+  /** Falso: la richiesta è rimasta fuori e gli importi sono zero. */
+  inside: boolean;
+  amount_cents: number;
+  later_cents: number;
+  asked_cents: number;
+  /** Che cosa resta fuori, o perché non ora. */
+  note: string;
+};
 export type Budget = {
   id: string;
   element_id: string;

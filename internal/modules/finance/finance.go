@@ -48,6 +48,31 @@ type Service struct {
 	// WaitsFor, se impostata, dice quale campagna tiene ferma l'approvazione del primo budget di una richiesta per
 	// quell'esercizio (nil = nessuna).
 	WaitsFor func(ctx context.Context, tx pgx.Tx, elementID, fiscalYearID string) (*Waiting, error)
+	// DecidedBy, se impostata, dice che cosa ha deciso per quella richiesta la campagna chiusa dell'esercizio (nil = niente).
+	DecidedBy func(ctx context.Context, tx pgx.Tx, elementID, fiscalYearID string) (*Decided, error)
+}
+
+// Decided è l'esito della richiesta nella campagna dell'anno: chi scrive il budget parte da qui, e chi firma vede se chiede
+// di più.
+type Decided struct {
+	CampaignID string `json:"campaign_id"`
+	Campaign   string `json:"campaign"`
+	// FundID: i soldi in gara erano di questo fondo; vuoto = tutto il budget dell'anno.
+	FundID string `json:"fund_id"`
+	// Inside: falso se la richiesta è rimasta fuori; allora gli importi decisi sono zero.
+	Inside      bool   `json:"inside"`
+	AmountCents int64  `json:"amount_cents"`
+	LaterCents  int64  `json:"later_cents"`
+	AskedCents  int64  `json:"asked_cents"`
+	Note        string `json:"note"`
+}
+
+// decided vale solo per il primo budget, finché non è approvato: dopo parla il budget in vigore.
+func (s *Service) decided(ctx context.Context, tx pgx.Tx, kind, status, elementID, fiscalYearID string) (*Decided, error) {
+	if s.DecidedBy == nil || kind != "requested" || (status != "draft" && status != "submitted") {
+		return nil, nil
+	}
+	return s.DecidedBy(ctx, tx, elementID, fiscalYearID)
 }
 
 // Waiting è la campagna di cui il budget aspetta la chiusura: prima di allora le richieste dell'anno si confrontano.

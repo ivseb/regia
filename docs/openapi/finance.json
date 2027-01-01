@@ -577,6 +577,16 @@
             },
             "type": "array"
           },
+          "decided": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Decided"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "previous": {
             "oneOf": [
               {
@@ -592,6 +602,7 @@
           "budget",
           "can_set_amount",
           "changes",
+          "decided",
           "previous"
         ],
         "type": "object"
@@ -1325,6 +1336,48 @@
         "required": [
           "date",
           "pv_cents"
+        ],
+        "type": "object"
+      },
+      "Decided": {
+        "properties": {
+          "amount_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "asked_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "campaign": {
+            "type": "string"
+          },
+          "campaign_id": {
+            "type": "string"
+          },
+          "fund_id": {
+            "type": "string"
+          },
+          "inside": {
+            "type": "boolean"
+          },
+          "later_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount_cents",
+          "asked_cents",
+          "campaign",
+          "campaign_id",
+          "fund_id",
+          "inside",
+          "later_cents",
+          "note"
         ],
         "type": "object"
       },
@@ -3448,6 +3501,16 @@
           "currency": {
             "type": "string"
           },
+          "decided": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Decided"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "estimate_cents": {
             "format": "int64",
             "type": "integer"
@@ -3499,6 +3562,7 @@
           "can_edit",
           "categories",
           "currency",
+          "decided",
           "estimate_cents",
           "fiscal_year",
           "fiscal_year_id",

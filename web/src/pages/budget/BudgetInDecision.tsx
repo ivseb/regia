@@ -4,11 +4,12 @@
 import { MoneyInput } from "../../components/MoneyInput";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { call, type Budget } from "../../api";
+import { call, type Budget, type BudgetDecided } from "../../api";
 import { ErrorNote, Loading } from "../../components/ui";
 import { amountText, moneyExact, parseAmount } from "../../lib/money";
 import { useT } from "../../i18n/react";
 import { fmtMonth, versionLabel } from "../../components/finance-ui";
+import { DecidedNote } from "./DecidedNote";
 import { laterTotals } from "./sheet-model";
 
 type BudgetReview = {
@@ -16,6 +17,7 @@ type BudgetReview = {
   can_set_amount?: boolean;
   budget: Budget & { approved_target_cents?: number | null; presented_cents?: number | null };
   previous: Budget | null;
+  decided: BudgetDecided | null;
   changes: { category: string; before_cents: number; after_cents: number }[];
 };
 
@@ -172,6 +174,7 @@ export function BudgetInDecision({ stepId, defaultOpen = false }: { stepId: stri
             </tbody>
           </table>
           {q.data.budget.payer && <p className="m-0">{t("requestBudget.fromChosen", { area: q.data.budget.payer })}</p>}
+          {q.data.decided && <DecidedNote decided={q.data.decided} cents={totalOf(q.data.budget)} />}
           {q.data.previous ? (
             <div className="flex flex-col gap-1">
               <span className="font-semibold">

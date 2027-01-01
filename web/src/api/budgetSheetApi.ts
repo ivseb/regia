@@ -1,5 +1,5 @@
 import { call, q, queryString } from "../http";
-import type { Budget, BudgetWaiting, LaterAmount } from "./index";
+import type { Budget, BudgetDecided, BudgetWaiting, LaterAmount } from "./index";
 
 /** Un lavoro che usa già i soldi di un'area. */
 export type SheetWork = { key: string; title: string; restricted?: boolean; cents: number };
@@ -53,6 +53,8 @@ export type RequestSheet = {
   no_area: "" | "no_unit" | "no_node";
   /** La campagna di cui si aspetta la chiusura per mandare il budget in approvazione. */
   waiting: BudgetWaiting | null;
+  /** Quanto ha deciso la campagna chiusa dell'anno: chi scrive il budget parte da qui. */
+  decided: BudgetDecided | null;
   /** Quanto costa secondo la stima: serve a proporre chi paga finché non c'è un importo. */
   estimate_cents: number;
   /** I nomi degli anni dopo quello del budget, dal primo. */

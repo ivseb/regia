@@ -9,6 +9,20 @@ import (
 	"context"
 )
 
+const addLaterAmount = `-- name: AddLaterAmount :exec
+insert into budget_line_years (tenant_id, line_id, year_offset, amount_cents) values (app_tenant(), $1, 1, $2)
+`
+
+type AddLaterAmountParams struct {
+	LineID      string
+	AmountCents int64
+}
+
+func (q *Queries) AddLaterAmount(ctx context.Context, arg AddLaterAmountParams) error {
+	_, err := q.db.Exec(ctx, addLaterAmount, arg.LineID, arg.AmountCents)
+	return err
+}
+
 const approvedTargetState = `-- name: ApprovedTargetState :one
 select b.approved_target_cents, b.element_id, b.created_by,
   (coalesce((select sum(l.amount_cents) from budget_lines l where l.budget_id = b.id), 0)

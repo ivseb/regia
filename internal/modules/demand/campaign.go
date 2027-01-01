@@ -104,6 +104,11 @@ type Campaign struct {
 	Invites        int        `json:"invites"`
 	CanManage      bool       `json:"can_manage"`
 	CreatedAt      time.Time  `json:"created_at"`
+	// ClosesFrom: il giorno da cui si può chiudere, se non è ancora arrivato. CanCloseEarly: chi guarda può farlo prima.
+	ClosesFrom    *string `json:"closes_from"`
+	CanCloseEarly bool    `json:"can_close_early"`
+	// BudgetsSent: quanti budget decisi qui sono andati in approvazione dopo la chiusura; se ce n'è, non si riapre più.
+	BudgetsSent int32 `json:"budgets_sent"`
 	Rules
 }
 
@@ -456,7 +461,7 @@ func (c *Campaigns) decorate(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			x.CommittedCents += a.AmountCents
 		}
 	}
-	return nil
+	return x.closing(ctx, tx, actor)
 }
 
 // currentPhase è la fase in cui cade oggi; se nessuna lo contiene, la prossima che comincia (null a campagna finita).
@@ -527,7 +532,7 @@ func (c *Campaigns) Open(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 	case CampaignOpen:
 		return nil, engine.InvalidCode("validation.campagna.already_open", "status", "la campagna è già aperta")
 	case CampaignClosed:
-		return nil, engine.InvalidCode("validation.campagna.closed", "status", "la campagna è chiusa: non si riapre, si scrive una nuova baseline")
+		return nil, engine.InvalidCode("validation.campagna.closed", "status", "la campagna è chiusa")
 	}
 	q := campaignsql.New(tx)
 	if err := q.OpenCampaign(ctx, campaignsql.OpenCampaignParams{ID: id, OpenedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {

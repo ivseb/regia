@@ -1066,6 +1066,7 @@ POST /api/v1/demand/campaigns/{id}/close	demand	inTenant	tenant-actor
 POST /api/v1/demand/campaigns/{id}/deadlines	demand	inTenant	tenant-actor
 POST /api/v1/demand/campaigns/{id}/invites	demand	inTenant	tenant-actor
 POST /api/v1/demand/campaigns/{id}/open	demand	inTenant	tenant-actor
+POST /api/v1/demand/campaigns/{id}/reopen	demand	inTenant	tenant-actor
 POST /api/v1/demand/campaigns/{id}/workshop	demand	inTenant	tenant-actor
 POST /api/v1/demand/guides	demand	inTenant	tenant-actor
 POST /api/v1/demand/guides/file	demand	inTenant	tenant-actor

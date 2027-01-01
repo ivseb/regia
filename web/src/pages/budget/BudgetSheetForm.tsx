@@ -8,9 +8,10 @@ import { useT } from "../../i18n/react";
 import { moneyExact, parseAmount } from "../../lib/money";
 import { AreaMoney } from "./AreaMoney";
 import { BudgetLinesForm } from "./BudgetLinesForm";
+import { DecidedNote } from "./DecidedNote";
 import { Payer } from "./Payer";
 import { WaitingNote } from "./WaitingNote";
-import { areaView, laterAmounts, linesTotal, proposedPayer, startLines, type AreaView } from "./sheet-model";
+import { areaView, laterAmounts, linesTotal, proposedPayer, startLines, wonFund, type AreaView } from "./sheet-model";
 
 type Action = SheetInput["action"];
 
@@ -44,7 +45,8 @@ export function BudgetSheetForm({
   }, []);
   const total = linesTotal(lines);
   const proposed = proposedPayer(sheet.areas, total.all || sheet.estimate_cents);
-  const area = sheet.areas.find((a) => a.id === (picked || proposed?.id));
+  const won = wonFund(sheet);
+  const area = sheet.areas.find((a) => a.id === (picked || won?.id || proposed?.id));
   const view = area && areaView(area, lines);
   // La gara per un fondo ferma solo chi vuole i soldi di quel fondo.
   const waiting =
@@ -107,6 +109,7 @@ export function BudgetSheetForm({
           {t("requestBudget.reviseHelp", { amount: moneyExact(sheet.approved_cents, cur) })}
         </p>
       )}
+      {sheet.decided && <DecidedNote decided={sheet.decided} cents={total.all} cur={cur} writing />}
       <BudgetLinesForm
         lines={lines}
         categories={sheet.categories}
@@ -121,7 +124,7 @@ export function BudgetSheetForm({
       <Payer
         sheet={sheet}
         area={area}
-        proposed={proposed}
+        proposed={won ? undefined : proposed}
         unit={unit}
         project={project}
         onArea={(id) => {

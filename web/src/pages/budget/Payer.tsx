@@ -65,6 +65,9 @@ function Why({ a, sheet, proposed }: Props & { a: SheetArea }) {
   const race = sheet.waiting?.fund_id === a.fund_id && fund ? sheet.waiting : null;
   return (
     <span className="text-[13px] text-muted">
+      {fund && sheet.decided?.inside && sheet.decided.fund_id === a.fund_id
+        ? `${t("requestBudget.fundWon", { campaign: sheet.decided.campaign })} `
+        : ""}
       {a.id === proposed?.id && over
         ? `${t(fund ? "requestBudget.proposedOver" : "requestBudget.proposedUnder", { amount: eur(over) })} `
         : ""}

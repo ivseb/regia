@@ -247,6 +247,8 @@ type BudgetReview struct {
 	Changes []BudgetChange `json:"changes"`
 	// CanSetAmount: chi guarda decide l'ultimo passo e può indicare un importo approvato più basso (approved_amount.go).
 	CanSetAmount bool `json:"can_set_amount"`
+	// Decided: quanto aveva deciso la campagna dell'anno; chi firma vede se il budget chiede di più.
+	Decided *Decided `json:"decided"`
 }
 
 // BudgetChange è la differenza di una categoria tra la versione precedente e quella in decisione.
@@ -272,6 +274,9 @@ func (s *Service) BudgetForApproval(ctx context.Context, tx pgx.Tx, actor engine
 		return nil, err
 	}
 	out := &BudgetReview{Budget: b, Changes: []BudgetChange{}}
+	if out.Decided, err = s.decided(ctx, tx, b.Kind, b.Status, b.ElementID, b.FiscalYearID); err != nil {
+		return nil, err
+	}
 	prevID := ""
 	if b.BasedOnID != nil {
 		prevID = *b.BasedOnID

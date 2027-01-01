@@ -130,6 +130,11 @@ func (s *Service) ResizeDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err := setYearAmounts(ctx, q, ls, shares.ByAmount(cents, now), shares.ByAmount(laterCents, later)); err != nil {
 		return err
 	}
+	if len(later) == 0 && laterCents > 0 && len(ls) > 0 { // gli anni dopo erano stati tolti: tornano sulla prima voce, l'anno dopo
+		if err := q.AddLaterAmount(ctx, budgetsql.AddLaterAmountParams{LineID: ls[0].ID, AmountCents: laterCents}); err != nil {
+			return err
+		}
+	}
 	return audTyped(ctx, tx, actor, "budget.resize", "budget", id, struct {
 		TotalCents int64 `json:"total_cents"`
 		LaterCents int64 `json:"later_cents"`

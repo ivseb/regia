@@ -1,4 +1,4 @@
-import type { Budget, LaterAmount } from "../../api";
+import type { Budget, BudgetDecided, LaterAmount } from "../../api";
 import type { RequestSheet, SheetArea } from "../../api/budgetSheetApi";
 import { amountText, parseAmount } from "../../lib/money.ts";
 
@@ -22,10 +22,26 @@ export const newLine = (categories: RequestSheet["categories"]): LineText => ({
   note: "",
 });
 
-/** Le voci da cui si parte: quelle del budget che c'è, oppure una vuota. */
-export function startLines(sheet: Pick<RequestSheet, "budget" | "categories">): LineText[] {
+/**
+ * Le voci da cui si parte: quelle del budget che c'è, oppure una con l'importo deciso nella campagna, così la decisione non
+ * si perde se il budget si scrive dopo; altrimenti una vuota.
+ */
+export function startLines(
+  sheet: Pick<RequestSheet, "budget" | "categories"> & Partial<Pick<RequestSheet, "decided">>,
+): LineText[] {
   const lines = sheet.budget?.lines ?? [];
-  if (lines.length === 0) return [newLine(sheet.categories)];
+  if (lines.length === 0) {
+    const line = newLine(sheet.categories);
+    const won = sheet.decided?.inside ? sheet.decided : null;
+    if (!won) return [line];
+    return [
+      {
+        ...line,
+        amount: amountText(won.amount_cents),
+        ...(won.later_cents > 0 && { later: [amountText(won.later_cents)] }),
+      },
+    ];
+  }
   const years = Math.max(0, ...lines.flatMap((l) => (l.later ?? []).map((y) => y.offset)));
   return lines.map((l) => ({
     id: l.id,
@@ -82,6 +98,16 @@ export function proposedPayer(areas: SheetArea[], cost: number): SheetArea | und
     areas.find((a) => a.own)
   );
 }
+
+/** Il fondo che ha dato i soldi nella campagna: paga lui anche se, ridotto, il lavoro costa meno della sua soglia. */
+export const wonFund = (sheet: Pick<RequestSheet, "areas" | "decided">): SheetArea | undefined =>
+  sheet.decided?.inside && sheet.decided.fund_id
+    ? sheet.areas.find((a) => a.fund_id === sheet.decided?.fund_id)
+    : undefined;
+
+/** Quanto si chiede in più di ciò che la campagna ha deciso; zero se non ha deciso niente. */
+export const beyondDecision = (decided: BudgetDecided | null | undefined, cents: number): number =>
+  decided ? Math.max(0, cents - decided.amount_cents - decided.later_cents) : 0;
 
 export type AreaRow = {
   kind: "divided" | "taken" | "restricted" | "others" | "promised";

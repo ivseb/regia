@@ -26,7 +26,7 @@ Una [campagna](demand-campaign.md) può mettere in gara i soldi di un fondo (**F
 
 Chi gestisce la campagna può proporre meno di quanto una richiesta chiede e scrivere che cosa resta fuori. Una proposta a zero è un «non ora», con il perché. La linea rossa dice dove i soldi finiscono e si sposta mentre si discute.
 
-Alla chiusura, i budget ancora in bozza di chi è dentro prendono l'importo proposto: da lì si firmano.
+Alla chiusura, i budget ancora in bozza di chi è dentro prendono l'importo proposto: da lì si firmano. Chi scrive il budget dopo parte dall'importo deciso, e paga il fondo anche se la richiesta, ridotta, costa meno della sua soglia.
 
 ## I soldi del progetto
 

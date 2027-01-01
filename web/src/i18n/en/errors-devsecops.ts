@@ -42,6 +42,11 @@ export default {
   "errors.validation.campagna.already_open": "The campaign is already open.",
   "errors.validation.campagna.close_too_early":
     "A campaign closes from consolidation onwards: move the phase dates or ask the organization administrator.",
+  "errors.validation.campagna.early_reason": "Explain why you are closing the campaign before consolidation.",
+  "errors.validation.campagna.not_closed": "The campaign is not closed.",
+  "errors.validation.campagna.reopen_sent":
+    "Some budgets have already gone for approval, so the campaign can no longer be reopened. To change an amount, correct that budget.",
+  "errors.validation.campagna.reopen_reason": "Explain why you are reopening the campaign.",
   "errors.validation.campagna.subgroup_without_group": "A subgroup also needs the group.",
   "errors.validation.campagna.not_a_request": "{key} is not a request.",
   "errors.validation.campagna.meeting_required": "Pick the meeting.",
