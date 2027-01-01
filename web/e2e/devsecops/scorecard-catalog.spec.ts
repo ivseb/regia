@@ -32,7 +32,8 @@ test("scorecard: peso e regola di proposta dal modulo, poi pubblica", async ({ p
   await crit.getByRole("button", { name: "+ Aggiungi una regola di proposta" }).click();
   const regola = crit.getByRole("group", { name: /Regola \d+: proponi quando/ }).last();
   await regola.getByRole("button", { name: "+ Aggiungi una riga" }).click();
-  await scegli(regola.getByLabel("Dato").first(), { index: 0 });
+  // Finché i dati non arrivano la prima voce è «scegli un dato…»: se ne indica uno per nome.
+  await scegli(regola.getByLabel("Dato").first(), "Motivazione principale");
   await scegli(regola.getByLabel("Operatore"), /presente/);
   await expect(regola.getByTestId("cond-frase")).toContainText("Solo se");
   await expect(regola.getByTestId("cond-conteggio")).toBeVisible();

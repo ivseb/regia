@@ -21,6 +21,8 @@ test("piano documentale: configurazione, documento nato dai dati, completamento,
   playwright,
   baseURL,
 }) => {
+  // Percorso lungo, con le schermate a due larghezze: su una macchina lenta il minuto di partenza non basta.
+  test.setTimeout(150_000);
   const { req } = await apiAs(playwright, baseURL!, "admin");
   const sfx = Math.random().toString(36).slice(2, 7);
   const campo = `taglia_${sfx}`;
