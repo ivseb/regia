@@ -20,6 +20,8 @@ export type Reorg = {
   created_by: string;
   created_at: string;
   applied_at: string | null;
+  /** Perché alla sua data non si è potuta applicare: resta programmata e Regia riprova. */
+  failure: { at: string; code: string; detail: string } | null;
   moves: ReorgMove[];
 };
 

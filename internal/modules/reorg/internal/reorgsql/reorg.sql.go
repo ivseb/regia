@@ -20,7 +20,7 @@ func (q *Queries) ArchiveUnit(ctx context.Context, id string) error {
 }
 
 const cancelReorg = `-- name: CancelReorg :execrows
-update org_reorgs set status = 'cancelled' where id::text = $1::text and status in ('draft', 'scheduled')
+update org_reorgs set status = 'cancelled', failed_at = null, failure_code = null, failure_detail = null where id::text = $1::text and status in ('draft', 'scheduled')
 `
 
 func (q *Queries) CancelReorg(ctx context.Context, id string) (int64, error) {
@@ -41,13 +41,17 @@ func (q *Queries) DeleteReorgMoves(ctx context.Context, id string) error {
 }
 
 const dueReorgs = `-- name: DueReorgs :many
-select id::text as id, to_char(effective_on, 'YYYY-MM-DD') as effective_on from org_reorgs
+select id::text as id, title, to_char(effective_on, 'YYYY-MM-DD') as effective_on, coalesce(failure_code, '') as failure_code,
+coalesce(scheduled_by::text, created_by::text, '') as scheduled_by from org_reorgs
 where status = 'scheduled' and effective_on <= current_date order by effective_on, created_at for update skip locked
 `
 
 type DueReorgsRow struct {
 	ID          string
+	Title       string
 	EffectiveOn string
+	FailureCode string
+	ScheduledBy string
 }
 
 func (q *Queries) DueReorgs(ctx context.Context) ([]DueReorgsRow, error) {
@@ -59,7 +63,13 @@ func (q *Queries) DueReorgs(ctx context.Context) ([]DueReorgsRow, error) {
 	items := []DueReorgsRow{}
 	for rows.Next() {
 		var i DueReorgsRow
-		if err := rows.Scan(&i.ID, &i.EffectiveOn); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.EffectiveOn,
+			&i.FailureCode,
+			&i.ScheduledBy,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -141,20 +151,24 @@ func (q *Queries) InsertReorgMove(ctx context.Context, arg InsertReorgMoveParams
 
 const listReorgs = `-- name: ListReorgs :many
 select r.id::text as id, r.title, coalesce(r.note, '') as note, to_char(r.effective_on, 'YYYY-MM-DD') as effective_on, r.status,
-coalesce(m.display_name, '') as created_by, r.created_at, r.applied_at
+coalesce(m.display_name, '') as created_by, r.created_at, r.applied_at, r.failed_at,
+coalesce(r.failure_code, '') as failure_code, coalesce(r.failure_detail, '') as failure_detail
 from org_reorgs r left join members m on m.tenant_id = r.tenant_id and m.id = r.created_by
 order by r.created_at desc limit 100
 `
 
 type ListReorgsRow struct {
-	ID          string
-	Title       string
-	Note        string
-	EffectiveOn string
-	Status      string
-	CreatedBy   string
-	CreatedAt   time.Time
-	AppliedAt   *time.Time
+	ID            string
+	Title         string
+	Note          string
+	EffectiveOn   string
+	Status        string
+	CreatedBy     string
+	CreatedAt     time.Time
+	AppliedAt     *time.Time
+	FailedAt      *time.Time
+	FailureCode   string
+	FailureDetail string
 }
 
 func (q *Queries) ListReorgs(ctx context.Context) ([]ListReorgsRow, error) {
@@ -175,6 +189,9 @@ func (q *Queries) ListReorgs(ctx context.Context) ([]ListReorgsRow, error) {
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.AppliedAt,
+			&i.FailedAt,
+			&i.FailureCode,
+			&i.FailureDetail,
 		); err != nil {
 			return nil, err
 		}
@@ -187,11 +204,26 @@ func (q *Queries) ListReorgs(ctx context.Context) ([]ListReorgsRow, error) {
 }
 
 const markReorgApplied = `-- name: MarkReorgApplied :exec
-update org_reorgs set status = 'applied', applied_at = now() where id = $1
+update org_reorgs set status = 'applied', applied_at = now(), failed_at = null, failure_code = null, failure_detail = null where id = $1
 `
 
 func (q *Queries) MarkReorgApplied(ctx context.Context, id string) error {
 	_, err := q.db.Exec(ctx, markReorgApplied, id)
+	return err
+}
+
+const markReorgFailed = `-- name: MarkReorgFailed :exec
+update org_reorgs set failed_at = coalesce(failed_at, now()), failure_code = $1::text, failure_detail = $2::text where id = $3
+`
+
+type MarkReorgFailedParams struct {
+	Code   string
+	Detail string
+	ID     string
+}
+
+func (q *Queries) MarkReorgFailed(ctx context.Context, arg MarkReorgFailedParams) error {
+	_, err := q.db.Exec(ctx, markReorgFailed, arg.Code, arg.Detail, arg.ID)
 	return err
 }
 

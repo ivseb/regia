@@ -27,6 +27,10 @@ export default {
   "reorg.status.scheduled": "Scheduled",
   "reorg.status.applied": "Applied",
   "reorg.status.cancelled": "Cancelled",
+  "reorg.status.failed": "Not applied",
+  "reorg.failureWhy":
+    "Reason: {reason}. Regia keeps trying: remove the obstacle in the organization chart, or cancel it and prepare another one.",
+  "reorg.notif": "The reorganisation {title}, scheduled for {date}, was not applied: {reason}",
   "reorg.moveTo": "{unit} goes under {parent}",
   "reorg.moveClose": "{unit} closes",
   "reorg.top": "the top of the tree",

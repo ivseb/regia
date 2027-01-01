@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useT } from "../../i18n/react";
+import { errorText } from "../../i18n/core";
 import { fmtDate } from "../../i18n/format";
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
@@ -52,6 +53,16 @@ export function AccessDescribe({ p }: { p: Record<string, unknown> }) {
           })}
         </>
       );
+    case "reorg_failed":
+      return (
+        <>
+          {t("reorg.notif", {
+            title,
+            date: fmtDate(str(p.date)),
+            reason: errorText(str(p.code), str(p.detail)).replace(/\.$/, ""),
+          })}
+        </>
+      );
     case "groups_unreadable":
       return <>{t("identity.trial.notif")}</>;
     case "assignment_lapsed":
@@ -97,6 +108,13 @@ export function AccessNotifLink({
         className={className}
         onClick={onClick}
       >
+        {children}
+      </Link>
+    );
+  }
+  if (ev === "reorg_failed") {
+    return (
+      <Link to="/settings/organization/reorgs" className={className} onClick={onClick}>
         {children}
       </Link>
     );

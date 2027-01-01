@@ -39,7 +39,17 @@ type Reorg struct {
 	CreatedBy   string     `json:"created_by"`
 	CreatedAt   time.Time  `json:"created_at"`
 	AppliedAt   *time.Time `json:"applied_at"`
-	Moves       []Move     `json:"moves"`
+	// Failure: perché alla sua data non si è potuta applicare; nil se non ci ha provato o se si è applicata.
+	Failure *Failure `json:"failure"`
+	Moves   []Move   `json:"moves"`
+}
+
+// Failure è il motivo per cui il giro periodico non ha applicato la riorganizzazione: il codice d'errore, che il client
+// traduce, e il testo.
+type Failure struct {
+	At     time.Time `json:"at"`
+	Code   string    `json:"code"`
+	Detail string    `json:"detail"`
 }
 
 // Input è la bozza da salvare.
@@ -71,6 +81,9 @@ func List(ctx context.Context, tx pgx.Tx, a engine.Actor) ([]Reorg, error) {
 	for i, r := range rows {
 		out[i] = Reorg{ID: r.ID, Title: r.Title, Note: r.Note, EffectiveOn: r.EffectiveOn, Status: r.Status,
 			CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt, AppliedAt: r.AppliedAt}
+		if r.FailedAt != nil {
+			out[i].Failure = &Failure{At: *r.FailedAt, Code: r.FailureCode, Detail: r.FailureDetail}
+		}
 	}
 	for i := range out {
 		if out[i].Moves, err = moves(ctx, tx, out[i].ID); err != nil {

@@ -29,6 +29,10 @@ export default {
   "reorg.status.scheduled": "Programmata",
   "reorg.status.applied": "Applicata",
   "reorg.status.cancelled": "Annullata",
+  "reorg.status.failed": "Non applicata",
+  "reorg.failureWhy":
+    "Motivo: {reason}. Regia riprova da sola: togli l'ostacolo nell'organigramma, oppure annullala e preparane un'altra.",
+  "reorg.notif": "La riorganizzazione {title}, programmata per il {date}, non è stata applicata: {reason}",
   "reorg.moveTo": "{unit} va sotto {parent}",
   "reorg.moveClose": "{unit} si chiude",
   "reorg.top": "la cima dell'albero",

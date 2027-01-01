@@ -48,6 +48,10 @@ func describeAccess(lang string, it Item, p i18n.P) string {
 	if event == "expiry_soon" || event == "expired" {
 		p["what"] = accessWhat(lang, it.Payload)
 	}
+	if event == "reorg_failed" {
+		day, _ := it.Payload["date"].(string)
+		p["day"], p["why"] = dayIn(lang, day), reorgWhy(lang, it.Payload)
+	}
 	if _, ok := it.Payload["count"]; !ok {
 		p["count"] = 1
 	}
@@ -72,6 +76,8 @@ func AccessLink(payload map[string]any) string {
 		return "/access-reviews"
 	case "assignment_confirm", "assignment_lapsed":
 		return "/settings/organization"
+	case "reorg_failed":
+		return "/settings/organization/reorgs"
 	case "groups_unreadable":
 		return "/settings/access?tab=identity"
 	}

@@ -31,13 +31,13 @@ Rotte in `internal/api/reorg/reorg.go`:
 - `POST /api/v1/org/reorgs/{id}/schedule`, `POST /api/v1/org/reorgs/{id}/cancel`: programma o annulla.
 - `GET /api/v1/elements/{id}/viewers-at`: chi vedeva l'oggetto in un giorno (`at`).
 
-Lavoro periodico: `reorg.RunDue` (`due.go`), avviato da `cmd/regia/serve.go` ogni `REGIA_REORG_INTERVAL` (15 minuti di serie); applica le riorganizzazioni programmate giunte alla data di efficacia in tutte le organizzazioni. Una che non si applica più (per esempio per un ciclo creato nel frattempo) resta programmata e il giro la segnala nel log.
+Lavoro periodico: `reorg.RunDue` (`due.go`), avviato da `cmd/regia/serve.go` ogni `REGIA_REORG_INTERVAL` (15 minuti di serie); applica le riorganizzazioni programmate giunte alla data di efficacia in tutte le organizzazioni. Una che non si applica più (per esempio per un ciclo creato nel frattempo) non ferma le altre: resta programmata con il motivo (`failed_at`, `failure_code`, `failure_detail`), si riprova a ogni giro e chi l'ha programmata riceve un avviso solo.
 
 ## Permessi
 
 - Creare, modificare, programmare, annullare e vedere l'anteprima: `tenant.admin` (`requireAdmin` in `reorg.go`).
 - «Chi poteva vedere»: `tenant.admin` oppure `access.review`.
-- `tenant.admin` passa ogni controllo, con motivazione quando scavalca qualcuno e traccia nel registro (vedi [docs/admin-ex-officio.md](../../../docs/admin-ex-officio.md)). Le azioni registrate sono `org.reorg.create`, `org.reorg.update`, `org.reorg.schedule`, `org.reorg.cancel` e `org.reorg.apply`.
+- `tenant.admin` passa ogni controllo, con motivazione quando scavalca qualcuno e traccia nel registro (vedi [docs/admin-ex-officio.md](../../../docs/admin-ex-officio.md)). Le azioni registrate sono `org.reorg.create`, `org.reorg.update`, `org.reorg.schedule`, `org.reorg.cancel`, `org.reorg.apply` e `org.reorg.fail`.
 
 ## Metriche
 

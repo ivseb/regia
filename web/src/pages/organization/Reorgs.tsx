@@ -4,6 +4,7 @@ import { reorgApi, type Reorg } from "../../api/reorgApi";
 import { ErrorNote } from "../../components/ui";
 import { PageHeader } from "../../shell";
 import { useT } from "../../i18n/react";
+import { errorText } from "../../i18n/core";
 import { fmtDate } from "../../i18n/format";
 import { Link } from "@tanstack/react-router";
 import { ReorgEditor } from "./ReorgEditor";
@@ -88,9 +89,19 @@ function ReorgRow({
       >
         <span className="font-semibold">{reorg.title}</span>
         <span className="text-sm text-muted">
-          {t(`reorg.status.${reorg.status}`)} · {fmtDate(reorg.effective_on)}
+          {reorg.failure ? (
+            <span className="font-semibold text-danger">{t("reorg.status.failed")}</span>
+          ) : (
+            t(`reorg.status.${reorg.status}`)
+          )}{" "}
+          · {fmtDate(reorg.effective_on)}
         </span>
       </button>
+      {reorg.failure && (
+        <p className="m-0 mt-1 text-sm" data-testid="reorg-failure">
+          {t("reorg.failureWhy", { reason: errorText(reorg.failure.code, reorg.failure.detail).replace(/\.$/, "") })}
+        </p>
+      )}
       {open && (
         <div className="mt-3 grid gap-3">
           {reorg.note && <p className="text-sm">{reorg.note}</p>}

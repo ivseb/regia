@@ -7,5 +7,6 @@ export default {
   "settings.audit.action.org.reorg.schedule": "Riorganizzazione programmata",
   "settings.audit.action.org.reorg.cancel": "Riorganizzazione annullata",
   "settings.audit.action.org.reorg.apply": "Riorganizzazione applicata",
+  "settings.audit.action.org.reorg.fail": "Riorganizzazione non applicata",
   "settings.audit.action.org.unit.archive": "Unità organizzativa chiusa",
 } satisfies Source;

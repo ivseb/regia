@@ -24,3 +24,8 @@ type reorgRefPayload struct {
 type appliedPayload struct {
 	Moves int `json:"moves"`
 }
+
+type failedPayload struct {
+	Code   string `json:"code"`
+	Reason string `json:"reason"`
+}

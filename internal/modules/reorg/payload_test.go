@@ -18,6 +18,7 @@ func TestPayloadContract(t *testing.T) {
 		{"moved without parent", movedPayload{ReorgID: "r"}, `{"parent_id":null,"reorg_id":"r"}`},
 		{"archived", reorgRefPayload{ReorgID: "r"}, `{"reorg_id":"r"}`},
 		{"applied", appliedPayload{Moves: 3}, `{"moves":3}`},
+		{"failed", failedPayload{Code: "c", Reason: "r"}, `{"code":"c","reason":"r"}`},
 	}
 	for _, c := range cases {
 		got, err := json.Marshal(c.in)
@@ -29,7 +30,7 @@ func TestPayloadContract(t *testing.T) {
 
 func TestReorgContract(t *testing.T) {
 	got, err := json.Marshal(Reorg{ID: "r", Moves: []Move{{UnitID: "u"}}})
-	want := `{"id":"r","title":"","note":"","effective_on":"","status":"","created_by":"","created_at":"0001-01-01T00:00:00Z","applied_at":null,"moves":[{"unit_id":"u","unit_name":"","new_parent_id":null,"new_parent_name":"","close":false}]}`
+	want := `{"id":"r","title":"","note":"","effective_on":"","status":"","created_by":"","created_at":"0001-01-01T00:00:00Z","applied_at":null,"failure":null,"moves":[{"unit_id":"u","unit_name":"","new_parent_id":null,"new_parent_name":"","close":false}]}`
 	if err != nil || string(got) != want {
 		t.Errorf("%s (%v)", got, err)
 	}

@@ -79,6 +79,72 @@ func TestReorgDraftPreviewApply(t *testing.T) {
 	_ = payments
 }
 
+// Alla data un ostacolo nato nel frattempo ferma una riorganizzazione, non le altre: l'elenco dice il motivo, chi l'ha
+// programmata riceve un avviso solo anche se il giro riprova, e tolto l'ostacolo si applica da sola.
+func TestScheduledReorgThatFailsSaysWhyOnce(t *testing.T) {
+	e, payments, claims, mobile, _, _, _ := reorgSetup(t)
+	ctx := context.Background()
+	tomorrow := time.Now().AddDate(0, 0, 1).Format(time.DateOnly)
+	plan := func(title string, move map[string]any) string {
+		id := e.admin.do("POST", "/api/v1/org/reorgs", map[string]any{"title": title, "effective_on": tomorrow, "moves": []map[string]any{move}},
+			http.StatusCreated)["id"].(string)
+		e.admin.do("POST", "/api/v1/org/reorgs/"+id+"/schedule", nil, http.StatusOK)
+		return id
+	}
+	blocked := plan("Sinistri sotto Mobile", map[string]any{"unit_id": claims, "new_parent_id": mobile})
+	fine := plan("Mobile in cima", map[string]any{"unit_id": mobile, "new_parent_id": nil})
+	// Dopo la programmazione qualcuno sposta Mobile sotto Sinistri: il primo spostamento diventa un ciclo.
+	set := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := testDB.Owner.Exec(ctx, sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set(`update org_units set parent_id = $2 where id = $1`, mobile, claims)
+	set(`update org_reorgs set effective_on = current_date - 1, created_at = created_at - interval '1 hour' where id = $1`, blocked)
+	read := func(id string) map[string]any {
+		for _, r := range e.admin.do("GET", "/api/v1/org/reorgs", nil, http.StatusOK)["items"].([]any) {
+			if r := r.(map[string]any); r["id"] == id {
+				return r
+			}
+		}
+		t.Fatalf("manca la riorganizzazione %s", id)
+		return nil
+	}
+	notices := func() (n int) {
+		if err := testDB.Owner.QueryRow(ctx, `select count(*) from notifications where tenant_id = $1 and payload->>'event' = 'reorg_failed'`, e.tenantID).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	round := func() {
+		t.Helper()
+		if _, err := reorg.ApplyDue(ctx, testDB); err != nil {
+			t.Fatal(err)
+		}
+	}
+	round()
+	r := read(blocked)
+	why, _ := r["failure"].(map[string]any)
+	if r["status"] != "scheduled" || why["code"] != "validation.reorg.cycle" || why["detail"] == "" {
+		t.Fatalf("il motivo non si legge: %v", r)
+	}
+	round()
+	if n := notices(); n != 1 {
+		t.Fatalf("avvisi a chi l'ha programmata: %d, atteso 1", n)
+	}
+	set(`update org_reorgs set effective_on = current_date where id = $1`, fine)
+	round()
+	if r := read(fine); r["status"] != "applied" {
+		t.Fatalf("la riorganizzazione ferma ha bloccato l'altra: %v", r)
+	}
+	round() // Mobile è tornata in cima: l'ostacolo non c'è più.
+	if r := read(blocked); r["status"] != "applied" || r["failure"] != nil {
+		t.Fatalf("tolto l'ostacolo non si applica da sola: %v", r)
+	}
+	_ = payments
+}
+
 // «Chi poteva vedere la story in quella data?» si risponde dalla storia: prima della riorganizzazione
 // Mario per l'incarico su Pagamenti, dopo Laura per quello su Sinistri.
 func TestWhoCouldSeeAtDate(t *testing.T) {
