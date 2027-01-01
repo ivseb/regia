@@ -8,9 +8,12 @@
 // resta dov'è: la sua scheda dice «in attesa della decisione del business».
 //
 // Il business decide dal portale: prosegue con un'alternativa (la richiesta torna dov'era), chiede una
-// variazione (più budget o più tempo: la richiesta torna in Approvazione) oppure chiude (il progetto si
-// annulla, la richiesta si chiude e il budget non impegnato torna al padre, con movimenti «return»).
-// La chiusura con restituzione si fa anche senza passare dal ritorno.
+// variazione (più soldi, che si firmano sul budget mentre la richiesta prosegue, o più giorni, che chi guida
+// il progetto mette nel piano) oppure chiude (il progetto si annulla, la richiesta si chiude e il budget non
+// impegnato torna al padre, con movimenti «return»).
+//
+// Chiudere un progetto che ha una richiesta lo decide il business, se l'organizzazione non sceglie altro: chi
+// guida il progetto lo propone con lo stesso giro (who_closes.go).
 package sendback
 
 import (
@@ -65,11 +68,25 @@ var businessRoles = []string{"requester", "sponsor", "business_owner"}
 type Service struct {
 	eng *engine.Service
 	fin *finance.Service
+	// money porta alla firma i soldi in più; nil = la richiesta torna in approvazione.
+	money MoneyAsker
+}
+
+// MoneyAsk sono i soldi in più chiesti dal business quando il progetto torna alla richiesta.
+type MoneyAsk struct {
+	ReturnID, ProjectID, RequestID, Reason string
+	Cents                                  int64
+	Days                                   int
+}
+
+// MoneyAsker prepara la nuova versione del budget e la manda alla firma; falso se non c'è un budget da rivedere.
+type MoneyAsker interface {
+	AskMoney(ctx context.Context, tx pgx.Tx, actor engine.Actor, in MoneyAsk) (bool, error)
 }
 
 // New crea il servizio sopra il motore e la finanza, di cui usa le anteprime e le restituzioni di budget.
-func New(eng *engine.Service, fin *finance.Service) *Service {
-	s := &Service{eng: eng, fin: fin}
+func New(eng *engine.Service, fin *finance.Service, money MoneyAsker) *Service {
+	s := &Service{eng: eng, fin: fin, money: money}
 	if eng != nil {
 		eng.OnPhasesRenamed(s.phasesRenamed)
 	}
@@ -93,6 +110,8 @@ type Settings struct {
 	Effective  string   `json:"effective_phase"`
 	Configured bool     `json:"configured"`
 	Phases     []string `json:"phases"` // le fasi del processo della richiesta, tra cui scegliere
+	// BusinessCloses: la chiusura di un progetto che ha una richiesta la decide il business.
+	BusinessCloses bool `json:"business_closes"`
 }
 
 func (s *Service) requestPhases(ctx context.Context, tx pgx.Tx) ([]string, error) {
@@ -113,12 +132,14 @@ func (s *Service) requestPhases(ctx context.Context, tx pgx.Tx) ([]string, error
 // GetSettings dà le impostazioni del ritorno: la fase di ritorno configurata (vuota se non c'è), quella in
 // vigore e le fasi del processo della richiesta tra cui scegliere.
 func (s *Service) GetSettings(ctx context.Context, tx pgx.Tx) (*Settings, error) {
-	st := &Settings{}
-	p, err := sendbacksql.New(tx).ReturnPhase(ctx)
+	st := &Settings{BusinessCloses: true}
+	row, err := sendbacksql.New(tx).ReturnSettings(ctx)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
-	st.ReturnPhase = sqlval.Deref(p)
+	if err == nil {
+		st.ReturnPhase, st.BusinessCloses = sqlval.Deref(row.ReturnPhase), row.BusinessCloses
+	}
 	if st.Phases, err = s.requestPhases(ctx, tx); err != nil {
 		return nil, err
 	}
@@ -162,11 +183,17 @@ func (s *Service) PutSettings(ctx context.Context, tx pgx.Tx, a engine.Actor, ph
 	if err := sendbacksql.New(tx).SaveReturnPhase(ctx, sendbacksql.SaveReturnPhaseParams{ReturnPhase: sqlval.OptionalString(phase), UpdatedBy: sqlval.OptionalString(a.MemberID)}); err != nil {
 		return nil, err
 	}
-	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "demand.settings", EntityType: "demand_settings", EntityID: "",
-		ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP}, settingsAudit{ReturnPhase: phase}); err != nil {
+	if err := recordSettings(ctx, tx, a, settingsAudit{ReturnPhase: phase}); err != nil {
 		return nil, err
 	}
 	return s.GetSettings(ctx, tx)
+}
+
+func memberOf(a engine.Actor) *string { return sqlval.OptionalString(a.MemberID) }
+
+func recordSettings(ctx context.Context, tx pgx.Tx, a engine.Actor, payload any) error {
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "demand.settings", EntityType: "demand_settings", EntityID: "",
+		ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP}, payload)
 }
 
 // ---------------------------------------------------------------------
@@ -341,6 +368,21 @@ func (s *Service) canClose(ctx context.Context, tx pgx.Tx, a engine.Actor, proje
 	return s.canReturn(ctx, tx, a, projectID)
 }
 
+// canFree: a progetto annullato, i soldi fermi sulla richiesta li libera (o propone di liberarli) anche chi la cura.
+func (s *Service) canFree(ctx context.Context, tx pgx.Tx, a engine.Actor, pj *engine.Element, reqs []projectRequest) (bool, error) {
+	if ok, err := s.canClose(ctx, tx, a, pj.ID); err != nil || ok || !leftBehind(pj, reqs) {
+		return ok, err
+	}
+	for _, r := range reqs {
+		if r.carries && open(r.Element) {
+			if ok, err := engine.HasRoleWith(ctx, tx, r.ID, a.MemberID, engine.CapEditsDemand); err != nil || ok {
+				return ok, err
+			}
+		}
+	}
+	return false, nil
+}
+
 // canDecide: il business della richiesta (chi l'ha aperta, richiedente, sponsor, responsabile di business) e chi amministra.
 func (s *Service) canDecide(ctx context.Context, tx pgx.Tx, a engine.Actor, req *engine.Element) (bool, bool, error) {
 	if req.ReporterID != nil && *req.ReporterID == a.MemberID && a.MemberID != "" {
@@ -433,8 +475,14 @@ type ProjectState struct {
 	ReturnPhase string `json:"return_phase"`
 	CanReturn   bool   `json:"can_return"`
 	CanClose    bool   `json:"can_close"`
+	// Close: se la chiusura la fa chi guarda o la decide il business.
+	Close CloseMode `json:"close"`
 	// ProjectOpen: il progetto non è chiuso né annullato.
 	ProjectOpen bool `json:"project_open"`
+	// MoneyHeld: il progetto è annullato, ma la richiesta di cui portava i soldi è ancora aperta e li tiene fermi.
+	MoneyHeld bool `json:"money_held"`
+	// PlanDays: i giorni in più dati dal business che il piano non ha ancora.
+	PlanDays []PlanDays `json:"plan_days"`
 	// Waiting: c'è un ritorno aperto, «in attesa della decisione del business».
 	Waiting   *Return    `json:"waiting"`
 	History   []Return   `json:"history"`
@@ -456,15 +504,22 @@ func (s *Service) State(ctx context.Context, tx pgx.Tx, a engine.Actor, ref stri
 	if st.CanReturn, err = s.canReturn(ctx, tx, a, pj.ID); err != nil {
 		return nil, err
 	}
-	if st.CanClose, err = s.canClose(ctx, tx, a, pj.ID); err != nil {
-		return nil, err
-	}
 	reqs, err := s.requestsOf(ctx, tx, pj.ID)
 	if err != nil {
 		return nil, err
 	}
+	if st.CanClose, err = s.canFree(ctx, tx, a, pj, reqs); err != nil {
+		return nil, err
+	}
 	for _, r := range reqs {
 		st.Requests = append(st.Requests, r.ref())
+	}
+	if st.Close, err = s.closeMode(ctx, tx, a, reqs); err != nil {
+		return nil, err
+	}
+	st.MoneyHeld = leftBehind(pj, reqs)
+	if st.PlanDays, err = planDays(ctx, tx, pj.ID); err != nil {
+		return nil, err
 	}
 	set, err := s.GetSettings(ctx, tx)
 	if err != nil {

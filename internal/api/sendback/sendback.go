@@ -17,20 +17,23 @@ import (
 //
 //	GET  /api/v1/demand/settings                         fase di ritorno del demand
 //	PUT  /api/v1/demand/settings                         {"return_phase": "Da ridecidere"} (vuota = di partenza),
-//	                                                     {"freeze_after_portfolio": true} (in portafoglio si cambia solo il budget)
+//	                                                     {"freeze_after_portfolio": true} (in portafoglio si cambia solo il budget),
+//	                                                     {"business_closes": false} (chi guida il progetto lo chiude senza il business)
 //	GET  /api/v1/projects/{ref}/return                   stato nel progetto: ritorno aperto, storia, proposte dalle valutazioni
-//	POST /api/v1/projects/{ref}/return                   riporta alla richiesta
+//	POST /api/v1/projects/{ref}/return                   riporta alla richiesta; {"close": true} propone di chiudere
+//	POST /api/v1/projects/{ref}/return/plan-updated      il piano tiene conto dei giorni in più dati dal business
 //	GET  /api/v1/projects/{ref}/close-preview            anteprima della restituzione del budget
 //	POST /api/v1/projects/{ref}/close-return             chiude e restituisce il budget non impegnato
 //	GET  /api/v1/portal/requests/{ref}/return            il ritorno visto dal business
 //	POST /api/v1/portal/requests/{ref}/return/decide     la decisione del business (proceed, variation, close)
 func (s *Server) returnRoutes(mux *http.ServeMux) {
-	s.Sendback = sendback.New(s.Engine, s.Finance)
+	s.Sendback = sendback.New(s.Engine, s.Finance, moreMoney{asks: s.Asks})
 	mux.HandleFunc("GET /api/v1/demand/settings", shared.InTenant(s.demandSettings))
 	mux.HandleFunc("PUT /api/v1/demand/settings", shared.InTenant(s.saveDemandSettings))
 	mux.HandleFunc("GET /api/v1/conditions/common-facts", shared.InTenant((&approvalshttp.Server{State: s.State}).CommonConditionFacts))
 	mux.HandleFunc("GET /api/v1/projects/{ref}/return", shared.InTenant(s.projectReturn))
 	mux.HandleFunc("POST /api/v1/projects/{ref}/return", shared.InTenant(s.createReturn))
+	mux.HandleFunc("POST /api/v1/projects/{ref}/return/plan-updated", shared.InTenant(s.planUpdated))
 	mux.HandleFunc("GET /api/v1/projects/{ref}/close-preview", shared.InTenant(s.projectClosePreview))
 	mux.HandleFunc("POST /api/v1/projects/{ref}/close-return", shared.InTenant(s.closeReturn))
 	mux.HandleFunc("GET /api/v1/portal/requests/{ref}/return", shared.InTenant(s.requestReturn))
@@ -66,14 +69,15 @@ func (s *Server) saveDemandSettings(w http.ResponseWriter, r *http.Request, p *a
 	var in struct {
 		ReturnPhase          *string `json:"return_phase"`
 		FreezeAfterPortfolio *bool   `json:"freeze_after_portfolio"`
+		BusinessCloses       *bool   `json:"business_closes"`
 	}
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*demandSettingsOut, error) {
 		ctx, actor := r.Context(), shared.ActorOf(r, p)
-		// Senza nessuna delle due voci vale il comportamento di prima: la fase di ritorno torna a quella di partenza.
-		if in.ReturnPhase != nil || in.FreezeAfterPortfolio == nil {
+		// Senza nessuna voce vale il comportamento di prima: la fase di ritorno torna a quella di partenza.
+		if in.ReturnPhase != nil || (in.FreezeAfterPortfolio == nil && in.BusinessCloses == nil) {
 			phase := ""
 			if in.ReturnPhase != nil {
 				phase = *in.ReturnPhase
@@ -87,7 +91,19 @@ func (s *Server) saveDemandSettings(w http.ResponseWriter, r *http.Request, p *a
 				return nil, err
 			}
 		}
+		if in.BusinessCloses != nil {
+			if err := s.Sendback.SetBusinessCloses(ctx, tx, actor, *in.BusinessCloses); err != nil {
+				return nil, err
+			}
+		}
 		return s.demandSettingsOf(ctx, tx)
+	})
+}
+
+// planUpdated: chi guida il progetto dice che il piano tiene conto dei giorni in più dati dal business.
+func (s *Server) planUpdated(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*sendback.ProjectState, error) {
+		return s.Sendback.PlanUpdated(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 

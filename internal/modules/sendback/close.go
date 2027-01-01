@@ -3,6 +3,7 @@ package sendback
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -20,11 +21,13 @@ import (
 
 // ClosePreview: cosa succede chiudendo il progetto e quanto budget torna a chi.
 type ClosePreview struct {
-	ProjectOpen bool                   `json:"project_open"`
-	Requests    []RequestRef           `json:"requests"`
-	Waiting     bool                   `json:"waiting"` // c'è un ritorno aperto: decide il business
-	ByAdmin     bool                   `json:"by_admin"`
-	Budget      *finance.ReturnPreview `json:"budget"`
+	ProjectOpen bool         `json:"project_open"`
+	Requests    []RequestRef `json:"requests"`
+	Waiting     bool         `json:"waiting"` // c'è un ritorno aperto: decide il business
+	ByAdmin     bool         `json:"by_admin"`
+	// Close: se la chiusura la fa chi guarda o la decide il business.
+	Close  CloseMode              `json:"close"`
+	Budget *finance.ReturnPreview `json:"budget"`
 }
 
 // closeIDs: di chi si restituisce il budget. Quello della richiesta torna solo con il progetto che lo porta.
@@ -46,18 +49,19 @@ func (s *Service) ClosePreview(ctx context.Context, tx pgx.Tx, a engine.Actor, r
 	if err != nil {
 		return nil, err
 	}
-	ok, err := s.canClose(ctx, tx, a, pj.ID)
-	if err != nil {
-		return nil, err
-	}
-	if !ok {
-		return nil, engine.ErrForbidden
-	}
 	reqs, err := s.requestsOf(ctx, tx, pj.ID)
 	if err != nil {
 		return nil, err
 	}
+	if ok, err := s.canFree(ctx, tx, a, pj, reqs); err != nil {
+		return nil, err
+	} else if !ok {
+		return nil, engine.ErrForbidden
+	}
 	out := &ClosePreview{ProjectOpen: open(pj), Requests: []RequestRef{}}
+	if out.Close, err = s.closeMode(ctx, tx, a, reqs); err != nil {
+		return nil, err
+	}
 	for _, r := range reqs {
 		out.Requests = append(out.Requests, r.ref())
 	}
@@ -87,11 +91,13 @@ func (s *Service) Close(ctx context.Context, tx pgx.Tx, a engine.Actor, ref stri
 	if err != nil {
 		return nil, err
 	}
-	ok, err := s.canClose(ctx, tx, a, pj.ID)
+	reqs, err := s.requestsOf(ctx, tx, pj.ID)
 	if err != nil {
 		return nil, err
 	}
-	if !ok {
+	if ok, err := s.canFree(ctx, tx, a, pj, reqs); err != nil {
+		return nil, err
+	} else if !ok {
 		return nil, engine.ErrForbidden
 	}
 	in.Reason = strings.TrimSpace(in.Reason)
@@ -110,6 +116,13 @@ func (s *Service) Close(ctx context.Context, tx pgx.Tx, a engine.Actor, ref stri
 	}
 	if retID != nil && !engine.ActsAsAdmin(a) {
 		return nil, engine.InvalidCode("validation.sendback.decision_pending", "project", "la richiesta aspetta la decisione del business: la chiusura la decide lui dal portale")
+	}
+	if retID == nil {
+		if m, err := s.closeMode(ctx, tx, a, reqs); err != nil {
+			return nil, err
+		} else if m.Mode == ClosePropose {
+			return nil, engine.InvalidCode("validation.sendback.business_closes", "project", "la chiusura di questo progetto la decide il business: proponila, e deciderà dal portale")
+		}
 	}
 	res, err := s.closeProject(ctx, tx, a, pj, retID, in.Reason, true)
 	if err != nil {
@@ -177,31 +190,20 @@ func (s *Service) closeRequest(ctx context.Context, tx pgx.Tx, a engine.Actor, r
 
 // closeProject è il cuore comune della chiusura (azione diretta e decisione «chiudi»).
 func (s *Service) closeProject(ctx context.Context, tx pgx.Tx, a engine.Actor, pj *engine.Element, returnID *string, reason string, withBudget bool) (*CloseResult, error) {
-	if !open(pj) {
-		return nil, engine.InvalidCode("validation.sendback.project_closed", "project", "il progetto è già chiuso o annullato")
-	}
-	phases, _, err := s.eng.Phases(ctx, tx, pj)
-	if err != nil {
-		return nil, err
-	}
-	target := ""
-	for _, st := range phases {
-		if st.Category == "cancelled" {
-			target = st.Name
-			break
-		}
-	}
-	if target == "" {
-		return nil, engine.InvalidCode("validation.sendback.project_cannot_cancel", "project", "il processo del progetto non ha una fase di annullamento")
-	}
-	if err := s.move(ctx, tx, a, pj, target, "Chiuso senza completare: "+reason); err != nil {
-		return nil, err
-	}
-	res := &CloseResult{ProjectPhase: target, Requests: []RequestRef{}}
+	ctx = s.fin.Closing(ctx)
 	reqs, err := s.requestsOf(ctx, tx, pj.ID)
 	if err != nil {
 		return nil, err
 	}
+	target, err := s.cancelProject(ctx, tx, a, pj, reqs, reason)
+	if err != nil {
+		return nil, err
+	}
+	// L'annullo del progetto può aver già spostato le sue richieste.
+	if reqs, err = s.requestsOf(ctx, tx, pj.ID); err != nil {
+		return nil, err
+	}
+	res := &CloseResult{ProjectPhase: target, Requests: []RequestRef{}}
 	for _, r := range reqs {
 		ref, err := s.closeRequest(ctx, tx, a, r, returnID, reason)
 		if err != nil {
@@ -228,4 +230,24 @@ func (s *Service) closeProject(ctx context.Context, tx pgx.Tx, a engine.Actor, p
 		return nil, err
 	}
 	return res, nil
+}
+
+// cancelProject annulla il progetto e dice in che fase è. Uno già annullato resta dov'è, se la sua richiesta tiene ancora fermi
+// i soldi: la chiusura serve a liberarli.
+func (s *Service) cancelProject(ctx context.Context, tx pgx.Tx, a engine.Actor, pj *engine.Element, reqs []projectRequest, reason string) (string, error) {
+	if !open(pj) {
+		if !leftBehind(pj, reqs) {
+			return "", errProjectClosed()
+		}
+		return pj.State, nil
+	}
+	phases, _, err := s.eng.Phases(ctx, tx, pj)
+	if err != nil {
+		return "", err
+	}
+	i := slices.IndexFunc(phases, func(st engine.State) bool { return st.Category == "cancelled" })
+	if i < 0 {
+		return "", engine.InvalidCode("validation.sendback.project_cannot_cancel", "project", "il processo del progetto non ha una fase di annullamento")
+	}
+	return phases[i].Name, s.move(ctx, tx, a, pj, phases[i].Name, "Chiuso senza completare: "+reason)
 }

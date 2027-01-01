@@ -39,6 +39,28 @@
         ],
         "type": "object"
       },
+      "CloseMode": {
+        "properties": {
+          "deciders": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "deciders",
+          "mode",
+          "why"
+        ],
+        "type": "object"
+      },
       "ClosePreview": {
         "properties": {
           "budget": {
@@ -53,6 +75,9 @@
           },
           "by_admin": {
             "type": "boolean"
+          },
+          "close": {
+            "$ref": "#/components/schemas/CloseMode"
           },
           "project_open": {
             "type": "boolean"
@@ -70,6 +95,7 @@
         "required": [
           "budget",
           "by_admin",
+          "close",
           "project_open",
           "requests",
           "waiting"
@@ -112,6 +138,9 @@
             },
             "type": "array"
           },
+          "close": {
+            "type": "boolean"
+          },
           "constraints": {
             "type": "string"
           },
@@ -127,6 +156,7 @@
         },
         "required": [
           "alternatives",
+          "close",
           "constraints",
           "reason",
           "request_id",
@@ -192,6 +222,34 @@
         },
         "required": [
           "return"
+        ],
+        "type": "object"
+      },
+      "PlanDays": {
+        "properties": {
+          "days": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "decided_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "type": "string"
+          },
+          "return_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "days",
+          "decided_at",
+          "note",
+          "return_id"
         ],
         "type": "object"
       },
@@ -306,12 +364,24 @@
           "can_return": {
             "type": "boolean"
           },
+          "close": {
+            "$ref": "#/components/schemas/CloseMode"
+          },
           "configured": {
             "type": "boolean"
           },
           "history": {
             "items": {
               "$ref": "#/components/schemas/Return"
+            },
+            "type": "array"
+          },
+          "money_held": {
+            "type": "boolean"
+          },
+          "plan_days": {
+            "items": {
+              "$ref": "#/components/schemas/PlanDays"
             },
             "type": "array"
           },
@@ -351,8 +421,11 @@
           "budget_returns",
           "can_close",
           "can_return",
+          "close",
           "configured",
           "history",
+          "money_held",
+          "plan_days",
           "project_id",
           "project_open",
           "proposals",
@@ -438,6 +511,9 @@
             },
             "type": "array"
           },
+          "project_open": {
+            "type": "boolean"
+          },
           "return": {
             "oneOf": [
               {
@@ -453,6 +529,7 @@
           "by_admin",
           "can_decide",
           "past",
+          "project_open",
           "return"
         ],
         "type": "object"
@@ -808,6 +885,9 @@
       },
       "demandSettingsOut": {
         "properties": {
+          "business_closes": {
+            "type": "boolean"
+          },
           "configured": {
             "type": "boolean"
           },
@@ -828,6 +908,7 @@
           }
         },
         "required": [
+          "business_closes",
           "configured",
           "effective_phase",
           "freeze_after_portfolio",
@@ -902,6 +983,12 @@
             "application/json": {
               "schema": {
                 "properties": {
+                  "business_closes": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
                   "freeze_after_portfolio": {
                     "type": [
                       "boolean",
@@ -916,6 +1003,7 @@
                   }
                 },
                 "required": [
+                  "business_closes",
                   "freeze_after_portfolio",
                   "return_phase"
                 ],
@@ -1504,6 +1592,77 @@
           }
         },
         "summary": "Riporta la richiesta di un progetto al business («non fattibile così»)",
+        "tags": [
+          "sendback"
+        ]
+      }
+    },
+    "/api/v1/projects/{ref}/return/plan-updated": {
+      "post": {
+        "operationId": "sendback_planUpdated",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectState"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Chi guida il progetto dice che il piano tiene conto dei giorni in più dati dal business",
         "tags": [
           "sendback"
         ]

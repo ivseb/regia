@@ -45,6 +45,21 @@ type settingsAudit struct {
 	ReturnPhase string `json:"return_phase"`
 }
 
+type closesAudit struct {
+	BusinessCloses bool `json:"business_closes"`
+}
+
+type daysNotice struct {
+	Event string `json:"event"`
+	Days  int    `json:"days"`
+	Note  string `json:"note,omitempty"`
+}
+
+type closeNotice struct {
+	Event string `json:"event"`
+	Note  string `json:"note,omitempty"`
+}
+
 type phaseNotice struct {
 	From       string `json:"from"`
 	To         string `json:"to"`

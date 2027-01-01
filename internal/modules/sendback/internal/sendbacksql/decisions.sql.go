@@ -7,7 +7,37 @@ package sendbacksql
 
 import (
 	"context"
+	"time"
 )
+
+const activeMembers = `-- name: ActiveMembers :many
+select id, display_name from members where id = any($1::uuid[]) and status = 'active' order by display_name
+`
+
+type ActiveMembersRow struct {
+	ID          string
+	DisplayName string
+}
+
+func (q *Queries) ActiveMembers(ctx context.Context, ids []string) ([]ActiveMembersRow, error) {
+	rows, err := q.db.Query(ctx, activeMembers, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ActiveMembersRow{}
+	for rows.Next() {
+		var i ActiveMembersRow
+		if err := rows.Scan(&i.ID, &i.DisplayName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
 
 const closeReturnByAdmin = `-- name: CloseReturnByAdmin :exec
 update demand_returns set status = 'closed', decided_by = $1::uuid, decided_at = now(), decision_note = $2::text where id::text = $3::text
@@ -22,6 +52,42 @@ type CloseReturnByAdminParams struct {
 func (q *Queries) CloseReturnByAdmin(ctx context.Context, arg CloseReturnByAdminParams) error {
 	_, err := q.db.Exec(ctx, closeReturnByAdmin, arg.DecidedBy, arg.Note, arg.ID)
 	return err
+}
+
+const daysToPlan = `-- name: DaysToPlan :many
+select id, days, note, decided_at from days_to_plan where project_id = $1 order by decided_at
+`
+
+type DaysToPlanRow struct {
+	ID        string
+	Days      int32
+	Note      string
+	DecidedAt *time.Time
+}
+
+func (q *Queries) DaysToPlan(ctx context.Context, projectID string) ([]DaysToPlanRow, error) {
+	rows, err := q.db.Query(ctx, daysToPlan, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DaysToPlanRow{}
+	for rows.Next() {
+		var i DaysToPlanRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Days,
+			&i.Note,
+			&i.DecidedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const decideReturn = `-- name: DecideReturn :exec
@@ -52,15 +118,16 @@ func (q *Queries) DecideReturn(ctx context.Context, arg DecideReturnParams) erro
 }
 
 const insertReturn = `-- name: InsertReturn :one
-insert into demand_returns (tenant_id, project_id, request_id, review_id, reason, constraints_text, alternatives, from_phase, to_phase, created_by)
-values (app_tenant(), $1::uuid, $2::uuid, $3::uuid, $4::text, $5::text, $6::jsonb,
-	$7::text, $8::text, $9::uuid) returning id::text as id
+insert into demand_returns (tenant_id, project_id, request_id, review_id, outcome, reason, constraints_text, alternatives, from_phase, to_phase, created_by)
+values (app_tenant(), $1::uuid, $2::uuid, $3::uuid, $4::text, $5::text, $6::text, $7::jsonb,
+	$8::text, $9::text, $10::uuid) returning id::text as id
 `
 
 type InsertReturnParams struct {
 	ProjectID    string
 	RequestID    string
 	ReviewID     *string
+	Outcome      string
 	Reason       string
 	Constraints  string
 	Alternatives []byte
@@ -74,6 +141,7 @@ func (q *Queries) InsertReturn(ctx context.Context, arg InsertReturnParams) (str
 		arg.ProjectID,
 		arg.RequestID,
 		arg.ReviewID,
+		arg.Outcome,
 		arg.Reason,
 		arg.Constraints,
 		arg.Alternatives,
@@ -172,6 +240,24 @@ func (q *Queries) OpenReturnOfProjectExists(ctx context.Context, projectID strin
 	return found, err
 }
 
+const planUpdated = `-- name: PlanUpdated :execrows
+update demand_returns set plan_updated_at = now(), plan_updated_by = $1
+where project_id = $2::uuid and id in (select d.id from days_to_plan d)
+`
+
+type PlanUpdatedParams struct {
+	MemberID  *string
+	ProjectID string
+}
+
+func (q *Queries) PlanUpdated(ctx context.Context, arg PlanUpdatedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, planUpdated, arg.MemberID, arg.ProjectID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const raiseEstimate = `-- name: RaiseEstimate :one
 update ext_demand set estimate_high_cents = estimate_high_cents + $1::bigint where element_id::text = $2::text and estimate_high_cents is not null
 returning (estimate_high_cents - $1::bigint)::bigint as before
@@ -226,15 +312,20 @@ func (q *Queries) RequestsOfProject(ctx context.Context, projectID string) ([]Re
 	return items, nil
 }
 
-const returnPhase = `-- name: ReturnPhase :one
-select return_phase from demand_settings
+const returnSettings = `-- name: ReturnSettings :one
+select return_phase, business_closes from demand_settings
 `
 
-func (q *Queries) ReturnPhase(ctx context.Context) (*string, error) {
-	row := q.db.QueryRow(ctx, returnPhase)
-	var return_phase *string
-	err := row.Scan(&return_phase)
-	return return_phase, err
+type ReturnSettingsRow struct {
+	ReturnPhase    *string
+	BusinessCloses bool
+}
+
+func (q *Queries) ReturnSettings(ctx context.Context) (ReturnSettingsRow, error) {
+	row := q.db.QueryRow(ctx, returnSettings)
+	var i ReturnSettingsRow
+	err := row.Scan(&i.ReturnPhase, &i.BusinessCloses)
+	return i, err
 }
 
 const reviewOfProject = `-- name: ReviewOfProject :one
@@ -251,6 +342,21 @@ func (q *Queries) ReviewOfProject(ctx context.Context, arg ReviewOfProjectParams
 	var id string
 	err := row.Scan(&id)
 	return id, err
+}
+
+const saveBusinessCloses = `-- name: SaveBusinessCloses :exec
+insert into demand_settings (tenant_id, business_closes, updated_by, updated_at) values (app_tenant(), $1::boolean, $2::uuid, now())
+on conflict (tenant_id) do update set business_closes = excluded.business_closes, updated_by = excluded.updated_by, updated_at = now()
+`
+
+type SaveBusinessClosesParams struct {
+	BusinessCloses bool
+	UpdatedBy      *string
+}
+
+func (q *Queries) SaveBusinessCloses(ctx context.Context, arg SaveBusinessClosesParams) error {
+	_, err := q.db.Exec(ctx, saveBusinessCloses, arg.BusinessCloses, arg.UpdatedBy)
+	return err
 }
 
 const saveReturnPhase = `-- name: SaveReturnPhase :exec

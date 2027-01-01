@@ -24,6 +24,8 @@ type CreateInput struct {
 	Reason       string        `json:"reason"`
 	Constraints  string        `json:"constraints"`
 	Alternatives []Alternative `json:"alternatives"`
+	// Close: chi guida il progetto propone di chiuderlo, e il business decide.
+	Close bool `json:"close"`
 }
 
 func cleanAlternatives(in []Alternative) ([]Alternative, error) {
@@ -92,14 +94,8 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, a engine.Actor, ref str
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := s.canReturn(ctx, tx, a, pj.ID); err != nil || !ok {
-		if err != nil {
-			return nil, err
-		}
-		return nil, engine.ErrForbidden
-	}
-	if !open(pj) {
-		return nil, engine.InvalidCode("validation.sendback.project_closed", "project", "il progetto è già chiuso o annullato")
+	if err := s.mayAsk(ctx, tx, a, pj, in.Close); err != nil {
+		return nil, err
 	}
 	if err := cleanReturnText(&in); err != nil {
 		return nil, err
@@ -112,7 +108,7 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, a engine.Actor, ref str
 	if err != nil {
 		return nil, err
 	}
-	if !set.Configured {
+	if !set.Configured && !in.Close {
 		return nil, engine.InvalidCode("validation.sendback.not_configured", "return_phase",
 			"il ritorno alla richiesta non è configurato: nelle impostazioni del demand scegli la fase in cui la richiesta torna al business (nel processo di questa organizzazione non c'è «%s»)", DefaultReturnPhase)
 	}
@@ -126,22 +122,21 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, a engine.Actor, ref str
 		return nil, err
 	}
 	from := req.State
-	if !strings.EqualFold(from, set.Effective) {
-		comment := "Non fattibile così: " + in.Reason
-		if len(alts) > 0 {
-			comment += "\nAlternative:" + summary(alts)
-		}
-		if err := s.move(ctx, tx, a, req, set.Effective, comment); err != nil {
-			return nil, err
-		}
-	}
-	raw, _ := json.Marshal(alts)
-	id, err := q.InsertReturn(ctx, sendbacksql.InsertReturnParams{ProjectID: pj.ID, RequestID: req.ID, ReviewID: reviewID, Reason: in.Reason,
-		Constraints: in.Constraints, Alternatives: raw, FromPhase: from, ToPhase: set.Effective, CreatedBy: sqlval.OptionalString(a.MemberID)})
+	to, err := s.sendToBusiness(ctx, tx, a, req, set.Effective, in, alts)
 	if err != nil {
 		return nil, err
 	}
-	if err := recordReturn(ctx, tx, a, pj, req, id, in.Reason, from, set.Effective, len(alts)); err != nil {
+	raw, _ := json.Marshal(alts)
+	outcome := OutcomeNotFeasible
+	if in.Close {
+		outcome = OutcomeCloseProposed
+	}
+	id, err := q.InsertReturn(ctx, sendbacksql.InsertReturnParams{ProjectID: pj.ID, RequestID: req.ID, ReviewID: reviewID, Outcome: outcome, Reason: in.Reason,
+		Constraints: in.Constraints, Alternatives: raw, FromPhase: from, ToPhase: to, CreatedBy: sqlval.OptionalString(a.MemberID)})
+	if err != nil {
+		return nil, err
+	}
+	if err := recordReturn(ctx, tx, a, pj, req, id, in.Reason, from, to, len(alts)); err != nil {
 		return nil, err
 	}
 	rets, err := s.returnByID(ctx, tx, id)
@@ -229,9 +224,11 @@ func recordReturn(ctx context.Context, tx pgx.Tx, a engine.Actor, pj, req *engin
 type RequestView struct {
 	Return *Return `json:"return"`
 	// CanDecide: chi guarda può decidere; ByAdmin: lo farebbe d'ufficio (serve la motivazione).
-	CanDecide bool     `json:"can_decide"`
-	ByAdmin   bool     `json:"by_admin"`
-	Past      []Return `json:"past"`
+	CanDecide bool `json:"can_decide"`
+	ByAdmin   bool `json:"by_admin"`
+	// ProjectOpen è falso se il progetto è già annullato: resta da decidere se liberare i suoi soldi.
+	ProjectOpen bool     `json:"project_open"`
+	Past        []Return `json:"past"`
 }
 
 // ForRequest: il ritorno aperto della richiesta (o l'ultimo deciso) e le decisioni passate.
@@ -256,6 +253,11 @@ func (s *Service) ForRequest(ctx context.Context, tx pgx.Tx, a engine.Actor, ref
 		if v.CanDecide, v.ByAdmin, err = s.canDecide(ctx, tx, a, req); err != nil {
 			return nil, err
 		}
+		pj, err := s.eng.Get(ctx, tx, engine.SystemReader, v.Return.ProjectID)
+		if err != nil {
+			return nil, err
+		}
+		v.ProjectOpen = open(pj)
 	}
 	return v, nil
 }
@@ -286,7 +288,7 @@ type DecideResult struct {
 }
 
 // Decide registra la decisione del business sul ritorno aperto di una richiesta: proceed (si prosegue, con
-// un'alternativa), variation (si prosegue con più budget o più giorni) o close (si chiude). Serve essere
+// un'alternativa), variation (si prosegue con più budget o più giorni: i soldi si firmano sul budget) o close (si chiude). Serve essere
 // decisori della richiesta o amministratore; la motivazione è obbligatoria per chi decide da amministratore e
 // per la chiusura. ErrForbidden se non si può decidere; errore di validazione se la richiesta non aspetta
 // nessuna decisione. Nell'esito per il business gli importi del budget restituito non compaiono.
@@ -364,7 +366,7 @@ func (s *Service) applyDecision(ctx context.Context, tx pgx.Tx, a engine.Actor, 
 		d.chosen, err = s.decideProceed(ctx, tx, a, req, ret, in)
 	case DecisionVariation:
 		d.status = StatusVariation
-		d.variation, err = s.decideVariation(ctx, tx, a, req, in)
+		d.variation, err = s.decideVariation(ctx, tx, a, req, ret, in)
 	case DecisionClose:
 		d.status = StatusClosed
 		d.closed, err = s.decideClose(ctx, tx, a, ret, in.Note)
@@ -389,48 +391,7 @@ func (s *Service) decideProceed(ctx context.Context, tx pgx.Tx, a engine.Actor, 
 	if chosen != nil {
 		comment += " con l'alternativa: " + ret.Alternatives[*chosen].Text
 	}
-	if err := s.move(ctx, tx, a, req, ret.FromPhase, comment); err != nil {
-		return nil, err
-	}
-	return chosen, nil
-}
-
-// decideVariation: il business chiede più budget o più giorni; la richiesta torna in approvazione.
-func (s *Service) decideVariation(ctx context.Context, tx pgx.Tx, a engine.Actor, req *engine.Element, in DecideInput) (*Variation, error) {
-	if in.ExtraBudgetCents < 0 || in.ExtraDays < 0 {
-		return nil, engine.InvalidCode("validation.not_negative", "extra_budget_cents", "la variazione non può essere negativa")
-	}
-	if in.ExtraBudgetCents == 0 && in.ExtraDays == 0 {
-		return nil, engine.Required("extra_budget_cents", "indica quanto budget o quanti giorni in più servono")
-	}
-	variation := &Variation{ExtraBudgetCents: in.ExtraBudgetCents, ExtraDays: in.ExtraDays, Note: in.Note}
-	var before *int64
-	if in.ExtraBudgetCents > 0 {
-		b, err := sendbacksql.New(tx).RaiseEstimate(ctx, sendbacksql.RaiseEstimateParams{RequestID: req.ID, ExtraCents: in.ExtraBudgetCents})
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return nil, err
-		}
-		if err == nil {
-			before = &b
-		}
-	}
-	variation.EstimateBefore = before
-	target := ""
-	if t, err := engine.LoadType(ctx, tx, RequestType); err != nil {
-		if !errors.Is(err, engine.ErrNotFound) {
-			return nil, err
-		}
-	} else if st, ok := engine.StateByMeaning(t.States, engine.MeaningApproval); ok {
-		target = st.Name
-	}
-	if target == "" {
-		return nil, engine.InvalidCode("validation.sendback.approval_phase_missing", "phase", "il processo della richiesta non ha la fase «Approvazione»")
-	}
-	comment := fmt.Sprintf("Variazione chiesta dal business: +%d giorni, +%.2f € di budget. %s", in.ExtraDays, float64(in.ExtraBudgetCents)/100, in.Note)
-	if err := s.move(ctx, tx, a, req, target, strings.TrimSpace(comment)); err != nil {
-		return nil, err
-	}
-	return variation, nil
+	return chosen, s.resume(ctx, tx, a, req, ret, comment)
 }
 
 // decideClose: il business chiude il progetto, senza restituire budget.
