@@ -283,6 +283,8 @@ test("il fondo entra in un anno già diviso, con un budget del reparto che aspet
   await form.getByRole("button", { name: "Crea un fondo" }).click();
   await form.getByLabel("Proponi il fondo alle richieste che costano più di").fill("50.000");
   await form.getByRole("button", { name: "Crea un fondo" }).click();
+  // La riga del fondo arriva dal server: incollando prima, il suo nome non sarebbe riconosciuto.
+  await expect(form.getByText("Fondo progetti", { exact: true })).toBeVisible();
   await form.getByRole("button", { name: "Incolla da Excel" }).click();
   await form.getByLabel("Righe copiate dal foglio").fill("Clienti;60.000\nFondo progetti;1.440.000");
   await form.getByRole("button", { name: "Riporta nella tabella" }).click();
