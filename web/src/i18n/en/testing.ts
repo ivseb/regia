@@ -277,6 +277,12 @@ export default {
   "testing.run.notes": "Notes",
   "testing.run.finish": "Finish",
   "testing.run.abort": "Cancel the run",
+  "testing.run.abortQuestion": "Cancel the run? The case goes back to how it was.",
+  "testing.run.abortLoses": {
+    one: "What you recorded on {count} step out of {total} is lost",
+    other: "What you recorded on {count} steps out of {total} is lost",
+  },
+  "testing.run.abortHasBug": "It cannot be cancelled: a bug was opened from one of its steps. Finish the run.",
   "testing.run.concluded": "Run finished",
   "testing.run.nextCase": "Next case to run:",
   "testing.run.noNextCase": "No cases left to run in the cycle.",

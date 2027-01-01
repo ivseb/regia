@@ -1480,7 +1480,11 @@ export default {
   "settings.gate.noEnvironment":
     "Nessun ambiente ha regole: il gate lascia passare tutto. Aggiungine uno, per esempio {example}.",
   "settings.gate.whatGateDoes": "Cosa fa il gate in «{env}»",
-  "settings.gate.confirmRemoveRules": "Togliere le regole di «{env}»? Il gate lascerà passare quell'ambiente.",
+  "settings.gate.confirmRemoveRules": "Togliere le regole di «{env}»?",
+  "settings.gate.confirmRemoveCommon": "Togliere le regole di tutti gli altri ambienti?",
+  "settings.gate.afterRemoval.common": "In questo ambiente valgono le regole comuni, quelle di «Tutti gli altri»",
+  "settings.gate.afterRemoval.open": "Il gate lascia passare ogni rilascio in questo ambiente",
+  "settings.gate.afterRemoval.othersOpen": "Negli ambienti senza regole proprie il gate lascia passare ogni rilascio",
   "settings.gate.ruleNotMet": "Se «{rule}» non è soddisfatta",
   "settings.gate.wouldBeBlocked": "senza la modalità «avviso» sarebbe bloccato",
   "settings.gate.wouldBe": "senza la modalità «avviso» sarebbe {result}",

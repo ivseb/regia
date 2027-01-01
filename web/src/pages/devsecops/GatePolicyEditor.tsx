@@ -24,8 +24,10 @@ import { type Change, diffFields, diffList } from "../../configHub/differences";
 import { VersionHistory } from "./GateVersions";
 import { environmentName } from "../../components/environments";
 import { MODES, appsTouched, paramsText } from "./gateConfigModel";
+import { afterRemovingRules } from "./gateRulesRemoval";
 import { RuleEditor, type AskedRule } from "./GateRuleEditor";
 import { Preview } from "./GatePreview";
+import { ConfirmStep } from "../../components/ConfirmStep";
 
 const KINDS: RuleKind[] = [
   "requirements",
@@ -257,16 +259,19 @@ export function PolicyEditor({
             )}
             {saved && (
               <div>
-                <button
-                  className="btn btn-danger"
+                <ConfirmStep
+                  danger
+                  label={t("settings.gate.dropRules")}
+                  question={
+                    env === "*"
+                      ? t("settings.gate.confirmRemoveCommon")
+                      : t("settings.gate.confirmRemoveRules", { env: environmentName(env) })
+                  }
+                  confirmLabel={t("settings.gate.dropRules")}
+                  effects={[t(`settings.gate.afterRemoval.${afterRemovingRules(env, cfg.policies)}`)]}
                   disabled={del.isPending}
-                  onClick={() => {
-                    if (window.confirm(t("settings.gate.confirmRemoveRules", { env: environmentName(env) })))
-                      del.mutate();
-                  }}
-                >
-                  {t("settings.gate.dropRules")}
-                </button>
+                  onConfirm={() => del.mutate()}
+                />
               </div>
             )}
           </>

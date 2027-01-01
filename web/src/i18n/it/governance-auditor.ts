@@ -16,8 +16,24 @@ export default {
   "governance.auditor.box_title": "Audit su questo controllo",
   "governance.auditor.box_work": "Apri lo spazio dell'auditor",
   "governance.auditor.cancel": "Annulla",
-  "governance.auditor.close_confirm":
-    "Chiudere l'incarico? Non si potranno più aggiungere campioni, richieste e rilievi.",
+  "governance.auditor.close_confirm": "Chiudere l'incarico? Non si riapre.",
+  "governance.auditor.close_controls": {
+    one: "{count} controllo resta da esaminare",
+    other: "{count} controlli restano da esaminare",
+  },
+  "governance.auditor.close_samples": {
+    one: "{count} campione resta senza esito",
+    other: "{count} campioni restano senza esito",
+  },
+  "governance.auditor.close_requests": {
+    one: "{count} richiesta resta aperta: si può ancora chiudere",
+    other: "{count} richieste restano aperte: si possono ancora chiudere",
+  },
+  "governance.auditor.close_findings": {
+    one: "{count} rilievo resta aperto: si può ancora chiudere",
+    other: "{count} rilievi restano aperti: si possono ancora chiudere",
+  },
+  "governance.auditor.close_locked": "Non si aggiungono più campioni, richieste e rilievi",
   "governance.auditor.close_engagement": "Chiudi l'incarico",
   "governance.auditor.close_note": "Perché chiudi il rilievo",
   "governance.auditor.closed": "chiuso",

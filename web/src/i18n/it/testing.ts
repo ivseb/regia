@@ -284,6 +284,12 @@ export default {
   "testing.run.notes": "Note",
   "testing.run.finish": "Concludi",
   "testing.run.abort": "Annulla l'esecuzione",
+  "testing.run.abortQuestion": "Annullare l'esecuzione? Il caso torna com'era prima.",
+  "testing.run.abortLoses": {
+    one: "Si perde ciò che hai registrato su {count} passo di {total}",
+    other: "Si perde ciò che hai registrato su {count} passi di {total}",
+  },
+  "testing.run.abortHasBug": "Non si può annullare: da un passo è nato un bug. Concludi l'esecuzione.",
   "testing.run.concluded": "Esecuzione conclusa",
   "testing.run.nextCase": "Prossimo caso da eseguire:",
   "testing.run.noNextCase": "Nel ciclo non restano casi da eseguire.",

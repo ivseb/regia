@@ -16,8 +16,24 @@ export default {
   "governance.auditor.box_title": "Audit on this control",
   "governance.auditor.box_work": "Open the auditor space",
   "governance.auditor.cancel": "Cancel",
-  "governance.auditor.close_confirm":
-    "Close the engagement? You will no longer be able to add samples, requests or findings.",
+  "governance.auditor.close_confirm": "Close the engagement? It cannot be reopened.",
+  "governance.auditor.close_controls": {
+    one: "{count} control is still to be reviewed",
+    other: "{count} controls are still to be reviewed",
+  },
+  "governance.auditor.close_samples": {
+    one: "{count} sample stays without an outcome",
+    other: "{count} samples stay without an outcome",
+  },
+  "governance.auditor.close_requests": {
+    one: "{count} request stays open: it can still be closed",
+    other: "{count} requests stay open: they can still be closed",
+  },
+  "governance.auditor.close_findings": {
+    one: "{count} finding stays open: it can still be closed",
+    other: "{count} findings stay open: they can still be closed",
+  },
+  "governance.auditor.close_locked": "No more samples, requests or findings can be added",
   "governance.auditor.close_engagement": "Close the engagement",
   "governance.auditor.close_note": "Why you are closing the finding",
   "governance.auditor.closed": "closed",

@@ -16,6 +16,8 @@ import { StartButton } from "./CyclesPage";
 import { Markdown } from "../../components/markdown";
 import { stepsToRecheck } from "./context";
 import { environmentName } from "../../components/environments";
+import { ConfirmStep } from "../../components/ConfirmStep";
+import { abortLosses } from "./abortRunModel";
 
 const BUTTONS: { s: Exclude<StepStatus, "no_run">; cls: string }[] = [
   { s: "passed", cls: "border-ok text-ok" },
@@ -364,6 +366,7 @@ function Finish({ d, onDone }: { d: RunView; onDone: (r: RunView) => void }) {
       else void nav({ to: "/test/cycles" });
     },
   });
+  const losses = abortLosses(d.steps);
   return (
     <section
       className="flex max-w-3xl flex-col gap-3 border-t-2 border-rule pt-3"
@@ -409,10 +412,29 @@ function Finish({ d, onDone }: { d: RunView; onDone: (r: RunView) => void }) {
         >
           {t("testing.run.finish")}
         </button>
-        <button type="button" className="btn min-h-[44px]" disabled={abort.isPending} onClick={() => abort.mutate()}>
-          {t("testing.run.abort")}
-        </button>
+        {losses.recorded > 0 && !losses.hasBug ? (
+          <ConfirmStep
+            danger
+            label={t("testing.run.abort")}
+            question={t("testing.run.abortQuestion")}
+            confirmLabel={t("testing.run.abort")}
+            effects={[t("testing.run.abortLoses", { count: losses.recorded, total: losses.total })]}
+            disabled={abort.isPending}
+            onConfirm={() => abort.mutate()}
+            testId="annulla-esecuzione"
+          />
+        ) : (
+          <button
+            type="button"
+            className="btn min-h-[44px]"
+            disabled={abort.isPending || losses.hasBug}
+            onClick={() => abort.mutate()}
+          >
+            {t("testing.run.abort")}
+          </button>
+        )}
       </div>
+      {losses.hasBug && <p className="m-0 text-[12.5px] text-muted">{t("testing.run.abortHasBug")}</p>}
     </section>
   );
 }

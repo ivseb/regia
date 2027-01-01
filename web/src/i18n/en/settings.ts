@@ -1477,7 +1477,12 @@ export default {
   "settings.gate.noEnvironment":
     "No environment has rules: the gate lets everything through. Add one, for example {example}.",
   "settings.gate.whatGateDoes": "What the gate does in “{env}”",
-  "settings.gate.confirmRemoveRules": "Remove the rules for “{env}”? The gate will let that environment through.",
+  "settings.gate.confirmRemoveRules": "Remove the rules for “{env}”?",
+  "settings.gate.confirmRemoveCommon": "Remove the rules for all other environments?",
+  "settings.gate.afterRemoval.common": "The common rules, the ones under “All others”, apply to this environment",
+  "settings.gate.afterRemoval.open": "The gate lets every release through in this environment",
+  "settings.gate.afterRemoval.othersOpen":
+    "In environments without their own rules the gate lets every release through",
   "settings.gate.ruleNotMet": "If “{rule}” isn’t met",
   "settings.gate.wouldBeBlocked": "without “warn” mode it would be blocked",
   "settings.gate.wouldBe": "without “warn” mode it would be {result}",

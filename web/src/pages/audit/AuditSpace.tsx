@@ -16,6 +16,8 @@ import { crumbs } from "../../lib/crumbs";
 import { GrcTabs } from "../../components/portfolio-ui";
 import { EditAssignment } from "./AuditEdit";
 import { Markdown } from "../../components/markdown";
+import { ConfirmStep } from "../../components/ConfirmStep";
+import { closingEffects } from "./closeEngagementModel";
 
 function Stat({
   label,
@@ -500,15 +502,16 @@ export function AuditSpace({ incarico }: { incarico?: string }) {
                   </button>
                 )}
                 {h.can_audit && h.current.status === "open" && (
-                  <button
-                    className="btn"
+                  <ConfirmStep
+                    primary={false}
+                    label={tr("governance.auditor.close_engagement")}
+                    question={tr("governance.auditor.close_confirm")}
+                    confirmLabel={tr("governance.auditor.close_engagement")}
+                    effects={closingEffects(h.current, h.current.control_list)}
                     disabled={closeEng.isPending}
-                    onClick={() => {
-                      if (confirm(tr("governance.auditor.close_confirm"))) closeEng.mutate(h.current!.id);
-                    }}
-                  >
-                    {tr("governance.auditor.close_engagement")}
-                  </button>
+                    onConfirm={() => closeEng.mutate(h.current!.id)}
+                    testId="chiudi-incarico"
+                  />
                 )}
               </div>
               <ErrorNote error={closeEng.error} />
