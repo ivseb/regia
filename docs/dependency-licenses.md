@@ -82,8 +82,8 @@ Licenze: Apache-2.0 (38), BSD-3-Clause (27), MIT (20).
 | [go.opentelemetry.io/proto/otlp](https://github.com/open-telemetry/opentelemetry-proto-go/blob/otlp/v1.11.0/otlp/LICENSE) | otlp | Apache-2.0 |
 | [go.yaml.in/yaml/v3](https://github.com/yaml/go-yaml/blob/v3.0.6/LICENSE) | v3.0.6 | MIT |
 | [go.yaml.in/yaml/v4](https://github.com/yaml/go-yaml/blob/v4.0.0/LICENSE) | v4.0.0 | Apache-2.0 |
-| [golang.org/x/crypto](https://cs.opensource.google/go/x/crypto/+/v0.59.0:LICENSE) | v0.59.0 | BSD-3-Clause |
-| [golang.org/x/net](https://cs.opensource.google/go/x/net/+/v0.63.0:LICENSE) | v0.63.0 | BSD-3-Clause |
+| [golang.org/x/crypto](https://cs.opensource.google/go/x/crypto/+/v0.60.0:LICENSE) | v0.60.0 | BSD-3-Clause |
+| [golang.org/x/net](https://cs.opensource.google/go/x/net/+/v0.64.0:LICENSE) | v0.64.0 | BSD-3-Clause |
 | [golang.org/x/oauth2](https://cs.opensource.google/go/x/oauth2/+/v0.38.0:LICENSE) | v0.38.0 | BSD-3-Clause |
 | [golang.org/x/sync](https://cs.opensource.google/go/x/sync/+/v0.25.0:LICENSE) | v0.25.0 | BSD-3-Clause |
 | [golang.org/x/sys](https://cs.opensource.google/go/x/sys/+/v0.50.0:LICENSE) | v0.50.0 | BSD-3-Clause |

@@ -102,6 +102,9 @@ jobs:
         with:
           context: .
           file: deploy/Dockerfile
+          # Anche con una base invariata, Alpine può aver pubblicato correzioni.
+          pull: true
+          no-cache-filters: pg,runtime
           platforms: linux/amd64,linux/arm64
           push: ${{ github.ref_type == 'tag' }}
           tags: ${{ steps.meta.outputs.tags }}

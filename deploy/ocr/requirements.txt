@@ -6,3 +6,5 @@ pillow==13.0.0
 numpy==2.3.5
 starlette==1.10.0
 uvicorn==0.57.0
+# Beautiful Soup ammette anche versioni precedenti con difetti nei selettori CSS.
+soupsieve==4.1.6

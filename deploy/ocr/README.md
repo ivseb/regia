@@ -26,7 +26,7 @@ separato nel pannello. Verificare sempre se il progetto esiste e usare
 
 ## Installazione su Linux
 
-1. Preparare una macchina dedicata con Python 3.11, 4 core e 4 GiB di RAM
+1. Preparare una macchina dedicata con Python 3.11 aggiornato (almeno 3.11.5), 4 core e 4 GiB di RAM
    come punto di partenza. Installare libgomp1, libglib2.0-0 e libgl1. Creare un
    utente di servizio regia-ocr con home /var/lib/regia-ocr e una virtualenv in
    /opt/regia-ocr/venv. Copiare qui i file di questa cartella e installare
@@ -46,6 +46,10 @@ separato nel pannello. Verificare sempre se il progetto esiste e usare
    finale), REGIA_OCR_TENANT (UUID dell'organizzazione) e REGIA_OCR_DIR
    (directory dei certificati lato client). Riavviare Regia. Per disattivare
    togliere le tre variabili e riavviare. Non servono migrazioni.
+
+## Verifica delle dipendenze
+
+Il lettore ha un ambiente Python separato dall’immagine Docker di Regia. Dopo l’installazione verifica anche le dipendenze indirette effettivamente risolte per il nodo. Esegui `venv/bin/python -m pip check` e, da un ambiente con `pip-audit` disponibile, `pip-audit --path venv/lib/python3.11/site-packages`. Ripeti la verifica prima di isolare il nodo e a ogni aggiornamento.
 
 ## Gestione
 

@@ -101,6 +101,12 @@ jobs:
           path: _main
           sparse-checkout: deploy
           persist-credentials: false
+      - name: Usa la sonda associata al Dockerfile anche per i tag precedenti
+        if: steps.prima.outputs.rifai == 'si'
+        run: |
+          mkdir -p deploy/healthcheck
+          cp _main/deploy/healthcheck/main.go deploy/healthcheck/
+
       - uses: docker/setup-qemu-action@v3
         if: steps.prima.outputs.rifai == 'si'
       - uses: docker/setup-buildx-action@v3

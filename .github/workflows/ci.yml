@@ -403,6 +403,9 @@ jobs:
         with:
           context: .
           file: deploy/Dockerfile
+          # Anche con una base invariata, Alpine può aver pubblicato correzioni.
+          pull: true
+          no-cache-filters: pg,runtime
           load: true
           push: false
           tags: regia:ci
@@ -413,11 +416,21 @@ jobs:
           cache-to: type=gha,mode=max
       - name: Dimensione
         run: docker image ls regia:ci --format '{{.Repository}}:{{.Tag}} {{.Size}}' | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Verifica il caricamento di pgvector in un cluster temporaneo
+        run: |
+          docker run --rm --network none --entrypoint /bin/sh regia:ci -ec '
+            cd /tmp
+            /usr/libexec/postgresql18/initdb --no-locale --encoding=UTF8 --auth-local=trust --auth-host=reject -D /data/pg >/dev/null
+            printf "%s\n" "CREATE EXTENSION vector;" "SELECT vector_dims(array[1,2]::vector) AS dimensions;" |
+              /usr/libexec/postgresql18/postgres --single -D /data/pg postgres
+          ' | grep 'dimensions = "2"'
       - name: Prova di avvio, doctor, backup e arresto
         run: |
           docker run -d --name regia -p 127.0.0.1:8080:8080 regia:ci
           for i in $(seq 1 60); do curl -fs http://127.0.0.1:8080/healthz && break; sleep 1; done
           curl -fs http://127.0.0.1:8080/healthz
+          docker exec regia /usr/local/bin/healthcheck
+          docker exec regia cat /etc/alpine-release
           docker exec regia regia doctor
           docker exec regia regia backup
           docker stop -t 60 regia

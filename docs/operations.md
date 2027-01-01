@@ -509,7 +509,7 @@ docker cp regia:/data/backups ./backups-regia        # copia fuori dal volume
 
 - **Base:** Alpine 3.24. Di Postgres 18 ci sono solo `postgres`, `initdb`, `pg_dump`, `pg_restore`, i moduli e i file di share, più le librerie a cui sono collegati (verificate con `ldd`). `pg_ctl` e `psql` non servono e non ci sono.
 - **Utente:** `regia`, uid 10001, non root. Volume `/data` con permessi 0700.
-- **Controllo di salute:** su `/healthz` (`wget` di busybox), con 120 secondi di avvio per `initdb`, migrazioni e backup automatico.
+- **Controllo di salute:** la sonda Go richiede `http://127.0.0.1:8080/healthz` senza proxy o reindirizzamenti e accetta solo HTTP 200, con 120 secondi di avvio per `initdb`, migrazioni e backup automatico.
 - **Processo 1:** `tini`. Inoltra SIGTERM a regia, che chiude le richieste (fino a 20 s) e poi ferma Postgres (fino a 20 s). Il default di Docker è 10 secondi: usa `--stop-timeout 60` o `stop_grace_period: 60s` in compose. Un arresto troppo breve fa ripartire Postgres in modalità di recupero.
 - **Ripristino in un volume nuovo:**
 
@@ -517,15 +517,18 @@ docker cp regia:/data/backups ./backups-regia        # copia fuori dal volume
   docker run --rm -v ./backups-regia:/backups:ro -v regia-nuovo:/data regia restore --in /backups/<file>
   ```
 
-**Dimensione dell'immagine** (misurata il 2026-11-24 con Docker 29 su arm64):
+### Verifica dell’immagine
 
-| immagine | su disco | compressa (scaricata) |
-| --- | --- | --- |
-| prima: base `pgvector/pgvector:pg18` (Debian) | 695 MB | 167 MB |
-| dopo: Alpine, con pgvector | 92 MB | 24,6 MB |
-| dopo: Alpine, `PGVECTOR=false` | 91 MB | 24,5 MB |
+Per aggiornare i pacchetti di sistema anche se il tag Alpine non è cambiato, ricostruisci gli stadi che installano Postgres e le librerie di esecuzione. La CI e il rilascio usano lo stesso criterio. Controlla ogni architettura che distribuisci e includi anche gli avvisi privi di correzione.
 
-Il binario di Regia pesa 19 MB. pgvector aggiunge appena 255 KB: per questo è incluso di default, e la variante senza serve solo a chi non vuole l'estensione.
+```bash
+docker buildx build --pull --no-cache-filter pg,runtime --load -f deploy/Dockerfile -t regia:verifica .
+grype docker:regia:verifica --by-cve
+```
+
+L’immagine di produzione comprende i pacchetti Alpine installati in una radice separata e il loro inventario apk. Per avviare Postgres contiene la shell Dash. Il comando `cat` usato al primo accesso è fornito da uutils. La demo aggiunge altri strumenti e va analizzata separatamente.
+
+Postgres, Dash e pgvector sono copiati dagli stadi di compilazione. Verificane le versioni anche nel registro di build, perché uno scanner basato sui pacchetti può non riconoscere questi file. Il Dockerfile compila pgvector per Postgres 18 e controlla l’impronta dell’archivio prima di estrarlo. Quando aggiorni `PGVECTOR_VERSION`, verifica e aggiorna anche `PGVECTOR_SHA256`. Per controllare la versione disponibile nell’immagine usa `docker run --rm --entrypoint cat regia:verifica /usr/share/postgresql18/extension/vector.control`.
 
 ## Codice sorgente (AGPL-3.0 §13)
 
