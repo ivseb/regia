@@ -283,7 +283,7 @@
   },
   "packageSize": {
     "files": 43,
-    "lines": 11197
+    "lines": 11193
   },
   "reverseImports": {
     "internal/platform/admin/security.go -> internal/engine": 1,
