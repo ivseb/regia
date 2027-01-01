@@ -8,6 +8,8 @@ export default {
   "errors.validation.finance.ask_not_waiting": "Questa domanda di soldi non è più da inviare.",
   "errors.validation.finance.version_open":
     "C'è già un'altra versione del budget di quest'anno, in preparazione o alla firma: va conclusa o eliminata prima di farne una nuova.",
+  "errors.validation.finance.ask_hidden":
+    "Chi chiede i soldi non ha accesso al budget di questo lavoro: lo manda alla firma chi gestisce i budget.",
   "errors.validation.finance.ask_deferred": "Chi decide ha rinviato: {note}",
   "errors.validation.finance.ask_withdrawn": "Il budget è stato ritirato dalla firma: {note}",
   "errors.validation.sendback.business_closes":

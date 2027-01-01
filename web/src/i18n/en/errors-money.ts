@@ -9,6 +9,8 @@ export default {
   "errors.validation.finance.ask_not_waiting": "This request for money no longer has to be sent.",
   "errors.validation.finance.version_open":
     "There is already another version of this year's budget, in preparation or waiting to be signed: complete it or delete it before making a new one.",
+  "errors.validation.finance.ask_hidden":
+    "Whoever asks for the money has no access to this work's budget: whoever manages the budgets sends it for signature.",
   "errors.validation.finance.ask_deferred": "Whoever decides has put it off: {note}",
   "errors.validation.finance.ask_withdrawn": "The budget was withdrawn from signature: {note}",
   "errors.validation.sendback.business_closes":

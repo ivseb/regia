@@ -20,9 +20,11 @@ import (
 	"regia/internal/platform/sqlval"
 )
 
-// preparing: chi chiede i soldi può non vedere l'elemento che ha il budget, ma la versione nasce comunque a suo nome.
+// preparing: chi chiede i soldi può non vedere l'elemento che ha il budget, nemmeno se è riservato, ma la versione nasce comunque a
+// suo nome. Vale solo qui: legge come chi controlla, non riceve permessi di finanza e di ciò che legge non torna niente a chi chiede.
 func preparing(a engine.Actor) engine.Actor {
-	a.Permissions = append(slices.Clone(a.Permissions), "element.read")
+	a.Permissions = append(slices.Clone(a.Permissions), "element.read", "audit.read")
+	a.Person = false
 	return a
 }
 
@@ -72,6 +74,10 @@ func attempt(ctx context.Context, tx pgx.Tx, step func(pgx.Tx) error) (*Blocked,
 	}
 	if rbErr := sp.Rollback(ctx); rbErr != nil {
 		return nil, rbErr
+	}
+	if errors.Is(err, engine.ErrNotFound) {
+		// Il budget sta in uno spazio riservato a cui chi chiede non arriva: la domanda passa a chi gestisce i budget.
+		err = engine.InvalidCode("validation.finance.ask_hidden", "budget", "chi chiede i soldi non ha accesso al budget di questo lavoro: lo manda alla firma chi gestisce i budget")
 	}
 	return blockedBy(err)
 }
