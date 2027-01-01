@@ -24,7 +24,7 @@ func (q *Queries) AddLaterAmount(ctx context.Context, arg AddLaterAmountParams) 
 }
 
 const approvedTargetState = `-- name: ApprovedTargetState :one
-select b.approved_target_cents, b.element_id, b.created_by,
+select b.approved_target_cents, b.element_id, b.created_by, coalesce(b.reduction_reason, '')::text as reason,
   (coalesce((select sum(l.amount_cents) from budget_lines l where l.budget_id = b.id), 0)
     + coalesce((select sum(y.amount_cents) from budget_lines l join budget_line_years y on y.line_id = l.id where l.budget_id = b.id), 0))::bigint as total_cents
 from budgets b where b.id = $1
@@ -34,6 +34,7 @@ type ApprovedTargetStateRow struct {
 	ApprovedTargetCents *int64
 	ElementID           string
 	CreatedBy           *string
+	Reason              string
 	TotalCents          int64
 }
 
@@ -44,6 +45,7 @@ func (q *Queries) ApprovedTargetState(ctx context.Context, id string) (ApprovedT
 		&i.ApprovedTargetCents,
 		&i.ElementID,
 		&i.CreatedBy,
+		&i.Reason,
 		&i.TotalCents,
 	)
 	return i, err
@@ -140,16 +142,17 @@ func (q *Queries) ReduceBudgetToTarget(ctx context.Context, arg ReduceBudgetToTa
 }
 
 const setApprovedTarget = `-- name: SetApprovedTarget :exec
-update budgets set approved_target_cents = $2 where id = $1
+update budgets set approved_target_cents = $2, reduction_reason = $3 where id = $1
 `
 
 type SetApprovedTargetParams struct {
 	ID                  string
 	ApprovedTargetCents *int64
+	ReductionReason     *string
 }
 
 func (q *Queries) SetApprovedTarget(ctx context.Context, arg SetApprovedTargetParams) error {
-	_, err := q.db.Exec(ctx, setApprovedTarget, arg.ID, arg.ApprovedTargetCents)
+	_, err := q.db.Exec(ctx, setApprovedTarget, arg.ID, arg.ApprovedTargetCents, arg.ReductionReason)
 	return err
 }
 

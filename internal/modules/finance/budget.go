@@ -60,6 +60,8 @@ type Budget struct {
 	PresentedCents *int64 `json:"presented_cents"`
 	// ApprovedTargetCents: l'importo che chi chiude la catena ha indicato prima di decidere (approved_amount.go); vale solo con la richiesta in attesa.
 	ApprovedTargetCents *int64 `json:"approved_target_cents"`
+	// ReductionReason: perché chi chiude la catena approva meno del presentato; resta scritto anche dopo la decisione.
+	ReductionReason *string `json:"reduction_reason"`
 	// Waiting: la campagna che tiene ferma l'approvazione di questa bozza.
 	Waiting *Waiting `json:"waiting,omitempty"`
 }
@@ -91,7 +93,8 @@ func budgetFromRow(r budgetsql.GetBudgetRow) Budget {
 		DecisionNote: r.DecisionNote, BasedOnID: r.BasedOnID, TotalCents: r.TotalCents, LaterCents: r.LaterCents, EffectiveCents: r.EffectiveCents, ReturnedCents: r.ReturnedCents,
 		ApprovalID: r.ApprovalRequestID, ApprovalStatus: r.ApprovalStatus, ApprovedBy: r.ApprovedBy, ApprovedAt: r.ApprovedAt,
 		SubmittedAt: r.SubmittedAt, CreatedAt: r.CreatedAt, PendingTransfer: r.PendingTransfer, AllocationID: r.AllocationID,
-		AllocationAuto: r.AllocationAuto, LastOutcome: r.LastOutcome, PresentedCents: r.PresentedCents, ApprovedTargetCents: r.ApprovedTargetCents}
+		AllocationAuto: r.AllocationAuto, LastOutcome: r.LastOutcome, PresentedCents: r.PresentedCents, ApprovedTargetCents: r.ApprovedTargetCents,
+		ReductionReason: r.ReductionReason}
 }
 
 // BudgetFilter: esercizio, elemento (chiave o id), solo le versioni correnti.

@@ -12,5 +12,7 @@ export default {
   "budget.importo.same": "Si approverà l'importo presentato: {presented}.",
   "budget.importo.tooHigh": "L'importo approvato non può superare quello presentato ({presented}).",
   "budget.importo.invalid": "Scrivi un importo valido.",
+  "budget.importo.reason": "Perché meno di quanto chiesto",
+  "budget.importo.reasonMissing": "Scrivi perché approvi meno: lo leggono chi ha chiesto il lavoro e chi lo guida.",
   "budget.importo.reduced": "Presentato {presented}, approvato {approved}",
 } satisfies Source;

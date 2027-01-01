@@ -5,10 +5,10 @@ select b.id, (coalesce((select sum(l.amount_cents) from budget_lines l where l.b
 from budgets b where b.approval_request_id = sqlc.arg(request_id)::uuid and b.status = 'submitted' for update;
 
 -- name: SetApprovedTarget :exec
-update budgets set approved_target_cents = $2 where id = $1;
+update budgets set approved_target_cents = $2, reduction_reason = $3 where id = $1;
 
 -- name: ApprovedTargetState :one
-select b.approved_target_cents, b.element_id, b.created_by,
+select b.approved_target_cents, b.element_id, b.created_by, coalesce(b.reduction_reason, '')::text as reason,
   (coalesce((select sum(l.amount_cents) from budget_lines l where l.budget_id = b.id), 0)
     + coalesce((select sum(y.amount_cents) from budget_lines l join budget_line_years y on y.line_id = l.id where l.budget_id = b.id), 0))::bigint as total_cents
 from budgets b where b.id = $1;

@@ -3,12 +3,15 @@ package finance
 import (
 	"context"
 	"errors"
+	"slices"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
 	"regia/internal/modules/finance/internal/budgetsql"
+	"regia/internal/platform/sqlval"
 )
 
 // Approvare un importo diverso.
@@ -18,7 +21,7 @@ import (
 // PUT /api/v1/approvals/steps/{id}/approved-amount (SetApprovedAmount) lo scrive sul budget (approved_target_cents).
 // Quando la richiesta si chiude con un'approvazione (closeBudget → applyApprovedTarget) le righe si riducono in
 // proporzione, arrotondate al centesimo con il resto sull'ultima riga; il totale presentato resta in presented_cents e
-// nel registro (budget.reduce) e chi ha preparato il budget riceve l'avviso «budget_reduced». Più alto del presentato
+// nel registro (budget.reduce) e chi ha preparato il budget, chi l'ha chiesto e chi guida il lavoro ricevono l'avviso «budget_reduced». Più alto del presentato
 // non si può; con un rifiuto o un rinvio l'indicazione si scarta insieme alla richiesta.
 
 // ApprovedAmount è lo stato dell'importo approvato di un budget in decisione.
@@ -26,11 +29,19 @@ type ApprovedAmount struct {
 	// PresentedCents: il totale presentato; ApprovedCents: l'importo indicato (nullo = si approva il presentato).
 	PresentedCents int64  `json:"presented_cents"`
 	ApprovedCents  *int64 `json:"approved_cents"`
+	Reason         string `json:"reason"`
 }
 
-// SetApprovedAmount indica (o toglie, con cents nullo o uguale al presentato) l'importo totale che si approva.
+// maxReductionReason: quanto può essere lungo il perché di una riduzione.
+const maxReductionReason = 2000
+
+// reductionRoles: chi deve sapere che il lavoro ha meno soldi di quanti ne erano stati chiesti.
+var reductionRoles = []string{"requester", "business_owner", "sponsor", "project_manager"}
+
+// SetApprovedAmount indica (o toglie, con cents nullo o uguale al presentato) l'importo totale che si approva. Per approvare
+// meno serve il perché: chi fa il lavoro deve sapere a che cosa rinunciare.
 // Vale solo per chi può decidere il passo in attesa, se è l'ultimo della catena.
-func (s *Service) SetApprovedAmount(ctx context.Context, tx pgx.Tx, actor engine.Actor, stepID string, cents *int64) (*ApprovedAmount, error) {
+func (s *Service) SetApprovedAmount(ctx context.Context, tx pgx.Tx, actor engine.Actor, stepID string, cents *int64, reason string) (*ApprovedAmount, error) {
 	reqID, subject, last, err := s.ap.DecidingLastStep(ctx, tx, actor, stepID)
 	if err != nil {
 		return nil, err
@@ -60,10 +71,17 @@ func (s *Service) SetApprovedAmount(ctx context.Context, tx pgx.Tx, actor engine
 				map[string]any{"approved": money(*cents), "presented": money(total)},
 				"l'importo approvato (%s) non può superare quello presentato (%s)", money(*cents), money(total))
 		case *cents < total:
-			out.ApprovedCents = cents
+			out.ApprovedCents, out.Reason = cents, strings.TrimSpace(reason)
 		}
 	}
-	if err := q.SetApprovedTarget(ctx, budgetsql.SetApprovedTargetParams{ID: id, ApprovedTargetCents: out.ApprovedCents}); err != nil {
+	switch {
+	case out.ApprovedCents != nil && out.Reason == "":
+		return nil, engine.Required("reason", "scrivi perché approvi meno di quanto chiesto")
+	case len([]rune(out.Reason)) > maxReductionReason:
+		return nil, engine.TooLong("reason", maxReductionReason, "testo troppo lungo (massimo %d caratteri)", maxReductionReason)
+	}
+	if err := q.SetApprovedTarget(ctx, budgetsql.SetApprovedTargetParams{ID: id, ApprovedTargetCents: out.ApprovedCents,
+		ReductionReason: sqlval.OptionalString(out.Reason)}); err != nil {
 		return nil, err
 	}
 	// approved_cents manca dal registro quando si approva il presentato.
@@ -71,7 +89,8 @@ func (s *Service) SetApprovedAmount(ctx context.Context, tx pgx.Tx, actor engine
 		PresentedCents    int64  `json:"presented_cents"`
 		ApprovalRequestID string `json:"approval_request_id"`
 		ApprovedCents     *int64 `json:"approved_cents,omitempty"`
-	}{total, reqID, out.ApprovedCents}
+		Reason            string `json:"reason,omitempty"`
+	}{total, reqID, out.ApprovedCents, out.Reason}
 	if err := audTyped(ctx, tx, actor, "budget.approved_amount", "budget", id, payload); err != nil {
 		return nil, err
 	}
@@ -108,20 +127,42 @@ func (s *Service) applyApprovedTarget(ctx context.Context, tx pgx.Tx, actor engi
 	if err := audTyped(ctx, tx, actor, "budget.reduce", "budget", id, reduce); err != nil {
 		return err
 	}
-	if createdBy == nil || *createdBy == actor.MemberID {
-		return nil
-	}
-	title, err := q.ElementTitle(ctx, elementID)
+	return s.tellReduced(ctx, tx, actor, reducedNotice{"budget_reduced", "", total, *target, st.Reason}, elementID, createdBy)
+}
+
+// reducedNotice è il contenuto dell'avviso «approvato per meno di quanto presentato».
+type reducedNotice struct {
+	Event          string `json:"event"`
+	Title          string `json:"title"`
+	PresentedCents int64  `json:"presented_cents"`
+	ApprovedCents  int64  `json:"approved_cents"`
+	Note           string `json:"note,omitempty"`
+}
+
+// tellReduced avvisa della riduzione chi ha preparato il budget, chi ha chiesto il lavoro e chi lo guida, tranne chi l'ha decisa.
+func (s *Service) tellReduced(ctx context.Context, tx pgx.Tx, actor engine.Actor, n reducedNotice, elementID string, createdBy *string) error {
+	title, err := budgetsql.New(tx).ElementTitle(ctx, elementID)
 	if err != nil {
 		return err
 	}
-	_, err = notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindBudget, ElementID: elementID, ActorID: actor.MemberID, Members: []string{*createdBy}},
-		struct {
-			Event          string `json:"event"`
-			Title          string `json:"title"`
-			PresentedCents int64  `json:"presented_cents"`
-			ApprovedCents  int64  `json:"approved_cents"`
-		}{"budget_reduced", title, total, *target})
+	n.Title = title
+	ids, err := s.budgetScope(ctx, tx, elementID)
+	if err != nil {
+		return err
+	}
+	if len(ids) == 0 {
+		ids = []string{elementID}
+	}
+	who, err := s.moneyPeople(ctx, tx, ids, reductionRoles)
+	if err != nil {
+		return err
+	}
+	if createdBy != nil {
+		who = append(who, *createdBy)
+	}
+	slices.Sort(who)
+	who = slices.DeleteFunc(slices.Compact(who), func(id string) bool { return id == actor.MemberID })
+	_, err = notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindBudget, ElementID: elementID, ActorID: actor.MemberID, Members: who}, n)
 	return err
 }
 

@@ -502,6 +502,7 @@ export function Describe({ n }: { n: Notification }) {
               approved: moneyText(p.approved_cents),
               presented: moneyText(p.presented_cents),
             })}
+            {p.note ? ` «${str(p.note)}»` : ""}
           </>
         );
       if (ev === "transfer_done")
@@ -526,6 +527,17 @@ export function Describe({ n }: { n: Notification }) {
               year: str(p.year),
             })}
             {p.note ? ` «${str(p.note)}»` : ""}
+          </>
+        );
+      if (ev === "budget_threshold")
+        return (
+          <>
+            {tr("budget.notif.threshold", {
+              key: str(p.key),
+              percent: Number(p.percent) || 0,
+              exposure: moneyText(p.exposure_cents),
+              approved: moneyText(p.approved_cents),
+            })}
           </>
         );
       if (ev === "budget_overrun")

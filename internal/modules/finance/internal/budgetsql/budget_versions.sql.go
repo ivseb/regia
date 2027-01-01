@@ -241,7 +241,7 @@ func (q *Queries) MarkBudgetSubmitted(ctx context.Context, arg MarkBudgetSubmitt
 }
 
 const markBudgetSubmitting = `-- name: MarkBudgetSubmitting :exec
-update budgets set submitted_at = now(), decision_note = null, approved_target_cents = null where id = $1
+update budgets set submitted_at = now(), decision_note = null, approved_target_cents = null, reduction_reason = null where id = $1
 `
 
 func (q *Queries) MarkBudgetSubmitting(ctx context.Context, id string) error {
@@ -311,7 +311,7 @@ func (q *Queries) PreviousBudgetID(ctx context.Context, arg PreviousBudgetIDPara
 }
 
 const returnBudgetToDraft = `-- name: ReturnBudgetToDraft :exec
-update budgets set status = 'draft', decision_note = $2, approved_target_cents = null where id = $1
+update budgets set status = 'draft', decision_note = $2, approved_target_cents = null, reduction_reason = null where id = $1
 `
 
 type ReturnBudgetToDraftParams struct {

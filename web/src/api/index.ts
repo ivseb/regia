@@ -1665,6 +1665,12 @@ export type Budget = {
   /** Il nodo è stato proposto dall'unità richiedente, non scelto a mano. */
   allocation_auto?: boolean;
   waiting?: BudgetWaiting;
+  /** L'importo presentato, se l'ultima firma lo ha ridotto. */
+  presented_cents?: number | null;
+  /** L'importo più basso indicato da chi sta per dare l'ultima firma. */
+  approved_target_cents?: number | null;
+  /** Perché si approva meno del presentato. */
+  reduction_reason?: string | null;
 };
 export type LineInput = {
   cost_category_id: string;

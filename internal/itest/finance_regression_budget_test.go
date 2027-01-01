@@ -95,7 +95,7 @@ var financeRegressionBudgetCases = []financeRegressionCase{
 		key, id := f.draftBudget()
 		f.a.fin.do("POST", "/api/v1/finance/budgets/"+id+"/submit", nil, http.StatusOK)
 		step := passoAttivo(f.t, f.a.sponsor, key)["id"].(string)
-		return financeRegressionCall{method: "PUT", path: "/api/v1/approvals/steps/" + step + "/approved-amount", body: map[string]any{"approved_cents": 600_000},
+		return financeRegressionCall{method: "PUT", path: "/api/v1/approvals/steps/" + step + "/approved-amount", body: map[string]any{"approved_cents": 600_000, "reason": "Prima parte"},
 			status: http.StatusOK, who: "sponsor", denied: []financeRegressionDenial{{who: "fin"}, {who: "team"}, {who: "auditor"}},
 			verify: func() {
 				if b := f.budgetOf(id); i64(b["approved_target_cents"]) != 600_000 || i64(b["total_cents"]) != 1_000_000 {

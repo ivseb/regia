@@ -8,6 +8,7 @@ import { ErrorNote, useSingleSubmission } from "../../components/ui";
 import { BudgetSource } from "../budget/BudgetSource";
 import { WaitingNote } from "../budget/WaitingNote";
 import { moneyExact } from "../../lib/money";
+import { ReducedNote } from "../budget/ReducedNote";
 import { fmtMonth } from "../../components/finance-ui";
 import { BudgetChiDecide } from "../budget/BudgetChiDecide";
 import { Markdown } from "../../components/markdown";
@@ -99,14 +100,7 @@ export function BudgetDetail({
           <Markdown text={d.decision_note} />
         </div>
       )}
-      {(d as Budget & { presented_cents?: number | null }).presented_cents != null && d.status !== "draft" && (
-        <p className="m-0 text-[13px] font-semibold" data-testid="budget-ridotto">
-          {t("budget.importo.reduced", {
-            presented: moneyExact((d as Budget & { presented_cents?: number | null }).presented_cents),
-            approved: moneyExact(d.total_cents),
-          })}
-        </p>
-      )}
+      <ReducedNote budget={d} />
       {d.status === "submitted" && (
         <div className="flex flex-col gap-2">
           <BudgetChiDecide elementKey={d.element_key} requestId={d.approval_request_id} onDone={invalidate} />

@@ -25,7 +25,10 @@ func TestBudgetApprovesLowerAmount(t *testing.T) {
 		t.Fatalf("categorie: %v", codes)
 	}
 	cats := e.categories()
-	key, _ := e.requestWithUnit("Piattaforma casse", e.dsv)
+	key, id := e.requestWithUnit("Piattaforma casse", e.dsv)
+	if r := e.admin.doRaw("PUT", "/api/v1/elements/"+id+"/stakeholders/project_manager", map[string]any{"member_id": e.pm.member}); r.status/100 != 2 {
+		t.Fatalf("project manager: %d %s", r.status, r.body)
+	}
 	// 40.000,01 € (un solo passo, lo sponsor): tre righe che, ridotte a 30.000 €, non si dividono al centesimo.
 	amounts := []int64{2_000_001, 1_500_000, 500_000}
 	var lines []map[string]any
@@ -66,7 +69,12 @@ func TestBudgetApprovesLowerAmount(t *testing.T) {
 	if got["approved_cents"] != nil {
 		t.Fatalf("uguale al presentato non riduce: %v", got)
 	}
-	got = e.sponsor.do("PUT", path, map[string]any{"approved_cents": 3_000_000}, http.StatusOK)
+	// Per approvare meno serve il perché.
+	r = e.sponsor.doRaw("PUT", path, map[string]any{"approved_cents": 3_000_000, "reason": "  "})
+	if r.status != http.StatusUnprocessableEntity || !strings.Contains(r.body, `"reason"`) {
+		t.Fatalf("riduzione senza motivo: %d %s", r.status, r.body)
+	}
+	got = e.sponsor.do("PUT", path, map[string]any{"approved_cents": 3_000_000, "reason": "Le casse del magazzino si fanno l'anno prossimo"}, http.StatusOK)
 	if i64(got["approved_cents"]) != 3_000_000 || i64(got["presented_cents"]) != 4_000_001 {
 		t.Fatalf("importo indicato: %v", got)
 	}
@@ -77,6 +85,9 @@ func TestBudgetApprovesLowerAmount(t *testing.T) {
 	e.sponsor.do("POST", "/api/v1/approvals/steps/"+sid+"/decision", map[string]any{"decision": "approved_with_conditions", "comment": "ridurre a 30 mila",
 		"conditions": "Ridurre a 30.000 €"}, http.StatusNoContent)
 	ap := e.fin.do("GET", "/api/v1/finance/budgets/"+bid, nil, http.StatusOK)
+	if ap["reduction_reason"] != "Le casse del magazzino si fanno l'anno prossimo" {
+		t.Fatalf("il motivo resta scritto sul budget: %v", ap["reduction_reason"])
+	}
 	if ap["status"] != "approved" || i64(ap["total_cents"]) != 3_000_000 || i64(ap["presented_cents"]) != 4_000_001 || ap["approved_target_cents"] != nil {
 		t.Fatalf("approvato ridotto: %v", ap)
 	}
@@ -97,10 +108,16 @@ func TestBudgetApprovesLowerAmount(t *testing.T) {
 	if n := e.tree(e.fin, period)["Sviluppo"]; i64(n["committed_cents"]) != 3_000_000 {
 		t.Fatalf("impegnato di Sviluppo: %v (id %s)", n, ids["dev"])
 	}
-	// Chi ha preparato il budget lo viene a sapere.
+	// Chi ha preparato il budget lo viene a sapere, con il perché; chi ha deciso no.
 	ev := e.eventi(e.fin, "budget_reduced")
-	if len(ev) != 1 || i64(ev[0]["presented_cents"]) != 4_000_001 || i64(ev[0]["approved_cents"]) != 3_000_000 {
+	if len(ev) != 1 || i64(ev[0]["presented_cents"]) != 4_000_001 || i64(ev[0]["approved_cents"]) != 3_000_000 || ev[0]["note"] != "Le casse del magazzino si fanno l'anno prossimo" {
 		t.Fatalf("avviso a chi ha preparato: %v", ev)
+	}
+	if ev := e.eventi(e.pm, "budget_reduced"); len(ev) != 1 {
+		t.Fatalf("avviso a chi guida il lavoro: %v", ev)
+	}
+	if ev := e.eventi(e.sponsor, "budget_reduced"); len(ev) != 0 {
+		t.Fatalf("chi ha ridotto lo sa già: %v", ev)
 	}
 	// Nell'audit resta l'importo presentato.
 	var n int
@@ -114,14 +131,14 @@ func TestBudgetApprovesLowerAmount(t *testing.T) {
 	b2 := e.newBudget(key2, cats["CONS"], 4_000_000, nil)
 	e.fin.do("POST", "/api/v1/finance/budgets/"+b2["id"].(string)+"/submit", nil, http.StatusOK)
 	s2 := step(e.sponsor)
-	e.sponsor.do("PUT", "/api/v1/approvals/steps/"+s2+"/approved-amount", map[string]any{"approved_cents": 1_000_000}, http.StatusOK)
+	e.sponsor.do("PUT", "/api/v1/approvals/steps/"+s2+"/approved-amount", map[string]any{"approved_cents": 1_000_000, "reason": "Solo la prima parte"}, http.StatusOK)
 	e.sponsor.do("POST", "/api/v1/approvals/steps/"+s2+"/decision", map[string]any{"decision": "rejected", "comment": "no"}, http.StatusNoContent)
 	back := e.fin.do("GET", "/api/v1/finance/budgets/"+b2["id"].(string), nil, http.StatusOK)
 	if back["status"] != "draft" || i64(back["total_cents"]) != 4_000_000 || back["approved_target_cents"] != nil || back["presented_cents"] != nil {
 		t.Fatalf("respinto: %v", back)
 	}
 	// Con la richiesta già decisa non si indica più nulla.
-	e.sponsor.do("PUT", "/api/v1/approvals/steps/"+s2+"/approved-amount", map[string]any{"approved_cents": 1_000_000}, http.StatusConflict)
+	e.sponsor.do("PUT", "/api/v1/approvals/steps/"+s2+"/approved-amount", map[string]any{"approved_cents": 1_000_000, "reason": "Tardi"}, http.StatusConflict)
 }
 
 // Il messaggio di un budget che non sta nello stanziamento ha sempre il nome dell'area, anche per un nodo di progetto

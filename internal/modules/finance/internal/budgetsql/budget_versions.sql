@@ -46,7 +46,7 @@ select allocation_declined from budgets where id = $1;
 update budgets set allocation_id = $2, allocation_auto = true where id = $1;
 
 -- name: MarkBudgetSubmitting :exec
-update budgets set submitted_at = now(), decision_note = null, approved_target_cents = null where id = $1;
+update budgets set submitted_at = now(), decision_note = null, approved_target_cents = null, reduction_reason = null where id = $1;
 
 -- name: MarkBudgetSubmitted :exec
 update budgets set status = 'submitted', approval_request_id = $2 where id = $1;
@@ -66,7 +66,7 @@ update budgets set status = 'approved', approved_by = $2, approved_at = now() wh
 select id from budgets where approval_request_id = sqlc.arg(request_id)::uuid and status = 'submitted' for update;
 
 -- name: ReturnBudgetToDraft :exec
-update budgets set status = 'draft', decision_note = $2, approved_target_cents = null where id = $1;
+update budgets set status = 'draft', decision_note = $2, approved_target_cents = null, reduction_reason = null where id = $1;
 
 -- name: BudgetByRequest :one
 select id from budgets where approval_request_id = sqlc.arg(request_id)::uuid;

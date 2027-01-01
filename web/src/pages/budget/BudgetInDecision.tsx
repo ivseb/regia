@@ -15,7 +15,7 @@ import { laterTotals } from "./sheet-model";
 type BudgetReview = {
   /** Chi guarda decide l'ultimo passo e può indicare un importo approvato più basso. */
   can_set_amount?: boolean;
-  budget: Budget & { approved_target_cents?: number | null; presented_cents?: number | null };
+  budget: Budget;
   previous: Budget | null;
   decided: BudgetDecided | null;
   changes: { category: string; before_cents: number; after_cents: number }[];
@@ -27,11 +27,11 @@ const totalOf = (b: Budget) => b.total_cents + b.later_cents;
 const budgetOfStep = (stepId: string) =>
   call<BudgetReview>("GET", `/approvals/steps/${encodeURIComponent(stepId)}/budget`);
 
-const setApprovedAmount = (stepId: string, cents: number | null) =>
+const setApprovedAmount = (stepId: string, cents: number | null, reason: string) =>
   call<{ presented_cents: number; approved_cents: number | null }>(
     "PUT",
     `/approvals/steps/${encodeURIComponent(stepId)}/approved-amount`,
-    { approved_cents: cents },
+    { approved_cents: cents, reason },
   );
 
 /** «Importo approvato»: chi chiude la catena può approvare meno del presentato, prima di decidere. */
@@ -41,9 +41,10 @@ function ApprovedAmount({ stepId, review }: { stepId: string; review: BudgetRevi
   const presented = totalOf(review.budget);
   const target = review.budget.approved_target_cents ?? null;
   const [text, setText] = useState(target != null ? amountText(target) : "");
+  const [reason, setReason] = useState(review.budget.reduction_reason ?? "");
   const [msg, setMsg] = useState("");
   const save = useMutation({
-    mutationFn: (cents: number | null) => setApprovedAmount(stepId, cents),
+    mutationFn: (cents: number | null) => setApprovedAmount(stepId, cents, cents == null ? "" : reason.trim()),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["approval-budget", stepId] }),
   });
   const submit = (clear: boolean) => {
@@ -56,23 +57,39 @@ function ApprovedAmount({ stepId, review }: { stepId: string; review: BudgetRevi
     const cents = parseAmount(text);
     if (cents == null || cents <= 0) return setMsg(t("budget.importo.invalid"));
     if (cents > presented) return setMsg(t("budget.importo.tooHigh", { presented: moneyExact(presented) }));
+    if (cents < presented && !reason.trim()) return setMsg(t("budget.importo.reasonMissing"));
     save.mutate(cents);
   };
+  // Il perché si chiede solo a chi approva davvero meno del presentato.
+  const typed = text.trim() === "" ? null : parseAmount(text);
+  const lower = typed != null && typed > 0 && typed < presented;
   const inputId = `importo-${stepId}`;
   return (
     <div className="flex flex-col gap-1.5 border-t border-hair pt-2" data-testid="importo-approvato">
       <label htmlFor={inputId} className="text-[12.5px] font-semibold">
         {t("budget.importo.label")}
       </label>
-      <div className="flex flex-wrap items-center gap-2">
-        <MoneyInput
-          id={inputId}
-          className="w-40 border border-rule bg-bg px-2 py-1 font-mono max-md:min-h-11"
-          value={text}
-          placeholder={amountText(presented)}
-          aria-describedby={`${inputId}-h`}
-          onValue={setText}
-        />
+      <MoneyInput
+        id={inputId}
+        className="w-40 border border-rule bg-bg px-2 py-1 font-mono max-md:min-h-11"
+        value={text}
+        placeholder={amountText(presented)}
+        aria-describedby={`${inputId}-h`}
+        onValue={setText}
+      />
+      {lower && (
+        <label className="flex flex-col gap-1 text-[12.5px] font-semibold">
+          {t("budget.importo.reason")}
+          <textarea
+            className="w-full max-w-xl border border-rule bg-bg px-2 py-1 text-[13px] font-normal"
+            rows={2}
+            maxLength={2000}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </label>
+      )}
+      <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
           className="touch-44 text-[12.5px] font-semibold text-accent underline"

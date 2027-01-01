@@ -28,7 +28,8 @@ select b.id, (case when (not $1::bool or (e.confidential_root_id is null or conf
           where l.budget_id = b.id and t.status = 'pending') as pending_transfer,
   b.allocation_id, b.allocation_auto,
   case when b.status = 'draft' then case ar.status when 'rejected' then 'rejected' when 'deferred' then 'deferred' when 'cancelled' then 'withdrawn' end end as last_outcome,
-  b.presented_cents, case when b.status = 'submitted' then b.approved_target_cents end as approved_target_cents
+  b.presented_cents, case when b.status = 'submitted' then b.approved_target_cents end as approved_target_cents,
+  case when (not $1::bool or (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id) or conf_shared_ok(e.shared_read, conf_viewer()))) then b.reduction_reason end as reduction_reason
 from budgets b
 join elements e on e.tenant_id = b.tenant_id and e.id = b.element_id
 join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
@@ -73,6 +74,7 @@ type GetBudgetRow struct {
 	LastOutcome         *string
 	PresentedCents      *int64
 	ApprovedTargetCents *int64
+	ReductionReason     *string
 }
 
 // Stesse colonne di ListBudgets: la conversione tra le due righe resta una sola.
@@ -109,6 +111,7 @@ func (q *Queries) GetBudget(ctx context.Context, arg GetBudgetParams) (GetBudget
 		&i.LastOutcome,
 		&i.PresentedCents,
 		&i.ApprovedTargetCents,
+		&i.ReductionReason,
 	)
 	return i, err
 }
@@ -131,7 +134,8 @@ select b.id, (case when (not $1::bool or (e.confidential_root_id is null or conf
           where l.budget_id = b.id and t.status = 'pending') as pending_transfer,
   b.allocation_id, b.allocation_auto,
   case when b.status = 'draft' then case ar.status when 'rejected' then 'rejected' when 'deferred' then 'deferred' when 'cancelled' then 'withdrawn' end end as last_outcome,
-  b.presented_cents, case when b.status = 'submitted' then b.approved_target_cents end as approved_target_cents
+  b.presented_cents, case when b.status = 'submitted' then b.approved_target_cents end as approved_target_cents,
+  case when (not $1::bool or (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id) or conf_shared_ok(e.shared_read, conf_viewer()))) then b.reduction_reason end as reduction_reason
 from budgets b
 join elements e on e.tenant_id = b.tenant_id and e.id = b.element_id
 join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
@@ -181,6 +185,7 @@ type ListBudgetsRow struct {
 	LastOutcome         *string
 	PresentedCents      *int64
 	ApprovedTargetCents *int64
+	ReductionReason     *string
 }
 
 // Il «case when true» rende nullabile approved_by per sqlc: manca se nessuno ha approvato e il membro è assente.
@@ -230,6 +235,7 @@ func (q *Queries) ListBudgets(ctx context.Context, arg ListBudgetsParams) ([]Lis
 			&i.LastOutcome,
 			&i.PresentedCents,
 			&i.ApprovedTargetCents,
+			&i.ReductionReason,
 		); err != nil {
 			return nil, err
 		}
