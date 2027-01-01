@@ -239,6 +239,13 @@ func (e *fundEnv) checkInstallments(requestID string) {
 	set(e.team, http.StatusOK, 7_000_000, 5_000_000, 3_000_000)
 	release(e.team, 2, http.StatusUnprocessableEntity)
 	release(e.pm, 1, http.StatusForbidden)
+	// Chi segue il fondo legge, prima di sbloccare, che il progetto non è partito; chi non sblocca no.
+	if c := asObj(e.team.do("GET", prj+"/money", nil, http.StatusOK)["check"]); c["not_started"] != true {
+		t.Fatalf("prima di sbloccare: %v", c)
+	}
+	if c := e.pm.do("GET", prj+"/money", nil, http.StatusOK)["check"]; c != nil {
+		t.Fatalf("chi non sblocca: %v", c)
+	}
 	m := release(e.team, 1, http.StatusOK) // chi segue il fondo sblocca anche senza seguire la finanza
 	if y := asObj(asList(m["years"])[0]); i64(y["released_cents"]) != 7_000_000 || asObj(asList(y["installments"])[0])["released_at"] == nil {
 		t.Fatalf("rata sbloccata: %v", y)

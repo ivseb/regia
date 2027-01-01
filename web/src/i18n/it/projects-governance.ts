@@ -44,6 +44,7 @@ export default {
   "projects.governance.report.go": "Sì, invia",
 
   // Semaforo.
+  "projects.overview.reason.plan_over_budget": "Il piano costa più del budget approvato",
   "projects.overview.reason.spend_ahead": "Il budget speso è molto più avanti del lavoro fatto",
   "projects.governance.reason.pastTargetNoPlan":
     "La scadenza è già passata e il piano non ha date: {days} giorni lavorativi di ritardo",

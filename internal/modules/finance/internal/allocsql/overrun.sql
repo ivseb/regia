@@ -21,7 +21,7 @@ select coalesce(ref, '')::text as ref, title from elements where id::text = $1;
 -- name: OverrunFreshRecipients :many
 select m::text from unnest(sqlc.arg(members)::uuid[]) m
 where not exists (select 1 from notifications x where x.member_id = m and x.kind = sqlc.arg(kind)::text
-		and x.payload->>'event' = 'budget_overrun' and x.payload->>'element_id' = sqlc.arg(element_id)::text and x.payload->>'approved_cents' = sqlc.arg(approved_cents)::text)
+		and x.payload->>'event' = sqlc.arg(event)::text and x.payload->>'element_id' = sqlc.arg(element_id)::text and x.payload->>(sqlc.arg(threshold)::text) = sqlc.arg(cents)::text)
   and conf_can_see((select e.confidential_root_id from elements e where e.id::text = sqlc.arg(element_id)::text), m);
 
 -- name: ThresholdFreshRecipients :many
@@ -30,6 +30,19 @@ where not exists (select 1 from notifications x where x.member_id = m and x.kind
 		and x.payload->>'event' = sqlc.arg(event)::text and x.payload->>'element_id' = sqlc.arg(element_id)::text
 		and x.payload->>'approved_cents' = sqlc.arg(approved_cents)::text and (x.payload->>'percent')::int >= sqlc.arg(percent)::bigint)
   and conf_can_see((select e.confidential_root_id from elements e where e.id::text = sqlc.arg(element_id)::text), m);
+
+-- name: UnlockedOf :one
+-- Quanto del budget di un progetto si può usare adesso, se l'organizzazione sblocca i soldi un po' alla volta, e chi segue i
+-- fondi che lo pagano.
+with work as (
+	select p.element_id as id from ext_project p where p.element_id::text = sqlc.arg(project_id)::text
+	union select r.request_id from project_requests r where r.project_id::text = sqlc.arg(project_id)::text and r.carries_request_scope
+)
+select (exists (select 1 from ext_project p where p.element_id::text = sqlc.arg(project_id)::text)
+		and (exists (select 1 from budget_release_periods) or coalesce((select s.budget_tranches from project_settings s), false)))::boolean as in_parts,
+	project_unlocked_cents(sqlc.arg(project_id)::text::uuid)::bigint as cents,
+	coalesce((select array_agg(distinct f.owner_id::text) from budgets b cross join lateral budget_payer(b.allocation_id) bp join budget_funds f on f.id = bp.fund_id
+		where b.element_id in (select id from work) and b.status = 'approved' and b.kind <> 'forecast' and f.owner_id is not null), '{}')::text[] as owners;
 
 -- name: ElementVisible :one
 select coalesce((e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id) or conf_shared_ok(e.shared_read, conf_viewer())), false)::boolean as ok

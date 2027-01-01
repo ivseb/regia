@@ -71,23 +71,27 @@ func (q *Queries) ElementVisible(ctx context.Context, id string) (bool, error) {
 const overrunFreshRecipients = `-- name: OverrunFreshRecipients :many
 select m::text from unnest($1::uuid[]) m
 where not exists (select 1 from notifications x where x.member_id = m and x.kind = $2::text
-		and x.payload->>'event' = 'budget_overrun' and x.payload->>'element_id' = $3::text and x.payload->>'approved_cents' = $4::text)
-  and conf_can_see((select e.confidential_root_id from elements e where e.id::text = $3::text), m)
+		and x.payload->>'event' = $3::text and x.payload->>'element_id' = $4::text and x.payload->>($5::text) = $6::text)
+  and conf_can_see((select e.confidential_root_id from elements e where e.id::text = $4::text), m)
 `
 
 type OverrunFreshRecipientsParams struct {
-	Members       []string
-	Kind          string
-	ElementID     string
-	ApprovedCents string
+	Members   []string
+	Kind      string
+	Event     string
+	ElementID string
+	Threshold string
+	Cents     string
 }
 
 func (q *Queries) OverrunFreshRecipients(ctx context.Context, arg OverrunFreshRecipientsParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, overrunFreshRecipients,
 		arg.Members,
 		arg.Kind,
+		arg.Event,
 		arg.ElementID,
-		arg.ApprovedCents,
+		arg.Threshold,
+		arg.Cents,
 	)
 	if err != nil {
 		return nil, err
@@ -189,4 +193,31 @@ func (q *Queries) ThresholdFreshRecipients(ctx context.Context, arg ThresholdFre
 		return nil, err
 	}
 	return items, nil
+}
+
+const unlockedOf = `-- name: UnlockedOf :one
+with work as (
+	select p.element_id as id from ext_project p where p.element_id::text = $1::text
+	union select r.request_id from project_requests r where r.project_id::text = $1::text and r.carries_request_scope
+)
+select (exists (select 1 from ext_project p where p.element_id::text = $1::text)
+		and (exists (select 1 from budget_release_periods) or coalesce((select s.budget_tranches from project_settings s), false)))::boolean as in_parts,
+	project_unlocked_cents($1::text::uuid)::bigint as cents,
+	coalesce((select array_agg(distinct f.owner_id::text) from budgets b cross join lateral budget_payer(b.allocation_id) bp join budget_funds f on f.id = bp.fund_id
+		where b.element_id in (select id from work) and b.status = 'approved' and b.kind <> 'forecast' and f.owner_id is not null), '{}')::text[] as owners
+`
+
+type UnlockedOfRow struct {
+	InParts bool
+	Cents   int64
+	Owners  []string
+}
+
+// Quanto del budget di un progetto si può usare adesso, se l'organizzazione sblocca i soldi un po' alla volta, e chi segue i
+// fondi che lo pagano.
+func (q *Queries) UnlockedOf(ctx context.Context, projectID string) (UnlockedOfRow, error) {
+	row := q.db.QueryRow(ctx, unlockedOf, projectID)
+	var i UnlockedOfRow
+	err := row.Scan(&i.InParts, &i.Cents, &i.Owners)
+	return i, err
 }

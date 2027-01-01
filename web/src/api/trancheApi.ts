@@ -1,6 +1,7 @@
 // Budget a tranche (internal/modules/projects/numbers/tranche.go): con la scelta dell'organizzazione accesa il budget
 // disponibile di un progetto è ciò che chi governa il budget ha sbloccato. Client di /projects/{ref}/tranches.
 import { call, q } from "./";
+import type { ReleaseCheck } from "./planMoney";
 import type { Ref } from "./projectsApi";
 
 /** Un importo sbloccato: quanto, perché, chi e quando. */
@@ -21,7 +22,10 @@ export type Tranches = {
   unlocked_cents: number;
   /** Somma delle quote assegnate alle parti. */
   assigned_cents: number;
+  spent_cents: number;
   tranches: Tranche[];
+  /** Ciò che chi sblocca legge prima di farlo; solo per chi può sbloccare. */
+  check?: ReleaseCheck;
 };
 
 export const trancheKeys = {

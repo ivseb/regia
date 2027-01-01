@@ -57,7 +57,10 @@ type Tranches struct {
 	ApprovedCents *int64    `json:"approved_cents"`
 	UnlockedCents int64     `json:"unlocked_cents"`
 	AssignedCents int64     `json:"assigned_cents"`
+	SpentCents    int64     `json:"spent_cents"`
 	Tranches      []Tranche `json:"tranches"`
+	// Check: ciò che chi sblocca legge prima di farlo; c'è solo per chi può sbloccare.
+	Check *core.ReleaseCheck `json:"check,omitempty"`
 }
 
 // GetTranches restituisce il budget sbloccato del progetto con l'elenco delle tranche, dalla più recente.
@@ -99,7 +102,14 @@ func (s *Service) tranches(ctx context.Context, tx pgx.Tx, actor engine.Actor, p
 	if out.AssignedCents, err = suppliersql.New(tx).Assigned(ctx, proj.ID); err != nil {
 		return nil, err
 	}
-	out.CanUnlock = governs && !projectClosed(proj) && !out.Calendar
+	if out.CanUnlock = governs && !projectClosed(proj) && !out.Calendar; out.CanUnlock {
+		if out.Check, err = s.BeforeRelease(ctx, tx, proj); err != nil {
+			return nil, err
+		}
+	}
+	if out.SpentCents, err = suppliersql.New(tx).Spent(ctx, proj.ID); err != nil {
+		return nil, err
+	}
 	rows, err := suppliersql.New(tx).Tranches(ctx, proj.ID)
 	if err != nil {
 		return nil, err

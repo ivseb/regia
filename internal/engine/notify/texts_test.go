@@ -67,6 +67,8 @@ func TestDescribeInBothLanguages(t *testing.T) {
 			"Ada ti chiede di occuparti del servizio esterno «Login SpA»", "Ada asks you to take care of the external service “Login SpA”"},
 		{Item{Kind: KindExternalService, Payload: map[string]any{"event": "settled", "name": "Login SpA"}},
 			"Al servizio esterno «Login SpA» non manca più niente", "Nothing is missing any more for the external service “Login SpA”"},
+		{Item{Kind: KindBudget, Payload: map[string]any{"event": "beyond_unlocked", "key": "PRJ-1", "unlocked_cents": float64(3000000), "spent_cents": float64(4500000)}},
+			"PRJ-1 ha speso più di quanto è stato sbloccato: 45.000 € su 30.000 €", "PRJ-1 has spent more than was released: €45,000 of €30,000"},
 		{Item{Kind: KindMention, Payload: map[string]any{}}, "Sistema ti ha menzionato in un elemento", "System mentioned you in an item"},
 	}
 	for _, c := range cases {

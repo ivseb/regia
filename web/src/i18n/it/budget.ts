@@ -452,6 +452,7 @@ export default {
   "budget.notif.hint": "Avviso prima della chiusura di un periodo, con i soldi che la tua unità non ha ancora usato",
   "budget.notif.closing": "Budget in chiusura:",
   "budget.notif.requested": "{actor} chiede il budget di {key}: scrivilo nella richiesta",
+  "budget.notif.beyondUnlocked": "{key} ha speso più di quanto è stato sbloccato: {spent} su {unlocked}.",
   "budget.notif.overrunLabel": "Budget superato:",
   "budget.notif.overrun": "Budget superato su {key}: {exposure} tra speso e ordinato su {approved} approvati.",
   "budget.notif.threshold":

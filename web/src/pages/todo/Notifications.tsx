@@ -554,6 +554,16 @@ export function Describe({ n }: { n: Notification }) {
             })}
           </>
         );
+      if (ev === "beyond_unlocked")
+        return (
+          <>
+            {tr("budget.notif.beyondUnlocked", {
+              key: str(p.key),
+              spent: moneyText(p.spent_cents),
+              unlocked: moneyText(p.unlocked_cents),
+            })}
+          </>
+        );
       if (ev === "budget_overrun")
         return (
           <>

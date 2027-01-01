@@ -494,6 +494,9 @@ func (s *Service) NumbersOfEach(ctx context.Context, tx pgx.Tx, actor engine.Act
 			return nil, err
 		}
 	}
+	if err := s.attachPlanMoney(ctx, tx, actor, plans, byID); err != nil {
+		return nil, err
+	}
 	if err := attachQuality(ctx, tx, plans, byID); err != nil {
 		return nil, err
 	}
@@ -517,6 +520,7 @@ func (n *Numbers) finish(p *core.Plan) {
 		n.Signal = "red"
 	}
 	ApplySpendAhead(n)
+	n.notePlanMoney()
 	if p.Baseline != nil && n.Budget != nil {
 		if pct := BudgetVariance(p.Baseline.Budget, n.Budget); pct != nil {
 			n.BudgetVariancePct = pct

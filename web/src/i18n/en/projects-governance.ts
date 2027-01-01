@@ -38,6 +38,7 @@ export default {
   "projects.governance.report.question": "Send the status report? Once sent it cannot be edited.",
   "projects.governance.report.go": "Yes, send",
 
+  "projects.overview.reason.plan_over_budget": "The plan costs more than the approved budget",
   "projects.overview.reason.spend_ahead": "The budget spent is well ahead of the work done",
   "projects.governance.reason.pastTargetNoPlan":
     "The deadline has already passed and the plan has no dates: {days} working days late",

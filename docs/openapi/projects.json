@@ -3375,6 +3375,16 @@
             },
             "type": "array"
           },
+          "plan_money": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PlanMoney"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "progress": {
             "type": "number"
           },
@@ -4268,6 +4278,36 @@
         ],
         "type": "object"
       },
+      "PlanMoney": {
+        "properties": {
+          "approved_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "cost_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "missing_estimates": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "parts": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "approved_cents",
+          "cost_cents",
+          "missing_estimates",
+          "parts"
+        ],
+        "type": "object"
+      },
       "PlanSuggestion": {
         "properties": {
           "advice": {
@@ -4932,57 +4972,6 @@
         ],
         "type": "object"
       },
-      "ProjectMoney": {
-        "properties": {
-          "approved_cents": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "asked_cents": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "can_release": {
-            "type": "boolean"
-          },
-          "can_see": {
-            "type": "boolean"
-          },
-          "decided_by": {
-            "type": "string"
-          },
-          "in_installments": {
-            "type": "boolean"
-          },
-          "left_out": {
-            "type": "string"
-          },
-          "payers": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "years": {
-            "items": {
-              "$ref": "#/components/schemas/MoneyYear"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "approved_cents",
-          "asked_cents",
-          "can_release",
-          "can_see",
-          "decided_by",
-          "in_installments",
-          "left_out",
-          "payers",
-          "years"
-        ],
-        "type": "object"
-      },
       "ProjectTolerance": {
         "properties": {
           "budget_pct": {
@@ -5057,6 +5046,27 @@
           "id",
           "key",
           "title"
+        ],
+        "type": "object"
+      },
+      "ReleaseCheck": {
+        "properties": {
+          "not_started": {
+            "type": "boolean"
+          },
+          "plan": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PlanMoney"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "not_started"
         ],
         "type": "object"
       },
@@ -6043,6 +6053,16 @@
           "can_unlock": {
             "type": "boolean"
           },
+          "check": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReleaseCheck"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "currency": {
             "type": "string"
           },
@@ -6051,6 +6071,10 @@
           },
           "project": {
             "$ref": "#/components/schemas/Ref"
+          },
+          "spent_cents": {
+            "format": "int64",
+            "type": "integer"
           },
           "tranches": {
             "items": {
@@ -6072,6 +6096,7 @@
           "currency",
           "enabled",
           "project",
+          "spent_cents",
           "tranches",
           "unlocked_cents"
         ],
@@ -6617,6 +6642,67 @@
         },
         "required": [
           "program"
+        ],
+        "type": "object"
+      },
+      "projectMoneyView": {
+        "properties": {
+          "approved_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "asked_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "can_release": {
+            "type": "boolean"
+          },
+          "can_see": {
+            "type": "boolean"
+          },
+          "check": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReleaseCheck"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decided_by": {
+            "type": "string"
+          },
+          "in_installments": {
+            "type": "boolean"
+          },
+          "left_out": {
+            "type": "string"
+          },
+          "payers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "years": {
+            "items": {
+              "$ref": "#/components/schemas/MoneyYear"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "approved_cents",
+          "asked_cents",
+          "can_release",
+          "can_see",
+          "decided_by",
+          "in_installments",
+          "left_out",
+          "payers",
+          "years"
         ],
         "type": "object"
       },
@@ -12094,7 +12180,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProjectMoney"
+                  "$ref": "#/components/schemas/projectMoneyView"
                 }
               }
             },
@@ -12184,7 +12270,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProjectMoney"
+                  "$ref": "#/components/schemas/projectMoneyView"
                 }
               }
             },
@@ -12293,7 +12379,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProjectMoney"
+                  "$ref": "#/components/schemas/projectMoneyView"
                 }
               }
             },

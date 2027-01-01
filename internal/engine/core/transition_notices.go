@@ -2,6 +2,8 @@ package core
 
 import (
 	"context"
+	"slices"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -38,6 +40,25 @@ type TransitionStep struct {
 	Label    string
 	// Confirm: il tipo di passaggio importante (ConfirmStart = avvia il lavoro; vedi go_back.go).
 	Confirm string
+	// Conditions: le condizioni dei controlli che il processo mette già su questo passaggio, perché un modulo non ripeta ciò che
+	// dice un controllo.
+	Conditions []string
+}
+
+// StepOf descrive ai moduli un passaggio del processo.
+func StepOf(w *Workflow, from, to State, tr Transition, confirm string) TransitionStep {
+	step := TransitionStep{From: from, To: to, Label: tr.Label, Confirm: confirm}
+	for _, key := range tr.Gates {
+		if g, ok := w.Gate(key); ok && g.Condition != "" {
+			step.Conditions = append(step.Conditions, g.Condition)
+		}
+	}
+	return step
+}
+
+// Checks dice se un controllo del passaggio guarda già quel dato.
+func (s TransitionStep) Checks(fact string) bool {
+	return slices.ContainsFunc(s.Conditions, func(c string) bool { return strings.Contains(c, fact) })
 }
 
 // TransitionWarningFunc restituisce gli avvisi del modulo per il passaggio dell'elemento (nessuno =

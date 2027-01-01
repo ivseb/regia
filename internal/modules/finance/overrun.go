@@ -2,6 +2,7 @@ package finance
 
 import (
 	"context"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 
@@ -86,10 +87,15 @@ func (s *Service) noteOverrun(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			return err
 		}
 		t := totals[ids[0]]
+		if s.OnSpend != nil {
+			if err := s.OnSpend(ctx, tx, ids, t); err != nil {
+				return err
+			}
+		}
 		if t.ApprovedCents == nil || *t.ApprovedCents <= 0 {
 			return nil
 		}
-		who, err := s.moneyPeople(ctx, tx, ids, spendRoles)
+		who, err := HoldersOf(ctx, tx, ids, spendRoles)
 		if err != nil {
 			return err
 		}
@@ -119,4 +125,21 @@ func (s *Service) noteOverrun(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		out.ElementID, out.ElementKey, out.ElementTitle, out.Restricted = "", "", "", true
 	}
 	return out, nil
+}
+
+// HoldersOf raccoglie, senza ripetizioni, chi ha uno dei ruoli su uno degli elementi.
+func HoldersOf(ctx context.Context, tx pgx.Tx, ids, roles []string) ([]string, error) {
+	var who []string
+	for _, id := range ids {
+		holders, _, err := engine.RoleHolders(ctx, tx, id, roles)
+		if err != nil {
+			return nil, err
+		}
+		for _, h := range holders {
+			if !slices.Contains(who, h) {
+				who = append(who, h)
+			}
+		}
+	}
+	return who, nil
 }

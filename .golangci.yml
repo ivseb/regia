@@ -338,6 +338,8 @@ linters:
           allow:
             - regia/internal/modules/finance$ # Budget e stanziamenti su cui poggiano fondi, promesse e rate.
             - regia/internal/modules/finance/funds/internal/fundsql$ # Fondi, periodi di sblocco, promesse e rate.
+            - regia/internal/modules/finance/internal/allocsql$ # Spesa di un lavoro e chi è già stato avvisato.
+            - regia/internal/modules/finance/internal/budgetsql$ # Chi governa il budget.
         finance-importprofile:
           list-mode: lax
           files: ["${base-path}/internal/modules/finance/importprofile/*.go"]

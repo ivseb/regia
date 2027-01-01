@@ -27,6 +27,9 @@ const BudgetLostEvent = "budget_lost"
 // BudgetThresholdEvent: speso e ordinato hanno raggiunto una delle percentuali scelte dall'organizzazione.
 const BudgetThresholdEvent = "budget_threshold"
 
+// BeyondUnlockedEvent: un progetto ha speso più di quanto è stato sbloccato.
+const BeyondUnlockedEvent = "beyond_unlocked"
+
 func init() { Kinds = append(Kinds, KindBudget) }
 
 // Amount scrive centesimi come negli avvisi sui soldi, nella lingua indicata.
@@ -73,6 +76,8 @@ func describeBudget(lang string, it Item) string {
 		ex, _ := it.Payload["exposure_cents"].(float64)
 		pct, _ := it.Payload["percent"].(float64)
 		return describeSpending(en, str("key"), int64(ex), int64(ap), int(pct))
+	case BeyondUnlockedEvent:
+		return describeBeyondUnlocked(lang, it)
 	case "transfer_done":
 		// Trasferimento tra aree valso subito, senza approvazione (finance.CreateAllocTransfer).
 		amt, _ := it.Payload["amount_cents"].(float64)
@@ -135,6 +140,16 @@ func describeSpending(en bool, key string, exposure, approved int64, percent int
 		return fmt.Sprintf("Budget exceeded on %s: %s spent and committed against %s approved", key, euroEn(exposure), euroEn(approved))
 	}
 	return fmt.Sprintf("Budget superato su %s: speso e impegnato %s su %s approvati", key, euro(exposure), euro(approved))
+}
+
+func describeBeyondUnlocked(lang string, it Item) string {
+	key, _ := it.Payload["key"].(string)
+	un, _ := it.Payload["unlocked_cents"].(float64)
+	sp, _ := it.Payload["spent_cents"].(float64)
+	if lang == i18n.En {
+		return fmt.Sprintf("%s has spent more than was released: %s of %s", key, Amount(lang, int64(sp)), Amount(lang, int64(un)))
+	}
+	return fmt.Sprintf("%s ha speso più di quanto è stato sbloccato: %s su %s", key, Amount(lang, int64(sp)), Amount(lang, int64(un)))
 }
 
 // euroEn formatta centesimi all'inglese: «€40,000» (con i decimali solo se servono).

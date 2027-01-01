@@ -9,6 +9,7 @@ import { useMe } from "../../shell";
 import { BudgetSheet, nothingToRead, useBudgetSheet } from "../budget/BudgetSheet";
 import { WorkFigures } from "../finance/WorkFigures";
 import { WorkValue } from "../finance/WorkValue";
+import { PlanMoneyLine } from "./PlanMoneyLine";
 import { ItemLink } from "./shared";
 
 /**
@@ -48,6 +49,7 @@ export function ProjectBudget({ data, refKey }: { data: Overview; refKey: string
         {t("projects.passo5.budget.title")}
       </SectionTitle>
       {b && <Figures b={b} />}
+      {data.numbers.plan_money && <PlanMoneyLine m={data.numbers.plan_money} currency={b?.currency ?? "EUR"} />}
       {requests.length > 0 && !own && (
         <p className="m-0 flex flex-wrap items-baseline gap-x-1.5 text-[13.5px]">
           {requests.map((r) => (
@@ -103,7 +105,12 @@ function Figures({ b }: { b: Budget }) {
         }}
       />
       {b.unlocked_cents != null && (
-        <p className="m-0 text-[13px]">{t("projects.tranche.overview.unlocked", { amount: eur(b.unlocked_cents) })}</p>
+        <p className="m-0 text-[13px]">
+          {t("projects.tranche.overview.unlocked", { amount: eur(b.unlocked_cents) })}
+          {b.spent_cents > b.unlocked_cents && (
+            <span className="text-flag"> · {t("planMoney.beyondUnlocked", { spent: eur(b.spent_cents) })}</span>
+          )}
+        </p>
       )}
       {b.pending_cents != null && (
         <p className="m-0 text-[13px]">{t("projects.passo5.budget.pending", { amount: eur(b.pending_cents) })}</p>

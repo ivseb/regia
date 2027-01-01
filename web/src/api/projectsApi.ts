@@ -5,6 +5,7 @@
 // dipendenze bloccate, budget, scostamenti dalla baseline) li calcola il server con una sola
 // funzione: qui si mostrano. La baseline è immutabile: la prima la fissa il PM, le altre nascono
 // da una change request approvata.
+import type { PlanMoney } from "./planMoney";
 import { api, call, type Element, q } from "./";
 import { tr } from "../i18n/core";
 
@@ -283,7 +284,7 @@ export type Budget = {
 };
 
 /** Codici del semaforo: milestone_late, past_target, over_tolerance, budget_over_tolerance, budget_overrun (rosso);
- * work_package_late, blocked, conflicts, scope_changed, missing_roles, spend_ahead (giallo). */
+ * work_package_late, blocked, conflicts, scope_changed, missing_roles, spend_ahead, plan_over_budget (giallo). */
 export type Reason =
   | "milestone_late"
   | "past_target"
@@ -297,6 +298,7 @@ export type Reason =
   | "scope_changed"
   | "missing_roles"
   | "spend_ahead"
+  | "plan_over_budget"
   | "external_late";
 
 export type Numbers = {
@@ -346,6 +348,7 @@ export type Numbers = {
   budget: Budget | null;
   budget_visible: boolean;
   /** Le percentuali del motivo «spend_ahead»: budget speso e lavoro fatto. */
+  plan_money?: PlanMoney;
   spend_ahead?: { consumption_pct: number; progress_pct: number } | null;
   signal: Signal;
   reasons: Reason[];

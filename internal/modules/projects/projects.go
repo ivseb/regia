@@ -70,6 +70,8 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 	eng.OnTransitionWarning(s.WaitsPackages)
 	// Ciò che resta aperto quando il progetto o la richiesta si chiude (plan/closing_notices.go).
 	eng.OnTransitionWarning(s.ClosingNotices)
+	// All'avvio, se il piano costa più del budget o non si sa quanto costa (plan/start_money.go).
+	eng.OnTransitionWarning(s.StartMoney)
 	plan.RegisterLinks(eng)
 	for _, f := range processFiles {
 		raw, err := starters.ReadFile("starter/" + f)

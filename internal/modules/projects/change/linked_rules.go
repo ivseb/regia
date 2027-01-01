@@ -106,18 +106,13 @@ func (s *Service) RegisterLinkedRules(createRequest RetroRequestFunc) {
 }
 
 // plannedCostFact: la somma delle stime di costo degli impatti (non annullati) delle richieste
-// d'origine, in euro. Senza stime il fatto manca: «planned_cost: assente».
+// d'origine, in euro. Se anche una sola manca, il fatto manca: «planned_cost: assente».
 func (s *Service) plannedCostFact(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
-	// Ogni parte conta con la stima scritta da chi la segue; se manca, con quella dell'area toccata da cui nasce.
-	// Le aree toccate che non sono ancora una parte del progetto contano con la loro stima.
-	cents, err := itemssql.New(tx).PlannedCost(ctx, el.ID)
-	if err != nil {
-		return err
+	m, err := plan.MoneyOf(ctx, tx, el.ID)
+	if err == nil && m.Parts > 0 && m.MissingEstimates == 0 {
+		f.Set(FactPlannedCost, float64(m.CostCents)/100)
 	}
-	if cents != nil {
-		f.Set(FactPlannedCost, float64(*cents)/100)
-	}
-	return nil
+	return err
 }
 
 // startedProjectsFact: quanti progetti nati dalla richiesta sono già partiti, e quanti sono ancora aperti. Servono

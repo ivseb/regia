@@ -153,7 +153,7 @@ func (s *Service) tellReduced(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if len(ids) == 0 {
 		ids = []string{elementID}
 	}
-	who, err := s.moneyPeople(ctx, tx, ids, reductionRoles)
+	who, err := HoldersOf(ctx, tx, ids, reductionRoles)
 	if err != nil {
 		return err
 	}

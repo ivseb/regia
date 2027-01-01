@@ -1,4 +1,5 @@
 import { call } from "../http";
+import type { ReleaseCheck } from "./planMoney";
 
 /** Una persona, un organo o un fondo da mostrare per nome. */
 export type Named = { id: string; name: string };
@@ -96,6 +97,8 @@ export type ProjectMoney = {
   in_installments: boolean;
   years: MoneyYear[];
   can_release: boolean;
+  /** Ciò che chi sblocca legge prima di farlo; solo per chi può sbloccare. */
+  check?: ReleaseCheck;
 };
 
 const q = encodeURIComponent;

@@ -12,6 +12,8 @@ import { EmptyState } from "../../components/emptyState";
 import { ErrorNote, Loading, SectionTitle, date } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { BudgetMissing } from "./BudgetMissing";
+import { planOver } from "../../api/planMoney";
+import { moneyExact } from "../../lib/money";
 import { ProjectBudget } from "./ProjectBudget";
 import { ProjectMoney } from "./ProjectMoney";
 import { ItemLink, ProgressBar, SignalMark, useConflictText } from "./shared";
@@ -458,6 +460,10 @@ function Head({ data, refKey }: { data: Overview; refKey: string }) {
                     spent: n.spend_ahead.consumption_pct,
                     done: n.spend_ahead.progress_pct,
                   })}
+                </li>
+              ) : r === "plan_over_budget" && n.plan_money ? (
+                <li key={r} data-testid="motivo-piano-oltre-budget">
+                  {t("planMoney.over", { over: moneyExact(planOver(n.plan_money), n.budget?.currency) })}
                 </li>
               ) : r === "past_target" && !n.end && n.margin_days != null ? (
                 <li key={r} data-testid="motivo-scadenza-passata">

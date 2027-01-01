@@ -9,6 +9,7 @@ import (
 	"regia/internal/api/shared"
 	"regia/internal/modules/demand"
 	"regia/internal/modules/finance"
+	"regia/internal/modules/finance/funds"
 	"regia/internal/platform/auth"
 )
 
@@ -20,6 +21,7 @@ func (s *Server) CampagnaInit(mux *http.ServeMux) {
 	s.DemandCampaigns = demand.NewCampaigns(s.Engine, s.Portfolio, s.GovernanceService)
 	if s.Finance != nil {
 		s.Finance.WaitsFor, s.Finance.DecidedBy, s.Finance.EstimateBehind = budgetWaits, budgetDecided, budgetEstimate
+		s.Finance.OnSpend = funds.NoteBeyondUnlocked
 		s.DemandCampaigns.SetDraft = s.Finance.ResizeDraft
 	}
 	const base = "/api/v1/demand/campaigns"

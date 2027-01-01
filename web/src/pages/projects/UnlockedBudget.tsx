@@ -10,6 +10,7 @@ import { ErrorNote, SectionTitle, date } from "../../components/ui";
 import { moneyExact, parseAmount } from "../../lib/money";
 import { useT } from "../../i18n/react";
 import { projectKeys } from "../../api/projectsApi";
+import { BeforeRelease } from "./PlanMoneyLine";
 import { trancheApi, trancheKeys, type Tranches } from "../../api/trancheApi";
 
 export function UnlockedBudget({ refKey }: { refKey: string }) {
@@ -33,6 +34,11 @@ export function UnlockedBudget({ refKey }: { refKey: string }) {
         </span>{" "}
         {toUnlock <= 0 && <span className="text-muted">{t("projects.tranche.allUnlocked")}</span>}
       </p>
+      {d.spent_cents > d.unlocked_cents && (
+        <p className="m-0 max-w-3xl text-flag" data-testid="speso-oltre-sbloccato">
+          {t("planMoney.beyondUnlocked", { spent: m(d.spent_cents) })}
+        </p>
+      )}
       {d.assigned_cents > 0 && (
         <p className={`m-0 max-w-3xl text-[12.5px] ${toAssign < 0 ? "text-flag" : "text-muted"}`}>
           {toAssign < 0
@@ -87,6 +93,7 @@ export function UnlockedBudget({ refKey }: { refKey: string }) {
           </ul>
         </>
       )}
+      {d.can_unlock && toUnlock > 0 && <BeforeRelease check={d.check} currency={cur} />}
       {d.can_unlock && toUnlock > 0 && <UnlockForm refKey={refKey} room={m(toUnlock)} />}
       {!d.can_unlock && toUnlock > 0 && (
         <p className="m-0 max-w-3xl text-[12.5px] text-muted">

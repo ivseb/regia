@@ -161,7 +161,7 @@ func (b viewBuilder) build(tr core.Transition) (v TransitionView, err error) {
 	v = TransitionView{To: tr.To, Label: tr.Label, CommentRequired: tr.CommentRequired, Gates: gates, Blocked: []string{},
 		Forward: movesForward(fl.States, b.from, tr.To), Confirm: confirmOf(fl.W, fl.States, tr), Back: tr.Back}
 	if target, ok := core.FindState(fl.States, tr.To); ok {
-		ws, err := s.transitionWarnings(ctx, tx, el, core.TransitionStep{From: b.from, To: target, Label: tr.Label, Confirm: v.Confirm})
+		ws, err := s.transitionWarnings(ctx, tx, el, core.StepOf(fl.W, b.from, target, tr, v.Confirm))
 		if err != nil {
 			return v, err
 		}

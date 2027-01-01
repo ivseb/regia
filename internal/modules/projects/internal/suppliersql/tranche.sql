@@ -21,6 +21,12 @@ join elements e on e.tenant_id = w.tenant_id and e.id = w.element_id and e.delet
 left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 where w.project_id = $1 and coalesce(o.category, '') <> 'cancelled';
 
+-- name: Spent :one
+select coalesce(sum(r.amount_base_cents), 0)::bigint from cost_rollups r where r.kind = 'actual' and r.element_id in (
+  select f.id from (select sqlc.arg(project_id)::uuid as id
+    union select q.request_id from project_requests q where q.project_id = sqlc.arg(project_id)::uuid and q.carries_request_scope) w
+  cross join lateral finance_family(w.id) f(id));
+
 -- name: Tranches :many
 select t.id::text, t.amount_cents, t.note, m.display_name, t.created_at
 from project_budget_tranches t

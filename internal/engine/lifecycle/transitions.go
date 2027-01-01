@@ -179,7 +179,7 @@ func (s *Service) personNotices(ctx context.Context, tx pgx.Tx, el *core.Element
 	if o.System || o.Rule {
 		return nil, gates, failed, nil
 	}
-	step := core.TransitionStep{From: from, To: target, Label: tr.Label, Confirm: confirmOf(fl.W, fl.States, tr)}
+	step := core.StepOf(fl.W, from, target, tr, confirmOf(fl.W, fl.States, tr))
 	warnings, err := s.transitionWarnings(ctx, tx, el, step)
 	if err != nil {
 		return nil, gates, failed, err

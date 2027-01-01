@@ -53,6 +53,8 @@ type Service struct {
 	DecidedBy func(ctx context.Context, tx pgx.Tx, elementID, fiscalYearID string) (*Decided, error)
 	// EstimateBehind, se impostata, dà la stima su cui si regge un budget di quell'importo (nil = non c'è).
 	EstimateBehind func(ctx context.Context, tx pgx.Tx, elementID string, cents int64) (*EstimateBehind, error)
+	// OnSpend, se impostata, guarda i totali di un lavoro dopo ogni spesa registrata; il primo id è quello del lavoro.
+	OnSpend func(ctx context.Context, tx pgx.Tx, ids []string, t *Totals) error
 }
 
 // Decided è l'esito della richiesta nella campagna dell'anno: chi scrive il budget parte da qui, e chi firma vede se chiede

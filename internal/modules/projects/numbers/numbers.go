@@ -60,6 +60,8 @@ type Numbers struct {
 	// impegnato; nil per chi non lo vede. BudgetVisible dice se l'attore vede il budget, anche vuoto.
 	Budget        *core.Budget `json:"budget"`
 	BudgetVisible bool         `json:"budget_visible"`
+	// PlanMoney: quanto costa il piano e quanti soldi ci sono; nil se non c'è niente da confrontare o chi guarda non vede il budget.
+	PlanMoney *core.PlanMoney `json:"plan_money,omitempty"`
 	// SpendAhead: le percentuali del motivo spend_ahead (consumo del budget molto più avanti del lavoro).
 	SpendAhead *SpendAhead `json:"spend_ahead,omitempty"`
 	// Signal: green | amber | red | none (piano vuoto); Reasons sono i codici del perché.

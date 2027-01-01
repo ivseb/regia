@@ -252,11 +252,6 @@ func partRoles(ctx context.Context, tx pgx.Tx, wpID string, roles []string) ([]P
 	return out, nil
 }
 
-// ApprovedOfProject: il budget approvato del progetto e delle richieste da cui nasce (versioni correnti).
-func ApprovedOfProject(ctx context.Context, tx pgx.Tx, projectID string) (*int64, error) {
-	return suppliersql.New(tx).Approved(ctx, projectID)
-}
-
 // PartMoney: gli importi della parte. Un campo assente resta com'è; Clear lo svuota per nome.
 type PartMoney struct {
 	EstimateCostCents *int64   `json:"estimate_cost_cents"`

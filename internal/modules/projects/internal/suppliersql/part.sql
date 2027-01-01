@@ -32,14 +32,6 @@ left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
 where r.key = any($2)
 group by r.key, r.name order by r.name;
 
--- Comprende ciò che è promesso per gli anni dopo: il lavoro è approvato per intero, anche se quei soldi arrivano più avanti.
--- name: Approved :one
-select coalesce((sum(budget_line_effective(l.id, l.amount_cents)) + coalesce((select sum(o.amount_cents) from open_budget_promises o where o.element_id = $1
-    or o.element_id in (select request_id from project_requests where project_id = $1 and carries_request_scope)), 0))::bigint,null) as approved from budgets b
-join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
-where b.status = 'approved' and b.kind <> 'forecast'
-  and (b.element_id = $1 or b.element_id in (select request_id from project_requests where project_id = $1 and carries_request_scope));
-
 -- name: Others :one
 select coalesce(sum(w.budget_cents), 0)::bigint from ext_work_package w
 join elements e on e.tenant_id = w.tenant_id and e.id = w.element_id and e.deleted_at is null

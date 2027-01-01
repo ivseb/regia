@@ -70,6 +70,20 @@ func (q *Queries) SetTrancheSetting(ctx context.Context, arg SetTrancheSettingPa
 	return err
 }
 
+const spent = `-- name: Spent :one
+select coalesce(sum(r.amount_base_cents), 0)::bigint from cost_rollups r where r.kind = 'actual' and r.element_id in (
+  select f.id from (select $1::uuid as id
+    union select q.request_id from project_requests q where q.project_id = $1::uuid and q.carries_request_scope) w
+  cross join lateral finance_family(w.id) f(id))
+`
+
+func (q *Queries) Spent(ctx context.Context, projectID string) (int64, error) {
+	row := q.db.QueryRow(ctx, spent, projectID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const trancheSetting = `-- name: TrancheSetting :one
 select case when exists (select 1 from budget_release_periods) then true else (select budget_tranches from project_settings) end as budget_tranches
 `

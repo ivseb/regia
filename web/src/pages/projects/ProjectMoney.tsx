@@ -9,6 +9,7 @@ import { ErrorNote, SectionTitle } from "../../components/ui";
 import { fmtDate, fmtDayMonth } from "../../i18n/format";
 import { useT } from "../../i18n/react";
 import { amountText, moneyExact } from "../../lib/money";
+import { BeforeRelease } from "./PlanMoneyLine";
 import { isLate, nextInstallment, splitRest, written, type InstallmentTexts } from "./installments-model";
 
 const moneyKey = (ref: string) => ["finance", "project-money", ref] as const;
@@ -58,6 +59,9 @@ export function ProjectMoney({ refKey, currency }: { refKey: string; currency: s
         </p>
       )}
       <Years m={m} eur={eur} />
+      {m.can_release && m.years.some((y) => nextInstallment(y) != null) && (
+        <BeforeRelease check={m.check} currency={currency} />
+      )}
       {m.years
         .filter((y) => y.installments.length > 0)
         .map((y) => (
