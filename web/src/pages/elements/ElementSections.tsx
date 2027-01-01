@@ -232,6 +232,12 @@ export function Approvals({ detail, onDone }: { detail: ElementDetail; onDone: (
             {r.amount_cents ? ` · ${euro(r.amount_cents)}` : ""} · {decisionName(r.status)}
             {r.requested_by ? <> · {t("withdrawal.requestedBy", { name: r.requested_by })}</> : null}
           </div>
+          {/* Prima ciò che serve per decidere, poi i pulsanti. */}
+          {r.subject === "budget" && r.steps[0] && (
+            <div className="pl-4 md:pl-7">
+              <BudgetInDecision stepId={r.steps[0].id} />
+            </div>
+          )}
           {r.steps.map((st) => (
             <StepRow
               key={st.id}
@@ -244,11 +250,6 @@ export function Approvals({ detail, onDone }: { detail: ElementDetail; onDone: (
           ))}
           {r.steps.some((st) => st.decision === "approved_with_conditions") && (
             <RequestConditions elementKey={detail.element.key} requestId={r.id} />
-          )}
-          {r.subject === "budget" && r.steps[0] && (
-            <div className="pl-4 md:pl-7">
-              <BudgetInDecision stepId={r.steps[0].id} />
-            </div>
           )}
           <BudgetAgain request={r} elementKey={detail.element.key || detail.element.id} />
           {r.status === "pending" && (r.can_withdraw || r.can_remind || r.due_at) && (
