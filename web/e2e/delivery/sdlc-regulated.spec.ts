@@ -366,7 +366,7 @@ test.describe("SDLC regolato", () => {
     await login(page, "admin", slug);
     await page.goto(`/governance/meetings/${seduta.id}`);
     await expect(page.getByText("Ordine del giorno", { exact: false }).first()).toBeVisible();
-    await expect(page.getByText(chg.title as string)).toBeVisible();
+    await expect(page.locator("ol").getByText(chg.title as string)).toBeVisible();
     await expect(page.getByText("attende la decisione dell'organo")).toBeVisible();
     await expectNoHorizontalScroll(page);
 
@@ -676,7 +676,7 @@ test.describe("SDLC regolato", () => {
     });
     await page.goto(`/governance/meetings/${seduta.id}`);
     await expect(page.getByTestId("scopo-retrospective_review")).toContainText("Revisioni a posteriori");
-    await expect(page.getByText(chg.title as string)).toBeVisible();
+    await expect(page.locator("ol").getByText(chg.title as string)).toBeVisible();
     await expectNoHorizontalScroll(page);
   });
 
