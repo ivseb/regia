@@ -38,5 +38,9 @@ export default {
   "projectMoney.todo.open": "See the instalments",
   "projectMoney.notif.promise_confirmed": "{project}: the {amount} promised for {year} are confirmed.",
   "projectMoney.notif.promise_removed": "{project}: the {amount} promised for {year} have been withdrawn.",
+  "projectMoney.notif.promise_restored":
+    "{project}: the {amount} promised for {year} are back. They still have to be confirmed.",
+  "projectMoney.notif.budget_lost":
+    "{project} has restarted, but {amount} of its budget is no longer available: it has to be asked for again.",
   "projectMoney.notif.installment_released": "{project} can use another {amount} of {year}.",
 } satisfies Translation<typeof it>;

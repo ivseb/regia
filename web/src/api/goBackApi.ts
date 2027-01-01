@@ -11,6 +11,8 @@ export type PhaseCorrection = {
   targets: string[];
   open_approvals: number;
   requester: string;
+  /** Che cosa succede nei moduli quando l'elemento riprende (per esempio i soldi che non tornano). */
+  effects: string[];
 };
 
 /** Tipo di conferma di un passaggio importante. */

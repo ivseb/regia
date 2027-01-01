@@ -340,6 +340,17 @@ func (q *Queries) NodePath(ctx context.Context, arg NodePathParams) ([]string, e
 	return items, nil
 }
 
+const periodOfNode = `-- name: PeriodOfNode :one
+select period_id from budget_allocations where id = $1
+`
+
+func (q *Queries) PeriodOfNode(ctx context.Context, id string) (string, error) {
+	row := q.db.QueryRow(ctx, periodOfNode, id)
+	var period_id string
+	err := row.Scan(&period_id)
+	return period_id, err
+}
+
 const proposedAllocation = `-- name: ProposedAllocation :one
 with recursive chain(id, parent_id, depth) as (
 		select o.id, o.parent_id, 0 from org_units o where o.id::text = $2::text

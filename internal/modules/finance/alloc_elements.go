@@ -45,15 +45,26 @@ func (s *Service) commitCheck(ctx context.Context, tx pgx.Tx, budgetID, allocID 
 // commitCheckWith è commitCheck per un budget che sta per crescere di extra.
 func (s *Service) commitCheckWith(ctx context.Context, tx pgx.Tx, budgetID, allocID string, extra int64) error {
 	return WithFinance(ctx, tx, func() error {
+		periodID, err := allocsql.New(tx).PeriodOfNode(ctx, allocID)
+		if err != nil {
+			return engine.NotFound("allocation_id", "", "quest'area non ha un budget")
+		}
+		if _, err := s.lockPeriod(ctx, tx, periodID); err != nil {
+			return err
+		}
+		return s.commitFits(ctx, tx, budgetID, allocID, extra)
+	})
+}
+
+// commitFits è il controllo di commitCheckWith senza bloccare il periodo, per chi vuole solo saperlo prima.
+func (s *Service) commitFits(ctx context.Context, tx pgx.Tx, budgetID, allocID string, extra int64) error {
+	return WithFinance(ctx, tx, func() error {
 		q := allocsql.New(tx)
 		head, err := q.AllocationForCommit(ctx, allocsql.AllocationForCommitParams{AllocationID: allocID, HiddenLabel: engine.ConfLabel(ctx)})
 		if err != nil {
 			return engine.NotFound("allocation_id", "", "quest'area non ha un budget")
 		}
 		periodID, ps, pe, label := head.ID, head.StartDate, head.EndDate, head.Label
-		if _, err := s.lockPeriod(ctx, tx, periodID); err != nil {
-			return err
-		}
 		allocated, err := s.allocated(ctx, tx, allocID)
 		if err != nil {
 			return err

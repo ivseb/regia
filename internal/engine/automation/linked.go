@@ -122,6 +122,52 @@ func (s *Service) RunLinkedRules(ctx context.Context, tx pgx.Tx, actor core.Acto
 	return nil
 }
 
+// LinkedUnmoved elenca gli elementi collegati che restano nella loro fase quando el entra in to: quelli che nessuna regola,
+// di el o loro, sposta. Serve a dirlo prima del passaggio.
+func (s *Service) LinkedUnmoved(ctx context.Context, tx pgx.Tx, el *core.Element, to core.State) ([]string, error) {
+	ids, err := s.linkedIDs(ctx, tx, el)
+	if err != nil || len(ids) == 0 {
+		return nil, err
+	}
+	fl, err := s.FlowOf(ctx, tx, el)
+	if err != nil {
+		return nil, err
+	}
+	if movesPhase(fl.W, "enter", to, core.ActionSetLinkedPhase) {
+		return nil, nil
+	}
+	var out []string
+	for _, id := range ids {
+		other, err := s.Get(ctx, tx, SystemReader, id)
+		if errors.Is(err, core.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if other.ProcessVersionID != nil {
+			ofl, err := s.FlowOf(ctx, tx, other)
+			if err != nil {
+				return nil, err
+			}
+			if movesPhase(ofl.W, "linked", to, core.ActionSetPhase) {
+				continue
+			}
+		}
+		out = append(out, id)
+	}
+	return out, nil
+}
+
+// movesPhase dice se una regola del processo, all'ingresso nella fase to, esegue l'azione di spostamento indicata.
+func movesPhase(w *core.Workflow, event string, to core.State, action string) bool {
+	return slices.ContainsFunc(w.Rules, func(r core.Rule) bool {
+		ev, err := ParseRuleEvent(r.On)
+		return err == nil && ev.Kind == event && ev.matchesPhase(to) &&
+			slices.ContainsFunc(r.Actions, func(a core.Action) bool { return a.Kind == action })
+	})
+}
+
 var linkedPhaseSchema = core.ActionSchema{Kind: core.ActionSetLinkedPhase, Name: "Cambia fase agli elementi collegati",
 	Description: "Porta gli elementi collegati (il progetto di una richiesta, la richiesta d'origine di un progetto) in una fase, indicata per nome " +
 		"o per significato (meaning:execution). Chi non può fare quel passaggio è saltato, e la cronologia lo dice.",

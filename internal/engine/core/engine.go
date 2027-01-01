@@ -120,7 +120,9 @@ type Hooks struct {
 	Facts           map[string][]FactsSource // per chiave del tipo; più moduli possono contribuire
 	ModuleFacts     map[string][]FactsSource // per modulo: valgono per i tipi del modulo senza fatti propri (anche creati dopo)
 	AfterTransition []func(ctx context.Context, tx pgx.Tx, ev TransitionEvent) error
-	Actions         map[string]ActionDef // azioni delle regole registrate dai moduli
+	// Corrected: come AfterTransition, per «Correggi la fase»: solo ciò che va rimesso a posto quando l'elemento riprende.
+	Corrected []func(ctx context.Context, tx pgx.Tx, ev TransitionEvent) error
+	Actions   map[string]ActionDef // azioni delle regole registrate dai moduli
 	// Warnings: avvisi dei moduli sui passaggi delle persone (transition_notices.go).
 	Warnings []TransitionWarningFunc
 	// GateItems: chi sa dire cosa blocca un cancello e chi deve agire (gate_approvers.go).
@@ -201,4 +203,10 @@ func (s *Service) Guard(name string, fn GuardFunc) { s.Hooks.Guards[name] = fn }
 // OnTransition registra una reazione eseguita nella stessa transazione del cambio di stato.
 func (s *Service) OnTransition(fn func(ctx context.Context, tx pgx.Tx, ev TransitionEvent) error) {
 	s.Hooks.AfterTransition = append(s.Hooks.AfterTransition, fn)
+}
+
+// OnCorrected registra una reazione a «Correggi la fase». Le reazioni di OnTransition lì non scattano, perché l'elemento non
+// entra di nuovo nella fase: serve a chi, all'annullamento, aveva tolto qualcosa che va ridato.
+func (s *Service) OnCorrected(fn func(ctx context.Context, tx pgx.Tx, ev TransitionEvent) error) {
+	s.Hooks.Corrected = append(s.Hooks.Corrected, fn)
 }

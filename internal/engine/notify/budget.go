@@ -21,7 +21,18 @@ const KindBudget = "budget"
 // AreaAssignedEvent è l'avviso a chi guida un'area: ha ricevuto un budget, o il suo importo è cambiato.
 const AreaAssignedEvent = "area_assigned"
 
+// BudgetLostEvent: il lavoro è ripartito, ma una parte dei soldi che aveva lasciato non c'è più.
+const BudgetLostEvent = "budget_lost"
+
 func init() { Kinds = append(Kinds, KindBudget) }
+
+// Amount scrive centesimi come negli avvisi sui soldi, nella lingua indicata.
+func Amount(lang string, cents int64) string {
+	if lang == i18n.En {
+		return euroEn(cents)
+	}
+	return euro(cents)
+}
 
 func describeBudget(lang string, it Item) string {
 	str := func(k string) string { s, _ := it.Payload[k].(string); return s }
@@ -48,6 +59,12 @@ func describeBudget(lang string, it Item) string {
 			return fmt.Sprintf("Budget of %s approved for %s instead of the %s you submitted", it.ElementKey, euroEn(int64(ap)), euroEn(int64(pr)))
 		}
 		return fmt.Sprintf("Budget di %s approvato per %s invece dei %s presentati", it.ElementKey, euro(int64(ap)), euro(int64(pr)))
+	case BudgetLostEvent:
+		amt, _ := it.Payload["amount_cents"].(float64)
+		if en {
+			return fmt.Sprintf("%s has restarted, but %s of its budget is no longer available: it has to be asked for again", it.ElementKey, Amount(lang, int64(amt)))
+		}
+		return fmt.Sprintf("%s è ripartito, ma %s del suo budget non sono più disponibili: vanno chiesti di nuovo", it.ElementKey, Amount(lang, int64(amt)))
 	case "budget_overrun":
 		// Speso e impegnato oltre il budget approvato (finance.noteOverrun).
 		ap, _ := it.Payload["approved_cents"].(float64)
@@ -70,7 +87,7 @@ func describeBudget(lang string, it Item) string {
 			return fmt.Sprintf("Budget %s of “%s”: %s", str("period"), str("node"), euroEn(int64(amt)))
 		}
 		return fmt.Sprintf("Budget %s di «%s»: %s", str("period"), str("node"), euro(int64(amt)))
-	case PromiseConfirmedEvent, PromiseRemovedEvent, InstallmentReleasedEvent:
+	case PromiseConfirmedEvent, PromiseRemovedEvent, PromiseRestoredEvent, InstallmentReleasedEvent:
 		// Soldi di un anno dopo confermati o tolti, o una rata sbloccata (pacchetto finance/funds).
 		amt, _ := it.Payload["amount_cents"].(float64)
 		return describeMoneyYear(en, str("event"), it.ElementKey, str("year"), int64(amt), str("note"))
@@ -168,6 +185,7 @@ func EmitDirectPayload(ctx context.Context, tx pgx.Tx, kind string, members []st
 const (
 	PromiseConfirmedEvent    = "promise_confirmed"
 	PromiseRemovedEvent      = "promise_removed"
+	PromiseRestoredEvent     = "promise_restored"
 	InstallmentReleasedEvent = "installment_released"
 )
 
@@ -182,6 +200,10 @@ func describeMoneyYear(en bool, event, key, year string, cents int64, note strin
 		text = fmt.Sprintf("The %s promised to %s for %s have been withdrawn", euroEn(cents), key, year)
 	case event == PromiseRemovedEvent:
 		text = fmt.Sprintf("Tolti i %s promessi a %s per il %s", euro(cents), key, year)
+	case event == PromiseRestoredEvent && en:
+		text = fmt.Sprintf("The %s promised to %s for %s are back: they still have to be confirmed", euroEn(cents), key, year)
+	case event == PromiseRestoredEvent:
+		text = fmt.Sprintf("Rimessi i %s promessi a %s per il %s: restano da confermare", euro(cents), key, year)
 	case en:
 		text = fmt.Sprintf("%s can now use another %s of its %s budget", key, euroEn(cents), year)
 	default:

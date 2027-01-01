@@ -126,6 +126,7 @@ export type PcPhaseCorrection = {
   targets: string[];
   open_approvals: number;
   requester: string;
+  effects: string[];
 };
 
 export type DependencyPath = {

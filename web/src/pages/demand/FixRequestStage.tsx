@@ -96,6 +96,9 @@ export function FixStagePanel({
                 })
               : t("path.fix.p.followers", { key: refKey })}
           </li>
+          {c.effects.map((e) => (
+            <li key={e}>{e}</li>
+          ))}
           {c.open_approvals > 0 && <li>{t("path.fix.p.approvals", { count: c.open_approvals })}</li>}
           <li>{t("path.fix.p.noRules", { to: nm(to) })}</li>
           <li>

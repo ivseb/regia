@@ -12,6 +12,9 @@ left join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id
 left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
 where a.id = sqlc.arg(allocation_id);
 
+-- name: PeriodOfNode :one
+select period_id from budget_allocations where id = $1;
+
 -- name: CommitTotals :one
 select
 	coalesce((select sum(budget_line_effective(l.id, l.amount_cents)) from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id

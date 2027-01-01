@@ -509,7 +509,13 @@ export function Describe({ n }: { n: Notification }) {
             {tr("budget.notif.transferDone", { amount: moneyText(p.amount_cents), from: str(p.from), to: str(p.to) })}
           </>
         );
-      if (ev === "promise_confirmed" || ev === "promise_removed" || ev === "installment_released")
+      if (
+        ev === "promise_confirmed" ||
+        ev === "promise_removed" ||
+        ev === "promise_restored" ||
+        ev === "installment_released" ||
+        ev === "budget_lost"
+      )
         return (
           <>
             {tr(`projectMoney.notif.${ev}`, {

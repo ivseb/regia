@@ -68,6 +68,8 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 	eng.OnTransitionWarning(s.GateBlocks)
 	// Se l'organizzazione lo vuole, il progetto aspetta i suoi work package (plan/links.go).
 	eng.OnTransitionWarning(s.WaitsPackages)
+	// Ciò che resta aperto quando il progetto o la richiesta si chiude (plan/closing_notices.go).
+	eng.OnTransitionWarning(s.ClosingNotices)
 	plan.RegisterLinks(eng)
 	for _, f := range processFiles {
 		raw, err := starters.ReadFile("starter/" + f)

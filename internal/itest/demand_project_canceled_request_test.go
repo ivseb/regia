@@ -88,6 +88,10 @@ func TestCancelledProjectRequestReturnsToDemand(t *testing.T) {
 	}
 	// Finché il progetto è aperto il passaggio a mano non esiste.
 	move(admin, id, "Progetto annullato", "ci provo", http.StatusUnprocessableEntity)
+	// In questo processo una regola sposta la richiesta: la conferma non dice che resta dov'è.
+	if steps := jsonString(admin.do("GET", "/api/v1/elements/"+p1["id"].(string), nil, http.StatusOK)["transitions"]); strings.Contains(steps, "linked_stay") || !strings.Contains(steps, "open_packages") {
+		t.Fatalf("avvisi dell'annullamento: %s", steps)
+	}
 	move(admin, p1["id"].(string), "Annullato", "Il fornitore si è ritirato", http.StatusOK)
 	if s := state(t, admin, key); s != "Progetto annullato" {
 		t.Fatalf("annullato il progetto la richiesta torna a chi governa la domanda: %s", s)

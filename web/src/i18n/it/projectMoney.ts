@@ -37,5 +37,8 @@ export default {
   "projectMoney.todo.open": "Guarda le rate",
   "projectMoney.notif.promise_confirmed": "{project}: confermati i {amount} promessi per il {year}.",
   "projectMoney.notif.promise_removed": "{project}: tolti i {amount} promessi per il {year}.",
+  "projectMoney.notif.promise_restored": "{project}: rimessi i {amount} promessi per il {year}. Restano da confermare.",
+  "projectMoney.notif.budget_lost":
+    "{project} è ripartito, ma {amount} del suo budget non sono più disponibili: vanno chiesti di nuovo.",
   "projectMoney.notif.installment_released": "{project} può usare altri {amount} del {year}.",
 } satisfies Source;

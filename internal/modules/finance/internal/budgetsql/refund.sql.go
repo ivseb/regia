@@ -233,7 +233,8 @@ func (q *Queries) ReleaseBudgets(ctx context.Context, elementIds []string) ([]Re
 }
 
 const releasedBudgets = `-- name: ReleasedBudgets :many
-select distinct on (b.fiscal_year_id, b.kind = 'forecast') b.id, b.fiscal_year_id, b.kind, b.allocation_id
+select distinct on (b.fiscal_year_id, b.kind = 'forecast') b.id, b.fiscal_year_id, b.kind, b.allocation_id,
+       (select coalesce(sum(budget_line_effective(l.id, l.amount_cents)), 0) from budget_lines l where l.tenant_id = b.tenant_id and l.budget_id = b.id)::bigint as cents
 from budgets b join fiscal_years f on f.tenant_id = b.tenant_id and f.id = b.fiscal_year_id and f.status <> 'closed'
 where b.element_id = $1::uuid and b.status = 'released'
   and not exists (select 1 from budgets x where x.element_id = b.element_id and x.fiscal_year_id = b.fiscal_year_id and x.status = 'approved' and (x.kind = 'forecast') = (b.kind = 'forecast'))
@@ -245,6 +246,7 @@ type ReleasedBudgetsRow struct {
 	FiscalYearID string
 	Kind         string
 	AllocationID *string
+	Cents        int64
 }
 
 // L'ultimo budget tornato libero di ogni esercizio, se nel frattempo non ne è stato approvato un altro.
@@ -262,6 +264,7 @@ func (q *Queries) ReleasedBudgets(ctx context.Context, elementID string) ([]Rele
 			&i.FiscalYearID,
 			&i.Kind,
 			&i.AllocationID,
+			&i.Cents,
 		); err != nil {
 			return nil, err
 		}
@@ -323,7 +326,8 @@ func (q *Queries) SettleWork(ctx context.Context, elementID string) ([]SettleWor
 }
 
 const settledBudgets = `-- name: SettledBudgets :many
-select b.id, b.fiscal_year_id, b.kind, b.allocation_id
+select b.id, b.fiscal_year_id, b.kind, b.allocation_id,
+       (select coalesce(sum(l.returned_cents), 0) from budget_lines l where l.tenant_id = b.tenant_id and l.budget_id = b.id)::bigint as cents
 from budgets b join fiscal_years f on f.tenant_id = b.tenant_id and f.id = b.fiscal_year_id and f.status <> 'closed'
 where b.element_id in (select w.id from finance_work($1::uuid) w(id)) and b.status = 'approved' and b.settled_at is not null
   and not exists (select 1 from budget_allocations a join budget_periods p on p.tenant_id = a.tenant_id and p.id = a.period_id where a.tenant_id = b.tenant_id and a.id = b.allocation_id and p.status = 'closed')
@@ -335,6 +339,7 @@ type SettledBudgetsRow struct {
 	FiscalYearID string
 	Kind         string
 	AllocationID *string
+	Cents        int64
 }
 
 // I budget chiusi di un lavoro che riparte, negli esercizi e nei periodi ancora aperti.
@@ -352,6 +357,7 @@ func (q *Queries) SettledBudgets(ctx context.Context, elementID string) ([]Settl
 			&i.FiscalYearID,
 			&i.Kind,
 			&i.AllocationID,
+			&i.Cents,
 		); err != nil {
 			return nil, err
 		}

@@ -25,7 +25,7 @@ import (
 // non nasce nessuna versione. Si va solo all'indietro, verso fasi già superate, così nessun controllo
 // viene saltato; la motivazione è obbligatoria e resta nella storia e nell'audit. Le approvazioni aperte
 // si chiudono e non scattano le regole di ingresso né le reazioni dei moduli: l'elemento riprende da dove
-// era, non vi «entra» di nuovo.
+// era, non vi «entra» di nuovo. Fanno eccezione i moduli che devono ridargli qualcosa (OnCorrected).
 //
 // Chi può: chi amministra i processi o ha la delega su quel processo (CanConfigure), e il responsabile
 // dell'elemento (correctionRoles: PM e PMO sui progetti, demand manager e PMO sulle richieste…). Chi ha
@@ -44,6 +44,8 @@ type PhaseCorrection struct {
 	OpenApprovals int `json:"open_approvals"`
 	// Requester: chi ha aperto l'elemento (riceve l'avviso del cambio di fase); vuoto se nessuno.
 	Requester string `json:"requester"`
+	// Effects: che cosa succede nei moduli quando l'elemento riprende (per esempio i soldi che non tornano).
+	Effects []string `json:"effects"`
 }
 
 // CorrectPhaseInput è la correzione chiesta.
@@ -119,7 +121,25 @@ func (s *Service) PhaseCorrectionOf(ctx context.Context, tx pgx.Tx, actor core.A
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
+	if c.Effects, err = s.correctionEffects(ctx, tx, el, fl.States, cur, c.Targets[0]); err != nil {
+		return nil, err
+	}
 	return c, nil
+}
+
+// correctionEffects raccoglie gli avvisi dei moduli sull'elemento chiuso che riprende. I blocchi non contano: la correzione
+// torna in fasi già superate.
+func (s *Service) correctionEffects(ctx context.Context, tx pgx.Tx, el *core.Element, states []core.State, cur core.State, to string) ([]string, error) {
+	target, ok := core.FindState(states, to)
+	if !ok || cur.Category != "done" && cur.Category != "cancelled" {
+		return []string{}, nil
+	}
+	ws, err := s.transitionWarnings(ctx, tx, el, core.TransitionStep{From: cur, To: target})
+	if err != nil {
+		return nil, err
+	}
+	warnings, _ := splitBlocks(ws)
+	return warningMessages(warnings), nil
 }
 
 // correctionTargets elenca le fasi già attraversate verso cui si può tornare: mai un'altra fase finale; da una fase in
@@ -209,6 +229,12 @@ func (s *Service) CorrectPhase(ctx context.Context, tx pgx.Tx, actor core.Actor,
 	if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindPhase, ElementID: el.ID, ActorID: actor.MemberID,
 		Followers: true}, config.PhaseCorrectedNotice{From: c.Phase, To: target.Name, Corrected: true}); err != nil {
 		return nil, err
+	}
+	ev := core.TransitionEvent{Element: el, From: c.Phase, To: target.Name, Actor: actor, Comment: reason}
+	for _, fn := range s.Hooks.Corrected {
+		if err := fn(ctx, tx, ev); err != nil {
+			return nil, err
+		}
 	}
 	return s.Get(ctx, tx, automation.SystemReader, el.ID)
 }

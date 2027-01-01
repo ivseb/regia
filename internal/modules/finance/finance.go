@@ -23,6 +23,7 @@ import (
 	"regia/internal/engine/approval"
 	"regia/internal/modules/finance/internal/importcosts"
 	"regia/internal/modules/finance/internal/structuresql"
+	"regia/internal/modules/finance/internal/workmoney"
 	"regia/internal/platform/rbac"
 )
 
@@ -115,6 +116,14 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 	ap.Together(s.togetherNote)
 	eng.Facts(requestType, s.facts)
 	eng.OnTransition(s.afterTransition) // un lavoro annullato lascia liberi i suoi soldi (release.go)
+	eng.OnCorrected(s.afterTransition)  // chi riparte con «Correggi la fase» li riprende
+	notices := workmoney.Source{Read: WithFinance, WouldLose: s.wouldLose}.Notices
+	eng.OnTransitionWarning(func(ctx context.Context, tx pgx.Tx, el *engine.Element, step engine.TransitionStep) ([]engine.TransitionWarning, error) {
+		if el.TypeKey != requestType && el.TypeKey != projectType {
+			return nil, nil
+		}
+		return notices(ctx, tx, el, step)
+	})
 	return s
 }
 

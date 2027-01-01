@@ -34,6 +34,12 @@ func init() {
 			OneEn: "One approval condition is not met yet: {list}. You can start anyway by saying why.",
 			En:    "{count} approval conditions are not met yet: {list}. You can start anyway by saying why.",
 		},
+		"projects.conditions_open.closing": {
+			OneIt: "Una condizione dell'approvazione non è ancora soddisfatta: {list}.",
+			It:    "{count} condizioni dell'approvazione non sono ancora soddisfatte: {list}.",
+			OneEn: "One approval condition is not met yet: {list}.",
+			En:    "{count} approval conditions are not met yet: {list}.",
+		},
 		"projects.conditions_open.owner": {It: "responsabile {owner}", En: "owner {owner}"},
 		"projects.conditions_open.due":   {It: "entro il {due}", En: "due {due}"},
 	})
@@ -100,9 +106,16 @@ func isStart(el *engine.Element, step engine.TransitionStep) bool {
 	return el.TypeKey == core.TypeProject && step.From.Category == "todo" && step.To.Category == "in_progress" && !step.To.OffPath
 }
 
-// ConditionsWarning: all'avvio dell'esecuzione, le condizioni aperte chiedono conferma e motivazione.
+// ConditionsWarning: all'avvio dell'esecuzione, le condizioni aperte chiedono conferma e motivazione; alla chiusura si dicono
+// soltanto.
 func (s *Service) ConditionsWarning(ctx context.Context, tx pgx.Tx, el *engine.Element, step engine.TransitionStep) ([]engine.TransitionWarning, error) {
-	if (el.TypeKey != core.RequestType && el.TypeKey != core.TypeProject) || !isStart(el, step) {
+	if el.TypeKey != core.RequestType && el.TypeKey != core.TypeProject {
+		return nil, nil
+	}
+	text := "projects.conditions_open"
+	if step.To.Category == "done" {
+		text = "projects.conditions_open.closing"
+	} else if !isStart(el, step) {
 		return nil, nil
 	}
 	ids, err := requestsOf(ctx, tx, el)
@@ -139,9 +152,9 @@ func (s *Service) ConditionsWarning(ctx context.Context, tx pgx.Tx, el *engine.E
 	return []engine.TransitionWarning{{
 		Key:         "approval_conditions",
 		Name:        i18n.T(lang, "projects.conditions_open.name"),
-		Message:     i18n.T(lang, "projects.conditions_open", i18n.P{"count": len(open), "list": strings.Join(parts, "; ")}),
+		Message:     i18n.T(lang, text, i18n.P{"count": len(open), "list": strings.Join(parts, "; ")}),
 		Remedy:      remedy,
-		NeedsReason: true,
+		NeedsReason: step.To.Category != "done",
 	}}, nil
 }
 
