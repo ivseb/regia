@@ -101,6 +101,8 @@ Davide deve trasformare la decisione in un piano: fasi, milestone, un work packa
 ### Il lavoro rispetto al piano e ai soldi
 
 - Chi: chi guida il progetto o la Finanza. Dove: il progetto → **Panoramica** → **Budget e costi**.
+- **Il costo del piano accanto ai soldi.** Quando il piano ha dei costi e c'è un budget approvato, nella panoramica e tra i soldi del progetto si legge «Il piano costa 95.000 €, ne hai 90.000», in qualunque fase. Il costo è la somma delle stime delle parti; se qualcuna manca la riga lo dice, perché il costo vero può essere più alto. Se il piano costa più dei soldi il semaforo diventa almeno giallo. La riga la vede solo chi può vedere gli importi.
+- **Prima di partire** la conferma avvisa se il piano costa più del budget, se mancano delle stime o se il piano è vuoto. Non ferma: se vuoi un blocco, aggiungi un controllo al processo.
 - Con un budget approvato compare **Segui l'andamento**. Da lì Regia dice ogni mese quanto lavoro è fatto rispetto al piano, se è costato più o meno di quanto vale nel budget e quanto costerà alla fine di questo passo.
 - Con **Cambia** si sceglie come si misura il lavoro fatto: dalle attività del piano, oppure con una percentuale scritta a mano.
 - In **Grafico e mesi** ci sono i valori di ogni mese e gli indici dell'earned value (CPI e SPI), per chi li usa.

@@ -80,11 +80,19 @@ test("chiudere la campagna: gli avvisi, la decisione che resta e la riapertura",
   };
   await portfolio("0-portafoglio-aperta", "Chi entra lo decide «Campagna 2031», ancora aperta.");
   await page.goto(`/campaigns/${campaign.id}`);
+  await page.getByTestId("scheda-censimento").click();
+  const line = (title: string) => page.locator(`[data-testid="riga-censimento"][data-title="${title}"]`);
+  await expect(line("Rinnovo dell'app").getByTestId("stima-importo")).toContainText("mai verificata");
+  await expect(line("Rinnovo dell'app").getByTestId("sotto-la-minima")).toContainText("il lavoro sia stato ridotto");
+  await expect(line("Archivio digitale").getByTestId("sotto-la-minima")).toHaveCount(0);
   await page.getByTestId("chiudi-campagna").click();
   const close = page.getByTestId("chiudi-dialogo");
   const gaps = close.getByTestId("prima-di-chiudere");
   await expect(gaps.locator('[data-gap="noBudget"]')).toContainText("Rinnovo dell'app");
   await expect(gaps.locator('[data-gap="noReason"]')).toContainText("Rinnovo dell'app");
+  // 40.000 € su un lavoro stimato 60.000 €, e nessuno ha guardato la stima: si legge e non ferma. Chi è «non ora» non c'entra.
+  await expect(gaps.locator('[data-gap="belowMin"]')).toContainText(/40\.000\s€, minimo 60\.000\s€/);
+  await expect(gaps.locator('[data-gap="unverified"]')).toContainText("Rinnovo dell'app");
   await expect(gaps).not.toContainText("Archivio digitale");
   await shot("1-prima-di-chiudere");
   expect(await axeSevere(page)).toEqual([]);

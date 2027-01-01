@@ -2,6 +2,18 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 1 gennaio 2027 · I soldi bastano per il lavoro?
+
+**Nella campagna.** Accanto a quanto si propone si legge la stima e chi l'ha verificata. Se una richiesta prende meno della stima minima, Regia lo dice: va bene se il lavoro è stato ridotto. Lo ripete prima di chiudere, e si può chiudere lo stesso. Chi ha verificato la stima lo viene a sapere e, finché il budget non è firmato, può dire che non basta. Leggi [Campagne](demand-campaign.md).
+
+**Prima di firmare un budget** si leggono quanto era stato chiesto, la stima, se nel fondo o nell'area i soldi ci sono e, se è una nuova versione, quanto è già speso e perché serve di più.
+
+**Nel progetto** una riga dice sempre quanto costa il piano e quanto c'è: «Il piano costa 95.000 €, ne hai 90.000». Se mancano delle stime lo dice, e il semaforo non resta verde. La stessa riga compare prima di sbloccare altri soldi; se il piano è vuoto o costa di più, anche la conferma dell'avvio avvisa. Leggi [Progetti](guide/04-projects.md).
+
+**Se si spende più di quanto è stato sbloccato** la spesa si registra lo stesso, e chi governa il budget e chi guida il progetto ricevono un avviso.
+
+**Numeri corretti.** «Importo approvato» è quello del budget; un budget respinto non risulta più in approvazione; un lavoro annullato non risulta oltre il budget per spese che ci stavano.
+
 ## 1 gennaio 2027 · Chi decide sa che cosa decide
 
 **Togliere una parte si chiede.** Se un progetto ha un piano approvato e chi lo guida ne toglie una parte, quella resta nel piano finché chi firma le modifiche non dice sì. Chi firma legge per nome che cosa esce e che cosa entra; chi ha aperto la richiesta riceve un avviso quando si chiede e quando si decide. Se la risposta è no, tutto resta com'era. Se la tua organizzazione non ha previsto chi firma le modifiche, la parte esce subito.

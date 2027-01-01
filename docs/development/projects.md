@@ -134,7 +134,7 @@ La migrazione `0418_perimetro_impatti.sql` distingue tre insiemi. Usa lo stesso 
 - **Altro:** change request da inviare o in approvazione (figlie del progetto), rischi collegati al progetto o alle sue richieste, ruoli obbligatori mancanti, margine sulla scadenza normativa (o desiderata) delle richieste.
 - **Budget (passo 5):** il budget del progetto, vedi «Budget del progetto» sotto.
 - **Perimetro (passo 5):** work package e milestone nati dopo la baseline in vigore (`scope_added`) e quelli della baseline poi annullati o tolti dal piano (`scope_removed`). Le attività no: sono il dettaglio di un work package a cascata.
-- **Semaforo:** rosso con una milestone in ritardo, la previsione oltre la scadenza o uno scostamento oltre le tolleranze (date o budget); giallo con work package in ritardo, dipendenze bloccate, dipendenze da milestone di altri progetti in ritardo (`external_late`, passo 6), conflitti con altri progetti, perimetro cambiato (`scope_changed`) o ruoli mancanti.
+- **Semaforo:** rosso con una milestone in ritardo, la previsione oltre la scadenza o uno scostamento oltre le tolleranze (date o budget); giallo con work package in ritardo, dipendenze bloccate, dipendenze da milestone di altri progetti in ritardo (`external_late`, passo 6), conflitti con altri progetti, perimetro cambiato (`scope_changed`), ruoli mancanti o un piano che costa più del budget approvato (`plan_over_budget`, solo a chi vede il budget).
 
 ## Cancelli di fase
 

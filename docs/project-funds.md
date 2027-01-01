@@ -34,6 +34,10 @@ Nella panoramica del progetto, **Soldi del progetto** dice chi li ha dati, quant
 
 Con dei periodi di sblocco, l'anno si divide in rate: nascono uguali e se ne cambia l'importo. Le rate devono coprire tutto l'assegnato. Le sblocca, una dopo l'altra, chi segue il fondo o chi gestisce i budget; quando comincia il suo periodo compare tra le cose da fare, con il giorno entro cui sbloccarla. Niente si sblocca da solo; una rata si può sbloccare anche in anticipo o in ritardo, e la pagina lo dice.
 
+Prima di sbloccare si legge quanto costa il piano e quanto è approvato, e se il progetto non è ancora partito. Vale anche per i soldi sbloccati a mano, senza periodi.
+
+Se si spende **più di quanto è stato sbloccato** la spesa si registra lo stesso, perché le fatture arrivano comunque. La pagina lo dice, e chi segue il fondo (o chi gestisce i budget) e chi guida il progetto ricevono un avviso: uno solo finché non si sblocca altro.
+
 Se Finanza cambia i periodi, le rate non ancora sbloccate prendono le date nuove. Quelle già sbloccate restano com'erano.
 
 I soldi già sbloccati prima di accendere i periodi restano tali.
