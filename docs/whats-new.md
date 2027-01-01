@@ -16,6 +16,10 @@ Quello che si è deciso non si perde: un budget scritto dopo parte dall'importo 
 
 Prima di eliminare un collegamento con uno strumento, un trattamento, un contratto, una tecnologia, una dipendenza o un blocco dei rilasci, Regia dice che cosa si perde e, dove c'è, come evitarlo. Lo stesso quando si tolgono le regole di un gate, si chiude un incarico di audit o si annulla un test già iniziato.
 
+**I soldi.** Prima di annullare o chiudere una richiesta o un progetto si legge quanti soldi tornano liberi, quali approvazioni si ritirano e che cosa resta aperto; se il lavoro riparte e i soldi non ci sono più, chi lo segue riceve un avviso. Chiudere un periodo elenca le decisioni ancora da prendere; annullare un'importazione o togliere una tariffa mostra che cosa cambia, con gli importi. In un periodo già chiuso un costo non si elimina più.
+
+**Le persone e gli organi.** Prima di archiviare un processo, un'unità, un organo o un team, e prima di eliminare un ruolo, si vede chi perde che cosa e che cosa resta aperto. Quando si sospende una persona si vedono anche le attività e gli altri lavori assegnati a lei, e si passano a un'altra in una volta. Se un verbale è stato preparato prima delle ultime decisioni, o una riorganizzazione programmata non riesce, Regia avvisa e spiega il motivo.
+
 Per revocare un'eccezione o ritirare il superamento di un gate si scrive il perché, che resta nel registro. Nel registro delle attività si legge anche il nome di ciò che è stato eliminato.
 
 ## 31 dicembre 2026 · I progetti grandi hanno un fondo loro

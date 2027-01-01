@@ -430,7 +430,11 @@ export function Transitions({
               className="btn touch-44"
               onClick={() => (setPending(null), setNote(false), setComment(""))}
             >
-              {note ? tr("risks.norme.conferma.annulla") : tr("work.elementsections.cancel")}
+              {note
+                ? tr("risks.norme.conferma.annulla")
+                : pending.confirm
+                  ? tr("common.leaveAsIs")
+                  : tr("work.elementsections.cancel")}
             </button>
           </div>
         </form>

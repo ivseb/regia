@@ -115,7 +115,7 @@ test("«Avvia l'esecuzione» da «Da fare» chiede la conferma della scheda", as
   const conferma = page.getByTestId("conferma-passaggio");
   await expect(conferma).toContainText("il lavoro parte");
   await expect(conferma).toContainText("Correggi la fase");
-  await conferma.getByRole("button", { name: "Annulla" }).click();
+  await conferma.getByRole("button", { name: "Lascia com'è" }).click();
   await expect(conferma).toHaveCount(0);
   expect((await call<Detail>(dm, "GET", `/api/v1/elements/${id}`)).element.state).toBe("Pianificazione");
   await page.getByRole("button", { name: "Avvia l'esecuzione", exact: true }).click();
