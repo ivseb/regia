@@ -27,7 +27,7 @@ export default {
   "notifications.messages.estimateNudge": "{actor} aspetta la stima dell'impatto {key}",
   "notifications.messages.docNudge": "{actor} aspetta il documento «{document}» del progetto {project}",
 
-  // Avviso ai partecipanti di una seduta (Notifications.tsx, notify/meetings.go).
+  // Avviso ai partecipanti di una seduta (organizationNotices.tsx, notify/meetings.go).
   "notifications.meeting.notif.label": "Sedute dei comitati",
   "notifications.meeting.notif.hint":
     "Una seduta di un tuo organo è stata fissata, spostata, ha un altro luogo o è stata annullata.",
