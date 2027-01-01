@@ -55,6 +55,19 @@ type Service struct {
 	EstimateBehind func(ctx context.Context, tx pgx.Tx, elementID string, cents int64) (*EstimateBehind, error)
 	// OnSpend, se impostata, guarda i totali di un lavoro dopo ogni spesa registrata; il primo id è quello del lavoro.
 	OnSpend func(ctx context.Context, tx pgx.Tx, ids []string, t *Totals) error
+	// Asks, se impostata, segue le versioni nate da una domanda di soldi in più (pacchetto asks).
+	Asks AskFollower
+}
+
+// AskFollower segue una versione del budget dall'invio alla decisione.
+type AskFollower interface {
+	// Submitting: la versione sta per partire, prima che si scelga chi la firma.
+	Submitting(ctx context.Context, tx pgx.Tx, actor engine.Actor, b *Budget) error
+	// Submitted: la versione aspetta la firma.
+	Submitted(ctx context.Context, tx pgx.Tx, actor engine.Actor, budgetID, requestID string) error
+	// Decided: la versione è stata approvata, respinta, rinviata o ritirata; vero se nasceva da una domanda, e allora chi la
+	// aspettava è già avvisato.
+	Decided(ctx context.Context, tx pgx.Tx, actor engine.Actor, budgetID, outcome, comment string) (bool, error)
 }
 
 // Decided è l'esito della richiesta nella campagna dell'anno: chi scrive il budget parte da qui, e chi firma vede se chiede

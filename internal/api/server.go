@@ -67,6 +67,7 @@ import (
 	"regia/internal/modules/devsecops"
 	"regia/internal/modules/externals"
 	"regia/internal/modules/finance"
+	"regia/internal/modules/finance/asks"
 	"regia/internal/modules/governance"
 	"regia/internal/modules/knowledge"
 	"regia/internal/modules/planning"
@@ -89,6 +90,7 @@ func New(o shared.Options) *Server {
 	// Budget e costi: l'esito delle approvazioni di budget e trasferimenti lo applica il modulo.
 	if o.Approvals != nil {
 		s.Finance = finance.Register(o.Engine, o.Approvals)
+		s.Asks = asks.Register(o.Engine, o.Approvals, s.Finance)
 		o.Approvals.OnClose("value_review", portfoliohttp.CloseValue)
 		o.Approvals.SeparateRequester("value_review")
 	} else {

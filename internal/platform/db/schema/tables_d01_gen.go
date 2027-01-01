@@ -276,6 +276,8 @@ var DemandReturns = struct {
 	DecisionNote      Column
 	ChosenAlternative Column
 	Variation         Column
+	PlanUpdatedAt     Column
+	PlanUpdatedBy     Column
 }{
 	TableName:         "demand_returns",
 	TenantID:          Column{"tenant_id", "uuid", false},
@@ -297,6 +299,8 @@ var DemandReturns = struct {
 	DecisionNote:      Column{"decision_note", "text", false},
 	ChosenAlternative: Column{"chosen_alternative", "integer", true},
 	Variation:         Column{"variation", "jsonb", true},
+	PlanUpdatedAt:     Column{"plan_updated_at", "timestamp with time zone", true},
+	PlanUpdatedBy:     Column{"plan_updated_by", "uuid", true},
 }
 
 // DemandSettings descrive public.demand_settings.
@@ -307,6 +311,7 @@ var DemandSettings = struct {
 	UpdatedBy            Column
 	UpdatedAt            Column
 	FreezeAfterPortfolio Column
+	BusinessCloses       Column
 }{
 	TableName:            "demand_settings",
 	TenantID:             Column{"tenant_id", "uuid", false},
@@ -314,6 +319,7 @@ var DemandSettings = struct {
 	UpdatedBy:            Column{"updated_by", "uuid", true},
 	UpdatedAt:            Column{"updated_at", "timestamp with time zone", false},
 	FreezeAfterPortfolio: Column{"freeze_after_portfolio", "boolean", true},
+	BusinessCloses:       Column{"business_closes", "boolean", false},
 }
 
 // DependencyUpdates descrive public.dependency_updates.

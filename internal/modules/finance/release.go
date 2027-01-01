@@ -64,7 +64,27 @@ func (s *Service) workCancelled(ctx context.Context, tx pgx.Tx, q *budgetsql.Que
 			return err
 		}
 	}
-	return s.releaseBudgets(ctx, tx, a, []string{elementID})
+	left, err := q.MoneyLeftByClosing(ctx, budgetsql.MoneyLeftByClosingParams{ElementID: elementID, Cancelled: true})
+	if err != nil {
+		return err
+	}
+	if err := s.releaseBudgets(ctx, tx, a, []string{elementID}); err != nil {
+		return err
+	}
+	return tellFreed(ctx, tx, a, elementID, left.Cents)
+}
+
+type closingKey struct{}
+
+// Closing segna i passaggi di una chiusura che alla fine restituisce tutto insieme (ReturnUnused): dei soldi liberi si avvisa
+// una volta sola, con il totale.
+func (*Service) Closing(ctx context.Context) context.Context { return context.WithValue(ctx, closingKey{}, true) }
+
+func tellFreed(ctx context.Context, tx pgx.Tx, a engine.Actor, elementID string, cents int64) error {
+	if ctx.Value(closingKey{}) != nil {
+		return nil
+	}
+	return workmoney.TellFreed(ctx, tx, a, elementID, []string{elementID}, cents)
 }
 
 // settleWork chiude i conti del lavoro a cui appartiene l'elemento, se è finito: ciò che non ha usato torna all'area.
@@ -73,7 +93,9 @@ func (s *Service) settleWork(ctx context.Context, tx pgx.Tx, a engine.Actor, ele
 	if err != nil || len(rows) == 0 {
 		return err
 	}
+	var freed int64
 	for _, r := range rows {
+		freed += r.ReturnedCents
 		if err := audTyped(ctx, tx, a, "budget.settle", "budget", r.ID, struct {
 			ReturnCents int64 `json:"return_cents"`
 		}{r.ReturnedCents}); err != nil {
@@ -82,6 +104,9 @@ func (s *Service) settleWork(ctx context.Context, tx pgx.Tx, a engine.Actor, ele
 		if err := s.syncPortfolio(ctx, tx, a, r.FiscalYearID); err != nil {
 			return err
 		}
+	}
+	if err := tellFreed(ctx, tx, a, elementID, freed); err != nil {
+		return err
 	}
 	work, err := allocsql.New(tx).WorkElements(ctx, elementID)
 	if err != nil {

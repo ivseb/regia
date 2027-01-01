@@ -74,6 +74,7 @@ rappresentare anche un valore SQL nullo, usa `sqlc.narg`.
 | Brief, panoramica e controlli di avanzamento del progetto | [projectsql](../internal/modules/projects/internal/projectsql) |
 | Nodi del budget per area, movimenti, costi, tariffe, ore valorizzate ed earned value | [allocsql](../internal/modules/finance/internal/allocsql) |
 | Budget delle richieste, versioni, trasferimenti, chiusura del periodo e restituzioni | [budgetsql](../internal/modules/finance/internal/budgetsql) |
+| Soldi chiesti in più per un lavoro approvato, e versioni del budget che ne nascono | [asksql](../internal/modules/finance/asks/internal/asksql) |
 | Unità organizzative, categorie di costo, esercizi e importazioni della Finanza | [structuresql](../internal/modules/finance/internal/structuresql) |
 | Richieste di approvazione, passi, firme, decisioni e cose in attesa | [approvalsql](../internal/engine/approval/internal/approvalsql) |
 | Regole di approvazione, condizioni, sostituti, riassegnazioni e copertura | [policysql](../internal/engine/approval/internal/policysql) |

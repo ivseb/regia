@@ -84,3 +84,10 @@ join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
   and (l.period is null or (l.period >= date_trunc('month', p.start_date)::date and l.period <= p.end_date))
 where b.element_id::text = any(sqlc.arg(element_ids)::text[]) and b.status in ('approved', 'released') and b.kind <> 'forecast'
 group by 1, 2, 3 order by 2, 1, 3;
+
+-- Chi segue i fondi che hanno pagato questi lavori.
+-- name: FundOwnersOf :many
+select distinct f.owner_id::text as id from budgets b
+cross join lateral budget_payer(b.allocation_id) bp
+join budget_funds f on f.id = bp.fund_id and f.owner_id is not null
+where b.element_id::text = any(sqlc.arg(element_ids)::text[]) and b.kind <> 'forecast' and b.status in ('approved', 'released');

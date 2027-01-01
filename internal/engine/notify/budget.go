@@ -65,6 +65,8 @@ func describeBudget(lang string, it Item) string {
 			return withNote(fmt.Sprintf("Budget of %s approved for %s instead of the %s submitted", it.ElementKey, euroEn(int64(ap)), euroEn(int64(pr))), str("note"))
 		}
 		return withNote(fmt.Sprintf("Budget di %s approvato per %s invece dei %s presentati", it.ElementKey, euro(int64(ap)), euro(int64(pr))), str("note"))
+	case BudgetRejectedEvent, BudgetDeferredEvent, BudgetFreedEvent, MoneyAskedEvent, MoneyGrantedEvent, MoneyRefusedEvent, DaysGrantedEvent, CloseProposedEvent:
+		return describeMoneyAsk(lang, it)
 	case BudgetLostEvent:
 		amt, _ := it.Payload["amount_cents"].(float64)
 		if en {

@@ -370,3 +370,40 @@ func (q *Queries) SupersedeBudgets(ctx context.Context, arg SupersedeBudgetsPara
 	)
 	return err
 }
+
+const workPeople = `-- name: WorkPeople :many
+select e.id::text as id, t.key as type_key, e.reporter_id
+from finance_work($1::uuid) w(id)
+join elements e on e.id = w.id and e.deleted_at is null
+join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key in ('business_request', 'project')
+left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
+where coalesce(o.category, '') not in ('done', 'cancelled')
+order by t.key, e.id
+`
+
+type WorkPeopleRow struct {
+	ID         string
+	TypeKey    string
+	ReporterID *string
+}
+
+// La richiesta e i progetti dello stesso lavoro, ancora aperti, con chi li ha aperti.
+func (q *Queries) WorkPeople(ctx context.Context, elementID string) ([]WorkPeopleRow, error) {
+	rows, err := q.db.Query(ctx, workPeople, elementID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []WorkPeopleRow{}
+	for rows.Next() {
+		var i WorkPeopleRow
+		if err := rows.Scan(&i.ID, &i.TypeKey, &i.ReporterID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

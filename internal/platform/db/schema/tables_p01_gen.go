@@ -295,6 +295,7 @@ var PlanBaselines = struct {
 	ForecastCents   Column
 	CreatedBy       Column
 	CreatedAt       Column
+	FromBudget      Column
 }{
 	TableName:       "plan_baselines",
 	TenantID:        Column{"tenant_id", "uuid", false},
@@ -310,6 +311,7 @@ var PlanBaselines = struct {
 	ForecastCents:   Column{"forecast_cents", "bigint", true},
 	CreatedBy:       Column{"created_by", "uuid", true},
 	CreatedAt:       Column{"created_at", "timestamp with time zone", false},
+	FromBudget:      Column{"from_budget", "boolean", false},
 }
 
 // PlanConflicts descrive public.plan_conflicts.

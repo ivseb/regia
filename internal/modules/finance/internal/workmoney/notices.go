@@ -26,6 +26,11 @@ func init() {
 		"finance.work.finished_later": {It: "{amount} del suo budget non sono stati spesi: tornano liberi per altri lavori appena è finito anche {rest}.",
 			En: "{amount} of its budget was not spent: it becomes free for other work as soon as {rest} is finished too."},
 		"finance.work.rest": {It: "il resto del lavoro", En: "the rest of the work"},
+		"finance.work.held": {
+			It: "{amount} restano fermi sulla richiesta {rest}, che non si chiude con il progetto. Per renderli liberi chiudi anche lei, oppure usa «Libera i soldi della richiesta» nel progetto annullato.",
+			En: "{amount} stays locked on request {rest}, which does not close with the project. To free it close the request too, or use “Free the request's money” in the cancelled project.",
+		},
+		"finance.work.held_confidential": {It: "riservata", En: "(confidential)"},
 		"finance.work.pending_budget": {It: "Si ritira il suo budget di {amount} in attesa di approvazione: nessuno dovrà più deciderlo.",
 			En: "Its budget of {amount} waiting for approval is withdrawn: nobody has to decide on it any more."},
 		"finance.work.pending_transfer": {It: "Si ritirano gli spostamenti di soldi in attesa di approvazione, per {amount}.",
@@ -78,6 +83,15 @@ func (s Source) Notices(ctx context.Context, tx pgx.Tx, el *engine.Element, step
 			if !cancelled {
 				return nil
 			}
+			held, err := q.MoneyHeldByRequests(ctx, el.ID)
+			if err != nil {
+				return err
+			}
+			names := strings.Join(held.Refs, ", ")
+			if names == "" {
+				names = i18n.T(lang, "finance.work.held_confidential")
+			}
+			note("budget_held", "finance.work.held", held.Cents, names)
 			pending, err := q.PendingMoneyDecisions(ctx, el.ID)
 			note("budget_withdrawn", "finance.work.pending_budget", pending.BudgetCents, "")
 			note("transfers_withdrawn", "finance.work.pending_transfer", pending.TransferCents, "")

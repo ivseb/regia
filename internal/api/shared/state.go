@@ -36,6 +36,7 @@ import (
 	"regia/internal/modules/docplan"
 	"regia/internal/modules/externals"
 	"regia/internal/modules/finance"
+	"regia/internal/modules/finance/asks"
 	"regia/internal/modules/governance"
 	"regia/internal/modules/grc"
 	"regia/internal/modules/importer"
@@ -95,6 +96,8 @@ type State struct {
 	StateKey []byte
 	// Budget e costi (finance.go).
 	Finance *finance.Service
+	// Asks: i soldi chiesti in più dal business o da una variazione del progetto; nil senza le approvazioni (budget_asks.go).
+	Asks *asks.Service
 	// Valutazioni con questionari.
 	Reviews *reviews.Service
 	// Work management di base e assegnazione ai team (work.go).

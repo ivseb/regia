@@ -146,3 +146,12 @@ func (s *Service) fillWho(ctx context.Context, tx pgx.Tx, reqs []RequestView) er
 	}
 	return nil
 }
+
+// SignersNow: i nomi di chi deve decidere adesso una richiesta di approvazione (persone, gruppi, organi).
+func (s *Service) SignersNow(ctx context.Context, tx pgx.Tx, requestID string) ([]string, error) {
+	members, groups, bodies, err := activeAssignees(ctx, tx, requestID)
+	if err != nil {
+		return nil, err
+	}
+	return deciderNames(ctx, tx, members, groups, bodies)
+}

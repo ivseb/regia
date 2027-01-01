@@ -16,6 +16,7 @@ Schema in `migrations/0000_baseline.sql`; query in `internal/modules/finance/int
 ## Flussi principali
 
 - **Budget di una richiesta e approvazione:** `internal/api/finance/finance.go` (`createBudget`, `saveBudgetLines`, `submitBudget`), `internal/modules/finance/budget.go`, `chain.go` (catena unica con la richiesta), `approved_amount.go`.
+- **Soldi chiesti in più per un lavoro approvato:** `internal/api/finance/budget_asks.go`, `asks` (`budget_asks`): la nuova versione scritta per conto di chi non scrive i budget.
 - **Budget gerarchico e chiusura del periodo:** `internal/api/finance/budget.go`, `internal/modules/finance/alloc.go`, `areas.go` (divisione dell'anno), `alloc_transfers.go` e `alloc_ask.go` (spostamenti e richieste di altri soldi), `closing.go` (chiusura), `refund.go`.
 - **Costi, ore e import CSV:** `internal/api/finance/finance.go` (`createCost`, `createWorkLog`, `previewImport`, `confirmImport`), `internal/modules/finance/costs.go`, `importprofile` (mappature salvate), `internal/importcosts`, `import_hours.go`, `internal/importsheet`.
 - **Totali, sforamenti ed earned value:** `internal/api/finance/finance.go` (`/ev`), `internal/modules/finance/totals.go`, `overrun.go`, `ev.go`.
@@ -27,6 +28,7 @@ Rotte in `internal/api/finance/` (le `finance.*` richiedono `finance.read`; le s
 - `finance.go` (`/api/v1/finance/…`, con `/ev` delle richieste): `overview`, `settings`, `fiscal-years`, `categories`, `funding-sources`, `exchange-rates`, `budgets` (con `lines`, `submit`), `transfers` (anche `preview`), `costs`, `work-logs` (anche `recompute`), `rates`, `import-profiles`, `imports` (anche `confirm`, `rollback`), `projects`; `GET /api/v1/demand/requests/{ref}/finance`; `GET|PUT /api/v1/demand/requests/{ref}/ev` e `POST …/ev/snapshots`.
 - `budget.go`: unità e persone `/api/v1/org/units…`, `/api/v1/org/people`, `/api/v1/org/import/{preview,confirm}`; budget gerarchico `/api/v1/budget/{settings,periods,tree,allocations,transfers,element-allocations}`, con apertura, chiusura e annullo dei periodi; `PUT /api/v1/finance/budgets/{id}/allocation`.
 - `budget_amount.go`: `PUT /api/v1/approvals/steps/{id}/approved-amount`.
+- `budget_asks.go`: `GET /api/v1/elements/{ref}/budget-asks`, `POST /api/v1/finance/budget-asks/{id}/{send,close}`, `GET /api/v1/approvals/steps/{id}/budget-ask`.
 - `budget_approvals.go`: `GET /api/v1/approvals/steps/{id}/budget`.
 
 Lavori periodici: `finance.RunDaily` (`ev.go`), avviato da `cmd/regia/serve.go` con `intervals.EarnedValue`: un minuto dopo l'avvio e poi ogni 24 ore aggiorna le fotografie dell'earned value e lancia gli avvisi di fine periodo del budget. Agganci in `Register` (`finance.go`): `ap.OnClose(subjectBudget, …)` e `ap.OnClose(subjectTrans, …)` alla chiusura delle approvazioni di budget e di trasferimento, più i «preparatori» dei passi (`approval.RegisterPreparers`).

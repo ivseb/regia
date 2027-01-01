@@ -153,6 +153,53 @@ var BudgetAllocations = struct {
 	FundID:          Column{"fund_id", "uuid", true},
 }
 
+// BudgetAsks descrive public.budget_asks.
+var BudgetAsks = struct {
+	TableName     string
+	TenantID      Column
+	ID            Column
+	Origin        Column
+	SourceID      Column
+	ElementID     Column
+	ProjectID     Column
+	DeltaCents    Column
+	ExtraDays     Column
+	Reason        Column
+	Status        Column
+	BudgetID      Column
+	BaseCents     Column
+	BlockedCode   Column
+	BlockedParams Column
+	GrantedCents  Column
+	DecisionNote  Column
+	AskedBy       Column
+	AskedAt       Column
+	DecidedBy     Column
+	DecidedAt     Column
+}{
+	TableName:     "budget_asks",
+	TenantID:      Column{"tenant_id", "uuid", false},
+	ID:            Column{"id", "uuid", false},
+	Origin:        Column{"origin", "text", false},
+	SourceID:      Column{"source_id", "uuid", false},
+	ElementID:     Column{"element_id", "uuid", false},
+	ProjectID:     Column{"project_id", "uuid", false},
+	DeltaCents:    Column{"delta_cents", "bigint", false},
+	ExtraDays:     Column{"extra_days", "integer", false},
+	Reason:        Column{"reason", "text", false},
+	Status:        Column{"status", "text", false},
+	BudgetID:      Column{"budget_id", "uuid", true},
+	BaseCents:     Column{"base_cents", "bigint", true},
+	BlockedCode:   Column{"blocked_code", "text", true},
+	BlockedParams: Column{"blocked_params", "jsonb", true},
+	GrantedCents:  Column{"granted_cents", "bigint", true},
+	DecisionNote:  Column{"decision_note", "text", false},
+	AskedBy:       Column{"asked_by", "uuid", true},
+	AskedAt:       Column{"asked_at", "timestamp with time zone", false},
+	DecidedBy:     Column{"decided_by", "uuid", true},
+	DecidedAt:     Column{"decided_at", "timestamp with time zone", true},
+}
+
 // BudgetClosures descrive public.budget_closures.
 var BudgetClosures = struct {
 	TableName    string

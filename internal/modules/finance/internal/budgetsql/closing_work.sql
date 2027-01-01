@@ -50,3 +50,21 @@ select coalesce((select sum((select sum(l.amount_cents) from budget_lines l wher
        coalesce((select sum(t.amount_cents) from budget_transfers t where t.status = 'pending' and t.approval_request_id is not null and exists (
           select 1 from budget_lines l join budgets b on b.tenant_id = l.tenant_id and b.id = l.budget_id
           where l.tenant_id = t.tenant_id and l.id in (t.from_line_id, t.to_line_id) and b.element_id = sqlc.arg(element_id)::uuid)), 0)::bigint as transfer_cents;
+
+-- Quanto resta fermo sulle richieste di un progetto che si annulla: le richieste di cui portava i soldi, ancora aperte e senza
+-- altri progetti in lavorazione.
+-- name: MoneyHeldByRequests :one
+with req as (
+  select e.id, case when e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id) then e.ref end as ref
+  from project_requests r join elements e on e.tenant_id = r.tenant_id and e.id = r.request_id and e.deleted_at is null
+  join options o on o.tenant_id = e.tenant_id and o.id = e.state_id and o.category not in ('done', 'cancelled')
+  where r.project_id = $1 and r.carries_request_scope
+    and not exists (select 1 from project_requests x join elements p on p.tenant_id = x.tenant_id and p.id = x.project_id and p.deleted_at is null
+      left join options po on po.tenant_id = p.tenant_id and po.id = p.state_id
+      where x.tenant_id = r.tenant_id and x.request_id = r.request_id and x.project_id <> r.project_id and coalesce(po.category, '') not in ('done', 'cancelled'))
+), money as (
+  select req.ref, sum(budget_line_effective(l.id, l.amount_cents)) as cents
+  from req join budgets b on b.element_id = req.id and b.status = 'approved' and b.kind <> 'forecast' and b.settled_at is null
+  join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id group by req.id, req.ref
+)
+select coalesce(sum(cents), 0)::bigint as cents, coalesce(array_agg(ref order by ref) filter (where cents > 0 and ref is not null), '{}')::text[] as refs from money;

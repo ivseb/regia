@@ -201,6 +201,12 @@ func (s *Service) CreateBudget(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err := s.requireBudgetWrite(ctx, tx, actor, el); err != nil {
 		return nil, err
 	}
+	return s.CreateFor(ctx, tx, actor, el, in)
+}
+
+// CreateFor è CreateBudget per chi non scrive i budget ma ne fa nascere uno, come il business che chiede più soldi: il diritto
+// di chiederlo lo ha già controllato chi chiama.
+func (s *Service) CreateFor(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, in BudgetInput) (*Budget, error) {
 	q := budgetsql.New(tx)
 	fy, err := q.FiscalYearBasics(ctx, in.FiscalYearID)
 	if err != nil {

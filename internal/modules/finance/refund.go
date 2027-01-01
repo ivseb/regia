@@ -12,6 +12,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/finance/internal/budgetsql"
 	"regia/internal/modules/finance/internal/returnplan"
+	"regia/internal/modules/finance/internal/workmoney"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
@@ -170,6 +171,9 @@ func (s *Service) ReturnUnused(ctx context.Context, tx pgx.Tx, a engine.Actor, e
 		first := ""
 		if len(elementIDs) > 0 {
 			first = elementIDs[0]
+			if err := workmoney.TellFreed(ctx, tx, a, first, elementIDs, res.TotalCents); err != nil {
+				return err
+			}
 		}
 		return audTyped(ctx, tx, a, "budget.return_unused", "budget_allocation", first, struct {
 			BatchID     string   `json:"batch_id"`

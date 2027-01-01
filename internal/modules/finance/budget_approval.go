@@ -9,6 +9,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/finance/internal/budgetsql"
+	"regia/internal/modules/finance/internal/workmoney"
 	"regia/internal/platform/sqlval"
 )
 
@@ -21,6 +22,34 @@ func (s *Service) Submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 	if err != nil {
 		return nil, err
 	}
+	if s.Asks != nil {
+		if err := s.Asks.Submitting(ctx, tx, actor, b); err != nil {
+			return nil, err
+		}
+	}
+	return s.submitDraft(ctx, tx, actor, b, CanGovern(actor))
+}
+
+// SubmitFor è Submit per chi ha fatto nascere la versione senza poter scrivere i budget (CreateFor). Anche se segue la finanza
+// non se la approva da solo: senza regole decide un altro, e solo se non c'è nessun altro vale subito.
+func (s *Service) SubmitFor(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) (*Budget, error) {
+	b, err := s.Budget(ctx, tx, actor, id)
+	if err != nil {
+		return nil, err
+	}
+	alone := false
+	if CanGovern(actor) {
+		_, err := s.financeDeciders(ctx, tx, actor)
+		var nobody *engine.ValidationError
+		if alone = errors.As(err, &nobody); err != nil && !alone {
+			return nil, err
+		}
+	}
+	return s.submitDraft(ctx, tx, actor, b, alone)
+}
+
+// submitDraft manda in approvazione una bozza; decides: senza una regola chi la invia la approva da sé.
+func (s *Service) submitDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor, b *Budget, decides bool) (*Budget, error) {
 	if len(b.Lines) == 0 {
 		return nil, engine.InvalidCode("validation.finance.budget_no_lines", "lines", "la versione non ha righe")
 	}
@@ -56,7 +85,7 @@ func (s *Service) Submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 		return nil, err
 	}
 	if b.Kind != "forecast" {
-		submitted, err := s.submitForApproval(ctx, tx, actor, q, b)
+		submitted, err := s.submitForApproval(ctx, tx, actor, q, b, decides)
 		if err != nil {
 			return nil, err
 		}
@@ -65,6 +94,9 @@ func (s *Service) Submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 		}
 	}
 	if err := s.approve(ctx, tx, actor, b.ID); err != nil {
+		return nil, err
+	}
+	if _, err := s.decidedAsk(ctx, tx, actor, b.ID, "approved", ""); err != nil {
 		return nil, err
 	}
 	return s.Budget(ctx, tx, actor, b.ID)
@@ -92,7 +124,7 @@ func (s *Service) checkBudgetFits(ctx context.Context, tx pgx.Tx, b *Budget) err
 
 // submitForApproval apre la richiesta di approvazione di un budget; dice se è stata aperta (altrimenti, senza politica,
 // il chiamante approva subito la versione).
-func (s *Service) submitForApproval(ctx context.Context, tx pgx.Tx, actor engine.Actor, q *budgetsql.Queries, b *Budget) (bool, error) {
+func (s *Service) submitForApproval(ctx context.Context, tx pgx.Tx, actor engine.Actor, q *budgetsql.Queries, b *Budget, decides bool) (bool, error) {
 	el, err := s.eng.Get(ctx, tx, actor, b.ElementID)
 	if err != nil {
 		return false, err
@@ -104,7 +136,7 @@ func (s *Service) submitForApproval(ctx context.Context, tx pgx.Tx, actor engine
 		return false, err
 	}
 	if reqID == "" {
-		if CanGovern(actor) {
+		if decides {
 			return false, nil
 		}
 		// Nessuna regola: chi segue la finanza lo approva inviandolo, ma chi ha scritto la richiesta non si approva i soldi da sé.
@@ -118,6 +150,11 @@ func (s *Service) submitForApproval(ctx context.Context, tx pgx.Tx, actor engine
 	}
 	if err := q.MarkBudgetSubmitted(ctx, budgetsql.MarkBudgetSubmittedParams{ID: b.ID, ApprovalRequestID: &reqID}); err != nil {
 		return false, err
+	}
+	if s.Asks != nil {
+		if err := s.Asks.Submitted(ctx, tx, actor, b.ID, reqID); err != nil {
+			return false, err
+		}
 	}
 	err = audTyped(ctx, tx, actor, "budget.submit", "budget", b.ID, struct {
 		ApprovalRequestID string `json:"approval_request_id"`
@@ -221,9 +258,20 @@ func (s *Service) closeBudget(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		if err := s.approve(ctx, tx, actor, id); err != nil {
 			return err
 		}
+		if _, err := s.decidedAsk(ctx, tx, actor, id, outcome, comment); err != nil {
+			return err
+		}
 		return s.closeTogether(ctx, tx, actor, id) // una catena sola (chain.go)
 	}
+	st, err := q.ApprovedTargetState(ctx, id)
+	if err != nil {
+		return err
+	}
 	if err := q.ReturnBudgetToDraft(ctx, budgetsql.ReturnBudgetToDraftParams{ID: id, DecisionNote: sqlval.OptionalString(comment)}); err != nil {
+		return err
+	}
+	told, err := s.decidedAsk(ctx, tx, actor, id, outcome, comment)
+	if err != nil {
 		return err
 	}
 	if outcome == "cancelled" { // ritirata da chi l'aveva inviata (approval.Service.Withdraw)
@@ -232,10 +280,22 @@ func (s *Service) closeBudget(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			ApprovalRequestID string `json:"approval_request_id"`
 		}{comment, reqID})
 	}
+	if !told {
+		if err := workmoney.TellReturned(ctx, tx, actor, st.ElementID, st.CreatedBy, outcome, st.TotalCents, comment); err != nil {
+			return err
+		}
+	}
 	return audTyped(ctx, tx, actor, "budget.returned", "budget", id, struct {
 		Outcome           string `json:"outcome"`
 		ApprovalRequestID string `json:"approval_request_id"`
 	}{outcome, reqID})
+}
+
+func (s *Service) decidedAsk(ctx context.Context, tx pgx.Tx, actor engine.Actor, budgetID, outcome, comment string) (bool, error) {
+	if s.Asks == nil {
+		return false, nil
+	}
+	return s.Asks.Decided(ctx, tx, actor, budgetID, outcome, comment)
 }
 
 // BudgetReview è un budget portato in decisione, con la versione precedente per il confronto:

@@ -102,6 +102,34 @@ func (q *Queries) ElementNodes(ctx context.Context, elementIds []string) ([]Elem
 	return items, nil
 }
 
+const fundOwnersOf = `-- name: FundOwnersOf :many
+select distinct f.owner_id::text as id from budgets b
+cross join lateral budget_payer(b.allocation_id) bp
+join budget_funds f on f.id = bp.fund_id and f.owner_id is not null
+where b.element_id::text = any($1::text[]) and b.kind <> 'forecast' and b.status in ('approved', 'released')
+`
+
+// Chi segue i fondi che hanno pagato questi lavori.
+func (q *Queries) FundOwnersOf(ctx context.Context, elementIds []string) ([]string, error) {
+	rows, err := q.db.Query(ctx, fundOwnersOf, elementIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const insertProjectReturn = `-- name: InsertProjectReturn :exec
 insert into project_budget_returns (tenant_id, id, project_id, return_id, batch_id, reason, total_cents, lines, created_by)
 values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8)

@@ -75,3 +75,13 @@ select id from budgets where approval_request_id = sqlc.arg(request_id)::uuid;
 select id from budgets where element_id = sqlc.arg(element_id) and fiscal_year_id = sqlc.arg(fiscal_year_id) and id <> sqlc.arg(budget_id)
   and status in ('approved', 'superseded', 'released') and (kind = 'forecast') = (sqlc.arg(kind)::text = 'forecast') and version < sqlc.arg(version)::int
 order by version desc limit 1;
+
+-- name: WorkPeople :many
+-- La richiesta e i progetti dello stesso lavoro, ancora aperti, con chi li ha aperti.
+select e.id::text as id, t.key as type_key, e.reporter_id
+from finance_work(sqlc.arg(element_id)::uuid) w(id)
+join elements e on e.id = w.id and e.deleted_at is null
+join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key in ('business_request', 'project')
+left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
+where coalesce(o.category, '') not in ('done', 'cancelled')
+order by t.key, e.id;

@@ -71,6 +71,7 @@ linters:
             - "!${base-path}/internal/modules/emergency/*.go"
             - "!${base-path}/internal/modules/externals/*.go"
             - "!${base-path}/internal/modules/finance/*.go"
+            - "!${base-path}/internal/modules/finance/asks/*.go"
             - "!${base-path}/internal/modules/finance/funds/*.go"
             - "!${base-path}/internal/modules/finance/importprofile/*.go"
             - "!${base-path}/internal/modules/finance/internal/closeplan/*.go"
@@ -325,6 +326,15 @@ linters:
             - regia/internal/modules/finance/internal/workmoney$ # Che cosa succede ai soldi di un lavoro che si annulla, finisce o riparte.
             - regia/internal/modules/finance/internal/yearsplit$ # Divisione di un esercizio in periodi.
             - regia/internal/modules/work$ # L’importazione delle ore interpreta le durate e verifica che la giornata sia aperta.
+        finance-asks:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/finance/asks/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/finance$ # La nuova versione del budget nasce e va alla firma come tutte le altre.
+            - regia/internal/modules/finance/asks/internal/asksql$ # Domande di soldi e versioni che ne nascono.
+            - regia/internal/modules/finance/internal/shares$ # Divide la differenza tra le righe del budget.
+            - regia/internal/modules/finance/internal/workmoney$ # Chi segue il lavoro e chi tiene i soldi.
         finance-evplan:
           list-mode: lax
           files: ["${base-path}/internal/modules/finance/internal/evplan/*.go"]
