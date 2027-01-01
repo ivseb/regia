@@ -512,6 +512,7 @@ func TestDevsecopsVulnerabilities(t *testing.T) {
 	exc2 := dm.do("POST", V+"/exceptions", map[string]any{"ids": []string{webMedID}, "reason": "Rinnovo", "until": base.AddDate(0, 0, 20).Format(time.DateOnly)}, http.StatusCreated)
 	id2 := obj(list(exc2["items"])[0])["id"].(string)
 	lettore.do("POST", V+"/exceptions/"+id2+"/revoke", map[string]any{}, http.StatusForbidden)
+	dm.do("POST", V+"/exceptions/"+id2+"/revoke", map[string]any{"comment": "  "}, http.StatusUnprocessableEntity) // il perché è obbligatorio
 	dm.do("POST", V+"/exceptions/"+id2+"/revoke", map[string]any{"comment": "Non serve più"}, http.StatusOK)
 	if w := byCVE(admin, "CVE-2026-31010"); w["exception"] != nil || w["stage"] != "open" {
 		t.Fatalf("dopo la revoca: %s", jsonString(w))

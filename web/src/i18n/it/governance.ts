@@ -640,6 +640,10 @@ export default {
   "governance.gatepanel.produzione": " · produzione",
   "governance.gatepanel.respinto": "respinto",
   "governance.gatepanel.ritira": "Ritira",
+  "governance.gatepanel.withdraw_question": "Ritirare il superamento del gate in «{env}»?",
+  "governance.gatepanel.withdraw_reason": "Perché lo ritiri",
+  "governance.gatepanel.withdraw_approved": "I prossimi rilasci tornano a rispettare le regole del gate",
+  "governance.gatepanel.withdraw_pending": "La richiesta non aspetta più un'approvazione",
   "governance.gatepanel.retired": "ritirato",
   "governance.gatepanel.no_rules": "senza regole",
   "governance.gatepanel.released_anyway_despite": "Il motivo del blocco: «{label}». {message}",
@@ -1528,6 +1532,7 @@ export default {
   "governance.vulnerabilities.confidential":
     "{count} le chiude solo chi fa sicurezza o il referente del team owner dell'applicazione.",
   "governance.vulnerabilities.confidential_critical":
+  "governance.vulnerabilities.revoke_reason": "Perché la revochi",
     "Le critiche le chiude chi fa sicurezza (permesso «Gestire le vulnerabilità») o il referente del team owner dell'applicazione: le altre selezionate si chiudono, quelle restano aperte.",
   "governance.vulnerabilities.fp_confidential":
     "Il falso positivo lo segna chi fa sicurezza (permesso «Gestire le vulnerabilità») o il referente del team owner dell'applicazione: per le altre la vulnerabilità resta com'è.",

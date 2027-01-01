@@ -119,7 +119,8 @@ export const waiversApi = {
   renewVuln: (id: string, b: RenewInput) => call<unknown>("POST", `/devsecops/vuln/exceptions/${id}/renew`, b),
   revokeVuln: (id: string, comment: string) =>
     call<unknown>("POST", `/devsecops/vuln/exceptions/${id}/revoke`, { comment }),
-  revokeOverride: (id: string) => call<unknown>("POST", `/devsecops/gate/overrides/${id}/revoke`),
+  revokeOverride: (id: string, reason: string) =>
+    call<unknown>("POST", `/devsecops/gate/overrides/${id}/revoke`, { reason }),
   stepDone: (id: string, note: string) => call<unknown>("POST", `/devsecops/vuln/plan-steps/${id}/done`, { note }),
   toRatify: (bodyId: string) => call<{ items: RatifyItem[] }>("GET", `/governance/bodies/${bodyId}/to-ratify`),
 };

@@ -148,7 +148,7 @@ func confDeliveryWrites(e *dsoReleaseRegressionEnv, d *confDelivery) []confDeliv
 		{"dichiara un'installazione", "POST", "/api/v1/devsecops/installations", a.dso, map[string]any{"service": "mag-zeta-api", "environment": "prod", "version": "9.41.9"}, http.StatusUnprocessableEntity},
 		{"chiede un'azione operativa", "POST", "/api/v1/devsecops/ops/requests", a.dso, map[string]any{"kind": "rescan", "service": "mag-zeta-api"}, http.StatusNotFound},
 		{"chiede un override", "POST", "/api/v1/devsecops/gate/overrides", a.ed, map[string]any{"decision": d.decisionID, "reason": "Ancora urgente", "hours": 6}, http.StatusNotFound},
-		{"ritira un override", "POST", "/api/v1/devsecops/gate/overrides/" + d.overrideID + "/revoke", a.dso, nil, http.StatusNotFound},
+		{"ritira un override", "POST", "/api/v1/devsecops/gate/overrides/" + d.overrideID + "/revoke", a.dso, map[string]any{"reason": "no"}, http.StatusNotFound},
 	}
 }
 
@@ -211,7 +211,7 @@ func confDeliveryMember(t *testing.T, e *dsoReleaseRegressionEnv, d *confDeliver
 	a.rm.do("PATCH", "/api/v1/devsecops/installations/"+d.installationID, map[string]any{"note": "Nodo principale"}, http.StatusOK)
 	a.rm.do("POST", "/api/v1/devsecops/installations", map[string]any{"service": "mag-zeta-api", "environment": "prod", "version": "9.41.9"}, http.StatusCreated)
 	a.admin.do("PATCH", "/api/v1/devsecops/services/"+d.svcID, map[string]any{"archived": true, "note": "ok"}, http.StatusOK)
-	a.admin.do("POST", "/api/v1/devsecops/gate/overrides/"+d.overrideID+"/revoke", nil, http.StatusNoContent)
+	a.admin.do("POST", "/api/v1/devsecops/gate/overrides/"+d.overrideID+"/revoke", map[string]any{"reason": "Non serve più"}, http.StatusNoContent)
 }
 
 // confDeliveryPipelines: il token di una persona che non vede l'applicazione continua a inviare rilascio,

@@ -67,6 +67,7 @@ type gateOverrideDecisionActivity struct {
 
 type gateOverrideRevokeActivity struct {
 	Override string `json:"override"`
+	Reason   string `json:"reason"`
 }
 
 // OverrideView è un override con i suoi dati.
@@ -320,7 +321,7 @@ func (s *Service) closeOverride(ctx context.Context, tx pgx.Tx, actor engine.Act
 }
 
 // RevokeOverride ritira un override in attesa o approvato (chi configura il modulo).
-func (s *Service) RevokeOverride(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) error {
+func (s *Service) RevokeOverride(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, reason string) error {
 	if !core.CanConfigure(actor) {
 		return engine.ErrForbidden
 	}
@@ -339,6 +340,10 @@ func (s *Service) RevokeOverride(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if status != "pending" && status != "approved" {
 		return engine.InvalidCode("validation.devsecops.override_closed", "override", "l'override è già chiuso")
 	}
+	reason = core.Clip(reason, 1000)
+	if reason == "" {
+		return engine.Required("reason", "spiega perché lo ritiri")
+	}
 	if err := gq.RevokeOverrideRow(ctx, id); err != nil {
 		return err
 	}
@@ -353,10 +358,10 @@ func (s *Service) RevokeOverride(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			return err
 		}
 	}
-	if err := engine.AddActivity(ctx, tx, appID, actor.MemberID, "gate", "override_revoked", gateOverrideRevokeActivity{Override: id}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, appID, actor.MemberID, "gate", "override_revoked", gateOverrideRevokeActivity{Override: id, Reason: reason}, nil); err != nil {
 		return err
 	}
-	return gateAuditPayload(ctx, tx, actor, "devsecops.gate_override_revoke", "gate_override", id, gateOverrideRevokeAudit{Application: appID})
+	return gateAuditPayload(ctx, tx, actor, "devsecops.gate_override_revoke", "gate_override", id, gateOverrideRevokeAudit{Application: appID, Reason: reason})
 }
 
 // gateAuditPayload scrive nel registro un'azione del gate con i dati in una struct: auditEvent, condiviso con il
@@ -400,6 +405,7 @@ type gateOverrideDecisionAudit struct {
 
 type gateOverrideRevokeAudit struct {
 	Application string `json:"application"`
+	Reason      string `json:"reason"`
 }
 
 // GatePolicyAudit è il dettaglio scritto nel registro quando si salva la politica di un ambiente:

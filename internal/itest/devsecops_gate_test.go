@@ -404,8 +404,12 @@ func TestGateRelease(t *testing.T) {
 		t.Fatalf("audit dell'override: %d %v", n, err)
 	}
 	// Revoca da chi configura: torna fail.
-	reader.do("POST", "/api/v1/devsecops/gate/overrides/"+ov["id"].(string)+"/revoke", nil, http.StatusForbidden)
-	admin.do("POST", "/api/v1/devsecops/gate/overrides/"+ov["id"].(string)+"/revoke", nil, http.StatusNoContent)
+	reader.do("POST", "/api/v1/devsecops/gate/overrides/"+ov["id"].(string)+"/revoke", map[string]any{"reason": "Non serve più"}, http.StatusForbidden)
+	admin.do("POST", "/api/v1/devsecops/gate/overrides/"+ov["id"].(string)+"/revoke", map[string]any{"reason": " "}, http.StatusUnprocessableEntity)
+	admin.do("POST", "/api/v1/devsecops/gate/overrides/"+ov["id"].(string)+"/revoke", map[string]any{"reason": "Non serve più"}, http.StatusNoContent)
+	if p := audited(t, ctx, "devsecops.gate_override_revoke", ov["id"].(string)); p["reason"] != "Non serve più" {
+		t.Fatalf("motivo del ritiro nel registro: %v", p)
+	}
 	if gr := ask(gateTok, ask1, http.StatusConflict); gr["overridden"] == true {
 		t.Fatalf("override revocato: %v", gr)
 	}

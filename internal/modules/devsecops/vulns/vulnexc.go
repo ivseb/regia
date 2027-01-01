@@ -275,7 +275,11 @@ func (s *Service) RevokeException(ctx context.Context, tx pgx.Tx, actor engine.A
 	if exc.Status != "pending" && exc.Status != "approved" {
 		return nil, engine.InvalidCode("validation.devsecops.exception_closed", "status", "l'eccezione è già conclusa")
 	}
-	if err := s.endException(ctx, tx, actor, id, "revoked", core.Clip(comment, 1000)); err != nil {
+	comment = core.Clip(comment, 1000)
+	if comment == "" {
+		return nil, engine.Required("comment", "spiega perché la revochi")
+	}
+	if err := s.endException(ctx, tx, actor, id, "revoked", comment); err != nil {
 		return nil, err
 	}
 	if err := s.notifyRevoked(ctx, tx, actor, id, exc.Status == "approved"); err != nil {

@@ -247,7 +247,9 @@ function Panel({ it, mode, onDone }: { it: DeadlineItem; mode: "renew" | "revoke
     mutationFn: () => {
       if (mode === "step") return waiversApi.stepDone(it.id, text);
       if (mode === "revoke")
-        return it.kind === "override_gate" ? waiversApi.revokeOverride(it.id) : waiversApi.revokeVuln(it.id, text);
+        return it.kind === "override_gate"
+          ? waiversApi.revokeOverride(it.id, text)
+          : waiversApi.revokeVuln(it.id, text);
       if (it.kind === "waiver") return waiversApi.renewRequirement(it.key, { reason: text, expires_on: until });
       return waiversApi.renewVuln(it.id, { reason: text, until });
     },
@@ -258,9 +260,7 @@ function Panel({ it, mode, onDone }: { it: DeadlineItem; mode: "renew" | "revoke
     },
   });
   const needsDate = mode === "renew";
-  const ok =
-    (mode === "step" || (mode === "revoke" && it.kind === "override_gate") || text.trim().length > 0) &&
-    (!needsDate || until !== "");
+  const ok = (mode === "step" || text.trim().length > 0) && (!needsDate || until !== "");
   return (
     <form
       className="flex min-w-0 flex-col gap-3 border-l-2 border-accent pl-3"
@@ -276,7 +276,7 @@ function Panel({ it, mode, onDone }: { it: DeadlineItem; mode: "renew" | "revoke
           className="field min-h-20"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          required={mode !== "step" && !(mode === "revoke" && it.kind === "override_gate")}
+          required={mode !== "step"}
         />
       </label>
       {needsDate && (

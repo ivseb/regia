@@ -177,7 +177,7 @@ func dsoReleaseRegressionGateCases() []dsoReleaseRegressionCase {
 		{route: "POST /api/v1/devsecops/gate/overrides/{id}/revoke", prepare: func(e *dsoReleaseRegressionEnv) dsoReleaseRegressionCall {
 			o := e.a
 			id := e.override(o)
-			return dsoReleaseRegressionCall{method: "POST", path: "/api/v1/devsecops/gate/overrides/" + id + "/revoke",
+			return dsoReleaseRegressionCall{method: "POST", path: "/api/v1/devsecops/gate/overrides/" + id + "/revoke", body: map[string]any{"reason": "Non serve più"},
 				allowed: o.dso, denied: o.ed, foreign: e.b.dso, wantOK: http.StatusNoContent, wantDenied: http.StatusForbidden, wantForeign: http.StatusNotFound,
 				tables: []string{"gate_overrides", "approval_requests", "approval_steps"}, noLeak: []string{id},
 				effect: func(t *testing.T, r rawResp) {

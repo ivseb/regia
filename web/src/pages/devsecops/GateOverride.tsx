@@ -8,6 +8,7 @@ import { tr } from "../../i18n/core";
 import { fmtDateTime } from "../../i18n/format";
 import { Markdown } from "../../components/markdown";
 import { environmentName } from "../../components/environments";
+import { ConfirmReason } from "../../components/ConfirmReason";
 
 export const OVERRIDE_TEXT: Record<OverrideView["status"], string> = {
   get pending() {
@@ -114,7 +115,7 @@ export function OverrideForm({
 export function Overrides({ items, refKey, canRevoke }: { items: OverrideView[]; refKey: string; canRevoke: boolean }) {
   const qc = useQueryClient();
   const revoke = useMutation({
-    mutationFn: (id: string) => gateApi.revokeOverride(id),
+    mutationFn: (v: { id: string; reason: string }) => gateApi.revokeOverride(v.id, v.reason),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["gate-panel", refKey] }),
   });
   if (items.length === 0) return null;
@@ -124,7 +125,7 @@ export function Overrides({ items, refKey, canRevoke }: { items: OverrideView[];
       <ul className="m-0 flex list-none flex-col p-0">
         {items.map((o) => (
           <li key={o.id} className="flex flex-col gap-1 border-b border-hair py-2.5">
-            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="font-semibold">{environmentName(o.environment)}</span>
               <span
                 className={
@@ -145,15 +146,21 @@ export function Overrides({ items, refKey, canRevoke }: { items: OverrideView[];
                   : ""}
               </span>
               {canRevoke && (o.status === "pending" || o.status === "approved") && (
-                <button
-                  className="ml-auto text-[12px] text-muted underline"
+                <ConfirmReason
+                  label={tr("governance.gatepanel.ritira")}
+                  question={tr("governance.gatepanel.withdraw_question", { env: environmentName(o.environment) })}
+                  confirmLabel={tr("governance.gatepanel.ritira")}
+                  reasonLabel={tr("governance.gatepanel.withdraw_reason")}
+                  effects={[
+                    o.status === "approved"
+                      ? tr("governance.gatepanel.withdraw_approved")
+                      : tr("governance.gatepanel.withdraw_pending"),
+                  ]}
                   disabled={revoke.isPending}
-                  onClick={() => revoke.mutate(o.id)}
-                >
-                  {tr("governance.gatepanel.ritira")}
-                </button>
+                  onConfirm={(reason) => revoke.mutate({ id: o.id, reason })}
+                />
               )}
-            </span>
+            </div>
             <div className="text-[13px]">
               <Markdown text={o.reason} />
             </div>

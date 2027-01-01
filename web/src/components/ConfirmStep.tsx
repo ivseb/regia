@@ -10,6 +10,7 @@ export function ConfirmStep({
   confirmLabel,
   onConfirm,
   disabled,
+  ready = true,
   primary = true,
   danger,
   link,
@@ -23,6 +24,8 @@ export function ConfirmStep({
   confirmLabel: string;
   onConfirm: () => void;
   disabled?: boolean;
+  /** Falso finché manca un campo obbligatorio della domanda: si può aprire, non confermare. */
+  ready?: boolean;
   primary?: boolean;
   /** L'azione cancella o toglie qualcosa. */
   danger?: boolean;
@@ -73,7 +76,7 @@ export function ConfirmStep({
         <button
           type="button"
           className={`btn touch-44 ${danger ? "btn-danger" : "btn-primary"}`}
-          disabled={disabled}
+          disabled={disabled || !ready}
           data-testid={testId ? `${testId}-si` : undefined}
           onClick={() => {
             setAsking(false);

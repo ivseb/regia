@@ -55,6 +55,7 @@ import { FixFinding, NewFinding, RilievoInfo } from "./ManualFinding";
 import { CodeFindingLine, FindingFacts, inCode, isKind, KindFilter, kindName } from "./FindingKind";
 import { AssignDialog } from "../devsecops/Assign";
 import { WhoCanDoIt } from "../../components/WhoCanDoIt";
+import { ConfirmReason } from "../../components/ConfirmReason";
 
 // ---------------------------------------------------------------------
 // Dettaglio di una vulnerabilità
@@ -1034,7 +1035,7 @@ function ExceptionsRegistry({ canAct }: { canAct: boolean }) {
   });
   const [link, setLink] = useState<Exception | null>(null);
   const revoke = useMutation({
-    mutationFn: (e: Exception) => vulnApi.revoke(e.id, ""),
+    mutationFn: (v: { id: string; reason: string }) => vulnApi.revoke(v.id, v.reason),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["vuln"] }),
   });
   const stepDone = useMutation({
@@ -1190,21 +1191,19 @@ function ExceptionsRegistry({ canAct }: { canAct: boolean }) {
                   {tr("governance.vulnerabilities.awaits")} {e.waiting.join(", ")}
                 </span>
               )}
-              {canAct && ["pending", "approved"].includes(e.status) && (
-                <button
-                  type="button"
-                  className="text-[12px] text-muted underline hover:text-danger"
-                  disabled={revoke.isPending}
-                  onClick={() =>
-                    confirm(
-                      tr("governance.vulnerabilities.revoke_the_exception_the_vulnerabilities", { key: e.key }),
-                    ) && revoke.mutate(e)
-                  }
-                >
-                  {tr("governance.vulnerabilities.revoca")}
-                </button>
-              )}
             </span>
+            {canAct && ["pending", "approved"].includes(e.status) && (
+              <div className="md:col-span-full md:justify-self-end">
+                <ConfirmReason
+                  label={tr("governance.vulnerabilities.revoca")}
+                  question={tr("governance.vulnerabilities.revoke_the_exception_the_vulnerabilities", { key: e.key })}
+                  confirmLabel={tr("governance.vulnerabilities.revoca")}
+                  reasonLabel={tr("governance.vulnerabilities.revoke_reason")}
+                  disabled={revoke.isPending}
+                  onConfirm={(reason) => revoke.mutate({ id: e.id, reason })}
+                />
+              </div>
+            )}
           </li>
         ))}
       </ul>

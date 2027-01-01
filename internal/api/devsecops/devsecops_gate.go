@@ -260,10 +260,16 @@ func (s *Server) gateRequestOverride(w http.ResponseWriter, r *http.Request, p *
 	})
 }
 
-// gateRevokeOverride ritira un override in attesa o approvato; risponde 204.
+// gateRevokeOverride ritira un override in attesa o approvato, con il motivo; risponde 204.
 func (s *Server) gateRevokeOverride(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in struct {
+		Reason string `json:"reason"`
+	}
+	if !shared.DecodeJSON(w, r, &in) {
+		return
+	}
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
-		return nil, s.DevSecOps.RevokeOverride(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
+		return nil, s.DevSecOps.RevokeOverride(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), in.Reason)
 	})
 }
 

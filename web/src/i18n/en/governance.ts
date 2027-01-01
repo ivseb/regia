@@ -638,6 +638,10 @@ export default {
   "governance.gatepanel.produzione": " · production",
   "governance.gatepanel.respinto": "rejected",
   "governance.gatepanel.ritira": "Withdraw",
+  "governance.gatepanel.withdraw_question": "Withdraw the gate override in “{env}”?",
+  "governance.gatepanel.withdraw_reason": "Why you are withdrawing it",
+  "governance.gatepanel.withdraw_approved": "The next releases have to meet the gate rules again",
+  "governance.gatepanel.withdraw_pending": "The request no longer waits for an approval",
   "governance.gatepanel.retired": "withdrawn",
   "governance.gatepanel.no_rules": "no rules",
   "governance.gatepanel.released_anyway_despite": "The blocking reason: “{label}”. {message}",
@@ -1520,6 +1524,7 @@ export default {
   "governance.vulnerabilities.confidential":
     "{count} can be closed only by security or the lead of the application’s owner team.",
   "governance.vulnerabilities.confidential_critical":
+  "governance.vulnerabilities.revoke_reason": "Why you are revoking it",
     "Critical ones are closed by security (“Manage vulnerabilities” permission) or by the lead of the application’s owner team: the other selected ones are closed, those stay open.",
   "governance.vulnerabilities.fp_confidential":
     "False positives are marked by security (“Manage vulnerabilities” permission) or by the lead of the application’s owner team: for the others the vulnerability stays as it is.",
