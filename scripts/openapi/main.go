@@ -101,7 +101,7 @@ func listAreas(root string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	var out []string
+	out := []string{"core"}
 	for _, e := range entries {
 		if e.IsDir() && e.Name() != "testdata" {
 			out = append(out, e.Name())
@@ -137,7 +137,11 @@ func orphans(root string, described map[string]bool, check bool) error {
 // generate legge i sorgenti dell’area e restituisce il documento serializzato, o niente se
 // l'area non registra rotte.
 func generate(root, area string) ([]byte, *report, error) {
-	s, err := load(root, filepath.Join(apiDir, area))
+	dir := filepath.Join(apiDir, area)
+	if area == "core" {
+		dir = apiDir
+	}
+	s, err := load(root, dir)
 	if err != nil {
 		return nil, nil, err
 	}

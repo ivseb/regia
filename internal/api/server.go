@@ -216,7 +216,7 @@ func (s *Server) Handler() http.Handler {
 
 // registerAreaRoutes registra le rotte di salute e quelle delle aree funzionali, più il flusso degli eventi.
 func (s *Server) registerAreaRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("ok\n")) })
+	mux.HandleFunc("GET /healthz", alive)
 	mux.HandleFunc("GET /readyz", s.ready)
 	mux.HandleFunc("GET /api/v1/health", s.health)
 
@@ -305,14 +305,23 @@ func (s *Server) registerRemainingRoutes(mux *http.ServeMux) {
 	mux.Handle("/", (&spahttp.Server{State: s.State}).Spa())
 }
 
+// alive segnala che il processo risponde, anche durante l’avvio del database.
+func alive(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	_, _ = w.Write([]byte("ok\n"))
+}
+
+// ready verifica che il database sia raggiungibile prima di ricevere traffico.
 func (s *Server) ready(w http.ResponseWriter, r *http.Request) {
 	if err := s.DB.Ping(r.Context()); err != nil {
 		shared.WriteProblem(w, r, http.StatusServiceUnavailable, "db.unavailable", "database non raggiungibile")
 		return
 	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	_, _ = w.Write([]byte("ready\n"))
 }
 
+// health indica versione e provenienza del server attivo.
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 	shared.WriteJSON(w, http.StatusOK, map[string]any{"status": "ok", "version": s.Version, "commit": s.Commit, "source": shared.SourceLink(s.Source, s.Commit)})
 }

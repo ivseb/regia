@@ -259,6 +259,7 @@ func TestMoneyAskThatCannotLeaveWaitsForFinance(t *testing.T) {
 	if r := e.fin.do("POST", url+"/send", nil, http.StatusOK); r["status"] != "submitted" {
 		t.Fatalf("trovati i soldi, va alla firma: %v", r)
 	}
+	e.fin.do("POST", url+"/send", nil, http.StatusUnprocessableEntity)
 	if left := e.todos(e.fin, "money_ask"); len(left) != 0 {
 		t.Fatalf("inviata, non è più da fare: %v", left)
 	}

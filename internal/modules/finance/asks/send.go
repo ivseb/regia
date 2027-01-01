@@ -183,7 +183,7 @@ func (s *Service) toSend(ctx context.Context, tx pgx.Tx, a engine.Actor, id stri
 type Answered struct {
 	Note string `json:"note"`
 	// Included: i soldi chiesti dal business sono già in un budget approvato.
-	Included bool `json:"included"`
+	Included bool `json:"included,omitempty"`
 }
 
 // Close risponde a una domanda ferma senza mandarla alla firma: i soldi non si danno, o ci sono già. Dice com'è finita.

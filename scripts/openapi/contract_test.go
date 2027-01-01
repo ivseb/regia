@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"strings"
 	"testing"
 )
@@ -41,16 +42,35 @@ func TestContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	described := 0
+	registered := registeredRoutes(t)
+	checked, described := 0, 0
 	for _, area := range areas {
 		t.Run(area, func(t *testing.T) {
+			checked++
 			doc := generated(t, area)
 			if doc == nil {
 				return
 			}
 			described++
 			checkDocument(t, doc)
+			for key, op := range operations(doc) {
+				if !registered[key] {
+					t.Errorf("operazione assente dal registro o duplicata: %s", key)
+				}
+				delete(registered, key)
+				checkOutcome(t, key, op)
+			}
+			if area == "finance" {
+				checkBudgetAsk(t, doc)
+			}
 		})
+	}
+	// Con -run TestContract/finance sono state generate solo le aree selezionate.
+	if checked != len(areas) {
+		return
+	}
+	for key := range registered {
+		t.Errorf("rotta senza descrizione OpenAPI: %s", key)
 	}
 	if described == 0 {
 		t.Fatal("nessuna area descritta")
@@ -162,5 +182,54 @@ func TestLineDiff(t *testing.T) {
 	got := lineDiff("a\nb\nc", "a\nx\nc")
 	if got != "- b\n+ x" {
 		t.Fatalf("differenze inattese: %q", got)
+	}
+}
+
+// Il contratto del mux comprende anche prefissi senza metodo, ad esempio il sito e il trasporto MCP.
+func registeredRoutes(t *testing.T) map[string]bool {
+	t.Helper()
+	data, err := os.ReadFile("../../internal/api/testdata/routes.tsv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	routes := map[string]bool{}
+	for _, line := range strings.Split(string(data), "\n") {
+		pattern, _, _ := strings.Cut(line, "\t")
+		method, path, ok := strings.Cut(pattern, " ")
+		if ok && method != "#" {
+			routes[method+" "+normalizePattern(path)] = true
+		}
+	}
+	return routes
+}
+
+func checkOutcome(t *testing.T, key string, op map[string]any) {
+	t.Helper()
+	responses := op["responses"].(map[string]any)
+	for status, raw := range responses {
+		if status[0] == '2' {
+			return
+		}
+		if status == "302" || status == "303" {
+			headers, _ := raw.(map[string]any)["headers"].(map[string]any)
+			if headers["Location"] != nil {
+				return
+			}
+		}
+	}
+	t.Errorf("%s senza risposta di successo o reindirizzamento", key)
+}
+
+func checkBudgetAsk(t *testing.T, doc map[string]any) {
+	t.Helper()
+	ops := operations(doc)
+	send := ops["POST /api/v1/finance/budget-asks/{id}/send"]
+	if send["responses"].(map[string]any)["422"] == nil {
+		t.Error("manca lo stato della domanda già inviata")
+	}
+	schemas := doc["components"].(map[string]any)["schemas"].(map[string]any)
+	required := schemas["Answered"].(map[string]any)["required"].([]any)
+	if len(required) != 1 || required[0] != "note" {
+		t.Errorf("la nota è l'unico dato obbligatorio per chiudere una domanda: %v", required)
 	}
 }

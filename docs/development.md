@@ -104,6 +104,8 @@ La descrizione OpenAPI 3.1 dell'API sta in [`docs/openapi/`](openapi/), un file 
 
 - `make openapi` rigenera tutti i file; `make openapi-check` fallisce, elencando le differenze, se un file non corrisponde al codice. La CI esegue il controllo.
 - Senza opzioni il programma stampa una riga per area (rotte, operazioni, corpi e risposte tipizzati). Con `-area <nome>` lavora su una sola area e stampa l'elenco «Da tipizzare»: i punti in cui il codice non permette uno schema preciso (valori `any` o mappe, stati non costanti, scritture dirette sulla risposta).
-- Una rotta entra nella descrizione se il generatore sa leggerla dal codice:
-  - **percorso:** una stringa costante, anche composta con un prefisso tenuto in una variabile locale assegnata una volta sola;
-  - **gestore:** un metodo o una funzione del pacchetto dell'area con un nome, anche dentro gli involucri dei permessi, oppure una fabbrica del pacchetto che restituisce il gestore. Una funzione anonima scritta dentro `HandleFunc` e un gestore che sta in un altro pacchetto restano fuori e finiscono nell'elenco «Da tipizzare» come «gestore non risolto».
+- Il generatore legge percorsi costanti, prefissi locali assegnati una sola volta e alias in cicli su elenchi letterali. Risolve i metodi dei pacchetti HTTP anche quando la registrazione sta in un’altra area. Le rotte registrate direttamente da `internal/api` sono in `core.json`. Usa un gestore con nome e commento per ogni nuova rotta.
+- Per un errore deciso nel dominio, descrivi nel commento del gestore la condizione con la formula «Risponde HTTP 422» e il codice di errore. Per un campo facoltativo di un tipo usato solo in ingresso indica `omitempty` o `omitzero` nel tag JSON. Il generatore usa questi tag per distinguere i campi obbligatori.
+- `go test ./scripts/openapi -run '^TestContract$'` confronta metodi e percorsi con `internal/api/testdata/routes.tsv` e richiede una risposta di successo o un reindirizzamento con `Location`. I prefissi senza metodo restano fuori. Verifica nelle prove d’integrazione anche lo stato HTTP e i campi effettivi della risposta. Una descrizione generata può contenere uno schema aperto se il tipo dipende dai dati.
+
+Per le integrazioni esterne segui le [API pubbliche](api.md). Le altre operazioni servono al client web e possono cambiare con esso.

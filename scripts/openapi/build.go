@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -24,6 +25,9 @@ type report struct {
 	operationsWithTodo   map[string]bool
 	operationsNoResponse int
 }
+
+// Gli errori di dominio restituiti da altri strati sono dichiarati dal gestore nella forma «Risponde HTTP 422».
+var documentedError = regexp.MustCompile(`(?i)risponde HTTP ([45][0-9]{2})\b`)
 
 var pathParam = regexp.MustCompile(`\{([^}]+)\}`)
 
@@ -49,8 +53,8 @@ func buildDocument(s *source, area string) (map[string]any, *report, error) {
 			rep.todo = append(rep.todo, todoItem{at: r.at, fn: r.pattern, reason: r.problem})
 			continue
 		}
-		op := analyzeHandler(s, r.decl)
-		doc, ok := describe(s, g, r, op, area, ids, problem, rep)
+		op := analyzeHandler(r.owner, r)
+		doc, ok := describe(r.owner, g, r, op, area, ids, problem, rep)
 		if !ok {
 			continue
 		}
@@ -145,6 +149,13 @@ func describe(s *source, g *schemaGen, r route, op *operation, area string, ids 
 		}
 		out["requestBody"] = map[string]any{"required": true, "content": map[string]any{"application/json": map[string]any{"schema": union(g, op.bodies)}}}
 	}
+	if op.upload != nil {
+		out["requestBody"] = map[string]any{"required": true, "content": mediaContent(op.upload)}
+	}
+	for _, m := range documentedError.FindAllStringSubmatch(r.decl.Doc.Text(), -1) {
+		code, _ := strconv.Atoi(m[1])
+		op.errStatus[code] = true
+	}
 	out["responses"] = responses(g, r, op, problem, rep)
 	return out, true
 }
@@ -208,12 +219,21 @@ func responses(g *schemaGen, r route, op *operation, problem map[string]any, rep
 			}
 		}
 		if len(withType) > 0 {
-			entry["content"] = map[string]any{"application/json": map[string]any{"schema": union(g, withType)}}
+			mime := "application/json"
+			if op.scim {
+				mime = "application/scim+json"
+			}
+			entry["content"] = map[string]any{mime: map[string]any{"schema": union(g, withType)}}
 			typed = typed || !isLooseAny(withType)
+		} else if code != noContent && len(op.media) > 0 {
+			entry["content"] = mediaContent(op.media)
 		}
 		out[fmt.Sprint(code)] = entry
 	}
-	if len(op.responses) == 0 {
+	for code := range op.redirects {
+		out[fmt.Sprint(code)] = map[string]any{"description": http.StatusText(code), "headers": map[string]any{"Location": map[string]any{"schema": map[string]any{"type": "string", "format": "uri-reference"}}}}
+	}
+	if len(out) == 0 {
 		rep.operationsNoResponse++
 		rep.todo = append(rep.todo, todoItem{at: "", fn: r.decl.Name.Name, reason: "nessuna risposta 2xx riconosciuta"})
 		rep.operationsWithTodo[r.method+" "+r.pattern] = true
@@ -233,10 +253,13 @@ func problemResponse(desc string, problem map[string]any) map[string]any {
 	return map[string]any{"description": desc, "content": map[string]any{"application/problem+json": map[string]any{"schema": problem}}}
 }
 
-// errorCodes sono gli errori sensati per la rotta: sempre 401 e 403, 404 se
-// c’è una risorsa nel percorso, 400 e 422 se arrivano dati, più i codici che il codice scrive.
+// Le sonde di stato sono pubbliche. Per le risorse protette riportiamo anche gli
+// errori di autenticazione e autorizzazione prodotti prima del gestore.
 func errorCodes(pattern string, op *operation) []int {
-	set := map[int]bool{401: true, 403: true}
+	set := map[int]bool{}
+	if pattern != "/healthz" && pattern != "/readyz" && pattern != "/api/v1/health" {
+		set[401], set[403] = true, true
+	}
 	if pathParam.MatchString(pattern) {
 		set[404] = true
 	}
@@ -289,4 +312,19 @@ func capitalize(s string) string {
 		return s
 	}
 	return string(unicode.ToUpper(r)) + s[n:]
+}
+
+func mediaContent(media map[string]bool) map[string]any {
+	result := map[string]any{}
+	for kind := range media {
+		schema := map[string]any{}
+		if strings.HasPrefix(kind, "text/") {
+			schema["type"] = "string"
+		} else if kind != "application/json" {
+			schema["type"] = "string"
+			schema["format"] = "binary"
+		}
+		result[kind] = map[string]any{"schema": schema}
+	}
+	return result
 }

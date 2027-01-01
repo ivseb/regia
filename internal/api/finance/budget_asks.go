@@ -60,7 +60,8 @@ func (s *Server) budgetAsks(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
-// sendBudgetAsk riprova a mandare alla firma i soldi chiesti; se non possono ancora partire dice perché.
+// sendBudgetAsk riprova a mandare alla firma i soldi chiesti. Se restano fermi indica il motivo.
+// Risponde HTTP 422 (validation.finance.ask_not_waiting) se la domanda non è più da inviare.
 func (s *Server) sendBudgetAsk(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*asks.Answer, error) {
 		if s.Asks == nil {

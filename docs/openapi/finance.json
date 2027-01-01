@@ -167,7 +167,6 @@
           }
         },
         "required": [
-          "included",
           "note"
         ],
         "type": "object"
@@ -9787,6 +9786,7 @@
     },
     "/api/v1/finance/budget-asks/{id}/send": {
       "post": {
+        "description": "Se restano fermi indica il motivo. Risponde HTTP 422 (validation.finance.ask_not_waiting) se la domanda non è più da inviare.",
         "operationId": "finance_sendBudgetAsk",
         "parameters": [
           {
@@ -9839,6 +9839,16 @@
             },
             "description": "Not Found"
           },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
           "default": {
             "content": {
               "application/problem+json": {
@@ -9850,7 +9860,7 @@
             "description": "Errore"
           }
         },
-        "summary": "Riprova a mandare alla firma i soldi chiesti; se non possono ancora partire dice perché",
+        "summary": "Riprova a mandare alla firma i soldi chiesti",
         "tags": [
           "finance"
         ]
@@ -10472,6 +10482,16 @@
           "required": true
         },
         "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Category"
+                }
+              }
+            },
+            "description": "Created"
+          },
           "400": {
             "content": {
               "application/problem+json": {
@@ -10553,6 +10573,16 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Category"
+                }
+              }
+            },
+            "description": "OK"
+          },
           "400": {
             "content": {
               "application/problem+json": {
@@ -11350,6 +11380,16 @@
           "required": true
         },
         "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FiscalYear"
+                }
+              }
+            },
+            "description": "Created"
+          },
           "400": {
             "content": {
               "application/problem+json": {
@@ -11431,6 +11471,16 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FiscalYear"
+                }
+              }
+            },
+            "description": "OK"
+          },
           "400": {
             "content": {
               "application/problem+json": {
@@ -11775,6 +11825,16 @@
           "required": true
         },
         "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            },
+            "description": "Created"
+          },
           "400": {
             "content": {
               "application/problem+json": {
@@ -11918,6 +11978,16 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            },
+            "description": "OK"
+          },
           "400": {
             "content": {
               "application/problem+json": {
@@ -12610,6 +12680,16 @@
           "required": true
         },
         "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rate"
+                }
+              }
+            },
+            "description": "Created"
+          },
           "400": {
             "content": {
               "application/problem+json": {
@@ -12753,6 +12833,16 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rate"
+                }
+              }
+            },
+            "description": "OK"
+          },
           "400": {
             "content": {
               "application/problem+json": {

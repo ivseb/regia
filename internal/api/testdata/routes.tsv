@@ -835,7 +835,7 @@ GET /api/v1/work/time/report	timesheet	inTenant	tenant-actor
 GET /api/v1/work/time/settings	timesheet	inTenant	tenant-actor
 GET /api/v1/work/timesheet	timesheet	inTenant	tenant-actor
 GET /api/v1/work/timesheet/pending	timesheet	inTenant	tenant-actor
-GET /healthz	core	public	public
+GET /healthz	core	alive	public
 GET /oauth/authorize	core	s.oauthAuthorize	oauth
 GET /readyz	core	s.ready	public
 GET /scim/v2/Groups	core	s.scimAuth	scim

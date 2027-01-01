@@ -225,6 +225,59 @@
         ],
         "type": "object"
       },
+      "FactInfo": {
+        "properties": {
+          "advanced": {
+            "type": "boolean"
+          },
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "example": {
+            "type": "string"
+          },
+          "input": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "off": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": "string"
+          },
+          "value_names": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "values": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "name",
+          "source"
+        ],
+        "type": "object"
+      },
       "PlanDays": {
         "properties": {
           "days": {
@@ -883,6 +936,20 @@
         ],
         "type": "object"
       },
+      "commonFactsResponse": {
+        "properties": {
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/FactInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "facts"
+        ],
+        "type": "object"
+      },
       "demandSettingsOut": {
         "properties": {
           "business_closes": {
@@ -926,6 +993,77 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/conditions/common-facts": {
+      "get": {
+        "operationId": "sendback_CommonConditionFacts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "types",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/commonFactsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Dati comuni a più tipi per la condizione libera di «Chi approva» senza tipo unico (budget, trasferimenti): GET /api/v1/conditions/common-facts?types=business_request,project",
+        "tags": [
+          "sendback"
+        ]
+      }
+    },
     "/api/v1/demand/settings": {
       "get": {
         "operationId": "sendback_demandSettings",

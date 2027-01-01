@@ -25,7 +25,8 @@ type source struct {
 	info  *types.Info
 	decls map[*types.Func]*ast.FuncDecl
 	// locals sono le variabili locali assegnate una volta sola, con il loro valore (routes.go).
-	locals map[types.Object]ast.Expr
+	locals   map[types.Object]ast.Expr
+	imported map[string]*source
 }
 
 type listedPackage struct {
@@ -149,4 +150,27 @@ func (s *source) position(pos token.Pos) string {
 		rel = p.Filename
 	}
 	return fmt.Sprintf("%s:%d", filepath.ToSlash(rel), p.Line)
+}
+
+// externalHandler legge il metodo dove è definito, anche se un altro pacchetto registra la rotta.
+func (s *source) externalHandler(target *types.Func) (*source, *types.Func, error) {
+	path := target.Pkg().Path()
+	if s.imported == nil {
+		s.imported = map[string]*source{}
+	}
+	owner := s.imported[path]
+	if owner == nil {
+		var err error
+		owner, err = load(s.root, strings.TrimPrefix(path, "regia/"))
+		if err != nil {
+			return nil, nil, err
+		}
+		s.imported[path] = owner
+	}
+	for fn := range owner.decls {
+		if fn.Name() == target.Name() && recvName(fn) == recvName(target) {
+			return owner, fn, nil
+		}
+	}
+	return nil, nil, fmt.Errorf("gestore non trovato: %s", target.FullName())
 }

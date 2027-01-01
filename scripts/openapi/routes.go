@@ -16,6 +16,7 @@ type route struct {
 	decl            *ast.FuncDecl
 	at              string
 	problem         string
+	owner           *source
 }
 
 // findRoutes cerca ogni mux.Handle/HandleFunc del pacchetto. Il gestore si
@@ -24,12 +25,13 @@ type route struct {
 func findRoutes(s *source) []route {
 	var routes []route
 	for _, f := range s.files {
+		ranges := s.routeRanges(f)
 		ast.Inspect(f, func(n ast.Node) bool {
 			call, ok := n.(*ast.CallExpr)
 			if !ok || len(call.Args) != 2 || !s.isMuxRegistration(call) {
 				return true
 			}
-			routes = append(routes, s.newRoute(call))
+			routes = append(routes, s.registrations(call, ranges)...)
 			return true
 		})
 	}
@@ -70,13 +72,53 @@ func recvName(fn *types.Func) string {
 	return ""
 }
 
-func (s *source) newRoute(call *ast.CallExpr) route {
-	r := route{at: s.position(call.Pos())}
-	text, ok := s.stringValue(call.Args[0], 0)
-	if !ok {
-		r.problem = "schema della rotta non costante"
-		return r
+// routeRanges riconosce gli alias registrati in un ciclo su un elenco letterale di percorsi.
+func (s *source) routeRanges(file *ast.File) map[types.Object][]ast.Expr {
+	ranges := map[types.Object][]ast.Expr{}
+	ast.Inspect(file, func(n ast.Node) bool {
+		loop, ok := n.(*ast.RangeStmt)
+		if !ok {
+			return true
+		}
+		lit, ok := loop.X.(*ast.CompositeLit)
+		id, named := loop.Value.(*ast.Ident)
+		if ok && named && loop.Tok == token.DEFINE {
+			ranges[s.info.Defs[id]] = lit.Elts
+		}
+		return true
+	})
+	return ranges
+}
+
+func (s *source) registrations(call *ast.CallExpr, ranges map[types.Object][]ast.Expr) []route {
+	expr := call.Args[0]
+	if text, ok := s.stringValue(expr, 0); ok {
+		return []route{s.newRoute(call, text)}
 	}
+	var key types.Object
+	ast.Inspect(expr, func(n ast.Node) bool {
+		if id, ok := n.(*ast.Ident); ok && ranges[s.info.Uses[id]] != nil {
+			key = s.info.Uses[id]
+		}
+		return true
+	})
+	var out []route
+	for _, value := range ranges[key] {
+		text, ok := s.stringWith(expr, 0, key, value)
+		if !ok {
+			out = nil
+			break
+		}
+		out = append(out, s.newRoute(call, text))
+	}
+	if len(out) == 0 {
+		return []route{{at: s.position(call.Pos()), problem: "schema della rotta non costante"}}
+	}
+	return out
+}
+
+func (s *source) newRoute(call *ast.CallExpr, text string) route {
+	r := route{at: s.position(call.Pos()), owner: s}
 	method, pattern, ok := strings.Cut(text, " ")
 	if !ok || !strings.HasPrefix(pattern, "/") {
 		r.problem = "schema senza metodo o senza percorso: " + text
@@ -88,7 +130,15 @@ func (s *source) newRoute(call *ast.CallExpr) route {
 		r.problem = "gestore non risolto"
 		return r
 	}
-	r.decl = s.decls[r.handler]
+	if r.handler.Pkg() != s.pkg {
+		owner, fn, err := s.externalHandler(r.handler)
+		if err != nil {
+			r.problem = err.Error()
+			return r
+		}
+		r.owner, r.handler = owner, fn
+	}
+	r.decl = r.owner.decls[r.handler]
 	if r.decl == nil {
 		r.problem = "gestore fuori dal pacchetto: " + r.handler.FullName()
 	}
@@ -99,6 +149,10 @@ func (s *source) newRoute(call *ast.CallExpr) route {
 // legge senza eseguirlo: un prefisso tenuto in una variabile locale assegnata una volta sola e
 // concatenato ai percorsi delle rotte.
 func (s *source) stringValue(e ast.Expr, depth int) (string, bool) {
+	return s.stringWith(e, depth, nil, nil)
+}
+
+func (s *source) stringWith(e ast.Expr, depth int, key types.Object, value ast.Expr) (string, bool) {
 	if tv := s.info.Types[e]; tv.Value != nil && tv.Value.Kind() == constant.String {
 		return constant.StringVal(tv.Value), true
 	}
@@ -110,13 +164,16 @@ func (s *source) stringValue(e ast.Expr, depth int) (string, bool) {
 		if x.Op != token.ADD {
 			return "", false
 		}
-		left, ok := s.stringValue(x.X, depth+1)
+		left, ok := s.stringWith(x.X, depth+1, key, value)
 		if !ok {
 			return "", false
 		}
-		right, ok := s.stringValue(x.Y, depth+1)
+		right, ok := s.stringWith(x.Y, depth+1, key, value)
 		return left + right, ok
 	case *ast.Ident:
+		if key != nil && s.info.Uses[x] == key {
+			return s.stringValue(value, depth+1)
+		}
 		if init := s.singleAssignment(s.info.Uses[x]); init != nil {
 			return s.stringValue(init, depth+1)
 		}
@@ -181,6 +238,9 @@ func (s *source) resolveHandler(e ast.Expr) *types.Func {
 		return s.localFunc(s.info.Uses[x])
 	case *ast.SelectorExpr:
 		if sel := s.info.Selections[x]; sel != nil {
+			if fn, ok := sel.Obj().(*types.Func); ok && fn.Pkg() != nil && strings.HasPrefix(fn.Pkg().Path(), "regia/internal/api/") {
+				return fn.Origin()
+			}
 			return s.localFunc(sel.Obj())
 		}
 		return s.localFunc(s.info.Uses[x.Sel])

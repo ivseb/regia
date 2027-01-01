@@ -27,20 +27,29 @@ type operation struct {
 	query     map[string]string    // nome → tipo dello schema
 	errStatus map[int]bool
 	todo      []todoItem
+	media     map[string]bool
+	upload    map[string]bool
+	redirects map[int]bool
+	scim      bool
 }
 
 // walker segue un gestore e le funzioni del pacchetto che esso chiama.
 type walker struct {
-	s       *source
-	op      *operation
-	handler string
-	visited map[*ast.FuncDecl]bool
+	s           *source
+	op          *operation
+	handler     string
+	visited     map[*ast.FuncDecl]bool
+	route       route
+	codes       map[types.Object][]int
+	conditional map[*ast.AssignStmt]bool
 }
 
-func analyzeHandler(s *source, decl *ast.FuncDecl) *operation {
-	op := &operation{responses: map[int][]types.Type{}, query: map[string]string{}, errStatus: map[int]bool{}}
-	w := &walker{s: s, op: op, handler: decl.Name.Name, visited: map[*ast.FuncDecl]bool{}}
+func analyzeHandler(s *source, r route) *operation {
+	decl := r.decl
+	op := &operation{media: map[string]bool{}, redirects: map[int]bool{}, responses: map[int][]types.Type{}, query: map[string]string{}, errStatus: map[int]bool{}}
+	w := &walker{route: r, codes: map[types.Object][]int{}, conditional: map[*ast.AssignStmt]bool{}, s: s, op: op, handler: decl.Name.Name, visited: map[*ast.FuncDecl]bool{}}
 	w.walk(decl, 0)
+	w.complete()
 	return op
 }
 
@@ -50,6 +59,7 @@ func (w *walker) walk(decl *ast.FuncDecl, depth int) {
 	}
 	w.visited[decl] = true
 	ast.Inspect(decl.Body, func(n ast.Node) bool {
+		w.collectStatus(n)
 		if call, ok := n.(*ast.CallExpr); ok {
 			w.call(call, depth)
 		}
@@ -106,6 +116,9 @@ func (w *walker) call(call *ast.CallExpr, depth int) {
 	if fn == nil {
 		return
 	}
+	if w.protocol(call, fn) {
+		return
+	}
 	args := call.Args
 	need := func(n int) bool { return len(args) >= n }
 	switch q := qualified(fn); q {
@@ -149,6 +162,7 @@ func (w *walker) other(call *ast.CallExpr, fn *types.Func, depth int) {
 		return
 	}
 	if decl := w.s.decls[fn]; decl != nil {
+		w.passStatus(call, fn)
 		w.walk(decl, depth+1)
 		return
 	}
@@ -249,9 +263,21 @@ func (w *walker) body(call *ast.CallExpr, dst ast.Expr) {
 func (w *walker) respond(call *ast.CallExpr, status ast.Expr, t types.Type, fn ast.Expr) {
 	code, ok := w.s.constInt(status)
 	if !ok {
+		if id, ok := status.(*ast.Ident); ok {
+			if statuses := w.codes[w.s.info.Uses[id]]; len(statuses) > 0 {
+				for _, c := range statuses {
+					w.respondCode(call, c, t, fn)
+				}
+				return
+			}
+		}
 		w.todo(call, "stato HTTP non costante")
 		return
 	}
+	w.respondCode(call, code, t, fn)
+}
+
+func (w *walker) respondCode(call *ast.CallExpr, code int, t types.Type, fn ast.Expr) {
 	if t != nil && isInterface(t) {
 		if lit, ok := ast.Unparen(fn).(*ast.FuncLit); ok && code != noContent {
 			if found := w.returnTypes(lit); len(found) > 0 {
@@ -280,8 +306,12 @@ func (w *walker) record(call *ast.CallExpr, code int, t types.Type) {
 
 // returnTypes dà il tipo del primo valore di ogni return della funzione letterale.
 func (w *walker) returnTypes(lit *ast.FuncLit) []types.Type {
+	return w.resultTypes(lit.Body)
+}
+
+func (w *walker) resultTypes(body *ast.BlockStmt) []types.Type {
 	var out []types.Type
-	ast.Inspect(lit.Body, func(n ast.Node) bool {
+	ast.Inspect(body, func(n ast.Node) bool {
 		switch x := n.(type) {
 		case *ast.FuncLit:
 			return false

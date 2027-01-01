@@ -1938,6 +1938,38 @@
         ],
         "type": "object"
       },
+      "Attention": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "days": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "n": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "update": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "code",
+          "days",
+          "n",
+          "name"
+        ],
+        "type": "object"
+      },
       "BareTagsInput": {
         "properties": {
           "enabled": {
@@ -1946,6 +1978,27 @@
         },
         "required": [
           "enabled"
+        ],
+        "type": "object"
+      },
+      "BaseImage": {
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "image": {
+            "type": "string"
+          },
+          "report": {},
+          "vulnerabilities": {
+            "items": {
+              "$ref": "#/components/schemas/Vulnerability"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "image"
         ],
         "type": "object"
       },
@@ -2053,6 +2106,76 @@
         ],
         "type": "object"
       },
+      "Branch": {
+        "properties": {
+          "ahead": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "behind": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "commit": {
+            "type": "string"
+          },
+          "default": {
+            "type": "boolean"
+          },
+          "environment": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "number": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "opened_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "origin": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "kind",
+          "ref",
+          "state"
+        ],
+        "type": "object"
+      },
       "BranchCell": {
         "properties": {
           "branch": {
@@ -2083,6 +2206,84 @@
         ],
         "type": "object"
       },
+      "BranchDiff": {
+        "properties": {
+          "added": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "analyzed": {
+            "type": "boolean"
+          },
+          "base": {
+            "type": "string"
+          },
+          "base_name": {
+            "type": "string"
+          },
+          "critical": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "fixed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "high": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "scanned_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "added",
+          "analyzed",
+          "base",
+          "base_name",
+          "critical",
+          "fixed",
+          "high",
+          "scanned_at",
+          "version"
+        ],
+        "type": "object"
+      },
+      "BranchRun": {
+        "properties": {
+          "environment": {
+            "type": "string"
+          },
+          "exact": {
+            "type": "boolean"
+          },
+          "production": {
+            "type": "boolean"
+          },
+          "temporary": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "environment",
+          "exact",
+          "production",
+          "temporary",
+          "version"
+        ],
+        "type": "object"
+      },
       "BranchSettings": {
         "properties": {
           "branch_days": {
@@ -2103,6 +2304,38 @@
           "branch_days",
           "default",
           "durable_branches"
+        ],
+        "type": "object"
+      },
+      "Broken": {
+        "properties": {
+          "at_least": {
+            "type": "boolean"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "service": {
+            "type": "string"
+          },
+          "since": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at_least",
+          "ref",
+          "service",
+          "since",
+          "stage",
+          "url"
         ],
         "type": "object"
       },
@@ -2651,6 +2884,63 @@
         ],
         "type": "object"
       },
+      "CVEInstall": {
+        "properties": {
+          "application": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "application_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "environment": {
+            "type": "string"
+          },
+          "has_source": {
+            "type": "boolean"
+          },
+          "production": {
+            "type": "boolean"
+          },
+          "reports": {
+            "items": {
+              "$ref": "#/components/schemas/CVEReport"
+            },
+            "type": "array"
+          },
+          "service": {
+            "type": "string"
+          },
+          "service_id": {
+            "type": "string"
+          },
+          "since": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "application",
+          "application_ref",
+          "environment",
+          "has_source",
+          "production",
+          "reports",
+          "service",
+          "service_id",
+          "since",
+          "version"
+        ],
+        "type": "object"
+      },
       "CVEList": {
         "properties": {
           "items": {
@@ -2667,6 +2957,46 @@
         "required": [
           "items",
           "total"
+        ],
+        "type": "object"
+      },
+      "CVEOperations": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "cases": {
+            "items": {
+              "$ref": "#/components/schemas/CriticalCase"
+            },
+            "type": "array"
+          },
+          "days": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "installs": {
+            "items": {
+              "$ref": "#/components/schemas/CVEInstall"
+            },
+            "type": "array"
+          },
+          "scan_days": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "as_of",
+          "cases",
+          "days",
+          "installs",
+          "scan_days",
+          "truncated"
         ],
         "type": "object"
       },
@@ -2701,6 +3031,51 @@
           "occurred_at",
           "received_at",
           "result_id"
+        ],
+        "type": "object"
+      },
+      "CVEReleaseOwner": {
+        "properties": {
+          "environment": {
+            "type": "string"
+          },
+          "executor": {
+            "type": "string"
+          },
+          "substitute": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "environment",
+          "executor",
+          "substitute"
+        ],
+        "type": "object"
+      },
+      "CVEReport": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "findings": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "received": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "scanner": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "findings",
+          "received",
+          "scanner"
         ],
         "type": "object"
       },
@@ -3487,6 +3862,68 @@
         ],
         "type": "object"
       },
+      "Card": {
+        "properties": {
+          "area": {
+            "type": "string"
+          },
+          "area_id": {
+            "type": "string"
+          },
+          "assets": {
+            "items": {
+              "$ref": "#/components/schemas/AssetRef"
+            },
+            "type": "array"
+          },
+          "exposed": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "important": {
+            "type": "boolean"
+          },
+          "in_house": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string"
+          },
+          "lead": {
+            "type": "string"
+          },
+          "supplier": {
+            "type": "string"
+          },
+          "team": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "yours": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "area",
+          "area_id",
+          "assets",
+          "exposed",
+          "id",
+          "important",
+          "in_house",
+          "key",
+          "lead",
+          "supplier",
+          "team",
+          "title",
+          "yours"
+        ],
+        "type": "object"
+      },
       "CertApproval": {
         "properties": {
           "approved_at": {
@@ -3866,6 +4303,25 @@
           "by",
           "evidence_key",
           "sha256",
+          "version"
+        ],
+        "type": "object"
+      },
+      "CertedItem": {
+        "properties": {
+          "planned": {
+            "type": "boolean"
+          },
+          "service": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "planned",
+          "service",
           "version"
         ],
         "type": "object"
@@ -4715,6 +5171,54 @@
         ],
         "type": "object"
       },
+      "CodeFinding": {
+        "properties": {
+          "actual": {
+            "type": "string"
+          },
+          "expected": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "line": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "rule": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "tool_state": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "validity": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule"
+        ],
+        "type": "object"
+      },
       "CollectionTest": {
         "properties": {
           "collection": {
@@ -4739,6 +5243,80 @@
           "label",
           "readable",
           "sample"
+        ],
+        "type": "object"
+      },
+      "Commit": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "author": {
+            "type": "string"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/CommitFile"
+            },
+            "type": "array"
+          },
+          "message": {
+            "type": "string"
+          },
+          "pr_number": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "service": {
+            "$ref": "#/components/schemas/Service"
+          },
+          "sha": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "message",
+          "service",
+          "sha"
+        ],
+        "type": "object"
+      },
+      "CommitFile": {
+        "properties": {
+          "additions": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "deletions": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
         ],
         "type": "object"
       },
@@ -5263,6 +5841,384 @@
         ],
         "type": "object"
       },
+      "CriticalCase": {
+        "properties": {
+          "application": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "application_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "assignee": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "closed_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cve": {
+            "type": "string"
+          },
+          "due_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "evidence": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "exception_until": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "exposed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "first_seen": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "package": {
+            "type": "string"
+          },
+          "production": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "service": {
+            "type": "string"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "team": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "application",
+          "application_ref",
+          "assignee",
+          "closed_at",
+          "cve",
+          "due_at",
+          "evidence",
+          "exception_until",
+          "exposed",
+          "first_seen",
+          "id",
+          "package",
+          "production",
+          "service",
+          "stage",
+          "team"
+        ],
+        "type": "object"
+      },
+      "DashInstall": {
+        "properties": {
+          "application": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "application_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "approved_by": {
+            "type": "string"
+          },
+          "assets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "at_release": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Pair"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "change": {
+            "type": "string"
+          },
+          "change_title": {
+            "type": "string"
+          },
+          "checks": {
+            "type": "string"
+          },
+          "commit": {
+            "type": "string"
+          },
+          "days": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "environment": {
+            "type": "string"
+          },
+          "environment_id": {
+            "type": "string"
+          },
+          "old_scan": {
+            "type": "boolean"
+          },
+          "origin": {
+            "type": "string"
+          },
+          "production": {
+            "type": "boolean"
+          },
+          "release_id": {
+            "type": "string"
+          },
+          "requested_by": {
+            "type": "string"
+          },
+          "runtimes": {
+            "items": {
+              "$ref": "#/components/schemas/RuntimeView"
+            },
+            "type": "array"
+          },
+          "scanned_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "series": {
+            "items": {
+              "items": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "type": "array"
+          },
+          "service": {
+            "type": "string"
+          },
+          "service_id": {
+            "type": "string"
+          },
+          "since": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "team": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "team_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "today": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Severities"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "type": "string"
+          },
+          "versus": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DashVersus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "waiting": {
+            "type": "string"
+          },
+          "week": {
+            "$ref": "#/components/schemas/DashWeek"
+          }
+        },
+        "required": [
+          "application",
+          "application_ref",
+          "approved_by",
+          "assets",
+          "at_release",
+          "change",
+          "change_title",
+          "checks",
+          "commit",
+          "days",
+          "environment",
+          "environment_id",
+          "old_scan",
+          "origin",
+          "production",
+          "release_id",
+          "requested_by",
+          "runtimes",
+          "scanned_at",
+          "series",
+          "service",
+          "service_id",
+          "since",
+          "stale",
+          "team",
+          "team_id",
+          "today",
+          "version",
+          "versus",
+          "waiting",
+          "week"
+        ],
+        "type": "object"
+      },
+      "DashRelease": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "change": {
+            "type": "string"
+          },
+          "change_title": {
+            "type": "string"
+          },
+          "environment": {
+            "type": "string"
+          },
+          "release_id": {
+            "type": "string"
+          },
+          "service_id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "change",
+          "change_title",
+          "environment",
+          "release_id",
+          "service_id",
+          "version"
+        ],
+        "type": "object"
+      },
+      "DashVersus": {
+        "properties": {
+          "added": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "fixed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "known": {
+            "type": "boolean"
+          },
+          "same": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "added",
+          "fixed",
+          "known",
+          "same",
+          "version"
+        ],
+        "type": "object"
+      },
+      "DashWeek": {
+        "properties": {
+          "blocking": {
+            "type": "boolean"
+          },
+          "critical": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "high": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "known": {
+            "type": "boolean"
+          },
+          "stale": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "blocking",
+          "critical",
+          "high",
+          "known",
+          "stale"
+        ],
+        "type": "object"
+      },
       "Dashboard": {
         "properties": {
           "bucket": {
@@ -5474,6 +6430,159 @@
         ],
         "type": "object"
       },
+      "Decision": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "application": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "application_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "branch": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "critical": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "current": {
+            "type": "string"
+          },
+          "days": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "due_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "environment": {
+            "type": "string"
+          },
+          "environment_id": {
+            "type": "string"
+          },
+          "finding": {
+            "type": "string"
+          },
+          "high": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "n": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "origin": {
+            "type": "string"
+          },
+          "panel": {
+            "type": "string"
+          },
+          "planned_for": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "release": {
+            "type": "string"
+          },
+          "service": {
+            "type": "string"
+          },
+          "service_id": {
+            "type": "string"
+          },
+          "since": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "supplier": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "team": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "update": {
+            "type": "string"
+          },
+          "urgent": {
+            "type": "boolean"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "application",
+          "application_ref",
+          "code",
+          "count",
+          "critical",
+          "current",
+          "days",
+          "due_at",
+          "environment",
+          "high",
+          "id",
+          "n",
+          "name",
+          "origin",
+          "panel",
+          "planned_for",
+          "service",
+          "service_id",
+          "since",
+          "supplier",
+          "team",
+          "urgent",
+          "version"
+        ],
+        "type": "object"
+      },
       "DecisionHistory": {
         "properties": {
           "older": {
@@ -5487,6 +6596,35 @@
         "required": [
           "older",
           "prior_failed"
+        ],
+        "type": "object"
+      },
+      "DecisionList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Decision"
+            },
+            "type": "array"
+          },
+          "products": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "soon_days": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "products",
+          "soon_days",
+          "total"
         ],
         "type": "object"
       },
@@ -5834,6 +6972,56 @@
         ],
         "type": "object"
       },
+      "DependencyUpdateInput": {
+        "properties": {
+          "automerge": {
+            "type": "boolean"
+          },
+          "impact": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UpdateImpact"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "opened_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "override": {
+            "type": "boolean"
+          },
+          "packages": {
+            "items": {
+              "$ref": "#/components/schemas/DepPackage"
+            },
+            "type": "array"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "update_type": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "packages",
+          "ref"
+        ],
+        "type": "object"
+      },
       "DeployRow": {
         "properties": {
           "application_id": {
@@ -6048,6 +7236,244 @@
           "exposure",
           "installations",
           "platform_id"
+        ],
+        "type": "object"
+      },
+      "DevBranch": {
+        "properties": {
+          "ahead": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "attention": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Attention"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "behind": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "default": {
+            "type": "boolean"
+          },
+          "environment": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "last_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "lasting": {
+            "type": "boolean"
+          },
+          "number": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "opened_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "origin": {
+            "type": "string"
+          },
+          "pipeline": {
+            "$ref": "#/components/schemas/Pipeline"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "released": {
+            "type": "string"
+          },
+          "released_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/BranchRun"
+            },
+            "type": "array"
+          },
+          "service_id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "turn": {
+            "type": "string"
+          },
+          "unreleased": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "updates": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vulns": {
+            "$ref": "#/components/schemas/BranchDiff"
+          }
+        },
+        "required": [
+          "ahead",
+          "attention",
+          "behind",
+          "default",
+          "environment",
+          "id",
+          "kind",
+          "last_at",
+          "lasting",
+          "number",
+          "opened_at",
+          "origin",
+          "pipeline",
+          "ref",
+          "released",
+          "released_at",
+          "runs",
+          "service_id",
+          "state",
+          "target",
+          "title",
+          "turn",
+          "unreleased",
+          "updates",
+          "url",
+          "vulns"
+        ],
+        "type": "object"
+      },
+      "DevService": {
+        "properties": {
+          "application": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "application_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "branches": {
+            "items": {
+              "$ref": "#/components/schemas/DevBranch"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "team": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "team_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "application",
+          "application_ref",
+          "branches",
+          "id",
+          "name",
+          "provider",
+          "team",
+          "team_id"
+        ],
+        "type": "object"
+      },
+      "Development": {
+        "properties": {
+          "closed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "days": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/DevService"
+            },
+            "type": "array"
+          },
+          "silent": {
+            "items": {
+              "$ref": "#/components/schemas/MatrixAppRef"
+            },
+            "type": "array"
+          },
+          "stale": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "closed",
+          "days",
+          "services",
+          "silent",
+          "stale",
+          "truncated"
         ],
         "type": "object"
       },
@@ -7458,6 +8884,33 @@
         ],
         "type": "object"
       },
+      "FixChange": {
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "layer": {
+            "type": "string"
+          },
+          "package": {
+            "type": "string"
+          },
+          "parent": {
+            "type": "string"
+          },
+          "strategy": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "package",
+          "strategy"
+        ],
+        "type": "object"
+      },
       "FixChangeView": {
         "properties": {
           "from": {
@@ -7486,6 +8939,42 @@
           "parent",
           "strategy",
           "to"
+        ],
+        "type": "object"
+      },
+      "FixCheck": {
+        "properties": {
+          "after": {
+            "type": "string"
+          },
+          "before": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "after",
+          "before",
+          "name"
+        ],
+        "type": "object"
+      },
+      "FixCode": {
+        "properties": {
+          "files": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "lines": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "files",
+          "lines"
         ],
         "type": "object"
       },
@@ -8070,6 +9559,23 @@
         ],
         "type": "object"
       },
+      "FixMeasure": {
+        "properties": {
+          "after": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "before": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "FixPolicy": {
         "properties": {
           "approvers": {
@@ -8425,6 +9931,30 @@
           "when",
           "why",
           "zone"
+        ],
+        "type": "object"
+      },
+      "Flow": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "days": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Line"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "at",
+          "days",
+          "items"
         ],
         "type": "object"
       },
@@ -9240,6 +10770,47 @@
         ],
         "type": "object"
       },
+      "ImageRow": {
+        "properties": {
+          "application_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "built_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "closes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "days": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "service": {
+            "type": "string"
+          },
+          "service_id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "application_ref",
+          "built_at",
+          "closes",
+          "days",
+          "service",
+          "service_id",
+          "version"
+        ],
+        "type": "object"
+      },
       "Impact": {
         "properties": {
           "after": {
@@ -9388,6 +10959,30 @@
         "required": [
           "apps",
           "services"
+        ],
+        "type": "object"
+      },
+      "ImportResult": {
+        "properties": {
+          "created": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "created",
+          "id",
+          "key",
+          "version"
         ],
         "type": "object"
       },
@@ -10258,6 +11853,417 @@
         ],
         "type": "object"
       },
+      "Intervention": {
+        "properties": {
+          "application": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "application_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "application_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "assignees": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "change": {
+            "type": "string"
+          },
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "critical": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "critical_since": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "current": {
+            "type": "string"
+          },
+          "cve_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "cves": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "decision": {
+            "type": "string"
+          },
+          "distinct": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "due_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "file": {
+            "type": "string"
+          },
+          "finding_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "first_seen": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "high": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "image": {
+            "type": "string"
+          },
+          "image_files": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "image_fixes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "important": {
+            "type": "boolean"
+          },
+          "in_progress": {
+            "type": "boolean"
+          },
+          "jump": {
+            "type": "string"
+          },
+          "kev": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "line": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "max_severity": {
+            "type": "string"
+          },
+          "notes": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReleaseLink"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "origin": {
+            "type": "string"
+          },
+          "overdue": {
+            "type": "boolean"
+          },
+          "package": {
+            "type": "string"
+          },
+          "path": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DepPath"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/InterventionPlace"
+            },
+            "type": "array"
+          },
+          "planned_for": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "priority_distinct": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "release": {
+            "type": "string"
+          },
+          "release_owners": {
+            "items": {
+              "$ref": "#/components/schemas/CVEReleaseOwner"
+            },
+            "type": "array"
+          },
+          "release_title": {
+            "type": "string"
+          },
+          "service": {
+            "type": "string"
+          },
+          "service_id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "supplier": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target": {
+            "type": "string"
+          },
+          "team": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "team_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "test": {
+            "type": "boolean"
+          },
+          "title": {
+            "type": "string"
+          },
+          "until": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "update": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/InterventionUpdate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "validity": {
+            "type": "string"
+          },
+          "where": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "application",
+          "application_id",
+          "application_ref",
+          "count",
+          "critical",
+          "current",
+          "cve_count",
+          "cves",
+          "decision",
+          "distinct",
+          "due_at",
+          "file",
+          "finding_ids",
+          "first_seen",
+          "high",
+          "id",
+          "important",
+          "in_progress",
+          "jump",
+          "kev",
+          "kind",
+          "line",
+          "max_severity",
+          "notes",
+          "origin",
+          "overdue",
+          "package",
+          "path",
+          "planned_for",
+          "priority_distinct",
+          "release",
+          "release_title",
+          "service",
+          "service_id",
+          "state",
+          "supplier",
+          "target",
+          "team",
+          "team_id",
+          "title",
+          "until",
+          "update",
+          "where"
+        ],
+        "type": "object"
+      },
+      "InterventionList": {
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Intervention"
+            },
+            "type": "array"
+          },
+          "manual": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "operations": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CVEOperations"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "unowned": {
+            "$ref": "#/components/schemas/UnownedVulns"
+          }
+        },
+        "required": [
+          "counts",
+          "items",
+          "manual",
+          "truncated",
+          "unowned"
+        ],
+        "type": "object"
+      },
+      "InterventionPlace": {
+        "properties": {
+          "actual": {
+            "type": "string"
+          },
+          "expected": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "line": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "file",
+          "id",
+          "line"
+        ],
+        "type": "object"
+      },
+      "InterventionUpdate": {
+        "properties": {
+          "days": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "engine": {
+            "type": "string"
+          },
+          "failed": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "packages": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "days",
+          "engine",
+          "failed",
+          "id",
+          "packages",
+          "ref",
+          "state",
+          "url"
+        ],
+        "type": "object"
+      },
       "InventoryResult": {
         "properties": {
           "applications_created": {
@@ -10313,6 +12319,32 @@
           "declared",
           "restored",
           "source"
+        ],
+        "type": "object"
+      },
+      "InventoryService": {
+        "properties": {
+          "application": {
+            "type": "string"
+          },
+          "application_name": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "repository": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
         ],
         "type": "object"
       },
@@ -10534,6 +12566,95 @@
           "library",
           "service",
           "version"
+        ],
+        "type": "object"
+      },
+      "Line": {
+        "properties": {
+          "application": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Card"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "branches": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "broken": {
+            "items": {
+              "$ref": "#/components/schemas/Broken"
+            },
+            "type": "array"
+          },
+          "fix": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "going": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/Result"
+            },
+            "type": "array"
+          },
+          "review": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "services": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "since": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stale": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "state": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/Waiting"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "application",
+          "branches",
+          "broken",
+          "fix",
+          "going",
+          "id",
+          "results",
+          "review",
+          "services",
+          "since",
+          "stale",
+          "state",
+          "title",
+          "waiting"
         ],
         "type": "object"
       },
@@ -12817,6 +14938,50 @@
         ],
         "type": "object"
       },
+      "Pipeline": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stage": {
+            "type": "string"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/PipelineStage"
+            },
+            "type": "array"
+          },
+          "state": {
+            "type": "string"
+          },
+          "step": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "stage",
+          "stages",
+          "state",
+          "step",
+          "total",
+          "url"
+        ],
+        "type": "object"
+      },
       "PipelineCheck": {
         "properties": {
           "application": {
@@ -12910,6 +15075,24 @@
           "last_at",
           "releases",
           "service"
+        ],
+        "type": "object"
+      },
+      "PipelineStage": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "outcome"
         ],
         "type": "object"
       },
@@ -15201,6 +17384,502 @@
         ],
         "type": "object"
       },
+      "RelAsset": {
+        "properties": {
+          "environment": {
+            "type": "string"
+          },
+          "excluded": {
+            "items": {
+              "$ref": "#/components/schemas/RelOut"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "planned_for": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "environment",
+          "excluded",
+          "id",
+          "key",
+          "planned_for",
+          "title"
+        ],
+        "type": "object"
+      },
+      "RelCert": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "change": {
+            "type": "string"
+          },
+          "components": {
+            "items": {
+              "$ref": "#/components/schemas/CertedItem"
+            },
+            "type": "array"
+          },
+          "own_version": {
+            "type": "boolean"
+          },
+          "path": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "at",
+          "by",
+          "change",
+          "components",
+          "own_version",
+          "path",
+          "title",
+          "version"
+        ],
+        "type": "object"
+      },
+      "RelComponent": {
+        "properties": {
+          "after": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "application": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "application_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "before": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "downgrade": {
+            "type": "boolean"
+          },
+          "elsewhere": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "from": {
+            "type": "string"
+          },
+          "installed": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "planned": {
+            "type": "string"
+          },
+          "proofs": {
+            "items": {
+              "$ref": "#/components/schemas/RelProof"
+            },
+            "type": "array"
+          },
+          "release_id": {
+            "type": "string"
+          },
+          "replaced": {
+            "items": {
+              "$ref": "#/components/schemas/Replacement"
+            },
+            "type": "array"
+          },
+          "service": {
+            "type": "string"
+          },
+          "service_id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "waiting": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "after",
+          "application",
+          "application_ref",
+          "before",
+          "downgrade",
+          "elsewhere",
+          "from",
+          "installed",
+          "planned",
+          "proofs",
+          "release_id",
+          "service",
+          "service_id",
+          "state",
+          "to",
+          "waiting"
+        ],
+        "type": "object"
+      },
+      "RelExpected": {
+        "properties": {
+          "application": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "application_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "arrived": {
+            "type": "boolean"
+          },
+          "from": {
+            "type": "string"
+          },
+          "installed": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "plan_id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "application",
+          "application_ref",
+          "arrived",
+          "from",
+          "installed",
+          "name",
+          "plan_id",
+          "version"
+        ],
+        "type": "object"
+      },
+      "RelGroup": {
+        "properties": {
+          "after": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "assets": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/RelAsset"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "before": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "cert_path": {
+            "type": "string"
+          },
+          "cert_stale": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "certified": {
+            "items": {
+              "$ref": "#/components/schemas/CertedItem"
+            },
+            "type": "array"
+          },
+          "certified_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "certified_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "change": {
+            "type": "string"
+          },
+          "change_id": {
+            "type": "string"
+          },
+          "components": {
+            "items": {
+              "$ref": "#/components/schemas/RelComponent"
+            },
+            "type": "array"
+          },
+          "done": {
+            "type": "boolean"
+          },
+          "expected": {
+            "items": {
+              "$ref": "#/components/schemas/RelExpected"
+            },
+            "type": "array"
+          },
+          "key": {
+            "type": "string"
+          },
+          "missing": {
+            "items": {
+              "$ref": "#/components/schemas/RelMissing"
+            },
+            "type": "array"
+          },
+          "phases": {
+            "items": {
+              "$ref": "#/components/schemas/RelPhase"
+            },
+            "type": "array"
+          },
+          "planned_for": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provisional": {
+            "type": "boolean"
+          },
+          "request": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/release_Ref"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "after",
+          "assets",
+          "at",
+          "before",
+          "cert_path",
+          "cert_stale",
+          "certified",
+          "certified_at",
+          "certified_by",
+          "change",
+          "change_id",
+          "components",
+          "done",
+          "expected",
+          "key",
+          "missing",
+          "phases",
+          "planned_for",
+          "provisional",
+          "request",
+          "title"
+        ],
+        "type": "object"
+      },
+      "RelMissing": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "names"
+        ],
+        "type": "object"
+      },
+      "RelOut": {
+        "properties": {
+          "application_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "application_ref",
+          "name"
+        ],
+        "type": "object"
+      },
+      "RelPhase": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "done": {
+            "type": "number"
+          },
+          "key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "done",
+          "key"
+        ],
+        "type": "object"
+      },
+      "RelProof": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "ok",
+          "state"
+        ],
+        "type": "object"
+      },
+      "RelUnreleased": {
+        "properties": {
+          "application_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "commits": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "service": {
+            "type": "string"
+          },
+          "service_id": {
+            "type": "string"
+          },
+          "since": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "application_ref",
+          "commits",
+          "service",
+          "service_id",
+          "since",
+          "version"
+        ],
+        "type": "object"
+      },
       "Release": {
         "properties": {
           "approved_at": {
@@ -15318,6 +17997,53 @@
           "code",
           "key",
           "name"
+        ],
+        "type": "object"
+      },
+      "ReleaseBoard": {
+        "properties": {
+          "can_certify": {
+            "type": "boolean"
+          },
+          "can_plan": {
+            "type": "boolean"
+          },
+          "certifications": {
+            "items": {
+              "$ref": "#/components/schemas/RelCert"
+            },
+            "type": "array"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/RelGroup"
+            },
+            "type": "array"
+          },
+          "plans": {
+            "items": {
+              "$ref": "#/components/schemas/PlanView"
+            },
+            "type": "array"
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "unreleased": {
+            "items": {
+              "$ref": "#/components/schemas/RelUnreleased"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "can_certify",
+          "can_plan",
+          "certifications",
+          "groups",
+          "plans",
+          "truncated",
+          "unreleased"
         ],
         "type": "object"
       },
@@ -16830,6 +19556,29 @@
         ],
         "type": "object"
       },
+      "Replacement": {
+        "properties": {
+          "environment": {
+            "type": "string"
+          },
+          "release_id": {
+            "type": "string"
+          },
+          "since": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "environment",
+          "since",
+          "version"
+        ],
+        "type": "object"
+      },
       "RepoConfig": {
         "properties": {
           "content": {
@@ -16851,6 +19600,20 @@
           "path",
           "read_at",
           "source"
+        ],
+        "type": "object"
+      },
+      "RepoConfigInput": {
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "content"
         ],
         "type": "object"
       },
@@ -16994,6 +19757,22 @@
           "status",
           "suggestion",
           "versions"
+        ],
+        "type": "object"
+      },
+      "Result": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "failed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "at",
+          "failed"
         ],
         "type": "object"
       },
@@ -17555,6 +20334,23 @@
         ],
         "type": "object"
       },
+      "Seen": {
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "way": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "address"
+        ],
+        "type": "object"
+      },
       "SeriesPt": {
         "properties": {
           "at": {
@@ -17651,6 +20447,70 @@
           "name",
           "repository",
           "status"
+        ],
+        "type": "object"
+      },
+      "ServiceDashboard": {
+        "properties": {
+          "assets": {
+            "items": {
+              "$ref": "#/components/schemas/MatrixAppRef"
+            },
+            "type": "array"
+          },
+          "environments": {
+            "items": {
+              "$ref": "#/components/schemas/EnvColumn"
+            },
+            "type": "array"
+          },
+          "installs": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/DashInstall"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "points": {
+            "items": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "releases": {
+            "items": {
+              "$ref": "#/components/schemas/DashRelease"
+            },
+            "type": "array"
+          },
+          "scan_days": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "stale_days": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "assets",
+          "environments",
+          "installs",
+          "points",
+          "releases",
+          "scan_days",
+          "stale_days",
+          "truncated"
         ],
         "type": "object"
       },
@@ -18292,6 +21152,51 @@
         ],
         "type": "object"
       },
+      "Severities": {
+        "properties": {
+          "app": {
+            "$ref": "#/components/schemas/Pair"
+          },
+          "critical": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "fixable": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "high": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "image": {
+            "$ref": "#/components/schemas/Pair"
+          },
+          "kev": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "low": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "medium": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "app",
+          "critical",
+          "fixable",
+          "high",
+          "image",
+          "kev",
+          "low",
+          "medium"
+        ],
+        "type": "object"
+      },
       "SheetChange": {
         "properties": {
           "address": {
@@ -18617,6 +21522,24 @@
         },
         "required": [
           "key",
+          "name"
+        ],
+        "type": "object"
+      },
+      "Stage": {
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
           "name"
         ],
         "type": "object"
@@ -20053,6 +22976,23 @@
         ],
         "type": "object"
       },
+      "UnownedVulns": {
+        "properties": {
+          "critical": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "open": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "critical",
+          "open"
+        ],
+        "type": "object"
+      },
       "UpdateImpact": {
         "properties": {
           "adds": {
@@ -20076,6 +23016,83 @@
           "adds",
           "closes",
           "remains"
+        ],
+        "type": "object"
+      },
+      "UpdatesBoard": {
+        "properties": {
+          "images": {
+            "items": {
+              "$ref": "#/components/schemas/ImageRow"
+            },
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UpdatesRow"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "images",
+          "items"
+        ],
+        "type": "object"
+      },
+      "UpdatesRow": {
+        "properties": {
+          "application_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "engines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DependencyUpdate"
+            },
+            "type": "array"
+          },
+          "major": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "minor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "open": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "pending": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "service": {
+            "type": "string"
+          },
+          "service_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "application_ref",
+          "engines",
+          "items",
+          "major",
+          "minor",
+          "open",
+          "pending",
+          "service",
+          "service_id"
         ],
         "type": "object"
       },
@@ -21641,6 +24658,159 @@
         ],
         "type": "object"
       },
+      "Waiting": {
+        "properties": {
+          "ahead": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "attention": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Attention"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "behind": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "default": {
+            "type": "boolean"
+          },
+          "environment": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "last_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "lasting": {
+            "type": "boolean"
+          },
+          "number": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "opened_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "origin": {
+            "type": "string"
+          },
+          "pipeline": {
+            "$ref": "#/components/schemas/Pipeline"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "released": {
+            "type": "string"
+          },
+          "released_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/BranchRun"
+            },
+            "type": "array"
+          },
+          "service": {
+            "type": "string"
+          },
+          "service_id": {
+            "type": "string"
+          },
+          "since": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "turn": {
+            "type": "string"
+          },
+          "unreleased": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "updates": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vulns": {
+            "$ref": "#/components/schemas/BranchDiff"
+          }
+        },
+        "required": [
+          "ahead",
+          "attention",
+          "behind",
+          "default",
+          "environment",
+          "id",
+          "kind",
+          "last_at",
+          "lasting",
+          "number",
+          "opened_at",
+          "origin",
+          "pipeline",
+          "ref",
+          "released",
+          "released_at",
+          "runs",
+          "service",
+          "service_id",
+          "since",
+          "state",
+          "target",
+          "title",
+          "turn",
+          "unreleased",
+          "updates",
+          "url",
+          "vulns"
+        ],
+        "type": "object"
+      },
       "WaitingCell": {
         "properties": {
           "approved_at": {
@@ -23104,6 +26274,20 @@
         ],
         "type": "object"
       },
+      "gitea_WebhookResult": {
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "type": "object"
+      },
       "github_AppRef": {
         "properties": {
           "code": {
@@ -23556,6 +26740,20 @@
         ],
         "type": "object"
       },
+      "github_WebhookResult": {
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "type": "object"
+      },
       "gitlab_Config": {
         "properties": {
           "artifact_jobs": {
@@ -23867,6 +27065,20 @@
           "scopes",
           "server",
           "warnings"
+        ],
+        "type": "object"
+      },
+      "gitlab_WebhookResult": {
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
         ],
         "type": "object"
       },
@@ -24410,6 +27622,19 @@
         ],
         "type": "object"
       },
+      "receiptOut": {
+        "properties": {
+          "format": {},
+          "receipt": {},
+          "result": {}
+        },
+        "required": [
+          "format",
+          "receipt",
+          "result"
+        ],
+        "type": "object"
+      },
       "recipesOut": {
         "properties": {
           "can_manage": {
@@ -24873,6 +28098,20 @@
           "ok",
           "tables",
           "warnings"
+        ],
+        "type": "object"
+      },
+      "servicenow_WebhookResult": {
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
         ],
         "type": "object"
       },
@@ -26480,6 +29719,17 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OK"
+          },
           "400": {
             "content": {
               "application/problem+json": {
@@ -28650,7 +31900,59 @@
     "/api/v1/devsecops/branches": {
       "post": {
         "operationId": "devsecops_dsoPushBranches",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "complete": {
+                    "type": "boolean"
+                  },
+                  "format": {
+                    "type": "string"
+                  },
+                  "items": {
+                    "items": {
+                      "$ref": "#/components/schemas/Branch"
+                    },
+                    "type": "array"
+                  },
+                  "service": {
+                    "$ref": "#/components/schemas/Service"
+                  }
+                },
+                "required": [
+                  "format",
+                  "items",
+                  "service"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/receiptOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/receiptOut"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
           "400": {
             "content": {
               "application/problem+json": {
@@ -28680,16 +31982,6 @@
               }
             },
             "description": "Forbidden"
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/shared_Problem"
-                }
-              }
-            },
-            "description": "Request Entity Too Large"
           },
           "415": {
             "content": {
@@ -28992,7 +32284,92 @@
       "post": {
         "description": "Risponde 202 se qualcosa è cambiato, 200 se era già stato ricevuto identico.",
         "operationId": "devsecops_dsoPushCheckRun",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "at": {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "checks": {
+                    "items": {
+                      "$ref": "#/components/schemas/CheckResult"
+                    },
+                    "type": "array"
+                  },
+                  "commit": {
+                    "type": "string"
+                  },
+                  "duration_ms": {
+                    "format": "int64",
+                    "type": "integer"
+                  },
+                  "format": {
+                    "type": "string"
+                  },
+                  "pull_request": {
+                    "format": "int64",
+                    "type": "integer"
+                  },
+                  "ref": {
+                    "type": "string"
+                  },
+                  "run_id": {
+                    "type": "string"
+                  },
+                  "service": {
+                    "$ref": "#/components/schemas/Service"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "target": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string"
+                  },
+                  "verdict": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "at",
+                  "checks",
+                  "commit",
+                  "format",
+                  "service",
+                  "verdict"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/receiptOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/receiptOut"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
           "400": {
             "content": {
               "application/problem+json": {
@@ -29022,16 +32399,6 @@
               }
             },
             "description": "Forbidden"
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/shared_Problem"
-                }
-              }
-            },
-            "description": "Request Entity Too Large"
           },
           "415": {
             "content": {
@@ -29073,7 +32440,56 @@
     "/api/v1/devsecops/commits": {
       "post": {
         "operationId": "devsecops_dsoPushCommits",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "commits": {
+                    "items": {
+                      "$ref": "#/components/schemas/Commit"
+                    },
+                    "type": "array"
+                  },
+                  "format": {
+                    "type": "string"
+                  },
+                  "service": {
+                    "$ref": "#/components/schemas/Service"
+                  }
+                },
+                "required": [
+                  "commits",
+                  "format",
+                  "service"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/receiptOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/receiptOut"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
           "400": {
             "content": {
               "application/problem+json": {
@@ -29103,16 +32519,6 @@
               }
             },
             "description": "Forbidden"
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/shared_Problem"
-                }
-              }
-            },
-            "description": "Request Entity Too Large"
           },
           "415": {
             "content": {
@@ -29713,6 +33119,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceDashboard"
+                }
+              }
+            },
+            "description": "OK"
+          },
           "401": {
             "content": {
               "application/problem+json": {
@@ -29764,6 +33180,16 @@
       "get": {
         "operationId": "devsecops_decisionsDesk",
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionList"
+                }
+              }
+            },
+            "description": "OK"
+          },
           "401": {
             "content": {
               "application/problem+json": {
@@ -29805,6 +33231,14 @@
       "get": {
         "operationId": "devsecops_deliveryDesk",
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "OK"
+          },
           "401": {
             "content": {
               "application/problem+json": {
@@ -29931,7 +33365,73 @@
       "post": {
         "description": "Risponde 202 se qualcosa è cambiato, 200 se erano già noti.",
         "operationId": "devsecops_dsoPushDependencyUpdates",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "at": {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "config": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/RepoConfigInput"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "engine": {
+                    "type": "string"
+                  },
+                  "format": {
+                    "type": "string"
+                  },
+                  "service": {
+                    "$ref": "#/components/schemas/Service"
+                  },
+                  "updates": {
+                    "items": {
+                      "$ref": "#/components/schemas/DependencyUpdateInput"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "format",
+                  "service",
+                  "updates"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/receiptOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/receiptOut"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
           "400": {
             "content": {
               "application/problem+json": {
@@ -29961,16 +33461,6 @@
               }
             },
             "description": "Forbidden"
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/shared_Problem"
-                }
-              }
-            },
-            "description": "Request Entity Too Large"
           },
           "415": {
             "content": {
@@ -30013,7 +33503,137 @@
       "post": {
         "description": "Risponde 202 se qualcosa è cambiato, 200 se era già stato ricevuto identico.",
         "operationId": "devsecops_dsoPushDeployment",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "addresses": {
+                    "items": {
+                      "$ref": "#/components/schemas/contract_Address"
+                    },
+                    "type": "array"
+                  },
+                  "approved_at": {
+                    "format": "date-time",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "approved_by": {
+                    "type": "string"
+                  },
+                  "at": {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "branch": {
+                    "type": "string"
+                  },
+                  "change_aliases": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "change_number": {
+                    "type": "string"
+                  },
+                  "change_title": {
+                    "type": "string"
+                  },
+                  "digest": {
+                    "type": "string"
+                  },
+                  "environment": {
+                    "type": "string"
+                  },
+                  "expires_at": {
+                    "format": "date-time",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "exposure": {
+                    "type": "string"
+                  },
+                  "external_ref": {
+                    "type": "string"
+                  },
+                  "format": {
+                    "type": "string"
+                  },
+                  "health": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  },
+                  "platform": {
+                    "type": "string"
+                  },
+                  "requested_by": {
+                    "type": "string"
+                  },
+                  "rework_for": {
+                    "type": "string"
+                  },
+                  "service": {
+                    "$ref": "#/components/schemas/Service"
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "temporary": {
+                    "type": "boolean"
+                  },
+                  "url": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "at",
+                  "environment",
+                  "format",
+                  "service",
+                  "status",
+                  "version"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/receiptOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/receiptOut"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
           "400": {
             "content": {
               "application/problem+json": {
@@ -30043,16 +33663,6 @@
               }
             },
             "description": "Forbidden"
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/shared_Problem"
-                }
-              }
-            },
-            "description": "Request Entity Too Large"
           },
           "415": {
             "content": {
@@ -30095,6 +33705,16 @@
       "get": {
         "operationId": "devsecops_developmentDesk",
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Development"
+                }
+              }
+            },
+            "description": "OK"
+          },
           "401": {
             "content": {
               "application/problem+json": {
@@ -30136,6 +33756,16 @@
       "get": {
         "operationId": "devsecops_developmentUpdates",
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdatesBoard"
+                }
+              }
+            },
+            "description": "OK"
+          },
           "401": {
             "content": {
               "application/problem+json": {
@@ -31289,16 +34919,6 @@
             }
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SourceChange"
-              }
-            }
-          },
-          "required": true
-        },
         "responses": {
           "200": {
             "content": {
@@ -31309,16 +34929,6 @@
               }
             },
             "description": "OK"
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/shared_Problem"
-                }
-              }
-            },
-            "description": "Bad Request"
           },
           "401": {
             "content": {
@@ -31349,16 +34959,6 @@
               }
             },
             "description": "Not Found"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/shared_Problem"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
           },
           "default": {
             "content": {
@@ -31872,7 +35472,62 @@
       "post": {
         "description": "Quelli che Regia non conosce entrano nel censimento, da descrivere.",
         "operationId": "devsecops_dsoPushExternalServices",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "complete": {
+                    "type": "boolean"
+                  },
+                  "environment": {
+                    "type": "string"
+                  },
+                  "format": {
+                    "type": "string"
+                  },
+                  "items": {
+                    "items": {
+                      "$ref": "#/components/schemas/Seen"
+                    },
+                    "type": "array"
+                  },
+                  "service": {
+                    "$ref": "#/components/schemas/Service"
+                  }
+                },
+                "required": [
+                  "format",
+                  "items",
+                  "service"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/receiptOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/receiptOut"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
           "400": {
             "content": {
               "application/problem+json": {
@@ -31902,16 +35557,6 @@
               }
             },
             "description": "Forbidden"
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/shared_Problem"
-                }
-              }
-            },
-            "description": "Request Entity Too Large"
           },
           "415": {
             "content": {
@@ -31953,7 +35598,77 @@
     "/api/v1/devsecops/findings": {
       "post": {
         "operationId": "devsecops_dsoPushFindings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "branch": {
+                    "type": "string"
+                  },
+                  "category": {
+                    "type": "string"
+                  },
+                  "commit": {
+                    "type": "string"
+                  },
+                  "findings": {
+                    "items": {
+                      "$ref": "#/components/schemas/CodeFinding"
+                    },
+                    "type": "array"
+                  },
+                  "format": {
+                    "type": "string"
+                  },
+                  "report": {},
+                  "scanned_at": {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "scanner": {
+                    "type": "string"
+                  },
+                  "service": {
+                    "$ref": "#/components/schemas/Service"
+                  },
+                  "version": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "category",
+                  "format",
+                  "scanned_at",
+                  "service"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/receiptOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/receiptOut"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
           "400": {
             "content": {
               "application/problem+json": {
@@ -31983,16 +35698,6 @@
               }
             },
             "description": "Forbidden"
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/shared_Problem"
-                }
-              }
-            },
-            "description": "Request Entity Too Large"
           },
           "415": {
             "content": {
@@ -32034,7 +35739,143 @@
     "/api/v1/devsecops/fix-attempts": {
       "post": {
         "operationId": "devsecops_dsoPushFixAttempt",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "at": {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "base_version": {
+                    "type": "string"
+                  },
+                  "branch": {
+                    "type": "string"
+                  },
+                  "changes": {
+                    "items": {
+                      "$ref": "#/components/schemas/FixChange"
+                    },
+                    "type": "array"
+                  },
+                  "checks": {
+                    "items": {
+                      "$ref": "#/components/schemas/FixCheck"
+                    },
+                    "type": "array"
+                  },
+                  "code_changed": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/FixCode"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "coverage": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/FixMeasure"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "engine": {
+                    "type": "string"
+                  },
+                  "fixed": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "format": {
+                    "type": "string"
+                  },
+                  "overrides": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  },
+                  "ref": {
+                    "type": "string"
+                  },
+                  "remaining": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "service": {
+                    "$ref": "#/components/schemas/Service"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "summary": {
+                    "type": "string"
+                  },
+                  "tests": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/FixMeasure"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "url": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "changes",
+                  "format",
+                  "ref",
+                  "service",
+                  "status"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/receiptOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/receiptOut"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
           "400": {
             "content": {
               "application/problem+json": {
@@ -32064,16 +35905,6 @@
               }
             },
             "description": "Forbidden"
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/shared_Problem"
-                }
-              }
-            },
-            "description": "Request Entity Too Large"
           },
           "415": {
             "content": {
@@ -32274,6 +36105,16 @@
     "/api/v1/devsecops/gate": {
       "post": {
         "operationId": "devsecops_gateDecide",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/gateBody"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -32442,16 +36283,6 @@
             },
             "description": "Forbidden"
           },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/shared_Problem"
-                }
-              }
-            },
-            "description": "Request Entity Too Large"
-          },
           "415": {
             "content": {
               "application/problem+json": {
@@ -32514,6 +36345,22 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "OK"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Accepted"
+          },
           "400": {
             "content": {
               "application/problem+json": {
@@ -32790,6 +36637,22 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "OK"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Accepted"
+          },
           "400": {
             "content": {
               "application/problem+json": {
@@ -33073,6 +36936,17 @@
           }
         ],
         "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Accepted"
+          },
+          "204": {
+            "description": "No Content"
+          },
           "401": {
             "content": {
               "application/problem+json": {
@@ -33143,6 +37017,22 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "OK"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Accepted"
+          },
           "400": {
             "content": {
               "application/problem+json": {
@@ -34072,6 +37962,590 @@
         ]
       }
     },
+    "/api/v1/devsecops/gitea/integrations/{id}/repos": {
+      "get": {
+        "operationId": "devsecops_gtRepos_get_api_v1_devsecops_gitea_integrations_id_repos",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/itemsOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Elenca i repository scoperti da una integrazione con Gitea, con lo stato dell'associazione alle applicazioni",
+        "tags": [
+          "devsecops"
+        ]
+      }
+    },
+    "/api/v1/devsecops/gitea/integrations/{id}/repos/accept": {
+      "post": {
+        "operationId": "devsecops_gtAccept_post_api_v1_devsecops_gitea_integrations_id_repos_accept",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "ids": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "ids"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/confirmedOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Conferma in blocco le associazioni proposte per i repository indicati; restituisce quante ne ha confermate",
+        "tags": [
+          "devsecops"
+        ]
+      }
+    },
+    "/api/v1/devsecops/gitea/integrations/{id}/repos/{repo}": {
+      "put": {
+        "operationId": "devsecops_gtMapRepo_put_api_v1_devsecops_gitea_integrations_id_repos_repo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "repo",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/github_MapInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Repository"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Conferma, ignora o annulla l'associazione di il repository all'applicazione indicata",
+        "tags": [
+          "devsecops"
+        ]
+      }
+    },
+    "/api/v1/devsecops/gitea/integrations/{id}/repositories": {
+      "get": {
+        "operationId": "devsecops_gtRepos_get_api_v1_devsecops_gitea_integrations_id_repositories",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/itemsOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Elenca i repository scoperti da una integrazione con Gitea, con lo stato dell'associazione alle applicazioni",
+        "tags": [
+          "devsecops"
+        ]
+      }
+    },
+    "/api/v1/devsecops/gitea/integrations/{id}/repositories/accept": {
+      "post": {
+        "operationId": "devsecops_gtAccept_post_api_v1_devsecops_gitea_integrations_id_repositories_accept",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "ids": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "ids"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/confirmedOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Conferma in blocco le associazioni proposte per i repository indicati; restituisce quante ne ha confermate",
+        "tags": [
+          "devsecops"
+        ]
+      }
+    },
+    "/api/v1/devsecops/gitea/integrations/{id}/repositories/{repo}": {
+      "put": {
+        "operationId": "devsecops_gtMapRepo_put_api_v1_devsecops_gitea_integrations_id_repositories_repo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "repo",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/github_MapInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Repository"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Conferma, ignora o annulla l'associazione di il repository all'applicazione indicata",
+        "tags": [
+          "devsecops"
+        ]
+      }
+    },
     "/api/v1/devsecops/gitea/integrations/{id}/repositories/{repo}/tag-filter": {
       "put": {
         "operationId": "devsecops_gtTagFilter",
@@ -34549,6 +39023,26 @@
           }
         ],
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/gitea_WebhookResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/gitea_WebhookResult"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
           "401": {
             "content": {
               "application/problem+json": {
@@ -34709,6 +39203,17 @@
           }
         ],
         "responses": {
+          "303": {
+            "description": "See Other",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "format": "uri-reference",
+                  "type": "string"
+                }
+              }
+            }
+          },
           "401": {
             "content": {
               "application/problem+json": {
@@ -34778,6 +39283,17 @@
           }
         ],
         "responses": {
+          "303": {
+            "description": "See Other",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "format": "uri-reference",
+                  "type": "string"
+                }
+              }
+            }
+          },
           "401": {
             "content": {
               "application/problem+json": {
@@ -34839,6 +39355,27 @@
           }
         ],
         "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "303": {
+            "description": "See Other",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "format": "uri-reference",
+                  "type": "string"
+                }
+              }
+            }
+          },
           "401": {
             "content": {
               "application/problem+json": {
@@ -36386,6 +40923,26 @@
           }
         ],
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/github_WebhookResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/github_WebhookResult"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
           "401": {
             "content": {
               "application/problem+json": {
@@ -37631,6 +42188,26 @@
           }
         ],
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/gitlab_WebhookResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/gitlab_WebhookResult"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
           "401": {
             "content": {
               "application/problem+json": {
@@ -38002,6 +42579,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterventionList"
+                }
+              }
+            },
+            "description": "OK"
+          },
           "401": {
             "content": {
               "application/problem+json": {
@@ -38053,6 +42640,16 @@
       "get": {
         "operationId": "devsecops_journeysDesk",
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/itemsOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
           "401": {
             "content": {
               "application/problem+json": {
@@ -38093,7 +42690,56 @@
     "/api/v1/devsecops/lifecycles": {
       "post": {
         "operationId": "devsecops_dsoPushLifecycle",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "format": {
+                    "type": "string"
+                  },
+                  "service": {
+                    "$ref": "#/components/schemas/Service"
+                  },
+                  "stages": {
+                    "items": {
+                      "$ref": "#/components/schemas/Stage"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "format",
+                  "service",
+                  "stages"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/receiptOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/receiptOut"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
           "400": {
             "content": {
               "application/problem+json": {
@@ -38123,16 +42769,6 @@
               }
             },
             "description": "Forbidden"
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/shared_Problem"
-                }
-              }
-            },
-            "description": "Request Entity Too Large"
           },
           "415": {
             "content": {
@@ -38986,6 +43622,26 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpItem"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpItem"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
           "400": {
             "content": {
               "application/problem+json": {
@@ -39402,6 +44058,36 @@
       "post": {
         "description": "Con il token della pipeline registra anche la ricevuta; da una sessione si limita a validare.",
         "operationId": "devsecops_pipelineCheck",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "environment": {
+                    "type": "string"
+                  },
+                  "format": {
+                    "type": "string"
+                  },
+                  "service": {
+                    "$ref": "#/components/schemas/Service"
+                  },
+                  "version": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "environment",
+                  "format",
+                  "service",
+                  "version"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -39449,16 +44135,6 @@
               }
             },
             "description": "Forbidden"
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/shared_Problem"
-                }
-              }
-            },
-            "description": "Request Entity Too Large"
           },
           "415": {
             "content": {
@@ -39718,6 +44394,26 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                }
+              }
+            },
+            "description": "Created"
+          },
           "400": {
             "content": {
               "application/problem+json": {
@@ -40108,6 +44804,14 @@
           }
         ],
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "OK"
+          },
           "401": {
             "content": {
               "application/problem+json": {
@@ -40274,6 +44978,14 @@
           }
         ],
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "OK"
+          },
           "401": {
             "content": {
               "application/problem+json": {
@@ -40336,6 +45048,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Flow"
+                }
+              }
+            },
+            "description": "OK"
+          },
           "401": {
             "content": {
               "application/problem+json": {
@@ -42931,6 +47653,16 @@
       "get": {
         "operationId": "devsecops_releaseBoard",
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseBoard"
+                }
+              }
+            },
+            "description": "OK"
+          },
           "401": {
             "content": {
               "application/problem+json": {
@@ -43713,7 +48445,139 @@
       "post": {
         "description": "Risponde 202 se qualcosa è cambiato, 200 se era già stato ricevuto identico.",
         "operationId": "devsecops_dsoPushRelease",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "approved_at": {
+                    "format": "date-time",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "approved_by": {
+                    "type": "string"
+                  },
+                  "at": {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "change_aliases": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "change_number": {
+                    "type": "string"
+                  },
+                  "change_provisional": {
+                    "type": "boolean"
+                  },
+                  "change_title": {
+                    "type": "string"
+                  },
+                  "checks": {
+                    "items": {
+                      "$ref": "#/components/schemas/CheckResult"
+                    },
+                    "type": "array"
+                  },
+                  "commit": {
+                    "type": "string"
+                  },
+                  "cves_at_release": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/VulnSummary"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "digest": {
+                    "type": "string"
+                  },
+                  "environment": {
+                    "type": "string"
+                  },
+                  "format": {
+                    "type": "string"
+                  },
+                  "image": {
+                    "type": "string"
+                  },
+                  "included_keys": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  },
+                  "planned_for": {
+                    "format": "date-time",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "pull_request": {
+                    "type": "string"
+                  },
+                  "release_url": {
+                    "type": "string"
+                  },
+                  "requested_by": {
+                    "type": "string"
+                  },
+                  "service": {
+                    "$ref": "#/components/schemas/Service"
+                  },
+                  "state": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "at",
+                  "format",
+                  "service",
+                  "version"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/receiptOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/receiptOut"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
           "400": {
             "content": {
               "application/problem+json": {
@@ -43743,16 +48607,6 @@
               }
             },
             "description": "Forbidden"
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/shared_Problem"
-                }
-              }
-            },
-            "description": "Request Entity Too Large"
           },
           "415": {
             "content": {
@@ -44562,7 +49416,63 @@
     "/api/v1/devsecops/sboms": {
       "post": {
         "operationId": "devsecops_dsoPushSBOM",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "digest": {
+                    "type": "string"
+                  },
+                  "document": {},
+                  "format": {
+                    "type": "string"
+                  },
+                  "sbom_format": {
+                    "type": "string"
+                  },
+                  "service": {
+                    "$ref": "#/components/schemas/Service"
+                  },
+                  "version": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "digest",
+                  "document",
+                  "format",
+                  "sbom_format",
+                  "service",
+                  "version"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/receiptOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/receiptOut"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
           "400": {
             "content": {
               "application/problem+json": {
@@ -44592,16 +49502,6 @@
               }
             },
             "description": "Forbidden"
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/shared_Problem"
-                }
-              }
-            },
-            "description": "Request Entity Too Large"
           },
           "415": {
             "content": {
@@ -44777,6 +49677,43 @@
     "/api/v1/devsecops/service-inventories": {
       "post": {
         "operationId": "devsecops_dsoPushInventory",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "create_applications": {
+                    "type": "boolean"
+                  },
+                  "format": {
+                    "type": "string"
+                  },
+                  "origin": {
+                    "type": "string"
+                  },
+                  "services": {
+                    "items": {
+                      "$ref": "#/components/schemas/InventoryService"
+                    },
+                    "type": "array"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "create_applications",
+                  "format",
+                  "origin",
+                  "services",
+                  "source"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -44817,16 +49754,6 @@
               }
             },
             "description": "Forbidden"
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/shared_Problem"
-                }
-              }
-            },
-            "description": "Request Entity Too Large"
           },
           "415": {
             "content": {
@@ -46474,6 +51401,26 @@
           }
         ],
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/servicenow_WebhookResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/servicenow_WebhookResult"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
           "401": {
             "content": {
               "application/problem+json": {
@@ -46535,6 +51482,40 @@
       "post": {
         "description": "Da una sessione di chi può configurare DevSecOps crea un servizio pianificato, non ancora sulla pipeline (201); con il permesso devsecops.write, di norma un token della pipeline, lo registra come fa la pipeline (202). Senza nessuno dei due risponde 403.",
         "operationId": "devsecops_dsoPushService",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "application": {
+                    "type": "string"
+                  },
+                  "format": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "provider": {
+                    "type": "string"
+                  },
+                  "repository": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "format",
+                  "name"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "201": {
             "content": {
@@ -46585,16 +51566,6 @@
               }
             },
             "description": "Forbidden"
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/shared_Problem"
-                }
-              }
-            },
-            "description": "Request Entity Too Large"
           },
           "415": {
             "content": {
@@ -46842,6 +51813,16 @@
       "get": {
         "operationId": "devsecops_signalsDesk",
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/itemsOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
           "401": {
             "content": {
               "application/problem+json": {
@@ -47901,7 +52882,94 @@
     "/api/v1/devsecops/vuln-reports": {
       "post": {
         "operationId": "devsecops_dsoPushVulnReport",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "base_images": {
+                    "items": {
+                      "$ref": "#/components/schemas/BaseImage"
+                    },
+                    "type": "array"
+                  },
+                  "branch": {
+                    "type": "string"
+                  },
+                  "commit": {
+                    "type": "string"
+                  },
+                  "digest": {
+                    "type": "string"
+                  },
+                  "environment": {
+                    "type": "string"
+                  },
+                  "format": {
+                    "type": "string"
+                  },
+                  "includes_image": {
+                    "type": "boolean"
+                  },
+                  "report": {},
+                  "scanned_at": {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "scanner": {
+                    "type": "string"
+                  },
+                  "service": {
+                    "$ref": "#/components/schemas/Service"
+                  },
+                  "target": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "string"
+                  },
+                  "vulnerabilities": {
+                    "items": {
+                      "$ref": "#/components/schemas/Vulnerability"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "format",
+                  "report",
+                  "scanned_at",
+                  "scanner",
+                  "service",
+                  "vulnerabilities"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/receiptOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/receiptOut"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
           "400": {
             "content": {
               "application/problem+json": {
@@ -47931,16 +52999,6 @@
               }
             },
             "description": "Forbidden"
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/shared_Problem"
-                }
-              }
-            },
-            "description": "Request Entity Too Large"
           },
           "415": {
             "content": {
@@ -48775,6 +53833,22 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "OK"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Accepted"
+          },
           "400": {
             "content": {
               "application/problem+json": {
@@ -50326,6 +55400,14 @@
           }
         ],
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "OK"
+          },
           "401": {
             "content": {
               "application/problem+json": {
@@ -51562,6 +56644,16 @@
           "required": true
         },
         "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recipe"
+                }
+              }
+            },
+            "description": "Created"
+          },
           "400": {
             "content": {
               "application/problem+json": {
@@ -51644,6 +56736,16 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recipe"
+                }
+              }
+            },
+            "description": "OK"
+          },
           "400": {
             "content": {
               "application/problem+json": {
@@ -52803,6 +57905,26 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpItem"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpItem"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
           "400": {
             "content": {
               "application/problem+json": {

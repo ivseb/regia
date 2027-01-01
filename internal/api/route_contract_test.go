@@ -224,8 +224,6 @@ func registeredRoutes(t *testing.T, root fs.FS) map[string]routePolicy {
 					guard := src.routeGuard(call.Args[1])
 					if guard == "anonymous" {
 						switch pattern {
-						case "GET /healthz":
-							guard = "public"
 						case "/api/", scimhttp.ScimPrefix + "/":
 							guard = "not-found"
 						default:
@@ -384,7 +382,7 @@ func routePerimeter(path, guard string) string {
 		return "credentials"
 	case "s.readCalendarFeed": // l'indirizzo personale del calendario è esso stesso il segreto
 		return "secret-address"
-	case "public", "oauthPreflight", "s.spa", "s.health", "s.ready", "s.oidcConfig", "s.oidcStart", "s.oauthResourceMeta", "s.oauthServerMeta":
+	case "alive", "oauthPreflight", "s.spa", "s.health", "s.ready", "s.oidcConfig", "s.oidcStart", "s.oauthResourceMeta", "s.oauthServerMeta":
 		return "public"
 	default:
 		return "tenant-actor"

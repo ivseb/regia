@@ -471,6 +471,83 @@
         ],
         "type": "object"
       },
+      "RatifyItem": {
+        "properties": {
+          "element_id": {
+            "type": "string"
+          },
+          "element_key": {
+            "type": "string"
+          },
+          "element_title": {
+            "type": "string"
+          },
+          "numbers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/RatifyStep"
+            },
+            "type": "array"
+          },
+          "subject": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "element_id",
+          "element_key",
+          "element_title",
+          "numbers",
+          "steps",
+          "subject"
+        ],
+        "type": "object"
+      },
+      "RatifyStep": {
+        "properties": {
+          "comment": {
+            "type": "string"
+          },
+          "decided_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "decided_by": {
+            "type": "string"
+          },
+          "decision": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          },
+          "step_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "comment",
+          "decided_at",
+          "decided_by",
+          "decision",
+          "key",
+          "label",
+          "request_id",
+          "step_id"
+        ],
+        "type": "object"
+      },
       "RiskLevel": {
         "properties": {
           "key": {
@@ -676,6 +753,20 @@
         "required": [
           "by_admin",
           "edit"
+        ],
+        "type": "object"
+      },
+      "itemsOut_RatifyItem": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RatifyItem"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -1375,6 +1466,77 @@
           }
         },
         "summary": "Segna come fatta una tappa del piano di una deroga sulle vulnerabilità, con una nota, o la riapre (done=false)",
+        "tags": [
+          "deadlines"
+        ]
+      }
+    },
+    "/api/v1/governance/bodies/{id}/to-ratify": {
+      "get": {
+        "operationId": "deadlines_BodyToRatify",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/itemsOut_RatifyItem"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Le decisioni prese dall'organo fuori seduta e non ancora ratificate (sola lettura)",
         "tags": [
           "deadlines"
         ]

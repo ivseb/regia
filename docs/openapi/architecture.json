@@ -4856,6 +4856,19 @@
           }
         ],
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OK"
+          },
           "401": {
             "content": {
               "application/problem+json": {
@@ -6851,6 +6864,16 @@
           "required": true
         },
         "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Technology"
+                }
+              }
+            },
+            "description": "Created"
+          },
           "400": {
             "content": {
               "application/problem+json": {
@@ -6994,6 +7017,16 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Technology"
+                }
+              }
+            },
+            "description": "OK"
+          },
           "400": {
             "content": {
               "application/problem+json": {

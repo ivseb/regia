@@ -1,6 +1,33 @@
 {
   "components": {
     "schemas": {
+      "AssistantState": {
+        "properties": {
+          "can_read": {
+            "type": "boolean"
+          },
+          "limit": {
+            "type": "number"
+          },
+          "reader": {
+            "type": "string"
+          },
+          "reading": {
+            "type": "boolean"
+          },
+          "spent": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "can_read",
+          "limit",
+          "reader",
+          "reading",
+          "spent"
+        ],
+        "type": "object"
+      },
       "CensusLink": {
         "properties": {
           "data": {
@@ -26,6 +53,176 @@
         ],
         "type": "object"
       },
+      "Change": {
+        "properties": {
+          "do": {
+            "type": "string"
+          },
+          "on": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "was": {
+            "type": "string"
+          },
+          "who": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "do"
+        ],
+        "type": "object"
+      },
+      "ChatAnswer": {
+        "properties": {
+          "about": {
+            "items": {
+              "$ref": "#/components/schemas/ChatTopic"
+            },
+            "type": "array"
+          },
+          "cites": {
+            "items": {
+              "$ref": "#/components/schemas/ChatCite"
+            },
+            "type": "array"
+          },
+          "closed": {
+            "type": "boolean"
+          },
+          "cost": {
+            "type": "number"
+          },
+          "draft": {
+            "items": {
+              "$ref": "#/components/schemas/Change"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "string"
+          },
+          "found": {
+            "type": "boolean"
+          },
+          "next": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "on": {
+            "type": "string"
+          },
+          "read": {
+            "items": {
+              "$ref": "#/components/schemas/ChatRead"
+            },
+            "type": "array"
+          },
+          "reply": {
+            "type": "boolean"
+          },
+          "saved": {
+            "items": {
+              "$ref": "#/components/schemas/Change"
+            },
+            "type": "array"
+          },
+          "skipped": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "state": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cites",
+          "cost",
+          "found",
+          "next",
+          "read",
+          "skipped",
+          "text"
+        ],
+        "type": "object"
+      },
+      "ChatCite": {
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "number": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "quote": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "number"
+        ],
+        "type": "object"
+      },
+      "ChatRead": {
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "whole": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "label",
+          "whole"
+        ],
+        "type": "object"
+      },
+      "ChatTopic": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text"
+        ],
+        "type": "object"
+      },
       "Creator": {
         "properties": {
           "id": {
@@ -42,6 +239,157 @@
           "id",
           "kind",
           "name"
+        ],
+        "type": "object"
+      },
+      "Data": {
+        "properties": {
+          "budget_period_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "clear": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "desired_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "driver": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "estimate_effort_days": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "estimate_high_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "estimate_low_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "is_mandatory": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "period_from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "period_to": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "regulatory_deadline": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requesting_unit_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "Decision": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "chosen": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "decided_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decided_by": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/Option"
+            },
+            "type": "array"
+          },
+          "question": {
+            "type": "string"
+          },
+          "rev": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "topic_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "chosen",
+          "decided_at",
+          "decided_by",
+          "id",
+          "name",
+          "options",
+          "question",
+          "rev",
+          "topic_id"
         ],
         "type": "object"
       },
@@ -154,6 +502,751 @@
         ],
         "type": "object"
       },
+      "DocumentState": {
+        "properties": {
+          "built": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error": {
+            "type": "string"
+          },
+          "rev": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "built",
+          "rev",
+          "stale",
+          "state"
+        ],
+        "type": "object"
+      },
+      "Exchange": {
+        "properties": {
+          "answer": {
+            "$ref": "#/components/schemas/ChatAnswer"
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "question": {
+            "type": "string"
+          },
+          "seq": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "answer",
+          "at",
+          "question",
+          "seq"
+        ],
+        "type": "object"
+      },
+      "Head": {
+        "properties": {
+          "access": {
+            "type": "string"
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "changed": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "goal": {
+            "type": "string"
+          },
+          "goal_by": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "naming": {
+            "type": "boolean"
+          },
+          "outside": {
+            "type": "boolean"
+          },
+          "owner": {
+            "type": "string"
+          },
+          "rev": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "title_by": {
+            "type": "string"
+          },
+          "unread": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "access",
+          "archived",
+          "changed",
+          "goal",
+          "goal_by",
+          "id",
+          "naming",
+          "outside",
+          "owner",
+          "rev",
+          "title",
+          "title_by",
+          "unread"
+        ],
+        "type": "object"
+      },
+      "Lead": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "parent_id": {
+            "type": "string"
+          },
+          "rev": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "state": {
+            "type": "string"
+          },
+          "suggested_by": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "topic_id": {
+            "type": "string"
+          },
+          "waiting_since": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "at",
+          "id",
+          "kind",
+          "name",
+          "note",
+          "parent_id",
+          "rev",
+          "state",
+          "suggested_by",
+          "title",
+          "topic_id",
+          "waiting_since"
+        ],
+        "type": "object"
+      },
+      "LinkDecision": {
+        "properties": {
+          "decision": {
+            "type": "string"
+          },
+          "matches": {
+            "type": "boolean"
+          },
+          "open": {
+            "type": "boolean"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "decision",
+          "matches",
+          "open",
+          "version"
+        ],
+        "type": "object"
+      },
+      "Lookup": {
+        "properties": {
+          "asked": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "cost": {
+            "type": "number"
+          },
+          "error": {
+            "type": "string"
+          },
+          "finished": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "looking": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "production": {
+            "type": "boolean"
+          },
+          "question": {
+            "type": "string"
+          },
+          "repository": {
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/LookupResult"
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "start": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "state": {
+            "type": "string"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/LookupTarget"
+            },
+            "type": "array"
+          },
+          "topic_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "asked",
+          "cost",
+          "finished",
+          "id",
+          "kind",
+          "name",
+          "outcome",
+          "production",
+          "question",
+          "repository",
+          "result",
+          "source_id",
+          "start",
+          "state",
+          "targets",
+          "topic_id"
+        ],
+        "type": "object"
+      },
+      "LookupProof": {
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "line": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "repo": {
+            "type": "string"
+          },
+          "shows": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "line",
+          "repo",
+          "shows",
+          "url"
+        ],
+        "type": "object"
+      },
+      "LookupResult": {
+        "properties": {
+          "answer": {
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/LookupProof"
+            },
+            "type": "array"
+          },
+          "reach": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Reach"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unsure": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "answer",
+          "evidence",
+          "unsure"
+        ],
+        "type": "object"
+      },
+      "LookupTarget": {
+        "properties": {
+          "commit": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "partial": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "commit",
+          "name"
+        ],
+        "type": "object"
+      },
+      "Material": {
+        "properties": {
+          "area": {
+            "type": "string"
+          },
+          "file_name": {
+            "type": "string"
+          },
+          "file_size": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "held_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "meeting_id": {
+            "type": "string"
+          },
+          "people": {
+            "type": "string"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/Question"
+            },
+            "type": "array"
+          },
+          "rev": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "topic_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "area",
+          "file_name",
+          "file_size",
+          "held_at",
+          "meeting_id",
+          "people",
+          "questions",
+          "rev",
+          "source_id",
+          "topic_id"
+        ],
+        "type": "object"
+      },
+      "Need": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "rev": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          },
+          "topic_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "id",
+          "name",
+          "note",
+          "rev",
+          "text",
+          "topic_id"
+        ],
+        "type": "object"
+      },
+      "Option": {
+        "properties": {
+          "cites": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "text": {
+            "type": "string"
+          },
+          "who": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cites",
+          "text",
+          "who"
+        ],
+        "type": "object"
+      },
+      "Person": {
+        "properties": {
+          "access": {
+            "type": "string"
+          },
+          "holder_id": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "until": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "access",
+          "holder_id",
+          "id",
+          "kind",
+          "name",
+          "reason",
+          "until"
+        ],
+        "type": "object"
+      },
+      "Picture": {
+        "properties": {
+          "asked": {
+            "type": "string"
+          },
+          "blocks": {
+            "type": "string"
+          },
+          "brief": {
+            "type": "string"
+          },
+          "built": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "changes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "string"
+          },
+          "gone": {
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PictureItem"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "news": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "problem": {
+            "type": "string"
+          },
+          "read": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "rev": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "skipped": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "built",
+          "changes",
+          "gone",
+          "items",
+          "name",
+          "news",
+          "read",
+          "rev",
+          "skipped",
+          "state"
+        ],
+        "type": "object"
+      },
+      "PictureCite": {
+        "properties": {
+          "moment": {
+            "type": "string"
+          },
+          "quote": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "quote",
+          "source_id",
+          "version"
+        ],
+        "type": "object"
+      },
+      "PictureItem": {
+        "properties": {
+          "answer": {
+            "type": "string"
+          },
+          "area": {
+            "type": "string"
+          },
+          "ask": {
+            "type": "string"
+          },
+          "by": {
+            "type": "string"
+          },
+          "cites": {
+            "items": {
+              "$ref": "#/components/schemas/PictureCite"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "mark": {
+            "type": "string"
+          },
+          "marked_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "marked_by": {
+            "type": "string"
+          },
+          "new": {
+            "type": "boolean"
+          },
+          "newer": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PictureNewer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/PicturePart"
+            },
+            "type": "array"
+          },
+          "said": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "who": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          },
+          "wrong_if": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "area",
+          "cites",
+          "id",
+          "kind",
+          "parts",
+          "text"
+        ],
+        "type": "object"
+      },
+      "PictureNewer": {
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "PicturePart": {
+        "properties": {
+          "cites": {
+            "items": {
+              "$ref": "#/components/schemas/PictureCite"
+            },
+            "type": "array"
+          },
+          "text": {
+            "type": "string"
+          },
+          "who": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cites",
+          "text"
+        ],
+        "type": "object"
+      },
       "Problem": {
         "properties": {
           "code": {
@@ -205,6 +1298,364 @@
           "status",
           "title",
           "type"
+        ],
+        "type": "object"
+      },
+      "Proposal": {
+        "properties": {
+          "answer": {
+            "type": "string"
+          },
+          "apps": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalApp"
+            },
+            "type": "array"
+          },
+          "base": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "confirmed": {
+            "type": "boolean"
+          },
+          "criteria": {
+            "type": "string"
+          },
+          "document": {
+            "type": "boolean"
+          },
+          "estimate": {
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalField"
+            },
+            "type": "array"
+          },
+          "impacts": {
+            "type": "string"
+          },
+          "needs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalQuestion"
+            },
+            "type": "array"
+          },
+          "requirements": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/Task"
+            },
+            "type": "array"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "body",
+          "title"
+        ],
+        "type": "object"
+      },
+      "ProposalApp": {
+        "properties": {
+          "effect": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "ProposalField": {
+        "properties": {
+          "base": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "text"
+        ],
+        "type": "object"
+      },
+      "ProposalQuestion": {
+        "properties": {
+          "question": {
+            "type": "string"
+          },
+          "who": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "type": "object"
+      },
+      "Question": {
+        "properties": {
+          "done": {
+            "type": "boolean"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "done",
+          "text"
+        ],
+        "type": "object"
+      },
+      "Reach": {
+        "properties": {
+          "apps": {
+            "items": {
+              "$ref": "#/components/schemas/ReachApp"
+            },
+            "type": "array"
+          },
+          "decide": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "hidden": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/ReachLink"
+            },
+            "type": "array"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "skipped": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "apps",
+          "decide",
+          "links"
+        ],
+        "type": "object"
+      },
+      "ReachApp": {
+        "properties": {
+          "answer": {
+            "type": "string"
+          },
+          "code": {
+            "type": "boolean"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/LookupProof"
+            },
+            "type": "array"
+          },
+          "from": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "level": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "needed": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          },
+          "team": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "verdict": {
+            "type": "string"
+          },
+          "via": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "level",
+          "name",
+          "type"
+        ],
+        "type": "object"
+      },
+      "ReachLink": {
+        "properties": {
+          "added": {
+            "type": "boolean"
+          },
+          "app": {
+            "type": "string"
+          },
+          "how": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "with": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "app",
+          "how",
+          "with"
+        ],
+        "type": "object"
+      },
+      "Reading": {
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "pending": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pending",
+          "source_id",
+          "state",
+          "total",
+          "version"
+        ],
+        "type": "object"
+      },
+      "Record": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "content": {
+            "$ref": "#/components/schemas/Proposal"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "at",
+          "content",
+          "id",
+          "kind",
+          "name",
+          "version"
+        ],
+        "type": "object"
+      },
+      "Reply": {
+        "properties": {
+          "chat": {
+            "type": "string"
+          },
+          "exchange": {
+            "$ref": "#/components/schemas/Exchange"
+          },
+          "item": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "chat",
+          "exchange",
+          "item"
         ],
         "type": "object"
       },
@@ -298,6 +1749,53 @@
         ],
         "type": "object"
       },
+      "Source": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "excerpt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "mine": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "private": {
+            "type": "boolean"
+          },
+          "title": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "at",
+          "id",
+          "kind",
+          "mine",
+          "name",
+          "private",
+          "title",
+          "version"
+        ],
+        "type": "object"
+      },
       "SourceHit": {
         "properties": {
           "id": {
@@ -310,6 +1808,139 @@
         "required": [
           "id",
           "passage"
+        ],
+        "type": "object"
+      },
+      "Task": {
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "days": {
+            "type": "number"
+          },
+          "end": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "Topic": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "cites": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "known": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "position": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "rev": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "state": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "cites",
+          "id",
+          "known",
+          "name",
+          "position",
+          "rev",
+          "state",
+          "title"
+        ],
+        "type": "object"
+      },
+      "TopicVersion": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "known": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "at",
+          "known",
+          "name",
+          "title",
+          "version"
+        ],
+        "type": "object"
+      },
+      "Verdict": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "new_topic": {
+            "type": "string"
+          },
+          "rev": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "state": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "topic_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "new_topic",
+          "rev",
+          "state",
+          "text",
+          "topic_id"
         ],
         "type": "object"
       },
@@ -375,6 +2006,224 @@
         ],
         "type": "object"
       },
+      "assistantSettings": {
+        "properties": {
+          "limit": {
+            "type": "number"
+          },
+          "reading": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "limit",
+          "reading"
+        ],
+        "type": "object"
+      },
+      "discoveryLink": {
+        "properties": {
+          "can_project": {
+            "type": "boolean"
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "confidential": {
+            "type": "boolean"
+          },
+          "decision": {
+            "type": "string"
+          },
+          "decisions": {
+            "items": {
+              "$ref": "#/components/schemas/LinkDecision"
+            },
+            "type": "array"
+          },
+          "demand": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "locked": {
+            "type": "boolean"
+          },
+          "project": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "transferred": {
+            "type": "boolean"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "can_project",
+          "changed",
+          "id",
+          "locked",
+          "transferred",
+          "version"
+        ],
+        "type": "object"
+      },
+      "discoveryRequest": {
+        "properties": {
+          "access": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "assistant": {
+            "$ref": "#/components/schemas/assistantSettings"
+          },
+          "consent": {
+            "type": "boolean"
+          },
+          "content": {
+            "$ref": "#/components/schemas/Proposal"
+          },
+          "document": {
+            "$ref": "#/components/schemas/documentChoice"
+          },
+          "group": {
+            "type": "string"
+          },
+          "holder_unit": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "intent": {
+            "$ref": "#/components/schemas/intentRequest"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "link": {
+            "$ref": "#/components/schemas/reachLinkRequest"
+          },
+          "lookup": {
+            "$ref": "#/components/schemas/Lookup"
+          },
+          "mapping": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "member": {
+            "type": "string"
+          },
+          "notebook": {
+            "$ref": "#/components/schemas/notebookRequest"
+          },
+          "picture": {
+            "$ref": "#/components/schemas/pictureChoice"
+          },
+          "private": {
+            "type": "boolean"
+          },
+          "project": {
+            "type": "string"
+          },
+          "reach": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "request": {
+            "$ref": "#/components/schemas/requestDetails"
+          },
+          "rev": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "selected": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "sponsor": {
+            "type": "string"
+          },
+          "talk": {
+            "$ref": "#/components/schemas/talkChoice"
+          },
+          "tenant": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "until": {
+            "type": "string"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/Verdict"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "access",
+          "action",
+          "assistant",
+          "consent",
+          "content",
+          "document",
+          "group",
+          "holder_unit",
+          "id",
+          "intent",
+          "kind",
+          "link",
+          "lookup",
+          "mapping",
+          "member",
+          "notebook",
+          "picture",
+          "private",
+          "project",
+          "reach",
+          "reason",
+          "request",
+          "rev",
+          "selected",
+          "sponsor",
+          "talk",
+          "tenant",
+          "text",
+          "title",
+          "unit",
+          "until",
+          "verdict",
+          "version"
+        ],
+        "type": "object"
+      },
       "documentApp": {
         "properties": {
           "code": {
@@ -426,6 +2275,48 @@
         ],
         "type": "object"
       },
+      "documentChoice": {
+        "properties": {
+          "app": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DocumentApp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "before": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "piece": {
+            "type": "string"
+          },
+          "request": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "app",
+          "before",
+          "key",
+          "piece",
+          "request",
+          "text",
+          "title"
+        ],
+        "type": "object"
+      },
       "documentResponse": {
         "properties": {
           "census": {
@@ -444,6 +2335,188 @@
         ],
         "type": "object"
       },
+      "historyResponse": {
+        "properties": {
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/Record"
+            },
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "type": "array"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/TopicVersion"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "records",
+          "sources",
+          "topics"
+        ],
+        "type": "object"
+      },
+      "indexResponse": {
+        "properties": {
+          "create": {
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Head"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "create",
+          "items"
+        ],
+        "type": "object"
+      },
+      "intentRequest": {
+        "properties": {
+          "goal": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "was_goal": {
+            "type": "string"
+          },
+          "was_title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "goal",
+          "title",
+          "was_goal",
+          "was_title"
+        ],
+        "type": "object"
+      },
+      "notebookRequest": {
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/Decision"
+          },
+          "lead": {
+            "$ref": "#/components/schemas/Lead"
+          },
+          "material": {
+            "$ref": "#/components/schemas/Material"
+          },
+          "need": {
+            "$ref": "#/components/schemas/Need"
+          },
+          "order": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "topic": {
+            "$ref": "#/components/schemas/Topic"
+          }
+        },
+        "required": [
+          "decision",
+          "lead",
+          "material",
+          "need",
+          "order",
+          "topic"
+        ],
+        "type": "object"
+      },
+      "pictureChoice": {
+        "properties": {
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "mark": {
+            "type": "string"
+          },
+          "side": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "who": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "mark",
+          "side",
+          "text",
+          "who"
+        ],
+        "type": "object"
+      },
+      "reachLinkRequest": {
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "reverse": {
+            "type": "boolean"
+          },
+          "target": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "app",
+          "reverse",
+          "target",
+          "type"
+        ],
+        "type": "object"
+      },
+      "requestDetails": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Data"
+          },
+          "fields": {
+            "additionalProperties": true,
+            "type": "object"
+          }
+        },
+        "required": [
+          "data",
+          "fields"
+        ],
+        "type": "object"
+      },
       "searchResponse": {
         "properties": {
           "hits": {
@@ -457,6 +2530,179 @@
           "hits"
         ],
         "type": "object"
+      },
+      "talkChoice": {
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/Change"
+            },
+            "type": "array"
+          },
+          "chat": {
+            "type": "string"
+          },
+          "seq": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "changes",
+          "chat",
+          "seq"
+        ],
+        "type": "object"
+      },
+      "viewResponse": {
+        "properties": {
+          "ai": {
+            "type": "boolean"
+          },
+          "ai_reason": {
+            "type": "string"
+          },
+          "architecture": {
+            "type": "boolean"
+          },
+          "assistant": {
+            "$ref": "#/components/schemas/AssistantState"
+          },
+          "configure": {
+            "type": "boolean"
+          },
+          "decisions": {
+            "items": {
+              "$ref": "#/components/schemas/Decision"
+            },
+            "type": "array"
+          },
+          "demand": {
+            "type": "boolean"
+          },
+          "document": {
+            "$ref": "#/components/schemas/DocumentState"
+          },
+          "knowledge": {
+            "type": "boolean"
+          },
+          "leads": {
+            "items": {
+              "$ref": "#/components/schemas/Lead"
+            },
+            "type": "array"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/discoveryLink"
+            },
+            "type": "array"
+          },
+          "lookups": {
+            "items": {
+              "$ref": "#/components/schemas/Lookup"
+            },
+            "type": "array"
+          },
+          "materials": {
+            "items": {
+              "$ref": "#/components/schemas/Material"
+            },
+            "type": "array"
+          },
+          "needs": {
+            "items": {
+              "$ref": "#/components/schemas/Need"
+            },
+            "type": "array"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/Person"
+            },
+            "type": "array"
+          },
+          "picture": {
+            "$ref": "#/components/schemas/Picture"
+          },
+          "production": {
+            "type": "boolean"
+          },
+          "projects": {
+            "type": "boolean"
+          },
+          "readings": {
+            "items": {
+              "$ref": "#/components/schemas/Reading"
+            },
+            "type": "array"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/Record"
+            },
+            "type": "array"
+          },
+          "replies": {
+            "items": {
+              "$ref": "#/components/schemas/Reply"
+            },
+            "type": "array"
+          },
+          "repositories": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "repository": {
+            "type": "boolean"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "type": "array"
+          },
+          "space": {
+            "$ref": "#/components/schemas/Head"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/Topic"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "ai",
+          "ai_reason",
+          "architecture",
+          "assistant",
+          "configure",
+          "decisions",
+          "demand",
+          "document",
+          "knowledge",
+          "leads",
+          "links",
+          "lookups",
+          "materials",
+          "needs",
+          "people",
+          "picture",
+          "production",
+          "projects",
+          "readings",
+          "records",
+          "replies",
+          "repositories",
+          "repository",
+          "sources",
+          "space",
+          "topics"
+        ],
+        "type": "object"
       }
     }
   },
@@ -467,6 +2713,177 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/discovery": {
+      "get": {
+        "description": "GET legge l'elenco, una Discovery o le versioni di una voce. POST crea una Discovery o applica l'azione richiesta, verificando la revisione e i diritti sulla singola modifica.",
+        "operationId": "discovery_discoveryHTTP_get_api_v1_discovery",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/indexResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Gestisce le Discovery visibili nella sessione corrente",
+        "tags": [
+          "discovery"
+        ]
+      },
+      "post": {
+        "description": "GET legge l'elenco, una Discovery o le versioni di una voce. POST crea una Discovery o applica l'azione richiesta, verificando la revisione e i diritti sulla singola modifica.",
+        "operationId": "discovery_discoveryHTTP_post_api_v1_discovery",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/discoveryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Gestisce le Discovery visibili nella sessione corrente",
+        "tags": [
+          "discovery"
+        ]
+      }
+    },
     "/api/v1/discovery/settings": {
       "get": {
         "description": "Serve essere amministratore dell'organizzazione.",
@@ -590,6 +3007,176 @@
           }
         },
         "summary": "Sostituisce le impostazioni di Discovery dell'organizzazione",
+        "tags": [
+          "discovery"
+        ]
+      }
+    },
+    "/api/v1/discovery/{id}": {
+      "get": {
+        "description": "GET legge l'elenco, una Discovery o le versioni di una voce. POST crea una Discovery o applica l'azione richiesta, verificando la revisione e i diritti sulla singola modifica.",
+        "operationId": "discovery_discoveryHTTP_get_api_v1_discovery_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/viewResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Gestisce le Discovery visibili nella sessione corrente",
+        "tags": [
+          "discovery"
+        ]
+      },
+      "post": {
+        "description": "GET legge l'elenco, una Discovery o le versioni di una voce. POST crea una Discovery o applica l'azione richiesta, verificando la revisione e i diritti sulla singola modifica.",
+        "operationId": "discovery_discoveryHTTP_post_api_v1_discovery_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/discoveryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Gestisce le Discovery visibili nella sessione corrente",
         "tags": [
           "discovery"
         ]
@@ -1114,6 +3701,17 @@
           }
         ],
         "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OK"
+          },
           "401": {
             "content": {
               "application/problem+json": {
@@ -1166,6 +3764,86 @@
           }
         },
         "summary": "Restituisce il file originale di una fonte a chi può leggerla",
+        "tags": [
+          "discovery"
+        ]
+      }
+    },
+    "/api/v1/discovery/{id}/history/{entry}": {
+      "get": {
+        "description": "GET legge l'elenco, una Discovery o le versioni di una voce. POST crea una Discovery o applica l'azione richiesta, verificando la revisione e i diritti sulla singola modifica.",
+        "operationId": "discovery_discoveryHTTP_get_api_v1_discovery_id_history_entry",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entry",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/historyResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Gestisce le Discovery visibili nella sessione corrente",
         "tags": [
           "discovery"
         ]
