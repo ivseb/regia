@@ -8,7 +8,7 @@ import { moneyExact } from "../../lib/money";
 import { useT } from "../../i18n/react";
 import { riskApi } from "../../api/riskApi";
 import { ItemLink, ProgressBar } from "./shared";
-import { ConfirmStep } from "./ConfirmStep";
+import { ConfirmStep } from "../../components/ConfirmStep";
 import { RiskAdd } from "./ProjectRisks";
 import { projectKeys, projectsApi, type PlanItem, type PlanItemView } from "../../api/projectsApi";
 

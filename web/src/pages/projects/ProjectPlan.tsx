@@ -33,7 +33,7 @@ import {
   type Zoom,
 } from "../../components/timeline";
 import { BaselinePanel } from "./ProjectBaseline";
-import { ConfirmStep } from "./ConfirmStep";
+import { ConfirmStep } from "../../components/ConfirmStep";
 import { CrossDepsPanel, XDepChip } from "./CrossDeps";
 import { ConflictChip, PendingChip, useConflictText } from "./shared";
 import { PhaseMenu, PhasesPanel } from "./PhaseControls";

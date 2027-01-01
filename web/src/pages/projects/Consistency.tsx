@@ -11,7 +11,7 @@ import { ErrorNote, SectionTitle, date, useModuleDraft } from "../../components/
 import { useT } from "../../i18n/react";
 import { projectKeys, projectsApi, type Coherence, type Overview } from "../../api/projectsApi";
 import { ItemLink } from "./shared";
-import { ConfirmStep } from "./ConfirmStep";
+import { ConfirmStep } from "../../components/ConfirmStep";
 import { OpenConditions } from "../committees/OpenConditions";
 
 export function ProjectFrame({

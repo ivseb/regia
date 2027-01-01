@@ -21,7 +21,7 @@ import { errorText } from "../../i18n/core";
 import { useT } from "../../i18n/react";
 import { ErrorNote, SectionTitle, date, euro } from "../../components/ui";
 import { ItemLink } from "./shared";
-import { ConfirmStep } from "./ConfirmStep";
+import { ConfirmStep } from "../../components/ConfirmStep";
 import { Lucchetto } from "../../components/Blocks";
 
 export function BaselinePanel({ plan, refKey }: { plan: ProjectPlan; refKey: string }) {

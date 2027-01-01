@@ -14,7 +14,7 @@ import { useT } from "../../i18n/react";
 import { SupplierPanel } from "./SupplierPanel";
 import { modeLock } from "./plan-logic";
 import { useClaimName, useConflictText } from "./shared";
-import { ConfirmStep } from "./ConfirmStep";
+import { ConfirmStep } from "../../components/ConfirmStep";
 import { PartPanel } from "./ProjectPart";
 import { PartAccounts, PartHeadline, PartRisks, PartTimeline } from "./PartDashboard";
 import {

@@ -11,7 +11,7 @@ import { projectKeys, type ItemRef } from "../../api/projectsApi";
 import { ErrorNote } from "../../components/ui";
 import { useMe } from "../../shell";
 import { ItemLink } from "./shared";
-import { ConfirmStep } from "./ConfirmStep";
+import { ConfirmStep } from "../../components/ConfirmStep";
 
 /** Chi può collegare e togliere tutti i rischi: lo stesso permesso del server (`risk.admin`, o l'amministratore). */
 export function useCanManageRisks(): boolean {

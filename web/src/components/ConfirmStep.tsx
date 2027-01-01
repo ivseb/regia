@@ -2,7 +2,7 @@
 // report, pianificare le voci senza date): il primo clic apre la domanda con ciò che succederà, il
 // secondo la esegue. Niente finestre del browser: resta nel flusso della pagina e si legge a 375 px.
 import { useState, type ReactNode } from "react";
-import { useT } from "../../i18n/react";
+import { useT } from "../i18n/react";
 
 export function ConfirmStep({
   label,

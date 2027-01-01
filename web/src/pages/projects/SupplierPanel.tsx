@@ -17,7 +17,7 @@ import { useTypeNames } from "../../api/typesApi";
 import { projectKeys, projectsApi, type Claim, type Deliverable, type SupplierView } from "../../api/projectsApi";
 import { useClaimName } from "./shared";
 import { InviteContact, RevokeAcceptance, RevokedLine } from "./Amendments";
-import { ConfirmStep } from "./ConfirmStep";
+import { ConfirmStep } from "../../components/ConfirmStep";
 
 type Run = (fn: () => Promise<unknown>) => Promise<void>;
 
