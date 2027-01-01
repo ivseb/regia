@@ -485,8 +485,7 @@ func (s *Service) ChangeRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 }
 
 // hideRestrictedDeviations completa gli scostamenti con chiave e titolo e nasconde il titolo delle voci che chi legge non può vedere.
-// Chi deve firmare legge per nome tutto ciò su cui decide; di una voce riservata a cui non è ammesso il titolo non arriva.
-func hideRestrictedDeviations(ctx context.Context, tx pgx.Tx, r *core.Reader, c *ChangeRequest, items map[string]changesql.DeviationItemsRow, signer bool) error {
+func hideRestrictedDeviations(ctx context.Context, tx pgx.Tx, r *core.Reader, c *ChangeRequest, items map[string]changesql.DeviationItemsRow) error {
 	for i := range c.Deviations {
 		d := &c.Deviations[i]
 		item := items[d.ItemID]
@@ -494,21 +493,12 @@ func hideRestrictedDeviations(ctx context.Context, tx pgx.Tx, r *core.Reader, c 
 		if d.Kind == core.TypeMilestone || d.Kind == DevScopeAdded || d.Kind == DevScopeRemoved {
 			if ok, err := r.Can(ctx, tx, d.ItemID); err != nil {
 				return err
-			} else if !ok && (!signer || d.Title == "") {
+			} else if !ok {
 				d.Restricted, d.Title = true, ""
 			}
 		}
 	}
 	return nil
-}
-
-// signs dice se la variazione aspetta la firma di chi legge: chi decide deve vedere che cosa decide, anche se del progetto
-// segue solo il portale.
-func (s *Service) signs(ctx context.Context, tx pgx.Tx, actor engine.Actor, c *ChangeRequest) (bool, error) {
-	if s.Ap == nil || c.Status != "pending" || c.ApprovalRequestID == nil {
-		return false, nil
-	}
-	return s.Ap.AwaitedBy(ctx, tx, actor, *c.ApprovalRequestID)
 }
 
 // dropBudgetData toglie da una richiesta di variazione i numeri di budget e gli scostamenti di budget, per chi non può vederli.
@@ -562,14 +552,10 @@ func (s *Service) changeRequests(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		if err != nil {
 			return nil, err
 		}
-		signer, err := s.signs(ctx, tx, actor, &c)
-		if err != nil {
-			return nil, err
-		}
-		if !ok && !signer {
+		if !ok {
 			continue
 		}
-		if err := hideRestrictedDeviations(ctx, tx, r, &c, items, signer); err != nil {
+		if err := hideRestrictedDeviations(ctx, tx, r, &c, items); err != nil {
 			return nil, err
 		}
 		c.CanSubmit = canPlanIt && c.Status == "draft"

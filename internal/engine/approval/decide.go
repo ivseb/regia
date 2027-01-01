@@ -12,6 +12,7 @@ import (
 	"regia/internal/engine/approval/internal/approvalsql"
 	"regia/internal/engine/notify"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
 
@@ -292,9 +293,16 @@ func (s *Service) closeDecided(ctx context.Context, tx pgx.Tx, q *approvalsql.Qu
 	return s.finish(ctx, tx, actor, reqID, elementID, policyID, subject, outcome, comment)
 }
 
-// finish applica l'esito di una richiesta già chiusa: la reazione del modulo (budget, trasferimenti…) oppure
-// il passaggio di fase previsto dalla politica.
+// finish applica l'esito di una richiesta già chiusa. L'esito tocca tutto ciò che la richiesta riguarda, non solo ciò che
+// vede chi ha messo l'ultima firma.
 func (s *Service) finish(ctx context.Context, tx pgx.Tx, actor engine.Actor, reqID, elementID, policyID, subject, outcome, comment string) error {
+	return db.WithFullView(ctx, tx, func() error {
+		return s.apply(ctx, tx, actor, reqID, elementID, policyID, subject, outcome, comment)
+	})
+}
+
+// apply è la reazione del modulo (budget, trasferimenti…) oppure il passaggio di fase previsto dalla politica.
+func (s *Service) apply(ctx context.Context, tx pgx.Tx, actor engine.Actor, reqID, elementID, policyID, subject, outcome, comment string) error {
 	// Budget e trasferimenti: l'esito lo applica il modulo, lo stato dell'elemento non cambia.
 	if fn, ok := s.closers[subject]; ok {
 		return fn(ctx, tx, actor, reqID, outcome, comment)
