@@ -3,16 +3,14 @@ package finance
 import (
 	"context"
 	"crypto/sha256"
-	"encoding/csv"
 	"encoding/hex"
-	"errors"
 	"fmt"
-	"io"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/finance/internal/orgcsv"
 	"regia/internal/modules/finance/internal/structuresql"
 	"regia/internal/platform/db"
 )
@@ -20,14 +18,6 @@ import (
 // ---------------------------------------------------------------------
 // Import CSV
 // ---------------------------------------------------------------------
-
-// Colonne riconosciute (intestazione italiana o inglese): codice, nome, padre (codice
-// dell'unità padre), tipo, responsabile (email), referente (email del referente finanziario).
-var orgColumns = map[string]string{
-	"codice": "code", "code": "code", "nome": "name", "name": "name", "padre": "parent", "parent": "parent",
-	"tipo": "kind", "kind": "kind", "responsabile": "manager", "manager": "manager",
-	"referente": "finance_ref", "referente finanziario": "finance_ref", "finance_ref": "finance_ref",
-}
 
 // OrgImportRow è l'esito di una riga nell'anteprima.
 type OrgImportRow struct {
@@ -49,107 +39,6 @@ type OrgImportReport struct {
 	Unchanged int            `json:"unchanged"`
 	Errors    int            `json:"errors"`
 	Applied   bool           `json:"applied"`
-}
-
-type orgRow struct {
-	line                                          int
-	code, name, parent, kind, manager, financeRef string
-	hasKind, hasParent, hasManager, hasFinanceRef bool
-}
-
-// newOrgCSVReader apre il CSV con il separatore indicato o, se manca, quello più frequente nella prima riga (virgola, punto e virgola, tabulazione).
-func newOrgCSVReader(data, delim string) *csv.Reader {
-	r := csv.NewReader(strings.NewReader(data))
-	r.FieldsPerRecord = -1
-	r.TrimLeadingSpace = true
-	switch {
-	case delim != "":
-		r.Comma = []rune(delim)[0]
-	default:
-		first, _, _ := strings.Cut(data, "\n")
-		switch {
-		case strings.Count(first, ";") > strings.Count(first, ","):
-			r.Comma = ';'
-		case strings.Count(first, "\t") > strings.Count(first, ","):
-			r.Comma = '\t'
-		}
-	}
-	return r
-}
-
-// orgRowOf legge una riga del CSV nei campi delle colonne riconosciute; empty è vero se tutte le celle sono vuote.
-func orgRowOf(rec []string, cols map[int]string, has map[string]bool, line int) (o orgRow, empty bool) {
-	o = orgRow{line: line, hasKind: has["kind"], hasParent: has["parent"], hasManager: has["manager"], hasFinanceRef: has["finance_ref"]}
-	empty = true
-	for i, v := range rec {
-		v = strings.TrimSpace(v)
-		if v != "" {
-			empty = false
-		}
-		switch cols[i] {
-		case "code":
-			o.code = v
-		case "name":
-			o.name = v
-		case "parent":
-			o.parent = v
-		case "kind":
-			o.kind = strings.ToLower(v)
-		case "manager":
-			o.manager = strings.ToLower(v)
-		case "finance_ref":
-			o.financeRef = strings.ToLower(v)
-		}
-	}
-	return o, empty
-}
-
-func parseOrgCSV(data string, delim string) ([]orgRow, error) {
-	data = strings.TrimPrefix(data, "\ufeff")
-	if strings.TrimSpace(data) == "" {
-		return nil, engine.InvalidCode("validation.finance.csv_empty", "csv", "il file è vuoto")
-	}
-	r := newOrgCSVReader(data, delim)
-	head, err := r.Read()
-	if err != nil {
-		return nil, engine.InvalidCode("validation.finance.csv_header_unreadable", "csv", "intestazione non leggibile")
-	}
-	cols := map[int]string{}
-	for i, h := range head {
-		if f, ok := orgColumns[strings.ToLower(strings.TrimSpace(h))]; ok {
-			cols[i] = f
-		}
-	}
-	has := map[string]bool{}
-	for _, f := range cols {
-		has[f] = true
-	}
-	if !has["name"] {
-		return nil, engine.Required("csv", "serve la colonna «nome»")
-	}
-	var out []orgRow
-	line := 1
-	for {
-		rec, err := r.Read()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		line++
-		if err != nil {
-			return nil, engine.InvalidParams("validation.finance.csv_row_unreadable", "csv", map[string]any{"row": line}, "riga %d non leggibile", line)
-		}
-		o, empty := orgRowOf(rec, cols, has, line)
-		if !empty {
-			out = append(out, o)
-		}
-		if len(out) > 5000 {
-			return nil, engine.InvalidParams("validation.finance.csv_too_many_rows", "csv", map[string]any{"max": 5000}, "al massimo 5000 righe per file")
-		}
-	}
-	if len(out) == 0 {
-		return nil, engine.InvalidCode("validation.finance.csv_no_rows", "csv", "il file non ha righe")
-	}
-	return out, nil
 }
 
 // Parole del CSV per i tipi, in italiano o con il codice.
@@ -174,7 +63,7 @@ func (s *Service) ImportOrg(ctx context.Context, tx pgx.Tx, a engine.Actor, data
 	if apply && sha != rep.SHA256 {
 		return nil, engine.InvalidCode("validation.finance.csv_changed_preview", "sha256", "il file è diverso da quello visto nell'anteprima: rifai l'anteprima")
 	}
-	rows, err := parseOrgCSV(data, delim)
+	rows, err := orgcsv.Parse(data, delim)
 	if err != nil {
 		return nil, err
 	}
@@ -191,7 +80,7 @@ func (s *Service) ImportOrg(ctx context.Context, tx pgx.Tx, a engine.Actor, data
 	imp.resolveParents()
 	imp.classify(rep)
 	for _, p := range imp.plans {
-		rep.Rows = append(rep.Rows, OrgImportRow{Line: p.row.line, Action: p.action, Code: p.row.code, Name: p.row.name, Parent: p.row.parent, Message: p.msg})
+		rep.Rows = append(rep.Rows, OrgImportRow{Line: p.row.Line, Action: p.action, Code: p.row.Code, Name: p.row.Name, Parent: p.row.Parent, Message: p.msg})
 	}
 	if !apply {
 		return rep, nil
@@ -218,7 +107,7 @@ type orgExist struct {
 
 // orgPlan è l'esito dell'analisi di una riga del file: l'azione prevista, l'id (provvisorio se nuova) e i riferimenti risolti.
 type orgPlan struct {
-	row     orgRow
+	row     orgcsv.Row
 	action  string
 	id      string
 	known   *orgExist
@@ -239,7 +128,7 @@ type orgImporter struct {
 }
 
 // newOrgImporter legge le unità attive per codice e per nome e prepara un piano per ogni riga del file.
-func newOrgImporter(ctx context.Context, q *structuresql.Queries, rows []orgRow) (*orgImporter, error) {
+func newOrgImporter(ctx context.Context, q *structuresql.Queries, rows []orgcsv.Row) (*orgImporter, error) {
 	curRows, err := q.ActiveUnitsForImport(ctx)
 	if err != nil {
 		return nil, err
@@ -270,48 +159,48 @@ func (imp *orgImporter) memberByEmail(email string) (string, bool) {
 func (imp *orgImporter) planRow(p *orgPlan) {
 	r := p.row
 	switch {
-	case r.name == "":
+	case r.Name == "":
 		p.action, p.msg = "error", "manca il nome"
-	case r.hasKind && r.kind != "" && kindWords[r.kind] == "":
-		p.action, p.msg = "error", "tipo sconosciuto: "+r.kind
+	case r.HasKind && r.Kind != "" && kindWords[r.Kind] == "":
+		p.action, p.msg = "error", "tipo sconosciuto: "+r.Kind
 	}
 	if p.action == "error" {
 		return
 	}
-	if r.code != "" {
-		if prev := imp.fileByCode[strings.ToLower(r.code)]; prev != nil {
-			p.action, p.msg = "error", fmt.Sprintf("il codice %s è ripetuto (riga %d)", r.code, prev.row.line)
+	if r.Code != "" {
+		if prev := imp.fileByCode[strings.ToLower(r.Code)]; prev != nil {
+			p.action, p.msg = "error", fmt.Sprintf("il codice %s è ripetuto (riga %d)", r.Code, prev.row.Line)
 			return
 		}
-		p.known = imp.byCode[strings.ToLower(r.code)]
+		p.known = imp.byCode[strings.ToLower(r.Code)]
 	} else {
-		if prev := imp.fileByName[strings.ToLower(r.name)]; prev != nil {
-			p.action, p.msg = "error", fmt.Sprintf("il nome %s è ripetuto (riga %d)", r.name, prev.row.line)
+		if prev := imp.fileByName[strings.ToLower(r.Name)]; prev != nil {
+			p.action, p.msg = "error", fmt.Sprintf("il nome %s è ripetuto (riga %d)", r.Name, prev.row.Line)
 			return
 		}
-		p.known = imp.byName[strings.ToLower(r.name)]
+		p.known = imp.byName[strings.ToLower(r.Name)]
 	}
 	if p.known != nil {
 		p.id = p.known.id
 	} else {
 		p.id = db.NewID()
 	}
-	if r.code != "" {
-		imp.fileByCode[strings.ToLower(r.code)] = p
+	if r.Code != "" {
+		imp.fileByCode[strings.ToLower(r.Code)] = p
 	}
-	imp.fileByName[strings.ToLower(r.name)] = p
-	if r.hasManager && r.manager != "" {
-		id, ok := imp.memberByEmail(r.manager)
+	imp.fileByName[strings.ToLower(r.Name)] = p
+	if r.HasManager && r.Manager != "" {
+		id, ok := imp.memberByEmail(r.Manager)
 		if !ok {
-			p.action, p.msg = "error", "responsabile non trovato: "+r.manager
+			p.action, p.msg = "error", "responsabile non trovato: "+r.Manager
 			return
 		}
 		p.mgr = id
 	}
-	if r.hasFinanceRef && r.financeRef != "" {
-		id, ok := imp.memberByEmail(r.financeRef)
+	if r.HasFinanceRef && r.FinanceRef != "" {
+		id, ok := imp.memberByEmail(r.FinanceRef)
 		if !ok {
-			p.action, p.msg = "error", "referente non trovato: "+r.financeRef
+			p.action, p.msg = "error", "referente non trovato: "+r.FinanceRef
 			return
 		}
 		p.fr = id
@@ -350,24 +239,24 @@ func (imp *orgImporter) resolveParents() {
 		}
 	}
 	for _, p := range imp.plans {
-		if p.action == "error" || !p.row.hasParent {
+		if p.action == "error" || !p.row.HasParent {
 			continue
 		}
-		if p.row.parent == "" {
+		if p.row.Parent == "" {
 			delete(imp.parentOf, p.id)
 			imp.parents[p] = ""
 			continue
 		}
-		pid, ok := imp.resolveParentRef(p.row.parent)
+		pid, ok := imp.resolveParentRef(p.row.Parent)
 		if !ok {
-			p.action, p.msg = "error", "unità padre non trovata: "+p.row.parent
+			p.action, p.msg = "error", "unità padre non trovata: "+p.row.Parent
 			continue
 		}
 		imp.parentOf[p.id] = pid
 		imp.parents[p] = pid
 	}
 	for _, p := range imp.plans {
-		if p.action == "error" || !p.row.hasParent {
+		if p.action == "error" || !p.row.HasParent {
 			continue
 		}
 		seen := map[string]bool{p.id: true}
@@ -383,8 +272,8 @@ func (imp *orgImporter) resolveParents() {
 
 // changed dice se la riga cambia qualcosa dell'unità già presente (nome, tipo, padre, responsabile, referente).
 func (imp *orgImporter) changed(p *orgPlan) bool {
-	changed := p.row.name != p.known.name
-	if p.row.hasKind && p.row.kind != "" && kindWords[p.row.kind] != p.known.kind {
+	changed := p.row.Name != p.known.name
+	if p.row.HasKind && p.row.Kind != "" && kindWords[p.row.Kind] != p.known.kind {
 		changed = true
 	}
 	if pid, ok := imp.parents[p]; ok {
@@ -435,21 +324,21 @@ func (imp *orgImporter) classify(rep *OrgImportReport) {
 func (imp *orgImporter) write(ctx context.Context, q *structuresql.Queries) error {
 	for _, p := range imp.plans {
 		kind := "department"
-		if p.row.kind != "" {
-			kind = kindWords[p.row.kind]
+		if p.row.Kind != "" {
+			kind = kindWords[p.row.Kind]
 		}
 		switch p.action {
 		case "create":
-			if err := q.ImportCreateUnit(ctx, structuresql.ImportCreateUnitParams{ID: p.id, Name: p.row.name, Kind: kind,
-				Code: emptyToNil(&p.row.code), ManagerID: emptyToNil(&p.mgr)}); err != nil {
+			if err := q.ImportCreateUnit(ctx, structuresql.ImportCreateUnitParams{ID: p.id, Name: p.row.Name, Kind: kind,
+				Code: emptyToNil(&p.row.Code), ManagerID: emptyToNil(&p.mgr)}); err != nil {
 				if isUnique(err) {
-					return engine.Duplicate("csv", "riga %d: il codice è già usato", p.row.line)
+					return engine.Duplicate("csv", "riga %d: il codice è già usato", p.row.Line)
 				}
 				return err
 			}
 		case "update":
-			if err := q.ImportUpdateUnit(ctx, structuresql.ImportUpdateUnitParams{ID: p.id, Name: p.row.name,
-				SetKind: p.row.hasKind && p.row.kind != "", NewKind: kind, NewCode: p.row.code, NewManager: p.mgr}); err != nil {
+			if err := q.ImportUpdateUnit(ctx, structuresql.ImportUpdateUnitParams{ID: p.id, Name: p.row.Name,
+				SetKind: p.row.HasKind && p.row.Kind != "", NewKind: kind, NewCode: p.row.Code, NewManager: p.mgr}); err != nil {
 				return err
 			}
 		}
@@ -459,7 +348,7 @@ func (imp *orgImporter) write(ctx context.Context, q *structuresql.Queries) erro
 	for _, p := range imp.plans {
 		if pid, ok := imp.parents[p]; ok && (p.action == "create" || p.action == "update") {
 			if err := q.ImportSetParent(ctx, structuresql.ImportSetParentParams{ID: p.id, ParentID: emptyToNil(&pid)}); err != nil {
-				return engine.InvalidParams("validation.finance.csv_row_error", "csv", map[string]any{"row": p.row.line, "detail": err.Error()}, "riga %d: %v", p.row.line, err)
+				return engine.InvalidParams("validation.finance.csv_row_error", "csv", map[string]any{"row": p.row.Line, "detail": err.Error()}, "riga %d: %v", p.row.Line, err)
 			}
 		}
 	}
