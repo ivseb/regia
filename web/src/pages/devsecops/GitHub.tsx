@@ -25,6 +25,7 @@ import {
 import { PageHeader } from "../../shell";
 import { ErrorNote, SectionTitle, ago, useSingleSubmission } from "../../components/ui";
 import { ConfirmButton, CopyBox, KV, MutError, SidePanel, Tag, dateTime } from "../../components/adminUi";
+import { DeleteIntegration } from "./DeleteIntegration";
 import { TagSchemeQuestions } from "./TagSchemes";
 import { ActionsAppSection, AppReturnNotice, AppWizard, ReadAppStatus } from "./GitHubApp";
 import { useT } from "../../i18n/react";
@@ -752,10 +753,10 @@ function IntegrationPanel({
           pending={secret.isPending}
           onConfirm={() => secret.mutate()}
         />
-        <ConfirmButton
-          label={t("github.delete")}
-          confirm={t("github.deleteIntegration")}
-          danger
+        <DeleteIntegration
+          name={it.name}
+          active={it.active}
+          contents={{ kind: "repositories", links: it.repositories }}
           pending={del.isPending}
           onConfirm={() => del.mutate()}
         />

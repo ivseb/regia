@@ -138,8 +138,6 @@ export default {
   "servicenow.newSecret": "Nuovo segreto del webhook",
   "servicenow.generate": "Genera",
   "servicenow.replaceSecret": "Sostituisci il segreto",
-  "servicenow.delete": "Elimina",
-  "servicenow.deleteIntegration": "Elimina l'integrazione",
 
   // Servizi
   "servicenow.status.confirmed": "associato",

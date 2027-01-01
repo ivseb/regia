@@ -50,8 +50,6 @@ export default {
   "gitea.lastReadLabel": "Last read",
   "gitea.rateLimits": "Rate limits",
   "gitea.generate": "Generate",
-  "gitea.delete": "Delete",
-  "gitea.deleteIntegration": "Delete integration",
   "gitea.status.confirmed": "linked",
   "gitea.status.suggested": "suggested",
   "gitea.status.none": "to link",

@@ -34,6 +34,7 @@ import {
 import { PageHeader } from "../../shell";
 import { ErrorNote, SectionTitle, ago, useSingleSubmission } from "../../components/ui";
 import { ConfirmButton, KV, MutError, SidePanel, Tag, dateTime } from "../../components/adminUi";
+import { DeleteIntegration } from "./DeleteIntegration";
 import { useT } from "../../i18n/react";
 import { ToolAccess } from "../connections/ToolAccess";
 import { Trans } from "../../i18n/Trans";
@@ -988,10 +989,10 @@ function IntegrationPanel({
         </KV>
       </dl>
       <div className="flex flex-wrap gap-2">
-        <ConfirmButton
-          label={t("alm.delete")}
-          confirm={t("alm.deleteIntegration")}
-          danger
+        <DeleteIntegration
+          name={it.name}
+          active={it.active}
+          contents={{ kind: "units", links: it.units, read: it.records }}
           pending={del.isPending}
           onConfirm={() => del.mutate()}
         />

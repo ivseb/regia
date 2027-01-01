@@ -49,8 +49,6 @@ export default {
   "gitlab.lastReadLabel": "Ultima lettura",
   "gitlab.rateLimits": "Limiti di velocità",
   "gitlab.generate": "Genera",
-  "gitlab.delete": "Elimina",
-  "gitlab.deleteIntegration": "Elimina l'integrazione",
   "gitlab.status.confirmed": "associato",
   "gitlab.status.suggested": "proposta",
   "gitlab.status.none": "da associare",

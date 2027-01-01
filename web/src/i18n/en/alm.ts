@@ -137,8 +137,6 @@ export default {
   "alm.secretSaved": "Credential saved, encrypted. It cannot be read back.",
   "alm.secretMissing": "The credential is missing.",
   "alm.lastReadLabel": "Last read",
-  "alm.delete": "Delete",
-  "alm.deleteIntegration": "Delete the integration",
 
   "alm.kind.project": "project",
   "alm.kind.folder": "folder",

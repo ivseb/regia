@@ -141,8 +141,6 @@ export default {
   "alm.secretSaved": "Credenziale salvata, cifrata. Non si legge più.",
   "alm.secretMissing": "Manca la credenziale.",
   "alm.lastReadLabel": "Ultima lettura",
-  "alm.delete": "Elimina",
-  "alm.deleteIntegration": "Elimina l'integrazione",
 
   // Unità
   "alm.kind.project": "progetto",

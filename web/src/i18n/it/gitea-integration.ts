@@ -49,8 +49,6 @@ export default {
   "gitea.lastReadLabel": "Ultima lettura",
   "gitea.rateLimits": "Limiti di velocità",
   "gitea.generate": "Genera",
-  "gitea.delete": "Elimina",
-  "gitea.deleteIntegration": "Elimina l'integrazione",
   "gitea.status.confirmed": "associato",
   "gitea.status.suggested": "proposta",
   "gitea.status.none": "da associare",

@@ -28,6 +28,7 @@ import {
 import { PageHeader } from "../../shell";
 import { ErrorNote, SectionTitle, ago, useSingleSubmission } from "../../components/ui";
 import { ConfirmButton, CopyBox, KV, MutError, SidePanel, Tag, dateTime } from "../../components/adminUi";
+import { DeleteIntegration } from "./DeleteIntegration";
 import { TagSchemeQuestions } from "./TagSchemes";
 import { useT } from "../../i18n/react";
 import { ToolAccess } from "../connections/ToolAccess";
@@ -759,10 +760,10 @@ function IntegrationPanel({
           pending={secret.isPending}
           onConfirm={() => secret.mutate()}
         />
-        <ConfirmButton
-          label={t("gitea.delete")}
-          confirm={t("gitea.deleteIntegration")}
-          danger
+        <DeleteIntegration
+          name={it.name}
+          active={it.active}
+          contents={{ kind: "repositories", links: it.repos }}
           pending={del.isPending}
           onConfirm={() => del.mutate()}
         />

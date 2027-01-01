@@ -50,8 +50,6 @@ export default {
   "gitlab.lastReadLabel": "Last read",
   "gitlab.rateLimits": "Rate limits",
   "gitlab.generate": "Generate",
-  "gitlab.delete": "Delete",
-  "gitlab.deleteIntegration": "Delete integration",
   "gitlab.status.confirmed": "linked",
   "gitlab.status.suggested": "suggested",
   "gitlab.status.none": "to link",

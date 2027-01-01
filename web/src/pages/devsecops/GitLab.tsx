@@ -28,6 +28,7 @@ import {
 import { PageHeader } from "../../shell";
 import { ErrorNote, SectionTitle, ago, useSingleSubmission } from "../../components/ui";
 import { ConfirmButton, CopyBox, KV, MutError, SidePanel, Tag, dateTime } from "../../components/adminUi";
+import { DeleteIntegration } from "./DeleteIntegration";
 import { useT } from "../../i18n/react";
 import { ToolAccess } from "../connections/ToolAccess";
 import { Trans } from "../../i18n/Trans";
@@ -774,10 +775,10 @@ function IntegrationPanel({
           pending={secret.isPending}
           onConfirm={() => secret.mutate()}
         />
-        <ConfirmButton
-          label={t("gitlab.delete")}
-          confirm={t("gitlab.deleteIntegration")}
-          danger
+        <DeleteIntegration
+          name={it.name}
+          active={it.active}
+          contents={{ kind: "projects", links: it.projects }}
           pending={del.isPending}
           onConfirm={() => del.mutate()}
         />

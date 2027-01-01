@@ -50,7 +50,6 @@ export default {
   "github.rateLimits": "Limiti di velocità",
   "github.generate": "Genera",
   "github.delete": "Elimina",
-  "github.deleteIntegration": "Elimina l'integrazione",
   "github.status.confirmed": "associato",
   "github.status.suggested": "proposta",
   "github.status.none": "da associare",

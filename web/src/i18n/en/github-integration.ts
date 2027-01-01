@@ -51,7 +51,6 @@ export default {
   "github.rateLimits": "Rate limits",
   "github.generate": "Generate",
   "github.delete": "Delete",
-  "github.deleteIntegration": "Delete integration",
   "github.status.confirmed": "linked",
   "github.status.suggested": "suggested",
   "github.status.none": "to link",
