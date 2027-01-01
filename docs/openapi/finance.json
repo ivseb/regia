@@ -147,11 +147,15 @@
           "presented_cents": {
             "format": "int64",
             "type": "integer"
+          },
+          "reason": {
+            "type": "string"
           }
         },
         "required": [
           "approved_cents",
-          "presented_cents"
+          "presented_cents",
+          "reason"
         ],
         "type": "object"
       },
@@ -5388,6 +5392,12 @@
               "null"
             ]
           },
+          "reduction_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "restricted": {
             "type": "boolean"
           },
@@ -5449,6 +5459,7 @@
           "note",
           "pending_transfers",
           "presented_cents",
+          "reduction_reason",
           "returned_cents",
           "status",
           "submitted_at",
@@ -5814,7 +5825,7 @@
   "paths": {
     "/api/v1/approvals/steps/{id}/approved-amount": {
       "put": {
-        "description": "Un importo nullo o uguale al presentato toglie l'indicazione; uno più alto è rifiutato.",
+        "description": "Un importo nullo o uguale al presentato toglie l'indicazione; uno più alto, o più basso senza il motivo, è rifiutato.",
         "operationId": "finance_setApprovedAmount",
         "parameters": [
           {
@@ -5837,10 +5848,14 @@
                       "integer",
                       "null"
                     ]
+                  },
+                  "reason": {
+                    "type": "string"
                   }
                 },
                 "required": [
-                  "approved_cents"
+                  "approved_cents",
+                  "reason"
                 ],
                 "type": "object"
               }

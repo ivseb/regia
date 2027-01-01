@@ -26,6 +26,7 @@ var ExtChangeRequest = struct {
 	CurrentTarget       Column
 	ProposedBudgetCents Column
 	CurrentBudgetCents  Column
+	Removals            Column
 }{
 	TableName:           "ext_change_request",
 	TenantID:            Column{"tenant_id", "uuid", false},
@@ -49,6 +50,7 @@ var ExtChangeRequest = struct {
 	CurrentTarget:       Column{"current_target", "date", true},
 	ProposedBudgetCents: Column{"proposed_budget_cents", "bigint", true},
 	CurrentBudgetCents:  Column{"current_budget_cents", "bigint", true},
+	Removals:            Column{"removals", "uuid[]", false},
 }
 
 // ExtControl descrive public.ext_control.

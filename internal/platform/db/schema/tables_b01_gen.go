@@ -421,6 +421,7 @@ var Budgets = struct {
 	PresentedCents      Column
 	ApprovedTargetCents Column
 	SettledAt           Column
+	ReductionReason     Column
 }{
 	TableName:           "budgets",
 	TenantID:            Column{"tenant_id", "uuid", false},
@@ -445,6 +446,7 @@ var Budgets = struct {
 	PresentedCents:      Column{"presented_cents", "bigint", true},
 	ApprovedTargetCents: Column{"approved_target_cents", "bigint", true},
 	SettledAt:           Column{"settled_at", "timestamp with time zone", true},
+	ReductionReason:     Column{"reduction_reason", "text", true},
 }
 
 // BulkCommands descrive public.bulk_commands.

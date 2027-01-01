@@ -2209,6 +2209,9 @@
           "progress_source": {
             "type": "string"
           },
+          "removal_asked": {
+            "type": "string"
+          },
           "restricted": {
             "type": "boolean"
           },
@@ -2730,6 +2733,9 @@
           },
           "project": {
             "$ref": "#/components/schemas/Ref"
+          },
+          "removal_asked": {
+            "type": "string"
           },
           "restricted": {
             "type": "boolean"
@@ -6736,6 +6742,17 @@
         ],
         "type": "object"
       },
+      "removalAsked": {
+        "properties": {
+          "change_request": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "change_request"
+        ],
+        "type": "object"
+      },
       "revokeInput": {
         "properties": {
           "note": {
@@ -7833,6 +7850,7 @@
     },
     "/api/v1/plan-items/{id}": {
       "delete": {
+        "description": "Se la voce è un impegno della baseline resta nel piano e la risposta dice quale variazione chiede di toglierla.",
         "operationId": "projects_deletePlanItem",
         "parameters": [
           {
@@ -7845,6 +7863,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/removalAsked"
+                }
+              }
+            },
+            "description": "OK"
+          },
           "204": {
             "description": "No Content"
           },

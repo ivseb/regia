@@ -236,6 +236,9 @@
               "null"
             ]
           },
+          "text": {
+            "type": "string"
+          },
           "title": {
             "type": "string"
           },
