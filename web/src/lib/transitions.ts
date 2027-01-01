@@ -1,4 +1,5 @@
 import type { TransitionView } from "../api";
+import type { Transition } from "../api/goBackApi";
 
 /** Il passaggio in avanti per primo (e principale); gli altri restano nell'ordine del processo. */
 export function primaryFirst(ts: TransitionView[]): TransitionView[] {
@@ -22,3 +23,12 @@ export const asksFirst = (
   step: { confirm?: string; gates?: object[]; comment_required?: boolean },
   type: string,
 ): boolean => needsConfirm(step) || !!step.comment_required || type === "risk";
+
+/** Il passaggio che annulla, se il processo lo permette adesso e non chiede una motivazione (quella si scrive nella scheda). */
+export const cancelStep = (ts: Transition[]): Transition | undefined =>
+  ts.find(
+    (x) =>
+      (x.confirm === "cancel" || x.to === "Annullato" || x.label === "Annulla") &&
+      x.blocked.length === 0 &&
+      !x.comment_required,
+  );

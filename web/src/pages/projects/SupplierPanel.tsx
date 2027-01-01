@@ -8,7 +8,9 @@ import { MoneyInput } from "../../components/MoneyInput";
 import { useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "../../api";
+import { api, type GateResult } from "../../api";
+import type { Transition } from "../../api/goBackApi";
+import { cancelStep, stepWarnings } from "../../lib/transitions";
 import { EntitySelect, Select } from "../../components/select";
 import { ErrorNote, Loading, SectionTitle, date, useModuleDraft } from "../../components/ui";
 import { amountText, moneyExact, parseAmount } from "../../lib/money";
@@ -660,8 +662,14 @@ function DeliverableRow({
   const [editing, setEditing] = useState(false);
   // Modifica e annullamento: chi pianifica, finché il deliverable non è accettato; la modifica anche finché non è consegnato.
   const canEdit = v.can_edit && !d.restricted && (d.status === "pending" || d.status === "rejected");
-  const canCancel =
-    v.can_edit && !d.restricted && (d.status === "pending" || d.status === "rejected" || d.status === "delivered");
+  // L'annullamento lo decide il processo del deliverable: senza un passaggio adesso, il pulsante non c'è.
+  const element = useQuery({
+    queryKey: ["element", d.key, "annulla", d.status],
+    queryFn: () => api.element(d.key),
+    enabled:
+      v.can_edit && !d.restricted && (d.status === "pending" || d.status === "rejected" || d.status === "delivered"),
+  });
+  const cancel = element.data && cancelStep(element.data.transitions as Transition[]);
   const tone =
     d.status === "accepted"
       ? "text-ok"
@@ -740,7 +748,7 @@ function DeliverableRow({
       {editing && canEdit && (
         <EditDeliverable d={d} projectKey={projectKey} busy={busy} run={run} onClose={() => setEditing(false)} />
       )}
-      {!editing && (canEdit || canCancel) && (
+      {!editing && (canEdit || cancel) && (
         <div className="flex flex-wrap gap-2">
           {canEdit && (
             <button
@@ -753,23 +761,19 @@ function DeliverableRow({
               {t("projects.manageables.deliverable.edit")}
             </button>
           )}
-          {canCancel && (
+          {element.data && cancel && (
             <ConfirmStep
               primary={false}
               label={t("projects.manageables.deliverable.cancel")}
               question={t("projects.manageables.deliverable.cancelAsk", { title: d.title })}
               confirmLabel={t("projects.manageables.deliverable.cancelYes")}
               disabled={busy}
+              effects={stepWarnings<GateResult>(cancel).map((g) => g.message)}
               testId={`deliverable-annulla-${d.key}`}
               onConfirm={() =>
                 void run(async () => {
-                  // Il passaggio «Annulla» del processo del deliverable: lo stato lo aggiorna il processo stesso.
-                  const el = await api.element(d.key);
-                  const tr =
-                    el.transitions.find((x) => x.to === "Annullato") ??
-                    el.transitions.find((x) => x.label === "Annulla");
-                  if (!tr) throw new Error(t("projects.manageables.deliverable.cancelNo"));
-                  await api.transition(el.element.id, tr.to);
+                  // Lo stato del deliverable lo aggiorna il suo processo.
+                  await api.transition(element.data.element.id, cancel.to);
                   return projectsApi.supplier(itemId);
                 })
               }

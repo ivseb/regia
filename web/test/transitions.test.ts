@@ -1,7 +1,7 @@
 // Il pulsante principale di un elemento è il passaggio in avanti: `pnpm test`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { asksFirst, needsConfirm, primaryFirst, stepWarnings } from "../src/lib/transitions.ts";
+import { asksFirst, cancelStep, needsConfirm, primaryFirst, stepWarnings } from "../src/lib/transitions.ts";
 
 const t = (to: string, forward?: boolean) => ({
   to,
@@ -40,4 +40,12 @@ test("un passaggio importante o con qualcosa da dire non parte dalla ricerca rap
   assert.equal(asksFirst({ ...plain, comment_required: true }, "story"), true);
   assert.equal(asksFirst(close, "project"), true);
   assert.equal(asksFirst(plain, "risk"), true);
+});
+
+test("«Annulla» si propone solo se il processo lo permette adesso", () => {
+  const cancel = { ...t("Ritirato", false), label: "Ritira", confirm: "cancel" as const };
+  assert.equal(cancelStep([t("Consegnato", true)]), undefined);
+  assert.equal(cancelStep([t("Consegnato", true), cancel]), cancel);
+  assert.equal(cancelStep([{ ...cancel, blocked: ["manca un controllo"] }]), undefined);
+  assert.equal(cancelStep([{ ...cancel, comment_required: true }]), undefined);
 });

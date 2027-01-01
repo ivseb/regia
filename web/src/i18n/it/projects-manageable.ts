@@ -42,5 +42,4 @@ export default {
   "projects.manageables.deliverable.cancel": "Annulla il deliverable",
   "projects.manageables.deliverable.cancelAsk": "Annullare «{title}»? Non si consegna più.",
   "projects.manageables.deliverable.cancelYes": "Sì, annulla",
-  "projects.manageables.deliverable.cancelNo": "Il processo di questo deliverable non ha il passaggio «Annulla».",
 } satisfies Source;

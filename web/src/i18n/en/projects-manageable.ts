@@ -42,5 +42,4 @@ export default {
   "projects.manageables.deliverable.cancel": "Cancel the deliverable",
   "projects.manageables.deliverable.cancelAsk": "Cancel “{title}”? It will no longer be delivered.",
   "projects.manageables.deliverable.cancelYes": "Yes, cancel",
-  "projects.manageables.deliverable.cancelNo": "The process of this deliverable has no “Cancel” step.",
 } satisfies Translation<typeof it>;
