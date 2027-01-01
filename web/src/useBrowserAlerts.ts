@@ -37,8 +37,8 @@ export const devicesQuery = (on: boolean, tenantId?: string) =>
     queryKey: ["me", "devices", tenantId, on],
     queryFn: async ({ client }) => {
       const list = await devicesApi.list();
-      if (!on || !list.enabled) return { list, here: undefined, failed: false };
-      const connected = connectDevice(list, deviceLabel());
+      if (!on || !tenantId) return { list, here: undefined, failed: false };
+      const connected = connectDevice(list, deviceLabel(), tenantId);
       try {
         return { ...(await within(connected, CONNECT_TIMEOUT)), failed: false };
       } catch {
@@ -58,10 +58,10 @@ export const devicesQuery = (on: boolean, tenantId?: string) =>
 /** Mostra gli avvisi di sistema mentre Regia è aperta, dove non arrivano già dal servizio del browser. */
 export function useBrowserAlerts(me: Me) {
   const router = useRouter();
-  const state = useSyncExternalStore(onAlertsChange, () => currentAlertState(me.account_id));
+  const tenantId = me.active_tenant?.tenant_id;
+  const state = useSyncExternalStore(onAlertsChange, () => currentAlertState(me.account_id, tenantId ?? ""));
   // Chi amministra e guarda Regia come un'altra persona non deve riceverne gli avvisi sul proprio computer.
   const on = state === "on" && !me.impersonated_by && !!me.active_tenant;
-  const tenantId = me.active_tenant?.tenant_id;
   const devices = useQuery({ ...devicesQuery(on, tenantId), enabled: on });
   const alerts = useQuery({
     queryKey: ["notifications", "alerts", tenantId],

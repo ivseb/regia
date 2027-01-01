@@ -5,7 +5,14 @@ import { alertState, type AlertState } from "./alertState";
 
 const STORE = "regia.alerts";
 
-type Choice = { account: string; device?: string };
+type Choice = {
+  account: string;
+  // Ultimo dispositivo collegato, da rimuovere all'uscita. I browser già attivati conservano solo questo.
+  device?: string;
+  // La stessa iscrizione ha un identificativo diverso in ciascuna organizzazione.
+  // null indica una revoca, una voce assente il primo collegamento.
+  devices?: Record<string, string | null>;
+};
 
 function readChoice(): Choice | null {
   try {
@@ -29,17 +36,27 @@ function keepChoice(choice: Choice | null) {
 
 export function onAlertsChange(listener: () => void) {
   listeners.add(listener);
+  const changed = (event: StorageEvent) => {
+    if (event.key === STORE || event.key === null) listener();
+  };
+  window.addEventListener("storage", changed);
   return () => {
     listeners.delete(listener);
+    window.removeEventListener("storage", changed);
   };
 }
 
-export function currentAlertState(account: string): AlertState {
+function activeChoice(tenantId: string): Choice | null {
+  const choice = readChoice();
+  return choice?.devices?.[tenantId] === null ? null : choice;
+}
+
+export function currentAlertState(account: string, tenantId: string): AlertState {
   const supported = window.isSecureContext && "serviceWorker" in navigator && "Notification" in window;
   return alertState({
     supported,
     permission: supported ? Notification.permission : "default",
-    chosen: readChoice()?.account === account,
+    chosen: activeChoice(tenantId)?.account === account,
     userAgent: navigator.userAgent,
     touchPoints: navigator.maxTouchPoints,
   });
@@ -59,8 +76,21 @@ function sameKey(current: ArrayBuffer | null | undefined, wanted: Uint8Array) {
 }
 
 /** Registra questo browser presso il server, se non lo è già, e dice qual è nell'elenco. Vuole il permesso già dato. */
-export async function connectDevice(list: DeviceList, label: string): Promise<{ list: DeviceList; here?: Device }> {
-  const owner = readChoice()?.account;
+export async function connectDevice(
+  list: DeviceList,
+  label: string,
+  tenantId: string,
+): Promise<{ list: DeviceList; here?: Device }> {
+  const saved = activeChoice(tenantId);
+  if (!saved) return { list };
+  const id = saved.devices ? saved.devices[tenantId] : saved.device;
+  // Se la persona ha tolto il dispositivo da un altro browser, solo un nuovo clic può iscriverlo.
+  // Senza id invece è il primo collegamento, anche quando l'organizzazione accende gli avvisi più tardi.
+  if (id && !list.devices.some((device) => device.id === id)) {
+    keepChoice({ account: saved.account, devices: { ...saved.devices, [tenantId]: null } });
+    return { list };
+  }
+  if (!list.enabled) return { list };
   const { pushManager } = await worker();
   const key = bytes(list.public_key);
   let sub = await pushManager.getSubscription();
@@ -70,7 +100,7 @@ export async function connectDevice(list: DeviceList, label: string): Promise<{ 
     sub = null;
   }
   sub ??= await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
-  if (!owner || readChoice()?.account !== owner) {
+  if (activeChoice(tenantId)?.account !== saved.account) {
     // Mentre il collegamento era in corso li ha spenti, o è entrata un'altra persona.
     await sub.unsubscribe();
     return { list };
@@ -79,17 +109,26 @@ export async function connectDevice(list: DeviceList, label: string): Promise<{ 
   const find = (l: DeviceList) => l.devices.find((d) => d.endpoint === endpoint);
   if (!find(list)) list = await devicesApi.save({ endpoint: endpoint!, p256dh: keys!.p256dh, auth: keys!.auth, label });
   const here = find(list);
-  const choice = readChoice();
-  if (choice && choice.device !== here?.id) keepChoice({ ...choice, device: here?.id });
+  const choice = activeChoice(tenantId);
+  if (
+    here &&
+    choice?.account === saved.account &&
+    (choice.device !== here.id || choice.devices?.[tenantId] !== here.id)
+  ) {
+    keepChoice({ account: choice.account, device: here.id, devices: { ...choice.devices, [tenantId]: here.id } });
+  }
   return { list, here };
 }
 
 /** Chiede il permesso e ricorda la scelta. Va chiamata da un clic: altrove il browser non mostra la domanda. */
-export async function allowAlerts(account: string): Promise<boolean> {
+export async function allowAlerts(account: string, tenantId: string): Promise<boolean> {
   const granted = (await Notification.requestPermission()) === "granted";
   if (granted) {
     await worker();
-    keepChoice({ account });
+    const saved = readChoice();
+    const devices = saved?.account === account ? { ...saved.devices } : {};
+    delete devices[tenantId];
+    keepChoice({ account, devices });
   } else {
     keepChoice(null);
   }

@@ -10,10 +10,12 @@ import { deviceLabel, devicesQuery } from "../../useBrowserAlerts";
 
 export function useDeviceAlerts() {
   const me = useMe().data;
-  const state = useSyncExternalStore(onAlertsChange, () => currentAlertState(me?.account_id ?? ""));
+  const account = me?.account_id ?? "";
+  const tenantId = me?.active_tenant?.tenant_id ?? "";
+  const state = useSyncExternalStore(onAlertsChange, () => currentAlertState(account, tenantId));
   const on = state === "on" && !me?.impersonated_by;
-  const query = useQuery({ ...devicesQuery(on, me?.active_tenant?.tenant_id), enabled: !!me?.active_tenant });
-  return { state, account: me?.account_id ?? "", query, list: query.data?.list.devices ?? [], here: query.data?.here };
+  const query = useQuery({ ...devicesQuery(on, tenantId), enabled: !!me?.active_tenant });
+  return { state, account, tenantId, query, list: query.data?.list.devices ?? [], here: query.data?.here };
 }
 
 function Others({ devices, onRemoved }: { devices: Device[]; onRemoved: () => void }) {
@@ -59,7 +61,7 @@ export function DeviceAlerts({ alerts }: { alerts: ReturnType<typeof useDeviceAl
   const [outcome, setOutcome] = useState<AlertOutcome | null>(null);
   const { state, here, query, list } = alerts;
   const refresh = () => qc.invalidateQueries({ queryKey: ["me", "devices"] });
-  const activate = useMutation({ mutationFn: () => allowAlerts(alerts.account) });
+  const activate = useMutation({ mutationFn: () => allowAlerts(alerts.account, alerts.tenantId), onSuccess: refresh });
   const stop = useMutation({ mutationFn: stopAlerts, onSuccess: refresh });
   const test = useMutation({
     mutationFn: async (): Promise<AlertOutcome> => {

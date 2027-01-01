@@ -23,7 +23,7 @@ In partenza solo ciò che **aspetta te**: firme, valutazioni, scadenze, domande,
 
 ## Spegnerli
 
-**Spegni qui** li toglie dal dispositivo che stai usando. Sotto, in **Altri dispositivi**, togli quelli che non usi più. Se esci da Regia con **Esci** si spengono da soli: su un computer in comune chi entra dopo non vede i tuoi.
+**Spegni qui** li toglie dal dispositivo che stai usando. Sotto, in **Altri dispositivi**, togli quelli che non usi più. Per ricevere di nuovo gli avvisi su un dispositivo rimosso, apri il profilo su quel dispositivo e premi **Attiva su questo dispositivo**. Se esci da Regia con **Esci** si spengono da soli: su un computer in comune chi entra dopo non vede i tuoi.
 
 ## Con Regia aperta o anche chiusa
 

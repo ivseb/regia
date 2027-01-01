@@ -80,9 +80,10 @@ func (b fakeBrowser) read(t *testing.T, body []byte) notify.Alert {
 // fakePush è il servizio del browser: tiene ciò che riceve, per indirizzo.
 type fakePush struct {
 	*httptest.Server
-	mu     sync.Mutex
-	status int
-	got    map[string][][]byte
+	mu      sync.Mutex
+	status  int
+	answers []int
+	got     map[string][][]byte
 }
 
 func newFakePush(t *testing.T) *fakePush {
@@ -91,10 +92,14 @@ func newFakePush(t *testing.T) *fakePush {
 		b, _ := io.ReadAll(r.Body)
 		f.mu.Lock()
 		defer f.mu.Unlock()
-		if f.status < 300 {
+		status := f.status
+		if len(f.answers) > 0 {
+			status, f.answers = f.answers[0], f.answers[1:]
+		}
+		if status < 300 {
 			f.got[r.URL.Path] = append(f.got[r.URL.Path], b)
 		}
-		w.WriteHeader(f.status)
+		w.WriteHeader(status)
 	}))
 	t.Cleanup(f.Close)
 	return f
@@ -112,6 +117,13 @@ func (f *fakePush) answer(status int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.status = status
+}
+
+// Dopo queste risposte il servizio torna al suo stato abituale.
+func (f *fakePush) answerNext(next ...int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.answers = next
 }
 
 // pushEnv: un'organizzazione con due persone, il servizio finto e il lavoro che consegna.
@@ -296,4 +308,63 @@ func TestADeviceBelongsToWhoIsSignedIn(t *testing.T) {
 		t.Fatalf("riepilogo per chi amministra: %v", setting)
 	}
 	bruno.do("DELETE", devicesPath+"/"+id, nil, http.StatusNoContent)
+}
+
+// Un avviso arriva, il secondo incontra il servizio fermo, il terzo aspetta il giro successivo.
+func TestBrowserNotificationsRetryOnlyMissingAlerts(t *testing.T) {
+	e := newPushEnv(t)
+	e.adm.do("PUT", pushSettingPath, map[string]any{"enabled": true}, http.StatusOK)
+	browser := newFakeBrowser(t)
+	e.register(e.as("anna"), browser, "/partial")
+	e.notify("anna", "approval", 3)
+	e.service.answerNext(http.StatusCreated, http.StatusServiceUnavailable)
+	if n := e.run(); n != 1 {
+		t.Fatalf("consegnati al primo giro: %d", n)
+	}
+	e.exec(`update outbox_events set next_attempt_at = now() where dispatched_at is null`)
+	if n := e.run(); n != 2 {
+		t.Fatalf("consegnati al secondo giro: %d", n)
+	}
+	seen := map[string]bool{}
+	for _, body := range e.service.take("/partial") {
+		seen[browser.read(t, body).ID] = true
+	}
+	if len(seen) != 3 {
+		t.Fatalf("avvisi distinti: %d", len(seen))
+	}
+}
+
+// Il riepilogo può comprendere un evento già all'ultimo tentativo accanto ad altri appena arrivati.
+func TestBrowserNotificationsKeepSeparateRetryLimits(t *testing.T) {
+	e := newPushEnv(t)
+	e.adm.do("PUT", pushSettingPath, map[string]any{"enabled": true}, http.StatusOK)
+	e.register(e.as("anna"), newFakeBrowser(t), "/many")
+	e.notify("anna", "approval", 1)
+	e.exec(`update outbox_events set attempts = 7 where kind = 'notification.push'`)
+	e.notify("anna", "approval", 3)
+	e.service.answer(http.StatusServiceUnavailable)
+	e.run()
+	e.exec(`update outbox_events set next_attempt_at = now() where dispatched_at is null`)
+	e.service.answer(http.StatusCreated)
+	if n := e.run(); n != 3 {
+		t.Fatalf("avvisi nuovi da riprovare: attesi 3, ricevuti %d", n)
+	}
+}
+
+// Se il secondo dispositivo li ha ricevuti tutti, non si riprova dopo il guasto del primo.
+func TestBrowserNotificationsNeedOneSuccessfulDevicePerAlert(t *testing.T) {
+	e := newPushEnv(t)
+	e.adm.do("PUT", pushSettingPath, map[string]any{"enabled": true}, http.StatusOK)
+	anna := e.as("anna")
+	e.register(anna, newFakeBrowser(t), "/phone")
+	e.register(anna, newFakeBrowser(t), "/pc")
+	e.notify("anna", "approval", 3)
+	e.service.answerNext(http.StatusCreated, http.StatusServiceUnavailable)
+	if n := e.run(); n != 4 {
+		t.Fatalf("consegnati al primo giro: %d", n)
+	}
+	e.exec(`update outbox_events set next_attempt_at = now() where dispatched_at is null`)
+	if n := e.run(); n != 0 {
+		t.Fatalf("avvisi duplicati: %d", n)
+	}
 }

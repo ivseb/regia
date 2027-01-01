@@ -162,11 +162,21 @@ test("the administrator turns on the alerts for when Regia is closed and tests t
   await expect(alerts(page)).toContainText("Per ora arrivano solo con Regia aperta", { timeout: 20_000 });
   await page.evaluate(() => (document.documentElement.dataset.reachable = "yes"));
   await expect(alerts(page)).toContainText("Arrivano anche quando Regia è chiusa.");
+  // La rimozione da un altro dispositivo deve durare anche dopo la riapertura di Regia.
+  const devices = async () =>
+    (await call<{ devices: { id: string }[] }>(page.request, "GET", "/api/v1/me/devices")).devices;
+  const [first] = await devices();
+  await call(page.request, "DELETE", `/api/v1/me/devices/${first.id}`);
+  await page.reload();
+  await page.evaluate(() => (document.documentElement.dataset.reachable = "yes"));
+  await expect(alerts(page).getByRole("button", { name: "Attiva su questo dispositivo" })).toBeVisible();
+  expect(await devices()).toHaveLength(0);
+  await alerts(page).getByRole("button", { name: "Attiva su questo dispositivo" }).click();
+  await expect(alerts(page)).toContainText("Arrivano anche quando Regia è chiusa.");
+  await expect.poll(devices).toHaveLength(1);
   await page.setViewportSize({ width: 375, height: 800 });
   await expectNoHorizontalScroll(page);
   await alerts(page).getByRole("button", { name: "Spegni qui" }).click();
   await expect(alerts(page).getByRole("button", { name: "Attiva su questo dispositivo" })).toBeVisible();
-  await expect
-    .poll(async () => (await call<{ devices: unknown[] }>(page.request, "GET", "/api/v1/me/devices")).devices)
-    .toHaveLength(0);
+  await expect.poll(devices).toHaveLength(0);
 });

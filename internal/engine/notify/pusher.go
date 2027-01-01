@@ -75,12 +75,35 @@ func (p *Pusher) RunOnce(ctx context.Context) (int, error) {
 
 // delivery è ciò che va a una persona in un giro.
 type delivery struct {
-	member   string
-	lang     string
-	alerts   []Alert
-	events   []int64
+	lang    string
+	events  []pushEvent
+	devices []notifysql.ListDevicesRow
+}
+
+type pushEvent struct {
+	id       int64
 	attempts int
-	devices  []notifysql.ListDevicesRow
+	alert    Alert
+}
+
+// Un messaggio può coprire più eventi, ciascuno con i suoi tentativi.
+type pushMessage struct {
+	alert     Alert
+	events    []pushEvent
+	delivered bool
+}
+
+func (d *delivery) messages() []pushMessage {
+	if len(d.events) > pushMany {
+		body := i18n.T(d.lang, "push.many", i18n.P{"count": len(d.events)})
+		summary := Alert{ID: "many", Title: alertTitle, Body: body, URL: "/notifications"}
+		return []pushMessage{{alert: summary, events: d.events}}
+	}
+	messages := make([]pushMessage, len(d.events))
+	for i, event := range d.events {
+		messages[i] = pushMessage{alert: event.alert, events: d.events[i : i+1]}
+	}
+	return messages
 }
 
 func (p *Pusher) tenant(ctx context.Context, tenantID string) (int, error) {
@@ -163,16 +186,14 @@ func collect(ctx context.Context, q *notifysql.Queries) ([]*delivery, error) {
 		}
 		d := byMember[row.MemberID]
 		if d == nil {
-			d = &delivery{member: row.MemberID, lang: i18n.Norm(row.Locale)}
+			d = &delivery{lang: i18n.Norm(row.Locale)}
 			if d.devices, err = q.ListDevices(ctx, row.MemberID); err != nil {
 				return nil, err
 			}
 			byMember[row.MemberID] = d
 			order = append(order, d)
 		}
-		d.events = append(d.events, c.ID)
-		d.attempts = max(d.attempts, int(c.Attempts))
-		d.alerts = append(d.alerts, alertOf(d.lang, it))
+		d.events = append(d.events, pushEvent{id: c.ID, attempts: int(c.Attempts), alert: alertOf(d.lang, it)})
 	}
 	if len(skip) == 0 {
 		return order, nil
@@ -180,24 +201,22 @@ func collect(ctx context.Context, q *notifysql.Queries) ([]*delivery, error) {
 	return order, q.CloseEmailEvents(ctx, notifysql.CloseEmailEventsParams{Ids: skip})
 }
 
-// deliver manda gli avvisi di una persona a tutti i suoi dispositivi. Riprova solo se nessuno li ha ricevuti: su chi li ha
-// già avuti suonerebbero due volte.
+// deliver prova tutti i dispositivi. Per ogni avviso basta una consegna: riprovare lo stesso avviso
+// su tutti farebbe suonare due volte i dispositivi che lo hanno già ricevuto.
 func (p *Pusher) deliver(ctx context.Context, tenantID string, d *delivery, down outage) (int, error) {
-	alerts := d.alerts
-	if len(alerts) > pushMany {
-		alerts = []Alert{{ID: "many", Title: alertTitle, Body: i18n.T(d.lang, "push.many", i18n.P{"count": len(alerts)}), URL: "/notifications"}}
-	}
+	messages := d.messages()
 	reached, retry := 0, error(nil)
 	outcome := map[string]error{}
 	for _, dev := range d.devices {
 		var failed error
-		for _, a := range alerts {
+		for i, m := range messages {
 			finish := telemetry.Delivery(ctx, "push")
-			failed = down.send(ctx, p.client, webpush.Device{Endpoint: dev.Endpoint, P256dh: dev.P256dh, Auth: dev.Auth}, a)
+			failed = down.send(ctx, p.client, webpush.Device{Endpoint: dev.Endpoint, P256dh: dev.P256dh, Auth: dev.Auth}, m.alert)
 			finish(failed != nil)
 			if failed != nil {
 				break
 			}
+			messages[i].delivered = true
 			reached++
 		}
 		outcome[dev.ID] = failed
@@ -212,17 +231,44 @@ func (p *Pusher) deliver(ctx context.Context, tenantID string, d *delivery, down
 				return err
 			}
 		}
-		if reached == 0 && retry != nil && d.attempts < maxAttempts {
-			wait := min(p.interval*time.Duration(1<<d.attempts), time.Hour)
-			return q.RetryEmailEvents(ctx, notifysql.RetryEmailEventsParams{Ids: d.events, WaitSeconds: wait.Seconds(), LastError: clip.Runes(retry.Error(), 500)})
-		}
-		last := ""
-		if reached == 0 && retry != nil {
-			last = clip.Runes(retry.Error(), 500)
-		}
-		return q.CloseEmailEvents(ctx, notifysql.CloseEmailEventsParams{Ids: d.events, LastError: last})
+		return p.finishPush(ctx, q, messages, retry)
 	})
 	return reached, err
+}
+
+// Dopo un errore temporaneo restano in coda sia l'avviso fallito sia quelli che nessun dispositivo
+// ha ancora ricevuto. Un vecchio evento all'ultimo tentativo non deve far scadere quelli nuovi.
+func (p *Pusher) finishPush(ctx context.Context, q *notifysql.Queries, messages []pushMessage, retry error) error {
+	var closed []int64
+	pending := map[int][]int64{}
+	for _, m := range messages {
+		for _, e := range m.events {
+			if m.delivered || retry == nil {
+				closed = append(closed, e.id)
+			} else {
+				pending[e.attempts] = append(pending[e.attempts], e.id)
+			}
+		}
+	}
+	if len(closed) > 0 {
+		if err := q.CloseEmailEvents(ctx, notifysql.CloseEmailEventsParams{Ids: closed}); err != nil {
+			return err
+		}
+	}
+	for attempts, ids := range pending {
+		last := clip.Runes(retry.Error(), 500)
+		if attempts >= maxAttempts {
+			if err := q.CloseEmailEvents(ctx, notifysql.CloseEmailEventsParams{Ids: ids, LastError: last}); err != nil {
+				return err
+			}
+			continue
+		}
+		wait := min(p.interval*time.Duration(1<<attempts), time.Hour)
+		if err := q.RetryEmailEvents(ctx, notifysql.RetryEmailEventsParams{Ids: ids, WaitSeconds: wait.Seconds(), LastError: last}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // noteOutcome segna sul dispositivo com'è andata; uno che non esiste più si toglie.
