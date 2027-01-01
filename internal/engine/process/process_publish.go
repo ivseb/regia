@@ -33,6 +33,10 @@ func (s *Service) PublishWith(ctx context.Context, tx pgx.Tx, actor core.Actor, 
 	if err != nil {
 		return nil, nil, err
 	}
+	// Prima il registro, poi le righe: chi ha già scritto un evento e tocca le stesse fasi aspetterebbe noi, e noi lui.
+	if err := audit.LockChain(ctx, tx); err != nil {
+		return nil, nil, err
+	}
 	// Una pubblicazione alla volta per processo.
 	q := processsql.New(tx)
 	if err := q.LockProcessDefinition(ctx, id); err != nil {
