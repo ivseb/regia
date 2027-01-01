@@ -149,7 +149,12 @@ func (s *Service) Send(ctx context.Context, tx pgx.Tx, a engine.Actor, id string
 	if err != nil {
 		return nil, err
 	}
-	return s.send(ctx, tx, a, row.ID, a.MemberID != "" && a.MemberID == sqlval.Deref(row.AskedBy))
+	var out *Answer
+	err = db.WithFullView(ctx, tx, func() error {
+		out, err = s.send(ctx, tx, a, row.ID, a.MemberID != "" && a.MemberID == sqlval.Deref(row.AskedBy))
+		return err
+	})
+	return out, err
 }
 
 // toSend legge e blocca una domanda ferma, se l'attore gestisce i budget.
@@ -195,8 +200,10 @@ func (s *Service) Close(ctx context.Context, tx pgx.Tx, a engine.Actor, id strin
 		}
 		status, granted = StatusApproved, &row.DeltaCents
 	}
-	if err := s.finish(ctx, tx, a, row, status, granted, in.Note); err != nil {
-		return "", err
-	}
-	return status, s.dropVersion(ctx, tx, a, row, in.Note)
+	return status, db.WithFullView(ctx, tx, func() error {
+		if err := s.finish(ctx, tx, a, row, status, granted, in.Note); err != nil {
+			return err
+		}
+		return s.dropVersion(ctx, tx, a, row, in.Note)
+	})
 }

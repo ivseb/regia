@@ -23,6 +23,7 @@ import (
 	"regia/internal/modules/finance/asks/internal/asksql"
 	"regia/internal/modules/finance/internal/workmoney"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
 
@@ -107,13 +108,27 @@ type Answer struct {
 
 // InForce è quanto ha il progetto in tutto, anni dopo compresi; falso se non ha un budget approvato.
 func (s *Service) InForce(ctx context.Context, tx pgx.Tx, projectID string) (cents int64, found bool, err error) {
-	row, err := asksql.New(tx).InForce(ctx, projectID)
-	return row.Cents, row.Found, err
+	err = db.WithFullView(ctx, tx, func() error {
+		row, err := asksql.New(tx).InForce(ctx, projectID)
+		cents, found = row.Cents, row.Found
+		return err
+	})
+	return cents, found, err
 }
 
 // Ask fa nascere la domanda e prova a mandare la nuova versione del budget alla firma, a nome di chi chiede. Non fallisce se la
 // versione non può partire: la domanda resta da inviare. Il diritto di chiedere lo ha già controllato chi chiama.
-func (s *Service) Ask(ctx context.Context, tx pgx.Tx, a engine.Actor, in Input) (*Answer, error) {
+//
+// Chi chiede può non vedere il progetto, o la richiesta che ne tiene i soldi: la domanda li riguarda lo stesso.
+func (s *Service) Ask(ctx context.Context, tx pgx.Tx, a engine.Actor, in Input) (out *Answer, err error) {
+	err = db.WithFullView(ctx, tx, func() error {
+		out, err = s.ask(ctx, tx, a, in)
+		return err
+	})
+	return out, err
+}
+
+func (s *Service) ask(ctx context.Context, tx pgx.Tx, a engine.Actor, in Input) (*Answer, error) {
 	q := asksql.New(tx)
 	if open, err := q.OpenAskOfSource(ctx, in.SourceID); err == nil {
 		return s.again(ctx, tx, a, open, in)
@@ -160,15 +175,19 @@ func (s *Service) again(ctx context.Context, tx pgx.Tx, a engine.Actor, row asks
 
 // Withdraw ritira la domanda ancora aperta di questa origine: chi doveva firmare non la trova più e la versione preparata
 // sparisce. Falso se non c'era una domanda aperta.
-func (s *Service) Withdraw(ctx context.Context, tx pgx.Tx, a engine.Actor, sourceID, reason string) (bool, error) {
-	row, err := asksql.New(tx).OpenAskOfSource(ctx, sourceID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	return true, s.withdraw(ctx, tx, a, row, reason)
+func (s *Service) Withdraw(ctx context.Context, tx pgx.Tx, a engine.Actor, sourceID, reason string) (found bool, err error) {
+	err = db.WithFullView(ctx, tx, func() error {
+		row, err := asksql.New(tx).OpenAskOfSource(ctx, sourceID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		found = true
+		return s.withdraw(ctx, tx, a, row, reason)
+	})
+	return found, err
 }
 
 func (s *Service) withdraw(ctx context.Context, tx pgx.Tx, a engine.Actor, row asksql.BudgetAsk, reason string) error {
@@ -248,6 +267,10 @@ func (s *Service) finish(ctx context.Context, tx pgx.Tx, a engine.Actor, row ask
 
 // workClosed ritira le domande di un lavoro annullato, e quelle non ancora partite di un lavoro finito.
 func (s *Service) workClosed(ctx context.Context, tx pgx.Tx, ev engine.TransitionEvent) error {
+	return db.WithFullView(ctx, tx, func() error { return s.withdrawClosed(ctx, tx, ev) })
+}
+
+func (s *Service) withdrawClosed(ctx context.Context, tx pgx.Tx, ev engine.TransitionEvent) error {
 	q := asksql.New(tx)
 	category, err := q.Category(ctx, ev.Element.ID)
 	if err != nil || (category != "cancelled" && category != "done") {
