@@ -3,7 +3,7 @@ select distinct tenant_id::text from org_reorgs where status = 'scheduled' and e
 
 -- name: DueReorgs :many
 select id::text as id, title, to_char(effective_on, 'YYYY-MM-DD') as effective_on, coalesce(failure_code, '') as failure_code,
-coalesce(scheduled_by::text, created_by::text, '') as scheduled_by from org_reorgs
+coalesce(scheduled_by::text, created_by::text, '')::text as scheduled_by from org_reorgs
 where status = 'scheduled' and effective_on <= current_date order by effective_on, created_at for update skip locked;
 
 -- name: ListReorgs :many
