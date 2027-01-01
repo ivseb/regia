@@ -130,6 +130,23 @@ func (q *Queries) MoveBodySecretaries(ctx context.Context, arg MoveBodySecretari
 	return err
 }
 
+const reassignAuditRequests = `-- name: ReassignAuditRequests :execrows
+update grc_audit_requests set assignee_id = $1::uuid where assignee_id = $2::uuid and status = 'open'
+`
+
+type ReassignAuditRequestsParams struct {
+	ToID   string
+	FromID string
+}
+
+func (q *Queries) ReassignAuditRequests(ctx context.Context, arg ReassignAuditRequestsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, reassignAuditRequests, arg.ToID, arg.FromID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const reassignControls = `-- name: ReassignControls :execrows
 update ext_control set owner_id = $1::uuid where owner_id = $2::uuid
 `
@@ -175,6 +192,25 @@ type ReassignTeamsParams struct {
 
 func (q *Queries) ReassignTeams(ctx context.Context, arg ReassignTeamsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, reassignTeams, arg.ToID, arg.FromID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const reassignTestItems = `-- name: ReassignTestItems :execrows
+update test_set_items i set assignee_id = $1::uuid, updated_at = now() from test_sets s
+where s.tenant_id = i.tenant_id and s.id = i.test_set_id and i.assignee_id = $2::uuid and s.origin = 'native' and s.status = 'open'
+  and i.status in ('no_run', 'not_completed', 'blocked')
+`
+
+type ReassignTestItemsParams struct {
+	ToID   string
+	FromID string
+}
+
+func (q *Queries) ReassignTestItems(ctx context.Context, arg ReassignTestItemsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, reassignTestItems, arg.ToID, arg.FromID)
 	if err != nil {
 		return 0, err
 	}

@@ -63,3 +63,11 @@ where ra.member_id = sqlc.arg(from_id)::uuid and ra.unit_id is not null and ra.r
 update role_assignments set expires_at = greatest(now(), valid_from), revoked_at = now(),
 	revoked_by = nullif(sqlc.arg(by)::text, '')::uuid, revoke_reason = sqlc.arg(reason)::text
 where member_id = sqlc.arg(from_id)::uuid and unit_id is not null and revoked_at is null and origin <> 'idp' and assignment_active(valid_from, expires_at);
+
+-- name: ReassignTestItems :execrows
+update test_set_items i set assignee_id = sqlc.arg(to_id)::uuid, updated_at = now() from test_sets s
+where s.tenant_id = i.tenant_id and s.id = i.test_set_id and i.assignee_id = sqlc.arg(from_id)::uuid and s.origin = 'native' and s.status = 'open'
+  and i.status in ('no_run', 'not_completed', 'blocked');
+
+-- name: ReassignAuditRequests :execrows
+update grc_audit_requests set assignee_id = sqlc.arg(to_id)::uuid where assignee_id = sqlc.arg(from_id)::uuid and status = 'open';

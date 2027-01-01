@@ -9,6 +9,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { call, q } from "../../api";
+import { ApiError } from "../../http";
 import { rolesApi } from "../../api/rolesApi";
 import { EntitySelect } from "../../components/select";
 import { ErrorNote, Loading } from "../../components/ui";
@@ -16,8 +17,27 @@ import { tr } from "../../i18n/core";
 import type { Key } from "../../i18n/core";
 import { ConfirmButton } from "../../components/adminUi";
 
-type Kind =
-  "role" | "control" | "approval" | "body" | "team" | "space" | "unit" | "assignment" | "config" | "delegation";
+/** I tipi di voce, nell'ordine in cui si mostrano: il lavoro che non può aspettare sta prima delle responsabilità. */
+const KINDS = [
+  "approval",
+  "role",
+  "work",
+  "condition",
+  "finding",
+  "test",
+  "audit_request",
+  "control",
+  "body",
+  "team",
+  "space",
+  "unit",
+  "assignment",
+  "config",
+  "delegation",
+] as const;
+type Kind = (typeof KINDS)[number];
+/** Chi ha centinaia di attività non le scorre tutte: il numero del gruppo resta quello vero. */
+const SHOWN = 50;
 
 export type HandoverItem = {
   kind: Kind;
@@ -35,25 +55,18 @@ export type Handover = { member: string; items: HandoverItem[] };
 export const handoverApi = {
   get: (id: string) => call<Handover>("GET", `/admin/members/${q(id)}/handover`),
   apply: (id: string, to: string, reason: string) =>
-    call<{ moved: Record<string, number> }>("POST", `/admin/members/${q(id)}/handover`, { to, reason }),
+    call<{ moved: Record<string, number>; left: { id: string; code: string; detail: string }[] }>(
+      "POST",
+      `/admin/members/${q(id)}/handover`,
+      { to, reason },
+    ),
 };
 
-const KINDS: Kind[] = [
-  "role",
-  "control",
-  "approval",
-  "body",
-  "team",
-  "space",
-  "unit",
-  "assignment",
-  "config",
-  "delegation",
-];
+const LINKED: Kind[] = ["role", "control", "approval", "work", "condition", "audit_request"];
 
 /** Il collegamento della voce, dove c'è una pagina. */
 function ItemLink({ it }: { it: HandoverItem }) {
-  if ((it.kind === "role" || it.kind === "control" || it.kind === "approval") && it.key)
+  if (LINKED.includes(it.kind) && it.key)
     return (
       <Link
         to="/e/$key"
@@ -108,12 +121,25 @@ function itemText(it: HandoverItem): string {
       return it.title
         ? tr("handover.page.delegateSubject", { area: tr(`owners.area.${it.detail}` as Key), key: it.key })
         : tr("handover.page.delegateArea", { area: tr(`owners.area.${it.detail}` as Key) });
+    case "work":
+    case "test":
+      return tr("handover.page.withDetail", { title: it.title, detail: it.detail ?? "" });
+    case "finding": {
+      const title = [it.key, it.title].filter(Boolean).join(" ");
+      return it.detail ? tr("handover.page.withDetail", { title, detail: it.detail }) : title;
+    }
     case "delegation":
       return tr("handover.page.sostituto", { who: it.title, until: it.detail ?? "" });
     default:
       return it.title;
   }
 }
+
+/** Le prime voci del gruppo, con davanti quelle che non sono passate. */
+const shownItems = (list: HandoverItem[], failed: Record<string, unknown>) =>
+  [...list]
+    .sort((a, b) => Number(`${b.id}:${b.role ?? ""}` in failed) - Number(`${a.id}:${a.role ?? ""}` in failed))
+    .slice(0, SHOWN);
 
 export function SuspensionWithDeliveries({
   memberId,
@@ -146,13 +172,14 @@ export function SuspensionWithDeliveries({
           }
           moved++;
         } catch (e) {
-          errs[`${it.id}:${it.role}`] = e;
+          errs[`${it.id}:${it.role ?? ""}`] = e;
         }
       }
       // Il resto in blocco.
       if (items.some((x) => x.kind !== "role")) {
         const r = await handoverApi.apply(memberId, to, tr("handover.page.motivo", { who: h.data?.member ?? "" }));
         moved += Object.values(r.moved).reduce((a, b) => a + b, 0);
+        for (const x of r.left) errs[`${x.id}:`] = new ApiError(422, x.code, x.detail);
       }
       return { errs, moved };
     },
@@ -187,14 +214,18 @@ export function SuspensionWithDeliveries({
           </p>
           <div className="flex flex-col gap-1">
             {groups.map((g) => (
-              <details key={g.k} className="border-b border-hair py-1" open={g.list.length <= 5}>
+              <details
+                key={g.k}
+                className="border-b border-hair py-1"
+                open={g.list.length <= 5 || g.list.some((it) => `${it.id}:${it.role ?? ""}` in failed)}
+              >
                 <summary className="cursor-pointer text-[13px]">
                   {tr(`handover.page.kind.${g.k}` as Key)}{" "}
                   <span className="font-mono text-[12px] text-muted tabular">{g.list.length}</span>
                 </summary>
                 <ul className="m-0 flex list-none flex-col gap-0.5 py-1 pl-4">
-                  {g.list.map((it) => {
-                    const err = failed[`${it.id}:${it.role}`];
+                  {shownItems(g.list, failed).map((it) => {
+                    const err = failed[`${it.id}:${it.role ?? ""}`];
                     return (
                       <li key={`${it.id}:${it.role ?? ""}`} className="flex flex-col text-[12.5px]">
                         <span className="flex flex-wrap items-baseline gap-x-2">
@@ -205,6 +236,11 @@ export function SuspensionWithDeliveries({
                       </li>
                     );
                   })}
+                  {g.list.length > SHOWN && (
+                    <li className="text-[12.5px] text-muted">
+                      {tr("handover.page.more", { count: g.list.length - SHOWN })}
+                    </li>
+                  )}
                 </ul>
               </details>
             ))}

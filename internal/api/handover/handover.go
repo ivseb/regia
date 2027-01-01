@@ -43,13 +43,21 @@ type HandoverInput struct {
 	Reason string   `json:"reason"`
 }
 
-// HandoverResult: quante voci per tipo sono passate.
+// HandoverResult: quante voci per tipo sono passate e quali sono rimaste alla persona, con il motivo.
 type HandoverResult struct {
 	Moved map[string]int `json:"moved"`
+	Left  []HandoverLeft `json:"left"`
+}
+
+// HandoverLeft è una voce che non si può passare alla persona scelta.
+type HandoverLeft struct {
+	ID     string `json:"id"`
+	Code   string `json:"code"`
+	Detail string `json:"detail"`
 }
 
 // adminHandoverApply passa a un'altra persona attiva (to) ciò che resta a una persona, per i tipi indicati in kinds (vuoto = tutti tranne i ruoli, che si cambiano uno per uno).
-// Risponde con quante voci per tipo sono passate; senza motivazione ne usa una standard (massimo 500 caratteri) e registra il passaggio nel registro di audit.
+// Risponde con quante voci per tipo sono passate e quali sono rimaste (left), con il motivo; senza motivazione ne usa una standard (massimo 500 caratteri) e registra il passaggio nel registro di audit.
 func (s *Server) adminHandoverApply(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in HandoverInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -69,7 +77,7 @@ func (s *Server) applyHandover(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err != nil {
 		return nil, err
 	}
-	res := &HandoverResult{Moved: map[string]int{}}
+	res := &HandoverResult{Moved: map[string]int{}, Left: []HandoverLeft{}}
 	for _, k := range plan.kinds {
 		if err := s.moveHandoverKind(ctx, tx, actor, h, plan, k, res); err != nil {
 			return nil, err
@@ -153,7 +161,7 @@ func (s *Server) moveHandoverKind(ctx context.Context, tx pgx.Tx, actor engine.A
 				res.Moved[k]++
 			}
 		}
-	case handover.KindTeam, handover.KindSpace, handover.KindUnit:
+	case handover.KindTeam, handover.KindSpace, handover.KindUnit, handover.KindTest, handover.KindAuditRequest:
 		err = exec(k)
 	case handover.KindAssignment:
 		var n int
@@ -167,6 +175,10 @@ func (s *Server) moveHandoverKind(ctx context.Context, tx pgx.Tx, actor engine.A
 		}
 	case handover.KindApproval, handover.KindDelegation:
 		err = s.moveApprovals(ctx, tx, actor, h, plan, k, res)
+	case handover.KindWork, handover.KindCondition:
+		err = s.moveOneByOne(ctx, tx, actor, h, plan, k, res)
+	case handover.KindFinding:
+		err = s.moveFindings(ctx, tx, actor, h, plan, res)
 	}
 	return err
 }

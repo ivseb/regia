@@ -9,7 +9,7 @@ import (
 )
 
 // Reassign passa a chi subentra ciò che si riassegna con un solo aggiornamento (controlli senza il modulo,
-// team, spazi, unità) e dice quante righe sono passate.
+// team, spazi, unità, test da eseguire, richieste di audit) e dice quante righe sono passate.
 func Reassign(ctx context.Context, tx pgx.Tx, kind, from, to string) (int, error) {
 	q := handoversql.New(tx)
 	var n int64
@@ -21,6 +21,10 @@ func Reassign(ctx context.Context, tx pgx.Tx, kind, from, to string) (int, error
 		n, err = q.ReassignTeams(ctx, handoversql.ReassignTeamsParams{FromID: from, ToID: to})
 	case KindSpace:
 		n, err = q.ReassignSpaces(ctx, handoversql.ReassignSpacesParams{FromID: from, ToID: to})
+	case KindTest:
+		n, err = q.ReassignTestItems(ctx, handoversql.ReassignTestItemsParams{FromID: from, ToID: to})
+	case KindAuditRequest:
+		n, err = q.ReassignAuditRequests(ctx, handoversql.ReassignAuditRequestsParams{FromID: from, ToID: to})
 	case KindUnit:
 		n, err = q.ReassignUnits(ctx, handoversql.ReassignUnitsParams{FromID: from, ToID: to})
 	}

@@ -4,7 +4,7 @@ import type { Source } from "../types";
 export default {
   // passaggio di consegne
   "handover.page.niente":
-    "Non resta niente senza responsabile: nessun ruolo, incarico, approvazione, team, spazio o delega.",
+    "Non resta niente in sospeso: nessun ruolo, incarico, approvazione, team, spazio o delega, e nessuna attività, condizione, vulnerabilità, test o richiesta di audit aperta.",
   "handover.page.titolo": {
     one: "Sospendendo {who} resta senza responsabile {count} cosa:",
     other: "Sospendendo {who} restano senza responsabile {count} cose:",
@@ -19,6 +19,13 @@ export default {
   "handover.page.kind.assignment": "Incarichi sulle unità",
   "handover.page.kind.config": "Deleghe della configurazione",
   "handover.page.kind.delegation": "Sostituzioni in cui fa da sostituto",
+  "handover.page.kind.work": "Attività e altri lavori aperti assegnati",
+  "handover.page.kind.condition": "Condizioni di approvazione da soddisfare",
+  "handover.page.kind.finding": "Vulnerabilità prese in carico",
+  "handover.page.kind.test": "Test da eseguire",
+  "handover.page.kind.audit_request": "Richieste di audit a cui rispondere",
+  "handover.page.withDetail": "{title} ({detail})",
+  "handover.page.more": { one: "e un'altra voce", other: "e altre {count} voci" },
   "handover.page.ruolo": "{role} di «{title}» ({type})",
   "handover.page.passo": "«{title}», passo {step}",
   "handover.page.incarico": "{role} su «{unit}»",

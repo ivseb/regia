@@ -1,7 +1,7 @@
 // Package handover è il passaggio di consegne prima della sospensione di una persona: elenca ciò che
 // resterebbe senza responsabile (ruoli sugli elementi, controlli, passi di approvazione, organi, team, spazi,
-// unità, team valutatori, deleghe della configurazione, sostituzioni) e passa a un'altra persona ciò che si
-// può riassegnare con una scrittura diretta.
+// unità, team valutatori, deleghe della configurazione, sostituzioni) e il lavoro aperto assegnato a lei (attività e altri
+// elementi, condizioni, vulnerabilità, test, richieste di audit), e passa a un'altra persona ciò che si può riassegnare.
 package handover
 
 import (
@@ -26,10 +26,17 @@ const (
 	KindAssignment = "assignment" // incarico su un'unità (ruolo sul suo lavoro)
 	KindConfig     = "config"
 	KindDelegation = "delegation"
+	// Il lavoro aperto assegnato alla persona.
+	KindWork         = "work" // elementi di cui è l'assegnataria
+	KindCondition    = "condition"
+	KindFinding      = "finding"
+	KindTest         = "test"
+	KindAuditRequest = "audit_request"
 )
 
 // Kinds: le voci nell'ordine in cui si mostrano.
-var Kinds = []string{KindRole, KindControl, KindApproval, KindBody, KindTeam, KindSpace, KindUnit, KindAssignment, KindConfig, KindDelegation}
+var Kinds = []string{KindRole, KindControl, KindApproval, KindBody, KindTeam, KindSpace, KindUnit, KindAssignment, KindConfig, KindDelegation,
+	KindWork, KindCondition, KindFinding, KindTest, KindAuditRequest}
 
 // Item è una cosa che resta alla persona.
 type Item struct {
@@ -100,6 +107,8 @@ func itemOf(kind, id, key, title, detail string) Item {
 func loadKind(ctx context.Context, q *handoversql.Queries, kind, memberID string) ([]Item, error) {
 	var out []Item
 	switch kind {
+	case KindWork, KindCondition, KindFinding, KindTest, KindAuditRequest:
+		return loadOpenWork(ctx, q, kind, memberID)
 	case KindControl:
 		rows, err := q.ControlItems(ctx, memberID)
 		for _, r := range rows {
