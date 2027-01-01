@@ -2,14 +2,19 @@
 // richieste in ordine con la linea del plafond tracciata tra due righe, la chiusura scrive la baseline. A 375 px
 // il censimento è una lista a schede, senza scorrimento orizzontale.
 import { test, expect } from "@playwright/test";
-import { apiAs, call, expectNoHorizontalScroll, login, newRequest, scegli, uniq } from "../fixtures";
+import { apiAs, call, expectNoHorizontalScroll, login, scegli, uniq } from "../fixtures";
+import { newOrganization } from "../sdlc-regulated-helpers";
 
 test("campagna: creazione, apertura, censimento con la linea, chiusura con la baseline e 375 px", async ({
   page,
   playwright,
   baseURL,
 }) => {
-  const { req } = await apiAs(playwright, baseURL!, "admin");
+  // In un'organizzazione nuova: una campagna decide anche che cosa mostra il Portafoglio, che altre prove guardano.
+  const first = await apiAs(playwright, baseURL!, "admin");
+  const org = await newOrganization(first.req);
+  await first.req.dispose();
+  const { req } = await apiAs(playwright, baseURL!, "admin", org.slug);
   // Un esercizio lontano dall'anno corrente (gli esercizi non si sovrappongono), con un plafond di 1.000 €. Resta «in
   // pianificazione»: budgetApprovato degli altri test prende il primo esercizio aperto, e questo plafond lo farebbe sforare.
   const year = 5000 + test.info().parallelIndex * 1000 + Math.floor(Math.random() * 900);
@@ -22,15 +27,23 @@ test("campagna: creazione, apertura, censimento con la linea, chiusura con la ba
     status: "planning",
   });
   // Quattro richieste da 300 €: le prime tre stanno nel plafond, la quarta no.
+  const unit = await call<{ id: string }>(req, "POST", "/api/v1/org/units", { name: "Clienti", kind: "department" });
   const keys: string[] = [];
   for (const n of ["Uno", "Due", "Tre", "Quattro"]) {
-    const r = await newRequest(req, uniq(`Richiesta ${n}`), {
-      extra: { estimate_low_cents: 30_000, estimate_high_cents: 30_000 },
+    const r = await call<{ id: string; key: string }>(req, "POST", "/api/v1/demand/requests", {
+      title: uniq(`Richiesta ${n}`),
+      description: "Serve a chi lavora con i clienti.",
+      requesting_unit_id: unit.id,
     });
+    await call(req, "PATCH", `/api/v1/demand/requests/${r.id}`, {
+      estimate_low_cents: 30_000,
+      estimate_high_cents: 30_000,
+    });
+    await call(req, "POST", `/api/v1/elements/${r.id}/transitions`, { to: "Inviata" });
     keys.push(r.key);
   }
 
-  await login(page, "admin");
+  await login(page, "admin", org.slug);
   await page.goto("/campaigns");
   await expect(page.getByRole("heading", { name: "Campagne", level: 1 })).toBeVisible();
   await page.getByTestId("nuova-campagna").click();
@@ -78,7 +91,9 @@ test("campagna: creazione, apertura, censimento con la linea, chiusura con la ba
   await expect(page.getByTestId("gruppi")).toBeVisible();
 
   // Chiusura: la baseline è la fotografia del censimento.
+  // Il consolidamento è lontano: chi amministra chiude lo stesso, scrivendo perché.
   await page.getByTestId("chiudi-campagna").click();
+  await page.getByLabel("Perché chiudi prima").fill("La seduta è già stata fatta");
   await page.getByTestId("conferma-chiusura").click();
   await expect(page.getByTestId("stato-campagna")).toHaveText("Chiusa");
   await page.getByTestId("scheda-baseline").click();
