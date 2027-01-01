@@ -1,12 +1,9 @@
 // «Riporta alla richiesta»: il PM dice «così non si può» dalla scheda del progetto, il business (chi ha aperto la
 // richiesta) decide dal portale e sceglie di chiudere; il progetto si annulla e la richiesta si chiude.
 // Controllo a schermo a 1440 e 375 px, senza scorrimento orizzontale.
-import { test, expect, type APIRequestContext } from "@playwright/test";
-import { advance, apiAs, call, expectNoHorizontalScroll, login, newRequest, uniq } from "../fixtures";
-import { budgetApprovato } from "../budget";
-
-type Step = { id: string; can_decide: boolean };
-type Detail = { element: { state: string; version: number }; approvals: { status: string; steps: Step[] }[] };
+import { test, expect } from "@playwright/test";
+import { call, expectNoHorizontalScroll, login, uniq } from "../fixtures";
+import { projectFromRequest, type Detail } from "../projectFromRequest";
 
 test("ritorno alla richiesta: il progetto riporta, il business chiude dal portale", async ({
   page,
@@ -14,46 +11,12 @@ test("ritorno alla richiesta: il progetto riporta, il business chiude dal portal
   baseURL,
 }, info) => {
   const title = uniq("Archivio dei contratti");
-  const rq = await apiAs(playwright, baseURL!, "richiedente");
-  const { id, key } = await newRequest(rq.req, title);
-  const dm = await apiAs(playwright, baseURL!, "dm");
-  await advance(dm.req, id, "Triage", "Valutazione");
-  await call(dm.req, "PATCH", `/api/v1/demand/requests/${id}`, {
-    estimate_low_cents: 2_000_000,
-    estimate_high_cents: 3_000_000,
-  });
-  await advance(dm.req, id, "Prioritizzazione");
-  await budgetApprovato(playwright, baseURL!, key);
-  const el = await call<Detail>(dm.req, "GET", `/api/v1/elements/${id}`);
-  await call(dm.req, "PATCH", `/api/v1/elements/${id}`, {
-    version: el.element.version,
-    fields: { piano_rilascio: "https://intranet.example.com/releases/piano" },
-  });
-  await advance(dm.req, id, "Approvazione");
-  const deciders: APIRequestContext[] = [];
-  for (const who of ["sponsor", "pmo", "admin"]) deciders.push((await apiAs(playwright, baseURL!, who)).req);
-  for (let round = 0; round < 4; round++) {
-    for (const u of deciders) {
-      const d = await call<Detail>(u, "GET", `/api/v1/elements/${id}`);
-      for (const s of d.approvals[0]?.steps ?? [])
-        if (s.can_decide) await call(u, "POST", `/api/v1/approvals/steps/${s.id}/decision`, { decision: "approved" });
-    }
-  }
-  const admin = deciders[2];
-  let projects = await call<{ items: { key: string; title: string }[] }>(admin, "GET", "/api/v1/projects");
-  let project = projects.items.find((p) => p.title === title);
-  if (!project) {
-    await call(admin, "POST", `/api/v1/demand/requests/${key}/project`, {});
-    projects = await call<{ items: { key: string; title: string }[] }>(admin, "GET", "/api/v1/projects");
-    project = projects.items.find((p) => p.title === title);
-  }
-  expect(project, "progetto della richiesta").toBeTruthy();
-  const state = (await call<Detail>(admin, "GET", `/api/v1/elements/${key}`)).element.state;
+  const { admin, key, project, state } = await projectFromRequest(playwright, baseURL!, title);
   test.skip(!["Pianificazione", "In esecuzione"].includes(state), `la richiesta è in «${state}»`);
 
   // Il PM (qui l'amministratore) riporta la richiesta dalla scheda del progetto.
   await login(page, "admin");
-  await page.goto(`/e/${project!.key}`);
+  await page.goto(`/e/${project}`);
   const sez = page.getByTestId("ritorno-richiesta");
   await expect(sez).toBeVisible();
   await sez.getByTestId("ritorno-apri").click();
@@ -81,5 +44,5 @@ test("ritorno alla richiesta: il progetto riporta, il business chiude dal portal
   await expect(page.getByTestId("portale-ritorno-deciso")).toContainText("Il business ha scelto di chiudere");
   await page.setViewportSize({ width: 375, height: 800 });
   await expectNoHorizontalScroll(page);
-  expect((await call<Detail>(admin, "GET", `/api/v1/elements/${project!.key}`)).element.state).toBe("Annullato");
+  expect((await call<Detail>(admin, "GET", `/api/v1/elements/${project}`)).element.state).toBe("Annullato");
 });

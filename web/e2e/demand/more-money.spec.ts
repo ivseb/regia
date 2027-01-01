@@ -1,0 +1,132 @@
+// Il business chiede altri soldi dal portale: la nuova versione del budget va alla firma, il progetto continua con i soldi di prima
+// e, firmata, li ha. Se chi firma dice di no, tutti leggono il motivo. Chi guida il progetto propone di chiuderlo e decide il business.
+import { test, expect, type APIRequestContext, type Browser, type Page } from "@playwright/test";
+import { apiAs, call, expectNoHorizontalScroll, login, uniq } from "../fixtures";
+import { projectFromRequest } from "../projectFromRequest";
+
+const approved = async (admin: APIRequestContext, project: string) =>
+  (
+    await call<{ numbers: { budget: { approved_cents: number } } }>(
+      admin,
+      "GET",
+      `/api/v1/projects/${project}/overview`,
+    )
+  ).numbers.budget.approved_cents;
+
+async function photo(page: Page, name: string) {
+  await expectNoHorizontalScroll(page);
+  await page.screenshot({ path: `test-results/soldi-in-piu-${name}.png`, fullPage: true });
+  await page.setViewportSize({ width: 375, height: 800 });
+  await expectNoHorizontalScroll(page);
+  await page.screenshot({ path: `test-results/soldi-in-piu-${name}-375.png`, fullPage: true });
+  await page.setViewportSize({ width: 1400, height: 900 });
+}
+
+async function asks(page: Page, admin: APIRequestContext, key: string, project: string) {
+  await call(admin, "POST", `/api/v1/projects/${project}/return`, {
+    reason: "Il collaudo non ci sta",
+    alternatives: [],
+  });
+  await login(page, "richiedente");
+  await page.goto(`/portal/requests/${key}`);
+  const box = page.getByTestId("portale-ritorno");
+  await box.getByTestId("ritorno-scelta-variation").check();
+  await box.getByTestId("ritorno-extra-budget").fill("20000");
+  await box.getByTestId("ritorno-nota").fill("Serve il collaudo con i clienti");
+  await photo(page, "scelta");
+  await box.getByTestId("ritorno-decidi").click();
+  await expect(page.getByTestId("soldi-chiesti-submitted")).toContainText("in più aspettano la firma di");
+  await expect(page.getByTestId("soldi-chiesti-submitted")).toContainText("20.000");
+  await photo(page, "portale");
+}
+
+/** Chi firma apre la richiesta dal portale e decide. */
+async function signs(browser: Browser, baseURL: string, key: string, button: RegExp, note: string) {
+  const ctx = await browser.newContext({ baseURL, viewport: { width: 1400, height: 900 } });
+  const page = await ctx.newPage();
+  await login(page, "sponsor");
+  await page.goto(`/portal/requests/${key}`);
+  const why = page.getByTestId("decisione-soldi-in-piu").first();
+  await expect(why).toContainText("Serve il collaudo con i clienti");
+  await photo(page, "firma");
+  const item = page.getByTestId("portale-decisione").filter({ has: why }).first();
+  await item.getByRole("textbox").first().fill(note);
+  await item.getByRole("button", { name: button }).first().click();
+  await expect(page.getByTestId("decisione-soldi-in-piu")).toHaveCount(0);
+  await ctx.close();
+}
+
+test("il business chiede 20.000 euro in più, chi firma li approva e il progetto li ha", async ({
+  page,
+  browser,
+  playwright,
+  baseURL,
+}) => {
+  const { admin, key, project } = await projectFromRequest(playwright, baseURL!, uniq("Portale con più soldi"));
+  const before = await approved(admin, project);
+  await asks(page, admin, key, project);
+  expect(await approved(admin, project)).toBe(before);
+  await signs(browser, baseURL!, key, /^Approva/, "Va bene");
+  expect(await approved(admin, project)).toBe(before + 2_000_000);
+  await page.reload();
+  await expect(page.getByTestId("soldi-chiesti-approved")).toContainText("il progetto può usarli");
+  await login(page, "admin");
+  await page.goto(`/e/${project}`);
+  await expect(page.getByTestId("soldi-chiesti-approved")).toBeVisible();
+  await photo(page, "progetto");
+});
+
+test("chi firma dice di no: restano i soldi di prima e il portale dice perché", async ({
+  page,
+  browser,
+  playwright,
+  baseURL,
+}) => {
+  const { admin, key, project } = await projectFromRequest(playwright, baseURL!, uniq("Portale senza più soldi"));
+  const before = await approved(admin, project);
+  await asks(page, admin, key, project);
+  await signs(browser, baseURL!, key, /^Respingi/, "Quest'anno non ce la facciamo");
+  await page.reload();
+  await expect(page.getByTestId("soldi-chiesti-rejected")).toContainText("restano i soldi di prima");
+  await expect(page.getByTestId("soldi-chiesti-rejected")).toContainText("Quest'anno non ce la facciamo");
+  expect(await approved(admin, project)).toBe(before);
+});
+
+test("chi guida il progetto propone di chiuderlo e il business conferma dal portale", async ({
+  page,
+  browser,
+  playwright,
+  baseURL,
+}) => {
+  const { admin, key, project } = await projectFromRequest(playwright, baseURL!, uniq("Portale da chiudere"));
+  const lead = await apiAs(playwright, baseURL!, "lead");
+  await call(admin, "PUT", `/api/v1/elements/${project}/stakeholders/project_manager`, {
+    reason: "Guida il progetto",
+    member_id: lead.me.active_tenant!.member_id,
+  });
+  await login(page, "lead");
+  await page.goto(`/e/${project}`);
+  await expect(page.getByTestId("chi-chiude")).toContainText("La chiusura la decide il business");
+  await page.getByTestId("ritorno-chiudi").click();
+  const form = page.getByTestId("restituzione-form");
+  await form.getByTestId("restituzione-motivo").fill("Il fornitore ha chiuso");
+  await photo(page, "proposta");
+  await form.getByTestId("restituzione-conferma").click();
+  await expect(page.getByTestId("ritorno-attesa")).toContainText("Il business deve dire se chiudere il progetto");
+  const state = () =>
+    call<{ element: { state: string } }>(admin, "GET", `/api/v1/elements/${project}`).then((d) => d.element.state);
+  const before = await state();
+
+  const ctx = await browser.newContext({ baseURL, viewport: { width: 1400, height: 900 } });
+  const portal = await ctx.newPage();
+  await login(portal, "richiedente");
+  await portal.goto(`/portal/requests/${key}`);
+  const box = portal.getByTestId("portale-ritorno");
+  await expect(box).toContainText("Il fornitore ha chiuso");
+  await photo(portal, "conferma-chiusura");
+  await box.getByTestId("ritorno-nota").fill("D'accordo, ci fermiamo");
+  await box.getByTestId("ritorno-decidi").click();
+  await expect(portal.getByTestId("portale-ritorno")).toHaveCount(0);
+  expect(await state()).not.toBe(before);
+  await ctx.close();
+});

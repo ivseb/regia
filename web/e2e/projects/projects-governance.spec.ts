@@ -78,7 +78,7 @@ test("la change request chiede nuova scadenza e nuovo budget; il motivo si legge
   await expect(cr.getByTestId("cr-scadenza")).toContainText("Scadenza: dal");
   await expect(cr.getByTestId("cr-scadenza")).toContainText("22");
   await expect(cr.getByTestId("cr-budget")).toContainText("Budget:");
-  await expect(cr.getByTestId("cr-budget")).toContainText("Il budget si aggiorna con una revisione in Finanza");
+  await expect(cr.getByTestId("cr-budget")).toContainText("Il progetto non ha ancora un budget approvato");
   await photo(page, "cr-scheda");
 
   await page.goto(`/e/${p.key}?tab=overview`);
