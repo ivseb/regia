@@ -8,6 +8,7 @@ import (
 
 	"regia/internal/api/shared"
 	"regia/internal/modules/finance"
+	"regia/internal/modules/finance/unitcontents"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
@@ -38,6 +39,7 @@ func (s *Server) budgetRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/org/units", shared.InTenant(s.createOrgNode))
 	mux.HandleFunc("PATCH /api/v1/org/units/{id}", shared.InTenant(s.updateOrgUnit))
 	mux.HandleFunc("POST /api/v1/org/units/{id}/move", shared.InTenant(s.moveOrgUnit))
+	mux.HandleFunc("GET /api/v1/org/units/{id}/contents", shared.InTenant(s.orgUnitContents))
 	mux.HandleFunc("GET /api/v1/org/units/{id}/members", shared.InTenant(s.orgUnitMembers))
 	mux.HandleFunc("PUT /api/v1/org/units/{id}/members/{member}", shared.InTenant(s.setOrgMember))
 	mux.HandleFunc("DELETE /api/v1/org/units/{id}/members/{member}", shared.InTenant(s.removeOrgMember))
@@ -123,6 +125,13 @@ func (s *Server) moveOrgUnit(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	}
 	BudgetJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*finance.OrgUnit, error) {
 		return s.Finance.MoveOrgUnit(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), in.ParentID)
+	})
+}
+
+// orgUnitContents dice che cosa contiene un'unità (unità sotto, lavoro aperto, budget), da leggere prima di archiviarla.
+func (s *Server) orgUnitContents(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	BudgetJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*unitcontents.Contents, error) {
+		return unitcontents.Load(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 

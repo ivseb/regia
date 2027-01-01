@@ -2686,6 +2686,12 @@ export type OrgUnitInput = {
   /** Stringa vuota = nessun ruolo d'appartenenza. */
   member_role_id?: string;
 };
+/** Che cosa contiene un'unità, da leggere prima di archiviarla; budgets è vuoto per chi non legge i conti. */
+export type UnitContents = {
+  children: string[];
+  open_work: number;
+  budgets: { period: string; amount_cents: number }[];
+};
 export type OrgMember = { member_id: string; name: string; email: string; role: OrgRole };
 export type OrgPerson = {
   member_id: string;
@@ -2970,6 +2976,7 @@ export const orgApi = {
   /** parent_id vuoto = in cima. */
   moveUnit: (id: string, parent_id: string) => call<OrgUnitNode>("POST", `/org/units/${q(id)}/move`, { parent_id }),
   members: (id: string) => call<{ items: OrgMember[] }>("GET", `/org/units/${q(id)}/members`),
+  contents: (id: string) => call<UnitContents>("GET", `/org/units/${q(id)}/contents`),
   setMember: (unit: string, member: string, role: OrgRole) =>
     call<{ items: OrgMember[] }>("PUT", `/org/units/${q(unit)}/members/${q(member)}`, { role }),
   removeMember: (unit: string, member: string) => call<void>("DELETE", `/org/units/${q(unit)}/members/${q(member)}`),

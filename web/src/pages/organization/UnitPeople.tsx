@@ -1,11 +1,13 @@
 import { lazy, Suspense, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { orgApi, type OrgMember, type OrgRole, type OrgUnitNode } from "../../api";
+import { ConfirmStep } from "../../components/ConfirmStep";
 import { EntitySelect, OptionSelect } from "../../components/select";
 import { ErrorNote, Loading } from "../../components/ui";
 import { Dialog } from "../../components/work-ui";
 import { useT } from "../../i18n/react";
 import { Field } from "../budget/budget-ui";
+import { removePersonEffects } from "./unitEffects";
 
 const AccountEditor = lazy(() => import("../admin/Admin").then((m) => ({ default: m.AccountEditor })));
 
@@ -53,7 +55,7 @@ export function UnitPeople({
         <span className="min-w-0 break-all text-[12px] text-muted">{m.email}</span>
       </span>
       {canEdit ? (
-        <span className="flex items-center gap-3">
+        <span className="flex flex-wrap items-center gap-3">
           <OptionSelect
             className="field w-48"
             aria-label={t("budget.org.roleOf", { name: m.name })}
@@ -61,14 +63,7 @@ export function UnitPeople({
             onChange={(r) => set.mutate({ member: m.member_id, role: r as OrgRole })}
             options={roles}
           />
-          <button
-            type="button"
-            className="touch-44 text-[12.5px] text-muted underline hover:text-fg"
-            aria-label={t("budget.org.removeOf", { name: m.name })}
-            onClick={() => remove.mutate(m.member_id)}
-          >
-            {t("budget.org.remove")}
-          </button>
+          <RemovePerson unit={unit} person={m} onRemove={() => remove.mutate(m.member_id)} />
         </span>
       ) : (
         <span className="text-[12.5px]">{t(`budget.org.role.${m.role}`)}</span>
@@ -100,6 +95,41 @@ export function UnitPeople({
         </Dialog>
       )}
     </section>
+  );
+}
+
+/** «Togli»: un clic per chi è un membro, una conferma per chi guida l'unità, che resterebbe senza responsabile. */
+function RemovePerson({ unit, person, onRemove }: { unit: OrgUnitNode; person: OrgMember; onRemove: () => void }) {
+  const t = useT();
+  const effects = removePersonEffects(unit, person);
+  if (effects.length > 0)
+    return (
+      <ConfirmStep
+        link
+        danger
+        className="text-[12.5px]"
+        label={
+          <>
+            <span aria-hidden="true">{t("budget.org.remove")}</span>
+            <span className="sr-only">{t("budget.org.removeOf", { name: person.name })}</span>
+          </>
+        }
+        question={t("organization.unitEffects.remove.question", { name: person.name, unit: unit.name })}
+        confirmLabel={t("budget.org.remove")}
+        effects={effects}
+        onConfirm={onRemove}
+        testId="unita-togli"
+      />
+    );
+  return (
+    <button
+      type="button"
+      className="touch-44 text-[12.5px] text-muted underline hover:text-fg"
+      aria-label={t("budget.org.removeOf", { name: person.name })}
+      onClick={onRemove}
+    >
+      {t("budget.org.remove")}
+    </button>
   );
 }
 

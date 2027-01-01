@@ -3,6 +3,7 @@ import { orgApi, type OrgUnitNode } from "../../api";
 import type { AdviceArea } from "../../api/reviewsApi";
 import { ErrorNote } from "../../components/ui";
 import { useT } from "../../i18n/react";
+import { ArchiveUnit } from "./ArchiveUnit";
 import { SideSheet } from "./SideSheet";
 import { UnitDetails, UnitKind, UnitParents } from "./UnitDetails";
 import { MoveForm, UnitForm } from "./UnitForms";
@@ -53,9 +54,13 @@ export function UnitPanel(props: Props) {
               </button>
             </>
           )}
-          <button className="btn min-h-11" disabled={archive.isPending} onClick={() => archive.mutate()}>
-            {t(u.archived ? "budget.org.restore" : "budget.org.archive")}
-          </button>
+          {u.archived ? (
+            <button className="btn min-h-11" disabled={archive.isPending} onClick={() => archive.mutate()}>
+              {t("budget.org.restore")}
+            </button>
+          ) : (
+            <ArchiveUnit unit={u} pending={archive.isPending} onArchive={() => archive.mutate()} />
+          )}
         </div>
       )}
       <ErrorNote error={archive.error} />
