@@ -11,13 +11,13 @@ import (
 )
 
 // Il budget nelle condizioni dei processi. Regola: «la
-// richiesta deve essere approvata dopo che il budget è statoState         string `json:"state"` // none | draft | submitted | approved». Il budget ha un suo ciclo
+// richiesta deve essere approvata dopo che il budget è stato approvato». Il budget ha un suo ciclo
 // (bozza → inviato → approvato, finance/budget.go), slegato da quello della richiesta: perché un
 // processo possa aspettarlo, il suo stato diventa un fatto delle condizioni.
 //
 //   - approved_budget: l'importo approvato in euro (lo stesso che calcola il modulo finanza per le
 //     richieste, finance.go); per un progetto somma il budget approvato del progetto e delle richieste
-//     da cui nasce. «approved_budget: >0» vuol dire «c'è un budget approvato».
+//     da cui nasce, anni dopo compresi. «approved_budget: >0» vuol dire «c'è un budget approvato».
 //   - budget_status: lo stato della versione più recente della proposta: draft, submitted, approved;
 //     senza budget il fatto manca («budget_status: assente»).
 //
@@ -37,7 +37,7 @@ var budgetStates = map[string]string{"draft": BudgetDraft, "submitted": BudgetSu
 // sulla richiesta; senza, uno qualunque.
 type BudgetState struct {
 	Approved bool `json:"approved"`
-	// ApprovedCents: il totale approvato (non la previsione a finire), anche delle richieste d'origine.
+	// ApprovedCents: il totale approvato con gli anni dopo (non la previsione a finire), anche delle richieste d'origine.
 	ApprovedCents int64  `json:"approved_cents"`
 	State         string `json:"state"` // nessuno | bozza | inviato | approvato
 	// Element: la chiave dell'elemento che ha il budget (il progetto o la richiesta d'origine).
