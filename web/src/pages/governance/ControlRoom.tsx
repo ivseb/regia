@@ -39,7 +39,7 @@ import { moduleOn } from "../../modules";
 import { RoadmapChart } from "../programs/Roadmap";
 import { ZoomSwitch, type Zoom } from "../../components/timeline";
 import { AreaBudgets } from "./AreaBudgets";
-import { ControlRoomMeeting } from "./ControlRoomMeeting";
+import { ControlRoomMeeting } from "../committees/MeetingPack";
 import { SimulatePortfolio } from "./SimulatePortfolio";
 import {
   autoCut,

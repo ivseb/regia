@@ -10,7 +10,7 @@ import { OptionSelect } from "../../components/select";
 import { ErrorNote } from "../../components/ui";
 import { moneyExact } from "../../lib/money";
 import { Field } from "../budget/budget-ui";
-import { ConflictAlert, AgendaItemContext } from "../committees/AgendaItemContext";
+import { ConflictAlert, AgendaItemContext } from "./AgendaItemContext";
 import type { AgendaItemMore } from "../../api/committeesApi";
 import { Gruppo } from "../../components/tidy";
 import "../../control-room-print.css";
