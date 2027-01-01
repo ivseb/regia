@@ -115,7 +115,7 @@ func (p spending) noteThreshold(ctx context.Context, tx pgx.Tx, who []string, th
 		return nil
 	}
 	fresh, err := allocsql.New(tx).ThresholdFreshRecipients(ctx, allocsql.ThresholdFreshRecipientsParams{Members: who, Kind: notify.KindBudget,
-		Event: notify.BudgetThresholdEvent, ElementID: p.element, ApprovedCents: strconv.FormatInt(p.approved, 10), Percent: int32(top)}) //nolint:gosec // percentuali tra 1 e 200
+		Event: notify.BudgetThresholdEvent, ElementID: p.element, ApprovedCents: strconv.FormatInt(p.approved, 10), Percent: int64(top)})
 	if err != nil {
 		return err
 	}

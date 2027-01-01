@@ -63,6 +63,22 @@ func capItems(items []todoItem) ([]todoItem, bool) {
 	return items, false
 }
 
+// projectWork mette insieme ciò che i progetti chiedono a chi guarda.
+func (s *Server) projectWork(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]todoItem, error) {
+	// Prima gli aggiornamenti dello status report chiesti al PM (todo_update.go).
+	asks, err := todo.UpdateAsks(ctx, tx, actor.MemberID)
+	if err != nil {
+		return nil, err
+	}
+	// Poi i progetti fermi su un passaggio che spetta a chi guarda (todo_project_steps.go).
+	steps, err := s.todoProjectSteps(ctx, tx, actor)
+	if err != nil {
+		return nil, err
+	}
+	items, err := s.todoProjects(ctx, tx, actor)
+	return slices.Concat(asks, steps, items), err
+}
+
 // collectSections riempie le sezioni nuove e i loro numeri. Restituisce true se una lista è stata tagliata.
 func (s *Server) collectSections(ctx context.Context, tx pgx.Tx, off map[string]bool, actor engine.Actor, out *todoResponse, full bool) (bool, error) {
 	more := false
@@ -109,20 +125,7 @@ func (s *Server) collectSections(ctx context.Context, tx pgx.Tx, off map[string]
 			returns, err := todo.OpenReturns(ctx, tx, actor.MemberID)
 			return slices.Concat(asks, closes, returns, back, questions, estimates, reqs), err
 		}, &out.Requests, &c.Requests, "requests"},
-		{!off["projects"], func() ([]todoItem, error) {
-			// Prima gli aggiornamenti dello status report chiesti al PM (todo_update.go).
-			asks, err := todo.UpdateAsks(ctx, tx, actor.MemberID)
-			if err != nil {
-				return nil, err
-			}
-			// Poi i progetti fermi su un passaggio che spetta a chi guarda (todo_project_steps.go).
-			steps, err := s.todoProjectSteps(ctx, tx, actor)
-			if err != nil {
-				return nil, err
-			}
-			items, err := s.todoProjects(ctx, tx, actor)
-			return slices.Concat(asks, steps, items), err
-		}, &out.Projects, &c.Projects, "projects"},
+		{!off["projects"], func() ([]todoItem, error) { return s.projectWork(ctx, tx, actor) }, &out.Projects, &c.Projects, "projects"},
 		{!off["testing"], func() ([]todoItem, error) { return s.todoTests(ctx, tx, actor) }, &out.Tests, &c.Tests, "tests"},
 		{!off["devsecops"], func() ([]todoItem, error) { return s.todoSecurity(ctx, tx, actor) }, &out.Security, &c.Security, "security"},
 		{true, func() ([]todoItem, error) { return s.todoDeadlines(ctx, tx, actor, off) }, &out.Deadlines, &c.Deadlines, "deadlines"},

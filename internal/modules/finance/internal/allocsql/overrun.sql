@@ -28,7 +28,7 @@ where not exists (select 1 from notifications x where x.member_id = m and x.kind
 select m::text from unnest(sqlc.arg(members)::uuid[]) m
 where not exists (select 1 from notifications x where x.member_id = m and x.kind = sqlc.arg(kind)::text
 		and x.payload->>'event' = sqlc.arg(event)::text and x.payload->>'element_id' = sqlc.arg(element_id)::text
-		and x.payload->>'approved_cents' = sqlc.arg(approved_cents)::text and (x.payload->>'percent')::int >= sqlc.arg(percent)::int)
+		and x.payload->>'approved_cents' = sqlc.arg(approved_cents)::text and (x.payload->>'percent')::int >= sqlc.arg(percent)::bigint)
   and conf_can_see((select e.confidential_root_id from elements e where e.id::text = sqlc.arg(element_id)::text), m);
 
 -- name: ElementVisible :one

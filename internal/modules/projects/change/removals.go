@@ -16,6 +16,7 @@ import (
 	"regia/internal/modules/projects/numbers"
 	"regia/internal/modules/projects/plan"
 	"regia/internal/platform/clip"
+	"regia/internal/platform/i18n"
 )
 
 // Una parte che sta nella baseline è un impegno: toglierla riduce il lavoro approvato, quindi si chiede e non si fa. La
@@ -84,11 +85,11 @@ func (s *Service) replaceOpenRemovals(ctx context.Context, tx pgx.Tx, actor engi
 	}
 	cr := open[0]
 	if slices.Contains(cr.Removals, el.ID) {
-		return nil, engine.InvalidParams("validation.projects.removal_asked", "item", map[string]any{"key": cr.Key},
+		return nil, engine.InvalidParams("validation.projects.removal_asked", "item", i18n.P{"key": cr.Key},
 			"%s chiede già di togliere questa voce: aspetta la decisione", cr.Key)
 	}
 	if cr.Origin != "tolerance" {
-		return nil, engine.InvalidParams("validation.projects.removal_change_open", "item", map[string]any{"key": cr.Key},
+		return nil, engine.InvalidParams("validation.projects.removal_change_open", "item", i18n.P{"key": cr.Key},
 			"il progetto ha già una variazione aperta (%s): aspetta la decisione o ritirala, poi togli la voce", cr.Key)
 	}
 	if _, err := s.WithdrawChangeRequest(ctx, tx, core.SysActor(actor), cr.ID); err != nil {

@@ -151,7 +151,7 @@ const thresholdFreshRecipients = `-- name: ThresholdFreshRecipients :many
 select m::text from unnest($1::uuid[]) m
 where not exists (select 1 from notifications x where x.member_id = m and x.kind = $2::text
 		and x.payload->>'event' = $3::text and x.payload->>'element_id' = $4::text
-		and x.payload->>'approved_cents' = $5::text and (x.payload->>'percent')::int >= $6::int)
+		and x.payload->>'approved_cents' = $5::text and (x.payload->>'percent')::int >= $6::bigint)
   and conf_can_see((select e.confidential_root_id from elements e where e.id::text = $4::text), m)
 `
 
@@ -161,7 +161,7 @@ type ThresholdFreshRecipientsParams struct {
 	Event         string
 	ElementID     string
 	ApprovedCents string
-	Percent       int32
+	Percent       int64
 }
 
 func (q *Queries) ThresholdFreshRecipients(ctx context.Context, arg ThresholdFreshRecipientsParams) ([]string, error) {

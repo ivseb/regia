@@ -68,22 +68,11 @@ func describeBudget(lang string, it Item) string {
 			return fmt.Sprintf("%s has restarted, but %s of its budget is no longer available: it has to be asked for again", it.ElementKey, Amount(lang, int64(amt)))
 		}
 		return fmt.Sprintf("%s è ripartito, ma %s del suo budget non sono più disponibili: vanno chiesti di nuovo", it.ElementKey, Amount(lang, int64(amt)))
-	case "budget_overrun":
-		// Speso e impegnato oltre il budget approvato (finance.noteOverrun).
+	case "budget_overrun", BudgetThresholdEvent:
 		ap, _ := it.Payload["approved_cents"].(float64)
 		ex, _ := it.Payload["exposure_cents"].(float64)
-		if en {
-			return fmt.Sprintf("Budget exceeded on %s: %s spent and committed against %s approved", str("key"), euroEn(int64(ex)), euroEn(int64(ap)))
-		}
-		return fmt.Sprintf("Budget superato su %s: speso e impegnato %s su %s approvati", str("key"), euro(int64(ex)), euro(int64(ap)))
-	case BudgetThresholdEvent:
 		pct, _ := it.Payload["percent"].(float64)
-		ap, _ := it.Payload["approved_cents"].(float64)
-		ex, _ := it.Payload["exposure_cents"].(float64)
-		if en {
-			return fmt.Sprintf("%s has reached %d%% of its budget: %s spent and ordered against %s approved", str("key"), int(pct), euroEn(int64(ex)), euroEn(int64(ap)))
-		}
-		return fmt.Sprintf("%s è arrivato al %d%% del budget: %s tra speso e ordinato su %s approvati", str("key"), int(pct), euro(int64(ex)), euro(int64(ap)))
+		return describeSpending(en, str("key"), int64(ex), int64(ap), int(pct))
 	case "transfer_done":
 		// Trasferimento tra aree valso subito, senza approvazione (finance.CreateAllocTransfer).
 		amt, _ := it.Payload["amount_cents"].(float64)
@@ -105,28 +94,47 @@ func describeBudget(lang string, it Item) string {
 	case "period_closing":
 		days, _ := it.Payload["days"].(float64)
 		cents, _ := it.Payload["residual_cents"].(float64)
-		if en {
-			when := fmt.Sprintf("in %d days", int(days))
-			switch int(days) {
-			case 0:
-				when = "today"
-			case 1:
-				when = "tomorrow"
-			}
-			return fmt.Sprintf("You have %s not committed in “%s” (%s): the period closes %s",
-				euroEn(int64(cents)), str("period"), str("node"), when)
-		}
-		when := fmt.Sprintf("tra %d giorni", int(days))
-		switch int(days) {
-		case 0:
-			when = "oggi"
-		case 1:
-			when = "domani"
-		}
-		return fmt.Sprintf("Ti restano %s non impegnati in «%s» (%s): il periodo si chiude %s",
-			euro(int64(cents)), str("period"), str("node"), when)
+		return describeClosing(en, int(days), int64(cents), str("period"), str("node"))
 	}
 	return "Budget"
+}
+
+// describeClosing ricorda a chi guida un'area quanto le resta prima che il periodo si chiuda.
+func describeClosing(en bool, days int, cents int64, period, node string) string {
+	if en {
+		when := fmt.Sprintf("in %d days", days)
+		switch days {
+		case 0:
+			when = "today"
+		case 1:
+			when = "tomorrow"
+		}
+		return fmt.Sprintf("You have %s not committed in “%s” (%s): the period closes %s",
+			euroEn(cents), period, node, when)
+	}
+	when := fmt.Sprintf("tra %d giorni", days)
+	switch days {
+	case 0:
+		when = "oggi"
+	case 1:
+		when = "domani"
+	}
+	return fmt.Sprintf("Ti restano %s non impegnati in «%s» (%s): il periodo si chiude %s",
+		euro(cents), period, node, when)
+}
+
+// describeSpending dice quanto si è speso e ordinato rispetto al budget approvato: oltre, oppure arrivati a una delle
+// percentuali scelte dall'organizzazione.
+func describeSpending(en bool, key string, exposure, approved int64, percent int) string {
+	switch {
+	case percent > 0 && en:
+		return fmt.Sprintf("%s has reached %d%% of its budget: %s spent and ordered against %s approved", key, percent, euroEn(exposure), euroEn(approved))
+	case percent > 0:
+		return fmt.Sprintf("%s è arrivato al %d%% del budget: %s tra speso e ordinato su %s approvati", key, percent, euro(exposure), euro(approved))
+	case en:
+		return fmt.Sprintf("Budget exceeded on %s: %s spent and committed against %s approved", key, euroEn(exposure), euroEn(approved))
+	}
+	return fmt.Sprintf("Budget superato su %s: speso e impegnato %s su %s approvati", key, euro(exposure), euro(approved))
 }
 
 // euroEn formatta centesimi all'inglese: «€40,000» (con i decimali solo se servono).
