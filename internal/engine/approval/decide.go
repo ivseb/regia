@@ -11,8 +11,8 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/approval/internal/approvalsql"
 	"regia/internal/engine/notify"
+	"regia/internal/engine/visibility"
 	"regia/internal/platform/audit"
-	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
 
@@ -296,7 +296,7 @@ func (s *Service) closeDecided(ctx context.Context, tx pgx.Tx, q *approvalsql.Qu
 // finish applica l'esito di una richiesta già chiusa. L'esito tocca tutto ciò che la richiesta riguarda, non solo ciò che
 // vede chi ha messo l'ultima firma.
 func (s *Service) finish(ctx context.Context, tx pgx.Tx, actor engine.Actor, reqID, elementID, policyID, subject, outcome, comment string) error {
-	return db.WithFullView(ctx, tx, func() error {
+	return visibility.WithFullView(ctx, tx, func() error {
 		return s.apply(ctx, tx, actor, reqID, elementID, policyID, subject, outcome, comment)
 	})
 }

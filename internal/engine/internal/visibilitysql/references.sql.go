@@ -9,6 +9,23 @@ import (
 	"context"
 )
 
+const currentView = `-- name: CurrentView :one
+select coalesce(current_setting('app.viewer', true), '')::text as viewer, coalesce(current_setting('app.scope_focus', true), '')::text as focus
+`
+
+type CurrentViewRow struct {
+	Viewer string
+	Focus  string
+}
+
+// Chi guarda e che cosa ha messo a fuoco in questa transazione.
+func (q *Queries) CurrentView(ctx context.Context) (CurrentViewRow, error) {
+	row := q.db.QueryRow(ctx, currentView)
+	var i CurrentViewRow
+	err := row.Scan(&i.Viewer, &i.Focus)
+	return i, err
+}
+
 const elementRefVisible = `-- name: ElementRefVisible :one
 select exists (
     select 1 from elements e
@@ -22,4 +39,18 @@ func (q *Queries) ElementRefVisible(ctx context.Context, ref *string) (bool, err
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const setView = `-- name: SetView :exec
+select set_config('app.viewer', $1::text, true), set_config('app.scope_focus', $2::text, true)
+`
+
+type SetViewParams struct {
+	Viewer string
+	Focus  string
+}
+
+func (q *Queries) SetView(ctx context.Context, arg SetViewParams) error {
+	_, err := q.db.Exec(ctx, setView, arg.Viewer, arg.Focus)
+	return err
 }

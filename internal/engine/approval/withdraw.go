@@ -10,8 +10,8 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/approval/internal/approvalsql"
 	"regia/internal/engine/notify"
+	"regia/internal/engine/visibility"
 	"regia/internal/platform/audit"
-	"regia/internal/platform/db"
 )
 
 // «Ritira la richiesta di approvazione».
@@ -157,7 +157,7 @@ func (s *Service) withdraw(ctx context.Context, tx pgx.Tx, actor engine.Actor, w
 		return err
 	}
 	if fn, ok := s.closers[w.subject]; ok {
-		return db.WithFullView(ctx, tx, func() error { return fn(ctx, tx, actor, w.id, "cancelled", reason) })
+		return visibility.WithFullView(ctx, tx, func() error { return fn(ctx, tx, actor, w.id, "cancelled", reason) })
 	}
 	return nil
 }
