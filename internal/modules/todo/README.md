@@ -20,7 +20,7 @@ Le query sono in `internal/todosql` (`tasks.sql`, `decisions.sql`, `decision_con
 - **Decisioni e passi da firmare:** `internal/api/todo/routes.go` → `internal/api/todo/todo.go` (`todo`) → `decision_queries.go`, `decision_context.go` → `internal/todosql/decisions.sql`.
 - **Sezioni «Da fare» per ruolo:** `internal/api/todo/todo_sections.go`, `todo_tasks.go` → `section_queries.go`, `task_queries.go` → `internal/todosql/tasks.sql`.
 - **Cose ferme e attese:** `internal/api/todo/todo_stalled.go`, `todo_waiting.go`, `todo_canceled_project.go` → `stalled_queries.go`, `canceled_project_queries.go` → `internal/todosql/stalled.sql`.
-- **Budget e chiusure:** `internal/api/todo/todo_budget.go`, `todo_closing.go` → `budget_queries.go`, `closing_queries.go` → `internal/todosql/budget.sql`.
+- **Budget e chiusure:** `internal/api/todo/todo_budget.go`, `todo_closing.go`, `todo_money.go` (soldi chiesti in più da mandare alla firma, soldi fermi dopo un annullo, giorni da mettere nel piano) → `budget_queries.go`, `closing_queries.go`, `money_queries.go` → `internal/todosql/budget.sql`.
 - **Avvisi dell'organizzazione e azioni pronte:** `internal/api/todo/org_notices.go`, `ready_actions.go` (logica nel nucleo e nei moduli chiamati).
 
 ## Punti d'ingresso

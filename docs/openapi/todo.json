@@ -15,6 +15,23 @@
         ],
         "type": "object"
       },
+      "Blocked": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
       "BookingTodo": {
         "properties": {
           "body": {
@@ -2244,6 +2261,16 @@
           "assignee": {
             "type": "string"
           },
+          "blocked": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Blocked"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "by": {
             "type": "string"
           },
@@ -2255,6 +2282,10 @@
           },
           "context_key": {
             "type": "string"
+          },
+          "days": {
+            "format": "int64",
+            "type": "integer"
           },
           "due": {
             "type": "string"

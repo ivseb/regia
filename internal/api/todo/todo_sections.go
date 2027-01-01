@@ -63,6 +63,47 @@ func capItems(items []todoItem) ([]todoItem, bool) {
 	return items, false
 }
 
+// requestWork mette insieme ciò che le richieste chiedono a chi guarda.
+func (s *Server) requestWork(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]todoItem, error) {
+	// Prima il budget della propria area da dividere e i budget da preparare che altri aspettano (todo_budget.go), poi le richieste da far avanzare.
+	asks, err := todo.BudgetWork(ctx, tx, actor)
+	if err != nil {
+		return nil, err
+	}
+	// Poi le richieste di chiusura dei richiedenti (todo_closing.go).
+	closes, err := s.todoCloseAsks(ctx, tx, actor)
+	if err != nil {
+		return nil, err
+	}
+	reqs, err := s.todoRequests(ctx, tx, actor)
+	if err != nil {
+		return nil, err
+	}
+	// E quelle tornate a chi governa la domanda perché il progetto è stato annullato (todo_canceled_project.go).
+	back, err := s.todoCancelledProject(ctx, tx, actor, reqs)
+	if err != nil {
+		return nil, err
+	}
+	// I soldi chiesti in più e non partiti, e quelli fermi dopo un annullo (todo_money.go).
+	money, err := s.todoMoney(ctx, tx, actor, back)
+	if err != nil {
+		return nil, err
+	}
+	// Le stime da verificare e quelle proposte su cui decidere (todo_estimates.go).
+	estimates, err := s.todoEstimates(ctx, tx, actor)
+	if err != nil {
+		return nil, err
+	}
+	// Le domande aperte a cui deve rispondere chi guarda (todo_questions.go).
+	questions, err := s.todoQuestions(ctx, tx, actor)
+	if err != nil {
+		return nil, err
+	}
+	// Quelle che un progetto ha riportato al business: il progetto aspetta la decisione.
+	returns, err := todo.OpenReturns(ctx, tx, actor.MemberID)
+	return slices.Concat(asks, money, closes, returns, back, questions, estimates, reqs), err
+}
+
 // projectWork mette insieme ciò che i progetti chiedono a chi guarda.
 func (s *Server) projectWork(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]todoItem, error) {
 	// Prima gli aggiornamenti dello status report chiesti al PM (todo_update.go).
@@ -91,40 +132,7 @@ func (s *Server) collectSections(ctx context.Context, tx pgx.Tx, off map[string]
 	}
 	c := &out.Counts
 	for _, sec := range []section{
-		{!off["demand"], func() ([]todoItem, error) {
-			// Prima il budget della propria area da dividere e i budget da preparare che altri aspettano (todo_budget.go), poi le richieste da far avanzare.
-			asks, err := todo.BudgetWork(ctx, tx, actor)
-			if err != nil {
-				return nil, err
-			}
-			// Poi le richieste di chiusura dei richiedenti (todo_closing.go).
-			closes, err := s.todoCloseAsks(ctx, tx, actor)
-			if err != nil {
-				return nil, err
-			}
-			reqs, err := s.todoRequests(ctx, tx, actor)
-			if err != nil {
-				return nil, err
-			}
-			// E quelle tornate a chi governa la domanda perché il progetto è stato annullato (todo_canceled_project.go).
-			back, err := s.todoCancelledProject(ctx, tx, actor, reqs)
-			if err != nil {
-				return nil, err
-			}
-			// Le stime da verificare e quelle proposte su cui decidere (todo_estimates.go).
-			estimates, err := s.todoEstimates(ctx, tx, actor)
-			if err != nil {
-				return nil, err
-			}
-			// Le domande aperte a cui deve rispondere chi guarda (todo_questions.go).
-			questions, err := s.todoQuestions(ctx, tx, actor)
-			if err != nil {
-				return nil, err
-			}
-			// Quelle che un progetto ha riportato al business: il progetto aspetta la decisione.
-			returns, err := todo.OpenReturns(ctx, tx, actor.MemberID)
-			return slices.Concat(asks, closes, returns, back, questions, estimates, reqs), err
-		}, &out.Requests, &c.Requests, "requests"},
+		{!off["demand"], func() ([]todoItem, error) { return s.requestWork(ctx, tx, actor) }, &out.Requests, &c.Requests, "requests"},
 		{!off["projects"], func() ([]todoItem, error) { return s.projectWork(ctx, tx, actor) }, &out.Projects, &c.Projects, "projects"},
 		{!off["testing"], func() ([]todoItem, error) { return s.todoTests(ctx, tx, actor) }, &out.Tests, &c.Tests, "tests"},
 		{!off["devsecops"], func() ([]todoItem, error) { return s.todoSecurity(ctx, tx, actor) }, &out.Security, &c.Security, "security"},
@@ -165,11 +173,15 @@ func (s *Server) todoProjects(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if actor.MemberID == "" {
 		return nil, nil
 	}
+	// Prima i giorni in più dati dal business, da mettere nel piano.
+	out, err := todo.DaysToPlan(ctx, tx, actor)
+	if err != nil {
+		return nil, err
+	}
 	ws, err := projects.WaitingFor(ctx, tx, actor.MemberID, todoLimit+1)
 	if err != nil {
 		return nil, err
 	}
-	var out []todoItem
 	for _, w := range ws {
 		since := w.Since
 		out = append(out, todoItem{Kind: w.Kind, ID: w.ID, Key: w.Key, Title: w.Title, Context: w.Project.Title, ContextKey: w.Project.Key, ContextID: w.Project.ID,

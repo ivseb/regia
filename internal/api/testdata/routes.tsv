@@ -185,6 +185,7 @@ GET /api/v1/approval-policies/{id}/history	core	inTenant	tenant-actor
 GET /api/v1/approvals/inbox	core	inTenant	tenant-actor
 GET /api/v1/approvals/open	core	inTenant	tenant-actor
 GET /api/v1/approvals/steps/{id}/budget	core	inTenant	tenant-actor
+GET /api/v1/approvals/steps/{id}/budget-ask	core	inTenant	tenant-actor
 GET /api/v1/approvals/steps/{id}/signature	core	inTenant	tenant-actor
 GET /api/v1/architecture/applications	core	inTenant	tenant-actor
 GET /api/v1/architecture/applications/{ref}/360	architecture	inTenant	tenant-actor
@@ -449,6 +450,7 @@ GET /api/v1/elements/{id}/watch	core	inTenant	tenant-actor
 GET /api/v1/elements/{id}/watchers	core	inTenant	tenant-actor
 GET /api/v1/elements/{ref}	core	inTenant	tenant-actor
 GET /api/v1/elements/{ref}/approval-conditions	core	inTenant	tenant-actor
+GET /api/v1/elements/{ref}/budget-asks	core	inTenant	tenant-actor
 GET /api/v1/elements/{ref}/commits	core	inTenant	tenant-actor
 GET /api/v1/elements/{ref}/correct-phase	core	inTenant	tenant-actor
 GET /api/v1/elements/{ref}/deletion	core	inTenant	tenant-actor
@@ -1254,6 +1256,8 @@ POST /api/v1/external-services	architecture	inTenant	tenant-actor
 POST /api/v1/external-services/{id}/steps	architecture	inTenant	tenant-actor
 POST /api/v1/fields	core	inTenant	tenant-actor
 POST /api/v1/fields/import	core	inTenant	tenant-actor
+POST /api/v1/finance/budget-asks/{id}/close	demand	inTenant	tenant-actor
+POST /api/v1/finance/budget-asks/{id}/send	demand	inTenant	tenant-actor
 POST /api/v1/finance/budgets	demand	fr	tenant-actor
 POST /api/v1/finance/budgets/{id}/submit	demand	fr	tenant-actor
 POST /api/v1/finance/categories	demand	fr	tenant-actor
@@ -1465,6 +1469,7 @@ POST /api/v1/projects/{ref}/plan/scenario	projects	inTenant	tenant-actor
 POST /api/v1/projects/{ref}/plan/suggest	projects	inTenant	tenant-actor
 POST /api/v1/projects/{ref}/requests	projects	inTenant	tenant-actor
 POST /api/v1/projects/{ref}/return	projects	inTenant	tenant-actor
+POST /api/v1/projects/{ref}/return/plan-updated	projects	inTenant	tenant-actor
 POST /api/v1/projects/{ref}/status-reports	projects	inTenant	tenant-actor
 POST /api/v1/projects/{ref}/status-reports/ask-update	projects	inTenant	tenant-actor
 POST /api/v1/projects/{ref}/tranches	projects	inTenant	tenant-actor

@@ -177,6 +177,133 @@ func (q *Queries) BudgetPreparers(ctx context.Context, permission string) ([]str
 	return items, nil
 }
 
+const daysToPlan = `-- name: DaysToPlan :many
+select p.id, coalesce(p.ref, '')::text as ref, p.title, d.days, d.note, coalesce(m.display_name, '')::text as decided_by, d.decided_at
+from days_to_plan d
+join elements p on p.tenant_id = d.tenant_id and p.id = d.project_id and p.deleted_at is null and p.resolved_at is null
+	and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id))
+left join members m on m.tenant_id = d.tenant_id and m.id = d.decided_by
+where exists (select 1 from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id and r.key = any($1::text[])
+	where ra.element_id = p.id and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, $2))
+order by d.decided_at limit 50
+`
+
+type DaysToPlanParams struct {
+	Roles    []string
+	MemberID string
+}
+
+type DaysToPlanRow struct {
+	ID        string
+	Ref       string
+	Title     string
+	Days      int32
+	Note      string
+	DecidedBy string
+	DecidedAt *time.Time
+}
+
+// I giorni in più dati dal business che il piano non ha ancora: li mette nel piano chi guida il progetto.
+func (q *Queries) DaysToPlan(ctx context.Context, arg DaysToPlanParams) ([]DaysToPlanRow, error) {
+	rows, err := q.db.Query(ctx, daysToPlan, arg.Roles, arg.MemberID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DaysToPlanRow{}
+	for rows.Next() {
+		var i DaysToPlanRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Ref,
+			&i.Title,
+			&i.Days,
+			&i.Note,
+			&i.DecidedBy,
+			&i.DecidedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const heldMoney = `-- name: HeldMoney :many
+select e.id, coalesce(e.ref, '')::text as ref, e.title, coalesce(o.name, '')::text as state, p.id as project_id, coalesce(p.ref, '')::text as project_key, p.title as project_title,
+	m.cents, p.updated_at as since
+from project_requests pr
+join elements e on e.tenant_id = pr.tenant_id and e.id = pr.request_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+join options o on o.tenant_id = e.tenant_id and o.id = e.state_id and o.category not in ('done', 'cancelled')
+join elements p on p.tenant_id = pr.tenant_id and p.id = pr.project_id and p.deleted_at is null and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id))
+join options po on po.tenant_id = p.tenant_id and po.id = p.state_id and po.category = 'cancelled'
+join lateral (select coalesce(sum(budget_line_effective(l.id, l.amount_cents)), 0)::bigint as cents from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
+	where b.tenant_id = e.tenant_id and b.element_id = e.id and b.status = 'approved' and b.kind <> 'forecast' and b.settled_at is null) m on m.cents > 0
+where pr.carries_request_scope
+	and not exists (select 1 from project_requests x join elements a on a.tenant_id = x.tenant_id and a.id = x.project_id and a.deleted_at is null
+		left join options ao on ao.tenant_id = a.tenant_id and ao.id = a.state_id
+		where x.tenant_id = e.tenant_id and x.request_id = e.id and coalesce(ao.category, '') not in ('done', 'cancelled'))
+	and not exists (select 1 from demand_returns r where r.tenant_id = e.tenant_id and r.request_id = e.id and r.status = 'open')
+	and (exists (select 1 from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id and r.key = any($1::text[])
+			where ra.element_id = e.id and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, $2))
+		or ($3::boolean and not exists (select 1 from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id and r.key = any($1::text[])
+			join members h on h.tenant_id = ra.tenant_id and h.status = 'active' where ra.element_id = e.id and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, h.id))))
+order by p.updated_at, e.title limit 50
+`
+
+type HeldMoneyParams struct {
+	Roles    []string
+	MemberID string
+	Admin    bool
+}
+
+type HeldMoneyRow struct {
+	ID           string
+	Ref          string
+	Title        string
+	State        string
+	ProjectID    string
+	ProjectKey   string
+	ProjectTitle string
+	Cents        int64
+	Since        time.Time
+}
+
+// Le richieste che tengono fermi dei soldi perché il loro progetto è stato annullato e nessun altro le porta avanti. Le trova chi
+// cura la richiesta (roles); se non lo fa nessuno, chi amministra.
+func (q *Queries) HeldMoney(ctx context.Context, arg HeldMoneyParams) ([]HeldMoneyRow, error) {
+	rows, err := q.db.Query(ctx, heldMoney, arg.Roles, arg.MemberID, arg.Admin)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []HeldMoneyRow{}
+	for rows.Next() {
+		var i HeldMoneyRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Ref,
+			&i.Title,
+			&i.State,
+			&i.ProjectID,
+			&i.ProjectKey,
+			&i.ProjectTitle,
+			&i.Cents,
+			&i.Since,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const installmentsDue = `-- name: InstallmentsDue :many
 with paid as (
 	select coalesce(r.project_id, b.element_id) as project_id, y.id as year_id, y.name as year, y.start_date, y.end_date,

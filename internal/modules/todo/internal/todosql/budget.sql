@@ -75,3 +75,37 @@ where (p.owner_id = sqlc.arg(member_id)::text or (p.owner_id is null and sqlc.ar
 		and not exists (select 1 from project_installments i where i.tranche_id = t.id and i.fiscal_year_id <> p.year_id)), 0)
 	and due.n > due.done
 order by due_on, e.title limit 50;
+
+-- Le richieste che tengono fermi dei soldi perché il loro progetto è stato annullato e nessun altro le porta avanti. Le trova chi
+-- cura la richiesta (roles); se non lo fa nessuno, chi amministra.
+-- name: HeldMoney :many
+select e.id, coalesce(e.ref, '')::text as ref, e.title, coalesce(o.name, '')::text as state, p.id as project_id, coalesce(p.ref, '')::text as project_key, p.title as project_title,
+	m.cents, p.updated_at as since
+from project_requests pr
+join elements e on e.tenant_id = pr.tenant_id and e.id = pr.request_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+join options o on o.tenant_id = e.tenant_id and o.id = e.state_id and o.category not in ('done', 'cancelled')
+join elements p on p.tenant_id = pr.tenant_id and p.id = pr.project_id and p.deleted_at is null and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id))
+join options po on po.tenant_id = p.tenant_id and po.id = p.state_id and po.category = 'cancelled'
+join lateral (select coalesce(sum(budget_line_effective(l.id, l.amount_cents)), 0)::bigint as cents from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
+	where b.tenant_id = e.tenant_id and b.element_id = e.id and b.status = 'approved' and b.kind <> 'forecast' and b.settled_at is null) m on m.cents > 0
+where pr.carries_request_scope
+	and not exists (select 1 from project_requests x join elements a on a.tenant_id = x.tenant_id and a.id = x.project_id and a.deleted_at is null
+		left join options ao on ao.tenant_id = a.tenant_id and ao.id = a.state_id
+		where x.tenant_id = e.tenant_id and x.request_id = e.id and coalesce(ao.category, '') not in ('done', 'cancelled'))
+	and not exists (select 1 from demand_returns r where r.tenant_id = e.tenant_id and r.request_id = e.id and r.status = 'open')
+	and (exists (select 1 from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id and r.key = any(sqlc.arg(roles)::text[])
+			where ra.element_id = e.id and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, sqlc.arg(member_id)))
+		or (sqlc.arg(admin)::boolean and not exists (select 1 from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id and r.key = any(sqlc.arg(roles)::text[])
+			join members h on h.tenant_id = ra.tenant_id and h.status = 'active' where ra.element_id = e.id and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, h.id))))
+order by p.updated_at, e.title limit 50;
+
+-- I giorni in più dati dal business che il piano non ha ancora: li mette nel piano chi guida il progetto.
+-- name: DaysToPlan :many
+select p.id, coalesce(p.ref, '')::text as ref, p.title, d.days, d.note, coalesce(m.display_name, '')::text as decided_by, d.decided_at
+from days_to_plan d
+join elements p on p.tenant_id = d.tenant_id and p.id = d.project_id and p.deleted_at is null and p.resolved_at is null
+	and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id))
+left join members m on m.tenant_id = d.tenant_id and m.id = d.decided_by
+where exists (select 1 from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id and r.key = any(sqlc.arg(roles)::text[])
+	where ra.element_id = p.id and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, sqlc.arg(member_id)))
+order by d.decided_at limit 50;
