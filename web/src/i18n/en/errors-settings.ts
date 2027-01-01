@@ -89,6 +89,8 @@ export default {
     "Part of the year's money is already approved or moved: it cannot be divided again. Move the amounts from one area to another.",
   "errors.validation.finance.promise_decided": "This money has already been confirmed or withdrawn: reload the page.",
   "errors.validation.finance.promise_no_year": "The year of this money is not open yet, or is already closed.",
+  "errors.validation.finance.promise_payer_mismatch":
+    "This year's approved budget uses a different allocation. Before confirming the promise, get a revision approved with the same allocation as the promise.",
   "errors.validation.finance.promise_no_money":
     "“{payer}” does not have enough free money to confirm: increase it, or withdraw the promise.",
   "errors.validation.finance.installment_released": "A released instalment cannot be changed.",

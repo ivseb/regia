@@ -59,13 +59,13 @@ export function ProjectMoney({ refKey, currency }: { refKey: string; currency: s
         </p>
       )}
       <Years m={m} eur={eur} />
-      {m.can_release && m.years.some((y) => nextInstallment(y) != null) && (
+      {m.years.some((y) => y.can_release && nextInstallment(y) != null) && (
         <BeforeRelease check={m.check} currency={currency} />
       )}
       {m.years
         .filter((y) => y.installments.length > 0)
         .map((y) => (
-          <Installments key={y.year_id} y={y} refKey={refKey} canRelease={m.can_release} eur={eur} />
+          <Installments key={y.year_id} y={y} refKey={refKey} eur={eur} />
         ))}
     </section>
   );
@@ -113,17 +113,7 @@ function Years({ m, eur }: { m: Money; eur: (v: number) => string }) {
 }
 
 /** Le rate di un anno: chi segue il fondo ne cambia gli importi e sblocca la prossima; gli altri le leggono. */
-function Installments({
-  y,
-  refKey,
-  canRelease,
-  eur,
-}: {
-  y: MoneyYear;
-  refKey: string;
-  canRelease: boolean;
-  eur: (v: number) => string;
-}) {
+function Installments({ y, refKey, eur }: { y: MoneyYear; refKey: string; eur: (v: number) => string }) {
   const t = useT();
   const qc = useQueryClient();
   const [texts, setTexts] = useState<InstallmentTexts>({});
@@ -182,10 +172,10 @@ function Installments({
                 <span className="text-[13px] font-semibold text-danger">{t("projectMoney.late")}</span>
               )}
               <span className="text-[13px] text-muted empty:hidden">
-                {canRelease && r.position === next && r.due_on > today ? t("projectMoney.early") : ""}
+                {y.can_release && r.position === next && r.due_on > today ? t("projectMoney.early") : ""}
               </span>
             </span>
-            {canRelease && !r.released_at ? (
+            {y.can_release && !r.released_at ? (
               <MoneyInput
                 className="w-full"
                 aria-label={t("projectMoney.amountOf", { n: r.position })}
@@ -199,7 +189,7 @@ function Installments({
               <span className="text-[13px] font-semibold text-ok" title={r.released_by || undefined}>
                 {t("projectMoney.releasedOn", { date: fmtDate(r.released_at) })}
               </span>
-            ) : canRelease && r.position === next ? (
+            ) : y.can_release && r.position === next ? (
               <button
                 type="button"
                 className="btn btn-primary justify-center"
@@ -214,7 +204,7 @@ function Installments({
           </li>
         ))}
       </ol>
-      {canRelease && open > 0 && (
+      {y.can_release && open > 0 && (
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
           <strong className={now.missing === 0 ? "text-ok" : "text-danger"} aria-live="polite">
             {now.missing == null

@@ -6,6 +6,7 @@ import { isLate, nextInstallment, splitRest, written } from "../src/pages/projec
 
 const year = (amounts: number[], released = 0): MoneyYear => ({
   year_id: "y",
+  can_release: true,
   name: "2027",
   assigned_cents: 20_000_000,
   promised_cents: 0,

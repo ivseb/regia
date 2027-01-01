@@ -307,7 +307,8 @@ func (q *Queries) HeldMoney(ctx context.Context, arg HeldMoneyParams) ([]HeldMon
 const installmentsDue = `-- name: InstallmentsDue :many
 with paid as (
 	select coalesce(r.project_id, b.element_id) as project_id, y.id as year_id, y.name as year, y.start_date, y.end_date,
-		sum(budget_line_effective(l.id, l.amount_cents)) as assigned, min(f.owner_id::text) as owner_id
+		sum(budget_line_effective(l.id, l.amount_cents)) as assigned,
+		case when count(bp.fund_id) = count(*) and count(distinct bp.fund_id) = 1 then min(f.owner_id::text) end as owner_id
 	from budgets b
 	join fiscal_years y on y.tenant_id = b.tenant_id and y.id = b.fiscal_year_id and current_date between y.start_date and y.end_date
 	join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
@@ -352,7 +353,7 @@ type InstallmentsDueRow struct {
 }
 
 // Le rate il cui periodo è cominciato e non ancora sbloccate, nell'anno in corso, con il giorno entro cui sbloccarle: le sblocca chi segue il fondo che paga; se il
-// fondo non ha nessuno, o paga un'area, chi gestisce i budget. Ci sono anche i soldi approvati dopo, che nessuna rata contiene (outside).
+// fondo non ha nessuno, paga un'area o pagano in più d'uno, chi gestisce i budget. Ci sono anche i soldi approvati dopo, che nessuna rata contiene (outside).
 func (q *Queries) InstallmentsDue(ctx context.Context, arg InstallmentsDueParams) ([]InstallmentsDueRow, error) {
 	rows, err := q.db.Query(ctx, installmentsDue, arg.MemberID, arg.Prepares)
 	if err != nil {

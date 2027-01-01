@@ -36,7 +36,7 @@ from budget_lines l join budget_line_years y on y.tenant_id = l.tenant_id and y.
 where l.budget_id = sqlc.arg(budget_id) and y.year_offset = sqlc.arg(year_offset) order by l.id;
 
 -- name: ApprovedInYear :one
-select id::text as id from budgets where element_id = $1 and fiscal_year_id = $2 and status = 'approved' and kind <> 'forecast';
+select id::text as id from budgets where element_id = $1 and fiscal_year_id = $2 and status = 'approved' and kind <> 'forecast' for update;
 
 -- name: ConfirmPromise :exec
 update budget_promises set status = 'confirmed', decided_by = sqlc.narg(decided_by), decided_at = now() where id = sqlc.arg(id);

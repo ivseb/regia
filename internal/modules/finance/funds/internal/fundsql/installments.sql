@@ -4,11 +4,15 @@ with work as (
   select sqlc.arg(project_id)::uuid as id
   union select r.request_id from project_requests r where r.project_id = sqlc.arg(project_id)::uuid and r.carries_request_scope
 ), money as (
-  select b.fiscal_year_id as year_id, sum(budget_line_effective(l.id, l.amount_cents)) as assigned, 0::numeric as promised
+  -- Le rate coprono l'intero anno. Solo un fondo che lo paga da solo può delegarne lo sblocco.
+  select b.fiscal_year_id as year_id, sum(budget_line_effective(l.id, l.amount_cents)) as assigned, 0::numeric as promised,
+    case when count(bp.fund_id) = count(*) and count(distinct bp.fund_id) = 1 then min(f.owner_id::text) end as owner_id
   from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
+  left join lateral budget_payer(b.allocation_id) bp on true
+  left join budget_funds f on f.id = bp.fund_id
   where b.element_id in (select id from work) and b.status = 'approved' and b.kind <> 'forecast' group by b.fiscal_year_id
   union all
-  select f.id, 0, sum(p.amount_cents) from open_budget_promises p join fiscal_years f on p.starts_on between f.start_date and f.end_date
+  select f.id, 0, sum(p.amount_cents), null::text from open_budget_promises p join fiscal_years f on p.starts_on between f.start_date and f.end_date
   where p.element_id in (select id from work) group by f.id
 ), later as (
   select p.starts_on, sum(p.amount_cents) as promised from open_budget_promises p
@@ -16,12 +20,12 @@ with work as (
   group by p.starts_on
 )
 select coalesce(f.id::text, '')::text as year_id, f.name::text as name, f.start_date::date as start_date, f.end_date::date as end_date,
-  sum(m.assigned)::bigint as assigned_cents, sum(m.promised)::bigint as promised_cents,
+  coalesce(max(m.owner_id), '')::text as owner_id, sum(m.assigned)::bigint as assigned_cents, sum(m.promised)::bigint as promised_cents,
   coalesce((select sum(r.amount_base_cents) from cost_rollups r where r.kind = 'actual' and r.period between date_trunc('month', f.start_date)::date and f.end_date
     and r.element_id in (select x.id from work w cross join lateral finance_family(w.id) x(id))), 0)::bigint as spent_cents
 from money m join fiscal_years f on f.id = m.year_id group by f.id, f.name, f.start_date, f.end_date
 union all
-select '', to_char(l.starts_on, 'YYYY'), l.starts_on, (l.starts_on + interval '1 year' - interval '1 day')::date, 0, l.promised::bigint, 0 from later l
+select '', to_char(l.starts_on, 'YYYY'), l.starts_on, (l.starts_on + interval '1 year' - interval '1 day')::date, '', 0, l.promised::bigint, 0 from later l
 order by 3;
 
 -- name: ProjectMoney :one

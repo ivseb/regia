@@ -28,11 +28,14 @@ type ProjectMoney struct {
 	// InInstallments: i soldi arrivano a rate; altrimenti il progetto li ha tutti subito.
 	InInstallments bool        `json:"in_installments"`
 	Years          []MoneyYear `json:"years"`
-	CanRelease     bool        `json:"can_release"`
+	// CanRelease indica se c'è almeno un anno di competenza. Ogni rata segue il permesso del proprio anno.
+	CanRelease bool `json:"can_release"`
 }
 
 // MoneyYear è un anno del progetto.
 type MoneyYear struct {
+	// CanRelease vale anche per le modifiche agli importi delle rate dell'anno.
+	CanRelease    bool          `json:"can_release"`
 	YearID        string        `json:"year_id"`
 	Name          string        `json:"name"`
 	AssignedCents int64         `json:"assigned_cents"`
@@ -71,15 +74,13 @@ func (s *Service) Money(ctx context.Context, tx pgx.Tx, a engine.Actor, projectI
 	if err != nil {
 		return nil, err
 	}
+	governs := finance.CanGovern(a)
 	for _, r := range rows {
+		canRelease := open && r.AssignedCents > 0 && (governs || (r.OwnerID != "" && r.OwnerID == a.MemberID))
 		out.Years = append(out.Years, MoneyYear{YearID: r.YearID, Name: r.Name, AssignedCents: r.AssignedCents, PromisedCents: r.PromisedCents,
-			SpentCents: r.SpentCents, Installments: []Installment{}, start: r.StartDate, end: r.EndDate})
+			CanRelease: canRelease, SpentCents: r.SpentCents, Installments: []Installment{}, start: r.StartDate, end: r.EndDate})
 		out.ApprovedCents += r.AssignedCents + r.PromisedCents
-	}
-	if out.CanRelease = open && finance.CanGovern(a); open && !out.CanRelease {
-		if out.CanRelease, err = q.OwnsFund(ctx, fundsql.OwnsFundParams{Ids: head.Funds, MemberID: a.MemberID}); err != nil {
-			return nil, err
-		}
+		out.CanRelease = out.CanRelease || canRelease
 	}
 	return out, s.installments(ctx, q, projectID, out)
 }
@@ -255,7 +256,14 @@ func (s *Service) year(ctx context.Context, tx pgx.Tx, a engine.Actor, p Project
 		return nil, nil, engine.ErrForbidden
 	}
 	for i := range m.Years {
-		if y := &m.Years[i]; y.YearID == yearID && len(y.Installments) > 0 {
+		y := &m.Years[i]
+		if y.YearID != yearID {
+			continue
+		}
+		if !y.CanRelease {
+			return nil, nil, engine.ErrForbidden
+		}
+		if len(y.Installments) > 0 {
 			return m, y, nil
 		}
 	}

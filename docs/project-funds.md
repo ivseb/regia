@@ -32,7 +32,9 @@ Alla chiusura, i budget ancora in bozza di chi è dentro prendono l'importo prop
 
 Nella panoramica del progetto, **Soldi del progetto** dice chi li ha dati, quanti ne erano stati chiesti, che cosa resta fuori, e anno per anno quanti sono assegnati, promessi, sbloccati e spesi.
 
-Con dei periodi di sblocco, l'anno si divide in rate: nascono uguali e se ne cambia l'importo. Le rate devono coprire tutto l'assegnato. Le sblocca, una dopo l'altra, chi segue il fondo o chi gestisce i budget; quando comincia il suo periodo compare tra le cose da fare, con il giorno entro cui sbloccarla. Niente si sblocca da solo; una rata si può sbloccare anche in anticipo o in ritardo, e la pagina lo dice.
+Quando ci sono periodi di sblocco, il progetto riceve i soldi dell'anno in rate. Le rate nascono uguali e insieme devono coprire tutto l'assegnato. Si sbloccano una dopo l'altra, anche in anticipo o in ritardo.
+
+Chi gestisce i budget può modificare e sbloccare le rate. Chi segue un fondo può farlo solo per gli anni in cui quel fondo paga da solo il progetto. Se nello stesso anno pagano più fondi, oppure contribuisce un reparto, la rata comprende i soldi di tutti e la gestisce Finanza. Quando inizia il periodo, la rata compare in **Da fare** di chi segue il fondo che la paga per intero. Se manca un responsabile unico, compare in **Da fare** di Finanza.
 
 Prima di sbloccare si legge quanto costa il piano e quanto è approvato, e se il progetto non è ancora partito. Vale anche per i soldi sbloccati a mano, senza periodi.
 
@@ -46,10 +48,12 @@ I soldi già sbloccati prima di accendere i periodi restano tali.
 
 Preparando l'anno nuovo, in **Aree** compaiono i soldi **già promessi**: Finanza li conferma o li toglie, e chi segue il lavoro riceve un avviso. Per ogni fondo si sceglie se l'avanzo passa all'anno nuovo o torna a Finanza, e si legge quanto resta per le richieste nuove.
 
+Se per lo stesso lavoro c'è già un budget approvato in quell'esercizio, la conferma aggiunge i soldi promessi solo se lo stanziamento coincide. Con stanziamenti diversi la promessa resta aperta e il budget approvato rimane com'è. Per spostare anche i soldi già approvati occorre prima far approvare una revisione sullo stanziamento della promessa.
+
 ## Per chi sviluppa
 
 - **Codice:** `internal/modules/finance/funds` (fondi, periodi, promesse, rate), `internal/modules/finance/later_years.go` (importi degli anni dopo), `internal/modules/demand/campaign_race.go` (la gara).
 - **API:** `/api/v1/budget/funds`, `/budget/periods/{id}/funds`, `/budget/fiscal-years/{id}/release-periods`, `/budget/promises/{id}/confirm|remove|restore`, `/projects/{ref}/money`, `/demand/campaigns/{id}/proposals/{element}`.
 - **Web:** `web/src/pages/budget/` (`Funds`, `ReleasePeriods`, `Promises`, `Payer`), `web/src/pages/campaigns/RaceRow.tsx`, `web/src/pages/projects/ProjectMoney.tsx`.
-- **Migrazioni:** `0650_project_funds.sql`, `0651_release_periods.sql`. Un fondo ha un nodo per ogni periodo nell'albero del budget (`budget_allocations.fund_id`); le rate sbloccate sono righe di `budget_tranches`, le stesse dello sblocco a mano.
-- **Prove:** `internal/itest/finance_funds_test.go`, `web/e2e/governance/project-fund.spec.ts`.
+- **Migrazioni:** `0650_project_funds.sql`, `0651_release_periods.sql`. Un fondo ha un nodo per ogni periodo nell'albero del budget (`budget_allocations.fund_id`); le rate sbloccate sono righe di `project_budget_tranches`, le stesse dello sblocco a mano.
+- **Prove:** `internal/itest/finance_funds_test.go`, `internal/itest/finance_fund_payers_test.go`, `web/e2e/governance/project-fund.spec.ts`.

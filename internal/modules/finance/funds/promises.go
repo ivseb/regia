@@ -12,6 +12,7 @@ import (
 	"regia/internal/engine/notify"
 	"regia/internal/modules/finance"
 	"regia/internal/modules/finance/funds/internal/fundsql"
+	"regia/internal/platform/i18n"
 	"regia/internal/platform/sqlval"
 )
 
@@ -118,6 +119,11 @@ func (s *Service) promisedLines(ctx context.Context, tx pgx.Tx, a engine.Actor, 
 		b, err := s.fin.Budget(ctx, tx, a, current)
 		if err != nil {
 			return err
+		}
+		// Tutte le voci di una revisione gravano sullo stesso stanziamento. Cambiarlo sposterebbe anche i soldi già firmati.
+		if sqlval.Deref(b.AllocationID) != sqlval.Deref(in.AllocationID) {
+			const code = "validation.finance.promise_payer_mismatch"
+			return engine.InvalidCode(code, "id", "%s", i18n.Tc(ctx, code))
 		}
 		in.Kind = "revised"
 		for _, l := range b.Lines {

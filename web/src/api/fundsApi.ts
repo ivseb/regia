@@ -1,4 +1,4 @@
-import { call } from "../http";
+import { call, q } from "../http";
 import type { ReleaseCheck } from "./planMoney";
 
 /** Una persona, un organo o un fondo da mostrare per nome. */
@@ -72,6 +72,8 @@ export type Installment = {
   released_by: string;
 };
 export type MoneyYear = {
+  /** Permesso di modificare e sbloccare le rate di questo esercizio. */
+  can_release: boolean;
   year_id: string;
   name: string;
   assigned_cents: number;
@@ -101,7 +103,6 @@ export type ProjectMoney = {
   check?: ReleaseCheck;
 };
 
-const q = encodeURIComponent;
 const money = (project: string) => `/projects/${q(project)}/money`;
 
 export const fundsApi = {

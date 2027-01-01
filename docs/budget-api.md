@@ -126,8 +126,9 @@ Il quadro è in [project-funds.md](project-funds.md).
 - `GET /budget/periods/{id}/funds`: i fondi con i soldi del periodo, le promesse degli anni prima, i periodi di sblocco dell'esercizio (`release`), se nessuno ha ancora usato i soldi dell'anno (`unused`) e se chi chiama li gestisce.
 - `POST /budget/funds`, `PUT` e `DELETE /budget/funds/{id}`: `{name, owner_id, body_id, propose_over_cents}`. `PUT` sostituisce tutti i campi. Un fondo in uso non si toglie.
 - `PUT /budget/fiscal-years/{id}/release-periods`: `{periods: [{starts_on, ends_on}]}`, al massimo 24, dentro l'esercizio e con inizi diversi; possono sovrapporsi. Con l'elenco vuoto i soldi di quell'anno sono disponibili da subito.
-- `POST /budget/promises/{id}/confirm`, `/remove` (`{note}`), `/restore`: i soldi di un anno dopo.
-- `GET /projects/{ref}/money`; `PUT /projects/{ref}/money/{year}` (`{installments: [{position, amount_cents}]}`); `POST /projects/{ref}/money/{year}/release` (`{position}`): solo la prossima rata, e solo se insieme coprono l'assegnato.
+- `POST /budget/promises/{id}/confirm`, `/remove` (`{note}`) e `/restore` gestiscono le promesse per gli anni successivi. Se il budget già approvato usa uno stanziamento diverso, la conferma restituisce 422 con codice `validation.finance.promise_payer_mismatch`. La promessa resta aperta.
+- `GET /projects/{ref}/money` restituisce `years[].can_release` per ogni esercizio. Il campo `can_release` del progetto indica che il permesso vale per almeno un esercizio.
+- `PUT /projects/{ref}/money/{year}` (`{installments: [{position, amount_cents}]}`) modifica le rate. `POST /projects/{ref}/money/{year}/release` (`{position}`) sblocca la prossima se le rate insieme coprono l'assegnato. Entrambe le operazioni richiedono il permesso per quell'esercizio (403 se manca).
 - Le righe di un budget accettano `later: [{offset, amount_cents}]`, dove `offset` 1 è l'anno dopo quello del budget.
 
 ## Budget di progetto

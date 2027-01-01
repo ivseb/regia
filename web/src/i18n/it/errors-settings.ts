@@ -101,6 +101,8 @@ export default {
     "Una parte dei soldi dell'anno è già approvata o spostata: la divisione non si rifà. Sposta gli importi da un'area all'altra.",
   "errors.validation.finance.promise_decided": "Questi soldi sono già stati confermati o tolti: ricarica la pagina.",
   "errors.validation.finance.promise_no_year": "L'anno di questi soldi non è ancora aperto, oppure è già chiuso.",
+  "errors.validation.finance.promise_payer_mismatch":
+    "Il budget approvato per quest'anno usa un altro stanziamento. Prima di confermare la promessa, fai approvare una revisione con lo stesso stanziamento della promessa.",
   "errors.validation.finance.promise_no_money":
     "«{payer}» non ha abbastanza soldi liberi per confermare: aumentalo, oppure togli la promessa.",
   "errors.validation.finance.installment_released": "Una rata già sbloccata non si cambia.",

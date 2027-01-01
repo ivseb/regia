@@ -11,7 +11,7 @@ import (
 )
 
 const approvedInYear = `-- name: ApprovedInYear :one
-select id::text as id from budgets where element_id = $1 and fiscal_year_id = $2 and status = 'approved' and kind <> 'forecast'
+select id::text as id from budgets where element_id = $1 and fiscal_year_id = $2 and status = 'approved' and kind <> 'forecast' for update
 `
 
 type ApprovedInYearParams struct {
