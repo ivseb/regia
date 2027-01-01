@@ -34,6 +34,7 @@ export default {
   "projectMoney.save": "Salva le rate",
   "projectMoney.todo.title": "Sblocca la rata di {project}",
   "projectMoney.todo.from": "I soldi del {year} arrivano a rate: è cominciato il periodo per sbloccare questa",
+  "projectMoney.todo.outside": "Soldi approvati dopo, che non sono in nessuna rata del {year}",
   "projectMoney.todo.open": "Guarda le rate",
   "projectMoney.notif.promise_confirmed": "{project}: confermati i {amount} promessi per il {year}.",
   "projectMoney.notif.promise_removed": "{project}: tolti i {amount} promessi per il {year}.",

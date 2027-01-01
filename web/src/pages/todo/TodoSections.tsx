@@ -245,7 +245,9 @@ function ItemCard({ it, onDone }: { it: TodoItem; onDone: (msg: DoneMsg) => void
                   ) : it.kind === "area_budget" ? (
                     t("budgetAreas.todo.from", { period: it.context ?? "" })
                   ) : it.kind === "installment_due" ? (
-                    t("projectMoney.todo.from", { year: it.context ?? "" })
+                    t(it.amount_cents ? "projectMoney.todo.outside" : "projectMoney.todo.from", {
+                      year: it.context ?? "",
+                    })
                   ) : isMoneyTodo(it) ? (
                     <MoneyTodoKind it={it} />
                   ) : (

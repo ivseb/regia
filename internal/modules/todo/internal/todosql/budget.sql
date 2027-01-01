@@ -46,7 +46,7 @@ where b.element_id = sqlc.arg(element_id) and b.kind <> 'forecast' and b.status 
 order by b.version desc, b.created_at desc limit 1;
 
 -- Le rate il cui periodo è cominciato e non ancora sbloccate, nell'anno in corso, con il giorno entro cui sbloccarle: le sblocca chi segue il fondo che paga; se il
--- fondo non ha nessuno, o paga un'area, chi gestisce i budget.
+-- fondo non ha nessuno, o paga un'area, chi gestisce i budget. Ci sono anche i soldi approvati dopo, che nessuna rata contiene (outside).
 -- name: InstallmentsDue :many
 with paid as (
 	select coalesce(r.project_id, b.element_id) as project_id, y.id as year_id, y.name as year, y.start_date, y.end_date,
@@ -62,10 +62,13 @@ with paid as (
 ), due as (
 	select p.project_id, count(*) filter (where r.starts_on <= current_date) as n, array_agg(r.ends_on order by r.starts_on) as ends,
 		(select count(*) from project_installments i where i.project_id = p.project_id and i.fiscal_year_id = p.year_id
-			and (i.tranche_id is not null or i.amount_cents = 0)) as done
-	from paid p join budget_release_periods r on r.fiscal_year_id = p.year_id group by p.project_id, p.year_id
+			and (i.tranche_id is not null or i.amount_cents = 0)) as done,
+		(select case when count(*) > 0 then greatest(p.assigned - sum(i.amount_cents) - coalesce((select sum(t.amount_cents) from project_budget_tranches t
+				where t.project_id = p.project_id and not exists (select 1 from project_installments x where x.tranche_id = t.id)), 0), 0) else 0 end
+			from project_installments i where i.project_id = p.project_id and i.fiscal_year_id = p.year_id)::bigint as outside
+	from paid p join budget_release_periods r on r.fiscal_year_id = p.year_id group by p.project_id, p.year_id, p.assigned
 )
-select e.id::text as id, e.ref, e.title, p.year::text as year, due.ends[due.done + 1]::date as due_on
+select e.id::text as id, e.ref, e.title, p.year::text as year, coalesce(due.ends[due.done + 1], p.end_date)::date as due_on, due.outside
 from paid p join due on due.project_id = p.project_id
 join elements e on e.id = p.project_id and e.deleted_at is null and e.resolved_at is null
 	and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
@@ -73,7 +76,7 @@ join ext_project x on x.tenant_id = e.tenant_id and x.element_id = e.id
 where (p.owner_id = sqlc.arg(member_id)::text or (p.owner_id is null and sqlc.arg(prepares)::boolean))
 	and p.assigned > coalesce((select sum(t.amount_cents) from project_budget_tranches t where t.project_id = p.project_id
 		and not exists (select 1 from project_installments i where i.tranche_id = t.id and i.fiscal_year_id <> p.year_id)), 0)
-	and due.n > due.done
+	and (due.n > due.done or due.outside > 0)
 order by due_on, e.title limit 50;
 
 -- Le richieste che tengono fermi dei soldi perché il loro progetto è stato annullato e nessun altro le porta avanti. Le trova chi

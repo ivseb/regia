@@ -8,6 +8,8 @@ Se per un progetto servono altri soldi, il business li chiede dal portale e la d
 
 **Una firma sola.** Una change request che cambia i soldi del progetto si firma insieme al nuovo budget: cambiano insieme budget, scadenza e piano. Un aumento già firmato non va firmato un'altra volta.
 
+**Se i soldi arrivano a rate** e quelle dell'anno sono già state date tutte, i soldi nuovi hanno una rata loro: chi segue il fondo la trova in **Da fare** e la sblocca.
+
 **Chiudere un progetto lo decide il business.** Chi lo guida lo propone, con il motivo, e il business conferma dal portale. Se nella tua organizzazione deve chiudere chi guida il progetto, si cambia nelle impostazioni del portale.
 
 **Un progetto annullato dice dove restano i suoi soldi.** Se la richiesta resta aperta la conferma dice quanti soldi tiene fermi; si liberano anche dopo, e chi cura la richiesta ha una voce in **Da fare**. Leggi [Richieste](guide/02-requests.md) e [Progetti](guide/04-projects.md).

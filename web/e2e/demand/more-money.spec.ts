@@ -70,7 +70,7 @@ test("il business chiede 20.000 euro in più, chi firma li approva e il progetto
   await signs(browser, baseURL!, key, /^Approva/, "Va bene");
   expect(await approved(admin, project)).toBe(before + 2_000_000);
   await page.reload();
-  await expect(page.getByTestId("soldi-chiesti-approved")).toContainText("il progetto può usarli");
+  await expect(page.getByTestId("soldi-chiesti-approved")).toContainText("in più per il progetto");
   await login(page, "admin");
   await page.goto(`/e/${project}`);
   await expect(page.getByTestId("soldi-chiesti-approved")).toBeVisible();

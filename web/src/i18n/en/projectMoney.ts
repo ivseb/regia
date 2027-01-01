@@ -35,6 +35,7 @@ export default {
   "projectMoney.save": "Save the instalments",
   "projectMoney.todo.title": "Release the instalment of {project}",
   "projectMoney.todo.from": "The {year} money comes in instalments: the period to release this one has started",
+  "projectMoney.todo.outside": "Money approved later, in none of the {year} instalments",
   "projectMoney.todo.open": "See the instalments",
   "projectMoney.notif.promise_confirmed": "{project}: the {amount} promised for {year} are confirmed.",
   "projectMoney.notif.promise_removed": "{project}: the {amount} promised for {year} have been withdrawn.",

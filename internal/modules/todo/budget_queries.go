@@ -89,7 +89,8 @@ func BudgetWork(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Item, err
 	return slices.Concat(areas, due, asks), err
 }
 
-// InstallmentKind: la voce di «Da fare» per una rata di un progetto arrivata al suo giorno e non ancora sbloccata.
+// InstallmentKind: la voce di «Da fare» per una rata di un progetto arrivata al suo giorno e non ancora sbloccata, o per i soldi
+// approvati dopo che nessuna rata contiene: in quel caso dice quanti sono.
 const InstallmentKind = "installment_due"
 
 // InstallmentsDue: le rate da sbloccare di chi segue il fondo che le paga o, se nessuno lo segue, di chi gestisce i budget.
@@ -105,6 +106,9 @@ func InstallmentsDue(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Item
 	out := make([]Item, len(rows))
 	for i, r := range rows {
 		out[i] = Item{Kind: InstallmentKind, ID: r.ID, Key: sqlval.Deref(r.Ref), Title: r.Title, Context: r.Year, Due: r.DueOn.Format(time.DateOnly)}
+		if r.Outside > 0 {
+			out[i].Amount = &r.Outside
+		}
 	}
 	return out, err
 }

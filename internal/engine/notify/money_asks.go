@@ -28,7 +28,7 @@ func init() {
 		"notify.money.money_asked":     {It: "{key}: servono {amount} in più, c'è da preparare la nuova versione del budget", En: "{key}: {amount} more is needed, a new version of the budget has to be prepared"},
 		"notify.money.money_asked.less": {It: "{key}: bastano {amount} in meno, c'è da preparare la nuova versione del budget",
 			En: "{key}: {amount} less is enough, a new version of the budget has to be prepared"},
-		"notify.money.money_granted":      {It: "{key}: approvati {amount} in più, il progetto può usarli", En: "{key}: {amount} more approved, the project can use it"},
+		"notify.money.money_granted":      {It: "{key}: approvati {amount} in più per il progetto", En: "{key}: {amount} more approved for the project"},
 		"notify.money.money_granted.part": {It: "{key}: approvati {amount} in più, dei {asked} chiesti", En: "{key}: {amount} more approved, out of the {asked} asked for"},
 		"notify.money.money_granted.less": {It: "{key}: il budget scende di {amount}, come chiesto", En: "{key}: the budget goes down by {amount}, as asked"},
 		"notify.money.money_refused":      {It: "{key}: i {amount} in più non sono stati approvati, restano i soldi di prima", En: "{key}: the {amount} more was not approved, the money stays as before"},

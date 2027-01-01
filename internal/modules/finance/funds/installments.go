@@ -143,6 +143,7 @@ func (s *Service) installments(ctx context.Context, q *fundsql.Queries, projectI
 		}
 		if y.saved = len(written) > 0; y.saved {
 			y.Installments = follow(written, own)
+			y.addExtra()
 		} else {
 			y.Installments = equalParts(y.AssignedCents-y.EarlierCents, own)
 		}
@@ -176,6 +177,22 @@ func follow(written []Installment, periods []ReleasePeriod) []Installment {
 		out = append(out, Installment{Position: i + 1, due: periods[i].start, end: periods[i].end})
 	}
 	return out
+}
+
+// addExtra aggiunge una rata per i soldi approvati quando quelle dell'anno erano già state date tutte: senza, nessuno potrebbe
+// sbloccarli. Va dal giorno dopo l'ultima rata alla fine dell'anno, e si scrive quando qualcuno la sblocca.
+func (y *MoneyYear) addExtra() {
+	y.settle()
+	last := y.Installments[len(y.Installments)-1]
+	if y.MissingCents <= 0 || slices.ContainsFunc(y.Installments, func(r Installment) bool { return r.ReleasedAt == nil }) {
+		return
+	}
+	due := last.end.AddDate(0, 0, 1)
+	if due.After(y.end) {
+		due = y.end
+	}
+	y.Installments = append(y.Installments, Installment{Position: last.Position + 1, AmountCents: y.MissingCents, due: due, end: y.end})
+	y.saved = false
 }
 
 // settle rifà i conti dell'anno sulle sue rate.
