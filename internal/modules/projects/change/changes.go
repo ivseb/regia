@@ -112,7 +112,7 @@ func (s *Service) CheckTolerances(ctx context.Context, tx pgx.Tx, actor engine.A
 	if open, err := openChangeRequest(ctx, tx, projectID); err != nil || open {
 		return err
 	}
-	proj, err := s.Eng.Get(ctx, tx, engine.Actor{Permissions: []string{"element.read"}}, projectID)
+	proj, err := s.Eng.Get(ctx, tx, engine.SystemReader, projectID)
 	if err != nil {
 		return err
 	}
@@ -139,8 +139,9 @@ func (s *Service) CheckTolerances(ctx context.Context, tx pgx.Tx, actor engine.A
 
 // BudgetChanged: il budget in vigore di un elemento è cambiato (versione approvata, previsione
 // pubblicata, trasferimento). Se l'elemento è un progetto, o una richiesta confluita in un progetto,
-// si ricontrollano le tolleranze di quel progetto: il budget oltre la tolleranza apre da solo la
-// change request, come una milestone fuori tolleranza.
+// la baseline di quel progetto prende il budget appena approvato, perché chi l'ha firmato ha già detto sì; poi si
+// ricontrollano le tolleranze: una previsione oltre la tolleranza apre da sola la change request, come una
+// milestone fuori tolleranza.
 func (s *Service) BudgetChanged(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID string) error {
 	if ok, err := core.Installed(ctx, tx); err != nil || !ok {
 		return err
@@ -150,9 +151,39 @@ func (s *Service) BudgetChanged(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return err
 	}
 	for _, id := range ids {
+		if err := s.rebaseBudget(ctx, tx, actor, id); err != nil {
+			return err
+		}
 		if err := s.CheckTolerances(ctx, tx, core.SysActor(actor), id); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// rebaseBudget porta il budget approvato nella baseline del progetto. Se insieme ai soldi si firma una variazione la baseline
+// nuova la scrive lei, con il piano che propone.
+func (s *Service) rebaseBudget(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string) error {
+	q := changesql.New(tx)
+	if has, err := q.HasBaseline(ctx, projectID); err != nil || !has {
+		return err
+	}
+	if err := q.LockProject(ctx, projectID); err != nil {
+		return err
+	}
+	if together, err := q.BudgetDecidedWithChange(ctx, projectID); err != nil || together {
+		return err
+	}
+	proj, err := s.Eng.Get(ctx, tx, engine.SystemReader, projectID)
+	if err != nil {
+		return err
+	}
+	if proj.StateCategory == "done" || proj.StateCategory == "cancelled" {
+		return nil
+	}
+	p, err := s.LoadPlan(ctx, tx, proj)
+	if err != nil {
+		return err
+	}
+	return s.RebaseBudget(ctx, tx, actor, p)
 }

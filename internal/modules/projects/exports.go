@@ -19,6 +19,8 @@ type (
 	Head          = core.Head
 	ItemRef       = core.ItemRef
 	MissingDoc    = core.MissingDoc
+	MoneyAsk      = core.MoneyAsk
+	MoneyBlock    = core.MoneyBlock
 	Phase         = core.Phase
 	Plan          = core.Plan
 	Ref           = core.Ref

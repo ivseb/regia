@@ -28,6 +28,8 @@ type Baseline struct {
 	Items  []core.BaselineItem `json:"items,omitempty"`
 	// Current: è la baseline in vigore.
 	Current bool `json:"current"`
+	// FromBudget: è nata da un budget approvato, con le stesse voci e le stesse date di quella prima.
+	FromBudget bool `json:"from_budget"`
 }
 
 // Snapshot è il contenuto di una baseline (o del piano proposto da una change request).
@@ -306,7 +308,7 @@ func (s *Service) readBaseline(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err != nil {
 		return nil, err
 	}
-	b := &Baseline{Note: row.Note, BaselineHead: core.BaselineHead{ID: row.ID, Number: int(row.Number), Start: gates.DateStr(row.StartDate), End: gates.DateStr(row.EndDate),
+	b := &Baseline{Note: row.Note, FromBudget: row.FromBudget, BaselineHead: core.BaselineHead{ID: row.ID, Number: int(row.Number), Start: gates.DateStr(row.StartDate), End: gates.DateStr(row.EndDate),
 		CreatedAt: row.CreatedAt, CreatedBy: row.DisplayName}}
 	r := s.Reader(actor)
 	if row.ChangeRequestID != nil && row.Ref != nil {

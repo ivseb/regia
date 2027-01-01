@@ -199,6 +199,9 @@
               "null"
             ]
           },
+          "from_budget": {
+            "type": "boolean"
+          },
           "id": {
             "type": "string"
           },
@@ -229,6 +232,7 @@
           "created_by",
           "current",
           "end",
+          "from_budget",
           "id",
           "note",
           "number",
@@ -6319,6 +6323,28 @@
         ],
         "type": "object"
       },
+      "changeRequestsOut": {
+        "properties": {
+          "budget_in_force_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ChangeRequest"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "budget_in_force_cents",
+          "items"
+        ],
+        "type": "object"
+      },
       "createdOut": {
         "properties": {
           "created": {
@@ -6452,20 +6478,6 @@
           "items": {
             "items": {
               "$ref": "#/components/schemas/Baseline"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "items"
-        ],
-        "type": "object"
-      },
-      "itemsOut_ChangeRequest": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/ChangeRequest"
             },
             "type": "array"
           }
@@ -11207,7 +11219,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/itemsOut_ChangeRequest"
+                  "$ref": "#/components/schemas/changeRequestsOut"
                 }
               }
             },

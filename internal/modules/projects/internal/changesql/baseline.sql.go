@@ -174,6 +174,19 @@ func (q *Queries) Baselines(ctx context.Context, projectID string) ([]string, er
 	return items, nil
 }
 
+const budgetDecidedWithChange = `-- name: BudgetDecidedWithChange :one
+select exists (select 1 from budget_asks a join budgets b on b.tenant_id = a.tenant_id and b.id = a.budget_id
+    where a.project_id = $1 and a.origin = 'change' and a.status in ('to_send', 'submitted') and b.status = 'approved')
+`
+
+// Il budget appena approvato nasce da una variazione del progetto: la baseline nuova la scrive lei, con il suo piano.
+func (q *Queries) BudgetDecidedWithChange(ctx context.Context, projectID string) (bool, error) {
+	row := q.db.QueryRow(ctx, budgetDecidedWithChange, projectID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const budgetRequests = `-- name: BudgetRequests :many
 select project_id::text as project_id, request_id::text as request_id from project_requests where project_id = any($1::uuid[]) and carries_request_scope
 `
@@ -202,6 +215,47 @@ func (q *Queries) BudgetRequests(ctx context.Context, projectIds []string) ([]Bu
 		return nil, err
 	}
 	return items, nil
+}
+
+const copyBaseline = `-- name: CopyBaseline :one
+insert into plan_baselines (tenant_id, project_id, number, start_date, end_date, currency, approved_cents, forecast_cents, created_by, from_budget)
+select b.tenant_id, b.project_id, (select max(x.number) + 1 from plan_baselines x where x.project_id = b.project_id), b.start_date, b.end_date,
+    b.currency, $1::bigint, b.forecast_cents, $2, true
+from plan_baselines b where b.id = $3 returning id::text, number
+`
+
+type CopyBaselineParams struct {
+	ApprovedCents int64
+	CreatedBy     *string
+	BaselineID    string
+}
+
+type CopyBaselineRow struct {
+	ID     string
+	Number int32
+}
+
+func (q *Queries) CopyBaseline(ctx context.Context, arg CopyBaselineParams) (CopyBaselineRow, error) {
+	row := q.db.QueryRow(ctx, copyBaseline, arg.ApprovedCents, arg.CreatedBy, arg.BaselineID)
+	var i CopyBaselineRow
+	err := row.Scan(&i.ID, &i.Number)
+	return i, err
+}
+
+const copyBaselineItems = `-- name: CopyBaselineItems :exec
+insert into plan_baseline_items (tenant_id, baseline_id, item_id, kind, key, title, phase_id, phase_name, start_date, end_date, estimate_effort_days)
+select i.tenant_id, $1::uuid, i.item_id, i.kind, i.key, i.title, i.phase_id, i.phase_name, i.start_date, i.end_date, i.estimate_effort_days
+from plan_baseline_items i where i.baseline_id = $2
+`
+
+type CopyBaselineItemsParams struct {
+	NewID      string
+	BaselineID string
+}
+
+func (q *Queries) CopyBaselineItems(ctx context.Context, arg CopyBaselineItemsParams) error {
+	_, err := q.db.Exec(ctx, copyBaselineItems, arg.NewID, arg.BaselineID)
+	return err
 }
 
 const createBaseline = `-- name: CreateBaseline :one
@@ -299,7 +353,7 @@ const getBaseline = `-- name: GetBaseline :one
 select b.id, b.number, b.note,
     coalesce(b.start_date::timestamptz, null) as start_date, coalesce(b.end_date::timestamptz, null) as end_date,
     to_char(b.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as created_at, m.display_name, b.currency, b.approved_cents, b.forecast_cents,
-    b.change_request_id, c.ref, c.title
+    b.from_budget, b.change_request_id, c.ref, c.title
     from plan_baselines b
     left join members m on m.tenant_id = b.tenant_id and m.id = b.created_by
     left join elements c on (c.confidential_root_id is null or conf_viewer_ok(c.confidential_root_id)) and c.tenant_id = b.tenant_id and c.id = b.change_request_id
@@ -323,6 +377,7 @@ type GetBaselineRow struct {
 	Currency        *string
 	ApprovedCents   *int64
 	ForecastCents   *int64
+	FromBudget      bool
 	ChangeRequestID *string
 	Ref             *string
 	Title           *string
@@ -342,6 +397,7 @@ func (q *Queries) GetBaseline(ctx context.Context, arg GetBaselineParams) (GetBa
 		&i.Currency,
 		&i.ApprovedCents,
 		&i.ForecastCents,
+		&i.FromBudget,
 		&i.ChangeRequestID,
 		&i.Ref,
 		&i.Title,

@@ -104,6 +104,33 @@ type Service struct {
 	// DocsGate e AfterCreate: gli agganci del piano documentale (modulo pianodoc); nil = nessun piano.
 	DocsGate    DocsGateFunc
 	AfterCreate AfterCreateFunc
+	// Money porta alla firma i soldi chiesti da una variazione; nil = l'importo resta solo dichiarato.
+	Money Money
+}
+
+// Money fa firmare insieme una variazione e il budget che chiede: chi firma i soldi approva anche la variazione.
+type Money interface {
+	// InForce: quanto ha il progetto in tutto, anni dopo compresi; falso senza un budget approvato.
+	InForce(ctx context.Context, tx pgx.Tx, projectID string) (cents int64, found bool, err error)
+	// Ask manda alla firma la nuova versione del budget, o ci riprova; se non può partire torna il motivo.
+	Ask(ctx context.Context, tx pgx.Tx, actor engine.Actor, in MoneyAsk) (*MoneyBlock, error)
+	// Withdraw ritira i soldi chiesti dalla variazione; falso se non ne aveva in attesa.
+	Withdraw(ctx context.Context, tx pgx.Tx, actor engine.Actor, changeID, reason string) (bool, error)
+}
+
+// MoneyAsk è la differenza che la variazione chiede sul budget in vigore.
+type MoneyAsk struct {
+	ChangeID, ProjectID, Reason string
+	DeltaCents                  int64
+}
+
+// MoneyBlock è il motivo per cui la nuova versione del budget non è partita.
+type MoneyBlock struct {
+	Code string
+	// Parametri diversi per ogni errore; detail è il testo di riserva.
+	Params map[string]string
+	// Err: l'errore da cui nasce, per chi invia a mano.
+	Err error
 }
 
 // ---------------------------------------------------------------------------

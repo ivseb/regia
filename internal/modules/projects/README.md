@@ -35,7 +35,7 @@ Le query sono in `internal/projectsql`, `internal/itemssql`, `internal/changesql
 
 - **Creare un progetto (da zero o da una richiesta approvata):** `internal/api/projects/routes.go` → `internal/api/projects/projects.go` → `plan/create.go` (`CreateProject`, `FromRequest`) → `internal/projectsql`.
 - **Modificare il piano (voci, date, dipendenze):** `internal/api/projects/projects.go` → `plan/items.go` e `plan/item_scheduling.go` (`CreateItem`, `Schedule`, `SetDependencies`, `AutoPlan`) → `internal/modules/planning/graph.go` (`Scheduler`) → `internal/itemssql`.
-- **Baseline e change request:** `internal/api/projects/projects_amendments.go` e `projects.go` → `plan/baseline.go` (`CreateBaseline`), `change/change_requests.go` (`CreateChangeRequest`, `SubmitChangeRequest`) → `change/tolerance.go` → `internal/changesql`.
+- **Baseline e change request:** `internal/api/projects/projects_amendments.go` e `projects.go` → `plan/baseline.go` (`CreateBaseline`), `change/change_requests.go` (`CreateChangeRequest`, `SubmitChangeRequest`) → `change/tolerance.go` → `internal/changesql`. Con un importo nuovo: `change/money.go` (interfaccia `core.Money`, collegata alla finanza in `internal/api/projects/change_money.go`) e `plan/baseline_budget.go`, che porta nella baseline il budget firmato.
 - **Work package del fornitore:** `internal/api/projects/projects.go` → `supplier/supplier_claims.go` e `supplier/supplier_deliverables.go` (`CreateClaim`, `DecideClaim`, `CreateDeliverable`, `DecideDeliverable`) → `core/supplier_payload.go` → `internal/suppliersql`.
 - **Numeri e panoramica:** `internal/api/projects/projects.go` (`projectPlan`, overview) → `numbers/numbers_build.go` (`Numbers`) → `plan/plan.go`, `part/part_dashboard.go`.
 

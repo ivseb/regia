@@ -38,10 +38,21 @@ func (s *Server) planBaseline(w http.ResponseWriter, r *http.Request, p *auth.Pr
 
 // projectChangeRequests elenca le change request del progetto, dalla più recente.
 func (s *Server) projectChangeRequests(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		items, err := s.Projects.ChangeRequests(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
-		return itemList(items), err
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*changeRequestsOut, error) {
+		ctx, actor, ref := r.Context(), shared.ActorOf(r, p), r.PathValue("ref")
+		items, err := s.Projects.ChangeRequests(ctx, tx, actor, ref)
+		if err != nil {
+			return nil, err
+		}
+		cents, err := s.Projects.BudgetInForce(ctx, tx, actor, ref)
+		return &changeRequestsOut{Items: items, BudgetInForceCents: cents}, err
 	})
+}
+
+type changeRequestsOut struct {
+	Items []projects.ChangeRequest `json:"items"`
+	// BudgetInForceCents: quanto ha oggi il progetto in tutto, per chi vede il budget.
+	BudgetInForceCents *int64 `json:"budget_in_force_cents"`
 }
 
 // createChangeRequest apre a mano una change request sul piano attuale; serve una baseline.

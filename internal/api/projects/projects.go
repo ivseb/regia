@@ -14,6 +14,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/demand"
 	"regia/internal/modules/finance"
+	"regia/internal/modules/finance/asks"
 	"regia/internal/modules/projects"
 	"regia/internal/modules/report"
 	"regia/internal/platform/auth"
@@ -35,6 +36,11 @@ func (s *Server) ProjectsInit() {
 	// progetto; lo status report del progetto parte dai suoi numeri.
 	if s.Finance != nil {
 		s.Finance.Changed = s.Projects.BudgetChanged
+	}
+	// Una variazione che chiede altri soldi si firma firmando la nuova versione del budget.
+	if s.Asks != nil {
+		s.Projects.Money = changeMoney{s.Asks}
+		s.Asks.For(asks.OriginChange, changeAsks{s.Projects})
 	}
 	if s.Report != nil {
 		s.Report.ProjectSnapshot = s.projectStatusSnapshot

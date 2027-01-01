@@ -309,39 +309,66 @@ func (q *Queries) LockChange(ctx context.Context, elementID string) (LockChangeR
 	return i, err
 }
 
-const lockPendingChange = `-- name: LockPendingChange :one
-select element_id, project_id, proposal, coalesce(proposed_end::timestamptz, null) as proposed_end
-    from ext_change_request where approval_request_id = $1 and status = 'pending' for update
+const lockOpenChange = `-- name: LockOpenChange :one
+select project_id, proposal, coalesce(proposed_end::timestamptz, null) as proposed_end, status, proposed_budget_cents
+    from ext_change_request where element_id = $1 and status in ('draft', 'pending') for update
 `
 
-type LockPendingChangeRow struct {
-	ElementID   string
-	ProjectID   string
-	Proposal    []byte
-	ProposedEnd *time.Time
+type LockOpenChangeRow struct {
+	ProjectID           string
+	Proposal            []byte
+	ProposedEnd         *time.Time
+	Status              string
+	ProposedBudgetCents *int64
 }
 
-func (q *Queries) LockPendingChange(ctx context.Context, approvalRequestID *string) (LockPendingChangeRow, error) {
-	row := q.db.QueryRow(ctx, lockPendingChange, approvalRequestID)
-	var i LockPendingChangeRow
+func (q *Queries) LockOpenChange(ctx context.Context, elementID string) (LockOpenChangeRow, error) {
+	row := q.db.QueryRow(ctx, lockOpenChange, elementID)
+	var i LockOpenChangeRow
 	err := row.Scan(
-		&i.ElementID,
 		&i.ProjectID,
 		&i.Proposal,
 		&i.ProposedEnd,
+		&i.Status,
+		&i.ProposedBudgetCents,
 	)
 	return i, err
 }
 
 const lockStatus = `-- name: LockStatus :one
-select status from ext_change_request where element_id = $1 for update
+select status, origin, proposed_budget_cents, reason, removals from ext_change_request where element_id = $1 for update
 `
 
-func (q *Queries) LockStatus(ctx context.Context, elementID string) (string, error) {
+type LockStatusRow struct {
+	Status              string
+	Origin              string
+	ProposedBudgetCents *int64
+	Reason              string
+	Removals            []string
+}
+
+func (q *Queries) LockStatus(ctx context.Context, elementID string) (LockStatusRow, error) {
 	row := q.db.QueryRow(ctx, lockStatus, elementID)
-	var status string
-	err := row.Scan(&status)
-	return status, err
+	var i LockStatusRow
+	err := row.Scan(
+		&i.Status,
+		&i.Origin,
+		&i.ProposedBudgetCents,
+		&i.Reason,
+		&i.Removals,
+	)
+	return i, err
+}
+
+const pendingChangeOf = `-- name: PendingChangeOf :one
+select element_id from ext_change_request where approval_request_id = $1 and status = 'pending' for update
+`
+
+func (q *Queries) PendingChangeOf(ctx context.Context, approvalRequestID *string) (string, error) {
+	row := q.db.QueryRow(ctx, pendingChangeOf, approvalRequestID)
+	var element_id string
+	err := row.Scan(&element_id)
+	return element_id, err
 }
 
 const refreshAssignees = `-- name: RefreshAssignees :exec

@@ -41,8 +41,9 @@ type ChangeRequest struct {
 	Tolerance core.Tolerance `json:"tolerance"`
 	// Scadenza e budget chiesti dal PM: ProposedEnd è la nuova scadenza del progetto, che
 	// all'approvazione prende il posto della precedente (CurrentTarget, quella in vigore alla
-	// nascita); ProposedBudgetCents è il nuovo importo, solo dichiarato (CurrentBudgetCents è
-	// quello in vigore): il budget cambia con una revisione in Finanza. I budget solo a chi lo vede.
+	// nascita); ProposedBudgetCents è il nuovo importo in tutto, anni dopo compresi
+	// (CurrentBudgetCents è quello in vigore alla nascita). Se cambia, la variazione si firma
+	// firmando la nuova versione del budget. I budget solo a chi li vede.
 	ProposedEnd         *string `json:"proposed_end"`
 	CurrentTarget       *string `json:"current_target"`
 	ProposedBudgetCents *int64  `json:"proposed_budget_cents"`
@@ -61,7 +62,7 @@ type ChangeRequestInput struct {
 	Title  string `json:"title"`
 	Reason string `json:"reason"`
 	// ProposedEnd: nuova scadenza del progetto (AAAA-MM-GG), facoltativa; ProposedBudgetCents: nuovo
-	// importo del budget, facoltativo e solo dichiarato.
+	// importo del budget in tutto, facoltativo.
 	ProposedEnd         string `json:"proposed_end"`
 	ProposedBudgetCents *int64 `json:"proposed_budget_cents"`
 }
@@ -133,6 +134,10 @@ func (s *Service) newChangeRequest(ctx context.Context, tx pgx.Tx, actor engine.
 	if p.Baseline != nil {
 		baselineID = &p.Baseline.ID
 	}
+	current, err := s.currentBudget(ctx, tx, proj.ID, sn.Budget, ask)
+	if err != nil {
+		return "", err
+	}
 	var curTarget *time.Time
 	if t, err := calendar.Parse(sqlval.Deref(p.Project.Target)); err == nil {
 		curTarget = &t
@@ -141,7 +146,7 @@ func (s *Service) newChangeRequest(ctx context.Context, tx pgx.Tx, actor engine.
 		ElementID: el.ID, ProjectID: proj.ID, Origin: origin, Reason: strings.TrimSpace(reason),
 		BaselineID: baselineID, Proposal: proposal, Deviations: devRaw, BudgetPct: budgetPct,
 		ToleranceDays: int32(p.Tolerance.Days), ToleranceBudgetPct: p.Tolerance.BudgetPct,
-		ProposedEnd: ask.End, CurrentTarget: curTarget, ProposedBudgetCents: ask.BudgetCents, CurrentBudgetCents: numbers.Cost(sn.Budget),
+		ProposedEnd: ask.End, CurrentTarget: curTarget, ProposedBudgetCents: ask.BudgetCents, CurrentBudgetCents: current,
 	}); err != nil {
 		return "", err
 	}
@@ -162,15 +167,32 @@ func (s *Service) newChangeRequest(ctx context.Context, tx pgx.Tx, actor engine.
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload); err != nil {
 		return "", err
 	}
-	if err := s.submit(ctx, tx, actor, proj, el.ID, el.Key, false); err != nil {
+	cr := crToSend{ID: el.ID, Key: el.Key, Origin: origin, Reason: reason, BudgetCents: ask.BudgetCents, Removals: ask.Removals}
+	if err := s.submit(ctx, tx, actor, proj, cr, false); err != nil {
 		return "", err
 	}
 	return el.ID, s.tellAsked(ctx, tx, actor, proj.ID, el.ID, devs)
 }
 
+// crToSend è la change request che va in approvazione.
+type crToSend struct {
+	ID, Key, Origin, Reason string
+	BudgetCents             *int64
+	Removals                []string
+}
+
 // submit avvia l'approvazione della change request. Con strict l'errore torna a chi l'ha
 // chiesta; altrimenti (nascita automatica) la change request resta da inviare con il motivo.
-func (s *Service) submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj *engine.Element, crID, crKey string, strict bool) error {
+func (s *Service) submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj *engine.Element, cr crToSend, strict bool) error {
+	if sent, err := s.submitMoney(ctx, tx, actor, proj, cr, strict); err != nil || sent {
+		return err
+	}
+	crID, crKey := cr.ID, cr.Key
+	if cr.Origin == "tolerance" && len(cr.Removals) == 0 {
+		// L'ha aperta Regia, non chi ha mosso il piano o i soldi: anche lui può firmarla, se tocca a lui. Chi chiede di togliere
+		// una parte invece la chiede, e la firma qualcun altro.
+		actor.MemberID = ""
+	}
 	q := changesql.New(tx)
 	block := func(b Blocker) error {
 		raw, _ := json.Marshal(b.Params)
@@ -313,11 +335,11 @@ func (s *Service) SubmitChangeRequest(ctx context.Context, tx pgx.Tx, actor engi
 		return nil, core.FirstErr(err, engine.ErrForbidden)
 	}
 	q := changesql.New(tx)
-	status, err := q.LockStatus(ctx, el.ID)
+	row, err := q.LockStatus(ctx, el.ID)
 	if err != nil {
 		return nil, err
 	}
-	if status != "draft" {
+	if row.Status != "draft" {
 		return nil, engine.InvalidCode("validation.projects.cr_status", "status", "la change request non è da inviare")
 	}
 	if r := strings.TrimSpace(reason); r != "" {
@@ -327,8 +349,9 @@ func (s *Service) SubmitChangeRequest(ctx context.Context, tx pgx.Tx, actor engi
 		if err := q.SetReason(ctx, changesql.SetReasonParams{ElementID: el.ID, Reason: r}); err != nil {
 			return nil, err
 		}
+		row.Reason = r
 	}
-	if err := s.submit(ctx, tx, actor, proj, el.ID, el.Key, true); err != nil {
+	if err := s.submit(ctx, tx, actor, proj, crToSend{ID: el.ID, Key: el.Key, Origin: row.Origin, Reason: row.Reason, BudgetCents: row.ProposedBudgetCents, Removals: row.Removals}, true); err != nil {
 		return nil, err
 	}
 	return s.ChangeRequest(ctx, tx, actor, el.ID)
@@ -357,7 +380,14 @@ func (s *Service) WithdrawChangeRequest(ctx context.Context, tx pgx.Tx, actor en
 	if err := q.WithdrawChange(ctx, el.ID); err != nil {
 		return nil, err
 	}
-	if status == "pending" && reqID != nil {
+	// La variazione con i soldi si ritira ritirando la versione del budget che la portava alla firma.
+	withMoney := false
+	if s.Money != nil {
+		if withMoney, err = s.Money.Withdraw(ctx, tx, actor, el.ID, "Variazione ritirata"); err != nil {
+			return nil, err
+		}
+	}
+	if status == "pending" && reqID != nil && !withMoney {
 		count, err := q.CancelApproval(ctx, *reqID)
 		if err != nil {
 			return nil, err
@@ -391,20 +421,36 @@ func (s *Service) WithdrawChangeRequest(ctx context.Context, tx pgx.Tx, actor en
 // baseline resta; rimandata, la change request torna da inviare.
 func (s *Service) ChangeRequestClosed(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestID, outcome, comment string) error {
 	q := changesql.New(tx)
-	row, err := q.LockPendingChange(ctx, &requestID)
+	crID, err := q.PendingChangeOf(ctx, &requestID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	crID, projectID := row.ElementID, row.ProjectID
+	return s.closeChange(ctx, tx, actor, crID, outcome, comment)
+}
+
+// closeChange applica l'esito a una change request aperta, chiunque l'abbia deciso: chi firma le variazioni o chi ha firmato i
+// soldi che chiedeva.
+func (s *Service) closeChange(ctx context.Context, tx pgx.Tx, actor engine.Actor, crID, outcome, comment string) error {
+	q := changesql.New(tx)
+	row, err := q.LockOpenChange(ctx, crID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	projectID := row.ProjectID
 	var status, state string
 	switch outcome {
 	case "approved", "approved_with_conditions":
 		status, state = "approved", "Approvata"
 	case "rejected":
 		status, state = "rejected", "Respinta"
+	case "withdrawn":
+		status, state = "withdrawn", "Ritirata"
 	default:
 		status, state = "draft", "Da inviare"
 	}
@@ -412,6 +458,9 @@ func (s *Service) ChangeRequestClosed(ctx context.Context, tx pgx.Tx, actor engi
 	if status == "approved" {
 		var sn plan.Snapshot
 		if err := json.Unmarshal(row.Proposal, &sn); err != nil {
+			return err
+		}
+		if err := s.approvedBudget(ctx, tx, projectID, &sn); err != nil {
 			return err
 		}
 		// La nuova scadenza vale prima della baseline: così la nuova baseline nasce già con quella.
@@ -482,88 +531,4 @@ func (s *Service) ChangeRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, engine.ErrNotFound
 	}
 	return &out[0], nil
-}
-
-// hideRestrictedDeviations completa gli scostamenti con chiave e titolo e nasconde il titolo delle voci che chi legge non può vedere.
-func hideRestrictedDeviations(ctx context.Context, tx pgx.Tx, r *core.Reader, c *ChangeRequest, items map[string]changesql.DeviationItemsRow) error {
-	for i := range c.Deviations {
-		d := &c.Deviations[i]
-		item := items[d.ItemID]
-		d.Key, d.Title = item.Ref, item.Title
-		if d.Kind == core.TypeMilestone || d.Kind == DevScopeAdded || d.Kind == DevScopeRemoved {
-			if ok, err := r.Can(ctx, tx, d.ItemID); err != nil {
-				return err
-			} else if !ok {
-				d.Restricted, d.Title = true, ""
-			}
-		}
-	}
-	return nil
-}
-
-// dropBudgetData toglie da una richiesta di variazione i numeri di budget e gli scostamenti di budget, per chi non può vederli.
-func dropBudgetData(c *ChangeRequest) {
-	c.BudgetPct, c.ProposedBudgetCents, c.CurrentBudgetCents = nil, nil, nil
-	devs := c.Deviations[:0]
-	for _, d := range c.Deviations {
-		if d.Kind != DevBudget {
-			devs = append(devs, d)
-		}
-	}
-	c.Deviations = devs
-}
-
-func (s *Service) changeRequests(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj *engine.Element, only string) ([]ChangeRequest, error) {
-	q := changesql.New(tx)
-	rows, err := q.ListChanges(ctx, changesql.ListChangesParams{ProjectID: proj.ID, OnlyID: only})
-	if err != nil {
-		return nil, err
-	}
-	out := make([]ChangeRequest, len(rows))
-	for i, row := range rows {
-		out[i], err = ChangeFromRow(row)
-		if err != nil {
-			return nil, err
-		}
-	}
-	// Titoli e chiavi degli scostamenti dal piano, con i limiti di visibilità dell'attore.
-	r := s.Reader(actor)
-	items := map[string]changesql.DeviationItemsRow{}
-	if len(out) > 0 {
-		refs, err := q.DeviationItems(ctx, proj.ID)
-		if err != nil {
-			return nil, err
-		}
-		for _, ref := range refs {
-			items[ref.ID] = ref
-		}
-	}
-	budgetOK, err := s.BudgetVisible(ctx, tx, actor, proj)
-	if err != nil {
-		return nil, err
-	}
-	canPlanIt, err := core.CanPlan(ctx, tx, actor, proj.ID)
-	if err != nil {
-		return nil, err
-	}
-	kept := out[:0]
-	for _, c := range out {
-		ok, err := r.Can(ctx, tx, c.ID)
-		if err != nil {
-			return nil, err
-		}
-		if !ok {
-			continue
-		}
-		if err := hideRestrictedDeviations(ctx, tx, r, &c, items); err != nil {
-			return nil, err
-		}
-		c.CanSubmit = canPlanIt && c.Status == "draft"
-		c.CanWithdraw = canPlanIt && (c.Status == "draft" || c.Status == "pending")
-		if !budgetOK {
-			dropBudgetData(&c)
-		}
-		kept = append(kept, c)
-	}
-	return kept, nil
 }

@@ -26,7 +26,7 @@ update ext_change_request set status = 'pending', approval_request_id = $2, bloc
 select project_id::text from ext_change_request where element_id = $1;
 
 -- name: LockStatus :one
-select status from ext_change_request where element_id = $1 for update;
+select status, origin, proposed_budget_cents, reason, removals from ext_change_request where element_id = $1 for update;
 
 -- name: SetReason :exec
 update ext_change_request set reason = $2 where element_id = $1;
@@ -46,9 +46,12 @@ update approval_steps set decision = 'skipped' where request_id = $1 and decisio
 -- name: RefreshAssignees :exec
 select approval_refresh_assignees(@request_id::uuid);
 
--- name: LockPendingChange :one
-select element_id, project_id, proposal, coalesce(proposed_end::timestamptz, null) as proposed_end
-    from ext_change_request where approval_request_id = $1 and status = 'pending' for update;
+-- name: PendingChangeOf :one
+select element_id from ext_change_request where approval_request_id = $1 and status = 'pending' for update;
+
+-- name: LockOpenChange :one
+select project_id, proposal, coalesce(proposed_end::timestamptz, null) as proposed_end, status, proposed_budget_cents
+    from ext_change_request where element_id = $1 and status in ('draft', 'pending') for update;
 
 -- name: SetDeadline :exec
 update ext_project set deadline = $2 where element_id = $1;

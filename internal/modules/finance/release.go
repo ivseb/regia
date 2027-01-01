@@ -78,7 +78,9 @@ type closingKey struct{}
 
 // Closing segna i passaggi di una chiusura che alla fine restituisce tutto insieme (ReturnUnused): dei soldi liberi si avvisa
 // una volta sola, con il totale.
-func (*Service) Closing(ctx context.Context) context.Context { return context.WithValue(ctx, closingKey{}, true) }
+func (*Service) Closing(ctx context.Context) context.Context {
+	return context.WithValue(ctx, closingKey{}, true)
+}
 
 func tellFreed(ctx context.Context, tx pgx.Tx, a engine.Actor, elementID string, cents int64) error {
 	if ctx.Value(closingKey{}) != nil {

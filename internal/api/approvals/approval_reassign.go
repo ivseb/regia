@@ -25,6 +25,7 @@ func (s *Server) approvalReassignRoutes(mux *http.ServeMux) {
 	// Approvazioni ferme: le richieste aperte degli iter che chi chiama amministra (approval/stalled.go).
 	mux.HandleFunc("GET /api/v1/approvals/open", shared.InTenant(s.openApprovals))
 	(&financehttp.Server{State: s.State}).ApprovalBudgetRoutes(mux) // righe del budget per chi decide (budget_approvals.go)
+	(&financehttp.Server{State: s.State}).BudgetAskRoutes(mux)      // soldi chiesti in più (budget_asks.go)
 }
 
 // openApprovals elenca le richieste di approvazione aperte degli iter che chi chiama amministra: prima quelle che nessuno può decidere, poi le scadute, poi le altre dalla più vecchia.
