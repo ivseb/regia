@@ -25,6 +25,10 @@ export type EstimateCheck = {
   can_verify: boolean;
   /** Tocca proprio a chi guarda. */
   mine: boolean;
+  /** La campagna ha dato meno di quanto chiesto: chi guarda può dire che non basta, finché il budget non è firmato. */
+  can_object?: boolean;
+  /** In questa fase la stima non si cambia. */
+  locked?: boolean;
   proposal?: EstimateProposal;
 };
 /** La stima di chi non è d'accordo; `declined` è il motivo di chi ha tenuto quella della richiesta. */
@@ -35,6 +39,8 @@ export type EstimateProposal = {
   by: string;
   at: string;
   own: boolean;
+  /** La stima resta quella della richiesta: dice che con i soldi decisi il lavoro non si fa. */
+  same?: boolean;
   can_decide: boolean;
   mine: boolean;
   who?: string;

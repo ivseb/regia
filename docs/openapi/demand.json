@@ -462,12 +462,32 @@
             "format": "int64",
             "type": "integer"
           },
+          "below_min": {
+            "type": "boolean"
+          },
           "cumulative_cents": {
             "format": "int64",
             "type": "integer"
           },
           "decided": {
             "type": "boolean"
+          },
+          "estimate_check": {
+            "type": "string"
+          },
+          "estimate_high_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "estimate_low_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "group": {
             "type": [
@@ -534,14 +554,20 @@
           },
           "title": {
             "type": "string"
+          },
+          "verified_by": {
+            "type": "string"
           }
         },
         "required": [
           "amount_cents",
           "amount_source",
           "asked_cents",
+          "below_min",
           "cumulative_cents",
           "decided",
+          "estimate_high_cents",
+          "estimate_low_cents",
           "group",
           "group_label",
           "id",
@@ -1285,10 +1311,16 @@
           "by": {
             "type": "string"
           },
+          "can_object": {
+            "type": "boolean"
+          },
           "can_verify": {
             "type": "boolean"
           },
           "expected": {
+            "type": "boolean"
+          },
+          "locked": {
             "type": "boolean"
           },
           "mine": {
@@ -1355,6 +1387,9 @@
           },
           "reason": {
             "type": "string"
+          },
+          "same": {
+            "type": "boolean"
           },
           "who": {
             "type": "string"

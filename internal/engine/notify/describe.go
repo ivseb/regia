@@ -174,7 +174,7 @@ func describeOther(lang string, it Item, p i18n.P, event string) (string, bool) 
 	case KindExternalService:
 		return byEvent(lang, "notify.external_service", event, p), true
 	case KindProject:
-		if event == CampaignWon || event == CampaignLeftOut {
+		if event == CampaignWon || event == CampaignLeftOut || event == CampaignShort {
 			return describeCampaignOutcome(lang, it, p), true
 		}
 		if strings.HasPrefix(event, scopeEvent) {

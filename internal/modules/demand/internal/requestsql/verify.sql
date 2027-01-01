@@ -21,3 +21,15 @@ left join members m on m.tenant_id = ra.tenant_id and m.id = ra.member_id
 left join groups g on g.tenant_id = ra.tenant_id and g.id = ra.group_id
 where ra.element_id = sqlc.arg(element_id)::uuid and r.key = any(sqlc.arg(roles)::text[]) and ra.revoked_at is null
 order by 1;
+
+-- name: EstimatesOfWork :many
+-- Le stime dietro a un budget: quella della richiesta o, se il budget è di un progetto, quelle delle richieste confluite.
+select d.element_id::text as id, d.estimate_low_cents, d.estimate_high_cents,
+       (d.estimate_verified_at is not null and d.estimate_verified_low_cents is not distinct from d.estimate_low_cents
+        and d.estimate_verified_high_cents is not distinct from d.estimate_high_cents)::boolean as verified,
+       coalesce(d.estimate_verified_by::text, '')::text as verifier_id, coalesce(m.display_name, '')::text as verified_by
+from ext_demand d
+join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+left join members m on m.tenant_id = d.tenant_id and m.id = d.estimate_verified_by
+where d.element_id = sqlc.arg(element_id)::uuid
+   or d.element_id in (select r.request_id from project_requests r where r.project_id = sqlc.arg(element_id)::uuid and r.carries_request_scope);

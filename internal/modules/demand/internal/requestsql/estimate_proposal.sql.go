@@ -37,7 +37,7 @@ func (q *Queries) DropEstimateProposal(ctx context.Context, elementID string) er
 }
 
 const EstimateProposalOf = `-- name: EstimateProposalOf :one
-select p.low_cents, p.high_cents, p.reason, p.proposed_by::text as proposed_by, m.display_name as by_name, p.proposed_at,
+select p.low_cents, p.high_cents, p.base_low_cents, p.base_high_cents, p.reason, p.proposed_by::text as proposed_by, m.display_name as by_name, p.proposed_at,
        p.declined_reason, a.display_name as declined_name, p.declined_at
 from request_estimate_proposals p
 join ext_demand d on d.tenant_id = p.tenant_id and d.element_id = p.element_id
@@ -50,6 +50,8 @@ where p.element_id = $1::uuid
 type EstimateProposalOfRow struct {
 	LowCents       *int64
 	HighCents      int64
+	BaseLowCents   *int64
+	BaseHighCents  *int64
 	Reason         string
 	ProposedBy     string
 	ByName         string
@@ -65,6 +67,8 @@ func (q *Queries) EstimateProposalOf(ctx context.Context, elementID string) (Est
 	err := row.Scan(
 		&i.LowCents,
 		&i.HighCents,
+		&i.BaseLowCents,
+		&i.BaseHighCents,
 		&i.Reason,
 		&i.ProposedBy,
 		&i.ByName,

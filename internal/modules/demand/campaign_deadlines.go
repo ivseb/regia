@@ -53,7 +53,7 @@ func incomplete(phaseKey string, r campRequest, states []engine.State) bool {
 	case PhaseCollect:
 		return engine.MeaningOf(states, r.State) == engine.MeaningDraft
 	case PhaseEstimate:
-		return r.EstimateHigh == nil
+		return r.Estimate.HighCents == nil
 	}
 	return false
 }

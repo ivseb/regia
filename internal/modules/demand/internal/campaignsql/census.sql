@@ -1,6 +1,9 @@
 -- name: ListCampaignRequests :many
 select e.id, coalesce(e.ref, '') as ref, e.title, coalesce(o.name, '') as state,
-       d.is_mandatory, d.score, d.estimate_high_cents,
+       d.is_mandatory, d.score, d.estimate_low_cents, d.estimate_high_cents,
+       (d.estimate_verified_at is not null and d.estimate_verified_low_cents is not distinct from d.estimate_low_cents
+        and d.estimate_verified_high_cents is not distinct from d.estimate_high_cents)::boolean as verified,
+       coalesce((select m.display_name from members m where m.tenant_id = d.tenant_id and m.id = d.estimate_verified_by), '')::text as verified_by, coalesce(d.estimate_verified_by::text, '')::text as verifier_id,
        coalesce((select sum(budget_line_effective(l.id, l.amount_cents)) from budgets b
                  join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
                  where b.element_id = e.id and b.fiscal_year_id = @fiscal_year_id

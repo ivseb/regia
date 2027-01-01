@@ -44,6 +44,55 @@ func (q *Queries) EstimateCheck(ctx context.Context, elementID string) (Estimate
 	return i, err
 }
 
+const EstimatesOfWork = `-- name: EstimatesOfWork :many
+select d.element_id::text as id, d.estimate_low_cents, d.estimate_high_cents,
+       (d.estimate_verified_at is not null and d.estimate_verified_low_cents is not distinct from d.estimate_low_cents
+        and d.estimate_verified_high_cents is not distinct from d.estimate_high_cents)::boolean as verified,
+       coalesce(d.estimate_verified_by::text, '')::text as verifier_id, coalesce(m.display_name, '')::text as verified_by
+from ext_demand d
+join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+left join members m on m.tenant_id = d.tenant_id and m.id = d.estimate_verified_by
+where d.element_id = $1::uuid
+   or d.element_id in (select r.request_id from project_requests r where r.project_id = $1::uuid and r.carries_request_scope)
+`
+
+type EstimatesOfWorkRow struct {
+	ID                string
+	EstimateLowCents  *int64
+	EstimateHighCents *int64
+	Verified          bool
+	VerifierID        string
+	VerifiedBy        string
+}
+
+// Le stime dietro a un budget: quella della richiesta o, se il budget è di un progetto, quelle delle richieste confluite.
+func (q *Queries) EstimatesOfWork(ctx context.Context, elementID string) ([]EstimatesOfWorkRow, error) {
+	rows, err := q.db.Query(ctx, EstimatesOfWork, elementID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []EstimatesOfWorkRow{}
+	for rows.Next() {
+		var i EstimatesOfWorkRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.EstimateLowCents,
+			&i.EstimateHighCents,
+			&i.Verified,
+			&i.VerifierID,
+			&i.VerifiedBy,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const VerifiersOf = `-- name: VerifiersOf :many
 select distinct coalesce(m.display_name, g.name, '')::text as name, ra.member_id
 from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id

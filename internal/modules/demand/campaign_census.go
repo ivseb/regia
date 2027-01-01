@@ -30,7 +30,7 @@ type campRequest struct {
 	State        string
 	Mandatory    bool
 	Score        *float64
-	EstimateHigh *int64
+	Estimate     EstimateBasis
 	Group        *string
 	Subgroup     *string
 	AmountSource string
@@ -57,18 +57,24 @@ func requestsOf(ctx context.Context, tx pgx.Tx, x *Campaign) ([]campRequest, err
 	if err != nil {
 		return nil, err
 	}
+	verified, err := verifiesEstimates(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
 	var out []campRequest
 	for _, row := range rows {
 		r := campRequest{ID: row.ID, Key: row.Ref, Title: row.Title, State: row.State, Mandatory: row.IsMandatory,
-			Score: row.Score, EstimateHigh: row.EstimateHighCents, Group: row.GroupValue, Subgroup: row.SubgroupValue,
+			Score: row.Score, Group: row.GroupValue, Subgroup: row.SubgroupValue,
+			Estimate: EstimateBasis{LowCents: row.EstimateLowCents, HighCents: row.EstimateHighCents},
 		}
+		r.Estimate.check(verified, row.Verified, row.VerifierID, row.VerifiedBy)
 		switch {
 		case row.Approved > 0:
 			r.AskedCents, r.AmountSource, r.Decided = row.Approved, SourceApproved, true
 		case row.BudgetCents > 0:
 			r.AskedCents, r.AmountSource, r.Draft = row.BudgetCents, SourceWritten, row.BudgetStatus == "draft"
-		case r.EstimateHigh != nil:
-			r.AskedCents, r.AmountSource = *r.EstimateHigh, SourceEstimate
+		case row.EstimateHighCents != nil:
+			r.AskedCents, r.AmountSource = *row.EstimateHighCents, SourceEstimate
 		default:
 			r.AmountSource = SourceNone
 		}
@@ -125,6 +131,9 @@ type CensusItem struct {
 	Ranked bool `json:"ranked"`
 	// NotNow: si propone di non darle niente adesso.
 	NotNow bool `json:"not_now"`
+	EstimateBasis
+	// BelowMin: si propone qualcosa, ma meno della stima minima. Può essere giusto, se il lavoro è stato ridotto.
+	BelowMin bool `json:"below_min"`
 }
 
 // SubTotal è il totale di un sottogruppo dentro un gruppo.
@@ -227,7 +236,8 @@ func fillCensusItems(out *Census, x *Campaign, reqs []campRequest, pos map[strin
 		it := CensusItem{ID: r.ID, Key: r.Key, Title: r.Title, State: r.State, Group: r.Group, GroupLabel: label(r.Group),
 			Subgroup: r.Subgroup, SubgroupLabel: label(r.Subgroup), Mandatory: r.Mandatory, Score: r.Score,
 			AmountCents: r.AmountCents, AmountSource: r.AmountSource, AskedCents: r.AskedCents, LaterAsked: r.LaterAsked, LaterCents: r.LaterCents, Note: r.Proposal,
-			Decided: r.Decided, PaidBy: r.PaidBy, Ranked: pos[r.ID] > 0 && r.PaidBy == ""}
+			Decided: r.Decided, PaidBy: r.PaidBy, Ranked: pos[r.ID] > 0 && r.PaidBy == "",
+			EstimateBasis: r.Estimate, BelowMin: r.Estimate.Below(r.AmountCents + r.LaterCents)}
 		if it.Ranked {
 			// Il posto nel portafoglio conta anche chi non è in questa gara: qui lascerebbe dei buchi.
 			place++

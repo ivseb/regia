@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { campagnaApi, type InventoryEntry } from "../../api/campagnaApi";
+import { BelowMinimum, EstimateLine } from "../../components/EstimateLine";
 import { MoneyInput } from "../../components/MoneyInput";
 import { ErrorNote } from "../../components/ui";
 import type { Key } from "../../i18n/core";
@@ -73,6 +74,9 @@ export function RaceRow({ it, campaign, editable }: { it: InventoryEntry; campai
             .filter(Boolean)
             .join(" · ")}
         </span>
+        <span className="text-[12.5px] text-muted">
+          <EstimateLine e={it} />
+        </span>
         {it.later_asked_cents > 0 &&
           (canPropose ? (
             <label className="mt-1 flex flex-wrap items-center gap-2 text-[13px]">
@@ -117,6 +121,11 @@ export function RaceRow({ it, campaign, editable }: { it: InventoryEntry; campai
       <strong className={it.not_now ? "text-muted" : it.inside ? "text-ok" : "text-danger"}>
         {t(`campaign.census.${outcome}`)}
       </strong>
+      {it.below_min && (
+        <span className="text-[13px] md:col-span-4 md:col-start-2">
+          <BelowMinimum e={it} />
+        </span>
+      )}
       {less &&
         (canPropose ? (
           <label className="flex flex-wrap items-center gap-2 text-[13.5px] md:col-span-4 md:col-start-2">

@@ -34,6 +34,9 @@ type EstimateProposal struct {
 	Own       bool `json:"own"`
 	CanDecide bool `json:"can_decide"`
 	Mine      bool `json:"mine"`
+	// Same: la stima resta quella che c'è già, perché con i soldi decisi il lavoro non si fa. Non c'è niente da scegliere: la
+	// legge chi firma il budget.
+	Same bool `json:"same,omitempty"`
 	// Who: a chi tocca decidere.
 	Who string `json:"who,omitempty"`
 	// Declined: chi decide ha tenuto la stima com'era, con il motivo.
@@ -64,8 +67,9 @@ func (s *Service) proposalOf(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	p := &EstimateProposal{Low: row.LowCents, High: row.HighCents, Reason: row.Reason, By: row.ByName, At: row.ProposedAt.Time.Format(time.DateOnly),
-		Own: row.ProposedBy == actor.MemberID, Declined: sqlval.Deref(row.DeclinedReason), DeclinedBy: sqlval.Deref(row.DeclinedName), proposer: row.ProposedBy}
-	if !p.Open() {
+		Own: row.ProposedBy == actor.MemberID, Declined: sqlval.Deref(row.DeclinedReason), DeclinedBy: sqlval.Deref(row.DeclinedName), proposer: row.ProposedBy,
+		Same: sameCents(row.LowCents, row.BaseLowCents) && sameCents(&row.HighCents, row.BaseHighCents)}
+	if !p.Open() || p.Same {
 		return p, nil
 	}
 	ids, names, err := estimateDeciders(ctx, tx, el, p.proposer)
@@ -118,15 +122,22 @@ func (s *Service) ProposeEstimate(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil {
 		return err
 	}
-	if err := checkProposal(ctx, row, low, high); err != nil {
+	c, err := s.EstimateCheckOf(ctx, tx, actor, el)
+	if err != nil {
 		return err
 	}
-	if c, err := s.EstimateCheckOf(ctx, tx, actor, el); err != nil {
+	if err := checkProposal(ctx, row, low, high, c.CanObject); err != nil {
 		return err
-	} else if !c.Expected {
+	}
+	if !c.Expected && !c.CanObject {
 		return engine.ErrConflict
 	}
-	if err := q.VerifyEstimate(ctx, requestsql.VerifyEstimateParams{ElementID: el.ID}); err != nil {
+	same := sameCents(row.EstimateLowCents, low) && sameCents(row.EstimateHighCents, &high)
+	check := requestsql.VerifyEstimateParams{ElementID: el.ID}
+	if same { // chi ripete la stima la conferma
+		check.VerifiedBy = &actor.MemberID
+	}
+	if err := q.VerifyEstimate(ctx, check); err != nil {
 		return err
 	}
 	if err := q.ProposeEstimate(ctx, requestsql.ProposeEstimateParams{ElementID: el.ID, LowCents: low, HighCents: high, Reason: reason, ProposedBy: actor.MemberID}); err != nil {
@@ -136,13 +147,17 @@ func (s *Service) ProposeEstimate(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil {
 		return err
 	}
-	if err := tellEstimate(ctx, tx, actor, el, ids, "estimate_proposed", reason); err != nil {
+	event := "estimate_proposed"
+	if same {
+		event = "estimate_not_enough"
+	}
+	if err := tellEstimate(ctx, tx, actor, el, ids, event, reason); err != nil {
 		return err
 	}
 	return auditEstimate(ctx, tx, actor, el, "demand.estimate_propose", low, &high)
 }
 
-func checkProposal(ctx context.Context, row requestsql.EstimateCheckRow, low *int64, high int64) error {
+func checkProposal(ctx context.Context, row requestsql.EstimateCheckRow, low *int64, high int64, sameAllowed bool) error {
 	invalid := func(code, field string) error { return engine.InvalidCode(code, field, "%s", i18n.Tc(ctx, code)) }
 	switch {
 	case !row.HasEstimate:
@@ -151,7 +166,7 @@ func checkProposal(ctx context.Context, row requestsql.EstimateCheckRow, low *in
 		return invalid("validation.demand.proposal_amount", "high_cents")
 	case low != nil && *low > high:
 		return invalid("validation.demand.estimate_range", "high_cents")
-	case sameCents(row.EstimateLowCents, low) && sameCents(row.EstimateHighCents, &high):
+	case !sameAllowed && sameCents(row.EstimateLowCents, low) && sameCents(row.EstimateHighCents, &high):
 		return invalid("validation.demand.proposal_same", "high_cents")
 	}
 	return nil

@@ -29,7 +29,16 @@ export function ClosingGaps({ campaign }: { campaign: string }) {
                 <Link to="/e/$key" params={{ key: i.key }} className="min-w-0 break-words text-accent">
                   {i.key} · {i.title}
                 </Link>
-                {i.amount_cents > 0 && <span className="whitespace-nowrap tabular">{moneyExact(i.amount_cents)}</span>}
+                {i.amount_cents > 0 && (
+                  <span className="whitespace-nowrap tabular">
+                    {g.kind === "belowMin"
+                      ? t("campaign.close.minimum", {
+                          amount: moneyExact(i.amount_cents + i.later_cents),
+                          minimum: moneyExact(i.estimate_low_cents ?? i.estimate_high_cents),
+                        })
+                      : moneyExact(i.amount_cents)}
+                  </span>
+                )}
               </li>
             ))}
           </ul>

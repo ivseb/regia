@@ -198,7 +198,7 @@ export function Describe({ n }: { n: Notification }) {
         return <Rich k="requestPage.notif.asked" params={{ quote: str(p.quote) }} slots={{ actor, key }} />;
       if (ev === "question_answered")
         return <Rich k="requestPage.notif.answered" params={{ quote: str(p.quote) }} slots={{ actor, key }} />;
-      if (ev === "estimate_proposed" || ev === "estimate_declined")
+      if (ev === "estimate_proposed" || ev === "estimate_declined" || ev === "estimate_not_enough")
         return <Rich k={`requestPage.notif.${ev}`} params={{ quote: str(p.quote) }} slots={{ actor, key }} />;
       if (ev === "estimate_accepted") return <Rich k="requestPage.notif.estimate_accepted" slots={{ actor, key }} />;
       if (ev === "clarify_asked")

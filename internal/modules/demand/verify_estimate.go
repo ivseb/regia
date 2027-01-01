@@ -31,6 +31,11 @@ type EstimateCheck struct {
 	CanVerify bool   `json:"can_verify"`
 	// Mine: la verifica tocca proprio a chi guarda, che ha il ruolo; chi amministra può farla ma non gli si chiede.
 	Mine bool `json:"mine"`
+	// CanObject: la campagna ha deciso meno di quanto chiesto e chi guarda, che conosce il lavoro, può ancora dire che non
+	// basta: il budget non è firmato. Vale anche dove la stima non si cambia più, perché chi firma lo deve leggere.
+	CanObject bool `json:"can_object,omitempty"`
+	// Locked: in questa fase la stima non si cambia.
+	Locked bool `json:"locked,omitempty"`
 	// Proposal: chi verifica non è d'accordo e propone un'altra stima.
 	Proposal *EstimateProposal `json:"proposal,omitempty"`
 	// Amount è la stima massima (o la minima, se c'è solo quella).
@@ -70,8 +75,12 @@ func (s *Service) EstimateCheckOf(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil {
 		return out, err
 	}
-	// A budget deciso, o dove la stima non si cambia più, chiederne la verifica non serve.
-	if approved, err := ApprovedAmount(ctx, tx, el.ID); err != nil || approved != nil {
+	budget, err := BudgetStateOf(ctx, tx, el.ID)
+	if err != nil || budget.Approved || len(roles) == 0 || !row.HasEstimate {
+		return out, err
+	}
+	approved, err := ApprovedAmount(ctx, tx, el.ID)
+	if err != nil {
 		return out, err
 	}
 	locked, err := s.eng.LockedData(ctx, tx, el, "estimate_max")
@@ -81,13 +90,12 @@ func (s *Service) EstimateCheckOf(ctx context.Context, tx pgx.Tx, actor engine.A
 	if out.Amount = row.EstimateHighCents; out.Amount == nil {
 		out.Amount = row.EstimateLowCents
 	}
-	out.Expected = len(roles) > 0 && row.HasEstimate && len(locked) == 0
+	// A richiesta approvata, o dove la stima non si cambia più, chiederne la verifica non serve.
+	out.Locked = len(locked) > 0
+	out.Expected = approved == nil && !out.Locked
 	if out.Verified = row.Verified; out.Verified {
 		out.By = sqlval.Deref(row.VerifiedBy)
 		out.At = row.VerifiedAt.Time.Format(time.DateOnly)
-	}
-	if !out.Expected {
-		return out, nil
 	}
 	if out.Who, _, err = verifiers(ctx, tx, el.ID, roles); err != nil {
 		return out, err
@@ -95,18 +103,20 @@ func (s *Service) EstimateCheckOf(ctx context.Context, tx pgx.Tx, actor engine.A
 	if el.StateCategory == "done" || el.StateCategory == "cancelled" {
 		return out, nil
 	}
-	if !out.Verified {
-		if out.Proposal, err = s.proposalOf(ctx, tx, actor, el); err != nil {
-			return out, err
-		}
+	if out.Proposal, err = s.proposalOf(ctx, tx, actor, el); err != nil {
+		return out, err
 	}
 	holds, err := engine.HasRole(ctx, tx, el.ID, actor.MemberID, roles)
 	if err != nil {
 		return out, err
 	}
-	out.CanVerify = holds || engine.ActsAsAdmin(actor)
-	out.Mine = holds && !out.Verified && out.Proposal == nil
-	return out, nil
+	may := holds || engine.ActsAsAdmin(actor)
+	out.CanVerify = may && out.Expected
+	out.Mine = holds && out.Expected && !out.Verified && out.Proposal == nil
+	if may && !out.Proposal.Open() {
+		out.CanObject, err = gotLess(ctx, tx, el.ID)
+	}
+	return out, err
 }
 
 // VerifyEstimate conferma gli importi di adesso, o toglie la conferma. low e high sono quelli che la persona ha letto: se nel

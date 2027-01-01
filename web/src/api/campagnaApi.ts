@@ -1,5 +1,6 @@
 // Campagna di demand per esercizio. Server: internal/api/demand_campaign.go e
 // internal/modules/demand/campaign*.go.
+import type { EstimateBasis } from "./estimateBasis";
 import { call, q } from "./";
 
 export type CampaignStatus = "draft" | "open" | "closed";
@@ -114,7 +115,9 @@ export type InventoryEntry = {
   ranked: boolean;
   /** Proposta a zero: non riceve niente quest'anno. */
   not_now: boolean;
-};
+  /** Si propone qualcosa, ma meno della stima minima. */
+  below_min: boolean;
+} & EstimateBasis;
 
 export type GroupTotal = {
   value: string | null;

@@ -233,6 +233,17 @@ export default {
     other: "{count} richieste prendono meno senza un perché.",
   },
   "campaign.close.gapHelp.noReason": "Chi l'ha presentata non saprà che cosa resta fuori: si scrive nel Censimento.",
+  "campaign.close.gap.belowMin": {
+    one: "{count} richiesta prende meno della stima minima.",
+    other: "{count} richieste prendono meno della stima minima.",
+  },
+  "campaign.close.gapHelp.belowMin": "Va bene se il lavoro è stato ridotto.",
+  "campaign.close.gap.unverified": {
+    one: "{count} richiesta ottiene i soldi con una stima che nessuno ha verificato.",
+    other: "{count} richieste ottengono i soldi con una stima che nessuno ha verificato.",
+  },
+  "campaign.close.gapHelp.unverified": "Il costo vero può essere diverso.",
+  "campaign.close.minimum": "{amount}, minimo {minimum}",
   "campaign.close.gap.beyond": {
     one: "{count} richiesta resta fuori perché i soldi finiscono prima.",
     other: "{count} richieste restano fuori perché i soldi finiscono prima.",

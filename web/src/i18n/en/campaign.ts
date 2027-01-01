@@ -237,6 +237,17 @@ export default {
     other: "{count} requests get less without a reason.",
   },
   "campaign.close.gapHelp.noReason": "Whoever submitted it won't know what is left out: write it in the Census.",
+  "campaign.close.gap.belowMin": {
+    one: "{count} request gets less than its minimum estimate.",
+    other: "{count} requests get less than their minimum estimate.",
+  },
+  "campaign.close.gapHelp.belowMin": "That's fine if the work has been reduced.",
+  "campaign.close.gap.unverified": {
+    one: "{count} request gets the money on an estimate nobody has verified.",
+    other: "{count} requests get the money on an estimate nobody has verified.",
+  },
+  "campaign.close.gapHelp.unverified": "The real cost may be different.",
+  "campaign.close.minimum": "{amount}, minimum {minimum}",
   "campaign.close.gap.beyond": {
     one: "{count} request is left out because the money runs out first.",
     other: "{count} requests are left out because the money runs out first.",

@@ -7,14 +7,16 @@ import (
 )
 
 // Eventi di KindProject per la campagna di demand, in un file a parte per non toccare le righe
-// degli altri eventi. Le prime tre non sono legate a un elemento, le altre due alla richiesta:
+// degli altri eventi. Le prime tre non sono legate a un elemento, le altre alla richiesta:
 //   - campaign_open: la campagna è stata aperta, agli invitati;
 //   - campaign_invite: una persona è stata invitata a una campagna già aperta;
 //   - campaign_reminder: una scadenza si avvicina e al gruppo restano richieste incomplete (7 e 1 giorno prima);
-//   - campaign_won, campaign_left_out: alla chiusura, che cosa ha avuto la richiesta, a chi ha chiesto e allo sponsor.
+//   - campaign_won, campaign_left_out: alla chiusura, che cosa ha avuto la richiesta, a chi ha chiesto e allo sponsor;
+//   - campaign_short: la richiesta riceve meno di quanto chiesto, a chi ne ha verificato la stima.
 const (
 	CampaignWon     = "campaign_won"
 	CampaignLeftOut = "campaign_left_out"
+	CampaignShort   = "campaign_short"
 )
 
 func init() {
@@ -28,9 +30,11 @@ func init() {
 		"notify.campaign.won": {It: "{campaign}: {key} ottiene {amount}", En: "{campaign}: {key} gets {amount}"},
 		"notify.campaign.won_less": {It: "{campaign}: {key} ottiene {amount} su {asked} richiesti",
 			En: "{campaign}: {key} gets {amount} of the {asked} requested"},
-		"notify.campaign.later":         {It: ", più {later} negli anni dopo", En: ", plus {later} in later years"},
-		"notify.campaign.left_out":      {It: "{campaign}: {key} per ora non ottiene budget", En: "{campaign}: {key} gets no budget for now"},
-		"notify.campaign.won_note":      {It: "Resta fuori: {note}", En: "Left out: {note}"},
+		"notify.campaign.later":    {It: ", più {later} negli anni dopo", En: ", plus {later} in later years"},
+		"notify.campaign.left_out": {It: "{campaign}: {key} per ora non ottiene budget", En: "{campaign}: {key} gets no budget for now"},
+		"notify.campaign.won_note": {It: "Resta fuori: {note}", En: "Left out: {note}"},
+		"notify.campaign.short": {It: "Hai verificato tu la stima: se non basta, dillo nella richiesta prima che il budget sia firmato",
+			En: "You verified the estimate: if it isn't enough, say so in the request before the budget is signed"},
 		"notify.campaign.left_out_note": {It: "Perché: {note}", En: "Why: {note}"},
 	})
 }
@@ -57,6 +61,9 @@ func describeCampaignOutcome(lang string, it Item, p i18n.P) string {
 	}
 	if note != "" {
 		out += ". " + i18n.T(lang, why, p)
+	}
+	if payloadStr(it, "event") == CampaignShort {
+		out += ". " + i18n.T(lang, "notify.campaign.short", p)
 	}
 	return out
 }

@@ -28,6 +28,10 @@ const entry = (key: string, p: Partial<InventoryEntry> = {}): InventoryEntry => 
   inside: true,
   ranked: true,
   not_now: false,
+  estimate_low_cents: 80,
+  estimate_high_cents: 100,
+  estimate_check: "verified",
+  below_min: false,
   ...p,
 });
 
@@ -54,6 +58,25 @@ test("what is missing is listed by name", () => {
       ["beyond", "B"],
       ["noEstimate", "C"],
       ["notRanked", "D"],
+    ],
+  );
+});
+
+test("an amount under the minimum and an unverified estimate are warnings, not for who gets nothing", () => {
+  const short = { amount_cents: 60, below_min: true, note: "Le foto" };
+  assert.deepEqual(
+    found(
+      entry("A", short),
+      entry("B", { estimate_check: "unverified" }),
+      entry("C", { estimate_check: "changed" }),
+      // Niente soldi adesso, soldi già approvati, nessuno che verifichi le stime: non c'è niente da controllare.
+      entry("D", { inside: false, not_now: true, amount_cents: 0, note: "Dopo", estimate_check: "unverified" }),
+      entry("E", { ...short, decided: true, estimate_check: "unverified" }),
+      entry("F", { estimate_check: undefined }),
+    ),
+    [
+      ["belowMin", "A"],
+      ["unverified", "B", "C"],
     ],
   );
 });
