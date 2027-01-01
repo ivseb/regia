@@ -10,6 +10,7 @@ import { ErrorNote, Loading, date, useSingleSubmission } from "../../components/
 import { useT } from "../../i18n/react";
 import { PartsSummary } from "./ProjectPart";
 import { UnlockedBudget } from "./UnlockedBudget";
+import { RemovalAsked } from "./ChangeScope";
 import { ConflictChip, ItemLink, PendingChip, ProgressBar, useConflictText } from "./shared";
 
 function usePlan(refKey: string) {
@@ -207,6 +208,8 @@ export function WorkPackagesTab({ refKey }: { refKey: string }) {
                         <span className="mt-1 flex flex-wrap gap-1.5">
                           <PendingChip count={i.claims_pending} />
                           <ConflictChip conflicts={i.conflicts ?? []} />
+                          <RemovalAsked changeKey={i.removal_asked} />
+                          <RemovalAsked changeKey={i.removal_asked} />
                         </span>
                       )}
                     </td>

@@ -11,6 +11,7 @@ import (
 	"regia/internal/modules/projects"
 	"regia/internal/modules/risk"
 	"regia/internal/platform/auth"
+	"regia/internal/platform/db"
 )
 
 // projectPlan restituisce il piano del progetto: fasi, voci e dipendenze.
@@ -76,11 +77,28 @@ func (s *Server) updatePlanItem(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
-// deletePlanItem toglie la voce dal piano, con le sue attività (cancellazione logica).
+// removalAsked è la risposta quando togliere la voce aspetta una firma: la variazione che lo chiede.
+type removalAsked struct {
+	ChangeRequest string `json:"change_request"`
+}
+
+// deletePlanItem toglie la voce dal piano, con le sue attività (cancellazione logica). Se la voce è un impegno della
+// baseline resta nel piano e la risposta dice quale variazione chiede di toglierla.
 func (s *Server) deletePlanItem(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
-		return nil, s.Projects.DeleteItem(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
+	var out removalAsked
+	err := s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
+		var err error
+		out.ChangeRequest, err = s.Projects.DeleteItem(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
+		return err
 	})
+	switch {
+	case err != nil:
+		s.EngineError(w, r, err)
+	case out.ChangeRequest == "":
+		w.WriteHeader(http.StatusNoContent)
+	default:
+		shared.WriteJSON(w, http.StatusOK, out)
+	}
 }
 
 // schedulePlanItem sposta o ridimensiona una voce del piano; per default (cascade) chi ne dipende slitta in avanti. Restituisce le modifiche alle date.

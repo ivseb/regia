@@ -2,6 +2,7 @@ package numbers
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"time"
 
@@ -563,6 +564,15 @@ func ScopeChanges(p *core.Plan) (added, removed []core.ItemRef) {
 		}
 	}
 	return
+}
+
+// Committed dice se la voce è un impegno della baseline in vigore: toglierla cambia il perimetro approvato.
+func Committed(p *core.Plan, id string) bool {
+	if p.Baseline == nil || !slices.ContainsFunc(p.Baseline.Scope, func(b core.BaselineItem) bool { return b.ID == id }) {
+		return false
+	}
+	i := slices.IndexFunc(p.Items, func(it core.Item) bool { return it.ID == id })
+	return i >= 0 && p.Items[i].StateCategory != "cancelled" && !innerMilestone(&p.Items[i])
 }
 
 // innerMilestone: una milestone interna a una parte, che non è un impegno verso l'esterno.

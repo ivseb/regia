@@ -12,6 +12,7 @@ import (
 	"regia/internal/modules/planning"
 	"regia/internal/modules/projects/core"
 	"regia/internal/modules/projects/gates"
+	"regia/internal/modules/projects/internal/changesql"
 	"regia/internal/modules/projects/internal/itemssql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/calendar"
@@ -377,42 +378,64 @@ func (s *Service) UpdateItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	return s.ItemView(ctx, tx, actor, el.ID)
 }
 
-// DeleteItem toglie la voce dal piano (cancellazione logica, con le sue attività).
-func (s *Service) DeleteItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, itemRef string) error {
+// DeleteItem toglie la voce dal piano (cancellazione logica, con le sue attività). Se la voce è un impegno della baseline
+// la chiede a chi firma le variazioni: resta nel piano e la risposta è la chiave della variazione.
+func (s *Service) DeleteItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, itemRef string) (string, error) {
 	el, projectID, err := s.Item(ctx, tx, actor, itemRef)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if ok, err := canPlanItem(ctx, tx, actor, projectID, el); err != nil || !ok {
-		return core.FirstErr(err, engine.ErrForbidden)
+		return "", core.FirstErr(err, engine.ErrForbidden)
 	}
 	// Un work package con SAL dichiarati o deliverable già consegnati non sparisce: fanno prova. Lo si annulla.
+	proofs, err := itemssql.New(tx).HasProofs(ctx, &el.ID)
+	if err != nil {
+		return "", err
+	}
+	if proofs {
+		return "", engine.InvalidCode("validation.projects.item_has_proofs", "item", "%s ha SAL o deliverable già consegnati: non si elimina, si annulla", el.Key)
+	}
+	commitment := el.TypeKey == core.TypeWorkPackage || el.TypeKey == core.TypeMilestone
+	if commitment {
+		if key, err := s.AskRemoval(ctx, tx, actor, el, projectID); err != nil || key != "" {
+			return key, err
+		}
+	}
+	if err := RemoveItem(ctx, tx, actor, projectID, core.Ref{ID: el.ID, Key: el.Key}, el.TypeKey); err != nil {
+		return "", err
+	}
+	// Una voce della baseline tolta dal piano è uno scostamento di perimetro.
+	if commitment {
+		return "", s.CheckTolerances(ctx, tx, actor, projectID)
+	}
+	return "", nil
+}
+
+// RemoveItem toglie la voce dal piano, con le sue attività e le sue dipendenze. Se nel frattempo ha SAL o deliverable
+// consegnati resta come prova, annullata.
+func RemoveItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string, item core.Ref, typeKey string) error {
 	q := itemssql.New(tx)
-	proofs, err := q.HasProofs(ctx, &el.ID)
+	proofs, err := q.HasProofs(ctx, &item.ID)
 	if err != nil {
 		return err
 	}
 	if proofs {
-		return engine.InvalidCode("validation.projects.item_has_proofs", "item", "%s ha SAL o deliverable già consegnati: non si elimina, si annulla", el.Key)
+		err = changesql.New(tx).CancelItem(ctx, item.ID)
+	} else {
+		err = q.DeleteItem(ctx, itemssql.DeleteItemParams{ID: item.ID, UpdatedBy: sqlval.OptionalString(actor.MemberID)})
 	}
-	if err := q.DeleteItem(ctx, itemssql.DeleteItemParams{ID: el.ID, UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
+	if err != nil {
 		return err
 	}
-	if err := q.DeleteDependencies(ctx, el.ID); err != nil {
+	if err := q.DeleteDependencies(ctx, item.ID); err != nil {
 		return err
 	}
-	if err := engine.AddActivity(ctx, tx, projectID, actor.MemberID, "plan", "item_removed", core.ItemActivity{Item: el.Key}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, projectID, actor.MemberID, "plan", "item_removed", core.ItemActivity{Item: item.Key}, nil); err != nil {
 		return err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "plan.item.delete", EntityType: el.TypeKey, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}); err != nil {
-		return err
-	}
-	// Una voce della baseline tolta dal piano è uno scostamento di perimetro.
-	if el.TypeKey == core.TypeWorkPackage || el.TypeKey == core.TypeMilestone {
-		return s.CheckTolerances(ctx, tx, actor, projectID)
-	}
-	return nil
+	return audit.Append(ctx, tx, audit.Event{Action: "plan.item.delete", EntityType: typeKey, EntityID: item.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP})
 }
 
 // ItemView è la voce con il suo progetto, per la scheda della voce e le risposte delle API.

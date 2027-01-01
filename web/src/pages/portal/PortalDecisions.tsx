@@ -15,6 +15,7 @@ import type { Key } from "../../i18n/core";
 import { BudgetInDecision } from "../budget/BudgetInDecision";
 import { projectsApi } from "../../api/projectsApi";
 import { Markdown } from "../../components/markdown";
+import { ChangeScope } from "../projects/ChangeScope";
 import { CRProposal } from "../projects/ProjectBaseline";
 
 const KEY = ["portal", "decisioni"];
@@ -260,6 +261,7 @@ function CRInDecisione({ projectKey, stage }: { projectKey: string; stage: strin
           <Markdown text={cr.reason} />
         </div>
       )}
+      <ChangeScope cr={cr} />
       <CRProposal cr={cr} />
       <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-[13px] text-muted">
         <li>{t("portal.decisioni.cr.ifApprove")}</li>

@@ -30,7 +30,8 @@ export default {
     "Le {count} epic dei team non si cancellano: restano sulle loro board, senza più il work package.",
   "projects.manageables.remove.supplier":
     "Se ci sono già SAL o deliverable consegnati non si elimina: si annulla dalla testata.",
-  "projects.manageables.remove.baseline": "Era nella baseline: toglierla conta come scostamento di perimetro.",
+  "projects.manageables.remove.baseline":
+    "Fa parte del piano approvato: resta finché chi firma le modifiche non dice sì.",
   "projects.manageables.remove.final": "Da qui non si annulla.",
   "projects.manageables.remove.yes": "Sì, elimina",
   "projects.manageables.request.detach": "Togli dal progetto",

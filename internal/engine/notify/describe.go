@@ -177,6 +177,9 @@ func describeOther(lang string, it Item, p i18n.P, event string) (string, bool) 
 		if event == CampaignWon || event == CampaignLeftOut {
 			return describeCampaignOutcome(lang, it, p), true
 		}
+		if strings.HasPrefix(event, scopeEvent) {
+			return describeScope(lang, event, it), true
+		}
 		return byEvent(lang, "notify.project", event, p), true
 	case KindConfigChange:
 		return byEvent(lang, "notify.config_change", event, p), true

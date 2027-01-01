@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { projectsApi } from "../../api/projectsApi";
 import { Markdown } from "../../components/markdown";
 import { useT } from "../../i18n/react";
+import { ChangeScope } from "../projects/ChangeScope";
 import { CRProposal } from "../projects/ProjectBaseline";
 
 export function CrToDecide({
@@ -37,6 +38,7 @@ export function CrToDecide({
           <Markdown text={cr.reason} />
         </div>
       )}
+      <ChangeScope cr={cr} />
       <CRProposal cr={cr} />
       <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-muted" data-testid="decisione-cr-esito">
         <li>{t("portal.decisioni.cr.ifApprove")}</li>

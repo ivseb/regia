@@ -194,7 +194,7 @@ func TestProjectStep5(t *testing.T) {
 	extra := pm.do("POST", "/api/v1/projects/"+pk+"/items", map[string]any{"kind": "work_package", "title": "App", "delivery_mode": "agile",
 		"team_id": webTeam, "start": start, "end": end}, http.StatusCreated)
 	list = crs()
-	if len(list) != 2 || list[0]["title"] != "Variazione del perimetro" {
+	if len(list) != 2 || list[0]["title"] != "Variazione del perimetro: si aggiunge «App»" {
 		t.Fatalf("change request del perimetro: %v", list)
 	}
 	if devs := list[0]["deviations"].([]any); len(devs) != 1 || devs[0].(map[string]any)["kind"] != "scope_added" || devs[0].(map[string]any)["title"] != "App" {
@@ -219,7 +219,7 @@ func TestProjectStep5(t *testing.T) {
 	}
 	// La previsione al +3% ora è oltre il 2%: le tolleranze nuove aprono subito la change request, che
 	// porta anche il work package nuovo (la change request di prima è stata ritirata).
-	if list = crs(); len(list) != 3 || list[0]["title"] != "Scostamento oltre le tolleranze" || len(list[0]["deviations"].([]any)) != 2 {
+	if list = crs(); len(list) != 3 || list[0]["title"] != "Scostamento oltre le tolleranze: si aggiunge «App»" || len(list[0]["deviations"].([]any)) != 2 {
 		t.Fatalf("change request con le tolleranze strette: %v", list)
 	}
 	pm.do("POST", "/api/v1/change-requests/"+list[0]["id"].(string)+"/withdraw", nil, http.StatusOK)

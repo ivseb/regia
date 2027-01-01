@@ -185,6 +185,9 @@ export default {
   // Errori delle schede dei progetti gestibili: richiesta tolta, deliverable modificato, epic collegata, autore del documento.
   "errors.validation.projects.request_origin_started":
     "La richiesta {request} ha dato origine al progetto e {count} work package nati dai suoi impatti sono già avviati: non si toglie.",
+  "errors.validation.projects.removal_asked": "{key} chiede già di togliere questa voce: aspetta la decisione.",
+  "errors.validation.projects.removal_change_open":
+    "Il progetto ha già una modifica aperta ({key}): aspetta la decisione o ritirala, poi togli la voce.",
   "errors.validation.projects.item_has_proofs":
     "Ci sono SAL o deliverable già consegnati: non si elimina, si annulla dalla testata.",
   "errors.validation.projects.deliverable_edit_status": "Si modifica solo un deliverable ancora da consegnare.",

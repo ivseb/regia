@@ -134,6 +134,8 @@ type Item struct {
 	BaselineStart *string `json:"baseline_start"`
 	BaselineEnd   *string `json:"baseline_end"`
 	VarianceDays  *int    `json:"variance_days"`
+	// RemovalAsked: la variazione che chiede di togliere la voce; finché non è decisa la voce resta nel piano.
+	RemovalAsked string `json:"removal_asked,omitempty"`
 	// Fornitore: il contatto del fornitore dichiara i SAL (supplier_updates); SAL da
 	// accettare, deliverable non annullati e accettati.
 	SupplierUpdates      bool `json:"supplier_updates"`

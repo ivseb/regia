@@ -24,6 +24,7 @@ import { ProjectFrame } from "./Consistency";
 import { BusinessRequest } from "../demand/WhatIsAsked";
 import { RisksList, useCanManageRisks } from "./ProjectRisks";
 import { RequestSendback } from "./RequestSendback";
+import { ChangeScope } from "./ChangeScope";
 import { CRProposal } from "./ProjectBaseline";
 import { TermHint, type TermKey } from "../../components/help";
 import { daysSince } from "../../lib/dates";
@@ -622,6 +623,7 @@ function OpenChangeRequests({ refKey }: { refKey: string }) {
             <span className="label mr-1.5 text-muted">{t("projects.governance.cr.reason")}</span>
             {c.reason || <span className="text-muted">{t("projects.governance.cr.noReason")}</span>}
           </span>
+          <ChangeScope cr={c} />
           <CRProposal cr={c} />
         </li>
       ))}

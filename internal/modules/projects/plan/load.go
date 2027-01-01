@@ -11,6 +11,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/projects/core"
 	"regia/internal/modules/projects/gates"
+	"regia/internal/modules/projects/internal/changesql"
 	"regia/internal/modules/projects/internal/itemssql"
 	"regia/internal/modules/work"
 	"regia/internal/platform/sqlval"
@@ -68,7 +69,7 @@ func (s *Service) LoadPlans(ctx context.Context, tx pgx.Tx, els []*engine.Elemen
 		ps.ids, ps.list, ps.byID[el.ID] = append(ps.ids, el.ID), append(ps.list, p), p
 	}
 	for _, load := range []func(context.Context, pgx.Tx, *plans) error{
-		loadHeads, loadPhases, loadItems, loadOffers, loadPlanEpics, loadBaseline, loadSupplier, loadConflicts, loadDeps,
+		loadHeads, loadPhases, loadItems, loadOffers, loadPlanEpics, loadBaseline, loadRemovals, loadSupplier, loadConflicts, loadDeps,
 	} {
 		if err := load(ctx, tx, ps); err != nil {
 			return nil, err
@@ -260,6 +261,20 @@ func loadPlanEpics(ctx context.Context, tx pgx.Tx, ps *plans) error {
 			if slices.Contains(own, r.ID) {
 				it.Epics = append(it.Epics, core.Ref{ID: r.ID, Key: r.Ref, Title: r.Title})
 			}
+		}
+	}
+	return nil
+}
+
+// loadRemovals segna le voci che una variazione aperta chiede di togliere.
+func loadRemovals(ctx context.Context, tx pgx.Tx, ps *plans) error {
+	rows, err := changesql.New(tx).PendingRemovals(ctx, ps.ids)
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		if it := ps.items[r.ItemID]; it != nil {
+			it.RemovalAsked = r.ChangeKey
 		}
 	}
 	return nil

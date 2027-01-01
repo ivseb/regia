@@ -173,6 +173,9 @@ export default {
 
   "errors.validation.projects.request_origin_started":
     "Request {request} started the project and {count} work packages created from its impacts are already under way: it cannot be removed.",
+  "errors.validation.projects.removal_asked": "{key} already asks to remove this item: wait for the decision.",
+  "errors.validation.projects.removal_change_open":
+    "The project already has an open change ({key}): wait for the decision or withdraw it, then remove the item.",
   "errors.validation.projects.item_has_proofs":
     "There are progress claims or delivered deliverables: it cannot be deleted, cancel it from the header.",
   "errors.validation.projects.deliverable_edit_status":

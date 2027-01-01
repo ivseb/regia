@@ -13,6 +13,7 @@ import { ProgressBar } from "../../components/work-ui";
 import { useT } from "../../i18n/react";
 import { SupplierPanel } from "./SupplierPanel";
 import { modeLock } from "./plan-logic";
+import { RemovalAsked } from "./ChangeScope";
 import { useClaimName, useConflictText } from "./shared";
 import { ConfirmStep } from "../../components/ConfirmStep";
 import { PartPanel } from "./ProjectPart";
@@ -105,8 +106,7 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
       t("projects.manageables.remove.deps"),
     wp && item.epics.length > 0 && t("projects.manageables.remove.epics", { count: item.epics.length }),
     wp && (item.deliverables > 0 || !!item.supplier_id) && t("projects.manageables.remove.supplier"),
-    item.in_baseline && t("projects.manageables.remove.baseline"),
-    t("projects.manageables.remove.final"),
+    t(item.in_baseline ? "projects.manageables.remove.baseline" : "projects.manageables.remove.final"),
   ]
     .filter(Boolean)
     .join(" ");
@@ -481,7 +481,8 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
         />
       )}
 
-      {canEdit && on("dati") && (
+      <RemovalAsked changeKey={item.removal_asked} long />
+      {canEdit && !item.removal_asked && on("dati") && (
         <section
           className="flex max-w-3xl flex-col gap-2 border-t border-hair pt-4"
           aria-label={t("projects.manageables.remove.title")}
@@ -496,7 +497,12 @@ export function PlanItemPanel({ refKey, view }: { refKey: string; view?: PartVie
             testId="voce-elimina"
             onConfirm={() =>
               run(async () => {
-                await projectsApi.deleteItem(item.id);
+                const asked = await projectsApi.deleteItem(item.id);
+                if (asked) {
+                  // Aspetta una firma: la voce resta, e qui si legge chi decide.
+                  await qc.invalidateQueries({ queryKey: projectKeys.item(refKey) });
+                  return;
+                }
                 qc.removeQueries({ queryKey: projectKeys.item(item.id) });
                 qc.removeQueries({ queryKey: projectKeys.item(refKey) });
                 await Promise.all([

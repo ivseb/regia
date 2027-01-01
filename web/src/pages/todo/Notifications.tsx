@@ -353,6 +353,20 @@ export function Describe({ n }: { n: Notification }) {
             need: p.need ? fmtDate(str(p.need)) : "",
             date: p.date ? fmtDate(str(p.date)) : "",
           });
+        // Il perimetro del progetto che cambia, a chi segue la richiesta.
+        case "scope_asked":
+        case "scope_approved":
+        case "scope_rejected": {
+          const parts = (["removed", "added"] as const)
+            .filter((k) => p[k])
+            .map((k) => tr(`projects.scope.notif.${k}`, { items: str(p[k]) }));
+          return (
+            <>
+              {tr(`projects.scope.notif.${ev.slice(6)}` as Key, { project: str(p.project), cr: str(p.change_request) })}
+              : {parts.join(", ")}
+            </>
+          );
+        }
         // Campagna di demand: apertura, invito e sollecito di una scadenza.
         case "campaign_open":
           return <Rich k="campaign.notif.open" params={{ campaign: str(p.campaign) }} />;

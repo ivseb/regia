@@ -70,6 +70,8 @@ type ChangeRequestInput struct {
 type crAsk struct {
 	End         *time.Time
 	BudgetCents *int64
+	// Removals: le voci da togliere dal piano se la variazione è approvata.
+	Removals []string
 }
 
 // CrTitle è il titolo della change request automatica, secondo cosa è uscito dalla baseline.
@@ -110,6 +112,11 @@ func (s *Service) newChangeRequest(ctx context.Context, tx pgx.Tx, actor engine.
 		title = "Variazione del piano"
 		if origin == "tolerance" {
 			title = CrTitle(devs)
+			if len(scopeIDs(devs)) > 0 {
+				if title, err = namedScope(ctx, tx, proj.ID, title, devs); err != nil {
+					return "", err
+				}
+			}
 		}
 	}
 	el, err := s.Eng.Create(ctx, tx, core.SysActor(actor), engine.CreateInput{SpaceKey: core.SpaceKey, TypeKey: core.TypeChangeRequest, Title: title,
@@ -138,6 +145,11 @@ func (s *Service) newChangeRequest(ctx context.Context, tx pgx.Tx, actor engine.
 	}); err != nil {
 		return "", err
 	}
+	if len(ask.Removals) > 0 {
+		if err := changesql.New(tx).SetRemovals(ctx, changesql.SetRemovalsParams{ElementID: el.ID, Removals: ask.Removals}); err != nil {
+			return "", err
+		}
+	}
 	if _, err := s.Eng.StartProcess(ctx, tx, core.SysActor(actor), el); err != nil {
 		return "", err
 	}
@@ -150,7 +162,10 @@ func (s *Service) newChangeRequest(ctx context.Context, tx pgx.Tx, actor engine.
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload); err != nil {
 		return "", err
 	}
-	return el.ID, s.submit(ctx, tx, actor, proj, el.ID, el.Key, false)
+	if err := s.submit(ctx, tx, actor, proj, el.ID, el.Key, false); err != nil {
+		return "", err
+	}
+	return el.ID, s.tellAsked(ctx, tx, actor, proj.ID, el.ID, devs)
 }
 
 // submit avvia l'approvazione della change request. Con strict l'errore torna a chi l'ha
@@ -413,6 +428,9 @@ func (s *Service) ChangeRequestClosed(ctx context.Context, tx pgx.Tx, actor engi
 				return err
 			}
 		}
+		if err := s.applyScope(ctx, tx, actor, crID, projectID, status); err != nil {
+			return err
+		}
 		id, _, err := plan.WriteBaseline(ctx, tx, actor, projectID, crID, comment, sn)
 		if err != nil {
 			return err
@@ -424,6 +442,11 @@ func (s *Service) ChangeRequestClosed(ctx context.Context, tx pgx.Tx, actor engi
 	}
 	if err := plan.ForceState(ctx, tx, crID, core.TypeChangeRequest, state); err != nil {
 		return err
+	}
+	if status == "rejected" {
+		if err := s.applyScope(ctx, tx, actor, crID, projectID, status); err != nil {
+			return err
+		}
 	}
 	activity := ChangeClosedActivity{Outcome: outcome, Comment: comment}
 	if err := engine.AddActivity(ctx, tx, projectID, actor.MemberID, "plan", "change_request_closed", activity, nil); err != nil {

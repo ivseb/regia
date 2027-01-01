@@ -115,6 +115,8 @@ export type PlanItem = {
   parent_id: string | null;
   state: string;
   state_category: string;
+  /** La variazione che chiede di togliere la voce: finché non è decisa la voce resta nel piano. */
+  removal_asked?: string;
   /** Work package non ancora accettato: da proporre a chi lo realizza, o già proposto. */
   offer?: "to_propose" | "proposed";
   start: string | null;
@@ -917,7 +919,8 @@ export const projectsApi = {
 
   item: (id: string) => call<PlanItemView>("GET", `/plan-items/${q(id)}`).then((it) => ({ ...it, ...veilItem(it) })),
   updateItem: (id: string, p: ItemPatch) => call<PlanItemView>("PATCH", `/plan-items/${q(id)}`, p),
-  deleteItem: (id: string) => call<void>("DELETE", `/plan-items/${q(id)}`),
+  /** Se la voce è un impegno approvato resta nel piano: la risposta dice quale variazione chiede di toglierla. */
+  deleteItem: (id: string) => call<{ change_request: string } | undefined>("DELETE", `/plan-items/${q(id)}`),
   /** Le parti del progetto con stime, quote e consumato. */
   parts: (ref: string) => call<Parts>("GET", `/projects/${q(ref)}/parts`),
   part: (id: string) => call<Parts>("GET", `/plan-items/${q(id)}/part`),

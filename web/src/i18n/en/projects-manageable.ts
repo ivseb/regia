@@ -30,7 +30,8 @@ export default {
     "The {count} team epics are not deleted: they stay on their boards, without the work package.",
   "projects.manageables.remove.supplier":
     "If progress claims or deliverables were already delivered it cannot be deleted: cancel it from the header.",
-  "projects.manageables.remove.baseline": "It was in the baseline: removing it counts as a scope deviation.",
+  "projects.manageables.remove.baseline":
+    "It is part of the approved plan: it stays until whoever signs the changes says yes.",
   "projects.manageables.remove.final": "This cannot be undone from here.",
   "projects.manageables.remove.yes": "Yes, delete",
   "projects.manageables.request.detach": "Remove from the project",

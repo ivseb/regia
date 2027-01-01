@@ -35,6 +35,7 @@ import {
 import { BaselinePanel } from "./ProjectBaseline";
 import { ConfirmStep } from "../../components/ConfirmStep";
 import { CrossDepsPanel, XDepChip } from "./CrossDeps";
+import { RemovalAsked } from "./ChangeScope";
 import { ConflictChip, PendingChip, useConflictText } from "./shared";
 import { PhaseMenu, PhasesPanel } from "./PhaseControls";
 import {
@@ -770,6 +771,7 @@ function LabelCell(p: LabelProps) {
             {lockText}
           </span>
         )}
+        <RemovalAsked changeKey={it.removal_asked} />
         {p.canEdit && planned && (
           <button
             className="btn btn-quiet shrink-0 whitespace-nowrap px-1.5 text-[11.5px]"

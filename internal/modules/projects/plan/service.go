@@ -29,6 +29,7 @@ type Service struct {
 // Ogni voce è una dipendenza all'indietro: toglierne una è un miglioramento.
 type Upstream interface {
 	CheckTolerances(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string) error
+	AskRemoval(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, projectID string) (string, error)
 	NotifyDeps(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string) error
 }
 
