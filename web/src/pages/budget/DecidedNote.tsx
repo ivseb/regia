@@ -41,6 +41,9 @@ export function DecidedNote({
             ),
           }}
         />
+        {d.inside &&
+          d.asked_cents > d.amount_cents &&
+          ` ${t("requestBudget.decidedAsked", { asked: moneyExact(d.asked_cents, cur) })}`}
         {d.note && ` ${t(d.inside ? "requestBudget.decidedLeft" : "requestBudget.decidedWhy", { note: d.note })}`}
       </p>
       {beyond > 0 && (

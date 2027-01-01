@@ -72,6 +72,7 @@ export default {
   "requestBudget.decided": "Nella campagna {campaign} sono stati decisi {amount}.",
   "requestBudget.decidedLater": "Nella campagna {campaign} sono stati decisi {amount}, più {later} negli anni dopo.",
   "requestBudget.decidedOut": "Nella campagna {campaign} questa richiesta è rimasta fuori.",
+  "requestBudget.decidedAsked": "Ne erano stati chiesti {asked}.",
   "requestBudget.decidedLeft": "Resta fuori: {note}",
   "requestBudget.decidedWhy": "Il perché: {note}",
   "requestBudget.beyondDecided": "Il budget chiede {amount} in più di quanto deciso.",
