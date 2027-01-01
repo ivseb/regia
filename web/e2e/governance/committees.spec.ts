@@ -48,7 +48,7 @@ test("seduta: si sposta tenendo l'ordine del giorno, si inizia con conferma e si
   await form.getByRole("button", { name: "Salva le modifiche" }).click();
   await expect(form).toHaveCount(0);
   await expect(page.getByText("Sala del consiglio", { exact: true })).toBeVisible();
-  await expect(page.getByText(s.key, { exact: true })).toBeVisible();
+  await expect(page.locator("ol").getByText(s.key, { exact: true })).toBeVisible();
   // Prima dell'inizio: i convocati e il quorum che servirà, senza assenti, contatore dei decisi né verbale.
   const invited = page.getByTestId("presenze-seduta");
   await expect(invited.getByRole("heading", { name: "Convocati" })).toBeVisible();
