@@ -31,6 +31,8 @@ import { QueryBar } from "../../query";
 import { withLabel } from "../../views/filters";
 import { TagChips } from "../../components/tags";
 import { ErrorNote, Loading } from "../../components/ui";
+import { applyMove } from "./boardMove";
+import { FilteredEmpty } from "./FilteredEmpty";
 import { useNarrow } from "../../components/timeline";
 import { BulkBar, SelectBox, useSelection } from "../../components/BulkBar";
 import {
@@ -55,6 +57,7 @@ import {
   type BoardSettings,
   type Card,
   type CreateType,
+  type Lane,
   type MoveInput,
   type Swimlane,
 } from "../../api/workApi";
@@ -100,7 +103,9 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
   const last = lastSprint(current);
   const remembered = !search.sprint && last && last !== "active" ? last : undefined;
   const sprintSel = search.sprint ?? remembered;
-  const key = ["work", "board", current, sprintSel ?? "", search.q ?? "", search.swimlanes ?? ""] as const;
+  const planView = usePlanFilter();
+  const plan = planView.param;
+  const key = ["work", "board", current, sprintSel ?? "", search.q ?? "", search.swimlanes ?? "", plan ?? ""] as const;
   const depth = useRef<Record<string, number>>({});
   const board = useQuery({
     queryKey: key,
@@ -111,6 +116,7 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
         q: search.q,
         sprint: sprintSel,
         swimlane: search.swimlanes,
+        plan,
         limit: depth.current[key.join("|")],
       }),
     enabled: !!current,
@@ -131,11 +137,7 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   // Selezione multipla per i comandi in blocco (Maiusc, Ctrl/Cmd o la casella; sul telefono «Seleziona»).
-  const planView = usePlanFilter();
-  const order = useMemo(
-    () => (board.data?.cards ?? []).filter((c) => planView.accepts(c.key)).map((c) => c.id),
-    [board.data?.cards, planView.accepts],
-  );
+  const order = useMemo(() => (board.data?.cards ?? []).map((c) => c.id), [board.data?.cards]);
   const selection = useSelection(order);
   const [selectMode, setSelectMode] = useState(false);
   useEffect(() => {
@@ -151,14 +153,13 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
   const cells = useMemo(() => {
     const m = new Map<string, Card[]>();
     for (const c of b?.cards ?? []) {
-      if (!planView.accepts(c.key)) continue;
       const k = cellKey(swimlane === "none" ? "" : (c.lane ?? ""), c.col);
       let list = m.get(k);
       if (!list) m.set(k, (list = []));
       list.push(c);
     }
     return m;
-  }, [b?.cards, swimlane, planView.accepts]);
+  }, [b?.cards, swimlane]);
   // Card caricate per colonna e totali: con la board paginata i totali sono quelli esatti del server.
   const loaded = useMemo(() => {
     const n = new Array(b?.columns.length ?? 0).fill(0) as number[];
@@ -166,12 +167,6 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
     return n;
   }, [b?.cards, b?.columns.length]);
   const counts = useMemo(() => (b?.paged ? b.columns.map((c) => c.count) : loaded), [b?.paged, b?.columns, loaded]);
-  const visibleCounts = useMemo(() => {
-    if (!planView.filter) return counts;
-    const visible = counts.map(() => 0);
-    for (const card of b?.cards ?? []) if (planView.accepts(card.key)) visible[card.col]++;
-    return visible;
-  }, [planView.filter, planView.accepts, counts, b?.cards]);
   const hasTags = useMemo(() => (b?.cards ?? []).some((c) => !!c.tags?.length), [b?.cards]);
   const row = ROW + (hasTags ? TAG_H : 0);
   const [loadingCol, setLoadingCol] = useState<number | null>(null);
@@ -186,6 +181,7 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
           q: search.q,
           sprint: sprintSel,
           swimlane: search.swimlanes,
+          plan,
           col,
           after: last?.id,
         });
@@ -212,7 +208,7 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [b, current, loadingCol, search.q, search.swimlanes, sprintSel, qc, key],
+    [b, current, loadingCol, search.q, search.swimlanes, sprintSel, plan, qc, key],
   );
   const pickTag = useCallback(
     (name: string) => onSearch({ ...search, space: current, q: withLabel(search.q ?? "", name) }),
@@ -302,7 +298,7 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
     );
   if (!current) return <NoSpaces />;
 
-  const lanes = swimlane === "none" || !b ? [{ key: "", name: "" }] : b.lanes;
+  const lanes = swimlane === "none" || !b ? [{ key: "", name: "", count: 0 }] : b.lanes;
   const canDrag = !!b?.can_work && !narrow && !planView.filter;
   return (
     <div className="flex h-[calc(100dvh-49px)] min-h-0 flex-col md:h-dvh">
@@ -388,7 +384,7 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
         </Link>
         {b && (
           <span className="ml-auto pb-1.5 font-mono text-[11.5px] text-muted tabular">
-            {t("work.board.items", { count: visibleCounts.reduce((s, n) => s + n, 0) })}
+            {t("work.board.items", { count: counts.reduce((s, n) => s + n, 0) })}
             {b.hidden ? ` · ${t("work.board.hidden", { count: b.hidden })}` : ""}
             {b.truncated ? t("work.board.tooMany") : ""}
           </span>
@@ -397,7 +393,7 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
       {b && (
         <PlanBar
           view={planView}
-          selected={b.cards.filter((c) => selection.sel.has(c.id) && planView.accepts(c.key)).map((c) => c.key)}
+          selected={b.cards.filter((c) => selection.sel.has(c.id)).map((c) => c.key)}
           clear={selection.clear}
           editable={b.can_work}
         />
@@ -424,7 +420,7 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
           b={b}
           lanes={lanes}
           cells={cells}
-          counts={visibleCounts}
+          counts={counts}
           loaded={loaded}
           row={row}
           loadingCol={loadingCol}
@@ -439,6 +435,14 @@ export function Board({ search, onSearch }: { search: BoardSearch; onSearch: (s:
           selectMode={selectMode}
           canSelect={b.can_work}
           onSelect={selection.toggle}
+          clearFilters={
+            search.q || plan
+              ? () => {
+                  planView.set("");
+                  onSearch({ ...search, space: current, q: undefined });
+                }
+              : undefined
+          }
         />
       )}
       {b?.can_work && <BulkBar ids={[...selection.sel]} space={current} onClear={selection.clear} />}
@@ -504,43 +508,6 @@ function reason(e: unknown): string {
   return e.field && e.message.startsWith(e.field + ": ") ? e.message.slice(e.field.length + 2) : e.message;
 }
 
-/** Applica lo spostamento ai dati in cache (ottimistico): fase, swimlane e posizione. */
-function applyMove(
-  b: BoardData,
-  card: Card,
-  col: number,
-  lane: string,
-  swimlane: Swimlane,
-  after?: string,
-  before?: string,
-): BoardData {
-  const cards = b.cards.filter((c) => c.id !== card.id);
-  const moved: Card = {
-    ...card,
-    col,
-    state: col !== card.col ? (b.columns[col]?.phases[0] ?? card.state) : card.state,
-  };
-  if (swimlane !== "none") {
-    moved.lane = lane;
-    if (swimlane === "assignee") moved.assignee = lane || undefined;
-    if (swimlane === "priority") moved.priority = lane || undefined;
-    if (swimlane === "epic") moved.epic = lane || undefined;
-  }
-  let at = cards.length;
-  if (before) at = cards.findIndex((c) => c.id === before);
-  else if (after) at = cards.findIndex((c) => c.id === after) + 1;
-  if (at < 0) at = cards.length;
-  cards.splice(at, 0, moved);
-  // Board paginata: i totali delle colonne seguono lo spostamento (le card non caricate non si toccano).
-  const columns =
-    b.paged && col !== card.col
-      ? b.columns.map((c, i) =>
-          i === card.col ? { ...c, count: c.count - 1 } : i === col ? { ...c, count: c.count + 1 } : c,
-        )
-      : b.columns;
-  return { ...b, cards, columns };
-}
-
 function NoSpaces() {
   const t = useT();
   return (
@@ -562,7 +529,7 @@ function NoSpaces() {
 
 type GridProps = {
   b: BoardData;
-  lanes: { key: string; name: string; color?: string }[];
+  lanes: Lane[];
   cells: Map<string, Card[]>;
   counts: number[];
   /** Card caricate per colonna (con la board paginata sono meno dei totali in counts). */
@@ -580,6 +547,8 @@ type GridProps = {
   selectMode: boolean;
   canSelect: boolean;
   onSelect: (id: string, e: { shiftKey?: boolean }) => void;
+  /** Toglie i filtri accesi; manca se la board è intera. */
+  clearFilters?: () => void;
 };
 
 function BoardGrid({
@@ -601,6 +570,7 @@ function BoardGrid({
   selectMode,
   canSelect,
   onSelect,
+  clearFilters,
 }: GridProps) {
   const t = useT();
   const stateName = useStateName();
@@ -702,6 +672,12 @@ function BoardGrid({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col pt-3">
+      {/* Sopra le colonne: sotto non si vedrebbe, e ogni colonna sembrerebbe vuota davvero. */}
+      {b.cards.length === 0 && clearFilters && (
+        <div className="px-4 pb-4 md:px-7">
+          <FilteredEmpty onClear={clearFilters} />
+        </div>
+      )}
       {narrow && (
         <div role="tablist" aria-label={t("work.board.columns")} className="flex gap-1 overflow-x-auto px-4 pb-2">
           {b.columns.map((c, i) => (
@@ -725,7 +701,6 @@ function BoardGrid({
       >
         <div className="sticky top-0 z-20 w-max min-w-full shrink-0 bg-bg pb-2">{header}</div>
         {lanes.map((lane) => {
-          const total = b.columns.reduce((s, _c, i) => s + (cells.get(cellKey(lane.key, i))?.length ?? 0), 0);
           const closed = !!collapsed[lane.key];
           return (
             <section
@@ -746,7 +721,7 @@ function BoardGrid({
                     <PriorityDot opt={{ id: lane.key, name: lane.name, color: lane.color }} />
                   )}
                   <span className={lane.key ? "" : "text-muted"}>{lane.name}</span>
-                  <span className="font-mono text-[11.5px] font-normal text-muted tabular">{total}</span>
+                  <span className="font-mono text-[11.5px] font-normal text-muted tabular">{lane.count}</span>
                 </button>
               )}
               {!closed && (
@@ -787,13 +762,13 @@ function BoardGrid({
             </section>
           );
         })}
-        {b.cards.length === 0 && (
+        {b.cards.length === 0 && !clearFilters && (
           <div className="px-4 py-6 md:px-7">
             <EmptyState
               title={t("work.vuoti.board.titolo")}
               text={t("work.vuoti.board.testo")}
               action={
-                <Link to="/delivery/backlog" className="btn btn-primary no-underline">
+                <Link to="/delivery/backlog" search={{ space: b.space.key }} className="btn btn-primary no-underline">
                   {t("work.vuoti.board.azione")}
                 </Link>
               }

@@ -79,11 +79,13 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
   const [draft, setDraft] = useState(search.q ?? "");
   useEffect(() => setDraft(search.q ?? ""), [search.q]);
   const [limit, setLimit] = useState(BACKLOG_PAGE);
-  useEffect(() => setLimit(BACKLOG_PAGE), [current, search.q]);
-  const key = ["work", "backlog", current, search.q ?? "", limit] as const;
+  const planView = usePlanFilter();
+  const plan = planView.param;
+  useEffect(() => setLimit(BACKLOG_PAGE), [current, search.q, plan]);
+  const key = ["work", "backlog", current, search.q ?? "", limit, plan ?? ""] as const;
   const data = useQuery({
     queryKey: key,
-    queryFn: () => workApi.backlog(current!, search.q, limit),
+    queryFn: () => workApi.backlog(current!, search.q, limit, plan),
     enabled: !!current,
     placeholderData: (p) => p,
   });
@@ -98,13 +100,12 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
   const [drop, setDrop] = useState<Drop>(null);
   const d = data.data;
 
-  const planView = usePlanFilter();
   const lists = useMemo(() => {
     const m = new Map<string, BacklogItem[]>([[BACKLOG, []]]);
     for (const s of d?.sprints ?? []) m.set(s.id, []);
-    for (const it of d?.items ?? []) if (planView.accepts(it.key)) m.get(it.sprint || BACKLOG)?.push(it);
+    for (const it of d?.items ?? []) m.get(it.sprint || BACKLOG)?.push(it);
     return m;
-  }, [d, planView.accepts]);
+  }, [d]);
 
   // Selezione multipla per i comandi in blocco, nell'ordine in cui le liste sono a schermo.
   const order = useMemo(
@@ -158,7 +159,7 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
       place.mutate({ item, list, after, before });
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [lists, qc, current, search.q],
+    [lists, qc, current, search.q, limit, plan],
   );
 
   // L'errore dell'avvio sta accanto allo sprint a cui si riferisce, non in cima alla pagina.
@@ -197,6 +198,7 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
     onSelect: selection.toggle,
     canSelect: !!d?.can_work,
     canDrag: !!(d?.can_work || d?.can_rank) && !narrow && !planView.filter,
+    filtered: !!search.q || !!plan,
     onTag: (name: string) => onSearch({ space: current, q: withLabel(search.q ?? "", name) }),
     onStart: (it: BacklogItem, e: DragEvent) => {
       dragged.current = it;
@@ -260,7 +262,7 @@ export function Backlog({ search, onSearch }: { search: BacklogSearch; onSearch:
       {d && (
         <PlanBar
           view={planView}
-          selected={d.items.filter((i) => selection.sel.has(i.id) && planView.accepts(i.key)).map((i) => i.key)}
+          selected={d.items.filter((i) => selection.sel.has(i.id)).map((i) => i.key)}
           clear={selection.clear}
           editable={d.can_work}
         />
@@ -537,6 +539,8 @@ type Dnd = {
   onSelect: (id: string, e: { shiftKey?: boolean }) => void;
   canSelect: boolean;
   canDrag: boolean;
+  /** Un filtro è acceso: un elenco vuoto non vuol dire che non ci sia lavoro. */
+  filtered: boolean;
   onTag: (name: string) => void;
   onStart: (it: BacklogItem, e: DragEvent) => void;
   onEnd: () => void;
@@ -612,11 +616,13 @@ function ItemList({
       <ul className="relative m-0 list-none p-0" style={{ height: Math.max(items.length * row, row) }}>
         {items.length === 0 && (
           <li className="flex h-[44px] items-center border border-dashed border-hair px-3 text-[12.5px] text-muted">
-            {list === BACKLOG
-              ? t("work.backlog.emptyBacklog")
-              : dnd.canDrag
-                ? t("work.backlog.emptySprint")
-                : t("work.backlog.emptySprintNoDrag")}
+            {dnd.filtered
+              ? t("work.filtered.none")
+              : list === BACKLOG
+                ? t("work.backlog.emptyBacklog")
+                : dnd.canDrag
+                  ? t("work.backlog.emptySprint")
+                  : t("work.backlog.emptySprintNoDrag")}
           </li>
         )}
         {items.slice(start, end).map((it, i) => (
@@ -926,7 +932,7 @@ function SprintDialog({ spaceKey, sprint, onClose }: { spaceKey: string; sprint?
 function CloseDialog({ sprint, others, onClose }: { sprint: SprintView; others: SprintView[]; onClose: () => void }) {
   const t = useT();
   const qc = useQueryClient();
-  const open = sprint.items - sprint.items_done;
+  const open = sprint.items_open;
   const planned = others.filter((s) => s.category === "todo");
   const [dest, setDest] = useState(planned[0]?.key ?? "backlog");
   const close = useMutation({

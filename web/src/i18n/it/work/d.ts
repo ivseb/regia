@@ -42,6 +42,7 @@ export default {
   "work.worksections.noEpicImpact": "Nessun epic: nasce quando il team accetta il perimetro.",
   "work.worksections.createEpic": "Crea l'epic nello spazio del team",
   "work.worksections.hoursWorked": "Ore lavorate",
+  "work.worksections.showAllHours": "Mostra tutte ({count})",
   "work.worksections.hoursPartial": "Il totale comprende anche le ore di altre persone, che qui non si elencano.",
   "work.worksections.here": "Qui",
   "work.worksections.withChildren": "con i figli",

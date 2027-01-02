@@ -43,6 +43,7 @@ export default {
   "work.worksections.noEpicImpact": "No epic yet. It's created when the team accepts the scope.",
   "work.worksections.createEpic": "Create the epic in the team's space",
   "work.worksections.hoursWorked": "Hours worked",
+  "work.worksections.showAllHours": "Show all ({count})",
   "work.worksections.hoursPartial": "The total also includes hours logged by other people, not listed here.",
   "work.worksections.here": "Here",
   "work.worksections.withChildren": "with children",

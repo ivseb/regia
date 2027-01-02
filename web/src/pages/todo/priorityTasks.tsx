@@ -7,6 +7,7 @@ import { isoDay } from "../../api/tempoApi";
 import { Target } from "./TodoSections";
 import { SECTION_ID } from "./TodoParts";
 import { lookup, tr as t } from "../../i18n/core";
+import { workImpact } from "./workImpact";
 
 type Task = {
   key: string;
@@ -106,7 +107,7 @@ export function rankTasks(data: Todo, work: MyItem[], { button, open, onTodo }: 
       title: it.title,
       why: t("todo.focus.assigned"),
       due: it.due,
-      impact: it.priority === "high" ? 20 : 8,
+      impact: workImpact(it.priority_urgency),
       go: (
         <Link to="/e/$key" params={{ key: it.key }} className={button}>
           {open}

@@ -122,6 +122,9 @@ var (
 	Models        = board.Models
 )
 
+// PlanFilter restringe board e backlog alle voci dei piani di rilascio scelti.
+type PlanFilter = core.PlanFilter
+
 // Tipi del pacchetto sprint che il resto di Regia usa attraverso il modulo.
 type (
 	Backlog     = sprint.Backlog

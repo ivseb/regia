@@ -38,7 +38,7 @@ export function useScopeEdit(done?: () => void) {
     mutationFn: scopeApi.update,
     onSuccess: async () => {
       await Promise.all(
-        ["scope", "release", "releases", "pannelli", "certification"].map((k) =>
+        ["scope", "release", "releases", "pannelli", "certification", "work"].map((k) =>
           qc.invalidateQueries({ queryKey: [k] }),
         ),
       );
@@ -46,14 +46,10 @@ export function useScopeEdit(done?: () => void) {
     },
   });
 }
+/** Il piano scelto su board e backlog. Il filtro lo applica il server (`param`): la pagina ha solo una parte delle voci. */
 export function usePlanFilter() {
-  const { plans, index } = useScope();
+  const { plans } = useScope();
   const [chosen, set] = useState("");
   const filter = chosen === "-" || plans.some((p) => p.id === chosen) ? chosen : "";
-  const accepts = useMemo(
-    () => (key: string) =>
-      !filter || (filter === "-" ? !index.has(key) : !!index.get(key)?.some((p) => p.id === filter)),
-    [filter, index],
-  );
-  return { filter, set, accepts, index };
+  return { filter, set, param: filter === "-" ? "none" : filter || undefined };
 }

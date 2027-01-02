@@ -23,6 +23,9 @@ func (q *Queries) HasAssignee(ctx context.Context, id string) (bool, error) {
 const myWork = `-- name: MyWork :many
 select e.id::text as id, coalesce(e.ref, '') as key, e.title, t.key as type, t.name as type_name, coalesce(o.name, '') as state, coalesce(o.category, '') as category, s.key as space,
        po.name as priority, po.color as priority_color,
+       -- da 1 (la prima priorità dell'elenco) a 0 (l'ultima): i nomi e il numero delle priorità li sceglie l'organizzazione
+       case when po.id is not null then (select case when count(*) > 1 then 1 - (count(*) filter (where pa.ordinal < po.ordinal))::float8 / (count(*) - 1) end
+          from options pa where pa.tenant_id = po.tenant_id and pa.option_set_id = po.option_set_id and (pa.id = po.id or not pa.archived))::float8 end as priority_urgency,
        case when jsonb_typeof(e.fields->($1::text)) = 'number' then (e.fields->>($1::text))::float8 end as points,
        case when e.due_at is null then null else to_char(e.due_at at time zone 'UTC', 'YYYY-MM-DD') end as due,
        (select sp.ref from relations r
@@ -56,20 +59,21 @@ type MyWorkParams struct {
 }
 
 type MyWorkRow struct {
-	ID            string
-	Key           string
-	Title         string
-	Type          string
-	TypeName      string
-	State         string
-	Category      string
-	Space         string
-	Priority      *string
-	PriorityColor *string
-	Points        *float64
-	Due           *string
-	Sprint        *string
-	UpdatedAt     string
+	ID              string
+	Key             string
+	Title           string
+	Type            string
+	TypeName        string
+	State           string
+	Category        string
+	Space           string
+	Priority        *string
+	PriorityColor   *string
+	PriorityUrgency *float64
+	Points          *float64
+	Due             *string
+	Sprint          *string
+	UpdatedAt       string
 }
 
 func (q *Queries) MyWork(ctx context.Context, arg MyWorkParams) ([]MyWorkRow, error) {
@@ -92,6 +96,7 @@ func (q *Queries) MyWork(ctx context.Context, arg MyWorkParams) ([]MyWorkRow, er
 			&i.Space,
 			&i.Priority,
 			&i.PriorityColor,
+			&i.PriorityUrgency,
 			&i.Points,
 			&i.Due,
 			&i.Sprint,

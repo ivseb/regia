@@ -299,6 +299,9 @@ type Lane struct {
 	Key   string `json:"key"`
 	Name  string `json:"name"`
 	Color string `json:"color,omitempty"`
+	// Count: le card della corsia, comprese quelle che la board paginata non ha ancora caricato. Manca nelle pagine di una
+	// sola colonna.
+	Count int `json:"count"`
 }
 
 // Option è un'opzione di un campo (priorità).
@@ -373,6 +376,8 @@ type BoardQuery struct {
 	Col      *int
 	After    string
 	Limit    int
+	// Plans restringe le card ai piani di rilascio scelti.
+	Plans core.PlanFilter
 }
 
 // Itoa scrive un intero in decimale.

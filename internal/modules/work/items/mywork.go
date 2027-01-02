@@ -12,21 +12,23 @@ import (
 
 // MyItem è un elemento assegnato a chi guarda.
 type MyItem struct {
-	ID       string       `json:"id"`
-	Key      string       `json:"key"`
-	Title    string       `json:"title"`
-	Type     string       `json:"type"`
-	TypeName string       `json:"type_name"`
-	State    string       `json:"state"`
-	Category string       `json:"category"`
-	Space    string       `json:"space"`
-	Priority *string      `json:"priority"` // nome dell'opzione
-	Color    *string      `json:"priority_color"`
-	Points   *float64     `json:"points"`
-	Due      *string      `json:"due"`
-	Sprint   *string      `json:"sprint"`
-	Updated  string       `json:"updated_at"`
-	Tags     []engine.Tag `json:"tags,omitempty"` // etichette
+	ID       string  `json:"id"`
+	Key      string  `json:"key"`
+	Title    string  `json:"title"`
+	Type     string  `json:"type"`
+	TypeName string  `json:"type_name"`
+	State    string  `json:"state"`
+	Category string  `json:"category"`
+	Space    string  `json:"space"`
+	Priority *string `json:"priority"` // nome dell'opzione
+	Color    *string `json:"priority_color"`
+	// Urgency: da 1, la prima priorità dell'elenco, a 0, l'ultima; manca a chi non ha priorità.
+	Urgency *float64     `json:"priority_urgency"`
+	Points  *float64     `json:"points"`
+	Due     *string      `json:"due"`
+	Sprint  *string      `json:"sprint"`
+	Updated string       `json:"updated_at"`
+	Tags    []engine.Tag `json:"tags,omitempty"` // etichette
 }
 
 // MyWork elenca gli elementi assegnati all'attore in tutti gli spazi (non solo del lavoro dei
@@ -40,7 +42,7 @@ func (s *Service) MyWork(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]
 	out := make([]MyItem, len(rows))
 	for i, r := range rows {
 		out[i] = MyItem{ID: r.ID, Key: r.Key, Title: r.Title, Type: r.Type, TypeName: r.TypeName, State: r.State, Category: r.Category,
-			Space: r.Space, Priority: r.Priority, Color: r.PriorityColor, Points: r.Points, Due: r.Due, Sprint: r.Sprint, Updated: r.UpdatedAt}
+			Space: r.Space, Priority: r.Priority, Color: r.PriorityColor, Urgency: r.PriorityUrgency, Points: r.Points, Due: r.Due, Sprint: r.Sprint, Updated: r.UpdatedAt}
 	}
 	ids := make([]string, len(out))
 	for i, m := range out {

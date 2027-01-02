@@ -37,7 +37,7 @@ export default {
 
   "work.vuoti.board.titolo": "Il board è vuoto",
   "work.vuoti.board.testo":
-    "Il lavoro compare qui quando un team lo prende in carico. Crea la prima storia dal backlog; se hai scritto un filtro, toglilo.",
+    "Il lavoro compare qui quando un team lo prende in carico. Crea la prima storia dal backlog.",
   "work.vuoti.board.azione": "Vai al backlog",
 
   "work.vuoti.rischi.titolo": "Nessun rischio aperto",

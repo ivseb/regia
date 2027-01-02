@@ -388,6 +388,7 @@ function TimeBlock({ refKey, open, listOnly }: { refKey: string; open: boolean; 
   const qc = useQueryClient();
   const t = useQuery({ queryKey: ["work", "time", refKey], queryFn: () => workApi.time(refKey) });
   const [adding, setAdding] = useState(false);
+  const [all, setAll] = useState(false);
   const remove = useMutation({
     mutationFn: (id: string) => workApi.deleteTime(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["work", "time", refKey] }),
@@ -420,7 +421,7 @@ function TimeBlock({ refKey, open, listOnly }: { refKey: string; open: boolean; 
       </p>
       {d.entries.length > 0 && (
         <ul className="m-0 flex list-none flex-col p-0 text-[12.5px]">
-          {d.entries.slice(0, 8).map((e) => (
+          {(all ? d.entries : d.entries.slice(0, 8)).map((e) => (
             <li key={e.id} className="flex items-baseline gap-2 border-b border-hair py-1">
               <span className="w-[72px] shrink-0 text-muted tabular">
                 {new Date(e.date + "T00:00:00").toLocaleDateString(loc(), { day: "numeric", month: "short" })}
@@ -442,6 +443,11 @@ function TimeBlock({ refKey, open, listOnly }: { refKey: string; open: boolean; 
             </li>
           ))}
         </ul>
+      )}
+      {!all && d.entries.length > 8 && (
+        <button className="self-start text-[12.5px] text-accent underline" onClick={() => setAll(true)}>
+          {tr("work.worksections.showAllHours", { count: d.entries.length })}
+        </button>
       )}
       {d.partial && <p className="m-0 text-[12.5px] text-muted">{tr("work.worksections.hoursPartial")}</p>}
       <ErrorNote error={remove.error} />

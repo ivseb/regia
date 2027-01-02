@@ -41,6 +41,8 @@ type SprintView struct {
 	Done      float64 `json:"points_done"`
 	Items     int     `json:"items"`
 	DoneItems int     `json:"items_done"`
+	// OpenItems: le voci che la chiusura sposta altrove (né chiuse né annullate).
+	OpenItems int `json:"items_open"`
 }
 
 // Backlog è la pagina "Backlog e sprint" di uno spazio.
@@ -74,8 +76,11 @@ type Backlog struct {
 }
 
 // BacklogPage chiede una pagina del solo backlog (gli elementi senza sprint); Limit = 0 è la
-// risposta completa di sempre (fino a BoardLimit voci).
-type BacklogPage struct{ Limit, Offset int }
+// risposta completa di sempre (fino a BoardLimit voci). Plans restringe le voci ai piani di rilascio scelti.
+type BacklogPage struct {
+	Limit, Offset int
+	Plans         core.PlanFilter
+}
 
 // BacklogMaxPage è il massimo di voci del backlog per pagina.
 const BacklogMaxPage = 2000
@@ -122,7 +127,7 @@ func (s *Service) GetBacklogPage(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	for _, id := range tids {
 		ids = append(ids, id)
 	}
-	// Backlog: elementi aperti; negli sprint anche quelli chiusi (per i totali e la lista).
+	// Backlog: elementi aperti; negli sprint anche quelli chiusi.
 	// Con la paginazione due letture: tutti gli elementi degli sprint e una pagina del resto.
 	args := []any{sp.ID, ids, sprintIDs}
 	base := `e.space_id = $1 and e.type_id = any($2::uuid[]) and e.deleted_at is null and not e.is_draft`
@@ -134,11 +139,15 @@ func (s *Service) GetBacklogPage(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		base += " and " + pred
 		args = a
 	}
+	pred, args := page.Plans.Predicate("e.id", args)
+	base += pred
 	rd := &backlogReader{tx: tx, out: out, sprintIDs: sprintIDs, members: map[string]bool{}, epics: map[string]bool{}}
 	if err := rd.readPage(ctx, page, args, base); err != nil {
 		return nil, err
 	}
-	backlogSprintTotals(out)
+	if err := backlogSprintTotals(ctx, tx, out, sprintIDs); err != nil {
+		return nil, err
+	}
 	if err := s.backlogFinish(ctx, tx, actor, sp.ID, out, rd); err != nil {
 		return nil, err
 	}
@@ -294,26 +303,30 @@ func (rd *backlogReader) readPage(ctx context.Context, page BacklogPage, args []
 	return nil
 }
 
-// backlogSprintTotals somma voci e punti di ogni sprint.
-func backlogSprintTotals(out *Backlog) {
+// backlogSprintTotals compila voci e punti di ogni sprint. Contano tutte le voci dello sprint, anche quelle che il
+// filtro nasconde: chi chiude lo sprint le sposta tutte e deve saperlo.
+func backlogSprintTotals(ctx context.Context, tx pgx.Tx, out *Backlog, sprintIDs []string) error {
+	if len(sprintIDs) == 0 {
+		return nil
+	}
+	relID, err := core.RelationTypeID(ctx, tx, core.RelPlannedIn)
+	if err != nil {
+		return err
+	}
+	rows, err := boardsql.New(tx).SprintTotals(ctx, boardsql.SprintTotalsParams{PointsField: core.FieldPoints, SprintIds: sprintIDs, TypeID: relID})
+	if err != nil {
+		return err
+	}
+	totals := make(map[string]boardsql.SprintTotalsRow, len(rows))
+	for _, r := range rows {
+		totals[r.SprintID] = r
+	}
 	for i := range out.Sprints {
 		v := &out.Sprints[i]
-		for _, it := range out.Items {
-			if it.Sprint != v.ID {
-				continue
-			}
-			v.Items++
-			p := 0.0
-			if it.Points != nil {
-				p = *it.Points
-			}
-			v.Points += p
-			if it.Category == "done" {
-				v.DoneItems++
-				v.Done += p
-			}
-		}
+		r := totals[v.ID]
+		v.Items, v.DoneItems, v.OpenItems, v.Points, v.Done = int(r.Items), int(r.ItemsDone), int(r.ItemsOpen), r.Points, r.PointsDone
 	}
+	return nil
 }
 
 // backlogFinish aggiunge etichette, priorità ed epic vuote alle voci lette.

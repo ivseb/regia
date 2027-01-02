@@ -255,6 +255,65 @@ func (q *Queries) SprintGoal(ctx context.Context, elementID string) (string, err
 	return goal, err
 }
 
+const sprintTotals = `-- name: SprintTotals :many
+select pl.sprint_id::text as sprint_id, count(*)::int as items,
+       count(*) filter (where pl.category = 'done')::int as items_done,
+       count(*) filter (where pl.category not in ('done', 'cancelled'))::int as items_open,
+       coalesce(sum(pl.points), 0)::float8 as points,
+       coalesce(sum(pl.points) filter (where pl.category = 'done'), 0)::float8 as points_done
+from (select r.target_id as sprint_id, coalesce(o.category, '') as category,
+             case when jsonb_typeof(e.fields->($1::text)) = 'number' then (e.fields->>($1::text))::float8 end as points
+      from relations r
+      join elements e on e.tenant_id = r.tenant_id and e.id = r.source_id and e.deleted_at is null and not e.is_draft
+        and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+      left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
+      where r.target_id = any($2::uuid[]) and r.type_id = $3) pl
+group by pl.sprint_id
+`
+
+type SprintTotalsParams struct {
+	PointsField string
+	SprintIds   []string
+	TypeID      string
+}
+
+type SprintTotalsRow struct {
+	SprintID   string
+	Items      int32
+	ItemsDone  int32
+	ItemsOpen  int32
+	Points     float64
+	PointsDone float64
+}
+
+// Voci e punti di ogni sprint, interi: non seguono il filtro dell'elenco, perché la chiusura sposta tutte le voci aperte.
+func (q *Queries) SprintTotals(ctx context.Context, arg SprintTotalsParams) ([]SprintTotalsRow, error) {
+	rows, err := q.db.Query(ctx, sprintTotals, arg.PointsField, arg.SprintIds, arg.TypeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SprintTotalsRow{}
+	for rows.Next() {
+		var i SprintTotalsRow
+		if err := rows.Scan(
+			&i.SprintID,
+			&i.Items,
+			&i.ItemsDone,
+			&i.ItemsOpen,
+			&i.Points,
+			&i.PointsDone,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const sprintsOf = `-- name: SprintsOf :many
 select e.id, e.ref::text as key, e.title, coalesce(o.name, '')::text as state, coalesce(o.category, '')::text as category,
        case when e.start_at is null then null else to_char(e.start_at at time zone 'UTC', 'YYYY-MM-DD') end as start,

@@ -50,7 +50,7 @@ func (s *Service) GetBoard(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 	if err != nil {
 		return nil, err
 	}
-	bs := &boardScan{st: st, out: out, colCache: map[string]int{}, members: map[string]bool{}, epics: map[string]bool{},
+	bs := &boardScan{st: st, out: out, colCache: map[string]int{}, members: map[string]bool{}, epics: map[string]bool{}, lanes: map[string]int{},
 		cats: make([]string, len(st.Columns)), counts: make([]int, len(st.Columns))}
 	out.Paged = out.Sprint == nil
 	if err := checkBoardColumn(bq, out, st); err != nil {
@@ -72,6 +72,9 @@ func (s *Service) GetBoard(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 	}
 	if err := s.BoardLabels(ctx, tx, sp.ID, out, bs.members, bs.epics); err != nil {
 		return nil, err
+	}
+	for i := range out.Lanes {
+		out.Lanes[i].Count = bs.lanes[out.Lanes[i].Key]
 	}
 	return out, nil
 }
@@ -202,7 +205,8 @@ func (s *Service) boardFilter(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		where += " and " + pred
 		args = a
 	}
-	return from, where, args, nil
+	pred, args := bq.Plans.Predicate("e.id", args)
+	return from, where + pred, args, nil
 }
 
 // SQL testuale: il filtro dell'utente (linguaggio di ricerca) è un predicato con parametri posizionali già numerati
@@ -238,6 +242,7 @@ type boardScan struct {
 	colCache map[string]int
 	members  map[string]bool
 	epics    map[string]bool
+	lanes    map[string]int
 	cats     []string
 	counts   []int
 }
@@ -281,6 +286,9 @@ func (b *boardScan) scan(rows pgx.Rows) error {
 		case "priority":
 			c.Lane = c.Priority
 		}
+		if !b.out.Paged {
+			b.lanes[c.Lane]++
+		}
 		b.out.Cards = append(b.out.Cards, c)
 		c = Card{}
 		return nil
@@ -292,7 +300,7 @@ func (b *boardScan) scan(rows pgx.Rows) error {
 func (s *Service) boardReadCards(ctx context.Context, tx pgx.Tx, bs *boardScan, bq BoardQuery, from, where string, args []any) error {
 	out, st := bs.out, bs.st
 	if out.Paged {
-		return s.pagedCards(ctx, tx, st, out, bq, from, where, args, bs.counts, bs.cats, boardCardSelect, bs.scan)
+		return s.pagedCards(ctx, tx, bs, bq, from, where, args, boardCardSelect)
 	}
 	args = append(args, BoardLimit+1)
 	rows, err := tx.Query(ctx, fmt.Sprintf(boardCardSelect, from, where, boardOrder(st), len(args)), args...)

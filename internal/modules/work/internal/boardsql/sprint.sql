@@ -38,6 +38,22 @@ join elements e on e.tenant_id = r.tenant_id and e.id = r.source_id and e.delete
 left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 where r.target_id = sqlc.arg(sprint_id) and r.type_id = sqlc.arg(type_id) and coalesce(o.category, '') not in ('done', 'cancelled');
 
+-- name: SprintTotals :many
+-- Voci e punti di ogni sprint, interi: non seguono il filtro dell'elenco, perché la chiusura sposta tutte le voci aperte.
+select pl.sprint_id::text as sprint_id, count(*)::int as items,
+       count(*) filter (where pl.category = 'done')::int as items_done,
+       count(*) filter (where pl.category not in ('done', 'cancelled'))::int as items_open,
+       coalesce(sum(pl.points), 0)::float8 as points,
+       coalesce(sum(pl.points) filter (where pl.category = 'done'), 0)::float8 as points_done
+from (select r.target_id as sprint_id, coalesce(o.category, '') as category,
+             case when jsonb_typeof(e.fields->(sqlc.arg(points_field)::text)) = 'number' then (e.fields->>(sqlc.arg(points_field)::text))::float8 end as points
+      from relations r
+      join elements e on e.tenant_id = r.tenant_id and e.id = r.source_id and e.deleted_at is null and not e.is_draft
+        and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+      left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
+      where r.target_id = any(sqlc.arg(sprint_ids)::uuid[]) and r.type_id = sqlc.arg(type_id)) pl
+group by pl.sprint_id;
+
 -- name: CarryOverItems :many
 select e.id from relations r
 join elements e on e.tenant_id = r.tenant_id and e.id = r.source_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))

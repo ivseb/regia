@@ -63,7 +63,7 @@ func (s *Server) createWorkSpace(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
-// workBoard restituisce la board di uno spazio, con filtri per testo, sprint, corsia e colonna.
+// workBoard restituisce la board di uno spazio, con filtri per testo, sprint, piano di rilascio, corsia e colonna.
 func (s *Server) workBoard(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	var out *work.Board
@@ -78,6 +78,9 @@ func (s *Server) workBoard(w http.ResponseWriter, r *http.Request, p *auth.Princ
 			bq.Col = &n
 		}
 		bq.Limit, _ = strconv.Atoi(q.Get("limit"))
+		if bq.Plans, err = s.releasePlanFilter(r, p, tx); err != nil {
+			return err
+		}
 		out, err = s.Work.GetBoard(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("key"), bq)
 		return err
 	})
@@ -131,14 +134,17 @@ func (s *Server) workCreateItem(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
-// workBacklog restituisce il backlog di uno spazio, filtrabile per testo e a pagine (limit e offset), con gli sprint sempre interi.
+// workBacklog restituisce il backlog di uno spazio, filtrabile per testo e piano di rilascio e a pagine (limit e offset), con gli sprint sempre interi.
 func (s *Server) workBacklog(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var out *work.Backlog
 	// limit e offset (facoltativi) paginano il solo backlog; gli sprint arrivano sempre interi.
 	limit, offset := shared.PageParams(r)
 	err := s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		var err error
-		out, err = s.Work.GetBacklogPage(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("key"), r.URL.Query().Get("q"), work.BacklogPage{Limit: limit, Offset: offset})
+		plans, err := s.releasePlanFilter(r, p, tx)
+		if err != nil {
+			return err
+		}
+		out, err = s.Work.GetBacklogPage(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("key"), r.URL.Query().Get("q"), work.BacklogPage{Limit: limit, Offset: offset, Plans: plans})
 		return err
 	})
 	if err != nil {

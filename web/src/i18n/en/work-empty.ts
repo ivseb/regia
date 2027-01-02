@@ -35,8 +35,7 @@ export default {
   "work.vuoti.modello": "Or start from a template",
 
   "work.vuoti.board.titolo": "The board is empty",
-  "work.vuoti.board.testo":
-    "Work shows up here when a team takes it on. Create the first story from the backlog; if you typed a filter, remove it.",
+  "work.vuoti.board.testo": "Work shows up here when a team takes it on. Create the first story from the backlog.",
   "work.vuoti.board.azione": "Go to the backlog",
 
   "work.vuoti.rischi.titolo": "No open risks",

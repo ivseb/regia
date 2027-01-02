@@ -16,6 +16,7 @@ import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
 import { useTypeNames, useWorkTypes } from "../../api/typesApi";
 import { useStateName } from "../../lib/stateLabels";
+import { matchesTerm } from "./myWorkSearch";
 import { TagChips } from "../../components/tags";
 
 const CATEGORY: Record<string, Key> = {
@@ -38,15 +39,15 @@ export function MyWork() {
   const [logFor, setLogFor] = useState<{ key: string } | null>(null);
   const [showDone, setShowDone] = useState(false);
   const [filter, setFilter] = useState("");
-  const term = filter.trim().toLocaleLowerCase();
+  const term = filter.trim();
   const visible = useMemo(
     () =>
       (mine.data?.items ?? []).filter(
         (it) =>
           (showDone || (it.category !== "done" && it.category !== "cancelled")) &&
-          [it.key, it.title, it.state, it.space, it.sprint].join(" ").toLocaleLowerCase().includes(term),
+          matchesTerm(term, it.state, stateName, it.key, it.title, it.space, it.sprint),
       ),
-    [mine.data, term, showDone],
+    [mine.data, term, showDone, stateName],
   );
   const workIds = useMemo(() => visible.filter((i) => workTypes.isWork(i.type)).map((i) => i.id), [visible, workTypes]);
   const selection = useSelection(workIds);
@@ -64,11 +65,9 @@ export function MyWork() {
   const plan = useMemo(() => {
     const have = new Set((mine.data?.items ?? []).map((i) => i.id));
     return (mine.data?.plan ?? []).filter(
-      (p) =>
-        !have.has(p.id) &&
-        [p.key, p.title, p.project, p.project_title, p.state].join(" ").toLocaleLowerCase().includes(term),
+      (p) => !have.has(p.id) && matchesTerm(term, p.state, stateName, p.key, p.title, p.project, p.project_title),
     );
-  }, [mine.data, term]);
+  }, [mine.data, term, stateName]);
   return (
     <>
       <PageHeader path={t("work.mywork.path")} title={t("work.mywork.title")} />

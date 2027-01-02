@@ -1,6 +1,7 @@
 package timesheet
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -224,9 +225,29 @@ func aggregate(ctx context.Context, tx pgx.Tx, actor engine.Actor, f TimeFilter,
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (aggRow, error) {
+	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (aggRow, error) {
 		var a aggRow
 		return a, r.Scan(&a.k1, &a.l1, &a.k2, &a.l2, &a.minutes, &a.est, &a.unpriced)
+	})
+	sortRows(out, dims)
+	return out, err
+}
+
+// sortRows mette prima chi ha più ore e, a parità, per nome: l'ordine non cambia da una lettura all'altra. Le righe di un
+// raggruppamento per settimana o per mese vanno invece in ordine di tempo, perché si leggono come un andamento; conta
+// l'ultima dimensione, l'ordine delle righe dentro il loro gruppo.
+func sortRows(rows []aggRow, dims []string) {
+	slices.SortStableFunc(rows, func(a, b aggRow) int {
+		return cmp.Or(cmp.Compare(b.minutes, a.minutes), cmp.Compare(a.l1, b.l1), cmp.Compare(a.l2, b.l2), cmp.Compare(a.k1, b.k1), cmp.Compare(a.k2, b.k2))
+	})
+	if len(dims) == 0 || !slices.Contains([]string{"week", "month"}, dims[len(dims)-1]) {
+		return
+	}
+	slices.SortStableFunc(rows, func(a, b aggRow) int {
+		if len(dims) == 1 {
+			return strings.Compare(a.k1, b.k1)
+		}
+		return strings.Compare(a.k2, b.k2)
 	})
 }
 

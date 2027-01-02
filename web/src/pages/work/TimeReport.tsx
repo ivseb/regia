@@ -274,7 +274,7 @@ export function TimeReport() {
                             <button
                               className="min-w-0 text-left break-words hover:underline"
                               title={t("work.timereport.filterOnThis")}
-                              onClick={() => g.key && addFilter(r.dim1 as Dim, g)}
+                              onClick={() => addFilter(r.dim1 as Dim, g)}
                             >
                               {g.label}
                             </button>
@@ -297,7 +297,7 @@ export function TimeReport() {
                             <Numbers
                               g={c}
                               r={r}
-                              hasCap={false}
+                              hasCap={hasCap}
                               onOpen={() =>
                                 drill(`${g.label} › ${c.label}`, [
                                   [r.dim1 as Dim, g],
@@ -305,7 +305,6 @@ export function TimeReport() {
                                 ])
                               }
                             />
-                            {hasCap && <td className="hidden md:table-cell" colSpan={2} />}
                           </tr>
                         ))}
                     </Fragment>
@@ -321,11 +320,10 @@ export function TimeReport() {
                     <Numbers
                       g={r.total}
                       r={r}
-                      hasCap={false}
+                      hasCap={hasCap}
                       bold
                       onOpen={() => drill(t("work.timereport.allRecords"), [])}
                     />
-                    {hasCap && <td className="hidden md:table-cell" colSpan={2} />}
                   </tr>
                 </tfoot>
               )}

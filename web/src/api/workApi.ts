@@ -56,7 +56,8 @@ export type BoardConfig = {
 };
 export type Swimlane = "none" | "assignee" | "epic" | "priority";
 export type ColumnView = BoardColumn & { count: number; category: string; over: boolean };
-export type Lane = { key: string; name: string; color?: string };
+/** count: le card della corsia, comprese quelle che la board paginata non ha ancora caricato. */
+export type Lane = { key: string; name: string; color?: string; count: number };
 export type Ref = { key: string; title: string; state?: string };
 export type Option = { id: string; name: string; color: string };
 export type SprintRef = {
@@ -152,6 +153,8 @@ export type SprintView = SprintRef & {
   points_done: number;
   items: number;
   items_done: number;
+  /** Le voci che la chiusura dello sprint sposta altrove: tutte, anche quelle che il filtro nasconde. */
+  items_open: number;
 };
 export type Backlog = {
   space: Ref;
@@ -262,6 +265,8 @@ export type MyItem = {
   space: string;
   priority: string | null;
   priority_color: string | null;
+  /** Da 1 (la prima priorità dell'elenco) a 0 (l'ultima). */
+  priority_urgency: number | null;
   points: number | null;
   due: string | null;
   sprint: string | null;
@@ -297,7 +302,16 @@ export const workApi = {
   publishBoard: (key: string) => call<BoardConfig>("POST", `${sp(key)}/board/publish`),
   board: (
     key: string,
-    o: { q?: string; sprint?: string; swimlane?: string; col?: number; after?: string; limit?: number },
+    o: {
+      q?: string;
+      sprint?: string;
+      swimlane?: string;
+      /** L'id di un piano di rilascio, o «none» per le voci senza piano. */
+      plan?: string;
+      col?: number;
+      after?: string;
+      limit?: number;
+    },
   ) => {
     const p = new URLSearchParams();
     if (o.col != null) p.set("col", String(o.col));
@@ -306,6 +320,7 @@ export const workApi = {
     if (o.q) p.set("q", o.q);
     if (o.sprint) p.set("sprint", o.sprint);
     if (o.swimlane) p.set("swimlane", o.swimlane);
+    if (o.plan) p.set("release_plan", o.plan);
     const s = p.toString();
     return call<Board>("GET", `${sp(key)}/board${s ? "?" + s : ""}`);
   },
@@ -314,9 +329,10 @@ export const workApi = {
     call<{ element: Element; rank: string; phase: string }>("POST", `${sp(key)}/board/move`, m),
   createItem: (key: string, i: ItemInput) => call<Element>("POST", `${sp(key)}/items`, i),
   /** limit: voci del backlog da caricare (gli sprint arrivano interi); senza, tutto il backlog. */
-  backlog: (key: string, query?: string, limit?: number) => {
+  backlog: (key: string, query?: string, limit?: number, plan?: string) => {
     const p = new URLSearchParams();
     if (query) p.set("q", query);
+    if (plan) p.set("release_plan", plan);
     if (limit) p.set("limit", String(limit));
     const s = p.toString();
     return call<Backlog>("GET", `${sp(key)}/backlog${s ? "?" + s : ""}`);

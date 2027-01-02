@@ -38,23 +38,23 @@ func attachCardTags(ctx context.Context, tx pgx.Tx, memberID string, cards []Car
 
 // pagedCards legge le card per pagina. L'SQL resta testuale: «from» e «where» arrivano da GetBoard con il predicato
 // del filtro dell'utente (parametri posizionali del motore di ricerca) e cambiano a ogni chiamata.
-func (s *Service) pagedCards(ctx context.Context, tx pgx.Tx, st *BoardSettings, out *Board, bq BoardQuery, from, where string, args []any,
-	counts []int, cats []string, cardSelect string, scan func(pgx.Rows) error) error {
+func (s *Service) pagedCards(ctx context.Context, tx pgx.Tx, bs *boardScan, bq BoardQuery, from, where string, args []any,
+	cardSelect string) error {
 	limit := bq.Limit
 	if limit <= 0 {
 		limit = BoardPageSize
 	}
 	limit = min(limit, BoardMaxPage)
-	out.PageSize = limit
+	bs.out.PageSize = limit
 
-	tks, sts, cols, err := s.pagedColumnCounts(ctx, tx, st, out, bq, from, where, args, counts, cats)
+	tks, sts, cols, err := s.pagedColumnCounts(ctx, tx, bs.st, bs.out, bq, from, where, args, bs.counts, bs.cats)
 	if err != nil {
 		return err
 	}
 	if len(tks) == 0 {
 		return nil
 	}
-	ids, err := s.pagedRanking(ctx, tx, st, bq, from, where, args, limit, tks, sts, cols)
+	ids, err := s.pagedRanking(ctx, tx, bs, bq, from, where, args, limit, tks, sts, cols)
 	if err != nil {
 		return err
 	}
@@ -67,10 +67,7 @@ func (s *Service) pagedCards(ctx context.Context, tx pgx.Tx, st *BoardSettings, 
 	if err != nil {
 		return err
 	}
-	if err := scan(dr); err != nil {
-		return err
-	}
-	return nil
+	return bs.scan(dr)
 }
 
 // pagedColumnCounts conta le card per (tipo, fase) e le attribuisce alle colonne; restituisce le coppie da leggere.
@@ -106,23 +103,28 @@ func (s *Service) pagedColumnCounts(ctx context.Context, tx pgx.Tx, st *BoardSet
 	return tks, sts, cols, nil
 }
 
-// pagedRanking classifica le card nell'ordine della board e restituisce gli id della pagina richiesta.
-func (s *Service) pagedRanking(ctx context.Context, tx pgx.Tx, st *BoardSettings, bq BoardQuery, from, where string, args []any, limit int,
+// pagedRanking classifica le card nell'ordine della board e restituisce gli id della pagina richiesta. La prima lettura,
+// quella di tutte le colonne, conta anche le card di ogni corsia.
+func (s *Service) pagedRanking(ctx context.Context, tx pgx.Tx, bs *boardScan, bq BoardQuery, from, where string, args []any, limit int,
 	tks, sts []string, cols []int32) ([]string, error) {
 	base := len(args)
 	a := append(append([]any{}, args...), tks, sts, cols)
+	lane, totals := laneSQL[bs.st.Swimlane], laneTotals
+	if bq.Col != nil || lane.expr == "" {
+		lane.expr, lane.join, totals = "null::text", "", "null::text"
+	}
 	rank := fmt.Sprintf(`cm as (select * from unnest($%d::text[], $%d::text[], $%d::int[]) as x(tk, st, col)),
 		ranked as (
-			select e.id, cm.col, row_number() over (partition by cm.col order by %s) as rn
+			select e.id, cm.col, row_number() over (partition by cm.col order by %s) as rn, %s as lane
 			from %s
 			join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
 			left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-			join cm on cm.tk = t.key and cm.st = coalesce(o.name, '')
-			where %s)`, base+1, base+2, base+3, boardOrder(st), from, where)
+			join cm on cm.tk = t.key and cm.st = coalesce(o.name, '')%s
+			where %s)`, base+1, base+2, base+3, boardOrder(bs.st), lane.expr, from, lane.join, where)
 	var sql string
 	if bq.Col == nil {
 		a = append(a, limit)
-		sql = fmt.Sprintf(`with %s select id::text, col, rn from ranked where rn <= $%d order by col, rn`, rank, len(a))
+		sql = fmt.Sprintf(`with %s select id::text, col, rn, %s from ranked where rn <= $%d order by col, rn`, rank, totals, len(a))
 	} else {
 		var after any
 		if bq.After != "" {
@@ -147,9 +149,10 @@ func (s *Service) pagedRanking(ctx context.Context, tx pgx.Tx, st *BoardSettings
 	var col int32
 	var rn int64
 	if bq.Col == nil {
-		_, err = pgx.ForEachRow(rr, []any{&id, &col, &rn}, func() error {
+		var lanes *string
+		_, err = pgx.ForEachRow(rr, []any{&id, &col, &rn, &lanes}, func() error {
 			ids = append(ids, id)
-			return nil
+			return bs.addLanes(lanes)
 		})
 	} else {
 		_, err = pgx.ForEachRow(rr, []any{&id, &col, &rn, &found}, func() error {
