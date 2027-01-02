@@ -118,8 +118,8 @@ func TestItemsOutEncoding(t *testing.T) {
 	contractJSON(t, "items", itemList([]string{"a", "b"}), `{"items":["a","b"]}`)
 	contractJSON(t, "empty", itemList([]string{}), `{"items":[]}`)
 	contractJSON(t, "nil", itemList[string](nil), `{"items":null}`)
-	contractJSON(t, "page", projectPage{Items: []projects.Summary{}, More: true}, `{"items":[],"more":true}`)
-	contractJSON(t, "page nil", projectPage{}, `{"items":null,"more":false}`)
+	contractJSON(t, "page", projectPage{Items: []projects.Summary{}, More: true, Total: 30}, `{"items":[],"more":true,"total":30}`)
+	contractJSON(t, "page nil", projectPage{}, `{"items":null,"more":false,"total":0}`)
 }
 
 func TestSmallOutputsEncoding(t *testing.T) {

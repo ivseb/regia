@@ -123,61 +123,6 @@ func (q *Queries) LatestReports(ctx context.Context, projectIds []string) ([]Lat
 	return items, nil
 }
 
-const listIDs = `-- name: ListIDs :many
-select e.id::text from elements e
-       join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'project'
-       left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-       where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
-       and not(e.space_id=any($1::uuid[])) and ($2::uuid[] is null or e.id=any($2))
-       and ($3::text='' or strpos(lower(concat_ws(' ', e.ref,e.title,o.name)),lower($3))>0 or exists(
-         select 1 from role_assignments sh
-         join roles r on r.tenant_id=sh.tenant_id and r.id=sh.role_id
-         left join members m on m.tenant_id=sh.tenant_id and m.id=sh.member_id
-         left join groups g on g.tenant_id=sh.tenant_id and g.id=sh.group_id
-         where sh.element_id=e.id and (r.key='project_manager' or r.key=any($4::text[]))
-         and strpos(lower(concat_ws(' ',r.name,m.display_name,g.name)),lower($3))>0))
-and ($5::boolean or coalesce(o.category, '') not in ('done', 'cancelled'))
-order by e.created_at desc,e.id limit $7::bigint offset $6::bigint
-`
-
-type ListIDsParams struct {
-	Hidden        []string
-	Scope         []string
-	FilterText    string
-	Roles         []string
-	IncludeClosed bool
-	PageOffset    int64
-	PageSize      int64
-}
-
-func (q *Queries) ListIDs(ctx context.Context, arg ListIDsParams) ([]string, error) {
-	rows, err := q.db.Query(ctx, listIDs,
-		arg.Hidden,
-		arg.Scope,
-		arg.FilterText,
-		arg.Roles,
-		arg.IncludeClosed,
-		arg.PageOffset,
-		arg.PageSize,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []string{}
-	for rows.Next() {
-		var e_id string
-		if err := rows.Scan(&e_id); err != nil {
-			return nil, err
-		}
-		items = append(items, e_id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const lockProject = `-- name: LockProject :exec
 select id from elements where id=$1 for update
 `
@@ -272,35 +217,6 @@ func (q *Queries) PortalProject(ctx context.Context, requestID string) (string, 
 	var pr_project_id string
 	err := row.Scan(&pr_project_id)
 	return pr_project_id, err
-}
-
-const portfolioIDs = `-- name: PortfolioIDs :many
-select e.id::text from elements e
-       join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'project'
-       left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-       where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
-and ($1::boolean or coalesce(o.category, '') not in ('done', 'cancelled'))
-order by e.start_at nulls last, e.number limit 200
-`
-
-func (q *Queries) PortfolioIDs(ctx context.Context, includeClosed bool) ([]string, error) {
-	rows, err := q.db.Query(ctx, portfolioIDs, includeClosed)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []string{}
-	for rows.Next() {
-		var e_id string
-		if err := rows.Scan(&e_id); err != nil {
-			return nil, err
-		}
-		items = append(items, e_id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const projectIDs = `-- name: ProjectIDs :many

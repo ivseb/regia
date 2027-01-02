@@ -2,7 +2,7 @@
 // I progetti che l'utente legge, raggruppati per programma, con un semaforo per ambito: tempi, budget,
 // perimetro, rischi e conflitti. I semafori li deduce il server dagli stessi numeri della Panoramica; qui si
 // filtrano. Il budget di chi non lo vede resta «non visibile».
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   projectKeys,
@@ -16,10 +16,10 @@ import { Select } from "../../components/select";
 import { EmptyState } from "../../components/emptyState";
 import { ErrorNote, Loading } from "../../components/ui";
 import { useT } from "../../i18n/react";
+import { activeFilter, matches, type PortfolioFilter } from "./portfolioFilter";
 import { ItemLink, ProgressBar, SignalMark, SignalName } from "./shared";
 
 const AREAS: (keyof Signals)[] = ["schedule", "budget", "scope", "risk", "conflicts"];
-const rank: Record<AreaSignal, number> = { hidden: 0, none: 0, green: 1, amber: 2, red: 3 };
 
 function AreaCell({ value }: { value: AreaSignal }) {
   const t = useT();
@@ -29,28 +29,16 @@ function AreaCell({ value }: { value: AreaSignal }) {
   return <SignalName value={value} className="text-[12.5px]" />;
 }
 
-type Filter = { program: string; signal: "" | "red" | "problems"; area: "" | keyof Signals; text: string };
-
-function matches(p: PortfolioProject, f: Filter): boolean {
-  if (f.program === "-" && p.program) return false;
-  if (f.program && f.program !== "-" && p.program?.id !== f.program) return false;
-  if (f.signal === "red" && p.signal !== "red") return false;
-  if (f.signal === "problems" && p.signal !== "red" && p.signal !== "amber") return false;
-  if (f.area && rank[p.signals[f.area]] < 2) return false;
-  const q = f.text.trim().toLowerCase();
-  if (q && !`${p.key} ${p.title} ${p.project_manager ?? ""}`.toLowerCase().includes(q)) return false;
-  return true;
-}
-
 export function PortfolioMap() {
   const t = useT();
   const [closed, setClosed] = useState(false);
   const [group, setGroup] = useState(true);
-  const [f, setF] = useState<Filter>({ program: "", signal: "", area: "", text: "" });
+  const [chosen, setF] = useState<PortfolioFilter>({ program: "", signal: "", area: "", text: "" });
   const q = useQuery({ queryKey: projectKeys.portfolio(closed), queryFn: () => projectsApi.portfolio(closed) });
-  const rows = useMemo(() => (q.data?.projects ?? []).filter((p) => matches(p, f)), [q.data, f]);
   const programs = q.data?.programs ?? [];
-  const groups = useMemo(() => {
+  const f = q.data ? activeFilter(chosen, programs) : chosen;
+  const rows = (q.data?.projects ?? []).filter((p) => matches(p, f));
+  const groups = (() => {
     if (!group || programs.length === 0) return [{ id: "all", title: "", items: rows }];
     const out = programs.map((pg) => ({
       id: pg.id,
@@ -59,12 +47,9 @@ export function PortfolioMap() {
     }));
     out.push({ id: "-", title: t("projects.passo6.map.noProgram"), items: rows.filter((r) => !r.program) });
     return out.filter((g) => g.items.length > 0);
-  }, [rows, programs, group, t]);
-  const counts = useMemo(() => {
-    const c: Record<Signal, number> = { red: 0, amber: 0, green: 0, none: 0 };
-    for (const p of rows) c[p.signal]++;
-    return c;
-  }, [rows]);
+  })();
+  const counts: Record<Signal, number> = { red: 0, amber: 0, green: 0, none: 0 };
+  for (const p of rows) counts[p.signal]++;
   return (
     <div className="flex flex-col gap-4" data-testid="mappa-semafori">
       <p className="m-0 text-[12.5px] text-muted">{t("projects.passo6.map.help")}</p>
@@ -105,7 +90,7 @@ export function PortfolioMap() {
             className="field w-full sm:w-48"
             aria-label={t("projects.passo6.map.signal")}
             value={f.signal}
-            onChange={(e) => setF({ ...f, signal: e.target.value as Filter["signal"] })}
+            onChange={(e) => setF({ ...f, signal: e.target.value as PortfolioFilter["signal"] })}
           >
             <option value="">{t("projects.passo6.map.allSignals")}</option>
             <option value="problems">{t("projects.passo6.map.problems")}</option>
@@ -118,7 +103,7 @@ export function PortfolioMap() {
             className="field w-full sm:w-48"
             aria-label={t("projects.passo6.map.area")}
             value={f.area}
-            onChange={(e) => setF({ ...f, area: e.target.value as Filter["area"] })}
+            onChange={(e) => setF({ ...f, area: e.target.value as PortfolioFilter["area"] })}
           >
             <option value="">{t("projects.passo6.map.allAreas")}</option>
             {AREAS.map((a) => (

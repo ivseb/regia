@@ -92,30 +92,6 @@ order by we.start_at nulls last, pe.number, we.number limit 500;
 -- name: LockProject :exec
 select id from elements where id=$1 for update;
 
--- name: ListIDs :many
-select e.id::text from elements e
-       join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'project'
-       left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-       where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
-       and not(e.space_id=any(@hidden::uuid[])) and (@scope::uuid[] is null or e.id=any(@scope))
-       and (@filter_text::text='' or strpos(lower(concat_ws(' ', e.ref,e.title,o.name)),lower(@filter_text))>0 or exists(
-         select 1 from role_assignments sh
-         join roles r on r.tenant_id=sh.tenant_id and r.id=sh.role_id
-         left join members m on m.tenant_id=sh.tenant_id and m.id=sh.member_id
-         left join groups g on g.tenant_id=sh.tenant_id and g.id=sh.group_id
-         where sh.element_id=e.id and (r.key='project_manager' or r.key=any(@roles::text[]))
-         and strpos(lower(concat_ws(' ',r.name,m.display_name,g.name)),lower(@filter_text))>0))
-and (@include_closed::boolean or coalesce(o.category, '') not in ('done', 'cancelled'))
-order by e.created_at desc,e.id limit @page_size::bigint offset @page_offset::bigint;
-
--- name: PortfolioIDs :many
-select e.id::text from elements e
-       join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'project'
-       left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-       where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
-and (@include_closed::boolean or coalesce(o.category, '') not in ('done', 'cancelled'))
-order by e.start_at nulls last, e.number limit 200;
-
 -- name: Waiting :many
 with w as (
        select 'claim'::text kind, c.element_id, c.project_id, c.work_package_id, c.number, c.percent pct, c.amount_cents amt,

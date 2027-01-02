@@ -79,9 +79,14 @@ func (s *Service) openRecords(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if hidden == nil {
 		hidden = []string{}
 	}
-	ids, err := projectsql.New(tx).ListIDs(ctx, projectsql.ListIDsParams{Hidden: hidden, PageSize: maxProjects})
+	size := int64(maxProjects)
+	rows, err := projectsql.New(tx).ListIDs(ctx, projectsql.ListIDsParams{Hidden: hidden, PageSize: &size})
 	if err != nil {
 		return nil, err
+	}
+	ids := make([]string, len(rows))
+	for i, r := range rows {
+		ids[i] = r.ID
 	}
 	return s.load(ctx, tx, actor, ids)
 }

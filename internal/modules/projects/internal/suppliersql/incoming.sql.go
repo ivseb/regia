@@ -68,7 +68,8 @@ left join plan_phases ph on ph.tenant_id = e.tenant_id and ph.id = i.phase_id
 left join elements wp on (wp.confidential_root_id is null or conf_viewer_ok(wp.confidential_root_id)) and wp.tenant_id = e.tenant_id and wp.id = i.wp_id
 left join spaces wps on wps.tenant_id = wp.tenant_id and wps.id = wp.space_id
 where coalesce(o.category, '') not in ('done', 'cancelled') and coalesce(po.category, '') not in ('done', 'cancelled')
-  and coalesce(e.start_at, e.due_at)::date <= $1::date and coalesce(e.due_at, e.start_at)::date >= $2::date
+  and ((i.kind = 'work_package' and o.category = 'todo')
+    or (coalesce(e.start_at, e.due_at)::date <= $1::date and coalesce(e.due_at, e.start_at)::date >= $2::date))
 order by coalesce(e.start_at, e.due_at), pp.key, p.number, i.kind = 'plan_activity', e.number
 `
 
@@ -100,6 +101,7 @@ type IncomingWorkRow struct {
 	Effort        *float64
 }
 
+// Le parti ancora da accettare ci sono sempre, anche senza date o fuori dal periodo: aspettano una risposta adesso.
 func (q *Queries) IncomingWork(ctx context.Context, arg IncomingWorkParams) ([]IncomingWorkRow, error) {
 	rows, err := q.db.Query(ctx, incomingWork,
 		arg.ToDate,

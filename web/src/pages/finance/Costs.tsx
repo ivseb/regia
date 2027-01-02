@@ -4,6 +4,7 @@ import { financeApi, type FinOverview } from "../../api";
 import { useT } from "../../i18n/react";
 import { Collapsible } from "../../components/Collapsible";
 import { ErrorNote } from "../../components/ui";
+import { allCosts } from "./allCosts";
 import { CostForm } from "./CostForm";
 import { CostSearch, CostTable } from "./CostList";
 import { ImportTab } from "./ImportCosts";
@@ -19,7 +20,7 @@ export function CostsTab({ ov, richiesta }: { ov: FinOverview; richiesta?: strin
   const [doing, setDoing] = useState<Doing>("invoice");
   const orders = useQuery({
     queryKey: ["finance", "costs", "open-orders", richiesta ?? ""],
-    queryFn: () => financeApi.costs({ view: "open_orders", element: richiesta }),
+    queryFn: () => allCosts(financeApi.costs, { view: "open_orders", element: richiesta }),
   });
   return (
     <>
@@ -46,13 +47,13 @@ export function CostsTab({ ov, richiesta }: { ov: FinOverview; richiesta?: strin
             <ImportTab ov={ov} />
           ) : (
             !orders.isPending && (
-              <CostForm key={doing} ov={ov} kind={doing} orders={orders.data?.items ?? []} work={richiesta} />
+              <CostForm key={doing} ov={ov} kind={doing} orders={orders.data ?? []} work={richiesta} />
             )
           )}
         </section>
       )}
       <ErrorNote error={orders.error} />
-      {!!orders.data?.items.length && <OpenOrders ov={ov} page={orders.data} />}
+      {!!orders.data?.length && <OpenOrders ov={ov} orders={orders.data} />}
       <CostTable ov={ov} title={t("costs.noOrder")} filter={{ view: "no_order", element: richiesta }} hideEmpty />
       <Collapsible title={t("costs.search")} testId="costi-cerca">
         <CostSearch ov={ov} richiesta={richiesta} />

@@ -142,12 +142,9 @@ func TestImportOre(t *testing.T) {
 		t.Fatal("la prova non deve scrivere ore")
 	}
 	runID := run["id"].(string)
-	// Le prove delle ore non compaiono tra i costi, e viceversa.
-	if n := fin.do("GET", "/api/v1/finance/imports", nil, http.StatusOK)["items"].([]any); len(n) != 0 {
-		t.Fatalf("elenco dei costi con le ore dentro: %v", n)
-	}
-	if n := fin.do("GET", "/api/v1/finance/imports?target=work_logs", nil, http.StatusOK)["items"].([]any); len(n) != 1 {
-		t.Fatalf("elenco delle ore: %v", n)
+	// Una prova non è un'importazione fatta: nell'elenco non occupa posto.
+	if n := fin.do("GET", "/api/v1/finance/imports?target=work_logs", nil, http.StatusOK)["items"].([]any); len(n) != 0 {
+		t.Fatalf("elenco delle ore con una prova non confermata: %v", n)
 	}
 	fin.do("GET", "/api/v1/finance/imports?target=boh", nil, http.StatusUnprocessableEntity)
 	dev.do("POST", "/api/v1/finance/imports", map[string]any{"profile_id": profile["id"], "file_name": "ore.csv", "csv": csv}, http.StatusForbidden)
@@ -159,6 +156,13 @@ func TestImportOre(t *testing.T) {
 	done := fin.do("POST", "/api/v1/finance/imports/"+runID+"/confirm", map[string]any{"csv": csv, "skip_errors": true}, http.StatusOK)
 	if done["status"] != "done" || done["rows_ok"].(float64) != 2 || done["rows_duplicate"].(float64) != 0 {
 		t.Fatalf("conferma: %v", done)
+	}
+	// Le importazioni delle ore non compaiono tra i costi, e viceversa.
+	if n := fin.do("GET", "/api/v1/finance/imports?target=work_logs", nil, http.StatusOK)["items"].([]any); len(n) != 1 {
+		t.Fatalf("elenco delle ore: %v", n)
+	}
+	if n := fin.do("GET", "/api/v1/finance/imports", nil, http.StatusOK)["items"].([]any); len(n) != 0 {
+		t.Fatalf("elenco dei costi con le ore dentro: %v", n)
 	}
 	if n := count("select coalesce(sum(minutes), 0)::int from work_logs where import_run_id::text = $1 and member_id::text = $2 and created_by::text = $3", runID, dev.member, fin.member); n != 105 {
 		t.Fatalf("minuti importati: %d", n)

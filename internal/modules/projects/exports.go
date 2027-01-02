@@ -102,6 +102,7 @@ var (
 
 // Tipi del pacchetto numbers che il resto di Regia usa attraverso il modulo.
 type (
+	ListQuery         = numbers.ListQuery
 	Numbers           = numbers.Numbers
 	RequestProjectRef = numbers.RequestProjectRef
 	RequestProjects   = numbers.RequestProjects

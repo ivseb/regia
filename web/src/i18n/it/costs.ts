@@ -43,10 +43,6 @@ export default {
   "costs.close": "Chiudi l'ordine",
   "costs.closeHelp": "Non arriveranno altre fatture: i soldi che restano tornano liberi. Si può riaprire.",
   "costs.reopen": "Riapri l'ordine",
-  "costs.moreOrders": {
-    one: "Si vede il primo ordine: gli altri sono nella ricerca.",
-    other: "Si vedono i primi {count} ordini: gli altri sono nella ricerca.",
-  },
   "costs.noBudget": "senza budget",
   "costs.noOrder": "Spese senza ordine",
   "costs.search": "Cerca tra tutti i costi",

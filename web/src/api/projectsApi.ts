@@ -7,6 +7,7 @@
 // da una change request approvata.
 import type { PlanMoney } from "./planMoney";
 import { api, call, type Element, q } from "./";
+import { queryString } from "../http";
 import { tr } from "../i18n/core";
 
 /** Chiave del modello di piano: i quattro di sistema o uno dell'organizzazione (Configurazione → Modelli di piano). */
@@ -879,15 +880,24 @@ const veilNumbers = (n: Numbers): Numbers => ({
   external_late: n.external_late ?? [],
 });
 
+/** I filtri dell'elenco dei progetti: il server li applica tutti prima di tagliare la pagina. */
+export type ProjectListFilter = {
+  closed?: boolean;
+  q?: string;
+  program?: string;
+  /** Solo i progetti con il semaforo giallo o rosso. */
+  attention?: boolean;
+  /** Solo i progetti con parti ferme a un cancello. */
+  held?: boolean;
+  offset?: number;
+  limit?: number;
+};
+
 export const projectsApi = {
-  list: (closed = false, search = "", offset = 0, limit = 0, program = "") =>
-    call<{ items: ProjectSummary[]; more?: boolean }>(
-      "GET",
-      limit
-        ? `/projects?closed=${closed}&q=${q(search)}&offset=${offset}&limit=${limit}${program ? "&program=" + q(program) : ""}`
-        : `/projects${closed ? "?closed=true" : ""}`,
-    ).then((r) => ({
+  list: (f: ProjectListFilter) =>
+    call<{ items: ProjectSummary[]; more: boolean; total: number }>("GET", `/projects${queryString(f)}`).then((r) => ({
       more: r.more,
+      total: r.total,
       items: r.items.map((p) => ({ ...p, next_milestone: p.next_milestone && veil(p.next_milestone) })),
     })),
   create: (p: NewProject) => call<Element>("POST", "/projects", p),

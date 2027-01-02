@@ -52,7 +52,7 @@ left join options qo on qo.tenant_id = q.tenant_id and qo.id = q.state_id
 left join ext_project xq on xq.tenant_id = q.tenant_id and xq.element_id = q.id
 left join ext_project xp on xp.tenant_id = xm.tenant_id and xp.element_id = $1
 where xm.project_id <> $1 and coalesce(mo.category, '') not in ('done', 'cancelled') and coalesce(qo.category, '') not in ('done', 'cancelled')
-order by same_program desc, m.due_at nulls last, q.number, m.number limit 300
+order by same_program desc, m.due_at nulls last, q.number, m.number
 `
 
 type CandidatesRow struct {

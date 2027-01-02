@@ -115,7 +115,6 @@ export default {
   "scale.readiness": "Checks and deployment",
   "scale.inbox": "My pending decisions",
   "scale.groups": "Search listed groups",
-  "scale.local": "Search covers all projects. Attention and hold filters apply to this page.",
   "scale.allReleases": "All releases",
   "scale.findAll": "Search all releases",
   "scale.condition": "Outstanding condition",

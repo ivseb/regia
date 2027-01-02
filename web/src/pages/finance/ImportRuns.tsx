@@ -13,8 +13,7 @@ export function ImportRuns({ ov, target }: { ov: FinOverview; target: ImportTarg
   const invalidate = useInvalidate();
   const runs = useQuery({ queryKey: ["finance", "imports", target], queryFn: () => financeApi.imports(target) });
   const rollback = useMutation({ mutationFn: financeApi.rollbackImport, onSuccess: invalidate });
-  // Una prova non confermata non ha cambiato niente: nell'elenco sarebbe solo rumore.
-  const done = runs.data?.items.filter((r) => r.status !== "preview") ?? [];
+  const done = runs.data?.items ?? [];
   if (!runs.error && done.length === 0) return null;
   return (
     <Collapsible title={t("budget.fin.recentImports")} count={done.length} testId="importazioni-fatte">

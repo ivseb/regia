@@ -10,6 +10,7 @@ import { Select } from "../../components/select";
 import { ErrorNote, SectionTitle, date } from "../../components/ui";
 import { moneyExact } from "../../lib/money";
 import { COST_TYPES, ElementPick } from "../budget/ElementPick";
+import { allCosts } from "./allCosts";
 import { CostForm } from "./CostForm";
 import { ConfirmCostDelete, Field, Table, Td, Th, useInvalidate } from "./finance-parts";
 import { CloseOrder } from "./OpenOrders";
@@ -65,7 +66,7 @@ export function CostTable({
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
   const orders = useQuery({
     queryKey: ["finance", "costs", "open-orders", ""],
-    queryFn: () => financeApi.costs({ view: "open_orders" }),
+    queryFn: () => allCosts(financeApi.costs, { view: "open_orders" }),
     enabled: !!editing,
   });
   const head = list.data?.pages[0];
@@ -166,7 +167,7 @@ export function CostTable({
                 <CostForm
                   ov={ov}
                   kind={c.kind === "committed" ? "order" : "invoice"}
-                  orders={orders.data?.items ?? []}
+                  orders={orders.data ?? []}
                   entry={c}
                   onDone={() => setEditing("")}
                 />

@@ -92,6 +92,8 @@ export type CostFilter = {
   view?: "open_orders" | "no_order";
   /** Le fatture di questi ordini (id separati da virgola). */
   orders?: string;
+  /** Voci per pagina (al massimo 200). */
+  limit?: number;
 };
 export type CostInput = {
   /** Con un ordine non servono: il lavoro e la categoria sono i suoi. */

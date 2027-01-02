@@ -66,10 +66,6 @@ export function Roadmap() {
         actions={
           <div className="flex flex-wrap items-center gap-3">
             <label className="flex items-center gap-1.5 text-[12.5px]">
-              <input type="checkbox" checked={onlyRegulatory} onChange={(e) => setOnlyRegulatory(e.target.checked)} />
-              {t("work.roadmap.onlyRegulatory")}
-            </label>
-            <label className="flex items-center gap-1.5 text-[12.5px]">
               <input type="checkbox" checked={closed} onChange={(e) => setClosed(e.target.checked)} />
               {t("work.roadmap.includeClosed")}
             </label>
@@ -117,6 +113,13 @@ export function Roadmap() {
           </section>
         )}
         {projectsOn && <SectionTitle>{t("projects.passo6.roadmap.requests")}</SectionTitle>}
+        {/* Sta con le richieste: di un progetto non si sa se nasce da un obbligo. */}
+        {(onlyRegulatory || !noRequests) && (
+          <label className="flex items-center gap-1.5 self-start text-[12.5px]">
+            <input type="checkbox" checked={onlyRegulatory} onChange={(e) => setOnlyRegulatory(e.target.checked)} />
+            {t("work.roadmap.onlyRegulatory")}
+          </label>
+        )}
         {(!noRequests || (projectsOn && merged > 0)) && (
           <p className="m-0 text-[12.5px] text-muted">
             {!noRequests && t("work.roadmap.help")}

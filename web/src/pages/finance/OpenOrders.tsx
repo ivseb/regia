@@ -1,29 +1,30 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { financeApi, type CostEntry, type CostPage, type FinOverview } from "../../api";
+import { financeApi, type CostEntry, type FinOverview } from "../../api";
 import { useT } from "../../i18n/react";
 import { ConfidentialEntry } from "../../components/finance-ui";
 import { ErrorNote, SectionTitle, date } from "../../components/ui";
 import { moneyExact } from "../../lib/money";
 import { CostActions } from "./CostList";
+import { invoicesOf } from "./allCosts";
 import { CostForm } from "./CostForm";
 import { orderName, documentNumber } from "./cost-effect";
 import { Table, Td, Th, useInvalidate } from "./finance-parts";
 
 // Gli ordini che aspettano ancora delle fatture, con quelle già arrivate sotto ciascuno.
 
-export function OpenOrders({ ov, page }: { ov: FinOverview; page: CostPage }) {
+export function OpenOrders({ ov, orders }: { ov: FinOverview; orders: CostEntry[] }) {
   const t = useT();
   const cur = ov.settings.base_currency;
-  const ids = page.items.map((o) => o.id).join(",");
+  const ids = orders.map((o) => o.id);
   const invoices = useQuery({
     queryKey: ["finance", "costs", "of-orders", ids],
-    queryFn: () => financeApi.costs({ orders: ids }),
+    queryFn: () => invoicesOf(financeApi.costs, ids),
   });
   const [editing, setEditing] = useState("");
   const row = (o: CostEntry) => {
-    const mine = invoices.data?.items.filter((i) => i.order_id === o.id) ?? [];
+    const mine = invoices.data?.filter((i) => i.order_id === o.id) ?? [];
     return [
       <tr key={o.id} className="border-t border-hair font-semibold">
         <Td>
@@ -86,7 +87,7 @@ export function OpenOrders({ ov, page }: { ov: FinOverview; page: CostPage }) {
         .map((i) => (
           <tr key={`${i.id}-edit`}>
             <Td colSpan={5} className="pb-4">
-              <CostForm ov={ov} kind="invoice" orders={page.items} entry={i} onDone={() => setEditing("")} />
+              <CostForm ov={ov} kind="invoice" orders={orders} entry={i} onDone={() => setEditing("")} />
             </Td>
           </tr>
         )),
@@ -111,11 +112,8 @@ export function OpenOrders({ ov, page }: { ov: FinOverview; page: CostPage }) {
           </>
         }
       >
-        {page.items.flatMap(row)}
+        {orders.flatMap(row)}
       </Table>
-      {page.next && (
-        <p className="m-0 text-[12.5px] text-muted">{t("costs.moreOrders", { count: page.items.length })}</p>
-      )}
     </section>
   );
 }

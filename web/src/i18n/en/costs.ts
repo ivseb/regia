@@ -44,10 +44,6 @@ export default {
   "costs.close": "Close the order",
   "costs.closeHelp": "No more invoices are coming: the money left becomes free again. You can reopen it.",
   "costs.reopen": "Reopen the order",
-  "costs.moreOrders": {
-    one: "Showing the first order: find the others with the search.",
-    other: "Showing the first {count} orders: find the others with the search.",
-  },
   "costs.noBudget": "no budget",
   "costs.noOrder": "Expenses without an order",
   "costs.search": "Search all costs",

@@ -10,7 +10,7 @@ export default {
   "projects.list.coordOnly": "PM unassigned · {who}",
   "projects.list.filter": "Search by key, title or coordinator",
   "projects.list.attention": "Amber and red only",
-  "projects.list.count": "{shown} of {n} loaded projects",
+  "projects.list.count": { one: "{count} project", other: "{count} projects" },
   "projects.list.max": "Search covers the 200 most recent projects.",
   "projects.list.archive": "Programs are disabled. History is still available.",
   "projects.list.reset": "Reset filters",

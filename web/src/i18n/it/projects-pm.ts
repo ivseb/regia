@@ -9,7 +9,7 @@ export default {
   "projects.list.coordOnly": "PM da nominare · {who}",
   "projects.list.filter": "Cerca per chiave, titolo o responsabile",
   "projects.list.attention": "Solo gialli e rossi",
-  "projects.list.count": "{shown} di {n} progetti caricati",
+  "projects.list.count": { one: "{count} progetto", other: "{count} progetti" },
   "projects.list.max": "La ricerca riguarda i 200 progetti più recenti.",
   "projects.list.archive": "Programmi disattivati. Puoi consultare lo storico.",
   "projects.list.reset": "Azzera filtri",

@@ -1,9 +1,10 @@
 -- name: ListRuns :many
+-- Le importazioni fatte: una prova non confermata non ha scritto niente e ruberebbe il posto a quelle da annullare.
 select r.id, r.target, r.profile_id, p.name as profile_name, r.file_name, r.status, coalesce(r.rows_total, 0)::int as rows_total, coalesce(r.rows_ok, 0)::int as rows_ok,
 	coalesce(r.rows_error, 0)::int as rows_error, r.rows_duplicate, r.errors, r.preview, r.dry_run, m.display_name as created_by_name, r.created_at, r.finished_at
 from import_runs r left join import_profiles p on p.tenant_id = r.tenant_id and p.id = r.profile_id
 left join members m on m.tenant_id = r.tenant_id and m.id = r.created_by
-where r.target = $1 order by r.created_at desc limit 50;
+where r.target = $1 and r.status <> 'preview' order by r.created_at desc limit 50;
 
 -- name: GetRun :many
 select r.id, r.target, r.profile_id, p.name as profile_name, r.file_name, r.status, coalesce(r.rows_total, 0)::int as rows_total, coalesce(r.rows_ok, 0)::int as rows_ok,

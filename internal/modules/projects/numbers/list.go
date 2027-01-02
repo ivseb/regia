@@ -39,17 +39,30 @@ type Summary struct {
 	Report string `json:"report,omitempty"`
 }
 
-// List elenca i progetti aperti (o tutti), i più recenti prima.
-func (s *Service) List(ctx context.Context, tx pgx.Tx, actor engine.Actor, includeClosed bool) ([]Summary, error) {
-	return s.ListPage(ctx, tx, actor, includeClosed, "", 200, 0, "")
+// ListQuery sono i filtri e la pagina dell'elenco dei progetti.
+type ListQuery struct {
+	IncludeClosed bool
+	Text          string
+	// Area: il programma scelto nella testata (vuoto = tutti).
+	Area string
+	// Attention: solo i progetti con il semaforo giallo o rosso; Held: solo quelli con parti ferme a un cancello.
+	Attention, Held bool
+	Limit, Offset   int
 }
 
-// ListPage filtra per area e ruolo prima di applicare i limiti della pagina.
-func (s *Service) ListPage(ctx context.Context, tx pgx.Tx, actor engine.Actor, includeClosed bool, filter string, limit, offset int, area string) ([]Summary, error) {
+// ListResult è una pagina dell'elenco: Total sono i progetti che passano i filtri, in tutte le pagine.
+type ListResult struct {
+	Items []Summary
+	More  bool
+	Total int
+}
+
+// ListPage elenca i progetti, i più recenti prima. Ogni filtro vale prima di tagliare la pagina.
+func (s *Service) ListPage(ctx context.Context, tx pgx.Tx, actor engine.Actor, q ListQuery) (*ListResult, error) {
 	if !actor.HasSomewhere("element.read") {
 		return nil, engine.ErrForbidden
 	}
-	scope, err := engine.ProgramItems(ctx, tx, actor, area)
+	scope, err := engine.ProgramItems(ctx, tx, actor, q.Area)
 	if err != nil {
 		return nil, err
 	}
@@ -64,14 +77,34 @@ func (s *Service) ListPage(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	if err != nil {
 		return nil, err
 	}
-	ids, err := projectsql.New(tx).ListIDs(ctx, projectsql.ListIDsParams{
-		Hidden: hidden, Scope: scope, FilterText: filter, Roles: roles, IncludeClosed: includeClosed,
-		PageSize: int64(limit), PageOffset: int64(offset),
-	})
+	params := projectsql.ListIDsParams{Hidden: hidden, Scope: scope, FilterText: q.Text, Roles: roles, IncludeClosed: q.IncludeClosed}
+	// Il semaforo e le parti ferme si calcolano qui dal piano, non nell'SQL: per filtrarli si leggono tutti i progetti.
+	computed := q.Attention || q.Held
+	if !computed {
+		size := int64(q.Limit)
+		params.PageSize, params.PageOffset = &size, int64(q.Offset)
+	}
+	rows, err := projectsql.New(tx).ListIDs(ctx, params)
 	if err != nil {
 		return nil, err
 	}
-	return s.projectSummaries(ctx, tx, actor, ids, roles)
+	ids, total := make([]string, len(rows)), 0
+	for i, r := range rows {
+		ids[i], total = r.ID, int(r.Total)
+	}
+	items, err := s.projectSummaries(ctx, tx, actor, ids, roles)
+	if err != nil {
+		return nil, err
+	}
+	if computed {
+		items = slices.DeleteFunc(items, func(x Summary) bool {
+			return q.Held && !x.GateHeld || q.Attention && x.Signal != "amber" && x.Signal != "red"
+		})
+		total = len(items)
+		from := min(q.Offset, total)
+		items = items[from:min(from+q.Limit, total)]
+	}
+	return &ListResult{Items: items, More: q.Offset+q.Limit < total, Total: total}, nil
 }
 
 func (s *Service) projectSummaries(ctx context.Context, tx pgx.Tx, actor engine.Actor, ids, roles []string) ([]Summary, error) {

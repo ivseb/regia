@@ -161,6 +161,7 @@ func TestSetupGateBlocked(t *testing.T) {
 	if !waiting() {
 		t.Fatal("manca il motivo per le parti in attesa")
 	}
+	checkProjectListFilters(t, admin, key)
 	if h := held(admin); h["held"] != 2.0 || h["accepted"] != 1.0 || h["phase"] != first["name"] || h["status"] != "open" || h["running"] != true {
 		t.Fatalf("parti ferme dopo l'accettazione: %v", h)
 	}

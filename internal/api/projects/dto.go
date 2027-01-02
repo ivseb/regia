@@ -74,6 +74,7 @@ type itemsOut[T any] struct {
 type projectPage struct {
 	Items []projects.Summary `json:"items"`
 	More  bool               `json:"more"`
+	Total int                `json:"total"`
 }
 
 type overviewOut struct {

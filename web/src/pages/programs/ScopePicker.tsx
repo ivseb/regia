@@ -6,7 +6,7 @@ import { Select } from "../../components/select";
 import { useT } from "../../i18n/react";
 import { useLabels } from "./Fields";
 
-import { observeScope, readScope, selectScope } from "../../lib/scopeContext";
+import { isScopedPage, observeScope, readScope, selectScope } from "../../lib/scopeContext";
 
 // Le modifiche ai gruppi e gli incarichi a termine arrivano anche da altre
 // schermate. Ricontrolliamo il perimetro quando si torna alla scheda.
@@ -43,9 +43,6 @@ export function useHeaderScope(member: string, active = false) {
   return { ...result, program: selected, filter: selected === "all" ? "" : selected, select };
 }
 
-// Pagine senza elenchi che il perimetro restringe: qui il selettore non cambierebbe niente.
-const UNSCOPED = ["/my-units", "/settings/organization"];
-
 /** `bar`: lo stile della striscia che contiene il selettore; senza niente da mostrare non c'è nemmeno la striscia. */
 export function ScopePicker({ member, path, bar }: { member: string; path: string; bar?: string }) {
   const { data, program, filter, select, error } = useHeaderScope(member);
@@ -59,7 +56,7 @@ export function ScopePicker({ member, path, bar }: { member: string; path: strin
   // Con una sola unità e nessun programma non c'è niente fra cui scegliere. Finché l'elenco non arriva si mostra solo
   // a chi un perimetro lo ha già scelto, per non far comparire e sparire la striscia a tutti gli altri.
   const nothingToChoose = data ? !choices.length && units.length < 2 && !filter : !error && !readScope(member);
-  const picker = !nothingToChoose && !UNSCOPED.some((p) => path === p || path.startsWith(p + "/"));
+  const picker = !nothingToChoose && isScopedPage(path);
   const programs = (!!choices.length || data?.shared || data?.admin) && !overview;
   if (!picker && !programs && !data?.admin) return null;
   const content = (

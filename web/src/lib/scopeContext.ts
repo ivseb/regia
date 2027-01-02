@@ -39,7 +39,33 @@ export function selectScope(member: string, id: string) {
   for (const fn of listeners) fn();
 }
 
-export function scopeHeader() {
+// Pagine i cui elenchi il server non restringe al perimetro (`scopedCollection` in internal/api/shared/scope_focus.go):
+// il nome di un programma sopra i numeri di tutta l'organizzazione direbbe una cosa falsa.
+const UNSCOPED = [
+  "/my-units",
+  "/my-applications",
+  "/settings/organization",
+  "/finance",
+  "/budget",
+  "/campaigns",
+  "/time",
+  "/projects/oversight",
+  "/monitoring",
+  "/indicators",
+  "/external-services",
+  "/devsecops/actions",
+  "/devsecops/applications",
+  "/devsecops/map",
+  "/devsecops/pipeline",
+  "/devsecops/posture",
+  "/devsecops/reach",
+];
+
+/** La pagina ha elenchi che il perimetro scelto restringe. */
+export const isScopedPage = (path: string) => !UNSCOPED.some((p) => path === p || path.startsWith(p + "/"));
+
+/** Dove il selettore non si vede il perimetro non si manda: un menu di scelta ristretto di nascosto sembrerebbe vuoto. */
+export function scopeHeader(path = typeof location === "undefined" ? "" : location.pathname) {
   const program = readScope();
-  return program && program !== "all" ? program : "";
+  return program && program !== "all" && isScopedPage(path) ? program : "";
 }

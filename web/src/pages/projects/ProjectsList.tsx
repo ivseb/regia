@@ -41,6 +41,8 @@ function ended(p: ProjectSummary): boolean {
 const th = "label border-b-2 border-rule px-2 py-2 text-left font-semibold text-muted";
 const td = "border-b border-hair px-2 py-2 align-top";
 
+const PAGE_SIZE = 25;
+
 export function ProjectsPage() {
   const t = useT();
   const tn = useTypeNames();
@@ -73,19 +75,19 @@ export function ProjectsPage() {
   // Si parte dai soli aperti; con «anche i chiusi» l'elenco include i progetti completati o annullati.
   const needle = useDebounced(term.trim(), 240);
   const { filter: program } = useHeaderScope(useMe().data?.active_tenant?.member_id ?? "");
-  const stateKey = JSON.stringify([closed, needle, program]);
+  const stateKey = JSON.stringify([closed, needle, program, attention, held]);
   const [pos, setPos] = useState({ key: "", page: 0 });
   const page = pos.key === stateKey ? pos.page : 0;
   const q = useQuery({
-    queryKey: [...projectKeys.list, closed, needle, page, program],
-    queryFn: () => projectsApi.list(closed, needle, page * 25, 25, program),
+    queryKey: [...projectKeys.list, closed, needle, page, program, attention, held],
+    queryFn: () =>
+      projectsApi.list({ closed, q: needle, program, attention, held, offset: page * PAGE_SIZE, limit: PAGE_SIZE }),
     enabled: !onPrograms && !onMap,
   });
   const none = t("projects.list.noDates");
-  const all = q.data?.items ?? [];
+  const items = q.data?.items ?? [];
   // Senza progetti non c'è niente da cercare: dei filtri resta solo quello che può farne comparire altri.
-  const nothing = !!q.data && all.length === 0 && !needle && !page && !attention && !held;
-  const items = all.filter((p) => (!held || p.gate_held) && (!attention || ["amber", "red"].includes(p.signal)));
+  const nothing = !!q.data && items.length === 0 && !needle && !page && !attention && !held;
   const lead = (p: ProjectSummary) =>
     p.project_manager ??
     (p.coordinators ? t("projects.list.coordOnly", { who: p.coordinators }) : t("projects.list.noPm"));
@@ -192,7 +194,7 @@ export function ProjectsPage() {
             </label>
             {q.data && !nothing && (
               <span className="tabular text-muted" role="status">
-                {t("projects.list.count", { shown: items.length, n: all.length })}
+                {t("projects.list.count", { count: q.data.total })}
               </span>
             )}
             {(term || attention || held || closed) && (
@@ -209,19 +211,16 @@ export function ProjectsPage() {
               </button>
             )}
           </div>
-          {(page > 0 || q.data?.more) && <p className="m-0 text-sm text-muted">{t("scale.local")}</p>}
           <Pages
             page={page}
             more={!!q.data?.more}
             change={(page) => setPos({ key: stateKey, page })}
             busy={q.isFetching}
           />
-          {q.data && items.length === 0 && (page > 0 || !!needle || all.length > 0) && (
-            <p role="status">{t("scale.empty")}</p>
-          )}
+          {q.data && items.length === 0 && !nothing && <p role="status">{t("scale.empty")}</p>}
           {q.error && <ErrorNote error={q.error} />}
           {!q.data && !q.error && <Loading className="m-0 text-muted" />}
-          {q.data && all.length === 0 && !needle && !page && (
+          {nothing && (
             <EmptyState
               title={t("projects.list.emptyTitle")}
               text={t("projects.list.emptyText")}

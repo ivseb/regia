@@ -3,6 +3,7 @@ select id::text, name from org_units
 where kind = 'team' and ((sqlc.arg(team) <> '' and id::text = sqlc.arg(team)) or (sqlc.arg(space) <> '' and space_id = (select id from spaces where key = sqlc.arg(space)))) order by name;
 
 -- name: IncomingWork :many
+-- Le parti ancora da accettare ci sono sempre, anche senza date o fuori dal periodo: aspettano una risposta adesso.
 with tm as (
 	select id, name from org_units
 	where kind = 'team' and ((sqlc.arg(team) <> '' and id::text = sqlc.arg(team)) or (sqlc.arg(space) <> '' and space_id = (select id from spaces where key = sqlc.arg(space))))),
@@ -29,7 +30,8 @@ left join plan_phases ph on ph.tenant_id = e.tenant_id and ph.id = i.phase_id
 left join elements wp on (wp.confidential_root_id is null or conf_viewer_ok(wp.confidential_root_id)) and wp.tenant_id = e.tenant_id and wp.id = i.wp_id
 left join spaces wps on wps.tenant_id = wp.tenant_id and wps.id = wp.space_id
 where coalesce(o.category, '') not in ('done', 'cancelled') and coalesce(po.category, '') not in ('done', 'cancelled')
-  and coalesce(e.start_at, e.due_at)::date <= sqlc.arg(to_date)::date and coalesce(e.due_at, e.start_at)::date >= sqlc.arg(from_date)::date
+  and ((i.kind = 'work_package' and o.category = 'todo')
+    or (coalesce(e.start_at, e.due_at)::date <= sqlc.arg(to_date)::date and coalesce(e.due_at, e.start_at)::date >= sqlc.arg(from_date)::date))
 order by coalesce(e.start_at, e.due_at), pp.key, p.number, i.kind = 'plan_activity', e.number;
 
 -- name: Epics :many

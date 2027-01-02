@@ -204,6 +204,7 @@ export default {
   "programs.adjust": "Gestisci unità",
   "programs.teamAuto": "Incluso tramite il team",
   "programs.findSpace": "Cerca uno spazio",
+  "programs.noSpaceFound": "Nessuno spazio trovato.",
   "programs.noSpacesInScope": "Nessuno spazio nel perimetro scelto",
   "programs.noSpacesInScopeText":
     "Il perimetro in testata mostra solo il lavoro della sua parte di organizzazione: gli spazi dei team fuori da lì restano nascosti, non mancano.",

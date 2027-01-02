@@ -119,7 +119,6 @@ export default {
   "scale.readiness": "Controlli e deploy",
   "scale.inbox": "Le mie decisioni",
   "scale.groups": "Cerca tra i gruppi visibili",
-  "scale.local": "La ricerca copre tutti i progetti. I filtri per attenzione e blocchi riguardano la pagina corrente.",
   "scale.allReleases": "Tutti i rilasci",
   "scale.findAll": "Cerca in tutto lo storico",
   "scale.condition": "Condizione ancora aperta",
