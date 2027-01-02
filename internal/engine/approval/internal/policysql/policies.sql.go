@@ -103,6 +103,19 @@ func (q *Queries) BumpPolicyByID(ctx context.Context, arg BumpPolicyByIDParams) 
 	return err
 }
 
+const hasAutomaticRule = `-- name: HasAutomaticRule :one
+select exists (select 1 from approval_policies where stage = $1::text and active
+  and jsonb_path_exists(rules, '$.rules[*] ? (@.automatic == true)'))::boolean
+`
+
+// Qualche regola attiva della politica ha scelto «nessuna firma».
+func (q *Queries) HasAutomaticRule(ctx context.Context, stage string) (bool, error) {
+	row := q.db.QueryRow(ctx, hasAutomaticRule, stage)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const insertEnsuredStagePolicy = `-- name: InsertEnsuredStagePolicy :exec
 insert into approval_policies (tenant_id, id, name, stage, rules, updated_at)
 values (app_tenant(), $1, $2, $3, $4, now())

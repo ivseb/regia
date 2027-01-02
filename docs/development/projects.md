@@ -142,6 +142,16 @@ La migrazione `0418_perimetro_impatti.sql` distingue tre insiemi. Usa lo stesso 
 - Con un cancello acceso e non approvato, le voci delle fasi successive non passano a una fase `in_progress` o `done`: errore `validation.projects.gate_closed`, dal gancio sui passaggi.
 - `POST /plan-phases/{id}/gate` apre l'approvazione (soggetto `phase_gate`, politica «Cancello di fase»). L'esito torna con `OnClose`: approvato apre le fasi successive, respinto le blocca, rimandato torna da chiedere.
 
+### Cancelli senza firma
+
+Una regola di «Cancello di fase» può non chiedere firme ([`Rule.automatic`](who-approves.md)). Allora il cancello si apre da solo (`gates/automatic_gates.go`), in ordine di fase, quando i cancelli prima sono approvati e non manca nessuno dei documenti richiesti fino a quella fase. I documenti contano anche se il piano documentale è impostato per avvisare soltanto.
+
+- **Senza documenti propri** la fase si apre quando il suo lavoro è concluso. Se non ha nemmeno del lavoro non si apre da sola, altrimenti un progetto appena creato avrebbe già i cancelli aperti: la fa passare chi pianifica.
+- **Quando si controlla.** `OpenReadyGates` parte dall'approvazione o dal completamento di un documento, dal ricalcolo del piano documentale, dalla fine del lavoro di una fase, dalla modifica delle fasi e dall'esito di un altro cancello. `RunAutomaticGates` ripassa tutti i progetti aperti ogni `REGIA_APPROVAL_INTERVAL` e riprende quelli già in corso quando cambia la regola.
+- **Controlla ora.** È la stessa `POST /plan-phases/{id}/gate`: apre il cancello se non manca niente, altrimenti risponde `gate_docs_missing` o `gate_work_open`. La deroga è rifiutata (`gate_automatic_waiver`) perché nessuno potrebbe firmarla.
+- **Un cancello respinto** prima del cambio della regola non si apre da solo: serve «Controlla ora». Una richiesta di firma già aperta si chiude con la firma.
+- **Traccia.** Attività `gate_opened` senza autore (con autore se lo ha aperto «Controlla ora» su una fase vuota), riga di registro `plan.gate.open`, avviso ai project manager. Nel piano la fase porta `gate_opened_alone` oppure, se è chiusa, `auto_gate` con ciò che aspetta.
+
 ### Origine della fase e decisione
 
 In `internal/modules/projects/plan/phases.go`, `gate_from_model` distingue le protezioni previste dal modello. Per disattivarne una passa anche `reason`, incluso quando opera Admin. Se la firma è in corso, la disattivazione annulla la richiesta pendente, registra `gate_cancelled` e riporta il cancello a `open`. Alla prima rinomina `gate_context` conserva il nome originario usato da `plan_phase`.

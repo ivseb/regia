@@ -29,6 +29,9 @@ type Policy struct {
 type Rule struct {
 	When  When   `json:"when"`
 	Steps []Step `json:"steps"`
+	// Automatic: la scelta «nessuna firma» (solo per i cancelli di fase del progetto): la regola non ha passi e il
+	// cancello si apre da solo. È una scelta scritta, così una regola lasciata vuota per sbaglio resta un errore.
+	Automatic bool `json:"automatic,omitempty"`
 }
 
 // When: condizioni sui fatti dell'elemento. Importi in centesimi.

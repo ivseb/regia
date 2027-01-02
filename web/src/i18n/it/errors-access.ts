@@ -98,6 +98,10 @@ export default {
     "Soglia {rule}: qui le soglie si scrivono su un altro valore (l'importo oppure il livello di rischio).",
   "errors.validation.who_approves.threshold_empty": "Soglia {rule}: nessun valore la fa scattare.",
   "errors.validation.who_approves.no_steps": "Soglia {rule}: serve almeno un passo di approvazione.",
+  "errors.validation.who_approves.automatic_area":
+    "Regola {rule}: «Nessuna firma» si può scegliere solo per i cancelli di fase dei progetti.",
+  "errors.validation.who_approves.automatic_steps":
+    "Regola {rule}: con «Nessuna firma» non si indica chi firma. Scegli una delle due cose.",
   "errors.validation.who_approves.too_many_steps": "Soglia {rule}: al massimo {max} passi.",
   "errors.validation.who_approves.step_empty":
     "Soglia {rule}, passo {step}: scegli da 1 a {max} persone, ruoli o organi.",

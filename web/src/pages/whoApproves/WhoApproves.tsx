@@ -37,6 +37,7 @@ import { parseSteps, stepsText } from "../riskConfig/model";
 import type { FactInfo } from "../../api";
 import { ConditionBuilder } from "../processEditor/ConditionBuilder";
 import { useCommonFacts } from "./commonFacts";
+import { SignatureChoice } from "./SignatureChoice";
 import { factValueNames, humanFact } from "../processEditor/model";
 import { phrase } from "../../configHub/groups";
 import { useTypeFacts } from "../../api/configHubApi";
@@ -60,6 +61,7 @@ import {
   mergeSameSteps,
   missingText,
   modeText,
+  noStepsText,
   parseEuro,
   setBound,
   stepWithoutPeopleLink,
@@ -175,7 +177,7 @@ function Summary({ rules, fmt, nameOf }: { rules: Rule[]; fmt: Fmt; nameOf: (a: 
   const t = useT();
   const line = (r: Rule) =>
     r.steps.length === 0
-      ? say("whoApproves.approva.noApproval")
+      ? noStepsText(r, say)
       : r.steps
           .map((st) => {
             const ns = st.approvers.map(nameOf).join(say("whoApproves.approva.e"));
@@ -806,8 +808,10 @@ function ThresholdTable({
                   )}
                 </th>
                 <td className="block min-w-0 align-top md:table-cell md:py-2.5">
+                  {edit && gateFacts && <SignatureChoice rule={r} name={String(i)} onChange={(x) => set(i, x)} />}
                   <StepsCell
                     projectGate={!!gateFacts}
+                    automatic={!!r.automatic}
                     steps={r.steps}
                     edit={edit}
                     needsSteps={needsSteps}
@@ -984,6 +988,8 @@ function BoundEditor({
 
 type StepsProps = {
   projectGate: boolean;
+  /** Nessuna firma per scelta: non ci sono passi da scrivere. */
+  automatic: boolean;
   steps: Step[];
   edit: boolean;
   needsSteps: boolean;
@@ -1000,6 +1006,7 @@ type StepsProps = {
 /** I passi in sequenza come etichette («Sponsor → PMO → Comitato investimenti»); in modifica, un selettore per approvatore. */
 function StepsCell({
   projectGate,
+  automatic,
   steps,
   edit,
   needsSteps,
@@ -1014,7 +1021,7 @@ function StepsCell({
 }: StepsProps) {
   const t = useT();
   if (!edit) {
-    if (steps.length === 0) return <span className="text-muted">{t("whoApproves.approva.noApproval")}</span>;
+    if (steps.length === 0) return <span className="text-muted">{noStepsText({ automatic }, say)}</span>;
     return (
       <ol
         className="m-0 flex list-none flex-wrap items-center gap-x-1.5 gap-y-1 p-0"
@@ -1047,6 +1054,7 @@ function StepsCell({
       </ol>
     );
   }
+  if (automatic) return null;
   const setStep = (i: number, approvers: Approver[]) =>
     onChange(
       approvers.length === 0
@@ -1499,7 +1507,7 @@ function History({
                 {(v.rules.rules ?? []).map((r, i, all) => {
                   const line =
                     r.steps.length === 0
-                      ? say("whoApproves.approva.noApproval")
+                      ? noStepsText(r, say)
                       : r.steps
                           .map((st) => {
                             const ns = st.approvers.map(nameOf);
@@ -1538,6 +1546,7 @@ function Advanced({ rules, fmt, onChange }: { rules: Rule[]; fmt: Fmt; onChange:
       </summary>
       <p className="m-0 mt-1 text-muted">{t("whoApproves.approva.advancedHelp")}</p>
       {rules.map((r, i) => {
+        if (r.automatic) return null;
         const text = stepsText(r.steps);
         const label = thresholdLabel(rules, i, fmt);
         return (

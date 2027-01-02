@@ -10,6 +10,30 @@ import (
 	"time"
 )
 
+const activeTenants = `-- name: ActiveTenants :many
+select id from tenants where status = 'active' order by id
+`
+
+func (q *Queries) ActiveTenants(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, activeTenants)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const authorizedChange = `-- name: AuthorizedChange :one
 with linked as (
     select pr.request_id from project_requests pr where pr.project_id=$1 and pr.carries_request_scope
@@ -82,6 +106,59 @@ func (q *Queries) CloseGate(ctx context.Context, arg CloseGateParams) (CloseGate
 	var i CloseGateRow
 	err := row.Scan(&i.ProjectID, &i.Name)
 	return i, err
+}
+
+const closedGates = `-- name: ClosedGates :many
+select ph.id::text as id, ph.name, ph.gate_status, coalesce(ph.gate_context, ph.name)::text as gate_context,
+  exists (select 1 from ext_deliverable d where d.plan_phase_id = ph.id and d.internal and d.status <> 'cancelled' and not d.no_longer_required)::boolean as has_documents,
+  coalesce(w.items, 0)::int as items, coalesce(w.open_items, 0)::int as open_items
+from plan_phases ph
+left join lateral (select count(*) as items, count(*) filter (where coalesce(o.category, '') not in ('done', 'cancelled')) as open_items
+  from (select element_id from ext_work_package where phase_id = ph.id union all select element_id from ext_milestone where phase_id = ph.id) v
+  join elements e on e.id = v.element_id and e.deleted_at is null
+  left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id) w on true
+where ph.project_id = $1 and ph.gate_enabled and ph.gate_status <> 'approved'
+order by ph.ordinal, ph.created_at
+`
+
+type ClosedGatesRow struct {
+	ID           string
+	Name         string
+	GateStatus   string
+	GateContext  string
+	HasDocuments bool
+	Items        int32
+	OpenItems    int32
+}
+
+// I cancelli accesi e non ancora approvati del progetto, in ordine. has_documents: il piano documentale chiede
+// qualcosa in questa fase; items e open_items: work package e milestone della fase, e quanti non sono conclusi.
+func (q *Queries) ClosedGates(ctx context.Context, projectID string) ([]ClosedGatesRow, error) {
+	rows, err := q.db.Query(ctx, closedGates, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ClosedGatesRow{}
+	for rows.Next() {
+		var i ClosedGatesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.GateStatus,
+			&i.GateContext,
+			&i.HasDocuments,
+			&i.Items,
+			&i.OpenItems,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const gateBody = `-- name: GateBody :one
@@ -222,6 +299,20 @@ func (q *Queries) NextMeeting(ctx context.Context, bodyID string) (*time.Time, e
 	return meeting_at, err
 }
 
+const openGateAlone = `-- name: OpenGateAlone :execrows
+update plan_phases set gate_status = 'approved', gate_request_id = null, waiver = '', closed_at = now()
+where id::text = $1 and gate_enabled and gate_status in ('open', 'rejected')
+`
+
+// Il cancello si apre senza una richiesta di approvazione: nessuna firma da ricordare, solo il momento.
+func (q *Queries) OpenGateAlone(ctx context.Context, phaseID string) (int64, error) {
+	result, err := q.db.Exec(ctx, openGateAlone, phaseID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const projectMeeting = `-- name: ProjectMeeting :one
 select case when count(*) > 0 then min(mt.scheduled_at) end as meeting_at from meetings mt
 join meeting_items mi on mi.tenant_id = mt.tenant_id and mi.meeting_id = mt.id
@@ -238,6 +329,32 @@ func (q *Queries) ProjectMeeting(ctx context.Context, arg ProjectMeetingParams) 
 	var meeting_at *time.Time
 	err := row.Scan(&meeting_at)
 	return meeting_at, err
+}
+
+const projectsWithClosedGates = `-- name: ProjectsWithClosedGates :many
+select distinct ph.project_id from plan_phases ph
+join elements p on p.tenant_id = ph.tenant_id and p.id = ph.project_id and p.deleted_at is null and p.resolved_at is null
+where ph.gate_enabled and ph.gate_status = 'open'
+`
+
+func (q *Queries) ProjectsWithClosedGates(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, projectsWithClosedGates)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var project_id string
+		if err := rows.Scan(&project_id); err != nil {
+			return nil, err
+		}
+		items = append(items, project_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const startGate = `-- name: StartGate :exec

@@ -56,7 +56,7 @@ with mine as (
     left join ext_work_package aw on aw.tenant_id = a.tenant_id and aw.element_id = a.work_package_id
     left join ext_milestone m on m.tenant_id = e.tenant_id and m.element_id = e.id
     where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = $1)
-select prev.name, prev.gate_status, pt.key, pe.ref from mine
+select prev.id, prev.name, prev.gate_status, prev.project_id, coalesce(prev.gate_context, prev.name)::text as gate_context, pt.key, pe.ref from mine
 join plan_phases ph on ph.id = mine.phase_id
 join plan_phases prev on prev.tenant_id = ph.tenant_id and prev.project_id = ph.project_id and prev.ordinal < ph.ordinal
 left join elements pe on pe.tenant_id = ph.tenant_id and pe.id = ph.project_id
@@ -67,10 +67,13 @@ order by prev.ordinal limit 1
 `
 
 type ClosedGateRow struct {
-	Name       string
-	GateStatus string
-	Key        *string
-	Ref        *string
+	ID          string
+	Name        string
+	GateStatus  string
+	ProjectID   string
+	GateContext string
+	Key         *string
+	Ref         *string
 }
 
 // Il progetto (o la richiesta) del piano serve solo per il rimedio: se chi guarda non lo vede, il
@@ -79,8 +82,11 @@ func (q *Queries) ClosedGate(ctx context.Context, id string) (ClosedGateRow, err
 	row := q.db.QueryRow(ctx, closedGate, id)
 	var i ClosedGateRow
 	err := row.Scan(
+		&i.ID,
 		&i.Name,
 		&i.GateStatus,
+		&i.ProjectID,
+		&i.GateContext,
 		&i.Key,
 		&i.Ref,
 	)

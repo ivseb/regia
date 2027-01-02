@@ -91,6 +91,10 @@ export default {
   "errors.validation.projects.dep_self": "An item cannot depend on itself.",
   "errors.validation.projects.dep_unknown": "“{ref}” is not an item of this project.",
   "errors.validation.projects.gate_closed": "The phase “{phase}” has a gate to approve before moving on.",
+  "errors.validation.projects.gate_work_open":
+    "The gate of phase “{phase}” opens once the work of the phase is done: some work is still open.",
+  "errors.validation.projects.gate_automatic_waiver":
+    "This gate asks for no signatures, so nobody can sign a waiver. If it is not needed, an administrator can switch it off.",
   "errors.validation.projects.gate_no_policy": "No rule says who approves phase gates: set one up in “Who approves”.",
   "errors.validation.projects.gate_off": "The phase has no approval gate.",
   "errors.validation.projects.gate_status": "The gate is already awaiting approval or approved.",

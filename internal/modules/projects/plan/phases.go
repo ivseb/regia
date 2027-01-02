@@ -185,6 +185,12 @@ func (s *Service) UpdatePhase(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, in); err != nil {
 		return nil, err
 	}
+	// Un cancello acceso o spostato può essere già pronto, se la sua regola non chiede firme.
+	if in.GateEnabled != nil || in.Ordinal != nil {
+		if _, err := s.OpenReadyGates(ctx, tx, actor, p.ID); err != nil {
+			return nil, err
+		}
+	}
 	return s.Phase(ctx, tx, p, phaseID)
 }
 
@@ -236,7 +242,11 @@ func (s *Service) DeletePhase(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		PhaseDeleted{ProjectID: p.ID, Name: phase.Name, GateCancelled: cancelled}); err != nil {
 		return err
 	}
-	return engine.AddActivity(ctx, tx, p.ID, actor.MemberID, "plan", "phase_removed", PhaseRemovedActivity{Phase: phase.Name, GateCancelled: cancelled}, nil)
+	if err := engine.AddActivity(ctx, tx, p.ID, actor.MemberID, "plan", "phase_removed", PhaseRemovedActivity{Phase: phase.Name, GateCancelled: cancelled}, nil); err != nil {
+		return err
+	}
+	_, err = s.OpenReadyGates(ctx, tx, actor, p.ID)
+	return err
 }
 
 // Il blocco vale anche quando inserire, eliminare o spostare una fase locale

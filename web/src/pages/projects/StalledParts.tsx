@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { heldKey, stalledProjectsApi, type HeldParts } from "../../api/stalledProjectsApi";
 import { useT } from "../../i18n/react";
 import { usePiano } from "./AreasWork";
+import { AutoGateText } from "./AutoGate";
 import { currentPhase } from "./currentStage";
 
 export function useStalledParts(refKey: string, project: boolean) {
@@ -51,17 +52,32 @@ export function StalledParts({ refKey, data: d, onPlan }: { refKey: string; data
       </p>
     );
   }
+  // Un cancello senza firma non si chiede: si dice che cosa manca, con i collegamenti ai documenti.
+  const alone = d.automatic ? data?.phases.find((p) => p.auto_gate && p.name === d.phase) : undefined;
   return (
     <div role="status" className="ux-callout ux-wait max-w-4xl" data-testid="parti-ferme">
       <div className="min-w-0 flex-1">
-        <div className="ux-signal">{d.status === "rejected" ? t("ux.rejected") : t("ux.open")}</div>
+        <div className="ux-signal">
+          {d.automatic
+            ? t("projects.autoGate.held", { phase: d.phase })
+            : d.status === "rejected"
+              ? t("ux.rejected")
+              : t("ux.open")}
+        </div>
         <strong className="mt-1 block text-[18px] leading-tight">{t("ux.parts", { count: d.held })}</strong>
-        <p className="mt-1 mb-0 text-[14px] leading-normal">
-          {d.accepted === d.held
-            ? t("ux.accepted") + " "
-            : d.accepted > 0 && t("projects.ferme.accepted", { count: d.accepted }) + " "}
-          {who ? t("ux.by", { phase: d.phase, who }) : t("ux.why", { phase: d.phase })}
-        </p>
+        {(!d.automatic || d.accepted > 0) && (
+          <p className="mt-1 mb-0 text-[14px] leading-normal">
+            {d.accepted === d.held
+              ? t("ux.accepted") + " "
+              : d.accepted > 0 && t("projects.ferme.accepted", { count: d.accepted }) + " "}
+            {!d.automatic && (who ? t("ux.by", { phase: d.phase, who }) : t("ux.why", { phase: d.phase }))}
+          </p>
+        )}
+        {alone && (
+          <div className="mt-1 text-[14px] leading-normal">
+            <AutoGateText phase={alone} />
+          </div>
+        )}
       </div>
       {onPlan && (
         <button

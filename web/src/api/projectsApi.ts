@@ -68,6 +68,12 @@ export type Coherence = { code: CoherenceCode; count: number; ref?: Ref; state?:
 /** Richiesta approvata senza progetto, da collegare. */
 export type RequestCandidate = { id: string; key: string; title: string; state: string };
 
+/** Un documento richiesto e non ancora approvato, con la sua pagina. */
+export type MissingDoc = { name: string; author?: string; page_key?: string };
+
+/** Un cancello senza firma: aspetta una fase prima, i documenti, il lavoro della fase, una persona (fase vuota) o niente. */
+export type AutoGate = { waits: "previous" | "documents" | "work" | "check" | "nothing"; missing?: MissingDoc[] };
+
 export type Phase = {
   id: string;
   name: string;
@@ -89,6 +95,10 @@ export type Phase = {
   administrative?: boolean;
   waiver?: string;
   route?: DecisionRoute;
+  /** Approvato senza firma, perché non mancava più niente: `gate_decided_at` dice quando. */
+  gate_opened_alone?: boolean;
+  /** Il cancello non chiede firme ed è ancora chiuso: che cosa aspetta. */
+  auto_gate?: AutoGate;
   /** Cancello previsto dal modello del piano: per spegnerlo serve una motivazione. */
   gate_context?: string;
   change_authorized?: boolean;
@@ -1125,6 +1135,8 @@ export const projectKeys = {
 };
 
 export type DecisionRoute = {
+  /** La regola non chiede firme: l'elenco è vuoto per scelta. */
+  automatic?: boolean;
   limit?: number;
   gap: boolean;
   entries: {

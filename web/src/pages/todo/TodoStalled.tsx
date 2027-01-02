@@ -22,8 +22,8 @@ export function StalledProjects({ items }: { items: NonNullable<Todo["stalled"]>
       hint={t("todo.stuckOnes.stalled.hint")}
     >
       {items.map((it) =>
-        it.note === "to_ask" ? (
-          // il cancello della fase corrente c'è, si può chiedere e nessuno lo ha chiesto.
+        it.note === "to_ask" || it.note === "to_check" ? (
+          // il cancello della fase corrente c'è, si può chiedere e nessuno lo ha chiesto; senza firma, basta controllarlo.
           <Card key={it.id} label={it.key ?? it.title}>
             <div className="flex flex-col gap-0.5" data-testid="dafare-project_gate_to_ask">
               <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
@@ -39,7 +39,9 @@ export function StalledProjects({ items }: { items: NonNullable<Todo["stalled"]>
                 <span className="text-[15px] font-semibold">{it.title}</span>
               </span>
               <span className="text-[12.5px] text-muted">
-                {t("todo.stuckOnes.stalled.toAsk", { phase: it.state ?? "" })}
+                {t(it.note === "to_check" ? "todo.stuckOnes.stalled.toCheck" : "todo.stuckOnes.stalled.toAsk", {
+                  phase: it.state ?? "",
+                })}
               </span>
             </div>
             {it.key && (

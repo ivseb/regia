@@ -100,7 +100,17 @@ func (s *Service) Sync(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj 
 	if err := s.cancelDropped(st, byKey); err != nil {
 		return nil, err
 	}
-	return res, nil
+	// Un documento non più richiesto può essere stato l'ultimo che teneva chiuso un cancello.
+	return res, s.openGates(ctx, tx, actor, proj.ID)
+}
+
+// openGates apre i cancelli di fase senza firma a cui non manca più nessun documento.
+func (s *Service) openGates(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string) error {
+	if s.proj == nil {
+		return nil
+	}
+	_, err := s.proj.OpenReadyGates(ctx, tx, actor, projectID)
+	return err
 }
 
 // syncState raccoglie ciò che i passi di Sync condividono: i fatti del progetto e lo spazio si leggono una volta sola e solo se servono.
@@ -432,7 +442,10 @@ func (s *Service) onTransition(ctx context.Context, tx pgx.Tx, ev engine.Transit
 	if want == status {
 		return nil
 	}
-	return s.setStatus(ctx, tx, sysActor(ev.Actor), id, want, "", false)
+	if err := s.setStatus(ctx, tx, sysActor(ev.Actor), id, want, "", false); err != nil || want != "accepted" {
+		return err
+	}
+	return s.openGates(ctx, tx, ev.Actor, d.ProjectID)
 }
 
 func knowledgeInput(space, title, template string, vars map[string]string, linkTo string) knowledge.PlanPageInput {

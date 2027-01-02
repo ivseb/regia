@@ -180,6 +180,9 @@ func describeOther(lang string, it Item, p i18n.P, event string) (string, bool) 
 		if event == CampaignDecided {
 			return describeCampaignDecision(lang, it), true
 		}
+		if event == "gate_opened" {
+			p["why"] = i18n.T(lang, "notify.project.gate_opened."+payloadStr(it, "reason"))
+		}
 		if strings.HasPrefix(event, scopeEvent) {
 			return describeScope(lang, event, it), true
 		}

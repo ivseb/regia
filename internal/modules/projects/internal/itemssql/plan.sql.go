@@ -150,7 +150,7 @@ func (q *Queries) ListItems(ctx context.Context, projectIds []string) ([]ListIte
 }
 
 const listPhases = `-- name: ListPhases :many
-select project_id, id, name, ordinal, gate_enabled, gate_status, gate_request_id, gate_from_model,waiver,coalesce(gate_context, name) as gate_context
+select project_id, id, name, ordinal, gate_enabled, gate_status, gate_request_id, gate_from_model,waiver,coalesce(gate_context, name) as gate_context, closed_at
 from plan_phases where project_id = any($1::uuid[]) order by ordinal, created_at
 `
 
@@ -165,6 +165,7 @@ type ListPhasesRow struct {
 	GateFromModel bool
 	Waiver        string
 	GateContext   string
+	ClosedAt      *time.Time
 }
 
 func (q *Queries) ListPhases(ctx context.Context, projectIds []string) ([]ListPhasesRow, error) {
@@ -187,6 +188,7 @@ func (q *Queries) ListPhases(ctx context.Context, projectIds []string) ([]ListPh
 			&i.GateFromModel,
 			&i.Waiver,
 			&i.GateContext,
+			&i.ClosedAt,
 		); err != nil {
 			return nil, err
 		}

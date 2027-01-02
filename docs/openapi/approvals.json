@@ -930,6 +930,9 @@
       },
       "Rule": {
         "properties": {
+          "automatic": {
+            "type": "boolean"
+          },
           "steps": {
             "items": {
               "$ref": "#/components/schemas/Step"

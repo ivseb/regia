@@ -54,7 +54,8 @@ where q.status in ('pending', 'approved', 'approved_with_conditions', 'rejected'
 order by sc.project_id, q.requested_at, q.id;
 
 -- name: PlanGates :many
-select ph.id, ph.project_id, ph.name, ph.gate_status, ph.waiver, ph.gate_request_id as request_id, q.requested_at, q.closed_at, q.due_at, coalesce(m.display_name, '')::text as requested_by
+-- Un cancello senza firma non ha una richiesta: vale il momento in cui si è aperto.
+select ph.id, ph.project_id, ph.name, ph.gate_status, ph.waiver, ph.gate_request_id as request_id, q.requested_at, coalesce(q.closed_at, ph.closed_at) as closed_at, q.due_at, coalesce(m.display_name, '')::text as requested_by
 from plan_phases ph
 left join approval_requests q on q.tenant_id = ph.tenant_id and q.id = ph.gate_request_id
 left join members m on m.tenant_id = q.tenant_id and m.id = q.requested_by

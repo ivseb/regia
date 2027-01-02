@@ -4079,6 +4079,9 @@
       },
       "Route": {
         "properties": {
+          "automatic": {
+            "type": "boolean"
+          },
           "entries": {
             "items": {
               "$ref": "#/components/schemas/Destination"

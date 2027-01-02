@@ -28,6 +28,8 @@ export default {
   "todo.stuckOnes.stalled.open": "Open",
   "todo.stuckOnes.stalled.toAsk":
     'The "{phase}" gate can be requested and nobody has requested it yet: the project does not move on until you do.',
+  "todo.stuckOnes.stalled.toCheck":
+    "Gate “{phase}” is no longer waiting for anything: open the project and press “Check now” in the plan.",
   "todo.stuckOnes.stalled.openPlan": "Open the project",
   "todo.s.kind.test_cycle": "Open test cycle",
   "todo.s.cycleGroup": {

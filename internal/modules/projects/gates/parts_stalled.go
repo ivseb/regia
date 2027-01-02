@@ -29,6 +29,10 @@ type HeldParts struct {
 	Running bool `json:"running"`
 	// CanAsk: chi guarda pianifica il progetto, quindi può chiedere l'approvazione del cancello.
 	CanAsk bool `json:"can_ask"`
+	// Automatic: il cancello non chiede firme e si apre da solo: non c'è niente da chiedere.
+	Automatic bool `json:"automatic,omitempty"`
+
+	phaseID, gateContext string
 }
 
 // HeldParts conta le parti del progetto ferme a un cancello di fase non approvato. Senza parti ferme
@@ -45,6 +49,12 @@ func (s *Service) HeldParts(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if out.Held > 0 {
 		if out.CanAsk, err = core.CanPlan(ctx, tx, actor, el.ID); err != nil {
 			return nil, err
+		}
+		if out.Status != "pending" {
+			if out.Automatic, err = s.automaticGate(ctx, tx, el, out.phaseID, out.gateContext); err != nil {
+				return nil, err
+			}
+			out.CanAsk = out.CanAsk && !out.Automatic
 		}
 	}
 	return out, nil
@@ -71,6 +81,7 @@ func (s *Service) GateHold(ctx context.Context, tx pgx.Tx, projectID, category s
 		}
 		out.Held += int(g.Count)
 		out.Phase, out.Status = g.Name, g.GateStatus
+		out.phaseID, out.gateContext = g.PhaseID, g.GateContext
 		if out.Status != "pending" && out.Status != "rejected" {
 			out.Status = "open"
 		}

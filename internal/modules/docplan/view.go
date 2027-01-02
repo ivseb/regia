@@ -380,6 +380,9 @@ func (s *Service) Complete(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, completeAudit{Version: version}); err != nil {
 		return nil, err
 	}
+	if err := s.openGates(ctx, tx, actor, projectID); err != nil {
+		return nil, err
+	}
 	proj, err := s.eng.Get(ctx, tx, engine.SystemReader, projectID)
 	if err != nil {
 		return nil, err

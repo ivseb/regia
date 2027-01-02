@@ -13,6 +13,8 @@ export type HeldParts = {
   running: boolean;
   /** Chi guarda può chiedere l'approvazione del cancello. */
   can_ask: boolean;
+  /** Il cancello non chiede firme e si apre da solo. */
+  automatic?: boolean;
 };
 
 export const stalledProjectsApi = {

@@ -173,6 +173,7 @@ export function mergeSameSteps(rules: Rule[], kind: Thresholds): Rule[] {
       !a ||
       !b ||
       Math.max(a.gt, b.gt) > Math.min(a.lte, b.lte) ||
+      !!last.automatic !== !!r.automatic ||
       signature(last.steps) !== signature(r.steps)
     ) {
       out.push(r);
@@ -201,6 +202,21 @@ export function modeText(s: Step, names: string[], say: Say): string {
   return (s.mode ?? "all") === "any"
     ? say("whoApproves.approva.modo.amongOne", { names: list })
     : say("whoApproves.approva.modo.fraTutti", { names: list });
+}
+
+/** Che cosa si legge al posto di chi firma: «nessuna firma» scelta per un cancello di fase, o nessun passo. */
+export function noStepsText(r: Pick<Rule, "automatic">, say: Say): string {
+  return say(r.automatic ? "whoApproves.approva.automatic.short" : "whoApproves.approva.noApproval");
+}
+
+/** La regola che non chiede firme: il cancello di fase si apre da solo. */
+export function withoutSignature(r: Rule): Rule {
+  return { when: r.when, steps: [], automatic: true };
+}
+
+/** La regola torna a chiedere una firma, con i passi di prima o con uno da scegliere. */
+export function withSignature(r: Rule, before: Step[]): Rule {
+  return { when: r.when, steps: before.length > 0 ? before : [{ approvers: [{ role: "" }], mode: "all" }] };
 }
 
 /** I passi in una riga: «Sponsor → PMO e Finanza → Comitato investimenti». */
@@ -239,7 +255,7 @@ export function stepWithoutPeopleLink(p: Record<string, unknown>): { to: string;
 /** La frase di un cambiamento dell'anteprima («Cosa cambia se pubblichi»). */
 export function changeText(c: PolicyChange, f: Fmt): string {
   const p = c.params ?? {};
-  const line = (v: unknown) => stepsLine(asSteps(v), f.say);
+  const line = (v: unknown) => (p.automatic ? noStepsText({ automatic: true }, f.say) : stepsLine(asSteps(v), f.say));
   const phase = (v: unknown) => (typeof v === "string" && v ? v : f.say("whoApproves.approva.esito.nessuna"));
   switch (c.code) {
     case "rule_added":
@@ -266,6 +282,16 @@ export function changeText(c: PolicyChange, f: Fmt): string {
         soglia: whenText(asWhen(p.when), f),
         prima: line(p.steps_before),
         dopo: line(p.steps_after),
+      });
+    case "signature_dropped":
+      return f.say("whoApproves.approva.cambia.signatureDropped", {
+        soglia: whenText(asWhen(p.when), f),
+        prima: line(p.steps),
+      });
+    case "signature_required":
+      return f.say("whoApproves.approva.cambia.signatureRequired", {
+        soglia: whenText(asWhen(p.when), f),
+        dopo: line(p.steps),
       });
     case "outcome_changed": {
       const o = p.outcome === "reject" ? "reject" : p.outcome === "defer" ? "defer" : "approve";
@@ -306,6 +332,7 @@ export function changeText(c: PolicyChange, f: Fmt): string {
 /** Una copia profonda delle regole (la bozza non tocca i dati letti). */
 export function copyRules(rules: Rule[]): Rule[] {
   return rules.map((r) => ({
+    ...(r.automatic ? { automatic: true } : {}),
     when: { ...r.when },
     steps: r.steps.map((s) => ({
       approvers: s.approvers.map((a) => ({ ...a })),
@@ -378,6 +405,7 @@ export function euroInput(cents: number | undefined): string {
 /** Passi senza approvatori vuoti (un approvatore senza scelta si scarta, poi i passi vuoti). */
 export function cleanRules(rules: Rule[]): Rule[] {
   return rules.map((r) => ({
+    ...(r.automatic ? { automatic: true } : {}),
     when: r.when.if !== undefined && r.when.if.trim() === "" ? omitIf(r.when) : r.when,
     steps: r.steps
       .map((s) => ({
@@ -421,8 +449,8 @@ export function hasEmptyIf(rules: Rule[]): boolean {
 export function addConditionRule(rules: Rule[]): Rule[] {
   const out = copyRules(rules);
   const last = out.at(-1);
-  const steps = last ? copyRules([last])[0].steps : [{ approvers: [{ role: "" }], mode: "all" as const }];
-  out.splice(Math.max(out.length - 1, 0), 0, { when: { if: "" }, steps });
+  const from: Rule = last ? copyRules([last])[0] : { when: {}, steps: [{ approvers: [{ role: "" }], mode: "all" }] };
+  out.splice(Math.max(out.length - 1, 0), 0, { ...from, when: { if: "" } });
   return out;
 }
 

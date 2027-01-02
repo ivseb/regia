@@ -13,9 +13,10 @@ import (
 // Change è un cambiamento da mostrare in «Cosa cambia se pubblichi»: un codice con i parametri,
 // che l'interfaccia scrive in frasi nella lingua di chi guarda.
 //
-//   - rule_added, rule_removed: {when, steps}
+//   - rule_added, rule_removed: {when, steps, automatic?}
 //   - threshold_changed: {before, after, steps_before?, steps_after?}
 //   - steps_changed: {when, steps_before, steps_after}
+//   - signature_dropped: {when, steps_before}, signature_required: {when, steps_after}
 //   - outcome_changed: {outcome, before, after}
 //   - open_requests: {count}, le approvazioni già aperte restano con le regole di prima
 //   - none: nessun cambiamento
@@ -71,7 +72,7 @@ func diffPolicies(before, after Policy, names map[string]string, outcomes bool) 
 	}
 	for j, b := range before.Rules {
 		if !used[j] {
-			out = append(out, Change{"rule_removed", map[string]any{"when": b.When, "steps": stepNames(b.Steps, names)}})
+			out = append(out, Change{"rule_removed", ruleParams(b, names)})
 		}
 	}
 	return out
@@ -133,7 +134,12 @@ func diffRule(before Policy, a Rule, j int, names map[string]string) []Change {
 	}
 	switch {
 	case j < 0:
-		out = append(out, Change{"rule_added", map[string]any{"when": a.When, "steps": stepNames(a.Steps, names)}})
+		return append(out, Change{"rule_added", ruleParams(a, names)})
+	case a.Automatic != before.Rules[j].Automatic:
+		out = append(out, signatureChange(before.Rules[j], a, names))
+		if !sameJSON(a.When, before.Rules[j].When) {
+			out = append(out, Change{"threshold_changed", map[string]any{"before": before.Rules[j].When, "after": a.When}})
+		}
 	case !sameJSON(a.When, before.Rules[j].When):
 		p := map[string]any{"before": before.Rules[j].When, "after": a.When}
 		if !sameJSON(a.Steps, before.Rules[j].Steps) {
@@ -224,4 +230,22 @@ func (s *Service) PreviewPolicy(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	pv.Changes = append(pv.Changes, empties...)
 	return pv, nil
+}
+
+// signatureChange descrive una regola che smette di chiedere firme, o che torna a chiederle; «steps» sono le firme
+// tolte nel primo caso, quelle nuove nel secondo.
+func signatureChange(before, after Rule, names map[string]string) Change {
+	if after.Automatic {
+		return Change{"signature_dropped", ruleParams(Rule{When: after.When, Steps: before.Steps}, names)}
+	}
+	return Change{"signature_required", ruleParams(after, names)}
+}
+
+// ruleParams sono i parametri di una regola aggiunta o tolta.
+func ruleParams(r Rule, names map[string]string) map[string]any {
+	p := map[string]any{"when": r.When, "steps": stepNames(r.Steps, names)}
+	if r.Automatic {
+		p["automatic"] = true
+	}
+	return p
 }

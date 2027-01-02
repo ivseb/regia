@@ -110,3 +110,8 @@ select coalesce(
 -- name: ReplaceUntouchedPolicyRules :execrows
 update approval_policies set rules = sqlc.arg(rules)::jsonb
 where stage = sqlc.arg(stage)::text and version = 1 and rules = sqlc.arg(untouched)::jsonb;
+
+-- name: HasAutomaticRule :one
+-- Qualche regola attiva della politica ha scelto «nessuna firma».
+select exists (select 1 from approval_policies where stage = sqlc.arg(stage)::text and active
+  and jsonb_path_exists(rules, '$.rules[*] ? (@.automatic == true)'))::boolean;

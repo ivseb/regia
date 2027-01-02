@@ -19,7 +19,7 @@ type Workers struct {
 	DORA             time.Duration `env:"REGIA_DORA_INTERVAL" default:"1h" area:"Lavori periodici" desc:"Ricalcolo delle metriche DORA. Zero disattiva il lavoro."`
 	SecurityCadence  time.Duration `env:"REGIA_SECURITY_CADENCE_INTERVAL" default:"24h" area:"Lavori periodici" desc:"Scadenze dei test di sicurezza. Zero disattiva il lavoro."`
 	ReviewSLA        time.Duration `env:"REGIA_REVIEW_SLA_INTERVAL" default:"15m" area:"Lavori periodici" desc:"Scadenze delle valutazioni. Zero disattiva il lavoro."`
-	Approval         time.Duration `env:"REGIA_APPROVAL_INTERVAL" default:"15m" area:"Lavori periodici" desc:"Solleciti delle approvazioni. Zero disattiva il lavoro."`
+	Approval         time.Duration `env:"REGIA_APPROVAL_INTERVAL" default:"15m" area:"Lavori periodici" desc:"Solleciti delle approvazioni e apertura dei cancelli di fase che non chiedono firme. Zero disattiva il lavoro."`
 	TestingCondition time.Duration `env:"REGIA_TESTING_CONDITION_INTERVAL" default:"1h" area:"Lavori periodici" desc:"Solleciti delle riserve di collaudo. Zero disattiva il lavoro."`
 	Report           time.Duration `env:"REGIA_REPORT_INTERVAL" default:"1h" area:"Lavori periodici" desc:"Promemoria dei report. Zero disattiva il lavoro."`
 	DemandCampaign   time.Duration `env:"REGIA_DEMAND_CAMPAIGN_INTERVAL" default:"1h" area:"Lavori periodici" desc:"Solleciti delle campagne di demand. Zero disattiva il lavoro."`

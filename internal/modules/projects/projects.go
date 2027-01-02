@@ -205,31 +205,58 @@ func (s *Service) afterTransition(ctx context.Context, tx pgx.Tx, ev engine.Tran
 		}
 		return nil
 	case core.TypeWorkPackage, core.TypeActivity, core.TypeMilestone:
-		if el.TypeKey == core.TypeMilestone {
-			if err := changesql.New(tx).MarkMilestone(ctx, changesql.MarkMilestoneParams{ElementID: el.ID, Done: el.StateCategory == "done"}); err != nil {
-				return err
-			}
+		if err := s.itemMoved(ctx, tx, ev); err != nil {
+			return err
 		}
-		// Un work package o una milestone annullati escono dal perimetro della baseline.
-		if el.StateCategory == "cancelled" && el.TypeKey != core.TypeActivity {
-			if projectID, _, err := core.ItemProject(ctx, tx, el.ID); err == nil {
-				return s.CheckTolerances(ctx, tx, core.SysActor(ev.Actor), projectID)
-			} else if !errors.Is(err, engine.ErrNotFound) {
-				return err
-			}
-			return nil
-		}
-		// Scavalcato d'ufficio da chi amministra (engine/by_admin.go): il cancello era tra i controlli.
-		if ev.System || ev.Overridden || (el.StateCategory != "in_progress" && el.StateCategory != "done") {
-			return nil
-		}
-		// Accettare la parte non è avviare il lavoro (start_gate.go).
-		if m, _, err := s.Eng.MeaningOfElement(ctx, tx, el.ID); err == nil && m == engine.MeaningAccepted {
-			return nil
-		}
-		return checkGate(ctx, tx, el)
+		return s.phaseWorkDone(ctx, tx, ev)
 	}
 	return nil
+}
+
+// itemMoved reagisce al passaggio di una voce del piano: la milestone raggiunta, il perimetro della baseline e il
+// cancello di una fase prima.
+func (s *Service) itemMoved(ctx context.Context, tx pgx.Tx, ev engine.TransitionEvent) error {
+	el := ev.Element
+	if el.TypeKey == core.TypeMilestone {
+		if err := changesql.New(tx).MarkMilestone(ctx, changesql.MarkMilestoneParams{ElementID: el.ID, Done: el.StateCategory == "done"}); err != nil {
+			return err
+		}
+	}
+	// Un work package o una milestone annullati escono dal perimetro della baseline.
+	if el.StateCategory == "cancelled" && el.TypeKey != core.TypeActivity {
+		if projectID, _, err := core.ItemProject(ctx, tx, el.ID); err == nil {
+			return s.CheckTolerances(ctx, tx, core.SysActor(ev.Actor), projectID)
+		} else if !errors.Is(err, engine.ErrNotFound) {
+			return err
+		}
+		return nil
+	}
+	// Scavalcato d'ufficio da chi amministra (engine/by_admin.go): il cancello era tra i controlli.
+	if ev.System || ev.Overridden || (el.StateCategory != "in_progress" && el.StateCategory != "done") {
+		return nil
+	}
+	// Accettare la parte non è avviare il lavoro (start_gate.go).
+	if m, _, err := s.Eng.MeaningOfElement(ctx, tx, el.ID); err == nil && m == engine.MeaningAccepted {
+		return nil
+	}
+	return checkGate(ctx, tx, el)
+}
+
+// phaseWorkDone: conclusa una voce, il lavoro della sua fase può essere finito; un cancello senza firma e senza
+// documenti richiesti aspettava questo.
+func (s *Service) phaseWorkDone(ctx context.Context, tx pgx.Tx, ev engine.TransitionEvent) error {
+	if ev.Element.StateCategory != "done" && ev.Element.StateCategory != "cancelled" {
+		return nil
+	}
+	projectID, _, err := core.ItemProject(ctx, tx, ev.Element.ID)
+	if errors.Is(err, engine.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	_, err = s.OpenReadyGates(ctx, tx, ev.Actor, projectID)
+	return err
 }
 
 // checkGate: una voce di una fase non parte finché un cancello acceso di una fase precedente

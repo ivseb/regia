@@ -11,6 +11,7 @@ import {
   hasEmptyIf,
   hasMissing,
   mergeSameSteps,
+  noStepsText,
   missingText,
   changeText,
   parseEuro,
@@ -18,6 +19,8 @@ import {
   stepsLine,
   thresholdLabel,
   uniqueRoleNames,
+  withoutSignature,
+  withSignature,
   type Fmt,
 } from "../src/pages/whoApproves/model.ts";
 import type { Rule } from "../src/api/whoApprovesApi.ts";
@@ -239,5 +242,42 @@ test("chi manca si dice per nome: comitato, ruolo, gruppo o persona", () => {
   assert.equal(
     hasMissing(stageGate, { "role:sponsor": "Sponsor", "role:pmo": "PMO", "body:investment_committee": "CI" }),
     false,
+  );
+});
+
+test("nessuna firma è una scelta che si salva, e chi cambia idea ritrova le firme", () => {
+  const rule: Rule = { when: { if: "project_size: Piccola" }, steps: [step("sponsor")] };
+  const none = withoutSignature(rule);
+  assert.deepEqual(none, { when: rule.when, steps: [], automatic: true });
+  assert.deepEqual(cleanRules([none])[0], none);
+  assert.deepEqual(withSignature(none, rule.steps), rule);
+  assert.deepEqual(withSignature(none, []).steps, [{ approvers: [{ role: "" }], mode: "all" }]);
+  // Una regola nuova riprende l'ultima, con la sua scelta.
+  assert.equal(addConditionRule([{ when: {}, steps: [], automatic: true }])[0].automatic, true);
+});
+
+test("nessuna firma non si confonde con «nessuna approvazione»", () => {
+  assert.equal(noStepsText({ automatic: true }, say), "whoApproves.approva.automatic.short");
+  assert.equal(noStepsText({}, say), "whoApproves.approva.noApproval");
+  const same: Rule[] = [
+    { when: { amount_lte: 5_000_000 }, steps: [], automatic: true },
+    { when: {}, steps: [] },
+  ];
+  assert.equal(mergeSameSteps(same, "amount").length, 2);
+});
+
+test("l'anteprima dice quando una firma non serve più e quando torna", () => {
+  const when = { amount_lte: 5_000_000 };
+  assert.equal(
+    changeText({ code: "signature_dropped", params: { when, steps: [["Sponsor"]] } }, amount),
+    "whoApproves.approva.cambia.signatureDropped(soglia=whoApproves.approva.threshold.fino(v=50000€),prima=Sponsor)",
+  );
+  assert.equal(
+    changeText({ code: "signature_required", params: { when, steps: [["Sponsor"]] } }, amount),
+    "whoApproves.approva.cambia.signatureRequired(soglia=whoApproves.approva.threshold.fino(v=50000€),dopo=Sponsor)",
+  );
+  assert.equal(
+    changeText({ code: "rule_added", params: { when, steps: [], automatic: true } }, amount),
+    "whoApproves.approva.cambia.added(soglia=whoApproves.approva.threshold.fino(v=50000€),passi=whoApproves.approva.automatic.short)",
   );
 });

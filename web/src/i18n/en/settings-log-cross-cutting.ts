@@ -53,6 +53,7 @@ export default {
   "settings.audit.action.plan.tolerance": "Plan tolerance changed",
   "settings.audit.action.plan.window": "Plan window changed",
   "settings.audit.action.plan.progress": "Plan progress updated",
+  "settings.audit.action.plan.gate.open": "Phase gate opened without a signature",
   "settings.audit.action.plan.phase.update": "Plan phase changed",
   "settings.audit.action.plan.phase.delete": "Plan stage deleted",
   "settings.audit.action.plan.phases.fit": "Plan phases adapted to the project data",

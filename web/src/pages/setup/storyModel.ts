@@ -1,7 +1,7 @@
 // Parti senza schermo del racconto di «Inizia da qui», provate con `pnpm test` (web/test/setup-story.test.ts).
 import type { ItemKind, SetupItem } from "../../api/setupApi.ts";
 import type { Approver, Rule } from "../../api/whoApprovesApi.ts";
-import { stepNames, thresholdLabel, type Fmt } from "../whoApproves/model.ts";
+import { noStepsText, stepNames, thresholdLabel, type Fmt } from "../whoApproves/model.ts";
 
 export type Case = { when: string; steps: string[] };
 
@@ -9,7 +9,9 @@ export type Case = { when: string; steps: string[] };
 export function approvalCases(rules: Rule[], fmt: Fmt, nameOf: (a: Approver) => string): Case[] {
   const cases = rules.map((r, i) => ({
     when: thresholdLabel(rules, i, fmt),
-    steps: stepNames(r.steps, nameOf).map((names) => names.join(fmt.say("whoApproves.approva.e"))),
+    steps: r.automatic
+      ? [noStepsText(r, fmt.say)]
+      : stepNames(r.steps, nameOf).map((names) => names.join(fmt.say("whoApproves.approva.e"))),
   }));
   const same = cases.every((c) => c.steps.join("\n") === cases[0].steps.join("\n"));
   return same && cases.length > 0 ? [{ when: "", steps: cases[0].steps }] : cases;

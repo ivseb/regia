@@ -138,6 +138,23 @@
         ],
         "type": "object"
       },
+      "AutoGate": {
+        "properties": {
+          "missing": {
+            "items": {
+              "$ref": "#/components/schemas/MissingDoc"
+            },
+            "type": "array"
+          },
+          "waits": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "waits"
+        ],
+        "type": "object"
+      },
       "Awaiting": {
         "properties": {
           "team": {
@@ -1897,6 +1914,9 @@
             "format": "int64",
             "type": "integer"
           },
+          "automatic": {
+            "type": "boolean"
+          },
           "can_ask": {
             "type": "boolean"
           },
@@ -3096,6 +3116,24 @@
         ],
         "type": "object"
       },
+      "MissingDoc": {
+        "properties": {
+          "author": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "page_key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "author",
+          "name"
+        ],
+        "type": "object"
+      },
       "ModeStat": {
         "properties": {
           "count": {
@@ -4245,6 +4283,16 @@
           "administrative": {
             "type": "boolean"
           },
+          "auto_gate": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AutoGate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "change_authorized": {
             "type": "boolean"
           },
@@ -4303,6 +4351,9 @@
               "string",
               "null"
             ]
+          },
+          "gate_opened_alone": {
+            "type": "boolean"
           },
           "gate_request_id": {
             "type": [
@@ -5672,6 +5723,9 @@
       },
       "Route": {
         "properties": {
+          "automatic": {
+            "type": "boolean"
+          },
           "entries": {
             "items": {
               "$ref": "#/components/schemas/Destination"

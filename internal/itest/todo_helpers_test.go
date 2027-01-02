@@ -47,6 +47,7 @@ type todoEnv struct {
 	slug  string
 	ten   tenant.Created
 	srv   *httptest.Server
+	api   *api.Server
 	users map[string]*user
 }
 
@@ -110,7 +111,7 @@ func newTodoEnv(t *testing.T) *todoEnv {
 	})
 	srv := httptest.NewServer(apiSrv.Handler())
 	t.Cleanup(func() { srv.Close(); apiSrv.Close() })
-	e := &todoEnv{t: t, slug: slug, ten: ten, srv: srv, users: map[string]*user{}}
+	e := &todoEnv{t: t, slug: slug, ten: ten, srv: srv, api: apiSrv, users: map[string]*user{}}
 	e.users["admin"] = login(t, srv.URL, "admin@"+slug+".test", testPassword)
 	for name := range people {
 		e.users[name] = login(t, srv.URL, name+"@"+slug+".test", testPassword)

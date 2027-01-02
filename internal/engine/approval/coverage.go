@@ -18,6 +18,8 @@ type Route struct {
 	Limit   *int64        `json:"limit,omitempty"`
 	Entries []Destination `json:"entries"`
 	Gap     bool          `json:"gap"`
+	// Automatic: la regola applicabile non chiede firme (Rule.Automatic); l'elenco è vuoto per scelta.
+	Automatic bool `json:"automatic,omitempty"`
 }
 
 // Destination è una riga del percorso di approvazione mostrato in anteprima: il passo (da 1), chi decide (Names, più i Substitutes in servizio) e se la riga è scoperta (Gap: nessuno può firmare, anche per la separazione dei compiti).
@@ -107,6 +109,10 @@ func (s *Service) PreviewCases(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		if hasIndependent(rule) {
 			cacheKey += ":" + facts.PhaseID
 		}
+		// Un percorso vuoto per scelta non è lo stesso di una regola rimasta senza firmatari.
+		if rule.Automatic {
+			cacheKey = "automatic"
+		}
 		path := cache[cacheKey]
 		if path == nil {
 			path, e = inspectRule(ctx, tx, el.ID, []string{actor.MemberID}, rule)
@@ -121,7 +127,7 @@ func (s *Service) PreviewCases(ctx context.Context, tx pgx.Tx, actor engine.Acto
 }
 
 func inspectRule(ctx context.Context, tx pgx.Tx, element string, barred []string, r Rule) (*Route, error) {
-	out := &Route{Entries: []Destination{}}
+	out := &Route{Entries: []Destination{}, Automatic: r.Automatic}
 	for i, st := range r.Steps {
 		for _, a := range st.Approvers {
 			d, err := destination(ctx, tx, element, barred, a, st.excluded)

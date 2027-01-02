@@ -16,7 +16,8 @@ import (
 )
 
 // RequestGate chiede l'approvazione del cancello della fase nel motore delle approvazioni
-// (politica «Cancello di fase» del tipo project, selezionata per fase).
+// (politica «Cancello di fase» del tipo project, selezionata per fase). Se la regola non chiede firme non c'è
+// niente da chiedere: controlla subito se il cancello si può aprire (automatic_gates.go).
 func (s *Service) RequestGate(ctx context.Context, tx pgx.Tx, actor engine.Actor, phaseID string) (*core.Phase, error) {
 	return s.requestPhase(ctx, tx, actor, phaseID, "")
 }
@@ -64,6 +65,16 @@ func (s *Service) requestPhase(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if status == "pending" || status == "approved" {
 		return nil, engine.InvalidParam("validation.projects.gate_status", "gate", "status", status, "il cancello è già %s", map[string]string{"pending": "in approvazione", "approved": "approvato"}[status])
 	}
+	auto, err := s.automaticGate(ctx, tx, p, phaseID, gate.GateContext)
+	if err != nil {
+		return nil, err
+	}
+	if auto {
+		if waiver != "" {
+			return nil, engine.InvalidCode("validation.projects.gate_automatic_waiver", "gate", "questo cancello non chiede firme: non c'è nessuno che possa firmare una deroga")
+		}
+		return s.checkNow(ctx, tx, actor, p, phaseID)
+	}
 	if err := s.checkGateDocuments(ctx, tx, actor, p.ID, phaseID, name); err != nil {
 		return nil, err
 	}
@@ -103,7 +114,12 @@ func (s *Service) GateClosed(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return err
 	}
-	return engine.AddActivity(ctx, tx, phase.ProjectID, actor.MemberID, "plan", "gate", GateOutcomeActivity{Phase: phase.Name, Outcome: outcome, Comment: comment}, nil)
+	if err := engine.AddActivity(ctx, tx, phase.ProjectID, actor.MemberID, "plan", "gate", GateOutcomeActivity{Phase: phase.Name, Outcome: outcome, Comment: comment}, nil); err != nil {
+		return err
+	}
+	// Approvato questo, un cancello senza firma che viene dopo può non aspettare più niente.
+	_, err = s.OpenReadyGates(ctx, tx, actor, phase.ProjectID)
+	return err
 }
 
 // GateDetails completa le fasi con chi decide il cancello: in approvazione, gli assegnatari del passo
@@ -248,7 +264,10 @@ func (s *Service) OpenGateBody(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err != nil {
 		return err
 	}
-	return fillGateRoutes(ctx, tx, phases, cases, paths)
+	if err := fillGateRoutes(ctx, tx, phases, cases, paths); err != nil {
+		return err
+	}
+	return s.fillAutoGates(ctx, tx, el.ID, phases)
 }
 
 // La presenza di un change autorizzato è un fatto per l'iter del Deployment.
@@ -314,21 +333,30 @@ func (s *Service) checkGateDocuments(ctx context.Context, tx pgx.Tx, actor engin
 	if err != nil || len(missing) == 0 {
 		return err
 	}
+	if block {
+		return docsMissing(name, missing)
+	}
+	names := make([]string, 0, len(missing))
+	for _, m := range missing {
+		names = append(names, m.Name)
+	}
+	return engine.AddActivity(ctx, tx, projectID, actor.MemberID, "plan", "gate_docs_warning", GateDocsActivity{Phase: name, Documents: names}, nil)
+}
+
+// docsMissing è l'errore con i documenti richiesti che tengono chiuso il cancello.
+func docsMissing(phase string, missing []core.MissingDoc) error {
 	names := make([]string, 0, len(missing))
 	keys := make([]string, 0, len(missing))
 	for _, m := range missing {
 		names = append(names, m.Name)
 		keys = append(keys, m.PageKey)
 	}
-	if block {
-		list := strings.Join(names, ", ")
-		// I parametri del catalogo includono i nomi e le pagine usati dal client per i collegamenti.
-		return engine.InvalidParams("validation.projects.gate_docs_missing", "gate",
-			map[string]any{"phase": name, "count": len(missing), "documents": list,
-				"doc_names": strings.Join(names, "\n"), "doc_pages": strings.Join(keys, "\n")},
-			"la fase «%s» ha ancora %d documenti richiesti da approvare: %s", name, len(missing), list)
-	}
-	return engine.AddActivity(ctx, tx, projectID, actor.MemberID, "plan", "gate_docs_warning", GateDocsActivity{Phase: name, Documents: names}, nil)
+	list := strings.Join(names, ", ")
+	// I parametri del catalogo includono i nomi e le pagine usati dal client per i collegamenti.
+	return engine.InvalidParams("validation.projects.gate_docs_missing", "gate",
+		map[string]any{"phase": phase, "count": len(missing), "documents": list,
+			"doc_names": strings.Join(names, "\n"), "doc_pages": strings.Join(keys, "\n")},
+		"la fase «%s» ha ancora %d documenti richiesti da approvare: %s", phase, len(missing), list)
 }
 
 // GateDocsActivity è il contenuto dell'evento di storia con i documenti allegati al cancello di una fase.

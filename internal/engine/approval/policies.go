@@ -485,3 +485,23 @@ func normalize(p *Policy) {
 
 // ---------------------------------------------------------------------------
 // Anteprima, salvataggio e storico
+
+// La scelta «nessuna firma» di una regola (Rule.Automatic) vale solo per i cancelli di fase del progetto, dove c'è un
+// altro controllo al posto della firma: i documenti richiesti, già approvati uno per uno. Qui si legge la scelta;
+// quando aprire il cancello lo decide il modulo dei progetti.
+
+// Automatic dice se la regola applicabile a questo caso non chiede firme.
+func (s *Service) Automatic(ctx context.Context, tx pgx.Tx, el *engine.Element, policyStage string, f Facts) (bool, error) {
+	_, p, err := policyFor(ctx, tx, policyStage, el.TypeID)
+	if err != nil || p == nil || !slices.ContainsFunc(p.Rules, func(r Rule) bool { return r.Automatic }) {
+		return false, err
+	}
+	rule, ok, err := s.match(ctx, tx, el, p.Rules, f)
+	return ok && rule.Automatic, err
+}
+
+// HasAutomatic dice se qualche regola attiva della politica non chiede firme: senza, chi controlla i cancelli a
+// intervalli non ha niente da guardare.
+func HasAutomatic(ctx context.Context, tx pgx.Tx, policyStage string) (bool, error) {
+	return policysql.New(tx).HasAutomaticRule(ctx, policyStage)
+}

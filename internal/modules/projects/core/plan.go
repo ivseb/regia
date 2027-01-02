@@ -82,6 +82,10 @@ type Phase struct {
 	GateDecidedAt *time.Time `json:"gate_decided_at,omitempty"`
 	GateComment   string     `json:"gate_comment,omitempty"`
 	GateSponsors  []string   `json:"gate_sponsors,omitempty"`
+	// GateOpenedAlone: approvato senza firma, perché non mancava più niente (GateDecidedAt dice quando).
+	GateOpenedAlone bool `json:"gate_opened_alone,omitempty"`
+	// AutoGate: il cancello non chiede firme ed è ancora chiuso; dice che cosa aspetta.
+	AutoGate *AutoGate `json:"auto_gate,omitempty"`
 	// Cancello nato dal modello del piano: spegnerlo chiede una motivazione.
 	GateFromModel bool `json:"gate_from_model,omitempty"`
 	// In approvazione: da quando aspetta, l'organo che decide (se c'è) con chi ne fa parte e la prossima seduta
@@ -93,6 +97,14 @@ type Phase struct {
 	Start           *string    `json:"start"`
 	End             *string    `json:"end"`
 	Progress        float64    `json:"progress"`
+}
+
+// AutoGate è un cancello che non chiede firme e si apre da solo quando non manca più niente.
+type AutoGate struct {
+	// Waits: previous (il cancello di una fase prima), documents (Missing), work (il lavoro della fase, quando non ci
+	// sono documenti richiesti), check (fase senza documenti né lavoro: la fa passare chi pianifica), nothing (pronto).
+	Waits   string       `json:"waits"`
+	Missing []MissingDoc `json:"missing,omitempty"`
 }
 
 // Item è una voce del piano: work package, attività o milestone.

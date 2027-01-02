@@ -144,10 +144,15 @@ func loadPhases(ctx context.Context, tx pgx.Tx, ps *plans) error {
 	}
 	for _, r := range phases {
 		p := ps.byID[r.ProjectID]
-		p.Phases = append(p.Phases, core.Phase{
+		ph := core.Phase{
 			ID: r.ID, Name: r.Name, Ordinal: int(r.Ordinal), GateEnabled: r.GateEnabled, GateStatus: r.GateStatus,
 			GateRequestID: r.GateRequestID, GateFromModel: r.GateFromModel, Waiver: r.Waiver, GateContext: r.GateContext,
-		})
+		}
+		// Approvato senza una richiesta: nessuno l'ha firmato.
+		if r.GateEnabled && r.GateStatus == "approved" && r.GateRequestID == nil && r.ClosedAt != nil {
+			ph.GateOpenedAlone, ph.GateDecidedAt = true, r.ClosedAt
+		}
+		p.Phases = append(p.Phases, ph)
 	}
 	// Chi decide un cancello si legge solo per i cancelli già chiesti: pochi per progetto, nessuno nella maggior parte.
 	for _, p := range ps.list {

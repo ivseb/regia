@@ -61,6 +61,10 @@ export function ProjectStage({
 }
 
 function gateText(t: ReturnType<typeof useT>, p: Phase): string {
+  if (p.auto_gate) {
+    const missing = p.auto_gate.missing?.length ?? 0;
+    return missing ? t("projects.autoGate.headMissing", { count: missing }) : t("projects.autoGate.head");
+  }
   switch (p.gate_status) {
     case "approved":
       return t("projects.head.gate.approved");

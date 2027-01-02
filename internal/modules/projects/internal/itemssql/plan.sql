@@ -67,7 +67,7 @@ select pr.project_id, case when min(d.regulatory_deadline) is not null then min(
 join ext_demand d on d.tenant_id = pr.tenant_id and d.element_id = pr.request_id where pr.project_id = any(sqlc.arg(project_ids)::uuid[]) group by pr.project_id;
 
 -- name: ListPhases :many
-select project_id, id, name, ordinal, gate_enabled, gate_status, gate_request_id, gate_from_model,waiver,coalesce(gate_context, name) as gate_context
+select project_id, id, name, ordinal, gate_enabled, gate_status, gate_request_id, gate_from_model,waiver,coalesce(gate_context, name) as gate_context, closed_at
 from plan_phases where project_id = any(sqlc.arg(project_ids)::uuid[]) order by ordinal, created_at;
 
 -- name: VisibleEpics :many

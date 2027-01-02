@@ -55,7 +55,8 @@ func (s *Server) todoStalled(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 // todoGateToAsk: il cancello della fase corrente che si può chiedere e non è stato chiesto, sui progetti di cui
 // sono project manager. Vale solo se il progetto è fermo davvero: il lavoro della fase è finito e i documenti richiesti
 // sono approvati (una fase a metà non è «ferma»), oppure il cancello è stato respinto. Note «to_ask» le distingue
-// dalle approvazioni aperte; State è la fase.
+// dalle approvazioni aperte; State è la fase. Un cancello senza firma non si chiede: se è pronto e non si è ancora
+// aperto (era stato respinto, o la regola è appena cambiata) la nota è «to_check».
 func (s *Server) todoGateToAsk(ctx context.Context, tx pgx.Tx, memberID string) ([]todoItem, error) {
 	gates, err := todo.StalledGates(ctx, tx, memberID)
 	if err != nil {
@@ -74,9 +75,17 @@ func (s *Server) todoGateToAsk(ctx context.Context, tx pgx.Tx, memberID string) 
 		if err != nil {
 			return nil, err
 		}
-		if len(missing) == 0 {
-			ready = append(ready, it)
+		if len(missing) > 0 {
+			continue
 		}
+		auto, err := s.Projects.NeedsNoSignature(ctx, tx, gates[i].ProjectID, it.ID)
+		if err != nil {
+			return nil, err
+		}
+		if auto {
+			it.Note = "to_check"
+		}
+		ready = append(ready, it)
 	}
 	return ready, nil
 }

@@ -284,7 +284,7 @@ func (q *Queries) Passages(ctx context.Context, projectIds []string) ([]Passages
 }
 
 const planGates = `-- name: PlanGates :many
-select ph.id, ph.project_id, ph.name, ph.gate_status, ph.waiver, ph.gate_request_id as request_id, q.requested_at, q.closed_at, q.due_at, coalesce(m.display_name, '')::text as requested_by
+select ph.id, ph.project_id, ph.name, ph.gate_status, ph.waiver, ph.gate_request_id as request_id, q.requested_at, coalesce(q.closed_at, ph.closed_at) as closed_at, q.due_at, coalesce(m.display_name, '')::text as requested_by
 from plan_phases ph
 left join approval_requests q on q.tenant_id = ph.tenant_id and q.id = ph.gate_request_id
 left join members m on m.tenant_id = q.tenant_id and m.id = q.requested_by
@@ -305,6 +305,7 @@ type PlanGatesRow struct {
 	RequestedBy string
 }
 
+// Un cancello senza firma non ha una richiesta: vale il momento in cui si è aperto.
 func (q *Queries) PlanGates(ctx context.Context, projectIds []string) ([]PlanGatesRow, error) {
 	rows, err := q.db.Query(ctx, planGates, projectIds)
 	if err != nil {

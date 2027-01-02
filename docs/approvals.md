@@ -26,6 +26,7 @@ Ogni iter di approvazione dice **chi deve approvare, in che ordine e oltre quali
 - Verifica se il destinatario è una persona, un gruppo, un incarico sull’elemento o un organo di governo. Per gli organi contano anche le regole di voto e il quorum.
 - **L'importo di una richiesta** è il budget approvato, anni promessi compresi; finché non ce n'è uno vale la stima massima. Così una richiesta stimata 140.000 € a cui ne sono stati dati 60.000 segue la regola dei 60.000.
 - Per il budget e i trasferimenti una riga può dire «Nessuna approvazione»: sotto quella soglia non serve nessuno.
+- Per il cancello di fase di un progetto una riga può dire «Nessuna firma: si apre da solo»: il cancello si apre quando i documenti richiesti fino a quella fase sono approvati. Si sceglie in modifica, regola per regola, con **Che cosa apre il cancello**; una regola lasciata vuota per sbaglio non si pubblica.
 - Per i processi, sotto la tabella c'è cosa succede dopo la decisione: «Se approvata passa in «Pianificazione»», «Se respinta passa in «Respinta»», «Se rinviata passa in «Prioritizzazione»».
 
 ### Modificare

@@ -56,7 +56,7 @@ from element_types t join options o on o.tenant_id = t.tenant_id and o.option_se
 where e.id = sqlc.arg(id) and t.tenant_id = e.tenant_id and t.key = sqlc.arg(type_key)::text;
 
 -- name: DeliverableOfPage :one
-select d.element_id, d.status, k.approved_version from ext_deliverable d
+select d.element_id, d.project_id, d.status, k.approved_version from ext_deliverable d
 join kb_pages k on k.tenant_id = d.tenant_id and k.element_id = d.kb_page_id
 where d.internal and d.kb_page_id = sqlc.arg(page_id)::uuid and d.status <> 'cancelled';
 

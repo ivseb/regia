@@ -94,6 +94,10 @@ export default {
     "Threshold {rule}: thresholds here are written on another value (the amount or the risk level).",
   "errors.validation.who_approves.threshold_empty": "Threshold {rule}: no value triggers it.",
   "errors.validation.who_approves.no_steps": "Threshold {rule}: at least one approval step is needed.",
+  "errors.validation.who_approves.automatic_area":
+    "Rule {rule}: “No signature” can be chosen only for project phase gates.",
+  "errors.validation.who_approves.automatic_steps":
+    "Rule {rule}: with “No signature” nobody is listed to sign. Choose one of the two.",
   "errors.validation.who_approves.too_many_steps": "Threshold {rule}: at most {max} steps.",
   "errors.validation.who_approves.step_empty":
     "Threshold {rule}, step {step}: choose 1 to {max} people, roles or bodies.",

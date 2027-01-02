@@ -33,6 +33,18 @@ test("thresholds with the same signatures become a single case", () => {
   assert.deepEqual(approvalCases([], fmt("none"), nameOf), []);
 });
 
+test("a phase gate without signatures says so, instead of saying that nobody signs", () => {
+  const rules = [
+    { when: { if: "project_size: Piccola" }, steps: [], automatic: true },
+    { when: {}, steps: sign("sponsor") },
+  ];
+  const phases: Fmt = { ...fmt("none"), ifText: (src) => src };
+  assert.deepEqual(
+    approvalCases(rules, phases, nameOf).map((c) => c.steps),
+    [["short"], ["sponsor"]],
+  );
+});
+
 test("every item of the full list has its topic", () => {
   const fields = { request: ["Obiettivi"], project: ["Metodologia"] };
   const topic = (kind: ItemKind, key: string, name = key) => topicOf({ kind, key, name, state: "new" }, fields);

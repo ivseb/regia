@@ -3,14 +3,14 @@
 // dicono «dopo X»); per ogni fase un menu «Modifica» (rinomina, sposta, cancello acceso o spento con il motivo se
 // lo voleva il modello, elimina) e «+ Fase». Le stesse parti nel Piano (Gantt e telefono) e nella Panoramica.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
-import { ApiError } from "../../api";
 import { projectsApi, type Phase } from "../../api/projectsApi";
 import { ConfirmButton } from "../../components/adminUi";
-import { ErrorNote, date } from "../../components/ui";
+import { date } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { DecisionPath } from "../approvals/DecisionPath";
+import { AutoGateLine } from "./AutoGate";
 import { currentPhase } from "./currentStage";
+import { AskError } from "./GateDocuments";
 import { daysSince } from "../../lib/dates";
 
 export type Run = (fn: () => Promise<unknown>) => Promise<void>;
@@ -50,6 +50,7 @@ export function GateLine({
   const [askErr, setAskErr] = useState<unknown>(null);
   const [reason, setReason] = useState("");
   if (!phase.gate_enabled) return null;
+  if (phase.auto_gate) return <AutoGateLine phase={phase} canEdit={canEdit} run={run} busy={busy} after={after} />;
   const s = phase.gate_status;
   const deciders = phase.gate_deciders ?? [];
   const first = phase.route?.entries[0];
@@ -61,6 +62,8 @@ export function GateLine({
     text = deciders.length
       ? t("projects.fasi.gate.pendingBy", { names: deciders.join(", ") })
       : t("projects.fasi.gate.pending");
+  else if (s === "approved" && phase.gate_opened_alone && phase.gate_decided_at)
+    text = t("projects.autoGate.opened", { date: date(phase.gate_decided_at) });
   else if (s === "approved")
     text =
       phase.gate_decided_by && phase.gate_decided_at
@@ -206,37 +209,6 @@ function GateWaiting({ phase }: { phase: Phase }) {
       {bits.length > 0 && <span>{bits.join(" · ")}</span>}
       {members.length > 0 && <span>{t("projects.fasi.gate.members", { names: members.join(", ") })}</span>}
     </span>
-  );
-}
-
-/** Il rifiuto della richiesta del cancello, con i documenti da completare cliccabili quando il server li elenca. */
-function AskError({ error }: { error: unknown }) {
-  const t = useT();
-  const p = error instanceof ApiError ? error.params : undefined;
-  const names = typeof p?.doc_names === "string" ? p.doc_names.split("\n") : [];
-  const pages = typeof p?.doc_pages === "string" ? p.doc_pages.split("\n") : [];
-  if (names.length === 0) return <ErrorNote error={error} />;
-  return (
-    <div
-      role="alert"
-      className="flex flex-col gap-1 border-l-[3px] border-flag pl-3 text-[13px]"
-      data-testid="cancello-mancano"
-    >
-      <span className="font-semibold">{t("projects.fasi.gate.missingDocs", { count: names.length })}</span>
-      <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
-        {names.map((n, i) => (
-          <li key={n + i}>
-            {pages[i] ? (
-              <Link to="/documents/$key" params={{ key: pages[i] }}>
-                {n}
-              </Link>
-            ) : (
-              n
-            )}
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }
 
@@ -418,7 +390,7 @@ export function PhaseEditor({
           disabled={busy}
           onChange={(e) => toggle(e.target.checked)}
         />
-        <span>{t("projects.fasi.gateToggle")}</span>
+        <span>{t(phase.auto_gate ? "projects.autoGate.toggle" : "projects.fasi.gateToggle")}</span>
       </label>
       {asking && (
         <div

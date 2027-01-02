@@ -239,6 +239,11 @@ export function describe(
       }).trim();
     case "schedule":
       return h("schedule");
+    case "plan":
+      // Un cancello di fase senza firma si è aperto (internal/modules/projects/gates/automatic_gates.go).
+      if (field === "gate_opened")
+        return t(`projects.autoGate.history.${String(added?.reason)}` as Key, { phase: String(added?.phase ?? "") });
+      return moneyHistory(t, field, added) ?? words(kind);
     case "by_admin":
       return byAdminLine(t, field, added);
     case "import":

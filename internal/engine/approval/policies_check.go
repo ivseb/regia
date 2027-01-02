@@ -49,7 +49,10 @@ func checkRule(ctx context.Context, tx pgx.Tx, sum *PolicySummary, n int, r Rule
 	if err := checkThreshold(sum, n, r.When); err != nil {
 		return err
 	}
-	if sum.NeedsSteps && len(r.Steps) == 0 {
+	if err := checkAutomatic(sum, n, r); err != nil {
+		return err
+	}
+	if sum.NeedsSteps && len(r.Steps) == 0 && !r.Automatic {
 		return engine.InvalidParams("validation.who_approves.no_steps", "rules", map[string]any{"rule": n},
 			"soglia %d: serve almeno un passo di approvazione", n)
 	}
@@ -389,6 +392,21 @@ func (s *Service) checkCommonFacts(ctx context.Context, tx pgx.Tx, actor engine.
 					"regola %d: il dato «%s» non c'è in tutti gli elementi su cui si decide: scegli tra i dati comuni", i+1, k)
 			}
 		}
+	}
+	return nil
+}
+
+// checkAutomatic controlla che «nessuna firma» sia scelta solo dove ha senso e non insieme a chi firma.
+func checkAutomatic(sum *PolicySummary, n int, r Rule) error {
+	switch {
+	case !r.Automatic:
+		return nil
+	case sum.Area != AreaProjectGate:
+		return engine.InvalidParam("validation.who_approves.automatic_area", "rules", "rule", n,
+			"regola %d: «nessuna firma» si può scegliere solo per i cancelli di fase di un progetto", n)
+	case len(r.Steps) > 0:
+		return engine.InvalidParam("validation.who_approves.automatic_steps", "rules", "rule", n,
+			"regola %d: con «nessuna firma» non si indica chi firma", n)
 	}
 	return nil
 }

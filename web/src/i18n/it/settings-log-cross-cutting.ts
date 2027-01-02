@@ -54,6 +54,7 @@ export default {
   "settings.audit.action.plan.tolerance": "Soglie di tolleranza del piano modificate",
   "settings.audit.action.plan.window": "Finestra del piano modificata",
   "settings.audit.action.plan.progress": "Avanzamento del piano aggiornato",
+  "settings.audit.action.plan.gate.open": "Cancello di fase aperto senza firma",
   "settings.audit.action.plan.phase.update": "Fase del piano modificata",
   "settings.audit.action.plan.phase.delete": "Fase del piano eliminata",
   "settings.audit.action.plan.phases.fit": "Fasi del piano adattate ai dati del progetto",

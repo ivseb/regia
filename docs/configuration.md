@@ -105,7 +105,7 @@ Non impostare sia il valore sia la variante `_FILE` nella stessa fonte. La varia
 | `REGIA_DORA_INTERVAL` | `1h` | no | no | Ricalcolo delle metriche DORA. Zero disattiva il lavoro. |
 | `REGIA_SECURITY_CADENCE_INTERVAL` | `24h` | no | no | Scadenze dei test di sicurezza. Zero disattiva il lavoro. |
 | `REGIA_REVIEW_SLA_INTERVAL` | `15m` | no | no | Scadenze delle valutazioni. Zero disattiva il lavoro. |
-| `REGIA_APPROVAL_INTERVAL` | `15m` | no | no | Solleciti delle approvazioni. Zero disattiva il lavoro. |
+| `REGIA_APPROVAL_INTERVAL` | `15m` | no | no | Solleciti delle approvazioni e apertura dei cancelli di fase che non chiedono firme. Zero disattiva il lavoro. |
 | `REGIA_TESTING_CONDITION_INTERVAL` | `1h` | no | no | Solleciti delle riserve di collaudo. Zero disattiva il lavoro. |
 | `REGIA_REPORT_INTERVAL` | `1h` | no | no | Promemoria dei report. Zero disattiva il lavoro. |
 | `REGIA_DEMAND_CAMPAIGN_INTERVAL` | `1h` | no | no | Solleciti delle campagne di demand. Zero disattiva il lavoro. |

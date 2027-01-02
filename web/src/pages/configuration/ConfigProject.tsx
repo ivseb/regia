@@ -23,6 +23,7 @@ import {
   mergeSameSteps,
   missingText,
   modeText,
+  noStepsText,
   stepNames,
   thresholdLabel,
   type Fmt,
@@ -300,7 +301,7 @@ function Iter({ p }: { p: PolicyDetail }) {
             <li key={i} className="flex flex-col gap-0.5 border-b border-hair pb-1.5">
               {rules.length > 1 && <span className="text-[12.5px] font-semibold">{thresholdLabel(rules, i, fmt)}</span>}
               {r.steps.length === 0 ? (
-                <span>{t("whoApproves.approva.noApproval")}</span>
+                <span>{noStepsText(r, say)}</span>
               ) : (
                 <ol className="m-0 flex list-none flex-col gap-0.5 p-0">
                   {r.steps.map((s, j) => (

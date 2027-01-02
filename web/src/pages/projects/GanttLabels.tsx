@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { projectsApi, type PlanItem, type ProjectPlan } from "../../api/projectsApi";
+import { projectsApi, type Phase, type PlanItem, type ProjectPlan } from "../../api/projectsApi";
 import { useT } from "../../i18n/react";
 import { XDepChip } from "./CrossDeps";
 import { RemovalAsked } from "./ChangeScope";
@@ -23,6 +23,10 @@ type LabelProps = {
   refKey: string;
   run: Run;
 };
+
+/** Lo stato del cancello in due parole; uno senza firma non è «da chiedere». */
+const gateState = (t: ReturnType<typeof useT>, ph: Phase) =>
+  t(ph.auto_gate ? "projects.autoGate.plan" : `projects.piano.gateStatus.${ph.gate_status}`);
 
 export function LabelCell(p: LabelProps) {
   const t = useT();
@@ -48,9 +52,9 @@ export function LabelCell(p: LabelProps) {
         {ph?.gate_enabled && (
           <span
             className="self-start border border-rule px-1 font-mono text-[10.5px] text-muted"
-            title={t("projects.piano.gate", { status: t(`projects.piano.gateStatus.${ph.gate_status}`) })}
+            title={t("projects.piano.gate", { status: gateState(t, ph) })}
           >
-            {t("projects.piano.gate", { status: t(`projects.piano.gateStatus.${ph.gate_status}`) })}
+            {t("projects.piano.gate", { status: gateState(t, ph) })}
           </span>
         )}
       </div>

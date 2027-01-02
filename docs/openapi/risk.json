@@ -3633,6 +3633,9 @@
       },
       "Route": {
         "properties": {
+          "automatic": {
+            "type": "boolean"
+          },
           "entries": {
             "items": {
               "$ref": "#/components/schemas/Destination"
@@ -3658,6 +3661,9 @@
       },
       "Rule": {
         "properties": {
+          "automatic": {
+            "type": "boolean"
+          },
           "steps": {
             "items": {
               "$ref": "#/components/schemas/Step"

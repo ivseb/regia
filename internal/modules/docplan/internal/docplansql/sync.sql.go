@@ -33,13 +33,14 @@ func (q *Queries) ClearNoLongerRequired(ctx context.Context, elementID string) e
 }
 
 const deliverableOfPage = `-- name: DeliverableOfPage :one
-select d.element_id, d.status, k.approved_version from ext_deliverable d
+select d.element_id, d.project_id, d.status, k.approved_version from ext_deliverable d
 join kb_pages k on k.tenant_id = d.tenant_id and k.element_id = d.kb_page_id
 where d.internal and d.kb_page_id = $1::uuid and d.status <> 'cancelled'
 `
 
 type DeliverableOfPageRow struct {
 	ElementID       string
+	ProjectID       string
 	Status          string
 	ApprovedVersion *int32
 }
@@ -47,7 +48,12 @@ type DeliverableOfPageRow struct {
 func (q *Queries) DeliverableOfPage(ctx context.Context, pageID string) (DeliverableOfPageRow, error) {
 	row := q.db.QueryRow(ctx, deliverableOfPage, pageID)
 	var i DeliverableOfPageRow
-	err := row.Scan(&i.ElementID, &i.Status, &i.ApprovedVersion)
+	err := row.Scan(
+		&i.ElementID,
+		&i.ProjectID,
+		&i.Status,
+		&i.ApprovedVersion,
+	)
 	return i, err
 }
 

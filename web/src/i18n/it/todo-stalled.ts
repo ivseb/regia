@@ -34,6 +34,8 @@ export default {
   "todo.stuckOnes.stalled.open": "Apri",
   "todo.stuckOnes.stalled.toAsk":
     "Il cancello «{phase}» si può chiedere e nessuno lo ha ancora chiesto: finché non lo chiedi il progetto non va avanti.",
+  "todo.stuckOnes.stalled.toCheck":
+    "Il cancello «{phase}» non aspetta più niente: apri il progetto e, nel piano, premi «Controlla ora».",
   "todo.stuckOnes.stalled.openPlan": "Apri il progetto",
   "todo.s.kind.test_cycle": "Ciclo di test aperto",
   "todo.s.cycleGroup": {

@@ -321,6 +321,8 @@ func (st *serveState) startPeriodicJobs(apiSrv *api.Server) {
 	jobs.withDB(intervals.ReviewSLA, mods.reviews.RunSLA)
 	// Approvazioni ferme oltre la scadenza dell'iter: escalation una volta sola (approval/reminders.go).
 	jobs.withDB(intervals.Approval, mods.approvals.RunDeadlines)
+	// Cancelli di fase senza firma già pronti: la regola può cambiare a progetti in corso.
+	jobs.withDB(intervals.Approval, apiSrv.Projects.RunAutomaticGates)
 	jobs.withDB(intervals.TestingCondition, testmgmt.RunConditionReminders)
 	jobs.withDB(intervals.Report, mods.report.RunReminders)
 	// Campagna di demand: solleciti 7 e 1 giorno prima delle scadenze per gruppo.

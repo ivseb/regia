@@ -96,6 +96,10 @@ export default {
   "errors.validation.projects.dep_self": "Una voce non può dipendere da sé stessa.",
   "errors.validation.projects.dep_unknown": "«{ref}» non è una voce di questo progetto.",
   "errors.validation.projects.gate_closed": "La fase «{phase}» ha un cancello da approvare prima di andare avanti.",
+  "errors.validation.projects.gate_work_open":
+    "Il cancello della fase «{phase}» si apre quando il lavoro della fase è concluso: c'è ancora del lavoro aperto.",
+  "errors.validation.projects.gate_automatic_waiver":
+    "Questo cancello non chiede firme, quindi nessuno può firmare una deroga. Se non serve, chi amministra può spegnerlo.",
   "errors.validation.projects.gate_no_policy":
     "Nessuna regola dice chi approva i cancelli di fase: impostala in «Chi approva».",
   "errors.validation.projects.gate_off": "La fase non ha un cancello di approvazione.",
