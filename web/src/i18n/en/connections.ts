@@ -4,6 +4,7 @@ import type { Source } from "../types";
 export default {
   "connections.help":
     "Pipelines tell Regia what applications contain, what problems they have, which version runs and where. Here you see who does it, who has stopped and how to start.",
+  "connections.none_filtered": "Nothing matches these filters.",
   "connections.technical":
     "For those who write pipelines: what arrives from each service, events, examples and actions",
   "connections.toolsAdminOnly":

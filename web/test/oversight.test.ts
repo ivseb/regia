@@ -94,6 +94,8 @@ test("filters narrow every list, not only the projects", () => {
   const seen = narrow(o, "1", "");
   assert.deepEqual([seen.projects.length, seen.waits.length, seen.skips.length, seen.missing.length], [1, 1, 0, 1]);
   assert.equal(narrow(o, "2", "1").projects[0].id, "b");
+  // Cambiando coordinatore o reparto cambia il perimetro: gli elenchi ripartono dalla prima pagina.
+  assert.equal(new Set([narrow(o, "", ""), narrow(o, "1", ""), narrow(o, "", "1")].map((x) => x.scope)).size, 3);
   assert.deepEqual(
     options(o.projects, (p) => p.coordinators),
     [ann, bob],

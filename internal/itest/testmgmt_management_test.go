@@ -434,6 +434,9 @@ func TestTestManagementJUnitAndTool(t *testing.T) {
 	if runs := list(viewer.do("GET", base+"/cases/"+auto+"/runs", nil, http.StatusOK)["items"]); len(runs) != 2 {
 		t.Fatalf("storia del caso automatico: %s", jsonString(runs))
 	}
+	if p := viewer.do("GET", base+"/cases/"+auto+"/runs?limit=1&offset=1", nil, http.StatusOK); len(list(p["items"])) != 1 || num(p["total"]) != 2 {
+		t.Fatalf("seconda pagina della storia: %s", jsonString(p))
+	}
 
 	// --- Strumento dei test -------------------------------------------------------------------
 	st := viewer.do("GET", base+"/settings", nil, http.StatusOK)

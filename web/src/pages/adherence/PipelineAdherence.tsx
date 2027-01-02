@@ -223,7 +223,6 @@ export function Adherence() {
                     </button>
                   ))}
                 </div>
-                {view === "app" && pager.controls}
                 {view === "app" && (
                   <div
                     role="group"

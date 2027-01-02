@@ -16,6 +16,9 @@ import { KindProjectFields, kindName } from "./Acceptance";
 import { CYCLE_KINDS } from "../../api/testingApi";
 import type { Key } from "../../i18n/core";
 import { environmentName } from "../../components/environments";
+import { usePages } from "../../components/Pages";
+import { useAddressDraft } from "../../lib/useAddressDraft";
+import { cyclesEmpty, type CyclesEmpty } from "./cyclesEmpty";
 
 export type CyclesSearch = {
   status?: string;
@@ -26,6 +29,13 @@ export type CyclesSearch = {
   version?: string;
   progetto?: string;
 };
+const EMPTY_TEXT: Record<CyclesEmpty, Key> = {
+  filtered: "testing.cycles.none_filtered",
+  open: "testing.cycles.none_open",
+  closed: "testing.cycles.none_closed",
+  none: "testing.cycles.empty",
+};
+
 /** Il server dice se il numero di change è noto (testmgmt/cycles.go, ChangeKnown). */
 type Known = { change_known?: boolean };
 
@@ -36,7 +46,7 @@ export function CyclesPage({ search }: { search: CyclesSearch }) {
   const canWrite = perms.includes("*") || perms.includes("testing.write");
   const canExecute = perms.includes("*") || perms.includes("testing.execute");
   const status = search.status ?? "open";
-  const [text, setText] = useState(search.q ?? "");
+  const [text, setText] = useAddressDraft(search.q ?? "");
   const list = useQuery({
     queryKey: ["testing", "cycles", status, search.q ?? "", search.kind ?? "", search.app ?? "", search.progetto ?? ""],
     queryFn: () =>
@@ -53,6 +63,7 @@ export function CyclesPage({ search }: { search: CyclesSearch }) {
   const go = (patch: Partial<CyclesSearch>) =>
     nav({ to: "/test/cycles", search: { ...search, ...patch }, replace: true });
   const my = mine.data?.items ?? [];
+  const myPage = usePages(my, "", 20);
   const [issuesOnly, setIssuesOnly] = useState(false);
   const [review, setReview] = useState(false);
   const [limit, setLimit] = useState(50);
@@ -154,7 +165,7 @@ export function CyclesPage({ search }: { search: CyclesSearch }) {
               {t("testing.mine.title")}
             </SectionTitle>
             <ul className="m-0 flex list-none flex-col p-0">
-              {my.slice(0, 20).map((it) => (
+              {myPage.items.map((it) => (
                 <li key={it.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-hair py-2">
                   <span className="font-mono text-[12px] text-accent">{it.case_key}</span>
                   <span className="min-w-0 flex-[1_1_12rem] break-words">{it.case_title}</span>
@@ -166,6 +177,7 @@ export function CyclesPage({ search }: { search: CyclesSearch }) {
                 </li>
               ))}
             </ul>
+            {myPage.controls}
           </section>
         )}
 
@@ -250,8 +262,17 @@ export function CyclesPage({ search }: { search: CyclesSearch }) {
                 {t("testing.qa.review")} · {pending.length}
               </button>
             </div>
-            {review && !pending.length && cycles.length > 0 && <p role="status">{t("ux.none")}</p>}
-            {cycles.length === 0 && <p className="m-0 text-muted">{t("testing.cycles.empty")}</p>}
+            {shown.length === 0 && cycles.length > 0 && <p role="status">{t("ux.none")}</p>}
+            {cycles.length === 0 && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-muted">
+                <span>{t(EMPTY_TEXT[cyclesEmpty(search, status)])}</span>
+                {status === "open" && (
+                  <button type="button" className="btn" onClick={() => go({ status: "all" })}>
+                    {t("testing.cycles.look_all")}
+                  </button>
+                )}
+              </div>
+            )}
             {cycles.length > 0 && issuesOnly && !issues.length && (
               <p role="status" className="m-0 text-muted">
                 {t("ux.none")}

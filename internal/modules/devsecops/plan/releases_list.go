@@ -70,9 +70,11 @@ type ReleaseApp struct {
 
 // ReleaseList è la risposta di GET /api/v1/devsecops/releases.
 type ReleaseList struct {
-	Items        []ReleaseRow `json:"items"`
-	Environments []string     `json:"environments"`
-	Truncated    bool         `json:"truncated"`
+	Items []ReleaseRow `json:"items"`
+	// Total: quanti rilasci rispondono ai filtri, non solo quelli della pagina.
+	Total        int      `json:"total"`
+	Environments []string `json:"environments"`
+	Truncated    bool     `json:"truncated"`
 	// Spaces: gli spazi di lavoro dei team, per pianificare un rilascio senza applicazione.
 	Spaces  []SpaceRef `json:"spaces"`
 	CanPlan bool       `json:"can_plan"`
@@ -102,9 +104,14 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 	if limit < 1 || limit > maxReleaseRows {
 		limit = maxReleaseRows
 	}
-	rows, err := plansql.New(tx).ReleaseList(ctx, plansql.ReleaseListParams{Change: strings.TrimSpace(f.Change), Exact: f.Exact,
+	params := plansql.ReleaseListParams{Change: strings.TrimSpace(f.Change), Exact: f.Exact,
 		Environment: core.NormEnv(f.Environment), Status: f.Status, Application: strings.TrimSpace(f.Application),
-		Search: strings.TrimSpace(f.Query), RowOffset: int64(max(f.Offset, 0)), RowLimit: int64(limit + 1), ProductionEnvs: st.ProductionEnvs})
+		Search: strings.TrimSpace(f.Query), RowOffset: int64(max(f.Offset, 0)), RowLimit: int64(limit + 1), ProductionEnvs: st.ProductionEnvs}
+	rows, err := plansql.New(tx).ReleaseList(ctx, params)
+	if err != nil {
+		return nil, err
+	}
+	total, err := releaseTotal(ctx, tx, rows, params)
 	if err != nil {
 		return nil, err
 	}
@@ -112,7 +119,7 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 	for _, r := range rows {
 		items = append(items, releaseListRowOf(r))
 	}
-	out := &ReleaseList{Items: items, Environments: []string{}, CanPlan: CanManageReleases(actor), Grantors: []string{}}
+	out := &ReleaseList{Items: items, Total: total, Environments: []string{}, CanPlan: CanManageReleases(actor), Grantors: []string{}}
 	if len(out.Items) > limit {
 		out.Items, out.Truncated = out.Items[:limit], true
 	}
@@ -128,6 +135,22 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 		}
 	}
 	return out, nil
+}
+
+// releaseTotal è il totale dei filtri, che ogni riga porta con sé. Una pagina oltre la fine non ha righe: si rilegge la prima.
+func releaseTotal(ctx context.Context, tx pgx.Tx, rows []plansql.ReleaseListRow, params plansql.ReleaseListParams) (int, error) {
+	if len(rows) == 0 && params.RowOffset > 0 {
+		params.RowOffset, params.RowLimit = 0, 1
+		first, err := plansql.New(tx).ReleaseList(ctx, params)
+		if err != nil {
+			return 0, err
+		}
+		rows = first
+	}
+	if len(rows) == 0 {
+		return 0, nil
+	}
+	return int(rows[0].Total), nil
 }
 
 func attachReleaseWindows(ctx context.Context, tx pgx.Tx, items []ReleaseRow) error {

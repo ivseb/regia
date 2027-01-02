@@ -1,3 +1,4 @@
+import { proposals } from "./linkProposals";
 import { TabRail } from "../../components/TabRail";
 // Configurazione → Integrazioni → Sonar (DevSecOps, sola lettura): integrazioni con SonarQube
 // Server o SonarQube Cloud (token utente), prova di connessione, progetti Sonar con la proposta
@@ -715,7 +716,7 @@ function ProjectsTab({ it }: { it: SonarIntegration }) {
   };
   const discover = useMutation({ mutationFn: () => sonarApi.discover(it.id), onSuccess: refresh });
   const accept = useMutation({
-    mutationFn: () => sonarApi.accept(it.id, chosen),
+    mutationFn: () => sonarApi.accept(it.id, picked),
     onSuccess: () => {
       setChosen([]);
       refresh();
@@ -728,7 +729,7 @@ function ProjectsTab({ it }: { it: SonarIntegration }) {
       (filter === "tutti" || p.status === filter) &&
       (!needle || [p.name, p.key].some((v) => v.toLowerCase().includes(needle))),
   );
-  const suggested = all.filter((p) => p.status === "suggested");
+  const { proposed, picked } = proposals(items, chosen);
   const appOptions = (apps.data?.items ?? []).map((a) => ({
     id: a.id,
     label: `${a.name}${a.code ? ` · ${a.code}` : ""}`,
@@ -741,17 +742,13 @@ function ProjectsTab({ it }: { it: SonarIntegration }) {
         </button>
         <button
           className="btn py-1.5"
-          disabled={accept.isPending || chosen.length === 0}
+          disabled={accept.isPending || picked.length === 0}
           onClick={() => accept.mutate()}
         >
-          {t("sonar.confirmChosen", { count: chosen.length })}
+          {t("sonar.confirmChosen", { count: picked.length })}
         </button>
-        {suggested.length > 0 && (
-          <button
-            type="button"
-            className="text-[12px] text-accent underline"
-            onClick={() => setChosen(suggested.map((p) => p.id))}
-          >
+        {proposed.length > 0 && (
+          <button type="button" className="text-[12px] text-accent underline" onClick={() => setChosen(proposed)}>
             {t("sonar.chooseAll")}
           </button>
         )}
@@ -800,7 +797,11 @@ function ProjectsTab({ it }: { it: SonarIntegration }) {
             onChanged={refresh}
           />
         ))}
-        {projects.data && items.length === 0 && <li className="py-6 text-muted">{t("sonar.noProjects")}</li>}
+        {projects.data && items.length === 0 && (
+          <li className="py-6 text-muted">
+            {t(projects.data.items.length > 0 ? "connections.none_filtered" : "sonar.noProjects")}
+          </li>
+        )}
       </ul>
     </div>
   );

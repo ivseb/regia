@@ -225,6 +225,9 @@ func TestAlmConnector(t *testing.T) {
 
 	// --- Test set del change, con i numeri per stato.
 	sets := list(reader.do("GET", almAPI+"/test-sets?change=chg0045120", nil, http.StatusOK)["items"])
+	if p := reader.do("GET", almAPI+"/test-sets?change=chg0045120&limit=2&offset=2", nil, http.StatusOK); len(list(p["items"])) != 1 || num(p["total"]) != 3 {
+		t.Fatalf("seconda pagina dei test set: %v", p)
+	}
 	byName := map[string]map[string]any{}
 	for _, s := range sets {
 		byName[obj(s)["name"].(string)] = obj(s)

@@ -201,7 +201,10 @@ export type SNIncidentFilter = {
   proposals?: boolean;
   excluded?: boolean;
   limit?: number;
+  offset?: number;
 };
+/** Una pagina dei record letti; `total` è quanti sono in tutto. */
+export type SNPage<T> = { items: T[]; total: number };
 
 export const servicenowApi = {
   list: () => call<SNIntegrationList>("GET", `${S}/integrations`),
@@ -221,9 +224,9 @@ export const servicenowApi = {
   discover: (id: string) => call<SNDiscoverResult>("POST", `${S}/integrations/${q(id)}/discover`),
   sync: (id: string, full = false) => call<{ run_id: string }>("POST", `${S}/integrations/${q(id)}/sync?full=${full}`),
   runs: (id: string) => call<{ items: SNRun[] }>("GET", `${S}/integrations/${q(id)}/runs`),
-  incidents: (f: SNIncidentFilter = {}) => call<{ items: SNIncident[] }>("GET", `${S}/incidents${queryString(f)}`),
-  changes: (f: { application?: string; integration?: string; limit?: number } = {}) =>
-    call<{ items: SNChange[] }>("GET", `${S}/changes${queryString(f)}`),
+  incidents: (f: SNIncidentFilter = {}) => call<SNPage<SNIncident>>("GET", `${S}/incidents${queryString(f)}`),
+  changes: (f: { application?: string; integration?: string; limit?: number; offset?: number } = {}) =>
+    call<SNPage<SNChange>>("GET", `${S}/changes${queryString(f)}`),
   proposal: (id: string) => call<SNProposal>("GET", `${S}/incidents/${q(id)}/proposal`),
   /** Crea l'incidente di Regia dalla proposta e lo collega all'incidente di ServiceNow. */
   promote: (id: string, in_: IncidentInput) => call<IncidentView>("POST", `${S}/incidents/${q(id)}/promote`, in_),

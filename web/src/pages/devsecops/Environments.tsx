@@ -1,4 +1,4 @@
-import { useFilteredPages } from "../../components/Pages";
+import { usePages } from "../../components/Pages";
 import { featureOn } from "../../modules";
 import { useMe } from "../../shell";
 // DevSecOps, «Ambienti» (/devsecops/environments): quali versioni girano davvero, e quante critiche e alte hanno,
@@ -23,10 +23,8 @@ import { ErrorNote, Loading } from "../../components/ui";
 import { Dialog } from "../../components/work-ui";
 import { useNarrow } from "../../components/timeline";
 import { InstallationsList } from "./InstallationsList";
+import { matrixRows, startingKind, withKind, type EnvironmentsSearch, type Tipo } from "./environmentsSearch";
 import { Azione, Severe, Mono, ServiceName, Panel, Scelta, Sezione, giorno, quando } from "./parts";
-
-type Tipo = "production" | "others" | "all";
-export type EnvironmentsSearch = { kind?: Tipo; app?: string; view?: "installations" };
 
 const FONTE: Record<string, () => string> = {
   gitops: () => tr("panels.qa.gitops"),
@@ -277,21 +275,42 @@ function Schede({ apps, envs }: { apps: MatrixApp[]; envs: EnvColumn[] }) {
   );
 }
 
-function Matrice({ apps, envs }: { apps: MatrixApp[]; envs: EnvColumn[] }) {
+/** `shown`: le applicazioni in vista; `all`: anche quelle senza problemi tenute da parte, che la ricerca trova. */
+function Matrice({ all, shown, envs }: { all: MatrixApp[]; shown: MatrixApp[]; envs: EnvColumn[] }) {
   const narrow = useNarrow();
   const [aperti, setOpenOnes] = useState<string[]>([]);
-  const page = useFilteredPages(apps, (a) => [a.title, a.ref, ...a.services.map((s) => s.name)]);
+  const [word, setWord] = useState("");
+  const apps = matrixRows(all, shown, word);
+  const page = usePages(apps, word.trim());
+  const controls = (all.length > 25 || word) && (
+    <div className="flex flex-wrap items-center gap-2 py-2">
+      <input
+        type="search"
+        className="field max-w-xs"
+        aria-label={tr("scale.narrow")}
+        placeholder={tr("scale.narrow")}
+        value={word}
+        onChange={(e) => setWord(e.target.value)}
+      />
+      {page.controls}
+      {apps.length === 0 && (
+        <p role="status" className="m-0 text-muted">
+          {tr("scale.empty")}
+        </p>
+      )}
+    </div>
+  );
   if (narrow)
     return (
       <>
-        {page.controls}
+        {controls}
         <Schede apps={page.items} envs={envs} />
       </>
     );
   const solo = apps.length === 1;
   return (
     <div className="overflow-x-auto" data-testid="matrice-ambienti">
-      {page.controls}
+      {controls}
       <table className="w-full border-collapse">
         <thead>
           <tr className="align-bottom">
@@ -361,7 +380,7 @@ export function AmbientiPage({
         </p>
         <Sezione title={tr("panels.env.addresses")} note={tr("panels.env.addresses.nota")}>
           <div className="pt-4">
-            <InstallationsList />
+            <InstallationsList search={search} onSearch={onSearch} />
           </div>
         </Sezione>
       </Panel>
@@ -370,11 +389,14 @@ export function AmbientiPage({
   const conProd = !!d?.envs.some((e) => e.production);
   const withOthers = !!d?.envs.some((e) => !e.production);
   // Aperta su un'applicazione precisa si vede tutto il suo percorso; altrimenti si parte dalla produzione.
-  const tipo: Tipo = conProd && withOthers ? (search.kind ?? (search.app ? "all" : "production")) : "all";
+  const tipo: Tipo = conProd && withOthers ? (search.kind ?? startingKind(search)) : "all";
+  const otherKind = conProd && withOthers && tipo !== startingKind(search);
   const envs = (d?.envs ?? []).filter((e) => tipo === "all" || e.production === (tipo === "production"));
   const inVista = (d?.apps ?? [])
     .map((a) => ({ ...a, services: a.services.filter((s) => envs.some((e) => s.cells[e.name])) }))
     .filter((a) => a.services.length > 0);
+  // In questi ambienti non gira niente, ma in altri sì: è il filtro, non una pipeline che manca.
+  const runsSomewhere = !!d?.apps.some((a) => a.services.some((s) => Object.keys(s.cells).length > 0));
   const quiete = inVista.filter((a) => a.services.every((s) => envs.every((e) => quieta(s.cells[e.name]))));
   // Se nessuno ha problemi non si nasconde niente: una pagina vuota non direbbe che cosa gira.
   const hide = !show && !search.app && quiete.length > 0 && quiete.length < inVista.length;
@@ -391,7 +413,7 @@ export function AmbientiPage({
             <Scelta
               label={tr("panels.env.quali")}
               value={tipo}
-              onChange={(t) => onSearch({ ...search, kind: t })}
+              onChange={(t) => onSearch(withKind(search, t))}
               testid="ambienti-tipo"
               options={[
                 { key: "production", label: tr("panels.env.produzione") },
@@ -413,7 +435,7 @@ export function AmbientiPage({
         {q.isPending && <Loading rows={6} />}
         {d && inVista.length === 0 && (
           <p className="m-0 max-w-[70ch] text-muted" data-testid="matrice-vuota">
-            {search.app || origine || search.kind ? (
+            {search.app || origine || otherKind || runsSomewhere ? (
               tr("panels.env.empty_filters")
             ) : (
               <>
@@ -422,7 +444,7 @@ export function AmbientiPage({
             )}
           </p>
         )}
-        {apps.length > 0 && <Matrice apps={apps} envs={envs} />}
+        {apps.length > 0 && <Matrice all={inVista} shown={apps} envs={envs} />}
         {(hide || (show && quiete.length > 0)) && (
           <p className="m-0">
             <button
@@ -435,7 +457,6 @@ export function AmbientiPage({
             </button>
           </p>
         )}
-        {d?.truncated && <p className="m-0 text-[13.5px] text-flag">{tr("panels.truncated")}</p>}
         {d && d.envs.length > 0 && (
           <p className="m-0 text-[13.5px] text-muted">
             {tr("panels.env.chi_lo_dice")}{" "}
@@ -504,7 +525,7 @@ export function AmbientiPage({
           </table>
         </Sezione>
       )}
-      {(senza.length > 0 || (d?.no_data?.length ?? 0) > 0) && !search.kind && (
+      {(senza.length > 0 || (d?.no_data?.length ?? 0) > 0) && !otherKind && (
         <p className="m-0 max-w-[90ch] text-muted" data-testid="non-installate">
           {tr("panels.env.not_installed")}{" "}
           {[

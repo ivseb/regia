@@ -523,7 +523,8 @@ export const testingApi = {
   regressionPropose: (cycle: string) => call<RegressionView>("POST", `${B}/cycles/${q(cycle)}/regression`),
   regressionDecide: (cycle: string, d: { accept?: string[]; discard?: string[] }) =>
     call<RegressionDecided>("POST", `${B}/cycles/${q(cycle)}/regression/decide`, d),
-  caseRuns: (ref: string) => call<{ items: CaseRun[] }>("GET", `${B}/cases/${q(ref)}/runs`),
+  caseRuns: (ref: string, page: { limit: number; offset: number }) =>
+    call<{ items: CaseRun[]; total: number }>("GET", `${B}/cases/${q(ref)}/runs${queryString(page)}`),
 
   cycles: (f: CycleFilter = {}) => call<{ items: CycleBrief[] }>("GET", `${B}/cycles${queryString(f)}`),
   createCycle: (c: CycleInput) => call<CycleView>("POST", `${B}/cycles`, c),

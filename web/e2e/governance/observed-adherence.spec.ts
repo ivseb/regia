@@ -203,3 +203,39 @@ test("a 375 px una scheda per servizio, senza scorrere in orizzontale", async ({
   await expectNoHorizontalScroll(page);
   await page.screenshot({ path: test.info().outputPath("aderenza-375.png"), fullPage: true });
 });
+
+test("a long list of applications has one search and one set of pages", async ({ page }) => {
+  const applications = Array.from({ length: 25 }, (_, i) => ({
+    id: `a${i}`,
+    key: `ARC-${i}`,
+    code: `APP${i}`,
+    name: `Applicazione ${String(i).padStart(2, "0")}`,
+    class: "Standard",
+    supports_critical_function: false,
+    status: "adherent",
+    missing: [],
+    services: [],
+  }));
+  const apps = { ...zero, adherent: 25, total: 25 };
+  await page.route("**/api/v1/devsecops/adherence", (route) =>
+    route.fulfill({
+      json: {
+        configured: true,
+        version: 1,
+        apps,
+        services: { ...zero, total: 0 },
+        unassigned_services: 0,
+        gaps: [],
+        assets: [],
+        applications,
+        truncated: false,
+      },
+    }),
+  );
+  await login(page, "admin");
+  await page.goto("/settings/devsecops/policy?tab=adherence");
+  await expect(page.getByText("Applicazione 00")).toBeVisible();
+  await expect(page.getByTestId("page-controls")).toHaveCount(1);
+  await page.getByTestId("page-controls").getByRole("button").last().click();
+  await expect(page.getByText("Applicazione 24")).toBeVisible();
+});

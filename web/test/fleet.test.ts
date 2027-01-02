@@ -8,6 +8,7 @@ import {
   byWhen,
   daysTo,
   firstFix,
+  levelCount,
   levelOf,
   onlyOutside,
   picked,
@@ -169,6 +170,9 @@ test("indirizzo: valori sconosciuti ignorati, filtri combinati", () => {
     { q: "x", level: "now", group: "fix" },
   );
   assert.deepEqual(ids(picked(all, { level: "soon", zone: "internal" })), ["fuori", "nuova"]);
+  // Il numero sul pulsante è quello che si trova premendolo, zona compresa.
+  assert.equal(levelCount(all, { zone: "internal" }, "soon"), 2);
+  assert.ok(levelCount(all, {}, "soon") >= 2);
 });
 
 test("il titolo parla di ciò che è urgente, altrimenti di ciò che ha una data: mai «niente» se qualcosa c'è", () => {

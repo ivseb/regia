@@ -78,6 +78,18 @@ func (q *Queries) LinkChangeRequestManual(ctx context.Context, arg LinkChangeReq
 	return err
 }
 
+const planEnvironmentByName = `-- name: PlanEnvironmentByName :one
+select lower(e.name) from environments e where lower(e.name) = $1::text or $1::text = any(e.aliases)
+order by lower(e.name) = $1::text desc, e.ordinal, e.name limit 1
+`
+
+func (q *Queries) PlanEnvironmentByName(ctx context.Context, name string) (string, error) {
+	row := q.db.QueryRow(ctx, planEnvironmentByName, name)
+	var lower string
+	err := row.Scan(&lower)
+	return lower, err
+}
+
 const projectSpaces = `-- name: ProjectSpaces :many
 select key, name from spaces where kind = 'project' and not archived order by name
 `

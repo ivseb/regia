@@ -252,14 +252,24 @@ export function summaryText(t: T, projects: OverseenProject[], sinceIso: string 
   return parts.join(" ");
 }
 
+/** `scope` dice quali filtri sono scelti: quando cambia, gli elenchi tornano alla prima pagina. */
+export type Narrowed = Overview & { scope: string };
+
 /** La pagina ristretta a chi coordina e al reparto scelti. */
-export function narrow(o: Overview, pm: string, unit: string): Overview {
+export function narrow(o: Overview, pm: string, unit: string): Narrowed {
   const projects = o.projects.filter(
     (p) => (!pm || p.coordinators.some((x) => x.id === pm)) && (!unit || p.departments.some((x) => x.id === unit)),
   );
   const ids = new Set(projects.map((p) => p.id));
   const mine = <X extends { project_id: string }>(list: X[]) => list.filter((x) => ids.has(x.project_id));
-  return { ...o, projects, waits: mine(o.waits), skips: mine(o.skips), missing: mine(o.missing) };
+  return {
+    ...o,
+    projects,
+    waits: mine(o.waits),
+    skips: mine(o.skips),
+    missing: mine(o.missing),
+    scope: JSON.stringify([pm, unit]),
+  };
 }
 
 /** Le persone o i reparti presenti nei progetti, una volta sola e in ordine alfabetico. */

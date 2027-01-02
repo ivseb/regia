@@ -206,11 +206,11 @@ func (s *Server) tmCoverage(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
-// tmCaseRuns elenca le esecuzioni di un caso di test.
+// tmCaseRuns elenca le esecuzioni di un caso di test, a pagine (limit, offset).
 func (s *Server) tmCaseRuns(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		items, err := s.TestManagement.CaseRuns(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
-		return itemsDTO[testmgmt.CaseRun]{Items: items}, err
+		limit, offset := shared.PageParams(r)
+		return s.TestManagement.CaseRuns(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"), limit, offset)
 	})
 }
 

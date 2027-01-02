@@ -202,23 +202,29 @@ func (s *Server) almRuns(w http.ResponseWriter, r *http.Request, p *auth.Princip
 	shared.WriteJSON(w, http.StatusOK, itemsOut{Items: items})
 }
 
-// almTestSets: ?integration=<id>, ?change=<numero o alias>, ?limit=N.
+type almTestSetsOut struct {
+	Items []almconn.TestSet `json:"items"`
+	Total int               `json:"total"`
+}
+
+// almTestSets: ?integration=<id>, ?change=<numero o alias>, ?limit=N&offset=N.
 func (s *Server) almTestSets(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if !shared.ActorOf(r, p).Has(rbac.ElementRead) {
 		s.EngineError(w, r, engine.ErrForbidden)
 		return
 	}
 	q := r.URL.Query()
-	f := almconn.TestSetFilter{IntegrationID: q.Get("integration"), Change: q.Get("change"), Limit: snLimit(r)}
-	var items []almconn.TestSet
+	limit, offset := shared.PageParams(r)
+	f := almconn.TestSetFilter{IntegrationID: q.Get("integration"), Change: q.Get("change"), Limit: limit, Offset: offset}
+	var out almTestSetsOut
 	err := s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
 		var err error
-		items, err = almconn.TestSets(r.Context(), tx, f)
+		out.Items, out.Total, err = almconn.TestSets(r.Context(), tx, f)
 		return err
 	})
 	if err != nil {
 		s.snError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, itemsOut{Items: items})
+	shared.WriteJSON(w, http.StatusOK, out)
 }

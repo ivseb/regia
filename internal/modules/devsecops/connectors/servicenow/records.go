@@ -138,6 +138,7 @@ type IncidentFilter struct {
 	// Excluded: gli incidenti segnati «non rilevante» (stesse condizioni delle proposte, ma esclusi), per ritrovarli e rimetterli in attesa.
 	Excluded bool
 	Limit    int
+	Offset   int
 }
 
 // La condizione delle proposte («proposable» in servicenowsql/records.sql e nel conteggio delle integrazioni): l'incidente
@@ -160,34 +161,40 @@ func incidentFromRow(r servicenowsql.IncidentsRow) Incident {
 	return x
 }
 
-// Incidents elenca gli incidenti, dal più recente.
-func Incidents(ctx context.Context, tx pgx.Tx, f IncidentFilter) ([]Incident, error) {
+// Incidents è una pagina degli incidenti, dal più recente, con quanti sono in tutto.
+func Incidents(ctx context.Context, tx pgx.Tx, f IncidentFilter) ([]Incident, int, error) {
 	p := servicenowsql.IncidentsParams{Proposals: f.Proposals, Excluded: f.Excluded}
 	if f.IntegrationID != "" {
 		if !validID(f.IntegrationID) {
-			return []Incident{}, nil
+			return []Incident{}, 0, nil
 		}
 		p.IntegrationID = &f.IntegrationID
 	}
 	if f.ApplicationID != "" {
 		if !validID(f.ApplicationID) {
-			return []Incident{}, nil
+			return []Incident{}, 0, nil
 		}
 		p.ApplicationID = &f.ApplicationID
 	}
 	if f.Limit <= 0 || f.Limit > 500 {
 		f.Limit = 100
 	}
-	p.RowLimit = int32(f.Limit)
-	rows, err := servicenowsql.New(tx).Incidents(ctx, p)
+	p.RowLimit, p.RowOffset = int32(f.Limit), int32(max(f.Offset, 0))
+	q := servicenowsql.New(tx)
+	total, err := q.CountIncidents(ctx, servicenowsql.CountIncidentsParams{IntegrationID: p.IntegrationID, ApplicationID: p.ApplicationID,
+		Proposals: p.Proposals, Excluded: p.Excluded})
 	if err != nil {
-		return nil, err
+		return nil, 0, err
+	}
+	rows, err := q.Incidents(ctx, p)
+	if err != nil {
+		return nil, 0, err
 	}
 	out := make([]Incident, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, incidentFromRow(r))
 	}
-	return out, nil
+	return out, int(total), nil
 }
 
 func loadIncident(ctx context.Context, tx pgx.Tx, id string, lock bool) (*Incident, error) {
@@ -327,6 +334,7 @@ type ChangeFilter struct {
 	IntegrationID string
 	ApplicationID string
 	Limit         int
+	Offset        int
 }
 
 // changeFromRow compone la change dalla riga; ChangesByNumber si converte in ChangesRow.
@@ -344,32 +352,37 @@ func changeFromRow(r servicenowsql.ChangesRow) Change {
 	return x
 }
 
-// Changes elenca le change, dalla più recente.
-func Changes(ctx context.Context, tx pgx.Tx, f ChangeFilter) ([]Change, error) {
+// Changes è una pagina delle change, dalla più recente, con quante sono in tutto.
+func Changes(ctx context.Context, tx pgx.Tx, f ChangeFilter) ([]Change, int, error) {
 	p := servicenowsql.ChangesParams{}
 	if f.IntegrationID != "" {
 		if !validID(f.IntegrationID) {
-			return []Change{}, nil
+			return []Change{}, 0, nil
 		}
 		p.IntegrationID = &f.IntegrationID
 	}
 	if f.ApplicationID != "" {
 		if !validID(f.ApplicationID) {
-			return []Change{}, nil
+			return []Change{}, 0, nil
 		}
 		p.ApplicationID = &f.ApplicationID
 	}
 	if f.Limit <= 0 || f.Limit > 500 {
 		f.Limit = 100
 	}
-	p.RowLimit = int32(f.Limit)
-	rows, err := servicenowsql.New(tx).Changes(ctx, p)
+	p.RowLimit, p.RowOffset = int32(f.Limit), int32(max(f.Offset, 0))
+	q := servicenowsql.New(tx)
+	total, err := q.CountChanges(ctx, servicenowsql.CountChangesParams{IntegrationID: p.IntegrationID, ApplicationID: p.ApplicationID})
 	if err != nil {
-		return nil, err
+		return nil, 0, err
+	}
+	rows, err := q.Changes(ctx, p)
+	if err != nil {
+		return nil, 0, err
 	}
 	out := make([]Change, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, changeFromRow(r))
 	}
-	return out, nil
+	return out, int(total), nil
 }

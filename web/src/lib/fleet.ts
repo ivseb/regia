@@ -102,6 +102,9 @@ export function within(items: FleetApp[], s: FleetSearch): FleetApp[] {
 }
 export const picked = (items: FleetApp[], s: FleetSearch): FleetApp[] =>
   items.filter((a) => (!s.zone || a.zone === s.zone) && (!s.level || levelOf(a) === s.level));
+/** Quante se ne trovano scegliendo un livello, con la zona già scelta. */
+export const levelCount = (items: FleetApp[], s: FleetSearch, level: Level): number =>
+  picked(items, { zone: s.zone, level }).length;
 
 export function areas(f: Fleet): { id: string; name: string }[] {
   const seen = new Map(

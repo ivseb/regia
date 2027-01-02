@@ -4,7 +4,7 @@ import { type DecisionView, type GateReason, type GateResult } from "../../api/g
 import { ChangeRequestLink } from "../change/ChangeRequestLink";
 import { useT } from "../../i18n/react";
 import { tr } from "../../i18n/core";
-import { environmentName } from "../../components/environments";
+import { planSearchFromGate } from "./gatePlanLink";
 
 const RESULT_TEXT: Record<GateResult, string> = {
   get pass() {
@@ -106,12 +106,7 @@ function ChangeFix({ d }: { d: DecisionView }) {
       {!d.change && d.can_plan && d.version && (
         <Link
           to="/releases"
-          search={{
-            plan: true,
-            application: d.application.id,
-            version: d.version,
-            environment: environmentName(d.environment),
-          }}
+          search={planSearchFromGate(d)}
           className="btn min-h-[44px] self-start justify-center py-1 text-[12.5px] no-underline md:min-h-0"
         >
           {t("releases.manage.gate.plan")}

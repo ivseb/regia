@@ -18,7 +18,18 @@ where (sqlc.narg(integration_id)::uuid is null or x.integration_id = sqlc.narg(i
   and not exists (select 1 from elements hx where hx.tenant_id = x.tenant_id and hx.id = x.application_element_id and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id))
   and (not sqlc.arg(proposals)::bool or (x.regia_incident_element_id is null and x.state <> '8' and x.application_element_id is not null and x.dora_status <> 'excluded' and i.active))
   and (not sqlc.arg(excluded)::bool or (x.regia_incident_element_id is null and x.state <> '8' and x.application_element_id is not null and x.dora_status = 'excluded' and i.active))
-order by x.opened_at desc, x.number limit sqlc.arg(row_limit)::int;
+order by x.opened_at desc, x.number, x.id limit sqlc.arg(row_limit)::int offset sqlc.arg(row_offset)::int;
+
+-- name: CountIncidents :one
+-- Quanti sono in tutto con gli stessi filtri dell'elenco.
+select count(*) from servicenow_incidents x
+join integrations i on i.tenant_id = x.tenant_id and i.id = x.integration_id
+where (sqlc.narg(integration_id)::uuid is null or x.integration_id = sqlc.narg(integration_id))
+  and (sqlc.narg(application_id)::uuid is null or x.application_element_id = sqlc.narg(application_id))
+  -- Di un'applicazione riservata non si dicono nemmeno gli incidenti e i change letti fuori, per chi non la vede.
+  and not exists (select 1 from elements hx where hx.tenant_id = x.tenant_id and hx.id = x.application_element_id and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id))
+  and (not sqlc.arg(proposals)::bool or (x.regia_incident_element_id is null and x.state <> '8' and x.application_element_id is not null and x.dora_status <> 'excluded' and i.active))
+  and (not sqlc.arg(excluded)::bool or (x.regia_incident_element_id is null and x.state <> '8' and x.application_element_id is not null and x.dora_status = 'excluded' and i.active));
 
 -- name: IncidentByID :many
 select x.id, x.integration_id, x.sys_id, x.number, x.priority, x.state, x.opened_at, x.resolved_at, x.short_description, x.url,
@@ -76,7 +87,14 @@ where (sqlc.narg(integration_id)::uuid is null or x.integration_id = sqlc.narg(i
   and (sqlc.narg(application_id)::uuid is null or x.application_element_id = sqlc.narg(application_id))
   -- Di un'applicazione riservata non si dicono nemmeno gli incidenti e i change letti fuori, per chi non la vede.
   and not exists (select 1 from elements hx where hx.tenant_id = x.tenant_id and hx.id = x.application_element_id and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id))
-order by coalesce(x.planned_start, x.sys_updated_on) desc, x.number limit sqlc.arg(row_limit)::int;
+order by coalesce(x.planned_start, x.sys_updated_on) desc, x.number, x.id limit sqlc.arg(row_limit)::int offset sqlc.arg(row_offset)::int;
+
+-- name: CountChanges :one
+select count(*) from servicenow_changes x
+where (sqlc.narg(integration_id)::uuid is null or x.integration_id = sqlc.narg(integration_id))
+  and (sqlc.narg(application_id)::uuid is null or x.application_element_id = sqlc.narg(application_id))
+  -- Di un'applicazione riservata non si dicono nemmeno gli incidenti e i change letti fuori, per chi non la vede.
+  and not exists (select 1 from elements hx where hx.tenant_id = x.tenant_id and hx.id = x.application_element_id and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id));
 
 -- name: ChangesByNumber :many
 select x.id, x.integration_id, x.sys_id, x.number, x.state, x.approval, x.type, x.planned_start, x.planned_end, x.actual_start, x.actual_end,

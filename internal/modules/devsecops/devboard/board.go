@@ -234,13 +234,13 @@ func (a *BoardScan) Diff(b *BoardScan) (added, fixed int) {
 }
 
 // LoadBoard legge i servizi del filtro, con gli stessi permessi della matrice degli ambienti.
-func (s *Service) LoadBoard(ctx context.Context, tx pgx.Tx, member string, fl MatrixFilter) ([]*BoardService, bool, error) {
+func (s *Service) LoadBoard(ctx context.Context, tx pgx.Tx, member string, fl MatrixFilter) ([]*BoardService, error) {
 	return s.LoadServiceBoard(ctx, tx, member, fl, nil)
 }
 
 // LoadServiceBoard legge i servizi del filtro nel perimetro di visibilità del membro; con «services»
-// non nil restringe l'elenco a quei servizi. Il secondo valore dice se l'elenco è stato troncato.
-func (s *Service) LoadServiceBoard(ctx context.Context, tx pgx.Tx, member string, fl MatrixFilter, services []string) ([]*BoardService, bool, error) {
+// non nil restringe l'elenco a quei servizi.
+func (s *Service) LoadServiceBoard(ctx context.Context, tx pgx.Tx, member string, fl MatrixFilter, services []string) ([]*BoardService, error) {
 	var args []any
 	scope := EnvServiceScope(fl.Team, fl.Application, fl.Origin, fl.Mine, member, fl.Q, &args)
 	if fl.ApplicationReleases {
@@ -255,7 +255,7 @@ func (s *Service) LoadServiceBoard(ctx context.Context, tx pgx.Tx, member string
 			t.id::text, t.name, (select sp.name from app_suppliers(ae.id) sp order by sp.valid_from desc limit 1), sv.stages`+EnvServiceFrom+`
 		where `+scope+` order by lower(ae.title) nulls last, lower(sv.name),sv.id`, args...)
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
 	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (*BoardService, error) {
 		b := &BoardService{scans: map[string]*BoardScan{}, branchScans: map[string]*BoardScan{}}
@@ -265,18 +265,18 @@ func (s *Service) LoadServiceBoard(ctx context.Context, tx pgx.Tx, member string
 		return b, err
 	})
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
 	if len(out) == 0 {
-		return out, false, nil
+		return out, nil
 	}
 	// I limiti dei lotti non devono escludere un servizio dal riepilogo.
 	for batch := range slices.Chunk(out, boardBatch) {
 		if err := s.hydrateBoard(ctx, tx, batch); err != nil {
-			return nil, false, err
+			return nil, err
 		}
 	}
-	return out, false, nil
+	return out, nil
 }
 
 func (s *Service) hydrateBoard(ctx context.Context, tx pgx.Tx, out []*BoardService) error {

@@ -6,25 +6,25 @@ import { usePages } from "../../components/Pages";
 import { ErrorNote } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { Cell, Head, linkButton, note, Row, Table } from "./table";
-import { shortDay, skipDetail, skipText, stepName, stepNote } from "./words";
+import { shortDay, skipDetail, skipText, stepName, stepNote, type Narrowed } from "./words";
 
 type Names = Map<string, OverseenProject>;
 
-export function SkippedTab({ o, names, onOpen }: { o: Overview; names: Names; onOpen: (id: string) => void }) {
+export function SkippedTab({ o, names, onOpen }: { o: Narrowed; names: Names; onOpen: (id: string) => void }) {
   return (
     <div className="flex flex-col gap-8">
-      {o.skips.length > 0 && <Skips rows={o.skips} names={names} canAct={o.can_act} />}
-      {o.missing.length > 0 && <Missing rows={o.missing} names={names} />}
-      {o.projects.length > 0 && <PerProject rows={o.projects} onOpen={onOpen} />}
+      {o.skips.length > 0 && <Skips scope={o.scope} rows={o.skips} names={names} canAct={o.can_act} />}
+      {o.missing.length > 0 && <Missing scope={o.scope} rows={o.missing} names={names} />}
+      {o.projects.length > 0 && <PerProject scope={o.scope} rows={o.projects} onOpen={onOpen} />}
     </div>
   );
 }
 
 const title = "m-0 text-[17px] font-bold";
 
-function Skips({ rows, names, canAct }: { rows: Skip[]; names: Names; canAct: boolean }) {
+function Skips({ scope, rows, names, canAct }: { scope: string; rows: Skip[]; names: Names; canAct: boolean }) {
   const t = useT();
-  const paged = usePages(rows, "skips");
+  const paged = usePages(rows, scope);
   const action = canAct || rows.some((s) => s.read_at);
   return (
     <section className="flex flex-col gap-2" aria-labelledby="governo-saltati">
@@ -101,9 +101,9 @@ function SkipRow({ s, project, action, can }: { s: Skip; project: string; action
   );
 }
 
-function Missing({ rows, names }: { rows: Overview["missing"]; names: Names }) {
+function Missing({ scope, rows, names }: { scope: string; rows: Overview["missing"]; names: Names }) {
   const t = useT();
-  const paged = usePages(rows, "missing");
+  const paged = usePages(rows, scope);
   return (
     <section className="flex flex-col gap-2" aria-labelledby="governo-mancano">
       <h2 id="governo-mancano" className={title}>
@@ -133,13 +133,13 @@ function Missing({ rows, names }: { rows: Overview["missing"]; names: Names }) {
   );
 }
 
-function PerProject({ rows, onOpen }: { rows: OverseenProject[]; onOpen: (id: string) => void }) {
+function PerProject({ scope, rows, onOpen }: { scope: string; rows: OverseenProject[]; onOpen: (id: string) => void }) {
   const t = useT();
   const sorted = [...rows].sort(
     (a, b) =>
       b.counts.missed - a.counts.missed || b.counts.skipped - a.counts.skipped || a.title.localeCompare(b.title),
   );
-  const paged = usePages(sorted, "projects");
+  const paged = usePages(sorted, scope);
   const cols = [
     [t("projects.oversight.col.due"), (p: OverseenProject) => p.counts.due, ""],
     [t("projects.oversight.col.onTime"), (p: OverseenProject) => p.counts.on_time, ""],

@@ -105,6 +105,8 @@ export type ReleaseRow = {
 
 export type ReleaseList = {
   items: ReleaseRow[];
+  /** Quanti rilasci rispondono ai filtri, non solo quelli della pagina. */
+  total: number;
   environments: string[];
   truncated: boolean;
   spaces: { key: string; name: string }[];

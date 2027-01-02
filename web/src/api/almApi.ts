@@ -183,7 +183,7 @@ export type ALMTestSet = {
   updated_at: string | null;
 };
 
-export type ALMTestSetFilter = { integration?: string; change?: string; limit?: number };
+export type ALMTestSetFilter = { integration?: string; change?: string; limit?: number; offset?: number };
 
 export const almApi = {
   list: () => call<ALMIntegrationList>("GET", `${S}/integrations`),
@@ -200,5 +200,6 @@ export const almApi = {
   discover: (id: string) => call<ALMDiscoverResult>("POST", `${S}/integrations/${q(id)}/discover`),
   sync: (id: string, full = false) => call<{ run_id: string }>("POST", `${S}/integrations/${q(id)}/sync?full=${full}`),
   runs: (id: string) => call<{ items: ALMRun[] }>("GET", `${S}/integrations/${q(id)}/runs`),
-  testSets: (f: ALMTestSetFilter = {}) => call<{ items: ALMTestSet[] }>("GET", `${S}/test-sets${queryString(f)}`),
+  testSets: (f: ALMTestSetFilter = {}) =>
+    call<{ items: ALMTestSet[]; total: number }>("GET", `${S}/test-sets${queryString(f)}`),
 };

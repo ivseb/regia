@@ -11,7 +11,7 @@ import { TrendLine } from "../../../components/TrendLine";
 import { fmt, today } from "../../../lib/calendar";
 import { fmtDate, fmtNumber } from "../../../i18n/format";
 import { useT } from "../../../i18n/react";
-import { releaseName, upcoming, withoutKey } from "../../../lib/homeReleases";
+import { allPlanned, releaseName, upcoming, withoutKey } from "../../../lib/homeReleases";
 import { DateRows, dayOrDash, Figure, Figures, MiniTable, Quiet, TileData } from "./parts";
 
 const ROWS = 6;
@@ -23,10 +23,10 @@ const month = (iso: string) => fmtDate(iso, { month: "long" });
 export const usePlanned = (enabled = true) =>
   useQuery({
     queryKey: ["releases", "planned"],
-    queryFn: () => releasesApi.list({ status: "planned", limit: 200 }),
+    queryFn: () => allPlanned(releasesApi.list),
     enabled,
     staleTime: 60_000,
-    select: (d) => upcoming(d.items, fmt(today())),
+    select: (d) => upcoming(d, fmt(today())),
   });
 
 const useRate = () =>

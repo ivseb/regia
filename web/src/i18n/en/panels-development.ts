@@ -84,6 +84,8 @@ export default {
   "panels.dev.upd.titolo": "Library updates",
   "panels.dev.upd.nota":
     "Proposed by Renovate or Dependabot. A major update may need code changes, a minor one usually does not.",
+  "panels.dev.upd.none_app": "No updates proposed for this application.",
+  "panels.dev.img.none_app": "No images to rebuild for this application.",
   "panels.dev.upd.vuoto": "No updates proposed.",
   "panels.dev.upd.chi": "Proposed by",
   "panels.dev.upd.importantOnes": "Major",

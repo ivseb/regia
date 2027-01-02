@@ -31,6 +31,10 @@ select id, application_element_id from application_release_services where lower(
 select lower(e.name) from environments e where e.is_production and not e.ignored
 order by (select count(*) from installations i where i.tenant_id = e.tenant_id and i.environment_id = e.id and i.retired_at is null) desc, e.ordinal, e.name limit 1;
 
+-- name: PlanEnvironmentByName :one
+select lower(e.name) from environments e where lower(e.name) = sqlc.arg(name)::text or sqlc.arg(name)::text = any(e.aliases)
+order by lower(e.name) = sqlc.arg(name)::text desc, e.ordinal, e.name limit 1;
+
 -- name: RequestElementRef :one
 select e.ref from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where e.id = $1;
 

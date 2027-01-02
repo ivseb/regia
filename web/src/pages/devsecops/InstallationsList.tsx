@@ -21,19 +21,23 @@ import { reachApi } from "../../api/reachApi";
 import { day } from "../vulnerabilities/parts";
 import { Addresses, Dettagli, ESPOSIZIONI, exposureText, SaidByPipeline } from "./InstallationFields";
 import { useRicarica } from "./Installations";
-import { useDebounced } from "../../lib/useDebounced";
+import { useAddressText } from "../../lib/useAddressText";
+import type { EnvironmentsSearch } from "./environmentsSearch";
 
-export function InstallationsList() {
-  const [typed, setTyped] = useState("");
-  const q = useDebounced(typed.trim(), 300);
-  const [team, setTeam] = useState("");
-  const [environment, setEnvironment] = useState("");
-  const [exposure, setExposure] = useState("");
-  const [platform, setPlatform] = useState("");
-  const [retired, setRetired] = useState(false);
+/** I filtri stanno nell'indirizzo: aprendo un'applicazione e tornando indietro l'elenco è come lo si era lasciato. */
+export function InstallationsList({
+  search,
+  onSearch,
+}: {
+  search: EnvironmentsSearch;
+  onSearch: (s: EnvironmentsSearch) => void;
+}) {
+  const go = (patch: EnvironmentsSearch) => onSearch({ ...search, ...patch });
+  const { q = "", team = "", environment = "", exposure = "", platform = "", retired = false } = search;
+  const [typed, setTyped] = useAddressText(q, (text) => go({ q: text.trim() ? text : undefined }), 300);
   const { origine, setSource } = useSource();
   const teams = useQuery({ queryKey: ["teams"], queryFn: api.teams, staleTime: 60_000 });
-  const filters = { q, team, environment, exposure, platform, retired, origin: origine || undefined };
+  const filters = { q: q.trim(), team, environment, exposure, platform, retired, origin: origine || undefined };
   const platforms = useQuery({ queryKey: ["reach", "platforms"], queryFn: reachApi.platforms }).data?.items ?? [];
   const list = useQuery({
     queryKey: ["devsecops", "installazioni-tutte", filters],
@@ -41,7 +45,7 @@ export function InstallationsList() {
     placeholderData: keepPreviousData,
   });
   const d = list.data;
-  const filtered = !!(q || team || environment || exposure || platform || origine);
+  const filtered = !!(q.trim() || team || environment || exposure || platform || origine);
   return (
     <div className="flex min-w-0 flex-col gap-6 text-[13.5px]" data-testid="elenco-installazioni">
       <section
@@ -60,7 +64,11 @@ export function InstallationsList() {
         </label>
         <label className="flex min-w-0 flex-[1_1_150px] flex-col gap-1">
           <span className="label text-muted">{tr("environments.installazioni.ambiente")}</span>
-          <Select className="field py-1.5" value={environment} onChange={(e) => setEnvironment(e.target.value)}>
+          <Select
+            className="field py-1.5"
+            value={environment}
+            onChange={(e) => go({ environment: e.target.value || undefined })}
+          >
             <option value="">{tr("environments.elenco.all_environments")}</option>
             {(d?.envs ?? []).map((e) => (
               <option key={e} value={e}>
@@ -71,7 +79,11 @@ export function InstallationsList() {
         </label>
         <label className="flex min-w-0 flex-[1_1_150px] flex-col gap-1">
           <span className="label text-muted">{tr("environments.installazioni.esposizione")}</span>
-          <Select className="field py-1.5" value={exposure} onChange={(e) => setExposure(e.target.value)}>
+          <Select
+            className="field py-1.5"
+            value={exposure}
+            onChange={(e) => go({ exposure: e.target.value || undefined })}
+          >
             <option value="">{tr("environments.elenco.all_exposures")}</option>
             {ESPOSIZIONI.map((e) => (
               <option key={e} value={e || "none"}>
@@ -83,7 +95,11 @@ export function InstallationsList() {
         {platforms.length > 0 && (
           <label className="flex min-w-0 flex-[1_1_150px] flex-col gap-1">
             <span className="label text-muted">{tr("environments.installazioni.piattaforma")}</span>
-            <Select className="field py-1.5" value={platform} onChange={(e) => setPlatform(e.target.value)}>
+            <Select
+              className="field py-1.5"
+              value={platform}
+              onChange={(e) => go({ platform: e.target.value || undefined })}
+            >
               <option value="">{tr("environments.elenco.all_exposures")}</option>
               <option value="none">{tr("environments.installazioni.esposizione.ignota")}</option>
               {platforms.map((p) => (
@@ -96,7 +112,7 @@ export function InstallationsList() {
         )}
         <label className="flex min-w-0 flex-[1_1_170px] flex-col gap-1">
           <span className="label text-muted">{tr("governance.requirements.team")}</span>
-          <Select className="field py-1.5" value={team} onChange={(e) => setTeam(e.target.value)}>
+          <Select className="field py-1.5" value={team} onChange={(e) => go({ team: e.target.value || undefined })}>
             <option value="">{tr("governance.vulnerabilities.tutti_i_team")}</option>
             <option value="none">{tr("governance.vulnerabilities.no_team")}</option>
             {(teams.data?.items ?? []).map((t) => (
@@ -108,7 +124,12 @@ export function InstallationsList() {
         </label>
         <SourceFilter origine={origine} setSource={setSource} className="flex-[1_1_170px]" />
         <label className="flex min-h-[36px] items-center gap-2 text-[13px]">
-          <input type="checkbox" className="size-4" checked={retired} onChange={(e) => setRetired(e.target.checked)} />
+          <input
+            type="checkbox"
+            className="size-4"
+            checked={retired}
+            onChange={(e) => go({ retired: e.target.checked || undefined })}
+          />
           {tr("environments.elenco.also_decommissioned")}
         </label>
       </section>

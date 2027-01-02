@@ -11,6 +11,7 @@ import { cleanSteps, folderPathOf, testingApi, type CaseUpdate, type CaseView, t
 import { AttachmentLinks, KindTag, OutcomeTag } from "./ui";
 import { Markdown } from "../../components/markdown";
 import { environmentName } from "../../components/environments";
+import { useHistoryPage } from "../../components/HistoryPages";
 
 const EMPTY: Step = { action: "", expected: "", data: "" };
 
@@ -507,16 +508,22 @@ function Versions({ v }: { v: CaseView }) {
 /** Storia delle esecuzioni del caso, in tutti i cicli (nativi e importati da ALM). */
 function CaseRuns({ v }: { v: CaseView }) {
   const t = useT();
-  const runs = useQuery({ queryKey: ["testing", "case-runs", v.key], queryFn: () => testingApi.caseRuns(v.key) });
+  const pages = useHistoryPage(v.key);
+  const runs = useQuery({
+    queryKey: ["testing", "case-runs", v.key, pages.params],
+    queryFn: () => testingApi.caseRuns(v.key, pages.params),
+    placeholderData: (prev, query) => (query?.queryKey[2] === v.key ? prev : undefined),
+  });
   const items = runs.data?.items ?? [];
-  if (runs.isPending || items.length === 0) return null;
+  const total = runs.data?.total ?? 0;
+  if (runs.isPending || total === 0) return null;
   return (
     <section className="flex flex-col gap-2" aria-label={t("testing.caseRuns.title")}>
-      <SectionTitle aside={<span className="text-[12px] text-muted tabular">{items.length}</span>}>
+      <SectionTitle aside={<span className="text-[12px] text-muted tabular">{total}</span>}>
         {t("testing.caseRuns.title")}
       </SectionTitle>
       <ul className="m-0 flex list-none flex-col p-0">
-        {items.slice(0, 50).map((r) => (
+        {items.map((r) => (
           <li
             key={r.id}
             className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-hair py-1.5 text-[13px]"
@@ -540,6 +547,7 @@ function CaseRuns({ v }: { v: CaseView }) {
           </li>
         ))}
       </ul>
+      {pages.controls(total, runs.isFetching)}
       <ErrorNote error={runs.error} />
     </section>
   );

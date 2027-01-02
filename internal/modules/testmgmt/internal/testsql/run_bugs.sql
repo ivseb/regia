@@ -46,7 +46,11 @@ select r.id::text as id, r.origin, r.status, (r.origin = 'native' and r.complete
 		from test_runs r
 		left join test_sets s on s.tenant_id = r.tenant_id and s.id = r.test_set_id
 		left join members m on m.tenant_id = r.tenant_id and m.id = r.tester_member_id
-		where r.test_case_id = sqlc.arg(case_id)::uuid order by coalesce(r.executed_at, r.started_at) desc nulls last limit 200;
+		where r.test_case_id = sqlc.arg(case_id)::uuid order by coalesce(r.executed_at, r.started_at) desc nulls last, r.id desc
+		limit sqlc.arg(row_limit)::bigint offset sqlc.arg(row_offset)::bigint;
+
+-- name: CountCaseRuns :one
+select count(*) from test_runs where test_case_id = sqlc.arg(case_id)::uuid;
 
 -- name: ListMyItems :many
 select i.id::text as id, i.test_case_id as case_id, i.test_key, (i.test_name || case when i.variant='' then '' else ' · '||i.variant end)::text as test_name, i.status,

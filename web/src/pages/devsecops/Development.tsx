@@ -1,3 +1,4 @@
+import { developmentApps } from "./developmentApps";
 import { useFilteredPages, usePages } from "../../components/Pages";
 // DevSecOps, «Sviluppo» (/devsecops/development): una riga per ogni ramo o pull request attiva, con la
 // pipeline e il confronto delle vulnerabilità con la destinazione (internal/modules/devsecops/devboard/development.go).
@@ -305,12 +306,13 @@ const MOTORE: Record<string, () => string> = {
   other: () => tr("panels.dev.other_tool"),
 };
 
+const updatesOf = (app: string) => ({
+  queryKey: ["pannelli", "aggiornamenti", app],
+  queryFn: () => panelsApi.aggiornamenti({ application: app }),
+});
+
 function UpdatesView({ app }: { app: string }) {
-  const q = useQuery({
-    queryKey: ["pannelli", "aggiornamenti", app],
-    queryFn: () => panelsApi.aggiornamenti({ application: app }),
-    placeholderData: keepPreviousData,
-  });
+  const q = useQuery({ ...updatesOf(app), placeholderData: keepPreviousData });
   const pager = useFilteredPages(
     q.data?.items ?? [],
     (u) => [u.service, u.application_ref, ...u.items.map((i) => i.title)],
@@ -325,7 +327,7 @@ function UpdatesView({ app }: { app: string }) {
       <Sezione title={tr("panels.dev.upd.titolo")} note={tr("panels.dev.upd.nota")}>
         {pager.controls}
         {d.items.length === 0 ? (
-          <p className="mt-4 mb-0 text-muted">{tr("panels.dev.upd.vuoto")}</p>
+          <p className="mt-4 mb-0 text-muted">{tr(app ? "panels.dev.upd.none_app" : "panels.dev.upd.vuoto")}</p>
         ) : (
           <table className="tab-schede" data-testid="tabella-aggiornamenti">
             <thead>
@@ -409,7 +411,7 @@ function UpdatesView({ app }: { app: string }) {
       </Sezione>
       <Sezione title={tr("panels.dev.img.titolo")} note={tr("panels.dev.img.nota")}>
         {d.images.length === 0 ? (
-          <p className="mt-4 mb-0 text-muted">{tr("panels.dev.img.vuoto")}</p>
+          <p className="mt-4 mb-0 text-muted">{tr(app ? "panels.dev.img.none_app" : "panels.dev.img.vuoto")}</p>
         ) : (
           <table className="tab-schede" data-testid="tabella-immagini">
             <thead>
@@ -475,11 +477,9 @@ export function SviluppoPage({
   // L'elenco intero serve anche alla scelta dell'applicazione: il filtro si fa qui, senza richiamare il server.
   const q = useQuery({ queryKey: ["pannelli", "sviluppo"], queryFn: () => panelsApi.sviluppo() });
   const d = q.data;
-  const apps = [
-    ...new Map(
-      (d?.services ?? []).filter((s) => s.application_ref).map((s) => [s.application_ref!, s.application ?? s.name]),
-    ),
-  ].sort((a, b) => a[1].localeCompare(b[1]));
+  // Gli aggiornamenti di tutte: chi non ha rami aperti si deve poter scegliere lo stesso.
+  const updates = useQuery({ ...updatesOf(""), enabled: vista === "updates" }).data;
+  const apps = developmentApps(d?.services ?? [], [...(updates?.items ?? []), ...(updates?.images ?? [])]);
   const services = (d?.services ?? [])
     .filter((s) => !app || s.application_ref === app)
     .map((s) => ({
@@ -589,7 +589,6 @@ export function SviluppoPage({
               </button>
             </p>
           )}
-          {d?.truncated && <p className="m-0 text-[13.5px] text-flag">{tr("panels.truncated")}</p>}
           {d && (
             <div className="flex flex-col gap-1.5 text-[13.5px] text-muted">
               {d.closed + d.stale > 0 && (

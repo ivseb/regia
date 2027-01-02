@@ -83,8 +83,10 @@ func (s *Server) snRemote(w http.ResponseWriter, r *http.Request, err error) {
 	s.ghError(w, r, err)
 }
 
+// serviceNowList è una pagina dei record letti, con quanti sono in tutto.
 type serviceNowList[T any] struct {
 	Items []T `json:"items"`
+	Total int `json:"total"`
 }
 
 // snTx esegue fn nella transazione del tenant e scrive il risultato.
@@ -268,18 +270,19 @@ func snLimit(r *http.Request) int {
 
 // snIncidents: ?application=<id> (gli incidenti di un'applicazione), ?integration=<id>,
 // ?proposals=true (le proposte di incidente di Regia: serve poter segnalare un incidente),
-// ?excluded=true (quelli segnati «non rilevante», con lo stesso permesso).
+// ?excluded=true (quelli segnati «non rilevante», con lo stesso permesso); ?limit=N&offset=N per le pagine.
 func (s *Server) snIncidents(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	a := shared.ActorOf(r, p)
 	q := r.URL.Query()
-	f := snconn.IncidentFilter{IntegrationID: q.Get("integration"), ApplicationID: q.Get("application"), Proposals: q.Get("proposals") == "true", Excluded: q.Get("excluded") == "true", Limit: snLimit(r)}
+	limit, offset := shared.PageParams(r)
+	f := snconn.IncidentFilter{IntegrationID: q.Get("integration"), ApplicationID: q.Get("application"), Proposals: q.Get("proposals") == "true", Excluded: q.Get("excluded") == "true", Limit: limit, Offset: offset}
 	if !a.Has(rbac.ElementRead) || ((f.Proposals || f.Excluded) && !canReportIncident(a)) {
 		s.EngineError(w, r, engine.ErrForbidden)
 		return
 	}
 	snTx(s, w, r, p, true, func(tx pgx.Tx) (serviceNowList[snconn.Incident], error) {
-		items, err := snconn.Incidents(r.Context(), tx, f)
-		return serviceNowList[snconn.Incident]{Items: items}, err
+		items, total, err := snconn.Incidents(r.Context(), tx, f)
+		return serviceNowList[snconn.Incident]{Items: items, Total: total}, err
 	})
 }
 
@@ -291,10 +294,11 @@ func (s *Server) snChanges(w http.ResponseWriter, r *http.Request, p *auth.Princ
 		return
 	}
 	q := r.URL.Query()
-	f := snconn.ChangeFilter{IntegrationID: q.Get("integration"), ApplicationID: q.Get("application"), Limit: snLimit(r)}
+	limit, offset := shared.PageParams(r)
+	f := snconn.ChangeFilter{IntegrationID: q.Get("integration"), ApplicationID: q.Get("application"), Limit: limit, Offset: offset}
 	snTx(s, w, r, p, true, func(tx pgx.Tx) (serviceNowList[snconn.Change], error) {
-		items, err := snconn.Changes(r.Context(), tx, f)
-		return serviceNowList[snconn.Change]{Items: items}, err
+		items, total, err := snconn.Changes(r.Context(), tx, f)
+		return serviceNowList[snconn.Change]{Items: items, Total: total}, err
 	})
 }
 

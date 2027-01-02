@@ -48,6 +48,7 @@ export default {
   "releases.scope.inScope": "In scope",
   "releases.scope.frozenTip": "Record planned items. Further changes require a manager and a reason.",
   "releases.scope.completed": "Plan updated",
+  "releases.scope.none_filtered": "No planned release matches this text.",
   "releases.scope.nothing": "No releases planned",
   "releases.scope.plannedItems": "Planned items",
   "releases.scope.filter": "Filter by release",

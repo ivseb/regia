@@ -6,7 +6,16 @@ import { useT } from "../../i18n/react";
 import { tr } from "../../i18n/core";
 import { fmtNumber } from "../../i18n/format";
 import { giorno } from "../devsecops/parts";
-import { areas, fleetFiltered, levelOf, LEVELS, UNRELEASED, type FleetSearch, type Level } from "../../lib/fleet";
+import {
+  areas,
+  fleetFiltered,
+  levelCount,
+  levelOf,
+  LEVELS,
+  UNRELEASED,
+  type FleetSearch,
+  type Level,
+} from "../../lib/fleet";
 import type { Fleet, FleetApp, Place } from "../../api/fleetApi";
 import { Labelled } from "../reach/parts";
 
@@ -72,7 +81,7 @@ type Narrow = { search: FleetSearch; onSearch: (s: FleetSearch) => void };
 /** Quante stanno come: ogni conteggio filtra, premuto di nuovo toglie il filtro. */
 export function Levels({ items, search, onSearch }: Narrow & { items: FleetApp[] }) {
   const t = useT();
-  const count = (l: Level) => items.filter((a) => levelOf(a) === l).length;
+  const count = (l: Level) => levelCount(items, search, l);
   return (
     <div role="group" aria-label={t("fleet.l.region")} className="flex flex-wrap gap-2">
       {LEVELS.filter((l) => count(l) > 0 || search.level === l).map((l) => (

@@ -3,7 +3,8 @@
 // in Rischi e incidenti. Regia non scrive mai su ServiceNow: ogni numero porta al record.
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useHistoryPage } from "../../components/HistoryPages";
 import { servicenowApi, type SNChange, type SNIncident, type SNProposal, type SNRef } from "../../api/servicenowApi";
 import { SectionTitle } from "../../components/ui";
 import { EntitySelect } from "../../components/select";
@@ -209,15 +210,19 @@ export function ServiceNowAppSection({ applicationId }: { applicationId: string 
 export function ServiceNowProposals({ onCreate }: { onCreate: (p: SNProposal) => void }) {
   const t = useT();
   const qc = useQueryClient();
+  const pages = useHistoryPage("proposals", 20);
   const list = useQuery({
-    queryKey: ["sn-incidents", "proposals"],
-    queryFn: () => servicenowApi.incidents({ proposals: true, limit: 20 }),
+    queryKey: ["sn-incidents", "proposals", pages.params],
+    queryFn: () => servicenowApi.incidents({ proposals: true, ...pages.params }),
+    placeholderData: keepPreviousData,
     retry: false,
   });
   // Quelli segnati «non rilevante» spariscono dalle proposte: si ritrovano qui e si rimettono in attesa.
+  const exclPages = useHistoryPage("excluded");
   const excl = useQuery({
-    queryKey: ["sn-incidents", "excluded"],
-    queryFn: () => servicenowApi.incidents({ excluded: true, limit: 50 }),
+    queryKey: ["sn-incidents", "excluded", exclPages.params],
+    queryFn: () => servicenowApi.incidents({ excluded: true, ...exclPages.params }),
+    placeholderData: keepPreviousData,
     retry: false,
   });
   const [busy, setBusy] = useState<string | null>(null);
@@ -253,12 +258,14 @@ export function ServiceNowProposals({ onCreate }: { onCreate: (p: SNProposal) =>
   });
   const items = list.data?.items ?? [];
   const excluded = excl.data?.items ?? [];
-  if (items.length === 0 && excluded.length === 0) return null;
+  const total = list.data?.total ?? 0;
+  const excludedTotal = excl.data?.total ?? 0;
+  if (total === 0 && excludedTotal === 0) return null;
   return (
     <section className="flex min-w-0 flex-col gap-2" aria-label={t("servicenow.prop.title")}>
-      {items.length > 0 && (
+      {total > 0 && (
         <>
-          <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{items.length}</span>}>
+          <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{total}</span>}>
             {t("servicenow.prop.title")}
           </SectionTitle>
           <p className="m-0 max-w-3xl text-[13px] text-muted">{t("servicenow.prop.intro")}</p>
@@ -354,7 +361,8 @@ export function ServiceNowProposals({ onCreate }: { onCreate: (p: SNProposal) =>
           </li>
         ))}
       </ul>
-      {excluded.length > 0 && (
+      {total > 20 && pages.controls(total, list.isFetching)}
+      {excludedTotal > 0 && (
         <div className="flex min-w-0 flex-col gap-1" data-testid="non-rilevanti">
           <button
             type="button"
@@ -362,7 +370,7 @@ export function ServiceNowProposals({ onCreate }: { onCreate: (p: SNProposal) =>
             className="touch-44 cursor-pointer self-start border-0 bg-transparent p-0 text-[12.5px] font-semibold text-accent underline"
             onClick={() => setShowExcluded(!showExcluded)}
           >
-            {t("manageable.sn.not_relevant", { count: excluded.length })}
+            {t("manageable.sn.not_relevant", { count: excludedTotal })}
           </button>
           {showExcluded && (
             <ul className="m-0 flex list-none flex-col p-0">
@@ -385,6 +393,7 @@ export function ServiceNowProposals({ onCreate }: { onCreate: (p: SNProposal) =>
               ))}
             </ul>
           )}
+          {showExcluded && excludedTotal > 25 && exclPages.controls(excludedTotal, excl.isFetching)}
         </div>
       )}
     </section>

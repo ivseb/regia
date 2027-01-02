@@ -50,7 +50,9 @@ export function PlanOverview({ filter = "", selected }: { filter?: string; selec
         )}
       </div>
       <ErrorNote error={error} />
-      {!result.length && <p>{t("releases.scope.nothing")}</p>}
+      {!result.length && (
+        <p>{t(filter.trim() && plans.length > 0 ? "releases.scope.none_filtered" : "releases.scope.nothing")}</p>
+      )}
       {slice.controls}
       {slice.items.map((p) => (
         <article

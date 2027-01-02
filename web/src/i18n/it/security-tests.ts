@@ -54,6 +54,7 @@ export default {
   "security.f.owner": "Responsabile",
 
   "security.list": "Test",
+  "security.list.none_filtered": "Nessun test con questi filtri.",
   "security.list.none": "Nessun test.",
   "security.list.openFindings": "{n} rilievi aperti",
   "security.new": "Chiedi un test",

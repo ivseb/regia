@@ -71,7 +71,7 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err != nil {
 		return nil, err
 	}
-	if fl.Application == "" && !out.Truncated {
+	if fl.Application == "" {
 		if err := s.matrixNoData(ctx, tx, actor, fl, out); err != nil {
 			return nil, err
 		}
@@ -363,7 +363,7 @@ func (m *matrixIndex) branches(ctx context.Context, tx pgx.Tx, ids []string) err
 // indietro rispetto all'ambiente precedente, le correzioni urgenti mai tornate nel ramo principale, e gli
 // ambienti temporanei.
 func (s *Service) matrixAhead(ctx context.Context, tx pgx.Tx, actor engine.Actor, fl MatrixFilter, out *EnvMatrix) error {
-	board, _, err := s.LoadBoard(ctx, tx, actor.MemberID, fl)
+	board, err := s.LoadBoard(ctx, tx, actor.MemberID, fl)
 	if err != nil {
 		return err
 	}

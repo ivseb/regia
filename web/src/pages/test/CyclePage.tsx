@@ -120,7 +120,11 @@ export function CyclePage({ id }: { id: string }) {
                   </Select>
                 </label>
               )}
-              {d.items.length === 0 && <p className="m-0 text-muted">{t("testing.cycle.noItems")}</p>}
+              {items.length === 0 && (
+                <p className="m-0 text-muted">
+                  {t(d.items.length === 0 ? "testing.cycle.noItems" : "testing.cycle.none_with_outcome")}
+                </p>
+              )}
               <ul className="m-0 flex list-none flex-col p-0">
                 {items.map((it) => (
                   <li

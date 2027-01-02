@@ -1,3 +1,4 @@
+import { proposals } from "./linkProposals";
 import { TabRail } from "../../components/TabRail";
 // Configurazione → Integrazioni → ALM / Quality Center (DevSecOps, sola lettura): integrazioni
 // con un server ALM (API key o utente di servizio), prova di connessione progetto per progetto,
@@ -7,7 +8,8 @@ import { TabRail } from "../../components/TabRail";
 import { Select } from "../../components/select";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useHistoryPage } from "../../components/HistoryPages";
 import { ApiError, api } from "../../api";
 import type { SyncStatus } from "../../api/githubApi";
 import {
@@ -1027,7 +1029,7 @@ function UnitsTab({ it }: { it: ALMIntegration }) {
   };
   const discover = useMutation({ mutationFn: () => almApi.discover(it.id), onSuccess: refresh });
   const accept = useMutation({
-    mutationFn: () => almApi.accept(it.id, chosen),
+    mutationFn: () => almApi.accept(it.id, picked),
     onSuccess: () => {
       setChosen([]);
       refresh();
@@ -1040,7 +1042,7 @@ function UnitsTab({ it }: { it: ALMIntegration }) {
       (filter === "tutti" || u.status === filter) &&
       (!needle || [u.name, u.path].some((v) => v.toLowerCase().includes(needle))),
   );
-  const suggested = all.filter((u) => u.status === "suggested");
+  const { proposed, picked } = proposals(items, chosen);
   const appOptions = (apps.data?.items ?? []).map((a) => ({
     id: a.id,
     label: `${a.name}${a.code ? ` · ${a.code}` : ""}`,
@@ -1054,17 +1056,13 @@ function UnitsTab({ it }: { it: ALMIntegration }) {
         </button>
         <button
           className="btn py-1.5"
-          disabled={accept.isPending || chosen.length === 0}
+          disabled={accept.isPending || picked.length === 0}
           onClick={() => accept.mutate()}
         >
-          {t("alm.confirmChosen", { count: chosen.length })}
+          {t("alm.confirmChosen", { count: picked.length })}
         </button>
-        {suggested.length > 0 && (
-          <button
-            type="button"
-            className="text-[12px] text-accent underline"
-            onClick={() => setChosen(suggested.map((u) => u.id))}
-          >
+        {proposed.length > 0 && (
+          <button type="button" className="text-[12px] text-accent underline" onClick={() => setChosen(proposed)}>
             {t("alm.chooseAll")}
           </button>
         )}
@@ -1115,7 +1113,11 @@ function UnitsTab({ it }: { it: ALMIntegration }) {
             onChanged={refresh}
           />
         ))}
-        {units.data && items.length === 0 && <li className="py-6 text-muted">{t("alm.noUnits")}</li>}
+        {units.data && items.length === 0 && (
+          <li className="py-6 text-muted">
+            {t(units.data.items.length > 0 ? "connections.none_filtered" : "alm.noUnits")}
+          </li>
+        )}
       </ul>
     </div>
   );
@@ -1255,9 +1257,11 @@ function TestSetsTab({ it }: { it: ALMIntegration }) {
   const t = useT();
   const [change, setChange] = useState("");
   const wanted = useDebounced(change.trim(), 300);
+  const pages = useHistoryPage([it.id, wanted], 50);
   const sets = useQuery({
-    queryKey: ["alm-test-sets", it.id, wanted],
-    queryFn: () => almApi.testSets({ integration: it.id, change: wanted, limit: 200 }),
+    queryKey: ["alm-test-sets", it.id, wanted, pages.params],
+    queryFn: () => almApi.testSets({ integration: it.id, change: wanted, ...pages.params }),
+    placeholderData: keepPreviousData,
   });
   const items = sets.data?.items ?? [];
   return (
@@ -1275,19 +1279,22 @@ function TestSetsTab({ it }: { it: ALMIntegration }) {
       </label>
       <MutError errors={[sets.error]} />
       <section className="flex min-w-0 flex-col gap-1">
-        <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{items.length}</span>}>
+        <SectionTitle
+          aside={<span className="font-mono text-[11.5px] text-muted tabular">{sets.data?.total ?? 0}</span>}
+        >
           {t("alm.tab.testset")}
         </SectionTitle>
         <ul className="m-0 flex list-none flex-col p-0">
           {items.map((x) => (
             <TestSetRow key={x.id} x={x} />
           ))}
-          {sets.data && items.length === 0 && (
+          {sets.data?.total === 0 && (
             <li className="py-3 text-muted">
               {wanted ? t("alm.noTestSetsFor", { change: wanted }) : t("alm.noTestSets")}
             </li>
           )}
         </ul>
+        {(sets.data?.total ?? 0) > 50 && pages.controls(sets.data?.total, sets.isFetching)}
       </section>
     </div>
   );

@@ -3,7 +3,8 @@ import { test } from "node:test";
 import type { Home } from "../src/api/homeApi.ts";
 import * as h from "../src/lib/home.ts";
 import { bySignal, nextMilestones, ownProjects } from "../src/lib/homeProjects.ts";
-import { upcoming, withoutKey } from "../src/lib/homeReleases.ts";
+import type { ReleaseRow } from "../src/api/releasesApi.ts";
+import { allPlanned, upcoming, withoutKey } from "../src/lib/homeReleases.ts";
 
 const home = (views: Home["views"][number]["key"][], available: Home["available"] = []): Home => ({
   overview: null,
@@ -159,4 +160,16 @@ test("planned releases past their date are kept apart", () => {
 test("an application name leaves out the key before it", () => {
   assert.equal(withoutKey("ARC-1 Dogana"), "Dogana");
   assert.equal(withoutKey("IAM / SSO"), "IAM / SSO");
+});
+
+test("planned releases are read to the last page, where the nearest ones are", async () => {
+  const day = (i: number) =>
+    `2027-${String(12 - Math.floor(i / 40)).padStart(2, "0")}-${String(28 - (i % 28)).padStart(2, "0")}`;
+  const all = Array.from({ length: 430 }, (_, i) => ({ id: `r${i}`, planned_for: day(i) }) as ReleaseRow);
+  const got = await allPlanned(async ({ limit = 50, offset = 0 }) => ({
+    items: all.slice(offset, offset + limit),
+    truncated: all.length > offset + limit,
+  }));
+  assert.equal(got.length, 430);
+  assert.equal(got.at(-1)!.id, "r429");
 });

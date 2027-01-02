@@ -145,7 +145,6 @@ type ReleaseBoard struct {
 	Certs      []RelCert       `json:"certifications"`
 	CanCertify bool            `json:"can_certify"`
 	CanPlan    bool            `json:"can_plan"`
-	Truncated  bool            `json:"truncated"`
 }
 
 const doneReleaseDays = 14 // un rilascio concluso resta in vista due settimane
@@ -365,11 +364,11 @@ func (s *Service) ReleaseBoardOf(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	fl.Origin = "internal"
 	fl.ApplicationReleases = true
-	board, truncated, err := s.LoadBoard(ctx, tx, actor.MemberID, fl)
+	board, err := s.LoadBoard(ctx, tx, actor.MemberID, fl)
 	if err != nil {
 		return nil, err
 	}
-	out := &ReleaseBoard{Unreleased: []RelUnreleased{}, Certs: []RelCert{}, CanCertify: canCertify(actor), CanPlan: plan.CanManageReleases(actor), Truncated: truncated}
+	out := &ReleaseBoard{Unreleased: []RelUnreleased{}, Certs: []RelCert{}, CanCertify: canCertify(actor), CanPlan: plan.CanManageReleases(actor)}
 	if out.Groups, err = s.RelGroups(ctx, tx, board); err != nil {
 		return nil, err
 	}

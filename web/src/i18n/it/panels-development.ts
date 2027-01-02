@@ -81,6 +81,8 @@ export default {
   "panels.dev.upd.titolo": "Aggiornamenti delle librerie",
   "panels.dev.upd.nota":
     "Proposti da Renovate o Dependabot. Un aggiornamento importante può chiedere modifiche al codice, uno piccolo di solito no.",
+  "panels.dev.upd.none_app": "Nessun aggiornamento proposto per questa applicazione.",
+  "panels.dev.img.none_app": "Nessuna immagine da rifare per questa applicazione.",
   "panels.dev.upd.vuoto": "Nessun aggiornamento proposto.",
   "panels.dev.upd.chi": "Chi li propone",
   "panels.dev.upd.importantOnes": "Importanti",

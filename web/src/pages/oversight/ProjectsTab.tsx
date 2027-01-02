@@ -7,11 +7,11 @@ import { PathPanel } from "./PathPanel";
 import { Cell, Head, linkButton, note, Row, Table } from "./table";
 import { days, nextText, reasonText, type T } from "./words";
 
-type Props = { projects: OverseenProject[]; open: string; onOpen: (id: string) => void };
+type Props = { scope: string; projects: OverseenProject[]; open: string; onOpen: (id: string) => void };
 
 const TONE = { stalled: "text-danger", at_risk: "text-flag", watch: "" } as const;
 
-export function ProjectsTab({ projects, open, onOpen }: Props) {
+export function ProjectsTab({ scope, projects, open, onOpen }: Props) {
   const t = useT();
   const bad = projects.filter((p) => p.state !== "ok");
   const good = projects.filter((p) => p.state === "ok");
@@ -22,7 +22,9 @@ export function ProjectsTab({ projects, open, onOpen }: Props) {
     <div className="flex flex-wrap items-start gap-x-8 gap-y-6">
       <div className="flex min-w-0 flex-[999_1_600px] flex-col gap-3 max-sm:basis-full">
         {bad.length === 0 && <p className="m-0 text-muted">{t("projects.oversight.projects.none")}</p>}
-        {bad.length > 0 && <List rows={bad} open={open} onOpen={onOpen} last={t("projects.oversight.col.why")} />}
+        {bad.length > 0 && (
+          <List scope={scope} rows={bad} open={open} onOpen={onOpen} last={t("projects.oversight.col.why")} />
+        )}
         {good.length > 0 && (
           <button
             type="button"
@@ -36,7 +38,7 @@ export function ProjectsTab({ projects, open, onOpen }: Props) {
           </button>
         )}
         {all && good.length > 0 && (
-          <List rows={good} open={open} onOpen={onOpen} last={t("projects.oversight.col.next")} />
+          <List scope={scope} rows={good} open={open} onOpen={onOpen} last={t("projects.oversight.col.next")} />
         )}
       </div>
       {open && projects.some((p) => p.id === open) && (
@@ -46,11 +48,17 @@ export function ProjectsTab({ projects, open, onOpen }: Props) {
   );
 }
 
-function List({ rows, open, onOpen, last }: Omit<Props, "projects"> & { rows: OverseenProject[]; last: string }) {
+function List({
+  scope,
+  rows,
+  open,
+  onOpen,
+  last,
+}: Omit<Props, "projects"> & { rows: OverseenProject[]; last: string }) {
   const t = useT();
   const paged = usePages(
     rows,
-    last,
+    scope + last,
     25,
     rows.findIndex((p) => p.id === open),
   );

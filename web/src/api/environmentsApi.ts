@@ -75,7 +75,6 @@ export type EnvMatrix = {
   apps: MatrixApp[];
   has_branches: boolean;
   has_published?: boolean;
-  truncated: boolean;
   temporary?: TemporaryEnvironment[];
   no_data?: { ref: string; title: string; origin?: Origine }[];
 };

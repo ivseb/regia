@@ -50,6 +50,7 @@ export default {
   "releases.scope.frozenTip":
     "Salva gli elementi previsti. Le variazioni successive richiedono un responsabile e una motivazione.",
   "releases.scope.completed": "Piano aggiornato",
+  "releases.scope.none_filtered": "Nessun rilascio in programma con questo testo.",
   "releases.scope.nothing": "Nessun rilascio in programma",
   "releases.scope.plannedItems": "Contenuto previsto",
   "releases.scope.filter": "Filtra per rilascio",

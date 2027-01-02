@@ -71,7 +71,8 @@ with x as (
       and hap.confidential_root_id is not null and not conf_viewer_ok(hap.confidential_root_id))
 )
 select kind, id, version, service, application, app_code, app_key, space, environment, production, status, at, planned_for,
-  change_number, request_key, request_title, plan_id, manual_items, coalesce(is_cur, false) as is_cur, running_in, manual_at, manual_by, manual_reason
+  change_number, request_key, request_title, plan_id, manual_items, coalesce(is_cur, false) as is_cur, running_in, manual_at, manual_by, manual_reason,
+  count(*) over () as total
 from x
 where ($1::text = '' or upper(change_number) = upper($1::text) or (not $2::bool and strpos(upper(coalesce(change_number, '')), upper($1::text)) > 0) or upper(coalesce(request_key, '')) = upper($1::text))
   and ($3::text = '' or lower(environment) = lower($3::text) or $3::text in (select lower(n) from unnest(running_in) n))
@@ -118,6 +119,7 @@ type ReleaseListRow struct {
 	ManualAt     *time.Time
 	ManualBy     *string
 	ManualReason *string
+	Total        int64
 }
 
 // La sottoquery «run» ripete envRunningSQL (vulnview.go) con la condizione sul servizio del rilascio.
@@ -164,6 +166,7 @@ func (q *Queries) ReleaseList(ctx context.Context, arg ReleaseListParams) ([]Rel
 			&i.ManualAt,
 			&i.ManualBy,
 			&i.ManualReason,
+			&i.Total,
 		); err != nil {
 			return nil, err
 		}

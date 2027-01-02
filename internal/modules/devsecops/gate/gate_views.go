@@ -280,8 +280,10 @@ and (d.request_element_id is null or exists(select 1 from elements a where a.id=
 		where += ` and d.outcome = $` + core.Itoa(len(args))
 	}
 	if s := strings.TrimSpace(f.Search); s != "" {
+		// A schermo la produzione si legge «Produzione» (o «Production») comunque la chiami la pipeline: si cerca com'è scritta lì.
 		args = append(args, strings.Fields(strings.ToLower(core.Clip(s, 200))))
-		where += ` and not exists (select 1 from unnest($` + core.Itoa(len(args)) + `::text[]) word where strpos(lower(concat_ws(' ', d.environment, d.version, d.change_number,
+		where += ` and not exists (select 1 from unnest($` + core.Itoa(len(args)) + `::text[]) word where strpos(lower(concat_ws(' ', d.environment,
+			case when lower(trim(d.environment)) in ('prod', 'production', 'produzione') then 'produzione production' end, d.version, d.change_number,
 			(select concat_ws(' ', a.title, a.ref, xa.code) from elements a left join ext_application xa on xa.tenant_id = a.tenant_id and xa.element_id = a.id where a.id = d.application_element_id),
 			(select concat_ws(' ', a.title, a.ref) from elements a where a.id = d.request_element_id),
 			(select sv.name from services sv where sv.id = d.service_id))), word) = 0)`

@@ -10,6 +10,27 @@ import (
 	"time"
 )
 
+const countTestSets = `-- name: CountTestSets :one
+select count(*) from test_sets s
+where s.origin = 'alm'
+  and ($1::uuid is null or s.integration_id = $1::uuid)
+  and ($2::text is null or s.change_number in (
+    select x from changes c, unnest(array_prepend(c.number, c.aliases)) x where c.number = $2::text or $2::text = any(c.aliases)
+    union select $2::text))
+`
+
+type CountTestSetsParams struct {
+	IntegrationID *string
+	Change        *string
+}
+
+func (q *Queries) CountTestSets(ctx context.Context, arg CountTestSetsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countTestSets, arg.IntegrationID, arg.Change)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const derivableSets = `-- name: DerivableSets :many
 select id::text as id, cycle_key, release_key, cycle, release, change_number from test_sets
 where origin = 'alm' and integration_id = $1::uuid and project = $2
@@ -251,12 +272,13 @@ where s.origin = 'alm'
     select x from changes c, unnest(array_prepend(c.number, c.aliases)) x where c.number = $2::text or $2::text = any(c.aliases)
     union select $2::text))
 group by s.tenant_id, s.id, e.ref
-order by s.source_updated_at desc nulls last, s.name limit $3::int
+order by s.source_updated_at desc nulls last, s.name, s.id limit $4::int offset $3::int
 `
 
 type TestSetsParams struct {
 	IntegrationID *string
 	Change        *string
+	RowOffset     int32
 	MaxRows       int32
 }
 
@@ -285,7 +307,12 @@ type TestSetsRow struct {
 }
 
 func (q *Queries) TestSets(ctx context.Context, arg TestSetsParams) ([]TestSetsRow, error) {
-	rows, err := q.db.Query(ctx, testSets, arg.IntegrationID, arg.Change, arg.MaxRows)
+	rows, err := q.db.Query(ctx, testSets,
+		arg.IntegrationID,
+		arg.Change,
+		arg.RowOffset,
+		arg.MaxRows,
+	)
 	if err != nil {
 		return nil, err
 	}

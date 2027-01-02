@@ -640,10 +640,16 @@ export function CruscottoPage({
               </button>
             )}
           </div>
-          {d.truncated && <p className="m-0 text-muted">{tr("panels.truncated")}</p>}
           {tutte.length === 0 ? (
             <p className="m-0 max-w-[70ch] text-muted">
-              {tr("panels.cru.vuoto")} <Link to="/settings/links">{tr("panels.how_to_connect")}</Link>
+              {/* L'origine si filtra sul server: con un'origine scelta l'elenco arriva vuoto anche se altre versioni ci sono. */}
+              {origine ? (
+                tr("panels.cru.nessuna")
+              ) : (
+                <>
+                  {tr("panels.cru.vuoto")} <Link to="/settings/links">{tr("panels.how_to_connect")}</Link>
+                </>
+              )}
             </p>
           ) : (
             <>

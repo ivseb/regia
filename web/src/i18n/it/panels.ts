@@ -40,8 +40,6 @@ export default {
   "panels.never_analyzed": "Mai analizzata",
   "panels.none_severe": "Nessuna grave",
   "panels.and_others": { one: "e un altro", other: "e altri {count}" },
-  "panels.truncated":
-    "L'elenco è molto lungo: qui c'è solo la prima parte. Filtra per applicazione per vedere il resto.",
   "panels.all_applications": "Mostra tutte le applicazioni",
   "panels.open_repository": "Apri nel repository",
   "panels.how_to_connect": "Come si collega una pipeline",

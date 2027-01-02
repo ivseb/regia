@@ -123,7 +123,6 @@ type ServiceDashboard struct {
 	Releases  []DashRelease           `json:"releases"`
 	StaleDays int                     `json:"stale_days"`
 	ScanDays  int                     `json:"scan_days"`
-	Truncated bool                    `json:"truncated"`
 }
 
 const (
@@ -151,12 +150,12 @@ func (s *Service) ServiceDashboardOf(ctx context.Context, tx pgx.Tx, actor engin
 	if err != nil {
 		return nil, err
 	}
-	board, truncated, err := s.LoadBoard(ctx, tx, actor.MemberID, fl)
+	board, err := s.LoadBoard(ctx, tx, actor.MemberID, fl)
 	if err != nil {
 		return nil, err
 	}
 	now := s.NowUTC()
-	out := &ServiceDashboard{Envs: []devboard.EnvColumn{}, Assets: []devboard.MatrixAppRef{}, Installs: []*DashInstall{}, Releases: []DashRelease{}, StaleDays: st.StaleDays, ScanDays: ScanFreshDays, Truncated: truncated}
+	out := &ServiceDashboard{Envs: []devboard.EnvColumn{}, Assets: []devboard.MatrixAppRef{}, Installs: []*DashInstall{}, Releases: []DashRelease{}, StaleDays: st.StaleDays, ScanDays: ScanFreshDays}
 	step := time.Duration(days) * 24 * time.Hour / dashPoints
 	for i := dashPoints; i >= 0; i-- {
 		out.Points = append(out.Points, now.Add(-time.Duration(i)*step).UTC())

@@ -121,9 +121,7 @@ function Desk({ d, aperto, mine, onMine }: DeskProps) {
   return (
     <>
       <div className="flex min-w-0 flex-col gap-6">
-        {(d.groups.length > FIRST || d.truncated || mine) && (
-          <Filters q={q} onSearch={setQ} mine={mine} onMine={onMine} />
-        )}
+        {(d.groups.length > FIRST || mine) && <Filters q={q} onSearch={setQ} mine={mine} onMine={onMine} />}
         {d.groups.length > 0 && (
           <p className="m-0 text-[17px] font-semibold" role="status">
             {acting > 0 ? t("panels.rel.sum", { count: acting }) : t("panels.rel.sumNone")}
@@ -153,7 +151,6 @@ function Desk({ d, aperto, mine, onMine }: DeskProps) {
             openFirst={!aperto && acting <= 3 && g === groups[0] && g.turn !== "done"}
           />
         ))}
-        {d.truncated && <p className="m-0 text-[13.5px] text-flag">{t("panels.truncated")}</p>}
       </div>
       <PlannedOnes plans={d.plans} />
       <Unreleased items={d.unreleased} />

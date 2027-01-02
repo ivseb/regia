@@ -87,6 +87,7 @@ export default {
   "oversight.historyBtn": "Vedi le pipeline di questa applicazione",
   "oversight.security": "Apri le vulnerabilità",
   "oversight.unstamped": "Stato di esposizione non dichiarato",
+  "oversight.onlyMine": "Solo le mie applicazioni.",
   "oversight.explain":
     "Prima i rilievi KEV. A parità contano rischio non accettato, esposizione Internet, funzione critica, scadenze, gravità critica e probabilità EPSS.",
   "oversight.dry": "Prima di pubblicare",

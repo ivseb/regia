@@ -1,3 +1,4 @@
+import { proposals } from "./linkProposals";
 import { TabRail } from "../../components/TabRail";
 // Configurazione → Integrazioni → GitLab (DevSecOps, fase 5b): integrazioni con gitlab.com e
 // GitLab self-managed, prova di connessione con gli scope del token, progetti dei gruppi
@@ -813,7 +814,7 @@ function ProjectsTab({ it }: { it: GLIntegration }) {
   };
   const discover = useMutation({ mutationFn: () => gitlabApi.discover(it.id), onSuccess: refresh });
   const accept = useMutation({
-    mutationFn: () => gitlabApi.accept(it.id, chosen),
+    mutationFn: () => gitlabApi.accept(it.id, picked),
     onSuccess: () => {
       setChosen([]);
       refresh();
@@ -824,7 +825,7 @@ function ProjectsTab({ it }: { it: GLIntegration }) {
     (r) =>
       (filter === "tutti" || r.status === filter) && (!text || r.full_name.toLowerCase().includes(text.toLowerCase())),
   );
-  const suggested = all.filter((r) => r.status === "suggested");
+  const { proposed, picked } = proposals(items, chosen);
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -833,17 +834,13 @@ function ProjectsTab({ it }: { it: GLIntegration }) {
         </button>
         <button
           className="btn py-1.5"
-          disabled={accept.isPending || chosen.length === 0}
+          disabled={accept.isPending || picked.length === 0}
           onClick={() => accept.mutate()}
         >
-          {t("gitlab.confirmChosen", { count: chosen.length })}
+          {t("gitlab.confirmChosen", { count: picked.length })}
         </button>
-        {suggested.length > 0 && (
-          <button
-            type="button"
-            className="text-[12px] text-accent underline"
-            onClick={() => setChosen(suggested.map((r) => r.id))}
-          >
+        {proposed.length > 0 && (
+          <button type="button" className="text-[12px] text-accent underline" onClick={() => setChosen(proposed)}>
             {t("gitlab.chooseAll")}
           </button>
         )}
@@ -895,7 +892,11 @@ function ProjectsTab({ it }: { it: GLIntegration }) {
             onChanged={refresh}
           />
         ))}
-        {projects.data && items.length === 0 && <li className="py-6 text-muted">{t("gitlab.noProjects")}</li>}
+        {projects.data && items.length === 0 && (
+          <li className="py-6 text-muted">
+            {t(projects.data.items.length > 0 ? "connections.none_filtered" : "gitlab.noProjects")}
+          </li>
+        )}
       </ul>
     </div>
   );

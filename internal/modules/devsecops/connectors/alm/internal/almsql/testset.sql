@@ -15,7 +15,15 @@ where s.origin = 'alm'
     select x from changes c, unnest(array_prepend(c.number, c.aliases)) x where c.number = sqlc.narg(change)::text or sqlc.narg(change)::text = any(c.aliases)
     union select sqlc.narg(change)::text))
 group by s.tenant_id, s.id, e.ref
-order by s.source_updated_at desc nulls last, s.name limit sqlc.arg(max_rows)::int;
+order by s.source_updated_at desc nulls last, s.name, s.id limit sqlc.arg(max_rows)::int offset sqlc.arg(row_offset)::int;
+
+-- name: CountTestSets :one
+select count(*) from test_sets s
+where s.origin = 'alm'
+  and (sqlc.narg(integration_id)::uuid is null or s.integration_id = sqlc.narg(integration_id)::uuid)
+  and (sqlc.narg(change)::text is null or s.change_number in (
+    select x from changes c, unnest(array_prepend(c.number, c.aliases)) x where c.number = sqlc.narg(change)::text or sqlc.narg(change)::text = any(c.aliases)
+    union select sqlc.narg(change)::text));
 
 -- name: KnownSetKeys :many
 select source_key from test_sets where origin = 'alm' and source_key = any(sqlc.arg(keys)::text[]);

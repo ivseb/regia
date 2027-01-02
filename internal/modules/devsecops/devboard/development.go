@@ -149,10 +149,9 @@ type DevService struct {
 type Development struct {
 	Services []DevService `json:"services"`
 	// Closed e Stale: i rami fuori dalla vista, già uniti o chiusi negli ultimi 90 giorni e fermi da più di Days giorni.
-	Closed    int  `json:"closed"`
-	Stale     int  `json:"stale"`
-	Days      int  `json:"days"`
-	Truncated bool `json:"truncated"`
+	Closed int `json:"closed"`
+	Stale  int `json:"stale"`
+	Days   int `json:"days"`
 	// Silent: i servizi nostri di cui non arriva nessun ramo.
 	Silent []MatrixAppRef `json:"silent"`
 }
@@ -354,11 +353,11 @@ func (s *Service) DevelopmentOf(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil {
 		return nil, err
 	}
-	board, truncated, err := s.LoadBoard(ctx, tx, actor.MemberID, fl)
+	board, err := s.LoadBoard(ctx, tx, actor.MemberID, fl)
 	if err != nil {
 		return nil, err
 	}
-	out := &Development{Services: []DevService{}, Days: days, Truncated: truncated, Silent: []MatrixAppRef{}}
+	out := &Development{Services: []DevService{}, Days: days, Silent: []MatrixAppRef{}}
 	now := s.NowUTC()
 	temps, err := s.TemporaryEnvs(ctx, tx, board)
 	if err != nil {
@@ -421,7 +420,7 @@ func (s *Service) UpdatesOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return nil, engine.ErrForbidden
 	}
 	fl.Origin = "internal"
-	board, _, err := s.LoadBoard(ctx, tx, actor.MemberID, fl)
+	board, err := s.LoadBoard(ctx, tx, actor.MemberID, fl)
 	if err != nil {
 		return nil, err
 	}

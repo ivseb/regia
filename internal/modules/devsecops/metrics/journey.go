@@ -55,7 +55,7 @@ func (s *Service) JourneysOf(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, engine.InvalidValue("application", "serve un'applicazione")
 	}
 	fl := devboard.MatrixFilter{Application: application}
-	board, _, err := s.LoadBoard(ctx, tx, actor.MemberID, fl)
+	board, err := s.LoadBoard(ctx, tx, actor.MemberID, fl)
 	if err != nil {
 		return nil, err
 	}

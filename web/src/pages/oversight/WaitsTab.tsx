@@ -8,13 +8,13 @@ import { useT } from "../../i18n/react";
 import { Cell, Head, note, Row, Table } from "./table";
 import { days, holdsText, team, termText, waitText } from "./words";
 
-type Props = { waits: Wait[]; names: Map<string, OverseenProject>; canAct: boolean };
+type Props = { scope: string; waits: Wait[]; names: Map<string, OverseenProject>; canAct: boolean };
 
-export function WaitsTab({ waits, names, canAct }: Props) {
+export function WaitsTab({ scope, waits, names, canAct }: Props) {
   const t = useT();
   const [onlyLate, setOnlyLate] = useState(true);
   const rows = waits.filter((w) => !onlyLate || w.late > 0);
-  const paged = usePages(rows, String(onlyLate));
+  const paged = usePages(rows, scope + onlyLate);
   const late = waits.some((w) => w.late > 0);
   return (
     <div className="flex flex-col gap-3">

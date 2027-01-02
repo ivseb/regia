@@ -4,6 +4,7 @@ import { Pages } from "../../components/Pages";
 // compiti, tema «Rilasci»; server: devsecops/plans.go, docs/releases.md). In testa si dice chi crea
 // un rilascio e da dove: la pipeline, oppure il release manager da qui.
 import { environmentName } from "../../components/environments";
+import { useAddressDraft } from "../../lib/useAddressDraft";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -134,7 +135,7 @@ export function ReleasesPage({ search, onSearch }: { search: ReleasesSearch; onS
             aside={
               d ? (
                 <span className="font-mono text-[12px] text-muted tabular">
-                  {t("releases.manage.count", { count: d.items.length })}
+                  {t("releases.manage.count", { count: d.total })}
                 </span>
               ) : undefined
             }
@@ -146,6 +147,7 @@ export function ReleasesPage({ search, onSearch }: { search: ReleasesSearch; onS
             page={page}
             busy={q.isFetching}
             more={!!d?.truncated}
+            total={d?.total}
             change={(p) => onSearch({ ...search, page: p + 1 })}
           />
           <ErrorNote error={q.error} />
@@ -195,8 +197,9 @@ function Filters({
   onSearch: (s: ReleasesSearch) => void;
 }) {
   const t = useT();
-  const [change, setChange] = useState(search.change ?? "");
-  const [text, setText] = useState(search.q ?? "");
+  // «Tutti i rilasci» e «Storico» cambiano i filtri dall'indirizzo.
+  const [change, setChange] = useAddressDraft(search.change ?? "");
+  const [text, setText] = useAddressDraft(search.q ?? "");
   const set = (patch: Partial<ReleasesSearch>) =>
     onSearch({
       q: text.trim() || undefined,
@@ -212,7 +215,7 @@ function Filters({
       role="search"
       onSubmit={(e: FormEvent) => {
         e.preventDefault();
-        set({ change: change.trim() || undefined });
+        set({});
       }}
     >
       <label className="flex min-w-0 flex-[1_1_260px] flex-col gap-1">
@@ -225,7 +228,9 @@ function Filters({
           className="field"
           value={change}
           onChange={(e) => setChange(e.target.value)}
-          onBlur={() => set({ change: change.trim() || undefined })}
+          onBlur={() => {
+            if (change.trim() !== (search.change ?? "")) set({});
+          }}
           placeholder={t("releases.manage.filtro.change_example")}
         />
       </label>

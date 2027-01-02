@@ -15,7 +15,6 @@ type EnvMatrix struct {
 	HasBranches bool        `json:"has_branches"`
 	// HasPublished: almeno un servizio ha una versione pubblicata che non gira in nessun ambiente.
 	HasPublished bool `json:"has_published"`
-	Truncated    bool `json:"truncated"`
 	// NoData sono le applicazioni del catalogo (negli stessi filtri) senza deploy né analisi:
 	// non hanno righe nella matrice, ma chi guarda deve sapere che esistono.
 	NoData []MatrixAppRef `json:"no_data"`

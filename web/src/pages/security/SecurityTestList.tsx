@@ -10,10 +10,18 @@ import { PageHeader } from "../../shell";
 import { DevsecopsTabs } from "../../components/portfolio-ui";
 import { sectestApi, TEST_KINDS, type TestKind } from "../../api/sectestApi";
 
-export function SecurityTestList() {
+const STAGES = ["requested", "preparing", "planned", "running", "concluded", "cancelled"] as const;
+
+/** Tipo e stato scelti stanno nell'indirizzo: aprendo un test e tornando indietro l'elenco è come lo si era lasciato. */
+export type SecurityListSearch = { kind?: string; stage?: string };
+
+export function SecurityTestList({ search }: { search: SecurityListSearch }) {
   const t = useT();
-  const [kind, setKind] = useState("");
-  const [stage, setStage] = useState("");
+  const nav = useNavigate();
+  const kind = TEST_KINDS.find((k) => k === search.kind) ?? "";
+  const stage = STAGES.find((s) => s === search.stage) ?? "";
+  const go = (patch: SecurityListSearch) =>
+    void nav({ to: "/security/test", search: { ...search, ...patch }, replace: true });
   const list = useQuery({
     queryKey: ["sectest", "list", kind, stage],
     queryFn: () => sectestApi.list({ kind, stage }),
@@ -29,7 +37,7 @@ export function SecurityTestList() {
           <div className="flex flex-wrap gap-3">
             <label className="flex flex-col gap-1">
               <span className="label">{t("security.f.kind")}</span>
-              <Select className="field" value={kind} onChange={(e) => setKind(e.target.value)}>
+              <Select className="field" value={kind} onChange={(e) => go({ kind: e.target.value || undefined })}>
                 <option value="">{t("security.all")}</option>
                 {TEST_KINDS.map((k) => (
                   <option key={k} value={k}>
@@ -40,9 +48,9 @@ export function SecurityTestList() {
             </label>
             <label className="flex flex-col gap-1">
               <span className="label">{t("security.f.stage")}</span>
-              <Select className="field" value={stage} onChange={(e) => setStage(e.target.value)}>
+              <Select className="field" value={stage} onChange={(e) => go({ stage: e.target.value || undefined })}>
                 <option value="">{t("security.all")}</option>
-                {(["requested", "preparing", "planned", "running", "concluded", "cancelled"] as const).map((s) => (
+                {STAGES.map((s) => (
                   <option key={s} value={s}>
                     {t(`security.stage.${s}`)}
                   </option>
@@ -52,7 +60,9 @@ export function SecurityTestList() {
           </div>
           {list.isPending && <Loading />}
           <ErrorNote error={list.error} />
-          {list.data && list.data.items.length === 0 && <p className="m-0 text-muted">{t("security.list.none")}</p>}
+          {list.data && list.data.items.length === 0 && (
+            <p className="m-0 text-muted">{t(kind || stage ? "security.list.none_filtered" : "security.list.none")}</p>
+          )}
           <ul className="m-0 flex list-none flex-col p-0">
             {(list.data?.items ?? []).map((x) => (
               <li key={x.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-hair py-2">

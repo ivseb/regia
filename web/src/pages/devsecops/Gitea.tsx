@@ -1,3 +1,4 @@
+import { proposals } from "./linkProposals";
 import { TabRail } from "../../components/TabRail";
 // Configurazione → Integrazioni → Gitea (DevSecOps): integrazioni con un Gitea self-hosted
 // (anche http su una rete interna) o gitea.com, prova di connessione, repository dei proprietari
@@ -798,7 +799,7 @@ function ReposTab({ it }: { it: GTIntegration }) {
   };
   const discover = useMutation({ mutationFn: () => giteaApi.discover(it.id), onSuccess: refresh });
   const accept = useMutation({
-    mutationFn: () => giteaApi.accept(it.id, chosen),
+    mutationFn: () => giteaApi.accept(it.id, picked),
     onSuccess: () => {
       setChosen([]);
       refresh();
@@ -809,7 +810,7 @@ function ReposTab({ it }: { it: GTIntegration }) {
     (r) =>
       (filter === "tutti" || r.status === filter) && (!text || r.full_name.toLowerCase().includes(text.toLowerCase())),
   );
-  const suggested = all.filter((r) => r.status === "suggested");
+  const { proposed, picked } = proposals(items, chosen);
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -818,17 +819,13 @@ function ReposTab({ it }: { it: GTIntegration }) {
         </button>
         <button
           className="btn py-1.5"
-          disabled={accept.isPending || chosen.length === 0}
+          disabled={accept.isPending || picked.length === 0}
           onClick={() => accept.mutate()}
         >
-          {t("gitea.confirmChosen", { count: chosen.length })}
+          {t("gitea.confirmChosen", { count: picked.length })}
         </button>
-        {suggested.length > 0 && (
-          <button
-            type="button"
-            className="text-[12px] text-accent underline"
-            onClick={() => setChosen(suggested.map((r) => r.id))}
-          >
+        {proposed.length > 0 && (
+          <button type="button" className="text-[12px] text-accent underline" onClick={() => setChosen(proposed)}>
             {t("gitea.chooseAll")}
           </button>
         )}
@@ -887,7 +884,11 @@ function ReposTab({ it }: { it: GTIntegration }) {
             onChanged={refresh}
           />
         ))}
-        {repos.data && items.length === 0 && <li className="py-6 text-muted">{t("gitea.noRepos")}</li>}
+        {repos.data && items.length === 0 && (
+          <li className="py-6 text-muted">
+            {t(repos.data.items.length > 0 ? "connections.none_filtered" : "gitea.noRepos")}
+          </li>
+        )}
       </ul>
     </div>
   );

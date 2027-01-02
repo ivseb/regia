@@ -54,6 +54,7 @@ export default {
   "security.f.owner": "Owner",
 
   "security.list": "Tests",
+  "security.list.none_filtered": "No tests match these filters.",
   "security.list.none": "No tests.",
   "security.list.openFindings": "{n} open findings",
   "security.new": "Request a test",

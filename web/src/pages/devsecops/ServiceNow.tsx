@@ -1,3 +1,4 @@
+import { proposals } from "./linkProposals";
 import { TabRail } from "../../components/TabRail";
 // Configurazione → Integrazioni → ServiceNow (DevSecOps, sola lettura): integrazioni con
 // un'istanza ServiceNow (Basic o OAuth), prova di connessione tabella per tabella, servizi
@@ -7,7 +8,8 @@ import { TabRail } from "../../components/TabRail";
 import { Select } from "../../components/select";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useHistoryPage } from "../../components/HistoryPages";
 import { ApiError, api } from "../../api";
 import type { SyncStatus } from "../../api/githubApi";
 import {
@@ -979,7 +981,7 @@ function ServicesTab({ it }: { it: SNIntegration }) {
   };
   const discover = useMutation({ mutationFn: () => servicenowApi.discover(it.id), onSuccess: refresh });
   const accept = useMutation({
-    mutationFn: () => servicenowApi.accept(it.id, chosen),
+    mutationFn: () => servicenowApi.accept(it.id, picked),
     onSuccess: () => {
       setChosen([]);
       refresh();
@@ -992,7 +994,7 @@ function ServicesTab({ it }: { it: SNIntegration }) {
       (filter === "tutti" || s.status === filter) &&
       (!needle || [s.name, s.class, s.code ?? ""].some((v) => v.toLowerCase().includes(needle))),
   );
-  const suggested = all.filter((s) => s.status === "suggested");
+  const { proposed, picked } = proposals(items, chosen);
   const appOptions = (apps.data?.items ?? []).map((a) => ({
     id: a.id,
     label: `${a.name}${a.code ? ` · ${a.code}` : ""}`,
@@ -1005,17 +1007,13 @@ function ServicesTab({ it }: { it: SNIntegration }) {
         </button>
         <button
           className="btn py-1.5"
-          disabled={accept.isPending || chosen.length === 0}
+          disabled={accept.isPending || picked.length === 0}
           onClick={() => accept.mutate()}
         >
-          {t("servicenow.confirmChosen", { count: chosen.length })}
+          {t("servicenow.confirmChosen", { count: picked.length })}
         </button>
-        {suggested.length > 0 && (
-          <button
-            type="button"
-            className="text-[12px] text-accent underline"
-            onClick={() => setChosen(suggested.map((s) => s.id))}
-          >
+        {proposed.length > 0 && (
+          <button type="button" className="text-[12px] text-accent underline" onClick={() => setChosen(proposed)}>
             {t("servicenow.chooseAll")}
           </button>
         )}
@@ -1066,7 +1064,11 @@ function ServicesTab({ it }: { it: SNIntegration }) {
             onChanged={refresh}
           />
         ))}
-        {services.data && items.length === 0 && <li className="py-6 text-muted">{t("servicenow.noServices")}</li>}
+        {services.data && items.length === 0 && (
+          <li className="py-6 text-muted">
+            {t(services.data.items.length > 0 ? "connections.none_filtered" : "servicenow.noServices")}
+          </li>
+        )}
       </ul>
     </div>
   );
@@ -1222,13 +1224,17 @@ function ServiceRow({
 
 function RecordsTab({ it }: { it: SNIntegration }) {
   const t = useT();
+  const incPages = useHistoryPage(it.id);
   const inc = useQuery({
-    queryKey: ["sn-incidents", "integration", it.id],
-    queryFn: () => servicenowApi.incidents({ integration: it.id, limit: 100 }),
+    queryKey: ["sn-incidents", "integration", it.id, incPages.params],
+    queryFn: () => servicenowApi.incidents({ integration: it.id, ...incPages.params }),
+    placeholderData: keepPreviousData,
   });
+  const chgPages = useHistoryPage(it.id);
   const chg = useQuery({
-    queryKey: ["sn-changes", "integration", it.id],
-    queryFn: () => servicenowApi.changes({ integration: it.id, limit: 100 }),
+    queryKey: ["sn-changes", "integration", it.id, chgPages.params],
+    queryFn: () => servicenowApi.changes({ integration: it.id, ...chgPages.params }),
+    placeholderData: keepPreviousData,
   });
   return (
     <div className="flex min-w-0 flex-col gap-6">
@@ -1267,7 +1273,7 @@ function RecordsTab({ it }: { it: SNIntegration }) {
       <MutError errors={[inc.error, chg.error]} />
       <section className="flex min-w-0 flex-col gap-1">
         <SectionTitle
-          aside={<span className="font-mono text-[11.5px] text-muted tabular">{inc.data?.items.length ?? 0}</span>}
+          aside={<span className="font-mono text-[11.5px] text-muted tabular">{inc.data?.total ?? 0}</span>}
         >
           {t("servicenow.incidents")}
         </SectionTitle>
@@ -1275,12 +1281,13 @@ function RecordsTab({ it }: { it: SNIntegration }) {
           {(inc.data?.items ?? []).map((x) => (
             <SNIncidentRow key={x.id} x={x} />
           ))}
-          {inc.data?.items.length === 0 && <li className="py-3 text-muted">{t("servicenow.noIncidents")}</li>}
+          {inc.data?.total === 0 && <li className="py-3 text-muted">{t("servicenow.noIncidents")}</li>}
         </ul>
+        {incPages.controls(inc.data?.total, inc.isFetching)}
       </section>
       <section className="flex min-w-0 flex-col gap-1">
         <SectionTitle
-          aside={<span className="font-mono text-[11.5px] text-muted tabular">{chg.data?.items.length ?? 0}</span>}
+          aside={<span className="font-mono text-[11.5px] text-muted tabular">{chg.data?.total ?? 0}</span>}
         >
           {t("servicenow.changes")}
         </SectionTitle>
@@ -1288,8 +1295,9 @@ function RecordsTab({ it }: { it: SNIntegration }) {
           {(chg.data?.items ?? []).map((x) => (
             <SNChangeRow key={x.id} x={x} />
           ))}
-          {chg.data?.items.length === 0 && <li className="py-3 text-muted">{t("servicenow.noChanges")}</li>}
+          {chg.data?.total === 0 && <li className="py-3 text-muted">{t("servicenow.noChanges")}</li>}
         </ul>
+        {chgPages.controls(chg.data?.total, chg.isFetching)}
       </section>
     </div>
   );

@@ -109,7 +109,7 @@ func (s *Service) PipelinesByApplication(ctx context.Context, tx pgx.Tx, actor e
 	if err != nil {
 		return nil, err
 	}
-	board, _, err := s.LoadBoard(ctx, tx, actor.MemberID, devboard.MatrixFilter{})
+	board, err := s.LoadBoard(ctx, tx, actor.MemberID, devboard.MatrixFilter{})
 	if err != nil {
 		return nil, err
 	}

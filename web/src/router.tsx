@@ -563,13 +563,7 @@ const developmentRoute = createRoute({
 const environmentsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/devsecops/environments",
-  validateSearch: (
-    s: Record<string, unknown>,
-  ): { kind?: "production" | "others" | "all"; app?: string; view?: "installations" } => ({
-    kind: s.kind === "production" || s.kind === "others" || s.kind === "all" ? s.kind : undefined,
-    app: searchText(s.app),
-    view: s.view === "installations" ? s.view : undefined,
-  }),
+  validateSearch: validateEnvironmentsSearch,
   component: function EnvironmentsRoute() {
     const search = environmentsRoute.useSearch();
     const navigate = environmentsRoute.useNavigate();
@@ -1875,10 +1869,13 @@ const TestPlanPageTM = lazy(() => import("./pages/test/TestPlanPage").then((m) =
 const testPlanRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/test",
-  validateSearch: (s: Record<string, unknown>): { space?: string; folder?: string; q?: string; verifies?: string } => ({
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { space?: string; folder?: string; q?: string; kind?: string; verifies?: string } => ({
     space: searchText(s.space),
     folder: searchText(s.folder),
     q: searchText(s.q),
+    kind: ["manual", "automated"].find((k) => k === s.kind),
     verifies: searchText(s.verifies),
   }),
   component: function TestPlanRoute() {
@@ -1960,7 +1957,22 @@ const SecurityPage = lazy(() => import("./pages/security/SecurityTest").then((m)
 const SecurityConfigPage = lazy(() =>
   import("./pages/security/SecurityTestConfig").then((m) => ({ default: m.SecurityTestConfig })),
 ); // i18n-ok: codice TypeScript letto come testo
-const securityListRoute = eaPage("/security/test", SecurityListPage);
+const securityListRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/security/test",
+  validateSearch: (s: Record<string, unknown>): { kind?: string; stage?: string } => ({
+    kind: searchText(s.kind),
+    stage: searchText(s.stage),
+  }),
+  component: function SecurityListRoute() {
+    const { kind, stage } = securityListRoute.useSearch();
+    return (
+      <Suspense fallback={eaLoading}>
+        <SecurityListPage search={{ kind, stage }} />
+      </Suspense>
+    );
+  },
+}); // i18n-ok: codice TypeScript letto come testo
 const securityTestRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/security/test/$key",

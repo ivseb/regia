@@ -45,27 +45,33 @@ type TestSetFilter struct {
 	IntegrationID string
 	Change        string // numero di change (o alias, risolto con la tabella changes)
 	Limit         int
+	Offset        int
 }
 
-// TestSets elenca i test set letti da ALM, i più recenti prima.
-func TestSets(ctx context.Context, tx pgx.Tx, f TestSetFilter) ([]TestSet, error) {
+// TestSets è una pagina dei test set letti da ALM, i più recenti prima, con quanti sono in tutto.
+func TestSets(ctx context.Context, tx pgx.Tx, f TestSetFilter) ([]TestSet, int, error) {
 	limit := f.Limit
 	if limit <= 0 || limit > 500 {
 		limit = 100
 	}
-	params := almsql.TestSetsParams{MaxRows: int32(limit)}
+	params := almsql.TestSetsParams{MaxRows: int32(limit), RowOffset: int32(max(f.Offset, 0))}
 	if f.IntegrationID != "" {
 		if !validID(f.IntegrationID) {
-			return []TestSet{}, nil
+			return []TestSet{}, 0, nil
 		}
 		params.IntegrationID = &f.IntegrationID
 	}
 	if n := strings.ToUpper(strings.TrimSpace(f.Change)); n != "" {
 		params.Change = &n
 	}
-	rows, err := almsql.New(tx).TestSets(ctx, params)
+	q := almsql.New(tx)
+	total, err := q.CountTestSets(ctx, almsql.CountTestSetsParams{IntegrationID: params.IntegrationID, Change: params.Change})
 	if err != nil {
-		return nil, err
+		return nil, 0, err
+	}
+	rows, err := q.TestSets(ctx, params)
+	if err != nil {
+		return nil, 0, err
 	}
 	out := make([]TestSet, len(rows))
 	for i, r := range rows {
@@ -75,5 +81,5 @@ func TestSets(ctx context.Context, tx pgx.Tx, f TestSetFilter) ([]TestSet, error
 				NotCompleted: int(r.NotCompleted), NoRun: int(r.NoRun), NA: int(r.Na)},
 			OpenDefects: int(r.OpenDefects), UpdatedAt: r.SourceUpdatedAt}
 	}
-	return out, nil
+	return out, int(total), nil
 }

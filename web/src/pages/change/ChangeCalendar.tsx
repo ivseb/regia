@@ -1,3 +1,4 @@
+import { byInstant } from "./agendaOrder";
 import { ChangeRegister } from "./ChangeRegister";
 import { DeliveryGuide } from "./DeliveryGuide";
 // Calendario dei change: /change/calendar (router.tsx, changeCalendarRoute).
@@ -367,7 +368,7 @@ function AgendaList({
         </span>
       ),
     })),
-  ].sort((a, b) => (a.at < b.at ? -1 : 1));
+  ].sort(byInstant);
   if (rows.length === 0) return <p className="m-0 text-muted">{t("calendar.empty")}</p>;
   return (
     <ul className="m-0 flex list-none flex-col p-0 md:hidden" aria-label={t("calendar.agenda")}>

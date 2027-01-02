@@ -1,3 +1,4 @@
+import { proposals } from "./linkProposals";
 import { RepositoryRoleField, RoleDetails } from "./RepositoryRoleField";
 import { TabRail } from "../../components/TabRail";
 // Configurazione → Integrazioni → GitHub (DevSecOps, fase 1): integrazioni GitHub e GitHub
@@ -793,14 +794,14 @@ function ReposTab({ it }: { it: Integration }) {
   };
   const discover = useMutation({ mutationFn: () => githubApi.discover(it.id), onSuccess: refresh });
   const accept = useMutation({
-    mutationFn: () => githubApi.accept(it.id, chosen),
+    mutationFn: () => githubApi.accept(it.id, picked),
     onSuccess: () => {
       setChosen([]);
       refresh();
     },
   });
   const items = (repos.data?.items ?? []).filter((r) => filter === "tutti" || r.status === filter);
-  const suggested = (repos.data?.items ?? []).filter((r) => r.status === "suggested");
+  const { proposed, picked } = proposals(items, chosen);
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -809,17 +810,13 @@ function ReposTab({ it }: { it: Integration }) {
         </button>
         <button
           className="btn py-1.5"
-          disabled={accept.isPending || chosen.length === 0}
+          disabled={accept.isPending || picked.length === 0}
           onClick={() => accept.mutate()}
         >
-          {t("github.confirmChosen", { count: chosen.length })}
+          {t("github.confirmChosen", { count: picked.length })}
         </button>
-        {suggested.length > 0 && (
-          <button
-            type="button"
-            className="text-[12px] text-accent underline"
-            onClick={() => setChosen(suggested.map((r) => r.id))}
-          >
+        {proposed.length > 0 && (
+          <button type="button" className="text-[12px] text-accent underline" onClick={() => setChosen(proposed)}>
             {t("github.chooseAll")}
           </button>
         )}
@@ -870,7 +867,11 @@ function ReposTab({ it }: { it: Integration }) {
             onChanged={refresh}
           />
         ))}
-        {repos.data && items.length === 0 && <li className="py-6 text-muted">{t("github.noRepos")}</li>}
+        {repos.data && items.length === 0 && (
+          <li className="py-6 text-muted">
+            {t(repos.data.items.length > 0 ? "connections.none_filtered" : "github.noRepos")}
+          </li>
+        )}
       </ul>
     </div>
   );

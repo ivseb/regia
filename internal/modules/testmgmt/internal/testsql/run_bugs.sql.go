@@ -46,6 +46,17 @@ func (q *Queries) BugPriorityOptions(ctx context.Context) ([]string, error) {
 	return items, nil
 }
 
+const countCaseRuns = `-- name: CountCaseRuns :one
+select count(*) from test_runs where test_case_id = $1::uuid
+`
+
+func (q *Queries) CountCaseRuns(ctx context.Context, caseID string) (int64, error) {
+	row := q.db.QueryRow(ctx, countCaseRuns, caseID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const elementSpace = `-- name: ElementSpace :one
 select space_id::text from elements where id=$1
 `
@@ -171,8 +182,15 @@ select r.id::text as id, r.origin, r.status, (r.origin = 'native' and r.complete
 		from test_runs r
 		left join test_sets s on s.tenant_id = r.tenant_id and s.id = r.test_set_id
 		left join members m on m.tenant_id = r.tenant_id and m.id = r.tester_member_id
-		where r.test_case_id = $1::uuid order by coalesce(r.executed_at, r.started_at) desc nulls last limit 200
+		where r.test_case_id = $1::uuid order by coalesce(r.executed_at, r.started_at) desc nulls last, r.id desc
+		limit $3::bigint offset $2::bigint
 `
+
+type ListCaseRunsParams struct {
+	CaseID    string
+	RowOffset int64
+	RowLimit  int64
+}
 
 type ListCaseRunsRow struct {
 	ID          string
@@ -189,8 +207,8 @@ type ListCaseRunsRow struct {
 	Variant     string
 }
 
-func (q *Queries) ListCaseRuns(ctx context.Context, caseID string) ([]ListCaseRunsRow, error) {
-	rows, err := q.db.Query(ctx, listCaseRuns, caseID)
+func (q *Queries) ListCaseRuns(ctx context.Context, arg ListCaseRunsParams) ([]ListCaseRunsRow, error) {
+	rows, err := q.db.Query(ctx, listCaseRuns, arg.CaseID, arg.RowOffset, arg.RowLimit)
 	if err != nil {
 		return nil, err
 	}

@@ -30,8 +30,16 @@ type CaseRun struct {
 	CaseVersion *int       `json:"case_version"`
 }
 
-// CaseRuns è la storia delle esecuzioni di un caso, dalla più recente.
-func (s *Service) CaseRuns(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) ([]CaseRun, error) {
+// CaseRuns è una pagina della storia delle esecuzioni di un caso, dalla più recente, con quante sono in tutto.
+type CaseRuns struct {
+	Items []CaseRun `json:"items"`
+	Total int       `json:"total"`
+}
+
+const maxCaseRuns = 200
+
+// CaseRuns legge la storia delle esecuzioni di un caso; senza limite, o con uno troppo alto, maxCaseRuns righe.
+func (s *Service) CaseRuns(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, limit, offset int) (*CaseRuns, error) {
 	if !canRead(actor) {
 		return nil, engine.ErrForbidden
 	}
@@ -39,13 +47,21 @@ func (s *Service) CaseRuns(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if err != nil {
 		return nil, err
 	}
-	rows, err := testsql.New(tx).ListCaseRuns(ctx, el.ID)
+	if limit < 1 || limit > maxCaseRuns {
+		limit = maxCaseRuns
+	}
+	q := testsql.New(tx)
+	total, err := q.CountCaseRuns(ctx, el.ID)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]CaseRun, len(rows))
+	rows, err := q.ListCaseRuns(ctx, testsql.ListCaseRunsParams{CaseID: el.ID, RowLimit: int64(limit), RowOffset: int64(max(offset, 0))})
+	if err != nil {
+		return nil, err
+	}
+	out := &CaseRuns{Items: make([]CaseRun, len(rows)), Total: int(total)}
 	for i, r := range rows {
-		out[i] = CaseRun{Variant: r.Variant, ID: r.ID, Origin: r.Origin, Status: r.Status, InProgress: r.InProgress, Cycle: r.Cycle, CycleID: r.CycleID,
+		out.Items[i] = CaseRun{Variant: r.Variant, ID: r.ID, Origin: r.Origin, Status: r.Status, InProgress: r.InProgress, Cycle: r.Cycle, CycleID: r.CycleID,
 			Version: r.Version, Environment: r.Environment, Tester: r.Tester, ExecutedAt: r.ExecutedAt, CaseVersion: intp32(r.CaseVersion)}
 	}
 	return out, nil

@@ -156,8 +156,11 @@ func (s *Service) AssetReleaseFormOf(ctx context.Context, tx pgx.Tx, actor engin
 		return nil, err
 	}
 	out.Asset = ref
-	if out.Environment, err = plan.PlanEnv(ctx, tx, env, st); err != nil {
-		return nil, err
+	// Un rilascio già pianificato si apre anche se nel frattempo il suo ambiente è stato tolto.
+	if out.Environment = env; id == "" {
+		if out.Environment, err = plan.PlanEnv(ctx, tx, env, st); err != nil {
+			return nil, err
+		}
 	}
 	if out.Rows, err = assetRows(ctx, tx, assetID); err != nil {
 		return nil, err
@@ -193,7 +196,7 @@ func fillExistingRelease(ctx context.Context, tx pgx.Tx, out *AssetReleaseForm, 
 // fillRowVersions completa ogni riga con la versione in esecuzione, quella
 // proposta e lo stato del piano aperto.
 func (s *Service) fillRowVersions(ctx context.Context, tx pgx.Tx, actor engine.Actor, out *AssetReleaseForm, id string) error {
-	board, _, err := s.LoadBoard(ctx, tx, actor.MemberID, devboard.MatrixFilter{ApplicationReleases: true})
+	board, err := s.LoadBoard(ctx, tx, actor.MemberID, devboard.MatrixFilter{ApplicationReleases: true})
 	if err != nil {
 		return err
 	}

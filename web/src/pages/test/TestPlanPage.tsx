@@ -1,5 +1,5 @@
 import { moduleOn } from "../../modules";
-// Piano dei test (/test?space=&folder=&q=): cartelle ad albero a sinistra, casi a destra; sul
+// Piano dei test (/test?space=&folder=&q=&kind=): cartelle ad albero a sinistra, casi a destra; sul
 // telefono la cartella si sceglie da un elenco sopra i casi. «Nuovo caso» crea il caso e apre la
 // sua pagina, dove si scrivono i passi.
 import { useMemo, useState, type ReactElement } from "react";
@@ -7,14 +7,18 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { EntitySelect, Select } from "../../components/select";
 import { ErrorNote, Loading, SectionTitle, useSingleSubmission } from "../../components/ui";
+import { useHistoryPage } from "../../components/HistoryPages";
 import { useT } from "../../i18n/react";
 import { PageHeader, useMe } from "../../shell";
 import { Dialog, pickSpace } from "../../components/work-ui";
 import { lastSpace, rememberSpace, workApi } from "../../api/workApi";
 import { folderChildren, folderPathOf, folderTotal, testingApi, type Folder, type Plan } from "../../api/testingApi";
 import { KindTag, OutcomeTag, RoleNote, TestNav } from "./ui";
+import { useAddressDraft } from "../../lib/useAddressDraft";
 
-export type TestPlanSearch = { space?: string; folder?: string; q?: string; verifies?: string };
+export type TestPlanSearch = { space?: string; folder?: string; q?: string; kind?: string; verifies?: string };
+
+const PAGE = 50;
 
 export function TestPlanPage({ search }: { search: TestPlanSearch }) {
   const t = useT();
@@ -44,13 +48,16 @@ export function TestPlanPage({ search }: { search: TestPlanSearch }) {
     withCases(last) ? last : undefined,
   );
   const folder = search.folder ?? "";
-  const [text, setText] = useState(search.q ?? "");
-  const [kind, setKind] = useState("");
+  const [text, setText] = useAddressDraft(search.q ?? "");
+  const kind = search.kind ?? "";
+  const filters = { space: space!, folder, deep: folder !== "" && folder !== "none", q: search.q, kind };
+  const pages = useHistoryPage(filters, PAGE);
   const plan = useQuery({
-    queryKey: ["testing", "plan", space, folder, search.q ?? "", kind],
-    queryFn: () =>
-      testingApi.plan({ space: space!, folder, deep: folder !== "" && folder !== "none", q: search.q, kind }),
+    queryKey: ["testing", "plan", space, filters, pages.params],
+    queryFn: () => testingApi.plan({ ...filters, ...pages.params }),
     enabled: !!space,
+    // Cambiando pagina o filtro restano cartelle e casi di prima finché arrivano i nuovi; un altro spazio no.
+    placeholderData: (prev, query) => (query?.queryKey[2] === space ? prev : undefined),
   });
   const go = (patch: Partial<TestPlanSearch>) =>
     nav({ to: "/test", search: (s: TestPlanSearch) => ({ ...s, ...patch }), replace: true });
@@ -133,7 +140,7 @@ export function TestPlanPage({ search }: { search: TestPlanSearch }) {
                 </label>
                 <label className="flex flex-col gap-1">
                   <span className="label">{t("testing.plan.kind")}</span>
-                  <Select className="field" value={kind} onChange={(e) => setKind(e.target.value)}>
+                  <Select className="field" value={kind} onChange={(e) => go({ kind: e.target.value || undefined })}>
                     <option value="">{t("testing.plan.kindAll")}</option>
                     <option value="manual">{t("testing.kind.manual")}</option>
                     <option value="automated">{t("testing.kind.automated")}</option>
@@ -152,7 +159,11 @@ export function TestPlanPage({ search }: { search: TestPlanSearch }) {
                     ? t("testing.folder.none")
                     : folderPathOf(folder, new Map(d.folders.map((f) => [f.id, f])))}
               </SectionTitle>
-              {d.items.length === 0 && <p className="m-0 text-muted">{t("testing.plan.empty")}</p>}
+              {d.total === 0 && (
+                <p className="m-0 text-muted">
+                  {t(search.q || kind ? "testing.plan.none_filtered" : "testing.plan.empty")}
+                </p>
+              )}
               <ul className="m-0 flex list-none flex-col p-0">
                 {d.items.map((c) => (
                   <li key={c.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-hair py-2">
@@ -180,6 +191,7 @@ export function TestPlanPage({ search }: { search: TestPlanSearch }) {
                   </li>
                 ))}
               </ul>
+              {d.total > PAGE && pages.controls(d.total, plan.isFetching)}
             </section>
           </div>
         )}

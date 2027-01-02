@@ -13,7 +13,7 @@ import { ProjectsTab } from "./ProjectsTab";
 import { SkippedTab } from "./SkippedTab";
 import { TimesTab } from "./TimesTab";
 import { WaitsTab } from "./WaitsTab";
-import { narrow, options, summaryText } from "./words";
+import { narrow, options, summaryText, type Narrowed } from "./words";
 
 export type OversightTab = "projects" | "waits" | "skipped" | "times";
 export type OversightSearch = { tab?: Exclude<OversightTab, "projects">; project?: string; pm?: string; unit?: string };
@@ -68,7 +68,7 @@ function Current({
   change,
   canConfigure,
 }: {
-  o: Overview;
+  o: Narrowed;
   tab: OversightTab;
   search: OversightSearch;
   change: (s: OversightSearch) => void;
@@ -77,7 +77,7 @@ function Current({
   const names = new Map(o.projects.map((p) => [p.id, p]));
   switch (tab) {
     case "waits":
-      return <WaitsTab waits={o.waits} names={names} canAct={o.can_act} />;
+      return <WaitsTab scope={o.scope} waits={o.waits} names={names} canAct={o.can_act} />;
     case "skipped":
       return <SkippedTab o={o} names={names} onOpen={(id) => change({ tab: undefined, project: id })} />;
     case "times":
@@ -85,6 +85,7 @@ function Current({
     default:
       return (
         <ProjectsTab
+          scope={o.scope}
           projects={o.projects}
           open={search.project ?? ""}
           onOpen={(id) => change({ project: id || undefined })}

@@ -26,12 +26,13 @@ where ($1::uuid is null or x.integration_id = $1)
   and ($2::uuid is null or x.application_element_id = $2)
   -- Di un'applicazione riservata non si dicono nemmeno gli incidenti e i change letti fuori, per chi non la vede.
   and not exists (select 1 from elements hx where hx.tenant_id = x.tenant_id and hx.id = x.application_element_id and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id))
-order by coalesce(x.planned_start, x.sys_updated_on) desc, x.number limit $3::int
+order by coalesce(x.planned_start, x.sys_updated_on) desc, x.number, x.id limit $4::int offset $3::int
 `
 
 type ChangesParams struct {
 	IntegrationID *string
 	ApplicationID *string
+	RowOffset     int32
 	RowLimit      int32
 }
 
@@ -61,7 +62,12 @@ type ChangesRow struct {
 }
 
 func (q *Queries) Changes(ctx context.Context, arg ChangesParams) ([]ChangesRow, error) {
-	rows, err := q.db.Query(ctx, changes, arg.IntegrationID, arg.ApplicationID, arg.RowLimit)
+	rows, err := q.db.Query(ctx, changes,
+		arg.IntegrationID,
+		arg.ApplicationID,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -184,6 +190,57 @@ func (q *Queries) ChangesByNumber(ctx context.Context, numbers []string) ([]Chan
 		return nil, err
 	}
 	return items, nil
+}
+
+const countChanges = `-- name: CountChanges :one
+select count(*) from servicenow_changes x
+where ($1::uuid is null or x.integration_id = $1)
+  and ($2::uuid is null or x.application_element_id = $2)
+  -- Di un'applicazione riservata non si dicono nemmeno gli incidenti e i change letti fuori, per chi non la vede.
+  and not exists (select 1 from elements hx where hx.tenant_id = x.tenant_id and hx.id = x.application_element_id and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id))
+`
+
+type CountChangesParams struct {
+	IntegrationID *string
+	ApplicationID *string
+}
+
+func (q *Queries) CountChanges(ctx context.Context, arg CountChangesParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countChanges, arg.IntegrationID, arg.ApplicationID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countIncidents = `-- name: CountIncidents :one
+select count(*) from servicenow_incidents x
+join integrations i on i.tenant_id = x.tenant_id and i.id = x.integration_id
+where ($1::uuid is null or x.integration_id = $1)
+  and ($2::uuid is null or x.application_element_id = $2)
+  -- Di un'applicazione riservata non si dicono nemmeno gli incidenti e i change letti fuori, per chi non la vede.
+  and not exists (select 1 from elements hx where hx.tenant_id = x.tenant_id and hx.id = x.application_element_id and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id))
+  and (not $3::bool or (x.regia_incident_element_id is null and x.state <> '8' and x.application_element_id is not null and x.dora_status <> 'excluded' and i.active))
+  and (not $4::bool or (x.regia_incident_element_id is null and x.state <> '8' and x.application_element_id is not null and x.dora_status = 'excluded' and i.active))
+`
+
+type CountIncidentsParams struct {
+	IntegrationID *string
+	ApplicationID *string
+	Proposals     bool
+	Excluded      bool
+}
+
+// Quanti sono in tutto con gli stessi filtri dell'elenco.
+func (q *Queries) CountIncidents(ctx context.Context, arg CountIncidentsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countIncidents,
+		arg.IntegrationID,
+		arg.ApplicationID,
+		arg.Proposals,
+		arg.Excluded,
+	)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }
 
 const decideIncident = `-- name: DecideIncident :exec
@@ -378,7 +435,7 @@ where ($1::uuid is null or x.integration_id = $1)
   and not exists (select 1 from elements hx where hx.tenant_id = x.tenant_id and hx.id = x.application_element_id and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id))
   and (not $3::bool or (x.regia_incident_element_id is null and x.state <> '8' and x.application_element_id is not null and x.dora_status <> 'excluded' and i.active))
   and (not $4::bool or (x.regia_incident_element_id is null and x.state <> '8' and x.application_element_id is not null and x.dora_status = 'excluded' and i.active))
-order by x.opened_at desc, x.number limit $5::int
+order by x.opened_at desc, x.number, x.id limit $6::int offset $5::int
 `
 
 type IncidentsParams struct {
@@ -386,6 +443,7 @@ type IncidentsParams struct {
 	ApplicationID *string
 	Proposals     bool
 	Excluded      bool
+	RowOffset     int32
 	RowLimit      int32
 }
 
@@ -420,6 +478,7 @@ func (q *Queries) Incidents(ctx context.Context, arg IncidentsParams) ([]Inciden
 		arg.ApplicationID,
 		arg.Proposals,
 		arg.Excluded,
+		arg.RowOffset,
 		arg.RowLimit,
 	)
 	if err != nil {

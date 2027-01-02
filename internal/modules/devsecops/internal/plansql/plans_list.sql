@@ -60,7 +60,8 @@ with x as (
       and hap.confidential_root_id is not null and not conf_viewer_ok(hap.confidential_root_id))
 )
 select kind, id, version, service, application, app_code, app_key, space, environment, production, status, at, planned_for,
-  change_number, request_key, request_title, plan_id, manual_items, coalesce(is_cur, false) as is_cur, running_in, manual_at, manual_by, manual_reason
+  change_number, request_key, request_title, plan_id, manual_items, coalesce(is_cur, false) as is_cur, running_in, manual_at, manual_by, manual_reason,
+  count(*) over () as total
 from x
 where (sqlc.arg(change)::text = '' or upper(change_number) = upper(sqlc.arg(change)::text) or (not sqlc.arg(exact)::bool and strpos(upper(coalesce(change_number, '')), upper(sqlc.arg(change)::text)) > 0) or upper(coalesce(request_key, '')) = upper(sqlc.arg(change)::text))
   and (sqlc.arg(environment)::text = '' or lower(environment) = lower(sqlc.arg(environment)::text) or sqlc.arg(environment)::text in (select lower(n) from unnest(running_in) n))

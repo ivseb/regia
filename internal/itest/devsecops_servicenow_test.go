@@ -234,6 +234,13 @@ func TestServiceNowConnector(t *testing.T) {
 		!strings.Contains(incs["INC0010001"]["url"].(string), "incident.do") {
 		t.Fatalf("incidenti dell'applicazione: %v", incs)
 	}
+	// A pagine: ogni pagina dice quanti sono in tutto.
+	for query, want := range map[string]string{"limit=1": "1 su 2", "limit=1&offset=1": "1 su 2", "limit=1&offset=5": "0 su 2"} {
+		p := reader.do("GET", snAPI+"/incidents?application="+ordID+"&"+query, nil, http.StatusOK)
+		if got := fmt.Sprintf("%d su %v", len(list(p["items"])), p["total"]); got != want {
+			t.Errorf("incidenti con %s: %s, atteso %s", query, got, want)
+		}
+	}
 	raw, _ = json.Marshal(incs)
 	if strings.Contains(string(raw), "caller") || strings.Contains(string(raw), "work_notes") {
 		t.Fatalf("dati personali negli incidenti: %s", raw)

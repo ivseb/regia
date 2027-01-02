@@ -63,7 +63,6 @@ export type Cruscotto = {
   releases: Arrival[];
   stale_days: number;
   scan_days: number;
-  truncated: boolean;
 };
 
 export const PERIODI = [30, 90, 360] as const;
