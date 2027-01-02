@@ -210,6 +210,31 @@ func (q *Queries) MergeOptionByName(ctx context.Context, arg MergeOptionByNamePa
 	return result.RowsAffected(), nil
 }
 
+const optionIDsInOrder = `-- name: OptionIDsInOrder :many
+select id::text from options where option_set_id = $1::uuid order by ordinal, lower(name), id
+`
+
+// Le voci di un elenco nell'ordine in cui si leggono, per ordinare le liste.
+func (q *Queries) OptionIDsInOrder(ctx context.Context, optionSetID string) ([]string, error) {
+	rows, err := q.db.Query(ctx, optionIDsInOrder, optionSetID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const optionSetKind = `-- name: OptionSetKind :one
 select kind from option_sets where id::text = $1::text
 `
@@ -236,6 +261,43 @@ func (q *Queries) OptionUsage(ctx context.Context, id string) (OptionUsageRow, e
 	var i OptionUsageRow
 	err := row.Scan(&i.Name, &i.Used)
 	return i, err
+}
+
+const stateIDsInOrder = `-- name: StateIDsInOrder :many
+select o.id::text from options o
+join option_sets os on os.tenant_id = o.tenant_id and os.id = o.option_set_id
+where os.kind = 'state'
+  and (coalesce(cardinality($1::uuid[]), 0) = 0 or o.option_set_id in (select state_set_id from element_types where id = any($1::uuid[])))
+  and (coalesce(cardinality($2::uuid[]), 0) = 0 or o.id = any($2::uuid[]))
+  and coalesce(o.category, 'todo') = any($3::text[])
+order by o.ordinal, lower(o.name), o.id
+`
+
+type StateIDsInOrderParams struct {
+	Types      []string
+	States     []string
+	Categories []string
+}
+
+// Le fasi nell'ordine del processo; elenchi vuoti non filtrano.
+func (q *Queries) StateIDsInOrder(ctx context.Context, arg StateIDsInOrderParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, stateIDsInOrder, arg.Types, arg.States, arg.Categories)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var o_id string
+		if err := rows.Scan(&o_id); err != nil {
+			return nil, err
+		}
+		items = append(items, o_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const updateOption = `-- name: UpdateOption :exec

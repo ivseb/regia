@@ -44,3 +44,17 @@ where option_set_id = @option_set_id::uuid and lower(name) = lower(@name::text);
 select os.id, os.name, os.kind, count(f.id)::int as fields from option_sets os
 join field_defs f on f.tenant_id = os.tenant_id and f.option_set_id = os.id
 where os.kind in ('enum', 'version') group by os.id, os.name, os.kind order by lower(os.name);
+
+-- name: OptionIDsInOrder :many
+-- Le voci di un elenco nell'ordine in cui si leggono, per ordinare le liste.
+select id::text from options where option_set_id = @option_set_id::uuid order by ordinal, lower(name), id;
+
+-- name: StateIDsInOrder :many
+-- Le fasi nell'ordine del processo; elenchi vuoti non filtrano.
+select o.id::text from options o
+join option_sets os on os.tenant_id = o.tenant_id and os.id = o.option_set_id
+where os.kind = 'state'
+  and (coalesce(cardinality(@types::uuid[]), 0) = 0 or o.option_set_id in (select state_set_id from element_types where id = any(@types::uuid[])))
+  and (coalesce(cardinality(@states::uuid[]), 0) = 0 or o.id = any(@states::uuid[]))
+  and coalesce(o.category, 'todo') = any(@categories::text[])
+order by o.ordinal, lower(o.name), o.id;

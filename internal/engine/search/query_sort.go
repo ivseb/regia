@@ -10,6 +10,7 @@ import (
 
 	"regia/internal/engine/core"
 	"regia/internal/engine/element"
+	"regia/internal/engine/internal/fieldsql"
 	"regia/internal/engine/visibility"
 	"regia/internal/platform/i18n"
 )
@@ -102,8 +103,9 @@ func (b *binder) unsortableErr(s *QSort, f *qfield) error {
 	if f != nil && f.custom != nil {
 		name = f.custom.Name
 	}
-	e := qerr(b.q.Src, s.Pos, s.End, "%s", i18n.Tc(b.ctx, "query.unsortable", i18n.P{"name": name}))
-	e.Code, e.Params = "query.unsortable", map[string]any{"name": name}
+	params := i18n.P{"name": name}
+	e := qerr(b.q.Src, s.Pos, s.End, "%s", i18n.Tc(b.ctx, "query.unsortable", params))
+	e.Code, e.Params = "query.unsortable", params
 	return e
 }
 
@@ -140,11 +142,7 @@ func (b *binder) sysSortBuckets(pl *plan, sf *sysField, asc bool) error {
 // enumSortBuckets: un gruppo per opzione dell'elenco, nell'ordine dell'elenco.
 func (b *binder) enumSortBuckets(pl *plan, cf *customField, asc bool) error {
 	fieldID := cf.ID
-	rows, err := b.tx.Query(b.ctx, `select id::text from options where option_set_id = $1 order by ordinal, lower(name), id`, *cf.OptionSetID)
-	if err != nil {
-		return err
-	}
-	opts, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	opts, err := fieldsql.New(b.tx).OptionIDsInOrder(b.ctx, *cf.OptionSetID)
 	if err != nil {
 		return err
 	}
@@ -176,17 +174,7 @@ func (b *binder) stateBuckets(pl *plan, asc bool) error {
 	} else if pl.ftsOpen != nil {
 		cats = []string{"done", "cancelled"}
 	}
-	rows, err := b.tx.Query(b.ctx, `select o.id::text from options o
-		join option_sets os on os.tenant_id = o.tenant_id and os.id = o.option_set_id
-		where os.kind = 'state'
-		  and ($1::uuid[] is null or o.option_set_id in (select state_set_id from element_types where id = any($1::uuid[])))
-		  and ($2::uuid[] is null or o.id = any($2::uuid[]))
-		  and coalesce(o.category, 'todo') = any($3)
-		order by o.ordinal, lower(o.name), o.id`, nilIfEmpty(pl.ftsTypes), nilIfEmpty(pl.ftsStates), cats)
-	if err != nil {
-		return err
-	}
-	states, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	states, err := fieldsql.New(b.tx).StateIDsInOrder(b.ctx, fieldsql.StateIDsInOrderParams{Types: pl.ftsTypes, States: pl.ftsStates, Categories: cats})
 	if err != nil {
 		return err
 	}

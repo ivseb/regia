@@ -3,6 +3,8 @@ package search
 import (
 	"fmt"
 	"strings"
+
+	"regia/internal/platform/i18n"
 )
 
 // Linguaggio di query (architecture.md §6), bilingue e retrocompatibile con la prima
@@ -42,8 +44,8 @@ type QueryError struct {
 	Pos int    `json:"pos"`
 	End int    `json:"end"`
 	// Code e Params traducono il messaggio nell'interfaccia; senza codice vale quello generico della query.
-	Code   string         `json:"-"`
-	Params map[string]any `json:"-"`
+	Code   string `json:"-"`
+	Params i18n.P `json:"-"`
 }
 
 // Error restituisce il messaggio; il frammento sbagliato è in Pos ed End.
