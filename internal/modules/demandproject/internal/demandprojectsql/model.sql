@@ -13,6 +13,14 @@ insert into project_roles (tenant_id, role_id, required, inherit_from_request, o
 select app_tenant(), id, false, false, coalesce((select max(ordinal) + 1 from project_roles), 0) from roles where key = sqlc.arg(key)::text
 on conflict do nothing;
 
+-- name: AddReviewOwner :exec
+-- Chi compila le valutazioni del progetto e delle sue applicazioni: il ruolo nuovo subito dopo quello indicato, che resta il primo.
+update review_types
+set owner_roles = array_cat(
+  array_append(owner_roles[:array_position(owner_roles, sqlc.arg(after)::text)], sqlc.arg(role)::text),
+  owner_roles[array_position(owner_roles, sqlc.arg(after)::text) + 1:])
+where scope in ('project', 'work_package') and sqlc.arg(after)::text = any (owner_roles) and not sqlc.arg(role)::text = any (owner_roles);
+
 -- name: ElementTypeID :one
 select id::text as id from element_types where key = sqlc.arg(key)::text;
 
@@ -53,7 +61,7 @@ insert into approval_policies (tenant_id, id, name, type_id, stage, rules)
 select app_tenant(), sqlc.arg(id)::uuid, sqlc.arg(name)::text, id, sqlc.arg(stage)::text, sqlc.arg(rules)::jsonb from element_types where key = sqlc.arg(type_key)::text;
 
 -- name: WorkPackageReviewTypes :many
-select key from review_types where scope = 'work_package' and not archived;
+select key, name from review_types where scope = 'work_package' and not archived order by key;
 
 -- name: PageTemplateBody :one
 select body from kb_templates where key = sqlc.arg(key)::text and space_id is null;

@@ -34,6 +34,8 @@ async function seriousIssues(page: Page): Promise<string[]> {
 
 const bar = (page: Page) => page.getByTestId("barra-modifiche");
 const phase = (page: Page, name: string) => page.getByTestId("fase").filter({ hasText: name });
+const arrow = (page: Page, from: string, to: string) =>
+  page.getByRole("button", { name: new RegExp(`^Da ${from} a ${to}:`) });
 const tab = (page: Page, name: string) =>
   page.getByRole("group", { name: "Viste" }).getByRole("button", { name: new RegExp("^" + name) });
 
@@ -60,13 +62,16 @@ test("percorso e dati: una fase nuova, un dato obbligatorio lì e la rinomina va
     .getByRole("button", { name: /^Aggiungi una fase tra/ })
     .first()
     .click();
+  const rules = page.getByRole("region", { name: "Regole della fase" });
   await page.getByLabel("Nome della fase").fill("In attesa");
-  await page.getByRole("button", { name: "Fatto", exact: true }).click();
+  await rules.getByRole("button", { name: "Fatto", exact: true }).click();
   await expect(phase(page, "In attesa")).toHaveAttribute("aria-pressed", "true");
   await expect(phase(page, first)).toBeVisible();
 
-  // Il dato si crea dalla fase che lo chiede ed è già obbligatorio da lì.
-  await page.getByRole("button", { name: "+ Chiedi un dato" }).click();
+  // Il dato si crea dalla freccia che porta alla fase ed è già obbligatorio da lì.
+  await arrow(page, first, "In attesa").click();
+  await expect(page.getByRole("heading", { name: `Da «${first}» a «In attesa»` })).toBeVisible();
+  await page.getByRole("button", { name: "+ Aggiungi una cosa che serve" }).click();
   await page.getByRole("button", { name: "+ Crea un dato nuovo" }).click();
   await page.getByLabel("Nome del dato").fill("Motivo dell'attesa");
   await expect(
@@ -77,7 +82,7 @@ test("percorso e dati: una fase nuova, un dato obbligatorio lì e la rinomina va
   await phase(page, first).click();
   await page.getByRole("button", { name: "Rinomina" }).click();
   await page.getByLabel("Nome della fase").fill("Da iniziare");
-  await page.getByRole("button", { name: "Fatto", exact: true }).click();
+  await rules.getByRole("button", { name: "Fatto", exact: true }).click();
   await expect(bar(page)).toContainText("modifiche non ancora in vigore");
 
   // Finché non si mette in vigore non cambia niente; la bozza resta anche ricaricando.
@@ -93,6 +98,61 @@ test("percorso e dati: una fase nuova, un dato obbligatorio lì e la rinomina va
   const fields = await call(req, "GET", "/api/v1/types/epic/fields");
   const added = fields.items.find((f: { name: string }) => f.name === "Motivo dell'attesa");
   expect(added.required_from).toBe("In attesa");
+  await req.dispose();
+});
+
+test("una freccia dice che cosa serve per passare, chi ci pensa e che cosa succede se manca", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const { slug, req } = await ownOrg(playwright, baseURL!);
+  await login(page, "admin", slug);
+  await page.goto("/settings/elements/project");
+  const main = (await page.getByTestId("freccia").first().getAttribute("aria-label"))!;
+  expect(main).toMatch(/: (serv|libero|da solo|non si passa)/);
+  const wanted = page.getByTestId("freccia").filter({ hasText: /serv/ }).first();
+  const label = (await wanted.getAttribute("aria-label"))!;
+  const [, from, to, n] = /^Da (.+) a (.+): \D*(\d+) cos/.exec(label)!;
+  await wanted.click();
+  await expect(page.getByRole("heading", { name: `Da «${from}» a «${to}»` })).toBeVisible();
+  const rows = page.getByTestId("serve");
+  await expect(rows).toHaveCount(Number(n));
+  expect(await seriousIssues(page)).toEqual([]);
+
+  // Ciò che non serve più si toglie dal conto, ma si può ancora rimettere.
+  const first = rows.first().getByRole("combobox");
+  await first.click();
+  await page.getByRole("option", { name: "Non serve più" }).click();
+  await expect(rows).toHaveCount(Number(n));
+  await expect(bar(page)).toBeVisible();
+  const left = Number(n) - 1;
+  await expect(arrow(page, from, to)).toContainText(
+    left === 0 ? "libero" : left === 1 ? "serve 1 cosa" : `servono ${left} cose`,
+  );
+  await first.click();
+  await page.getByRole("option", { name: "Avvisa e lascia passare" }).click();
+  await expect(arrow(page, from, to)).toContainText(`${n} cos`);
+
+  // Il limite di permanenza sta nella fase, con chi avvisare già proposto.
+  await phase(page, to).click();
+  await page.getByLabel(`Giorni lavorativi al massimo in «${to}»`).fill("20");
+  await expect(phase(page, to)).toContainText("al massimo 20 giorni");
+  await bar(page).getByRole("button", { name: "Metti in vigore" }).click();
+  await expect(bar(page)).toContainText("in vigore.");
+
+  const all = await call(req, "GET", "/api/v1/processes");
+  const key = all.items.find((x: { type: string }) => x.type === "project").key;
+  const saved = (await call(req, "GET", `/api/v1/processes/${key}`)).current;
+  const state = saved.phases.find((x: { name: string }) => x.name === to);
+  expect(state.max_days).toBe(20);
+  expect(state.late_roles.length).toBeGreaterThan(0);
+  const step = saved.transitions.find(
+    (x: { from: string[]; to: string; system?: boolean }) => !x.system && x.to === to && x.from.includes(from),
+  );
+  expect(saved.gates.filter((g: { key: string; warn?: boolean }) => step.gates.includes(g.key) && g.warn)).not.toEqual(
+    [],
+  );
   await req.dispose();
 });
 

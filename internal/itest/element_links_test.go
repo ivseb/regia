@@ -261,6 +261,34 @@ func TestProjectWaitsWorkPackages(t *testing.T) {
 	admin.do("POST", "/api/v1/processes/project_standard/changes", map[string]any{"links": []any{map[string]any{"key": "project_creates_work_packages", "enabled": false}}}, http.StatusUnprocessableEntity)
 }
 
+// La pagina dei legami dice la fase in cui il progetto nasce davvero: quella iniziale del processo, anche se è stata
+// aggiunta dopo le altre e nell'elenco delle fasi viene per ultima.
+func TestLinkShowsBirthPhase(t *testing.T) {
+	e := newLinksEnv(t)
+	born := func() string {
+		t.Helper()
+		for _, l := range e.admin.do("GET", "/api/v1/element-links", nil, http.StatusOK)["items"].([]any) {
+			if m := l.(map[string]any); m["kind"] == "create" && m["to"] == "project" {
+				return m["to_default"].(string)
+			}
+		}
+		t.Fatal("manca il legame che fa nascere il progetto")
+		return ""
+	}
+	def := e.definition("project_standard")
+	if got := born(); got != def["initial"] {
+		t.Fatalf("il progetto nasce in %v, la pagina dice %q", def["initial"], got)
+	}
+	def["phases"] = append(def["phases"].([]any), map[string]any{"name": "Avvio", "category": "todo"})
+	def["transitions"] = append(def["transitions"].([]any), map[string]any{"from": []any{"Avvio"}, "to": def["initial"], "label": "Comincia"})
+	def["initial"] = "Avvio"
+	e.admin.do("PUT", "/api/v1/processes/project_standard/draft", map[string]any{"definition": def}, http.StatusOK)
+	e.admin.do("POST", "/api/v1/processes/project_standard/publish", map[string]any{"notes": "nasce prima"}, http.StatusOK)
+	if got := born(); got != "Avvio" {
+		t.Fatalf("dopo la modifica il progetto nasce in Avvio, la pagina dice %q", got)
+	}
+}
+
 // Un modulo spento non lascia tracce nel lavoro di tutti i giorni: i suoi elementi non si aprono e non
 // compaiono in «Da fare». Riacceso, tornano com'erano.
 func TestDisabledModuleLeavesDailyWork(t *testing.T) {

@@ -98,7 +98,7 @@ test("elenco dei processi: avviso e link alla migrazione delle richieste rimaste
   const riga = page.getByRole("row").filter({ hasText: "demand_standard" });
   const avviso = riga.getByRole("link", { name: /12 richieste sono ancora su v\d+/ });
   await expect(avviso).toBeVisible();
-  await expect(avviso).toContainText("Sposta le richieste alla versione nuova");
+  await expect(avviso).toContainText("Sposta chi è già avviato alla versione nuova");
   // L'editor, che sta sopra, si riempie dopo: la sezione deve restare a schermo anche allora.
   await page.route("**/api/v1/**", async (route) => {
     if (!route.request().url().includes("/migration/preview")) await new Promise((r) => setTimeout(r, 1_500));
@@ -106,7 +106,7 @@ test("elenco dei processi: avviso e link alla migrazione delle richieste rimaste
   });
   await avviso.click();
   await expect(page).toHaveURL(/\/processes\/demand_standard#migrazione/);
-  const section = page.getByRole("heading", { name: "Sposta le richieste alla versione nuova" });
+  const section = page.getByRole("heading", { name: "Sposta chi è già avviato alla versione nuova" });
   await expect(section).toBeVisible();
   await page.waitForLoadState("networkidle");
   await expect(section).toBeInViewport();
@@ -123,7 +123,7 @@ test("processi: priorità obbligatoria nell'applicabilità", async ({ page }) =>
   const valore = await priorita.inputValue();
   await priorita.fill("");
   await expect(page.getByRole("alert").filter({ hasText: "La priorità è obbligatoria" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Pubblica", exact: true }).first()).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Salva nome e condizione" })).toBeDisabled();
   await priorita.fill(valore);
   await expect(page.getByText("La priorità è obbligatoria")).toHaveCount(0);
 });

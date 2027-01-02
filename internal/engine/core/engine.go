@@ -141,6 +141,8 @@ type Hooks struct {
 	ElementLinks  []ElementLink // element_links.go
 	// PhasesRenamed: i moduli che salvano nomi di fase nelle loro impostazioni li aggiornano (nome di prima in minuscolo → di dopo).
 	PhasesRenamed []PhasesRenamedFunc
+	// ReviewSettings: chi tiene i tipi di valutazione, che cambiano insieme al percorso (review_settings.go).
+	ReviewSettings ReviewSettingsFuncs
 }
 
 // ActionFunc esegue un'azione di una regola registrata da un modulo, nella transazione

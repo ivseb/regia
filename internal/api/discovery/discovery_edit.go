@@ -117,30 +117,8 @@ func editSource(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryReques
 	if !in.Private && !in.Consent {
 		return nil, true, engine.ErrForbidden
 	}
-	if in.ID == "" {
-		in.ID = db.NewID()
-		if in.Version != 0 {
-			return nil, true, engine.ErrConflict
-		}
-	} else {
-		if !engine.IsUUID(in.ID) {
-			return nil, true, engine.ErrNotFound
-		}
-		ok, err := dsc.SourceIsCurrent(ctx, tx, id, in.ID, in.Version, in.Private, e.admin)
-		if err != nil {
-			return nil, true, err
-		}
-		if !ok {
-			return nil, true, engine.ErrConflict
-		}
-		if e.admin {
-			if err := writableSource(tx, e, h, in.ID, false); err != nil {
-				return nil, true, err
-			}
-		}
-		if err := notFromCode(tx, e, id, in.ID); err != nil {
-			return nil, true, err
-		}
+	if err := checkSourceIdentity(tx, e, h, in); err != nil {
+		return nil, true, err
 	}
 	hash := dsc.Hash(strings.Join(strings.Fields(in.Text), " "))
 	var dupID string
@@ -164,6 +142,36 @@ func editSource(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryReques
 		err = describeSource(tx, e, h, in)
 	}
 	return nil, !in.Private, err
+}
+
+func checkSourceIdentity(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryRequest) error {
+	ctx, id := e.ctx, h.ID
+	if in.ID == "" {
+		in.ID = db.NewID()
+		if in.Version != 0 {
+			return engine.ErrConflict
+		}
+	} else {
+		if !engine.IsUUID(in.ID) {
+			return engine.ErrNotFound
+		}
+		ok, err := dsc.SourceIsCurrent(ctx, tx, id, in.ID, in.Version, in.Private, e.admin)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return engine.ErrConflict
+		}
+		if e.admin {
+			if err := writableSource(tx, e, h, in.ID, false); err != nil {
+				return err
+			}
+		}
+		if err := notFromCode(tx, e, id, in.ID); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // editNote salva una nuova versione di una bozza di richiesta dopo aver verificato identità, versione, applicazioni ed evidenze citate.

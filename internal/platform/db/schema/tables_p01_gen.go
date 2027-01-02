@@ -71,6 +71,21 @@ var PasswordResets = struct {
 	CreatedAt:      Column{"created_at", "timestamp with time zone", false},
 }
 
+// PhaseLimitNotices descrive public.phase_limit_notices.
+var PhaseLimitNotices = struct {
+	TableName  string
+	TenantID   Column
+	ElementID  Column
+	PhaseSince Column
+	NotifiedAt Column
+}{
+	TableName:  "phase_limit_notices",
+	TenantID:   Column{"tenant_id", "uuid", false},
+	ElementID:  Column{"element_id", "uuid", false},
+	PhaseSince: Column{"phase_since", "timestamp with time zone", false},
+	NotifiedAt: Column{"notified_at", "timestamp with time zone", false},
+}
+
 // PipelineAdoptions descrive public.pipeline_adoptions.
 var PipelineAdoptions = struct {
 	TableName            string

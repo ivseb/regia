@@ -78,6 +78,24 @@ func TestDemandProjectModel(t *testing.T) {
 		t.Fatalf("fasi del progetto: %v (iniziale %v)", got, prjDef["initial"])
 	}
 
+	// Le regole portano il nome della valutazione, non la sua chiave.
+	for _, r := range list(prjDef["rules"]) {
+		if m := obj(r); strings.HasPrefix(m["key"].(string), "dp_valuta_") && strings.Contains(m["name"].(string), strings.TrimPrefix(m["key"].(string), "dp_valuta_")) {
+			t.Errorf("il nome della regola mostra una chiave: %v", m["name"])
+		}
+	}
+	// Un progetto coordinato dal solo PMO ha comunque chi compila le valutazioni.
+	for _, rt := range list(admin.do("GET", "/api/v1/review-config", nil, http.StatusOK)["types"]) {
+		m := obj(rt)
+		if m["scope"] != "project" && m["scope"] != "work_package" {
+			continue
+		}
+		owners := toStrings(m["owner_roles"])
+		if i := slices.Index(owners, "project_manager"); i >= 0 && (i+1 >= len(owners) || owners[i+1] != "project_pmo") {
+			t.Errorf("%v: dopo il project manager compila il PMO di progetto, non %v", m["key"], owners)
+		}
+	}
+
 	// --- I ruoli ---------------------------------------------------------------------------------
 	caps := map[string]map[string]any{}
 	for _, r := range list(admin.do("GET", "/api/v1/admin/stakeholder-roles", nil, http.StatusOK)["items"]) {

@@ -207,6 +207,10 @@ function Types({ cfg }: { cfg: Config }) {
                       <Link to="/settings/organization">{tr("settings.review.openInStructure")}</Link>
                     </span>
                     <span>
+                      {t.compile_days
+                        ? tr("settings.review.compileSummary", { count: t.compile_days })
+                        : tr("settings.review.compileNone")}
+                      {" · "}
                       {tr("settings.review.timesSummary", {
                         sla: t.sla_days,
                         reminder: t.reminder_days,
@@ -560,6 +564,7 @@ function RoleRows({ rows, onChange }: { rows: string[]; onChange: (r: string[]) 
 }
 
 const TIME_LABEL = {
+  compile_days: "settings.review.compileDays",
   sla_days: "settings.review.slaWorkingDays",
   reminder_days: "settings.review.reminderDaysBefore",
   escalation_days: "settings.review.escalationAfterDaysOf",
@@ -573,6 +578,7 @@ function TypeForm({ cfg, type, onDone }: { cfg: Config; type?: ReviewType; onDon
     name: type?.name ?? "",
     description: type?.description ?? "",
     unit_id: type?.unit_id ?? "",
+    compile_days: type ? (type.compile_days ?? 0) : 5,
     sla_days: type?.sla_days ?? 5,
     reminder_days: type?.reminder_days ?? 1,
     escalation_days: type?.escalation_days ?? 0,
@@ -644,7 +650,7 @@ function TypeForm({ cfg, type, onDone }: { cfg: Config; type?: ReviewType; onDon
           <Link to="/settings/organization">{t("settings.review.openInStructure")}</Link>
         </span>
       </label>
-      {(["sla_days", "reminder_days", "escalation_days"] as const).map((k) => (
+      {(["compile_days", "sla_days", "reminder_days", "escalation_days"] as const).map((k) => (
         <label key={k} className="flex flex-col gap-1">
           <span className="label">{t(TIME_LABEL[k])}</span>
           <input

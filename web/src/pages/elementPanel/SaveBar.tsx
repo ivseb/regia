@@ -78,6 +78,7 @@ export function SaveBar({
         "fields-admin",
         "types-admin",
         "chi-approva",
+        "review-config",
       ].map((k) => qc.invalidateQueries({ queryKey: [k] })),
     );
   const save = useMutation({
@@ -114,7 +115,7 @@ export function SaveBar({
   const errors = check.problems.filter((x) => x.level === "error");
   const notes = check.problems.filter((x) => x.level === "warning" && !known.has(x.message));
   const moved = check.moving.reduce((n, m) => n + m.count, 0);
-  const shared = !!(changes.fields || changes.locks || changes.corrections || changes.links);
+  const shared = !!(changes.fields || changes.locks || changes.corrections || changes.links || changes.reviews);
   return (
     <Bar title={lines.length === 1 ? lines[0] : t("elementPanel.pending", { count: lines.length })}>
       {lines.length > 1 && (
@@ -132,6 +133,7 @@ export function SaveBar({
           path && t(changes.phase_map ? "elementPanel.applyAll" : "elementPanel.applyNew"),
           path && !changes.phase_map && moved > 0 && t("elementPanel.applyMoved", { count: moved }),
           shared && t("elementPanel.applyShared"),
+          changes.reviews && t("elementPanel.reviews.applyOpen"),
         ]
           .filter(Boolean)
           .join(" ")}

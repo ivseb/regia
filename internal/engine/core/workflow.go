@@ -44,6 +44,10 @@ type Phase struct {
 	// Labels: nome della fase per lingua (lingua → nome). Solo etichetta di visualizzazione: il codice, le
 	// condizioni e i processi citano sempre Name.
 	Labels map[string]string `json:"labels,omitempty"`
+	// MaxDays: per quanti giorni lavorativi un elemento resta al massimo in questa fase; 0 = nessun limite. Superarlo non
+	// blocca niente: si avvisano i ruoli di LateRoles e chi segue l'andamento lo vede.
+	MaxDays   int      `json:"max_days,omitempty"`
+	LateRoles []string `json:"late_roles,omitempty"`
 }
 
 // Transition è un passaggio di stato del flusso di un tipo: da quali stati, verso quale, chi può farlo e che cosa deve valere (condizione When, cancelli, controlli, approvazione).
@@ -86,6 +90,9 @@ type Gate struct {
 	Remedy *Remedy `json:"remedy,omitempty"`
 	// Warn: il controllo non blocca, chiede conferma (remedy.go): il passaggio resta possibile.
 	Warn bool `json:"warn,omitempty"`
+	// Roles: chi se ne occupa, tra i ruoli sull'elemento. Non cambia il controllo: dice a chi legge e a chi sollecita
+	// chi deve muoversi; vuoto = chi può fare il passaggio.
+	Roles []string `json:"roles,omitempty"`
 }
 
 // Rule reagisce a un evento del processo: "create", "enter:<fase>", "exit:<fase>".

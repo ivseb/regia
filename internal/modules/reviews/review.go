@@ -48,6 +48,7 @@ type reviewRow struct {
 	Answers           map[string]storedAnswer
 	SubmittedAt       *time.Time
 	DueOn, PausedOn   *time.Time
+	CompileDueOn      *time.Time // termine di chi compila
 	Outcome           *string
 	OutcomeLabel      *string
 	OutcomePolarity   *string
@@ -58,6 +59,7 @@ type reviewRow struct {
 	OpenedByRule      *string
 	RequiredMissing   int
 	EscalationDays    *int
+	CompileDays       *int
 	ReminderDays      int
 	RemindedAt        *time.Time
 	OverdueNotifiedAt *time.Time
@@ -92,17 +94,13 @@ func reviewRowOf(x reviewsql.ReviewByIDRow) (*reviewRow, error) {
 	r := &reviewRow{ID: x.ID, Key: sqlval.Deref(x.Ref), Title: x.Title, TypeID: x.TypeID, TypeKey: x.TypeKey, TypeName: x.TypeName,
 		Scope: x.Scope, UnitID: x.UnitID, Team: x.Team, LeadID: x.LeadID, SLADays: int(x.SlaDays), Deciders: x.Deciders,
 		TemplateID: x.TemplateID, RequestID: sqlval.Deref(x.RequestID), ImpactID: x.ImpactID, OnProject: x.OnProject,
-		Mandatory: x.Mandatory, Stage: x.Stage, SubmittedAt: x.SubmittedAt, DueOn: x.DueOn, PausedOn: x.PausedOn,
+		Mandatory: x.Mandatory, Stage: x.Stage, SubmittedAt: x.SubmittedAt, DueOn: x.DueOn, PausedOn: x.PausedOn, CompileDueOn: x.CompileDueOn, CompileDays: intOf(x.CompileDays),
 		Outcome: x.Outcome, OutcomeLabel: x.OutcomeLabel, OutcomePolarity: x.OutcomePolarity, DecisionNote: x.DecisionNote,
 		DecidedAt: x.DecidedAt, DecidedBy: x.DecidedBy, SupersededBy: x.SupersededBy, OpenedByRule: x.OpenedByRule,
 		RequiredMissing: int(x.RequiredMissing), ReminderDays: int(x.ReminderDays), RemindedAt: x.RemindedAt,
 		OverdueNotifiedAt: x.OverdueNotifiedAt, EscalatedAt: x.EscalatedAt, ElementStateCat: x.ElementStateCat,
 		ElementState: x.ElementState, ElementCreatedAt: x.ElementCreatedAt, ElementVersion: int(x.ElementVersion),
-		ElementProcessVer: x.ElementProcessVer, SupersededByKey: x.SupersededByKey, DecidedByName: x.DecidedByName}
-	if x.EscalationDays != nil {
-		days := int(*x.EscalationDays)
-		r.EscalationDays = &days
-	}
+		EscalationDays: intOf(x.EscalationDays), ElementProcessVer: x.ElementProcessVer, SupersededByKey: x.SupersededByKey, DecidedByName: x.DecidedByName}
 	if err := json.Unmarshal(x.Outcomes, &r.Outcomes); err != nil {
 		return nil, err
 	}

@@ -4,8 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -197,6 +195,12 @@ type ReviewType struct {
 	SLADays        int  `json:"sla_days"`
 	ReminderDays   int  `json:"reminder_days"`
 	EscalationDays *int `json:"escalation_days"`
+	// CompileDays: giorni lavorativi di chi compila, dall'apertura; nil = nessun termine.
+	CompileDays *int `json:"compile_days"`
+	// WatchDays e WatchRoles: dopo quanti giorni di ritardo, di chi compila o del team, si avvisano anche altri ruoli
+	// del progetto o della richiesta; nil = nessuno in più.
+	WatchDays  *int     `json:"watch_days"`
+	WatchRoles []string `json:"watch_roles"`
 	// OutputFields: cosa scrive la valutazione sull'elemento quando si conclude (exits.go).
 	OutputFields []OutputField `json:"output_fields"`
 	Archived     bool          `json:"archived"`
@@ -222,6 +226,7 @@ func typesOf(rows []reviewsql.ReviewTypesRow) ([]ReviewType, error) {
 			UnitLead: r.UnitLead, UnitMembers: int(r.UnitMembers), Scope: r.Scope, TemplateKey: r.TemplateKey, Template: r.Template,
 			TemplateVer: intOf(r.TemplateVersion), Mandatory: r.Mandatory, Deciders: r.Deciders, OwnerRoles: r.OwnerRoles,
 			SLADays: int(r.SlaDays), ReminderDays: int(r.ReminderDays), EscalationDays: intOf(r.EscalationDays),
+			CompileDays: intOf(r.CompileDays), WatchDays: intOf(r.WatchDays), WatchRoles: r.WatchRoles,
 			Archived: r.Archived, LeadID: r.LeadID, TemplateIDCu: r.TemplateID, OutputFields: []OutputField{}}
 		if err := json.Unmarshal(r.Outcomes, &t.Outcomes); err != nil {
 			return nil, err
@@ -290,134 +295,14 @@ type TypeInput struct {
 	SLADays        *int `json:"sla_days"`
 	ReminderDays   *int `json:"reminder_days"`
 	EscalationDays *int `json:"escalation_days"`
+	// CompileDays, WatchDays: 0 = nessun termine, nessun avviso in più; assenti = invariati.
+	CompileDays *int     `json:"compile_days"`
+	WatchDays   *int     `json:"watch_days"`
+	WatchRoles  []string `json:"watch_roles"`
 	// OutputFields: i campi che la valutazione scrive alla conclusione (exits.go); nil = invariati.
 	OutputFields []OutputField `json:"output_fields"`
 	// area: la competenza indicata da Team.
 	area *string
-}
-
-func validateOutcomes(os []Outcome) error {
-	if len(os) == 0 {
-		return engine.Required("outcomes", "serve almeno un esito")
-	}
-	seen := map[string]bool{}
-	pos := false
-	for i, o := range os {
-		if !keyRe.MatchString(o.Key) {
-			return engine.InvalidCode("validation.reviews.outcome_key_invalid", fmt.Sprintf("outcomes[%d].key", i), "chiave non valida (minuscole, cifre e _)")
-		}
-		if seen[o.Key] {
-			return engine.InvalidParams("validation.reviews.outcome_repeated", fmt.Sprintf("outcomes[%d].key", i), map[string]any{"key": o.Key}, "esito %q ripetuto", o.Key)
-		}
-		seen[o.Key] = true
-		if strings.TrimSpace(o.Label) == "" {
-			return engine.Required(fmt.Sprintf("outcomes[%d].label", i), "etichetta obbligatoria")
-		}
-		switch o.Polarity {
-		case "positive", "conditional":
-			pos = true
-		case "negative":
-		default:
-			return engine.InvalidCode("validation.reviews.polarity_invalid", fmt.Sprintf("outcomes[%d].polarity", i), "polarità non ammessa (positive, conditional, negative)")
-		}
-	}
-	if !pos {
-		return engine.Required("outcomes", "serve almeno un esito favorevole")
-	}
-	return nil
-}
-
-func (in *TypeInput) check(ctx context.Context, tx pgx.Tx) error {
-	if err := in.resolveUnit(ctx, tx); err != nil {
-		return err
-	}
-	if err := in.checkBounds(); err != nil {
-		return err
-	}
-	if in.Outcomes != nil {
-		if err := validateOutcomes(in.Outcomes); err != nil {
-			return err
-		}
-	}
-	if in.TemplateKey != nil {
-		ok, err := reviewsql.New(tx).TemplateKeyExists(ctx, *in.TemplateKey)
-		if err != nil {
-			return err
-		}
-		if !ok {
-			return engine.NotFound("template_key", "template", "modello di questionario %q inesistente", *in.TemplateKey)
-		}
-	}
-	for i, r := range in.OwnerRoles {
-		ok, err := reviewsql.New(tx).ObjectRoleExists(ctx, r)
-		if err != nil {
-			return err
-		}
-		if !ok {
-			return engine.NotFound(fmt.Sprintf("owner_roles[%d]", i), "role", "ruolo %q inesistente", r)
-		}
-	}
-	return nil
-}
-
-// resolveUnit porta chi valuta (una competenza, oppure un'unità indicata per codice o per id) all'id dell'unità; vuoto se
-// la competenza non ne ha ancora una.
-func (in *TypeInput) resolveUnit(ctx context.Context, tx pgx.Tx) error {
-	if in.Team != nil && in.UnitID == nil {
-		unit, err := reviewsql.New(tx).AdviceAreaUnit(ctx, *in.Team)
-		if err == nil {
-			in.area, in.UnitID = in.Team, &unit
-			return nil
-		}
-		if !errors.Is(err, pgx.ErrNoRows) {
-			return err
-		}
-	}
-	if in.Team != nil && in.UnitID == nil {
-		t, err := teamOf(ctx, tx, *in.Team)
-		if errors.Is(err, engine.ErrNotFound) {
-			return engine.NotFound("team", "unit", "unità %q inesistente", *in.Team)
-		}
-		if err != nil {
-			return err
-		}
-		in.UnitID = &t.ID
-	} else if in.UnitID != nil && *in.UnitID != "" {
-		t, err := teamOf(ctx, tx, *in.UnitID)
-		if errors.Is(err, engine.ErrNotFound) {
-			return engine.NotFound("unit_id", "unit", "unità %q inesistente", *in.UnitID)
-		}
-		if err != nil {
-			return err
-		}
-		in.UnitID = &t.ID
-	}
-	return nil
-}
-
-// checkBounds controlla i limiti dei numeri, la lunghezza del nome, l'ambito e chi decide.
-func (in *TypeInput) checkBounds() error {
-	if in.SLADays != nil && (*in.SLADays < 1 || *in.SLADays > 250) {
-		return engine.OutOfRange("sla_days", 1, 250, "lo SLA va da 1 a 250 giorni lavorativi")
-	}
-	if in.ReminderDays != nil && (*in.ReminderDays < 0 || *in.ReminderDays > 60) {
-		return engine.OutOfRange("reminder_days", 0, 60, "il sollecito va da 0 a 60 giorni lavorativi prima della scadenza")
-	}
-	if in.EscalationDays != nil && (*in.EscalationDays < 0 || *in.EscalationDays > 120) {
-		return engine.OutOfRange("escalation_days", 1, 120, "l'escalation va da 1 a 120 giorni lavorativi di ritardo (0 = nessuna)")
-	}
-	if in.Name != nil {
-		if n := strings.TrimSpace(*in.Name); n == "" || len(n) > 120 {
-			return engine.TooLong("name", 120, "nome obbligatorio (massimo 120 caratteri)")
-		}
-	}
-	if in.Scope != nil && !slices.Contains([]string{ScopeRequest, ScopeImpact, ScopeProject, ScopeWorkPackage}, *in.Scope) {
-		return engine.InvalidValue("scope", "ambito non ammesso (request, impact, project, work_package)")
-	}
-	if in.Deciders != nil && *in.Deciders != "team" && *in.Deciders != "lead" {
-		return engine.InvalidCode("validation.reviews.deciders", "deciders", "chi decide: team oppure lead")
-	}
-	return nil
 }
 
 func defaultOwnerRoles(scope string) []string {
@@ -463,20 +348,21 @@ func (s *Service) createType(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if in.OwnerRoles == nil {
 		in.OwnerRoles = defaultOwnerRoles(*in.Scope)
 	}
+	if in.WatchRoles == nil {
+		in.WatchRoles = []string{}
+	}
 	outcomes, _ := json.Marshal(in.Outcomes)
 	row := reviewsql.InsertReviewTypeParams{ID: db.NewID(), Key: in.Key, Name: strings.TrimSpace(*in.Name), Description: sqlval.Deref(in.Description),
 		UnitID: sqlval.OptionalString(*in.UnitID), AreaKey: in.area, Scope: *in.Scope, TemplateKey: *in.TemplateKey, Mandatory: true, Outcomes: outcomes, Deciders: "team",
-		OwnerRoles: in.OwnerRoles, OutputFields: outputs, SlaDays: 5, ReminderDays: 1}
+		OwnerRoles: in.OwnerRoles, OutputFields: outputs, SlaDays: 5, ReminderDays: 1,
+		CompileDays: positive(in.CompileDays), WatchDays: positive(in.WatchDays), WatchRoles: in.WatchRoles}
 	if in.SLADays != nil {
 		row.SlaDays = int32(*in.SLADays)
 	}
 	if in.ReminderDays != nil {
 		row.ReminderDays = int32(*in.ReminderDays)
 	}
-	if in.EscalationDays != nil && *in.EscalationDays > 0 {
-		esc := int32(*in.EscalationDays)
-		row.EscalationDays = &esc
-	}
+	row.EscalationDays = positive(in.EscalationDays)
 	if in.Mandatory != nil {
 		row.Mandatory = *in.Mandatory
 	}
@@ -528,10 +414,9 @@ func (s *Service) UpdateType(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		SetUnit: in.UnitID != nil, AreaKey: in.area, Scope: in.Scope,
 		TemplateKey: in.TemplateKey, Mandatory: in.Mandatory, Outcomes: outcomes, Deciders: in.Deciders, OwnerRoles: in.OwnerRoles,
 		Archived: in.Archived, OutputFields: outputs, SlaDays: int32Of(in.SLADays), ReminderDays: int32Of(in.ReminderDays),
-		SetEscalation: in.EscalationDays != nil}
-	if in.EscalationDays != nil && *in.EscalationDays > 0 {
-		row.EscalationDays = int32Of(in.EscalationDays)
-	}
+		SetEscalation: in.EscalationDays != nil, EscalationDays: positive(in.EscalationDays),
+		SetCompile: in.CompileDays != nil, CompileDays: positive(in.CompileDays),
+		SetWatch: in.WatchDays != nil, WatchDays: positive(in.WatchDays), WatchRoles: in.WatchRoles}
 	if err := reviewsql.New(tx).UpdateReviewType(ctx, row); err != nil {
 		return nil, dbErr(err)
 	}
@@ -553,6 +438,14 @@ func (in *TypeInput) followArea(ctx context.Context, tx pgx.Tx, t *ReviewType) e
 	unit, err := reviewsql.New(tx).AdviceAreaUnit(ctx, *t.AreaKey)
 	in.UnitID = &unit
 	return err
+}
+
+// positive porta a 32 bit un numero di giorni; zero, come l'assenza, vuol dire «nessuno».
+func positive(n *int) *int32 {
+	if n == nil || *n <= 0 {
+		return nil
+	}
+	return int32Of(n)
 }
 
 // int32Of porta a 32 bit un numero opzionale dell'interfaccia, lasciando l'assenza.

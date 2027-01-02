@@ -9,6 +9,23 @@ import (
 	"context"
 )
 
+const birthPhase = `-- name: BirthPhase :one
+select coalesce(v.definition->>'initial', '')::text as initial
+from process_definitions p
+join process_versions v on v.tenant_id = p.tenant_id and v.process_id = p.id and v.status = 'published'
+where p.type_id = $1::uuid and not p.archived
+order by (p.applies_when = '') desc, p.priority, p.key
+limit 1
+`
+
+// La fase in cui nasce un elemento del tipo, secondo il processo che vale senza condizioni o, se non c'è, il primo per priorità.
+func (q *Queries) BirthPhase(ctx context.Context, typeID string) (string, error) {
+	row := q.db.QueryRow(ctx, birthPhase, typeID)
+	var initial string
+	err := row.Scan(&initial)
+	return initial, err
+}
+
 const elementLinkSetting = `-- name: ElementLinkSetting :one
 select enabled, from_phase, to_phase from element_links where key = $1::text
 `

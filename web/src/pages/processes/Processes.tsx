@@ -1024,6 +1024,8 @@ function Settings({ proc }: { proc: ProcessInfo }) {
             pending={save.isPending}
             error={save.error}
             published={save.isSuccess && !dirty}
+            cleanLabel={t("settings.processes.identityClean")}
+            publishLabel={t("settings.processes.identitySave")}
             onPublish={() => save.mutate({})}
             onDiscard={() => {
               discard();

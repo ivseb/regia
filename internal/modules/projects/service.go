@@ -5,6 +5,7 @@ import (
 	"regia/internal/modules/projects/core"
 	"regia/internal/modules/projects/gates"
 	"regia/internal/modules/projects/numbers"
+	"regia/internal/modules/projects/oversight"
 	"regia/internal/modules/projects/part"
 	"regia/internal/modules/projects/plan"
 	"regia/internal/modules/projects/program"
@@ -14,14 +15,15 @@ import (
 // Due campi incorporati non possono chiamarsi entrambi Service: ogni servizio sottostante
 // entra con un nome suo.
 type (
-	coreService     = core.Service
-	gatesService    = gates.Service
-	planService     = plan.Service
-	numbersService  = numbers.Service
-	supplierService = supplier.Service
-	partService     = part.Service
-	changeService   = change.Service
-	programService  = program.Service
+	coreService      = core.Service
+	gatesService     = gates.Service
+	planService      = plan.Service
+	numbersService   = numbers.Service
+	supplierService  = supplier.Service
+	partService      = part.Service
+	changeService    = change.Service
+	programService   = program.Service
+	oversightService = oversight.Service
 )
 
 // Service raccoglie le operazioni di questo pacchetto.
@@ -34,6 +36,7 @@ type Service struct {
 	*partService
 	*changeService
 	*programService
+	*oversightService
 }
 
 // newService crea i servizi dei sottopacchetti dal basso verso l'alto e li riunisce.
@@ -47,6 +50,7 @@ func newService() *Service {
 	s.partService = part.New(s.coreService, s.planService, s.numbersService, s.supplierService)
 	s.changeService = change.New(s.coreService, s.planService)
 	s.programService = program.New(s.coreService, s.planService, s.numbersService, s.supplierService)
+	s.oversightService = oversight.New(s.coreService, s.numbersService)
 	s.gatesService.Upstream = s
 	s.planService.Upstream = s
 	return s

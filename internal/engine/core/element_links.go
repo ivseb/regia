@@ -101,6 +101,11 @@ func (s *Service) Links(ctx context.Context, tx pgx.Tx) ([]LinkState, error) {
 				return nil, err
 			}
 			*side.to = defaultPhase(t.States, side.meaning)
+			if l.Kind == LinkCreate && side.to == &st.ToDefault {
+				if *side.to, err = birthPhase(ctx, tx, t); err != nil {
+					return nil, err
+				}
+			}
 		}
 		out = append(out, st)
 	}
@@ -120,6 +125,19 @@ func defaultPhase(states []State, meaning string) string {
 		}
 	}
 	return ""
+}
+
+// birthPhase è la fase in cui nasce un elemento del tipo: quella iniziale del suo processo, che non è
+// sempre la prima dell'elenco. Un tipo senza processo parte dalla prima.
+func birthPhase(ctx context.Context, tx pgx.Tx, t *TypeInfo) (string, error) {
+	initial, err := controlsql.New(tx).BirthPhase(ctx, t.ID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return "", err
+	}
+	if st, ok := FindState(t.States, initial); ok {
+		return st.Name, nil
+	}
+	return defaultPhase(t.States, ""), nil
 }
 
 // LinkOf è la scelta che vale adesso per un legame: spento se uno dei due moduli lo è.

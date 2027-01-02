@@ -63,6 +63,7 @@ export default {
   "work.reviews.readOnlyWho": "Sola lettura: compilano chi avvia il questionario e chi ha una sezione assegnata.",
   "work.reviews.deadline": "Scadenza",
   "work.reviews.teamHasUntil": "Il team ha tempo fino al {due}",
+  "work.reviews.compileUntil": "Da compilare entro il {due}",
   "work.reviews.lateDays": "In ritardo di {n} giorni lavorativi.",
   "work.reviews.slaPausedClarifications": "SLA sospeso durante i chiarimenti.",
   "work.reviews.slaStarts": "Lo SLA parte quando il questionario è inviato al team.",

@@ -96,7 +96,8 @@ func Register(eng *engine.Service) *Service {
 	eng.OnFieldsChanged(s.onFieldsChanged)           // «da rivedere»: un dato del dossier cambia dopo la conclusione (dossier.go)
 	eng.OnApplicationChanged(s.onApplicationChanged) // lo stesso per i dati dell'applicazione
 	eng.OnVariantChanged(s.onVariantChanged)         // valutazioni che la nuova variante non chiede: non più necessarie (variant.go)
-	eng.GateItems(s.gateItems)                       // chi sblocca il cancello delle valutazioni (ufficio.go)
+	eng.OnReviewSettings(engine.ReviewSettingsFuncs{Check: s.checkSettings, Apply: s.applySettings})
+	eng.GateItems(s.gateItems) // chi sblocca il cancello delle valutazioni (ufficio.go)
 	eng.Action(ActionOpen, s.actionOpen, s.checkOpen)
 	eng.Action(ActionSync, s.actionSync)
 	eng.Action(ActionStage, s.actionStage, checkStage)
@@ -348,7 +349,8 @@ func (s *Service) actionStage(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		}
 	case StageClarification, StageCompile:
 		// Lo SLA si ferma mentre il team aspetta i compilatori.
-		if err := reviewsql.New(tx).PauseReviewStage(ctx, reviewsql.PauseReviewStageParams{ElementID: el.ID, Stage: a.Ref, Today: today}); err != nil {
+		if err := reviewsql.New(tx).PauseReviewStage(ctx, reviewsql.PauseReviewStageParams{ElementID: el.ID, Stage: a.Ref, Today: today,
+			CompileDueOn: s.compileDue(ctx, tx, r.CompileDays)}); err != nil {
 			return "", err
 		}
 		if a.Ref == StageClarification {
@@ -379,9 +381,18 @@ func (s *Service) resume(ctx context.Context, tx pgx.Tx, r *reviewRow, stage str
 		cal := orgCal(ctx, tx)
 		n := cal.Late(*r.PausedOn, today)
 		due := cal.AddWorkdays(*r.DueOn, n)
-		return reviewsql.New(tx).ResumeReviewShifted(ctx, reviewsql.ResumeReviewShiftedParams{ElementID: r.ID, Stage: stage, DueOn: due, RestartAlerts: n > 0})
+		return reviewsql.New(tx).ResumeReviewShifted(ctx, reviewsql.ResumeReviewShiftedParams{ElementID: r.ID, Stage: stage, DueOn: due, PausedDays: int32(n), RestartAlerts: n > 0})
 	}
 	return reviewsql.New(tx).ResumeReview(ctx, reviewsql.ResumeReviewParams{ElementID: r.ID, Stage: stage})
+}
+
+// compileDue è il giorno entro cui chi compila deve finire, contando da oggi; nil se il tipo non dà un termine.
+func (s *Service) compileDue(ctx context.Context, tx pgx.Tx, days *int) *time.Time {
+	if days == nil {
+		return nil
+	}
+	due := orgCal(ctx, tx).AddWorkdays(s.today(), *days)
+	return &due
 }
 
 func (s *Service) today() time.Time {

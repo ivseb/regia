@@ -3,6 +3,7 @@ import type { VersionChanges } from "../../api/elementPanelApi";
 import { tr } from "../../i18n/core.ts";
 import { clean, describeDiff } from "../processEditor/model.ts";
 import { linkSentence, listed, type Panel } from "./context.ts";
+import { describeReviews, withoutReviews } from "./reviewWords.ts";
 import { lockedFrom, mainPath, same } from "./model.ts";
 
 const small = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
@@ -20,7 +21,8 @@ export function describeChanges(p: Panel, c: VersionChanges): string[] {
   const out =
     JSON.stringify(clean(p.base.def)) === JSON.stringify(now)
       ? []
-      : describeDiff(clean(p.base.def), now, { role, renames });
+      : describeDiff(withoutReviews(p, clean(p.base.def)), withoutReviews(p, now), { role, renames });
+  out.push(...describeReviews(p));
   const order = (names: string[], keep: string[]) => names.filter((n) => keep.some((k) => same(k, n))).join("|");
   const was = mainPath(p.base.def).map((x) => p.s.renames[x.name] ?? x.name);
   const is = mainPath(p.s.def).map((x) => x.name);

@@ -2,7 +2,8 @@
 import type { Gate } from "../../api";
 import { useT } from "../../i18n/react";
 import { ConditionBuilder } from "../processEditor/ConditionBuilder";
-import type { Panel } from "./context";
+import { ownRoles, type Panel } from "./context";
+import { Options } from "./parts";
 
 export function GateForm({ p, gate }: { p: Panel; gate: Gate }) {
   const t = useT();
@@ -11,6 +12,7 @@ export function GateForm({ p, gate }: { p: Panel; gate: Gate }) {
       const g = s.def.gates?.find((x) => x.key === gate.key);
       if (g) fn(g);
     });
+  const own = ownRoles(p.meta, p.s.def);
   const used = p.s.def.transitions.filter((x) => x.gates?.includes(gate.key)).length;
   return (
     <div className="my-1 flex flex-col gap-3 bg-side p-3" data-testid="controllo">
@@ -44,6 +46,24 @@ export function GateForm({ p, gate }: { p: Panel; gate: Gate }) {
           onChange={(e) => set((g) => (g.message = e.target.value))}
         />
       </label>
+      <Options
+        ask={t("elementPanel.step.askCare")}
+        many
+        options={p.meta.roles
+          .filter((r) => own.has(r.key.toLowerCase()) || p.responsible.includes(r.key) || gate.roles?.includes(r.key))
+          .map((r) => ({
+            id: r.key,
+            name: r.name,
+            on: !!gate.roles?.includes(r.key),
+            pick: () =>
+              set((g) => {
+                const now = g.roles ?? [];
+                g.roles = now.includes(r.key) ? now.filter((k) => k !== r.key) : [...now, r.key];
+              }),
+          }))}
+      >
+        <p className="m-0 text-[13px] text-muted">{t("elementPanel.step.careHelp")}</p>
+      </Options>
       {used > 1 && <p className="m-0 text-[13px] text-muted">{t("elementPanel.checkShared", { count: used })}</p>}
     </div>
   );

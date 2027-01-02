@@ -6,6 +6,8 @@ import { setLang, tr } from "../src/i18n/core.ts";
 import {
   actionPhrase,
   changeFacts,
+  eventChoice,
+  eventFor,
   eventPhrase,
   formatEvent,
   isTimed,
@@ -207,4 +209,35 @@ test("eventi, azioni e regole in inglese", async () => {
   } finally {
     await setLang("it", false);
   }
+});
+
+test("il menu «Quando» non perde la scelta fatta", () => {
+  const first = { field: "priorita", date: "due" };
+  const on = "review:project_size";
+  const kept = { [eventChoice(on)]: on };
+  // Chi passa a «Quando nasce» e poi torna a «conclusa una valutazione» ritrova la sua valutazione, non «una qualsiasi».
+  assert.equal(eventFor("create", first, kept), "create");
+  assert.equal(eventFor("review", first, kept), on);
+  assert.equal(eventFor("review", first), "review:*");
+  assert.equal(eventFor("change", first, kept), "change:priorita");
+  assert.equal(eventFor("at", first, kept), "at:due:-7");
+  for (const [raw, choice] of [
+    ["every:day", "every:day"],
+    ["every:week:3", "every:week"],
+    ["enter:Bozza", "enter:Bozza"],
+    ["linked:enter:meaning:execution", "linked"],
+  ])
+    assert.equal(eventChoice(raw), choice);
+});
+
+test("la condizione di una valutazione sulle applicazioni usa i nomi delle applicazioni", async () => {
+  await setLang("it", false);
+  const withReached: RuleRefs = {
+    ...refs,
+    reviewTypes: [{ key: "sec", name: "Sicurezza", scope: "work_package" }],
+    reached: { work_package: { facts: { criticality: "Criticità" }, values: { criticality: { high: "Alta" } } } },
+  };
+  const phrase = actionPhrase(tr, { kind: "open_review", ref: "sec", when: "criticality: high" }, withReached, names);
+  assert.match(phrase, /Criticità è Alta/);
+  assert.doesNotMatch(phrase, /criticality|high/i);
 });

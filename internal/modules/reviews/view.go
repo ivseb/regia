@@ -255,6 +255,18 @@ func (s *Service) fillTransitions(ctx context.Context, tx pgx.Tx, actor engine.A
 	return nil
 }
 
+// compiling dice se la valutazione aspetta chi compila.
+func compiling(stage string) bool { return stage == StageCompile || stage == StageClarification }
+
+// currentDue è la scadenza di chi deve muoversi adesso: il termine di chi compila, se ce n'è uno, oppure quello del team.
+// running dice se il tempo sta correndo; durante i chiarimenti quello del team è fermo.
+func currentDue(stage string, team, compile *time.Time) (due *time.Time, running bool) {
+	if compiling(stage) && compile != nil {
+		return compile, true
+	}
+	return team, stage == StageSubmitted || stage == StageExam
+}
+
 // reviewInfo compone la testata della valutazione: stato, scadenza, ritardo, richiesta, impatto o work package e applicazione.
 func (s *Service) reviewInfo(ctx context.Context, tx pgx.Tx, r *reviewRow, version int) (Info, error) {
 	info := Info{ID: r.ID, Key: r.Key, Title: r.Title, TypeKey: r.TypeKey, TypeName: r.TypeName, Scope: r.Scope, Mandatory: r.Mandatory,
@@ -262,13 +274,14 @@ func (s *Service) reviewInfo(ctx context.Context, tx pgx.Tx, r *reviewRow, versi
 		Outcome: r.Outcome, OutcomeLabel: r.OutcomeLabel, OutcomePolarity: r.OutcomePolarity, DecisionNote: r.DecisionNote,
 		DecidedAt: r.DecidedAt, DecidedBy: r.DecidedByName, SupersededBy: r.SupersededByKey, OpenedByRule: r.OpenedByRule,
 		TemplateVersion: version, OnProject: r.OnProject}
-	if r.DueOn != nil {
-		d := r.DueOn.Format(time.DateOnly)
+	if due, running := currentDue(r.Stage, r.DueOn, r.CompileDueOn); due != nil {
+		d := due.Format(time.DateOnly)
 		info.DueOn = &d
-		if r.Stage == StageSubmitted || r.Stage == StageExam {
-			info.LateDays = orgCal(ctx, tx).Late(*r.DueOn, s.today())
+		if running {
+			info.LateDays = orgCal(ctx, tx).Late(*due, s.today())
 		}
 	}
+	info.Paused = info.Paused && !(compiling(r.Stage) && r.CompileDueOn != nil)
 	q := reviewsql.New(tx)
 	req, err := q.RequestRef(ctx, reviewsql.RequestRefParams{RequestID: r.RequestID, TemplateID: r.TemplateID})
 	if err != nil {

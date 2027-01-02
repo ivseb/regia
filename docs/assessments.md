@@ -42,7 +42,9 @@ In tutti e due i casi:
 
 ## Regole e cancelli su misura
 
-Le regole che aprono le valutazioni sono regole dei processi come le altre:
+Il modo più semplice è la scheda **Valutazioni** della richiesta o del progetto, in **Configurazione → Come funzionano gli elementi**: si sceglie per quali elementi si apre ognuna, quando ed entro quanto, senza scrivere regole. Leggi [Come funzionano gli elementi](elements.md#le-valutazioni).
+
+Per i casi particolari le regole che aprono le valutazioni sono regole dei processi come le altre:
 - in **Configurazione → Processi**, processo del work package o del progetto, scheda Regole: «Quando entra in … allora apri la valutazione …»;
 - per un tipo con ambito work package si aggiunge «solo per i work package con …», una condizione sui dati del work package (per esempio criticità dell'applicazione o classificazione dei dati).
 

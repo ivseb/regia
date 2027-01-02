@@ -28,6 +28,8 @@ type (
 	Element                 = core.Element
 	ElementLink             = core.ElementLink
 	LinkSetting             = core.LinkSetting
+	ReviewSetting           = core.ReviewSetting
+	ReviewSettingsFuncs     = core.ReviewSettingsFuncs
 	LinkState               = core.LinkState
 	FactInfo                = core.FactInfo
 	Facts                   = core.Facts
@@ -42,6 +44,7 @@ type (
 	Rule                    = core.Rule
 	State                   = core.State
 	Tag                     = core.Tag
+	Flow                    = core.Flow
 	Transition              = core.Transition
 	TransitionEvent         = core.TransitionEvent
 	TransitionStep          = core.TransitionStep
@@ -457,6 +460,7 @@ type (
 	ResumeOffer       = lifecycle.ResumeOffer
 	ResumeResult      = lifecycle.ResumeResult
 	Stakeholder       = lifecycle.Stakeholder
+	Passage           = lifecycle.Passage
 	TransitionView    = lifecycle.TransitionView
 )
 
