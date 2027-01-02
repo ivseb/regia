@@ -8,8 +8,8 @@ import { MemberUnits } from "../organization/MemberUnits";
 // (internal/platform/admin): qui si mostrano le conseguenze prima di agire.
 import { Select } from "../../components/select";
 import { Fragment, useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, orgApi } from "../../api";
 import {
   absoluteLink,
@@ -37,7 +37,8 @@ import { WhoDoesWhatTab } from "./WhoDoesWhat";
 import { InlineExpiry, MemberExpiry } from "../access/ExpiryControls";
 import { SubstitutesSection } from "../approvals/Substitutes";
 import { openSimulate } from "./impersonate";
-import { useDebounced } from "../../lib/useDebounced";
+import { useDropBadSearch } from "../../lib/badSearch";
+import { validatePeopleSearch, type PeopleSearch } from "../../routeSearch";
 import { useT } from "../../i18n/react";
 import { Trans } from "../../i18n/Trans";
 import { tr, type Key } from "../../i18n/core";
@@ -48,12 +49,10 @@ import type { SeparationWarning } from "../../api/separationApi";
 import { SeparationOverride } from "./SeparationOverride";
 import { STATUS_LABELS, StatusTag, TYPE_LABELS, accessLabel } from "./memberLabels";
 import { PeopleTable } from "./PeopleTable";
-import { EMPTY_SEARCH, PeopleFilters, usePeopleFilterData } from "./PeopleFilters";
-import { matchesFilter } from "./peopleModel";
+import { PeopleFilters, usePeopleFilterData } from "./PeopleFilters";
 import { GroupPanel } from "./GroupPanel";
 import { GroupsTab } from "./Groups";
 import { NEW, PANEL_WRAP, invalidateAll, useScrollOnMobile } from "./panel";
-import { subtreeIds } from "../organization/orgTree";
 import { isMachineRole, roleDescription } from "./systemRoles";
 
 export type AdminTab = "members" | "groups" | "duties" | "roles" | "owners";
@@ -70,7 +69,10 @@ export function AdminPage({ tab, selected }: { tab: AdminTab; selected?: string 
   const t = useT();
   const navigate = useNavigate();
   const go = (s: { tab?: AdminTab; sel?: string }) =>
-    navigate({ to: "/settings/people", search: { tab: s.tab ?? tab, sel: s.sel } });
+    navigate({
+      to: "/settings/people",
+      search: (old) => ({ ...validatePeopleSearch(old), tab: s.tab ?? tab, sel: s.sel }),
+    });
   const probe = useQuery({ queryKey: ["admin-security"], queryFn: adminApi.security });
   const title = t(TITLES[tab]);
   if (probe.error instanceof ApiError && probe.error.status === 403) {
@@ -110,21 +112,27 @@ export function AdminPage({ tab, selected }: { tab: AdminTab; selected?: string 
 
 export function MembersTab({ selected, onSelect }: { selected?: string; onSelect: (id?: string) => void }) {
   const t = useT();
-  const [filter, setFilter] = useState(EMPTY_SEARCH);
-  const search = useDebounced(filter.text.trim(), 250);
+  // I filtri stanno nell'indirizzo: tornando da un'altra pagina l'elenco è come lo si era lasciato.
+  const filter = validatePeopleSearch(useSearch({ strict: false }));
+  const navigate = useNavigate();
+  const setFilter = (part: PeopleSearch) =>
+    void navigate({
+      to: "/settings/people",
+      search: (old) => ({ ...validatePeopleSearch(old), ...part, tab: "members", sel: old.sel }),
+      replace: true,
+      resetScroll: false,
+    });
   const data = usePeopleFilterData();
-  const list = useQuery({ queryKey: ["admin-members", search], queryFn: () => adminApi.members(search) });
-  const system = new Set(data.groups.filter((g) => g.system).map((g) => g.id));
-  const wanted = {
-    status: filter.status,
-    group: filter.group,
-    units: filter.unit ? subtreeIds(data.units, filter.unit) : null,
-    system,
-  };
-  const items = (list.data?.items ?? []).filter((m) => matchesFilter(m, wanted));
+  const list = useQuery({
+    queryKey: ["admin-members", filter],
+    queryFn: () => adminApi.members(filter),
+    placeholderData: keepPreviousData,
+  });
+  useDropBadSearch(list.error, !!(filter.unit || filter.group), () => setFilter({ unit: undefined, group: undefined }));
+  const items = list.data?.items ?? [];
   const slice = usePages(
     items,
-    JSON.stringify([search, filter.status, filter.unit, filter.group, selected]),
+    JSON.stringify([filter, selected]),
     25,
     items.findIndex((i) => i.id === selected),
   );
@@ -141,6 +149,11 @@ export function MembersTab({ selected, onSelect }: { selected?: string; onSelect
       <div className="flex flex-wrap">
         <div className="min-w-0 flex-[999_1_560px] px-4 md:px-7">
           <ErrorNote error={list.error} />
+          {list.data?.more && (
+            <p role="status" className="m-0 py-2 text-[12.5px] text-muted">
+              {t("organization.people.cut", { count: items.length })}
+            </p>
+          )}
           {slice.controls}
           <PeopleTable
             people={slice.items}
@@ -1080,7 +1093,7 @@ function RolePanel({
 }) {
   const t = useT();
   const qc = useQueryClient();
-  const members = useQuery({ queryKey: ["admin-members", ""], queryFn: () => adminApi.members("") });
+  const members = useQuery({ queryKey: ["admin-members", ""], queryFn: () => adminApi.members() });
   const groups = useQuery({ queryKey: ["admin-groups"], queryFn: adminApi.groups });
   const [who, setWho] = useState("");
   // Un ruolo con scadenza obbligatoria si assegna con una data di fine (al più fra expiry_max_days giorni).

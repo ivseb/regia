@@ -28,6 +28,7 @@ import {
 } from "../../api/fieldsApi";
 import { COLOR_DOT, FieldEditor, FieldValue, OptionChip } from "../../components/fields";
 import { fieldsConfigRoute } from "../../router";
+import { fieldsInOrder, ordOf } from "./fieldOrder";
 import { typeOn } from "../../modules";
 import { PageHeader, useMe } from "../../shell";
 import { ErrorNote, SectionTitle, ago, mainPath, useSingleSubmission } from "../../components/ui";
@@ -143,15 +144,19 @@ export function FieldsConfig() {
           {!tipo && (catalog.data?.types ?? []).some((ty) => ty.key === "business_request") && (
             <ProposalType typeKey="business_request" />
           )}
-          {tipo && catalog.data && (
-            <TypeOrder type={tipo} fields={shown.filter((f) => !f.archived)} catalog={catalog.data} />
-          )}
+          {tipo && catalog.data && <TypeOrder type={tipo} fields={fieldsInOrder(items, tipo)} catalog={catalog.data} />}
           {tipo && (
             <div className="py-5">
               <BlockTypes typeKey={tipo} />
             </div>
           )}
-          <FieldList items={shown} selected={campo} onSelect={(k) => go({ field: k })} loading={list.isPending} />
+          <FieldList
+            items={shown}
+            filtered={items.length > 0}
+            selected={campo}
+            onSelect={(k) => go({ field: k })}
+            loading={list.isPending}
+          />
           {(!tipo || tipo === "business_request") && !t && <RequestReasons />}
           {!tipo && !t && <LabelsConfig />}
         </div>
@@ -197,17 +202,16 @@ function ProposalType({ typeKey }: { typeKey: string }) {
   );
 }
 
-function ordOf(f: FieldConfig, type: string): number {
-  return f.types.find((a) => a.type === type)?.ordinal ?? 9999;
-}
-
 function FieldList({
   items,
+  filtered,
   selected,
   onSelect,
   loading,
 }: {
   items: FieldConfig[];
+  /** Ci sono campi che i filtri nascondono: a elenco vuoto lo si dice, invece di invitare a crearne uno. */
+  filtered: boolean;
   selected?: string;
   onSelect: (k: string) => void;
   loading: boolean;
@@ -303,7 +307,7 @@ function FieldList({
         {!loading && items.length === 0 && (
           <tr>
             <td colSpan={4} className="py-8 text-muted">
-              {t("settings.fields.noFieldCreateOne")}
+              {t(filtered ? "scale.empty" : "settings.fields.noFieldCreateOne")}
             </td>
           </tr>
         )}

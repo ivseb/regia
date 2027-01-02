@@ -241,7 +241,7 @@ function AssignForm({ d, onClose }: { d: DutyCoverage; onClose: () => void }) {
   const qc = useQueryClient();
   const [role, setRole] = useState(d.roles[0]?.id ?? "");
   const [who, setWho] = useState("");
-  const members = useQuery({ queryKey: ["admin-members", ""], queryFn: () => adminApi.members("") });
+  const members = useQuery({ queryKey: ["admin-members", ""], queryFn: () => adminApi.members() });
   const groups = useQuery({ queryKey: ["admin-groups"], queryFn: adminApi.groups });
   const save = useMutation({
     mutationFn: () => {

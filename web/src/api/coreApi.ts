@@ -56,7 +56,12 @@ export const api = {
   /** override: chi amministra scavalca d'ufficio i controlli non superati, con la motivazione in comment. */
   transition: (id: string, to: string, comment?: string, override?: boolean) =>
     call<Element>("POST", `/elements/${id}/transitions`, override ? { to, comment, override } : { to, comment }),
-  activity: (id: string) => call<{ items: Activity[] }>("GET", `/elements/${id}/activity`),
+  /** Le ultime voci della storia, dalla più vecchia; `previous`, se c'è, si passa in before per quelle prima. */
+  activity: (id: string, before?: number) =>
+    call<{ items: Activity[]; previous?: number }>(
+      "GET",
+      `/elements/${id}/activity${before ? `?before=${before}` : ""}`,
+    ),
 
   createRequest: (r: NewRequest) => call<Element>("POST", "/demand/requests", r),
   /** requesting_unit_id e budget_period_id: "" li toglie. */

@@ -1,7 +1,7 @@
 // Conti di un'applicazione del catalogo: import da CSV, elenco con i segnali (persona sospesa,
 // conto non riconosciuto, privilegi, inattivo), import passati e storico per l'auditor.
 import { useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHeader } from "../../shell";
 import { ErrorNote, Loading, SectionTitle, useSingleSubmission } from "../../components/ui";
@@ -10,11 +10,21 @@ import { useT } from "../../i18n/react";
 import { fmtDate, fmtDateTime } from "../../i18n/format";
 import { accessApi, type ImportResult } from "../../api/accessApi";
 import { Tag } from "../../components/adminUi";
+import { validateAccountsSearch } from "../../routeSearch";
 import { ReviewsNav } from "./ui";
 
 export function AppAccountsPage({ app }: { app: string }) {
   const t = useT();
-  const [status, setStatus] = useState<"active" | "removed" | "all">("active");
+  const { status = "active" } = validateAccountsSearch(useSearch({ strict: false }));
+  const navigate = useNavigate();
+  const setStatus = (v: string) =>
+    void navigate({
+      to: "/settings/access-reviews/applications/$app",
+      params: { app },
+      search: validateAccountsSearch({ status: v }),
+      replace: true,
+      resetScroll: false,
+    });
   const [view, setView] = useState<"accounts" | "history">("accounts");
   const v = useQuery({ queryKey: ["access", "accounts", app, status], queryFn: () => accessApi.accounts(app, status) });
   return (
@@ -55,7 +65,7 @@ export function AppAccountsPage({ app }: { app: string }) {
                       className="field w-40 py-1 text-[12.5px]"
                       aria-label={t("access.accounts.status")}
                       value={status}
-                      onChange={(e) => setStatus(e.target.value as typeof status)}
+                      onChange={(e) => setStatus(e.target.value)}
                     >
                       <option value="active">{t("access.accounts.active")}</option>
                       <option value="removed">{t("access.accounts.removed")}</option>
@@ -65,7 +75,9 @@ export function AppAccountsPage({ app }: { app: string }) {
                 >
                   {t("access.accounts.title")}
                 </SectionTitle>
-                {v.data.accounts.length === 0 && <p className="m-0 text-muted">{t("access.accounts.empty")}</p>}
+                {v.data.accounts.length === 0 && (
+                  <p className="m-0 text-muted">{t(`access.accounts.empty.${status}`)}</p>
+                )}
                 <ul className="m-0 flex list-none flex-col p-0">
                   {v.data.accounts.map((a) => (
                     <li

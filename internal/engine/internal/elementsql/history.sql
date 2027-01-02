@@ -3,11 +3,13 @@ insert into activities (tenant_id, element_id, actor_id, kind, field_key, added,
     values (app_tenant(), @element_id::uuid, sqlc.narg(actor_id)::uuid, @kind::text, sqlc.narg(field_key)::text, sqlc.narg(added)::jsonb, sqlc.narg(removed)::jsonb);
 
 -- name: ListActivities :many
+-- Senza after prende le voci più recenti (con before, le più recenti prima di quella); con after le prime che la
+-- seguono. Chi le riceve le rimette dalla più vecchia.
 select a.id, a.actor_id, coalesce(m.display_name, '')::text as actor_name, a.kind, a.field_key, a.added, a.removed, a.created_at
 from activities a left join members m on m.tenant_id = a.tenant_id and m.id = a.actor_id
-where a.element_id = @element_id::uuid and a.id > @after::bigint
+where a.element_id = @element_id::uuid and a.id > @after::bigint and (@before::bigint = 0 or a.id < @before::bigint)
   and (sqlc.narg(hours_of)::text[] is null or a.kind <> 'work' or a.field_key is distinct from 'time' or a.actor_id::text = any(sqlc.narg(hours_of)::text[]))
-order by a.id limit @max_rows::int;
+order by case when @after::bigint > 0 then a.id end, a.id desc limit @max_rows::int;
 
 -- name: ListRelationTypeNames :many
 select key, outward_name, inward_name, is_system from relation_types;

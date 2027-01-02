@@ -157,6 +157,7 @@ export default {
   "work.elementsections.reason": "Reason",
   "work.elementsections.confirmDecision": "Confirm: {decision}",
   "work.elementsections.history": "History",
+  "work.elementsections.previous": "Show earlier ones",
   "work.elementsections.decision.pending": "pending",
   "work.elementsections.decision.approved": "approved",
   "work.elementsections.decision.approved_with_conditions": "approved with conditions",

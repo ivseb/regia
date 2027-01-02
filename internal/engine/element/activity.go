@@ -1,8 +1,10 @@
 package element
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"time"
 
@@ -31,14 +33,24 @@ type Activity struct {
 	Other         string `json:"other,omitempty"`
 }
 
-// History restituisce la storia dell'elemento, dalla voce più vecchia; after = ultimo id già letto. Le voci delle ore
-// registrate dicono chi ha lavorato e quanto: escono solo quelle delle persone in hoursOf (nil = tutte).
-func History(ctx context.Context, tx pgx.Tx, elementID string, after int64, limit int, hoursOf []string) ([]Activity, error) {
+// HistoryPage dice quale tratto della storia leggere: le ultime Limit voci, le ultime prima di Before, o le prime dopo After.
+type HistoryPage struct {
+	After, Before int64
+	Limit         int
+}
+
+// History restituisce un tratto della storia dell'elemento, dalla voce più vecchia; more dice se nello stesso verso ce ne
+// sono altre. Le voci delle ore registrate dicono chi ha lavorato e quanto: escono solo quelle delle persone in hoursOf (nil = tutte).
+func History(ctx context.Context, tx pgx.Tx, elementID string, page HistoryPage, hoursOf []string) (items []Activity, more bool, err error) {
 	rows, err := elementsql.New(tx).ListActivities(ctx, elementsql.ListActivitiesParams{
-		ElementID: elementID, After: after, MaxRows: int32(limit), HoursOf: hoursOf})
+		ElementID: elementID, After: page.After, Before: page.Before, MaxRows: int32(page.Limit) + 1, HoursOf: hoursOf})
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
+	if more = len(rows) > page.Limit; more {
+		rows = rows[:page.Limit]
+	}
+	slices.SortFunc(rows, func(a, b elementsql.ListActivitiesRow) int { return cmp.Compare(a.ID, b.ID) })
 	out := make([]Activity, 0, len(rows))
 	system := i18n.Tc(ctx, "engine.system")
 	for _, r := range rows {
@@ -54,7 +66,7 @@ func History(ctx context.Context, tx pgx.Tx, elementID string, after int64, limi
 		}
 		out = append(out, a)
 	}
-	return out, nil
+	return out, more, nil
 }
 
 // Describe arricchisce le voci di collegamento con il nome leggibile della relazione e

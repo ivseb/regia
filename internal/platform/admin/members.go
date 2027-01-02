@@ -137,21 +137,63 @@ func newMember(f memberFields) Member {
 	return m
 }
 
-// ListMembers elenca i membri (non anonimizzati), con ricerca su nome ed email.
-func (s *Service) ListMembers(ctx context.Context, tenantID, q string) ([]Member, error) {
-	out := []Member{}
-	pattern := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(strings.TrimSpace(q)) + "%"
-	err := s.read(ctx, tenantID, func(tx pgx.Tx) error {
-		rows, err := membersql.New(tx).ListMembers(ctx, pattern)
+// MembersShown è quante persone dà al massimo l'elenco: oltre, la risposta dice che ce ne sono altre.
+const MembersShown = 1000
+
+// NoGroup, come valore del filtro dei gruppi, chiede chi non è in nessun gruppo.
+const NoGroup = "none"
+
+// MemberFilter restringe l'elenco delle persone; un campo vuoto non filtra.
+type MemberFilter struct {
+	Q      string // nome o email
+	Unit   string // reparto, con ciò che gli sta sotto
+	Group  string // gruppo, oppure NoGroup
+	Status string // active | invited | suspended
+}
+
+// params valida il filtro e lo traduce per la query.
+func (f MemberFilter) params() (membersql.ListMembersParams, error) {
+	arg := membersql.ListMembersParams{MaxRows: MembersShown + 1, NoGroup: f.Group == NoGroup,
+		Pattern: "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(strings.TrimSpace(f.Q)) + "%"}
+	if f.Unit != "" {
+		if !ValidID(f.Unit) {
+			return arg, ErrNotFound
+		}
+		arg.UnitID = &f.Unit
+	}
+	if f.Group != "" && f.Group != NoGroup {
+		if !ValidID(f.Group) {
+			return arg, ErrNotFound
+		}
+		arg.GroupID = &f.Group
+	}
+	if f.Status != "" {
+		arg.Status = &f.Status
+	}
+	return arg, nil
+}
+
+// ListMembers elenca i membri (non anonimizzati) che passano il filtro; more dice se ce ne sono oltre quelli dati.
+func (s *Service) ListMembers(ctx context.Context, tenantID string, f MemberFilter) (out []Member, more bool, err error) {
+	out = []Member{}
+	arg, err := f.params()
+	if err != nil {
+		return nil, false, err
+	}
+	err = s.read(ctx, tenantID, func(tx pgx.Tx) error {
+		rows, err := membersql.New(tx).ListMembers(ctx, arg)
 		if err != nil {
 			return err
+		}
+		if more = len(rows) > MembersShown; more {
+			rows = rows[:MembersShown]
 		}
 		for _, r := range rows {
 			out = append(out, newMember(memberFields(r)))
 		}
 		return nil
 	})
-	return out, err
+	return out, more, err
 }
 
 // GetMember restituisce un membro con sessioni e token aperti.

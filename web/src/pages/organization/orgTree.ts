@@ -44,6 +44,15 @@ export function ancestorIds(items: OrgUnitNode[], ids: Iterable<string>): Set<st
 
 export const missingLead = (u: OrgUnitNode) => !u.archived && u.kind !== "supplier" && !u.manager_id;
 
+/**
+ * Le unità da evidenziare: quelle senza responsabile, se è questo che si guarda, altrimenti quelle trovate con la ricerca.
+ * Nominato l'ultimo responsabile il pulsante sparisce: da lì vale di nuovo la ricerca.
+ */
+export function highlighted(items: OrgUnitNode[], onlyMissing: boolean, found: Set<string>): Set<string> {
+  const missing = onlyMissing ? items.filter(missingLead).map((u) => u.id) : [];
+  return missing.length > 0 ? new Set(missing) : found;
+}
+
 /** Unità che contengono il testo nel nome, nel codice o nel responsabile. */
 export function matching(items: OrgUnitNode[], text: string): OrgUnitNode[] {
   const query = text.trim().toLowerCase();

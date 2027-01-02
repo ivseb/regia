@@ -41,14 +41,19 @@ func (s *Server) auditPage(w http.ResponseWriter, r *http.Request, p *auth.Princ
 		return
 	}
 	var items []audithttp.AuditEntry
+	var more bool
 	var actors map[string]string
 	var restorable []int64
 	var entities map[string]audithttp.AuditEntity
 	err := s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
 		var err error
-		items, err = audit.Search(r.Context(), tx, before, limit, f.Filter())
+		// Uno in più di quelli chiesti: dice se ci sono eventi precedenti, senza offrire una pagina vuota.
+		items, err = audit.Search(r.Context(), tx, before, limit+1, f.Filter())
 		if err != nil {
 			return err
+		}
+		if more = len(items) > limit; more {
+			items = items[:limit]
 		}
 		if actors, err = audithttp.AuditActors(r.Context(), tx, items); err != nil {
 			return err
@@ -69,7 +74,7 @@ func (s *Server) auditPage(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	// restorable: gli eventi che chi legge può ripristinare («Ripristina questi valori»).
 	// entities: chiave e nome degli oggetti citati (audit.go), per non mostrare identificativi.
 	resp := auditPageOut{Items: items, Actors: actors, Restorable: restorable, Entities: entities}
-	if len(items) == limit {
+	if more {
 		resp.NextBefore = &items[len(items)-1].Seq
 	}
 	shared.WriteJSON(w, http.StatusOK, resp)

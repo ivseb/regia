@@ -20,9 +20,10 @@ order by n.created_at desc, n.id desc
 limit sqlc.arg(row_limit);
 
 -- name: CountUnread :one
+-- Conta ciò che ListNotifications mostra: le stesse esclusioni, altrimenti il numero non si azzera mai.
 select count(*) from (select 1 from notifications n
 	left join elements e on e.tenant_id = n.tenant_id and e.id = n.element_id
-	where n.member_id = sqlc.arg(member_id) and n.read_at is null and conf_can_see(e.confidential_root_id, n.member_id)
+	where n.member_id = sqlc.arg(member_id) and n.read_at is null and (e.id is null or e.deleted_at is null) and conf_can_see(e.confidential_root_id, n.member_id)
 	  and ((case when n.kind='program' then program_delivery_allowed(n.member_id,n.payload) else true end)
  and (n.element_id is null or program_notice_allowed(n.element_id,n.member_id))
  and (n.element_id is not null or not (n.payload ? 'element_id') or exists (select 1 from elements pe

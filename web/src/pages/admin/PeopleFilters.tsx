@@ -4,10 +4,9 @@ import { orgApi } from "../../api";
 import { adminApi } from "../../api/adminApi";
 import { Select } from "../../components/select";
 import { useT } from "../../i18n/react";
+import { useAddressText } from "../../lib/useAddressText";
+import type { PeopleSearch } from "../../routeSearch";
 import { NO_GROUP } from "./peopleModel";
-
-export type PeopleSearch = { text: string; status: string; unit: string; group: string };
-export const EMPTY_SEARCH: PeopleSearch = { text: "", status: "", unit: "", group: "" };
 
 export function usePeopleFilterData() {
   const units = useQuery({ queryKey: ["org", "units", false], queryFn: () => orgApi.units({ archived: false }) });
@@ -20,9 +19,9 @@ export function PeopleFilters({
   onChange,
   units,
   groups,
-}: ReturnType<typeof usePeopleFilterData> & { value: PeopleSearch; onChange: (v: PeopleSearch) => void }) {
+}: ReturnType<typeof usePeopleFilterData> & { value: PeopleSearch; onChange: (part: PeopleSearch) => void }) {
   const t = useT();
-  const set = (part: Partial<PeopleSearch>) => onChange({ ...value, ...part });
+  const [text, setText] = useAddressText(value.q ?? "", (q) => onChange({ q: q || undefined }));
   return (
     <>
       <label className="flex min-w-[200px] flex-1 sm:max-w-xs">
@@ -30,16 +29,16 @@ export function PeopleFilters({
         <input
           className="field"
           placeholder={t("settings.admin.searchByNameOr")}
-          value={value.text}
-          onChange={(e) => set({ text: e.target.value })}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
         />
       </label>
-      {units.length > 1 && (
+      {(units.length > 1 || value.unit) && (
         <Select
           className="field w-auto max-w-[220px]"
           aria-label={t("organization.people.unit")}
-          value={value.unit}
-          onChange={(e) => set({ unit: e.target.value })}
+          value={value.unit ?? ""}
+          onChange={(e) => onChange({ unit: e.target.value || undefined })}
         >
           <option value="">{t("organization.people.allUnits")}</option>
           {units.map((u) => (
@@ -47,13 +46,17 @@ export function PeopleFilters({
               {u.name}
             </option>
           ))}
+          {/* Un indirizzo salvato può citare un reparto archiviato o un gruppo di sistema: il filtro si vede lo stesso. */}
+          {units.length > 0 && value.unit && !units.some((u) => u.id === value.unit) && (
+            <option value={value.unit}>{t("organization.people.otherUnit")}</option>
+          )}
         </Select>
       )}
       <Select
         className="field w-auto max-w-[220px]"
         aria-label={t("organization.people.group")}
-        value={value.group}
-        onChange={(e) => set({ group: e.target.value })}
+        value={value.group ?? ""}
+        onChange={(e) => onChange({ group: e.target.value || undefined })}
       >
         <option value="">{t("organization.people.allGroups")}</option>
         <option value={NO_GROUP}>{t("organization.people.noGroup")}</option>
@@ -64,12 +67,18 @@ export function PeopleFilters({
               {g.name}
             </option>
           ))}
+        {groups.length > 0 &&
+          value.group &&
+          value.group !== NO_GROUP &&
+          !groups.some((g) => !g.system && g.id === value.group) && (
+            <option value={value.group}>{t("organization.people.otherGroup")}</option>
+          )}
       </Select>
       <Select
         className="field w-auto"
         aria-label={t("settings.admin.stato")}
-        value={value.status}
-        onChange={(e) => set({ status: e.target.value })}
+        value={value.status ?? ""}
+        onChange={(e) => onChange({ status: (e.target.value || undefined) as PeopleSearch["status"] })}
       >
         <option value="">{t("organization.people.anyStatus")}</option>
         <option value="active">{t("settings.admin.active_pl")}</option>

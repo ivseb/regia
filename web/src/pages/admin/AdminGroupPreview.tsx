@@ -16,7 +16,7 @@ export function AdminGroupPreview({ mappings }: { mappings: IdPGroup[] }) {
   const [applied, setApplied] = useState(false);
   const groups = useQuery({ queryKey: ["admin-groups"], queryFn: adminApi.groups });
   const roles = useQuery({ queryKey: ["admin-roles"], queryFn: adminApi.roles });
-  const people = useQuery({ queryKey: ["admin-members", term], queryFn: () => adminApi.members(term) });
+  const people = useQuery({ queryKey: ["admin-members", term], queryFn: () => adminApi.members({ q: term }) });
   const check = useQuery({
     queryKey: ["idp-group-preview", person, applied && from, applied && to],
     queryFn: () => idpApi.preview(person, applied ? from : "", applied ? to : ""),

@@ -7,14 +7,18 @@ import { matching } from "./orgTree";
 
 // Risultati scritti sotto il campo; nell'organigramma si evidenziano tutti.
 const LISTED = 6;
+// Quante persone si chiedono: il massimo che il server dà, perché il loro reparto si evidenzi anche se non sono in elenco.
+const ASKED = 200;
 
 /** Cerca un'unità o una persona e la evidenzia nell'organigramma. */
 export function OrgSearch({
   items,
+  onSearch,
   onFound,
   onOpen,
 }: {
   items: OrgUnitNode[];
+  onSearch: () => void;
   onFound: (ids: Set<string>) => void;
   onOpen: (id: string) => void;
 }) {
@@ -23,7 +27,7 @@ export function OrgSearch({
   const q = useDebounced(text.trim(), 250);
   const people = useQuery({
     queryKey: ["org", "people", q],
-    queryFn: () => orgApi.people({ q, limit: 20 }),
+    queryFn: () => orgApi.people({ q, limit: ASKED }),
     enabled: q.length >= 2,
   });
   const units = useMemo(() => matching(items, q), [items, q]);
@@ -40,7 +44,10 @@ export function OrgSearch({
         aria-label={t("organization.chart.search")}
         placeholder={t("organization.chart.search")}
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          setText(e.target.value);
+          onSearch();
+        }}
       />
       {nothing && (
         <p role="status" className="m-0 text-[13px] text-muted">
@@ -66,6 +73,9 @@ export function OrgSearch({
             </li>
           ))}
         </ul>
+      )}
+      {persons.length > LISTED && (
+        <p className="m-0 text-[13px] text-muted">{t("organization.chart.morePeople", { count: LISTED })}</p>
       )}
     </div>
   );

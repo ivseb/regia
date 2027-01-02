@@ -335,6 +335,7 @@ var (
 // Tipi del pacchetto element che il resto di Regia usa attraverso il modulo.
 type (
 	Activity        = element.Activity
+	HistoryPage     = element.HistoryPage
 	CreateInput     = element.CreateInput
 	DeletionBlocker = element.DeletionBlocker
 	LinkedElement   = element.LinkedElement

@@ -62,14 +62,15 @@ func (q *Queries) InsertActivity(ctx context.Context, arg InsertActivityParams) 
 const listActivities = `-- name: ListActivities :many
 select a.id, a.actor_id, coalesce(m.display_name, '')::text as actor_name, a.kind, a.field_key, a.added, a.removed, a.created_at
 from activities a left join members m on m.tenant_id = a.tenant_id and m.id = a.actor_id
-where a.element_id = $1::uuid and a.id > $2::bigint
-  and ($3::text[] is null or a.kind <> 'work' or a.field_key is distinct from 'time' or a.actor_id::text = any($3::text[]))
-order by a.id limit $4::int
+where a.element_id = $1::uuid and a.id > $2::bigint and ($3::bigint = 0 or a.id < $3::bigint)
+  and ($4::text[] is null or a.kind <> 'work' or a.field_key is distinct from 'time' or a.actor_id::text = any($4::text[]))
+order by case when $2::bigint > 0 then a.id end, a.id desc limit $5::int
 `
 
 type ListActivitiesParams struct {
 	ElementID string
 	After     int64
+	Before    int64
 	HoursOf   []string
 	MaxRows   int32
 }
@@ -85,10 +86,13 @@ type ListActivitiesRow struct {
 	CreatedAt time.Time
 }
 
+// Senza after prende le voci più recenti (con before, le più recenti prima di quella); con after le prime che la
+// seguono. Chi le riceve le rimette dalla più vecchia.
 func (q *Queries) ListActivities(ctx context.Context, arg ListActivitiesParams) ([]ListActivitiesRow, error) {
 	rows, err := q.db.Query(ctx, listActivities,
 		arg.ElementID,
 		arg.After,
+		arg.Before,
 		arg.HoursOf,
 		arg.MaxRows,
 	)

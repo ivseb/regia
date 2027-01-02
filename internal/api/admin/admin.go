@@ -157,15 +157,17 @@ func tenantName(p *auth.Principal) string {
 	return "Regia"
 }
 
-// adminMembers elenca le persone dell'organizzazione, con ricerca testuale.
+// adminMembers elenca le persone dell'organizzazione: q cerca nel nome e nell'email, unit prende un reparto con ciò che gli sta sotto, group un gruppo («none»: in nessun gruppo), status lo stato. Oltre mille persone more è vero e l'elenco è tagliato.
 // La risposta indica anche la persona che chiama, se l'accesso con password è disattivato (solo SSO) e se l'invio degli inviti per posta è disponibile.
 func (s *Server) adminMembers(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	items, err := s.Administration.Admin.ListMembers(r.Context(), p.TenantID, r.URL.Query().Get("q"))
+	q := r.URL.Query()
+	items, more, err := s.Administration.Admin.ListMembers(r.Context(), p.TenantID,
+		admin.MemberFilter{Q: q.Get("q"), Unit: q.Get("unit"), Group: q.Get("group"), Status: q.Get("status")})
 	if err != nil {
 		s.AdminError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, membersResponse{Items: items, Me: p.MemberID, SSOOnly: s.Auth.PasswordLoginDisabled(),
+	shared.WriteJSON(w, http.StatusOK, membersResponse{Items: items, More: more, Me: p.MemberID, SSOOnly: s.Auth.PasswordLoginDisabled(),
 		EmailAvailable: s.Administration.InviteMail != nil && s.Administration.BaseURL != ""})
 }
 

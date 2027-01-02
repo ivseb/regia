@@ -346,10 +346,13 @@ func (s *Server) transition(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	shared.WriteJSON(w, http.StatusOK, el)
 }
 
-// activity restituisce la storia di un elemento (al massimo 200 voci) a partire dall'ultima già letta (`after`).
+// activity restituisce le ultime 200 voci della storia di un elemento, dalla più vecchia. `before` chiede le 200 prima di quella voce (lo dà `previous`), `after` le prime 200 che la seguono.
 func (s *Server) activity(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	after, _ := strconv.ParseInt(r.URL.Query().Get("after"), 10, 64)
+	page := engine.HistoryPage{Limit: 200}
+	page.After, _ = strconv.ParseInt(r.URL.Query().Get("after"), 10, 64)
+	page.Before, _ = strconv.ParseInt(r.URL.Query().Get("before"), 10, 64)
 	var items []engine.Activity
+	var previous *int64
 	err := s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
 		el, err := s.Engine.Get(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 		if err != nil {
@@ -360,8 +363,13 @@ func (s *Server) activity(w http.ResponseWriter, r *http.Request, p *auth.Princi
 		if err != nil {
 			return err
 		}
-		if items, err = engine.History(ctx, tx, el.ID, after, 200, hours); err != nil {
+		var more bool
+		if items, more, err = engine.History(ctx, tx, el.ID, page, hours); err != nil {
 			return err
+		}
+		if more && page.After == 0 { // prima di togliere le voci nascoste: la pagina può restarne senza nessuna
+			first := items[0].ID
+			previous = &first
 		}
 		if items, err = devsecops.VisibleHistory(ctx, tx, items); err != nil {
 			return err
@@ -372,7 +380,7 @@ func (s *Server) activity(w http.ResponseWriter, r *http.Request, p *auth.Princi
 		s.EngineError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, historyResponse{Items: items})
+	shared.WriteJSON(w, http.StatusOK, historyResponse{Items: items, Previous: previous})
 }
 
 // MemberView riusa la rappresentazione delle persone selezionabili definita dal servizio di amministrazione.

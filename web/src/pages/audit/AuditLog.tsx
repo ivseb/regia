@@ -1,7 +1,7 @@
 // Configurazione → Registro di audit: eventi del tenant con filtri (azione, entità, autore,
 // date) e verifica della catena di hash. Serve audit.read (anche tramite *).
 import { EntitySelect, OptionSelect, Select } from "../../components/select";
-import { useSearch } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { actionLabel, areaLabel, AUDIT_AREAS } from "./auditLabels";
 import { useState, type FormEvent } from "react";
 import { useInfiniteQuery, useMutation } from "@tanstack/react-query";
@@ -11,6 +11,7 @@ import { PageHeader } from "../../shell";
 import { ErrorNote, SectionTitle } from "../../components/ui";
 import { dateTime } from "../../components/adminUi";
 import { useT } from "../../i18n/react";
+import { validateAuditSearch } from "../../routeSearch";
 import { tr } from "../../i18n/core";
 import { Trans } from "../../i18n/Trans";
 import { RestoreValues } from "../../configHub/restore";
@@ -95,11 +96,19 @@ const ACTION_GROUPS: { v: string; label: string }[] = [
 
 export function AuditLog() {
   const t = useT();
-  // ?area= e ?entity_id= arrivano dal riquadro «Ultime modifiche qui» delle pagine di configurazione.
-  const search = useSearch({ strict: false }) as { area?: string; entity_id?: string };
-  const start: AuditFilter = { area: search.area, entity_id: search.entity_id };
-  const [draft, setDraft] = useState<AuditFilter>(start);
-  const [filter, setFilter] = useState<AuditFilter>(start);
+  // I filtri applicati stanno nell'indirizzo (area ed entity_id anche da «Ultime modifiche qui»); ciò che si sta
+  // scegliendo e non è ancora applicato resta qui, e riparte dall'indirizzo quando questo cambia.
+  const filter: AuditFilter = validateAuditSearch(useSearch({ strict: false }));
+  const navigate = useNavigate();
+  const setFilter = (f: AuditFilter) =>
+    void navigate({ to: "/settings/audit", search: validateAuditSearch(f), resetScroll: false });
+  const [draft, setDraft] = useState<AuditFilter>(filter);
+  const applied = JSON.stringify(filter);
+  const [seen, setSeen] = useState(applied);
+  if (seen !== applied) {
+    setSeen(applied);
+    setDraft(filter);
+  }
   const page = useInfiniteQuery({
     queryKey: ["audit", filter],
     queryFn: ({ pageParam }) => adminApi.audit(filter, pageParam),
@@ -203,7 +212,7 @@ export function AuditLog() {
             />
           </label>
           <label className="flex flex-col gap-1.5">
-            <span className="label">Al</span>
+            <span className="label">{t("settings.common.al")}</span>
             <input
               className="field"
               type="date"
@@ -236,7 +245,6 @@ export function AuditLog() {
                 onClick={() => {
                   const f = { ...filter, entity_id: undefined, entity_type: undefined };
                   setFilter(f);
-                  setDraft(f);
                 }}
               >
                 {t("settings.common.drop2")}
@@ -263,7 +271,6 @@ export function AuditLog() {
               onEntity={() => {
                 const f = { ...filter, entity_type: it.entity_type, entity_id: it.entity_id ?? undefined };
                 setFilter(f);
-                setDraft(f);
               }}
             />
           ))}

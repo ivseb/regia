@@ -303,6 +303,11 @@ func (q *Queries) InsertSupplierMember(ctx context.Context, arg InsertSupplierMe
 }
 
 const listMembers = `-- name: ListMembers :many
+with recursive below(id) as (
+  select u.id from org_units u where u.id = $5::uuid
+  union
+  select c.id from org_units c join below b on c.parent_id = b.id where not c.archived
+)
 select m.id, m.display_name, coalesce(nullif(m.email, ''), a.email, '') as email, m.member_type, m.status,
        (m.account_id is not null)::bool as has_account, a.last_login_at, coalesce(a.password_hash is not null, false)::bool as has_password,
        exists (select 1 from account_identities ai where ai.account_id = m.account_id) as sso,
@@ -327,8 +332,24 @@ select m.id, m.display_name, coalesce(nullif(m.email, ''), a.email, '') as email
 from members m left join accounts a on a.id = m.account_id
 where m.status <> 'anonymized'
   and (m.display_name ilike $1::text or coalesce(m.email, '') ilike $1::text or coalesce(a.email, '') ilike $1::text)
-order by lower(m.display_name) limit 1000
+  and ($2::text is null or m.status = $2::text)
+  and ($3::uuid is null or exists (select 1 from group_members gm where gm.member_id = m.id and gm.group_id = $3::uuid))
+  and (not $4::bool or not exists (select 1 from group_members gm
+       join groups g on g.tenant_id = gm.tenant_id and g.id = gm.group_id where gm.member_id = m.id and g.system_kind is null))
+  and ($5::uuid is null or exists (select 1 from unit_members um
+       join org_units u on u.tenant_id = um.tenant_id and u.id = um.unit_id
+       where um.member_id = m.id and not u.archived and (um.valid_to is null or um.valid_to >= current_date) and um.unit_id in (select b.id from below b)))
+order by lower(m.display_name), m.id limit $6::int
 `
+
+type ListMembersParams struct {
+	Pattern string
+	Status  *string
+	GroupID *string
+	NoGroup bool
+	UnitID  *string
+	MaxRows int32
+}
 
 type ListMembersRow struct {
 	ID              string
@@ -351,8 +372,17 @@ type ListMembersRow struct {
 	AccessUntil     *time.Time
 }
 
-func (q *Queries) ListMembers(ctx context.Context, pattern string) ([]ListMembersRow, error) {
-	rows, err := q.db.Query(ctx, listMembers, pattern)
+// unit_id prende il reparto con tutto ciò che gli sta sotto; no_group chi non è in nessun gruppo, senza contare
+// i gruppi di sistema, che comprendono tutti.
+func (q *Queries) ListMembers(ctx context.Context, arg ListMembersParams) ([]ListMembersRow, error) {
+	rows, err := q.db.Query(ctx, listMembers,
+		arg.Pattern,
+		arg.Status,
+		arg.GroupID,
+		arg.NoGroup,
+		arg.UnitID,
+		arg.MaxRows,
+	)
 	if err != nil {
 		return nil, err
 	}

@@ -24,6 +24,7 @@ type createdID struct {
 
 type membersResponse struct {
 	Items          []admin.Member `json:"items"`
+	More           bool           `json:"more"` // ce ne sono oltre quelle date: l'elenco è tagliato
 	Me             string         `json:"me"`
 	SSOOnly        bool           `json:"sso_only"`
 	EmailAvailable bool           `json:"email_available"`

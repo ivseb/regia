@@ -1,19 +1,9 @@
-// Che cosa può fare una persona, detto a parole, e i filtri dell'elenco delle persone. Funzioni pure.
+// Che cosa può fare una persona, detto a parole. Funzioni pure.
 import type { AdminMember } from "../../api/adminApi";
 import type { DutyCoverage } from "../../lib/whoDoesWhat";
 
 /** Valore del filtro dei gruppi per chi non è in nessun gruppo. */
 export const NO_GROUP = "none";
-
-/** `system`: i gruppi che comprendono tutti, che per «in nessun gruppo» non contano. */
-export type PeopleFilter = { status: string; units: Set<string> | null; group: string; system: Set<string> };
-
-export function matchesFilter(m: AdminMember, f: PeopleFilter): boolean {
-  if (f.status && m.status !== f.status) return false;
-  if (f.units && !m.units.some((u) => f.units!.has(u.id))) return false;
-  if (f.group === NO_GROUP) return !m.groups.some((g) => !f.system.has(g.id));
-  return !f.group || m.groups.some((g) => g.id === f.group);
-}
 
 /** Chi fa che cosa, per persona: le chiavi delle attività dei moduli accesi. */
 export function dutiesByMember(items: DutyCoverage[]): Map<string, string[]> {

@@ -65,7 +65,16 @@ export type AdminMember = {
   /** Scadenza dell'accesso all'organizzazione (revisione degli accessi). */
   access_until: string | null;
 };
-export type MemberList = { items: AdminMember[]; me: string; sso_only: boolean; email_available: boolean };
+/** `more`: ci sono altre persone oltre quelle date, e l'elenco è tagliato. */
+export type MemberList = {
+  items: AdminMember[];
+  more: boolean;
+  me: string;
+  sso_only: boolean;
+  email_available: boolean;
+};
+/** Filtri dell'elenco delle persone; group «none» = in nessun gruppo. */
+export type MemberFilter = { q?: string; unit?: string; group?: string; status?: string };
 export type OneTimeLink = { kind: "invite" | "password"; path: string; url?: string; expires_at: string };
 
 export type Holder = { assignment_id: string; id: string; name: string; status?: string };
@@ -251,7 +260,7 @@ export type ChainStatus = {
 };
 
 export const adminApi = {
-  members: (search = "") => call<MemberList>("GET", `/admin/members${search ? `?q=${q(search)}` : ""}`),
+  members: (f: MemberFilter = {}) => call<MemberList>("GET", `/admin/members${queryString(f)}`),
   member: (id: string) => call<AdminMember>("GET", `/admin/members/${q(id)}`),
   addMember: (m: {
     email: string;

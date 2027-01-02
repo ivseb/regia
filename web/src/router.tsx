@@ -9,7 +9,21 @@ import { SCHEDE_VULN, type VulnCard } from "./pages/vulnerabilities/vulnConfigTa
 import { validateEnvironmentsSearch } from "./pages/devsecops/environmentsSearch";
 import { validateVulnSearch, type VulnSearch } from "./pages/vulnerabilities/vulnSearch";
 import { lazy, Suspense } from "react";
-import { searchFlag, searchText, validateListSearch, type ListSearch, TAB_KEYS, type TabKey } from "./routeSearch";
+import {
+  searchFlag,
+  searchText,
+  validateAccountsSearch,
+  validateAuditSearch,
+  validateCampaignSearch,
+  validateDeadlinesSearch,
+  validateListSearch,
+  validatePeopleSearch,
+  validDay,
+  type ListSearch,
+  type PeopleSearch,
+  TAB_KEYS,
+  type TabKey,
+} from "./routeSearch";
 import { validatePosture } from "./lib/posture";
 import { validateLinks } from "./lib/connections";
 import { validateReach } from "./lib/reach";
@@ -190,6 +204,7 @@ const processRoute = createRoute({
 const notificationsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/notifications",
+  validateSearch: (s: Record<string, unknown>): { unread?: boolean } => ({ unread: searchFlag(s.unread) }),
   component: Notifications,
 });
 
@@ -1352,7 +1367,10 @@ const ADMIN_TAB_KEYS: AdminTabKey[] = ["members", "groups", "duties", "roles", "
 export const adminRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/people",
-  validateSearch: (s: Record<string, unknown>): { tab?: AdminTabKey; moved?: MovedTabKey; sel?: string } => ({
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { tab?: AdminTabKey; moved?: MovedTabKey; sel?: string } & PeopleSearch => ({
+    ...validatePeopleSearch(s),
     tab: ADMIN_TAB_KEYS.includes(s.tab as AdminTabKey) ? (s.tab as AdminTabKey) : undefined,
     moved: MOVED_TAB_KEYS.find((k) => k === s.tab || k === s.moved),
     sel: typeof s.sel === "string" && s.sel ? s.sel : undefined,
@@ -1381,14 +1399,10 @@ const objectRolesRoute = createRoute({
   path: "/settings/element-roles",
   component: ObjectRolesPage,
 });
-// ?area= e ?entity_id= arrivano dal riquadro «Ultime modifiche qui» delle pagine di configurazione.
 const auditRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/audit",
-  validateSearch: (s: Record<string, unknown>): { area?: string; entity_id?: string } => ({
-    area: typeof s.area === "string" && s.area ? s.area : undefined,
-    entity_id: typeof s.entity_id === "string" && s.entity_id ? s.entity_id : undefined,
-  }),
+  validateSearch: validateAuditSearch,
   component: AuditLog,
 });
 export const webhooksRoute = createRoute({
@@ -1512,6 +1526,7 @@ const accessReviewsRoute = createRoute({
 const accessCampaignRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/access-reviews/$number",
+  validateSearch: validateCampaignSearch,
   component: function AccessCampaignRoute() {
     const { number } = accessCampaignRoute.useParams();
     return <CampaignPage key={number} number={number} />;
@@ -1520,6 +1535,7 @@ const accessCampaignRoute = createRoute({
 const accessAppRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/access-reviews/applications/$app",
+  validateSearch: validateAccountsSearch,
   component: function AccessAppRoute() {
     const { app } = accessAppRoute.useParams();
     return <AppAccountsPage key={app} app={app} />;

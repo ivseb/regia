@@ -37,5 +37,5 @@ func TestResponseContracts(t *testing.T) {
 	sameJSON(t, idpResponse{}, `{"settings":{"provisioning":false,"allowed_domains":null,"groups_claim":"","groups_separator":"","groups_unreadable_at":null,"department_claim":"","updated_at":null},
 		"groups":null,"scim_tokens":null,"scim_active":false,"scim_base_url":"","oidc":{"enabled":false,"name":""},"all_members_roles":null,"only_viewer":0}`)
 	sameJSON(t, securityResponse{}, `{"security":null,"sessions_closed":0}`)
-	sameJSON(t, membersResponse{}, `{"items":null,"me":"","sso_only":false,"email_available":false}`)
+	sameJSON(t, membersResponse{}, `{"items":null,"more":false,"me":"","sso_only":false,"email_available":false}`)
 }

@@ -13,6 +13,7 @@ export default {
   "organization.chart.reorgs": "Prepare a reorganization",
   "organization.chart.hideArchived": "Hide archived",
   "organization.chart.search": "Search for a department or a person",
+  "organization.chart.morePeople": "The first {count} people are shown. Type the full name to find the others.",
   "organization.chart.notFound": "No department and no person with this name.",
   "organization.chart.todo": "To complete:",
   "organization.chart.missingLeads": {

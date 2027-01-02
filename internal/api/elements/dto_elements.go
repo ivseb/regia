@@ -26,6 +26,8 @@ type transitionRequest struct {
 // historyResponse è la risposta della storia di un elemento.
 type historyResponse struct {
 	Items []engine.Activity `json:"items"`
+	// Da passare in `before` per leggere le voci precedenti; assente quando non ce ne sono.
+	Previous *int64 `json:"previous,omitempty"`
 }
 
 // confidentialRequest è il corpo che rende riservata una richiesta e dice chi la vede.

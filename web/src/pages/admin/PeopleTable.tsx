@@ -77,7 +77,7 @@ export function PeopleTable({
         {empty && (
           <tr>
             <td colSpan={4} className="py-8 text-muted">
-              {t("settings.admin.noPersonFound")}
+              {t("scale.empty")}
             </td>
           </tr>
         )}

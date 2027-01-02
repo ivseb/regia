@@ -4,12 +4,13 @@ import type { OrgUnitNode } from "../src/api";
 import {
   ancestorIds,
   countBelow,
+  highlighted,
   layoutOf,
   matching,
   missingLead,
   subtreeIds,
 } from "../src/pages/organization/orgTree.ts";
-import { NO_GROUP, dutiesByMember, matchesFilter, sourcesOf } from "../src/pages/admin/peopleModel.ts";
+import { dutiesByMember, sourcesOf } from "../src/pages/admin/peopleModel.ts";
 import type { AdminMember } from "../src/api/adminApi";
 import type { DutyCoverage } from "../src/lib/whoDoesWhat";
 
@@ -53,20 +54,18 @@ test("search finds a unit by name and missing leads are counted once", () => {
 
 const person = (more: object) =>
   ({ id: "a", status: "active", units: [], groups: [], roles: [], ...more }) as unknown as AdminMember;
-const none = { status: "", units: null, group: "", system: new Set(["all"]) };
-
-test("people filters read department, group and status", () => {
-  const m = person({ units: [{ id: "web" }], groups: [{ id: "all" }] });
-  assert.ok(matchesFilter(m, { ...none, units: subtreeIds(items, "sales") }));
-  assert.ok(!matchesFilter(m, { ...none, units: new Set(["alone"]) }));
-  assert.ok(matchesFilter(m, { ...none, group: NO_GROUP }), "the group with everybody does not count");
-  assert.ok(!matchesFilter(m, { ...none, group: "g1" }));
-  assert.ok(!matchesFilter(m, { ...none, status: "suspended" }));
-});
 
 test("what a person can do comes from enabled activities and names its sources", () => {
   const d = (key: string, enabled: boolean) => ({ key, enabled, holders: [{ id: "a", name: "A" }] }) as DutyCoverage;
   assert.deepEqual(dutiesByMember([d("x", true), d("y", false)]).get("a"), ["x"]);
   const m = person({ roles: [{ via_group: "PMO" }, { via_group: "PMO" }, { via_group: null }] });
   assert.deepEqual(sourcesOf(m), { groups: ["PMO"], direct: true });
+});
+
+test("the search counts again once every department has a manager", () => {
+  const found = new Set(["web"]);
+  assert.deepEqual([...highlighted(items, true, found)].sort(), ["alone", "company", "web"]);
+  assert.deepEqual([...highlighted(items, false, found)], ["web"]);
+  const led = items.map((u) => ({ ...u, manager_id: "m1" }));
+  assert.deepEqual([...highlighted(led, true, found)], ["web"]);
 });

@@ -19,6 +19,10 @@ export default {
   "organization.people.noGroup": "In nessun gruppo",
   "organization.people.anyStatus": "Attivi e no",
   "organization.people.noUnit": "Nessun reparto",
+  "organization.people.otherUnit": "Un reparto archiviato",
+  "organization.people.otherGroup": "Un gruppo di sistema",
+  "organization.people.cut":
+    "Qui ci sono le prime {count} persone in ordine alfabetico: cerca o filtra per trovare le altre.",
   "organization.people.everything": "Tutto: amministra l'organizzazione",
   "organization.people.nothing": "Ancora niente: mettila in un gruppo",
   "organization.people.ownOnly": "Solo le sue richieste",

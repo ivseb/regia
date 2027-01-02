@@ -9,10 +9,12 @@ import { Select } from "../../components/select";
 import { useT } from "../../i18n/react";
 import { fmtDate, fmtDateTime } from "../../i18n/format";
 import { api } from "../../api";
-import { accessApi, OPEN_OUTCOMES, progress, type Campaign, type Item, type ItemFilter } from "../../api/accessApi";
+import { accessApi, progress, type Campaign, type Item } from "../../api/accessApi";
 import { ConfirmButton, KV } from "../../components/adminUi";
 import { DecideButtons, DecisionChip, DueText, ItemHints, OutcomeChip, ReviewsNav, StatusChip, itemTitle } from "./ui";
 import { Markdown } from "../../components/markdown";
+import { CampaignItemFilters, useCampaignFilter } from "./CampaignItemFilters";
+import { bulkOf } from "./campaignItems";
 
 export function CampaignPage({ number }: { number: string }) {
   const t = useT();
@@ -347,7 +349,7 @@ function DraftScope({ c, onSaved }: { c: Campaign; onSaved: () => void }) {
 function Items({ c }: { c: Campaign }) {
   const t = useT();
   const qc = useQueryClient();
-  const [f, setF] = useState<ItemFilter>({ decision: c.status === "open" ? "pending" : "" });
+  const { filter: f } = useCampaignFilter(c);
   const [sel, setSel] = useState<string[]>([]);
   const [note, setNote] = useState("");
   const [reviewer, setReviewer] = useState("");
@@ -363,85 +365,39 @@ function Items({ c }: { c: Campaign }) {
       accessApi.decide(c.number, v.ids, v.d, v.note),
     onSuccess: done,
   });
-  const apply = useMutation({ mutationFn: () => accessApi.apply(c.number, sel), onSuccess: done });
-  const resolve = useMutation({ mutationFn: () => accessApi.resolve(c.number, sel, note), onSuccess: done });
-  const reassign = useMutation({ mutationFn: () => accessApi.reassign(c.number, sel, reviewer), onSuccess: done });
   const list = useMemo(() => items.data?.items ?? [], [items.data]);
-  const chosen = list.filter((i) => sel.includes(i.id));
-  const canKeepAll = chosen.length > 0 && chosen.every((i) => i.can_decide);
-  const toApply = chosen.filter((i) => i.outcome === "to_apply" || i.outcome === "failed");
-  const outside = chosen.filter((i) => i.outcome === "idp_todo" || i.outcome === "app_requested");
+  const bulk = bulkOf(list, sel);
+  const apply = useMutation({ mutationFn: () => accessApi.apply(c.number, bulk.toApply), onSuccess: done });
+  const resolve = useMutation({ mutationFn: () => accessApi.resolve(c.number, bulk.outside, note), onSuccess: done });
+  const reassign = useMutation({ mutationFn: () => accessApi.reassign(c.number, bulk.ids, reviewer), onSuccess: done });
   const toggle = (id: string, on: boolean) => setSel(on ? [...sel, id] : sel.filter((x) => x !== id));
   return (
     <section className="flex flex-col gap-3" aria-label={t("access.items.title")}>
       <SectionTitle aside={<span className="font-mono text-[11.5px] text-muted tabular">{list.length}</span>}>
         {t("access.items.title")}
       </SectionTitle>
-      <div className="flex flex-wrap gap-2">
-        <input
-          className="field min-w-0 flex-1"
-          type="search"
-          aria-label={t("access.items.search")}
-          placeholder={t("access.items.search")}
-          value={f.q ?? ""}
-          onChange={(e) => setF({ ...f, q: e.target.value })}
-        />
-        <Select
-          className="field w-44"
-          aria-label={t("access.items.decision")}
-          value={f.decision ?? ""}
-          onChange={(e) => setF({ ...f, decision: e.target.value })}
-        >
-          <option value="">{t("access.items.allDecisions")}</option>
-          <option value="pending">{t("access.decision.pending")}</option>
-          <option value="keep">{t("access.decision.keep")}</option>
-          <option value="revoke">{t("access.decision.revoke")}</option>
-        </Select>
-        <Select
-          className="field w-48"
-          aria-label={t("access.items.outcome")}
-          value={f.outcome ?? ""}
-          onChange={(e) => setF({ ...f, outcome: e.target.value })}
-        >
-          <option value="">{t("access.items.allOutcomes")}</option>
-          <option value="open">{t("access.items.openOutcomes")}</option>
-          {OPEN_OUTCOMES.map((o) => (
-            <option key={o} value={o}>
-              {t(`access.outcome.${o}`)}
-            </option>
-          ))}
-        </Select>
-        {c.can_manage && c.counts.unassigned > 0 && (
-          <button
-            type="button"
-            className="btn py-1"
-            onClick={() => setF({ ...f, reviewer: f.reviewer === "none" ? "" : "none" })}
-          >
-            {t("access.items.unassigned", { count: c.counts.unassigned })}
-          </button>
-        )}
-      </div>
-      {chosen.length > 0 && (
+      <CampaignItemFilters c={c} />
+      {bulk.ids.length > 0 && (
         <div
           className="flex flex-col gap-2 border border-hair bg-sel/40 p-3"
           role="region"
           aria-label={t("access.items.bulk")}
         >
-          <span className="text-[12.5px]">{t("access.items.selected", { count: chosen.length })}</span>
+          <span className="text-[12.5px]">{t("access.items.selected", { count: bulk.ids.length })}</span>
           <div className="flex flex-wrap items-center gap-2">
-            {canKeepAll && (
+            {bulk.canKeep && (
               <button
                 type="button"
                 className="btn py-1"
                 disabled={decide.isPending}
-                onClick={() => decide.mutate({ ids: sel, d: "keep", note: "" })}
+                onClick={() => decide.mutate({ ids: bulk.ids, d: "keep", note: "" })}
               >
                 {t("access.decide.keepAll")}
               </button>
             )}
-            {c.can_manage && toApply.length > 0 && (
+            {c.can_manage && bulk.toApply.length > 0 && (
               <button type="button" className="btn py-1" disabled={apply.isPending} onClick={() => apply.mutate()}>
-                {t("access.items.apply", { count: toApply.length })}
+                {t("access.items.apply", { count: bulk.toApply.length })}
               </button>
             )}
             {c.can_manage && c.status === "open" && (
@@ -470,7 +426,7 @@ function Items({ c }: { c: Campaign }) {
               </>
             )}
           </div>
-          {outside.length > 0 && (
+          {bulk.outside.length > 0 && (
             <form
               className="flex flex-wrap gap-2"
               onSubmit={(e) => {
@@ -486,7 +442,7 @@ function Items({ c }: { c: Campaign }) {
                 onChange={(e) => setNote(e.target.value)}
               />
               <button className="btn py-1" disabled={!note.trim() || resolve.isPending}>
-                {t("access.items.markDone", { count: outside.length })}
+                {t("access.items.markDone", { count: bulk.outside.length })}
               </button>
             </form>
           )}

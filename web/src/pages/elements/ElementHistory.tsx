@@ -1,6 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { api, type ElementDetail } from "../../api";
-import { SectionTitle, ago } from "../../components/ui";
+import { ErrorNote, SectionTitle, ago } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { describe } from "./describeActivity";
 
@@ -11,9 +11,15 @@ export function fieldNamesOf(detail: ElementDetail | undefined): Record<string, 
 
 export function History({ id, fieldNames }: { id: string; fieldNames?: Record<string, string> }) {
   const t = useT();
-  const hist = useQuery({ queryKey: ["activity", id], queryFn: () => api.activity(id) });
-  if (!hist.data) return null;
-  const items = [...hist.data.items].reverse();
+  // La chiave comincia come quella delle altre letture della storia, così si aggiorna con loro.
+  const hist = useInfiniteQuery({
+    queryKey: ["activity", id, "pages"],
+    queryFn: ({ pageParam }) => api.activity(id, pageParam),
+    initialPageParam: undefined as number | undefined,
+    getNextPageParam: (last) => last.previous,
+  });
+  if (!hist.data) return <ErrorNote error={hist.error} />;
+  const items = hist.data.pages.flatMap((p) => [...p.items].reverse());
   return (
     <section className="flex flex-col gap-2">
       <SectionTitle>{t("work.elementsections.history")}</SectionTitle>
@@ -28,6 +34,17 @@ export function History({ id, fieldNames }: { id: string; fieldNames?: Record<st
           </li>
         ))}
       </ol>
+      <ErrorNote error={hist.error} />
+      {hist.hasNextPage && (
+        <button
+          type="button"
+          className="btn self-start py-1"
+          disabled={hist.isFetchingNextPage}
+          onClick={() => void hist.fetchNextPage()}
+        >
+          {t("work.elementsections.previous")}
+        </button>
+      )}
     </section>
   );
 }

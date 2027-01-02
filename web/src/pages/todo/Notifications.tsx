@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { collab, type Notification } from "../../api";
 import { todoApi } from "../../api/todoApi";
@@ -41,7 +40,8 @@ export function useUnread(enabled: boolean) {
 export function Notifications() {
   const t = useT();
   const qc = useQueryClient();
-  const [unreadOnly, setUnreadOnly] = useState(false);
+  const unreadOnly = !!(useSearch({ strict: false }) as { unread?: boolean }).unread;
+  const navigate = useNavigate();
   const portal = usePortalOnly();
   const list = useInfiniteQuery({
     queryKey: ["notifications", "list", unreadOnly],
@@ -116,7 +116,14 @@ export function Notifications() {
             role="tab"
             aria-selected={unreadOnly === u}
             className={`pb-2.5 ${unreadOnly === u ? "border-b-2 border-fg font-semibold" : "text-muted hover:text-fg"}`}
-            onClick={() => setUnreadOnly(u)}
+            onClick={() =>
+              void navigate({
+                to: "/notifications",
+                search: { unread: u || undefined },
+                replace: true,
+                resetScroll: false,
+              })
+            }
           >
             {u ? t("work.notifications.tabUnread") : t("work.notifications.tabAll")}
             {u && !!count.data?.unread && (

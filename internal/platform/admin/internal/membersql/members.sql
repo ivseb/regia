@@ -1,4 +1,11 @@
 -- name: ListMembers :many
+-- unit_id prende il reparto con tutto ciò che gli sta sotto; no_group chi non è in nessun gruppo, senza contare
+-- i gruppi di sistema, che comprendono tutti.
+with recursive below(id) as (
+  select u.id from org_units u where u.id = sqlc.narg(unit_id)::uuid
+  union
+  select c.id from org_units c join below b on c.parent_id = b.id where not c.archived
+)
 select m.id, m.display_name, coalesce(nullif(m.email, ''), a.email, '') as email, m.member_type, m.status,
        (m.account_id is not null)::bool as has_account, a.last_login_at, coalesce(a.password_hash is not null, false)::bool as has_password,
        exists (select 1 from account_identities ai where ai.account_id = m.account_id) as sso,
@@ -23,7 +30,14 @@ select m.id, m.display_name, coalesce(nullif(m.email, ''), a.email, '') as email
 from members m left join accounts a on a.id = m.account_id
 where m.status <> 'anonymized'
   and (m.display_name ilike sqlc.arg(pattern)::text or coalesce(m.email, '') ilike sqlc.arg(pattern)::text or coalesce(a.email, '') ilike sqlc.arg(pattern)::text)
-order by lower(m.display_name) limit 1000;
+  and (sqlc.narg(status)::text is null or m.status = sqlc.narg(status)::text)
+  and (sqlc.narg(group_id)::uuid is null or exists (select 1 from group_members gm where gm.member_id = m.id and gm.group_id = sqlc.narg(group_id)::uuid))
+  and (not sqlc.arg(no_group)::bool or not exists (select 1 from group_members gm
+       join groups g on g.tenant_id = gm.tenant_id and g.id = gm.group_id where gm.member_id = m.id and g.system_kind is null))
+  and (sqlc.narg(unit_id)::uuid is null or exists (select 1 from unit_members um
+       join org_units u on u.tenant_id = um.tenant_id and u.id = um.unit_id
+       where um.member_id = m.id and not u.archived and (um.valid_to is null or um.valid_to >= current_date) and um.unit_id in (select b.id from below b)))
+order by lower(m.display_name), m.id limit sqlc.arg(max_rows)::int;
 
 -- name: GetMember :one
 select m.id, m.display_name, coalesce(nullif(m.email, ''), a.email, '') as email, m.member_type, m.status,

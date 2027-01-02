@@ -15,7 +15,7 @@ import { OrgImport } from "./OrgImport";
 import { OrgSearch } from "./OrgSearch";
 import { OrgTodo } from "./OrgTodo";
 import { OrganizationNav } from "./OrganizationNav";
-import { ancestorIds, layoutOf, missingLead } from "./orgTree";
+import { ancestorIds, highlighted, layoutOf } from "./orgTree";
 import { SideSheet } from "./SideSheet";
 import { managesAll } from "../configuration/ownersModel";
 import { UnitForm } from "./UnitForms";
@@ -40,7 +40,7 @@ export function OrganizationPage({ unit: selected, show }: OrgSearchParams) {
   const areas = advice.data?.items ?? [];
   const items = useMemo(() => units.data?.items ?? [], [units.data]);
   const layout = useMemo(() => layoutOf(items), [items]);
-  const marked = onlyMissing ? new Set(items.filter(missingLead).map((u) => u.id)) : found;
+  const marked = highlighted(items, onlyMissing, found);
   const unit = items.find((u) => u.id === selected);
 
   const go = (search: OrgSearchParams) => navigate({ to: "/settings/organization", search, replace: true });
@@ -87,7 +87,7 @@ export function OrganizationPage({ unit: selected, show }: OrgSearchParams) {
         {units.isPending && <Loading />}
         {items.length > 0 && (
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <OrgSearch items={items} onFound={setFound} onOpen={open} />
+            <OrgSearch items={items} onSearch={() => setOnlyMissing(false)} onFound={setFound} onOpen={open} />
             <OrgTodo
               items={items}
               areas={areas}
