@@ -50,7 +50,7 @@ func SetExchangeRate(ctx context.Context, tx pgx.Tx, actor engine.Actor, in Exch
 	if cur == base {
 		return nil, engine.InvalidCode("validation.finance.base_currency_no_rate", "currency", "la valuta base non ha un cambio")
 	}
-	d, err := parseDay(in.ValidOn)
+	d, err := parseDay("valid_on", in.ValidOn)
 	if err != nil {
 		return nil, err
 	}
@@ -74,7 +74,7 @@ func DeleteExchangeRate(ctx context.Context, tx pgx.Tx, actor engine.Actor, curr
 	if err != nil {
 		return err
 	}
-	d, err := parseDay(validOn)
+	d, err := parseDay("valid_on", validOn)
 	if err != nil {
 		return err
 	}
@@ -97,10 +97,10 @@ func DeleteExchangeRate(ctx context.Context, tx pgx.Tx, actor engine.Actor, curr
 	return record(ctx, tx, actor, "exchange_rate.delete", "exchange_rate", "", exchangeRateAudit{Currency: cur, ValidOn: d.Format(time.DateOnly), RateToBase: rate})
 }
 
-func parseDay(v string) (time.Time, error) {
+func parseDay(field, v string) (time.Time, error) {
 	d, err := time.Parse(time.DateOnly, strings.TrimSpace(v))
 	if err != nil {
-		return d, engine.DateInvalid("valid_on", "data non valida (AAAA-MM-GG)")
+		return d, engine.DateInvalid(field, "data non valida (AAAA-MM-GG)")
 	}
 	return d, nil
 }

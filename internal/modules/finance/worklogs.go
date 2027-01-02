@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -137,7 +138,7 @@ func (s *Service) CreateWorkLog(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	id := db.NewID()
 	if err := q.AddWorkLog(ctx, allocsql.AddWorkLogParams{ID: id, ElementID: el.ID, MemberID: in.MemberID, WorkDate: d, Minutes: int32(minutes),
-		RoleKey: normRole(in.RoleKey), Capitalizable: in.Capitalizable, Text: presentOrNil(in.Text), CreatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
+		RoleKey: NormRole(in.RoleKey), Capitalizable: in.Capitalizable, Text: presentOrNil(in.Text), CreatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "work_log.create", EntityType: "work_log", EntityID: id, ActorAccountID: actor.AccountID,
@@ -175,6 +176,18 @@ func (s *Service) DeleteWorkLog(ctx context.Context, tx pgx.Tx, actor engine.Act
 		ActorMemberID: actor.MemberID, IP: actor.IP}, workLogDeleteAudit{ElementID: elementID})
 }
 
+// NormRole riporta la chiave di un ruolo alla forma con cui si confronta; nil se è vuota.
+func NormRole(r *string) *string {
+	if r == nil {
+		return nil
+	}
+	v := strings.ToLower(strings.TrimSpace(*r))
+	if v == "" {
+		return nil
+	}
+	return &v
+}
+
 // workLogScope seleziona le ore da ricalcolare; vuoto = tutte.
 type workLogScope struct {
 	ids       []string
@@ -194,6 +207,12 @@ func (s *Service) Recompute(ctx context.Context, tx pgx.Tx, actor engine.Actor) 
 	}
 	return res, audit.AppendPayload(ctx, tx, audit.Event{Action: "work_log.recompute", EntityType: "work_log", ActorAccountID: actor.AccountID,
 		ActorMemberID: actor.MemberID, IP: actor.IP}, recomputeAudit(res))
+}
+
+// RecomputeFor ricalcola le ore delle persone e dei ruoli di cui è cambiata la tariffa.
+func (s *Service) RecomputeFor(ctx context.Context, tx pgx.Tx, actor engine.Actor, memberIDs, roles []string) error {
+	_, err := s.recompute(ctx, tx, actor, workLogScope{memberIDs: memberIDs, roles: roles})
+	return err
 }
 
 // RecomputeResult è l'esito di un ricalcolo del costo delle ore: quante hanno un costo e quante restano senza tariffa o senza cambio.

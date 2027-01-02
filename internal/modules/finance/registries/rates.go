@@ -1,4 +1,4 @@
-package finance
+package registries
 
 import (
 	"context"
@@ -9,15 +9,11 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/finance"
 	"regia/internal/modules/finance/internal/allocsql"
-	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
-
-// ---------------------------------------------------------------------
-// Tariffe
-// ---------------------------------------------------------------------
 
 // Rate è una tariffa oraria (centesimi) per una persona o per un ruolo, valida in un intervallo di date; Uses conta le voci di costo calcolate con essa.
 type Rate struct {
@@ -34,7 +30,7 @@ type Rate struct {
 }
 
 // Rates elenca le tariffe; serve il permesso di lettura sulla finanza.
-func (s *Service) Rates(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Rate, error) {
+func Rates(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Rate, error) {
 	if err := requireRead(actor); err != nil {
 		return nil, err
 	}
@@ -45,7 +41,7 @@ func (s *Service) Rates(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]R
 	out := make([]Rate, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, Rate{ID: r.ID, MemberID: r.MemberID, Member: r.Member, RoleKey: r.RoleKey, HourlyCents: r.HourlyCents,
-			Currency: r.Currency, ValidFrom: r.ValidFrom.Format(time.DateOnly), ValidTo: dateStr(r.ValidTo), Note: r.Note, Uses: r.Uses})
+			Currency: r.Currency, ValidFrom: r.ValidFrom.Format(time.DateOnly), ValidTo: dayOrNil(r.ValidTo), Note: r.Note, Uses: r.Uses})
 	}
 	return out, nil
 }
@@ -61,28 +57,17 @@ type RateInput struct {
 	Note        string  `json:"note"`
 }
 
-func normRole(r *string) *string {
-	if r == nil {
-		return nil
-	}
-	v := strings.ToLower(strings.TrimSpace(*r))
-	if v == "" {
-		return nil
-	}
-	return &v
-}
-
 // SaveRate crea (id vuoto) o modifica una tariffa per persona o per ruolo. Le validità
 // della stessa persona (o dello stesso ruolo) non si sovrappongono. Dopo la modifica le
 // ore interessate si ricalcolano.
-func (s *Service) SaveRate(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in RateInput) (*Rate, error) {
+func SaveRate(ctx context.Context, tx pgx.Tx, costs *finance.Service, actor engine.Actor, id string, in RateInput) (*Rate, error) {
 	if err := requireWrite(actor); err != nil {
 		return nil, err
 	}
 	if err := requireRead(actor); err != nil {
 		return nil, err
 	}
-	in.RoleKey = normRole(in.RoleKey)
+	in.RoleKey = finance.NormRole(in.RoleKey)
 	if in.MemberID != nil && *in.MemberID == "" {
 		in.MemberID = nil
 	}
@@ -92,11 +77,11 @@ func (s *Service) SaveRate(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	if in.HourlyCents <= 0 {
 		return nil, engine.InvalidCode("validation.finance.hourly_not_positive", "hourly_cents", "la tariffa oraria deve essere positiva")
 	}
-	base, err := BaseCurrency(ctx, tx)
+	base, err := finance.BaseCurrency(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	cur, err := NormCurrency(in.Currency, base)
+	cur, err := finance.NormCurrency(in.Currency, base)
 	if err != nil {
 		return nil, err
 	}
@@ -128,15 +113,14 @@ func (s *Service) SaveRate(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 		return nil, err
 	}
 	// Nell'audit niente importi delle tariffe per persona: solo identificativi e validità.
-	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: "rate", EntityID: id, ActorAccountID: actor.AccountID,
-		ActorMemberID: actor.MemberID, IP: actor.IP}, rateAudit{MemberID: in.MemberID, RoleKey: in.RoleKey,
-		ValidFrom: from.Format(time.DateOnly), ValidTo: dateStr(to)}); err != nil {
+	if err := record(ctx, tx, actor, action, "rate", id, rateAudit{MemberID: in.MemberID, RoleKey: in.RoleKey,
+		ValidFrom: from.Format(time.DateOnly), ValidTo: dayOrNil(to)}); err != nil {
 		return nil, err
 	}
-	if _, err := s.recompute(ctx, tx, actor, workLogScope{memberIDs: compact(in.MemberID, prevMember), roles: compact(in.RoleKey, prevRole)}); err != nil {
+	if err := costs.RecomputeFor(ctx, tx, actor, compact(in.MemberID, prevMember), compact(in.RoleKey, prevRole)); err != nil {
 		return nil, err
 	}
-	all, err := s.Rates(ctx, tx, actor)
+	all, err := Rates(ctx, tx, actor)
 	if err != nil {
 		return nil, err
 	}
@@ -171,13 +155,13 @@ func checkRateSubject(ctx context.Context, tx pgx.Tx, q *allocsql.Queries, id st
 
 // rateValidity legge l'inizio e l'eventuale fine di validità di una tariffa e controlla che non siano invertite.
 func rateValidity(in RateInput) (time.Time, *time.Time, error) {
-	from, err := parseDate("valid_from", in.ValidFrom)
+	from, err := parseDay("valid_from", in.ValidFrom)
 	if err != nil {
 		return from, nil, err
 	}
 	var to *time.Time
 	if in.ValidTo != nil && *in.ValidTo != "" {
-		t, err := parseDate("valid_to", *in.ValidTo)
+		t, err := parseDay("valid_to", *in.ValidTo)
 		if err != nil {
 			return from, nil, err
 		}
@@ -201,7 +185,7 @@ func compact(vs ...*string) []string {
 
 // DeleteRate elimina una tariffa e ricalcola le ore che la usavano (con un'altra tariffa
 // valida, oppure senza costo).
-func (s *Service) DeleteRate(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) error {
+func DeleteRate(ctx context.Context, tx pgx.Tx, costs *finance.Service, actor engine.Actor, id string) error {
 	if err := requireWrite(actor); err != nil {
 		return err
 	}
@@ -223,10 +207,16 @@ func (s *Service) DeleteRate(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 		return err
 	}
-	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "rate.delete", EntityType: "rate", EntityID: id, ActorAccountID: actor.AccountID,
-		ActorMemberID: actor.MemberID, IP: actor.IP}, rateDeleteAudit{MemberID: member, RoleKey: role}); err != nil {
+	if err := record(ctx, tx, actor, "rate.delete", "rate", id, rateDeleteAudit{MemberID: member, RoleKey: role}); err != nil {
 		return err
 	}
-	_, err = s.recompute(ctx, tx, actor, workLogScope{memberIDs: compact(member), roles: compact(role)})
-	return err
+	return costs.RecomputeFor(ctx, tx, actor, compact(member), compact(role))
+}
+
+func dayOrNil(t *time.Time) *string {
+	if t == nil {
+		return nil
+	}
+	v := t.Format(time.DateOnly)
+	return &v
 }

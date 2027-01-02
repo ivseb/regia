@@ -1,5 +1,5 @@
-// Package registries tiene le anagrafiche di cui i budget e i costi hanno bisogno: categorie di costo, fonti di finanziamento e
-// cambi. Le scrive chi gestisce la finanza.
+// Package registries tiene le anagrafiche di cui i budget e i costi hanno bisogno: categorie di costo, fonti di
+// finanziamento, cambi e tariffe orarie. Le scrive chi gestisce la finanza.
 package registries
 
 import (
@@ -30,6 +30,25 @@ type exchangeRateAudit struct {
 	Currency   string  `json:"currency"`
 	ValidOn    string  `json:"valid_on"`
 	RateToBase float64 `json:"rate_to_base"`
+}
+
+type rateAudit struct {
+	MemberID  *string `json:"member_id"`
+	RoleKey   *string `json:"role_key"`
+	ValidFrom string  `json:"valid_from"`
+	ValidTo   *string `json:"valid_to"`
+}
+
+type rateDeleteAudit struct {
+	MemberID *string `json:"member_id"`
+	RoleKey  *string `json:"role_key"`
+}
+
+func requireRead(a engine.Actor) error {
+	if !a.Has(rbac.FinanceRead) {
+		return engine.ErrForbidden
+	}
+	return nil
 }
 
 func requireWrite(a engine.Actor) error {

@@ -463,14 +463,14 @@ func (s *Server) previewRecompute(w http.ResponseWriter, r *http.Request, p *aut
 // listRates elenca le tariffe.
 func (s *Server) listRates(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	financeJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		items, err := s.Finance.Rates(r.Context(), tx, shared.ActorOf(r, p))
+		items, err := registries.Rates(r.Context(), tx, shared.ActorOf(r, p))
 		return listOf(items), err
 	})
 }
 
 // saveRate crea una tariffa (senza id nel percorso) o ne modifica una esistente.
 func (s *Server) saveRate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in finance.RateInput
+	var in registries.RateInput
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -478,15 +478,15 @@ func (s *Server) saveRate(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	if r.PathValue("id") == "" {
 		status = http.StatusCreated
 	}
-	financeJSON(s, w, r, p, false, status, func(tx pgx.Tx) (*finance.Rate, error) {
-		return s.Finance.SaveRate(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), in)
+	financeJSON(s, w, r, p, false, status, func(tx pgx.Tx) (*registries.Rate, error) {
+		return registries.SaveRate(r.Context(), tx, s.Finance, shared.ActorOf(r, p), r.PathValue("id"), in)
 	})
 }
 
 // deleteRate elimina una tariffa.
 func (s *Server) deleteRate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	financeJSON(s, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
-		return nil, s.Finance.DeleteRate(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
+		return nil, registries.DeleteRate(r.Context(), tx, s.Finance, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 

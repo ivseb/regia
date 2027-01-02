@@ -126,28 +126,17 @@ func TestMoney(t *testing.T) {
 }
 
 func TestNormRole(t *testing.T) {
-	if normRole(nil) != nil {
-		t.Error("normRole(nil) deve restare nil")
+	if NormRole(nil) != nil {
+		t.Error("NormRole(nil) deve restare nil")
 	}
 	for _, in := range []string{"", "   "} {
-		if got := normRole(&in); got != nil {
-			t.Errorf("normRole(%q) = %q; atteso nil", in, *got)
+		if got := NormRole(&in); got != nil {
+			t.Errorf("NormRole(%q) = %q; atteso nil", in, *got)
 		}
 	}
 	in := "  Senior_Dev "
-	if got := normRole(&in); got == nil || *got != "senior_dev" {
-		t.Errorf("normRole(%q) = %v", in, got)
-	}
-}
-
-func TestCompact(t *testing.T) {
-	a, empty, b := "a", "", "b"
-	got := compact(&a, nil, &empty, &b)
-	if fmt.Sprint(got) != "[a b]" {
-		t.Errorf("compact = %v; atteso [a b]", got)
-	}
-	if len(compact()) != 0 || len(compact(nil, &empty)) != 0 {
-		t.Error("compact senza valori deve restituire un elenco vuoto")
+	if got := NormRole(&in); got == nil || *got != "senior_dev" {
+		t.Errorf("NormRole(%q) = %v", in, got)
 	}
 }
 

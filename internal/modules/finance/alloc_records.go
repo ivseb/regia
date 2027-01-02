@@ -39,18 +39,6 @@ type costDeleteAudit struct {
 	AmountBaseCents int64  `json:"amount_base_cents"`
 }
 
-type rateAudit struct {
-	MemberID  *string `json:"member_id"`
-	RoleKey   *string `json:"role_key"`
-	ValidFrom string  `json:"valid_from"`
-	ValidTo   *string `json:"valid_to"`
-}
-
-type rateDeleteAudit struct {
-	MemberID *string `json:"member_id"`
-	RoleKey  *string `json:"role_key"`
-}
-
 type workLogAudit struct {
 	ElementID string `json:"element_id"`
 	MemberID  string `json:"member_id"`
