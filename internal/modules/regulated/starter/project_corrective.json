@@ -19,12 +19,13 @@
     "initial": "In pianificazione",
     "gates": [
       {"key": "start_budget", "name": "Budget approvato all'avvio", "condition": "approved_budget: >0 oppure budget_status: assente", "message": "il budget non è approvato: confermi l'avvio dell'esecuzione?", "remedy": {"kind": "budget"}, "warn": true},
-      {"key": "assessments", "name": "Valutazioni del progetto chiuse", "condition": "-open_mandatory_project_assessments: >0 -unfavorable_assessments: >0", "message": "serve la valutazione di sicurezza chiusa e senza esito non favorevole"}
+      {"key": "assessments", "name": "Valutazioni del progetto chiuse", "condition": "-open_mandatory_project_assessments: >0 -unfavorable_assessments: >0", "message": "serve la valutazione di sicurezza chiusa e senza esito non favorevole"},
+      {"key": "required_documents", "name": "Documenti richiesti completi", "condition": "unapproved_required_documents: <1", "message": "completa prima i documenti richiesti dal piano documentale", "remedy": {"kind": "tab", "target": "documents"}}
     ],
     "transitions": [
       {"from": ["In pianificazione"], "to": "In esecuzione", "label": "Avvia l'esecuzione", "gates": ["start_budget", "assessments"], "confirm": "start"},
       {"from": ["In esecuzione"], "to": "In chiusura", "label": "Passa alla chiusura"},
-      {"from": ["In chiusura"], "to": "Chiuso", "label": "Chiudi il progetto"},
+      {"from": ["In chiusura"], "to": "Chiuso", "label": "Chiudi il progetto", "gates": ["required_documents"]},
       {"from": ["In chiusura"], "to": "In esecuzione", "label": "Riapri l'esecuzione"},
       {"from": ["In pianificazione", "In esecuzione", "In chiusura"], "to": "Sospeso", "label": "Sospendi", "comment_required": true},
       {"from": ["Sospeso"], "to": "In esecuzione", "label": "Riprendi il lavoro", "back": true},

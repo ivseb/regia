@@ -140,6 +140,9 @@ func applyDocumentPlan(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Acto
 			r.ApproverRole, changed = defaultRowBy, true
 		}
 	}
+	if res.isNew(roleProjectPMO) && coordinatorRows(rows) {
+		changed = true
+	}
 	res.add("document_plan", planRowKey, tplName, idx < 0)
 	if !changed {
 		return nil
@@ -148,6 +151,21 @@ func applyDocumentPlan(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Acto
 		return fmt.Errorf("piano documentale: %w", err)
 	}
 	return nil
+}
+
+// coordinatorRows: chi coordina un progetto può essere il solo PMO di progetto. Le righe che citano il project manager
+// valgono per chi c'è dei due, altrimenti quei documenti resterebbero senza chi li scrive o li approva. Si fa quando il
+// ruolo nasce: dopo, il piano resta come l'organizzazione lo scrive.
+func coordinatorRows(rows []docplan.Row) bool {
+	changed := false
+	for i := range rows {
+		for _, role := range []*string{&rows[i].AuthorRole, &rows[i].ReviewerRole, &rows[i].ApproverRole} {
+			if *role == "project_manager" {
+				*role, changed = defaultRowBy, true
+			}
+		}
+	}
+	return changed
 }
 
 // firstPlanPhase è il nome della prima fase del modello di piano predefinito dei progetti ("" se non si trova).

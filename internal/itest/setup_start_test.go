@@ -4,6 +4,7 @@ package itest
 
 import (
 	"context"
+	"strings"
 	"testing"
 )
 
@@ -84,6 +85,27 @@ func TestSetupStartRegulatedFinance(t *testing.T) {
 	}
 	if again := a.admin.do("POST", startPath, map[string]any{"choice": "regulated", "finance": true}, 201); again["new"] != float64(0) {
 		t.Fatalf("la seconda volta crea ancora: %v", again["new"])
+	}
+}
+
+// «Con controlli» unisce due modelli: sicurezza, architettura e privacy si valutano una volta sul progetto, e nessuno
+// dei due le riapre per ogni applicazione toccata.
+func TestSetupStartRegulatedReviewsOncePerProject(t *testing.T) {
+	a := newAdminEnv(t)
+	a.admin.do("POST", startPath, map[string]any{"choice": "regulated"}, 201)
+	rules := func(process string) string {
+		cur := a.admin.do("GET", "/api/v1/processes/"+process, nil, 200)["current"].(map[string]any)
+		return jsonString(cur["rules"])
+	}
+	for _, process := range []string{"project_standard", "work_package_standard"} {
+		for _, review := range []string{"security_review_wp", "design_review_wp", "application_dpia"} {
+			if strings.Contains(rules(process), review) {
+				t.Errorf("%s opens %s on every application", process, review)
+			}
+		}
+	}
+	if !strings.Contains(rules("project_standard"), "project_security") {
+		t.Fatal("the project no longer opens its security assessment")
 	}
 }
 

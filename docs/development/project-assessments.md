@@ -58,6 +58,7 @@ Un cancello è un gate del processo con queste condizioni, come quello della ric
 - Tipi nuovi: `security_review_wp`, `design_review_wp`, `application_dpia` (ambito work package) e `project_compliance_opinion` (ambito progetto), con i team e i modelli di questionario di partenza. I tipi sulla richiesta restano.
 - `work_package_standard`: regole su `enter:Proposto` e gate `valutazioni` sui passaggi verso «In corso».
 - `project_standard`: gate `valutazioni` sui passaggi verso «In esecuzione».
+- Insieme al modello regolato (`oncePerProject`), o se il processo del progetto apre già le sue valutazioni, i tre tipi sul work package nascono ma nessuna regola li apre: sicurezza, architettura e privacy si valutano già una volta per il progetto (`dropPerApplicationRules`). L'ordine in cui si applicano i modelli non conta.
 - `demand_standard`: nuova versione senza gate con `valutazioni_*`, senza regole `open_review`, senza `analisi_tecnica` verso «Prioritizzazione», e con la fase «Valutazione» che diventa «Stima di massima» (passaggi, regole `enter:`/`exit:` e fase iniziale seguono). Il testo per il richiedente nel portale è in `report/portal.go`.
 - Idempotente: un tipo già presente non si tocca, un processo già allineato non riceve versioni, uno con una bozza aperta si salta.
 - **Primo avvio:** modello `lean_demand` in `avvioCatalogo` (`Lean: true`), dopo le Provision. L'anteprima elenca i tipi di valutazione (`review_type`) e le nuove versioni dei processi (`version`). «Cosa è applicato» mostra i processi come modificati: «Ripristina» li riporta all'originale.

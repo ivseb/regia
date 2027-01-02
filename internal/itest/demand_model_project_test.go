@@ -347,10 +347,19 @@ func TestDemandProjectModel(t *testing.T) {
 		t.Fatal(err)
 	}
 	// --- La parte del progetto è lo strumento di chi la segue -----------------------------------------
-	// Il costo sta nel budget, ma l'area non ha ancora accettato la sua parte: il progetto non parte.
-	r = move(admin, pid, waitBusiness, http.StatusUnprocessableEntity)
-	if !strings.Contains(r["detail"].(string), "accettato la sua parte") {
-		t.Fatalf("il progetto parte solo quando ogni area ha accettato la sua parte: %v", r)
+	// Il costo sta nel budget, ma l'area non ha ancora accettato la sua parte: il passaggio lo dice senza fermarsi.
+	warned := false
+	for _, tr := range list(admin.do("GET", "/api/v1/elements/"+pk, nil, http.StatusOK)["transitions"]) {
+		if m := obj(tr); m["to"] == waitBusiness {
+			for _, g := range list(m["gates"]) {
+				if gm := obj(g); gm["key"] == "parti_accettate" && gm["ok"] != true && gm["warning"] == true {
+					warned = true
+				}
+			}
+		}
+	}
+	if !warned {
+		t.Fatal("chi coordina deve sapere che un'area non ha ancora accettato la sua parte")
 	}
 	// Chi coordina coinvolge il team, il responsabile del team accetta.
 	wpID := admin.do("GET", "/api/v1/elements/"+wpKey, nil, http.StatusOK)["element"].(map[string]any)["id"].(string)
@@ -547,6 +556,16 @@ func TestDemandProjectModelAfterRegulated(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("manca la riga dei requisiti di business: %v", plan["rows"])
+	}
+	// Chi coordina può essere il solo PMO di progetto: nessun documento resta del project manager che non c'è.
+	for _, r := range plan["rows"].([]any) {
+		if m := obj(r); m["approver_role"] == "project_manager" || m["author_role"] == "project_manager" {
+			t.Errorf("la riga «%v» vale solo per il project manager: %v", m["name"], m)
+		}
+	}
+	// Le valutazioni stanno già sul progetto: il modello non ne aggiunge una per ogni applicazione.
+	if s := jsonString(admin.do("GET", "/api/v1/processes/project_standard", nil, http.StatusOK)["current"]); strings.Contains(s, "dp_valuta_") || !strings.Contains(s, `"reg_size"`) {
+		t.Errorf("valutazioni del processo del progetto dopo il regolato: %s", s)
 	}
 }
 

@@ -20,13 +20,14 @@ var wpReviewWhen = map[string]string{
 	"application_dpia":   "data_classification: personal, special",
 }
 
-// partsGate: il progetto parte quando ogni area ha preso in carico la sua parte. Il controllo sta sul passaggio dalla
-// pianificazione all'esecuzione; un'organizzazione che non lo vuole lo toglie dall'editor del processo.
+// partsGate: quando il progetto sta per partire si dice se qualche area non ha ancora preso in carico la sua parte. È un
+// avviso: chi coordina può andare avanti e coinvolgere l'area dopo. Il controllo sta sul passaggio dalla pianificazione
+// all'esecuzione; un'organizzazione che vuole fermare il progetto lo rende bloccante dall'editor del processo.
 func partsGate(w *engine.Workflow, planning, running string) bool {
 	changed := false
 	if !slices.ContainsFunc(w.Gates, func(g engine.Gate) bool { return g.Key == gateParts }) {
 		w.Gates = append(w.Gates, engine.Gate{Key: gateParts, Name: "Ogni area ha accettato la sua parte",
-			Condition: projects.FactPartsToAccept + ": <1", Message: partsMsg})
+			Condition: projects.FactPartsToAccept + ": <1", Message: partsMsg, Warn: true})
 		changed = true
 	}
 	for i := range w.Transitions {
@@ -182,13 +183,24 @@ func addProjectDesign(w *engine.Workflow, planning, running string, wpReviews []
 	sizeGate(w, planning)
 	businessStep(w, planning, running)
 	// Le valutazioni stanno sul progetto e sui suoi work package, non sulla richiesta: entrando in pianificazione
-	// (i work package nati dagli impatti ci sono già) si aprono quelle previste per i work package.
+	// (i work package nati dagli impatti ci sono già) si aprono quelle previste per i work package. Se il processo apre
+	// già le sue sul progetto, queste ripeterebbero le stesse domande per ogni applicazione: non si aggiungono.
+	if opensReviews(w) {
+		wpReviews = nil
+	}
 	for _, r := range wpReviews {
 		w.Rules = withRule(w.Rules, engine.Rule{Key: "dp_valuta_" + r.Key, Name: "Entrando in pianificazione si apre «" + r.Name + "» su ogni applicazione toccata", On: "enter:" + planning,
 			Actions: []engine.Action{{Kind: reviews.ActionOpen, Ref: r.Key, When: wpReviewWhen[r.Key]}}})
 	}
 	w.Rules = withRule(w.Rules, engine.Rule{Key: "dp_registra_in_portafoglio", Name: "Il progetto senza richiesta entra nel portafoglio", On: "enter:" + running,
 		Actions: []engine.Action{{Kind: projects.ActionRegisterInPortfolio}}})
+}
+
+// opensReviews dice se qualche regola del processo apre una valutazione.
+func opensReviews(w *engine.Workflow) bool {
+	return slices.ContainsFunc(w.Rules, func(r engine.Rule) bool {
+		return slices.ContainsFunc(r.Actions, func(a engine.Action) bool { return a.Kind == reviews.ActionOpen })
+	})
 }
 
 // ProjectDefinition porta il processo del progetto a partire da «Disegno»: si nomina chi coordina, poi si

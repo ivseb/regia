@@ -230,18 +230,7 @@ type (
 	GateOutcome       = gate.GateOutcome
 	GatePage          = gate.GatePage
 	GatePolicy        = gate.GatePolicy
-	GateRule          = gate.GateRule
 	ReleaseGateItem   = gate.ReleaseGateItem
-)
-
-// Costanti del pacchetto gate che il resto di Regia usa attraverso il modulo.
-const (
-	RuleAcceptance      = gate.RuleAcceptance
-	RuleChangeApproved  = gate.RuleChangeApproved
-	RuleRequirements    = gate.RuleRequirements
-	RuleSectest         = gate.RuleSectest
-	RuleVulnerabilities = gate.RuleVulnerabilities
-	RuleWindow          = gate.RuleWindow
 )
 
 // Variabili del pacchetto gate che il resto di Regia usa attraverso il modulo.

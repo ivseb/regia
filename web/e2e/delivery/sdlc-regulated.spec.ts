@@ -13,9 +13,9 @@ import {
   approva,
   axeSevere,
   askGate,
-  concludeAssessment,
   declareRelease,
   sendScan,
+  submitAssessment,
   motivo,
   newOrganization,
   passes,
@@ -23,6 +23,8 @@ import {
   writeFields,
   nextModelEvening,
   withoutYearEndLock,
+  writeAndApprove,
+  writeFromPortalAndApprove,
   tokenPipeline,
   uatSigned,
   valutazioni,
@@ -37,8 +39,8 @@ test.describe("SDLC regolato", () => {
   let admin: APIRequestContext;
   let luca = ""; // referente di business, solo portale
   let sicurezza = ""; // team di sicurezza
-  let pmo = ""; // sponsor del progetto (firma i cancelli)
-  let ufficio = ""; // PMO del progetto (seconda firma dei cancelli del grande)
+  let pmo = ""; // sponsor del progetto (non firma niente nel progetto)
+  let ufficio = ""; // PMO del progetto
   let appPortal = "";
   let progetto: El;
   let normalChange = "";
@@ -77,8 +79,8 @@ test.describe("SDLC regolato", () => {
     await call(admin, "POST", "/api/v1/setup/models/regulated_sdlc");
     await expectNoHorizontalScroll(page);
 
-    // Persone e anagrafica di base, via API: un referente di business (solo portale), la sicurezza e un
-    // responsabile che firma i cancelli.
+    // Persone e anagrafica di base, via API: un referente di business (solo portale), la sicurezza, lo
+    // sponsor e il PMO.
     luca = await addPerson(admin, "richiedente@demo.test", "Luca Neri", ["requester"], "requester");
     sicurezza = await addPerson(admin, "sicurezza@demo.test", "Giulia Sala", ["assessor", "security_ops"]);
     pmo = await addPerson(admin, "pmo@demo.test", "Davide Costa", ["editor", "portfolio_manager"]);
@@ -113,11 +115,11 @@ test.describe("SDLC regolato", () => {
       member_id: ufficio,
     });
 
-    // 1. Alla nascita si aprono i due questionari; quello di dimensione concluso dice «Grande».
+    // 1. Alla nascita si aprono i due questionari; inviato quello di dimensione, le risposte dicono «Grande» da sole.
     const alla = await valutazioni(admin, progetto.key);
     expect(alla.map((v) => v.type_key).sort()).toEqual(["da_involvement", "project_size"]);
     const dim = alla.find((v) => v.type_key === "project_size")!;
-    await concludeAssessment(admin, dim.key, dimensionAnswers(true), "large", "Tutte le risposte sono sì.");
+    await submitAssessment(admin, dim.key, dimensionAnswers(true));
     await login(page, "admin", slug);
     await page.goto(`/e/${progetto.key}`);
     await expect(page.getByText("Grande", { exact: true }).first()).toBeVisible();
@@ -141,30 +143,27 @@ test.describe("SDLC regolato", () => {
     expect(dopo).toContain("infrastructure_checklist");
   });
 
-  test("percorso 1: il piano documentale chiede i documenti del grande e il cancello aspetta", async ({
+  test("percorso 1: il piano documentale chiede i documenti del grande e il cancello si apre con loro", async ({
     page,
     playwright,
     baseURL,
   }) => {
     test.skip(!progetto, "serve il test precedente");
     // Il modello crea lo spazio dei documenti dei progetti: le pagine nascono lì.
-    // 4. Grande, critico, su Internet: oltre ai documenti di base servono analisi tecnica, strategia di test e rischio di sicurezza.
+    // 4. Grande, su Internet: oltre ai documenti di base servono analisi tecnica e strategia di test. Ciò che una
+    // valutazione dice già (sicurezza, privacy, AI) non si riscrive in un documento.
     await call(admin, "POST", `/api/v1/projects/${progetto.key}/document-plan/recalc`);
-    const piano = await call<{ required: number; items: { name: string; page_key: string; status: string }[] }>(
+    type Doc = { name: string; page_key: string; phase: string; status: string };
+    const piano = await call<{ required: number; items: Doc[] }>(
       admin,
       "GET",
       `/api/v1/projects/${progetto.key}/document-plan`,
     );
     const nomi = piano.items.map((d) => d.name);
-    for (const n of [
-      "Requisiti di business",
-      "Analisi tecnica",
-      "Strategia di test",
-      "Valutazione del rischio di sicurezza",
-    ])
+    for (const n of ["Requisiti di business", "Analisi funzionale", "Analisi tecnica", "Strategia di test"])
       expect(nomi).toContain(n);
     expect(nomi).not.toContain("Statement architetturale"); // la Design Authority non è coinvolta
-    expect(nomi).not.toContain("Valutazione d'impatto sulla privacy"); // niente dati personali
+    expect(nomi).not.toContain("Valutazione del rischio di sicurezza"); // c'è la valutazione di sicurezza
 
     await login(page, "admin", slug);
     await page.goto(`/e/${progetto.key}?tab=documents`);
@@ -172,49 +171,32 @@ test.describe("SDLC regolato", () => {
     await expect(doc.getByTestId("piano-documento")).toHaveCount(piano.items.length);
     await expect(doc.getByText("Strategia di test")).toBeVisible();
 
-    // Il cancello della prima fase resta bloccato finché il documento richiesto non è completo.
+    // Un cancello solo, prima dello sviluppo: dice quali documenti mancano e non c'è una firma da chiedere.
     await page.goto(`/e/${progetto.key}?tab=plan`);
     const fasi = page.getByRole("region", { name: "Fasi e cancelli" });
-    const requisiti = fasi.getByRole("listitem", { name: "Requisiti" });
-    await requisiti.getByRole("button", { name: "Chiedi l'approvazione del cancello" }).click();
-    await expect(
-      requisiti
-        .getByRole("alert")
-        .filter({ hasText: "Prima di chiedere l'approvazione va completato questo documento" })
-        .getByRole("link", { name: "Requisiti di business" }),
-    ).toBeVisible();
-    await expect(requisiti).toContainText("non ancora chiesta");
+    await expect(fasi.getByTestId("auto-gate")).toHaveCount(1);
+    const cancello = fasi.getByRole("listitem", { name: "Analisi tecnica", exact: true });
+    for (const n of ["Requisiti di business", "Analisi funzionale", "Analisi tecnica", "Strategia di test"])
+      await expect(cancello.getByTestId("auto-gate").getByRole("link", { name: n })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Chiedi l'approvazione del cancello" })).toHaveCount(0);
 
-    // L'autore scrive il documento e lo segna completo: il cancello si può chiedere.
-    const rb = piano.items.find((d) => d.name === "Requisiti di business")!;
-    const pagina = await call<{ page: { version: number } }>(admin, "GET", `/api/v1/kb/pages/${rb.page_key}`);
-    await call(admin, "PUT", `/api/v1/kb/pages/${rb.page_key}`, {
-      base_version: pagina.page.version,
-      body: "## Obiettivo\nIl portale per i clienti.",
-      note: "Prima stesura",
-    });
-    // Il documento ha un approvatore (lo sponsor): va in revisione e lo approva lui.
-    await passes(admin, rb.page_key, "In revisione");
-    const sp = await apiAs(playwright, baseURL!, "pmo", slug);
-    // Una firma sola: quella dello sponsor, che è l'approvatore del documento.
-    expect(await approva(sp.req, rb.page_key), "la firma dello sponsor").toBeGreaterThan(0);
-    await sp.req.dispose();
+    // Ogni documento ha una firma, di chi ne risponde e non l'ha scritto: chi coordina (qui l'amministratore) o il
+    // referente di business. Lo sponsor non firma niente.
+    const business = await apiAs(playwright, baseURL!, "richiedente", slug);
+    const analyst = await apiAs(playwright, baseURL!, "lead", slug);
+    const pageOf = (n: string) => piano.items.find((x) => x.name === n)!.page_key;
+    await writeFromPortalAndApprove(business.req, admin, pageOf("Requisiti di business"));
+    await writeAndApprove(admin, business.req, pageOf("Analisi funzionale"));
+    await writeAndApprove(analyst.req, admin, pageOf("Analisi tecnica"));
+    await writeAndApprove(admin, business.req, pageOf("Strategia di test"));
+    await business.req.dispose();
+    await analyst.req.dispose();
+    await page.reload();
+    await expect(cancello).toContainText("Si è aperto da solo il");
     await page.goto(`/e/${progetto.key}?tab=documents`);
     await expect(doc.getByTestId("piano-documento").filter({ hasText: "Requisiti di business" })).toContainText(
       "Approvato",
     );
-    await page.goto(`/e/${progetto.key}?tab=plan`);
-    await requisiti.getByRole("button", { name: "Chiedi l'approvazione del cancello" }).click();
-    await expect(requisiti).toContainText("In approvazione");
-    // Il progetto è grande: due firme, lo sponsor e poi il PMO.
-    const sponsor = await apiAs(playwright, baseURL!, "pmo", slug);
-    expect(await approva(sponsor.req, progetto.key), "la firma dello sponsor").toBe(1);
-    await sponsor.req.dispose();
-    const pmoApi = await apiAs(playwright, baseURL!, "lead", slug);
-    expect(await approva(pmoApi.req, progetto.key), "la firma del PMO").toBe(1);
-    await pmoApi.req.dispose();
-    await page.reload();
-    await expect(requisiti).toContainText("Approvato");
   });
 
   test("percorso 1: collaudo con la firma del business dal portale e test di sicurezza concluso", async ({ page }) => {
@@ -401,7 +383,7 @@ test.describe("SDLC regolato", () => {
 
   let correttivo: El;
 
-  test("percorso 2: il correttivo segue la variante corta, con quattro documenti e il suo modello di piano", async ({
+  test("percorso 2: il correttivo segue la variante corta, con due documenti e il suo modello di piano", async ({
     page,
   }) => {
     test.skip(!slug, "serve il test dell'applicazione del modello");
@@ -423,11 +405,11 @@ test.describe("SDLC regolato", () => {
     expect(el.process.key).toBe("project_corrective");
     expect(el.element.fields.security_class).toBe("Medio-bassa"); // un correttivo non alza la classe
 
-    // Il piano ha le quattro fasi della correzione e il cancello sul collaudo.
+    // Il piano ha le quattro fasi della correzione, senza cancelli.
     const piano = await call<{ phases: { name: string }[] }>(admin, "GET", `/api/v1/projects/${correttivo.key}/plan`);
     expect(piano.phases.map((f) => f.name)).toEqual(["Analisi", "Correzione", "Test", "Rilascio"]);
 
-    // Solo quattro documenti, nessuno dei requisiti di business.
+    // Solo due documenti, nessuno dei requisiti di business.
     await call(admin, "POST", `/api/v1/projects/${correttivo.key}/document-plan/recalc`);
     const docs = await call<{ items: { name: string; no_longer_required: boolean }[] }>(
       admin,
@@ -439,19 +421,14 @@ test.describe("SDLC regolato", () => {
         .filter((d) => !d.no_longer_required)
         .map((d) => d.name)
         .sort(),
-    ).toEqual([
-      "Analisi del difetto",
-      "Chiusura della correzione",
-      "Esito dei test di regressione",
-      "Note di rilascio della correzione",
-    ]);
+    ).toEqual(["Esito dei test di regressione", "Note di rilascio della correzione"]);
     await login(page, "admin", slug);
     await page.goto(`/e/${correttivo.key}?tab=documents`);
     const requested = page
       .getByTestId("piano-documentale")
       .getByTestId("piano-documento")
       .filter({ hasNotText: "Non più richiesto" });
-    await expect(requested).toHaveCount(4);
+    await expect(requested).toHaveCount(2);
     await expect(requested.filter({ hasText: "Requisiti di business" })).toHaveCount(0);
     await page.goto(`/e/${correttivo.key}?tab=plan`);
     await expect(page.getByRole("region", { name: "Fasi e cancelli" }).getByRole("listitem")).toHaveCount(4);
@@ -626,7 +603,7 @@ test.describe("SDLC regolato", () => {
     await sendScan(ci, servizio, "1.0.1", [critica], 0.05);
     const rosso = await askGate(ci, richiesta);
     expect(rosso.status).toBe(409);
-    expect(motivo(rosso, "vulnerabilities", /critica o alta/).status).toBe("fail");
+    expect(motivo(rosso, "vulnerabilities", /critiche, alte o medie/).status).toBe("fail");
     expect(motivo(rosso, "change_approved").status).toBe("pass");
     expect(motivo(rosso, "window").status).toBe("pass"); // l'emergenza autorizzata non aspetta la serata
 
@@ -693,7 +670,7 @@ test.describe("SDLC regolato", () => {
     );
     const media = await askGate(ci, { application: "PORT", environment: "production", version: "1.0.2" });
     expect(media.status).toBe(409);
-    expect(motivo(media, "vulnerabilities", /media/).status).toBe("fail");
+    expect(motivo(media, "vulnerabilities", /critiche, alte o medie/).status).toBe("fail");
     await ci.dispose();
   });
 

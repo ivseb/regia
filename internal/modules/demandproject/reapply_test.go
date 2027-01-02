@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"regia/internal/engine"
+	"regia/internal/modules/reviews"
 )
 
 // Un'organizzazione che ha applicato la prima stesura del modello lo riapplica: dal disegno non si salta più
@@ -102,8 +103,32 @@ func TestProjectStartsWithParties(t *testing.T) {
 	if !slices.Contains(w.Transitions[0].Gates, gateParts) || len(w.Transitions[1].Gates) != 0 || len(w.Transitions[2].Gates) != 0 {
 		t.Fatalf("il controllo sta solo sul passaggio a mano verso l'esecuzione: %+v", w.Transitions)
 	}
-	if partsGate(w, "In pianificazione", "In esecuzione") {
+	if g := w.Gates[0]; g.Key != gateParts || !g.Warn {
+		t.Fatalf("un'area che non ha ancora accettato si dice, ma non ferma il progetto: %+v", g)
+	}
+	w.Gates[0].Warn = false // l'organizzazione vuole che fermi
+	if partsGate(w, "In pianificazione", "In esecuzione") || w.Gates[0].Warn {
 		t.Fatal("riapplicando non cambia più niente")
+	}
+}
+
+// Le valutazioni per ogni applicazione servono a chi non ne apre già sul progetto: insieme farebbero due volte le
+// stesse domande.
+func TestProjectReviewsOpenOnce(t *testing.T) {
+	perApplication := func(rules []engine.Rule) bool {
+		w := &engine.Workflow{Initial: "In pianificazione", Rules: rules,
+			Phases:      []engine.Phase{{Name: "In pianificazione", Category: "todo"}, {Name: "In esecuzione", Category: "in_progress"}},
+			Transitions: []engine.Transition{{From: []string{"In pianificazione"}, To: "In esecuzione"}}}
+		if _, err := ProjectDefinition(w, []ReviewRef{{Key: "design_review_wp", Name: "Design review"}}); err != nil {
+			t.Fatal(err)
+		}
+		return slices.ContainsFunc(w.Rules, func(r engine.Rule) bool { return r.Key == "dp_valuta_design_review_wp" })
+	}
+	if !perApplication(nil) {
+		t.Error("senza valutazioni sul progetto si aprono quelle delle applicazioni")
+	}
+	if perApplication([]engine.Rule{{Key: "sizing", On: "create", Actions: []engine.Action{{Kind: reviews.ActionOpen, Ref: "project_size"}}}}) {
+		t.Error("il processo valuta già il progetto: niente valutazioni per applicazione")
 	}
 }
 

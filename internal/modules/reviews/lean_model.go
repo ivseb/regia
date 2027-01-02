@@ -61,7 +61,12 @@ type LeanResult struct {
 
 // ApplyLean porta nel tenant il modello snello. È idempotente: applicato due volte non crea
 // doppioni né nuove versioni. Va eseguito dopo le Provision di demand, projects e reviews.
-func (s *Service) ApplyLean(ctx context.Context, tx pgx.Tx, adminMemberID string) (*LeanResult, error) {
+//
+// oncePerProject: un altro modello, da applicare dopo questo, apre le stesse valutazioni una volta sola sul progetto.
+// Se il processo del progetto lo fa già, vale lo stesso senza dirlo: l'ordine dei modelli non conta. I tipi per le singole
+// applicazioni ci sono lo stesso (chi li vuole li accende da una regola), ma non si aprono da soli: sicurezza,
+// architettura e privacy risponderebbero alle stesse domande per ogni applicazione toccata.
+func (s *Service) ApplyLean(ctx context.Context, tx pgx.Tx, adminMemberID string, oncePerProject bool) (*LeanResult, error) {
 	actor := engine.Actor{MemberID: adminMemberID, Permissions: []string{"*"}}
 	raw, err := starters.ReadFile("starter/assessments_project.json")
 	if err != nil {
@@ -70,6 +75,14 @@ func (s *Service) ApplyLean(ctx context.Context, tx pgx.Tx, adminMemberID string
 	p, err := ParsePackage(raw)
 	if err != nil {
 		return nil, err
+	}
+	if !oncePerProject {
+		if oncePerProject, err = s.projectOpensReviews(ctx, tx, actor); err != nil {
+			return nil, err
+		}
+	}
+	if oncePerProject {
+		p.dropPerApplicationRules()
 	}
 	res := &LeanResult{Types: []string{}, Processes: []string{}, Skipped: []string{}}
 	// I tipi già presenti non si toccano: chi li ha cambiati dopo il primo avvio li ritrova così.
@@ -104,6 +117,31 @@ func (s *Service) ApplyLean(ctx context.Context, tx pgx.Tx, adminMemberID string
 		res.Skipped = append(res.Skipped, LeanDemandProcess)
 	}
 	return res, nil
+}
+
+// projectOpensReviews dice se il processo del progetto apre già delle valutazioni sul progetto intero.
+func (s *Service) projectOpensReviews(ctx context.Context, tx pgx.Tx, actor engine.Actor) (bool, error) {
+	pi, err := s.eng.GetProcess(ctx, tx, actor, "project_standard")
+	if errors.Is(err, engine.ErrNotFound) || (err == nil && pi.Current == nil) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(pi.Current.Rules, func(r engine.Rule) bool {
+		return slices.ContainsFunc(r.Actions, func(a engine.Action) bool { return a.Kind == ActionOpen })
+	}), nil
+}
+
+// dropPerApplicationRules toglie dal pacchetto le regole che aprono una valutazione su ogni work package.
+func (p *Package) dropPerApplicationRules() {
+	perApplication := func(a engine.Action) bool {
+		return a.Kind == ActionOpen && slices.ContainsFunc(p.Types, func(t PackageType) bool { return t.Key == a.Ref && t.Scope == ScopeWorkPackage })
+	}
+	for i := range p.ProcessPatches {
+		pp := &p.ProcessPatches[i]
+		pp.Rules = slices.DeleteFunc(pp.Rules, func(r engine.Rule) bool { return slices.ContainsFunc(r.Actions, perApplication) })
+	}
 }
 
 func hasDraft(ctx context.Context, tx pgx.Tx, process string) bool {

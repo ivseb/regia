@@ -105,12 +105,12 @@ func TestSdlcRegulatedProjects(t *testing.T) {
 		return out
 	}
 	have := req(dp)
-	for _, want := range []string{"business_requirements", "architecture_statement", "security_risk_assessment", "privacy_impact_assessment", "ai_risk_register"} {
+	for _, want := range []string{"business_requirements", "functional_analysis", "technical_analysis", "test_strategy", "architecture_statement", "post_implementation_review"} {
 		if !slices.Contains(have, want) {
 			t.Errorf("progetto grande: documento %s non richiesto (richiesti: %v)", want, have)
 		}
 	}
-	if slices.Contains(have, "cloud_authorization") || slices.Contains(have, "corrective_analysis") {
+	if slices.Contains(have, "cloud_authorization") || slices.Contains(have, "corrective_test") {
 		t.Errorf("progetto grande: documenti richiesti di troppo: %v", have)
 	}
 
@@ -135,13 +135,9 @@ func TestSdlcRegulatedProjects(t *testing.T) {
 	}
 	dp = admin.do("POST", "/api/v1/projects/"+corr["key"].(string)+"/document-plan/recalc", nil, http.StatusOK)
 	have = req(dp)
-	for _, want := range []string{"corrective_analysis", "corrective_test", "corrective_release_notes", "corrective_closure"} {
-		if !slices.Contains(have, want) {
-			t.Errorf("correttivo: documento %s non richiesto (richiesti: %v)", want, have)
-		}
-	}
-	if slices.Contains(have, "business_requirements") {
-		t.Errorf("correttivo: i requisiti di business non servono: %v", have)
+	slices.Sort(have)
+	if want := []string{"corrective_release_notes", "corrective_test"}; !slices.Equal(have, want) {
+		t.Errorf("correttivo: documenti richiesti %v, attesi %v", have, want)
 	}
 
 	// --- il responsabile dei requisiti del catalogo segue il referente del team della voce ------

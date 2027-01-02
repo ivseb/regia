@@ -2,6 +2,20 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 2 gennaio 2027 · Meno firme, gli stessi controlli
+
+**Una campagna si approva in una volta sola.** Chiusa la campagna, un solo sì vale per tutte le richieste che ce l'hanno fatta: i budget sono approvati e i progetti nascono. Chi decide vede l'elenco, le cifre e quanto resta. Leggi [Campagne delle richieste](demand-campaign.md).
+
+**Le soglie guardano i soldi decisi, non la stima.** Una richiesta stimata 140.000 € a cui ne sono stati dati 60.000 segue la regola dei 60.000.
+
+**Un cancello può aprirsi da solo.** Se scegli «Nessuna firma», la fase passa quando i documenti richiesti sono approvati; se ne manca uno, dice quale. Leggi [Approvazioni](approvals.md).
+
+**Una valutazione può chiudersi con le risposte.** Se l'esito si calcola dal questionario, nessuno deve confermarlo. Leggi [Valutazioni](assessments.md).
+
+**I requisiti si accettano in blocco**, e il business può firmare i test anche senza un progetto.
+
+**Il modello regolato parte più leggero.** Nelle organizzazioni nuove: un cancello solo prima dello sviluppo, una firma o nessuna per documento, una valutazione di sicurezza per progetto, due documenti per i correttivi. In cambio il rilascio controlla di più da solo. Chi lo usa già non vede cambiare niente. Leggi [Il processo regolato](regulated-sdlc.md).
+
 ## 2 gennaio 2027 · Ordinare e filtrare funziona ovunque
 
 **Ogni intestazione che si preme ordina davvero**, anche «Scadenza» e i campi aggiunti da voi. Le righe senza valore stanno in fondo e la pagina successiva non ripete niente. Dove ordinare non ha senso l'intestazione non si preme.

@@ -1,0 +1,44 @@
+[
+  {
+    "key": "production_gate",
+    "name": "Gate di rilascio in produzione",
+    "policy": {
+      "environment": "production",
+      "mode": "block",
+      "override_enabled": true,
+      "override_hours": 24,
+      "rules": [
+        {"kind": "requirements", "enabled": true, "level": "block", "label": "Requisiti verificati o con deroga", "params": {}},
+        {"kind": "vulnerabilities", "enabled": true, "level": "block", "label": "Versione analizzata e senza vulnerabilità critiche, alte o medie",
+          "params": {"severity": "medium", "only_fixable": false, "max": 0, "require_report": true}},
+        {"kind": "code_findings", "enabled": true, "level": "block", "label": "Nessun segreto, difetto grave del codice o configurazione insicura",
+          "params": {"categories": ["secret", "code", "config"], "severity": "high", "max": 0}},
+        {"kind": "tests", "enabled": true, "level": "block", "label": "Test del change eseguiti e superati",
+          "params": {"max_failed": 0, "max_blocked": 0, "min_executed_pct": 100, "defects_severity": "high", "max_open_defects": 0}},
+        {"kind": "change_approved", "enabled": true, "level": "block", "label": "Change autorizzato", "params": {"phases": [], "require_change": true}},
+        {"kind": "window", "enabled": true, "level": "block", "label": "Finestra di rilascio: martedì e giovedì sera",
+          "params": {"days": [2, 4], "from": "18:00", "to": "23:00", "timezone": "Europe/Rome",
+            "blackouts": [{"from": "{year}-12-22", "to": "{next_year}-01-02", "label": "Fine anno"}],
+            "use_change_window": true, "emergency_ignores_window": true, "emergency_ignores_blackout": true}},
+        {"kind": "acceptance", "enabled": true, "level": "block", "label": "UAT firmato dal business (non per le emergenze e i change standard)",
+          "params": {"kinds": ["acceptance"], "when": "-classe_change: Emergenza, Standard"}},
+        {"kind": "security_test", "enabled": true, "level": "block", "label": "Test di sicurezza fatto (prodotti nuovi e cambi maggiori)",
+          "params": {"kinds": ["pentest"], "when": "tipo_intervento: \"Prodotto nuovo\", \"Cambio maggiore\""}}
+      ]
+    }
+  },
+  {
+    "key": "testing_gate",
+    "name": "Gate di rilascio in collaudo (ad avviso)",
+    "policy": {
+      "environment": "collaudo",
+      "mode": "warn",
+      "override_enabled": true,
+      "override_hours": 24,
+      "rules": [
+        {"kind": "vulnerabilities", "enabled": true, "level": "warn", "label": "Vulnerabilità critiche o alte",
+          "params": {"severity": "high", "only_fixable": true, "max": 0, "require_report": false}}
+      ]
+    }
+  }
+]

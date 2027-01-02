@@ -10,6 +10,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -23,6 +25,7 @@ import (
 	"regia/internal/modules/regulated/internal/regulatedsql"
 	"regia/internal/modules/sectest"
 	"regia/internal/modules/testmgmt"
+	"regia/internal/platform/strictjson"
 )
 
 // Soglia di budget oltre la quale decide il comitato investimenti: 500.000 euro, in centesimi. È un valore
@@ -73,26 +76,15 @@ func applyApprovals(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, 
 	if d.Approvals == nil {
 		return nil
 	}
-	rule := func(cond string, steps ...approval.Step) approval.Rule {
-		return approval.Rule{When: approval.When{If: cond}, Steps: steps}
-	}
-	// Cancello di fase: il progetto grande ha due firme (sponsor e PMO), con la Design Authority al posto del
-	// PMO se è coinvolta; il medio e il piccolo una firma, dello sponsor.
-	gate := approval.Policy{Rules: []approval.Rule{
-		rule("project_size: Grande da_involvement: Coinvolta", step(appr("role", "sponsor")), step(appr("body", "architecture_board"))),
-		rule("project_size: Grande", step(appr("role", "sponsor")), step(appr("role", "pmo"))),
-		rule("", step(appr("role", "sponsor"))),
-	}}
+	// Cancello di fase: nessuna firma, si apre quando i documenti richiesti sono a posto. Ogni documento ha già
+	// avuto il sì di chi ne risponde: una seconda firma sullo stesso lavoro non aggiunge un controllo.
+	gate := approval.Policy{Rules: []approval.Rule{{Steps: []approval.Step{}, Automatic: true}}}
 	if err := savePolicyOnce(ctx, tx, d, actor, res, approval.PolicyFilter{Stage: projects.GatePolicyStage}, projects.TypeProject,
 		"phase_gate", "Cancello di fase del progetto", gate); err != nil {
 		return err
 	}
-	// Change request del progetto: per dimensione.
-	cr := approval.Policy{Rules: []approval.Rule{
-		rule("project_size: Grande", step(appr("role", "sponsor")), step(appr("role", "pmo"))),
-		rule("project_size: Media", step(appr("role", "sponsor"))),
-		rule("", step(appr("role", "pmo"))),
-	}}
+	// Change request del progetto: cambia ciò che il business ha chiesto, e la firma è una, la sua.
+	cr := approval.Policy{Rules: []approval.Rule{{Steps: []approval.Step{step(appr("role", "business_owner"))}}}}
 	if err := savePolicyOnce(ctx, tx, d, actor, res, approval.PolicyFilter{Stage: projects.CRPolicyStage}, projects.TypeProject,
 		"project_change_request", "Change request del progetto", cr); err != nil {
 		return err
@@ -169,58 +161,50 @@ func applyVulnerabilities(ctx context.Context, tx pgx.Tx, d Deps, actor engine.A
 	return applyGates(ctx, tx, d, actor, res)
 }
 
-func rawJSON(v any) json.RawMessage { b, _ := json.Marshal(v); return b }
+// starterGate è una voce di starter/release_gates.json: le regole di rilascio di un ambiente.
+type starterGate struct {
+	Key    string               `json:"key"`
+	Name   string               `json:"name"`
+	Policy devsecops.GatePolicy `json:"policy"`
+}
 
-// applyGates scrive il gate di produzione (blocca) e quello di collaudo (avvisa) solo se l'ambiente non ha
-// ancora regole.
-func applyGates(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res *Result) error {
-	now := time.Now().UTC()
-	// Blocco di fine anno: dal 22 dicembre al 2 gennaio.
+// starterGates legge i gate di partenza. Il blocco di fine anno va dal 22 dicembre al 2 gennaio: {year} e
+// {next_year} diventano gli anni del prossimo, o di quello in corso.
+func starterGates(now time.Time) ([]starterGate, error) {
+	raw, err := readFile("release_gates.json")
+	if err != nil {
+		return nil, err
+	}
 	year := now.Year()
 	if now.Month() == time.January && now.Day() <= 2 {
 		year--
 	}
-	// I parametri delle regole del gate sono contenuto libero: ogni tipo di regola ha i suoi (il motore dei gate
-	// li legge come JSON), per questo restano mappe e non strutture del modello.
-	blackout := map[string]any{"from": fmt.Sprintf("%d-12-22", year), "to": fmt.Sprintf("%d-01-02", year+1), "label": "Fine anno"}
-	rule := func(kind, level, label string, params any) devsecops.GateRule {
-		return devsecops.GateRule{Kind: kind, Enabled: true, Level: level, Label: label, Params: rawJSON(params)}
+	text := strings.NewReplacer("{year}", strconv.Itoa(year), "{next_year}", strconv.Itoa(year+1)).Replace(string(raw))
+	var list []starterGate
+	if err := strictjson.Unmarshal([]byte(text), &list); err != nil {
+		return nil, fmt.Errorf("release_gates.json: %w", err)
 	}
-	prod := devsecops.GatePolicy{Mode: "block", OverrideEnabled: true, OverrideHours: 24, Rules: []devsecops.GateRule{
-		rule(devsecops.RuleRequirements, "block", "Requisiti verificati o con deroga", struct{}{}),
-		rule(devsecops.RuleVulnerabilities, "block", "Nessuna vulnerabilità critica o alta", map[string]any{"severity": "high", "only_fixable": false, "max": 0, "require_report": false}),
-		rule(devsecops.RuleVulnerabilities, "block", "Nessuna vulnerabilità media: regola locale, più severa del minimo di gruppo", map[string]any{"severity": "medium", "only_fixable": false, "max": 0, "require_report": false}),
-		rule(devsecops.RuleChangeApproved, "block", "Change autorizzato", map[string]any{"phases": []string{}, "require_change": true}),
-		rule(devsecops.RuleWindow, "block", "Finestra di rilascio: martedì e giovedì sera", map[string]any{
-			"days": []int{2, 4}, "from": "18:00", "to": "23:00", "timezone": "Europe/Rome",
-			"blackouts": []any{blackout}, "use_change_window": true, "emergency_ignores_window": true, "emergency_ignores_blackout": true}),
-		rule(devsecops.RuleAcceptance, "block", "UAT firmato dal business (non per le emergenze e i change standard)", map[string]any{
-			"kinds": []string{"acceptance"}, "when": `-classe_change: Emergenza, Standard`}),
-		rule(devsecops.RuleSectest, "block", "Test di sicurezza fatto (prodotti nuovi e cambi maggiori)", map[string]any{
-			"kinds": []string{"pentest"}, "when": `tipo_intervento: "Prodotto nuovo", "Cambio maggiore"`}),
-	}}
-	collaudo := devsecops.GatePolicy{Mode: "warn", OverrideEnabled: true, OverrideHours: 24, Rules: []devsecops.GateRule{
-		rule(devsecops.RuleVulnerabilities, "warn", "Vulnerabilità critiche o alte", map[string]any{"severity": "high", "only_fixable": true, "max": 0, "require_report": false}),
-	}}
-	for _, g := range []struct {
-		env, key, name string
-		pol            devsecops.GatePolicy
-	}{
-		{"production", "production_gate", "Gate di rilascio in produzione", prod},
-		{"collaudo", "testing_gate", "Gate di rilascio in collaudo (ad avviso)", collaudo},
-	} {
-		has, err := regulatedsql.New(tx).GatePolicyExists(ctx, g.env)
+	return list, nil
+}
+
+// applyGates scrive il gate di produzione (blocca) e quello di collaudo (avvisa) solo se l'ambiente non ha
+// ancora regole.
+func applyGates(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res *Result) error {
+	list, err := starterGates(time.Now().UTC())
+	if err != nil {
+		return err
+	}
+	for _, g := range list {
+		has, err := regulatedsql.New(tx).GatePolicyExists(ctx, g.Policy.Environment)
 		if err != nil {
 			return err
 		}
-		if has {
-			res.add("gate_rule", g.key, g.name, false, len(g.pol.Rules))
-			continue
+		if !has {
+			if _, err := d.Dso.SaveGatePolicy(ctx, tx, actor, g.Policy.Environment, g.Policy); err != nil {
+				return fmt.Errorf("%s: %w", g.Name, err)
+			}
 		}
-		if _, err := d.Dso.SaveGatePolicy(ctx, tx, actor, g.env, g.pol); err != nil {
-			return fmt.Errorf("%s: %w", g.name, err)
-		}
-		res.add("gate_rule", g.key, g.name, true, len(g.pol.Rules))
+		res.add("gate_rule", g.Key, g.Name, !has, len(g.Policy.Rules))
 	}
 	return nil
 }

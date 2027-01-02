@@ -83,7 +83,7 @@ func TestSdlcRegulatedFixes(t *testing.T) {
 		}
 	}
 
-	// 3. Un documento nato senza approvatore (lo sponsor manca) lo riceve quando lo sponsor arriva.
+	// 3. Un documento nato senza approvatore (il referente di business manca) lo riceve quando la persona arriva.
 	prj := admin.do("POST", "/api/v1/projects", map[string]any{"title": "Portale dei fornitori"}, http.StatusCreated)
 	admin.do("POST", "/api/v1/projects/"+prj["key"].(string)+"/document-plan/recalc", nil, http.StatusOK)
 	approvers := func(row string) int {
@@ -97,16 +97,16 @@ func TestSdlcRegulatedFixes(t *testing.T) {
 		}
 		return n
 	}
-	if n := approvers("business_requirements"); n != 0 {
-		t.Fatalf("requisiti di business: %d approvatori prima dello sponsor", n)
+	if n := approvers("functional_analysis"); n != 0 {
+		t.Fatalf("analisi funzionale: %d approvatori prima del referente di business", n)
 	}
-	sponsor, err := tenant.AddMember(ctx, d, tenant.MemberInput{TenantSlug: slug, Email: "sponsor@" + slug + ".test", Name: "sponsor", Password: testPassword, Roles: []string{"viewer"}})
+	owner, err := tenant.AddMember(ctx, d, tenant.MemberInput{TenantSlug: slug, Email: "business@" + slug + ".test", Name: "business", Password: testPassword, Roles: []string{"viewer"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	admin.do("PUT", "/api/v1/elements/"+prj["key"].(string)+"/stakeholders/sponsor", map[string]any{"member_id": sponsor}, http.StatusOK)
-	if n := approvers("business_requirements"); n != 1 {
-		t.Errorf("requisiti di business: %d approvatori dopo l'arrivo dello sponsor, atteso 1", n)
+	admin.do("PUT", "/api/v1/elements/"+prj["key"].(string)+"/stakeholders/business_owner", map[string]any{"member_id": owner}, http.StatusOK)
+	if n := approvers("functional_analysis"); n != 1 {
+		t.Errorf("analisi funzionale: %d approvatori dopo l'arrivo del referente di business, atteso 1", n)
 	}
 
 	// 4. Un progetto che diventa correttivo dopo la nascita apre la sua valutazione di sicurezza.

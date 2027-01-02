@@ -13,7 +13,7 @@ Il modello non ha entità proprie. `Apply` crea, se mancano, voci dei moduli (og
 - Politiche di approvazione e organi di governo (`approval_policies`, `governance_bodies`, `org_units`) e cancelli (`gate_policies`).
 - Politica delle vulnerabilità (`vuln_policy`), impostazioni dei test e cadenza dei test di sicurezza (`testing_settings`, `sectest_cadence`), classi di deroga (`waiver_classes`).
 
-I contenuti d'esempio sono in `starter/`: `fields.json`, `requirements.json`, `assessments.json`, `plan_models.json`, `document_plan.json`, `project_corrective.json`. Le sole query proprie, di controllo «esiste già», sono in `internal/regulatedsql/setup.sql`.
+I contenuti d'esempio sono in `starter/`: `fields.json`, `requirements.json`, `assessments.json`, `plan_models.json`, `document_plan.json`, `project_corrective.json`, `release_gates.json`. Le sole query proprie, di controllo «esiste già», sono in `internal/regulatedsql/setup.sql`.
 
 ## Flussi principali
 

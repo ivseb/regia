@@ -115,7 +115,8 @@ func TestTeamStepAsksForTeamsOnceDepartmentsExist(t *testing.T) {
 }
 
 // TestGroupThatSignsDocumentsIsInUse: un gruppo che firma i documenti del progetto lo dice nella sua scheda e non si
-// cancella; ogni gruppo di partenza serve a qualcosa.
+// cancella; ogni gruppo di partenza serve a qualcosa: lo cita un processo o un documento, o propone i ruoli alle sue
+// persone.
 func TestGroupThatSignsDocumentsIsInUse(t *testing.T) {
 	e := newBareEnv(t)
 	e.admin.do("POST", startPath, map[string]any{"choice": "regulated", "finance": true}, http.StatusCreated)
@@ -123,7 +124,7 @@ func TestGroupThatSignsDocumentsIsInUse(t *testing.T) {
 		g := it.(map[string]any)
 		usage := g["usage"].(map[string]any)
 		documents := usage["documents"].([]any)
-		if g["system"] != true && len(documents)+len(usage["processes"].([]any)) == 0 {
+		if g["system"] != true && len(documents)+len(usage["processes"].([]any))+len(g["suggested_roles"].([]any)) == 0 {
 			t.Errorf("il gruppo %v non serve a niente", g["name"])
 		}
 		if g["name"] == "Sicurezza" {

@@ -28,30 +28,50 @@ Da riga di comando: `regia tenant apply-model --slug <organizzazione> --model re
 **Criticità delle applicazioni.** Quattro etichette d'esempio: marginale, rilevante, importante, vitale.
 
 **Questionari e valutazioni.** Sei questionari d'esempio, ciascuno con il suo tipo di valutazione e il suo team:
-- dimensione del progetto (sei domande sì/no pesate: dal punteggio si propone piccola, media o grande);
+- dimensione del progetto (sei domande sì/no pesate: dal punteggio esce piccola, media o grande);
 - coinvolgimento della Design Authority;
 - sicurezza del progetto, con domande già legate al dossier;
 - checklist infrastrutturale;
 - privacy (si apre solo se il progetto tratta dati personali);
 - rischi dell'AI (si apre solo se il progetto usa AI).
 
-Le regole di apertura stanno nel processo del progetto: alla nascita si aprono dimensione e coinvolgimento della Design Authority; a dimensione conclusa, la sicurezza se la classe è critica o il progetto è medio o grande, e la checklist infrastrutturale per medi e grandi. Il parere di conformità si apre **una volta sola per progetto**, e solo se il progetto tocca una funzione critica.
+Dimensione e coinvolgimento della Design Authority **si chiudono da soli** con l'esito calcolato dalle risposte: nessuno deve confermarli. Le altre le decide il team, che guarda ciò che le risposte non dicono. Si cambia in Configurazione → Valutazioni, «Chi decide l'esito».
+
+Le regole di apertura stanno nel processo del progetto: alla nascita si aprono dimensione e coinvolgimento della Design Authority; a dimensione conclusa, la sicurezza se la classe è critica o il progetto è medio o grande, e la checklist infrastrutturale per medi e grandi. Sono valutazioni **del progetto intero**: non se ne apre una per ogni applicazione toccata. Il parere di conformità si apre **una volta sola per progetto**, e solo se il progetto tocca una funzione critica.
 
 **Catalogo dei requisiti.** Un catalogo d'esempio di requisiti di sicurezza generici, con metodo di verifica, team verificatore e fonte. Il responsabile di ogni requisito segue il team verificatore del catalogo.
 
 **Processi e piani.** La cascata a sette fasi (Requisiti, Analisi funzionale, Analisi tecnica, Sviluppo, Test e accettazione, Deployment, Verifiche post-deployment) diventa il modello di piano predefinito, se nessuno ne aveva scelto un altro. Nasce anche il modello di piano «correttiva» (Analisi, Correzione, Test, Rilascio) e la variante **Progetto correttivo** del processo, che si sceglie con la metodologia «Correttiva».
 
-**Piano documentale.** Una ventina di righe: per ogni documento, la condizione (dimensione, classe, dati del dossier), la fase, il ruolo che lo scrive e chi lo approva. Il cancello di fase **blocca** finché i documenti richiesti dalla fase non sono approvati.
+**Piano documentale.** Tredici righe: per ogni documento, la condizione (dimensione, metodologia, dati del dossier), la fase, chi lo scrive e, se serve, chi lo approva. Sicurezza, privacy e AI non hanno un documento a parte: valgono i loro questionari. Ogni documento ha **una firma o nessuna**:
+
+| Documento | Quando serve | Chi lo scrive | Chi lo approva |
+|---|---|---|---|
+| Requisiti di business | sempre, non nei correttivi | referente di business | project manager |
+| Analisi funzionale | sempre, non nei correttivi | analista tecnico | referente di business |
+| Analisi tecnica | progetti medi e grandi | analista tecnico | project manager |
+| Strategia di test | progetti grandi | responsabile del team | referente di business |
+| Statement architetturale | se la Design Authority è coinvolta | Architetture | nessuno |
+| Autorizzazione all'uso del cloud | se il progetto usa il cloud | Architetture | Sicurezza |
+| Manuale utente | prodotto nuovo | referente di business | nessuno |
+| Note di rilascio, passaggio di consegne | sempre, non nei correttivi | project manager | nessuno |
+| Revisione post-implementazione dell'architettura | se la Design Authority è coinvolta | Architetture | nessuno |
+| Chiusura formale del progetto | sempre, non nei correttivi | referente di business | nessuno |
+| Esito dei test di regressione | correttivi | responsabile del team | nessuno |
+| Note di rilascio della correzione | correttivi | project manager | nessuno |
+
+Il progetto non si chiude finché manca uno dei documenti richiesti, correttivi compresi.
 
 **Chi approva.**
-- Cancello di fase: il progetto grande ha due firme (lo sponsor e il PMO; con la Design Authority al posto del PMO se è coinvolta), il medio e il piccolo una sola (lo sponsor).
-- Change request del progetto, per dimensione.
+- Cancello di fase: uno solo, prima dello sviluppo, e **senza firma**. Si apre da solo quando sono approvati tutti i documenti richiesti fino a quel punto; se ne manca uno, dice quale. Il correttivo non ha cancelli.
+- Change request del progetto: la firma il referente di business.
+- Lo sponsor non firma niente dentro il progetto: ha già deciso quando la richiesta è stata approvata.
 - Budget oltre 500.000 euro: comitato investimenti.
 - Change: restano le regole dei moduli (standard con modello valido senza firma, rischio alto al CAB, emergenza al CAB ristretto, il resto al responsabile dell'applicazione). L'accettazione dei test (UAT) va al referente di business.
 
 **Vulnerabilità e rilascio.**
 - Tempi di correzione 30, 60 e 90 giorni per critiche, alte e medie, uguali per ogni criticità; eccezioni fino a 365 giorni.
-- **Gate di produzione** (blocca): requisiti verificati o con deroga; nessuna vulnerabilità critica o alta; change autorizzato; finestra di rilascio (martedì e giovedì sera, oppure la finestra del change; l'emergenza autorizzata non la rispetta; blocco dei rilasci dal 22 dicembre al 2 gennaio); UAT firmato dal business (non per i change d'emergenza né per quelli standard, già preapprovati e collaudati); test di sicurezza fatto (solo per i prodotti nuovi e i cambi maggiori). Blocca anche le vulnerabilità medie, e critiche, alte e medie contano **anche senza correzione disponibile**: per i casi senza correzione ci sono l'eccezione e il piano di rimedio. È la regola locale, più severa del minimo di gruppo. Il change d'emergenza autorizzato passa anche fuori finestra e nel blocco di fine anno.
+- **Gate di produzione** (blocca): requisiti verificati o con deroga; versione analizzata, senza vulnerabilità critiche, alte o medie; nessun segreto, difetto grave del codice o configurazione insicura; test del change eseguiti e superati; change autorizzato; finestra di rilascio (martedì e giovedì sera, oppure la finestra del change; l'emergenza autorizzata non la rispetta; blocco dei rilasci dal 22 dicembre al 2 gennaio); UAT firmato dal business (non per i change d'emergenza né per quelli standard, già preapprovati e collaudati); test di sicurezza fatto (solo per i prodotti nuovi e i cambi maggiori). Una versione mai analizzata non passa. Le vulnerabilità contano **anche senza correzione disponibile**: per quei casi ci sono l'eccezione e il piano di rimedio. Il change d'emergenza autorizzato passa anche fuori finestra e nel blocco di fine anno.
 - **Gate di collaudo** (avvisa): solo le vulnerabilità critiche o alte.
 
 **Test.** Criteri di uscita predefiniti per i cicli di test (nessun difetto bloccante aperto, tutto eseguito) e cadenza dei test di sicurezza per criticità: 12, 24 e 36 mesi.
@@ -65,35 +85,35 @@ Le regole di apertura stanno nel processo del progetto: alla nascita si aprono d
 ## Prima di cominciare: due cose da indicare
 
 Il modello crea le regole, non le persone. Lo spazio dei documenti c'è già: se l'organizzazione non ne ha uno, il modello crea «Documenti dei progetti», dove nascono le pagine del piano documentale. Se preferite un altro spazio, indicatelo in Configurazione, Piano documentale.
-1. **Le persone e i ruoli.** Gli sponsor, i PMO e i referenti di business si indicano sul progetto, in «Persone e ruoli». Chi manca blocca la richiesta di approvazione, con un messaggio che nomina il ruolo («manca PMO»).
-   Un documento nato quando il progetto non aveva ancora il ruolo (per esempio lo sponsor) riceve autore e approvatore appena il ruolo viene assegnato.
+1. **Le persone e i ruoli.** Il project manager, il referente di business e gli analisti si indicano sul progetto, in «Persone e ruoli». Chi manca lascia i documenti senza autore o senza chi li approva, e il piano documentale lo dice.
+   Un documento nato quando il progetto non aveva ancora il ruolo (per esempio il referente di business) riceve autore e approvatore appena il ruolo viene assegnato.
 2. **Team e applicazioni.** Importa le applicazioni da CSV (codice, nome, team, criticità): i team nascono insieme, e ognuno ha lo spazio dei suoi test.
 
 ## Percorso 1: il progetto grande
 
-Un portale per i clienti, su Internet, con dati critici. Chi agisce: il project manager, lo sponsor, il PMO e il referente di business (nella prova, Luca Neri, che usa solo il portale).
+Un portale per i clienti, su Internet, con dati critici. Chi agisce: il project manager, l'analista tecnico e il referente di business (nella prova, Luca Neri, che usa solo il portale).
 
-1. **Il progetto nasce** dal modello di piano a sette fasi. Si aprono da soli i due questionari della nascita: dimensione e coinvolgimento della Design Authority. Indicate sul progetto il referente di business, lo sponsor e il PMO.
-2. **La dimensione.** Si compila il questionario di dimensione; con tutte le risposte «sì» il punteggio propone «Grande» e chi conclude lo conferma. La dimensione si scrive sul progetto.
+1. **Il progetto nasce** dal modello di piano a sette fasi. Si aprono da soli i due questionari della nascita: dimensione e coinvolgimento della Design Authority. Indicate sul progetto il project manager e il referente di business.
+2. **La dimensione.** Si compila il questionario di dimensione e lo si invia: con tutte le risposte «sì» l'esito è «Grande», la valutazione si chiude da sola e la dimensione si scrive sul progetto.
 3. **La classe di sicurezza.** Indicate il tipo di intervento («Prodotto nuovo»), l'esposizione («Internet») e la metodologia («Cascata»): la classe di sicurezza si calcola da sola e dice **«Critica»**. Con 100 giorni di sviluppo i giorni di test sono 25; con 200.000 euro il budget di automazione è 20.000.
 4. **Le valutazioni aperte.** A dimensione conclusa si aprono la sicurezza del progetto e la checklist infrastrutturale. Finché sono aperte il progetto non può passare «In esecuzione».
-5. **I documenti e il cancello.** Nella scheda **Documenti** il piano chiede i documenti del progetto grande: oltre a requisiti, analisi funzionale e documenti di chiusura, l'analisi tecnica, la strategia di test e la valutazione del rischio di sicurezza (classe critica). Non chiede lo statement architetturale (la Design Authority non è coinvolta) né la valutazione d'impatto sulla privacy (niente dati personali).
-   - Nella scheda **Piano**, premere «Chiedi l'approvazione del cancello» della fase «Requisiti» **non funziona** finché il documento richiesto non è approvato: Regia dice quale manca.
-   - L'autore scrive il documento e lo invia in revisione. Lo firma chi lo approva (per i requisiti di business, lo sponsor): una firma sola, di una persona diversa dall'autore. A documento approvato, il cancello si può chiedere.
+5. **I documenti e il cancello.** Nella scheda **Documenti** il piano chiede i documenti del progetto grande: oltre a requisiti, analisi funzionale e documenti di chiusura, l'analisi tecnica e la strategia di test. Non chiede lo statement architetturale (la Design Authority non è coinvolta).
+   - Nella scheda **Piano** c'è un cancello solo, sulla fase «Analisi tecnica»: elenca i documenti che mancano, con il collegamento a ciascuno. Non c'è niente da chiedere e nessuno che firma.
+   - L'autore scrive il documento e lo invia in revisione. Lo firma chi lo approva (per i requisiti di business, il project manager): una firma sola, di una persona diversa dall'autore.
    - I requisiti di business li scrive il referente di business, che usa solo il portale: li trova in **Documenti da scrivere**, li scrive con l'editor del portale e li manda in revisione da lì, senza vedere lo spazio dei documenti.
-   - Il progetto è grande, quindi il cancello ha due firme: prima lo sponsor, poi il PMO. A entrambe le firme la fase risulta «Approvata».
+   - Approvato l'ultimo dei quattro documenti (requisiti, analisi funzionale, analisi tecnica, strategia di test), il cancello si apre da solo e lo sviluppo può partire.
 6. **Il collaudo.** Un ciclo di test di tipo accettazione, collegato al progetto, con i criteri di uscita soddisfatti. Chi gestisce i test chiede l'accettazione; il referente di business la trova in **Da decidere** nel portale, apre il riepilogo e **firma**.
 7. **Il test di sicurezza.** Un pentest richiesto per l'applicazione e collegato al progetto: richiesto, in preparazione (si spunta la lista di preparazione), in esecuzione, concluso con l'esito e il rapporto.
 8. **Il change e il CAB.** Il rilascio è un change normale su Internet, a impatto alto: il rischio calcolato è **alto**. Senza autorizzazione il gate di produzione è rosso («Il change non è ancora autorizzato»). Chiesta l'autorizzazione, il rischio alto va al CAB e il punto compare già all'ordine del giorno della seduta, con la dicitura «attende la decisione dell'organo». Il CAB si riunisce e approva.
-9. **Il gate è verde e il rilascio.** Con il change autorizzato, i requisiti a posto, nessuna vulnerabilità critica o alta, la finestra del change in corso, l'UAT firmato e il pentest concluso, il gate passa. Il rilascio in produzione porta il change in **osservazione**; si registrano le verifiche dopo il rilascio.
+9. **Il gate è verde e il rilascio.** Con il change autorizzato, i requisiti a posto, la versione analizzata e senza vulnerabilità critiche, alte o medie, la finestra del change in corso, l'UAT firmato e il pentest concluso, il gate passa. Il rilascio in produzione porta il change in **osservazione**; si registrano le verifiche dopo il rilascio.
 
 ## Percorso 2: il correttivo
 
 Una correzione al calcolo di un'applicazione: percorso corto.
 
 1. Si crea il progetto con il modello di piano **«correttiva»** e si imposta la metodologia **«Correttiva»**. Il progetto passa alla variante **Progetto correttivo** del processo e si apre la valutazione di sicurezza. Se il progetto era nato nel processo standard, i questionari aperti alla nascita che il correttivo non chiede (dimensione, Design Authority) e che non sono ancora conclusi si chiudono da soli come «non più necessari», con una motivazione automatica, l'attività sul progetto e la traccia nell'audit; quelli già conclusi restano.
-2. Il piano ha quattro fasi (Analisi, Correzione, Test, Rilascio) e il cancello sul collaudo.
-3. I documenti richiesti sono **quattro**: analisi del difetto, esito dei test di regressione, note di rilascio e chiusura della correzione. Non servono i requisiti di business né gli altri documenti del grande (se il progetto aveva già il piano della metodologia di partenza, quei documenti diventano «Non più richiesto» e la pagina resta).
+2. Il piano ha quattro fasi (Analisi, Correzione, Test, Rilascio) e nessun cancello.
+3. I documenti richiesti sono **due**: esito dei test di regressione e note di rilascio. Nessuno dei due ha una firma, ma senza di loro la correzione non si chiude. Non servono i requisiti di business né gli altri documenti del grande (se il progetto aveva già il piano della metodologia di partenza, quei documenti diventano «Non più richiesto» e la pagina resta).
 4. **Il modello di change standard.** I due modelli d'esempio nascono in bozza. Si chiede l'approvazione di «Modifica di un parametro di configurazione»: la seduta del CAB ha il modello all'ordine del giorno e il comitato lo approva. Da quel momento il modello vale.
 5. **Il change del correttivo.** Un change standard su un parametro di configurazione che segue il modello, nella serata prevista (martedì o giovedì, dalle 18 alle 23), **si autorizza da solo**: nessuna richiesta di approvazione e nessun punto nella seduta successiva del CAB.
 
@@ -116,9 +136,9 @@ Il modello è un punto di partenza. Ogni semplificazione è un'opzione, e riguar
 |---|---|---|
 | Cancello del piano documentale | Configurazione, Piano documentale | Modalità del cancello «avvisa» invece di «blocca»; oppure togliete le righe che non vi servono |
 | Cancello di una fase | Scheda Piano del progetto, «Gestisci» sulla fase | Spegnete «Serve un'approvazione per passare alla fase successiva» |
-| Firme del cancello e dei change | Configurazione, Chi approva | Una sola firma per tutti, o altri ruoli e organi |
+| Cancello senza firma e change del progetto | Configurazione, Chi approva | Una o più firme, di ruoli o organi, anche diverse secondo la dimensione |
 | Una regola del gate | Configurazione, Gate (ambiente «production») | Accesa o spenta, «blocca» o «avvisa»; la finestra e il blocco di fine anno si cambiano o si tolgono. Per fermare anche l'emergenza nel blocco, spegnete «le emergenze ignorano i blocchi» |
-| Le vulnerabilità medie | stessa pagina | La regola «Nessuna vulnerabilità media» passa da «blocca» ad «avvisa», o si spegne; per contare solo quelle con correzione disponibile si attiva «solo quelle con una correzione» sulla regola |
+| Le vulnerabilità medie | stessa pagina | Nella regola «Versione analizzata e senza vulnerabilità critiche, alte o medie» la gravità minima si alza ad «alta»; per contare solo quelle con correzione disponibile si attiva «solo quelle con una correzione» sulla regola |
 | UAT e test di sicurezza al gate | stessa pagina | Spegnete le regole «UAT firmato» e «Test di sicurezza fatto», o cambiatene la condizione |
 | Questionari | Configurazione, Valutazioni | Un tipo di valutazione si archivia; l'obbligatorietà si cambia; le regole di apertura stanno in Configurazione, Processi |
 | La variante correttiva | Configurazione, Processi | Archiviate il processo «Progetto correttivo», o cambiatene la condizione |

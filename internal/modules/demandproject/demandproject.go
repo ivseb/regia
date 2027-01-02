@@ -72,7 +72,7 @@ const (
 	// roleBusiness: il ruolo che rappresenta il business sul progetto. È un dato del modello (sta nella definizione del
 	// processo, e l'organizzazione lo cambia dall'editor), non un nome nel codice dei moduli.
 	roleBusiness = "business_owner"
-	partsMsg     = "Ogni area deve aver accettato la sua parte del progetto: nella scheda dei work package coinvolgi i team che mancano e aspetta che accettino"
+	partsMsg     = "qualche area non ha ancora accettato la sua parte del progetto (si vede nella scheda dei work package): vai avanti lo stesso?"
 	closedMsg    = "La richiesta si chiude insieme al suo progetto: chiudi il progetto e la richiesta lo segue da sola"
 	phaseClosed  = "Chiusa"
 	startedMsg   = "La richiesta va in esecuzione insieme al suo progetto: fai partire il progetto e la richiesta lo segue da sola"
@@ -105,6 +105,11 @@ type Result struct {
 
 func (r *Result) add(kind, key, name string, isNew bool) {
 	r.Items = append(r.Items, Item{Kind: kind, Key: key, Name: name, New: isNew})
+}
+
+// isNew dice se questa applicazione del modello ha creato la voce.
+func (r *Result) isNew(key string) bool {
+	return slices.ContainsFunc(r.Items, func(it Item) bool { return it.Key == key && it.New })
 }
 
 // pick sceglie il testo nella lingua dell'organizzazione.

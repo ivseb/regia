@@ -12,7 +12,7 @@
       "notes": "Modello SDLC regolato",
       "definition": {
         "name": "Dimensione del progetto",
-        "description": "Sei domande pesate: dal punteggio si propone piccola, media o grande. La dimensione decide il piano documentale e le firme del cancello di fase.",
+        "description": "Sei domande pesate: dal punteggio si propone piccola, media o grande. La dimensione decide quali documenti servono.",
         "sections": [
           {
             "key": "measure",
@@ -24,8 +24,8 @@
               {"key": "budget", "label": "Il budget supera la soglia dei progetti medi?", "type": "yes_no", "required": true, "weight": 3, "yes_score": 1, "no_score": 0},
               {"key": "users", "label": "Ha utenti fuori dall'organizzazione?", "type": "yes_no", "required": true, "weight": 1, "yes_score": 1, "no_score": 0},
               {"key": "dependencies", "label": "Dipende da altri progetti in corso?", "type": "yes_no", "required": true, "weight": 1, "yes_score": 1, "no_score": 0},
-              {"key": "override_reason", "label": "Se la dimensione proposta non convince, perché si sceglie diversamente?", "type": "text", "multiline": true, "weight": 0,
-               "help": "Facoltativo. Chi conclude può scegliere un esito diverso da quello proposto: qui scrive il motivo, che finisce sul progetto."}
+              {"key": "override_reason", "label": "C'è qualcosa che le risposte non dicono sulla dimensione?", "type": "text", "multiline": true, "weight": 0,
+               "help": "Facoltativo: la nota resta sul progetto. La dimensione si calcola dalle altre risposte; se non convince, a valutazione chiusa si può chiedere al team di rivederla."}
             ]
           }
         ],
@@ -173,7 +173,7 @@
   "types": [
     {
       "key": "project_size", "name": "Dimensione del progetto", "description": "Questionario di dimensione: la scrive sul progetto alla conclusione.",
-      "team": "architecture", "scope": "project", "template_key": "q_size", "mandatory": false, "deciders": "team",
+      "team": "architecture", "scope": "project", "template_key": "q_size", "mandatory": false, "deciders": "answers",
       "owner_roles": ["project_manager"], "compile_days": 5,
       "outcomes": [{"key": "small", "label": "Piccola", "polarity": "positive"}, {"key": "medium", "label": "Media", "polarity": "positive"}, {"key": "large", "label": "Grande", "polarity": "positive"}],
       "output_fields": [
@@ -183,7 +183,7 @@
     },
     {
       "key": "da_involvement", "name": "Coinvolgimento della Design Authority", "description": "Questionario di coinvolgimento: dice se la Design Authority entra nel progetto.",
-      "team": "architecture", "scope": "project", "template_key": "q_da_involvement", "mandatory": false, "deciders": "team",
+      "team": "architecture", "scope": "project", "template_key": "q_da_involvement", "mandatory": false, "deciders": "answers",
       "owner_roles": ["project_manager"], "compile_days": 5,
       "outcomes": [{"key": "not_involved", "label": "Non coinvolta", "polarity": "positive"}, {"key": "involved", "label": "Coinvolta", "polarity": "positive"}],
       "output_fields": [{"source": "outcome", "field": "da_involvement", "map": {"not_involved": "Non coinvolta", "involved": "Coinvolta"}}]
@@ -213,6 +213,10 @@
     {
       "process": "project_standard",
       "notes": "Processo regolato: valutazioni secondo dimensione e classe",
+      "gates": [
+        {"key": "required_documents", "name": "Documenti richiesti completi", "condition": "unapproved_required_documents: <1", "message": "completa prima i documenti richiesti dal piano documentale", "remedy": {"kind": "tab", "target": "documents"}}
+      ],
+      "transition_gates": [{"to": "Chiuso", "gate": "required_documents"}],
       "rules": [
         {"key": "reg_size", "name": "Alla nascita del progetto: questionario di dimensione", "on": "create", "actions": [{"kind": "open_review", "ref": "project_size"}]},
         {"key": "reg_da_involvement", "name": "Alla nascita del progetto: coinvolgimento della Design Authority", "on": "create", "actions": [{"kind": "open_review", "ref": "da_involvement"}]},

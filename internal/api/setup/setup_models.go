@@ -315,7 +315,7 @@ func runModelAs(ctx context.Context, tx pgx.Tx, memberID, actorID string, m setu
 	out := &ModelResult{}
 	if m.Lean && structured {
 		var err error
-		if out.Lean, err = reg.Reviews.ApplyLean(ctx, tx, actorID); err != nil {
+		if out.Lean, err = reg.Reviews.ApplyLean(ctx, tx, actorID, m.Regulated); err != nil {
 			return nil, err
 		}
 	}

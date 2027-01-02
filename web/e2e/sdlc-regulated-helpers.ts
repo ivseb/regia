@@ -88,18 +88,37 @@ export async function valutazioni(req: APIRequestContext, key: string): Promise<
   return (await call<{ items: Revisione[] }>(req, "GET", `/api/v1/elements/${key}/reviews`)).items;
 }
 
-/** Compila, invia, prende in carico e conclude una valutazione (chi chiama è del team valutatore o amministratore). */
-export async function concludeAssessment(
-  req: APIRequestContext,
-  key: string,
-  risposte: Record<string, unknown>,
-  esito: string,
-  nota = "Esito della prova.",
-) {
+/** Compila e invia una valutazione che si chiude da sola con l'esito calcolato dalle risposte. */
+export async function submitAssessment(req: APIRequestContext, key: string, risposte: Record<string, unknown>) {
   await call(req, "PUT", `/api/v1/reviews/${key}/answers`, { answers: risposte });
   await passes(req, key, "Inviata al team");
-  await passes(req, key, "In esame");
-  await call(req, "POST", `/api/v1/reviews/${key}/decision`, { outcome: esito, note: nota });
+}
+
+/** Un documento del piano, scritto da una persona e approvato con una firma sola da un'altra. */
+export async function writeAndApprove(author: APIRequestContext, approver: APIRequestContext, page: string) {
+  const now = await call<{ page: { id: string; version: number } }>(author, "GET", `/api/v1/kb/pages/${page}`);
+  await call(author, "PUT", `/api/v1/kb/pages/${page}`, { base_version: now.page.version, ...FIRST_DRAFT });
+  await call(author, "POST", `/api/v1/elements/${now.page.id}/transitions`, { to: "In revisione" });
+  await approveDocument(approver, page);
+}
+
+/** Come writeAndApprove, per chi scrive dal portale: il business non legge lo spazio dei documenti. */
+export async function writeFromPortalAndApprove(author: APIRequestContext, approver: APIRequestContext, page: string) {
+  const at = `/api/v1/portal/documents/${page}`;
+  const now = await call<{ doc: { version: number } }>(author, "GET", at);
+  await call(author, "PUT", at, { base_version: now.doc.version, ...FIRST_DRAFT });
+  await call(author, "POST", `${at}/review`, { comment: "" });
+  await approveDocument(approver, page);
+}
+
+const FIRST_DRAFT = { body: "## Contenuto\nIl portale per i clienti.", note: "Prima stesura" };
+
+async function approveDocument(approver: APIRequestContext, page: string) {
+  type Step = { step_id: string; element_key: string };
+  const inbox = (await call<{ items: Step[] }>(approver, "GET", "/api/v1/approvals/inbox")).items;
+  const steps = inbox.filter((x) => x.element_key === page);
+  expect(steps, `una firma sola su ${page}`).toHaveLength(1);
+  await call(approver, "POST", `/api/v1/approvals/steps/${steps[0].step_id}/decision`, { decision: "approved" });
 }
 
 /** Il questionario di dimensione: sei domande sì/no, tutte «sì» dà «Grande», tutte «no» dà «Piccola». */

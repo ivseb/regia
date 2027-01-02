@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/api"
+	"regia/internal/modules/projects"
 	"regia/internal/modules/regulated"
 	"regia/internal/platform/tenant"
 )
@@ -52,7 +53,7 @@ func TestSdlcRegulated(t *testing.T) {
 
 	// --- 1. Primo giro: tutto nuovo ---------------------------------------------------------------
 	first := apply()
-	for kind, want := range map[string]int{"review_type": 6, "document_plan": 18, "plan_template": 2, "process": 1, "catalog": 1,
+	for kind, want := range map[string]int{"review_type": 6, "document_plan": 13, "plan_template": 2, "process": 1, "catalog": 1,
 		"approval_policy": 5, "gate_rule": 2, "waiver_class": 3, "change_model": 2, "setting": 5, "space": 1} {
 		if got := count(first, kind, true); got != want {
 			t.Errorf("voci nuove %s: %d, attese %d", kind, got, want)
@@ -79,6 +80,24 @@ func TestSdlcRegulated(t *testing.T) {
 		}
 		if err := tx.QueryRow(ctx, `select count(*) from gate_policies where environment in ('production','collaudo')`).Scan(&n); err != nil || n != 2 {
 			t.Errorf("gate: %d (%v)", n, err)
+		}
+		// Una firma per ogni decisione: il cancello di fase si apre con i documenti, la modifica al progetto la firma il business.
+		var gate, change string
+		if err := tx.QueryRow(ctx, `select (select rules->'rules' from approval_policies p join element_types t on t.tenant_id = p.tenant_id and t.id = p.type_id where t.key = 'project' and p.stage = $1)::text,
+			(select rules->'rules' from approval_policies p join element_types t on t.tenant_id = p.tenant_id and t.id = p.type_id where t.key = 'project' and p.stage = $2)::text`,
+			projects.GatePolicyStage, projects.CRPolicyStage).Scan(&gate, &change); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(gate, `"automatic": true`) || strings.Contains(gate, `"role"`) {
+			t.Errorf("il cancello di fase parte senza firme: %s", gate)
+		}
+		if strings.Count(change, `"role"`) != 1 || !strings.Contains(change, `"business_owner"`) {
+			t.Errorf("la modifica al progetto la firma il solo business: %s", change)
+		}
+		// Le valutazioni si aprono una volta sul progetto, non su ogni applicazione toccata.
+		if err := tx.QueryRow(ctx, `select count(*) from process_definitions d join process_versions v on v.tenant_id = d.tenant_id and v.process_id = d.id and v.status = 'published',
+			jsonb_array_elements(v.definition->'rules') r where r->'actions' @> '[{"kind": "open_review"}]' and r->'actions'->0->>'ref' in (select key from review_types where scope = 'work_package')`).Scan(&n); err != nil || n != 0 {
+			t.Errorf("regole che aprono una valutazione per applicazione: %d (%v)", n, err)
 		}
 		if err := tx.QueryRow(ctx, `select count(*) from elements e join element_types t on t.id = e.type_id and t.tenant_id = e.tenant_id
 			where t.key = 'change_model' and e.title in ('Rinnovo di un certificato','Modifica di un parametro di configurazione')`).Scan(&n); err != nil || n != 2 {
