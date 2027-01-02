@@ -28,7 +28,7 @@ fi
 for variant in server demo; do
   image="regia:$variant-$ARCH"
   [ "$(docker image inspect "$image" --format '{{.Architecture}}')" = "$ARCH" ]
-  docker image inspect "$image" --format '{{.Id}}' > "$output/$variant.id"
+  bash "$(dirname "$0")/image-id.sh" "$image" > "$output/$variant.id"
   syft scan "docker:$image" -o "cyclonedx-json=$output/$variant-$ARCH.cdx.json"
   jq -e '.bomFormat=="CycloneDX" and (.components|length)>0' "$output/$variant-$ARCH.cdx.json" >/dev/null
 done

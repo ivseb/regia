@@ -6,12 +6,17 @@ image="ghcr.io/$GITHUB_REPOSITORY"
 candidate="candidate-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
 
 stage() {
-  local arch variant ref digest
+  local arch variant ref digest actual expected
   for arch in amd64 arm64; do
     zstd -dc "verified-$arch/images.tar.zst" | docker load
     for variant in server demo; do
       ref="regia:$variant-$arch"
-      test "$(docker image inspect "$ref" --format '{{.Id}}')" = "$(cat "verified-$arch/$variant.id")"
+      actual=$(bash "$(dirname "$0")/image-id.sh" "$ref")
+      expected=$(cat "verified-$arch/$variant.id")
+      if [ "$actual" != "$expected" ]; then
+        echo "Impronta di $ref diversa da quella verificata: $actual invece di $expected" >&2
+        exit 1
+      fi
     done
   done
   for arch in amd64 arm64; do

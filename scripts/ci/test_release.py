@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -32,7 +33,8 @@ esac''')
         self.stub("docker", '''
 echo "$*" >> calls
 case "$1 $2" in
-  'image inspect') echo "$3" ;;
+  'image inspect') echo "manifest-$3" ;;
+  'image save') tar -cf - -C "${3#regia:}" manifest.json ;;
   'load ') cat >/dev/null ;;
   'buildx imagetools')
     case "$3" in
@@ -50,7 +52,11 @@ esac''')
             folder = self.root / f"verified-{arch}"
             folder.mkdir()
             for variant in ("server", "demo"):
-                (folder / f"{variant}.id").write_text(f"regia:{variant}-{arch}")
+                tag = f"{variant}-{arch}"
+                digest = hashlib.sha256(tag.encode()).hexdigest()
+                (folder / f"{variant}.id").write_text("sha256:" + digest)
+                (self.root / tag).mkdir()
+                (self.root / tag / "manifest.json").write_text(json.dumps([{"Config": f"blobs/sha256/{digest}"}]))
             (folder / "before").write_text("2")
             (folder / "after").write_text("2")
 
@@ -93,6 +99,11 @@ esac''')
         self.invoke("nightly.sh", "compare", FORCE="true", success=False)
         (self.root / "verified-amd64/after").write_text("2")
         self.assertEqual(self.invoke("nightly.sh", "compare", FORCE="true"), "publish=true\n")
+
+    def test_missing_image_config_stops_promotion(self):
+        (self.root / "demo-amd64/manifest.json").write_text('[{}]')
+        self.invoke("promote.sh", "stage", success=False)
+        self.assertNotIn("push", (self.root / "calls").read_text())
 
     def test_image_id_mismatch_stops_promotion(self):
         (self.root / "verified-arm64/demo.id").write_text("unexpected")
