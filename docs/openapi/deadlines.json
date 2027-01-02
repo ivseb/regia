@@ -1,6 +1,21 @@
 {
   "components": {
     "schemas": {
+      "Body": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "type": "object"
+      },
       "Class": {
         "properties": {
           "applies_to": {
@@ -446,6 +461,12 @@
       },
       "Queue": {
         "properties": {
+          "bodies": {
+            "items": {
+              "$ref": "#/components/schemas/Body"
+            },
+            "type": "array"
+          },
           "counts": {
             "additionalProperties": {
               "format": "int64",
@@ -465,6 +486,7 @@
           }
         },
         "required": [
+          "bodies",
           "counts",
           "items",
           "overdue"

@@ -309,7 +309,7 @@
             "type": "array"
           },
           "apps": {
-            "$ref": "#/components/schemas/Counts"
+            "$ref": "#/components/schemas/pipeline_Counts"
           },
           "assets": {
             "items": {
@@ -337,7 +337,7 @@
             ]
           },
           "services": {
-            "$ref": "#/components/schemas/Counts"
+            "$ref": "#/components/schemas/pipeline_Counts"
           },
           "truncated": {
             "type": "boolean"
@@ -1746,7 +1746,7 @@
       "AssetAdherence": {
         "properties": {
           "applications": {
-            "$ref": "#/components/schemas/Counts"
+            "$ref": "#/components/schemas/pipeline_Counts"
           },
           "id": {
             "type": "string"
@@ -5302,6 +5302,9 @@
           "by_admin": {
             "type": "boolean"
           },
+          "by_you": {
+            "type": "boolean"
+          },
           "can_decide": {
             "type": "boolean"
           },
@@ -5338,6 +5341,7 @@
           "at",
           "author",
           "by_admin",
+          "by_you",
           "can_decide",
           "exploited",
           "id",
@@ -5931,38 +5935,6 @@
           "name",
           "required",
           "status"
-        ],
-        "type": "object"
-      },
-      "Counts": {
-        "properties": {
-          "adherent": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "not_on_pipeline": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "out_of_policy": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "partial": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "total": {
-            "format": "int64",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "adherent",
-          "not_on_pipeline",
-          "out_of_policy",
-          "partial",
-          "total"
         ],
         "type": "object"
       },
@@ -7758,9 +7730,6 @@
           "stale": {
             "format": "int64",
             "type": "integer"
-          },
-          "truncated": {
-            "type": "boolean"
           }
         },
         "required": [
@@ -7768,8 +7737,7 @@
           "days",
           "services",
           "silent",
-          "stale",
-          "truncated"
+          "stale"
         ],
         "type": "object"
       },
@@ -8466,9 +8434,6 @@
               "$ref": "#/components/schemas/TemporaryEnv"
             },
             "type": "array"
-          },
-          "truncated": {
-            "type": "boolean"
           }
         },
         "required": [
@@ -8477,8 +8442,7 @@
           "has_branches",
           "has_published",
           "no_data",
-          "temporary",
-          "truncated"
+          "temporary"
         ],
         "type": "object"
       },
@@ -11487,10 +11451,10 @@
       "ImpactSide": {
         "properties": {
           "apps": {
-            "$ref": "#/components/schemas/Counts"
+            "$ref": "#/components/schemas/pipeline_Counts"
           },
           "services": {
-            "$ref": "#/components/schemas/Counts"
+            "$ref": "#/components/schemas/pipeline_Counts"
           }
         },
         "required": [
@@ -12713,6 +12677,14 @@
           "title": {
             "type": "string"
           },
+          "unowned": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "unowned_distinct": {
+            "format": "int64",
+            "type": "integer"
+          },
           "until": {
             "type": [
               "string",
@@ -12780,6 +12752,8 @@
           "team",
           "team_id",
           "title",
+          "unowned",
+          "unowned_distinct",
           "until",
           "update",
           "where"
@@ -12815,9 +12789,6 @@
               }
             ]
           },
-          "truncated": {
-            "type": "boolean"
-          },
           "unowned": {
             "$ref": "#/components/schemas/UnownedVulns"
           }
@@ -12826,7 +12797,6 @@
           "counts",
           "items",
           "manual",
-          "truncated",
           "unowned"
         ],
         "type": "object"
@@ -19027,9 +18997,6 @@
             },
             "type": "array"
           },
-          "truncated": {
-            "type": "boolean"
-          },
           "unreleased": {
             "items": {
               "$ref": "#/components/schemas/RelUnreleased"
@@ -19043,7 +19010,6 @@
           "certifications",
           "groups",
           "plans",
-          "truncated",
           "unreleased"
         ],
         "type": "object"
@@ -19480,6 +19446,10 @@
             },
             "type": "array"
           },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          },
           "truncated": {
             "type": "boolean"
           }
@@ -19491,6 +19461,7 @@
           "grantors",
           "items",
           "spaces",
+          "total",
           "truncated"
         ],
         "type": "object"
@@ -20272,9 +20243,6 @@
             "format": "int64",
             "type": "integer"
           },
-          "truncated": {
-            "type": "boolean"
-          },
           "with_fix": {
             "format": "int64",
             "type": "integer"
@@ -20284,7 +20252,6 @@
           "findings",
           "items",
           "manual",
-          "truncated",
           "with_fix"
         ],
         "type": "object"
@@ -21627,9 +21594,6 @@
           "stale_days": {
             "format": "int64",
             "type": "integer"
-          },
-          "truncated": {
-            "type": "boolean"
           }
         },
         "required": [
@@ -21639,8 +21603,7 @@
           "points",
           "releases",
           "scan_days",
-          "stale_days",
-          "truncated"
+          "stale_days"
         ],
         "type": "object"
       },
@@ -23515,6 +23478,81 @@
           "summary",
           "url",
           "version"
+        ],
+        "type": "object"
+      },
+      "TestSet": {
+        "properties": {
+          "application": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "change": {
+            "type": "string"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/alm_Counts"
+          },
+          "cycle": {
+            "type": "string"
+          },
+          "external_id": {
+            "type": "string"
+          },
+          "folder": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "integration_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "open_defects": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "project": {
+            "type": "string"
+          },
+          "release": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "application",
+          "change",
+          "counts",
+          "cycle",
+          "external_id",
+          "folder",
+          "id",
+          "integration_id",
+          "name",
+          "open_defects",
+          "project",
+          "release",
+          "status",
+          "updated_at",
+          "url"
         ],
         "type": "object"
       },
@@ -26036,6 +26074,9 @@
           "by_admin": {
             "type": "boolean"
           },
+          "by_you": {
+            "type": "boolean"
+          },
           "can_decide": {
             "type": "boolean"
           },
@@ -26140,6 +26181,7 @@
           "ask",
           "asked_days",
           "by_admin",
+          "by_you",
           "can_decide",
           "can_renew",
           "can_revoke",
@@ -26345,6 +26387,25 @@
         ],
         "type": "object"
       },
+      "almTestSetsOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TestSet"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
       "alm_Config": {
         "properties": {
           "app_field": {
@@ -26421,6 +26482,48 @@
           "lookback_days",
           "projects",
           "timezone"
+        ],
+        "type": "object"
+      },
+      "alm_Counts": {
+        "properties": {
+          "blocked": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "failed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "na": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "no_run": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "not_completed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "passed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "planned": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "blocked",
+          "failed",
+          "na",
+          "no_run",
+          "not_completed",
+          "passed",
+          "planned"
         ],
         "type": "object"
       },
@@ -28410,6 +28513,38 @@
         ],
         "type": "object"
       },
+      "pipeline_Counts": {
+        "properties": {
+          "adherent": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "not_on_pipeline": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "out_of_policy": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "partial": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "adherent",
+          "not_on_pipeline",
+          "out_of_policy",
+          "partial",
+          "total"
+        ],
+        "type": "object"
+      },
       "policyOut": {
         "properties": {
           "policy": {},
@@ -28992,10 +29127,15 @@
               "$ref": "#/components/schemas/servicenow_Change"
             },
             "type": "array"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
           }
         },
         "required": [
-          "items"
+          "items",
+          "total"
         ],
         "type": "object"
       },
@@ -29006,10 +29146,15 @@
               "$ref": "#/components/schemas/Incident"
             },
             "type": "array"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
           }
         },
         "required": [
-          "items"
+          "items",
+          "total"
         ],
         "type": "object"
       },
@@ -32468,6 +32613,14 @@
             "schema": {
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -32475,7 +32628,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/itemsOut"
+                  "$ref": "#/components/schemas/almTestSetsOut"
                 }
               }
             },
@@ -32522,7 +32675,7 @@
             "description": "Errore"
           }
         },
-        "summary": "?integration=<id>, ?change=<numero o alias>, ?limit=N",
+        "summary": "?integration=<id>, ?change=<numero o alias>, ?limit=N&offset=N",
         "tags": [
           "devsecops"
         ]
@@ -51538,6 +51691,14 @@
             "schema": {
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -51636,6 +51797,14 @@
           },
           {
             "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
             "name": "proposals",
             "required": false,
             "schema": {
@@ -51695,7 +51864,7 @@
             "description": "Errore"
           }
         },
-        "summary": "?application=<id> (gli incidenti di un'applicazione), ?integration=<id>, ?proposals=true (le proposte di incidente di Regia: serve poter segnalare un incidente), ?excluded=true (quelli segnati «non rilevante», con lo stesso permesso)",
+        "summary": "?application=<id> (gli incidenti di un'applicazione), ?integration=<id>, ?proposals=true (le proposte di incidente di Regia: serve poter segnalare un incidente), ?excluded=true (quelli segnati «non rilevante», con lo stesso permesso); ?limit=N&offset=N per le pagine",
         "tags": [
           "devsecops"
         ]

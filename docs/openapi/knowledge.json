@@ -2411,20 +2411,6 @@
         ],
         "type": "object"
       },
-      "itemList_SearchHit": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/SearchHit"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "items"
-        ],
-        "type": "object"
-      },
       "itemList_Space": {
         "properties": {
           "items": {
@@ -2576,6 +2562,24 @@
           "updated_at",
           "updated_by",
           "version"
+        ],
+        "type": "object"
+      },
+      "searchPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SearchHit"
+            },
+            "type": "array"
+          },
+          "more": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "more"
         ],
         "type": "object"
       },
@@ -6929,7 +6933,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/itemList_SearchHit"
+                  "$ref": "#/components/schemas/searchPage"
                 }
               }
             },

@@ -1901,6 +1901,9 @@
           "me": {
             "type": "string"
           },
+          "more": {
+            "type": "boolean"
+          },
           "sso_only": {
             "type": "boolean"
           }
@@ -1909,6 +1912,7 @@
           "email_available",
           "items",
           "me",
+          "more",
           "sso_only"
         ],
         "type": "object"
@@ -4411,12 +4415,36 @@
     },
     "/api/v1/admin/members": {
       "get": {
-        "description": "La risposta indica anche la persona che chiama, se l'accesso con password è disattivato (solo SSO) e se l'invio degli inviti per posta è disponibile.",
+        "description": "Oltre mille persone more è vero e l'elenco è tagliato. La risposta indica anche la persona che chiama, se l'accesso con password è disattivato (solo SSO) e se l'invio degli inviti per posta è disponibile.",
         "operationId": "admin_adminMembers",
         "parameters": [
           {
             "in": "query",
+            "name": "group",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "unit",
             "required": false,
             "schema": {
               "type": "string"
@@ -4475,7 +4503,7 @@
             "description": "Errore"
           }
         },
-        "summary": "Elenca le persone dell'organizzazione, con ricerca testuale",
+        "summary": "Elenca le persone dell'organizzazione: q cerca nel nome e nell'email, unit prende un reparto con ciò che gli sta sotto, group un gruppo («none»: in nessun gruppo), status lo stato",
         "tags": [
           "admin"
         ]

@@ -956,11 +956,23 @@
           "name": {
             "type": "string"
           },
+          "names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "nullable": {
+            "type": "boolean"
+          },
           "options": {
             "items": {
               "$ref": "#/components/schemas/OptionInfo"
             },
             "type": "array"
+          },
+          "sort_asc": {
+            "type": "boolean"
           },
           "sortable": {
             "type": "boolean"
@@ -980,6 +992,7 @@
           "kind",
           "label",
           "name",
+          "names",
           "sortable",
           "source"
         ],
@@ -3217,6 +3230,13 @@
               "$ref": "#/components/schemas/Activity"
             },
             "type": "array"
+          },
+          "previous": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "required": [
@@ -3756,6 +3776,7 @@
     },
     "/api/v1/elements/{id}/activity": {
       "get": {
+        "description": "`before` chiede le 200 prima di quella voce (lo dà `previous`), `after` le prime 200 che la seguono.",
         "operationId": "elements_activity",
         "parameters": [
           {
@@ -3769,6 +3790,14 @@
           {
             "in": "query",
             "name": "after",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
             "required": false,
             "schema": {
               "type": "string"
@@ -3837,7 +3866,7 @@
             "description": "Errore"
           }
         },
-        "summary": "Restituisce la storia di un elemento (al massimo 200 voci) a partire dall'ultima già letta (`after`)",
+        "summary": "Restituisce le ultime 200 voci della storia di un elemento, dalla più vecchia",
         "tags": [
           "elements"
         ]

@@ -1548,6 +1548,10 @@
           "color": {
             "type": "string"
           },
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
           "key": {
             "type": "string"
           },
@@ -1556,6 +1560,7 @@
           }
         },
         "required": [
+          "count",
           "key",
           "name"
         ],
@@ -1736,6 +1741,12 @@
               "null"
             ]
           },
+          "priority_urgency": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
           "space": {
             "type": "string"
           },
@@ -1775,6 +1786,7 @@
           "points",
           "priority",
           "priority_color",
+          "priority_urgency",
           "space",
           "sprint",
           "state",
@@ -2247,6 +2259,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "items_open": {
+            "format": "int64",
+            "type": "integer"
+          },
           "key": {
             "type": "string"
           },
@@ -2276,6 +2292,7 @@
           "id",
           "items",
           "items_done",
+          "items_open",
           "key",
           "points",
           "points_done",
@@ -6749,6 +6766,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "release_plan",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -6813,7 +6838,7 @@
             "description": "Errore"
           }
         },
-        "summary": "Restituisce il backlog di uno spazio, filtrabile per testo e a pagine (limit e offset), con gli sprint sempre interi",
+        "summary": "Restituisce il backlog di uno spazio, filtrabile per testo e piano di rilascio e a pagine (limit e offset), con gli sprint sempre interi",
         "tags": [
           "work"
         ]
@@ -6858,6 +6883,14 @@
           {
             "in": "query",
             "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "release_plan",
             "required": false,
             "schema": {
               "type": "string"
@@ -6942,7 +6975,7 @@
             "description": "Errore"
           }
         },
-        "summary": "Restituisce la board di uno spazio, con filtri per testo, sprint, corsia e colonna",
+        "summary": "Restituisce la board di uno spazio, con filtri per testo, sprint, piano di rilascio, corsia e colonna",
         "tags": [
           "work"
         ]

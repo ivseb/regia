@@ -7345,11 +7345,16 @@
           },
           "more": {
             "type": "boolean"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
           }
         },
         "required": [
           "items",
-          "more"
+          "more",
+          "total"
         ],
         "type": "object"
       },
@@ -10947,12 +10952,28 @@
     },
     "/api/v1/projects": {
       "get": {
-        "description": "Per default solo gli aperti; si filtra con closed, q e program.",
+        "description": "Per default solo gli aperti; si filtra con closed, q, program, attention (semaforo giallo o rosso) e held (parti ferme a un cancello).",
         "operationId": "projects_listProjects",
         "parameters": [
           {
             "in": "query",
+            "name": "attention",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "closed",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "held",
             "required": false,
             "schema": {
               "type": "string"

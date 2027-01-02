@@ -3585,6 +3585,14 @@
         "parameters": [
           {
             "in": "query",
+            "name": "details",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "ids",
             "required": false,
             "schema": {
@@ -6367,6 +6375,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -6421,7 +6437,7 @@
             "description": "Errore"
           }
         },
-        "summary": "Elenca le relazioni tra elementi, filtrabili per categoria, elemento e testo",
+        "summary": "Elenca le relazioni tra elementi, filtrabili per categoria, elemento e testo; `scope` dà solo quelle fra applicazioni, asset e capability (`architecture`) o solo le altre (`work`)",
         "tags": [
           "architecture"
         ]

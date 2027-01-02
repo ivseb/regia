@@ -3416,6 +3416,12 @@
       },
       "RiskRegister": {
         "properties": {
+          "bands": {
+            "items": {
+              "$ref": "#/components/schemas/Band"
+            },
+            "type": "array"
+          },
           "can_create": {
             "type": "boolean"
           },
@@ -3452,6 +3458,7 @@
           }
         },
         "required": [
+          "bands",
           "can_create",
           "categories",
           "items",
@@ -4140,12 +4147,16 @@
             },
             "type": "array"
           },
+          "more": {
+            "type": "boolean"
+          },
           "partial": {
             "type": "boolean"
           }
         },
         "required": [
           "items",
+          "more",
           "partial"
         ],
         "type": "object"
