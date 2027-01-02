@@ -38,7 +38,10 @@ test("il menu a sole icone tiene tutte le aree, con il nome al passaggio e da ta
   page,
 }) => {
   await login(page, "admin");
+  // Le viste preferite arrivano dopo le aree e spostano le icone: con il mouse già fermo il pannello si chiuderebbe.
+  const favorites = page.waitForResponse(/\/api\/v1\/views\/favorites/);
   await page.goto("/todo");
+  await favorites;
   const nav = page.getByRole("navigation", { name: NAV });
   // Un'area aperta con un collegamento suo (DevSecOps) ha sia la testata sia l'elenco: si contano le icone, una per area.
   await expect(nav.getByRole("link", { name: "Configurazione", exact: true })).toBeVisible();
