@@ -160,7 +160,7 @@ export default {
     "Renovate non tocca overrides e resolutions: le forzature passano dalle correzioni giudicate.",
   "vulnerabilities.rnv.politica.gruppo": "Raggruppare gli aggiornamenti non principali",
   "vulnerabilities.rnv.politica.group_hint":
-    "Una sola proposta per le versioni minori e le correzioni, invece di tante.",
+    "Una proposta per ogni gestore di pacchetti, con le versioni minori e le correzioni.",
   "vulnerabilities.rnv.politica.major": "Le versioni principali aspettano un sì",
   "vulnerabilities.rnv.politica.major_hint": "Si approvano dal pannello di Renovate prima di diventare una proposta.",
   "vulnerabilities.rnv.politica.esempio": "Il file che ne esce per un'applicazione a criticità media:",

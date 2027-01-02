@@ -494,7 +494,7 @@ func (d *prepareData) renovateStep(f *PrepareFacts, x prepSvcRow, serviceID stri
 			cur = &c.content
 		}
 	}
-	cmp := CompareRenovate(RenderRenovate(d.pol, si.crit(), names), cur, d.pol, names)
+	cmp := CompareRenovate(renderRepositoryRenovate(d.pol, si.crit(), names, cur), cur, d.pol, names)
 	if read && !c.found {
 		cmp.Status = "missing"
 	}

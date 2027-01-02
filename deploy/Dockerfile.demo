@@ -14,7 +14,7 @@ COPY web/ ./
 COPY scripts/check-contrast.mjs scripts/gen-i18n.mjs /src/scripts/
 RUN pnpm build
 
-FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS native
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS native
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download

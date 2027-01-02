@@ -176,6 +176,13 @@ jobs:
         run: |
           python3 -B -m unittest discover -s scripts/ci
           node --test scripts/ci/*.test.mjs
+      - name: Risoluzione delle dipendenze OCR sulla versione minima di Python
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ocr-check"
+          "$RUNNER_TEMP/ocr-check/bin/pip" install uv==0.14.0
+          "$RUNNER_TEMP/ocr-check/bin/uv" pip compile deploy/ocr/requirements.txt \
+            --python-version 3.11.5 --python-platform x86_64-unknown-linux-gnu \
+            --no-python-downloads --no-build --quiet > /dev/null
       - name: Prove del generatore OpenAPI
         run: go test ./scripts/openapi
       - name: Descrizione OpenAPI aggiornata

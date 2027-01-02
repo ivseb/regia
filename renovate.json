@@ -26,12 +26,33 @@
       "dependencyDashboardApproval": true
     },
     {
-      "description": "Correzioni e versioni minori in una sola pull request.",
+      "description": "Correzioni e versioni minori in una proposta per gestore di pacchetti.",
+      "groupSlug": "aggiornamenti-{{manager}}",
       "matchUpdateTypes": [
         "minor",
         "patch"
       ],
-      "groupName": "aggiornamenti non major"
+      "groupName": "aggiornamenti {{manager}}"
+    },
+    {
+      "description": "PaddleX 3.8 richiede NumPy inferiore a 2.4.",
+      "matchPackageNames": [
+        "numpy"
+      ],
+      "matchFileNames": [
+        "deploy/ocr/requirements.txt"
+      ],
+      "allowedVersions": "<2.4"
+    },
+    {
+      "description": "Verifichiamo gli script sulla versione minima di Python supportata.",
+      "matchPackageNames": [
+        "actions/python-versions"
+      ],
+      "matchFileNames": [
+        ".github/workflows/ci.yml"
+      ],
+      "allowedVersions": "3.10.x"
     },
     {
       "description": "Le correzioni (patch) si uniscono da sole se i controlli passano; mai le versioni 0.x.",

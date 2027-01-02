@@ -46,7 +46,7 @@ type RenovatePolicy struct {
 	// Schedule: any (sempre), weekdays_night (notte dei giorni feriali), weekend, monday_morning.
 	Schedule string `json:"schedule"`
 	Timezone string `json:"timezone"`
-	// GroupNonMajor: patch e minor in una sola pull request.
+	// GroupNonMajor: patch e minor in una pull request per gestore di pacchetti.
 	GroupNonMajor bool `json:"group_non_major"`
 	// MajorApproval: le major aspettano che una persona le chieda (Dependency Dashboard).
 	MajorApproval bool `json:"major_approval"`
