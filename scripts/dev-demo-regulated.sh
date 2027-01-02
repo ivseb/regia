@@ -163,17 +163,24 @@ admin.call("PATCH", "/api/v1/elements/" + el["id"], {"version": el["version"], "
     "uses_cloud": True, "external_suppliers": True}})
 
 
+def submit_review(key, review_id, compiler, team_user, outcome, note):
+    """Invia la valutazione e il team decide. Quelle che valgono per le risposte si chiudono già all'invio."""
+    who(compiler).call("POST", f"/api/v1/elements/{review_id}/transitions", {"to": "Inviata al team"})
+    if who(compiler).call("GET", "/api/v1/reviews/" + key)["review"].get("outcome"):
+        return
+    who(team_user).call("POST", f"/api/v1/elements/{review_id}/transitions", {"to": "In esame"})
+    who(team_user).call("POST", f"/api/v1/reviews/{key}/decision", {"outcome": outcome, "note": note})
+
+
 def run_review(rtype, compiler, team_user, outcome, note, no=()):
-    """Compila il questionario aperto dalla regola (sì a tutto, salvo le domande in «no»), lo manda al team e il team decide."""
+    """Compila il questionario aperto dalla regola (sì a tutto, salvo le domande in «no») e lo invia."""
     items = who(compiler).call("GET", f"/api/v1/elements/{BIG}/reviews")["items"]
     rv = next(i for i in items if i["type_key"] == rtype)
     key = rv["key"]
     view = who(compiler).call("GET", "/api/v1/reviews/" + key)
     answers = {q["key"]: (q["key"] not in no) for sec in view["template"]["sections"] for q in sec["questions"] if q["type"] == "yes_no"}
     who(compiler).call("PUT", f"/api/v1/reviews/{key}/answers", {"answers": answers})
-    who(compiler).call("POST", f"/api/v1/elements/{view['element']['id']}/transitions", {"to": "Inviata al team"})
-    who(team_user).call("POST", f"/api/v1/elements/{view['element']['id']}/transitions", {"to": "In esame"})
-    who(team_user).call("POST", f"/api/v1/reviews/{key}/decision", {"outcome": outcome, "note": note})
+    submit_review(key, view["element"]["id"], compiler, team_user, outcome, note)
     return key
 
 
@@ -189,7 +196,6 @@ docs = {d["row_key"]: d for d in view["items"]}
 BODIES = {
     "business_requirements": "## Obiettivo\nAssegnare e pianificare gli interventi dei tecnici da un unico punto, riducendo i tempi di risposta ai clienti.\n\n## Requisiti\n- La squadra operativa vede gli interventi della settimana per zona e per competenza.\n- Il cliente riceve la fascia oraria prevista e un promemoria il giorno prima.\n- L'esito dell'intervento passa alla fatturazione senza ribattere i dati.",
     "functional_analysis": "## Processi\nRichiesta, assegnazione, esecuzione, chiusura e fatturazione dell'intervento.\n\n## Casi d'uso\nAssegnazione automatica, riassegnazione per assenza, intervento urgente, intervento non concluso.",
-    "privacy_impact_assessment": "## Trattamenti\nIndirizzi e recapiti dei clienti, orari di presenza in casa, note degli interventi.\n\n## Misure\nAccesso per ruolo, conservazione limitata a ventiquattro mesi, registro degli accessi.",
     "technical_analysis": "## Architettura\nServizio di pianificazione con coda degli eventi, app per i tecnici con funzionamento senza rete, interfaccia verso la fatturazione.\n\n## Scelte\nBase dati relazionale, autenticazione centralizzata, rilasci per ambiente.",
     "architecture_statement": "## Contesto\nNuovo prodotto con tre integrazioni e utenti esterni.\n\n## Scelte da condividere\nPubblicazione sull'esterno solo tramite il gateway; dati dei clienti nella regione europea.",
     "test_strategy": "## Livelli\nProve di unità, prove di integrazione con la fatturazione, collaudo con due squadre pilota.\n\n(bozza: manca la parte sulle prove di carico)",
@@ -228,13 +234,11 @@ def gate(phase):
 
 
 finish_doc("business_requirements", "dm")
-gate("Requisiti")
 finish_doc("functional_analysis", "dev")
-finish_doc("privacy_impact_assessment", "dm")
-gate("Analisi funzionale")
-# Analisi tecnica: un documento approvato, uno in revisione, uno in bozza, due da scrivere. Il cancello non si apre.
-finish_doc("technical_analysis", "dev")
-pid = write_doc("architecture_statement", "dev")
+finish_doc("architecture_statement", "arch")
+# Prima dello sviluppo il cancello controlla tutti i documenti delle tre fasi: l'analisi tecnica è in revisione, la
+# strategia di test in bozza, l'autorizzazione al cloud da scrivere. Non si apre.
+pid = write_doc("technical_analysis", "dev")
 who("dev").call("POST", f"/api/v1/elements/{pid}/transitions", {"to": "In revisione"})
 write_doc("test_strategy", "lead")
 blocked = gate("Analisi tecnica")
@@ -310,15 +314,13 @@ step(f"correttivo {CK}: processo «{cdet['process']['key']}»")
 
 
 def fill_review(pk, rtype, answers, compiler, team_user, outcome, note):
-    """Apre (se la regola non l'ha già fatto) la valutazione, la compila, la manda al team e il team decide."""
+    """Apre (se la regola non l'ha già fatto) la valutazione, la compila e la invia."""
     items = who(compiler).call("GET", f"/api/v1/elements/{pk}/reviews")["items"]
     rv = next((i for i in items if i["type_key"] == rtype), None)
     key = rv["key"] if rv else who(compiler).call("POST", f"/api/v1/elements/{pk}/reviews", {"type": rtype})["review"]["key"]
     view = who(compiler).call("GET", "/api/v1/reviews/" + key)
     who(compiler).call("PUT", f"/api/v1/reviews/{key}/answers", {"answers": answers})
-    who(compiler).call("POST", f"/api/v1/elements/{view['element']['id']}/transitions", {"to": "Inviata al team"})
-    who(team_user).call("POST", f"/api/v1/elements/{view['element']['id']}/transitions", {"to": "In esame"})
-    who(team_user).call("POST", f"/api/v1/reviews/{key}/decision", {"outcome": outcome, "note": note})
+    submit_review(key, view["element"]["id"], compiler, team_user, outcome, note)
     return key
 
 

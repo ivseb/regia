@@ -67,9 +67,9 @@ func TestPortalRequestInEveryStage(t *testing.T) {
 	el := req.do("POST", "/api/v1/portal/drafts/"+dr["id"].(string)+"/submit", nil, http.StatusCreated)
 	id, key := el["id"].(string), el["key"].(string)
 
-	// Il progetto della richiesta, con chi ha chiesto come sponsor: approva i documenti che scrive qualcun altro.
+	// Il progetto della richiesta, con chi ha chiesto come referente di business: approva i documenti che scrive qualcun altro.
 	prj := admin.do("POST", "/api/v1/projects", map[string]any{"title": "Cruscotto vendite"}, http.StatusCreated)
-	admin.do("PUT", "/api/v1/elements/"+prj["key"].(string)+"/stakeholders/sponsor", map[string]any{"member_id": member}, http.StatusOK)
+	admin.do("PUT", "/api/v1/elements/"+prj["key"].(string)+"/stakeholders/business_owner", map[string]any{"member_id": member}, http.StatusOK)
 	admin.do("POST", "/api/v1/projects/"+prj["key"].(string)+"/document-plan/recalc", nil, http.StatusOK)
 	var tid string
 	if err := d.Owner.QueryRow(ctx, `select id::text from tenants where slug = $1`, slug).Scan(&tid); err != nil {
