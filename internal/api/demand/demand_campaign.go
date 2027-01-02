@@ -7,6 +7,8 @@ import (
 	pgx "github.com/jackc/pgx/v5"
 
 	"regia/internal/api/shared"
+	"regia/internal/engine"
+	"regia/internal/engine/approval"
 	"regia/internal/modules/demand"
 	"regia/internal/modules/finance"
 	"regia/internal/modules/finance/funds"
@@ -23,6 +25,12 @@ func (s *Server) CampagnaInit(mux *http.ServeMux) {
 		s.Finance.WaitsFor, s.Finance.DecidedBy, s.Finance.EstimateBehind = budgetWaits, budgetDecided, budgetEstimate
 		s.Finance.OnSpend = funds.NoteBeyondUnlocked
 		s.DemandCampaigns.SetDraft = s.Finance.ResizeDraft
+		s.DemandCampaigns.ApproveBudget = func(ctx context.Context, tx pgx.Tx, actor engine.Actor, in demand.CampaignGrant) error {
+			return s.Finance.ApproveInCampaign(ctx, tx, actor, finance.CampaignAmount(in))
+		}
+	}
+	if s.Approvals != nil {
+		s.DemandCampaigns.UseApprovals(s.Approvals)
 	}
 	const base = "/api/v1/demand/campaigns"
 	mux.HandleFunc("GET "+base, shared.InTenant(s.campList))
@@ -49,6 +57,10 @@ func (s *Server) CampagnaInit(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+base+"/{id}/workshop", shared.InTenant(s.campWorkshop))
 	mux.HandleFunc("POST "+base+"/{id}/close", shared.InTenant(s.campClose))
 	mux.HandleFunc("POST "+base+"/{id}/reopen", shared.InTenant(s.campReopen))
+	// Una sola approvazione per tutte le richieste dentro: chi può decidere, la richiesta, e l'elenco per chi decide.
+	mux.HandleFunc("GET "+base+"/{id}/approval", shared.InTenant(s.campApprovalChoices))
+	mux.HandleFunc("POST "+base+"/{id}/approval", shared.InTenant(s.campAskApproval))
+	mux.HandleFunc("GET /api/v1/approvals/steps/{id}/campaign", shared.InTenant(s.approvalStepCampaign))
 	mux.HandleFunc("POST "+base+"/{id}/baseline", shared.InTenant(s.campBaseline))
 	mux.HandleFunc("GET "+base+"/{id}/baselines", shared.InTenant(s.campBaselines))
 	mux.HandleFunc("GET "+base+"/{id}/baselines/{baseline}", shared.InTenant(s.campBaselineGet))
@@ -60,7 +72,7 @@ func budgetWaits(ctx context.Context, tx pgx.Tx, elementID, fiscalYearID string)
 	if err != nil || h == nil {
 		return nil, err
 	}
-	return &finance.Waiting{CampaignID: h.ID, Campaign: h.Title, FundID: h.FundID, OthersCents: h.OthersCents}, nil
+	return &finance.Waiting{CampaignID: h.ID, Campaign: h.Title, FundID: h.FundID, OthersCents: h.OthersCents, InApproval: h.InApproval}, nil
 }
 
 // budgetDecided porta alla finanza ciò che una campagna chiusa ha deciso per una richiesta.
@@ -70,7 +82,7 @@ func budgetDecided(ctx context.Context, tx pgx.Tx, elementID, fiscalYearID strin
 		return nil, err
 	}
 	return &finance.Decided{CampaignID: d.CampaignID, Campaign: d.Campaign, FundID: d.FundID, Inside: d.Inside, AmountCents: d.AmountCents, LaterCents: d.LaterCents,
-		AskedCents: d.AskedCents, Note: d.Note}, nil
+		AskedCents: d.AskedCents, Note: d.Note, Approved: d.ApprovedNote != "", ApprovedNote: d.ApprovedNote, ApprovedBy: d.ApprovedBy}, nil
 }
 
 func budgetEstimate(ctx context.Context, tx pgx.Tx, elementID string, cents int64) (*finance.EstimateBehind, error) {
@@ -285,6 +297,41 @@ func (s *Server) campReopen(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	}
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*demand.Campaign, error) {
 		return s.DemandCampaigns.Reopen(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), in)
+	})
+}
+
+// campApprovalChoices dice chi può decidere la campagna tutta insieme e in quale fase passerebbero le richieste.
+func (s *Server) campApprovalChoices(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*demand.ApprovalChoices, error) {
+		return s.DemandCampaigns.ApprovalChoices(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
+	})
+}
+
+// campAskApproval chiede una sola approvazione per tutte le richieste dentro una campagna chiusa.
+func (s *Server) campAskApproval(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in demand.ApprovalInput
+	if !shared.DecodeJSON(w, r, &in) {
+		return
+	}
+	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*demand.Campaign, error) {
+		return s.DemandCampaigns.AskApproval(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), in)
+	})
+}
+
+// approvalStepCampaign restituisce le richieste che si approvano con una campagna, a chi decide il passo, l'ha deciso o l'ha
+// chiesto: non servono altri permessi. Risponde 404 se il passo non riguarda una campagna.
+func (s *Server) approvalStepCampaign(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*demand.ApprovalReview, error) {
+		request, subject, ok, err := s.Approvals.StepRequest(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
+		switch {
+		case err != nil:
+			return nil, err
+		case !ok:
+			return nil, engine.ErrForbidden
+		case subject != approval.SubjectCampaign:
+			return nil, engine.ErrNotFound
+		}
+		return s.DemandCampaigns.ForApproval(r.Context(), tx, request)
 	})
 }
 

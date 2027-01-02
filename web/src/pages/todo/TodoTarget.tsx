@@ -49,6 +49,12 @@ export function Target({ it, className, children }: { it: TodoItem; className: s
             {children}
           </Link>
         );
+      if (!it.key && it.note === "campaign")
+        return (
+          <Link to="/campaigns" className={className}>
+            {children}
+          </Link>
+        );
       if (!it.key) return <span className={className}>{children}</span>;
       if (it.note === "kb_document")
         return (

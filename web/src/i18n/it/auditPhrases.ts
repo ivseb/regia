@@ -39,6 +39,7 @@ export default {
   "auditPhrases.phrases.tipo.avvio": "Avvio",
   "auditPhrases.phrases.tipo.budget": "Budget",
   "auditPhrases.phrases.tipo.budget_transfer": "Trasferimento di budget",
+  "auditPhrases.phrases.tipo.campaign": "Campagna delle richieste",
   "auditPhrases.phrases.tipo.bulk_command": "Operazione su più elementi",
   "auditPhrases.phrases.tipo.business_request": "Richiesta",
   "auditPhrases.phrases.tipo.comment": "Commento",

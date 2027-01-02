@@ -40,6 +40,7 @@ export default {
   "auditPhrases.phrases.tipo.avvio": "Kick-off",
   "auditPhrases.phrases.tipo.budget": "Budget",
   "auditPhrases.phrases.tipo.budget_transfer": "Budget transfer",
+  "auditPhrases.phrases.tipo.campaign": "Demand campaign",
   "auditPhrases.phrases.tipo.bulk_command": "Bulk operation",
   "auditPhrases.phrases.tipo.business_request": "Request",
   "auditPhrases.phrases.tipo.comment": "Comment",

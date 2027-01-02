@@ -59,6 +59,10 @@ Con l'impostazione **Insieme** (nelle regole del budget), chi ha approvato il bu
 
 Un esempio: il budget da 10.000 € lo approva lo sponsor; la richiesta chiede sponsor e comitato investimenti. Quando la richiesta entra in approvazione lo sponsor è coperto, ma il comitato deve ancora decidere. Nella cronologia dell'elemento e nel registro compare «l'approvazione del budget ha coperto Sponsor; la richiesta aspetta ancora Comitato investimenti». Se invece la richiesta chiedeva solo lo sponsor, si chiude da sola come prima. Vale nei due versi: anche se la richiesta era già in attesa quando il budget viene approvato.
 
+## Una campagna approvata tutta insieme
+
+Quando una [campagna di demand](demand-campaign.md#una-sola-approvazione-per-tutte) si approva con una firma sola, la decisione vale per ogni richiesta dentro: il budget, per l'importo deciso, e la fase scelta nascono già approvati, con la nota «Deciso con la campagna «…»». Qui gli approvatori non si confrontano: chi ha deciso per tutte ha deciso al posto loro.
+
 ## Continuità delle firme di progetto
 
 Apri **Piano** nel [progetto](guide/04-projects.md) e consulta il dettaglio delle firme. Controlla la fase, i documenti richiesti e i nominativi disponibili. Con una sola persona disponibile il lavoro può fermarsi alla prima assenza.

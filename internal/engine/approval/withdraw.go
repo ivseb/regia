@@ -12,6 +12,7 @@ import (
 	"regia/internal/engine/notify"
 	"regia/internal/engine/visibility"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/rbac"
 )
 
 // «Ritira la richiesta di approvazione».
@@ -29,7 +30,10 @@ import (
 
 // withdrawable sono i soggetti che si ritirano da qui; gli altri hanno i loro comandi (change request,
 // deroghe, timesheet…).
-var withdrawable = map[string]bool{"stage_gate": true, "budget": true, "budget_transfer": true, "kb_document": true}
+var withdrawable = map[string]bool{"stage_gate": true, "budget": true, "budget_transfer": true, "kb_document": true, SubjectCampaign: true}
+
+// SubjectCampaign è l'approvazione di tutte le richieste di una campagna insieme: non ha un elemento, ha il titolo della campagna.
+const SubjectCampaign = "campaign"
 
 // withdrawRoles sono i ruoli sulla richiesta che possono ritirare l'approvazione di qualcun altro.
 var withdrawRoles = []string{"demand_manager", "pmo"}
@@ -60,13 +64,16 @@ func loadWithdraw(ctx context.Context, tx pgx.Tx, requestID string, lock bool) (
 }
 
 // mayWithdraw: chi l'ha chiesta, il demand manager e il PMO della richiesta, l'amministratore; per
-// budget e trasferimenti anche chi gestisce la finanza.
+// budget e trasferimenti anche chi gestisce la finanza, per una campagna chi gestisce le campagne.
 func mayWithdraw(ctx context.Context, tx pgx.Tx, actor engine.Actor, w withdrawInfo) (bool, error) {
 	if !withdrawable[w.subject] || w.status != "pending" {
 		return false, nil
 	}
 	if (w.requestedBy != "" && w.requestedBy == actor.MemberID) || actor.Has(permTenantAdmin) {
 		return true, nil
+	}
+	if w.subject == SubjectCampaign {
+		return actor.Has(rbac.DemandCampaigns), nil
 	}
 	if w.subject != "stage_gate" && actor.Has("finance.write") {
 		return true, nil

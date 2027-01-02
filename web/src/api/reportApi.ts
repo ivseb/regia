@@ -414,6 +414,9 @@ export type CampaignResult = {
   later_cents: number;
   asked_cents: number;
   note?: string;
+  /** La campagna si approva tutta insieme: la decisione manca ancora, o c'è già e non servono altre firme. */
+  waits?: boolean;
+  approved?: boolean;
 };
 export type PortalRequest = {
   id: string;

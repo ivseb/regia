@@ -44,6 +44,18 @@ export default {
     "A campaign closes from consolidation onwards: move the phase dates or ask the organization administrator.",
   "errors.validation.campagna.early_reason": "Explain why you are closing the campaign before consolidation.",
   "errors.validation.campagna.not_closed": "The campaign is not closed.",
+  "errors.validation.campagna.approval_pending": "The campaign is already waiting for a decision.",
+  "errors.validation.campagna.approval_done": "The campaign is already approved.",
+  "errors.validation.campagna.approval_empty": "No request is in: there is nothing to approve.",
+  "errors.validation.campagna.approval_over": "It is in “{state}”: there is nothing left to start.",
+  "errors.validation.campagna.approval_stopped": "It is on hold in “{state}”.",
+  "errors.validation.campagna.approval_not_ready":
+    "It is still in “{state}”: move it forward, the campaign's approval already counts for it.",
+  "errors.validation.campagna.decider_finance":
+    "Only someone who manages finance can decide alone or pick a person or a group. Pick a body.",
+  "errors.validation.campagna.decider_fund": "The money of this fund is decided by its own body.",
+  "errors.validation.campagna.reopen_pending": "The campaign is waiting for a decision: withdraw that request first.",
+  "errors.validation.campagna.reopen_approved": "The campaign is already approved: it can't be reopened.",
   "errors.validation.campagna.reopen_sent":
     "Some budgets have already gone for approval, so the campaign can no longer be reopened. To change an amount, correct that budget.",
   "errors.validation.campagna.reopen_reason": "Explain why you are reopening the campaign.",

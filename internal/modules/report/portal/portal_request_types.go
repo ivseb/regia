@@ -161,4 +161,7 @@ type CampaignResult struct {
 	LaterCents  int64  `json:"later_cents"`
 	AskedCents  int64  `json:"asked_cents"`
 	Note        string `json:"note,omitempty"`
+	// Waits e Approved: la campagna si approva tutta insieme, e quella decisione manca ancora o c'è già.
+	Waits    bool `json:"waits,omitempty"`
+	Approved bool `json:"approved,omitempty"`
 }

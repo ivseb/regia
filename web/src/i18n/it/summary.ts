@@ -85,6 +85,8 @@ export default {
   "summary.race.won": "«{campaign}»: ottenuti {amount}.",
   "summary.race.wonLess": "«{campaign}»: ottenuti {amount} su {asked} richiesti.",
   "summary.race.later": "Più {later} negli anni dopo.",
+  "summary.race.waits": "La campagna aspetta ancora l'approvazione.",
+  "summary.race.approved": "La campagna è approvata: fino a quell'importo non servono altre firme.",
   "summary.race.wonNote": "Resta fuori: {note}",
   "summary.race.leftOut": "«{campaign}»: per ora senza budget.",
   "summary.race.leftOutNote": "Perché: {note}",

@@ -22,6 +22,7 @@ export function CampaignDecision({ r }: { r: CampaignResult }) {
           : t("summary.race.leftOut", { campaign: r.campaign })}
       </span>{" "}
       {r.won && r.later_cents > 0 && <span>{t("summary.race.later", { later: moneyExact(r.later_cents) })} </span>}
+      {r.won && (r.waits || r.approved) && <span>{t(r.waits ? "summary.race.waits" : "summary.race.approved")} </span>}
       {r.note && <span>{t(r.won ? "summary.race.wonNote" : "summary.race.leftOutNote", { note: r.note })}</span>}
     </p>
   );

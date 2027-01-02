@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/approval"
 	"regia/internal/modules/demand/internal/campaignsql"
 	"regia/internal/modules/governance"
 	"regia/internal/modules/portfolio"
@@ -53,9 +54,12 @@ type Campaigns struct {
 	// SetDraft, se impostata, porta la bozza del budget di una richiesta all'importo deciso con la gara. La collega chi conosce
 	// anche la finanza.
 	SetDraft func(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID, fiscalYearID string, cents, laterCents int64) error
-	eng      *engine.Service
-	rank     *portfolio.Service
-	gov      *governance.Service
+	// ApproveBudget, se impostata, approva il budget di una richiesta dentro una campagna approvata tutta insieme.
+	ApproveBudget func(ctx context.Context, tx pgx.Tx, actor engine.Actor, in CampaignGrant) error
+	eng           *engine.Service
+	rank          *portfolio.Service
+	gov           *governance.Service
+	approvals     *approval.Service
 }
 
 // NewCampaigns collega le campagne al motore, alla graduatoria e alla governance (workshop).
@@ -109,6 +113,8 @@ type Campaign struct {
 	CanCloseEarly bool    `json:"can_close_early"`
 	// BudgetsSent: quanti budget decisi qui sono andati in approvazione dopo la chiusura; se ce n'è, non si riapre più.
 	BudgetsSent int32 `json:"budgets_sent"`
+	// Approval: la decisione sola per tutte le richieste dentro, se è stata chiesta.
+	Approval *CampaignApproval `json:"approval"`
 	Rules
 }
 
@@ -461,7 +467,7 @@ func (c *Campaigns) decorate(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			x.CommittedCents += a.AmountCents
 		}
 	}
-	return x.closing(ctx, tx, actor)
+	return x.closing(ctx, tx, actor, c.approvals)
 }
 
 // currentPhase è la fase in cui cade oggi; se nessuna lo contiene, la prossima che comincia (null a campagna finita).

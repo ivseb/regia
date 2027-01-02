@@ -144,6 +144,25 @@ var DemandCampaignInvites = struct {
 	RemindedAt: Column{"reminded_at", "timestamp with time zone", true},
 }
 
+// DemandCampaignLeftovers descrive public.demand_campaign_leftovers.
+var DemandCampaignLeftovers = struct {
+	TableName  string
+	TenantID   Column
+	CampaignID Column
+	ElementID  Column
+	Reason     Column
+	Code       Column
+	Params     Column
+}{
+	TableName:  "demand_campaign_leftovers",
+	TenantID:   Column{"tenant_id", "uuid", false},
+	CampaignID: Column{"campaign_id", "uuid", false},
+	ElementID:  Column{"element_id", "uuid", false},
+	Reason:     Column{"reason", "text", false},
+	Code:       Column{"code", "text", false},
+	Params:     Column{"params", "jsonb", true},
+}
+
 // DemandCampaignPhases descrive public.demand_campaign_phases.
 var DemandCampaignPhases = struct {
 	TableName  string
@@ -211,47 +230,55 @@ var DemandCampaignReminders = struct {
 
 // DemandCampaigns descrive public.demand_campaigns.
 var DemandCampaigns = struct {
-	TableName       string
-	TenantID        Column
-	ID              Column
-	FiscalYearID    Column
-	Title           Column
-	Status          Column
-	GroupField      Column
-	SubgroupField   Column
-	OpenedAt        Column
-	OpenedBy        Column
-	ClosedAt        Column
-	ClosedBy        Column
-	BaselineID      Column
-	Note            Column
-	CreatedBy       Column
-	CreatedAt       Column
-	UpdatedAt       Column
-	HoldSubmissions Column
-	HoldBudgets     Column
-	FundID          Column
+	TableName         string
+	TenantID          Column
+	ID                Column
+	FiscalYearID      Column
+	Title             Column
+	Status            Column
+	GroupField        Column
+	SubgroupField     Column
+	OpenedAt          Column
+	OpenedBy          Column
+	ClosedAt          Column
+	ClosedBy          Column
+	BaselineID        Column
+	Note              Column
+	CreatedBy         Column
+	CreatedAt         Column
+	UpdatedAt         Column
+	HoldSubmissions   Column
+	HoldBudgets       Column
+	FundID            Column
+	ApprovalRequestID Column
+	ApproveTo         Column
+	ApprovedAt        Column
+	ApprovedBy        Column
 }{
-	TableName:       "demand_campaigns",
-	TenantID:        Column{"tenant_id", "uuid", false},
-	ID:              Column{"id", "uuid", false},
-	FiscalYearID:    Column{"fiscal_year_id", "uuid", false},
-	Title:           Column{"title", "text", false},
-	Status:          Column{"status", "text", false},
-	GroupField:      Column{"group_field", "text", true},
-	SubgroupField:   Column{"subgroup_field", "text", true},
-	OpenedAt:        Column{"opened_at", "timestamp with time zone", true},
-	OpenedBy:        Column{"opened_by", "uuid", true},
-	ClosedAt:        Column{"closed_at", "timestamp with time zone", true},
-	ClosedBy:        Column{"closed_by", "uuid", true},
-	BaselineID:      Column{"baseline_id", "uuid", true},
-	Note:            Column{"note", "text", false},
-	CreatedBy:       Column{"created_by", "uuid", true},
-	CreatedAt:       Column{"created_at", "timestamp with time zone", false},
-	UpdatedAt:       Column{"updated_at", "timestamp with time zone", false},
-	HoldSubmissions: Column{"hold_submissions", "boolean", false},
-	HoldBudgets:     Column{"hold_budgets", "boolean", false},
-	FundID:          Column{"fund_id", "uuid", true},
+	TableName:         "demand_campaigns",
+	TenantID:          Column{"tenant_id", "uuid", false},
+	ID:                Column{"id", "uuid", false},
+	FiscalYearID:      Column{"fiscal_year_id", "uuid", false},
+	Title:             Column{"title", "text", false},
+	Status:            Column{"status", "text", false},
+	GroupField:        Column{"group_field", "text", true},
+	SubgroupField:     Column{"subgroup_field", "text", true},
+	OpenedAt:          Column{"opened_at", "timestamp with time zone", true},
+	OpenedBy:          Column{"opened_by", "uuid", true},
+	ClosedAt:          Column{"closed_at", "timestamp with time zone", true},
+	ClosedBy:          Column{"closed_by", "uuid", true},
+	BaselineID:        Column{"baseline_id", "uuid", true},
+	Note:              Column{"note", "text", false},
+	CreatedBy:         Column{"created_by", "uuid", true},
+	CreatedAt:         Column{"created_at", "timestamp with time zone", false},
+	UpdatedAt:         Column{"updated_at", "timestamp with time zone", false},
+	HoldSubmissions:   Column{"hold_submissions", "boolean", false},
+	HoldBudgets:       Column{"hold_budgets", "boolean", false},
+	FundID:            Column{"fund_id", "uuid", true},
+	ApprovalRequestID: Column{"approval_request_id", "uuid", true},
+	ApproveTo:         Column{"approve_to", "text", false},
+	ApprovedAt:        Column{"approved_at", "timestamp with time zone", true},
+	ApprovedBy:        Column{"approved_by", "uuid", true},
 }
 
 // DemandReturns descrive public.demand_returns.
@@ -539,36 +566,5 @@ var DiagramRevisions = struct {
 	Description: Column{"description", "text", false},
 	Layout:      Column{"layout", "jsonb", false},
 	UpdatedAt:   Column{"updated_at", "timestamp with time zone", false},
-	UpdatedBy:   Column{"updated_by", "uuid", true},
-}
-
-// Diagrams descrive public.diagrams.
-var Diagrams = struct {
-	TableName   string
-	TenantID    Column
-	ID          Column
-	SpaceID     Column
-	Name        Column
-	Kind        Column
-	Layout      Column
-	CreatedAt   Column
-	UpdatedAt   Column
-	Description Column
-	Version     Column
-	CreatedBy   Column
-	UpdatedBy   Column
-}{
-	TableName:   "diagrams",
-	TenantID:    Column{"tenant_id", "uuid", false},
-	ID:          Column{"id", "uuid", false},
-	SpaceID:     Column{"space_id", "uuid", false},
-	Name:        Column{"name", "text", false},
-	Kind:        Column{"kind", "text", false},
-	Layout:      Column{"layout", "jsonb", false},
-	CreatedAt:   Column{"created_at", "timestamp with time zone", false},
-	UpdatedAt:   Column{"updated_at", "timestamp with time zone", false},
-	Description: Column{"description", "text", false},
-	Version:     Column{"version", "integer", false},
-	CreatedBy:   Column{"created_by", "uuid", true},
 	UpdatedBy:   Column{"updated_by", "uuid", true},
 }

@@ -141,6 +141,7 @@ export const MODULE_TYPES: Record<ModuleKey, string[]> = {
 const SHARED_TYPES: Record<string, ModuleKey[]> = {
   review: ["demand", "projects"],
   requirement: ["demand", "projects"],
+  campaign: ["demand"],
   exception: ["demand", "projects"],
 };
 

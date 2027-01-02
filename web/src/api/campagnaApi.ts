@@ -1,5 +1,6 @@
 // Campagna di demand per esercizio. Server: internal/api/demand/demand_campaign.go e
 // internal/modules/demand/campaign*.go.
+import type { ApprovalRequestMore } from "./approvalsApi";
 import type { EstimateBasis } from "./estimateBasis";
 import { call, q } from "./";
 
@@ -56,7 +57,60 @@ export type Campagna = {
   can_close_early: boolean;
   /** I budget decisi qui e andati in approvazione dopo la chiusura: se ce n'è, la campagna non si riapre più. */
   budgets_sent: number;
+  /** Una decisione sola per tutte le richieste dentro, se è stata chiesta. */
+  approval: CampaignApproval | null;
 } & CampaignRules;
+
+export type CampaignDecider = "body" | "group" | "member" | "self";
+
+export type CampaignApprovalInput = {
+  decider: CampaignDecider;
+  id: string;
+  /** La fase in cui passano le richieste approvate; vuoto: restano dove sono. */
+  move_to: string;
+};
+
+export type CampaignApproval = {
+  /** Nullo se ha deciso chi ha chiuso la campagna. */
+  request: ApprovalRequestMore | null;
+  move_to: string;
+  approved_at: string | null;
+  approved_by: string;
+  /** Le richieste approvate che aspettano ancora qualcosa, con il motivo. */
+  left: {
+    element_id: string;
+    key: string;
+    title: string;
+    reason: string;
+    code: string;
+    params?: Record<string, string | number>;
+  }[];
+};
+
+export type CampaignApprovalChoices = {
+  bodies: { id: string; name: string }[];
+  /** Chi guarda segue la finanza: può far decidere anche un gruppo, una persona o decidere da sé. */
+  free: boolean;
+  /** L'organo che decide sul fondo in gara. */
+  body: string;
+  /** La prossima fase in cui il processo chiede un'approvazione. */
+  move_to: string;
+};
+
+/** Ciò che legge chi decide una campagna. */
+export type CampaignReview = {
+  campaign_id: string;
+  campaign: string;
+  fiscal_year: string;
+  fund: string;
+  move_to: string;
+  amount_cents: number;
+  later_cents: number;
+  budget_cents: number | null;
+  requests: NonNullable<Baseline["rows"]>;
+  left_out: number;
+  left_out_cents: number;
+};
 
 export type Scadenza = {
   id: string;
@@ -274,13 +328,16 @@ export const campagnaApi = {
     call<Census>("PUT", `${base}/${q(id)}/proposals/${q(element)}`, b),
   workshop: (id: string, b: { meeting_id: string; group_value?: string | null; subgroup_value?: string | null }) =>
     call<{ added: string[]; already: string[] }>("POST", `${base}/${q(id)}/workshop`, b),
-  close: (id: string, b: { note?: string; move_over_to?: string }) =>
+  close: (id: string, b: { note?: string; move_over_to?: string; approval?: CampaignApprovalInput }) =>
     call<{ campaign: Campagna; baseline: Baseline; moved: string[]; skipped: string[] }>(
       "POST",
       `${base}/${q(id)}/close`,
       b,
     ),
   reopen: (id: string, reason: string) => call<Campagna>("POST", `${base}/${q(id)}/reopen`, { reason }),
+  approvalChoices: (id: string) => call<CampaignApprovalChoices>("GET", `${base}/${q(id)}/approval`),
+  askApproval: (id: string, b: CampaignApprovalInput) => call<Campagna>("POST", `${base}/${q(id)}/approval`, b),
+  ofStep: (stepId: string) => call<CampaignReview>("GET", `/approvals/steps/${q(stepId)}/campaign`),
   takeBaseline: (id: string, note?: string) =>
     call<Baseline>("POST", `${base}/${q(id)}/baseline`, { note: note ?? "" }),
   baselines: (id: string) => call<{ items: Baseline[] }>("GET", `${base}/${q(id)}/baselines`),

@@ -62,6 +62,8 @@ export function NotificationLink({
   if (n.kind === "meeting" && str(n.payload.body_id)) return <Link to="/governance" {...props} />;
   if (n.kind === "meeting" && str(n.payload.meeting_id))
     return <Link to="/governance/meetings/$id" params={{ id: str(n.payload.meeting_id) }} {...props} />;
+  if (n.kind === "project" && event === "campaign_decided")
+    return <Link to="/campaigns/$id" params={{ id: str(n.payload.campaign_id) }} {...props} />;
   // L'esito apre la richiesta stessa, l'invito il modulo per scriverla e il sollecito l'elenco.
   if (n.kind === "project" && event.startsWith("campaign_") && !n.element_key)
     return <Link to={event === "campaign_reminder" ? "/portal" : "/portal/new"} {...props} />;

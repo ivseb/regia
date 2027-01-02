@@ -65,6 +65,8 @@ export type BudgetWaiting = {
   fund_id: string;
   /** Quanto chiedono le altre richieste in gara per gli stessi soldi. */
   others_cents: number;
+  /** La campagna è chiusa e si decide per tutte le sue richieste insieme. */
+  in_approval?: boolean;
 };
 /** Che cosa ha deciso la campagna chiusa dell'anno per una richiesta. */
 export type BudgetDecided = {
@@ -79,6 +81,8 @@ export type BudgetDecided = {
   asked_cents: number;
   /** Che cosa resta fuori, o perché non ora. */
   note: string;
+  /** La campagna è stata approvata tutta insieme: fino agli importi decisi non serve un'altra firma. */
+  approved?: boolean;
 };
 export type Budget = {
   id: string;

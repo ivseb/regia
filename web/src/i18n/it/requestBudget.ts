@@ -77,6 +77,10 @@ export default {
   "requestBudget.decidedWhy": "Il perché: {note}",
   "requestBudget.beyondDecided": "Il budget chiede {amount} in più di quanto deciso.",
   "requestBudget.beyondSeen": "Chi firma lo vedrà.",
+  "requestBudget.decidedSigned":
+    "La campagna è già approvata: fino a questo importo il budget non ha bisogno di un'altra firma.",
+  "requestBudget.waitsDecision":
+    "Questo budget si approva insieme alle altre richieste della campagna {campaign}: aspetta quella decisione. Intanto puoi salvarlo in bozza.",
   "requestBudget.fundWon": "I soldi sono stati ottenuti nella campagna «{campaign}».",
   "requestBudget.delete": "Elimina la bozza",
   "requestBudget.deleteConfirm": "Elimino la bozza del budget?",

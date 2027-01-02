@@ -126,6 +126,9 @@ export type RankCampaign = {
   inside_count: number;
   over_count: number;
   not_now_count: number;
+  /** Si approva tutta insieme: la decisione manca ancora, o c'è già. */
+  waits?: boolean;
+  approved?: boolean;
 };
 export type Ranking = {
   campaign?: RankCampaign;

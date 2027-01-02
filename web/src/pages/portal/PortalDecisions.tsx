@@ -13,6 +13,7 @@ import { ErrorNote } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
 import { BudgetDecision } from "../budget/BudgetDecision";
+import { CampaignToDecide } from "../campaigns/CampaignToDecide";
 import { projectsApi } from "../../api/projectsApi";
 import { Markdown } from "../../components/markdown";
 import { ChangeScope } from "../projects/ChangeScope";
@@ -192,6 +193,7 @@ function Riquadro({ item, onDone }: { item: InboxItem; onDone: (d: Decision) => 
         )}
       </dl>
       {item.approval_subject === "change_request" && <CRInDecisione projectKey={item.element_key} stage={item.stage} />}
+      {item.approval_subject === "campaign" && <CampaignToDecide stepId={item.step_id} links={false} />}
       <BudgetDecision stepId={item.approval_subject === "budget" ? item.step_id : undefined} defaultOpen>
         {item.inline_decision ? (
           <>

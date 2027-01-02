@@ -11,8 +11,12 @@ import (
 )
 
 const campaignHoldingBudget = `-- name: CampaignHoldingBudget :one
-select c.id, c.title, c.fund_id from demand_campaigns c
-where c.fiscal_year_id = $1::uuid and c.status = 'open' and c.hold_budgets
+select c.id, c.title, c.fund_id, (c.status = 'closed')::boolean as in_approval from demand_campaigns c
+where c.fiscal_year_id = $1::uuid
+  and (c.status = 'open' and c.hold_budgets
+    or c.status = 'closed' and exists (select 1 from approval_requests rq where rq.tenant_id = c.tenant_id and rq.id = c.approval_request_id and rq.status = 'pending')
+      and exists (select 1 from portfolio_baselines p join portfolio_baseline_items i on i.tenant_id = p.tenant_id and i.baseline_id = p.id and i.inside
+                  where p.tenant_id = c.tenant_id and p.campaign_id = c.id and p.taken_at = c.closed_at and i.element_id = $2::uuid))
   and exists (select 1 from ext_demand d where d.element_id = $2::uuid and not d.is_mandatory)
 `
 
@@ -22,16 +26,23 @@ type CampaignHoldingBudgetParams struct {
 }
 
 type CampaignHoldingBudgetRow struct {
-	ID     string
-	Title  string
-	FundID *string
+	ID         string
+	Title      string
+	FundID     *string
+	InApproval bool
 }
 
-// Un obbligo normativo non aspetta. fund_id dice che la gara riguarda solo i budget pagati da quel fondo.
+// Un obbligo normativo non aspetta. fund_id dice che la gara riguarda solo i budget pagati da quel fondo. A campagna chiusa
+// aspettano solo le richieste dentro, finché non si decide per tutte insieme.
 func (q *Queries) CampaignHoldingBudget(ctx context.Context, arg CampaignHoldingBudgetParams) (CampaignHoldingBudgetRow, error) {
 	row := q.db.QueryRow(ctx, campaignHoldingBudget, arg.FiscalYearID, arg.ElementID)
 	var i CampaignHoldingBudgetRow
-	err := row.Scan(&i.ID, &i.Title, &i.FundID)
+	err := row.Scan(
+		&i.ID,
+		&i.Title,
+		&i.FundID,
+		&i.InApproval,
+	)
 	return i, err
 }
 

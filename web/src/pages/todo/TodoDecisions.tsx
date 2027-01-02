@@ -7,6 +7,7 @@ import { type TodoDecision } from "../../api/todoApi";
 import { Card, Chip, Section, SECTION_ID, type DoneMsg } from "./TodoParts";
 import { waitingFor } from "./TodoSections";
 import { BudgetDecision } from "../budget/BudgetDecision";
+import { CampaignToDecide } from "../campaigns/CampaignToDecide";
 import { DecisionDetails } from "./DecisionDetails";
 import { DecisionForm } from "./DecisionForm";
 
@@ -27,7 +28,10 @@ export function Decisions({ items, onDone }: { items: TodoDecision[]; onDone: (m
   );
 }
 
-/** Dove si legge (e si decide) ciò che si approva: la scheda dell'elemento o, per un trasferimento tra due aree, il budget. */
+/**
+ * Dove si legge (e si decide) ciò che si approva: la scheda dell'elemento o, per un trasferimento tra due aree, il budget.
+ * Una campagna si legge tutta qui: chi la decide può non avere la sua pagina.
+ */
 const decisionLink = (d: Pick<TodoDecision, "element_key">) =>
   d.element_key
     ? ({ to: "/e/$key", params: { key: d.element_key }, search: { tab: "approvals" } } as const)
@@ -37,6 +41,8 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
   const t = useT();
   const cum = d.cumulative_cents;
   const what = decisionWhat(t, d);
+  // Una campagna non ha fasi, e le sue cifre stanno nell'elenco delle richieste.
+  const campaign = d.approval_subject === "campaign";
   return (
     <Card label={d.element_key || d.title}>
       <div className="flex flex-col gap-0.5">
@@ -57,12 +63,16 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
             </Link>
           )}
           {/* Un trasferimento tra due aree non riguarda nessuna richiesta: si apre nel budget per area. */}
-          <Link
-            {...decisionLink(d)}
-            className="touch-44 inline-flex items-center text-[15px] font-semibold text-fg no-underline hover:underline"
-          >
-            {d.title}
-          </Link>
+          {campaign ? (
+            <span className="text-[15px] font-semibold">{d.title}</span>
+          ) : (
+            <Link
+              {...decisionLink(d)}
+              className="touch-44 inline-flex items-center text-[15px] font-semibold text-fg no-underline hover:underline"
+            >
+              {d.title}
+            </Link>
+          )}
         </span>
         {/* In cima la risposta che serve allo sponsor: entra nel budget dell'anno, sì o no. */}
         {d.race && d.approval_subject !== "budget" && <RaceLine race={d.race} />}
@@ -87,8 +97,12 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
           </span>
         )}
         <span className="text-[12.5px] text-muted">
-          {t("todo.decision.stage", { stage: d.stage })}
-          {d.body ? ` · ${t("todo.decision.body", { body: d.body })}` : ""} ·{" "}
+          {[
+            !campaign && t("todo.decision.stage", { stage: d.stage }),
+            d.body && t("todo.decision.body", { body: d.body }),
+          ]
+            .filter(Boolean)
+            .map((x) => `${x} · `)}
           {waitingFor(d.requested_at)
             ? t("todo.decision.waiting", { ago: waitingFor(d.requested_at)! })
             : ago(d.requested_at)}
@@ -99,7 +113,7 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
         {d.by_admin && <Chip tone="flag">{t("separation.dafare")}</Chip>}
         {/* Un cancello di fase non ha importo: niente «Importo 0 €». */}
         {/* L'importo detto per nome: il budget da approvare non è la stima della richiesta. */}
-        {d.amount_cents != null && d.amount_cents > 0 && (
+        {d.amount_cents != null && d.amount_cents > 0 && !campaign && (
           <Chip>
             {t(
               d.approval_subject === "budget"
@@ -142,6 +156,7 @@ function DecisionCard({ d, onDone }: { d: TodoDecision; onDone: (m: DoneMsg) => 
         </details>
       )}
       <DecisionDetails d={d} />
+      {campaign && <CampaignToDecide stepId={d.step_id} />}
       {/* Chi decide un budget ne vede le righe e il confronto con la versione precedente. */}
       <BudgetDecision stepId={d.approval_subject === "budget" ? d.step_id : undefined}>
         {d.inline_decision ? (
@@ -174,6 +189,8 @@ function decisionWhat(
     }
     case "budget_transfer":
       return t("todo.tasks.decision.transfer");
+    case "campaign":
+      return t("todo.tasks.decision.campaign");
     case "change_request":
       return t("todo.tasks.decision.change");
     case "stage_gate":

@@ -12,6 +12,8 @@ import { CampaignStages } from "./CampaignStages";
 import { CampaignCandidates } from "./CampaignCandidates";
 import { CampaignCensus } from "./CampaignCensus";
 import { CampaignBaseline } from "./CampaignBaseline";
+import { AskApproval } from "./AskApproval";
+import { CampaignApproval } from "./CampaignApproval";
 import { CloseCampaign } from "./CloseCampaign";
 import { ReopenCampaign } from "./ReopenCampaign";
 
@@ -52,6 +54,7 @@ export function CampagnaPage({ id }: { id: string }) {
               </div>
               <CeilingBar envelope={c.envelope_cents} used={c.committed_cents} />
             </div>
+            <CampaignApproval c={c} />
             <TabRail>
               <div
                 role="tablist"
@@ -96,7 +99,7 @@ export function CampagnaPage({ id }: { id: string }) {
 function Azioni({ c }: { c: CampagnaPagina }) {
   const t = useT();
   const qc = useQueryClient();
-  const [dialog, setDialog] = useState<"close" | "reopen" | null>(null);
+  const [dialog, setDialog] = useState<"close" | "reopen" | "approve" | null>(null);
   const open = useMutation({
     mutationFn: () => campagnaApi.open(c.id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["campagne"] }),
@@ -104,6 +107,8 @@ function Azioni({ c }: { c: CampagnaPagina }) {
   if (!c.can_manage) return null;
   const tooEarly = c.status === "open" && c.closes_from && !c.can_close_early;
   const sent = c.status === "closed" ? c.budgets_sent : 0;
+  // Con una decisione in corso o già presa non si riapre e non si chiede di nuovo: lo dice il riquadro sotto il titolo.
+  const settled = !!c.approval?.approved_at || c.approval?.request?.status === "pending";
   return (
     <>
       {c.status === "draft" && (
@@ -116,7 +121,7 @@ function Azioni({ c }: { c: CampagnaPagina }) {
           {t("campaign.open")}
         </button>
       )}
-      {(tooEarly || sent > 0) && (
+      {(tooEarly || (sent > 0 && !settled)) && (
         <span className="text-[13px] text-muted" data-testid="perche-no">
           {tooEarly
             ? t("campaign.close.from", { date: date(c.closes_from) })
@@ -128,13 +133,19 @@ function Azioni({ c }: { c: CampagnaPagina }) {
           {t("campaign.close")}
         </button>
       )}
-      {c.status === "closed" && sent === 0 && (
+      {c.status === "closed" && !settled && (
+        <button className="btn btn-primary" onClick={() => setDialog("approve")} aria-haspopup="dialog">
+          {t("campaign.approval.ask")}
+        </button>
+      )}
+      {c.status === "closed" && sent === 0 && !settled && (
         <button className="btn" onClick={() => setDialog("reopen")} aria-haspopup="dialog">
           {t("campaign.reopen")}
         </button>
       )}
       {open.error && <ErrorNote error={open.error} />}
       {dialog === "close" && <CloseCampaign c={c} onDone={() => setDialog(null)} />}
+      {dialog === "approve" && <AskApproval c={c} onDone={() => setDialog(null)} />}
       {dialog === "reopen" && <ReopenCampaign c={c} onDone={() => setDialog(null)} />}
     </>
   );

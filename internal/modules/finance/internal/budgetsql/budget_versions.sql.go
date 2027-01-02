@@ -310,6 +310,31 @@ func (q *Queries) PreviousBudgetID(ctx context.Context, arg PreviousBudgetIDPara
 	return id, err
 }
 
+const requestBudget = `-- name: RequestBudget :one
+select id, status, coalesce(approval_request_id::text, '')::text as approval_request_id from budgets
+where element_id = $1 and fiscal_year_id = $2 and kind <> 'forecast' and status in ('draft', 'submitted', 'approved')
+order by (status = 'approved') desc limit 1 for update
+`
+
+type RequestBudgetParams struct {
+	ElementID    string
+	FiscalYearID string
+}
+
+type RequestBudgetRow struct {
+	ID                string
+	Status            string
+	ApprovalRequestID string
+}
+
+// Il budget dell'esercizio di una richiesta: quello approvato, altrimenti la versione che si scrive o che aspetta una firma.
+func (q *Queries) RequestBudget(ctx context.Context, arg RequestBudgetParams) (RequestBudgetRow, error) {
+	row := q.db.QueryRow(ctx, requestBudget, arg.ElementID, arg.FiscalYearID)
+	var i RequestBudgetRow
+	err := row.Scan(&i.ID, &i.Status, &i.ApprovalRequestID)
+	return i, err
+}
+
 const returnBudgetToDraft = `-- name: ReturnBudgetToDraft :exec
 update budgets set status = 'draft', decision_note = $2, approved_target_cents = null, reduction_reason = null where id = $1
 `
@@ -321,6 +346,22 @@ type ReturnBudgetToDraftParams struct {
 
 func (q *Queries) ReturnBudgetToDraft(ctx context.Context, arg ReturnBudgetToDraftParams) error {
 	_, err := q.db.Exec(ctx, returnBudgetToDraft, arg.ID, arg.DecisionNote)
+	return err
+}
+
+const setBudgetDecidedBy = `-- name: SetBudgetDecidedBy :exec
+update budgets set decision_note = $1, approved_by = $2 where id = $3
+`
+
+type SetBudgetDecidedByParams struct {
+	Note       *string
+	ApprovedBy *string
+	ID         string
+}
+
+// Chi ha deciso e con quale nota, quando la decisione era già stata presa per più richieste insieme.
+func (q *Queries) SetBudgetDecidedBy(ctx context.Context, arg SetBudgetDecidedByParams) error {
+	_, err := q.db.Exec(ctx, setBudgetDecidedBy, arg.Note, arg.ApprovedBy, arg.ID)
 	return err
 }
 

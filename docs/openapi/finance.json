@@ -1443,6 +1443,9 @@
             "format": "int64",
             "type": "integer"
           },
+          "approved": {
+            "type": "boolean"
+          },
           "asked_cents": {
             "format": "int64",
             "type": "integer"
@@ -1469,6 +1472,7 @@
         },
         "required": [
           "amount_cents",
+          "approved",
           "asked_cents",
           "campaign",
           "campaign_id",
@@ -5252,6 +5256,9 @@
           "fund_id": {
             "type": "string"
           },
+          "in_approval": {
+            "type": "boolean"
+          },
           "others_cents": {
             "format": "int64",
             "type": "integer"
@@ -5261,6 +5268,7 @@
           "campaign",
           "campaign_id",
           "fund_id",
+          "in_approval",
           "others_cents"
         ],
         "type": "object"

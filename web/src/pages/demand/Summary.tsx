@@ -103,7 +103,15 @@ function RequestSummaryBody({
       )}
 
       {rank?.campaign?.status === "closed" && rank.race && rank.race.outcome !== "paid" && (
-        <CampaignDecision r={{ ...rank.race, campaign: rank.campaign.title, won: rank.race.outcome === "inside" }} />
+        <CampaignDecision
+          r={{
+            ...rank.race,
+            campaign: rank.campaign.title,
+            won: rank.race.outcome === "inside",
+            waits: rank.campaign.waits,
+            approved: rank.campaign.approved,
+          }}
+        />
       )}
 
       <OpenConditions refKey={detail.element.key || detail.element.id} />

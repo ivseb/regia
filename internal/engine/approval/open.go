@@ -28,6 +28,9 @@ func (s *Service) open(ctx context.Context, tx pgx.Tx, ev engine.TransitionEvent
 			return err
 		}
 	}
+	if done, err := s.openDecided(ctx, tx, ev, policyID, facts.AmountCents); err != nil || done {
+		return err
+	}
 	rule, ok, err := s.match(ctx, tx, el, p.Rules, facts)
 	if err != nil {
 		return err

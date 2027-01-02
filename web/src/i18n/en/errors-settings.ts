@@ -119,6 +119,13 @@ export default {
     "Only draft versions can be edited. Revise an approved one with a new version.",
   "errors.validation.finance.budget_waits_campaign":
     "The year's budgets go for approval after the “{campaign}” campaign closes: until then they stay drafts.",
+  "errors.validation.finance.budget_in_campaign":
+    "This budget is approved together with the other requests of the “{campaign}” campaign: wait for that decision.",
+  "errors.validation.finance.campaign_no_budget": "Its budget is not written yet.",
+  "errors.validation.finance.campaign_over":
+    "Its budget, already sent for approval, asks for more than decided: it waits for its own signature.",
+  "errors.validation.finance.campaign_other_payer":
+    "Its budget is not paid by the campaign's fund: it is signed on its own.",
   "errors.validation.finance.budget_pending_transfers":
     "This budget has moves waiting for a decision. Decide them before revising it.",
   "errors.validation.finance.budget_too_many_lines": "A version can have at most 500 lines.",

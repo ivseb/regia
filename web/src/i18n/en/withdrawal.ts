@@ -12,6 +12,7 @@ export default {
     "The decision is no longer needed: the request goes back to the previous stage and whoever had to decide gets a notice.",
   "withdrawal.hintBudget": "The version goes back to draft: you can fix it and submit it again.",
   "withdrawal.hintTransfer": "The transfer is marked as withdrawn and doesn't count in the totals.",
+  "withdrawal.hintCampaign": "The campaign stays closed: you can reopen it or ask for approval again.",
   "withdrawal.reason": "Why you're withdrawing it (kept in the history)",
   "withdrawal.confirm": "Withdraw",
   "withdrawal.cancel": "Cancel",

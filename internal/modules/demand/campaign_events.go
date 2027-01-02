@@ -81,6 +81,18 @@ type campaignReopened struct {
 	Reason string `json:"reason"`
 }
 
+type campaignApprovalAsked struct {
+	Requests   int    `json:"requests"`
+	TotalCents int64  `json:"total_cents"`
+	Decider    string `json:"decider"`
+	MoveTo     string `json:"move_to,omitempty"`
+}
+
+type campaignApproved struct {
+	Started int `json:"started"`
+	Left    int `json:"left"`
+}
+
 type campaignProposal struct {
 	ElementID   string `json:"element_id"`
 	AmountCents int64  `json:"amount_cents"`
@@ -90,7 +102,8 @@ type campaignProposal struct {
 type campaignAuditPayload interface {
 	campaignCreated | campaignChanges | campaignOpened | campaignInvite | campaignDeadline |
 		campaignRemoval | campaignRequestsAdded | campaignRequestRemoved | campaignWorkshop |
-		campaignBaseline | campaignClosed | campaignReopened | campaignProposal
+		campaignBaseline | campaignClosed | campaignReopened | campaignProposal |
+		campaignApprovalAsked | campaignApproved
 }
 
 func audited[P campaignAuditPayload](ctx context.Context, tx pgx.Tx, a engine.Actor, action, id string, payload P) error {
@@ -146,6 +159,8 @@ type campaignOutcome struct {
 	LaterCents  int64  `json:"later_cents,omitempty"`
 	AskedCents  int64  `json:"asked_cents"`
 	Note        string `json:"note,omitempty"`
+	// Waits: la campagna è chiusa ma chi decide sui soldi deve ancora approvarla.
+	Waits bool `json:"waits,omitempty"`
 }
 
 func (x *Campaign) outcome(it CensusItem) campaignOutcome {

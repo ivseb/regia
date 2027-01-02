@@ -24,7 +24,7 @@ const (
 // typeKey (chiave del tipo dell'elemento o della politica). Basta uno dei tre; stringa
 // vuota vuol dire «solo tenant.admin».
 //
-//   - budget e trasferimenti (@budget, @budget_transfer): finance.write;
+//   - budget, trasferimenti e campagne delle richieste (@budget, @budget_transfer): finance.write;
 //   - accettazione dei rischi (@risk_acceptance): risk.admin;
 //   - eccezioni sulle vulnerabilità e deroghe ai gate di rilascio (@vuln_exception,
 //     @gate_override): devsecops.admin, come la configurazione DevSecOps;
@@ -37,7 +37,7 @@ const (
 // process.admin include requirements.admin. La configurazione di DevSecOps è una delega distinta.
 func AdminPerm(stage, subject, typeKey string) string {
 	switch {
-	case stage == "@budget" || stage == "@budget_transfer" || subject == "budget" || subject == "budget_transfer":
+	case stage == "@budget" || stage == "@budget_transfer" || subject == "budget" || subject == "budget_transfer" || subject == SubjectCampaign:
 		return permFinanceWrite
 	case stage == "@risk_acceptance" || subject == "risk_acceptance":
 		return permRiskAdmin

@@ -11,6 +11,7 @@ export default {
     "La decisione non serve più: la richiesta torna alla fase precedente e chi doveva decidere riceve un avviso.",
   "withdrawal.hintBudget": "La versione torna in bozza: la puoi correggere e mandare di nuovo in approvazione.",
   "withdrawal.hintTransfer": "Il trasferimento risulta ritirato e non conta nei totali.",
+  "withdrawal.hintCampaign": "La campagna resta chiusa: puoi riaprirla o chiedere di nuovo l'approvazione.",
   "withdrawal.reason": "Perché la ritiri (resta nella storia)",
   "withdrawal.confirm": "Ritira",
   "withdrawal.cancel": "Annulla",

@@ -79,6 +79,18 @@ export function projectNotice({ n, p, event, message }: NotificationText) {
       return <Rich k="campaign.notif.open" params={{ campaign: str(p.campaign) }} />;
     case "campaign_invite":
       return <Rich k="campaign.notif.invite" params={{ campaign: str(p.campaign) }} />;
+    case "campaign_decided":
+      return p.outcome === "approved" ? (
+        <>
+          <Rich
+            k="campaign.approval.notif.approved"
+            params={{ campaign: str(p.campaign), count: Number(p.started) || 0 }}
+          />
+          {Number(p.left) > 0 && `, ${tr("campaign.approval.notif.left", { count: Number(p.left) })}`}
+        </>
+      ) : (
+        <Rich k="campaign.approval.notif.refused" params={{ campaign: str(p.campaign), reason: str(p.reason) }} />
+      );
     case "campaign_reminder":
       return (
         <Rich

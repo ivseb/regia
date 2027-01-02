@@ -304,6 +304,9 @@
             "format": "int64",
             "type": "integer"
           },
+          "approved": {
+            "type": "boolean"
+          },
           "asked_cents": {
             "format": "int64",
             "type": "integer"
@@ -317,6 +320,9 @@
           },
           "note": {
             "type": "string"
+          },
+          "waits": {
+            "type": "boolean"
           },
           "won": {
             "type": "boolean"

@@ -58,6 +58,8 @@ type CloseInput struct {
 	// MoveOverTo: la fase in cui passano le richieste oltre il plafond; vuoto = restano dove sono. Si sposta solo
 	// dove il processo ha un passaggio valido verso quella fase.
 	MoveOverTo string `json:"move_over_to"`
+	// Approval: una sola approvazione per tutte le richieste dentro; assente = ognuna per conto suo.
+	Approval *ApprovalInput `json:"approval"`
 }
 
 // CloseResult è l'esito della chiusura.
@@ -118,7 +120,7 @@ func (c *Campaigns) Close(ctx context.Context, tx pgx.Tx, actor engine.Actor, id
 	}); err != nil {
 		return nil, err
 	}
-	if err := c.tellOutcome(ctx, tx, actor, x, cen); err != nil {
+	if err := c.tellOutcome(ctx, tx, actor, x, cen, in.Approval != nil && in.Approval.Decider != DeciderSelf); err != nil {
 		return nil, err
 	}
 	payload := campaignClosed{
@@ -127,6 +129,11 @@ func (c *Campaigns) Close(ctx context.Context, tx pgx.Tx, actor engine.Actor, id
 	}
 	if err := audited(ctx, tx, actor, "demand.campaign.close", id, payload); err != nil {
 		return nil, err
+	}
+	if in.Approval != nil {
+		if err := c.askApproval(ctx, tx, actor, x, *in.Approval); err != nil {
+			return nil, err
+		}
 	}
 	if res.Campaign, err = c.Get(ctx, tx, actor, id); err != nil {
 		return nil, err

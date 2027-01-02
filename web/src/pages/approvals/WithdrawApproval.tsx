@@ -7,7 +7,7 @@ import { approvalsApi, type ApprovalRequestMore } from "../../api/approvalsApi";
 import { ErrorNote, ago, date } from "../../components/ui";
 import { useT } from "../../i18n/react";
 
-export type WithdrawKind = "stage" | "budget" | "transfer";
+export type WithdrawKind = "stage" | "budget" | "transfer" | "campaign";
 
 /** «Ritira la richiesta di approvazione», o «Ritira il budget per correggerlo»: chiede la motivazione, poi chiude l'approvazione come ritirata. */
 export function WithdrawApproval({
@@ -40,7 +40,7 @@ export function WithdrawApproval({
       ? t("withdrawal.hintStage")
       : kind === "budget"
         ? t("withdrawal.hintBudget")
-        : t("withdrawal.hintTransfer");
+        : t(kind === "campaign" ? "withdrawal.hintCampaign" : "withdrawal.hintTransfer");
   if (!open)
     return (
       <button type="button" className="btn btn-quiet touch-44" onClick={() => setOpen(true)}>

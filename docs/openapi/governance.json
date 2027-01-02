@@ -1292,6 +1292,9 @@
       },
       "Campaign": {
         "properties": {
+          "approved": {
+            "type": "boolean"
+          },
           "envelope_cents": {
             "format": "int64",
             "type": [
@@ -1336,6 +1339,9 @@
           },
           "title": {
             "type": "string"
+          },
+          "waits": {
+            "type": "boolean"
           }
         },
         "required": [

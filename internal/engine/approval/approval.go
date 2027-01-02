@@ -109,6 +109,8 @@ type Service struct {
 	// together: se la richiesta di un processo che si apre si approva già insieme a un'altra catena
 	// (il budget, single_chain.go); restituisce la nota da scrivere, vuota se la richiesta segue la sua strada.
 	together TogetherFunc
+	// elsewhere: se il passaggio che chiede un'approvazione è già stato deciso insieme ad altri (decided_elsewhere.go).
+	elsewhere DecidedFunc
 	// opened: reazioni all'apertura di una richiesta con passi assegnati a organi (l'ordine del giorno
 	// composto, governance/agenda.go).
 	opened []OpenedFunc

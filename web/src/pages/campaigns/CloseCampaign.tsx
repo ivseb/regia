@@ -3,9 +3,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api";
 import { campagnaApi, type CampagnaPagina } from "../../api/campagnaApi";
 import { OptionSelect } from "../../components/select";
-import { ErrorNote, date, useSingleSubmission } from "../../components/ui";
+import { ErrorNote, Loading, date, useSingleSubmission } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { useStateName } from "../../lib/stateLabels";
+import { ApprovalFields, useApprovalChoices } from "./ApprovalFields";
+import { approvalChoice, approvalReady, type ApprovalDraft } from "./approval-model";
 import { ClosingGaps } from "./ClosingGaps";
 import { CampaignDialog } from "./campaign-ui";
 
@@ -17,8 +19,12 @@ export function CloseCampaign({ c, onDone }: { c: CampagnaPagina; onDone: () => 
   const type = useQuery({ queryKey: ["type", "business_request"], queryFn: () => api.type("business_request") });
   const [note, setNote] = useState("");
   const [move, setMove] = useState("");
+  const [together, setTogether] = useState(false);
+  const [draft, setDraft] = useState<ApprovalDraft>({});
+  const choices = useApprovalChoices(c.id, together);
+  const approval = together && choices.data ? approvalChoice(draft, choices.data) : undefined;
   const close = useSingleSubmission({
-    mutationFn: () => campagnaApi.close(c.id, { note, move_over_to: move || undefined }),
+    mutationFn: () => campagnaApi.close(c.id, { note, move_over_to: move || undefined, approval }),
     onSuccess: async (res) => {
       await qc.invalidateQueries({ queryKey: ["campagne"] });
       if (res.skipped.length === 0) onDone();
@@ -71,12 +77,34 @@ export function CloseCampaign({ c, onDone }: { c: CampagnaPagina; onDone: () => 
         />
         <span className="text-[12px] text-muted">{t("campaign.close.moveHelp", { year: c.fiscal_year })}</span>
       </label>
-      <ErrorNote error={close.error} />
+      <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+        <legend className="label mb-1 p-0 text-muted">{t("campaign.approval.how")}</legend>
+        {[false, true].map((all) => (
+          <label key={String(all)} className="flex items-start gap-2 text-[13.5px]">
+            <input
+              type="radio"
+              name="come-si-approva"
+              className="mt-1"
+              checked={together === all}
+              onChange={() => setTogether(all)}
+            />
+            <span>
+              {t(all ? "campaign.approval.together" : "campaign.approval.each")}
+              <span className="block text-[12px] text-muted">
+                {t(all ? "campaign.approval.togetherHelp" : "campaign.approval.eachHelp")}
+              </span>
+            </span>
+          </label>
+        ))}
+        {together && choices.isLoading && <Loading />}
+        {together && choices.data && <ApprovalFields choices={choices.data} draft={draft} onChange={setDraft} />}
+      </fieldset>
+      <ErrorNote error={choices.error ?? close.error} />
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
           className="btn btn-primary"
-          disabled={close.isPending || (early && !note.trim())}
+          disabled={close.isPending || (early && !note.trim()) || (together && !(approval && approvalReady(approval)))}
           onClick={() => close.mutate()}
           data-testid="conferma-chiusura"
         >

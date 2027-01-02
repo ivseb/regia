@@ -47,7 +47,8 @@ func (c *Campaigns) FollowRanking(ctx context.Context, tx pgx.Tx, actor engine.A
 		return err
 	}
 	out := &portfolio.Campaign{ID: x.ID, Title: x.Title, FiscalYear: x.FiscalYear, Status: x.Status, Fund: x.Fund, EnvelopeCents: x.EnvelopeCents,
-		InsideCents: cen.InsideCents, InsideCount: cen.InsideCount, OverCount: cen.OverCount, NotNowCount: cen.NotNowCount}
+		InsideCents: cen.InsideCents, InsideCount: cen.InsideCount, OverCount: cen.OverCount, NotNowCount: cen.NotNowCount,
+		Waits: x.Approval.pending(), Approved: x.Approval.approved()}
 	if x.EnvelopeCents != nil {
 		rem := *x.EnvelopeCents - cen.InsideCents
 		out.RemainingCents = &rem
@@ -112,8 +113,9 @@ func (it CensusItem) race() *portfolio.Race {
 
 // tellOutcome dice a chi ha chiesto e allo sponsor com'è andata, alla chiusura e non prima: fino ad allora gli importi sono
 // proposte che cambiano. Chi la richiesta la paga da sé, o non era in gara, non ha niente da sapere.
-// Se riceve meno di quanto chiesto lo sa anche chi ne ha verificato la stima.
-func (c *Campaigns) tellOutcome(ctx context.Context, tx pgx.Tx, actor engine.Actor, x *Campaign, cen *Census) error {
+// Se riceve meno di quanto chiesto lo sa anche chi ne ha verificato la stima. Con waits qualcuno deve ancora approvare la
+// campagna, e l'avviso lo dice.
+func (c *Campaigns) tellOutcome(ctx context.Context, tx pgx.Tx, actor engine.Actor, x *Campaign, cen *Census, waits bool) error {
 	for _, it := range cen.Items {
 		if !it.Ranked {
 			continue
@@ -123,7 +125,9 @@ func (c *Campaigns) tellOutcome(ctx context.Context, tx pgx.Tx, actor engine.Act
 			return err
 		}
 		notice := notify.Notice{Kind: notify.KindProject, ElementID: it.ID, ActorID: actor.MemberID, Members: who}
-		if _, err := notify.EmitPayload(ctx, tx, notice, x.outcome(it)); err != nil {
+		told := x.outcome(it)
+		told.Waits = waits && it.Inside
+		if _, err := notify.EmitPayload(ctx, tx, notice, told); err != nil {
 			return err
 		}
 		// Chi ha verificato la stima può dire che non basta prima che qualcuno firmi il budget.

@@ -15,6 +15,16 @@ select exists (select 1 from budgets where element_id = sqlc.arg(element_id) and
 -- name: DraftOf :one
 select id from budgets where element_id = sqlc.arg(element_id) and fiscal_year_id = sqlc.arg(fiscal_year_id) and status = 'draft' and kind <> 'forecast' for update;
 
+-- name: RequestBudget :one
+-- Il budget dell'esercizio di una richiesta: quello approvato, altrimenti la versione che si scrive o che aspetta una firma.
+select id, status, coalesce(approval_request_id::text, '')::text as approval_request_id from budgets
+where element_id = sqlc.arg(element_id) and fiscal_year_id = sqlc.arg(fiscal_year_id) and kind <> 'forecast' and status in ('draft', 'submitted', 'approved')
+order by (status = 'approved') desc limit 1 for update;
+
+-- name: SetBudgetDecidedBy :exec
+-- Chi ha deciso e con quale nota, quando la decisione era già stata presa per più richieste insieme.
+update budgets set decision_note = sqlc.arg(note), approved_by = sqlc.narg(approved_by) where id = sqlc.arg(id);
+
 -- name: NextBudgetVersion :one
 select (coalesce(max(version), 0) + 1)::int from budgets where element_id = $1 and fiscal_year_id = $2;
 

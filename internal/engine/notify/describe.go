@@ -177,6 +177,9 @@ func describeOther(lang string, it Item, p i18n.P, event string) (string, bool) 
 		if event == CampaignWon || event == CampaignLeftOut || event == CampaignShort {
 			return describeCampaignOutcome(lang, it, p), true
 		}
+		if event == CampaignDecided {
+			return describeCampaignDecision(lang, it), true
+		}
 		if strings.HasPrefix(event, scopeEvent) {
 			return describeScope(lang, event, it), true
 		}

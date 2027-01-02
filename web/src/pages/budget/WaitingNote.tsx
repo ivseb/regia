@@ -7,7 +7,9 @@ export function WaitingNote({ waiting, fund }: { waiting: BudgetWaiting; fund?: 
   return (
     <p className="m-0 max-w-2xl border-l-2 border-accent pl-3 text-[13.5px]" data-testid="budget-waits">
       <Trans
-        k={fund ? "requestBudget.waitsFund" : "requestBudget.waits"}
+        k={
+          waiting.in_approval ? "requestBudget.waitsDecision" : fund ? "requestBudget.waitsFund" : "requestBudget.waits"
+        }
         params={{ fund: fund ?? "" }}
         slots={{
           campaign: (

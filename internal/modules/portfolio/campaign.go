@@ -23,6 +23,9 @@ type Campaign struct {
 	InsideCount    int    `json:"inside_count"`
 	OverCount      int    `json:"over_count"`
 	NotNowCount    int    `json:"not_now_count"`
+	// Waits e Approved: si approva tutta insieme, e quella decisione manca ancora o c'è già.
+	Waits    bool `json:"waits,omitempty"`
+	Approved bool `json:"approved,omitempty"`
 }
 
 // Race è l'esito di una richiesta nella campagna. Inside e NotNow li dice la campagna, Outcome lo ricava FollowCampaign.

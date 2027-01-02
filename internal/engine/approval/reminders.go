@@ -15,6 +15,7 @@ import (
 	"regia/internal/platform/audit"
 	"regia/internal/platform/calendar"
 	"regia/internal/platform/db"
+	"regia/internal/platform/rbac"
 	"regia/internal/platform/telemetry"
 )
 
@@ -74,6 +75,9 @@ func (s *Service) mayRemind(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return true, nil
 	}
 	if (w.subject == "budget" || w.subject == "budget_transfer") && actor.Has("finance.write") {
+		return true, nil
+	}
+	if w.subject == SubjectCampaign && actor.Has(rbac.DemandCampaigns) {
 		return true, nil
 	}
 	if w.elementID != "" && actor.MemberID != "" {

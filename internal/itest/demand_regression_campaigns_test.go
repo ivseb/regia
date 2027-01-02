@@ -188,6 +188,18 @@ func demandRegressionCampaignCases() []demandRegressionCase {
 			},
 		},
 		{
+			route: "POST /api/v1/demand/campaigns/{id}/approval", ok: "admin", deny: "editor", denyAt: forbidden, isoAt: notFound,
+			setup: func(t *testing.T, e *demandRegressionEnv) demandRegressionTarget {
+				id := demandRegressionOpenCampaign(t, e.a)
+				ref := demandRegressionLiveRequest(e.a)
+				e.a.u("pf").do("PATCH", "/api/v1/demand/requests/"+ref, map[string]any{"estimate_low_cents": 1_000_000, "estimate_high_cents": 1_000_000}, http.StatusNoContent)
+				e.a.u("pf").do("POST", demandRegressionCampaigns+"/"+id+"/candidates", map[string]any{"refs": []string{ref}}, http.StatusOK)
+				e.a.u("admin").do("POST", demandRegressionCampaigns+"/"+id+"/close", map[string]any{"note": "chiusa dalla prova"}, http.StatusOK)
+				return demandRegressionTarget{path: demandRegressionCampaigns + "/" + id + "/approval", body: map[string]any{"decider": "self"},
+					probe: demandRegressionCampaignProbe(e.a, id)}
+			},
+		},
+		{
 			route: "POST /api/v1/demand/campaigns/{id}/baseline", ok: gov, deny: "editor", denyAt: forbidden, isoAt: notFound,
 			setup: func(t *testing.T, e *demandRegressionEnv) demandRegressionTarget {
 				id := demandRegressionOpenCampaign(t, e.a)

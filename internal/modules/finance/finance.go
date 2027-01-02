@@ -85,6 +85,10 @@ type Decided struct {
 	LaterCents  int64  `json:"later_cents"`
 	AskedCents  int64  `json:"asked_cents"`
 	Note        string `json:"note"`
+	// Approved: la campagna è stata approvata tutta insieme, e fino agli importi decisi non serve un'altra firma.
+	Approved     bool   `json:"approved"`
+	ApprovedNote string `json:"-"`
+	ApprovedBy   string `json:"-"`
 }
 
 // decided vale solo per il primo budget, finché non è approvato: dopo parla il budget in vigore.
@@ -103,6 +107,8 @@ type Waiting struct {
 	FundID string `json:"fund_id"`
 	// OthersCents: quanto chiedono le altre richieste in gara per gli stessi soldi.
 	OthersCents int64 `json:"others_cents"`
+	// InApproval: la campagna è chiusa e aspetta una decisione sola per tutte le sue richieste.
+	InApproval bool `json:"in_approval"`
 }
 
 // waiting vale solo per il primo budget: la revisione di uno già approvato e la previsione non sono in gara.

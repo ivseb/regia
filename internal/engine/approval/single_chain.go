@@ -10,6 +10,8 @@ import (
 	"regia/internal/engine/approval/internal/approvalsql"
 	"regia/internal/engine/notify"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Una catena sola, senza saltare nessuno in silenzio: se il budget dell'elemento è già stato
@@ -136,4 +138,94 @@ func (s *Service) CloseTogether(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return false, err
 	}
 	return true, s.finish(ctx, tx, actor, reqID, elementID, policyID, "stage_gate", "approved", note)
+}
+
+// Una decisione presa su molte richieste insieme (una campagna) vale anche per l'approvazione che ognuna chiederebbe da sola:
+// la richiesta nasce già approvata, e quella che aspettava si chiude. A differenza della catena sola qui non
+// si confrontano gli approvatori: chi ha deciso per tutte ha deciso al posto loro, e la nota lo dice.
+
+// Decided è una decisione già presa altrove: la nota da scrivere e la persona che l'ha presa (vuota se non c'è più).
+type Decided struct {
+	Note string
+	By   string
+}
+
+// DecidedFunc dice se il passaggio dell'elemento alla fase stage è già stato deciso altrove; nil se no.
+type DecidedFunc func(ctx context.Context, tx pgx.Tx, el *engine.Element, stage string) (*Decided, error)
+
+// DecidedElsewhere registra chi lo sa (le campagne).
+func (s *Service) DecidedElsewhere(fn DecidedFunc) { s.elsewhere = fn }
+
+// openDecided fa nascere già approvata la richiesta di fase di un elemento su cui la decisione è già stata presa; falso se non
+// lo è. Non serve una regola che corrisponda, né che i suoi approvatori ci siano: non devono decidere.
+func (s *Service) openDecided(ctx context.Context, tx pgx.Tx, ev engine.TransitionEvent, policyID string, amount *int64) (bool, error) {
+	if s.elsewhere == nil || ev.Transition.Approval != "stage_gate" {
+		return false, nil
+	}
+	el, stage := ev.Element, ev.To
+	d, err := s.elsewhere(ctx, tx, el, stage)
+	if err != nil || d == nil {
+		return false, err
+	}
+	q := approvalsql.New(tx)
+	id := db.NewID()
+	if err := q.InsertRequest(ctx, approvalsql.InsertRequestParams{ID: id, ElementID: &el.ID, PolicyID: sqlval.OptionalString(policyID),
+		Stage: stage, Subject: ev.Transition.Approval, AmountCents: amount, RequestedBy: sqlval.OptionalString(ev.Actor.MemberID)}); err != nil {
+		return false, err
+	}
+	if d.By != "" {
+		if err := q.InsertStep(ctx, approvalsql.InsertStepParams{ID: db.NewID(), RequestID: id, Ordinal: 1, MemberID: &d.By}); err != nil {
+			return false, err
+		}
+		if err := q.SkipPendingWithReason(ctx, approvalsql.SkipPendingWithReasonParams{RequestID: id, Reason: &d.Note}); err != nil {
+			return false, err
+		}
+	}
+	if err := s.markTogether(ctx, tx, ev.Actor, el, id, stage, d.Note, 1); err != nil {
+		return false, err
+	}
+	return true, s.finish(ctx, tx, ev.Actor, id, el.ID, policyID, ev.Transition.Approval, "approved", d.Note)
+}
+
+// CoverGate chiude come approvata, con la nota, la richiesta di fase verso stage che l'elemento aspetta; falso se non ce n'è.
+func (s *Service) CoverGate(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID, stage, note string) (bool, error) {
+	gate, err := approvalsql.New(tx).PendingStageGate(ctx, &elementID)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && gate.Stage != stage) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	w := withdrawInfo{id: gate.ID, elementID: elementID, subject: "stage_gate", stage: gate.Stage}
+	return true, s.cover(ctx, tx, actor, w, gate.PolicyID, note)
+}
+
+// CoverRequest è CoverGate per la richiesta di un modulo (un budget) che aspetta una decisione già presa; se nel frattempo è
+// stata decisa non fa niente.
+func (s *Service) CoverRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestID, note string) error {
+	w, err := loadWithdraw(ctx, tx, requestID, true)
+	if err != nil || w.status != "pending" {
+		return err
+	}
+	return s.cover(ctx, tx, actor, w, "", note)
+}
+
+func (s *Service) cover(ctx context.Context, tx pgx.Tx, actor engine.Actor, w withdrawInfo, policyID, note string) error {
+	q := approvalsql.New(tx)
+	if err := q.SkipPendingWithReason(ctx, approvalsql.SkipPendingWithReasonParams{RequestID: w.id, Reason: &note}); err != nil {
+		return err
+	}
+	if err := q.ApproveRequest(ctx, w.id); err != nil {
+		return err
+	}
+	if err := notify.ResolveApproval(ctx, tx, w.id, ""); err != nil {
+		return err
+	}
+	if err := q.RefreshAssignees(ctx, w.id); err != nil {
+		return err
+	}
+	if err := s.recordTogether(ctx, tx, actor, w.elementID, w.id, w.stage, note); err != nil {
+		return err
+	}
+	return s.finish(ctx, tx, actor, w.id, w.elementID, policyID, w.subject, "approved", note)
 }

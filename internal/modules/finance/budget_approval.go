@@ -74,12 +74,23 @@ func (s *Service) submitDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 	if w, err := s.held(ctx, tx, b); err != nil {
 		return nil, err
+	} else if w != nil && w.InApproval {
+		return nil, engine.InvalidParam("validation.finance.budget_in_campaign", "status", "campaign", w.Campaign,
+			"questo budget si approva insieme alle altre richieste della campagna «%s»: aspetta quella decisione", w.Campaign)
 	} else if w != nil {
 		return nil, engine.InvalidParam("validation.finance.budget_waits_campaign", "status", "campaign", w.Campaign,
 			"i budget dell'anno vanno in approvazione dopo la chiusura della campagna «%s»", w.Campaign)
 	}
 	if err := s.checkBudgetFits(ctx, tx, b); err != nil {
 		return nil, err
+	}
+	if in, err := s.campaignCovers(ctx, tx, b); err != nil {
+		return nil, err
+	} else if in != nil {
+		if err := s.approveDecided(ctx, tx, actor, q, b.ID, *in); err != nil {
+			return nil, err
+		}
+		return s.Budget(ctx, tx, actor, b.ID)
 	}
 	if err := q.MarkBudgetSubmitting(ctx, b.ID); err != nil {
 		return nil, err

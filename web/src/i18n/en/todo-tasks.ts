@@ -136,6 +136,7 @@ export default {
   "todo.tasks.decision.budget": "Approval of the {year} budget (v{version})",
   "todo.tasks.decision.budgetPlain": "Budget approval",
   "todo.tasks.decision.transfer": "Approval of a budget transfer",
+  "todo.tasks.decision.campaign": "Approval of all the requests of a campaign",
   "todo.tasks.decision.change": "Approval of a change request",
   "todo.tasks.decision.request": "Approval of the request",
   "todo.mustKnow": "Good to know",

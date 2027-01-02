@@ -46,6 +46,7 @@ export function DecidedNote({
           ` ${t("requestBudget.decidedAsked", { asked: moneyExact(d.asked_cents, cur) })}`}
         {d.note && ` ${t(d.inside ? "requestBudget.decidedLeft" : "requestBudget.decidedWhy", { note: d.note })}`}
       </p>
+      {d.approved && d.inside && beyond <= 0 && writing && <p className="m-0">{t("requestBudget.decidedSigned")}</p>}
       {beyond > 0 && (
         <p className="m-0 font-semibold text-flag" aria-live="polite">
           {t("requestBudget.beyondDecided", { amount: moneyExact(beyond, cur) })}

@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/approval"
 	"regia/internal/modules/demand/internal/campaignsql"
 	"regia/internal/platform/i18n"
 )
@@ -18,6 +19,10 @@ import (
 
 func init() {
 	i18n.Register(map[string]i18n.Msg{
+		"demand.approval.label": {It: "Campagna delle richieste {year}", En: "Demand campaign {year}"},
+		"demand.approval.note": {
+			It: "Deciso con la campagna «{campaign}», approvata il {day}",
+			En: "Decided with the “{campaign}” campaign, approved on {day}"},
 		"demand.closing.over": {
 			It: "Oltre il budget della campagna {year}",
 			En: "Beyond the budget of the {year} campaign"},
@@ -28,14 +33,16 @@ func init() {
 }
 
 // closing completa la campagna con ciò che serve a chiuderla o a riaprirla.
-func (x *Campaign) closing(ctx context.Context, tx pgx.Tx, actor engine.Actor) (err error) {
+func (x *Campaign) closing(ctx context.Context, tx pgx.Tx, actor engine.Actor, ap *approval.Service) (err error) {
 	switch x.Status {
 	case CampaignOpen:
 		if x.ClosesFrom = consolidationStart(x.Phases, day(time.Now().UTC())); x.ClosesFrom != nil {
 			x.CanCloseEarly = x.CanManage && actor.Has("tenant.admin")
 		}
 	case CampaignClosed:
-		x.BudgetsSent, err = campaignsql.New(tx).BudgetsSentSinceClosing(ctx, x.ID)
+		if x.BudgetsSent, err = campaignsql.New(tx).BudgetsSentSinceClosing(ctx, x.ID); err == nil {
+			err = x.approval(ctx, tx, actor, ap)
+		}
 	}
 	return err
 }
@@ -95,6 +102,10 @@ func (c *Campaigns) Reopen(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	switch {
 	case x.Status != CampaignClosed:
 		return nil, engine.InvalidCode("validation.campagna.not_closed", "status", "la campagna non è chiusa")
+	case x.Approval.pending():
+		return nil, engine.InvalidCode("validation.campagna.reopen_pending", "status", "la campagna aspetta una decisione: ritira prima quella richiesta")
+	case x.Approval.approved():
+		return nil, engine.InvalidCode("validation.campagna.reopen_approved", "status", "la campagna è già approvata: non si riapre")
 	case x.BudgetsSent > 0:
 		return nil, engine.InvalidCode("validation.campagna.reopen_sent", "status", "ci sono budget già andati in approvazione: la campagna non si riapre")
 	case reason == "":
@@ -122,6 +133,10 @@ type Decision struct {
 	Inside                              bool
 	AmountCents, LaterCents, AskedCents int64
 	Note                                string // che cosa resta fuori, o perché non ora
+	// ApprovedNote: la campagna è stata approvata tutta insieme, da chi (ApprovedBy); vuoto se ogni richiesta si approva da sé.
+	ApprovedNote, ApprovedBy string
+	// Waits: la richiesta è dentro, e la campagna aspetta ancora la decisione sola per tutte.
+	Waits bool
 }
 
 // DecidedFor legge la decisione della campagna chiusa dell'esercizio su una richiesta; nil se non ce n'è.
@@ -135,7 +150,10 @@ func DecidedFor(ctx context.Context, tx pgx.Tx, elementID, fiscalYearID string) 
 	}
 	d := &Decision{CampaignID: r.ID, Campaign: r.Title, FundID: r.FundID, Inside: r.Inside, AskedCents: r.AskedCents, Note: r.Note}
 	if r.Inside {
-		d.AmountCents, d.LaterCents = r.AmountCents, r.LaterCents
+		d.AmountCents, d.LaterCents, d.Waits = r.AmountCents, r.LaterCents, r.Waits
+		if r.ApprovedAt != nil {
+			d.ApprovedNote, d.ApprovedBy = approvedNote(ctx, r.Title, *r.ApprovedAt), r.ApprovedBy
+		}
 	} else if r.AmountCents > 0 {
 		d.Note = "" // oltre il budget: la nota diceva che cosa togliere per farla entrare
 	}

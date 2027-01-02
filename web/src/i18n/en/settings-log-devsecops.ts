@@ -15,6 +15,8 @@ export default {
   "settings.audit.action.demand.campaign.open": "Demand campaign opened",
   "settings.audit.action.demand.campaign.close": "Demand campaign closed",
   "settings.audit.action.demand.campaign.reopen": "Demand campaign reopened",
+  "settings.audit.action.demand.campaign.ask_approval": "Demand campaign: single approval requested",
+  "settings.audit.action.demand.campaign.approve": "Demand campaign approved",
   "settings.audit.action.demand.campaign.invite": "Invitation to the demand campaign",
   "settings.audit.action.demand.campaign.deadline": "Demand campaign deadline",
   "settings.audit.action.demand.campaign.baseline": "Portfolio baseline taken",

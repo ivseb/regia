@@ -161,11 +161,10 @@ func (s *Service) held(ctx context.Context, tx pgx.Tx, b *Budget) (*Waiting, err
 	if err != nil || w == nil || w.FundID == "" {
 		return w, err
 	}
-	fund, err := budgetsql.New(tx).BudgetFund(ctx, b.ID)
-	if errors.Is(err, pgx.ErrNoRows) || (err == nil && fund.ID != w.FundID) {
-		return nil, nil
+	if ok, err := paidBy(ctx, tx, b.ID, w.FundID); err != nil || !ok {
+		return nil, err
 	}
-	return w, err
+	return w, nil
 }
 
 // ApproveDecided approva un budget su cui la decisione è già stata presa: soldi promessi l'anno prima, che la finanza conferma.

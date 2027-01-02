@@ -79,6 +79,10 @@ export default {
   "requestBudget.decidedWhy": "Why: {note}",
   "requestBudget.beyondDecided": "The budget asks for {amount} more than decided.",
   "requestBudget.beyondSeen": "Whoever signs will see it.",
+  "requestBudget.decidedSigned":
+    "The campaign is already approved: up to this amount the budget needs no other signature.",
+  "requestBudget.waitsDecision":
+    "This budget is approved together with the other requests of the {campaign} campaign: wait for that decision. Meanwhile you can save it as a draft.",
   "requestBudget.fundWon": "The money was won in the campaign “{campaign}”.",
   "requestBudget.delete": "Delete the draft",
   "requestBudget.deleteConfirm": "Delete the budget draft?",

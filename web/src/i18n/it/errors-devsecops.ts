@@ -44,6 +44,18 @@ export default {
     "Si chiude dal consolidamento in poi: sposta le date delle fasi o chiedi a chi amministra l'organizzazione.",
   "errors.validation.campagna.early_reason": "Scrivi perché chiudi la campagna prima del consolidamento.",
   "errors.validation.campagna.not_closed": "La campagna non è chiusa.",
+  "errors.validation.campagna.approval_pending": "La campagna aspetta già una decisione.",
+  "errors.validation.campagna.approval_done": "La campagna è già approvata.",
+  "errors.validation.campagna.approval_empty": "Nessuna richiesta è dentro: non c'è niente da approvare.",
+  "errors.validation.campagna.approval_over": "È in «{state}»: non c'è più niente da avviare.",
+  "errors.validation.campagna.approval_stopped": "È ferma in «{state}».",
+  "errors.validation.campagna.approval_not_ready":
+    "È ancora in «{state}»: portala avanti, per l'approvazione vale già quella della campagna.",
+  "errors.validation.campagna.decider_finance":
+    "Decide da sé, o sceglie una persona o un gruppo, solo chi segue la finanza. Scegli un organo.",
+  "errors.validation.campagna.decider_fund": "Sui soldi di questo fondo decide il suo organo.",
+  "errors.validation.campagna.reopen_pending": "La campagna aspetta una decisione: ritira prima quella richiesta.",
+  "errors.validation.campagna.reopen_approved": "La campagna è già approvata: non si riapre.",
   "errors.validation.campagna.reopen_sent":
     "Ci sono budget già andati in approvazione: la campagna non si riapre più. Per cambiare un importo si corregge quel budget.",
   "errors.validation.campagna.reopen_reason": "Scrivi perché riapri la campagna.",

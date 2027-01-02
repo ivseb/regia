@@ -2,6 +2,37 @@
 
 package schema
 
+// Diagrams descrive public.diagrams.
+var Diagrams = struct {
+	TableName   string
+	TenantID    Column
+	ID          Column
+	SpaceID     Column
+	Name        Column
+	Kind        Column
+	Layout      Column
+	CreatedAt   Column
+	UpdatedAt   Column
+	Description Column
+	Version     Column
+	CreatedBy   Column
+	UpdatedBy   Column
+}{
+	TableName:   "diagrams",
+	TenantID:    Column{"tenant_id", "uuid", false},
+	ID:          Column{"id", "uuid", false},
+	SpaceID:     Column{"space_id", "uuid", false},
+	Name:        Column{"name", "text", false},
+	Kind:        Column{"kind", "text", false},
+	Layout:      Column{"layout", "jsonb", false},
+	CreatedAt:   Column{"created_at", "timestamp with time zone", false},
+	UpdatedAt:   Column{"updated_at", "timestamp with time zone", false},
+	Description: Column{"description", "text", false},
+	Version:     Column{"version", "integer", false},
+	CreatedBy:   Column{"created_by", "uuid", true},
+	UpdatedBy:   Column{"updated_by", "uuid", true},
+}
+
 // Discoveries descrive public.discoveries.
 var Discoveries = struct {
 	TableName   string

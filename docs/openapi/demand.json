@@ -75,6 +75,113 @@
         ],
         "type": "object"
       },
+      "ApprovalChoices": {
+        "properties": {
+          "bodies": {
+            "items": {
+              "$ref": "#/components/schemas/DeciderChoice"
+            },
+            "type": "array"
+          },
+          "body": {
+            "type": "string"
+          },
+          "free": {
+            "type": "boolean"
+          },
+          "move_to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "bodies",
+          "body",
+          "free",
+          "move_to"
+        ],
+        "type": "object"
+      },
+      "ApprovalInput": {
+        "properties": {
+          "decider": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "move_to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "decider",
+          "id",
+          "move_to"
+        ],
+        "type": "object"
+      },
+      "ApprovalReview": {
+        "properties": {
+          "amount_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "budget_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "campaign": {
+            "type": "string"
+          },
+          "campaign_id": {
+            "type": "string"
+          },
+          "fiscal_year": {
+            "type": "string"
+          },
+          "fund": {
+            "type": "string"
+          },
+          "later_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "left_out": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "left_out_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "move_to": {
+            "type": "string"
+          },
+          "requests": {
+            "items": {
+              "$ref": "#/components/schemas/BaselineRow"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "amount_cents",
+          "budget_cents",
+          "campaign",
+          "campaign_id",
+          "fiscal_year",
+          "fund",
+          "later_cents",
+          "left_out",
+          "left_out_cents",
+          "move_to",
+          "requests"
+        ],
+        "type": "object"
+      },
       "Baseline": {
         "properties": {
           "campaign_id": {
@@ -298,6 +405,47 @@
           "process_key",
           "process_name",
           "steps"
+        ],
+        "type": "object"
+      },
+      "CampaignApproval": {
+        "properties": {
+          "approved_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "approved_by": {
+            "type": "string"
+          },
+          "left": {
+            "items": {
+              "$ref": "#/components/schemas/Leftover"
+            },
+            "type": "array"
+          },
+          "move_to": {
+            "type": "string"
+          },
+          "request": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RequestView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "approved_at",
+          "approved_by",
+          "left",
+          "move_to",
+          "request"
         ],
         "type": "object"
       },
@@ -591,6 +739,16 @@
       },
       "CloseInput": {
         "properties": {
+          "approval": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ApprovalInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "move_over_to": {
             "type": "string"
           },
@@ -599,6 +757,7 @@
           }
         },
         "required": [
+          "approval",
           "move_over_to",
           "note"
         ],
@@ -883,8 +1042,33 @@
         ],
         "type": "object"
       },
+      "DeciderChoice": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
       "Detail": {
         "properties": {
+          "approval": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CampaignApproval"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "baseline_id": {
             "type": [
               "string",
@@ -1012,6 +1196,7 @@
           }
         },
         "required": [
+          "approval",
           "baseline_id",
           "budgets_sent",
           "can_close_early",
@@ -1985,6 +2170,37 @@
         ],
         "type": "object"
       },
+      "Leftover": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "element_id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "element_id",
+          "key",
+          "reason",
+          "title"
+        ],
+        "type": "object"
+      },
       "NewQuestion": {
         "properties": {
           "member_id": {
@@ -2621,6 +2837,92 @@
         ],
         "type": "object"
       },
+      "RequestView": {
+        "properties": {
+          "amount_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "can_remind": {
+            "type": "boolean"
+          },
+          "can_withdraw": {
+            "type": "boolean"
+          },
+          "closed_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "due_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "overdue": {
+            "type": "boolean"
+          },
+          "reminded_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requested_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "requested_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stage": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepView"
+            },
+            "type": "array"
+          },
+          "subject": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount_cents",
+          "can_remind",
+          "can_withdraw",
+          "closed_at",
+          "due_at",
+          "id",
+          "overdue",
+          "reminded_at",
+          "requested_at",
+          "requested_by",
+          "stage",
+          "status",
+          "steps",
+          "subject"
+        ],
+        "type": "object"
+      },
       "ResumeOffer": {
         "properties": {
           "can_enable": {
@@ -2748,6 +3050,151 @@
           "retention_days",
           "submit_analysis",
           "tools"
+        ],
+        "type": "object"
+      },
+      "StepView": {
+        "properties": {
+          "approver": {
+            "type": "string"
+          },
+          "by_admin": {
+            "type": "boolean"
+          },
+          "can_decide": {
+            "type": "boolean"
+          },
+          "can_reassign": {
+            "type": "boolean"
+          },
+          "can_recompute": {
+            "type": "boolean"
+          },
+          "climbed_from": {
+            "type": "string"
+          },
+          "climbed_from_unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "comment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "conditions": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decided_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decided_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decision": {
+            "type": "string"
+          },
+          "eligible": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "everyone": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "inline_decision": {
+            "type": "boolean"
+          },
+          "missing": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "not_you": {
+            "type": "string"
+          },
+          "on_behalf_of": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ordinal": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reassign_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reassigned_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reassigned_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reassigned_from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "signed": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "you_signed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "approver",
+          "can_decide",
+          "can_reassign",
+          "can_recompute",
+          "comment",
+          "conditions",
+          "decided_at",
+          "decided_by",
+          "decision",
+          "eligible",
+          "id",
+          "inline_decision",
+          "ordinal",
+          "reassign_reason",
+          "reassigned_at",
+          "reassigned_by",
+          "reassigned_from"
         ],
         "type": "object"
       },
@@ -3883,6 +4330,16 @@
       },
       "demand_Campaign": {
         "properties": {
+          "approval": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CampaignApproval"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "baseline_id": {
             "type": [
               "string",
@@ -4002,6 +4459,7 @@
           }
         },
         "required": [
+          "approval",
           "baseline_id",
           "budgets_sent",
           "can_close_early",
@@ -4936,6 +5394,9 @@
       },
       "portfolio_Campaign": {
         "properties": {
+          "approved": {
+            "type": "boolean"
+          },
           "envelope_cents": {
             "format": "int64",
             "type": [
@@ -4980,6 +5441,9 @@
           },
           "title": {
             "type": "string"
+          },
+          "waits": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -5844,6 +6308,78 @@
         ]
       }
     },
+    "/api/v1/approvals/steps/{id}/campaign": {
+      "get": {
+        "description": "Risponde 404 se il passo non riguarda una campagna.",
+        "operationId": "demand_approvalStepCampaign",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalReview"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Restituisce le richieste che si approvano con una campagna, a chi decide il passo, l'ha deciso o l'ha chiesto: non servono altri permessi",
+        "tags": [
+          "demand"
+        ]
+      }
+    },
     "/api/v1/architecture/applications/{ref}/360": {
       "get": {
         "operationId": "demand_application360",
@@ -6414,6 +6950,176 @@
           }
         },
         "summary": "Cambia titolo, campi di raggruppamento, nota e fasi di una campagna non chiusa",
+        "tags": [
+          "demand"
+        ]
+      }
+    },
+    "/api/v1/demand/campaigns/{id}/approval": {
+      "get": {
+        "operationId": "demand_campApprovalChoices",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalChoices"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Dice chi può decidere la campagna tutta insieme e in quale fase passerebbero le richieste",
+        "tags": [
+          "demand"
+        ]
+      },
+      "post": {
+        "operationId": "demand_campAskApproval",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovalInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/demand_Campaign"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Chiede una sola approvazione per tutte le richieste dentro una campagna chiusa",
         "tags": [
           "demand"
         ]

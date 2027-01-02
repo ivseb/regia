@@ -150,6 +150,8 @@ type Holding struct {
 	FundID string
 	// OthersCents: quanto chiedono le altre richieste in gara.
 	OthersCents int64
+	// InApproval: la campagna è chiusa e si decide per tutte le sue richieste insieme.
+	InApproval bool
 }
 
 // HoldingBudget è la campagna che tiene ferma l'approvazione del budget di una richiesta per quell'esercizio; nil se nessuna
@@ -162,7 +164,10 @@ func HoldingBudget(ctx context.Context, tx pgx.Tx, elementID, fiscalYearID strin
 	if err != nil {
 		return nil, err
 	}
-	out := &Holding{ID: row.ID, Title: row.Title, FundID: sqlval.Deref(row.FundID)}
+	out := &Holding{ID: row.ID, Title: row.Title, FundID: sqlval.Deref(row.FundID), InApproval: row.InApproval}
+	if row.InApproval {
+		return out, nil
+	}
 	reqs, err := requestsOf(ctx, tx, &Campaign{ID: row.ID, FiscalYearID: fiscalYearID, Rules: Rules{FundID: out.FundID}})
 	for _, r := range reqs {
 		if r.ID != elementID && r.PaidBy == "" {

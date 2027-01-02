@@ -433,7 +433,8 @@ func (s *Server) portalRequest(w http.ResponseWriter, r *http.Request, p *auth.P
 		}
 		d, err := demand.OutcomeFor(r.Context(), tx, out.ID)
 		if d != nil {
-			out.Campaign = &report.CampaignResult{Campaign: d.Campaign, Won: d.Inside, AmountCents: d.AmountCents, LaterCents: d.LaterCents, AskedCents: d.AskedCents, Note: d.Note}
+			out.Campaign = &report.CampaignResult{Campaign: d.Campaign, Won: d.Inside, AmountCents: d.AmountCents, LaterCents: d.LaterCents, AskedCents: d.AskedCents, Note: d.Note,
+				Waits: d.Waits, Approved: d.ApprovedNote != ""}
 		}
 		return out, err
 	})

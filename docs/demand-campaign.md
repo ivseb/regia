@@ -79,6 +79,20 @@ La chiusura scrive la **baseline del portafoglio**: la fotografia del censimento
 
 I budget ancora in bozza di chi è dentro prendono l'importo proposto. Se il budget si scrive **dopo** la chiusura, parte dall'importo deciso e dal fondo che l'ha dato; se chiede di più, lo vedono chi lo scrive e chi lo firma.
 
+## Una sola approvazione per tutte
+
+Di partenza ogni richiesta dentro chiede le sue firme: quella del budget e quella della fase che la fa partire. Chi chiude la campagna può scegliere invece **Una sola approvazione per tutte**:
+1. **Chi firma.** Un organo; Regia propone quello del fondo in gara. Chi gestisce la finanza può scegliere anche un gruppo o una persona, o decidere da sé: gli altri no, altrimenti chi prepara la campagna sceglierebbe anche chi la approva.
+2. **Dove vanno le richieste dopo il sì.** Regia propone la prima fase del processo che chiede un'approvazione; se quella fase la chiede, vale già questa.
+
+Chi firma trova la campagna in «Da fare», con l'elenco delle richieste e dei soldi, e decide **una volta**. Con un sì i budget sono approvati per l'importo deciso e le richieste vanno avanti. Finché la decisione manca, quei budget non si mandano per conto loro. Con un no non cambia niente: si può chiedere di nuovo o lasciare che ognuna vada per conto suo.
+
+La campagna elenca **chi aspetta ancora qualcosa**: una richiesta senza budget scritto, ancora in una fase precedente o a cui manca un dato che il passaggio pretende. Per quelle la decisione resta valida: quando arrivano alla fase non chiedono altre firme. Chiedere **più soldi** di quanto deciso, o un altro fondo, chiede invece la sua approvazione.
+
+Si può scegliere anche dopo la chiusura, con **Approva tutte insieme…**. Per riaprire una campagna che aspetta la firma si ritira prima la richiesta; una campagna approvata non si riapre.
+
+## Dopo la chiusura
+
 La chiusura non sposta le richieste. Se si sceglie, quelle rimaste fuori passano a una fase del processo, ma solo se quel passaggio esiste: il motivo è quello scritto nel censimento, e alla fine Regia dice quali non si sono potute spostare.
 
 Alla chiusura **chi ha chiesto e lo sponsor ricevono un avviso** con quanto ottiene la loro richiesta, che cosa resta fuori o perché non ora. Lo stesso esito sta nella pagina della richiesta e nel portale. Prima della chiusura non parte niente: gli importi sono ancora proposte.
@@ -89,7 +103,8 @@ Una campagna chiusa si può **riaprire**, scrivendo il perché, finché nessun b
 
 ## Per chi sviluppa
 
-- **API:** `/api/v1/demand/campaigns` (elenco, dettaglio, fasi, scadenze, inviti, candidature, censimento, proposte, workshop, chiusura, riapertura, baseline).
+- **API:** `/api/v1/demand/campaigns` (elenco, dettaglio, fasi, scadenze, inviti, candidature, censimento, proposte, workshop, chiusura, approvazione, riapertura, baseline).
 - **Regole facoltative:** `internal/modules/demand/campaign_rules.go`; sugli invii come blocco del passaggio (`OnTransitionWarning`), sui budget con `finance.Service.WaitsFor` (e `DecidedBy` per ciò che la campagna ha deciso), collegato in `internal/api/demand/demand_campaign.go`.
-- **Migrazioni:** 0340-0342, 0647, 0648, 0650.
+- **Approvazione di tutta la campagna:** `campaign_approval.go` (chi decide, la domanda) e `campaign_approved.go` (che cosa succede dopo); il motore salta le firme già date con `approval.DecidedElsewhere`, la finanza approva gli importi con `ApproveInCampaign`. Chi resta indietro è in `demand_campaign_leftovers`.
+- **Migrazioni:** 0340-0342, 0647, 0648, 0650, 0664.
 - **Registro:** le azioni sono `demand.campaign.*`.
