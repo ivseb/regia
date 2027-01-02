@@ -108,10 +108,18 @@ func (s *Server) discoveryReadOnlyAction(tx pgx.Tx, e *discoveryEnv, h discovery
 	return nil, false, nil
 }
 
+// Un'intervista può essere creata prima di averne il testo.
+func validSource(in *discoveryRequest) bool {
+	if !dsc.Valid(in.Title, 240) || !slices.Contains([]string{"interview", "note", "document", "minutes"}, in.Kind) {
+		return false
+	}
+	return (in.Kind == "interview" && in.Text == "") || dsc.Valid(in.Text, maxSourceText)
+}
+
 // editSource salva una nuova versione di una fonte; dupe è valorizzato se lo stesso testo esiste già e non si scrive nulla.
 func editSource(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryRequest, result *editResult) (dupe *editResult, touched bool, err error) {
 	ctx, id := e.ctx, h.ID
-	if !dsc.Valid(in.Title, 240) || (in.Text != "" || in.Kind != "interview") && !dsc.Valid(in.Text, maxSourceText) || !slices.Contains([]string{"interview", "note", "document", "minutes"}, in.Kind) {
+	if !validSource(in) {
 		return nil, true, engine.InvalidValue("source", "Verifica titolo e contenuto della fonte.")
 	}
 	if !in.Private && !in.Consent {
