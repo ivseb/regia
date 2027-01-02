@@ -149,7 +149,7 @@ export default {
   "vulnerabilities.rnv.politica.override_hint":
     "Renovate does not touch overrides and resolutions: forced versions go through judged fixes.",
   "vulnerabilities.rnv.politica.gruppo": "Group non-major updates",
-  "vulnerabilities.rnv.politica.group_hint": "A single proposal for minor versions and patches, instead of many.",
+  "vulnerabilities.rnv.politica.group_hint": "One proposal per package manager for minor updates and patches.",
   "vulnerabilities.rnv.politica.major": "Major versions wait for a yes",
   "vulnerabilities.rnv.politica.major_hint":
     "They are approved from the Renovate dashboard before becoming a proposal.",

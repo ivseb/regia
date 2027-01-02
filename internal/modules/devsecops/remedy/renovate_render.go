@@ -24,6 +24,9 @@ var overrideDepTypes = []string{"overrides", "resolutions", "pnpm.overrides"}
 type renovateRule struct {
 	Description                 string   `json:"description"`
 	MatchPackageNames           []string `json:"matchPackageNames,omitempty"`
+	MatchFileNames              []string `json:"matchFileNames,omitempty"`
+	AllowedVersions             string   `json:"allowedVersions,omitempty"`
+	GroupSlug                   string   `json:"groupSlug,omitempty"`
 	MatchDepTypes               []string `json:"matchDepTypes,omitempty"`
 	MatchUpdateTypes            []string `json:"matchUpdateTypes,omitempty"`
 	MatchCurrentVersion         string   `json:"matchCurrentVersion,omitempty"`
@@ -82,6 +85,10 @@ func lockedNames(locks []string) []string {
 // Deterministico: stesso ingresso, stessi byte (le regole hanno un ordine fisso, i pacchetti
 // sono ordinati), con un a capo finale.
 func RenderRenovate(p RenovatePolicy, crit string, locks []string) []byte {
+	return renderRepositoryRenovate(p, crit, locks, nil)
+}
+
+func renderRepositoryRenovate(p RenovatePolicy, crit string, locks []string, current *string) []byte {
 	p.normalize()
 	if !slices.Contains(metrics.FixCriticalities, crit) {
 		crit = "medium"
@@ -117,9 +124,10 @@ func RenderRenovate(p RenovatePolicy, crit string, locks []string) []byte {
 	}
 	f.PackageRules = append(f.PackageRules, major)
 	if p.GroupNonMajor {
-		f.PackageRules = append(f.PackageRules, renovateRule{Description: "Correzioni e versioni minori in una sola pull request.",
-			MatchUpdateTypes: []string{"minor", "patch"}, GroupName: "aggiornamenti non major"})
+		f.PackageRules = append(f.PackageRules, renovateRule{Description: "Correzioni e versioni minori in una proposta per gestore di pacchetti.",
+			MatchUpdateTypes: []string{"minor", "patch"}, GroupName: "aggiornamenti {{manager}}", GroupSlug: "aggiornamenti-{{manager}}"})
 	}
+	f.PackageRules = append(f.PackageRules, repositoryVersionLimits(current)...)
 	switch c.Automerge {
 	case "patch":
 		f.PackageRules = append(f.PackageRules, renovateRule{Description: "Le correzioni (patch) si uniscono da sole se i controlli passano; mai le versioni 0.x.",
@@ -136,12 +144,50 @@ func RenderRenovate(p RenovatePolicy, crit string, locks []string) []byte {
 		f.PackageRules = append(f.PackageRules, renovateRule{Description: "Correzione delle vulnerabilità in corso in Regia: non aggiornare questi pacchetti finché non è rilasciata.",
 			MatchPackageNames: names, Enabled: bp(false)})
 	}
+	return encodeRenovate(f)
+}
+
+func encodeRenovate(f RenovateFile) []byte {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")
 	_ = enc.Encode(f)
 	return buf.Bytes()
+}
+
+// Conserviamo solo limiti di versione per un singolo pacchetto in un file preciso.
+// Scartiamo la regola intera se contiene altri campi, per non estenderne il campo
+// di applicazione o importare permessi di unione dal repository.
+func repositoryVersionLimits(current *string) []renovateRule {
+	var file struct {
+		Rules []json.RawMessage `json:"packageRules"`
+	}
+	if current == nil || json.Unmarshal([]byte(*current), &file) != nil {
+		return nil
+	}
+	var limits []renovateRule
+	for _, raw := range file.Rules {
+		var limit struct {
+			Description string   `json:"description"`
+			Names       []string `json:"matchPackageNames"`
+			Files       []string `json:"matchFileNames"`
+			Versions    string   `json:"allowedVersions"`
+		}
+		dec := json.NewDecoder(bytes.NewReader(raw))
+		dec.DisallowUnknownFields()
+		if dec.Decode(&limit) != nil || len(limit.Names) != 1 || len(limit.Files) != 1 ||
+			!literalSelector(limit.Names[0]) || !literalSelector(limit.Files[0]) || strings.TrimSpace(limit.Versions) == "" {
+			continue
+		}
+		limits = append(limits, renovateRule{Description: limit.Description, MatchPackageNames: limit.Names,
+			MatchFileNames: limit.Files, AllowedVersions: limit.Versions})
+	}
+	return limits
+}
+
+func literalSelector(s string) bool {
+	return strings.TrimSpace(s) != "" && !strings.HasPrefix(s, "/") && !strings.ContainsAny(s, "!*?[]{}()\\")
 }
 
 // RenovateDiff è una chiave del file diversa da quella attesa (valori in JSON compatto).

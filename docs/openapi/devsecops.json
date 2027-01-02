@@ -28878,6 +28878,9 @@
       },
       "renovateRule": {
         "properties": {
+          "allowedVersions": {
+            "type": "string"
+          },
           "automerge": {
             "type": [
               "boolean",
@@ -28902,10 +28905,19 @@
           "groupName": {
             "type": "string"
           },
+          "groupSlug": {
+            "type": "string"
+          },
           "matchCurrentVersion": {
             "type": "string"
           },
           "matchDepTypes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "matchFileNames": {
             "items": {
               "type": "string"
             },

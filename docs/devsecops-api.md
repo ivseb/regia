@@ -355,7 +355,7 @@ Le librerie delle correzioni in corso (proposte, pronte, unite ma non ancora ril
 
 ### Configurazione di Renovate — `GET /api/v1/devsecops/renovate-config?repository=…`
 
-Il `renovate.json` che Regia genera per un servizio (`repository=` o `service=`, il nome o l'id) dalla **politica di Renovate** (Configurazione → Regole delle vulnerabilità): giorni di stabilità e unione da sé secondo la criticità dell'applicazione, orari, raggruppamento, approvazione delle versioni principali, divieto degli override e, se attivo, il blocco dei pacchetti sotto correzione (gli stessi di `fix-locks`). Lo stesso servizio con la stessa politica e gli stessi blocchi dà sempre lo stesso file, byte per byte: il CI può confrontarlo con quello del repository. Permesso `devsecops.write` o `element.read`.
+Il `renovate.json` che Regia genera per un servizio (`repository=` o `service=`, il nome o l'id) dalla **politica di Renovate** (Configurazione → Regole delle vulnerabilità): giorni di stabilità e unione da sé secondo la criticità dell'applicazione, orari, raggruppamento, approvazione delle versioni principali, divieto degli override e, se attivo, il blocco dei pacchetti sotto correzione (gli stessi di `fix-locks`). A parità di politica, blocchi e [vincoli di compatibilità del repository](renovate-integration.md#vincoli-di-compatibilità-del-repository), il file è identico byte per byte e il CI può confrontarlo con quello del repository. Permesso `devsecops.write` o `element.read`.
 
 Con `format=file` la risposta è il solo file, pronto da salvare; senza, un JSON con `service`, `application`, `criticality`, `path`, `config`, `locks` e `comparison` (il confronto con l'ultimo file del repository noto a Regia: `unknown`, `aligned`, `different`, `invalid`).
 

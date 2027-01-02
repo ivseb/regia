@@ -215,10 +215,9 @@ func (s *Service) RenovateForService(ctx context.Context, tx pgx.Tx, actor engin
 	for i, l := range locks {
 		names[i] = l.Package
 	}
-	content := RenderRenovate(pol, si.crit(), names)
 	v := &RenovateServiceView{ServiceID: si.ID, Service: si.Name, Repository: si.Repository, Provider: si.Provider, AppID: si.AppID, AppKey: si.AppKey,
-		App: si.App, Criticality: si.crit(), Class: pol.Classes[si.crit()], Path: RenovatePath, Config: json.RawMessage(bytes.TrimSpace(content)),
-		Content: string(content), Locks: locks, Updates: []devboard.DependencyUpdate{}, Proposals: []RenovateProposal{}}
+		App: si.App, Criticality: si.crit(), Class: pol.Classes[si.crit()], Path: RenovatePath,
+		Locks: locks, Updates: []devboard.DependencyUpdate{}, Proposals: []RenovateProposal{}}
 	q := remedysql.New(tx)
 	if err := v.loadCurrent(ctx, q, si.ID); err != nil {
 		return nil, err
@@ -227,6 +226,9 @@ func (s *Service) RenovateForService(ctx context.Context, tx pgx.Tx, actor engin
 	if v.Current != nil {
 		cur = &v.Current.Content
 	}
+	content := renderRepositoryRenovate(pol, si.crit(), names, cur)
+	v.Config = json.RawMessage(bytes.TrimSpace(content))
+	v.Content = string(content)
 	v.Comparison = CompareRenovate(content, cur, pol, names)
 	if v.MissingReadAt != nil {
 		v.Comparison.Status = "missing"

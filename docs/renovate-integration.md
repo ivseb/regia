@@ -18,13 +18,21 @@ Vale anche per **Dependabot**: le sue pull request si leggono allo stesso modo, 
 | Giorni di stabilità | quanti giorni deve avere una versione prima che Renovate la proponga |
 | Si unisce da sé | cosa entra senza revisione, solo dentro gli intervalli già dichiarati. Sulle applicazioni critiche niente; le versioni 0.x mai |
 | Quando propone, fuso orario | gli orari in cui Renovate lavora |
-| Raggruppare gli aggiornamenti non principali | una sola proposta per minori e correzioni |
+| Raggruppare gli aggiornamenti non principali | una proposta per gestore di pacchetti con le versioni minori e le correzioni |
 | Proposte aperte insieme | il limite (0 = senza limite) |
 | Le versioni principali aspettano un sì | le major si approvano dal pannello di Renovate (Dependency Dashboard) prima di diventare una proposta |
 | Niente override proposti da Renovate | Renovate non tocca `overrides` e `resolutions`: le forzature passano dalle [correzioni giudicate](vulnerabilities.md#2-correzioni-giudicate) |
 | Fermare i pacchetti sotto correzione | finché una correzione è in corso su un pacchetto, Renovate non lo tocca in quel servizio |
 
 **Salva le regole di Renovate.** La pagina mostra il file che ne esce per un'applicazione a criticità media. Lo stesso servizio con le stesse regole dà sempre lo stesso file, byte per byte.
+
+Con il raggruppamento attivo, Go, npm, i requisiti Python e i Dockerfile hanno ciascuno una proposta distinta. I file dello stesso gestore condividono la proposta.
+
+### Vincoli di compatibilità del repository
+
+Regia conserva i limiti di versione dell’ultimo file letto quando propone un aggiornamento della configurazione. Per limitare una dipendenza, aggiungi in `packageRules` una regola con un solo nome di pacchetto in `matchPackageNames`, un solo percorso in `matchFileNames` e l’intervallo in `allowedVersions`. Usa nomi letterali e indica il motivo in `description`. Regia scarta le regole locali con altri campi. I blocchi per le correzioni in corso restano validi.
+
+Per esempio, nel repository di Regia il limite `<2.4` per NumPy riguarda solo `deploy/ocr/requirements.txt` e dipende da PaddleX 3.8. Quando aggiorni PaddleX, ricontrolla il limite. Il vincolo `3.10.x` per `actions/python-versions` mantiene la prova degli script sulla versione minima dichiarata.
 
 ## 2. Portare il file nel repository
 
