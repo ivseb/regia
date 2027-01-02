@@ -1,3 +1,4 @@
+import { validSort } from "./lib/sorting";
 import { withTexts } from "./i18n/core";
 import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/react-router";
 import { Root, useMe } from "./shell";
@@ -18,6 +19,9 @@ import {
   validateDeadlinesSearch,
   validateListSearch,
   validatePeopleSearch,
+  validateProjectsSearch,
+  RELEASE_SORTS,
+  RISK_SORTS,
   validDay,
   type ListSearch,
   type PeopleSearch,
@@ -745,11 +749,13 @@ const releasesRoute = createRoute({
     view?: "planning";
     filter?: string;
     plan_id?: string;
+    sort?: string;
   } => {
     return {
       view: s.view === "planning" ? "planning" : undefined,
       filter: searchText(s.filter),
       plan_id: searchText(s.plan_id),
+      sort: validSort(s.sort, RELEASE_SORTS),
       list: searchFlag(s.list),
       release: searchText(s.release),
       q: searchText(s.q),
@@ -780,6 +786,7 @@ const releasesRoute = createRoute({
       search.environment ||
       search.status ||
       search.app ||
+      search.sort ||
       search.plan;
     if (!elenco)
       return (
@@ -1593,6 +1600,8 @@ export type RisksSearch = {
   report?: boolean;
   /** Elemento (progetto o richiesta) a cui il rischio nuovo si collega fin dall'inizio. */
   element?: string;
+  /** Registro dei rischi: la colonna per cui è in ordine. */
+  sort?: string;
 };
 const RISK_TAB_KEYS: RiskTabKey[] = ["risks", "providers", "entities", "incidents", "settings"];
 export const risksRoute = createRoute({
@@ -1615,6 +1624,7 @@ export const risksRoute = createRoute({
     critical: searchFlag(s.critical),
     report: s.report === true || s.report === "true" || s.report === 1 ? true : undefined,
     element: searchText(s.element),
+    sort: validSort(s.sort, RISK_SORTS),
   }),
   component: function RisksRoute() {
     const { tab } = risksRoute.useSearch();
@@ -2297,7 +2307,12 @@ const projectRoutes = [
   }), // i18n-ok: codice TypeScript letto come testo
   createRoute({ getParentRoute: () => rootRoute, path: "/projects/$key/dossier", component: FascicoloPage }), // i18n-ok: codice TypeScript letto come testo
   createRoute({ getParentRoute: () => rootRoute, path: "/documents/print/$key", component: DocumentoStampaPage }), // i18n-ok: codice TypeScript letto come testo
-  createRoute({ getParentRoute: () => rootRoute, path: "/projects", component: ProjectsPage }), // i18n-ok: codice TypeScript letto come testo
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/projects",
+    validateSearch: validateProjectsSearch,
+    component: ProjectsPage,
+  }), // i18n-ok: codice TypeScript letto come testo
   createRoute({ getParentRoute: () => rootRoute, path: "/projects/new", component: NewProjectPage }), // i18n-ok: codice TypeScript letto come testo
   createRoute({ getParentRoute: () => rootRoute, path: "/projects/$key/plan", component: ProjectPlanRoute }), // i18n-ok: codice TypeScript letto come testo
   projectDeferralRoute,

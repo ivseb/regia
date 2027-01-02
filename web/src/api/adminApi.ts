@@ -74,7 +74,7 @@ export type MemberList = {
   email_available: boolean;
 };
 /** Filtri dell'elenco delle persone; group «none» = in nessun gruppo. */
-export type MemberFilter = { q?: string; unit?: string; group?: string; status?: string };
+export type MemberFilter = { q?: string; unit?: string; group?: string; status?: string; sort?: string };
 export type OneTimeLink = { kind: "invite" | "password"; path: string; url?: string; expires_at: string };
 
 export type Holder = { assignment_id: string; id: string; name: string; status?: string };

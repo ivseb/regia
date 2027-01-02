@@ -19,6 +19,7 @@ import {
 import { PageHeader } from "../../shell";
 import { ErrorNote, Loading, SectionTitle, date } from "../../components/ui";
 import { EntitySelect, Select } from "../../components/select";
+import { SortTh, type SortProps } from "../../components/sorting";
 import { useT } from "../../i18n/react";
 import { ChangeField } from "./ChangeField";
 import type { Key } from "../../i18n/core";
@@ -51,6 +52,8 @@ export type ReleasesSearch = {
   app?: string;
   /** Con plan: il giorno (AAAA-MM-GG) scelto nel calendario. */
   day?: string;
+  /** La colonna per cui l'elenco è in ordine. */
+  sort?: string;
 };
 
 export const RELEASE_STATUSES: ReleaseStatus[] = ["planned", "published", "released", "production", "cancelled"];
@@ -86,6 +89,7 @@ export function ReleasesPage({ search, onSearch }: { search: ReleasesSearch; onS
     environment: search.environment ?? "",
     status: search.status ?? "",
     application: search.app ?? "",
+    sort: search.sort,
   };
   const q = useQuery({
     queryKey: ["releases", f],
@@ -153,7 +157,13 @@ export function ReleasesPage({ search, onSearch }: { search: ReleasesSearch; onS
           <ErrorNote error={q.error} />
           {q.isPending && <Loading rows={4} />}
           {d && d.items.length === 0 && <p className="m-0 text-muted">{t("releases.manage.vuoto")}</p>}
-          {d && d.items.length > 0 && <Table rows={d.items} />}
+          {d && d.items.length > 0 && (
+            <Table
+              rows={d.items}
+              sort={search.sort}
+              onSort={(sort) => onSearch({ ...search, sort, page: undefined })}
+            />
+          )}
         </section>
         <Link
           to="/devsecops/gate"
@@ -207,6 +217,7 @@ function Filters({
       environment: search.environment,
       status: search.status,
       app: search.app,
+      sort: search.sort,
       ...patch,
     });
   return (
@@ -296,7 +307,7 @@ function whereText(t: ReturnType<typeof useT>, r: ReleaseRow): string {
     : t("environments.pubblicata.not_installed");
 }
 
-function Table({ rows }: { rows: ReleaseRow[] }) {
+function Table({ rows, ...sorting }: SortProps & { rows: ReleaseRow[] }) {
   const t = useT();
   return (
     <div className="overflow-x-auto">
@@ -306,24 +317,38 @@ function Table({ rows }: { rows: ReleaseRow[] }) {
             <th scope="col" className="border-b-2 border-rule pr-3">
               {t("releases.manage.col.versione")}
             </th>
-            <th scope="col" className="border-b-2 border-rule px-3">
-              {t("releases.manage.col.applicazione")}
-            </th>
+            <SortTh
+              {...sorting}
+              field="application"
+              label={t("releases.manage.col.applicazione")}
+              className="border-b-2 border-rule px-3"
+            />
             <th scope="col" className="border-b-2 border-rule px-3">
               {t("releases.manage.col.ambiente")}
             </th>
-            <th scope="col" className="border-b-2 border-rule px-3">
-              {t("releases.manage.col.stato")}
-            </th>
-            <th scope="col" className="border-b-2 border-rule px-3">
-              {t("releases.manage.col.data")}
-            </th>
+            <SortTh
+              {...sorting}
+              field="status"
+              label={t("releases.manage.col.stato")}
+              className="border-b-2 border-rule px-3"
+            />
+            <SortTh
+              {...sorting}
+              field="date"
+              label={t("releases.manage.col.data")}
+              first="desc"
+              className="border-b-2 border-rule px-3"
+            />
             <th scope="col" className="border-b-2 border-rule px-3">
               {t("releases.manage.col.change")}
             </th>
-            <th scope="col" className="border-b-2 border-rule pl-3 text-right">
-              {t("releases.manage.col.a_mano")}
-            </th>
+            <SortTh
+              {...sorting}
+              field="manual"
+              label={t("releases.manage.col.a_mano")}
+              first="desc"
+              className="border-b-2 border-rule pl-3 text-right"
+            />
           </tr>
         </thead>
         <tbody>

@@ -151,7 +151,7 @@ export function MembersTab({ selected, onSelect }: { selected?: string; onSelect
           <ErrorNote error={list.error} />
           {list.data?.more && (
             <p role="status" className="m-0 py-2 text-[12.5px] text-muted">
-              {t("organization.people.cut", { count: items.length })}
+              {t(filter.sort ? "organization.people.cutSorted" : "organization.people.cut", { count: items.length })}
             </p>
           )}
           {slice.controls}
@@ -161,6 +161,8 @@ export function MembersTab({ selected, onSelect }: { selected?: string; onSelect
             me={list.data?.me}
             onSelect={onSelect}
             empty={!list.isPending && items.length === 0}
+            sort={filter.sort}
+            onSort={(sort) => setFilter({ sort })}
           />
         </div>
         {selected && (

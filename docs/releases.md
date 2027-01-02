@@ -155,7 +155,7 @@ Un software di terze parti installato su più macchine è **un'applicazione con 
 - **Le eccezioni** seguono i servizi. **Le dichiarazioni «non ci riguarda»** delle applicazioni riunite no: valgono per un'applicazione intera, e nessuno le ha valutate per le altre copie. Quelle del prodotto che resta valgono anche per i servizi arrivati. L'anteprima dice quante sono.
 - **Per tornare indietro** riassocia il servizio in Configurazione → DevSecOps: l'applicazione torna in esercizio.
 
-La pagina **Rilasci e certificazioni** (`/releases`) mostra i rilasci in corso, uno per change, divisi per chi deve muoversi: vedi [DevSecOps: i pannelli](devsecops.md#rilasci-e-certificazioni). Da **Tutti i rilasci, con i filtri** si apre l'elenco completo dei rilasci della pipeline e di quelli pianificati, che si filtrano per change o richiesta, per ambiente e per stato: pianificato, pubblicato, rilasciato, in produzione, annullato.
+La pagina **Rilasci e certificazioni** (`/releases`) mostra i rilasci in corso, uno per change, divisi per chi deve muoversi: vedi [DevSecOps: i pannelli](devsecops.md#rilasci-e-certificazioni). Da **Tutti i rilasci, con i filtri** si apre l'elenco completo dei rilasci della pipeline e di quelli pianificati, che si filtrano per change o richiesta, per ambiente e per stato: pianificato, pubblicato, rilasciato, in produzione, annullato. Premendo l'intestazione si ordina per applicazione, stato, data o elementi a mano; alla terza pressione torna l'ordine di partenza.
 
 ## Il ruolo Release manager
 È un ruolo di sistema con tre permessi: leggere gli elementi, commentare e **Gestire i rilasci** (`release.manage`). Con questi può:

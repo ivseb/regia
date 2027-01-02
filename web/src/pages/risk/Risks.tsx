@@ -36,7 +36,8 @@ import {
   type HeatArrow,
 } from "../../components/riskUi";
 import { useAddressText } from "../../lib/useAddressText";
-import { matrixOf, risksInCell, risksShown } from "./matrixRisks";
+import { risksInCell, risksShown } from "./matrixRisks";
+import { RiskRegisterTable } from "./RiskRegisterTable";
 import { useTypeNames } from "../../api/typesApi";
 import { tr, type Key } from "../../i18n/core";
 import { Trans } from "../../i18n/Trans";
@@ -685,70 +686,7 @@ function RisksTab({ canCreate, admin }: { canCreate: boolean; admin: boolean }) 
           />
         ))}
       {r && r.items.length > 0 && (
-        <div className="min-w-0 overflow-x-auto">
-          <table className="tab-schede ux-catalog w-full lg:min-w-[720px] border-collapse text-[13px]">
-            <thead>
-              <tr className="border-b-2 border-rule text-left">
-                <th className="label py-1.5 pr-3">{tr("governance.compliance.chiave")}</th>
-                <th className="label px-3 py-1.5">{tr("governance.risks.rischio")}</th>
-                <th className="label px-3 py-1.5">{tr("governance.riskdetail.inerente")}</th>
-                <th className="label px-3 py-1.5">{tr("governance.riskdetail.residuo")}</th>
-                <th className="label px-3 py-1.5">{tr("governance.riskdetail.trattamento")}</th>
-                <th className="label px-3 py-1.5">{tr("governance.risks.fase")}</th>
-                <th className="label py-1.5 pl-3">{tr("governance.riskdetail.holder")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {r.items.map((it) => (
-                <tr key={it.id} className="border-b border-hair align-baseline">
-                  <td data-l={tr("governance.compliance.chiave")} className="py-1.5 pr-3 font-mono text-[12px]">
-                    <Link to="/e/$key" params={{ key: it.key }} className="text-accent no-underline hover:underline">
-                      {it.key}
-                    </Link>
-                  </td>
-                  <td data-l={tr("governance.risks.rischio")} className="px-3 py-1.5">
-                    <span className="font-medium">{it.title}</span>
-                    <span className="block text-[12px] text-muted">
-                      {[it.category, it.targets.join(", ")].filter(Boolean).join(" · ")}
-                      {it.controls > 0 && tr("governance.risks.controlli", { controls: it.controls })}
-                    </span>
-                  </td>
-                  <td data-l={tr("governance.riskdetail.inerente")} className="px-3 py-1.5">
-                    <ScoreBadge score={it.inherent} matrix={matrixOf(r, it)} compact />
-                  </td>
-                  <td data-l={tr("governance.riskdetail.residuo")} className="px-3 py-1.5">
-                    {it.residual ? (
-                      <ScoreBadge score={it.residual} matrix={matrixOf(r, it)} />
-                    ) : (
-                      <span className="text-muted">{tr("testing.qa.resPending")}</span>
-                    )}
-                  </td>
-                  <td data-l={tr("governance.riskdetail.trattamento")} className="px-3 py-1.5">
-                    {it.treatment_name || "—"}
-                    {it.treatment_due && it.treatment !== "accept" && (
-                      <span
-                        className={`block text-[12px] tabular ${it.overdue ? "font-semibold text-danger" : "text-muted"}`}
-                      >
-                        {tr("governance.riskdetail.within_2", { date: date(it.treatment_due) })}
-                      </span>
-                    )}
-                    {it.acceptance !== "none" && (
-                      <span className="block text-[12px] text-muted">
-                        {tr("governance.risks.accettazione", { acceptance: it.acceptance_name })}
-                      </span>
-                    )}
-                  </td>
-                  <td data-l={tr("governance.risks.fase")} className="px-3 py-1.5 text-muted">
-                    {it.phase}
-                  </td>
-                  <td data-l={tr("governance.riskdetail.holder")} className="py-1.5 pl-3">
-                    {it.owner ?? <span className="text-muted">—</span>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <RiskRegisterTable register={r} sort={s.sort} onSort={(sort) => setSearch({ sort })} />
       )}
     </>
   );

@@ -59,6 +59,7 @@ Si trova in **Configurazione → Accesso e sicurezza → Revisione degli accessi
    - Modalità **completa**, quella predefinita: chi manca dal file risulta rimosso.
    - Modalità **solo aggiunte e modifiche**: chi manca resta com'è.
    - Il conto si collega alla persona di Regia con la stessa email. Risaltano i conti di **persone sospese in Regia** e quelli **non riconosciuti**.
+   - I conti si cercano per nome, email, ruolo o persona. **Da guardare** tiene solo i privilegiati, quelli di persone sospese, i non riconosciuti, gli inattivi o quelli con una revoca richiesta; **Ordina per** li mette per nome o per ultimo accesso. Chi non è mai entrato resta in fondo.
 2. **Nuova campagna → Accessi alle applicazioni** e scegli le applicazioni. Ogni conto con ogni ruolo diventa una voce.
 3. Rivede il **responsabile del team owner** dell'applicazione (Architettura → applicazione → team owner). Per le applicazioni senza owner vale il revisore predefinito.
 

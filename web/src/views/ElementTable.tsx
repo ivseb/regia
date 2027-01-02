@@ -5,6 +5,7 @@
 // Sotto i 768 px restano le colonne essenziali.
 import { useStateName } from "../lib/stateLabels";
 import { Select } from "../components/select";
+import { SortButton } from "../components/sorting";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -698,20 +699,7 @@ export function ElementTable(p: ElementTableProps) {
                   aria-sort={dir && (dir === "asc" ? "ascending" : "descending")}
                   className={`relative border-b-2 border-rule px-3 ${selection ? "" : "first:pl-0"} last:pr-4 md:last:pr-6 ${c.align === "right" ? "text-right" : ""}`}
                 >
-                  {c.sort ? (
-                    <button
-                      className={`label inline-flex items-center gap-1 ${dir ? "text-accent" : "text-fg hover:text-accent"}`}
-                      title={t("views.sortBy", { name: c.label.toLowerCase() })}
-                      onClick={() => headerSort(c)}
-                    >
-                      {c.label}
-                      <span aria-hidden="true" className="font-mono">
-                        {dir ? (dir === "asc" ? "↑" : "↓") : ""}
-                      </span>
-                    </button>
-                  ) : (
-                    c.label
-                  )}
+                  {c.sort ? <SortButton label={c.label} dir={dir} onClick={() => headerSort(c)} /> : c.label}
                   {wide && (
                     <span
                       role="separator"

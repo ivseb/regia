@@ -1,12 +1,15 @@
 import { useHeaderScope } from "../programs/ScopePicker";
 import { Pages } from "../../components/Pages";
+import { SortPicker, SortTh } from "../../components/sorting";
+import { sortDir } from "../../lib/sorting";
+import { validateProjectsSearch } from "../../routeSearch";
 import { AlreadyStarted } from "./AlreadyStarted";
 // Elenco dei progetti (/projects) e «Nuovo progetto» (/projects/new).
 import { BriefEntry } from "../brief/BriefEntry";
 import { RAG_LABEL, type RAG } from "../../api/reportApi";
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHeader, useMe } from "../../shell";
 import { EntitySelect } from "../../components/select";
 import { EmptyState } from "../../components/emptyState";
@@ -75,14 +78,31 @@ export function ProjectsPage() {
   // Si parte dai soli aperti; con «anche i chiusi» l'elenco include i progetti completati o annullati.
   const needle = useDebounced(term.trim(), 240);
   const { filter: program } = useHeaderScope(useMe().data?.active_tenant?.member_id ?? "");
-  const stateKey = JSON.stringify([closed, needle, program, attention, held]);
+  const sort = validateProjectsSearch(useSearch({ strict: false })).sort;
+  const navigate = useNavigate();
+  const sorting = {
+    sort,
+    onSort: (sort: string | undefined) =>
+      void navigate({ to: "/projects", search: { sort }, replace: true, resetScroll: false }),
+  };
+  const stateKey = JSON.stringify([closed, needle, program, attention, held, sort]);
   const [pos, setPos] = useState({ key: "", page: 0 });
   const page = pos.key === stateKey ? pos.page : 0;
   const q = useQuery({
-    queryKey: [...projectKeys.list, closed, needle, page, program, attention, held],
+    queryKey: [...projectKeys.list, closed, needle, page, program, attention, held, sort],
     queryFn: () =>
-      projectsApi.list({ closed, q: needle, program, attention, held, offset: page * PAGE_SIZE, limit: PAGE_SIZE }),
+      projectsApi.list({
+        closed,
+        q: needle,
+        program,
+        attention,
+        held,
+        sort,
+        offset: page * PAGE_SIZE,
+        limit: PAGE_SIZE,
+      }),
     enabled: !onPrograms && !onMap,
+    placeholderData: keepPreviousData,
   });
   const none = t("projects.list.noDates");
   const items = q.data?.items ?? [];
@@ -92,8 +112,9 @@ export function ProjectsPage() {
     p.project_manager ??
     (p.coordinators ? t("projects.list.coordOnly", { who: p.coordinators }) : t("projects.list.noPm"));
   // Le colonne vuote per tutti i progetti non si mostrano: sul telefono resta la riga.
-  const anyDates = items.some((p) => p.start || p.end);
-  const anyNext = items.some((p) => p.next_milestone);
+  // Quella per cui si è ordinato resta, altrimenti non si potrebbe più togliere l'ordine.
+  const anyDates = !!sortDir(sort, "dates") || items.some((p) => p.start || p.end);
+  const anyNext = !!sortDir(sort, "next") || items.some((p) => p.next_milestone);
   // «Nuovo progetto» sta qui e in ⌘K (non più nel menu): solo per chi può scrivere.
   const perms = useMe().data?.active_tenant?.permissions ?? [];
   const canWrite = perms.includes("*") || perms.includes("element.write");
@@ -239,15 +260,20 @@ export function ProjectsPage() {
               >
                 <thead>
                   <tr>
-                    <th className={th}>{t("projects.list.project")}</th>
-                    <th className={th} title={t("projects.list.signalHint")}>
-                      {t("projects.list.signal")}
-                    </th>
-                    <th className={th}>{t("projects.list.progress")}</th>
-                    <th className={th}>{t("projects.list.coord")}</th>
-                    {anyDates && <th className={th}>{t("projects.list.dates")}</th>}
-                    {anyNext && <th className={th}>{t("projects.list.next")}</th>}
-                    <th className={th}>{t("projects.list.late")}</th>
+                    <SortTh {...sorting} field="title" label={t("projects.list.project")} className={th} />
+                    <SortTh
+                      {...sorting}
+                      field="signal"
+                      label={t("projects.list.signal")}
+                      first="desc"
+                      hint={t("projects.list.signalHint")}
+                      className={th}
+                    />
+                    <SortTh {...sorting} field="progress" label={t("projects.list.progress")} className={th} />
+                    <SortTh {...sorting} field="lead" label={t("projects.list.coord")} className={th} />
+                    {anyDates && <SortTh {...sorting} field="dates" label={t("projects.list.dates")} className={th} />}
+                    {anyNext && <SortTh {...sorting} field="next" label={t("projects.list.next")} className={th} />}
+                    <SortTh {...sorting} field="late" label={t("projects.list.late")} first="desc" className={th} />
                   </tr>
                 </thead>
                 <tbody>
@@ -301,6 +327,19 @@ export function ProjectsPage() {
                   ))}
                 </tbody>
               </table>
+              <SortPicker
+                {...sorting}
+                className="@min-[52rem]/elenco:hidden"
+                options={[
+                  { field: "title", label: t("projects.list.project") },
+                  { field: "signal", label: t("projects.list.signal"), first: "desc" },
+                  { field: "progress", label: t("projects.list.progress") },
+                  { field: "lead", label: t("projects.list.coord") },
+                  { field: "dates", label: t("projects.list.dates") },
+                  { field: "next", label: t("projects.list.next") },
+                  { field: "late", label: t("projects.list.late"), first: "desc" },
+                ]}
+              />
               <ul
                 className="m-0 flex list-none flex-col p-0 @min-[52rem]/elenco:hidden"
                 aria-label={t("projects.list.title")}

@@ -22,6 +22,8 @@ export default {
   "organization.people.otherGroup": "A system group",
   "organization.people.cut":
     "These are the first {count} people in alphabetical order: search or filter to find the others.",
+  "organization.people.cutSorted":
+    "These are the first {count} people in the chosen order: search or filter to find the others.",
   "organization.people.everything": "Everything: administers the organization",
   "organization.people.nothing": "Nothing yet: put them in a group",
   "organization.people.ownOnly": "Only their own requests",

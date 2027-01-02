@@ -899,6 +899,7 @@ export type ProjectListFilter = {
   attention?: boolean;
   /** Solo i progetti con parti ferme a un cancello. */
   held?: boolean;
+  sort?: string;
   offset?: number;
   limit?: number;
 };

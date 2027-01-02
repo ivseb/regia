@@ -146,10 +146,20 @@ export type AccountImport = {
   counts: Record<string, number>;
   created_at: string;
 };
+export type AccountFilter = {
+  status: "active" | "removed" | "all";
+  q?: string;
+  signal?: string;
+  sort?: string;
+  limit: number;
+  offset: number;
+};
 export type AccountsView = {
   application: { id: string; key: string; title: string; code: string };
   owner: Person | null;
   accounts: Account[];
+  /** I conti che passano i filtri, in tutte le pagine. */
+  total: number;
   imports: AccountImport[];
   can_import: boolean;
 };
@@ -237,8 +247,8 @@ export const accessApi = {
 
   groups: () => call<{ items: { id: string; name: string }[] }>("GET", "/groups"),
   applications: () => call<{ items: AppSummary[]; can_import: boolean }>("GET", "/access/applications"),
-  accounts: (app: string, status: "active" | "removed" | "all" = "active") =>
-    call<AccountsView>("GET", `/access/applications/${q(app)}/accounts${queryString({ status })}`),
+  accounts: (app: string, f: AccountFilter) =>
+    call<AccountsView>("GET", `/access/applications/${q(app)}/accounts${queryString(f)}`),
   history: (app: string) => call<{ items: AccountEvent[] }>("GET", `/access/applications/${q(app)}/history`),
   importCSV: uploadAccounts,
 

@@ -1,5 +1,6 @@
 // I parametri devono essere validabili anche prima di caricare la pagina.
 import { defaultStringifySearch } from "@tanstack/react-router";
+import { validSort } from "./lib/sorting.ts";
 
 export const TAB_KEYS = [
   "summary",
@@ -82,10 +83,25 @@ export const validateCampaignSearch = (s: Record<string, unknown>): CampaignSear
   reviewer: oneOf(s.reviewer, ["none"]),
 });
 
+/** Il numero di pagina scritto nell'indirizzo: la prima non si scrive. */
+const pageNumber = (v: unknown) =>
+  Number.isSafeInteger(Number(v)) && Number(v) > 1 && Number(v) < 1e7 ? Number(v) : undefined;
+
 /** Conti di un'applicazione: senza stato, quelli attivi. */
-export type AccountsSearch = { status?: "removed" | "all" };
+export const ACCOUNT_SIGNALS = ["privileged", "suspended", "unmatched", "dormant", "requested"] as const;
+export type AccountsSearch = {
+  status?: "removed" | "all";
+  q?: string;
+  signal?: (typeof ACCOUNT_SIGNALS)[number];
+  sort?: string;
+  page?: number;
+};
 export const validateAccountsSearch = (s: Record<string, unknown>): AccountsSearch => ({
   status: oneOf(s.status, ["removed", "all"]),
+  q: words(s.q),
+  signal: oneOf(s.signal, ACCOUNT_SIGNALS),
+  sort: validSort(s.sort, ["name", "last_login", "removed"]),
+  page: pageNumber(s.page),
 });
 
 export type DeadlinesSearch = { kind?: string; status?: string; body?: string; within?: number };
@@ -117,10 +133,26 @@ export const validateAuditSearch = (s: Record<string, unknown>): AuditSearch => 
 });
 
 /** Filtri di «Persone»: group vale «none» per chi non è in nessun gruppo. */
-export type PeopleSearch = { q?: string; unit?: string; group?: string; status?: "active" | "invited" | "suspended" };
+export type PeopleSearch = {
+  q?: string;
+  unit?: string;
+  group?: string;
+  status?: "active" | "invited" | "suspended";
+  sort?: string;
+};
 export const validatePeopleSearch = (s: Record<string, unknown>): PeopleSearch => ({
   q: words(s.q),
   unit: searchText(s.unit),
   group: searchText(s.group),
   status: oneOf(s.status, ["active", "invited", "suspended"]),
+  sort: validSort(s.sort, ["name", "unit", "last_login"]),
+});
+
+/** Le colonne per cui si ordinano gli elenchi di progetti, rischi e rilasci: le stesse che conosce il server. */
+export const PROJECT_SORTS = ["title", "signal", "progress", "lead", "dates", "next", "late"] as const;
+export const RISK_SORTS = ["key", "title", "inherent", "residual", "treatment", "phase", "owner"] as const;
+export const RELEASE_SORTS = ["application", "status", "date", "manual"] as const;
+export type ProjectsSearch = { sort?: string };
+export const validateProjectsSearch = (s: Record<string, unknown>): ProjectsSearch => ({
+  sort: validSort(s.sort, PROJECT_SORTS),
 });

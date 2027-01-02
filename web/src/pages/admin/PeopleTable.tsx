@@ -2,6 +2,7 @@
 import { useMemo } from "react";
 import type { AdminMember } from "../../api/adminApi";
 import { Tag } from "../../components/adminUi";
+import { SortTh, type SortProps } from "../../components/sorting";
 import { ago } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { dutyName, useCoverage } from "../../lib/whoDoesWhat";
@@ -17,7 +18,9 @@ export function PeopleTable({
   me,
   onSelect,
   empty,
-}: {
+  sort,
+  onSort,
+}: SortProps & {
   people: AdminMember[];
   selected?: string;
   me?: string;
@@ -31,18 +34,30 @@ export function PeopleTable({
     <table className="w-full border-collapse tabular">
       <thead>
         <tr className="label h-9 text-left">
-          <th scope="col" className="border-b-2 border-rule pr-3">
-            {t("settings.common.persona")}
-          </th>
-          <th scope="col" className="hidden border-b-2 border-rule px-3 md:table-cell">
-            {t("organization.people.unit")}
-          </th>
+          <SortTh
+            field="name"
+            label={t("settings.common.persona")}
+            className="border-b-2 border-rule pr-3"
+            sort={sort}
+            onSort={onSort}
+          />
+          <SortTh
+            field="unit"
+            label={t("organization.people.unit")}
+            className="hidden border-b-2 border-rule px-3 md:table-cell"
+            sort={sort}
+            onSort={onSort}
+          />
           <th scope="col" className="hidden border-b-2 border-rule px-3 sm:table-cell">
             {t("organization.people.can")}
           </th>
-          <th scope="col" className="hidden border-b-2 border-rule pl-3 xl:table-cell">
-            {t("settings.admin.accesso")}
-          </th>
+          <SortTh
+            field="last_login"
+            label={t("settings.admin.accesso")}
+            className="hidden border-b-2 border-rule pl-3 xl:table-cell"
+            sort={sort}
+            onSort={onSort}
+          />
         </tr>
       </thead>
       <tbody>

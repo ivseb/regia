@@ -2,31 +2,44 @@
 // conto non riconosciuto, privilegi, inattivo), import passati e storico per l'auditor.
 import { useState } from "react";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHeader } from "../../shell";
 import { ErrorNote, Loading, SectionTitle, useSingleSubmission } from "../../components/ui";
 import { Select } from "../../components/select";
 import { useT } from "../../i18n/react";
-import { fmtDate, fmtDateTime } from "../../i18n/format";
-import { accessApi, type ImportResult } from "../../api/accessApi";
-import { Tag } from "../../components/adminUi";
-import { validateAccountsSearch } from "../../routeSearch";
+import { fmtDateTime } from "../../i18n/format";
+import { accessApi, type AccountFilter, type ImportResult } from "../../api/accessApi";
+import { validateAccountsSearch, type AccountsSearch } from "../../routeSearch";
+import { ACCOUNTS_PAGE, AccountsList } from "./AccountsList";
+import { countsText } from "./accountCounts";
 import { ReviewsNav } from "./ui";
 
 export function AppAccountsPage({ app }: { app: string }) {
   const t = useT();
-  const { status = "active" } = validateAccountsSearch(useSearch({ strict: false }));
+  const search = validateAccountsSearch(useSearch({ strict: false }));
   const navigate = useNavigate();
-  const setStatus = (v: string) =>
+  const setSearch = (next: AccountsSearch) =>
     void navigate({
       to: "/settings/access-reviews/applications/$app",
       params: { app },
-      search: validateAccountsSearch({ status: v }),
+      search: next,
       replace: true,
       resetScroll: false,
     });
+  const filter: AccountFilter = {
+    status: search.status ?? "active",
+    q: search.q,
+    signal: search.signal,
+    sort: search.sort,
+    limit: ACCOUNTS_PAGE,
+    offset: ((search.page ?? 1) - 1) * ACCOUNTS_PAGE,
+  };
   const [view, setView] = useState<"accounts" | "history">("accounts");
-  const v = useQuery({ queryKey: ["access", "accounts", app, status], queryFn: () => accessApi.accounts(app, status) });
+  const v = useQuery({
+    queryKey: ["access", "accounts", app, filter],
+    queryFn: () => accessApi.accounts(app, filter),
+    placeholderData: keepPreviousData,
+  });
   return (
     <>
       <PageHeader path={t("access.path")} title={v.data ? v.data.application.title : t("access.nav.applications")} />
@@ -58,78 +71,7 @@ export function AppAccountsPage({ app }: { app: string }) {
               ))}
             </nav>
             {view === "accounts" ? (
-              <section className="flex flex-col gap-2" aria-label={t("access.accounts.title")}>
-                <SectionTitle
-                  aside={
-                    <Select
-                      className="field w-40 py-1 text-[12.5px]"
-                      aria-label={t("access.accounts.status")}
-                      value={status}
-                      onChange={(e) => setStatus(e.target.value)}
-                    >
-                      <option value="active">{t("access.accounts.active")}</option>
-                      <option value="removed">{t("access.accounts.removed")}</option>
-                      <option value="all">{t("access.accounts.all")}</option>
-                    </Select>
-                  }
-                >
-                  {t("access.accounts.title")}
-                </SectionTitle>
-                {v.data.accounts.length === 0 && (
-                  <p className="m-0 text-muted">{t(`access.accounts.empty.${status}`)}</p>
-                )}
-                <ul className="m-0 flex list-none flex-col p-0">
-                  {v.data.accounts.map((a) => (
-                    <li
-                      key={a.id}
-                      className="grid grid-cols-1 gap-x-3 gap-y-1 border-b border-hair py-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_10rem]"
-                    >
-                      <span className="min-w-0">
-                        <span className="font-medium">{a.name || a.account}</span>{" "}
-                        <span className="font-mono text-[11.5px] text-muted">{a.account}</span>
-                        <span className="block text-[12px] break-all text-muted">{a.email}</span>
-                      </span>
-                      <span className="flex flex-wrap items-start gap-1 text-[12px]">
-                        {a.roles.map((r) => (
-                          <Tag key={r} tone="muted">
-                            {r}
-                          </Tag>
-                        ))}
-                        {a.privileged && <Tag tone="flag">{t("access.hint.privileged")}</Tag>}
-                        {a.member_status === "suspended" && <Tag tone="danger">{t("access.hint.memberSuspended")}</Tag>}
-                        {a.member_status === "none" && <Tag tone="flag">{t("access.hint.unmatched")}</Tag>}
-                        {a.dormant && <Tag tone="muted">{t("access.hint.dormant")}</Tag>}
-                        {a.revocations_requested > 0 && <Tag tone="flag">{t("access.accounts.requested")}</Tag>}
-                      </span>
-                      <span className="text-[12px] text-muted">
-                        {a.status === "removed" && a.removed_at
-                          ? t("access.accounts.removedOn", { date: fmtDate(a.removed_at) })
-                          : a.last_login_at
-                            ? t("access.hint.lastLogin", { date: fmtDate(a.last_login_at) })
-                            : t("access.accounts.seenSince", { date: fmtDate(a.first_seen_at) })}
-                        {a.member && (
-                          <span className="block">{t("access.accounts.member", { name: a.member.name })}</span>
-                        )}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-                {v.data.imports.length > 0 && (
-                  <>
-                    <SectionTitle>{t("access.accounts.imports")}</SectionTitle>
-                    <ul className="m-0 flex list-none flex-col p-0 text-[12.5px]">
-                      {v.data.imports.map((im) => (
-                        <li key={im.id} className="border-b border-hair py-1.5">
-                          {fmtDateTime(im.created_at)} · {t(`access.accounts.source.${im.source}`)} ·{" "}
-                          {t(`access.accounts.mode.${im.mode}`)}
-                          {im.actor && ` · ${im.actor.name}`}
-                          <span className="block text-muted">{countsText(t, im.counts)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                )}
-              </section>
+              <AccountsList data={v.data} search={search} onSearch={setSearch} busy={v.isFetching} />
             ) : (
               <History app={app} />
             )}
@@ -138,16 +80,6 @@ export function AppAccountsPage({ app }: { app: string }) {
       </div>
     </>
   );
-}
-
-function countsText(t: ReturnType<typeof useT>, c: Record<string, number>): string {
-  return t("access.accounts.counts", {
-    added: c.added ?? 0,
-    removed: c.removed ?? 0,
-    changed: c.changed ?? 0,
-    unmatched: c.unmatched ?? 0,
-    verified: c.verified ?? 0,
-  });
 }
 
 function ImportBox({ app }: { app: string }) {
@@ -176,7 +108,7 @@ function ImportBox({ app }: { app: string }) {
           if (file) run.mutate();
         }}
       >
-        <label className="flex min-w-0 flex-1 flex-col gap-1">
+        <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1">
           <span className="label">{t("access.import.file")}</span>
           <input
             type="file"

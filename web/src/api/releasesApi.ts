@@ -126,6 +126,7 @@ export type ReleaseFilter = {
   environment?: string;
   status?: ReleaseStatus | "";
   application?: string;
+  sort?: string;
 };
 
 /** La finestra di un rilascio: dal change quando ha la sua, altrimenti dal piano. */
