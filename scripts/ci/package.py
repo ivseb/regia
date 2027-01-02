@@ -39,6 +39,12 @@ def describe(folder, sha, version, trial, demo, environment):
     return outputs
 
 
+def verify_demo(folder, sha, version, identity):
+    expected = {"commit": sha, "version": version, "digest": "sha256:" + fingerprint(folder / "regia-dev")}
+    if identity != expected:
+        raise ValueError("Il binario della demo è diverso da quello provato dal browser")
+
+
 if __name__ == "__main__":
     env = os.environ
     folder = Path("pacchetto")
@@ -55,6 +61,8 @@ if __name__ == "__main__":
     else:
         version = (folder / "MANIFEST").read_text().splitlines()[0].removeprefix("versione=")
     values = describe(folder, sha, version, env["TRIAL"] == "si", env["DEMO"] == "si", env["TRIAL_ENV"])
+    if env["DEMO"] == "si":
+        verify_demo(folder, sha, version, json.loads(Path("browser/regia-dev.json").read_text()))
     with open(env["GITHUB_OUTPUT"], "a") as out:
         for key, value in values.items():
             print(f"{key}={value}", file=out)

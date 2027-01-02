@@ -250,10 +250,13 @@ func (s *Service) year(ctx context.Context, tx pgx.Tx, a engine.Actor, p Project
 		return nil, nil, err
 	}
 	if !m.CanRelease {
-		if !p.Open && finance.CanGovern(a) {
+		if !finance.CanGovern(a) {
+			return nil, nil, engine.ErrForbidden
+		}
+		if !p.Open {
 			return nil, nil, engine.InvalidCode("validation.projects.tranche_closed", "amount_cents", "il progetto è chiuso o annullato: non si sbloccano altri soldi")
 		}
-		return nil, nil, engine.ErrForbidden
+		return nil, nil, engine.ErrNotFound
 	}
 	for i := range m.Years {
 		y := &m.Years[i]

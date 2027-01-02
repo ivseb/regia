@@ -161,6 +161,14 @@ jobs:
           path: bin
           run-id: ${{ needs.cancello.outputs.giro_ci }}
           github-token: ${{ github.token }}
+      - name: Identità del binario che ha superato le prove del browser
+        if: needs.cancello.outputs.demo == 'si'
+        uses: actions/download-artifact@v4
+        with:
+          name: fingerprints
+          path: browser
+          run-id: ${{ needs.cancello.outputs.giro_e2e }}
+          github-token: ${{ github.token }}
       - name: Controlla commit, ambiente e impronta di ogni binario
         id: build
         env:

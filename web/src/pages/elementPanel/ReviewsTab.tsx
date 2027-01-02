@@ -1,6 +1,7 @@
 // Scheda «Valutazioni»: quali si aprono, per quali elementi, quando ed entro quanti giorni. Una riga per
 // valutazione; «Modifica» apre sotto la riga tutto ciò che si può cambiare.
 import { useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { Select } from "../../components/select";
 import { useT } from "../../i18n/react";
 import { listed, type Panel } from "./context";
@@ -92,6 +93,7 @@ function ReviewRow({ p, x }: { p: Panel; x: ReviewState }) {
             {x.name}
           </h3>
           <span className="block text-[13px] text-muted">{x.unit || t("elementPanel.reviews.noUnit")}</span>
+          <QuestionnaireLink p={p} x={x} />
         </div>
         {cell(
           t("elementPanel.reviews.col.which"),
@@ -136,6 +138,22 @@ function ReviewRow({ p, x }: { p: Panel; x: ReviewState }) {
       )}
       {open && <ReviewForm p={p} x={x} openings={now} />}
     </li>
+  );
+}
+
+/** Quali domande fa la valutazione. Senza una versione pubblicata la regola non la apre: va detto qui, o nessuno lo nota. */
+function QuestionnaireLink({ p, x }: { p: Panel; x: ReviewState }) {
+  const t = useT();
+  const q = p.questionnaires[x.key];
+  if (!q) return null;
+  return (
+    <span className="block text-[13px] text-muted">
+      {!q.name && <span className="block text-flag">{t("elementPanel.reviews.questionsMissing")}</span>}
+      {q.name && `${t("elementPanel.reviews.questions")}: `}
+      <Link to="/settings/assessments" search={{ tab: "models", model: q.key }} className="text-accent underline">
+        {q.name || t("elementPanel.reviews.questionsOpen")}
+      </Link>
+    </span>
   );
 }
 

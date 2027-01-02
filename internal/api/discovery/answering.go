@@ -130,7 +130,7 @@ func (a *assistRun) answer(q question) {
 	}()
 	ctx, cancel := context.WithTimeout(a.e.ctx, a.limit)
 	defer cancel()
-	go a.watch(ctx, cancel, q.ref)
+	a.startWatch(ctx, cancel, q.ref)
 	found, failure := a.s.discoveryAI().Ask(ctx, a.run, q.in)
 	cancel()
 	answer := q.waiting
@@ -157,10 +157,14 @@ func (a *assistRun) answer(q question) {
 	}
 }
 
-// watch segnala che si sta lavorando alla risposta e smette di aspettare il modello quando la persona interrompe.
-// Usa una copia dell'ambiente: chi risponde sta usando il suo.
-func (a *assistRun) watch(ctx context.Context, cancel context.CancelFunc, x dsc.ExchangeRef) {
-	e := *a.e
+func (a *assistRun) startWatch(ctx context.Context, cancel context.CancelFunc, x dsc.ExchangeRef) {
+	// La copia deve precedere la goroutine: una risposta immediata può già
+	// cambiare il contesto e i moduli dell'ambiente durante il salvataggio.
+	go a.s.watchAnswer(ctx, cancel, x, *a.e)
+}
+
+// watchAnswer segnala che si sta lavorando alla risposta e smette di aspettare il modello quando la persona interrompe.
+func (s *Server) watchAnswer(ctx context.Context, cancel context.CancelFunc, x dsc.ExchangeRef, e discoveryEnv) {
 	e.ctx = ctx
 	t := time.NewTicker(dsc.AnswerBeat)
 	defer t.Stop()
@@ -171,12 +175,12 @@ func (a *assistRun) watch(ctx context.Context, cancel context.CancelFunc, x dsc.
 		case <-t.C:
 		}
 		alive := true
-		err := a.s.discoveryTx(&e, false, func(tx pgx.Tx) (err error) {
+		err := s.discoveryTx(&e, false, func(tx pgx.Tx) (err error) {
 			alive, err = dsc.BeatExchange(ctx, tx, x)
 			return err
 		})
 		if err != nil && ctx.Err() == nil {
-			a.s.Log.Warn("attesa di una risposta di Discovery", "error", err)
+			s.Log.Warn("attesa di una risposta di Discovery", "error", err)
 		}
 		if err == nil && !alive {
 			cancel()

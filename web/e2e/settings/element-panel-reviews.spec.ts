@@ -185,3 +185,63 @@ test("una valutazione che non serve più si toglie, dice com'era e si rimette co
   await expect(mine).toBeVisible();
   await expectNoHorizontalScroll(page);
 });
+
+test("ogni valutazione dice quale questionario usa e, se non è pubblicato, che non si apre", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const { slug, req } = await withReviews(playwright, baseURL!);
+  // Un questionario scritto e mai pubblicato: la regola c'è, ma la valutazione non nasce.
+  const definition = {
+    name: "Rete e accessi",
+    sections: [{ key: "g", title: "Generale", questions: [{ key: "vpn", label: "Serve una VPN?", type: "yes_no" }] }],
+  };
+  await call(req, "PUT", "/api/v1/review-config/templates/q_net/draft", { definition });
+  await call(req, "POST", "/api/v1/review-config/types", {
+    key: "net_project",
+    name: "Rete del progetto",
+    team: "Sicurezza",
+    scope: "project",
+    template_key: "q_net",
+    sla_days: 5,
+    outcomes: [{ key: "ok", label: "Favorevole", polarity: "positive" }],
+  });
+  const now = (await call(req, "GET", "/api/v1/processes/project_standard")).current;
+  now.rules = ["sec_project", "net_project"].map((ref) => ({
+    key: ref,
+    name: ref,
+    on: "create",
+    actions: [{ kind: "open_review", ref }],
+  }));
+  await call(req, "PUT", "/api/v1/processes/project_standard/draft", { definition: now, notes: "" });
+  await call(req, "POST", "/api/v1/processes/project_standard/publish", { notes: "" });
+  await login(page, "admin", slug);
+  await page.goto("/settings/elements/project?tab=reviews");
+  const mine = row(page, "Sicurezza del progetto");
+  const net = row(page, "Rete del progetto");
+  await expect(mine).toContainText("Questionario: Sicurezza");
+  await expect(net).toContainText("Il questionario non è pubblicato: la valutazione non si apre.");
+  expect(await seriousIssues(page)).toEqual([]);
+
+  // Si va a pubblicarlo e si torna: l'avviso sparisce e le modifiche lasciate a metà ci sono ancora.
+  await mine.getByRole("button", { name: "Modifica «Sicurezza del progetto»" }).click();
+  await mine.getByLabel("Giorni lavorativi per rispondere").fill("9");
+  await expect(bar(page)).toBeVisible();
+  await net.getByRole("link", { name: "Apri il questionario" }).click();
+  await expect(page).toHaveURL(/tab=models&model=q_net/);
+  await call(req, "POST", "/api/v1/review-config/templates/q_net/publish", {});
+  await page.goto("/settings/elements/project?tab=reviews");
+  await expect(net).toContainText("Questionario: Rete e accessi");
+  await expect(net).not.toContainText("non è pubblicato");
+  await expect(mine).toContainText("9 giorni per rispondere");
+  await bar(page).getByRole("button", { name: "Torna com'era" }).click();
+
+  // Un altro questionario o altri esiti si scelgono sul tipo di valutazione: il collegamento porta proprio lì,
+  // anche quando la riga è più in basso dello schermo.
+  await page.setViewportSize({ width: 1280, height: 420 });
+  await mine.getByRole("button", { name: "Modifica «Sicurezza del progetto»" }).click();
+  await mine.getByRole("link", { name: "Cambia il questionario o gli esiti" }).click();
+  await expect(page.locator("#review-type-sec_project")).toBeInViewport();
+  await req.dispose();
+});

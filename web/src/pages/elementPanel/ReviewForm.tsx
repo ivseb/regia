@@ -60,12 +60,16 @@ export function ReviewForm({ p, x, openings }: { p: Panel; x: ReviewState; openi
             {t("elementPanel.reviews.restore")}
           </TextButton>
         )}
-        <Link
-          to="/settings/assessments"
-          className="inline-flex min-h-11 items-center font-semibold text-accent hover:underline"
-        >
-          {t("elementPanel.reviews.questionnaire")}
-        </Link>
+        {p.canPath && x.canEdit && (
+          <Link
+            to="/settings/assessments"
+            search={{ tab: "types" }}
+            hash={`review-type-${x.key}`}
+            className="inline-flex min-h-11 items-center font-semibold text-accent hover:underline"
+          >
+            {t("elementPanel.reviews.questionnaire")}
+          </Link>
+        )}
       </div>
     </div>
   );

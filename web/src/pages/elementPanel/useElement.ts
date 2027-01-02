@@ -34,9 +34,13 @@ export function useElement(typeKey: string, processKey: string | undefined) {
   const data = useMemo(() => {
     if (!p || !m || !f || !l || !k || waiting) return undefined;
     const types = (r?.types ?? []).filter((x) => !x.archived && SCOPES[typeKey]?.includes(x.scope)).map(reviewState);
+    // Fuori dallo stato che si modifica: pubblicare un questionario non deve far perdere le modifiche in corso.
+    const questionnaires = Object.fromEntries(
+      (r?.types ?? []).map((x) => [x.key, { key: x.template_key, name: x.template ?? "" }]),
+    );
     const base = published(p.current, f.items, l.items, k.items, types);
     const start = p.draft ? withDraft(base, p.draft, p.draft_changes) : base;
-    return { process: p, meta: m, locks: l, base, start };
+    return { process: p, meta: m, locks: l, base, start, questionnaires };
   }, [p, m, f, l, k, r, waiting, typeKey]);
   return { data, error: all.find((q) => q.error)?.error };
 }

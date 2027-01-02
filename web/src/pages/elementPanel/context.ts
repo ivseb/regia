@@ -7,6 +7,8 @@ import type { Names, RuleRefs } from "../processEditor/rulePhrases.ts";
 import { linkFrom, linkTo, rolesNamed, type PanelState } from "./model.ts";
 
 export type Tab = "path" | "reviews" | "data" | "links";
+/** Le domande di una valutazione; senza nome non ce n'è una versione pubblicata, e la valutazione non si apre. */
+export type Questionnaire = { key: string; name: string };
 export type Panel = {
   typeKey: string;
   processKey: string;
@@ -22,6 +24,8 @@ export type Panel = {
   the: (typeKey: string) => string;
   typeName: (typeKey: string) => string;
   edit: (fn: (s: PanelState) => void) => void;
+  /** Il questionario di ogni tipo di valutazione: solo da leggere, si cambia nella sua pagina. */
+  questionnaires: Record<string, Questionnaire>;
   canPath: boolean;
   canFields: boolean;
   canLocks: boolean;

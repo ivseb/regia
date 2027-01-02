@@ -107,7 +107,7 @@ test("la visita segue DEM-3 dalla richiesta alla certificazione", async ({ page 
   await expectStep(page, 11, /Ricapitolando/);
   await expect(tour(page).getByRole("link", { name: /Come si collegano le cose/ })).toHaveAttribute(
     "href",
-    /come-funziona/,
+    "https://ivseb.github.io/regia/documentazione/how-it-works/",
   );
   await tour(page).getByRole("button", { name: "Fine" }).click();
   await expect(tour(page)).toHaveCount(0);
@@ -198,7 +198,7 @@ test("il «?» accanto al tipo spiega il termine e porta alla documentazione", a
   await expect(box).toContainText("Una richiesta è ciò che qualcuno chiede");
   await expect(box.getByRole("link", { name: /Come si collegano le cose/ })).toHaveAttribute(
     "href",
-    /come-funziona\/#glossario/,
+    "https://ivseb.github.io/regia/documentazione/how-it-works/#glossario",
   );
   // Con Tab si arriva al link, con Esc si chiude e il fuoco torna al «?».
   await page.keyboard.press("Tab");

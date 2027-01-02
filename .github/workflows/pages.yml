@@ -66,9 +66,22 @@ jobs:
         with:
           go-version-file: go.mod
 
-      - name: Browser per manuali e verifiche
+      # Il flusso e2e conserva Chromium nella cache comune. Pages la legge senza
+      # sostituirla con la versione ridotta usata per stampare i manuali.
+      - name: Versione Playwright
+        id: pw
         working-directory: site
-        run: npx playwright install --with-deps --only-shell chromium
+        run: echo "version=$(node -p 'require("./node_modules/@playwright/test/package.json").version')" >> "$GITHUB_OUTPUT"
+
+      - name: Recupera Chromium dalle prove del browser
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.pw.outputs.version }}
+
+      - name: Installa Chromium se assente
+        working-directory: site
+        run: npx playwright install --only-shell chromium
 
       - name: Sito, schema e manuali
         working-directory: site

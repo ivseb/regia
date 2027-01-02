@@ -123,6 +123,7 @@ function Loaded({ item, items, processKey, data }: Shown & { data: ElementData }
       fn(n);
       draft.setDraft(n);
     },
+    questionnaires: data.questionnaires,
     canPath,
     canFields: canPath && may("fields.admin"),
     canLocks: canPath && data.locks.can_edit,
