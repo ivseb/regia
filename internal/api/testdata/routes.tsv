@@ -466,6 +466,7 @@ GET /api/v1/elements/{ref}/process-proposals	core	inTenant	tenant-actor
 GET /api/v1/elements/{ref}/production	core	inTenant	tenant-actor
 GET /api/v1/elements/{ref}/requirements	core	inTenant	tenant-actor
 GET /api/v1/elements/{ref}/requirements.csv	core	inTenant	tenant-actor
+GET /api/v1/elements/{ref}/requirements/bulk	core	inTenant	tenant-actor
 GET /api/v1/elements/{ref}/reviews	core	inTenant	tenant-actor
 GET /api/v1/elements/{ref}/roles	core	inTenant	tenant-actor
 GET /api/v1/elements/{ref}/summary	core	inTenant	tenant-actor

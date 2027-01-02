@@ -17,7 +17,8 @@ test("approvazione dello sponsor dall'inbox", async ({ page, playwright, baseURL
     estimate_high_cents: 3_000_000,
   });
   await advance(dm.req, id, "Prioritizzazione");
-  await budgetApprovato(playwright, baseURL!, key); // la richiesta si approva dopo il budget
+  // La richiesta si approva dopo il budget, e per i soldi del budget: 20.000 €, non i 30.000 € della stima.
+  await budgetApprovato(playwright, baseURL!, key, 2_000_000);
 
   // Regressione: senza il piano di rilascio (obbligatorio da Pianificazione) l'approvazione
   // non si chiede. Prima si apriva e lo sponsor riceveva un errore che non poteva risolvere.
@@ -45,7 +46,7 @@ test("approvazione dello sponsor dall'inbox", async ({ page, playwright, baseURL
   await expect(page.getByRole("heading", { name: "Le mie approvazioni" })).toBeVisible();
   const row = page.getByRole("row", { name: new RegExp(`${key} ${title}`) });
   await expect(row).toBeVisible();
-  await expect(row.getByRole("cell", { name: "30.000 €" })).toBeVisible();
+  await expect(row.getByRole("cell", { name: "20.000 €" })).toBeVisible();
   await row.getByRole("link", { name: title }).click();
 
   await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();

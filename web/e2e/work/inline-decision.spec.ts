@@ -38,7 +38,7 @@ async function requestInApproval(
     version: el.element.version,
     fields: { piano_rilascio: "https://intranet.example.com/releases/piano" },
   });
-  await budgetApprovato(playwright, baseURL!, key); // in Approvazione con il budget approvato
+  await budgetApprovato(playwright, baseURL!, key, amountK * 100_000); // in Approvazione con il budget approvato
   await advance(dm.req, id, "Approvazione");
   await dm.req.dispose();
   return { id, key, title };
@@ -61,8 +61,8 @@ test("decisione in linea: motivazione e Invio, con il contesto della richiesta",
   const card = page.getByRole("listitem", { name: key, exact: true });
   await expect(card).toBeVisible();
   await expect(card.getByRole("link", { name: title })).toBeVisible();
-  // Il contesto sta nella riga: in cima se entra nel budget dell'anno, poi la stima; la posizione a richiesta.
-  await expect(card.getByText("Stima 30 k€")).toBeVisible();
+  // Il contesto sta nella riga: in cima se entra nel budget dell'anno, poi l'importo; la posizione a richiesta.
+  await expect(card.getByText("Importo 30 k€")).toBeVisible();
   await card.getByText("Perché: punteggio e posizione in graduatoria").click();
   await expect(card.getByText(/Posizione \d+ di \d+/)).toBeVisible();
   // «Respingi» chiede una motivazione: senza, non si invia.
@@ -354,7 +354,7 @@ test.describe("in inglese", () => {
       await expect(page.getByRole("heading", { name: "To do", level: 1 })).toBeVisible();
       const card = page.getByRole("listitem", { name: key, exact: true });
       await expect(card.getByRole("link", { name: title })).toBeVisible();
-      await expect(card.getByText(/Estimate 30k €|Estimate 30 k€/)).toBeVisible();
+      await expect(card.getByText(/Amount 30k €|Amount 30 k€/)).toBeVisible();
       for (const name of ["Approve", "With conditions", "Defer", "Reject"]) {
         await expect(card.getByRole("button", { name, exact: true })).toBeVisible();
       }

@@ -157,10 +157,14 @@ func TestAdminDecidesEverySubject(t *testing.T) {
 			if subject == "timesheet" || subject == "assignment" { // il primo non ha un elemento, il secondo non si usa
 				continue
 			}
+			about := &element
+			if subject == "campaign" { // riguarda molte richieste: al posto dell'elemento ha un titolo
+				about = nil
+			}
 			var req, step string
 			if err := e.d.InTenant(ctx, e.tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-				if err := tx.QueryRow(ctx, `insert into approval_requests (tenant_id, element_id, stage, subject, status, requested_by)
-					values (app_tenant(), $1, 'Prova', $2, 'pending', $3) returning id::text`, element, subject, who.member).Scan(&req); err != nil {
+				if err := tx.QueryRow(ctx, `insert into approval_requests (tenant_id, element_id, stage, subject, status, requested_by, title)
+					values (app_tenant(), $1, 'Prova', $2, 'pending', $3, 'Prova') returning id::text`, about, subject, who.member).Scan(&req); err != nil {
 					return err
 				}
 				if err := tx.QueryRow(ctx, `insert into approval_steps (tenant_id, request_id, ordinal, approver_member_id, decision)

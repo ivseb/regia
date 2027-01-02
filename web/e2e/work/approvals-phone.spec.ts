@@ -191,8 +191,9 @@ test("tempo: una sola navigazione tra Timesheet, Report e Team, con il contatore
     type: "story",
     title: "Lavoro da registrare",
   });
+  // Un lunedì lontano: una settimana inviata non prende più ore, e quella corrente serve alle altre prove.
   const d = new Date();
-  d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); // lunedì della settimana corrente
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7) - 7 * (1300 + Math.floor(Math.random() * 300)));
   const week = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   await call(req, "PUT", "/api/v1/work/timesheet/cells", {
     week,

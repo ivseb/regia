@@ -228,7 +228,7 @@ func TestStepSeparation(t *testing.T) {
 func TestBudgetApprovedAndInPreparation(t *testing.T) {
 	e := newTodoEnv(t)
 	id := e.toPrioritization("Gestione flotte")
-	budgetApprovato(t, id) // 10.000 € approvati
+	approveBudgetOf(t, id, 1_000_000)
 	ctx := context.Background()
 	e.tx(func(tx pgx.Tx) error {
 		var fy, cat, bid string

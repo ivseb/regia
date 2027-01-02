@@ -1,13 +1,23 @@
 // Budget approvato per una richiesta, preparato via API: nel processo di partenza la richiesta entra in
 // Approvazione solo con il budget approvato. La finanza (admin) prepara e
-// invia una versione da 10.000 €, lo sponsor (Marta Ferri, sponsor delle richieste di newRequest) la
-// approva. Non spegne il controllo: lo soddisfa.
+// invia una versione, lo sponsor (Marta Ferri, sponsor delle richieste di newRequest) la approva; oltre la soglia in
+// cui basta lo sponsor i passi che restano li decide d'ufficio l'admin. Non spegne il controllo: lo soddisfa.
+// `cents`: l'importo, 10.000 € se non si dice; chi firma poi la richiesta dipende da questi soldi, non dalla stima.
 import { expect, type Page } from "@playwright/test";
 import { apiAs, call, scegli } from "./fixtures";
 
 type Overview = { fiscal_years: { id: string; status: string }[]; categories: { id: string; code: string }[] };
 
-export async function budgetApprovato(playwright: Parameters<typeof apiAs>[0], baseURL: string, key: string) {
+type Approvals = {
+  approvals: { status: string; subject?: string; steps: { id: string; decision: string; can_decide: boolean }[] }[];
+};
+
+export async function budgetApprovato(
+  playwright: Parameters<typeof apiAs>[0],
+  baseURL: string,
+  key: string,
+  cents = 1_000_000,
+) {
   const admin = await apiAs(playwright, baseURL, "admin");
   const ov = await call<Overview>(admin.req, "GET", "/api/v1/finance/overview");
   let fy = ov.fiscal_years.find((f) => f.status === "open")?.id;
@@ -26,20 +36,29 @@ export async function budgetApprovato(playwright: Parameters<typeof apiAs>[0], b
     element: key,
     fiscal_year_id: fy,
     note: "Budget dei test end-to-end",
-    lines: [{ cost_category_id: cat, amount_cents: 1_000_000 }],
+    lines: [{ cost_category_id: cat, amount_cents: cents }],
   });
   const sent = await call<{ status: string }>(admin.req, "POST", `/api/v1/finance/budgets/${b.id}/submit`);
   if (sent.status !== "approved") {
     const sp = await apiAs(playwright, baseURL, "sponsor");
-    const d = await call<{
-      approvals: { status: string; subject?: string; steps: { id: string; can_decide: boolean }[] }[];
-    }>(sp.req, "GET", `/api/v1/elements/${key}`);
+    const d = await call<Approvals>(sp.req, "GET", `/api/v1/elements/${key}`);
     const step = d.approvals
       .find((r) => r.status === "pending" && r.subject === "budget")
       ?.steps.find((s) => s.can_decide);
     expect(step, `passo del budget di ${key} per lo sponsor`).toBeTruthy();
     await call(sp.req, "POST", `/api/v1/approvals/steps/${step!.id}/decision`, { decision: "approved" });
     await sp.req.dispose();
+    for (;;) {
+      const left = (await call<Approvals>(admin.req, "GET", `/api/v1/elements/${key}`)).approvals
+        .find((r) => r.status === "pending" && r.subject === "budget")
+        ?.steps.find((s) => s.decision === "pending");
+      if (!left) break;
+      const r = await admin.req.post(`/api/v1/approvals/steps/${left.id}/decision`, {
+        data: { decision: "approved" },
+        headers: { "X-Regia-Reason": "Budget di prova" },
+      });
+      expect(r.ok(), await r.text()).toBe(true);
+    }
   }
   const done = await call<{ status: string }>(admin.req, "GET", `/api/v1/finance/budgets/${b.id}`);
   expect(done.status, `budget di ${key}`).toBe("approved");

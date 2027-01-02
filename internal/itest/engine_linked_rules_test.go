@@ -113,9 +113,9 @@ func TestLinkedRules(t *testing.T) {
 			admin.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": s}, want)
 		}
 	}
-	// Budget approvato 10.000 euro (budgetApprovato); stima massima 20.000: il cancello blocca.
+	// Budget approvato 10.000 euro; stima massima 20.000: il cancello blocca.
 	id, key := newRequest("Cassaforte digitale", 2_000_000)
-	budgetApprovato(t, id)
+	approveBudgetOf(t, id, 1_000_000)
 	go2(id, http.StatusOK, "Inviata", "Triage", "Valutazione")
 	blocked := admin.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Prioritizzazione"}, http.StatusUnprocessableEntity)
 	if !strings.Contains(blocked["detail"].(string), "supera il budget approvato") {

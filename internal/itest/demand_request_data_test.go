@@ -41,7 +41,7 @@ func TestDemandDataAfterCreation(t *testing.T) {
 	patch(e.cur, map[string]any{"driver": "risk"}, http.StatusNoContent) // chi scrive l'elemento può (permesso element.write)
 
 	// Approvata con una stima di 40.000 €, ma i soldi sono i 10.000 € del budget; poi la stima sale a 90.000 €.
-	budgetApprovato(t, id) // si chiede l'approvazione con il budget approvato
+	approveBudgetOf(t, id, 1_000_000)
 	e.dm.do("POST", "/api/v1/elements/"+id+"/transitions", map[string]any{"to": "Approvazione"}, http.StatusOK)
 	e.approveAll(key)
 	if s := state(t, e.dm, key); s != "Pianificazione" {

@@ -73,7 +73,9 @@ test("demand manager: dalla sintesi «Coinvolgi un team» apre l'analisi sul mod
   const panel = page.getByRole("tabpanel", { name: "Analisi" });
   await expect(panel.getByText("Applicazione", { exact: true })).toBeVisible();
   await expect(panel.getByText("Tipo di modifica", { exact: true })).toBeVisible();
-  await scegli(panel.getByRole("combobox", { name: "Applicazione" }), "Modulo pagamenti");
+  await scegli(panel.getByRole("combobox", { name: "Applicazione" }), "Modulo pagamenti", {
+    cerca: "Modulo pagamenti",
+  });
   await panel.getByRole("button", { name: "Apri impatto" }).click();
   const row = panel.getByRole("row", { name: /Modulo pagamenti/ });
   await expect(row).toBeVisible();
