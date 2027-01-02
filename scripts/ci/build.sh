@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# I due workflow lavorano in parallelo. Pubblicano separatamente l'identità di quello che
-# hanno compilato, così una prova non può essere attribuita a byte diversi sullo stesso commit.
+# Per i push su main la CI produce entrambi i binari. Solo le prove autonome
+# del browser compilano per conto proprio la versione di sviluppo.
 set -euo pipefail
 version=$(git describe --tags --always)
 version=${version#v}

@@ -37,12 +37,14 @@ permissions:
   contents: read
 
 jobs:
-  # Compila una sola volta il frontend e il binario di sviluppo, popola una sola volta il cluster
-  # demo e riscalda la cache di Chromium, evitando che ogni shard ripeta la preparazione.
+  # Le prove dei push usano lo stesso binario che sarà installato nella demo.
   prepare:
     name: Preparazione binario e dati demo
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v4
         with:
@@ -57,6 +59,7 @@ jobs:
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
       - uses: actions/setup-go@v5
+        if: github.event_name != 'push'
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
@@ -69,17 +72,10 @@ jobs:
           sudo apt-get install -yq --no-install-recommends postgresql-18 postgresql-18-pgvector
           echo "REGIA_PG_BIN=/usr/lib/postgresql/18/bin" >> "$GITHUB_ENV"
 
-      - name: Binario di sviluppo con il frontend
+      - name: Dipendenze e cataloghi del browser
         run: |
-          make web
-          bash scripts/ci/build.sh e2e
-      - uses: actions/upload-artifact@v4
-        with:
-          name: fingerprints
-          path: bin/identities/
-          retention-days: 14
-          overwrite: true
-          if-no-files-found: error
+          (cd web && pnpm install --frozen-lockfile)
+          node scripts/gen-i18n.mjs
 
       - name: Versione Playwright
         id: pw
@@ -104,6 +100,35 @@ jobs:
           name: metrics-plan
           path: web/test-results/plan.json
           retention-days: 7
+          overwrite: true
+          if-no-files-found: error
+
+      - name: Build autonoma per pull request e avvii manuali
+        if: github.event_name != 'push'
+        run: |
+          (cd web && pnpm build)
+          bash scripts/ci/build.sh e2e
+      - name: Trova i binari dello stesso push su main
+        id: build
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B scripts/ci/e2e_binary.py wait
+      - uses: actions/download-artifact@v4
+        if: github.event_name == 'push'
+        with:
+          name: binari-linux-amd64
+          path: bin
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.build.outputs.run }}
+      - name: Registra l'impronta del binario da provare
+        if: github.event_name == 'push'
+        run: python3 -B scripts/ci/e2e_binary.py record
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fingerprints
+          path: bin/identities/
+          retention-days: 14
           overwrite: true
           if-no-files-found: error
 
