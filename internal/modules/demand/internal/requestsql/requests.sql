@@ -48,7 +48,8 @@ where element_id = sqlc.arg(element_id);
 -- name: ViewData :one
 select d.requesting_unit_id, u.name as requesting_unit, d.driver, d.is_mandatory, d.regulatory_deadline, d.desired_date,
        d.estimate_low_cents, d.estimate_high_cents, d.estimate_effort_days, d.currency, d.score,
-       d.budget_period_id, bp.name as budget_period
+       d.budget_period_id, bp.name as budget_period,
+       exists (select 1 from status_reports sr where sr.element_id = d.element_id and sr.status = 'submitted')::boolean as reported
 from ext_demand d left join org_units u on u.tenant_id = d.tenant_id and u.id = d.requesting_unit_id
 left join budget_periods bp on bp.tenant_id = d.tenant_id and bp.id = d.budget_period_id
 where d.element_id = $1;

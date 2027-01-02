@@ -94,8 +94,10 @@ func reviewCandidateIDs(items []*engine.Element) []string {
 }
 
 type elementDetail struct {
-	Element             *engine.Element           `json:"element"`
-	Stakeholders        []engine.Stakeholder      `json:"stakeholders"`
+	Element      *engine.Element      `json:"element"`
+	Stakeholders []engine.Stakeholder `json:"stakeholders"`
+	// MyRoles: i ruoli che chi guarda ha su questo elemento, anche tramite un gruppo o un'unità.
+	MyRoles             []string                  `json:"my_roles"`
 	Transitions         []engine.TransitionView   `json:"transitions"`
 	ReservedTransitions []engine.TransitionView   `json:"reserved_transitions"`
 	Demand              *demand.View              `json:"demand,omitempty"`
@@ -164,7 +166,7 @@ func (s *Server) getElement(w http.ResponseWriter, r *http.Request, p *auth.Prin
 		if hidden = modules.Hidden(off, el.TypeKey); hidden {
 			return nil
 		}
-		if out.Stakeholders, err = engine.Stakeholders(ctx, tx, el.ID); err != nil {
+		if err := loadElementRoles(ctx, tx, actor, &out); err != nil {
 			return err
 		}
 		if out.Transitions, err = s.Engine.Available(ctx, tx, actor, el); err != nil {
@@ -218,6 +220,15 @@ func (s *Server) getElement(w http.ResponseWriter, r *http.Request, p *auth.Prin
 		return
 	}
 	shared.WriteJSON(w, http.StatusOK, out)
+}
+
+func loadElementRoles(ctx context.Context, tx pgx.Tx, actor engine.Actor, out *elementDetail) error {
+	var err error
+	if out.Stakeholders, err = engine.Stakeholders(ctx, tx, out.Element.ID); err != nil {
+		return err
+	}
+	out.MyRoles, err = engine.RolesHeldBy(ctx, tx, out.Element.ID, actor.MemberID)
+	return err
 }
 
 func (s *Server) loadElementArchitecture(ctx context.Context, tx pgx.Tx, actor engine.Actor, out *elementDetail) error {

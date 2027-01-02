@@ -93,6 +93,40 @@ func (q *Queries) ElementRoleHolders(ctx context.Context, elementID string) ([]E
 	return items, nil
 }
 
+const elementRolesHeldBy = `-- name: ElementRolesHeldBy :many
+select distinct r.key::text as key from role_assignments sh
+join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+where sh.element_id = $1::uuid and r.key is not null and assignment_active(sh.valid_from, sh.expires_at)
+  and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $2::uuid)
+order by 1
+`
+
+type ElementRolesHeldByParams struct {
+	ElementID string
+	MemberID  string
+}
+
+// I ruoli che una persona ha sull'elemento, dati a lei, a un suo gruppo o a una sua unità.
+func (q *Queries) ElementRolesHeldBy(ctx context.Context, arg ElementRolesHeldByParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, elementRolesHeldBy, arg.ElementID, arg.MemberID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var key string
+		if err := rows.Scan(&key); err != nil {
+			return nil, err
+		}
+		items = append(items, key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const groupIDByName = `-- name: GroupIDByName :one
 select id from groups where lower(name) = lower($1::text)
 `

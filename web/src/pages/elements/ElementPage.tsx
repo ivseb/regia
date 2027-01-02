@@ -58,6 +58,7 @@ import {
   useScrollToHash,
 } from "../collab/Collaboration";
 import { Approvals, DemandFacts, awaitsMyDecision, describe, fieldNamesOf, useRefreshElement } from "./ElementSections";
+import { PLAN_ITEM_TYPES, openingTab } from "./openingTab";
 import { groupOf, group_by } from "./tabGroups";
 import { Transitions, backLine, goesToOther } from "./Transitions";
 import type { Transition } from "../../api/goBackApi";
@@ -201,7 +202,6 @@ const WorkDoneNow = lazy(() => import("../work/WorkDone").then((m) => ({ default
 const ProjectDocuments = lazy(() =>
   import("../projects/ProjectDocuments").then((m) => ({ default: m.ProjectDocuments })),
 );
-const PLAN_ITEM_TYPES = ["work_package", "plan_activity", "milestone"];
 
 type Tab = { key: TabKey; label: string; count?: number };
 
@@ -338,55 +338,6 @@ function tabsFor(
   return tabs;
 }
 
-/** I tipi con i dati in una scheda propria: è quella che si apre per prima. */
-const DETAILS_FIRST = [
-  "risk",
-  "incident",
-  "ict_provider",
-  "control",
-  "evidence",
-  "bia",
-  "resilience_test",
-  "test_case",
-  "logical_asset",
-  "capability",
-  "change",
-  "security_test",
-];
-
-/**
- * Tab con cui si apre il dettaglio quando il link non ne indica una: la decisione in attesa per chi
- * deve decidere; poi «Dettagli» per gli incidenti e «Conformità» per i controlli; poi la scheda utile per il ruolo
- * che ha sull'elemento; altrimenti la sintesi (richiesta e applicazione) o l'attività (con i commenti).
- * Un link a #commenti (notifiche, menzioni) apre l'attività, dove stanno i commenti.
- */
-function defaultTab(d: ElementDetail, tabs: Tab[], memberId?: string): TabKey {
-  const has = (k: TabKey) => tabs.some((t) => t.key === k);
-  if (window.location.hash === "#commenti") return "activity";
-  if (awaitsMyDecision(d) && has("approvals")) return "approvals";
-  // Rischio, incidente, controllo, BIA, prova…: la sostanza sta in «Dettagli», non nei commenti.
-  if (DETAILS_FIRST.includes(d.element.type) && has("details")) return "details";
-  // Chi ha chiesto segue l'andamento con gli status report; finché la richiesta non è partita non ce ne sono, e serve rileggerla.
-  const mine = new Set(d.stakeholders.filter((s) => memberId && s.member_id === memberId).map((s) => s.role));
-  if (
-    d.element.type === "business_request" &&
-    d.element.state_category !== "todo" &&
-    mine.size > 0 &&
-    [...mine].every((r) => r === "requester" || r === "business_owner") &&
-    has("status")
-  )
-    return "status";
-  if (mine.has("compliance") && has("gate")) return "gate";
-  if (
-    ["reviewer", "review_lead", "review_owner", "review_compiler", "compliance"].some((r) => mine.has(r)) &&
-    has("requirements")
-  )
-    return "requirements";
-  if (has("overview")) return "overview";
-  if (PLAN_ITEM_TYPES.includes(d.element.type) && has("details")) return "details";
-  return has("summary") ? "summary" : "activity";
-}
-
 /** I moduli che riempiono «Sicurezza e continuità» di un'applicazione: senza nessuno dei tre la scheda sarebbe vuota. */
 const SECURITY_MODULES: ModuleKey[] = ["devsecops", "grc", "continuity"];
 
@@ -481,7 +432,7 @@ export function ElementPage({
     if (key === "security") return SECURITY_MODULES.some((m) => moduleOn(me.data, m));
     return true;
   });
-  const active = tabs.find((x) => x.key === tab)?.key ?? defaultTab(d, tabs, me.data?.active_tenant?.member_id);
+  const active = tabs.find((x) => x.key === tab)?.key ?? openingTab(d, tabs, awaitsMyDecision(d), window.location.hash);
   // Vista breve: per richiesta e progetto, se la persona la preferisce e il link non chiede una scheda.
   // Chi deve decidere un'approvazione arriva invece sui pulsanti della decisione, come prima.
   const hasBrief = BRIEF_TYPES.includes(d.element.type);

@@ -105,6 +105,8 @@ export type DemandView = {
   period_from?: string | null;
   period_to?: string | null;
   period_from_plan?: boolean;
+  /** È già stato inviato almeno uno status report. */
+  reported?: boolean;
 };
 
 export type Step = {
@@ -160,6 +162,8 @@ export type ApprovalRequest = {
 export type ElementDetail = {
   element: Element;
   stakeholders: Stakeholder[];
+  /** I ruoli che chi guarda ha su questo elemento, anche tramite un gruppo o un'unità. */
+  my_roles: string[];
   transitions: TransitionView[];
   /** Passaggi riservati a un ruolo che non hai: con «override» li forzi, gli altri dicono a chi spettano. */
   reserved_transitions?: TransitionView[];

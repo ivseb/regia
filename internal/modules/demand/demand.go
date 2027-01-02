@@ -470,6 +470,8 @@ type View struct {
 	PeriodFrom     *string `json:"period_from"`
 	PeriodTo       *string `json:"period_to"`
 	PeriodFromPlan bool    `json:"period_from_plan,omitempty"`
+	// Reported: è già stato inviato almeno uno status report, quindi chi ha chiesto trova qualcosa da leggere.
+	Reported bool `json:"reported"`
 	// Locks: i dati bloccati nella fase della richiesta, per chiave del dato (estimate_max, driver…), con il
 	// motivo e la fase in cui riportarla (engine/fields_blocks.go).
 	Locks map[string]engine.FieldLock `json:"locks"`
@@ -495,7 +497,7 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, elementID string) (*View,
 		IsMandatory: row.IsMandatory, RegulatoryDeadline: row.RegulatoryDeadline, DesiredDate: row.DesiredDate,
 		EstimateLowCents: row.EstimateLowCents, EstimateHighCents: row.EstimateHighCents,
 		EstimateEffortDays: row.EstimateEffortDays, Currency: row.Currency, Score: row.Score,
-		BudgetPeriodID: row.BudgetPeriodID, BudgetPeriod: row.BudgetPeriod,
+		BudgetPeriodID: row.BudgetPeriodID, BudgetPeriod: row.BudgetPeriod, Reported: row.Reported,
 		Locks: map[string]engine.FieldLock{}, Needed: map[string]engine.ClearNeed{},
 	}
 	el, err := s.eng.Get(ctx, tx, engine.SystemReader, elementID)

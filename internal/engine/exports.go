@@ -481,6 +481,7 @@ var (
 	IsTakeStep        = lifecycle.IsTakeStep
 	RemoveStakeholder = lifecycle.RemoveStakeholder
 	Stakeholders      = lifecycle.Stakeholders
+	RolesHeldBy       = lifecycle.RolesHeldBy
 )
 
 // Tipi del pacchetto search che il resto di Regia usa attraverso il modulo.

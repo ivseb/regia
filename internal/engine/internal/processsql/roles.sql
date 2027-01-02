@@ -39,5 +39,13 @@ left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
 left join org_units u on u.tenant_id = sh.tenant_id and u.id = sh.holder_unit_id
 where sh.element_id = @element_id::uuid and assignment_active(sh.valid_from, sh.expires_at) order by r.key, 5;
 
+-- name: ElementRolesHeldBy :many
+-- I ruoli che una persona ha sull'elemento, dati a lei, a un suo gruppo o a una sua unità.
+select distinct r.key::text as key from role_assignments sh
+join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
+where sh.element_id = @element_id::uuid and r.key is not null and assignment_active(sh.valid_from, sh.expires_at)
+  and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, @member_id::uuid)
+order by 1;
+
 -- name: GroupIDByName :one
 select id from groups where lower(name) = lower(@name::text);

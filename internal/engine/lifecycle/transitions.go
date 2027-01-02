@@ -381,6 +381,15 @@ func Stakeholders(ctx context.Context, tx pgx.Tx, elementID string) ([]Stakehold
 	return out, nil
 }
 
+// RolesHeldBy restituisce le chiavi dei ruoli che la persona ha sull'elemento, anche tramite un gruppo o un'unità:
+// Stakeholders dice a chi è intestato il ruolo, non chi ne fa parte.
+func RolesHeldBy(ctx context.Context, tx pgx.Tx, elementID, memberID string) ([]string, error) {
+	if memberID == "" {
+		return []string{}, nil
+	}
+	return processsql.New(tx).ElementRolesHeldBy(ctx, processsql.ElementRolesHeldByParams{ElementID: elementID, MemberID: memberID})
+}
+
 // transitionDone raccoglie ciò che il passaggio ha deciso, per scriverlo nella storia e nel registro.
 type transitionDone struct {
 	from, target core.State

@@ -2937,6 +2937,9 @@
               "null"
             ]
           },
+          "reported": {
+            "type": "boolean"
+          },
           "requesting_unit": {
             "type": [
               "string",
@@ -2972,6 +2975,7 @@
           "period_from",
           "period_to",
           "regulatory_deadline",
+          "reported",
           "requesting_unit",
           "requesting_unit_id",
           "score"
@@ -3092,6 +3096,12 @@
               }
             ]
           },
+          "my_roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "phases": {
             "items": {
               "$ref": "#/components/schemas/State"
@@ -3142,6 +3152,7 @@
           "confidential",
           "custom_fields",
           "element",
+          "my_roles",
           "phases",
           "process",
           "reserved_transitions",
