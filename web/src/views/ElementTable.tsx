@@ -9,7 +9,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api, queryApi, type Element, type QueryField, type State } from "../api";
-import { sortOf, withLabel, withSort } from "../query";
+import { sortOf, withLabel, withSort } from "./filters";
 import { TagChips } from "../components/tags";
 import { ago, Criticality, date, ElementTitle, euroRange } from "../components/ui";
 import { COLOR_DOT, fmtDuration, fmtMoney } from "../components/fields";
@@ -23,8 +23,8 @@ import { StageChip, ClockIcon, Persona, Punteggio, Unita } from "../components/s
 export type Column = {
   id: string;
   label: string;
-  /** Nome del campo per "ordina per:" (assente = non ordinabile). */
-  sort?: string;
+  /** Il campo per cui si ordina premendo l'intestazione; senza, l'intestazione è solo testo. */
+  sort?: QueryField;
   /** Direzione al primo clic. */
   first?: "asc" | "desc";
   width: number;
@@ -174,12 +174,15 @@ export function useListColumns(
       const n = id ? names.get(id) : undefined;
       return n ? <Persona name={n} /> : <span className="text-muted">—</span>;
     };
+    // Si ordina solo per i campi che il server dichiara ordinabili: un'intestazione non può portare a un errore.
+    const catalog = fields.data?.items ?? [];
+    const by = (key: string) => catalog.find((f) => f.key === key && f.source !== "custom" && f.sortable);
     const day = (v: string | null | undefined) => (v ? date(v) : <span className="text-muted">—</span>);
     const sys: Column[] = [
       {
         id: "key",
         label: t("views.col.key"),
-        sort: "chiave",
+        sort: by("key"),
         first: "asc",
         width: 96,
         essential: true,
@@ -196,7 +199,7 @@ export function useListColumns(
       {
         id: "title",
         label: t("views.col.title"),
-        sort: "titolo",
+        sort: by("title"),
         first: "asc",
         width: 340,
         essential: true,
@@ -205,7 +208,7 @@ export function useListColumns(
       {
         id: "state",
         label: t("views.col.state"),
-        sort: "fase",
+        sort: by("state"),
         first: "asc",
         width: 220,
         essential: true,
@@ -231,7 +234,7 @@ export function useListColumns(
       {
         id: "updated",
         label: t("views.col.updated"),
-        sort: "aggiornata",
+        sort: by("updated"),
         first: "desc",
         width: 120,
         align: "right",
@@ -240,7 +243,7 @@ export function useListColumns(
       {
         id: "created",
         label: t("views.col.created"),
-        sort: "creata",
+        sort: by("created"),
         first: "desc",
         width: 110,
         align: "right",
@@ -249,7 +252,7 @@ export function useListColumns(
       {
         id: "start",
         label: t("views.col.start"),
-        sort: "inizio",
+        sort: by("start"),
         first: "asc",
         width: 110,
         align: "right",
@@ -258,7 +261,7 @@ export function useListColumns(
       {
         id: "end",
         label: t("views.col.end"),
-        sort: "fine",
+        sort: by("end"),
         first: "asc",
         width: 110,
         align: "right",
@@ -267,7 +270,7 @@ export function useListColumns(
       {
         id: "resolved",
         label: t("views.col.resolved"),
-        sort: "risolta",
+        sort: by("resolved"),
         first: "desc",
         width: 110,
         align: "right",
@@ -304,7 +307,7 @@ export function useListColumns(
             // Scadenza normativa: in evidenza (colore e testo) quando c'è un obbligo.
             id: "deadline",
             label: t("keyboard.col.deadline"),
-            sort: "scadenza",
+            sort: by("deadline"),
             first: "asc",
             width: 140,
             align: "right",
@@ -341,7 +344,7 @@ export function useListColumns(
             // Fase con i giorni trascorsi nella fase.
             id: "stage",
             label: t("keyboard.col.stage"),
-            sort: "fase",
+            sort: by("state"),
             first: "asc",
             width: 280,
             essential: true,
@@ -383,15 +386,15 @@ export function useListColumns(
           },
         ]
       : [];
-    const custom: Column[] = (fields.data?.items ?? [])
+    const custom: Column[] = catalog
       .filter((f) => f.source === "custom")
       .map((f) => {
         const numeric = ["integer", "decimal", "money", "duration"].includes(f.data_type ?? "");
         return {
           id: `f:${f.key}`,
           label: f.label,
-          sort: f.sortable ? f.key : undefined,
-          first: numeric || f.data_type === "date" ? "desc" : "asc",
+          sort: f.sortable ? f : undefined,
+          first: f.sort_asc ? "asc" : "desc",
           width: f.data_type === "text" ? 260 : 140,
           align: numeric ? "right" : undefined,
           cell: customCell(f, names, labels),
@@ -404,11 +407,11 @@ export function useListColumns(
       { id: "assignee", label: assigneeLabel },
       { id: "reporter", label: t("views.col.reporter") },
       { id: "space", label: t("views.col.space") },
-      ...(fields.data?.items ?? [])
+      ...catalog
         .filter((f) => f.source === "custom" && ["enum", "member", "boolean", "version"].includes(f.data_type ?? ""))
         .map((f) => ({ id: `f:${f.key}`, label: f.label })),
     ];
-    return { all: [...sys, ...demandCols, ...appCols, ...custom], groups, fields: fields.data?.items ?? [], names };
+    return { all: [...sys, ...demandCols, ...appCols, ...custom], groups, fields: catalog, names };
   }, [fields.data, names, renderTitle, labels, t, tn, withDemand, reqStates, onPickTag, withApp, appById]);
 }
 
@@ -520,20 +523,14 @@ export function ElementTable(p: ElementTableProps) {
   const width = (c: Column) => widths[c.id] ?? c.width;
   const setWidth = (id: string, w: number) => onLayout(colIds, { ...widths, [id]: w });
 
+  // Il verso in cui la tabella è ordinata per quella colonna, con qualunque nome la query chiami il campo.
   const current = sortOf(query);
+  const sortDir = (c: Column): "asc" | "desc" | undefined =>
+    current && c.sort?.names.includes(current.field) ? (current.dir ?? (c.sort.sort_asc ? "asc" : "desc")) : undefined;
   const headerSort = (c: Column) => {
     if (!c.sort) return;
-    const same = current?.field === c.sort.toLowerCase();
-    const dir = same
-      ? current?.dir === "asc"
-        ? "desc"
-        : current?.dir === "desc"
-          ? "asc"
-          : c.first === "asc"
-            ? "desc"
-            : "asc"
-      : (c.first ?? "asc");
-    onQuery(withSort(query, c.sort, dir));
+    const now = sortDir(c);
+    onQuery(withSort(query, c.sort.name, now ? (now === "asc" ? "desc" : "asc") : (c.first ?? "asc")));
   };
 
   // Ridimensionamento con il puntatore (mouse, penna o dito) sul bordo dell'intestazione.
@@ -693,24 +690,23 @@ export function ElementTable(p: ElementTableProps) {
               </th>
             )}
             {cols.map((c) => {
-              const on = current?.field === c.sort?.toLowerCase();
-              const dir = on ? (current?.dir ?? c.first) : undefined;
+              const dir = sortDir(c);
               return (
                 <th
                   key={c.id}
                   scope="col"
-                  aria-sort={on ? (dir === "asc" ? "ascending" : "descending") : undefined}
+                  aria-sort={dir && (dir === "asc" ? "ascending" : "descending")}
                   className={`relative border-b-2 border-rule px-3 ${selection ? "" : "first:pl-0"} last:pr-4 md:last:pr-6 ${c.align === "right" ? "text-right" : ""}`}
                 >
                   {c.sort ? (
                     <button
-                      className={`label inline-flex items-center gap-1 ${on ? "text-accent" : "text-fg hover:text-accent"}`}
+                      className={`label inline-flex items-center gap-1 ${dir ? "text-accent" : "text-fg hover:text-accent"}`}
                       title={t("views.sortBy", { name: c.label.toLowerCase() })}
                       onClick={() => headerSort(c)}
                     >
                       {c.label}
                       <span aria-hidden="true" className="font-mono">
-                        {on ? (dir === "asc" ? "↑" : "↓") : ""}
+                        {dir ? (dir === "asc" ? "↑" : "↓") : ""}
                       </span>
                     </button>
                   ) : (

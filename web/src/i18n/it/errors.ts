@@ -69,6 +69,7 @@ export default {
   "errors.route.not_found": "Percorso inesistente.",
   "errors.route.method_not_allowed": "Metodo non consentito.",
   "errors.query.invalid": "La query non è valida.",
+  "errors.query.unsortable": "Non si può ordinare per «{name}»: premi l'intestazione di un'altra colonna.",
 
   "errors.element.not_found": "Elemento inesistente.",
   "errors.element.version_conflict": "L'elemento è stato modificato da qualcun altro: ricarica e riprova.",

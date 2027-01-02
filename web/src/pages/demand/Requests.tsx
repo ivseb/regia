@@ -5,7 +5,7 @@ import { useStateName } from "../../lib/stateLabels";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { TagChips } from "../../components/tags";
-import { withLabel } from "../../query";
+import { withLabel } from "../../views/filters";
 import { api, collab, type Element, type ElementDetail } from "../../api";
 import { useMe } from "../../shell";
 import { pathVisible } from "../../modules";

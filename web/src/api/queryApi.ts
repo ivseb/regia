@@ -20,11 +20,18 @@ export type Suggestions = {
 export type QueryField = {
   key: string;
   name: string;
+  /** Tutti i nomi che portano al campo, in minuscolo. */
+  names: string[];
   label: string;
   kind: string;
   source: "system" | "module" | "custom";
   data_type?: string;
+  /** «ordina per» accetta il campo: solo queste intestazioni si possono premere. */
   sortable: boolean;
+  /** Il verso quando la query non lo dice. */
+  sort_asc?: boolean;
+  /** Il valore può mancare: ha senso cercare «vuoto» e «presente». */
+  nullable?: boolean;
   multi?: boolean;
   options?: { id: string; name: string; color?: string }[];
   /** Tipi a cui il campo si applica (assente = tutti). */

@@ -67,6 +67,7 @@ export default {
   "errors.route.not_found": "No such path.",
   "errors.route.method_not_allowed": "Method not allowed.",
   "errors.query.invalid": "The query isn't valid.",
+  "errors.query.unsortable": "You can't sort by “{name}”: click another column header.",
 
   "errors.element.not_found": "No such item.",
   "errors.element.version_conflict": "Someone else changed this item. Reload and try again.",

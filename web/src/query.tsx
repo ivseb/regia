@@ -3,113 +3,14 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { tr } from "./i18n/core";
 import { ApiError, queryApi, type QueryErrorInfo, type Suggestion, type Suggestions } from "./api";
+import { BY, DIR, KEYWORDS, lex, OFFSET, OR, SORT, type Tok } from "./views/queryLexer";
 
 // ---------------------------------------------------------------------
-// Evidenziazione: un lexer che rispecchia la grammatica di internal/engine/search/query_lang.go.
+// Evidenziazione della sintassi.
 // ---------------------------------------------------------------------
 
-type Tok = { kind: "colon" | "comma" | "quoted" | "word" | "open" | "close"; text: string; from: number; to: number };
 type Paint = "field" | "value" | "keyword" | "punct" | "text";
 export type Segment = { from: number; to: number; paint?: Paint; error?: boolean };
-
-function lex(s: string): Tok[] {
-  const out: Tok[] = [];
-  let i = 0;
-  // Sottoquery: «(» subito dopo «:» o «,» apre, la «)» corrispondente chiude (query_lang.go).
-  let depth = 0;
-  while (i < s.length) {
-    const c = s[i];
-    const prev = out[out.length - 1]?.kind;
-    if (/\s/.test(c)) i++;
-    else if (c === "(" && (prev === "colon" || prev === "comma")) {
-      out.push({ kind: "open", text: c, from: i, to: i + 1 });
-      depth++;
-      i++;
-    } else if (c === ")" && depth > 0) {
-      out.push({ kind: "close", text: c, from: i, to: i + 1 });
-      depth--;
-      i++;
-    } else if (c === ":" || c === ",") {
-      out.push({ kind: c === ":" ? "colon" : "comma", text: c, from: i, to: i + 1 });
-      i++;
-    } else if (c === '"') {
-      const j = s.indexOf('"', i + 1);
-      const to = j < 0 ? s.length : j + 1;
-      out.push({ kind: "quoted", text: s.slice(i, to), from: i, to });
-      i = to;
-    } else {
-      let j = i;
-      while (j < s.length && !/[\s:,"]/.test(s[j]) && !(depth > 0 && s[j] === ")")) j++;
-      out.push({ kind: "word", text: s.slice(i, j), from: i, to: j });
-      i = j;
-    }
-  }
-  return out;
-}
-
-const SORT = new Set(["ordina", "ordinamento", "sort", "order"]);
-const BY = new Set(["per", "by"]);
-const DIR = new Set([
-  "asc",
-  "desc",
-  "crescente",
-  "decrescente",
-  "ascendente",
-  "discendente",
-  "ascending",
-  "descending",
-]);
-const OR = new Set(["oppure", "or"]);
-const KEYWORDS = new Set([
-  "me",
-  "io",
-  "mine",
-  "oggi",
-  "ieri",
-  "domani",
-  "settimana",
-  "mese",
-  "anno",
-  "today",
-  "yesterday",
-  "tomorrow",
-  "week",
-  "month",
-  "year",
-  "aperta",
-  "aperte",
-  "aperto",
-  "aperti",
-  "chiusa",
-  "chiuse",
-  "chiuso",
-  "chiusi",
-  "open",
-  "closed",
-  "resolved",
-  "unresolved",
-  "vuoto",
-  "vuota",
-  "assente",
-  "nessuno",
-  "nessuna",
-  "empty",
-  "none",
-  "null",
-  "presente",
-  "qualsiasi",
-  "present",
-  "any",
-  "set",
-  "sì",
-  "si",
-  "no",
-  "vero",
-  "falso",
-  "true",
-  "false",
-]);
-const OFFSET = /^[+-]\d{1,4}[gdswmay]$/i;
 
 function paintValue(t: Tok, out: Segment[]) {
   if (t.kind === "quoted") {
@@ -523,35 +424,4 @@ export function QueryBar({ value, onChange, onSubmit, submitted, aside, label = 
       )}
     </form>
   );
-}
-
-/** Aggiunge alla query il filtro per un'etichetta (se non c'è già): lo usa il clic su un chip. */
-export function withLabel(query: string, name: string): string {
-  const value = /^[\p{L}\p{N}_-]+$/u.test(name) ? name : `"${name.replace(/"/g, "")}"`;
-  const clause = `etichetta:${value}`; // i18n-ok: sintassi della query
-  if (query.toLowerCase().includes(clause.toLowerCase())) return query;
-  return `${query.trim()} ${clause}`.trim();
-}
-
-/** Sostituisce (o aggiunge) l'ordinamento nella query: lo usa l'intestazione della tabella. */
-export function withSort(query: string, field: string, dir: "asc" | "desc"): string {
-  const re =
-    /(?:^|\s)(?:ordina\s+per|ordina|ordinamento|sort\s+by|sort)\s*:\s*("[^"]*"|\S+)(?:\s+(?:asc|desc|crescente|decrescente|ascendente|discendente))?/i;
-  const clause = `ordina per: ${field} ${dir}`; // i18n-ok: sintassi della query
-  if (re.test(query)) return query.replace(re, (m) => (m.startsWith(" ") ? " " : "") + clause).trim();
-  return `${query.trim()} ${clause}`.trim();
-}
-
-/** Legge l'ordinamento scritto nella query (campo in minuscolo e direzione, se indicata). */
-export function sortOf(query: string): { field: string; dir?: "asc" | "desc" } | null {
-  const m =
-    /(?:^|\s)(?:ordina\s+per|ordina|ordinamento|sort\s+by|sort)\s*:\s*("[^"]*"|\S+)(?:\s+(asc|desc|crescente|decrescente|ascendente|discendente))?/i.exec(
-      query,
-    );
-  if (!m) return null;
-  const d = m[2]?.toLowerCase();
-  return {
-    field: m[1].replace(/"/g, "").toLowerCase(),
-    dir: d ? (d === "asc" || d === "crescente" || d === "ascendente" ? "asc" : "desc") : undefined,
-  };
 }

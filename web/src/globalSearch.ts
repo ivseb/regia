@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { featureOn, cveOnly, MODULE_TYPES, moduleOn, pathVisible, type ModuleKey } from "./modules";
 import { type Me } from "./api";
 import { useTypeNames } from "./api/typesApi";
+import { freeText } from "./views/freeText";
 import { testingApi } from "./api/testingApi";
 import { panelsApi } from "./api/panelsApi";
 
@@ -28,22 +29,10 @@ export const ALL_TYPES = [
   ]),
 ];
 
-const KEY_RE = /^[A-Za-z][A-Za-z0-9_]{0,19}-[1-9][0-9]{0,17}$/;
-
-/** Traduce il testo libero nella query: chiave esatta, oppure parole con l'ultima come prefisso. */
+/** La query di una ricerca libera: i tipi da guardare e le parole scritte. */
 export function paletteQuery(text: string, types: string[] = ALL_TYPES): string | null {
-  if (types.length === 0) return null;
-  const TYPES = `tipo: ${types.join(", ")}`;
-  const words = text
-    .replace(/[:",*]/g, " ")
-    .split(/\s+/)
-    .filter(Boolean);
-  if (words.length === 0) return null;
-  if (words.length === 1 && KEY_RE.test(words[0])) return `${TYPES} ${words[0].toUpperCase()}`;
-  const last = words[words.length - 1];
-  const rest = words.slice(0, -1);
-  const tail = last.length >= 2 ? `${last}*` : last;
-  return `${TYPES} ${[...rest, tail].join(" ")}`;
+  const words = freeText(text);
+  return types.length && words ? `tipo: ${types.join(", ")} ${words}` : null;
 }
 
 export function useSearchTypes(me?: Me) {

@@ -11,7 +11,8 @@ import { PageHeader, useMe } from "../shell";
 import { QueryBar } from "../query";
 import { ErrorNote } from "../components/ui";
 import { ElementTable, type Selection, type TitleCell } from "./ElementTable";
-import { FilterChips } from "./FilterChips";
+import { FilterChips, fieldTitle } from "./FilterChips";
+import { withoutPartAt } from "./filters";
 import { ViewsBar } from "./ViewsBar";
 import type { ListConfig } from "./lists";
 import { viewsApi, type SavedView, type ViewKind, type ViewSettings } from "./viewsApi";
@@ -19,7 +20,7 @@ import { useTypeNames } from "../api/typesApi";
 import { useT } from "../i18n/react";
 import { hasEmptyState, EmptyList } from "./EmptyList";
 
-import type { ListSearch } from "../routeSearch";
+import { listSearchString, type ListSearch } from "../routeSearch";
 
 const NO_GROUP = "nessuno";
 const QUERY_OPEN = "regia.liste.query";
@@ -206,11 +207,12 @@ export function ElementList({
   };
   const copyLink = async () => {
     const u = new URL(window.location.href);
-    u.search = "";
-    u.searchParams.set("q", query);
-    if (active) u.searchParams.set("v", active.id);
-    if (group) u.searchParams.set("g", group);
-    if (mode !== modes[0]) u.searchParams.set("view", mode);
+    u.search = listSearchString({
+      q: query,
+      v: active?.id,
+      g: group || undefined,
+      view: mode !== modes[0] ? mode : undefined,
+    });
     try {
       await navigator.clipboard.writeText(u.toString());
       return true;
@@ -232,6 +234,10 @@ export function ElementList({
     hasEmptyState(config.typeKey) && search.q === undefined && !!probe.data && probe.data.items.length === 0;
   const count = list.isPending && settled ? "…" : `${items.length}${list.hasNextPage ? "+" : ""}`;
   const apiErr = list.error instanceof ApiError && list.error.span;
+  // Da un errore si esce con un clic: si toglie il pezzo sbagliato, o si torna all'elenco di partenza.
+  const fix = apiErr ? withoutPartAt(query, apiErr.pos) : null;
+  const fixField = fix?.part.kind === "clause" ? fix.part.field.toLowerCase() : "";
+  const fixName = fields.data?.items.find((f) => f.names.includes(fixField));
 
   if (nothingAtAll) {
     return (
@@ -357,7 +363,27 @@ export function ElementList({
           {list.error ? (
             // Gli errori della query con la posizione sono già sottolineati nella barra.
             <div className="py-6">
-              {apiErr ? <p className="text-muted">{t("views.fixQuery")}</p> : <ErrorNote error={list.error} />}
+              {apiErr ? (
+                <>
+                  <p className="mt-0 mb-3 text-muted">{t("views.fixQuery")}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {fix && (
+                      <button type="button" className="btn" onClick={() => run(fix.query)}>
+                        {fix.part.kind === "sort"
+                          ? t("views.removeSort")
+                          : t("views.removeFilterOf", { title: fixName ? fieldTitle(fixName) : fixField })}
+                      </button>
+                    )}
+                    {query.trim() !== baseline.trim() && (
+                      <button type="button" className="btn" onClick={() => run(baseline)}>
+                        {t("views.backToStart")}
+                      </button>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <ErrorNote error={list.error} />
+              )}
             </div>
           ) : mode === "list" && renderList ? (
             renderList({

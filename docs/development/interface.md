@@ -24,7 +24,8 @@
 - **Filtro per tipo e colonne delle richieste**: `GET /api/v1/query/fields` aggiunge `types` (i tipi a cui un campo si applica: associazioni dei campi personalizzati e `Types` dei campi dei moduli); il filtro «+ Filtro» mostra in cima «Campi di <tipo>» e nasconde quelli di altri tipi (compaiono cercando per nome). `GET /api/v1/elements?demand=1` aggiunge `demand` (unità, sponsor, stima, scadenza normativa, punteggio, giorni nella fase) per le richieste della pagina; la lista richieste si apre in tabella con le colonne `unit`, `sponsor`, `estimate`, `deadline`, `score`, `stage`, `assignee`.
 - **Vista Tabella delle richieste** (`web/src/pages/demand/Requests.tsx` con `web/src/views/ElementTable.tsx`, `?vista=tabella`):
   - colonne di sistema e campi personalizzati, scelte e riordinate dal menu "Colonne";
-  - clic sull'intestazione: ordina e scrive `ordina per:` nella query;
+  - clic sull'intestazione: ordina e scrive `ordina per:` nella query. Si preme solo l'intestazione di un campo che il server dà come `sortable` (`/query/fields`): l'interfaccia non tiene un elenco suo. `TestOfferedSortsAndFilters` (`internal/itest`) prova per ogni tipo ogni ordinamento e ogni filtro offerti;
+  - se la query ha un errore, sotto la barra ci sono i pulsanti per togliere il pezzo sbagliato (`withoutPartAt` in `views/filters.ts`) e per tornare all'elenco di partenza;
   - larghezza regolabile trascinando il bordo o con le frecce;
   - scelta salvata nel browser per persona (`regia.tabella.richieste.<membro>`);
   - sotto i 768 px restano chiave, titolo e fase.

@@ -8,28 +8,55 @@ import { queryApi, type QueryField, type Suggestion } from "../api";
 import { useT } from "../i18n/react";
 import { useTypeNames } from "../api/typesApi";
 import { tr } from "../i18n/core";
-import { addClause, clausesOf, quoteValue, replaceClause, showValue, unquote, type Clause } from "./filters";
+import { parseAmount } from "../lib/money";
+import {
+  addClause,
+  clausesOf,
+  newClauseIndex,
+  quoteValue,
+  replaceClause,
+  sameValue,
+  typedValue,
+  unquote,
+  type Clause,
+  type TypedKind,
+} from "./filters";
 
-/** Il nome mostrato di un campo: i personalizzati hanno un'etichetta, gli altri il nome della query. */
+/** Il nome mostrato di un campo di sistema o di modulo, per chiave: nella query il nome è italiano, qui segue la lingua. */
 const TITLES: Record<string, () => string> = {
-  unita: () => tr("views.field.unit"),
+  type: () => tr("views.field.type"),
+  state: () => tr("views.col.state"),
+  space: () => tr("views.col.space"),
+  key: () => tr("views.col.key"),
+  number: () => tr("views.field.number"),
+  assignee: () => tr("views.col.assignee"),
+  reporter: () => tr("views.col.reporter"),
+  parent: () => tr("views.field.parent"),
+  updated: () => tr("views.col.updated"),
+  created: () => tr("views.col.created"),
+  resolved: () => tr("views.col.resolved"),
+  start: () => tr("views.col.start"),
+  end: () => tr("views.col.end"),
+  watched: () => tr("views.field.watched"),
   unit: () => tr("views.field.unit"),
-  scadenza_sla: () => tr("views.field.slaDue"),
-  sla: () => tr("views.field.slaDue"),
+  driver: () => tr("views.field.driver"),
   sla_due: () => tr("views.field.slaDue"),
-  tipo: () => tr("views.field.type"),
-  stato: () => tr("views.field.state"),
-  // Campi offerti dai moduli: il nome della query è italiano, l'etichetta segue la lingua.
-  scadenza: () => tr("keyboard.field.deadline"),
-  desiderata: () => tr("keyboard.field.desired"),
-  obbligatoria: () => tr("keyboard.field.mandatory"),
-  semaforo: () => tr("keyboard.field.rag"),
-  prossimo_report: () => tr("keyboard.field.nextReport"),
-  valutatore: () => tr("keyboard.field.reviewTeam"),
-  budget_approvato: () => tr("keyboard.field.approvedBudget"),
-  con_costi: () => tr("keyboard.field.withCosts"),
-  applicazione: () => tr("keyboard.field.application"),
-  richiesta: () => tr("keyboard.field.request"),
+  deadline: () => tr("keyboard.field.deadline"),
+  desired: () => tr("keyboard.field.desired"),
+  mandatory: () => tr("keyboard.field.mandatory"),
+  rag: () => tr("keyboard.field.rag"),
+  next_report: () => tr("keyboard.field.nextReport"),
+  review_team: () => tr("keyboard.field.reviewTeam"),
+  approved_budget: () => tr("keyboard.field.approvedBudget"),
+  costs: () => tr("keyboard.field.withCosts"),
+  application: () => tr("keyboard.field.application"),
+  request: () => tr("keyboard.field.request"),
+  team: () => tr("views.field.team"),
+  asset: () => tr("views.field.asset"),
+  sprint: () => tr("views.field.sprint"),
+  label: () => tr("work.etichette.col"),
+  vuln_due: () => tr("views.field.vulnDue"),
+  revisione: () => tr("views.field.review"),
 };
 const SIGLE = new Set(["sla", "kpi", "cve", "id", "nis2", "dora"]);
 /** Un campo con il nome che la lista gli dà (le richieste chiamano l'assegnatario «Responsabile», come la scheda). */
@@ -37,7 +64,7 @@ type Titled = QueryField & { title?: string };
 export function fieldTitle(f: Titled): string {
   if (f.title) return f.title;
   if (f.source === "custom") return f.label;
-  const known = TITLES[f.name] ?? TITLES[f.key];
+  const known = TITLES[f.key];
   if (known) return known();
   const words = f.name.split("_").map((w) => (SIGLE.has(w) ? w.toUpperCase() : w));
   const t = words.join(" ");
@@ -60,6 +87,25 @@ const DATE_PRESETS = [
 ] as const;
 
 const isDate = (f?: QueryField) => f?.kind === "date" || f?.data_type === "date" || f?.data_type === "datetime";
+const isNumber = (f?: QueryField) => f?.kind === "number";
+/** Come leggere ciò che si scrive nel pannello: testi e indirizzi si cercano per contenuto, il resto ha i suoi nomi. */
+const typedKind = (f?: QueryField): TypedKind =>
+  f?.data_type === "duration"
+    ? "duration"
+    : isNumber(f)
+      ? "number"
+      : isDate(f)
+        ? "date"
+        : f?.source === "custom" && f.kind === "text"
+          ? "text"
+          : "name";
+
+/** Un valore come lo legge una persona: senza virgolette, «contiene acme» al posto di *acme*. */
+function showValue(v: string): string {
+  const bare = unquote(v);
+  const word = /^\*(.+)\*$/.exec(bare)?.[1];
+  return word ? tr("views.contains", { text: word }) : bare;
+}
 
 /** `name`: il nome mostrato di un valore (per il tipo, «Richiesta» al posto di business_request). */
 function summary(c: Clause, name: (v: string) => string = (v) => v): string {
@@ -88,40 +134,28 @@ export function FilterChips({
     [all, typeKey, t],
   );
   const clauses = useMemo(() => clausesOf(query), [query]);
-  // Chip aperto: per campo e segno (un campo ha un solo chip per segno); "" = nessuno.
-  const [open, setOpen] = useState<string>("");
+  // Chip aperto: la sua posizione tra le clausole, il nome del campo per un filtro nuovo, null = nessuno.
+  const [open, setOpen] = useState<number | string | null>(null);
   const byName = useMemo(() => {
+    // Tutti i nomi che il server accetta per ogni campo, italiani e inglesi.
     const m = new Map<string, QueryField>();
-    for (const f of fields) {
-      m.set(f.name.toLowerCase(), f);
-      m.set(f.key.toLowerCase(), f);
-    }
-    // Sinonimi italiani e inglesi dei campi di sistema (come nel linguaggio di query).
-    for (const [alias, key] of [
-      ["stato", "state"],
-      ["status", "state"],
-      ["progetto", "space"],
-      ["project", "space"],
-      ["assignee", "assignee"],
-      ["aggiornato", "updated"],
-    ] as const) {
-      const f = fields.find((x) => x.key === key);
-      if (f && !m.has(alias)) m.set(alias, f);
-    }
+    for (const f of fields) for (const n of f.names) m.set(n, f);
     return m;
   }, [fields]);
-  const idOf = (c: Pick<Clause, "field" | "neg">) => `${c.neg ? "-" : ""}${c.field.toLowerCase()}`;
-
+  const field = (c: Clause) => byName.get(c.field.toLowerCase());
   return (
     <div className="mx-4 mt-2 flex flex-wrap items-center gap-1.5 md:mx-7" role="group" aria-label={t("views.filters")}>
-      {clauses.map((c) => (
+      {clauses.map((c, i) => (
         <Chip
-          key={idOf(c)}
+          key={`${i}:${c.field.toLowerCase()}`}
+          index={i}
           clause={c}
-          field={byName.get(c.field.toLowerCase())}
+          field={field(c)}
           query={query}
-          open={open === idOf(c)}
-          onOpen={(on) => setOpen(on ? idOf(c) : "")}
+          open={open === i}
+          onOpen={(on) => setOpen(on ? i : null)}
+          // Tolto l'ultimo valore il chip sparisce: il pannello resta aperto, pronto per il valore nuovo.
+          onEmptied={() => setOpen(field(c) ? c.field.toLowerCase() : null)}
           onQuery={onQuery}
         />
       ))}
@@ -137,20 +171,20 @@ export function FilterChips({
         }
         onPick={(f) => {
           // Un campo già filtrato si modifica sul suo chip.
-          const ex = clauses.find((c) => !c.neg && byName.get(c.field.toLowerCase()) === f);
-          setOpen(ex ? idOf(ex) : `new:${f.name.toLowerCase()}`);
+          const ex = clauses.findIndex((c) => !c.neg && byName.get(c.field.toLowerCase()) === f);
+          setOpen(ex >= 0 ? ex : f.name.toLowerCase());
         }}
       />
-      {open.startsWith("new:") && (
+      {typeof open === "string" && (
         <span className="relative">
           <Editor
             key={open}
-            initial={{ kind: "clause", field: open.slice(4), neg: false, values: [] }}
-            existing={false}
-            field={byName.get(open.slice(4))}
+            initial={{ kind: "clause", field: open, neg: false, values: [] }}
+            index={null}
+            field={byName.get(open)}
             query={query}
             onQuery={onQuery}
-            onClose={() => setOpen("")}
+            onClose={() => setOpen(null)}
           />
         </span>
       )}
@@ -159,29 +193,31 @@ export function FilterChips({
 }
 
 function Chip({
+  index,
   clause,
   field,
   query,
   open,
   onOpen,
+  onEmptied,
   onQuery,
 }: {
+  /** Posizione tra le clausole della query. */
+  index: number;
   clause: Clause;
   field?: QueryField;
   query: string;
   open: boolean;
   onOpen: (on: boolean) => void;
+  onEmptied: () => void;
   onQuery: (q: string) => void;
 }) {
   const t = useT();
   const tn = useTypeNames();
   const title = field ? fieldTitle(field) : clause.field;
-  const isType = ["tipo", "type"].includes(clause.field.toLowerCase());
+  const isType = field?.key === "type";
   const remove = () => {
-    const i = clausesOf(query).findIndex(
-      (c) => c.field.toLowerCase() === clause.field.toLowerCase() && c.neg === clause.neg,
-    );
-    onQuery(replaceClause(query, i, null));
+    onQuery(replaceClause(query, index, null));
     onOpen(false);
   };
   return (
@@ -207,7 +243,15 @@ function Chip({
         ×
       </button>
       {open && (
-        <Editor initial={clause} existing field={field} query={query} onQuery={onQuery} onClose={() => onOpen(false)} />
+        <Editor
+          initial={clause}
+          index={index}
+          field={field}
+          query={query}
+          onQuery={onQuery}
+          onClose={() => onOpen(false)}
+          onEmptied={onEmptied}
+        />
       )}
     </span>
   );
@@ -216,18 +260,21 @@ function Chip({
 /** Pannello di un chip: valori proposti dal server, valori liberi, date relative, esclusione. */
 function Editor({
   initial,
-  existing,
+  index,
   field,
   query,
   onQuery,
   onClose,
+  onEmptied,
 }: {
   initial: Clause;
-  existing: boolean;
+  /** Posizione tra le clausole della query; null per un filtro nuovo. */
+  index: number | null;
   field?: QueryField;
   query: string;
   onQuery: (q: string) => void;
   onClose: () => void;
+  onEmptied?: () => void;
 }) {
   const t = useT();
   const id = useId();
@@ -235,12 +282,17 @@ function Editor({
   const [text, setText] = useState("");
   // La clausola in modifica; per un chip nuovo vive qui finché non ha un valore.
   const [draft, setDraft] = useState<Clause>(initial);
-  const orig = useRef(initial);
+  // Dove sta la clausola: un filtro nuovo prende posto quando riceve il primo valore.
+  const [at, setAt] = useState(index);
   const title = field ? fieldTitle(field) : initial.field;
   const date = isDate(field);
+  const number = isNumber(field);
+  // «Senza data» e «Con una data» solo dove la data può mancare: un elemento è sempre stato creato e aggiornato.
+  const offered = (p: { value: string }) => field?.nullable || !["vuoto", "presente"].includes(p.value);
+  const typed = typedKind(field);
   // Nelle proposte del filtro per tipo il nome del tipo, non la chiave tecnica (business_request).
   const tn = useTypeNames();
-  const isTypeField = ["tipo", "type"].includes(initial.field.toLowerCase());
+  const isTypeField = field?.key === "type";
 
   useEffect(() => {
     const out = (e: MouseEvent) => !box.current?.contains(e.target as Node) && onClose();
@@ -250,14 +302,10 @@ function Editor({
   useEffect(() => box.current?.querySelector("input")?.focus(), []);
 
   // La query senza questo chip: contesto per le proposte (le fasi dipendono dal tipo).
-  const base = useMemo(() => {
-    const i = clausesOf(query).findIndex(
-      (c) => c.field.toLowerCase() === orig.current.field.toLowerCase() && c.neg === orig.current.neg,
-    );
-    return i >= 0 ? replaceClause(query, i, null) : query;
-  }, [query]);
+  const base = useMemo(() => (at == null ? query : replaceClause(query, at, null)), [query, at]);
   const fname = /[\s:,"]/.test(initial.field) ? `"${initial.field}"` : initial.field;
-  const probe = `${base ? base + " " : ""}${fname}: ${text}`;
+  // Un testo con gli spazi («Mario Ro») va dopo una virgoletta aperta, altrimenti conta solo la prima parola.
+  const probe = `${base ? base + " " : ""}${fname}: ${/\s/.test(text.trim()) ? '"' : ""}${text.trimStart()}`;
   const sugg = useQuery({
     queryKey: ["chip-suggest", probe],
     queryFn: ({ signal }) => queryApi.suggest(probe, probe.length, signal),
@@ -271,39 +319,51 @@ function Editor({
   // Applica la clausola alla query. Un chip nuovo senza valori non cambia nulla.
   const apply = (next: Clause) => {
     setDraft(next);
-    const cs = clausesOf(query);
-    const i = cs.findIndex(
-      (c) => c.field.toLowerCase() === orig.current.field.toLowerCase() && c.neg === orig.current.neg,
-    );
-    let q: string;
-    if (i >= 0) q = replaceClause(query, i, next);
-    else q = next.values.length ? addClause(query, next) : query;
-    orig.current = { ...orig.current, neg: next.neg };
+    let q = query;
+    if (at != null) {
+      q = replaceClause(query, at, next);
+      if (!next.values.length) {
+        setAt(null);
+        onEmptied?.();
+      }
+    } else if (next.values.length) {
+      setAt(newClauseIndex(query));
+      q = addClause(query, next);
+    }
     if (q !== query) onQuery(q);
   };
-  const has = (v: string) => draft.values.some((x) => unquote(x).toLowerCase() === unquote(v).toLowerCase());
+  const has = (v: string) => draft.values.some((x) => sameValue(x, v));
   const toggle = (v: string) => {
     const raw = quoteValue(v);
     apply({
       ...draft,
-      values: has(raw)
-        ? draft.values.filter((x) => unquote(x).toLowerCase() !== unquote(raw).toLowerCase())
-        : [...draft.values, raw],
+      values: has(raw) ? draft.values.filter((x) => !sameValue(x, raw)) : [...draft.values, raw],
     });
   };
+  // Un testo che per quel campo non ha senso («abc» su un importo) si dice qui, senza rompere l'elenco.
+  const [wrong, setWrong] = useState(false);
   const addText = () => {
-    const t = text.trim();
-    if (!t) return;
-    if (!has(t)) apply({ ...draft, values: [...draft.values, quoteValue(t)] });
+    if (!text.trim()) return;
+    const v = typedValue(typed, text, parseAmount);
+    setWrong(v == null);
+    if (v == null) return;
+    if (!has(v)) apply({ ...draft, values: [...draft.values, v] });
     setText("");
   };
-  // Le date a intervallo: da / a.
+  // Date e numeri a intervallo: da / a.
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const range = () => {
     if (!from && !to) return;
-    apply({ ...draft, values: [`${from}..${to}`] });
+    const v = typedValue(typed, `${from}..${to}`, parseAmount);
+    setWrong(v == null);
+    if (v != null) apply({ ...draft, values: [v] });
   };
+  const wrongText = wrong && (
+    <p role="alert" className="m-0 text-[12px] text-danger">
+      {t(typed === "duration" ? "views.notDuration" : number ? "views.notNumber" : "views.notDate")}
+    </p>
+  );
 
   return (
     <div
@@ -339,10 +399,10 @@ function Editor({
           ))}
         </ul>
       )}
-      {date && (
+      {(date || number) && (
         <div className="flex flex-col gap-2 border-b border-hair p-2">
           <div className="flex flex-wrap gap-1">
-            {DATE_PRESETS.map((p) => (
+            {(date ? DATE_PRESETS : []).filter(offered).map((p) => (
               <button
                 key={p.value}
                 className={`border px-1.5 py-0.5 text-[12px] ${has(p.value) ? "border-accent text-accent" : "border-hair hover:border-rule"}`}
@@ -355,9 +415,10 @@ function Editor({
           </div>
           <div className="flex items-end gap-2">
             <label className="flex min-w-0 flex-1 flex-col text-[11.5px] text-muted">
-              {t("views.from")}
+              {t(date ? "views.from" : "views.fromNumber")}
               <input
-                type="date"
+                type={date ? "date" : "text"}
+                inputMode={date ? undefined : "decimal"}
                 className="field py-1 text-[12.5px]"
                 value={from}
                 onChange={(e) => setFrom(e.target.value)}
@@ -365,9 +426,10 @@ function Editor({
               />
             </label>
             <label className="flex min-w-0 flex-1 flex-col text-[11.5px] text-muted">
-              {t("views.to")}
+              {t(date ? "views.to" : "views.toNumber")}
               <input
-                type="date"
+                type={date ? "date" : "text"}
+                inputMode={date ? undefined : "decimal"}
                 className="field py-1 text-[12.5px]"
                 value={to}
                 onChange={(e) => setTo(e.target.value)}
@@ -384,10 +446,21 @@ function Editor({
         <input
           id={`${id}-t`}
           className="field w-full py-1 text-[12.5px]"
-          placeholder={date ? t("views.typeDatePlaceholder") : t("views.typePlaceholder")}
+          placeholder={t(
+            typed === "duration"
+              ? "fields.durationPlaceholder"
+              : date
+                ? "views.typeDatePlaceholder"
+                : number
+                  ? "views.typeNumberPlaceholder"
+                  : "views.typePlaceholder",
+          )}
           value={text}
           autoComplete="off"
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            setWrong(false);
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();
@@ -399,6 +472,7 @@ function Editor({
             }
           }}
         />
+        {wrongText}
       </div>
       {/* Per le date bastano le scelte rapide; le proposte compaiono se si scrive. */}
       <ul className={`m-0 max-h-60 list-none overflow-y-auto p-0 ${date && !text ? "hidden" : ""}`}>
@@ -427,7 +501,7 @@ function Editor({
         )}
       </ul>
       <div className="flex items-center justify-between gap-2 border-t border-hair px-3 py-1.5">
-        {existing ? (
+        {index != null ? (
           <button
             className="text-[12.5px] text-muted underline hover:text-fg"
             onClick={() => {
