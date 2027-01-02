@@ -158,6 +158,34 @@ func (q *Queries) RiskOwners(ctx context.Context, roleKey string) ([]RiskOwnersR
 	return items, nil
 }
 
+const riskPhaseOrder = `-- name: RiskPhaseOrder :many
+select o.name from ext_risk x
+join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
+group by o.name order by min(o.ordinal), o.name
+`
+
+// Le fasi usate dai rischi, nell'ordine del processo.
+func (q *Queries) RiskPhaseOrder(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, riskPhaseOrder)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const riskRegister = `-- name: RiskRegister :many
 select x.element_id::text as id, e.ref::text as key, e.title, e.body_text as body, coalesce(o.name, '')::text as phase, coalesce(o.category, '')::text as phase_cat,
 	x.matrix_id::text as matrix_id, x.inherent_likelihood as i_l, x.inherent_impact as i_i, x.residual_likelihood as r_l, x.residual_impact as r_i, x.treatment,

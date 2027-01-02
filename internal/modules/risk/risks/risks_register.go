@@ -115,10 +115,7 @@ func (s *Service) Risks(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Ri
 			continue
 		}
 		used[m.ID] = true
-		if !seenPhase[r.Phase] && r.Phase != "" {
-			seenPhase[r.Phase] = true
-			reg.Phases = append(reg.Phases, r.Phase)
-		}
+		seenPhase[r.Phase] = true
 		if !seenCat[r.Category] && r.Category != "" {
 			seenCat[r.Category] = true
 			reg.Categories = append(reg.Categories, r.Category)
@@ -131,7 +128,17 @@ func (s *Service) Risks(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Ri
 		reg.Items = append(reg.Items, it)
 	}
 	reg.Bands = usedBands(ms, used)
-	return reg, nil
+	reg.Phases, err = phasesInOrder(ctx, tx, seenPhase)
+	return reg, err
+}
+
+// phasesInOrder mette le fasi dei rischi che l'attore vede nell'ordine del processo.
+func phasesInOrder(ctx context.Context, tx pgx.Tx, seen map[string]bool) ([]string, error) {
+	names, err := risksql.New(tx).RiskPhaseOrder(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return append([]string{}, slices.DeleteFunc(names, func(n string) bool { return !seen[n] })...), nil
 }
 
 // usedBands unisce le fasce delle matrici usate, nell'ordine in cui le matrici sono elencate; senza rischi valgono quelle

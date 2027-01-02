@@ -11118,7 +11118,7 @@
             "description": "Errore"
           }
         },
-        "summary": "Elenca i progetti leggibili da chi chiama, i più recenti prima, a pagine (al massimo 200 per pagina)",
+        "summary": "Elenca i progetti leggibili da chi chiama, i più recenti prima o nell'ordine di sort (title, signal, progress, lead, dates, next, late; con «-» davanti, decrescente), a pagine (al massimo 200 per pagina)",
         "tags": [
           "projects"
         ]

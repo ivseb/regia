@@ -157,12 +157,13 @@ func tenantName(p *auth.Principal) string {
 	return "Regia"
 }
 
-// adminMembers elenca le persone dell'organizzazione: q cerca nel nome e nell'email, unit prende un reparto con ciò che gli sta sotto, group un gruppo («none»: in nessun gruppo), status lo stato. Oltre mille persone more è vero e l'elenco è tagliato.
+// adminMembers elenca le persone dell'organizzazione: q cerca nel nome e nell'email, unit prende un reparto con ciò che gli sta sotto, group un gruppo («none»: in nessun gruppo), status lo stato, sort l'ordine (name, unit o last_login; con «-» davanti, decrescente). Oltre mille persone more è vero e l'elenco è tagliato.
 // La risposta indica anche la persona che chiama, se l'accesso con password è disattivato (solo SSO) e se l'invio degli inviti per posta è disponibile.
 func (s *Server) adminMembers(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
-	items, more, err := s.Administration.Admin.ListMembers(r.Context(), p.TenantID,
-		admin.MemberFilter{Q: q.Get("q"), Unit: q.Get("unit"), Group: q.Get("group"), Status: q.Get("status")})
+	f := admin.MemberFilter{Q: q.Get("q"), Unit: q.Get("unit"), Group: q.Get("group"), Status: q.Get("status")}
+	f.Sort, f.Desc = shared.SortParam(r)
+	items, more, err := s.Administration.Admin.ListMembers(r.Context(), p.TenantID, f)
 	if err != nil {
 		s.AdminError(w, r, err)
 		return

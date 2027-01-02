@@ -10,6 +10,13 @@ left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 where (sqlc.arg(all_visible)::boolean or element_involved(e.id, sqlc.narg(member)::uuid))
 order by coalesce(x.residual_score, x.inherent_score, 0) desc, e.number desc, e.id;
 
+-- name: RiskPhaseOrder :many
+-- Le fasi usate dai rischi, nell'ordine del processo.
+select o.name from ext_risk x
+join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
+join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
+group by o.name order by min(o.ordinal), o.name;
+
 -- name: LinkableRisks :many
 select e.id::text as id, coalesce(e.ref, '')::text as key, e.title from ext_risk x
 join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and not e.is_draft

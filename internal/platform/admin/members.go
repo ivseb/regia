@@ -1,11 +1,13 @@
 package admin
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"net/mail"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -149,11 +151,13 @@ type MemberFilter struct {
 	Unit   string // reparto, con ciò che gli sta sotto
 	Group  string // gruppo, oppure NoGroup
 	Status string // active | invited | suspended
+	Sort   string // name (se vuoto) | unit | last_login
+	Desc   bool
 }
 
 // params valida il filtro e lo traduce per la query.
 func (f MemberFilter) params() (membersql.ListMembersParams, error) {
-	arg := membersql.ListMembersParams{MaxRows: MembersShown + 1, NoGroup: f.Group == NoGroup,
+	arg := membersql.ListMembersParams{MaxRows: MembersShown + 1, NoGroup: f.Group == NoGroup, Sort: cmp.Or(f.Sort, "name"), Descending: f.Desc,
 		Pattern: "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(strings.TrimSpace(f.Q)) + "%"}
 	if f.Unit != "" {
 		if !ValidID(f.Unit) {
@@ -169,6 +173,9 @@ func (f MemberFilter) params() (membersql.ListMembersParams, error) {
 	}
 	if f.Status != "" {
 		arg.Status = &f.Status
+	}
+	if !slices.Contains([]string{"name", "unit", "last_login"}, arg.Sort) {
+		return arg, invalid("sort", "ordinamento sconosciuto")
 	}
 	return arg, nil
 }

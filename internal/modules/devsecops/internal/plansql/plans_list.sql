@@ -1,4 +1,5 @@
 -- name: ReleaseList :many
+-- sort: application, status, date o manual; vuoto, i pianificati prima e poi i più recenti. Chi non ha il dato resta in fondo.
 -- La sottoquery «run» ripete envRunningSQL (vulnview.go) con la condizione sul servizio del rilascio.
 with x as (
   select 'release'::text as kind, r.id as id, r.version, sv.name as service, coalesce(ap.title, '') as application, coalesce(xa.code, '') as app_code,
@@ -68,5 +69,10 @@ where (sqlc.arg(change)::text = '' or upper(change_number) = upper(sqlc.arg(chan
   and ((sqlc.arg(status)::text = '' and status <> 'cancelled') or status = sqlc.arg(status)::text)
   and (sqlc.arg(application)::text = '' or upper(app_key) = upper(sqlc.arg(application)::text) or lower(app_code) = lower(sqlc.arg(application)::text))
   and (sqlc.arg(search)::text = '' or strpos(lower(concat_ws(' ', version, service, application, app_code, change_number, request_key)), lower(sqlc.arg(search)::text)) > 0)
-order by (status = 'planned') desc, sort_at desc nulls last, version, kind, id
+order by case when not sqlc.arg(descending)::bool and sqlc.arg(sort)::text = 'application' then lower(coalesce(nullif(application, ''), nullif(space, ''))) end asc nulls last,
+  case when sqlc.arg(descending)::bool and sqlc.arg(sort)::text = 'application' then lower(coalesce(nullif(application, ''), nullif(space, ''))) end desc nulls last,
+  case when sqlc.arg(sort)::text = 'date' then extract(epoch from coalesce(at, planned_for::timestamptz)) * case when sqlc.arg(descending)::bool then -1 else 1 end end asc nulls last,
+  case sqlc.arg(sort)::text when 'status' then array_position(array['planned', 'published', 'released', 'production', 'cancelled'], status) when 'manual' then manual_items end
+    * case when sqlc.arg(descending)::bool then -1 else 1 end asc nulls last,
+  (status = 'planned') desc, sort_at desc nulls last, version, kind, id
 limit sqlc.arg(row_limit)::bigint offset sqlc.arg(row_offset)::bigint;

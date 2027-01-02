@@ -2,6 +2,7 @@ package plan
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -59,6 +60,8 @@ type ReleaseFilter struct {
 	Environment   string
 	Status        string
 	Application   string
+	Sort          string // application, status, date, manual; vuoto: i pianificati prima, poi i più recenti
+	Desc          bool
 }
 
 // ReleaseApp è un'applicazione del filtro dell'elenco dei rilasci.
@@ -96,6 +99,9 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 	default:
 		return nil, engine.InvalidValue("status", "stato sconosciuto: %s", f.Status)
 	}
+	if !slices.Contains([]string{"", "application", "status", "date", "manual"}, f.Sort) {
+		return nil, engine.InvalidValue("sort", "ordinamento sconosciuto: %s", f.Sort)
+	}
 	st, err := core.LoadSettings(ctx, tx)
 	if err != nil {
 		return nil, err
@@ -106,7 +112,8 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 	}
 	params := plansql.ReleaseListParams{Change: strings.TrimSpace(f.Change), Exact: f.Exact,
 		Environment: core.NormEnv(f.Environment), Status: f.Status, Application: strings.TrimSpace(f.Application),
-		Search: strings.TrimSpace(f.Query), RowOffset: int64(max(f.Offset, 0)), RowLimit: int64(limit + 1), ProductionEnvs: st.ProductionEnvs}
+		Search: strings.TrimSpace(f.Query), RowOffset: int64(max(f.Offset, 0)), RowLimit: int64(limit + 1), ProductionEnvs: st.ProductionEnvs,
+		Sort: f.Sort, Descending: f.Desc}
 	rows, err := plansql.New(tx).ReleaseList(ctx, params)
 	if err != nil {
 		return nil, err

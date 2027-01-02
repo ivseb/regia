@@ -15,6 +15,12 @@ func PageParams(r *http.Request) (limit, offset int) {
 	return max(limit, 0), max(offset, 0)
 }
 
+// SortParam legge l'ordinamento scelto da un'intestazione: sort=campo è crescente, sort=-campo decrescente.
+// Quali campi valgono lo decide il modulo che legge l'elenco.
+func SortParam(r *http.Request) (field string, desc bool) {
+	return strings.CutPrefix(strings.TrimSpace(r.URL.Query().Get("sort")), "-")
+}
+
 // SearchParams legge i parametri dei selettori: q (testo da cercare), limit (massimo 200,
 // 0 = nessun limite) e ids (identificativi separati da virgole: restringe l'elenco a quelle voci, per leggere i nomi di quelle già scelte).
 func SearchParams(r *http.Request) (q string, limit int, ids []string) {

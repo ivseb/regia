@@ -210,6 +210,10 @@
                 "type": "null"
               }
             ]
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
           }
         },
         "required": [
@@ -217,7 +221,8 @@
           "application",
           "can_import",
           "imports",
-          "owner"
+          "owner",
+          "total"
         ],
         "type": "object"
       },
@@ -2543,6 +2548,38 @@
           },
           {
             "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "signal",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "status",
             "required": false,
             "schema": {
@@ -2612,7 +2649,7 @@
             "description": "Errore"
           }
         },
-        "summary": "Restituisce i conti di un'applicazione; `status` sceglie tra attivi, rimossi o tutti",
+        "summary": "Restituisce i conti di un'applicazione, a pagine se si chiede `limit`; `status` sceglie tra attivi, rimossi o tutti, `q` cerca, `signal` prende un segnale (privileged, suspended, unmatched, dormant, requested), `sort` ordina (name, last_login, removed; con «-» davanti, decrescente)",
         "tags": [
           "access"
         ]

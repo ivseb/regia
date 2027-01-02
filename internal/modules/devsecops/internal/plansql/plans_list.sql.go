@@ -51,7 +51,7 @@ with x as (
       and hap.confidential_root_id is not null and not conf_viewer_ok(hap.confidential_root_id))
   union all
   select 'plan', p.id, p.version, coalesce(sv.name, ''), coalesce(ap.title, ''), coalesce(xa.code, ''),
-    coalesce(ap.ref, ''), coalesce(sp.name, ''), coalesce(p.environment, ''), coalesce(en.is_production, p.environment = any($9::text[])),
+    coalesce(ap.ref, ''), coalesce(sp.name, ''), coalesce(p.environment, ''), coalesce(en.is_production, p.environment = any($11::text[])),
     p.status, null::timestamptz, case when p.planned_for is null then null else to_char(p.planned_for, 'YYYY-MM-DD') end,
     c.number, re.ref, re.title, p.id,
     (select count(*)::int from release_manual_items mi where mi.removed_at is null and mi.plan_id = p.id),
@@ -79,8 +79,13 @@ where ($1::text = '' or upper(change_number) = upper($1::text) or (not $2::bool 
   and (($4::text = '' and status <> 'cancelled') or status = $4::text)
   and ($5::text = '' or upper(app_key) = upper($5::text) or lower(app_code) = lower($5::text))
   and ($6::text = '' or strpos(lower(concat_ws(' ', version, service, application, app_code, change_number, request_key)), lower($6::text)) > 0)
-order by (status = 'planned') desc, sort_at desc nulls last, version, kind, id
-limit $8::bigint offset $7::bigint
+order by case when not $7::bool and $8::text = 'application' then lower(coalesce(nullif(application, ''), nullif(space, ''))) end asc nulls last,
+  case when $7::bool and $8::text = 'application' then lower(coalesce(nullif(application, ''), nullif(space, ''))) end desc nulls last,
+  case when $8::text = 'date' then extract(epoch from coalesce(at, planned_for::timestamptz)) * case when $7::bool then -1 else 1 end end asc nulls last,
+  case $8::text when 'status' then array_position(array['planned', 'published', 'released', 'production', 'cancelled'], status) when 'manual' then manual_items end
+    * case when $7::bool then -1 else 1 end asc nulls last,
+  (status = 'planned') desc, sort_at desc nulls last, version, kind, id
+limit $10::bigint offset $9::bigint
 `
 
 type ReleaseListParams struct {
@@ -90,6 +95,8 @@ type ReleaseListParams struct {
 	Status         string
 	Application    string
 	Search         string
+	Descending     bool
+	Sort           string
 	RowOffset      int64
 	RowLimit       int64
 	ProductionEnvs []string
@@ -122,6 +129,7 @@ type ReleaseListRow struct {
 	Total        int64
 }
 
+// sort: application, status, date o manual; vuoto, i pianificati prima e poi i più recenti. Chi non ha il dato resta in fondo.
 // La sottoquery «run» ripete envRunningSQL (vulnview.go) con la condizione sul servizio del rilascio.
 func (q *Queries) ReleaseList(ctx context.Context, arg ReleaseListParams) ([]ReleaseListRow, error) {
 	rows, err := q.db.Query(ctx, releaseList,
@@ -131,6 +139,8 @@ func (q *Queries) ReleaseList(ctx context.Context, arg ReleaseListParams) ([]Rel
 		arg.Status,
 		arg.Application,
 		arg.Search,
+		arg.Descending,
+		arg.Sort,
 		arg.RowOffset,
 		arg.RowLimit,
 		arg.ProductionEnvs,

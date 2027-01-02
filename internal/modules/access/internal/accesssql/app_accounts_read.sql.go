@@ -8,6 +8,8 @@ package accesssql
 import (
 	"context"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const appAccountKey = `-- name: AppAccountKey :one
@@ -75,15 +77,31 @@ func (q *Queries) ListAppAccountEvents(ctx context.Context, appID string) ([]Lis
 const listAppAccounts = `-- name: ListAppAccounts :many
 select x.id, x.account_key, x.email, x.display_name, x.roles, x.privileged, x.last_login_at,
        x.member_id, m.display_name as member_name, coalesce(m.status, 'none')::text as member_status, x.status, x.first_seen_at, x.last_seen_at, x.removed_at,
-       (select count(*) from access_review_items i where i.account_id = x.id and i.outcome = 'app_requested') as requested
+       (select count(*) from access_review_items i where i.account_id = x.id and i.outcome = 'app_requested') as requested,
+       count(*) over()::bigint as total
 from app_accounts x left join members m on m.tenant_id = x.tenant_id and m.id = x.member_id
 where x.application_id = $1::uuid and ($2::text = 'all' or x.status = $2::text)
-order by lower(coalesce(nullif(x.display_name, ''), x.account_key)) limit 50000
+  and ($3::text = '' or strpos(lower(concat_ws(' ', x.display_name, x.account_key, x.email, m.display_name, array_to_string(x.roles, ' '))), lower($3::text)) > 0)
+  and case $4::text when '' then true when 'privileged' then x.privileged when 'suspended' then coalesce(m.status = 'suspended', false)
+        when 'unmatched' then m.id is null when 'dormant' then coalesce(x.last_login_at < $5::timestamptz, false)
+        when 'requested' then exists (select 1 from access_review_items i where i.account_id = x.id and i.outcome = 'app_requested') else false end
+order by case when not $6::bool then case $7::text when 'last_login' then x.last_login_at when 'removed' then x.removed_at end end asc nulls last,
+  case when $6::bool then case $7::text when 'last_login' then x.last_login_at when 'removed' then x.removed_at end end desc nulls last,
+  case when $6::bool and $7::text = 'name' then lower(coalesce(nullif(x.display_name, ''), x.account_key)) end desc,
+  lower(coalesce(nullif(x.display_name, ''), x.account_key)), x.id
+limit $9::bigint offset $8::bigint
 `
 
 type ListAppAccountsParams struct {
-	AppID  string
-	Status string
+	AppID         string
+	Status        string
+	Search        string
+	Signal        string
+	DormantBefore pgtype.Timestamptz
+	Descending    bool
+	Sort          string
+	RowOffset     int64
+	RowLimit      int64
 }
 
 type ListAppAccountsRow struct {
@@ -102,11 +120,23 @@ type ListAppAccountsRow struct {
 	LastSeenAt   time.Time
 	RemovedAt    *time.Time
 	Requested    int64
+	Total        int64
 }
 
-// status: active, removed oppure all.
+// status: active, removed oppure all. signal: uno dei segnali scritti sulla riga, vuoto per tutti.
+// sort: name, last_login o removed; chi non ha quella data resta in fondo nei due versi.
 func (q *Queries) ListAppAccounts(ctx context.Context, arg ListAppAccountsParams) ([]ListAppAccountsRow, error) {
-	rows, err := q.db.Query(ctx, listAppAccounts, arg.AppID, arg.Status)
+	rows, err := q.db.Query(ctx, listAppAccounts,
+		arg.AppID,
+		arg.Status,
+		arg.Search,
+		arg.Signal,
+		arg.DormantBefore,
+		arg.Descending,
+		arg.Sort,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -130,6 +160,7 @@ func (q *Queries) ListAppAccounts(ctx context.Context, arg ListAppAccountsParams
 			&i.LastSeenAt,
 			&i.RemovedAt,
 			&i.Requested,
+			&i.Total,
 		); err != nil {
 			return nil, err
 		}

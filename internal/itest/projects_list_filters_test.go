@@ -4,6 +4,7 @@ package itest
 
 import (
 	"net/http"
+	"slices"
 	"testing"
 )
 
@@ -25,4 +26,16 @@ func checkProjectListFilters(t *testing.T, u *user, key string) {
 			t.Errorf("seconda pagina con %s: %v", filter, next)
 		}
 	}
+	// L'ordine vale su tutti i progetti: a pagine da una riga, i due versi sono l'uno l'inverso dell'altro.
+	for _, sort := range []string{"title", "signal"} {
+		up, down := pagesOf(u, "/api/v1/projects?sort="+sort, "items", 1, "key"), pagesOf(u, "/api/v1/projects?sort=-"+sort, "items", 1, "key")
+		slices.Reverse(down)
+		if len(up) != 2 || up[0] == up[1] || sort == "title" && !slices.Equal(up, down) {
+			t.Errorf("progetti per %s: %v e, al contrario, %v", sort, up, down)
+		}
+	}
+	if worst := pagesOf(u, "/api/v1/projects?sort=-signal", "items", 1, "key"); worst[0] != key {
+		t.Errorf("il semaforo peggiore sta in cima: %v, atteso %s", worst, key)
+	}
+	u.do("GET", "/api/v1/projects?sort=state", nil, http.StatusUnprocessableEntity)
 }

@@ -50304,7 +50304,7 @@
             "description": "Errore"
           }
         },
-        "summary": "Elenca i rilasci della pipeline e quelli pianificati non ancora agganciati, a pagine, con filtri per testo, change, ambiente, stato e applicazione",
+        "summary": "Elenca i rilasci della pipeline e quelli pianificati non ancora agganciati, a pagine, con filtri per testo, change, ambiente, stato e applicazione; sort ordina (application, status, date, manual; con «-» davanti, decrescente)",
         "tags": [
           "devsecops"
         ]

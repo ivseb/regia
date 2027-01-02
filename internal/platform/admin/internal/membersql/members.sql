@@ -1,6 +1,6 @@
 -- name: ListMembers :many
 -- unit_id prende il reparto con tutto ciò che gli sta sotto; no_group chi non è in nessun gruppo, senza contare
--- i gruppi di sistema, che comprendono tutti.
+-- i gruppi di sistema, che comprendono tutti. sort: name, unit o last_login; chi non ha il dato resta in fondo.
 with recursive below(id) as (
   select u.id from org_units u where u.id = sqlc.narg(unit_id)::uuid
   union
@@ -28,6 +28,10 @@ select m.id, m.display_name, coalesce(nullif(m.email, ''), a.email, '') as email
        case when true then (select max(i.expires_at) from invitations i where i.member_id = m.id and i.accepted_at is null and i.revoked_at is null and i.expires_at > now()) end as invite_expires_at,
        m.created_at, m.origin, m.suspended_source, m.access_until
 from members m left join accounts a on a.id = m.account_id
+-- Il reparto che la pagina scrive per primo: la società conta solo per chi non ne ha uno suo.
+left join lateral (select lower(u.name) as name from unit_members um join org_units u on u.tenant_id = um.tenant_id and u.id = um.unit_id
+  where sqlc.arg(sort)::text = 'unit' and um.member_id = m.id and not u.archived and (um.valid_to is null or um.valid_to >= current_date)
+  order by u.kind = 'company', um.is_primary desc, lower(u.name) limit 1) su on true
 where m.status <> 'anonymized'
   and (m.display_name ilike sqlc.arg(pattern)::text or coalesce(m.email, '') ilike sqlc.arg(pattern)::text or coalesce(a.email, '') ilike sqlc.arg(pattern)::text)
   and (sqlc.narg(status)::text is null or m.status = sqlc.narg(status)::text)
@@ -37,7 +41,11 @@ where m.status <> 'anonymized'
   and (sqlc.narg(unit_id)::uuid is null or exists (select 1 from unit_members um
        join org_units u on u.tenant_id = um.tenant_id and u.id = um.unit_id
        where um.member_id = m.id and not u.archived and (um.valid_to is null or um.valid_to >= current_date) and um.unit_id in (select b.id from below b)))
-order by lower(m.display_name), m.id limit sqlc.arg(max_rows)::int;
+order by case when not sqlc.arg(descending)::bool then su.name end asc nulls last, case when sqlc.arg(descending)::bool then su.name end desc nulls last,
+  case when sqlc.arg(sort)::text = 'last_login' and not sqlc.arg(descending)::bool then a.last_login_at end asc nulls last,
+  case when sqlc.arg(sort)::text = 'last_login' and sqlc.arg(descending)::bool then a.last_login_at end desc nulls last,
+  case when sqlc.arg(sort)::text = 'name' and sqlc.arg(descending)::bool then lower(m.display_name) end desc,
+  lower(m.display_name), m.id limit sqlc.arg(max_rows)::int;
 
 -- name: GetMember :one
 select m.id, m.display_name, coalesce(nullif(m.email, ''), a.email, '') as email, m.member_type, m.status,

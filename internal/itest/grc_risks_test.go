@@ -651,6 +651,8 @@ func TestGRCRisks(t *testing.T) {
 	}
 	im.do("GET", "/api/v1/risk-config/export", nil, http.StatusForbidden)
 
+	checkRiskPhaseOrder(t, d, ten.TenantID, rm1)
+
 	// --- Isolamento tra tenant.
 	slug2 := slug + "b"
 	if _, err := tenant.Create(ctx, d, tenant.CreateInput{Slug: slug2, Name: "Altro", AdminEmail: "admin@" + slug2 + ".test",

@@ -295,10 +295,15 @@ func (s *Server) accApps(w http.ResponseWriter, r *http.Request, p *auth.Princip
 	})
 }
 
-// accAccounts restituisce i conti di un'applicazione; `status` sceglie tra attivi, rimossi o tutti.
+// accAccounts restituisce i conti di un'applicazione, a pagine se si chiede `limit`; `status` sceglie tra attivi, rimossi o tutti,
+// `q` cerca, `signal` prende un segnale (privileged, suspended, unmatched, dormant, requested), `sort` ordina (name, last_login, removed; con «-» davanti, decrescente).
 func (s *Server) accAccounts(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	q := r.URL.Query()
+	f := access.AccountFilter{Status: q.Get("status"), Q: q.Get("q"), Signal: q.Get("signal")}
+	f.Sort, f.Desc = shared.SortParam(r)
+	f.Limit, f.Offset = shared.PageParams(r)
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*access.AccountsView, error) {
-		return s.AccessService.Accounts(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("app"), r.URL.Query().Get("status"))
+		return s.AccessService.Accounts(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("app"), f)
 	})
 }
 

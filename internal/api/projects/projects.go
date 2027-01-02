@@ -263,7 +263,7 @@ func (s *Server) projectRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/demand/requests/{ref}/project", shared.InTenant(s.projectFromRequest))
 }
 
-// listProjects elenca i progetti leggibili da chi chiama, i più recenti prima, a pagine (al massimo 200 per pagina). Per default solo gli aperti; si filtra con closed, q, program, attention (semaforo giallo o rosso) e held (parti ferme a un cancello).
+// listProjects elenca i progetti leggibili da chi chiama, i più recenti prima o nell'ordine di sort (title, signal, progress, lead, dates, next, late; con «-» davanti, decrescente), a pagine (al massimo 200 per pagina). Per default solo gli aperti; si filtra con closed, q, program, attention (semaforo giallo o rosso) e held (parti ferme a un cancello).
 func (s *Server) listProjects(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		limit, offset := shared.PageParams(r)
@@ -271,8 +271,9 @@ func (s *Server) listProjects(w http.ResponseWriter, r *http.Request, p *auth.Pr
 			limit = 200
 		}
 		v := r.URL.Query()
+		sort, desc := shared.SortParam(r)
 		page, err := s.Projects.ListPage(r.Context(), tx, shared.ActorOf(r, p), projects.ListQuery{
-			IncludeClosed: v.Get("closed") == "true", Text: v.Get("q"), Area: v.Get("program"),
+			IncludeClosed: v.Get("closed") == "true", Text: v.Get("q"), Area: v.Get("program"), Sort: sort, Desc: desc,
 			Attention: v.Get("attention") == "true", Held: v.Get("held") == "true", Limit: limit, Offset: offset})
 		if err != nil {
 			return nil, err

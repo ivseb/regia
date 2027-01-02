@@ -304,7 +304,7 @@ func (q *Queries) InsertSupplierMember(ctx context.Context, arg InsertSupplierMe
 
 const listMembers = `-- name: ListMembers :many
 with recursive below(id) as (
-  select u.id from org_units u where u.id = $5::uuid
+  select u.id from org_units u where u.id = $6::uuid
   union
   select c.id from org_units c join below b on c.parent_id = b.id where not c.archived
 )
@@ -330,25 +330,34 @@ select m.id, m.display_name, coalesce(nullif(m.email, ''), a.email, '') as email
        case when true then (select max(i.expires_at) from invitations i where i.member_id = m.id and i.accepted_at is null and i.revoked_at is null and i.expires_at > now()) end as invite_expires_at,
        m.created_at, m.origin, m.suspended_source, m.access_until
 from members m left join accounts a on a.id = m.account_id
+left join lateral (select lower(u.name) as name from unit_members um join org_units u on u.tenant_id = um.tenant_id and u.id = um.unit_id
+  where $1::text = 'unit' and um.member_id = m.id and not u.archived and (um.valid_to is null or um.valid_to >= current_date)
+  order by u.kind = 'company', um.is_primary desc, lower(u.name) limit 1) su on true
 where m.status <> 'anonymized'
-  and (m.display_name ilike $1::text or coalesce(m.email, '') ilike $1::text or coalesce(a.email, '') ilike $1::text)
-  and ($2::text is null or m.status = $2::text)
-  and ($3::uuid is null or exists (select 1 from group_members gm where gm.member_id = m.id and gm.group_id = $3::uuid))
-  and (not $4::bool or not exists (select 1 from group_members gm
+  and (m.display_name ilike $2::text or coalesce(m.email, '') ilike $2::text or coalesce(a.email, '') ilike $2::text)
+  and ($3::text is null or m.status = $3::text)
+  and ($4::uuid is null or exists (select 1 from group_members gm where gm.member_id = m.id and gm.group_id = $4::uuid))
+  and (not $5::bool or not exists (select 1 from group_members gm
        join groups g on g.tenant_id = gm.tenant_id and g.id = gm.group_id where gm.member_id = m.id and g.system_kind is null))
-  and ($5::uuid is null or exists (select 1 from unit_members um
+  and ($6::uuid is null or exists (select 1 from unit_members um
        join org_units u on u.tenant_id = um.tenant_id and u.id = um.unit_id
        where um.member_id = m.id and not u.archived and (um.valid_to is null or um.valid_to >= current_date) and um.unit_id in (select b.id from below b)))
-order by lower(m.display_name), m.id limit $6::int
+order by case when not $7::bool then su.name end asc nulls last, case when $7::bool then su.name end desc nulls last,
+  case when $1::text = 'last_login' and not $7::bool then a.last_login_at end asc nulls last,
+  case when $1::text = 'last_login' and $7::bool then a.last_login_at end desc nulls last,
+  case when $1::text = 'name' and $7::bool then lower(m.display_name) end desc,
+  lower(m.display_name), m.id limit $8::int
 `
 
 type ListMembersParams struct {
-	Pattern string
-	Status  *string
-	GroupID *string
-	NoGroup bool
-	UnitID  *string
-	MaxRows int32
+	Sort       string
+	Pattern    string
+	Status     *string
+	GroupID    *string
+	NoGroup    bool
+	UnitID     *string
+	Descending bool
+	MaxRows    int32
 }
 
 type ListMembersRow struct {
@@ -373,14 +382,17 @@ type ListMembersRow struct {
 }
 
 // unit_id prende il reparto con tutto ciò che gli sta sotto; no_group chi non è in nessun gruppo, senza contare
-// i gruppi di sistema, che comprendono tutti.
+// i gruppi di sistema, che comprendono tutti. sort: name, unit o last_login; chi non ha il dato resta in fondo.
+// Il reparto che la pagina scrive per primo: la società conta solo per chi non ne ha uno suo.
 func (q *Queries) ListMembers(ctx context.Context, arg ListMembersParams) ([]ListMembersRow, error) {
 	rows, err := q.db.Query(ctx, listMembers,
+		arg.Sort,
 		arg.Pattern,
 		arg.Status,
 		arg.GroupID,
 		arg.NoGroup,
 		arg.UnitID,
+		arg.Descending,
 		arg.MaxRows,
 	)
 	if err != nil {

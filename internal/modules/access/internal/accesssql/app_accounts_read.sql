@@ -1,11 +1,21 @@
 -- name: ListAppAccounts :many
--- status: active, removed oppure all.
+-- status: active, removed oppure all. signal: uno dei segnali scritti sulla riga, vuoto per tutti.
+-- sort: name, last_login o removed; chi non ha quella data resta in fondo nei due versi.
 select x.id, x.account_key, x.email, x.display_name, x.roles, x.privileged, x.last_login_at,
        x.member_id, m.display_name as member_name, coalesce(m.status, 'none')::text as member_status, x.status, x.first_seen_at, x.last_seen_at, x.removed_at,
-       (select count(*) from access_review_items i where i.account_id = x.id and i.outcome = 'app_requested') as requested
+       (select count(*) from access_review_items i where i.account_id = x.id and i.outcome = 'app_requested') as requested,
+       count(*) over()::bigint as total
 from app_accounts x left join members m on m.tenant_id = x.tenant_id and m.id = x.member_id
 where x.application_id = sqlc.arg(app_id)::uuid and (sqlc.arg(status)::text = 'all' or x.status = sqlc.arg(status)::text)
-order by lower(coalesce(nullif(x.display_name, ''), x.account_key)) limit 50000;
+  and (sqlc.arg(search)::text = '' or strpos(lower(concat_ws(' ', x.display_name, x.account_key, x.email, m.display_name, array_to_string(x.roles, ' '))), lower(sqlc.arg(search)::text)) > 0)
+  and case sqlc.arg(signal)::text when '' then true when 'privileged' then x.privileged when 'suspended' then coalesce(m.status = 'suspended', false)
+        when 'unmatched' then m.id is null when 'dormant' then coalesce(x.last_login_at < sqlc.narg(dormant_before)::timestamptz, false)
+        when 'requested' then exists (select 1 from access_review_items i where i.account_id = x.id and i.outcome = 'app_requested') else false end
+order by case when not sqlc.arg(descending)::bool then case sqlc.arg(sort)::text when 'last_login' then x.last_login_at when 'removed' then x.removed_at end end asc nulls last,
+  case when sqlc.arg(descending)::bool then case sqlc.arg(sort)::text when 'last_login' then x.last_login_at when 'removed' then x.removed_at end end desc nulls last,
+  case when sqlc.arg(descending)::bool and sqlc.arg(sort)::text = 'name' then lower(coalesce(nullif(x.display_name, ''), x.account_key)) end desc,
+  lower(coalesce(nullif(x.display_name, ''), x.account_key)), x.id
+limit sqlc.arg(row_limit)::bigint offset sqlc.arg(row_offset)::bigint;
 
 -- name: ListAppImports :many
 select i.id, i.source, i.mode, i.actor_member_id, m.display_name as actor_name, i.counts, i.created_at

@@ -47,7 +47,10 @@ type ListQuery struct {
 	Area string
 	// Attention: solo i progetti con il semaforo giallo o rosso; Held: solo quelli con parti ferme a un cancello.
 	Attention, Held bool
-	Limit, Offset   int
+	// Sort: una delle colonne di listColumns; vuoto, i più recenti prima.
+	Sort          string
+	Desc          bool
+	Limit, Offset int
 }
 
 // ListResult è una pagina dell'elenco: Total sono i progetti che passano i filtri, in tutte le pagine.
@@ -57,10 +60,13 @@ type ListResult struct {
 	Total int
 }
 
-// ListPage elenca i progetti, i più recenti prima. Ogni filtro vale prima di tagliare la pagina.
+// ListPage elenca i progetti nell'ordine chiesto. Ogni filtro vale prima di tagliare la pagina.
 func (s *Service) ListPage(ctx context.Context, tx pgx.Tx, actor engine.Actor, q ListQuery) (*ListResult, error) {
 	if !actor.HasSomewhere("element.read") {
 		return nil, engine.ErrForbidden
+	}
+	if _, ok := listColumns[q.Sort]; q.Sort != "" && !ok {
+		return nil, engine.InvalidValue("sort", "ordinamento sconosciuto: %s", q.Sort)
 	}
 	scope, err := engine.ProgramItems(ctx, tx, actor, q.Area)
 	if err != nil {
@@ -78,8 +84,9 @@ func (s *Service) ListPage(ctx context.Context, tx pgx.Tx, actor engine.Actor, q
 		return nil, err
 	}
 	params := projectsql.ListIDsParams{Hidden: hidden, Scope: scope, FilterText: q.Text, Roles: roles, IncludeClosed: q.IncludeClosed}
-	// Il semaforo e le parti ferme si calcolano qui dal piano, non nell'SQL: per filtrarli si leggono tutti i progetti.
-	computed := q.Attention || q.Held
+	// Semaforo, avanzamento, ritardi e parti ferme si calcolano qui dal piano, non nell'SQL: per filtrarli o metterli
+	// in ordine si leggono tutti i progetti.
+	computed := q.Attention || q.Held || q.Sort != ""
 	if !computed {
 		size := int64(q.Limit)
 		params.PageSize, params.PageOffset = &size, int64(q.Offset)
@@ -100,6 +107,7 @@ func (s *Service) ListPage(ctx context.Context, tx pgx.Tx, actor engine.Actor, q
 		items = slices.DeleteFunc(items, func(x Summary) bool {
 			return q.Held && !x.GateHeld || q.Attention && x.Signal != "amber" && x.Signal != "red"
 		})
+		sortList(items, q.Sort, q.Desc)
 		total = len(items)
 		from := min(q.Offset, total)
 		items = items[from:min(from+q.Limit, total)]

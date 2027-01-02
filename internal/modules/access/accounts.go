@@ -1,6 +1,7 @@
 package access
 
 import (
+	"cmp"
 	"context"
 	"encoding/csv"
 	"encoding/json"
@@ -12,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"regia/internal/engine"
 	"regia/internal/modules/access/internal/accesssql"
@@ -361,15 +363,46 @@ type Import struct {
 
 // AccountsView è la scheda dei conti di un'applicazione.
 type AccountsView struct {
-	App       App       `json:"application"`
-	Owner     *Person   `json:"owner"`
-	Accounts  []Account `json:"accounts"`
-	Imports   []Import  `json:"imports"`
-	CanImport bool      `json:"can_import"`
+	App      App       `json:"application"`
+	Owner    *Person   `json:"owner"`
+	Accounts []Account `json:"accounts"`
+	// Total: i conti che passano i filtri, non solo quelli della pagina.
+	Total     int      `json:"total"`
+	Imports   []Import `json:"imports"`
+	CanImport bool     `json:"can_import"`
 }
 
-// Accounts restituisce i conti di un'applicazione (status: active, removed, all).
-func (s *Service) Accounts(ctx context.Context, tx pgx.Tx, a engine.Actor, appRef, status string) (*AccountsView, error) {
+// AccountFilter restringe e ordina i conti di un'applicazione; un campo vuoto non filtra.
+type AccountFilter struct {
+	Status string // active (se vuoto), removed, all
+	Q      string // nome, conto, email, ruolo o persona di Regia
+	Signal string // privileged, suspended, unmatched, dormant, requested
+	Sort   string // name (se vuoto), last_login, removed
+	Desc   bool
+	Limit  int
+	Offset int
+}
+
+// params valida il filtro e lo traduce per la query.
+func (f AccountFilter) params(appID string, now time.Time) (accesssql.ListAppAccountsParams, error) {
+	dormant := now.Add(-dormantDays * 24 * time.Hour)
+	arg := accesssql.ListAppAccountsParams{AppID: appID, Status: cmp.Or(f.Status, "active"), Search: strings.TrimSpace(f.Q), Signal: f.Signal,
+		DormantBefore: pgtype.Timestamptz{Time: dormant, Valid: true}, Sort: cmp.Or(f.Sort, "name"), Descending: f.Desc,
+		RowLimit: int64(f.Limit), RowOffset: int64(f.Offset)}
+	if arg.RowLimit < 1 || arg.RowLimit > maxAccounts {
+		arg.RowLimit = maxAccounts
+	}
+	if !slices.Contains([]string{"", "privileged", "suspended", "unmatched", "dormant", "requested"}, arg.Signal) {
+		return arg, engine.InvalidValue("signal", "segnale sconosciuto: %s", arg.Signal)
+	}
+	if !slices.Contains([]string{"name", "last_login", "removed"}, arg.Sort) {
+		return arg, engine.InvalidValue("sort", "ordinamento sconosciuto: %s", arg.Sort)
+	}
+	return arg, nil
+}
+
+// Accounts restituisce i conti di un'applicazione che passano il filtro, una pagina alla volta.
+func (s *Service) Accounts(ctx context.Context, tx pgx.Tx, a engine.Actor, appRef string, f AccountFilter) (*AccountsView, error) {
 	app, err := resolveApp(ctx, tx, appRef)
 	if err != nil {
 		return nil, err
@@ -383,15 +416,28 @@ func (s *Service) Accounts(ctx context.Context, tx pgx.Tx, a engine.Actor, appRe
 	if owner, err := q.AppOwnerPerson(ctx, app.ID); err == nil {
 		v.Owner = &Person{ID: owner.ID, Name: owner.DisplayName}
 	}
-	if status == "" {
-		status = "active"
-	}
-	rows, err := q.ListAppAccounts(ctx, accesssql.ListAppAccountsParams{AppID: app.ID, Status: status})
+	now := s.Now()
+	arg, err := f.params(app.ID, now)
 	if err != nil {
 		return nil, err
 	}
-	now := s.Now()
+	rows, err := q.ListAppAccounts(ctx, arg)
+	if err != nil {
+		return nil, err
+	}
+	if len(rows) == 0 && arg.RowOffset > 0 {
+		// Una pagina oltre la fine non ha righe, ma il totale va detto lo stesso: lo porta la prima.
+		arg.RowOffset, arg.RowLimit = 0, 1
+		first, err := q.ListAppAccounts(ctx, arg)
+		if err != nil {
+			return nil, err
+		}
+		if len(first) > 0 {
+			v.Total = int(first[0].Total)
+		}
+	}
 	for _, r := range rows {
+		v.Total = int(r.Total)
 		ac := Account{ID: r.ID, Key: r.AccountKey, Email: r.Email, Name: r.DisplayName, Roles: r.Roles, Privileged: r.Privileged,
 			LastLoginAt: r.LastLoginAt, Member: person(r.MemberID, r.MemberName), MemberStatus: r.MemberStatus, Status: r.Status,
 			FirstSeenAt: r.FirstSeenAt, LastSeenAt: r.LastSeenAt, RemovedAt: r.RemovedAt, Requested: int(r.Requested)}

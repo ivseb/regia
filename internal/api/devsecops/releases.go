@@ -42,11 +42,12 @@ func (s *Server) releaseRoutes(mux *http.ServeMux) {
 }
 
 // dsoReleases elenca i rilasci della pipeline e quelli pianificati non ancora agganciati, a pagine, con filtri
-// per testo, change, ambiente, stato e applicazione.
+// per testo, change, ambiente, stato e applicazione; sort ordina (application, status, date, manual; con «-» davanti, decrescente).
 func (s *Server) dsoReleases(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	limit, offset := shared.PageParams(r)
 	f := devsecops.ReleaseFilter{Exact: q.Get("exact") == "1", Limit: limit, Offset: offset, Query: q.Get("q"), Change: q.Get("change"), Environment: q.Get("environment"), Status: q.Get("status"), Application: q.Get("application")}
+	f.Sort, f.Desc = shared.SortParam(r)
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		if s.DevSecOps == nil {
 			return nil, engine.ErrNotFound

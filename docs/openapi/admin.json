@@ -4503,7 +4503,7 @@
             "description": "Errore"
           }
         },
-        "summary": "Elenca le persone dell'organizzazione: q cerca nel nome e nell'email, unit prende un reparto con ciò che gli sta sotto, group un gruppo («none»: in nessun gruppo), status lo stato",
+        "summary": "Elenca le persone dell'organizzazione: q cerca nel nome e nell'email, unit prende un reparto con ciò che gli sta sotto, group un gruppo («none»: in nessun gruppo), status lo stato, sort l'ordine (name, unit o last_login; con «-» davanti, decrescente)",
         "tags": [
           "admin"
         ]
