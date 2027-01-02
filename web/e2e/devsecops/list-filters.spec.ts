@@ -187,3 +187,111 @@ test("Test di sicurezza: tipo e stato nell'indirizzo, e la frase dice che è il 
   await page.goto("/security/test?kind=audit&stage=cancelled");
   await expect(page.getByText("Nessun test con questi filtri.")).toBeVisible();
 });
+
+test("Vulnerabilità: un elenco vuoto per l'origine scelta dice quante ce ne sono altrove e le apre", async ({
+  page,
+}) => {
+  await login(page, "admin", "esempio");
+  await page.route(/\/api\/v1\/devsecops\/vuln\/items\?/, (route) => {
+    const narrowed = new URL(route.request().url()).searchParams.get("origin") === "internal";
+    const count = narrowed ? 0 : 7;
+    return route.fulfill({ json: { items: [], total: count, distinct: count } });
+  });
+  await page.goto("/devsecops/vulnerabilities?view=list&source=internal");
+  const empty = page.getByTestId("vulnerabilita-vuote");
+  await expect(empty).toContainText("7");
+  await empty.getByRole("button", { name: "Guarda tutte le origini e tutti gli ambienti" }).click();
+  await expect(page).toHaveURL(/source=all/);
+  await expect(empty).toHaveCount(0);
+});
+
+test("Eccezioni e dichiarazioni: uno stato senza righe non dice che non ce ne sono mai state", async ({ page }) => {
+  await login(page, "admin", "esempio");
+  await json(page, /\/api\/v1\/devsecops\/vuln\/exceptions\?/, { items: [], page: { total: 0 } });
+  await json(page, /\/api\/v1\/devsecops\/vuln\/statements\?/, { items: [], page: { total: 0 } });
+  await page.goto("/devsecops/vulnerabilities?view=exceptions");
+  // Le dichiarazioni partono da quelle in vigore.
+  await expect(page.getByText("Nessuna dichiarazione in questo stato.")).toBeVisible();
+  await scegli(page.getByRole("combobox", { name: /Stato delle eccezioni/ }), { value: "rejected" });
+  await expect(page.getByText("Nessuna eccezione in questo stato.")).toBeVisible();
+});
+
+test("Eccezioni: il rischio da collegare si trova anche oltre i cento più recenti", async ({ page }) => {
+  await login(page, "admin", "esempio");
+  await json(page, /\/api\/v1\/devsecops\/vuln\/exceptions\?/, {
+    items: [
+      {
+        id: "e1",
+        key: "EV-1",
+        application_id: "a1",
+        application_key: "ARC-1",
+        application: "Magazzino",
+        reason: "In attesa del fornitore",
+        compensating: "",
+        until: "2027-03-01",
+        days_left: 58,
+        status: "pending",
+        risk_score: 0,
+        risk_key: null,
+        risk_title: null,
+        findings: 1,
+        worst: "high",
+        requested_by: "Admin Demo",
+        requested_at: "2026-12-30T10:00:00Z",
+        decided_at: null,
+        waiting: [],
+      },
+    ],
+    page: { total: 1 },
+  });
+  await page.route(/\/api\/v1\/devsecops\/vuln\/risks/, (route) => {
+    const text = new URL(route.request().url()).searchParams.get("q");
+    const recent = Array.from({ length: 100 }, (_, i) => ({
+      id: `r${i}`,
+      key: `RIS-${900 - i}`,
+      name: `Recente ${i}`,
+    }));
+    const old = [{ id: "old", key: "RIS-3", name: "Credenziali senza secondo fattore" }];
+    return route.fulfill({ json: { items: text === "credenziali" ? old : text ? [] : recent } });
+  });
+  await page.goto("/devsecops/vulnerabilities?view=exceptions");
+  await page.getByRole("button", { name: "collega", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("searchbox", { name: "Cerca un rischio per chiave o titolo" }).fill("credenziali");
+  const menu = dialog.getByRole("combobox", { name: "Rischio del registro" });
+  await scegli(menu, { value: "RIS-3" });
+  await expect(menu).toContainText("RIS-3");
+  // La scelta resta anche cercando altro.
+  await dialog.getByRole("searchbox", { name: "Cerca un rischio per chiave o titolo" }).fill("zzz");
+  await expect(dialog.getByText("Nessun rischio con questo testo.")).toBeVisible();
+  await expect(menu).toContainText("RIS-3");
+});
+
+test("Rilasci: se l'indirizzo cambia, i campi seguono l'elenco e non tengono il testo di prima", async ({ page }) => {
+  await login(page, "admin", "esempio");
+  await page.goto("/releases?list=true&change=CHG-1");
+  const change = page.getByRole("region", { name: "Elenco dei rilasci" }).getByLabel("Change o richiesta");
+  await expect(change).toHaveValue("CHG-1");
+  // Come un collegamento premuto da un'altra parte della pagina: l'elenco resta aperto, cambia solo l'indirizzo.
+  await page.evaluate(() => window.history.pushState({}, "", "/releases?list=true"));
+  await expect(change).toHaveValue("");
+  await page.goBack();
+  await expect(change).toHaveValue("CHG-1");
+});
+
+test("Cruscotto: un'origine senza installazioni dice che è il filtro, non che manca il collegamento", async ({
+  page,
+}) => {
+  await login(page, "admin", "esempio");
+  await page.route(/\/api\/v1\/devsecops\/dashboard\?/, async (route) => {
+    const body = (await (await route.fetch()).json()) as object;
+    const narrowed = route.request().url().includes("origin=third_party");
+    await route.fulfill({ json: narrowed ? { ...body, installs: [] } : body });
+  });
+  await page.goto("/devsecops/dashboard");
+  const panel = page.getByTestId("pannello-cruscotto");
+  await expect(panel.getByTestId("numeri")).toBeVisible();
+  await scegli(panel.getByTestId("filtro-origine").getByRole("combobox"), { value: "third_party" });
+  await expect(panel.getByText("Nessuna installazione con questi filtri.")).toBeVisible();
+  await expect(panel.getByRole("link", { name: /Come si collega/ })).toHaveCount(0);
+});

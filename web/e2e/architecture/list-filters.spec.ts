@@ -45,3 +45,24 @@ test("a diagram never goes back to all the links when the last one is turned off
   await expect(boxes.nth(count - 1)).toBeChecked();
   await expect(boxes.nth(count - 1)).toBeDisabled();
 });
+
+test("the table of what to do with each application says when the rating filter empties it", async ({ page }) => {
+  await login(page, "admin", s.tenant);
+  await page.goto("/architecture/rationalization");
+  const table = page.locator("#valutazione-time");
+  await expect(table.getByRole("row")).not.toHaveCount(1);
+  await scegli(table.getByRole("combobox", { name: "Filtra per valutazione" }), { index: 1 });
+  await expect(table).toContainText("Nessun risultato. Prova a cambiare i filtri.");
+  await scegli(table.getByRole("combobox", { name: "Filtra per valutazione" }), { value: "none" });
+  await expect(table).not.toContainText("Nessun risultato");
+});
+
+test("the catalogue checks say when the search finds nothing", async ({ page }) => {
+  await login(page, "admin", s.tenant);
+  await page.goto("/architecture?tab=applications");
+  await page.getByRole("button", { name: "Controlla i dati del catalogo" }).click();
+  await page.getByRole("textbox", { name: "Cerca sistema o team" }).fill("zzz");
+  await expect(
+    page.getByRole("status").filter({ hasText: "Nessun risultato. Prova a cambiare i filtri." }),
+  ).toBeVisible();
+});

@@ -46,6 +46,31 @@ func TestDevsecopsFiltersLookAtEverything(t *testing.T) {
 	}
 }
 
+// Anche correzioni e operazioni si cercano con la chiave dell'applicazione, che è ciò che portano i link.
+func TestFixesAndOperationsSearchByApplicationKey(t *testing.T) {
+	e := newAvantiEnv(t, "fxcerca")
+	e.release("prod", "1.0.0", "")
+	var key string
+	if err := e.d.Owner.QueryRow(context.Background(), `select ae.ref from services s join elements ae on ae.tenant_id = s.tenant_id and ae.id = s.application_element_id
+		where s.tenant_id = $1 and s.name = 'polizze-core'`, e.ten.TenantID).Scan(&key); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.d.Owner.Exec(context.Background(), `with s as (select tenant_id, id, application_element_id from services where tenant_id = $1 and name = 'polizze-core'),
+		f as (insert into fix_attempts (tenant_id, id, number, service_id, application_element_id, ref, status, first_at, updated_at)
+			select tenant_id, gen_random_uuid(), 1, id, application_element_id, 'fix/libuno', 'proposed', now(), now() from s)
+		insert into ops_requests (tenant_id, number, kind, service_id, application_element_id, params_key, status, created_at, updated_at)
+			select tenant_id, 1, 'rescan', id, application_element_id, 'service=' || id || ';', 'succeeded', now(), now() from s`, e.ten.TenantID); err != nil {
+		t.Fatal(err)
+	}
+	for _, list := range []string{"vuln/fixes?status=all&", "ops/requests?"} {
+		for text, want := range map[string]float64{key: 1, "assente": 0} {
+			if l := e.admin.do("GET", "/api/v1/devsecops/"+list+"q="+text, nil, http.StatusOK); l["total"] != want {
+				t.Errorf("%sq=%s: %v righe, attese %v", list, text, l["total"], want)
+			}
+		}
+	}
+}
+
 // La produzione si cerca con il nome che si legge a schermo, comunque la chiami la pipeline.
 func TestGateDecisionsSearchByShownEnvironment(t *testing.T) {
 	e := newAvantiEnv(t, "gtcerca")
