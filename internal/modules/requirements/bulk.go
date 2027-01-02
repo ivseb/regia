@@ -16,10 +16,10 @@ import (
 )
 
 // Azioni in blocco sui requisiti di una richiesta, di un impatto, di un progetto o di un work package:
-// «Accetta» (il requisito proposto passa ad accettato, con la transizione del suo processo) e «Realizzato»
-// (la cella aperta passa a «da verificare»). Ogni riga passa gli stessi controlli dell'azione singola; una sola
-// risposta con i conteggi e gli esclusi col perché. La verifica in blocco dall'esito di un test di sicurezza è
-// in verify_sectest.go.
+// «Accetta» (il requisito proposto passa ad accettato, con la transizione del suo processo), «Realizzato»
+// (la cella aperta passa a «da verificare») e «Verifica» (bulk_verify.go). Ogni riga passa gli stessi controlli
+// dell'azione singola; una sola risposta con i conteggi e gli esclusi col perché. La verifica in blocco dall'esito di un
+// test di sicurezza è in verify_sectest.go.
 
 // Motivi per cui una riga resta fuori (BulkLine.Reason).
 const (
@@ -29,6 +29,8 @@ const (
 	SkipForbidden   = "forbidden"    // non ha il permesso per questa riga
 	SkipNotAllowed  = "not_allowed"  // il processo non prevede il passaggio, o il requisito non è nello stato giusto
 	SkipFailed      = "failed"       // un controllo del passaggio non è superato
+	SkipNeedsTest   = "needs_test"   // la chiude l'esito di un test di sicurezza
+	SkipNeedsCheck  = "needs_check"  // la chiude un controllo automatico delle pipeline
 )
 
 // BulkLine è una riga della risposta: un requisito, con la cella (impatto o work package) quando c'è.
@@ -77,13 +79,16 @@ type BulkFilter struct {
 	WorkPackages []string `json:"work_packages"` // chiave di un work package (o di un impatto)
 	Methods      []string `json:"methods"`       // metodo di verifica del requisito
 	Stages       []string `json:"stages"`        // stadio del requisito
+	// WithRequests: su un progetto, anche i requisiti rimasti sulle richieste da cui è nato.
+	WithRequests bool `json:"with_requests"`
 }
 
 // BulkActionInput è un'azione in blocco.
 type BulkActionInput struct {
-	Action string     `json:"action"` // accept | ready
+	Action string     `json:"action"` // accept | ready | verify
 	Filter BulkFilter `json:"filter"`
-	Note   string     `json:"note"`
+	Note   string     `json:"note"` // obbligatoria per verify: è l'evidenza
+	Link   string     `json:"link"` // solo per verify: dove si vede la prova
 	DryRun bool       `json:"dry_run"`
 	// Exclude: chiavi di requisiti da lasciare fuori.
 	Exclude []string `json:"exclude"`
@@ -119,10 +124,10 @@ func (s *Service) resolveIDs(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	return out, nil
 }
 
-// BulkAction applica «accept» o «ready» alle righe scelte dal filtro.
+// BulkAction applica «accept», «ready» o «verify» alle righe scelte dal filtro.
 func (s *Service) BulkAction(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in BulkActionInput) (*BulkResult, error) {
-	if in.Action != "accept" && in.Action != "ready" {
-		return nil, engine.InvalidValue("action", "l'azione è accept oppure ready")
+	if !slices.Contains([]string{"accept", "ready", "verify"}, in.Action) {
+		return nil, engine.InvalidValue("action", "l'azione è accept, ready oppure verify")
 	}
 	in.Note = strings.TrimSpace(in.Note)
 	if len(in.Note) > 5000 {
@@ -132,15 +137,16 @@ func (s *Service) BulkAction(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
-	where, args, scope, err := bulkScopeOf(el)
+	sc, err := s.bulkScopeOf(ctx, tx, actor, el, in.Filter.WithRequests)
 	if err != nil {
 		return nil, err
 	}
+	where, args := sc.where()
 	rows, err := s.loadCells(ctx, tx, where, args...)
 	if err != nil {
 		return nil, err
 	}
-	sel, err := s.selectBulkRows(ctx, tx, actor, in, rows, scope)
+	sel, err := s.selectBulkRows(ctx, tx, actor, in, rows, sc.target)
 	if err != nil {
 		return nil, err
 	}
@@ -158,6 +164,10 @@ func (s *Service) BulkAction(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		if err := s.bulkReady(ctx, tx, actor, in, run, sel); err != nil {
 			return nil, err
 		}
+	case "verify":
+		if err := s.bulkVerify(ctx, tx, actor, in, run, el, sel); err != nil {
+			return nil, err
+		}
 	}
 	res := run.res
 	res.ByAdmin = run.byAdmin
@@ -167,7 +177,7 @@ func (s *Service) BulkAction(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		reqs[l.Requirement] = true
 	}
 	res.Counts["requirements"] = len(reqs)
-	res.Message = i18n.T(run.lang, "requirements.bulk."+in.Action+boolWord(in.DryRun), i18n.P{"done": len(res.Done), "skipped": len(res.Skipped)})
+	res.Message = i18n.T(run.lang, bulkMessages[in.Action]+boolWord(in.DryRun), i18n.P{"done": len(res.Done), "skipped": len(res.Skipped)})
 	if !in.DryRun && len(res.Done) > 0 {
 		if err := audited(ctx, tx, actor, "requirement.bulk_"+in.Action, "element", el.ID, bulkAudit{Done: len(res.Done), Skipped: len(res.Skipped), Note: in.Note}); err != nil {
 			return nil, err
@@ -178,6 +188,9 @@ func (s *Service) BulkAction(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	return res, nil
 }
+
+// bulkMessages è la frase dell'esito di ogni azione («requirements.bulk.verify» è della verifica da un test).
+var bulkMessages = map[string]string{"accept": "requirements.bulk.accept", "ready": "requirements.bulk.ready", "verify": "requirements.bulk.confirm"}
 
 // bulkRun tiene l'esito in costruzione di un'azione in blocco, con la lingua dei motivi e le righe escluse dalla persona.
 type bulkRun struct {
@@ -197,21 +210,59 @@ func (b *bulkRun) skip(r cellRow, reason string) {
 	b.res.Skipped = append(b.res.Skipped, b.line(r, reason, i18n.T(b.lang, "requirements.bulk.reason."+reason, nil)))
 }
 
-// bulkScopeOf dice quali celle riguarda l'elemento (condizione SQL, argomenti) e, per impatto e work package, la cella a cui ci si limita.
-func bulkScopeOf(el *engine.Element) (where string, args []any, scope string, err error) {
+// bulkScope è il perimetro di un'azione in blocco: i requisiti del progetto o delle richieste (che non stanno già in un
+// progetto) e, per un impatto o un work package, la sola cella a cui ci si limita.
+type bulkScope struct {
+	project  string
+	requests []string
+	target   string
+}
+
+// where è la condizione di loadCells, con i suoi argomenti: con un solo perimetro resta un'uguaglianza, che usa l'indice.
+func (c bulkScope) where() (string, []any) {
+	switch {
+	case c.project == "":
+		return "x.request_id = any($1::uuid[]) and x.project_id is null", []any{c.requests}
+	case len(c.requests) == 0:
+		return "x.project_id = $1", []any{c.project}
+	}
+	return "(x.project_id = $1 or (x.project_id is null and x.request_id = any($2::uuid[])))", []any{c.project, c.requests}
+}
+
+// bulkScopeOf dice quali requisiti riguarda l'elemento. withRequests vale per un progetto: anche i requisiti rimasti
+// sulle richieste da cui è nato, tra quelle che chi agisce può leggere.
+func (s *Service) bulkScopeOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, withRequests bool) (bulkScope, error) {
+	c := bulkScope{requests: []string{}}
 	switch el.TypeKey {
 	case RequestType:
-		where, args = "x.request_id = $1 and x.project_id is null", []any{el.ID}
-	case ProjectType:
-		where, args = "x.project_id = $1", []any{el.ID}
+		c.requests = append(c.requests, el.ID)
 	case ImpactType:
-		where, args, scope = "x.request_id = $1 and x.project_id is null", []any{sqlval.Deref(el.ParentID)}, el.ID
+		c.requests, c.target = append(c.requests, sqlval.Deref(el.ParentID)), el.ID
 	case WorkPackageType:
-		where, args, scope = "x.project_id = $1", []any{sqlval.Deref(el.ParentID)}, el.ID
+		c.project, c.target = sqlval.Deref(el.ParentID), el.ID
+	case ProjectType:
+		c.project = el.ID
+		if !withRequests {
+			return c, nil
+		}
+		ids, err := reqsql.New(tx).ProjectRequests(ctx, el.ID)
+		if err != nil {
+			return c, err
+		}
+		for _, id := range ids {
+			_, err := s.eng.Get(ctx, tx, actor, id)
+			if errors.Is(err, engine.ErrNotFound) || errors.Is(err, engine.ErrForbidden) {
+				continue
+			}
+			if err != nil {
+				return c, err
+			}
+			c.requests = append(c.requests, id)
+		}
 	default:
-		return "", nil, "", engine.InvalidCode("validation.requirements.matrix_element", "element", "la matrice dei requisiti è della richiesta, dell'impatto, del progetto o del work package")
+		return c, engine.InvalidCode("validation.requirements.matrix_element", "element", "la matrice dei requisiti è della richiesta, dell'impatto, del progetto o del work package")
 	}
-	return where, args, scope, nil
+	return c, nil
 }
 
 // selectBulkRows risolve i filtri della persona e tiene le righe che li rispettano.
@@ -439,6 +490,10 @@ func init() {
 		"requirements.bulk.accept.preview":               {It: "Accetta {done} requisiti; {skipped} restano fuori", En: "Accepts {done} requirements; {skipped} stay out"},
 		"requirements.bulk.ready":                        {It: "{done} celle segnate come realizzate, {skipped} lasciate fuori", En: "{done} cells marked as implemented, {skipped} left out"},
 		"requirements.bulk.ready.preview":                {It: "Segna come realizzate {done} celle; {skipped} restano fuori", En: "Marks {done} cells as implemented; {skipped} stay out"},
+		"requirements.bulk.confirm":                      {It: "{done} verifiche registrate, {skipped} lasciate fuori", En: "{done} verifications recorded, {skipped} left out"},
+		"requirements.bulk.confirm.preview":              {It: "Registra {done} verifiche; {skipped} restano fuori", En: "Records {done} verifications; {skipped} stay out"},
+		"requirements.bulk.reason.needs_test":            {It: "lo chiude l'esito di un test di sicurezza", En: "the outcome of a security test closes it"},
+		"requirements.bulk.reason.needs_check":           {It: "lo chiude il controllo automatico delle pipeline", En: "the automatic check of the pipelines closes it"},
 		"requirements.bulk.reason.excluded":              {It: "esclusa da te", En: "excluded by you"},
 		"requirements.bulk.reason.sod":                   {It: "separazione dei compiti: la cella l'hai realizzata tu o il tuo team", En: "segregation of duties: you or your team implemented the cell"},
 		"requirements.bulk.reason.not_verifier":          {It: "non sei verificatore del requisito", En: "you are not a verifier of the requirement"},

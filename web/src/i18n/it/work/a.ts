@@ -222,6 +222,10 @@ export default {
   "work.notifications.requirement.exception_expiring": "<f>In scadenza:</f> la deroga {key} scade il {date}",
   "work.notifications.requirement.exception_expired": "<d>Deroga scaduta:</d> {requirement} è di nuovo da realizzare",
   "work.notifications.requirement.exception_revoked": "Deroga revocata: {requirement} è di nuovo da realizzare",
+  "work.notifications.requirement.bulk_verified": {
+    one: "{count} requisito di {key} è stato verificato{by}",
+    other: "{count} requisiti di {key} sono stati verificati{by}",
+  },
   "work.notifications.requirement.plain": "Requisito {key}",
   "work.notifications.document.review_due": "Revisione periodica di {key} entro il {due}",
   "work.notifications.document.review_overdue": "<d>Revisione in ritardo:</d> {key}, era prevista il {due}",

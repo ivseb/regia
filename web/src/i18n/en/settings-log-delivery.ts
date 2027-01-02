@@ -35,4 +35,5 @@ export default {
   "settings.audit.action.requirement.bulk_verified": "Requirements verified in bulk by a security test",
   "settings.audit.action.requirement.bulk_accept": "Requirements accepted in bulk",
   "settings.audit.action.requirement.bulk_ready": "Requirements marked as implemented in bulk",
+  "settings.audit.action.requirement.bulk_verify": "Requirements verified in bulk",
 } satisfies Translation<typeof it>;

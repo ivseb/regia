@@ -31,6 +31,7 @@ import { tr } from "../../i18n/core";
 import { loc } from "../../i18n/format";
 import { crumbs } from "../../lib/crumbs";
 import { Markdown } from "../../components/markdown";
+import { VerifyTogether } from "./VerifyTogether";
 
 // ---------------------------------------------------------------------
 // Stato di una cella: quadratino e parola, mai solo il colore.
@@ -84,7 +85,16 @@ function Count({ n, label, tone }: { n: number; label: string; tone?: string }) 
 /** Righe della matrice caricate per volta: con 300 requisiti × 30 impatti la matrice intera pesa 1,3 MB. */
 export const MATRIX_PAGE = 50;
 
-export default function RequirementsSection({ refKey, isImpact }: { refKey: string; isImpact: boolean }) {
+export default function RequirementsSection({
+  refKey,
+  isImpact,
+  bulk = !isImpact,
+}: {
+  refKey: string;
+  isImpact: boolean;
+  /** Le azioni in blocco: il progetto le ha già sopra, per tutte le origini insieme. */
+  bulk?: boolean;
+}) {
   const [flt, setFltState] = useState<MatrixFilter>({});
   const [limit, setLimit] = useState(MATRIX_PAGE);
   const setFlt = (f: MatrixFilter) => {
@@ -120,6 +130,7 @@ export default function RequirementsSection({ refKey, isImpact }: { refKey: stri
       {matrix.isPending && <Loading />}
       <ErrorNote error={matrix.error} />
       {m && <SummaryLine m={m} isImpact={isImpact} />}
+      {m && bulk && <BulkRequirements refKey={refKey} columns={m.columns} />}
       {creating && m && <CreateForm refKey={refKey} matrix={m} isImpact={isImpact} onDone={() => setCreating(false)} />}
       {m && (m.rows.length > 0 || filtered) && (
         <div className="flex flex-wrap items-end gap-2">
@@ -157,7 +168,6 @@ export default function RequirementsSection({ refKey, isImpact }: { refKey: stri
           </a>
         </div>
       )}
-      {m && m.rows.length > 0 && !isImpact && <BulkRequirements refKey={refKey} columns={m.columns} />}
       {m && m.rows.length === 0 && (
         <p className="m-0 text-[12.5px] text-muted">
           {filtered
@@ -1640,6 +1650,7 @@ export function VerifyInbox() {
         {inbox.data && items.length === 0 && (
           <p className="m-0 py-2 text-muted">{tr("governance.requirements.nothing_to_verify")}</p>
         )}
+        <VerifyTogether items={items} />
         {items.length > 0 && (
           <ul className="m-0 list-none border-t-2 border-rule p-0">
             {items.map((it) => (

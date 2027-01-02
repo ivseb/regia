@@ -331,6 +331,18 @@ export default {
   "work.elementsections.h.requirementReady": "marked the requirement ready for verification",
   "work.elementsections.h.requirementCriterion": "updated the verification criteria",
   "work.elementsections.h.requirementCreated": "created the requirement",
+  "work.elementsections.h.requirementBulk.accept": {
+    one: "accepted {count} requirement",
+    other: "accepted {count} requirements together",
+  },
+  "work.elementsections.h.requirementBulk.ready": {
+    one: "marked {count} requirement as implemented",
+    other: "marked {count} requirements as implemented together",
+  },
+  "work.elementsections.h.requirementBulk.verify": {
+    one: "recorded {count} passed verification",
+    other: "recorded {count} passed verifications together",
+  },
   "work.elementsections.h.verificationFailed": "recorded a failed verification",
   "work.elementsections.h.verificationPassed": "recorded a passed verification",
   "work.elementsections.h.exceptionUpdated": "updated an exception",

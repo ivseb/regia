@@ -40,4 +40,5 @@ export default {
   "settings.audit.action.requirement.bulk_verified": "Requisiti verificati in blocco da un test di sicurezza",
   "settings.audit.action.requirement.bulk_accept": "Requisiti accettati in blocco",
   "settings.audit.action.requirement.bulk_ready": "Requisiti segnati come realizzati in blocco",
+  "settings.audit.action.requirement.bulk_verify": "Requisiti verificati in blocco",
 } satisfies Source;

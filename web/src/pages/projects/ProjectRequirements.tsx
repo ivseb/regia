@@ -1,5 +1,5 @@
 // Le matrici di progetto e di richiesta hanno colonne diverse (parti e impatti).
-// Si aprono separatamente per mantenere l'ambito anche nelle azioni in blocco.
+// Si aprono separatamente; le azioni in blocco invece valgono per tutte insieme, così chi coordina le fa una volta sola.
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQueries, useQuery } from "@tanstack/react-query";
@@ -7,6 +7,7 @@ import { projectKeys, projectsApi } from "../../api/projectsApi";
 import { requirementsApi } from "../../api/requirementsApi";
 import { useT } from "../../i18n/react";
 import { ErrorNote, Loading } from "../../components/ui";
+import { BulkRequirements } from "../security/BulkRequirements";
 import RequirementsSection, { MATRIX_PAGE } from "../grc/Requirements";
 
 export default function ProjectRequirements({ refKey }: { refKey: string }) {
@@ -26,6 +27,7 @@ export default function ProjectRequirements({ refKey }: { refKey: string }) {
   const current = sources.find((s) => s.key === picked) ?? sources[0];
   return (
     <div className="flex min-w-0 flex-col gap-4" data-testid="requisiti-progetto">
+      {pr && <BulkRequirements refKey={pr.key} columns={counts.flatMap((c) => c.data?.columns ?? [])} withRequests />}
       {sources.length > 1 && (
         <section className="flex flex-col gap-2" aria-label={t("traceability.origine")}>
           {counts.some((q) => q.isError) ? (
@@ -58,7 +60,7 @@ export default function ProjectRequirements({ refKey }: { refKey: string }) {
         </section>
       )}
       <section key={current.key} data-request={current.key} className="min-w-0">
-        <RequirementsSection refKey={current.key} isImpact={false} />
+        <RequirementsSection refKey={current.key} isImpact={false} bulk={false} />
       </section>
     </div>
   );

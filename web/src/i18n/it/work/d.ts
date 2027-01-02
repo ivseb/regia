@@ -332,6 +332,18 @@ export default {
   "work.elementsections.h.requirementReady": "ha dichiarato il requisito pronto per la verifica",
   "work.elementsections.h.requirementCriterion": "ha aggiornato i criteri di verifica",
   "work.elementsections.h.requirementCreated": "ha creato il requisito",
+  "work.elementsections.h.requirementBulk.accept": {
+    one: "ha accettato {count} requisito",
+    other: "ha accettato {count} requisiti insieme",
+  },
+  "work.elementsections.h.requirementBulk.ready": {
+    one: "ha segnato come realizzato {count} requisito",
+    other: "ha segnato come realizzati {count} requisiti insieme",
+  },
+  "work.elementsections.h.requirementBulk.verify": {
+    one: "ha registrato {count} verifica superata",
+    other: "ha registrato {count} verifiche superate insieme",
+  },
   "work.elementsections.h.verificationFailed": "ha registrato una verifica non superata",
   "work.elementsections.h.verificationPassed": "ha registrato una verifica superata",
   "work.elementsections.h.exceptionUpdated": "ha aggiornato una deroga",

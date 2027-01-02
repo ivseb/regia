@@ -55,6 +55,7 @@ func (s *Server) sectestRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+base+"/{ref}/findings", shared.InTenant(s.secFindings))
 	mux.HandleFunc("POST "+base+"/{ref}/findings", shared.InTenant(s.secAddFindings))
 	mux.HandleFunc("POST "+base+"/{ref}/verify", shared.InTenant(s.secVerify))
+	mux.HandleFunc("GET /api/v1/elements/{ref}/requirements/bulk", shared.InTenant(s.requirementsBulkCounts))
 	mux.HandleFunc("POST /api/v1/elements/{ref}/requirements/bulk", shared.InTenant(s.requirementsBulk))
 }
 
@@ -272,7 +273,16 @@ func (s *Server) secVerify(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	})
 }
 
-// requirementsBulk accetta o segna come realizzati (`action`: `accept` o `ready`) in blocco i requisiti di una richiesta scelti da un filtro, escludendo le chiavi indicate.
+// requirementsBulkCounts dice quanti requisiti chi guarda può accettare, segnare come realizzati o verificare in blocco.
+// Con `with_requests`, su un progetto, conta anche quelli rimasti sulle richieste da cui è nato.
+func (s *Server) requirementsBulkCounts(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*requirements.BulkCounts, error) {
+		return s.Requirements.BulkCounts(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"), r.URL.Query().Get("with_requests") == "true")
+	})
+}
+
+// requirementsBulk accetta, segna come realizzati o verifica (`action`: `accept`, `ready` o `verify`) in blocco i requisiti di un elemento scelti da un filtro, escludendo le chiavi indicate.
+// Per `verify` la nota è obbligatoria: è l'evidenza di ogni verifica.
 // Con `dry_run` mostra cosa succederebbe senza cambiare niente.
 func (s *Server) requirementsBulk(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in requirements.BulkActionInput

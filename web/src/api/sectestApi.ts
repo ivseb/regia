@@ -141,10 +141,22 @@ export type BulkVerify = {
   note?: string;
   dry_run?: boolean;
 };
+export type BulkActionKind = "accept" | "ready" | "verify";
+/** Quante righe chi guarda può trattare con ogni azione in blocco. */
+export type BulkCounts = Record<BulkActionKind, number>;
 export type BulkAction = {
-  action: "accept" | "ready";
-  filter?: { applications?: string[]; work_packages?: string[]; methods?: string[]; stages?: string[] };
+  action: BulkActionKind;
+  filter?: {
+    applications?: string[];
+    work_packages?: string[];
+    methods?: string[];
+    stages?: string[];
+    /** Su un progetto: anche i requisiti rimasti sulle richieste da cui è nato. */
+    with_requests?: boolean;
+  };
+  /** Obbligatoria per verify: è l'evidenza. */
   note?: string;
+  link?: string;
   exclude?: string[];
   dry_run?: boolean;
 };
@@ -205,6 +217,8 @@ export const sectestApi = {
       cadence: CadenceRow[];
     }>,
   ) => call<SectestConfig>("PUT", `${B}/config`, b),
+  bulkCounts: (ref: string, withRequests: boolean) =>
+    call<BulkCounts>("GET", `/elements/${q(ref)}/requirements/bulk${withRequests ? "?with_requests=true" : ""}`),
   bulk: (ref: string, b: BulkAction, reason?: string) =>
     call<BulkResult>("POST", `/elements/${q(ref)}/requirements/bulk`, b, reason),
 };

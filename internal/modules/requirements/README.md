@@ -19,7 +19,7 @@ Le query sono in `internal/reqsql`. I cataloghi e i modelli d'esempio sono in `s
 - **Deroga:** `internal/api/requirements/requirements.go` → `exception.go` (creazione, rinnovo, approvazione tramite `approval.OnClose`) → `internal/reqsql`.
 - **Catalogo e baseline:** `internal/api/requirements/requirements.go` (`requirement-config/...`) → `catalog.go`, `config_queries.go` → `provision.go`.
 - **Copertura e gate di rilascio:** `internal/api/requirements/requirements.go` (`releaseGate`) → `coverage.go` → `requirements.go` (`releaseGuard`).
-- **Operazioni in blocco:** `internal/api/sectest/sectest.go` (`requirementsBulk`, rotta `POST /api/v1/elements/{ref}/requirements/bulk`) → `bulk.go`.
+- **Operazioni in blocco:** `internal/api/sectest/sectest.go` (`requirementsBulk`, rotta `POST /api/v1/elements/{ref}/requirements/bulk`) → `bulk.go`, `bulk_verify.go`; quanto c'è da fare per chi guarda: `GET` sulla stessa rotta → `bulk_counts.go`.
 
 ## Punti d'ingresso
 

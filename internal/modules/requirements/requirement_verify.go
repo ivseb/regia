@@ -98,40 +98,7 @@ func (s *Service) Verify(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	if err != nil {
 		return nil, err
 	}
-	q := reqsql.New(tx)
-	id := db.NewID()
-	at := s.Now().UTC().Truncate(time.Microsecond)
-	// Firma: SHA-256 del contenuto verificato, di chi lo firma e del momento.
-	attIDs, attSHA := make([]string, len(atts)), make([]string, len(atts))
-	for i, a := range atts {
-		attIDs[i], attSHA[i] = a.ID, a.Sha256
-	}
-	// Mappa di proposito: la firma è l'hash del JSON con le chiavi in ordine alfabetico, e quell'ordine non va cambiato.
-	signed, _ := json.Marshal(map[string]any{"verification": id, "requirement": el.ID, "impact": c.ImpactID, "outcome": in.Outcome,
-		"note": in.Note, "links": links, "attachments": attSHA, "evidence": evidenceID, "verifier": actor.MemberID,
-		"at": at.Format(time.RFC3339Nano)})
-	sum := sha256.Sum256(signed)
-	signature := hex.EncodeToString(sum[:])
-	if err := q.InsertVerification(ctx, reqsql.InsertVerificationParams{ID: id, RequirementID: el.ID, ImpactID: c.ImpactID, Outcome: in.Outcome,
-		Note: in.Note, Links: links, AttachmentIds: attIDs, EvidenceElementID: sqlval.OptionalString(evidenceID),
-		VerifiedBy: sqlval.OptionalString(actor.MemberID), VerifiedAt: at, Signature: signature}); err != nil {
-		return nil, err
-	}
-	if in.Outcome == "verified" {
-		err = q.MarkCellVerified(ctx, reqsql.MarkCellVerifiedParams{RequirementID: el.ID, ImpactID: c.ImpactID,
-			VerifiedBy: sqlval.OptionalString(actor.MemberID), VerifiedAt: at, VerificationID: id})
-	} else {
-		err = q.MarkCellRejected(ctx, reqsql.MarkCellRejectedParams{RequirementID: el.ID, ImpactID: c.ImpactID, VerificationID: id})
-	}
-	if err != nil {
-		return nil, err
-	}
-	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "verification", in.Outcome,
-		verificationActivity{Impact: c.ImpactKey, Signature: signature, Links: len(links), Attachments: len(atts)}, nil); err != nil {
-		return nil, err
-	}
-	if err := audited(ctx, tx, actor, "requirement.verify", TypeKey, el.ID, verificationAudit{Verification: id, Impact: c.ImpactID,
-		Outcome: in.Outcome, Signature: signature, Attachments: attSHA, Evidence: evidenceID}); err != nil {
+	if err := s.signVerification(ctx, tx, actor, c, in, links, atts, evidenceID); err != nil {
 		return nil, err
 	}
 	if err := s.syncPhase(ctx, tx, actor, el.ID); err != nil {
@@ -142,6 +109,47 @@ func (s *Service) Verify(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		return nil, err
 	}
 	return s.View(ctx, tx, actor, el.ID)
+}
+
+// signVerification scrive la verifica firmata di una cella, ne aggiorna l'avanzamento e lascia traccia nella storia e
+// nel registro. I controlli su chi verifica e sull'evidenza li ha già fatti chi la chiama (Verify, bulkVerify).
+func (s *Service) signVerification(ctx context.Context, tx pgx.Tx, actor engine.Actor, c *cellRow, in VerifyInput,
+	links []string, atts []reqsql.RequirementAttachmentsRow, evidenceID string) error {
+	q := reqsql.New(tx)
+	id := db.NewID()
+	at := s.Now().UTC().Truncate(time.Microsecond)
+	// Firma: SHA-256 del contenuto verificato, di chi lo firma e del momento.
+	attIDs, attSHA := make([]string, len(atts)), make([]string, len(atts))
+	for i, a := range atts {
+		attIDs[i], attSHA[i] = a.ID, a.Sha256
+	}
+	// Mappa di proposito: la firma è l'hash del JSON con le chiavi in ordine alfabetico, e quell'ordine non va cambiato.
+	signed, _ := json.Marshal(map[string]any{"verification": id, "requirement": c.ReqID, "impact": c.ImpactID, "outcome": in.Outcome,
+		"note": in.Note, "links": links, "attachments": attSHA, "evidence": evidenceID, "verifier": actor.MemberID,
+		"at": at.Format(time.RFC3339Nano)})
+	sum := sha256.Sum256(signed)
+	signature := hex.EncodeToString(sum[:])
+	if err := q.InsertVerification(ctx, reqsql.InsertVerificationParams{ID: id, RequirementID: c.ReqID, ImpactID: c.ImpactID, Outcome: in.Outcome,
+		Note: in.Note, Links: links, AttachmentIds: attIDs, EvidenceElementID: sqlval.OptionalString(evidenceID),
+		VerifiedBy: sqlval.OptionalString(actor.MemberID), VerifiedAt: at, Signature: signature}); err != nil {
+		return err
+	}
+	var err error
+	if in.Outcome == "verified" {
+		err = q.MarkCellVerified(ctx, reqsql.MarkCellVerifiedParams{RequirementID: c.ReqID, ImpactID: c.ImpactID,
+			VerifiedBy: sqlval.OptionalString(actor.MemberID), VerifiedAt: at, VerificationID: id})
+	} else {
+		err = q.MarkCellRejected(ctx, reqsql.MarkCellRejectedParams{RequirementID: c.ReqID, ImpactID: c.ImpactID, VerificationID: id})
+	}
+	if err != nil {
+		return err
+	}
+	if err := engine.AddActivity(ctx, tx, c.ReqID, actor.MemberID, "verification", in.Outcome,
+		verificationActivity{Impact: c.ImpactKey, Signature: signature, Links: len(links), Attachments: len(atts)}, nil); err != nil {
+		return err
+	}
+	return audited(ctx, tx, actor, "requirement.verify", TypeKey, c.ReqID, verificationAudit{Verification: id, Impact: c.ImpactID,
+		Outcome: in.Outcome, Signature: signature, Attachments: attSHA, Evidence: evidenceID})
 }
 
 // authorizeVerify decide se chi agisce può verificare la cella: verificatore che non l'ha realizzata, oppure chi amministra l'organizzazione (con motivazione e traccia).

@@ -1032,6 +1032,7 @@ export default {
   "governance.requirements.no_new_requirement_the_baselines":
     "Nessun requisito nuovo: le baseline erano già applicate.",
   "governance.requirements.nothing_to_verify": "Niente da verificare.",
+  "governance.requirements.verify_together": "Dove ce ne sono più di uno puoi verificarli insieme, con una nota sola:",
   "governance.requirements.not_ready_for_release": "Non pronto al rilascio:",
   "governance.requirements.does_not_apply": "non si applica",
   "governance.requirements.non_superato": "Non superato",

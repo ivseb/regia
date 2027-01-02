@@ -4,6 +4,7 @@ import { approvalLine, bookingLine, meetingLine, reviewLine } from "./decisionHi
 import { byAdminLine, fieldLine } from "./fieldHistory";
 import { historyEntry, historyLabel, roleName, words, type HistoryTranslator } from "./historyText";
 import { moneyHistory } from "./moneyHistory";
+import { requirementLine } from "./requirementHistory";
 import { workLine } from "./workHistory";
 
 export function describe(
@@ -193,11 +194,7 @@ export function describe(
     case "grc":
       return historyLabel(`grc.${field ?? ""}`) ?? h("grcDefault");
     case "requirement":
-      return field === "ready"
-        ? h("requirementReady")
-        : field === "criterion"
-          ? h("requirementCriterion")
-          : h("requirementCreated");
+      return requirementLine(entry);
     case "verification":
       return field === "rejected" ? h("verificationFailed") : h("verificationPassed");
     case "exception":

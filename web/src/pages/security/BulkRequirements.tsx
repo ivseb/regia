@@ -1,116 +1,180 @@
-// Azioni in blocco sulla matrice dei requisiti: «Accetta tutti» e «Segna come realizzati», con l'anteprima di cosa succede
-// e di cosa resta fuori (e perché) prima di confermare. Valgono sulle righe che la persona può trattare; le altre
-// restano ferme con il motivo.
+// Azioni in blocco sui requisiti: accettarli tutti, segnarli come realizzati, verificare tutti quelli pronti. Un'azione
+// si propone solo se chi guarda ha qualcosa da fare. Aprendola si legge subito che cosa succede e che cosa resta fuori,
+// con il motivo; poi si conferma.
 import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Select } from "../../components/select";
 import { ErrorNote } from "../../components/ui";
 import { useT } from "../../i18n/react";
-import { sectestApi, type BulkResult } from "../../api/sectestApi";
+import { sectestApi, type BulkActionKind, type BulkResult } from "../../api/sectestApi";
 
 type Column = { impact_key: string; application: string };
 
-export function BulkRequirements({ refKey, columns }: { refKey: string; columns: Column[] }) {
+const ACTIONS: BulkActionKind[] = ["accept", "verify", "ready"];
+
+export function BulkRequirements({
+  refKey,
+  columns,
+  withRequests = false,
+}: {
+  refKey: string;
+  columns: Column[];
+  /** Su un progetto: anche i requisiti rimasti sulle richieste da cui è nato. */
+  withRequests?: boolean;
+}) {
   const t = useT();
   const qc = useQueryClient();
-  const [action, setAction] = useState<"accept" | "ready" | null>(null);
-  const [impact, setImpact] = useState("");
+  const [action, setAction] = useState<BulkActionKind | null>(null);
+  const [application, setApplication] = useState("");
   const [note, setNote] = useState("");
-  const [preview, setPreview] = useState<BulkResult | null>(null);
-  const body = (dry: boolean) => ({
-    action: action ?? "accept",
-    filter: impact ? { work_packages: [impact] } : {},
-    note: note.trim() || undefined,
+  const [link, setLink] = useState("");
+  const counts = useQuery({
+    queryKey: ["requirements", "bulk", refKey, withRequests],
+    queryFn: () => sectestApi.bulkCounts(refKey, withRequests),
+  });
+  // Con le richieste la stessa applicazione compare due volte, come impatto e come parte del progetto: si sceglie una volta.
+  const applications = [...new Set(columns.map((c) => c.application))];
+  const body = (kind: BulkActionKind, app: string, dry: boolean) => ({
+    action: kind,
+    filter: {
+      with_requests: withRequests,
+      work_packages: app ? columns.filter((c) => c.application === app).map((c) => c.impact_key) : undefined,
+    },
     dry_run: dry,
   });
-  const prev = useMutation({ mutationFn: () => sectestApi.bulk(refKey, body(true)), onSuccess: setPreview });
+  const preview = useMutation({
+    mutationFn: ({ kind, app }: { kind: BulkActionKind; app: string }) =>
+      sectestApi.bulk(refKey, body(kind, app, true)),
+  });
   const run = useMutation({
-    mutationFn: () => sectestApi.bulk(refKey, body(false)),
+    mutationFn: (kind: BulkActionKind) =>
+      sectestApi.bulk(refKey, {
+        ...body(kind, application, false),
+        note: note.trim() || undefined,
+        link: kind === "verify" ? link.trim() || undefined : undefined,
+      }),
     onSuccess: () => {
-      setPreview(null);
       setAction(null);
-      setNote("");
       void qc.invalidateQueries({ queryKey: ["requirements"] });
       void qc.invalidateQueries({ queryKey: ["element"] });
+      void qc.invalidateQueries({ queryKey: ["inbox"] });
     },
   });
-  const start = (a: "accept" | "ready") => {
-    setAction(a);
-    setPreview(null);
-    prev.reset();
+  const open = (kind: BulkActionKind) => {
+    setAction(kind);
+    setApplication("");
+    setNote("");
+    setLink("");
     run.reset();
+    preview.mutate({ kind, app: "" });
   };
+  const available = ACTIONS.filter((a) => (counts.data?.[a] ?? 0) > 0);
+  if (available.length === 0 && !action && !run.data) return null;
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2" data-testid="requisiti-in-blocco">
       <div className="flex flex-wrap items-end gap-2">
-        <button className="btn py-1 text-[12.5px]" onClick={() => start("accept")}>
-          {t("security.bulk.accept")}
-        </button>
-        <button className="btn py-1 text-[12.5px]" onClick={() => start("ready")}>
-          {t("security.bulk.ready")}
-        </button>
+        {available.map((a, i) => (
+          <button
+            key={a}
+            type="button"
+            className={`btn py-1 text-[12.5px] ${i === 0 && !action ? "btn-primary" : ""}`}
+            aria-expanded={a === action}
+            onClick={() => open(a)}
+          >
+            {t(`security.bulk.${a}`, { count: counts.data?.[a] ?? 0 })}
+          </button>
+        ))}
       </div>
+      {!action && run.data && (
+        <p role="status" className="m-0 text-[12.5px] text-muted">
+          {run.data.message}
+        </p>
+      )}
       {action && (
-        <div className="flex flex-col gap-2 border border-hair p-3">
-          <p className="m-0 font-semibold">{t(action === "accept" ? "security.bulk.accept" : "security.bulk.ready")}</p>
-          <div className="flex flex-wrap items-end gap-3">
-            {columns.length > 1 && (
-              <label className="flex flex-col gap-1">
-                <span className="label">{t("security.f.applications")}</span>
-                <Select
-                  className="field"
-                  value={impact}
-                  onChange={(e) => {
-                    setImpact(e.target.value);
-                    setPreview(null);
-                  }}
-                >
-                  <option value="">{t("security.all")}</option>
-                  {columns.map((c) => (
-                    <option key={c.impact_key} value={c.impact_key}>
-                      {c.application}
-                    </option>
-                  ))}
-                </Select>
-              </label>
-            )}
-            <label className="flex min-w-[14rem] flex-1 flex-col gap-1">
-              <span className="label">{t("security.bulk.note")}</span>
-              <input className="field" value={note} onChange={(e) => setNote(e.target.value)} />
+        <form
+          className="flex flex-col gap-3 border border-hair p-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            run.mutate(action);
+          }}
+        >
+          {applications.length > 1 && (
+            <label className="flex max-w-sm flex-col gap-1">
+              <span className="label">{t("security.f.applications")}</span>
+              <Select
+                className="field"
+                value={application}
+                onChange={(e) => {
+                  setApplication(e.target.value);
+                  preview.mutate({ kind: action, app: e.target.value });
+                }}
+              >
+                <option value="">{t("security.all")}</option>
+                {applications.map((a) => (
+                  <option key={a} value={a}>
+                    {a}
+                  </option>
+                ))}
+              </Select>
             </label>
-            <button className="btn" disabled={prev.isPending} onClick={() => prev.mutate()}>
-              {t("security.verify.preview")}
+          )}
+          {preview.data && <Preview r={preview.data} />}
+          <label className="flex flex-col gap-1">
+            <span className="label">{t(action === "verify" ? "security.bulk.checked" : "security.bulk.note")}</span>
+            <textarea
+              className="field min-h-[56px]"
+              value={note}
+              required={action === "verify"}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </label>
+          {action === "verify" && (
+            <label className="flex flex-col gap-1">
+              <span className="label">{t("security.bulk.link")}</span>
+              <input className="field" type="url" value={link} onChange={(e) => setLink(e.target.value)} />
+            </label>
+          )}
+          <ErrorNote error={run.error ?? preview.error} />
+          <div className="flex flex-wrap gap-2">
+            <button
+              className="btn btn-primary"
+              disabled={
+                run.isPending ||
+                preview.isPending ||
+                !preview.data?.done.length ||
+                (action === "verify" && note.trim() === "")
+              }
+            >
+              {t("security.bulk.confirm")}
             </button>
-            <button className="btn" onClick={() => setAction(null)}>
+            <button type="button" className="btn" onClick={() => setAction(null)}>
               {t("security.bulk.cancel")}
             </button>
           </div>
-          <ErrorNote error={prev.error ?? run.error} />
-          {preview && (
-            <div role="status" className="flex flex-col gap-2">
-              <p className="m-0">{t("security.bulk.preview", { message: preview.message })}</p>
-              {preview.skipped.length > 0 && (
-                <details>
-                  <summary>{t("security.verify.skipped", { n: preview.skipped.length })}</summary>
-                  <ul className="m-0 mt-1 list-none p-0 text-[13px]">
-                    {preview.skipped.map((l, i) => (
-                      <li key={i}>
-                        {l.requirement} {l.title} · {l.detail}
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              )}
-              {preview.done.length > 0 && (
-                <div>
-                  <button className="btn btn-primary" disabled={run.isPending} onClick={() => run.mutate()}>
-                    {t("security.bulk.confirm")}
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+        </form>
+      )}
+    </div>
+  );
+}
+
+/** Che cosa succede confermando, e le righe che restano fuori con il motivo. */
+function Preview({ r }: { r: BulkResult }) {
+  const t = useT();
+  return (
+    <div role="status" className="flex flex-col gap-1">
+      <p className="m-0 font-semibold">{r.message}</p>
+      {r.skipped.length > 0 && (
+        <details>
+          <summary>{t("security.verify.skipped", { n: r.skipped.length })}</summary>
+          <ul className="m-0 mt-1 list-none p-0 text-[13px]">
+            {r.skipped.map((l) => (
+              <li key={`${l.requirement} ${l.impact}`}>
+                {l.requirement} {l.title}
+                {l.application ? ` (${l.application})` : ""} · {l.detail}
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </div>
   );

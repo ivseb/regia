@@ -44,6 +44,7 @@ export default {
   "byAdmin.azione.field.locked": "ha modificato un dato bloccato",
   "byAdmin.azione.projects.rebaseline": "ha creato una nuova baseline senza change request",
   "byAdmin.azione.requirement.verify": "ha verificato il requisito",
+  "byAdmin.azione.requirement.verify_bulk": "ha verificato i requisiti in blocco",
   "byAdmin.azione.exception.edit": "ha modificato la deroga",
   "byAdmin.azione.devsecops.fix_decision": "ha deciso la correzione",
   "byAdmin.azione.security.answer": "ha risposto alla sicurezza",

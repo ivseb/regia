@@ -44,6 +44,7 @@ export default {
   "byAdmin.azione.field.locked": "changed a locked field",
   "byAdmin.azione.projects.rebaseline": "created a new baseline without a change request",
   "byAdmin.azione.requirement.verify": "verified the requirement",
+  "byAdmin.azione.requirement.verify_bulk": "verified the requirements in bulk",
   "byAdmin.azione.exception.edit": "changed the exception",
   "byAdmin.azione.devsecops.fix_decision": "decided the fix",
   "byAdmin.azione.security.answer": "answered security",

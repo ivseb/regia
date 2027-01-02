@@ -10,6 +10,91 @@ import (
 	"time"
 )
 
+const bulkPending = `-- name: BulkPending :many
+select x.element_id::text as id, x.stage, x.verification_method as method, coalesce(re.process_version_id::text, '')::text as process_version_id,
+       (count(*) filter (where c.progress = 'open'))::int as open,
+       (count(*) filter (where c.progress = 'open' and m.team))::int as open_mine,
+       (count(*) filter (where c.progress = 'to_verify'))::int as to_verify,
+       (count(*) filter (where c.progress = 'to_verify' and (m.team or c.implemented_by::text = $1::text)))::int as to_verify_mine
+from ext_requirement x
+join elements re on re.tenant_id = x.tenant_id and re.id = x.element_id and re.deleted_at is null and (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id))
+left join lateral (
+  select a.progress, a.implemented_by, a.target_element_id, coalesce(xi.team_id, xw.team_id) as team_id
+  from applicability a
+  join elements ie on ie.tenant_id = a.tenant_id and ie.id = a.target_element_id and ie.deleted_at is null and (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id))
+  left join options io on io.tenant_id = ie.tenant_id and io.id = ie.state_id
+  left join ext_impact xi on xi.tenant_id = a.tenant_id and xi.element_id = a.target_element_id
+  left join ext_work_package xw on xw.tenant_id = a.tenant_id and xw.element_id = a.target_element_id
+  where a.tenant_id = x.tenant_id and a.requirement_element_id = x.element_id and a.status = 'applicable' and coalesce(io.category, '') <> 'cancelled'
+    and ($2::text = '' or a.target_element_id::text = $2::text)
+) c on true
+left join lateral (
+  select (exists (select 1 from org_units t where t.tenant_id = x.tenant_id and t.id = c.team_id and (t.manager_id::text = $1::text
+            or exists (select 1 from unit_members tm where tm.tenant_id = t.tenant_id and tm.unit_id = t.id and tm.member_id::text = $1::text)))
+          or exists (select 1 from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'team_lead'
+            where sh.element_id = c.target_element_id and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, nullif($1::text, '')::uuid))) as team
+) m on c.target_element_id is not null
+where (x.project_id = nullif($3::text, '')::uuid or (x.project_id is null and x.request_id = any($4::uuid[])))
+  and x.stage <> 'not_applicable'
+  and (c.target_element_id is not null or ($2::text = '' and x.stage = 'proposed' and x.scope = 'project'))
+group by x.element_id, x.stage, x.verification_method, re.process_version_id
+having x.stage = 'proposed' or count(*) filter (where c.progress in ('open', 'to_verify')) > 0
+`
+
+type BulkPendingParams struct {
+	MemberID   string
+	TargetID   string
+	ProjectID  string
+	RequestIds []string
+}
+
+type BulkPendingRow struct {
+	ID               string
+	Stage            string
+	Method           string
+	ProcessVersionID string
+	Open             int32
+	OpenMine         int32
+	ToVerify         int32
+	ToVerifyMine     int32
+}
+
+// I requisiti del perimetro con qualcosa da accettare, da realizzare o da verificare. Le colonne «mine» contano le celle
+// che la persona ha realizzato, o che sono del suo team.
+func (q *Queries) BulkPending(ctx context.Context, arg BulkPendingParams) ([]BulkPendingRow, error) {
+	rows, err := q.db.Query(ctx, bulkPending,
+		arg.MemberID,
+		arg.TargetID,
+		arg.ProjectID,
+		arg.RequestIds,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []BulkPendingRow{}
+	for rows.Next() {
+		var i BulkPendingRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Stage,
+			&i.Method,
+			&i.ProcessVersionID,
+			&i.Open,
+			&i.OpenMine,
+			&i.ToVerify,
+			&i.ToVerifyMine,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const implementCellFromTest = `-- name: ImplementCellFromTest :exec
 update applicability set implemented_at = coalesce(implemented_at, $1::pg_catalog.timestamptz),
 	implementation_note = case when implementation_note = '' then $2::text else implementation_note end
@@ -45,6 +130,31 @@ type LockCellParams struct {
 func (q *Queries) LockCell(ctx context.Context, arg LockCellParams) error {
 	_, err := q.db.Exec(ctx, lockCell, arg.RequirementID, arg.ImpactID)
 	return err
+}
+
+const lockReadyCells = `-- name: LockReadyCells :many
+select id::text from applicability where id = any($1::uuid[]) and progress = 'to_verify' order by id for update
+`
+
+// Nell'ordine degli id, così due verifiche in blocco insieme si aspettano senza bloccarsi a vicenda.
+func (q *Queries) LockReadyCells(ctx context.Context, ids []string) ([]string, error) {
+	rows, err := q.db.Query(ctx, lockReadyCells, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const markCellReady = `-- name: MarkCellReady :exec
@@ -154,4 +264,28 @@ func (q *Queries) MarkOpenCellReady(ctx context.Context, arg MarkOpenCellReadyPa
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const projectRequests = `-- name: ProjectRequests :many
+select request_id::text from project_requests where project_id = $1 order by created_at, request_id
+`
+
+func (q *Queries) ProjectRequests(ctx context.Context, projectID string) ([]string, error) {
+	rows, err := q.db.Query(ctx, projectRequests, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var request_id string
+		if err := rows.Scan(&request_id); err != nil {
+			return nil, err
+		}
+		items = append(items, request_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
