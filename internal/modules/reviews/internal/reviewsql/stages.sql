@@ -1,6 +1,13 @@
 -- name: SubmitReview :exec
 update ext_review set stage = $2, submitted_at = now(), due_on = sqlc.arg(due_on)::date, watched_at = null where element_id = $1;
 
+-- name: SubmitReviewToAnswers :exec
+-- Inviata senza scadenza e senza data di consegna al team: il team, per ora, non c'entra.
+update ext_review set stage = sqlc.arg(stage)::text, answers_close = 'pending', watched_at = null where element_id = $1;
+
+-- name: SetAnswersClose :exec
+update ext_review set answers_close = sqlc.narg(answers_close)::text where element_id = $1;
+
 -- name: PauseReviewStage :exec
 update ext_review set stage = sqlc.arg(stage)::text,
   paused_on = case when due_on is not null and stage in ('submitted','exam') then sqlc.arg(today)::date else paused_on end,

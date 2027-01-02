@@ -31,8 +31,7 @@ export default {
   "work.disaccordo.conferma": "Confirm the outcome",
   "work.disaccordo.cambia": "Change the outcome",
   "work.disaccordo.coda": "Disagreements to decide",
-  "work.disaccordo.queueHelp":
-    "Whoever asked for the review disagrees with your team's outcome: you confirm or change it.",
+  "work.disaccordo.queueHelp": "Whoever asked for the review disagrees with the outcome: you confirm or change it.",
   "work.notifications.review.dispute":
     "{actor} disagrees with the outcome of {key} (<b>{outcome}</b>): the decision is yours",
   "work.notifications.review.dispute_confirmed": "Disagreement on {key}: the outcome stays <b>{outcome}</b>",

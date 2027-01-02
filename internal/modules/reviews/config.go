@@ -189,8 +189,11 @@ type ReviewType struct {
 	TemplateVer *int      `json:"template_version"` // numero della versione corrente
 	Mandatory   bool      `json:"mandatory"`
 	Outcomes    []Outcome `json:"outcomes"`
-	Deciders    string    `json:"deciders"` // team | lead
-	OwnerRoles  []string  `json:"owner_roles"`
+	Deciders    string    `json:"deciders"` // team | lead | answers
+	// AnswersGap: perché il modello pubblicato non basta a chiudere da sole le valutazioni di un tipo che nessuno decide
+	// (answers_gap.go); vuoto se basta.
+	AnswersGap string   `json:"answers_gap,omitempty"`
+	OwnerRoles []string `json:"owner_roles"`
 	// SLA e sollecito in giorni lavorativi; EscalationDays nil = nessuna escalation.
 	SLADays        int  `json:"sla_days"`
 	ReminderDays   int  `json:"reminder_days"`
@@ -254,10 +257,13 @@ func (s *Service) Types(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]R
 		return nil, err
 	}
 	out, err := typesOf(rows)
+	if err != nil {
+		return nil, err
+	}
 	for i := range out {
 		out[i].CanEdit = scope.Can(engine.AreaReviews, engine.KindReviewType, out[i].Key)
 	}
-	return out, err
+	return out, fillAnswersGap(ctx, tx, out)
 }
 
 func (s *Service) reviewType(ctx context.Context, tx pgx.Tx, ref string) (*ReviewType, error) {
@@ -272,7 +278,7 @@ func (s *Service) reviewType(ctx context.Context, tx pgx.Tx, ref string) (*Revie
 	if len(list) == 0 {
 		return nil, engine.ErrNotFound
 	}
-	return &list[0], nil
+	return &list[0], fillAnswersGap(ctx, tx, list)
 }
 
 // TypeInput crea o modifica un tipo di valutazione. Team è la chiave di una competenza oppure il codice o il nome
@@ -353,7 +359,7 @@ func (s *Service) createType(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	outcomes, _ := json.Marshal(in.Outcomes)
 	row := reviewsql.InsertReviewTypeParams{ID: db.NewID(), Key: in.Key, Name: strings.TrimSpace(*in.Name), Description: sqlval.Deref(in.Description),
-		UnitID: sqlval.OptionalString(*in.UnitID), AreaKey: in.area, Scope: *in.Scope, TemplateKey: *in.TemplateKey, Mandatory: true, Outcomes: outcomes, Deciders: "team",
+		UnitID: sqlval.OptionalString(*in.UnitID), AreaKey: in.area, Scope: *in.Scope, TemplateKey: *in.TemplateKey, Mandatory: true, Outcomes: outcomes, Deciders: DecidersTeam,
 		OwnerRoles: in.OwnerRoles, OutputFields: outputs, SlaDays: 5, ReminderDays: 1,
 		CompileDays: positive(in.CompileDays), WatchDays: positive(in.WatchDays), WatchRoles: in.WatchRoles}
 	if in.SLADays != nil {

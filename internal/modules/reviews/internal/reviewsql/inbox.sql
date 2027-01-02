@@ -35,8 +35,12 @@ where x.superseded_by is null and x.stage = 'concluded' and x.dispute_at is not 
 		and su.id = coalesce(x.request_id, x.project_id) and su.resolved_at is not null)
   and ((x.decided_by is distinct from sqlc.arg(member_id)::uuid
         and exists (select 1 from org_units dt where dt.tenant_id = x.tenant_id and dt.id = x.unit_id and dt.manager_id = sqlc.arg(member_id)::uuid))
+    -- Chiusa dalle risposte: nessuno l'ha ancora guardata, quindi il disaccordo tocca a tutto il team.
+    or (x.answers_close = 'closed' and unit_has_member(x.unit_id, sqlc.arg(member_id)::uuid))
     or (sqlc.arg(is_admin)::bool and not exists (select 1 from org_units dt where dt.tenant_id = x.tenant_id and dt.id = x.unit_id
-        and dt.manager_id is not null and dt.manager_id is distinct from x.decided_by)))
+        and ((dt.manager_id is not null and dt.manager_id is distinct from x.decided_by)
+          or (x.answers_close = 'closed' and exists (select 1 from unit_members um where um.tenant_id = dt.tenant_id and um.unit_id = dt.id
+            and (um.valid_to is null or um.valid_to >= current_date)))))))
   and exists (select 1 from elements e where e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)))
 order by x.due_on nulls last, x.element_id limit sqlc.arg(max_rows)::int;
 

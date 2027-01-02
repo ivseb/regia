@@ -37,7 +37,7 @@ Aggancio al nucleo (`reviews.go`, `Register`): fatti per i cancelli, azioni dell
 ## Permessi
 
 - Lettura: `element.read` (anche solo su alcune unità); la configurazione è delegabile per area, tipo o modello (`engine.RequireConfigure`, area «valutazioni»).
-- Sulla singola valutazione non ci sono permessi dedicati: contano i ruoli (`perms` in `review.go`): chi l'ha avviata (titolare), il team valutatore (unità), il responsabile e chi ha una sezione assegnata. Con l'impostazione «valutazioni indipendenti» chi ha risposto non decide.
+- Sulla singola valutazione non ci sono permessi dedicati: contano i ruoli (`perms` in `review.go`): chi l'ha avviata (titolare), il team valutatore (unità), il responsabile e chi ha una sezione assegnata. Con l'impostazione «valutazioni indipendenti» chi ha risposto non decide. Un tipo con `deciders: answers` non lo decide nessuno: si chiude con l'esito calcolato dalle risposte, e passa al team solo se l'esito non si può calcolare (`answers_close.go`).
 - `tenant.admin` passa ogni controllo: compila e decide d'ufficio (`engine.ActsAsAdmin`), con motivazione per l'esito e traccia nel registro (vedi [docs/admin-ex-officio.md](../../../docs/admin-ex-officio.md)). Azioni registrate: `review.*`, `review_type.*`, `questionnaire.*`, `review_config.import`.
 - Le proposte dell'AI richiedono la funzione AI «questionari» accesa per l'organizzazione.
 

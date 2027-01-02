@@ -86,6 +86,9 @@ export function reviewLine({ h, field, added }: HistoryEntry): string {
   const what = `${String(added?.type ?? h("reviewWord"))} ${String(added?.review ?? "")}`.trim();
   if (field === "opened")
     return h("reviewOpened", { what, team: String(added?.team) }) + (added?.rule ? h("withRule") : "");
+  if (field === "decided" && added?.by_answers)
+    return h("reviewClosedByAnswers", { what, outcome: String(added?.outcome) });
+  if (field === "answers_to_team") return h("reviewAnswersToTeam", { what, team: String(added?.team) });
   if (field === "decided") return h("reviewDecided", { what, outcome: String(added?.outcome) });
   if (field === "cancelled") return h("reviewCancelled", { what });
   if (field === "dispute_opened")

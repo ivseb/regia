@@ -138,6 +138,8 @@ type View struct {
 	CatalogProposals []CatalogProposal `json:"catalog_proposals"`
 	// Dispute: il disaccordo sull'esito, aperto o deciso (nil se non c'è mai stato).
 	Dispute *Dispute `json:"dispute"`
+	// AnswersClose: la valutazione si chiude da sola con l'esito calcolato dalle risposte (nil se decide una persona).
+	AnswersClose *AnswersClose `json:"answers_close"`
 }
 
 // CatalogProposal è una regola che accende voci di un catalogo di requisiti per riferimento.
@@ -228,6 +230,9 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 		return nil, err
 	}
 	if err := s.fillConcluded(ctx, tx, p, r, v); err != nil {
+		return nil, err
+	}
+	if v.AnswersClose, err = s.answersCloseView(ctx, tx, el, r); err != nil {
 		return nil, err
 	}
 	return v, nil
@@ -448,7 +453,7 @@ func (s *Service) fillConcluded(ctx context.Context, tx pgx.Tx, p *perms, r *rev
 		if v.Dispute != nil && v.Dispute.Open && decidesDispute(p, r) {
 			// Il livello sopra decide e, per farlo, rivede anche le prescrizioni.
 			v.Can.DecideDispute, v.Can.Prescribe = true, true
-			v.Dispute.ByAdmin = p.member != disputeLead(r) && disputeLead(r) != ""
+			v.Dispute.ByAdmin = disputeByAdmin(p, r)
 		}
 	}
 	return nil

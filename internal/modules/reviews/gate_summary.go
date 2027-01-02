@@ -72,7 +72,7 @@ func (s *Service) teamActors(ctx context.Context, tx pgx.Tx, r *reviewRow) (acto
 		}
 		lead = name
 	}
-	if r.Deciders == "lead" && lead != "" {
+	if r.Deciders == DecidersLead && lead != "" {
 		a.Who, a.Members = "il responsabile del team "+r.Team+": "+lead, []string{*r.LeadID}
 		return a, nil
 	}

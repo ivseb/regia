@@ -198,6 +198,34 @@
         ],
         "type": "object"
       },
+      "AnswersClose": {
+        "properties": {
+          "closed": {
+            "type": "boolean"
+          },
+          "outcome": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Outcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "send_to": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "closed",
+          "outcome"
+        ],
+        "type": "object"
+      },
       "Area": {
         "properties": {
           "key": {
@@ -1987,6 +2015,9 @@
       },
       "ReviewType": {
         "properties": {
+          "answers_gap": {
+            "type": "string"
+          },
           "archived": {
             "type": "boolean"
           },
@@ -3033,6 +3064,16 @@
             },
             "type": "object"
           },
+          "answers_close": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AnswersClose"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "assignments": {
             "items": {
               "$ref": "#/components/schemas/Assignment"
@@ -3179,6 +3220,7 @@
         "required": [
           "ai_proposals",
           "answers",
+          "answers_close",
           "assignments",
           "attachments",
           "can",

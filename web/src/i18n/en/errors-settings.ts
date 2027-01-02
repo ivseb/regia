@@ -386,7 +386,8 @@ export default {
   "errors.validation.reviews.answers_too_many": "Too many answers in one save.",
   "errors.validation.reviews.attachment_not_uploaded": "This attachment wasn't uploaded to this review.",
   "errors.validation.reviews.closed": "The review is closed.",
-  "errors.validation.reviews.deciders": "Choose who decides: the team or the lead.",
+  "errors.validation.reviews.deciders":
+    "Choose who decides: the team, its lead or nobody (the outcome calculated from the answers applies).",
   "errors.validation.reviews.element_kind": "Reviews are opened on requests and impacts.",
   "errors.validation.reviews.not_fillable": "The review can't be filled in at this stage.",
   "errors.validation.reviews.note_too_long": "The reason is too long.",

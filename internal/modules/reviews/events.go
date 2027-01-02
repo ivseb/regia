@@ -19,6 +19,14 @@ type decidedEvent struct {
 	Outcome       string `json:"outcome"`
 	Polarity      string `json:"polarity"`
 	Prescriptions int    `json:"prescriptions"`
+	// ByAnswers: non l'ha deciso nessuno, è quello calcolato dalle risposte.
+	ByAnswers bool `json:"by_answers,omitempty"`
+}
+
+// answersToTeamEvent: la valutazione doveva chiudersi da sola, e invece la esamina il team; Why è il codice del motivo.
+type answersToTeamEvent struct {
+	reviewHead
+	Why string `json:"why"`
 }
 
 // disputeOpenedEvent: qualcuno non è d'accordo con l'esito.
@@ -68,6 +76,15 @@ type decideAudit struct {
 	ByAdmin       bool   `json:"by_admin"`
 	Proposed      string `json:"proposed,omitempty"`
 	Overridden    *bool  `json:"overridden,omitempty"`
+}
+
+// answersAudit è la riga del registro per la valutazione che si è chiusa da sola; Proposed è l'esito calcolato dal
+// punteggio, diverso da Outcome quando le risposte hanno portato anche delle prescrizioni.
+type answersAudit struct {
+	Outcome       string  `json:"outcome"`
+	Proposed      string  `json:"proposed"`
+	Percent       float64 `json:"percent"`
+	Prescriptions int     `json:"prescriptions"`
 }
 
 // revisitData e revisitCleared sono il contenuto della storia e del registro per «da rivedere».

@@ -407,7 +407,8 @@ export default {
   "errors.validation.reviews.answers_too_many": "Troppe risposte in un salvataggio.",
   "errors.validation.reviews.attachment_not_uploaded": "Allegato non caricato su questa valutazione.",
   "errors.validation.reviews.closed": "La valutazione è chiusa.",
-  "errors.validation.reviews.deciders": "Scegli chi decide: il team oppure il responsabile (lead).",
+  "errors.validation.reviews.deciders":
+    "Scegli chi decide: il team, il suo responsabile oppure nessuno (vale l'esito calcolato dalle risposte).",
   "errors.validation.reviews.element_kind": "Le valutazioni si aprono su richieste e impatti.",
   "errors.validation.reviews.not_fillable": "La valutazione non si compila in questa fase.",
   "errors.validation.reviews.note_too_long": "La motivazione è troppo lunga.",

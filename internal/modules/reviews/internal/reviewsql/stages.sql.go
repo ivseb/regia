@@ -264,6 +264,20 @@ func (q *Queries) SLATenants(ctx context.Context) ([]string, error) {
 	return items, nil
 }
 
+const setAnswersClose = `-- name: SetAnswersClose :exec
+update ext_review set answers_close = $2::text where element_id = $1
+`
+
+type SetAnswersCloseParams struct {
+	ElementID    string
+	AnswersClose *string
+}
+
+func (q *Queries) SetAnswersClose(ctx context.Context, arg SetAnswersCloseParams) error {
+	_, err := q.db.Exec(ctx, setAnswersClose, arg.ElementID, arg.AnswersClose)
+	return err
+}
+
 const submitReview = `-- name: SubmitReview :exec
 update ext_review set stage = $2, submitted_at = now(), due_on = $3::date, watched_at = null where element_id = $1
 `
@@ -276,6 +290,21 @@ type SubmitReviewParams struct {
 
 func (q *Queries) SubmitReview(ctx context.Context, arg SubmitReviewParams) error {
 	_, err := q.db.Exec(ctx, submitReview, arg.ElementID, arg.Stage, arg.DueOn)
+	return err
+}
+
+const submitReviewToAnswers = `-- name: SubmitReviewToAnswers :exec
+update ext_review set stage = $2::text, answers_close = 'pending', watched_at = null where element_id = $1
+`
+
+type SubmitReviewToAnswersParams struct {
+	ElementID string
+	Stage     string
+}
+
+// Inviata senza scadenza e senza data di consegna al team: il team, per ora, non c'entra.
+func (q *Queries) SubmitReviewToAnswers(ctx context.Context, arg SubmitReviewToAnswersParams) error {
+	_, err := q.db.Exec(ctx, submitReviewToAnswers, arg.ElementID, arg.Stage)
 	return err
 }
 

@@ -7,6 +7,8 @@ import { type Problem } from "./processTypes";
 export type ReviewOutcome = { key: string; label: string; polarity: "positive" | "conditional" | "negative" };
 /** Ambito di un tipo di valutazione: la richiesta o ogni impatto, il progetto o ogni work package. */
 export type ReviewScope = "request" | "impact" | "project" | "work_package";
+/** Chi decide l'esito: il team, il suo responsabile, oppure nessuno (vale quello calcolato dalle risposte). */
+export type ReviewDeciders = "team" | "lead" | "answers";
 /** Una voce dei campi di uscita: da dove si prende il valore, in quale campo si scrive, come si traduce. */
 export type ReviewOutputField = { source: string; field: string; map?: Record<string, string> };
 export type ReviewType = {
@@ -27,7 +29,9 @@ export type ReviewType = {
   template_version: number | null;
   mandatory: boolean;
   outcomes: ReviewOutcome[];
-  deciders: "team" | "lead";
+  deciders: ReviewDeciders;
+  /** Nessuno decide, e il modello non porta sempre a un esito: perché (internal/modules/reviews/answers_gap.go). */
+  answers_gap?: "unpublished" | "no_score" | "unknown_outcome" | "low_scores" | "directives";
   owner_roles: string[];
   /** Giorni lavorativi per esaminare, per il sollecito e per l'escalation (nessuna se vuoto). */
   sla_days: number;

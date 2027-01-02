@@ -14,6 +14,7 @@ import {
   type ReviewConfig as Config,
   type ReviewOutcome,
   type ReviewOutputField,
+  type ReviewDeciders,
   type ReviewScope,
   type ReviewType,
 } from "../../api";
@@ -235,11 +236,20 @@ function Types({ cfg }: { cfg: Config }) {
                     </span>
                     <span>{t.mandatory ? tr("settings.common.obbligatoria") : tr("settings.review.facoltativa")}</span>
                     <span>
-                      {tr("settings.review.decides", {
-                        who: t.deciders === "lead" ? tr("settings.review.theOwner") : tr("settings.review.ilTeam"),
-                      })}
+                      {t.deciders === "answers"
+                        ? tr("settings.review.answersClose.summary")
+                        : tr("settings.review.decides", {
+                            who: t.deciders === "lead" ? tr("settings.review.theOwner") : tr("settings.review.ilTeam"),
+                          })}
                     </span>
                   </span>
+                  {t.answers_gap && (
+                    <span className="text-[12.5px] text-flag" data-testid="chiusura-risposte-avviso">
+                      {tr("settings.review.answersClose.gap", {
+                        why: tr(`settings.review.answersClose.gap.${t.answers_gap}`),
+                      })}
+                    </span>
+                  )}
                   {t.output_fields.length > 0 && (
                     <span className="text-[12.5px]" data-testid="scrive-sull-elemento">
                       {tr("settings.reviewOutputs.riepilogo", {
@@ -708,11 +718,18 @@ function TypeForm({ cfg, type, onDone }: { cfg: Config; type?: ReviewType; onDon
         <Select
           className="field"
           value={f.deciders}
-          onChange={(e) => setF({ ...f, deciders: e.target.value as "team" | "lead" })}
+          onChange={(e) => setF({ ...f, deciders: e.target.value as ReviewDeciders })}
+          aria-describedby={f.deciders === "answers" ? "deciders-hint" : undefined}
         >
           <option value="team">{t("settings.review.teamMembers")}</option>
           <option value="lead">{t("settings.review.onlyOwnerOfThe")}</option>
+          <option value="answers">{t("settings.review.answersClose.option")}</option>
         </Select>
+        {f.deciders === "answers" && (
+          <span id="deciders-hint" className="text-[12px] text-muted">
+            {t("settings.review.answersClose.hint")}
+          </span>
+        )}
       </label>
       <label className="flex items-center gap-2">
         <input type="checkbox" checked={f.mandatory} onChange={(e) => setF({ ...f, mandatory: e.target.checked })} />{" "}

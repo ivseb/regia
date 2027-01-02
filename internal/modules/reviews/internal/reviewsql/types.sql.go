@@ -9,6 +9,36 @@ import (
 	"context"
 )
 
+const answersTypesOfTemplate = `-- name: AnswersTypesOfTemplate :many
+select name, outcomes from review_types where template_key = $1 and deciders = 'answers' and not archived order by name
+`
+
+type AnswersTypesOfTemplateRow struct {
+	Name     string
+	Outcomes []byte
+}
+
+// I tipi in uso con questo modello le cui valutazioni si chiudono con l'esito calcolato dalle risposte.
+func (q *Queries) AnswersTypesOfTemplate(ctx context.Context, templateKey string) ([]AnswersTypesOfTemplateRow, error) {
+	rows, err := q.db.Query(ctx, answersTypesOfTemplate, templateKey)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AnswersTypesOfTemplateRow{}
+	for rows.Next() {
+		var i AnswersTypesOfTemplateRow
+		if err := rows.Scan(&i.Name, &i.Outcomes); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const insertReviewType = `-- name: InsertReviewType :exec
 insert into review_types (tenant_id, id, key, name, description, unit_id, area_key, scope, template_key, mandatory, outcomes, deciders, owner_roles, output_fields,
   sla_days, reminder_days, escalation_days, compile_days, watch_days, watch_roles)

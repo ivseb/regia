@@ -37,6 +37,7 @@ import { fmtDateTime, fmtTime } from "../../i18n/format";
 import { crumbs } from "../../lib/crumbs";
 import { ProposalBox, SectionAI } from "./ReviewsAI";
 import { Markdown } from "../../components/markdown";
+import { AnswersCloseNote, ClosedByAnswers, useTransitionLabel } from "./ReviewAnswersClose";
 import { ReviewDispute } from "./ReviewDispute";
 
 // Valutazioni con questionari (piano, passo 4): inbox «Le mie valutazioni», pagina di
@@ -1028,6 +1029,7 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
           </div>
         )}
         <Transitions v={v} beforeMove={flush} onDone={() => refresh()} />
+        <AnswersCloseNote v={v} />
       </div>
 
       <div className="flex flex-col gap-8 px-4 pb-12 md:px-7 lg:flex-row lg:items-start">
@@ -1215,34 +1217,37 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
         </div>
 
         <aside className="flex w-full flex-col gap-7 lg:sticky lg:top-4 lg:w-[340px] lg:shrink-0">
-          <section className="flex flex-col gap-2">
-            <SectionTitle>{t("work.reviews.deadline")}</SectionTitle>
-            <p className="m-0 text-[13px]">
-              {r.due_on ? (
-                <>
-                  <Trans
-                    k={
-                      (r.stage === "compile" || r.stage === "clarification") && !r.paused
-                        ? "work.reviews.compileUntil"
-                        : "work.reviews.teamHasUntil"
-                    }
-                    slots={{ due: <Due due={r.due_on} late={r.late_days} paused={r.paused} stage={r.stage} /> }}
-                  />
-                  {r.late_days > 0 && (
-                    <span className="block text-danger">{t("work.reviews.lateDays", { n: r.late_days })}</span>
-                  )}
-                  {r.paused && <span className="block text-muted">{t("work.reviews.slaPausedClarifications")}</span>}
-                </>
-              ) : (
-                <span className="text-muted">{t("work.reviews.slaStarts")}</span>
-              )}
-            </p>
-            <p className="m-0 text-[12.5px] text-muted">
-              {t("work.reviews.stage", {
-                name: v.dispute?.open ? t("work.disaccordo.pending") : (STAGES[r.stage] ?? r.stage),
-              })}
-            </p>
-          </section>
+          {/* Chi si chiude da sola non aspetta il team: senza una scadenza di chi compila qui non c'è niente da dire. */}
+          {(r.due_on || !v.answers_close) && (
+            <section className="flex flex-col gap-2">
+              <SectionTitle>{t("work.reviews.deadline")}</SectionTitle>
+              <p className="m-0 text-[13px]">
+                {r.due_on ? (
+                  <>
+                    <Trans
+                      k={
+                        (r.stage === "compile" || r.stage === "clarification") && !r.paused
+                          ? "work.reviews.compileUntil"
+                          : "work.reviews.teamHasUntil"
+                      }
+                      slots={{ due: <Due due={r.due_on} late={r.late_days} paused={r.paused} stage={r.stage} /> }}
+                    />
+                    {r.late_days > 0 && (
+                      <span className="block text-danger">{t("work.reviews.lateDays", { n: r.late_days })}</span>
+                    )}
+                    {r.paused && <span className="block text-muted">{t("work.reviews.slaPausedClarifications")}</span>}
+                  </>
+                ) : (
+                  <span className="text-muted">{t("work.reviews.slaStarts")}</span>
+                )}
+              </p>
+              <p className="m-0 text-[12.5px] text-muted">
+                {t("work.reviews.stage", {
+                  name: v.dispute?.open ? t("work.disaccordo.pending") : (STAGES[r.stage] ?? r.stage),
+                })}
+              </p>
+            </section>
+          )}
           <nav aria-label={t("work.reviews.questionnaireSections")} className="hidden flex-col gap-2 lg:flex">
             <SectionTitle>{t("work.reviews.sections")}</SectionTitle>
             <ul className="m-0 list-none p-0">
@@ -1343,6 +1348,7 @@ function Transitions({
   onDone: () => void;
 }) {
   const t = useT();
+  const labelOf = useTransitionLabel(v);
   const [pending, setPending] = useState<(TransitionView & { force?: boolean }) | null>(null);
   const [comment, setComment] = useState("");
   const move = useMutation({
@@ -1375,7 +1381,7 @@ function Transitions({
                   x.comment_required || ufficio ? setPending({ ...x, force }) : move.mutate({ to: x.to })
                 }
               >
-                {x.label || x.to}
+                {labelOf(x)}
               </button>
               {ufficio && (
                 <span className="text-[12px] font-semibold text-flag" data-testid="valutazione-passaggio-ufficio">
@@ -1769,9 +1775,13 @@ function Decision({
           <Outcome label={r.outcome_label} polarity={r.outcome_polarity} />
         </p>
         {note && <Markdown text={note} />}
-        <p className="m-0 text-[12.5px] text-muted">
-          {by ?? "—"} · {at ? fmtDateTime(at, { dateStyle: "medium", timeStyle: "short" }) : ""}
-        </p>
+        {v.answers_close?.closed && !d ? (
+          <ClosedByAnswers at={r.decided_at} />
+        ) : (
+          <p className="m-0 text-[12.5px] text-muted">
+            {by ?? "—"} · {at ? fmtDateTime(at, { dateStyle: "medium", timeStyle: "short" }) : ""}
+          </p>
+        )}
       </section>
     );
   }

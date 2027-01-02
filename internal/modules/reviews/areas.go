@@ -152,19 +152,27 @@ func (s *Service) handOver(ctx context.Context, tx pgx.Tx, actor engine.Actor, k
 		if err := q.SetReviewUnit(ctx, reviewsql.SetReviewUnitParams{ElementID: row.ID, UnitID: unitID}); err != nil {
 			return err
 		}
-		if err := setUnitRole(ctx, tx, actor, row.ID, RoleTeam, unitID); err != nil {
-			return err
-		}
 		r, err := s.loadReview(ctx, tx, row.ID, false)
 		if err != nil {
 			return err
+		}
+		waits := false
+		if closesByAnswers(r) {
+			if waits, err = teamWaits(ctx, tx, r.Deciders, r.TemplateID); err != nil {
+				return err
+			}
+		}
+		if !waits {
+			if err := setUnitRole(ctx, tx, actor, row.ID, RoleTeam, unitID); err != nil {
+				return err
+			}
 		}
 		if r.LeadID != nil {
 			if err := setRole(ctx, tx, actor, row.ID, RoleLead, *r.LeadID, ""); err != nil {
 				return err
 			}
 		}
-		if row.Closed {
+		if row.Closed || waits {
 			continue
 		}
 		if err := s.tellTeam(ctx, tx, actor, r); err != nil {

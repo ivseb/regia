@@ -96,6 +96,7 @@ func Register(eng *engine.Service) *Service {
 	eng.OnFieldsChanged(s.onFieldsChanged)           // «da rivedere»: un dato del dossier cambia dopo la conclusione (dossier.go)
 	eng.OnApplicationChanged(s.onApplicationChanged) // lo stesso per i dati dell'applicazione
 	eng.OnVariantChanged(s.onVariantChanged)         // valutazioni che la nuova variante non chiede: non più necessarie (variant.go)
+	eng.OnTransition(s.closeByAnswers)               // appena inviata, la valutazione che nessuno decide si chiude da sola (answers_close.go)
 	eng.OnReviewSettings(engine.ReviewSettingsFuncs{Check: s.checkSettings, Apply: s.applySettings})
 	eng.GateItems(s.gateItems) // chi sblocca il cancello delle valutazioni (ufficio.go)
 	eng.Action(ActionOpen, s.actionOpen, s.checkOpen)
@@ -327,20 +328,24 @@ func (s *Service) actionStage(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return "", err
 	}
+	if r.Stage == StageConcluded && r.AnswersClose != "" {
+		// Riaperta dopo essersi chiusa da sola: da qui in poi vale come una qualsiasi.
+		if err := reviewsql.New(tx).SetAnswersClose(ctx, reviewsql.SetAnswersCloseParams{ElementID: el.ID}); err != nil {
+			return "", err
+		}
+	}
+	if (a.Ref == StageSubmitted || a.Ref == StageExam) && closesByAnswers(r) {
+		// Nessun termine e nessun avviso al team: la chiude, o gliela consegna, closeByAnswers.
+		if err := reviewsql.New(tx).SubmitReviewToAnswers(ctx, reviewsql.SubmitReviewToAnswersParams{ElementID: el.ID, Stage: a.Ref}); err != nil {
+			return "", err
+		}
+		return "", engine.ErrNoEffect
+	}
 	today := s.today()
 	note := ""
 	switch a.Ref {
 	case StageSubmitted:
-		if r.SubmittedAt == nil {
-			due := orgCal(ctx, tx).AddWorkdays(today, r.SLADays)
-			if err := reviewsql.New(tx).SubmitReview(ctx, reviewsql.SubmitReviewParams{ElementID: el.ID, Stage: a.Ref, DueOn: due}); err != nil {
-				return "", err
-			}
-			note = "scadenza " + due.Format(time.DateOnly)
-		} else if err := s.resume(ctx, tx, r, a.Ref, today); err != nil {
-			return "", err
-		}
-		if err := s.notifyTeam(ctx, tx, actor, r, "submitted"); err != nil {
+		if note, err = s.submitToTeam(ctx, tx, actor, r, today); err != nil {
 			return "", err
 		}
 	case StageExam:
@@ -372,6 +377,21 @@ func (s *Service) actionStage(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return "", engine.ErrNoEffect
 	}
 	return note, nil
+}
+
+// submitToTeam consegna la valutazione al team: al primo invio parte il suo termine, poi riprende da dove si era fermato.
+func (s *Service) submitToTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor, r *reviewRow, today time.Time) (string, error) {
+	note := ""
+	if r.SubmittedAt == nil {
+		due := orgCal(ctx, tx).AddWorkdays(today, r.SLADays)
+		if err := reviewsql.New(tx).SubmitReview(ctx, reviewsql.SubmitReviewParams{ElementID: r.ID, Stage: StageSubmitted, DueOn: due}); err != nil {
+			return "", err
+		}
+		note = "scadenza " + due.Format(time.DateOnly)
+	} else if err := s.resume(ctx, tx, r, StageSubmitted, today); err != nil {
+		return "", err
+	}
+	return note, s.notifyTeam(ctx, tx, actor, r, "submitted")
 }
 
 // resume riprende lo SLA dopo una sospensione: la scadenza slitta dei giorni lavorativi

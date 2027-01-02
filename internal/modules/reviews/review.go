@@ -71,6 +71,8 @@ type reviewRow struct {
 	ElementProcessVer *string
 	SupersededByKey   *string
 	DecidedByName     *string
+	// AnswersClose: com'è andata la chiusura dalle risposte; vuoto se decide una persona (answers_close.go).
+	AnswersClose string
 }
 
 // storedAnswer è la risposta corrente: valore, chi, quando, origine (manual | prefill | ai).
@@ -100,7 +102,7 @@ func reviewRowOf(x reviewsql.ReviewByIDRow) (*reviewRow, error) {
 		RequiredMissing: int(x.RequiredMissing), ReminderDays: int(x.ReminderDays), RemindedAt: x.RemindedAt,
 		OverdueNotifiedAt: x.OverdueNotifiedAt, EscalatedAt: x.EscalatedAt, ElementStateCat: x.ElementStateCat,
 		ElementState: x.ElementState, ElementCreatedAt: x.ElementCreatedAt, ElementVersion: int(x.ElementVersion),
-		EscalationDays: intOf(x.EscalationDays), ElementProcessVer: x.ElementProcessVer, SupersededByKey: x.SupersededByKey, DecidedByName: x.DecidedByName}
+		EscalationDays: intOf(x.EscalationDays), ElementProcessVer: x.ElementProcessVer, SupersededByKey: x.SupersededByKey, DecidedByName: x.DecidedByName, AnswersClose: x.AnswersClose}
 	if err := json.Unmarshal(x.Outcomes, &r.Outcomes); err != nil {
 		return nil, err
 	}
@@ -372,7 +374,7 @@ func (p *perms) ownDecide(r *reviewRow) bool {
 	if p.independent && p.conflict {
 		return false
 	}
-	if r.Deciders == "lead" {
+	if r.Deciders == DecidersLead {
 		return p.lead
 	}
 	return p.team || p.lead

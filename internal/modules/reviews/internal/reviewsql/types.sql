@@ -39,5 +39,9 @@ where id = sqlc.arg(id);
 -- name: TypeOutputFields :one
 select output_fields from review_types where id = $1;
 
+-- name: AnswersTypesOfTemplate :many
+-- I tipi in uso con questo modello le cui valutazioni si chiudono con l'esito calcolato dalle risposte.
+select name, outcomes from review_types where template_key = $1 and deciders = 'answers' and not archived order by name;
+
 -- name: TypeScope :one
 select scope from review_types where key = $1;

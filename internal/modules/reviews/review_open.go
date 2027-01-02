@@ -139,10 +139,17 @@ func (s *Service) insertReview(ctx context.Context, tx pgx.Tx, q *reviewsql.Quer
 	return el, nil
 }
 
-// assignReviewRoles assegna il team (l'unità, se c'è già), il suo responsabile e chi compila; restituisce chi compila, per gli avvisi.
+// assignReviewRoles assegna il team (l'unità, se c'è già e se le tocca qualcosa), il suo responsabile, che può annullare
+// la valutazione, e chi compila; restituisce chi compila, per gli avvisi.
 func (s *Service) assignReviewRoles(ctx context.Context, tx pgx.Tx, actor engine.Actor, typ *ReviewType, elID, reqID, impRef string) ([]string, []string, error) {
-	if err := setUnitRole(ctx, tx, actor, elID, RoleTeam, typ.UnitID); err != nil {
+	waits, err := teamWaits(ctx, tx, typ.Deciders, *typ.TemplateIDCu)
+	if err != nil {
 		return nil, nil, err
+	}
+	if !waits {
+		if err := setUnitRole(ctx, tx, actor, elID, RoleTeam, typ.UnitID); err != nil {
+			return nil, nil, err
+		}
 	}
 	if typ.LeadID != nil {
 		if err := setRole(ctx, tx, actor, elID, RoleLead, *typ.LeadID, ""); err != nil {
@@ -226,14 +233,9 @@ func (s *Service) recordReviewOpened(ctx context.Context, tx pgx.Tx, actor engin
 		}{typ.Key, req.Key, rule}); err != nil {
 		return err
 	}
-	teamMembers, err := unitMembers(ctx, tx, typ.UnitID)
+	teamMembers, err := s.teamToTell(ctx, tx, actor, typ, el)
 	if err != nil {
 		return err
-	}
-	if typ.UnitID == "" {
-		if err := tellAdmins(ctx, tx, actor, typ, el); err != nil {
-			return err
-		}
 	}
 	_, err = notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindReview, ElementID: el.ID, ActorID: actor.MemberID,
 		Groups: ownerGroups, Members: append(teamMembers, ownerMembers...)},
@@ -241,15 +243,27 @@ func (s *Service) recordReviewOpened(ctx context.Context, tx pgx.Tx, actor engin
 	return err
 }
 
+// teamToTell: chi del team va avvisato dell'apertura.
+func (s *Service) teamToTell(ctx context.Context, tx pgx.Tx, actor engine.Actor, typ *ReviewType, el *engine.Element) ([]string, error) {
+	if waits, err := teamWaits(ctx, tx, typ.Deciders, *typ.TemplateIDCu); err != nil || waits {
+		return nil, err
+	}
+	if typ.UnitID == "" {
+		if err := tellAdmins(ctx, tx, actor, el.ID, openedNotice{Event: "unassigned", Team: typ.Unit, Type: typ.Name}); err != nil {
+			return nil, err
+		}
+	}
+	return unitMembers(ctx, tx, typ.UnitID)
+}
+
 // tellAdmins avvisa chi amministra che la valutazione non ha nessuno che la esamini: può indicare l'unità, o decidere
 // lui d'ufficio.
-func tellAdmins(ctx context.Context, tx pgx.Tx, actor engine.Actor, typ *ReviewType, el *engine.Element) error {
+func tellAdmins(ctx context.Context, tx pgx.Tx, actor engine.Actor, reviewID string, notice openedNotice) error {
 	admins, err := reviewsql.New(tx).DisputeAdmins(ctx)
 	if err != nil {
 		return err
 	}
-	_, err = notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindReview, ElementID: el.ID, ActorID: actor.MemberID, Members: admins},
-		openedNotice{Event: "unassigned", Team: typ.Unit, Type: typ.Name})
+	_, err = notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindReview, ElementID: reviewID, ActorID: actor.MemberID, Members: admins}, notice)
 	return err
 }
 

@@ -19,7 +19,7 @@ import (
 // Il disaccordo sull'esito. Chi ha chiesto la valutazione (o chi amministra, d'ufficio) non è d'accordo con l'esito
 // e lo dice, con il perché: la valutazione sale al livello sopra chi ha deciso, che conferma l'esito o lo cambia.
 // Il livello sopra è il responsabile del team valutatore; se ha deciso lui, o il team non ne ha uno, decide chi
-// amministra l'organizzazione. Finché il disaccordo è aperto la valutazione conta come aperta per i cancelli
+// amministra l'organizzazione. Se la valutazione si è chiusa da sola decide il team, che non l'aveva ancora vista. Finché il disaccordo è aperto la valutazione conta come aperta per i cancelli
 // (countsSQL, projectFacts, gateItems): la richiesta o il progetto non vanno avanti su un esito contestato.
 // Un disaccordo per valutazione: la decisione del livello sopra chiude. La salita a tempo (sla.go) resta com'è.
 
@@ -49,8 +49,17 @@ func disputeLead(r *reviewRow) string {
 	return *r.LeadID
 }
 
+// disputeToTeam: la valutazione si è chiusa da sola e nessuno l'ha guardata: il disaccordo è il primo esame, e lo fa il
+// team (chiunque ne faccia parte o lo guidi).
+func disputeToTeam(r *reviewRow) bool { return r.AnswersClose == closeDone }
+
 // disputeActors: chi decide sul disaccordo, in parole e come persone da avvisare.
 func (s *Service) disputeActors(ctx context.Context, tx pgx.Tx, r *reviewRow) (actors, error) {
+	if disputeToTeam(r) {
+		if a, err := s.teamActors(ctx, tx, r); err != nil || len(a.Members) > 0 {
+			return a, err
+		}
+	}
 	lead := disputeLead(r)
 	if lead == "" {
 		// Sopra il responsabile non c'è un altro livello: decide chi amministra l'organizzazione, che va avvisato.
@@ -65,8 +74,22 @@ func (s *Service) disputeActors(ctx context.Context, tx pgx.Tx, r *reviewRow) (a
 }
 
 // decidesDispute: l'attore è il livello sopra (o amministra l'organizzazione).
-func decidesDispute(p *perms, r *reviewRow) bool {
-	return p.admin || (!(p.independent && p.conflict) && p.member != "" && p.member == disputeLead(r))
+func decidesDispute(p *perms, r *reviewRow) bool { return p.admin || ownDispute(p, r) }
+
+// ownDispute: decide sul disaccordo per il proprio ruolo (senza i poteri d'ufficio).
+func ownDispute(p *perms, r *reviewRow) bool {
+	if p.member == "" || (p.independent && p.conflict) {
+		return false
+	}
+	return p.member == disputeLead(r) || (disputeToTeam(r) && p.team)
+}
+
+// disputeByAdmin: chi amministra decide al posto di chi dovrebbe farlo (e non perché non c'è nessun altro).
+func disputeByAdmin(p *perms, r *reviewRow) bool {
+	if disputeToTeam(r) {
+		return r.UnitID != "" && !p.team && !p.lead
+	}
+	return disputeLead(r) != "" && p.member != disputeLead(r)
 }
 
 // disputeOf legge il disaccordo della valutazione (nil se non c'è).
@@ -132,6 +155,11 @@ func (s *Service) OpenDispute(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 	if err := reviewsql.New(tx).OpenDispute(ctx, reviewsql.OpenDisputeParams{ElementID: r.ID, DisputeBy: sqlval.OptionalString(actor.MemberID), DisputeNote: note}); err != nil {
 		return nil, err
+	}
+	if disputeToTeam(r) {
+		if err := setUnitRole(ctx, tx, actor, r.ID, RoleTeam, r.UnitID); err != nil {
+			return nil, err
+		}
 	}
 	a, err := s.disputeActors(ctx, tx, r)
 	if err != nil {
@@ -296,9 +324,8 @@ func (s *Service) checkDisputePrescriptions(ctx context.Context, tx pgx.Tx, r *r
 
 // recordDisputeByAdmin lascia scritto che chi amministra decide al posto del responsabile (e lo fa sapere a lui).
 func (s *Service) recordDisputeByAdmin(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *perms, r *reviewRow, note string) error {
-	lead := disputeLead(r)
-	if lead != "" && p.member != lead {
-		// Chi amministra decide al posto del responsabile: resta scritto, e il responsabile lo sa.
+	if disputeByAdmin(p, r) {
+		// Chi amministra decide al posto del responsabile (o del team): resta scritto, e chi doveva deciderlo lo sa.
 		a, err := s.disputeActors(ctx, tx, r)
 		if err != nil {
 			return err

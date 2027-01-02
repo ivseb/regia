@@ -133,8 +133,8 @@ func (in *TypeInput) checkBounds() error {
 	if in.Scope != nil && !slices.Contains([]string{ScopeRequest, ScopeImpact, ScopeProject, ScopeWorkPackage}, *in.Scope) {
 		return engine.InvalidValue("scope", "ambito non ammesso (request, impact, project, work_package)")
 	}
-	if in.Deciders != nil && *in.Deciders != "team" && *in.Deciders != "lead" {
-		return engine.InvalidCode("validation.reviews.deciders", "deciders", "chi decide: team oppure lead")
+	if in.Deciders != nil && !slices.Contains([]string{DecidersTeam, DecidersLead, DecidersAnswers}, *in.Deciders) {
+		return engine.InvalidCode("validation.reviews.deciders", "deciders", "chi decide: team, lead oppure answers (nessuno: vale l'esito calcolato dalle risposte)")
 	}
 	return nil
 }

@@ -10,6 +10,16 @@ import (
 	"time"
 )
 
+const acceptProposedPrescriptions = `-- name: AcceptProposedPrescriptions :exec
+update review_prescriptions set status = 'accepted', decided_at = now() where review_id = $1 and status = 'proposed'
+`
+
+// Nessuno le ha accettate una per una: decided_by resta vuoto.
+func (q *Queries) AcceptProposedPrescriptions(ctx context.Context, reviewID string) error {
+	_, err := q.db.Exec(ctx, acceptProposedPrescriptions, reviewID)
+	return err
+}
+
 const acceptedPrescriptionCount = `-- name: AcceptedPrescriptionCount :one
 select count(*)::int from review_prescriptions where review_id = $1 and status = 'accepted'
 `

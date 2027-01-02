@@ -123,6 +123,10 @@ func (s *Service) Template(ctx context.Context, tx pgx.Tx, actor engine.Actor, k
 				return nil, err
 			}
 			t.DraftProblems = append(t.DraftProblems, more...)
+			if more, err = answersProblems(ctx, tx, key, v.Definition); err != nil {
+				return nil, err
+			}
+			t.DraftProblems = append(t.DraftProblems, more...)
 		}
 		light := *v
 		light.Definition = nil

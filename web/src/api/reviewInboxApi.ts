@@ -1,4 +1,5 @@
 import {
+  type ReviewDeciders,
   type ReviewScope,
   type ReviewOutcome,
   type ReviewAnswer,
@@ -24,7 +25,7 @@ export type ReviewView = {
     mandatory: boolean;
     team_id: string;
     team: string;
-    deciders: "team" | "lead";
+    deciders: ReviewDeciders;
     stage: string;
     request: { id: string; key: string; title: string };
     impact: { id: string; key: string; title: string } | null;
@@ -87,6 +88,16 @@ export type ReviewView = {
     decided_by?: string | null;
     previous_label?: string;
   } | null;
+  /**
+   * Si chiude da sola con l'esito calcolato dalle risposte; null se la decide una persona. Prima dell'invio (send_to, la
+   * fase che la invia) dice che cosa succederà: outcome, oppure why, cioè perché la esaminerà il team.
+   */
+  answers_close: {
+    closed: boolean;
+    outcome: ReviewOutcome | null;
+    why?: "missing" | "no_score" | "no_outcome" | "directives" | "no_directives" | "blocked";
+    send_to?: string;
+  } | null;
   outcomes: ReviewOutcome[];
   attachments: { id: string; name: string; size: number }[];
   can: {
@@ -134,7 +145,7 @@ export type ReviewTypeInput = Partial<{
   reminder_days: number;
   escalation_days: number;
   outcomes: ReviewOutcome[];
-  deciders: string;
+  deciders: ReviewDeciders;
   owner_roles: string[];
   output_fields: ReviewOutputField[];
   archived: boolean;

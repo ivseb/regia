@@ -163,6 +163,8 @@ type Evaluation struct {
 	Score    float64 `json:"score"`
 	MaxScore float64 `json:"max_score"`
 	Percent  float64 `json:"percent"`
+	// Unscored conta le domande visibili che danno punti e sono senza risposta: finché ce ne sono il punteggio è provvisorio.
+	Unscored int `json:"-"`
 	// Proposed è l'esito proposto dalle soglie (vuoto se non ce n'è).
 	Proposed string `json:"proposed_outcome,omitempty"`
 }
@@ -411,6 +413,9 @@ func evaluateQuestion(ev *Evaluation, st *SectionState, q *Question, f engine.Fa
 			ev.Scored = true
 			ev.Score += w * got
 			ev.MaxScore += w * max
+			if !answered {
+				ev.Unscored++
+			}
 		}
 	}
 	if q.Required && !answered {

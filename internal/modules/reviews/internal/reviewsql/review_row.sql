@@ -10,7 +10,7 @@ select e.id, e.ref, e.title, rt.id as type_id, rt.key as type_key, rt.name as ty
        x.reminded_at, x.overdue_notified_at, x.escalated_at, coalesce(o.category, '') as element_state_cat, coalesce(o.name, '') as element_state, e.created_at as element_created_at,
        e.version as element_version, e.process_version_id as element_process_ver,
        (select se.ref from elements se join spaces ss on ss.tenant_id = se.tenant_id and ss.id = se.space_id where (se.confidential_root_id is null or conf_viewer_ok(se.confidential_root_id)) and se.id = x.superseded_by) as superseded_by_key,
-       dm.display_name as decided_by_name, (x.project_id is not null)::bool as on_project
+       dm.display_name as decided_by_name, (x.project_id is not null)::bool as on_project, coalesce(x.answers_close, '')::text as answers_close
 from ext_review x
 join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
@@ -30,7 +30,7 @@ select e.id, e.ref, e.title, rt.id as type_id, rt.key as type_key, rt.name as ty
        x.reminded_at, x.overdue_notified_at, x.escalated_at, coalesce(o.category, '') as element_state_cat, coalesce(o.name, '') as element_state, e.created_at as element_created_at,
        e.version as element_version, e.process_version_id as element_process_ver,
        (select se.ref from elements se join spaces ss on ss.tenant_id = se.tenant_id and ss.id = se.space_id where (se.confidential_root_id is null or conf_viewer_ok(se.confidential_root_id)) and se.id = x.superseded_by) as superseded_by_key,
-       dm.display_name as decided_by_name, (x.project_id is not null)::bool as on_project
+       dm.display_name as decided_by_name, (x.project_id is not null)::bool as on_project, coalesce(x.answers_close, '')::text as answers_close
 from ext_review x
 join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
@@ -51,7 +51,7 @@ select e.id, e.ref, e.title, rt.id as type_id, rt.key as type_key, rt.name as ty
        x.reminded_at, x.overdue_notified_at, x.escalated_at, coalesce(o.category, '') as element_state_cat, coalesce(o.name, '') as element_state, e.created_at as element_created_at,
        e.version as element_version, e.process_version_id as element_process_ver,
        (select se.ref from elements se join spaces ss on ss.tenant_id = se.tenant_id and ss.id = se.space_id where (se.confidential_root_id is null or conf_viewer_ok(se.confidential_root_id)) and se.id = x.superseded_by) as superseded_by_key,
-       dm.display_name as decided_by_name, (x.project_id is not null)::bool as on_project
+       dm.display_name as decided_by_name, (x.project_id is not null)::bool as on_project, coalesce(x.answers_close, '')::text as answers_close
 from ext_review x
 join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id

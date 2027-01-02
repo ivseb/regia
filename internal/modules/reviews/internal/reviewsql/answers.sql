@@ -84,5 +84,9 @@ delete from review_prescriptions where id::text = sqlc.arg(id)::text and review_
 select (count(*) filter (where status = 'proposed'))::int as proposed, (count(*) filter (where status = 'accepted'))::int as accepted
 from review_prescriptions where review_id = $1;
 
+-- name: AcceptProposedPrescriptions :exec
+-- Nessuno le ha accettate una per una: decided_by resta vuoto.
+update review_prescriptions set status = 'accepted', decided_at = now() where review_id = $1 and status = 'proposed';
+
 -- name: AcceptedPrescriptionCount :one
 select count(*)::int from review_prescriptions where review_id = $1 and status = 'accepted';

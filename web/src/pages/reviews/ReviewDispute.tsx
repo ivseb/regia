@@ -22,6 +22,8 @@ export function ReviewDispute({
 }) {
   const t = useT();
   const d = v.dispute;
+  // Chiusa dalle risposte: il disaccordo non sale di un livello, va al team che non l'aveva ancora vista.
+  const byAnswers = !!v.answers_close?.closed;
   const [asking, setAsking] = useState(false);
   const [note, setNote] = useState("");
   const [outcome, setOutcome] = useState(v.review.outcome ?? "");
@@ -56,7 +58,11 @@ export function ReviewDispute({
             }}
           >
             <SectionTitle>{t("work.disaccordo.titolo")}</SectionTitle>
-            <p className="m-0 text-[12.5px] text-muted">{t("work.disaccordo.openHelp")}</p>
+            <p className="m-0 text-[12.5px] text-muted">
+              {byAnswers
+                ? t("work.reviews.answersClose.disputeHelp", { team: v.review.team })
+                : t("work.disaccordo.openHelp")}
+            </p>
             <label className="flex flex-col gap-1 text-[13px]">
               {t("work.disaccordo.why")}
               <textarea
@@ -74,7 +80,7 @@ export function ReviewDispute({
                 disabled={!note.trim() || open.isPending}
                 data-testid="disaccordo-invia"
               >
-                {t("work.disaccordo.send")}
+                {t(byAnswers ? "work.reviews.answersClose.disputeSend" : "work.disaccordo.send")}
               </button>
               <button type="button" className="btn touch-44" onClick={() => setAsking(false)}>
                 {t("work.disaccordo.annulla")}
@@ -117,7 +123,9 @@ export function ReviewDispute({
           // L'esito nuovo, con la motivazione di chi ha deciso, sta nel riquadro dell'esito: qui resta quello di prima.
           <>
             <p className="m-0 text-[12.5px] text-muted" data-testid="disaccordo-prima">
-              {t("work.disaccordo.prima", { before: d.previous_label ?? "", who: v.review.decided_by ?? "—" })}
+              {byAnswers
+                ? t("work.reviews.answersClose.previous", { before: d.previous_label ?? "" })
+                : t("work.disaccordo.prima", { before: d.previous_label ?? "", who: v.review.decided_by ?? "—" })}
             </p>
             {v.review.decision_note && (
               <div className="break-words text-[13px]">

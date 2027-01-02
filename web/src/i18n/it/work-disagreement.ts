@@ -31,8 +31,7 @@ export default {
   "work.disaccordo.conferma": "Conferma l'esito",
   "work.disaccordo.cambia": "Cambia l'esito",
   "work.disaccordo.coda": "Disaccordi da decidere",
-  "work.disaccordo.queueHelp":
-    "Chi ha chiesto la valutazione non è d'accordo con l'esito del tuo team: confermi o cambi tu.",
+  "work.disaccordo.queueHelp": "Chi ha chiesto la valutazione non è d'accordo con l'esito: confermi o cambi tu.",
   "work.notifications.review.dispute": "{actor} non è d'accordo con l'esito di {key} (<b>{outcome}</b>): decidi tu",
   "work.notifications.review.dispute_confirmed": "Disaccordo su {key}: l'esito resta <b>{outcome}</b>",
   "work.notifications.review.dispute_changed": "Disaccordo su {key}: l'esito cambia in <b>{outcome}</b>",

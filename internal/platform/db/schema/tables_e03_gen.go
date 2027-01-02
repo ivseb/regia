@@ -139,6 +139,7 @@ var ExtReview = struct {
 	CompileOverdueAt     Column
 	WatchedAt            Column
 	PausedDays           Column
+	AnswersClose         Column
 }{
 	TableName:            "ext_review",
 	TenantID:             Column{"tenant_id", "uuid", false},
@@ -187,6 +188,7 @@ var ExtReview = struct {
 	CompileOverdueAt:     Column{"compile_overdue_at", "timestamp with time zone", true},
 	WatchedAt:            Column{"watched_at", "timestamp with time zone", true},
 	PausedDays:           Column{"paused_days", "integer", false},
+	AnswersClose:         Column{"answers_close", "text", true},
 }
 
 // ExtRisk descrive public.ext_risk.

@@ -248,6 +248,12 @@ func (s *Service) markRevisit(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	for i, x := range reasons {
 		keys[i] = x.Key
 	}
+	// «Da rivedere» è lavoro del team, che di una valutazione chiusa da sola non aveva ancora il ruolo.
+	if disputeToTeam(r) {
+		if err := setUnitRole(ctx, tx, actor, r.ID, RoleTeam, r.UnitID); err != nil {
+			return err
+		}
+	}
 	payload := revisitData{Data: keys}
 	if err := engine.AddActivity(ctx, tx, r.ID, actor.MemberID, "review", "revisit", payload, nil); err != nil {
 		return err
