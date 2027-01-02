@@ -1,9 +1,24 @@
 // La colonna laterale della scheda: una sezione compare solo se dice qualcosa o se ci si può fare qualcosa.
 // Nata dal caso di test, dove «Campi» e «Persone e ruoli» dicevano solo «nessuno» e non si modificava niente.
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { call, expectNoHorizontalScroll, login, networkStalled, scegli, uniq } from "../fixtures";
 
 const COLONNA = { name: "Fase, campi e persone" };
+
+/** I titoli delle sezioni della colonna senza un dato né un comando. */
+const emptySections = (column: Locator) =>
+  column
+    .locator(":scope > details")
+    .evaluateAll((ds) =>
+      ds
+        .filter(
+          (d) =>
+            !d.querySelector(
+              ":scope > div button, :scope > div a, :scope > div input, :scope > div select, :scope > div [role=combobox], :scope > div dd, :scope > div li",
+            ),
+        )
+        .map((d) => d.querySelector("summary")?.textContent ?? ""),
+    );
 
 test("caso di test: i dati si cambiano dalla colonna laterale", async ({ page }) => {
   await login(page, "admin");
@@ -65,22 +80,14 @@ test("ogni tipo di elemento: nessuna sezione vuota nella colonna laterale", asyn
     }
     await expect(column).toBeVisible();
     await networkStalled(page, 3000);
-    emptyF.push(
-      ...(await column
-        .locator(":scope > details")
-        .evaluateAll(
-          (ds, t) =>
-            ds
-              .filter(
-                (d) =>
-                  !d.querySelector(
-                    ":scope > div button, :scope > div a, :scope > div input, :scope > div select, :scope > div [role=combobox], :scope > div dd, :scope > div li",
-                  ),
-              )
-              .map((d) => `${t}: ${d.querySelector("summary")?.textContent}`),
-          tipo,
-        )),
-    );
+    // Una sezione che sta ancora caricando non è vuota: si dà il tempo di riempirsi prima di segnarla.
+    let empty: string[] = [];
+    await expect(async () => {
+      empty = await emptySections(column);
+      expect(empty).toEqual([]);
+    })
+      .toPass({ timeout: 10_000 })
+      .catch(() => emptyF.push(...empty.map((name) => `${tipo}: ${name}`)));
   }
   expect(emptyF).toEqual([]);
 });

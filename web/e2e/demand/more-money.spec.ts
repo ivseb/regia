@@ -151,16 +151,17 @@ test("the assigned step supplies both the budget and its scope before signing", 
     approval.steps.unshift(first);
     await route.fulfill({ response, json: detail });
   });
-  // Un errore nel leggere le modifiche non equivale a un budget senza variazioni.
-  await page.route(
-    "**/api/v1/approvals/steps/*/budget-ask",
-    (route) => route.fulfill({ status: 503, json: { detail: "Servizio indisponibile" } }),
-    { times: 1 },
+  // Un errore nel leggere le modifiche non equivale a un budget senza variazioni. Il servizio resta fermo finché non si
+  // riprova: anche la pagina iniziale legge questi dati, e un errore solo se lo prenderebbe lei.
+  let down = true;
+  await page.route("**/api/v1/approvals/steps/*/budget-ask", (route) =>
+    down ? route.fulfill({ status: 503, json: { detail: "Servizio indisponibile" } }) : route.continue(),
   );
   await page.goto(`/e/${key}?tab=approvals`);
   const retry = page.getByRole("button", { name: "Riprova a caricare i dati della firma" }).first();
   await expect(retry).toBeVisible();
   await expect(page.locator("[data-decision]")).toHaveCount(0);
+  down = false;
   await retry.click();
   await expect(page.getByTestId("decisione-soldi-in-piu").first()).toContainText("20.000");
   await expect(page.locator("[data-decision]").first()).toBeVisible();
