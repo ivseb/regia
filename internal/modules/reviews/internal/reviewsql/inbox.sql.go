@@ -20,7 +20,7 @@ where x.superseded_by is null and x.stage in ('compile','clarification')
                   where sh.element_id = x.element_id and ro.key = 'review_owner'
                     and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $1::uuid)))
   and exists (select 1 from elements e where e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)))
-order by x.due_on nulls last, x.element_id limit $2::int
+order by coalesce(x.compile_due_on, x.due_on) nulls last, x.element_id limit $2::int
 `
 
 type InboxCompileIDsParams struct {

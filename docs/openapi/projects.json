@@ -1098,6 +1098,38 @@
         ],
         "type": "object"
       },
+      "Counts": {
+        "properties": {
+          "due": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "late": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "missed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "on_time": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "skipped": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "due",
+          "late",
+          "missed",
+          "on_time",
+          "skipped"
+        ],
+        "type": "object"
+      },
       "CrossDep": {
         "properties": {
           "id": {
@@ -3008,6 +3040,62 @@
         ],
         "type": "object"
       },
+      "Missing": {
+        "properties": {
+          "coordinator": {
+            "type": "boolean"
+          },
+          "date": {
+            "type": "string"
+          },
+          "days": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "late": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "limit": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "part": {
+            "type": "string"
+          },
+          "people": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "project_id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "what": {
+            "type": "string"
+          },
+          "who": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "project_id",
+          "status",
+          "what"
+        ],
+        "type": "object"
+      },
       "ModeStat": {
         "properties": {
           "count": {
@@ -3241,6 +3329,39 @@
         "required": [
           "currency",
           "parts"
+        ],
+        "type": "object"
+      },
+      "Named": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "Next": {
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "what": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "what"
         ],
         "type": "object"
       },
@@ -3567,6 +3688,56 @@
           "owner",
           "request",
           "text"
+        ],
+        "type": "object"
+      },
+      "Overview": {
+        "properties": {
+          "can_act": {
+            "type": "boolean"
+          },
+          "can_mark": {
+            "type": "boolean"
+          },
+          "missing": {
+            "items": {
+              "$ref": "#/components/schemas/Missing"
+            },
+            "type": "array"
+          },
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/Project"
+            },
+            "type": "array"
+          },
+          "since": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "skips": {
+            "items": {
+              "$ref": "#/components/schemas/Skip"
+            },
+            "type": "array"
+          },
+          "waits": {
+            "items": {
+              "$ref": "#/components/schemas/Wait"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "can_act",
+          "can_mark",
+          "missing",
+          "projects",
+          "since",
+          "skips",
+          "waits"
         ],
         "type": "object"
       },
@@ -4039,6 +4210,36 @@
         ],
         "type": "object"
       },
+      "Path": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/Counts"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/StepGroup"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "counts",
+          "groups",
+          "id",
+          "key",
+          "title"
+        ],
+        "type": "object"
+      },
       "Phase": {
         "properties": {
           "administrative": {
@@ -4215,6 +4416,40 @@
           "gate_enabled",
           "name",
           "ordinal"
+        ],
+        "type": "object"
+      },
+      "PhaseTime": {
+        "properties": {
+          "max_days": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "median": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "over": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "phase": {
+            "type": "string"
+          },
+          "process": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "max_days",
+          "median",
+          "over",
+          "phase"
         ],
         "type": "object"
       },
@@ -4881,6 +5116,82 @@
         ],
         "type": "object"
       },
+      "Project": {
+        "properties": {
+          "change": {
+            "type": "string"
+          },
+          "coordinators": {
+            "items": {
+              "$ref": "#/components/schemas/Named"
+            },
+            "type": "array"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/Counts"
+          },
+          "days": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "departments": {
+            "items": {
+              "$ref": "#/components/schemas/Named"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "max_days": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "next": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Next"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "phase": {
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/Reason"
+            },
+            "type": "array"
+          },
+          "state": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "coordinators",
+          "counts",
+          "days",
+          "departments",
+          "id",
+          "key",
+          "max_days",
+          "next",
+          "phase",
+          "reasons",
+          "state",
+          "title"
+        ],
+        "type": "object"
+      },
       "ProjectBrief": {
         "properties": {
           "kind": {
@@ -5041,6 +5352,35 @@
           "estimate",
           "items",
           "minutes"
+        ],
+        "type": "object"
+      },
+      "Reason": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "days": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "limit": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "what": {
+            "type": "string"
+          },
+          "who": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
         ],
         "type": "object"
       },
@@ -5612,6 +5952,55 @@
         ],
         "type": "object"
       },
+      "Skip": {
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "detail": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "project_id": {
+            "type": "string"
+          },
+          "read_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "what": {
+            "type": "string"
+          },
+          "who": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "detail",
+          "id",
+          "kind",
+          "project_id",
+          "read_at",
+          "reason",
+          "what",
+          "who"
+        ],
+        "type": "object"
+      },
       "SpendAhead": {
         "properties": {
           "consumption_pct": {
@@ -5626,6 +6015,84 @@
         "required": [
           "consumption_pct",
           "progress_pct"
+        ],
+        "type": "object"
+      },
+      "Step": {
+        "properties": {
+          "coordinator": {
+            "type": "boolean"
+          },
+          "date": {
+            "type": "string"
+          },
+          "days": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "late": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "limit": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "part": {
+            "type": "string"
+          },
+          "people": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "what": {
+            "type": "string"
+          },
+          "who": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "status",
+          "what"
+        ],
+        "type": "object"
+      },
+      "StepGroup": {
+        "properties": {
+          "current": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/Step"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "current",
+          "kind",
+          "name",
+          "steps"
         ],
         "type": "object"
       },
@@ -5906,6 +6373,70 @@
         ],
         "type": "object"
       },
+      "TeamTime": {
+        "properties": {
+          "answers": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "coordinator": {
+            "type": "boolean"
+          },
+          "in_time": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "limit": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "median": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "team": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "answers",
+          "in_time",
+          "limit",
+          "median",
+          "team",
+          "type"
+        ],
+        "type": "object"
+      },
+      "Times": {
+        "properties": {
+          "months": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "phases": {
+            "items": {
+              "$ref": "#/components/schemas/PhaseTime"
+            },
+            "type": "array"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/TeamTime"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "months",
+          "phases",
+          "teams"
+        ],
+        "type": "object"
+      },
       "Tolerance": {
         "properties": {
           "budget_pct": {
@@ -6178,6 +6709,67 @@
           "size",
           "title",
           "version"
+        ],
+        "type": "object"
+      },
+      "Wait": {
+        "properties": {
+          "coordinator": {
+            "type": "boolean"
+          },
+          "days": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "holds": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "late": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "limit": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "part": {
+            "type": "string"
+          },
+          "people": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "project_id": {
+            "type": "string"
+          },
+          "reminded": {
+            "type": "boolean"
+          },
+          "what": {
+            "type": "string"
+          },
+          "who": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "days",
+          "id",
+          "kind",
+          "late",
+          "limit",
+          "project_id",
+          "reminded",
+          "what",
+          "who"
         ],
         "type": "object"
       },
@@ -6598,6 +7190,21 @@
         },
         "required": [
           "note"
+        ],
+        "type": "object"
+      },
+      "oversightItem": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind"
         ],
         "type": "object"
       },
@@ -10761,6 +11368,303 @@
         ]
       }
     },
+    "/api/v1/projects/oversight": {
+      "get": {
+        "description": "I nomi delle persone compaiono solo sulle voci in ritardo.",
+        "operationId": "projects_projectsOversight",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Overview"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Dà i progetti aperti con il loro stato, chi deve muoversi, i passi saltati e quelli mancanti",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/oversight/point": {
+      "post": {
+        "operationId": "projects_takeOversightPoint",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Segna lo stato di tutti i progetti in questo momento: da qui si conta che cosa cambia",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/oversight/read": {
+      "post": {
+        "operationId": "projects_markSkipRead",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/oversightItem"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Segna riletto un passo saltato con un motivo",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/oversight/remind": {
+      "post": {
+        "description": "Solo se è in ritardo, e una volta al giorno.",
+        "operationId": "projects_remindWait",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/oversightItem"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Sollecita chi deve rispondere, decidere o far avanzare un progetto",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/oversight/times": {
+      "get": {
+        "description": "Non contiene nomi di persone.",
+        "operationId": "projects_projectsOversightTimes",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Times"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Dà quanto ci mettono i team a rispondere e quanto restano i progetti in ogni fase, negli ultimi tre mesi",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
     "/api/v1/projects/portfolio": {
       "get": {
         "operationId": "projects_projectPortfolio",
@@ -11826,6 +12730,77 @@
           }
         },
         "summary": "Crea nello spazio di documentazione indicato la scheda del progetto, collegata al progetto",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{ref}/followed-path": {
+      "get": {
+        "operationId": "projects_projectFollowedPath",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Path"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Dà i passi dovuti di un progetto, fase per fase, per com’è andato ognuno",
         "tags": [
           "projects"
         ]

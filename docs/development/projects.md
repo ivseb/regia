@@ -263,6 +263,18 @@ Per distinguere una fase ancora da autorizzare da una carenza di firmatari, conf
 - **Interfaccia:** scheda «Semafori» nella pagina dei progetti (`PortfolioMap.tsx`): ricerca, programma, semaforo generale, ambito con problemi, raggruppamento per programma, anche i chiusi; sul telefono un elenco.
 - **Roadmap di portafoglio (§4):** la pagina Roadmap, con il modulo dei progetti acceso, mostra prima i progetti (la roadmap del programma, con milestone, baseline e dipendenze) e poi le richieste non ancora confluite in un progetto (`RequestWindow.in_project`). La cabina di portafoglio resta sulle richieste.
 
+## Governo dei progetti
+
+La pagina `/projects/oversight` e il pacchetto `internal/modules/projects/oversight`. Guida per chi la usa: [Governo dei progetti](../projects-oversight.md).
+
+- **Niente copie dei dati.** Stati, attese e passi si calcolano a ogni lettura dal processo del progetto, dalle valutazioni, dalle approvazioni e dal piano. Le fasi si prendono nell'ordine del processo, mai per nome. Restano scritti soltanto il punto (`project_oversight_points`: lo stato di ogni progetto in un momento) e le riletture (`project_oversight_reads`).
+- **Passi.** Per ogni fase attraversata: i controlli della freccia presa, le valutazioni obbligatorie, le approvazioni, i giorni nella fase. Un controllo che guarda solo le valutazioni non è un passo suo: parlano già loro. Un passaggio forzato salva nella storia i controlli che erano aperti (`gates_open`), così un nome cambiato dopo non perde il passo saltato.
+- **Ritardi.** In giorni lavorativi del calendario dell'organizzazione. La pausa per un chiarimento sposta la scadenza e si somma in `ext_review.paused_days`, così i tempi dei team non la contano.
+- **Nomi.** `people` è valorizzato solo se la voce è in ritardo. I tempi (`GET /projects/oversight/times`) non contengono persone.
+- **Permessi.** Legge chi ha `projects.plan` o `audit.read`; sollecita e segna le riletture chi ha `projects.plan`; il punto riguarda tutta l'organizzazione e chiede `projects.plan` su tutta l'organizzazione. I progetti riservati e gli spazi nascosti restano fuori dai conti.
+- **API:** `GET /projects/oversight`, `GET /projects/oversight/times`, `GET /projects/{ref}/followed-path`, `POST /projects/oversight/{point|read|remind}`.
+- **Interfaccia:** `web/src/pages/oversight/`; il server manda codici e numeri, le frasi si compongono in `words.ts`.
+
 ## Contratto del fornitore dal registro ICT (passo 6)
 
 - `PUT /plan-items/{id}/supplier {contract_id}` collega il work package a un contratto di `ict_contracts` (`""` lo scollega). Il contratto deve essere del fornitore del work package (`validation.projects.contract_supplier`); senza fornitore il work package prende quello del contratto. Serve leggere il fornitore.

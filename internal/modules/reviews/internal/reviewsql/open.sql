@@ -21,9 +21,9 @@ update ext_review set superseded_by = sqlc.arg(superseded_by)::uuid where elemen
 
 -- name: InsertReview :exec
 insert into ext_review (tenant_id, element_id, review_type_id, unit_id, template_id, request_id, impact_id,
-  project_id, work_package_id, mandatory, opened_by_rule)
+  project_id, work_package_id, mandatory, opened_by_rule, compile_due_on)
 values (app_tenant(), sqlc.arg(element_id), sqlc.arg(review_type_id), sqlc.narg(unit_id), sqlc.arg(template_id), sqlc.narg(request_id), sqlc.narg(impact_id),
-  sqlc.narg(project_id), sqlc.narg(work_package_id), sqlc.arg(mandatory), sqlc.narg(opened_by_rule));
+  sqlc.narg(project_id), sqlc.narg(work_package_id), sqlc.arg(mandatory), sqlc.narg(opened_by_rule), sqlc.narg(compile_due_on)::date);
 
 -- name: RoleHolders :many
 select sh.member_id, sh.group_id from role_assignments sh

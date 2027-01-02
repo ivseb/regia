@@ -30,6 +30,7 @@ func (s *Service) validateRefs(ctx context.Context, tx pgx.Tx, w *core.Workflow,
 		roleKeys[i] = sqlval.Deref(k)
 	}
 	rc := &refsCheck{s: s, ctx: ctx, tx: tx, q: q, typeID: typeID, roleKeys: roleKeys, changes: changes, ps: []core.Problem{}}
+	rc.checkPhaseRefs(w)
 	if err := rc.checkTransitionRefs(w); err != nil {
 		return nil, err
 	}
@@ -71,6 +72,17 @@ type refsCheck struct {
 
 func (rc *refsCheck) problem(level, path, msg, code string) {
 	rc.ps = append(rc.ps, core.Problem{Level: level, Path: path, Msg: msg, Code: code})
+}
+
+// checkPhaseRefs controlla i ruoli da avvisare quando un elemento resta troppo in una fase.
+func (rc *refsCheck) checkPhaseRefs(w *core.Workflow) {
+	for i, p := range w.Phases {
+		for _, r := range p.LateRoles {
+			if !slices.Contains(rc.roleKeys, r) {
+				rc.problem("error", fmt.Sprintf("phases[%d].late_roles", i), fmt.Sprintf("ruolo %q inesistente", r), "")
+			}
+		}
+	}
 }
 
 // checkTransitionRefs controlla i ruoli dei passaggi e le politiche di approvazione che richiedono.
@@ -118,6 +130,11 @@ func (rc *refsCheck) checkGateRefs(w *core.Workflow, knownGuards map[string]bool
 		if g.Check != "" && !knownGuards[g.Check] {
 			if _, ok := rc.s.Hooks.Guards[g.Check]; !ok {
 				rc.problem("error", fmt.Sprintf("gates[%d].check", i), fmt.Sprintf("controllo %q non disponibile", g.Check), "")
+			}
+		}
+		for _, r := range g.Roles {
+			if !slices.Contains(rc.roleKeys, r) {
+				rc.problem("error", fmt.Sprintf("gates[%d].roles", i), fmt.Sprintf("ruolo %q inesistente", r), "")
 			}
 		}
 	}

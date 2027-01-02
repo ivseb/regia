@@ -17,6 +17,18 @@ export type LinkState = LinkSetting & {
   to_default: string;
 };
 export type FieldChange = { key: string; new?: FieldInput; name?: string; remove?: boolean; rules?: AssocInput };
+/** Tempi e persone di un tipo di valutazione: solo i campi che cambiano; zero giorni = nessun termine o avviso. */
+export type ReviewSetting = {
+  key: string;
+  unit_id?: string;
+  owner_roles?: string[];
+  compile_days?: number;
+  sla_days?: number;
+  escalation_days?: number;
+  watch_days?: number;
+  watch_roles?: string[];
+  mandatory?: boolean;
+};
 export type VersionChanges = {
   /** Fasi rinominate, o tolte con quella che ne prende il posto. */
   phase_map?: Record<string, string>;
@@ -25,6 +37,7 @@ export type VersionChanges = {
   /** Con quali ruoli si corregge sul posto un dato bloccato; elenco vuoto = si torna indietro di fase. */
   corrections?: Record<string, string[]>;
   links?: LinkSetting[];
+  reviews?: ReviewSetting[];
 };
 
 const p = (ref: string) => `/processes/${q(ref)}`;

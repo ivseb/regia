@@ -87,6 +87,12 @@
               }
             ]
           },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "warn": {
             "type": "boolean"
           }
@@ -167,6 +173,16 @@
               "type": "string"
             },
             "type": "object"
+          },
+          "late_roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "max_days": {
+            "format": "int64",
+            "type": "integer"
           },
           "meaning": {
             "type": "string"

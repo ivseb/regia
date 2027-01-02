@@ -10,7 +10,7 @@ if [ "${1:-}" = --check ]; then
     shift
 fi
 if [ "$#" -eq 0 ]; then
-    set -- requestsql campaignsql planningsql visibilitysql itemssql suppliersql changesql projectsql \
+    set -- requestsql campaignsql planningsql visibilitysql itemssql suppliersql changesql projectsql oversightsql \
         allocsql budgetsql structuresql fundsql asksql approvalsql policysql processsql controlsql \
         fieldsql elementsql \
         notifysql webhooksql \
@@ -85,7 +85,7 @@ run_one() {
         requestsql|campaignsql|planningsql) dir="internal/modules/demand/internal/$name" ;;
         fundsql) dir="internal/modules/finance/funds/internal/$name" ;;
         asksql) dir="internal/modules/finance/asks/internal/$name" ;;
-        itemssql|suppliersql|changesql|projectsql) dir="internal/modules/projects/internal/$name" ;;
+        itemssql|suppliersql|changesql|projectsql|oversightsql) dir="internal/modules/projects/internal/$name" ;;
         allocsql|budgetsql|structuresql) dir="internal/modules/finance/internal/$name" ;;
         visibilitysql|processsql|controlsql|fieldsql|elementsql) dir="internal/engine/internal/$name" ;;
         notifysql) dir="internal/engine/notify/internal/$name" ;;

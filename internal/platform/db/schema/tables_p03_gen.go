@@ -2,6 +2,42 @@
 
 package schema
 
+// ProjectOversightReads descrive public.project_oversight_reads.
+var ProjectOversightReads = struct {
+	TableName string
+	TenantID  Column
+	Kind      Column
+	ItemID    Column
+	ReadAt    Column
+	ReadBy    Column
+}{
+	TableName: "project_oversight_reads",
+	TenantID:  Column{"tenant_id", "uuid", false},
+	Kind:      Column{"kind", "text", false},
+	ItemID:    Column{"item_id", "text", false},
+	ReadAt:    Column{"read_at", "timestamp with time zone", false},
+	ReadBy:    Column{"read_by", "uuid", true},
+}
+
+// ProjectRequests descrive public.project_requests.
+var ProjectRequests = struct {
+	TableName           string
+	TenantID            Column
+	ProjectID           Column
+	RequestID           Column
+	CreatedAt           Column
+	CarriesRequestScope Column
+	CreationKey         Column
+}{
+	TableName:           "project_requests",
+	TenantID:            Column{"tenant_id", "uuid", false},
+	ProjectID:           Column{"project_id", "uuid", false},
+	RequestID:           Column{"request_id", "uuid", false},
+	CreatedAt:           Column{"created_at", "timestamp with time zone", false},
+	CarriesRequestScope: Column{"carries_request_scope", "boolean", false},
+	CreationKey:         Column{"creation_key", "uuid", true},
+}
+
 // ProjectRoles descrive public.project_roles.
 var ProjectRoles = struct {
 	TableName          string

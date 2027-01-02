@@ -134,6 +134,11 @@ var ExtReview = struct {
 	DisputeDecision      Column
 	DisputeDecisionNote  Column
 	DisputePreviousLabel Column
+	CompileDueOn         Column
+	CompileRemindedAt    Column
+	CompileOverdueAt     Column
+	WatchedAt            Column
+	PausedDays           Column
 }{
 	TableName:            "ext_review",
 	TenantID:             Column{"tenant_id", "uuid", false},
@@ -177,6 +182,11 @@ var ExtReview = struct {
 	DisputeDecision:      Column{"dispute_decision", "text", true},
 	DisputeDecisionNote:  Column{"dispute_decision_note", "text", false},
 	DisputePreviousLabel: Column{"dispute_previous_label", "text", false},
+	CompileDueOn:         Column{"compile_due_on", "date", true},
+	CompileRemindedAt:    Column{"compile_reminded_at", "timestamp with time zone", true},
+	CompileOverdueAt:     Column{"compile_overdue_at", "timestamp with time zone", true},
+	WatchedAt:            Column{"watched_at", "timestamp with time zone", true},
+	PausedDays:           Column{"paused_days", "integer", false},
 }
 
 // ExtRisk descrive public.ext_risk.

@@ -56,13 +56,14 @@ func (s *Service) summariesOf(rows []reviewsql.SummariesOfSubjectRow, cal *calen
 		x := Summary{ID: r.ID, Key: sqlval.Deref(r.Key), Title: r.Title, TypeKey: r.TypeKey, TypeName: r.TypeName, Scope: r.Scope,
 			Mandatory: r.Mandatory, Team: sqlval.Deref(r.Team), Unassigned: isTrue(r.Unassigned), Stage: r.Stage, State: sqlval.Deref(r.State), StateCategory: sqlval.Deref(r.StateCategory),
 			RequestKey: sqlval.Deref(r.RequestKey), RequestTitle: r.RequestTitle, ImpactKey: r.ImpactKey, Application: r.Application,
-			DueOn: r.DueOn, Paused: isTrue(r.Paused), OutcomeLabel: r.OutcomeLabel, OutcomePolarity: r.OutcomePolarity,
+			Paused: isTrue(r.Paused) && !(compiling(r.Stage) && r.CompileDueOn != nil), OutcomeLabel: r.OutcomeLabel, OutcomePolarity: r.OutcomePolarity,
 			RequiredTotal: int(r.RequiredTotal), RequiredMissing: int(r.RequiredMissing), Superseded: isTrue(r.Superseded),
 			CreatedAt: r.CreatedAt, OnProject: isTrue(r.OnProject), DisputeOpen: isTrue(r.DisputeOpen)}
-		if x.DueOn != nil {
+		var running bool
+		if x.DueOn, running = currentDue(r.Stage, r.DueOn, r.CompileDueOn); x.DueOn != nil {
 			d := x.DueOn.Format(time.DateOnly)
 			x.Due = &d
-			if x.Stage == StageSubmitted || x.Stage == StageExam {
+			if running {
 				n, ok := late[*x.DueOn]
 				if !ok {
 					n = cal.Late(*x.DueOn, today)

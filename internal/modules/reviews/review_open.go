@@ -123,7 +123,7 @@ func (s *Service) insertReview(ctx context.Context, tx pgx.Tx, q *reviewsql.Quer
 		}
 	}
 	in := reviewsql.InsertReviewParams{ElementID: el.ID, ReviewTypeID: typ.ID, UnitID: sqlval.OptionalString(typ.UnitID), TemplateID: *typ.TemplateIDCu,
-		Mandatory: typ.Mandatory, OpenedByRule: sqlval.OptionalString(rule)}
+		Mandatory: typ.Mandatory, OpenedByRule: sqlval.OptionalString(rule), CompileDueOn: s.compileDue(ctx, tx, typ.CompileDays)}
 	var impID *string
 	if imp != nil {
 		impID = &imp.ID

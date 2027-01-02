@@ -7,6 +7,7 @@ package reviewsql
 
 import (
 	"context"
+	"time"
 )
 
 const activeReviewOf = `-- name: ActiveReviewOf :one
@@ -165,9 +166,9 @@ func (q *Queries) ImpactApplicationTitle(ctx context.Context, elementID string) 
 
 const insertReview = `-- name: InsertReview :exec
 insert into ext_review (tenant_id, element_id, review_type_id, unit_id, template_id, request_id, impact_id,
-  project_id, work_package_id, mandatory, opened_by_rule)
+  project_id, work_package_id, mandatory, opened_by_rule, compile_due_on)
 values (app_tenant(), $1, $2, $3, $4, $5, $6,
-  $7, $8, $9, $10)
+  $7, $8, $9, $10, $11::date)
 `
 
 type InsertReviewParams struct {
@@ -181,6 +182,7 @@ type InsertReviewParams struct {
 	WorkPackageID *string
 	Mandatory     bool
 	OpenedByRule  *string
+	CompileDueOn  *time.Time
 }
 
 func (q *Queries) InsertReview(ctx context.Context, arg InsertReviewParams) error {
@@ -195,6 +197,7 @@ func (q *Queries) InsertReview(ctx context.Context, arg InsertReviewParams) erro
 		arg.WorkPackageID,
 		arg.Mandatory,
 		arg.OpenedByRule,
+		arg.CompileDueOn,
 	)
 	return err
 }

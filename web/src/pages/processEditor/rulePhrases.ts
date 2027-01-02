@@ -51,6 +51,8 @@ const isNewKind = (kind: string) =>
 export type RuleRefs = {
   reviewTypes: { key: string; name: string; scope: string }[];
   catalogs: { key: string; name: string }[];
+  /** Nomi dei dati di ciò su cui l'azione agisce: la condizione di «apri la valutazione su ogni applicazione» parla di quelle, non del progetto. */
+  reached?: Partial<Record<string, { facts: Record<string, string>; values: ValueNames }>>;
   /** I nomi sono arrivati (o non si possono leggere): si può scrivere il nome di una regola nuova. */
   loaded: boolean;
 };
@@ -156,6 +158,38 @@ export function formatEvent(ev: RuleEvent): string {
       return `linked:enter:${ev.mode === "meaning" ? "meaning:" : ev.mode === "category" ? "category:" : ""}${ev.value}`;
   }
   return ev.raw;
+}
+
+/** Il genere dell'evento, com'è nel menu «Quando». */
+export function eventChoice(on: string): string {
+  const ev = parseEvent(on);
+  if (ev.kind === "every") return ev.weekday ? "every:week" : "every:day";
+  return ev.kind === "change" || ev.kind === "review" || ev.kind === "at" || ev.kind === "linked" ? ev.kind : on;
+}
+
+/**
+ * L'evento che si ottiene scegliendo un genere nel menu. `kept` sono gli eventi già scritti in questa
+ * regola: chi passa a un altro genere e torna indietro ritrova la sua scelta, non quella di partenza.
+ */
+export function eventFor(
+  choice: string,
+  first: { field?: string; date?: string },
+  kept: Readonly<Record<string, string>> = {},
+): string {
+  if (kept[choice]) return kept[choice];
+  switch (choice) {
+    case "change":
+      return formatEvent({ kind: "change", field: first.field ?? "titolo" });
+    case "review":
+      return formatEvent({ kind: "review", review: "*" });
+    case "at":
+      return formatEvent({ kind: "at", date: first.date ?? "due", offset: -7 });
+    case "every:week":
+      return "every:week:1";
+    case "linked":
+      return formatEvent({ kind: "linked", mode: "meaning", value: "execution" });
+  }
+  return choice;
 }
 
 /** Eventi eseguiti dal lavoratore (a tempo o periodici): hanno l'anteprima sui prossimi giorni e le esecuzioni. */
@@ -290,7 +324,8 @@ function recipients(t: T, a: RuleAction, names: Names): string {
 
 /** Un'azione in parole: «apri la valutazione «Sicurezza»», «imposta «Priorità» a «alta»». */
 export function actionPhrase(t: T, a: RuleAction, refs: RuleRefs, names: Names = {}): string {
-  const when = a.when ? describeCondition(a.when) : "";
+  const reached = refs.reached?.[refs.reviewTypes.find((x) => x.key === a.ref)?.scope ?? "impact"];
+  const when = a.when ? describeCondition(a.when, reached?.facts, reached?.values) : "";
   const none = t("settings.regole.chi.nessuno");
   const p = a.params ?? {};
   switch (a.kind) {

@@ -255,6 +255,7 @@ func (s *Server) projectRoutes(mux *http.ServeMux) {
 	s.projectFixRoutes(mux)
 	s.projectManageRoutes(mux)
 	s.projectHeldRoutes(mux)
+	s.projectOversightRoutes(mux)
 	s.projectTrancheRoutes(mux) // budget a tranche (projects_tranche.go)
 	s.projectMoneyRoutes(mux)   // soldi anno per anno e rate (projects_money.go)
 	// La richiesta: il suo progetto (o se può diventarlo) e «Crea il progetto».

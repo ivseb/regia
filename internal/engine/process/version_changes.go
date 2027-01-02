@@ -28,6 +28,8 @@ type VersionChanges struct {
 	// Corrections: con quali ruoli si corregge sul posto un dato bloccato (nessuno = si torna indietro di fase).
 	Corrections map[string][]string `json:"corrections,omitempty"`
 	Links       []core.LinkSetting  `json:"links,omitempty"`
+	// Reviews: tempi e persone delle valutazioni che il percorso apre.
+	Reviews []core.ReviewSetting `json:"reviews,omitempty"`
 }
 
 // FieldChange cambia un campo personalizzato del tipo: ne crea uno (New), ne cambia le regole o lo toglie dal tipo.
@@ -40,7 +42,8 @@ type FieldChange struct {
 }
 
 func (c VersionChanges) empty() bool {
-	return len(c.PhaseMap) == 0 && len(c.Fields) == 0 && len(c.Locks) == 0 && len(c.Corrections) == 0 && len(c.Links) == 0
+	return len(c.PhaseMap) == 0 && len(c.Fields) == 0 && len(c.Locks) == 0 && len(c.Corrections) == 0 && len(c.Links) == 0 &&
+		len(c.Reviews) == 0
 }
 
 // phases è la mappa con le chiavi in minuscolo e senza le voci che non cambiano nulla.
@@ -82,6 +85,14 @@ func (s *Service) requireChanges(ctx context.Context, tx pgx.Tx, actor core.Acto
 			return err
 		}
 	}
+	if len(c.Reviews) > 0 {
+		if s.Hooks.ReviewSettings.Check == nil {
+			return core.Invalid("reviews", "qui le valutazioni non ci sono")
+		}
+		if err := s.Hooks.ReviewSettings.Check(ctx, tx, actor, c.Reviews); err != nil {
+			return err
+		}
+	}
 	if len(c.Links) == 0 {
 		return nil
 	}
@@ -99,7 +110,7 @@ func (s *Service) requireChanges(ctx context.Context, tx pgx.Tx, actor core.Acto
 	return nil
 }
 
-// ApplyChanges mette in vigore modifiche che non toccano il percorso: dati, blocchi e legami. Non serve
+// ApplyChanges mette in vigore modifiche che non toccano il percorso: dati, blocchi, legami e valutazioni. Non serve
 // una versione nuova del processo, che sarebbe uguale alla precedente.
 func (s *Service) ApplyChanges(ctx context.Context, tx pgx.Tx, actor core.Actor, ref string, c VersionChanges) error {
 	if err := automation.RequireProcess(ctx, tx, actor, ref); err != nil {
@@ -151,7 +162,10 @@ func (s *Service) applyChanges(ctx context.Context, tx pgx.Tx, actor core.Actor,
 			return err
 		}
 	}
-	return nil
+	if len(c.Reviews) == 0 {
+		return nil
+	}
+	return s.Hooks.ReviewSettings.Apply(ctx, tx, allowed, c.Reviews)
 }
 
 func applyField(ctx context.Context, tx pgx.Tx, fs *fields.Service, actor core.Actor, typeKey string, f FieldChange) error {

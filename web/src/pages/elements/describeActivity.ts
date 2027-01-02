@@ -147,9 +147,10 @@ export function describe(
     case "prescription":
       return field === "added" ? h("prescriptionAdded", { text: String(added?.text) }) : h("prescriptionUpdated");
     case "sla":
+      if (field === "chased") return h("slaChased", { what: String(added?.what) });
       return field === "escalation"
         ? h("slaEscalation", { count: Number(added?.late_days) || 0 })
-        : h("slaLate", { due: String(added?.due) });
+        : h(field === "compile_overdue" ? "slaCompileLate" : "slaLate", { due: String(added?.due) });
     case "work":
       return workLine(entry);
     case "report":

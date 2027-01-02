@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { setImmediate } from "node:timers/promises";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
-import { liveRefresh } from "../src/live.ts";
+import { liveRefresh, paced } from "../src/live.ts";
 
 function preview() {
   const client = new QueryClient();
@@ -85,4 +85,30 @@ test("a failed read leaves room for the pending live change", async (t) => {
   reads[1].done(2);
   await setImmediate();
   assert.equal(client.getQueryData(key), 2);
+});
+
+test("a burst of events refreshes at once, then at most every three seconds", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_000_000 });
+  let runs = 0;
+  const pace = paced(() => runs++);
+  // Dieci secondi con una modifica ogni decimo di secondo.
+  for (let i = 0; i < 100; i++) {
+    pace.event();
+    t.mock.timers.tick(100);
+    if (i === 3) assert.equal(runs, 1);
+  }
+  assert.equal(runs, 4);
+  // L'ultima modifica non si perde, e dopo una pausa la prima torna a seguirsi subito.
+  t.mock.timers.tick(3000);
+  const settled = runs;
+  assert.equal(settled, 5);
+  t.mock.timers.tick(10_000);
+  assert.equal(runs, settled);
+  pace.event();
+  t.mock.timers.tick(250);
+  assert.equal(runs, settled + 1);
+  pace.event();
+  pace.stop();
+  t.mock.timers.tick(10_000);
+  assert.equal(runs, settled + 1);
 });

@@ -86,6 +86,48 @@ test("pagina con diagramma, aggiornamento della vista e copia esportabile", asyn
   await expect(inline.getByRole("img")).toBeVisible();
 });
 
+test("un collega che cambia qualcosa non spegne il pulsante del diagramma e non sposta il cursore", async ({
+  page,
+}) => {
+  await login(page, "admin");
+  const name = uniq("Percorso rimborsi");
+  const layout = {
+    nodes: [{ id: "p-00000000-0000-4000-8000-000000000001", shape: "application", title: "Portale", x: 0, y: 0 }],
+    proposals: [],
+    notes: [],
+  };
+  const d = await call(page.request, "POST", "/api/v1/architecture/diagrams", { name, layout, kind: "free" });
+  const { page: doc } = await call(page.request, "POST", "/api/v1/kb/spaces/DOC/pages", {
+    title: uniq("Rimborsi"),
+    body: "## Rimborsi",
+  });
+  await page.goto("/documents/" + doc.key + "?view=edit");
+  await page.getByRole("button", { name: "Diagramma", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Inserisci un diagramma di architettura" });
+  await dialog.getByRole("button", { name: name + " · v1" }).click();
+  const insert = dialog.getByRole("button", { name: "Inserisci nel documento" });
+  await expect(insert).toBeEnabled();
+  const live = dialog.getByRole("radio", { name: /Vista aggiornata/ });
+  await live.check();
+  await expect(live).toBeFocused();
+
+  // La modifica del collega fa rileggere la pagina; la rilettura del diagramma resta in sospeso finché non la si libera.
+  let free = () => {};
+  const held = new Promise<void>((done) => (free = done));
+  await page.route("**/api/v1/architecture/diagrams/" + d.id, async (r) => {
+    await held;
+    await r.continue();
+  });
+  const reread = page.waitForRequest("**/api/v1/architecture/diagrams/" + d.id);
+  await call(page.request, "POST", "/api/v1/kb/spaces/DOC/pages", { title: uniq("Di un collega"), body: "" });
+  await reread;
+  await expect(insert).toBeEnabled();
+  await expect(live).toBeFocused();
+  await insert.click();
+  await expect(dialog).toHaveCount(0);
+  free();
+});
+
 test("Pagine sul telefono mantiene il focus nel pannello e lo restituisce alla chiusura", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, "admin");

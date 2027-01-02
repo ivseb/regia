@@ -31,6 +31,15 @@ export function slaNotice({ p, event, message }: NotificationText) {
       return message("sla.overdue", { due: str(p.due) });
     case "escalation":
       return message("sla.escalation", { count: Number(p.late_days) || 0, team: str(p.team) });
+    case "compile_reminder":
+    case "compile_overdue":
+      return message(`sla.${event}`, { due: str(p.due), team: str(p.team) });
+    case "watch":
+      return message("sla.watch", { count: Number(p.late_days) || 0, team: str(p.team) });
+    case "phase_limit":
+      return message("sla.phase_limit", { count: Number(p.days) || 0, phase: str(p.phase), limit: str(p.limit) });
+    case "chased":
+      return message("sla.chased", { count: Number(p.days) || 0, what: str(p.what), project: str(p.project) });
   }
   return message("sla.plain");
 }

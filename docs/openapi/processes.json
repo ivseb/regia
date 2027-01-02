@@ -669,6 +669,12 @@
               }
             ]
           },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "warn": {
             "type": "boolean"
           }
@@ -1008,6 +1014,16 @@
               "type": "string"
             },
             "type": "object"
+          },
+          "late_roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "max_days": {
+            "format": "int64",
+            "type": "integer"
           },
           "meaning": {
             "type": "string"
@@ -1480,6 +1496,69 @@
         ],
         "type": "object"
       },
+      "ReviewSetting": {
+        "properties": {
+          "compile_days": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "escalation_days": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "key": {
+            "type": "string"
+          },
+          "mandatory": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "owner_roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "sla_days": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "unit_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "watch_days": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "watch_roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "type": "object"
+      },
       "Rule": {
         "properties": {
           "actions": {
@@ -1805,6 +1884,12 @@
               "type": "string"
             },
             "type": "object"
+          },
+          "reviews": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewSetting"
+            },
+            "type": "array"
           }
         },
         "type": "object"

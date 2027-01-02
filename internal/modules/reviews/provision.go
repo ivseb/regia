@@ -84,6 +84,10 @@ type PackageType struct {
 	SLADays        int `json:"sla_days,omitempty"`
 	ReminderDays   int `json:"reminder_days,omitempty"`
 	EscalationDays int `json:"escalation_days,omitempty"`
+	// CompileDays: termine di chi compila; WatchDays e WatchRoles: chi altro si avvisa dei ritardi (0 = nessuno).
+	CompileDays int      `json:"compile_days,omitempty"`
+	WatchDays   int      `json:"watch_days,omitempty"`
+	WatchRoles  []string `json:"watch_roles,omitempty"`
 	// OutputFields: i campi che la valutazione scrive alla conclusione (exits.go); assenti = invariati.
 	OutputFields []OutputField `json:"output_fields,omitempty"`
 }
@@ -204,7 +208,13 @@ func (s *Service) importTypes(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	for _, t := range p.Types {
 		name, desc, team, scope, tk, mand := t.Name, t.Description, t.Team, t.Scope, t.TemplateKey, t.Mandatory
 		in := TypeInput{Key: t.Key, Name: &name, Description: &desc, Team: &team, Scope: &scope, TemplateKey: &tk, Mandatory: &mand,
-			Outcomes: t.Outcomes, OwnerRoles: t.OwnerRoles, OutputFields: t.OutputFields}
+			Outcomes: t.Outcomes, OwnerRoles: t.OwnerRoles, OutputFields: t.OutputFields, WatchRoles: t.WatchRoles}
+		if t.CompileDays > 0 {
+			in.CompileDays = &t.CompileDays
+		}
+		if t.WatchDays > 0 {
+			in.WatchDays = &t.WatchDays
+		}
 		if t.Deciders != "" {
 			in.Deciders = &t.Deciders
 		}
@@ -379,7 +389,8 @@ func (s *Service) Export(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*P
 		}
 		p.Types = append(p.Types, PackageType{Key: t.Key, Name: t.Name, Description: t.Description, Team: teamKey, Scope: t.Scope,
 			TemplateKey: t.TemplateKey, Mandatory: t.Mandatory, Deciders: t.Deciders, Outcomes: t.Outcomes, OwnerRoles: t.OwnerRoles,
-			OutputFields: t.OutputFields, SLADays: t.SLADays, ReminderDays: t.ReminderDays, EscalationDays: derefInt(t.EscalationDays)})
+			OutputFields: t.OutputFields, SLADays: t.SLADays, ReminderDays: t.ReminderDays, EscalationDays: derefInt(t.EscalationDays),
+			CompileDays: derefInt(t.CompileDays), WatchDays: derefInt(t.WatchDays), WatchRoles: t.WatchRoles})
 	}
 	return p, nil
 }

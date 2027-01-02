@@ -5,9 +5,12 @@ import { useT } from "../../i18n/react";
 import { ActionEditor } from "../processEditor/ActionEditor";
 import { RuleSentence } from "../processEditor/RuleSentence";
 import { keyFrom } from "../processEditor/model";
-import { eventPhrase, ruleSentence } from "../processEditor/rulePhrases";
-import { capital, type Panel } from "./context";
+import { ruleSentence } from "../processEditor/rulePhrases";
+import type { Panel } from "./context";
 import { TextButton } from "./parts";
+
+/** La lunghezza massima del nome di una regola. */
+const NAME = 80;
 
 /** La regola ha almeno un'azione che può avere effetto con i moduli accesi. */
 export const lives = (p: Pick<Panel, "meta">, r: Rule) =>
@@ -52,15 +55,25 @@ export function RuleList({
     add();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  // La frase dice già «quando»: come nome della regola basta l'evento, finché nessuno ne scrive uno.
+  // Il nome di una regola si scrive da sé, dalla sua frase, finché nessuno gliene dà uno.
+  const written = (r: Rule) => ruleSentence(t, r, p.refs, p.names).replace(/\.$/, "").slice(0, NAME);
   const close = (r: Rule) => {
-    if (r.name === t("elementPanel.newRule"))
-      change(r.key, (x) => (x.name = capital(eventPhrase(t, x.on, p.names)).slice(0, 80)));
+    if (r.name === t("elementPanel.newRule") && r.actions.length) change(r.key, (x) => (x.name = written(x)));
     setOpen("");
   };
+  // Cambiando la regola cambia anche il nome, se era quello scritto da sé.
+  const edit = (r: Rule, fn: (x: Rule) => void) => {
+    const own = r.name !== written(r);
+    change(r.key, (x) => {
+      fn(x);
+      if (!own && x.actions.length) x.name = written(x);
+    });
+  };
+  // Cambiando «quando», la regola aperta può non essere più di questo elenco: resta qui finché non la si chiude.
+  const moved = p.s.def.rules?.find((r) => r.key === open && !rules.includes(r));
   return (
     <div className="flex flex-col">
-      {rules.map((r) => (
+      {(moved ? [...rules, moved] : rules).map((r) => (
         <div key={r.key} data-testid="regola" className={open === r.key ? "my-1 bg-side p-3" : ""}>
           <div className="flex flex-wrap items-center gap-x-4">
             <span className="min-w-0 flex-[1_1_260px] py-2 text-[15px] [overflow-wrap:anywhere]">
@@ -84,7 +97,7 @@ export function RuleList({
               meta={live}
               refs={p.refs}
               extraValues={{ state: phases }}
-              setRule={(fn) => change(r.key, fn)}
+              setRule={(fn) => edit(r, fn)}
               renderOther={(a, j) => (
                 <ActionEditor
                   action={a}
@@ -92,8 +105,8 @@ export function RuleList({
                   schemas={live.actions}
                   meta={live}
                   phases={phases}
-                  onChange={(n) => change(r.key, (x) => (x.actions[j] = n))}
-                  onRemove={() => change(r.key, (x) => x.actions.splice(j, 1))}
+                  onChange={(n) => edit(r, (x) => (x.actions[j] = n))}
+                  onRemove={() => edit(r, (x) => x.actions.splice(j, 1))}
                 />
               )}
             />

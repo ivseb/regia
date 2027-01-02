@@ -174,7 +174,7 @@
     {
       "key": "project_size", "name": "Dimensione del progetto", "description": "Questionario di dimensione: la scrive sul progetto alla conclusione.",
       "team": "architecture", "scope": "project", "template_key": "q_size", "mandatory": false, "deciders": "team",
-      "owner_roles": ["project_manager"],
+      "owner_roles": ["project_manager"], "compile_days": 5,
       "outcomes": [{"key": "small", "label": "Piccola", "polarity": "positive"}, {"key": "medium", "label": "Media", "polarity": "positive"}, {"key": "large", "label": "Grande", "polarity": "positive"}],
       "output_fields": [
         {"source": "outcome", "field": "project_size", "map": {"small": "Piccola", "medium": "Media", "large": "Grande"}},
@@ -184,29 +184,29 @@
     {
       "key": "da_involvement", "name": "Coinvolgimento della Design Authority", "description": "Questionario di coinvolgimento: dice se la Design Authority entra nel progetto.",
       "team": "architecture", "scope": "project", "template_key": "q_da_involvement", "mandatory": false, "deciders": "team",
-      "owner_roles": ["project_manager"],
+      "owner_roles": ["project_manager"], "compile_days": 5,
       "outcomes": [{"key": "not_involved", "label": "Non coinvolta", "polarity": "positive"}, {"key": "involved", "label": "Coinvolta", "polarity": "positive"}],
       "output_fields": [{"source": "outcome", "field": "da_involvement", "map": {"not_involved": "Non coinvolta", "involved": "Coinvolta"}}]
     },
     {
       "key": "project_security", "name": "Sicurezza del progetto", "description": "Valutazione di sicurezza del progetto, secondo classe e dimensione.",
       "team": "security", "scope": "project", "template_key": "q_project_security", "mandatory": true, "deciders": "team",
-      "owner_roles": ["project_manager"]
+      "owner_roles": ["project_manager"], "compile_days": 5
     },
     {
       "key": "infrastructure_checklist", "name": "Checklist infrastrutturale", "description": "Controlli sull'ambiente di esecuzione dei progetti medi e grandi.",
       "team": "infrastructure", "scope": "project", "template_key": "q_infrastructure", "mandatory": true, "deciders": "team",
-      "owner_roles": ["project_manager"]
+      "owner_roles": ["project_manager"], "compile_days": 5
     },
     {
       "key": "project_privacy", "name": "Privacy del progetto", "description": "Valutazione privacy del progetto che tratta dati personali.",
       "team": "privacy", "scope": "project", "template_key": "q_project_privacy", "mandatory": true, "deciders": "lead",
-      "owner_roles": ["project_manager"]
+      "owner_roles": ["project_manager"], "compile_days": 5
     },
     {
       "key": "project_ai_risks", "name": "Rischi dell'AI del progetto", "description": "Valutazione dei rischi del progetto che usa componenti di intelligenza artificiale.",
       "team": "compliance", "scope": "project", "template_key": "q_ai_risks", "mandatory": true, "deciders": "team",
-      "owner_roles": ["project_manager"]
+      "owner_roles": ["project_manager"], "compile_days": 5
     }
   ],
   "process_patches": [

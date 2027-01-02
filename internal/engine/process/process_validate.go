@@ -109,6 +109,9 @@ func (c *defCheck) checkPhase(i int, p core.Phase, meaningSeen map[string]string
 	if msg := core.LabelProblem(p.Labels, 80); msg != "" {
 		c.errf(path+".labels", "%s", msg)
 	}
+	if p.MaxDays < 0 || p.MaxDays > maxPhaseDays {
+		c.errf(path+".max_days", "i giorni di permanenza vanno da 1 a %d (0 = nessun limite)", maxPhaseDays)
+	}
 	if m := strings.TrimSpace(p.Meaning); m != "" {
 		switch {
 		case !core.IsMeaning(m):

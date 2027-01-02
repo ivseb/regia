@@ -12,3 +12,12 @@ on conflict (tenant_id, key) do update set enabled = excluded.enabled, from_phas
 
 -- name: TypeKeyOfElement :one
 select t.key from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id where e.id = @id::uuid;
+
+-- name: BirthPhase :one
+-- La fase in cui nasce un elemento del tipo, secondo il processo che vale senza condizioni o, se non c'è, il primo per priorità.
+select coalesce(v.definition->>'initial', '')::text as initial
+from process_definitions p
+join process_versions v on v.tenant_id = p.tenant_id and v.process_id = p.id and v.status = 'published'
+where p.type_id = @type_id::uuid and not p.archived
+order by (p.applies_when = '') desc, p.priority, p.key
+limit 1;

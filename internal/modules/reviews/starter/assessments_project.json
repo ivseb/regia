@@ -14,7 +14,8 @@
       "template_key": "application_security",
       "mandatory": true,
       "deciders": "team",
-      "owner_roles": ["team_lead", "project_manager"]
+      "owner_roles": ["team_lead", "project_manager"],
+      "compile_days": 5
     },
     {
       "key": "design_review_wp",
@@ -25,7 +26,8 @@
       "template_key": "design_review",
       "mandatory": true,
       "deciders": "team",
-      "owner_roles": ["team_lead", "project_manager"]
+      "owner_roles": ["team_lead", "project_manager"],
+      "compile_days": 5
     },
     {
       "key": "application_dpia",
@@ -36,7 +38,8 @@
       "template_key": "preliminary_dpia",
       "mandatory": true,
       "deciders": "lead",
-      "owner_roles": ["project_manager", "team_lead"]
+      "owner_roles": ["project_manager", "team_lead"],
+      "compile_days": 5
     },
     {
       "key": "project_compliance_opinion",
@@ -47,7 +50,8 @@
       "template_key": "dora_opinion",
       "mandatory": false,
       "deciders": "team",
-      "owner_roles": ["project_manager"]
+      "owner_roles": ["project_manager"],
+      "compile_days": 5
     }
   ],
   "process_patches": [

@@ -25,6 +25,9 @@ test("editor dei processi: aggiungi una fase e pubblica", async ({ page }) => {
   await phaseName.press("Tab");
   await expect(page.locator("#editor-diagram")).toContainText("Collaudo utente");
   await expect(page.getByText("nessun errore")).toBeVisible();
+  // In cima si legge che il processo nuovo non vale ancora.
+  const draft = page.getByTestId("avviso-bozza");
+  await expect(draft).toContainText("il processo non è ancora in vigore");
   await page.getByLabel("Note della versione").fill("Aggiunta la fase di collaudo utente.");
   const publish = page.getByRole("button", { name: /^Pubblica v\d+$/ });
   await expect(publish).toBeEnabled();
@@ -32,9 +35,16 @@ test("editor dei processi: aggiungi una fase e pubblica", async ({ page }) => {
   await publish.click();
   await page.getByTestId("pubblica-si").click();
   await expect(page.getByRole("status").filter({ hasText: `Pubblicata la v${version}` })).toBeVisible();
+  await expect(draft).toHaveCount(0);
 
   // La versione pubblicata contiene la fase nuova.
   const p = await call(page.request, "GET", `/api/v1/processes/${key}`);
   const current = JSON.stringify(p);
   expect(current).toContain("Collaudo utente");
+
+  // Con una versione in vigore l'avviso dice anche che cosa cambia.
+  await page.getByRole("button", { name: "+ Fase" }).click();
+  await phaseName.fill("Verifica finale");
+  await phaseName.press("Tab");
+  await expect(draft).toContainText("Verifica finale");
 });

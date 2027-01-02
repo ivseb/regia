@@ -576,21 +576,19 @@ var ProjectInstallments = struct {
 	EndsOn:       Column{"ends_on", "date", false},
 }
 
-// ProjectRequests descrive public.project_requests.
-var ProjectRequests = struct {
-	TableName           string
-	TenantID            Column
-	ProjectID           Column
-	RequestID           Column
-	CreatedAt           Column
-	CarriesRequestScope Column
-	CreationKey         Column
+// ProjectOversightPoints descrive public.project_oversight_points.
+var ProjectOversightPoints = struct {
+	TableName string
+	TenantID  Column
+	ID        Column
+	TakenAt   Column
+	TakenBy   Column
+	States    Column
 }{
-	TableName:           "project_requests",
-	TenantID:            Column{"tenant_id", "uuid", false},
-	ProjectID:           Column{"project_id", "uuid", false},
-	RequestID:           Column{"request_id", "uuid", false},
-	CreatedAt:           Column{"created_at", "timestamp with time zone", false},
-	CarriesRequestScope: Column{"carries_request_scope", "boolean", false},
-	CreationKey:         Column{"creation_key", "uuid", true},
+	TableName: "project_oversight_points",
+	TenantID:  Column{"tenant_id", "uuid", false},
+	ID:        Column{"id", "uuid", false},
+	TakenAt:   Column{"taken_at", "timestamp with time zone", false},
+	TakenBy:   Column{"taken_by", "uuid", true},
+	States:    Column{"states", "jsonb", false},
 }

@@ -1221,7 +1221,11 @@ export function ReviewPage({ reviewKey }: { reviewKey: string }) {
               {r.due_on ? (
                 <>
                   <Trans
-                    k="work.reviews.teamHasUntil"
+                    k={
+                      (r.stage === "compile" || r.stage === "clarification") && !r.paused
+                        ? "work.reviews.compileUntil"
+                        : "work.reviews.teamHasUntil"
+                    }
                     slots={{ due: <Due due={r.due_on} late={r.late_days} paused={r.paused} stage={r.stage} /> }}
                   />
                   {r.late_days > 0 && (

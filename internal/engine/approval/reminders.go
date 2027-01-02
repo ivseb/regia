@@ -34,8 +34,8 @@ import (
 // maxDueDays: la scadenza più lunga che si può dare a una decisione (tre mesi lavorativi).
 const maxDueDays = 60
 
-// remindEvery: tra due solleciti della stessa richiesta.
-const remindEvery = 20 * time.Hour
+// RemindEvery è il tempo minimo fra due solleciti della stessa cosa.
+const RemindEvery = 20 * time.Hour
 
 // ErrRemindedRecently: il sollecito di oggi è già partito.
 var ErrRemindedRecently = engine.InvalidCode("validation.approval.reminded_recently", "request", "la decisione è già stata sollecitata nelle ultime ore: riprova domani")
@@ -122,6 +122,16 @@ func (s *Service) Remind(ctx context.Context, tx pgx.Tx, actor engine.Actor, req
 
 // RemindWho è Remind e dice a chi è andato il sollecito («Sollecito mandato a 2 persone: …»).
 func (s *Service) RemindWho(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestID string) ([]string, error) {
+	return s.remind(ctx, tx, actor, requestID, s.mayRemind)
+}
+
+// RemindAllowed è RemindWho per chi ha già controllato che l'attore può sollecitare: chi governa i progetti sollecita ciò che
+// li tiene fermi anche se non ha chiesto lui l'approvazione.
+func (s *Service) RemindAllowed(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestID string) ([]string, error) {
+	return s.remind(ctx, tx, actor, requestID, func(context.Context, pgx.Tx, engine.Actor, withdrawInfo) (bool, error) { return true, nil })
+}
+
+func (s *Service) remind(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestID string, allowed func(context.Context, pgx.Tx, engine.Actor, withdrawInfo) (bool, error)) ([]string, error) {
 	w, err := loadWithdraw(ctx, tx, requestID, true)
 	if err != nil {
 		return nil, err
@@ -132,7 +142,7 @@ func (s *Service) RemindWho(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if w.status != "pending" {
 		return nil, ErrNotPending
 	}
-	ok, err := s.mayRemind(ctx, tx, actor, w)
+	ok, err := allowed(ctx, tx, actor, w)
 	if err != nil {
 		return nil, err
 	}
@@ -144,7 +154,7 @@ func (s *Service) RemindWho(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err != nil {
 		return nil, err
 	}
-	if last != nil && time.Since(*last) < remindEvery {
+	if last != nil && time.Since(*last) < RemindEvery {
 		return nil, ErrRemindedRecently
 	}
 	members, groups, bodies, err := activeAssignees(ctx, tx, w.id)

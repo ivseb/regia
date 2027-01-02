@@ -6,7 +6,9 @@ import { blocksApi } from "../../api/blocksApi";
 import { elementPanelApi } from "../../api/elementPanelApi";
 import { fieldsApi } from "../../api/fieldsApi";
 import { normalize } from "../processEditor/model";
+import { reviewsApi } from "../../api/reviewsApi";
 import { mainPath, published, withDraft, type PanelState } from "./model";
+import { reviewState, SCOPES } from "./reviews";
 
 export const linksQuery = { queryKey: ["element-links"], queryFn: elementPanelApi.links };
 
@@ -18,14 +20,24 @@ export function useElement(typeKey: string, processKey: string | undefined) {
   const fields = useQuery({ queryKey: ["type-fields", typeKey], queryFn: () => fieldsApi.typeFields(typeKey) });
   const locks = useQuery({ queryKey: ["blocchi", typeKey], queryFn: () => blocksApi.type(typeKey) });
   const links = useQuery(linksQuery);
+  // I tipi di valutazione servono solo dove il percorso ne può aprire.
+  const reviews = useQuery({
+    queryKey: ["review-config"],
+    queryFn: reviewsApi.config,
+    enabled: typeKey in SCOPES,
+    retry: false,
+  });
   const all = [process, meta, fields, locks, links];
   const [p, m, f, l, k] = [process.data, meta.data, fields.data, locks.data, links.data];
+  const r = reviews.data;
+  const waiting = reviews.isLoading;
   const data = useMemo(() => {
-    if (!p || !m || !f || !l || !k) return undefined;
-    const base = published(p.current, f.items, l.items, k.items);
+    if (!p || !m || !f || !l || !k || waiting) return undefined;
+    const types = (r?.types ?? []).filter((x) => !x.archived && SCOPES[typeKey]?.includes(x.scope)).map(reviewState);
+    const base = published(p.current, f.items, l.items, k.items, types);
     const start = p.draft ? withDraft(base, p.draft, p.draft_changes) : base;
     return { process: p, meta: m, locks: l, base, start };
-  }, [p, m, f, l, k]);
+  }, [p, m, f, l, k, r, waiting, typeKey]);
   return { data, error: all.find((q) => q.error)?.error };
 }
 

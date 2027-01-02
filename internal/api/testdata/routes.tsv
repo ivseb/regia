@@ -1823,3 +1823,9 @@ PUT /api/v1/work/time/settings	timesheet	inTenant	tenant-actor
 PUT /api/v1/work/timesheet/cells	timesheet	inTenant	tenant-actor
 PUT /scim/v2/Groups/{id}	core	s.scimAuth	scim
 PUT /scim/v2/Users/{id}	core	s.scimAuth	scim
+GET /api/v1/projects/oversight	projects	inTenant	tenant-actor
+GET /api/v1/projects/oversight/times	projects	inTenant	tenant-actor
+GET /api/v1/projects/{ref}/followed-path	projects	inTenant	tenant-actor
+POST /api/v1/projects/oversight/point	projects	inTenant	tenant-actor
+POST /api/v1/projects/oversight/read	projects	inTenant	tenant-actor
+POST /api/v1/projects/oversight/remind	projects	inTenant	tenant-actor

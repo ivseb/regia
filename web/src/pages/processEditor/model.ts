@@ -715,6 +715,18 @@ export function describeDiff(
       );
     if ((o.description ?? "") !== (p.description ?? ""))
       out.push(tr("settings.processEditor.diff.stageDescription", { name: p.name }));
+    if ((o.max_days ?? 0) !== (p.max_days ?? 0))
+      out.push(
+        p.max_days
+          ? tr("settings.processEditor.diff.stageLimit", { name: p.name, count: p.max_days })
+          : tr("settings.processEditor.diff.stageNoLimit", { name: p.name }),
+      );
+    if (p.max_days && [...(o.late_roles ?? [])].sort().join() !== [...(p.late_roles ?? [])].sort().join())
+      out.push(
+        p.late_roles?.length
+          ? tr("settings.processEditor.diff.stageLate", { name: p.name, list: list(p.late_roles.map(role)) })
+          : tr("settings.processEditor.diff.stageLateNobody", { name: p.name }),
+      );
     if ((o.color ?? "") !== (p.color ?? "")) out.push(tr("settings.processEditor.diff.stageColor", { name: p.name }));
   }
   const order = (ps: Phase[]) =>
@@ -814,6 +826,18 @@ export function describeDiff(
     ag = after.gates ?? [];
   for (const g of ag) {
     const o = bg.find((x) => x.key === g.key);
+    if (o && !!o.warn !== !!g.warn)
+      out.push(
+        tr(g.warn ? "settings.processEditor.diff.gateWarns" : "settings.processEditor.diff.gateStops", {
+          name: g.name,
+        }),
+      );
+    if (o && [...(o.roles ?? [])].sort().join() !== [...(g.roles ?? [])].sort().join())
+      out.push(
+        g.roles?.length
+          ? tr("settings.processEditor.diff.gateCare", { name: g.name, list: list(g.roles.map(role)) })
+          : tr("settings.processEditor.diff.gateCareNobody", { name: g.name }),
+      );
     if (!o) out.push(tr("settings.processEditor.diff.newGate", { name: g.name }));
     else if (
       o.name !== g.name ||

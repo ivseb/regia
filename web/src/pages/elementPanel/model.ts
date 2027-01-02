@@ -4,6 +4,7 @@ import type { Definition, Gate, Phase, ProcessTransition, Rule } from "../../api
 import type { FieldChange, LinkState, VersionChanges } from "../../api/elementPanelApi";
 import type { AssocInput, DataType, FieldView } from "../../api/fieldsApi";
 import type { TypeLockItem } from "../../api/blocksApi";
+import { reviewChanges, type ReviewState } from "./reviews.ts";
 import {
   addStep,
   clean,
@@ -41,6 +42,8 @@ export type PanelState = {
   /** Chi corregge sul posto un dato bloccato, aggiunto o di base (nessuno = si torna indietro di fase). */
   corrections: Record<string, string[]>;
   links: LinkState[];
+  /** Tempi e persone delle valutazioni che si possono aprire da qui. */
+  reviews: ReviewState[];
 };
 
 export const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
@@ -56,6 +59,7 @@ export function published(
   fields: FieldView[],
   locks: TypeLockItem[],
   links: LinkState[],
+  reviews: ReviewState[] = [],
 ): PanelState {
   const def = normalize(current);
   const first = mainPath(def)[0]?.name ?? "";
@@ -76,6 +80,7 @@ export function published(
     locks: Object.fromEntries(locks.filter((l) => l.kind === "data").map((l) => [l.key, l.until])),
     corrections: Object.fromEntries(locks.filter((l) => l.correct_by?.length).map((l) => [l.key, l.correct_by!])),
     links,
+    reviews,
   };
 }
 
@@ -110,6 +115,7 @@ export function withDraft(base: PanelState, draft: Definition | undefined, chang
   Object.assign(s.locks, changes.locks);
   Object.assign(s.corrections, changes.corrections);
   for (const c of changes.links ?? []) Object.assign(s.links.find((l) => l.key === c.key) ?? {}, c);
+  for (const c of changes.reviews ?? []) Object.assign(s.reviews.find((x) => x.key === c.key) ?? {}, c);
   return s;
 }
 
@@ -158,6 +164,8 @@ export function changesOf(base: PanelState, s: PanelState): VersionChanges {
   });
   if (links.length)
     out.links = links.map(({ key, enabled, from_phase, to_phase }) => ({ key, enabled, from_phase, to_phase }));
+  const reviews = reviewChanges(base.reviews, s.reviews);
+  if (reviews.length) out.reviews = reviews;
   return out;
 }
 

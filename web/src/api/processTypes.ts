@@ -9,6 +9,9 @@ export type Phase = {
   off_path?: boolean;
   meaning?: string;
   labels?: Record<string, string>;
+  /** Giorni lavorativi di permanenza al massimo, e ruoli da avvisare quando si supera. */
+  max_days?: number;
+  late_roles?: string[];
 };
 export type ProcessTransition = {
   from: string[];
@@ -21,7 +24,17 @@ export type ProcessTransition = {
   approval?: string;
   comment_required?: boolean;
 };
-export type Gate = { key: string; name: string; condition?: string; check?: string; message?: string };
+export type Gate = {
+  key: string;
+  name: string;
+  condition?: string;
+  check?: string;
+  message?: string;
+  /** Se manca chiede conferma e lascia passare. */
+  warn?: boolean;
+  /** Chi se ne occupa: ruoli sull'elemento, per chi legge e per chi sollecita. */
+  roles?: string[];
+};
 export type RuleAction = {
   kind: string;
   role?: string;

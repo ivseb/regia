@@ -11,10 +11,10 @@ import (
 
 const insertReviewType = `-- name: InsertReviewType :exec
 insert into review_types (tenant_id, id, key, name, description, unit_id, area_key, scope, template_key, mandatory, outcomes, deciders, owner_roles, output_fields,
-  sla_days, reminder_days, escalation_days)
+  sla_days, reminder_days, escalation_days, compile_days, watch_days, watch_roles)
 values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8,
   $9, $10, $11, $12, $13,
-  $14, $15, $16)
+  $14, $15, $16, $17, $18, $19::text[])
 `
 
 type InsertReviewTypeParams struct {
@@ -34,6 +34,9 @@ type InsertReviewTypeParams struct {
 	SlaDays        int32
 	ReminderDays   int32
 	EscalationDays *int32
+	CompileDays    *int32
+	WatchDays      *int32
+	WatchRoles     []string
 }
 
 func (q *Queries) InsertReviewType(ctx context.Context, arg InsertReviewTypeParams) error {
@@ -54,6 +57,9 @@ func (q *Queries) InsertReviewType(ctx context.Context, arg InsertReviewTypePara
 		arg.SlaDays,
 		arg.ReminderDays,
 		arg.EscalationDays,
+		arg.CompileDays,
+		arg.WatchDays,
+		arg.WatchRoles,
 	)
 	return err
 }
@@ -65,6 +71,7 @@ select rt.id, rt.key, rt.name, rt.description, coalesce(rt.unit_id::text, '')::t
          and (um.valid_to is null or um.valid_to >= current_date))::int as unit_members,
        rt.scope, rt.template_key, q.name as template, q.version as template_version,
        rt.mandatory, rt.outcomes, rt.deciders, rt.owner_roles, rt.sla_days, rt.reminder_days, rt.escalation_days,
+       rt.compile_days, rt.watch_days, rt.watch_roles,
        rt.archived, t.manager_id as lead_id, q.id as template_id, rt.output_fields
 from review_types rt
 left join org_units t on t.tenant_id = rt.tenant_id and t.id = rt.unit_id
@@ -97,6 +104,9 @@ type ReviewTypesRow struct {
 	SlaDays         int32
 	ReminderDays    int32
 	EscalationDays  *int32
+	CompileDays     *int32
+	WatchDays       *int32
+	WatchRoles      []string
 	Archived        bool
 	LeadID          *string
 	TemplateID      *string
@@ -134,6 +144,9 @@ func (q *Queries) ReviewTypes(ctx context.Context, ref *string) ([]ReviewTypesRo
 			&i.SlaDays,
 			&i.ReminderDays,
 			&i.EscalationDays,
+			&i.CompileDays,
+			&i.WatchDays,
+			&i.WatchRoles,
 			&i.Archived,
 			&i.LeadID,
 			&i.TemplateID,
@@ -179,8 +192,11 @@ update review_types set
   mandatory = coalesce($8::bool, mandatory), outcomes = coalesce($9::jsonb, outcomes), deciders = coalesce($10::text, deciders),
   owner_roles = coalesce($11::text[], owner_roles), archived = coalesce($12::bool, archived), output_fields = coalesce($13::jsonb, output_fields),
   sla_days = coalesce($14::int, sla_days), reminder_days = coalesce($15::int, reminder_days),
-  escalation_days = case when $16::bool then $17::int else escalation_days end, updated_at = now()
-where id = $18
+  escalation_days = case when $16::bool then $17::int else escalation_days end,
+  compile_days = case when $18::bool then $19::int else compile_days end,
+  watch_days = case when $20::bool then $21::int else watch_days end,
+  watch_roles = coalesce($22::text[], watch_roles), updated_at = now()
+where id = $23
 `
 
 type UpdateReviewTypeParams struct {
@@ -201,6 +217,11 @@ type UpdateReviewTypeParams struct {
 	ReminderDays   *int32
 	SetEscalation  bool
 	EscalationDays *int32
+	SetCompile     bool
+	CompileDays    *int32
+	SetWatch       bool
+	WatchDays      *int32
+	WatchRoles     []string
 	ID             string
 }
 
@@ -223,6 +244,11 @@ func (q *Queries) UpdateReviewType(ctx context.Context, arg UpdateReviewTypePara
 		arg.ReminderDays,
 		arg.SetEscalation,
 		arg.EscalationDays,
+		arg.SetCompile,
+		arg.CompileDays,
+		arg.SetWatch,
+		arg.WatchDays,
+		arg.WatchRoles,
 		arg.ID,
 	)
 	return err

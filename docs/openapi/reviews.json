@@ -1044,6 +1044,12 @@
               }
             ]
           },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "warn": {
             "type": "boolean"
           }
@@ -1556,6 +1562,10 @@
       },
       "PackageType": {
         "properties": {
+          "compile_days": {
+            "format": "int64",
+            "type": "integer"
+          },
           "deciders": {
             "type": "string"
           },
@@ -1609,6 +1619,16 @@
           },
           "template_key": {
             "type": "string"
+          },
+          "watch_days": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "watch_roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -1979,6 +1999,13 @@
           "can_edit": {
             "type": "boolean"
           },
+          "compile_days": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "deciders": {
             "type": "string"
           },
@@ -2067,12 +2094,26 @@
           "unit_members": {
             "format": "int64",
             "type": "integer"
+          },
+          "watch_days": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "watch_roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "required": [
           "archived",
           "area_key",
           "can_edit",
+          "compile_days",
           "deciders",
           "description",
           "escalation_days",
@@ -2093,7 +2134,9 @@
           "unit_id",
           "unit_key",
           "unit_lead",
-          "unit_members"
+          "unit_members",
+          "watch_days",
+          "watch_roles"
         ],
         "type": "object"
       },
@@ -2815,6 +2858,13 @@
               "null"
             ]
           },
+          "compile_days": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "deciders": {
             "type": [
               "string",
@@ -2904,10 +2954,24 @@
               "string",
               "null"
             ]
+          },
+          "watch_days": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "watch_roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "required": [
           "archived",
+          "compile_days",
           "deciders",
           "description",
           "escalation_days",
@@ -2922,7 +2986,9 @@
           "sla_days",
           "team",
           "template_key",
-          "unit_id"
+          "unit_id",
+          "watch_days",
+          "watch_roles"
         ],
         "type": "object"
       },

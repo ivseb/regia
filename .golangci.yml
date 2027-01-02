@@ -567,6 +567,12 @@ linters:
           allow:
             - regia/internal/modules/projects/
             - regia/internal/modules/finance$ # Costi e tranche usano i permessi finanziari e la valuta dell’organizzazione.
+        projects-oversight:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/projects/oversight/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/projects/
         projects-program:
           list-mode: lax
           files: ["${base-path}/internal/modules/projects/program/*.go"]

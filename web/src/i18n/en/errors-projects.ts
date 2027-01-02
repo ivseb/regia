@@ -142,6 +142,8 @@ export default {
 
   "errors.validation.work.timesheet_no_defer": "A timesheet is approved or rejected: it can't be deferred.",
 
+  "errors.validation.wait_not_late": "This is not late: a reminder can be sent only after the limit.",
+  "errors.validation.wait_nobody": "Nobody can receive the reminder: assign a person or a group first.",
   "errors.validation.reviews.scope_mismatch":
     "The type “{name}” does not open here: check its scope (request and impact, or project and work package).",
   "errors.validation.reviews.wp_not_of_project": "The work package is not part of this project.",

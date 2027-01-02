@@ -3,6 +3,7 @@ package processmap
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"strings"
 
@@ -11,6 +12,7 @@ import (
 	"regia/internal/api/shared"
 	"regia/internal/engine"
 	"regia/internal/modules/processmap"
+	"regia/internal/modules/reviews"
 	"regia/internal/platform/auth"
 )
 
@@ -247,26 +249,69 @@ func (s *Server) mappaProcessi(w http.ResponseWriter, r *http.Request, p *auth.P
 		}
 		// I nomi dei dati delle condizioni («Unità richiedente è presente», non «Unita»): chi non li può leggere
 		// vede la chiave resa leggibile, come prima.
-		ctx, byType, valuesByType := shared.LangCtx(r.Context(), tx, p), map[string]map[string]string{}, map[string]map[string]map[string]string{}
+		names := &factNames{s: s, ctx: shared.LangCtx(r.Context(), tx, p), tx: tx, actor: shared.ActorOf(r, p), byType: map[string]typeNames{}}
 		for i := range out.Processes {
-			tk := out.Processes[i].TypeKey
-			if _, ok := byType[tk]; !ok {
-				byType[tk] = nil
-				if facts, _, err := s.Engine.TypeFacts(ctx, tx, shared.ActorOf(r, p), tk); err == nil {
-					m, v := map[string]string{}, map[string]map[string]string{}
-					for _, f := range facts {
-						m[f.Key] = f.Name
-						if len(f.ValueNames) > 0 {
-							v[f.Key] = f.ValueNames
-						}
-					}
-					byType[tk], valuesByType[tk] = m, v
-				}
-			}
-			out.Processes[i].Facts, out.Processes[i].ValueNames = byType[tk], valuesByType[tk]
+			names.fill(&out.Processes[i])
 		}
 		return out, nil
 	})
+}
+
+// typeNames sono i nomi dei dati di un tipo e dei loro valori.
+type typeNames struct {
+	facts  map[string]string
+	values map[string]map[string]string
+}
+
+// factNames tiene i nomi già letti: più processi dello stesso tipo li chiedono una volta sola.
+type factNames struct {
+	s      *Server
+	ctx    context.Context
+	tx     pgx.Tx
+	actor  engine.Actor
+	byType map[string]typeNames
+}
+
+func (n *factNames) of(typeKey string) typeNames {
+	if t, ok := n.byType[typeKey]; ok {
+		return t
+	}
+	var t typeNames
+	if facts, _, err := n.s.Engine.TypeFacts(n.ctx, n.tx, n.actor, typeKey); err == nil {
+		t = typeNames{facts: map[string]string{}, values: map[string]map[string]string{}}
+		for _, f := range facts {
+			t.facts[f.Key] = f.Name
+			if len(f.ValueNames) > 0 {
+				t.values[f.Key] = f.ValueNames
+			}
+		}
+	}
+	n.byType[typeKey] = t
+	return t
+}
+
+// fill dà al processo i nomi dei dati del suo tipo e, per le valutazioni che apre su ogni applicazione toccata, di ciò
+// su cui si aprono: la loro condizione parla dell'applicazione, non del progetto o della richiesta.
+func (n *factNames) fill(p *mapProcess) {
+	own := n.of(p.TypeKey)
+	p.Facts, p.ValueNames = own.facts, own.values
+	for _, l := range p.Links {
+		if p.Facts == nil || l.Kind != "review" || (l.Scope != reviews.ScopeImpact && l.Scope != reviews.ScopeWorkPackage) {
+			continue
+		}
+		reached := n.of(l.Scope)
+		p.Facts, p.ValueNames = withMissing(p.Facts, reached.facts), withMissing(p.ValueNames, reached.values)
+	}
+}
+
+// withMissing aggiunge a una copia di base le voci che non ha.
+func withMissing[V any](base, more map[string]V) map[string]V {
+	out := maps.Clone(more)
+	if out == nil {
+		out = map[string]V{}
+	}
+	maps.Copy(out, base)
+	return out
 }
 
 // LoadMap compone la mappa dei processi pubblicati con le revisioni e le politiche attive, risolvendo i nomi di organi e ruoli.

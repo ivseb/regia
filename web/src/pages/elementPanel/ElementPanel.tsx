@@ -1,5 +1,5 @@
 // Il pannello di un elemento: come va avanti, che dati chiede e che cosa succede negli altri elementi.
-// Le tre schede cambiano lo stesso stato, che entra in vigore tutto insieme dalla barra in fondo.
+// Le schede cambiano lo stesso stato, che entra in vigore tutto insieme dalla barra in fondo.
 import { Fragment, useMemo, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Select } from "../../components/select";
@@ -16,6 +16,8 @@ import { CHAIN, mainProcess, PanelError, useElements, type ElementEntry } from "
 import { linksOf, LinksTab, opened } from "./LinksTab";
 import { mainPath, same } from "./model";
 import { PathTab } from "./PathTab";
+import { ReviewsTab } from "./ReviewsTab";
+import { openedTypes } from "./reviews";
 import { SaveBar, type Outcome } from "./SaveBar";
 import { draftKey, useElement, usePhases, type ElementData } from "./useElement";
 
@@ -68,7 +70,7 @@ function Reading(props: Shown) {
 function Loaded({ item, items, processKey, data }: Shown & { data: ElementData }) {
   const t = useT();
   const navigate = useNavigate();
-  const { tab = "path", phase: wanted } = elementPanelRoute.useSearch();
+  const { tab = "path", phase: wanted, from: origin, review = "" } = elementPanelRoute.useSearch();
   const typeKey = item.type.key;
   const perms = useMe().data?.active_tenant?.permissions ?? [];
   const may = (...ks: string[]) =>
@@ -85,7 +87,7 @@ function Loaded({ item, items, processKey, data }: Shown & { data: ElementData }
   const [outcome, setOutcome] = useState<Outcome>("");
   const s = draft.draft;
   const names = useMemo(() => ({ ...metaNames(meta), reviewTypes: refs.reviewTypes }), [meta, refs.reviewTypes]);
-  const search = (next: { tab?: Tab; phase?: string }) =>
+  const search = (next: { tab?: Tab; phase?: string; from?: string; review?: string }) =>
     navigate({
       to: "/settings/elements/$type",
       params: { type: typeKey },
@@ -126,13 +128,21 @@ function Loaded({ item, items, processKey, data }: Shown & { data: ElementData }
     canLocks: canPath && data.locks.can_edit,
     canLinks: canPath && may("process.admin"),
     phase,
-    pick: (name) => void search({ phase: name }),
+    from: s.def.phases.find((x) => origin && same(x.name, origin))?.name ?? "",
+    // Da una valutazione si va alla freccia che la aspetta: cambia anche la scheda.
+    pick: (name, from) => void search({ tab: "path", phase: name, from }),
+    review,
+    pickReview: (k) => void search({ review: k || undefined }),
     goTab: (k, field) => {
       setOpenField(field ?? "");
       void search({ tab: k });
     },
     goType: (k, ph) =>
-      void navigate({ to: "/settings/elements/$type", params: { type: k }, search: { phase: ph, tab: undefined } }),
+      void navigate({
+        to: "/settings/elements/$type",
+        params: { type: k },
+        search: { phase: ph, from: undefined, tab: undefined },
+      }),
   };
   const newField = (from: string) => {
     const key = keyFrom(
@@ -155,8 +165,12 @@ function Loaded({ item, items, processKey, data }: Shown & { data: ElementData }
   };
   const links = linksOf(p);
   const more = opened(p);
+  const reviewed = openedTypes(s.def).filter((k) => s.reviews.some((x) => x.key === k));
   const tabs: { key: Tab; name: string; count: string }[] = [
     { key: "path", name: t("elementPanel.tab.path"), count: String(s.def.phases.length) },
+    ...(reviewed.length || (canPath && s.reviews.length)
+      ? [{ key: "reviews" as const, name: t("elementPanel.tab.reviews"), count: String(reviewed.length) }]
+      : []),
     {
       key: "data",
       name: t("elementPanel.tab.data"),
@@ -202,6 +216,7 @@ function Loaded({ item, items, processKey, data }: Shown & { data: ElementData }
           ))}
         </div>
         {current === "path" && <PathTab p={p} onNewField={newField} />}
+        {current === "reviews" && <ReviewsTab p={p} />}
         {current === "data" && <DataTab p={p} open={openField} setOpen={setOpenField} onNew={() => newField("")} />}
         {current === "links" && <LinksTab p={p} phasesOf={phasesOf} />}
       </div>

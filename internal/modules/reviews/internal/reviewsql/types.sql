@@ -5,6 +5,7 @@ select rt.id, rt.key, rt.name, rt.description, coalesce(rt.unit_id::text, '')::t
          and (um.valid_to is null or um.valid_to >= current_date))::int as unit_members,
        rt.scope, rt.template_key, q.name as template, q.version as template_version,
        rt.mandatory, rt.outcomes, rt.deciders, rt.owner_roles, rt.sla_days, rt.reminder_days, rt.escalation_days,
+       rt.compile_days, rt.watch_days, rt.watch_roles,
        rt.archived, t.manager_id as lead_id, q.id as template_id, rt.output_fields
 from review_types rt
 left join org_units t on t.tenant_id = rt.tenant_id and t.id = rt.unit_id
@@ -16,10 +17,10 @@ order by rt.archived, rt.name;
 
 -- name: InsertReviewType :exec
 insert into review_types (tenant_id, id, key, name, description, unit_id, area_key, scope, template_key, mandatory, outcomes, deciders, owner_roles, output_fields,
-  sla_days, reminder_days, escalation_days)
+  sla_days, reminder_days, escalation_days, compile_days, watch_days, watch_roles)
 values (app_tenant(), sqlc.arg(id), sqlc.arg(key), sqlc.arg(name), sqlc.arg(description), sqlc.narg(unit_id), sqlc.narg(area_key), sqlc.arg(scope), sqlc.arg(template_key),
   sqlc.arg(mandatory), sqlc.arg(outcomes), sqlc.arg(deciders), sqlc.arg(owner_roles), sqlc.arg(output_fields),
-  sqlc.arg(sla_days), sqlc.arg(reminder_days), sqlc.narg(escalation_days));
+  sqlc.arg(sla_days), sqlc.arg(reminder_days), sqlc.narg(escalation_days), sqlc.narg(compile_days), sqlc.narg(watch_days), sqlc.arg(watch_roles)::text[]);
 
 -- name: UpdateReviewType :exec
 update review_types set
@@ -29,7 +30,10 @@ update review_types set
   mandatory = coalesce(sqlc.narg(mandatory)::bool, mandatory), outcomes = coalesce(sqlc.narg(outcomes)::jsonb, outcomes), deciders = coalesce(sqlc.narg(deciders)::text, deciders),
   owner_roles = coalesce(sqlc.narg(owner_roles)::text[], owner_roles), archived = coalesce(sqlc.narg(archived)::bool, archived), output_fields = coalesce(sqlc.narg(output_fields)::jsonb, output_fields),
   sla_days = coalesce(sqlc.narg(sla_days)::int, sla_days), reminder_days = coalesce(sqlc.narg(reminder_days)::int, reminder_days),
-  escalation_days = case when sqlc.arg(set_escalation)::bool then sqlc.narg(escalation_days)::int else escalation_days end, updated_at = now()
+  escalation_days = case when sqlc.arg(set_escalation)::bool then sqlc.narg(escalation_days)::int else escalation_days end,
+  compile_days = case when sqlc.arg(set_compile)::bool then sqlc.narg(compile_days)::int else compile_days end,
+  watch_days = case when sqlc.arg(set_watch)::bool then sqlc.narg(watch_days)::int else watch_days end,
+  watch_roles = coalesce(sqlc.narg(watch_roles)::text[], watch_roles), updated_at = now()
 where id = sqlc.arg(id);
 
 -- name: TypeOutputFields :one
