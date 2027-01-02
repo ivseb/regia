@@ -20,8 +20,6 @@ export default {
   // (internal/modules/devsecops/plan/plans.go e certification.go).
   "errors.validation.devsecops.service_unknown": "Servizio sconosciuto: {service}.",
   "errors.validation.devsecops.change_other_request": "Il change {change} è già collegato a un'altra richiesta.",
-  "errors.validation.devsecops.environment_unknown":
-    "L'organizzazione non ha un ambiente «{environment}»: sceglilo dall'elenco.",
   "errors.validation.devsecops.plan_duplicate": "C'è già un rilascio pianificato {version} in {environment}.",
   "errors.validation.devsecops.asset_release_duplicate":
     "{asset} ha già un rilascio con il change {change}: modifica quello.",

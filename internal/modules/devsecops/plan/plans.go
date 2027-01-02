@@ -236,18 +236,14 @@ type PlanInput struct {
 }
 
 // PlanEnv è l'ambiente del piano. Se non è indicato vale la produzione vera, quella dove gira più roba; senza
-// ambienti conosciuti, il primo nome di produzione della configurazione. Un ambiente indicato deve essere uno
-// dell'organizzazione (per nome o alias) o uno dei nomi di produzione: il piano si aggancia al rilascio
-// confrontando il nome, quindi un nome che nessuna pipeline manda resterebbe aperto per sempre.
+// ambienti conosciuti, il primo nome di produzione della configurazione. Un ambiente indicato con il nome o con un
+// alias diventa quello dell'organizzazione, perché il piano si aggancia al rilascio confrontando il nome; uno che
+// ancora non c'è resta com'è scritto: nasce con il primo deploy, e il primo rilascio si pianifica prima.
 func PlanEnv(ctx context.Context, tx pgx.Tx, env string, st core.Settings) (string, error) {
 	if env = core.NormEnv(env); env != "" {
 		name, err := plansql.New(tx).PlanEnvironmentByName(ctx, env)
 		if errors.Is(err, pgx.ErrNoRows) {
-			if st.IsProduction(env) {
-				return env, nil
-			}
-			return "", engine.InvalidParam("validation.devsecops.environment_unknown", "environment", "environment", env,
-				"l'organizzazione non ha un ambiente %s", env)
+			return env, nil
 		}
 		return name, err
 	}
