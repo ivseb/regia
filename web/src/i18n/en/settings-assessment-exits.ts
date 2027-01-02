@@ -33,6 +33,7 @@ export default {
   "settings.reviewOutputs.bandOption": "Option to write from the band starting at {from}",
   "settings.reviewOutputs.addBand": "Add a band",
   "settings.reviewOutputs.ifAnswer": "If the answer is",
+  "settings.reviewOutputs.ifAnswerIs": "If the answer is “{answer}”, write",
   "settings.reviewOutputs.answerN": "Answer {n}",
   "settings.reviewOutputs.answerOption": "Option to write if the answer is {from}",
   "settings.reviewOutputs.addAnswer": "Add an answer",

@@ -176,7 +176,7 @@ export default {
   "configHub.review.outcomeNamePh": "e.g. Approved",
   "configHub.review.outcomeEffect": "Effect of outcome {n}",
   "configHub.review.addOutcome": "+ Add an outcome",
-  "configHub.review.rolesDefault": "No role chosen: the process contact fills it in.",
+  "configHub.review.rolesDefault": "No role chosen: Regia adds the usual ones, which you can change later.",
   "configHub.review.roleN": "Role {n}",
   "configHub.review.roleUp": "Move role {n} up",
   "configHub.review.roleDown": "Move role {n} down",

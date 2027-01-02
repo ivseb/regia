@@ -177,7 +177,7 @@ export default {
   "configHub.review.outcomeNamePh": "es. Favorevole",
   "configHub.review.outcomeEffect": "Effetto dell'esito {n}",
   "configHub.review.addOutcome": "+ Aggiungi un esito",
-  "configHub.review.rolesDefault": "Nessun ruolo scelto: compila il referente del processo.",
+  "configHub.review.rolesDefault": "Nessun ruolo scelto: Regia mette quelli consueti, che poi puoi cambiare.",
   "configHub.review.roleN": "Ruolo {n}",
   "configHub.review.roleUp": "Sposta su il ruolo {n}",
   "configHub.review.roleDown": "Sposta giù il ruolo {n}",

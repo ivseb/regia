@@ -26,9 +26,10 @@ import { describeCondition, factValueNames, keyFrom } from "../processEditor/mod
 import { ruleSentence, type RuleRefs } from "../processEditor/RuleSentence";
 import type { Names } from "../processEditor/rulePhrases";
 import { PageHeader, useMe } from "../../shell";
-import { ErrorNote, ROLE_NAMES, useSingleSubmission } from "../../components/ui";
+import { ErrorNote, useSingleSubmission } from "../../components/ui";
 import { QuestionnaireEditor } from "../questionnaireEditor/Editor";
 import { ReviewOutputs, cleanOutputs } from "./ReviewOutputs";
+import { RoleRows, useObjectRoles } from "./ReviewRoles";
 import { useT } from "../../i18n/react";
 import { Trans } from "../../i18n/Trans";
 import { tr } from "../../i18n/core";
@@ -146,6 +147,7 @@ const OUTPUT_TYPES = ["business_request", "impact", "project", "work_package"];
 
 function Types({ cfg }: { cfg: Config }) {
   const t = useT();
+  const { nameOf: roleName } = useObjectRoles();
   const [editing, setEditing] = useState<string | null>(null);
   const [unlinkedOnly, setUnlinkedOnly] = useState(false);
   // Chi arriva da un processo ha già scelto la valutazione: l'elenco è lungo, lo si porta alla sua riga.
@@ -261,7 +263,7 @@ function Types({ cfg }: { cfg: Config }) {
                   <span className="text-[12.5px] text-muted">
                     {tr("settings.review.outcomesFill", {
                       outcomes: t.outcomes.map((o) => o.label).join(", "),
-                      roles: t.owner_roles.map((r) => ROLE_NAMES[r] ?? r).join(" → "),
+                      roles: t.owner_roles.map(roleName).join(" → "),
                     })}
                   </span>
                 </div>
@@ -460,7 +462,16 @@ function cleanOutcomes(rows: ReviewOutcome[]): ReviewOutcome[] {
 }
 
 /** Esiti ammessi come righe: nome, effetto (favorevole, con riserva, contrario) e togli. */
-function OutcomeRows({ rows, onChange }: { rows: ReviewOutcome[]; onChange: (r: ReviewOutcome[]) => void }) {
+function OutcomeRows({
+  rows,
+  fresh,
+  onChange,
+}: {
+  rows: ReviewOutcome[];
+  /** In un tipo nuovo un esito proposto e rinominato è un altro esito: la chiave segue il nome. */
+  fresh: boolean;
+  onChange: (r: ReviewOutcome[]) => void;
+}) {
   const t = useT();
   const set = (i: number, p: Partial<ReviewOutcome>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...p } : r)));
   return (
@@ -474,7 +485,7 @@ function OutcomeRows({ rows, onChange }: { rows: ReviewOutcome[]; onChange: (r: 
               aria-label={t("configHub.review.outcomeName", { n: i + 1 })}
               value={r.label}
               placeholder={t("configHub.review.outcomeNamePh")}
-              onChange={(e) => set(i, { label: e.target.value })}
+              onChange={(e) => set(i, { label: e.target.value, ...(fresh && { key: "" }) })}
             />
             <Select
               className="field w-auto"
@@ -510,77 +521,6 @@ function OutcomeRows({ rows, onChange }: { rows: ReviewOutcome[]; onChange: (r: 
   );
 }
 
-/** Ruoli che compilano, in ordine di preferenza: un menu per riga, con su e giù. */
-function RoleRows({ rows, onChange }: { rows: string[]; onChange: (r: string[]) => void }) {
-  const t = useT();
-  const known = Object.entries(ROLE_NAMES);
-  const move = (i: number, d: -1 | 1) => {
-    const j = i + d;
-    if (j < 0 || j >= rows.length) return;
-    const c = [...rows];
-    [c[i], c[j]] = [c[j], c[i]];
-    onChange(c);
-  };
-  return (
-    <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0 sm:col-span-2">
-      <legend className="label mb-1 p-0">{t("settings.review.rolesThatFillIn")}</legend>
-      {rows.length === 0 && <p className="m-0 text-[12.5px] text-muted">{t("configHub.review.rolesDefault")}</p>}
-      <ul className="m-0 flex list-none flex-col gap-1.5 p-0" data-testid="ruoli-compilano">
-        {rows.map((r, i) => (
-          <li key={i} className="flex flex-wrap items-center gap-2">
-            <span className="w-5 text-right font-mono text-[12px] text-muted">{i + 1}</span>
-            <Select
-              className="field w-auto min-w-48"
-              aria-label={t("configHub.review.roleN", { n: i + 1 })}
-              value={r}
-              onChange={(e) => onChange(rows.map((x, j) => (j === i ? e.target.value : x)))}
-            >
-              {!known.some(([k]) => k === r) && <option value={r}>{r}</option>}
-              {known.map(([k, name]) => (
-                <option key={k} value={k}>
-                  {name}
-                </option>
-              ))}
-            </Select>
-            <button
-              type="button"
-              className="btn px-2 py-0.5"
-              disabled={i === 0}
-              aria-label={t("configHub.review.roleUp", { n: i + 1 })}
-              onClick={() => move(i, -1)}
-            >
-              ↑
-            </button>
-            <button
-              type="button"
-              className="btn px-2 py-0.5"
-              disabled={i === rows.length - 1}
-              aria-label={t("configHub.review.roleDown", { n: i + 1 })}
-              onClick={() => move(i, 1)}
-            >
-              ↓
-            </button>
-            <button
-              type="button"
-              className="text-[12px] text-muted underline hover:text-danger"
-              onClick={() => onChange(rows.filter((_, j) => j !== i))}
-            >
-              {t("settings.common.drop")}
-            </button>
-          </li>
-        ))}
-      </ul>
-      <button
-        type="button"
-        className="self-start text-[12.5px] font-semibold text-accent hover:underline"
-        onClick={() => onChange([...rows, known.find(([k]) => !rows.includes(k))?.[0] ?? ""])}
-      >
-        {t("configHub.review.addRole")}
-      </button>
-    </fieldset>
-  );
-}
-
 const TIME_LABEL = {
   compile_days: "settings.review.compileDays",
   sla_days: "settings.review.slaWorkingDays",
@@ -592,7 +532,6 @@ function TypeForm({ cfg, type, onDone }: { cfg: Config; type?: ReviewType; onDon
   const t = useT();
   const refresh = useRefresh();
   const [f, setF] = useState({
-    key: type?.key ?? "",
     name: type?.name ?? "",
     description: type?.description ?? "",
     unit_id: type?.unit_id ?? "",
@@ -613,7 +552,13 @@ function TypeForm({ cfg, type, onDone }: { cfg: Config; type?: ReviewType; onDon
     mutationFn: () => {
       const body = {
         ...f,
-        key: type ? undefined : f.key,
+        // La chiave serve alle regole e ai pacchetti: la ricava dal nome, chi configura non deve inventarla.
+        key: type
+          ? undefined
+          : keyFrom(
+              f.name,
+              cfg.types.map((x) => x.key),
+            ),
         outcomes: cleanOutcomes(f.outcomes),
         output_fields: cleanOutputs(f.output_fields),
         owner_roles: f.owner_roles.filter(Boolean).length ? f.owner_roles.filter(Boolean) : undefined,
@@ -633,18 +578,6 @@ function TypeForm({ cfg, type, onDone }: { cfg: Config; type?: ReviewType; onDon
         save.mutate();
       }}
     >
-      {!type && (
-        <label className="flex flex-col gap-1">
-          <span className="label">{t("settings.common.chiave")}</span>
-          <input
-            className="field font-mono"
-            value={f.key}
-            onChange={(e) => setF({ ...f, key: e.target.value })}
-            placeholder={t("settings.review.exLegalOpinion")}
-            required
-          />
-        </label>
-      )}
       <label className="flex flex-col gap-1">
         <span className="label">{t("settings.common.nome")}</span>
         <input className="field" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required />
@@ -742,7 +675,7 @@ function TypeForm({ cfg, type, onDone }: { cfg: Config; type?: ReviewType; onDon
         </label>
       )}
       <RoleRows rows={f.owner_roles} onChange={(owner_roles) => setF({ ...f, owner_roles })} />
-      <OutcomeRows rows={f.outcomes} onChange={(outcomes) => setF({ ...f, outcomes })} />
+      <OutcomeRows rows={f.outcomes} fresh={!type} onChange={(outcomes) => setF({ ...f, outcomes })} />
       <ReviewOutputs
         scope={f.scope}
         templateKey={f.template_key}
@@ -778,7 +711,13 @@ function Templates({ cfg, selected }: { cfg: Config; selected?: string }) {
       if (!m.has(o.key)) m.set(o.key, o);
     return [...m.values()];
   }, [cfg]);
-  const [newKey, setNewKey] = useState("");
+  const [newName, setNewName] = useState("");
+  // Il nome scritto qui è già quello del questionario che si apre.
+  const [created, setCreated] = useState({ key: "", name: "" });
+  const newKey = keyFrom(
+    newName,
+    cfg.templates.map((x) => x.key),
+  );
   const current = selected ?? cfg.templates[0]?.key;
   // Il responsabile di un team modifica i modelli dei suoi tipi; un modello nuovo (non ancora in elenco) solo chi configura tutta l'area.
   const canEditCurrent = cfg.templates.find((x) => x.key === current)?.can_edit ?? cfg.can_edit;
@@ -803,13 +742,22 @@ function Templates({ cfg, selected }: { cfg: Config; selected?: string }) {
         {cfg.can_edit && (
           <li className="flex items-center gap-2">
             <input
-              className="field w-[170px] py-1 font-mono text-[12.5px]"
-              placeholder="chiave_nuovo_modello"
-              value={newKey}
-              onChange={(e) => setNewKey(e.target.value)}
+              className="field w-[260px] max-w-full py-1 text-[13px]"
+              aria-label={t("settings.review.newTemplate")}
+              placeholder={t("settings.review.newTemplate")}
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
             />
-            {newKey && (
-              <Link to="/settings/assessments" search={{ tab: "models", model: newKey }} className="text-[12.5px]">
+            {newName.trim() && (
+              <Link
+                to="/settings/assessments"
+                search={{ tab: "models", model: newKey }}
+                className="text-[12.5px]"
+                onClick={() => {
+                  setCreated({ key: newKey, name: newName.trim() });
+                  setNewName("");
+                }}
+              >
                 {t("settings.common.crea")}
               </Link>
             )}
@@ -818,7 +766,13 @@ function Templates({ cfg, selected }: { cfg: Config; selected?: string }) {
       </ul>
       {current && <OwnerLine area="reviews" kind="review_template" objectKey={current} readOnly={!canEditCurrent} />}
       {current && (
-        <QuestionnaireEditor key={current} templateKey={current} canEdit={canEditCurrent} outcomes={outcomes} />
+        <QuestionnaireEditor
+          key={current}
+          templateKey={current}
+          newName={created.key === current ? created.name : undefined}
+          canEdit={canEditCurrent}
+          outcomes={outcomes}
+        />
       )}
     </div>
   );

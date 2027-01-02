@@ -167,6 +167,9 @@ export default {
   "errors.validation.requirements.wp_not_of_project": "The work package is not part of this project.",
   "errors.validation.reviews.output_answer_type":
     "The field “{field}” is not compatible with the question “{question}”.",
+  "errors.validation.reviews.output_answer_value": "“{answer}” is not a possible answer to the question “{question}”.",
+  "errors.validation.reviews.output_outcome_text":
+    "The outcome goes into a text or choice field: “{field}” is neither.",
   "errors.validation.reviews.output_answer_unknown":
     "The question “{question}” does not exist in the published template.",
   "errors.validation.reviews.revisit_none": "The assessment is not marked for review.",

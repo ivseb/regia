@@ -32,6 +32,7 @@ export default {
   "settings.reviewOutputs.bandOption": "Opzione da scrivere dalla fascia {from}",
   "settings.reviewOutputs.addBand": "Aggiungi una fascia",
   "settings.reviewOutputs.ifAnswer": "Se la risposta è",
+  "settings.reviewOutputs.ifAnswerIs": "Se la risposta è «{answer}», scrivi",
   "settings.reviewOutputs.answerN": "Risposta {n}",
   "settings.reviewOutputs.answerOption": "Opzione da scrivere se la risposta è {from}",
   "settings.reviewOutputs.addAnswer": "Aggiungi una risposta",

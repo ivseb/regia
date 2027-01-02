@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
 	"strconv"
@@ -159,6 +160,10 @@ func validateOutputSource(path string, o OutputField, c engine.FieldChoice, def 
 			return engine.InvalidParams("validation.reviews.output_answer_type", path+".source", map[string]any{"question": key, "field": c.Name},
 				"la risposta %q non si scrive nel campo %q: %s", key, c.Name, msg)
 		}
+		if v, ok := unknownAnswer(q, o.Map); ok {
+			return engine.InvalidParamPair("validation.reviews.output_answer_value", path+".map", "question", q.Label, "answer", v,
+				"%q non è una risposta possibile alla domanda %q", v, q.Label)
+		}
 	}
 	return nil
 }
@@ -168,6 +173,9 @@ func validateOutputMap(path string, o OutputField, c engine.FieldChoice, oks map
 	src := o.Source
 	numeric := src == "score" || src == "percent"
 	switch {
+	case src == "outcome" && len(c.Options) == 0 && c.DataType != "string" && c.DataType != "text":
+		return engine.InvalidParam("validation.reviews.output_outcome_text", path+".field", "field", c.Name,
+			"l'esito si scrive in un campo di testo o a scelta: «%s» non lo è", c.Name)
 	case numeric && isNumericField(c) && len(o.Map) == 0:
 		return nil
 	case numeric && len(c.Options) == 0:
@@ -214,6 +222,28 @@ func answerFitsField(q *Question, c engine.FieldChoice, mapped bool) string {
 		return ""
 	}
 	return answerFitsFieldDirect(q, c)
+}
+
+// unknownAnswer cerca nella traduzione una risposta che la domanda non prevede: non scatterebbe mai, e chi configura
+// crederebbe il contrario. Di una domanda a risposta libera (testo, numero, scala) non si può dire.
+func unknownAnswer(q *Question, m map[string]string) (string, bool) {
+	var known []string
+	switch q.Type {
+	case QYesNo:
+		known = []string{"true", "false"}
+	case QSingle:
+		for _, o := range q.Options {
+			known = append(known, o.Value)
+		}
+	default:
+		return "", false
+	}
+	for _, v := range slices.Sorted(maps.Keys(m)) {
+		if !slices.Contains(known, v) {
+			return v, true
+		}
+	}
+	return "", false
 }
 
 // answerFitsFieldDirect dice se il tipo della domanda va d'accordo col campo senza una traduzione.

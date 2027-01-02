@@ -54,10 +54,13 @@ function useMedia(q: string) {
 
 export function QuestionnaireEditor({
   templateKey,
+  newName,
   canEdit,
   outcomes,
 }: {
   templateKey: string;
+  /** Il nome scelto per un questionario che non c'è ancora. */
+  newName?: string;
   canEdit: boolean;
   outcomes: ReviewOutcome[];
 }) {
@@ -71,7 +74,9 @@ export function QuestionnaireEditor({
   if (tpl.isPending) return <Loading className="m-0 text-muted" />;
   if (tpl.error && !isNew) return <ErrorNote error={tpl.error} />;
   const t = tpl.data;
-  const initial = normalize(t?.draft?.definition ?? t?.current?.definition ?? skeleton());
+  const initial = normalize(
+    t?.draft?.definition ?? t?.current?.definition ?? { ...skeleton(), ...(newName && { name: newName }) },
+  );
   return (
     <Editor
       key={`${templateKey}:${epoch}`}
@@ -385,7 +390,7 @@ function Editor({
         {def.name || templateKey}{" "}
         <span className="font-mono text-[12px] font-normal normal-case tracking-normal text-muted">{templateKey}</span>
       </SectionTitle>
-      {isNew && <p className="m-0 -mt-2 text-muted">{t("settings.qEditor.newTemplate", { key: templateKey })}</p>}
+      {isNew && <p className="m-0 -mt-2 text-muted">{t("settings.qEditor.newTemplate")}</p>}
 
       {canEdit && (
         <div className="flex flex-wrap items-center gap-2">
@@ -833,7 +838,7 @@ function Versions({
               <input
                 aria-label={t("settings.qEditor.newModelKey")}
                 className="field w-[220px] font-mono text-[12.5px]"
-                placeholder="chiave_nuovo_modello"
+                placeholder={t("settings.qEditor.newModelKey")}
                 value={newKey}
                 onChange={(e) => setNewKey(e.target.value)}
               />

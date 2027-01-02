@@ -3,6 +3,8 @@ import { Select } from "../../components/select";
 import { reviewsApi } from "../../api/reviewsApi";
 import { fieldsApi, type FieldView } from "../../api/fieldsApi";
 import type { ReviewOutcome, ReviewOutputField, ReviewScope } from "../../api";
+import type { Question } from "../../lib/condition";
+import { ReviewOutputAnswers } from "./ReviewOutputAnswers";
 import { useT } from "../../i18n/react";
 
 // «Cosa scrive sull'elemento» (internal/modules/reviews/exits.go): quando la valutazione si conclude,
@@ -16,9 +18,15 @@ const TYPES: Record<ReviewScope, string[]> = {
   project: ["project"],
   work_package: ["project", "work_package"],
 };
-const WRITABLE = ["enum", "string", "text", "integer", "decimal"];
+const WRITABLE = ["enum", "string", "text", "integer", "decimal", "boolean"];
 
-type Opt = { key: string; label: string };
+const answerOf = (q: Question) => `answer:${q.key}`;
+
+/** Che cosa si propone di scrivere in un campo: in un campo sì/no può andare solo la risposta a una domanda sì/no. */
+function firstSource(field: FieldView | undefined, questions: Question[]): string {
+  const q = field?.data_type === "boolean" ? questions.find((x) => x.type === "yes_no") : undefined;
+  return q ? answerOf(q) : "outcome";
+}
 
 /** Voci complete: i campi senza nome si scartano e le traduzioni vuote si tolgono. */
 export function cleanOutputs(rows: ReviewOutputField[]): ReviewOutputField[] {
@@ -54,12 +62,13 @@ export function ReviewOutputs({
     queryFn: () => reviewsApi.template(templateKey),
     enabled: !!templateKey,
   });
+  const questions: Question[] =
+    (tplQ.data?.current?.definition ?? tplQ.data?.draft?.definition)?.sections.flatMap((s) => s.questions) ?? [];
+  const yesNo = questions.some((q) => q.type === "yes_no");
   const fields = new Map<string, FieldView>();
-  for (const f of fieldsQ.data ?? []) if (WRITABLE.includes(f.data_type) && !fields.has(f.key)) fields.set(f.key, f);
-  const questions: Opt[] =
-    (tplQ.data?.current?.definition ?? tplQ.data?.draft?.definition)?.sections.flatMap((s) =>
-      s.questions.map((q) => ({ key: q.key, label: q.label })),
-    ) ?? [];
+  for (const f of fieldsQ.data ?? [])
+    if (WRITABLE.includes(f.data_type) && !fields.has(f.key) && (yesNo || f.data_type !== "boolean"))
+      fields.set(f.key, f);
   const set = (i: number, p: Partial<ReviewOutputField>) =>
     onChange(rows.map((r, j) => (j === i ? { ...r, ...p } : r)));
   const free = [...fields.keys()].filter((k) => !rows.some((r) => r.field === k));
@@ -88,7 +97,9 @@ export function ReviewOutputs({
         type="button"
         className="min-h-11 self-start text-[12.5px] font-semibold text-accent hover:underline md:min-h-0"
         disabled={free.length === 0}
-        onClick={() => onChange([...rows, { source: "outcome", field: free[0] ?? "" }])}
+        onClick={() =>
+          onChange([...rows, { source: firstSource(fields.get(free[0]), questions), field: free[0] ?? "" }])
+        }
       >
         {t("settings.reviewOutputs.add")}
       </button>
@@ -113,7 +124,7 @@ function OutputRow({
   field?: FieldView;
   fields: FieldView[];
   outcomes: ReviewOutcome[];
-  questions: Opt[];
+  questions: Question[];
   onChange: (p: Partial<ReviewOutputField>) => void;
   onRemove: () => void;
   index: number;
@@ -125,6 +136,8 @@ function OutputRow({
   const numeric = field?.data_type === "integer" || field?.data_type === "decimal";
   const source = row.source;
   const isAnswer = source.startsWith("answer:");
+  const yesNoField = field?.data_type === "boolean";
+  const sources = yesNoField ? questions.filter((q) => q.type === "yes_no") : questions;
   const map = row.map ?? {};
   const setMap = (m: Record<string, string>) => onChange({ map: m });
   const pick = (value: string, onPick: (v: string) => void, label: string) => (
@@ -153,7 +166,11 @@ function OutputRow({
           className="field w-auto min-w-40 max-w-full"
           aria-label={t("settings.reviewOutputs.campo", { n })}
           value={row.field}
-          onChange={(e) => onChange({ field: e.target.value, map: {} })}
+          onChange={(e) => {
+            const next = fields.find((f) => f.key === e.target.value);
+            const fits = next?.data_type !== "boolean" && !yesNoField;
+            onChange({ field: e.target.value, source: fits ? source : firstSource(next, questions), map: {} });
+          }}
         >
           {!field && <option value={row.field}>{row.field}</option>}
           {fields.map((f) => (
@@ -169,15 +186,19 @@ function OutputRow({
           value={source}
           onChange={(e) => onChange({ source: e.target.value, map: {} })}
         >
-          <option value="outcome">{t("settings.reviewOutputs.src.outcome")}</option>
-          <option value="percent">{t("settings.reviewOutputs.src.percent")}</option>
-          <option value="score">{t("settings.reviewOutputs.src.score")}</option>
-          {questions.map((q) => (
-            <option key={q.key} value={`answer:${q.key}`}>
+          {!yesNoField && (
+            <>
+              <option value="outcome">{t("settings.reviewOutputs.src.outcome")}</option>
+              <option value="percent">{t("settings.reviewOutputs.src.percent")}</option>
+              <option value="score">{t("settings.reviewOutputs.src.score")}</option>
+            </>
+          )}
+          {sources.map((q) => (
+            <option key={q.key} value={answerOf(q)}>
               {t("settings.reviewOutputs.src.answer", { q: q.label })}
             </option>
           ))}
-          {isAnswer && !questions.some((q) => `answer:${q.key}` === source) && <option value={source}>{source}</option>}
+          {isAnswer && !sources.some((q) => answerOf(q) === source) && <option value={source}>{source}</option>}
         </Select>
         <button
           type="button"
@@ -255,41 +276,14 @@ function OutputRow({
         <p className="m-0 text-[12.5px] text-muted">{t("settings.reviewOutputs.writesAnswer")}</p>
       )}
       {isAnswer && choice && (
-        <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-          {Object.entries(map).map(([from, to]) => (
-            <li key={from} className="flex flex-wrap items-center gap-2 text-[13px]">
-              <span>{t("settings.reviewOutputs.ifAnswer")}</span>
-              <input
-                className="field w-32"
-                aria-label={t("settings.reviewOutputs.answerN", { n })}
-                defaultValue={from}
-                onBlur={(e) => {
-                  const v = e.target.value.trim();
-                  if (v === from || v === "") return void (e.target.value = from);
-                  const { [from]: _gone, ...rest } = map;
-                  setMap({ ...rest, [v]: to });
-                }}
-              />
-              {pick(to, (v) => setMap({ ...map, [from]: v }), t("settings.reviewOutputs.answerOption", { from }))}
-              <button
-                type="button"
-                className="min-h-11 text-[12px] text-muted underline hover:text-danger md:min-h-0"
-                onClick={() => setMap(Object.fromEntries(Object.entries(map).filter(([k]) => k !== from)))}
-              >
-                {t("settings.common.drop")}
-              </button>
-            </li>
-          ))}
-          <li>
-            <button
-              type="button"
-              className="min-h-11 text-[12.5px] font-semibold text-accent hover:underline md:min-h-0"
-              onClick={() => setMap({ ...map, [`risposta${Object.keys(map).length + 1}`]: options[0] ?? "" })}
-            >
-              {t("settings.reviewOutputs.addAnswer")}
-            </button>
-          </li>
-        </ul>
+        <ReviewOutputAnswers
+          n={n}
+          question={questions.find((q) => answerOf(q) === source)}
+          map={map}
+          first={options[0] ?? ""}
+          setMap={setMap}
+          pick={pick}
+        />
       )}
     </>
   );
